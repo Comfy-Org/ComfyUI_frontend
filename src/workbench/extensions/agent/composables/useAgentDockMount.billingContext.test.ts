@@ -1,3 +1,6 @@
+import type { BillingStatusResponse, Plan } from '@comfyorg/billing-core'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { storeToRefs } from 'pinia'
 import {
   assert,
   beforeEach,
@@ -5,22 +8,18 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { effectScope, nextTick, computed } from 'vue'
 import type { Ref } from 'vue'
-import { storeToRefs } from 'pinia'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { useSubscription } from '@/platform/billing/subscription/composables/useSubscription'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useBillingContext as useSharedBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useSubscription } from '@/platform/billing/subscription/composables/useSubscription'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useAgentDockMount'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
-
-import type { BillingStatusResponse, Plan } from '@comfyorg/billing-core'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-
-import { useBillingContext as useSharedBillingContext } from '@/platform/billing/composables/useBillingContext'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/composables/useErrorHandling'))
@@ -36,7 +35,7 @@ const DEFAULT_BILLING_STATUS: BillingStatusResponse = {
   team_credit_stop: null,
   scheduled_change: null,
   subscription_tier: 'PRO',
-  subscription_duration: 'MONTHLY'
+  subscription_duration: 'MONTHLY',
 }
 
 const { mockPlans, mockFetchPlans, mockBillingStatus, mockIsCloud } =
@@ -46,14 +45,14 @@ const { mockPlans, mockFetchPlans, mockBillingStatus, mockIsCloud } =
         is_active: true,
         has_funds: true,
         subscription_tier: 'PRO',
-        subscription_duration: 'MONTHLY'
-      }
+        subscription_duration: 'MONTHLY',
+      },
     }
     return {
       mockPlans: { value: [] as Plan[] },
       mockFetchPlans: vi.fn(async () => undefined),
       mockBillingStatus,
-      mockIsCloud: { value: true }
+      mockIsCloud: { value: true },
     }
   })
 
@@ -63,7 +62,7 @@ vi.mock(import('@/platform/distribution/types'), () => {
   return {
     get isCloud() {
       return mockIsCloud.value
-    }
+    },
   }
 })
 
@@ -82,24 +81,27 @@ vi.mock<unknown>(
       isLoading: { value: false },
       error: { value: null },
       fetchPlans: mockFetchPlans,
-      getPlanBySlug: vi.fn(() => null)
-    })
-  })
+      getPlanBySlug: vi.fn(() => null),
+    }),
+  }),
 )
 
 vi.mock<unknown>(import('@/platform/billing/api/billingApi'), () => ({
   billingApi: {
     getBillingStatus: vi.fn(() =>
-      Promise.resolve({ ...DEFAULT_BILLING_STATUS, ...mockBillingStatus.value })
+      Promise.resolve({
+        ...DEFAULT_BILLING_STATUS,
+        ...mockBillingStatus.value,
+      }),
     ),
     getBillingBalance: vi.fn(async () => ({
       amount_micros: 10000000,
-      currency: 'usd'
+      currency: 'usd',
     })),
     subscribe: vi.fn(async () => ({ status: 'subscribed' })),
     previewSubscribe: vi.fn(async () => ({ allowed: true })),
-    createTopup: vi.fn(async () => undefined)
-  }
+    createTopup: vi.fn(async () => undefined),
+  },
 }))
 
 describe('useAgentDockMount with the real billing context', () => {
@@ -113,9 +115,9 @@ describe('useAgentDockMount with the real billing context', () => {
       activeWorkspace: computed(() =>
         fromPartial<NonNullable<typeof workspaceStore.activeWorkspace>>({
           id: mockIsPersonal.value ? 'personal-123' : 'team-456',
-          type: mockIsPersonal.value ? 'personal' : 'team'
-        })
-      )
+          type: mockIsPersonal.value ? 'personal' : 'team',
+        }),
+      ),
     })
     useAuthStore()
     vi.mocked(workspaceStore.updateActiveWorkspace).mockImplementation(() => {})
@@ -133,12 +135,12 @@ describe('useAgentDockMount with the real billing context', () => {
       occupied_seats: 0,
       team_credit_stop: null,
       scheduled_change: null,
-      renewal_date: '2025-01-01T00:00:00Z'
+      renewal_date: '2025-01-01T00:00:00Z',
     }
     subscription.subscriptionTier = computed(() => 'PRO')
     subscription.subscriptionDuration = computed(() => 'MONTHLY')
     subscription.isCancelled = computed(() =>
-      Boolean(subscription.subscriptionStatus.value?.cancel_at)
+      Boolean(subscription.subscriptionStatus.value?.cancel_at),
     )
     mockBillingStatus.value = { ...DEFAULT_BILLING_STATUS }
   })
@@ -148,7 +150,7 @@ describe('useAgentDockMount with the real billing context', () => {
     mockBillingStatus.value = {
       ...DEFAULT_BILLING_STATUS,
       has_funds: false,
-      scoped_effective_has_funds: { agent: false }
+      scoped_effective_has_funds: { agent: false },
     }
     const scope = effectScope()
     onTestFinished(() => scope.stop())

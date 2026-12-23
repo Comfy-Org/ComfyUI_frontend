@@ -1,5 +1,6 @@
-import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import { useApp } from '@/scripts/appInstance'
 
 const reportedEntryPoints = new Set<string>()
@@ -25,8 +26,8 @@ function reportMissingCanvas(entryPoint: string, e: Event) {
       hasWindowApp: window.app !== undefined,
       hasCanvasEl: canvasEl !== undefined,
       canvasElConnected: canvasEl?.isConnected,
-      targetIsCanvasEl: canvasEl !== undefined && e.target === canvasEl
-    }
+      targetIsCanvasEl: canvasEl !== undefined && e.target === canvasEl,
+    },
   })
 }
 

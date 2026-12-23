@@ -10,7 +10,9 @@
         t(
           promotionStalled
             ? 'workspaceSignIn.reloadDetail'
-            : 'workspaceSignIn.failedDetail'
+            : desktopLaunch
+              ? 'workspaceSignIn.desktopAccountDetail'
+              : 'workspaceSignIn.failedDetail',
         )
       }}
     </Message>
@@ -31,29 +33,36 @@
       {{ t('workspaceSignIn.reload') }}
     </Button>
     <Button v-else variant="brand-solid" size="brand" @click="signIn">
-      {{ t('workspaceSignIn.signIn') }}
+      {{
+        t(
+          desktopLaunch
+            ? 'workspaceSignIn.signInToAnotherAccount'
+            : 'workspaceSignIn.signIn',
+        )
+      }}
     </Button>
   </div>
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Message from '@comfyorg/design-system/message/Message'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Message from '@comfyorg/design-system/message/Message'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import {
   isWorkspaceAccountPromotionPending,
   isWorkspaceAccountPromotionStalled,
-  resolveWorkspaceAccountChoice
+  resolveWorkspaceAccountChoice,
 } from '@/platform/auth/session/workspaceSignInHandoff'
 import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 
 const { t } = useI18n()
 const route = useRoute()
+const desktopLaunch = computed(() => route.query.desktopLaunch === '1')
 const router = useRouter()
 const { userEmail, isApiKeyLogin } = useCurrentUser()
 const webSession = useCloudWebSessionStore()
@@ -70,13 +79,15 @@ const continueLabel = computed(() => {
     state.phase !== 'signed_in' &&
     (state.phase !== 'signed_out' || state.outcome === 'revoked')
   ) {
-    return
+    return undefined
   }
 
   const email =
     state.phase === 'signed_in' ? state.session.user.email : userEmail.value
   if (email) return t('workspaceSignIn.continueWithAccount', { email })
-  if (isApiKeyLogin.value) return t('workspaceSignIn.continueWithApiKey')
+  return isApiKeyLogin.value
+    ? t('workspaceSignIn.continueWithApiKey')
+    : undefined
 })
 
 async function continueWithCloudAccount() {
@@ -88,7 +99,7 @@ async function continueWithCloudAccount() {
 async function signIn() {
   await router.replace({
     name: 'cloud-login',
-    query: { ...route.query, switchAccount: 'true' }
+    query: { ...route.query, switchAccount: 'true' },
   })
 }
 </script>

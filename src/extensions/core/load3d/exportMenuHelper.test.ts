@@ -1,7 +1,7 @@
+import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, vi } from 'vitest'
 
-import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
 import { t } from '@/i18n'
@@ -10,13 +10,13 @@ import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
 import {
   createExportMenuItems,
-  createNodeExportMenuItems
+  createNodeExportMenuItems,
 } from './exportMenuHelper'
 
 vi.mock(import('@/i18n'))
 
 function makeLoad3d(
-  exportModel: Load3d['exportModel'] = vi.fn().mockResolvedValue(undefined)
+  exportModel: Load3d['exportModel'] = vi.fn().mockResolvedValue(undefined),
 ): Load3d {
   return fromPartial<Load3d>({ exportModel, isSplatModel: () => false })
 }
@@ -26,7 +26,7 @@ function exportChildren(items: (IContextMenuValue | null)[]) {
   assert.exists(save?.submenu)
   return save.submenu.options.filter(
     (item): item is IContextMenuValue =>
-      item !== null && typeof item !== 'string'
+      item !== null && typeof item !== 'string',
   )
 }
 
@@ -43,7 +43,7 @@ describe('createExportMenuItems', () => {
       'GLB',
       'OBJ',
       'STL',
-      'FBX'
+      'FBX',
     ])
     expect(exportModel).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([])
@@ -53,7 +53,7 @@ describe('createExportMenuItems', () => {
     ['GLB', 'glb'],
     ['OBJ', 'obj'],
     ['STL', 'stl'],
-    ['FBX', 'fbx']
+    ['FBX', 'fbx'],
   ])(
     'exports %s only when selected and reports completion',
     async ([label, value]) => {
@@ -76,14 +76,14 @@ describe('createExportMenuItems', () => {
         expect(useToast().toasts).toEqual([
           expect.objectContaining({
             kind: 'success',
-            title: 'toastMessages.exportSuccess'
-          })
-        ])
+            title: 'toastMessages.exportSuccess',
+          }),
+        ]),
       )
       expect(t).toHaveBeenCalledWith('toastMessages.exportSuccess', {
-        format: label
+        format: label,
       })
-    }
+    },
   )
 
   it('shows a warning toast and logs when exportModel rejects', async () => {
@@ -99,12 +99,12 @@ describe('createExportMenuItems', () => {
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'warning',
-          title: 'toastMessages.failedToExportModel'
-        })
-      ])
+          title: 'toastMessages.failedToExportModel',
+        }),
+      ]),
     )
     expect(t).toHaveBeenCalledWith('toastMessages.failedToExportModel', {
-      format: 'GLB'
+      format: 'GLB',
     })
     expect(console.error).toHaveBeenCalledWith('Export failed:', error)
   })
@@ -130,8 +130,8 @@ describe('createNodeExportMenuItems', () => {
 
     expect(
       exportChildren(createNodeExportMenuItems(new LGraphNode('Load3D'))).map(
-        (item) => item.content
-      )
+        (item) => item.content,
+      ),
     ).toEqual(['GLB', 'OBJ', 'STL', 'FBX'])
   })
 })

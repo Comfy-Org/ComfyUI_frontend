@@ -6,17 +6,17 @@
  * and a return to the app always refreshes the same state.
  */
 import type { BillingIntent } from '@comfyorg/billing-contract'
-
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import { reserveBillingTab } from '@/platform/billing/billingTab'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { refreshBillingAccount } from '@/platform/billing/billingAccountRefresh'
 import { readCheckoutOperation } from '@/platform/billing/billingRefresh'
+import { reserveBillingTab } from '@/platform/billing/billingTab'
 import { hostedBillingRoute } from '@/platform/billing/hostedBillingRoutes'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
-import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { createJourneyId } from '@/platform/billing/utils/checkoutJourney'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 export interface OpenHostedBillingTabOptions {
   readonly plan?: string
@@ -39,7 +39,7 @@ export function disarmHostedBillingReturnRefresh(): void {
 
 const OPERATION_INTENTS: ReadonlySet<BillingIntent> = new Set([
   'checkout',
-  'subscription'
+  'subscription',
 ])
 const OPERATION_POLL_MS = 4_000
 const OPERATION_WATCH_MS = 15 * 60_000
@@ -54,7 +54,7 @@ const OPERATION_WATCH_MS = 15 * 60_000
  */
 function watchForHostedOperation(
   readOperation: () => Promise<boolean>,
-  workspaceId: string | undefined
+  workspaceId: string | undefined,
 ) {
   const workspaceStore = useWorkspaceIdentity()
   const startedAt = Date.now()
@@ -83,14 +83,14 @@ function watchForHostedOperation(
 
 function armReturnRefresh(
   intent: BillingIntent,
-  workspaceId: string | undefined
+  workspaceId: string | undefined,
 ): void {
   disarmHostedBillingReturnRefresh()
   stopReturnRefresh = registerRefreshOnReturn(refreshBillingAccount)
   if (OPERATION_INTENTS.has(intent)) {
     stopOperationWatch = watchForHostedOperation(
       readCheckoutOperation,
-      workspaceId
+      workspaceId,
     )
   }
 }
@@ -105,7 +105,7 @@ export type HostedBillingTabOutcome = 'opened' | 'unavailable' | 'blocked'
  */
 export function openHostedBillingTabOutcome(
   intent: BillingIntent,
-  options: OpenHostedBillingTabOptions = {}
+  options: OpenHostedBillingTabOptions = {},
 ): HostedBillingTabOutcome {
   const { flags } = useFeatureFlags()
   const workspaceId = useWorkspaceIdentity().activeWorkspaceId ?? undefined
@@ -115,7 +115,7 @@ export function openHostedBillingTabOutcome(
     teamCreditStopId: options.teamCreditStopId,
     workspaceId,
     correlationId,
-    source: options.source
+    source: options.source,
   })
   if (route.kind !== 'billing_web') return 'unavailable'
   const tab = reserveBillingTab()
@@ -128,7 +128,7 @@ export function openHostedBillingTabOutcome(
     intent,
     result,
     payment_intent_source: options.source,
-    correlation_id: correlationId
+    correlation_id: correlationId,
   })
   if (result === 'opened') armReturnRefresh(intent, workspaceId)
   return result
@@ -140,7 +140,7 @@ export function openHostedBillingTabOutcome(
  */
 export function openHostedBillingTab(
   intent: BillingIntent,
-  options: OpenHostedBillingTabOptions = {}
+  options: OpenHostedBillingTabOptions = {},
 ): boolean {
   return openHostedBillingTabOutcome(intent, options) === 'opened'
 }

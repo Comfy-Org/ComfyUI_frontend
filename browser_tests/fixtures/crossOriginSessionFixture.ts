@@ -1,21 +1,25 @@
-import type { BrowserContext, TestDetails, TestInfo } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import { SessionTab } from '@e2e/fixtures/helpers/SessionTab'
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
 import type {
   CrossOriginSessionEnv,
   CrossOriginSessionEnvKey,
-  CrossOriginSessionOptions
+  CrossOriginSessionOptions,
 } from '@e2e/fixtures/utils/crossOriginSessionConfig'
 import {
   allowedOrigins,
   mappedOrigins,
   missingSessionEnv,
   parseCrossOriginSessionEnv,
-  refusedComfyEgress
+  refusedComfyEgress,
 } from '@e2e/fixtures/utils/crossOriginSessionConfig'
 import type { NetworkPolicy } from '@e2e/fixtures/utils/networkPolicy'
+import type {
+  BrowserContext,
+  Request,
+  TestDetails,
+  TestInfo,
+} from '@playwright/test'
+import { expect } from '@playwright/test'
 
 type StringEnvKey = Exclude<
   CrossOriginSessionEnvKey,
@@ -32,12 +36,12 @@ export const SERVED_LOCALLY_HEADER = 'x-session-e2e-upstream'
 function requireEnv(
   env: CrossOriginSessionEnv,
   keys: readonly StringEnvKey[],
-  testInfo: TestInfo
+  testInfo: TestInfo,
 ) {
   const missing = missingSessionEnv(env, keys)
   testInfo.skip(
     missing.length > 0,
-    `Set ${missing.join(', ')}. See browser_tests/tests/crossOriginSession/README.md.`
+    `Set ${missing.join(', ')}. See browser_tests/tests/crossOriginSession/README.md.`,
   )
 }
 
@@ -50,7 +54,7 @@ function envValue(env: CrossOriginSessionEnv, key: StringEnvKey): string {
 async function installSessionRouting(
   context: BrowserContext,
   env: CrossOriginSessionEnv,
-  networkPolicy: NetworkPolicy
+  networkPolicy: NetworkPolicy,
 ) {
   const mapped = mappedOrigins(env)
   await context.route('**/*', async (route) => {
@@ -60,11 +64,11 @@ async function installSessionRouting(
     if (localOrigin) {
       const response = await route.fetch({
         url: `${localOrigin}${url.pathname}${url.search}`,
-        maxRedirects: 0
+        maxRedirects: 0,
       })
       const headers: Record<string, string> = {
         ...response.headers(),
-        [SERVED_LOCALLY_HEADER]: localOrigin
+        [SERVED_LOCALLY_HEADER]: localOrigin,
       }
       if (headers.location) {
         headers.location = headers.location.replace(localOrigin, url.origin)
@@ -72,11 +76,9 @@ async function installSessionRouting(
       await route.fulfill({ response, headers })
       return
     }
-    const refused = refusedComfyEgress(url, networkPolicy.origins)
-    if (refused) {
-      networkPolicy.unexpected.add(
-        `${refused} ${request.method()} ${url.origin}${url.pathname}`
-      )
+    const violation = networkPolicy.violation(request)
+    if (violation) {
+      networkPolicy.unexpected.add(violation)
       await route.abort('blockedbyclient')
       return
     }
@@ -90,13 +92,13 @@ export function blockedBy(description: string): TestDetails {
 
 export function expectStepsWritten(): never {
   throw new Error(
-    'This row has no steps yet. Write them before turning test.fixme into test.'
+    'This row has no steps yet. Write them before turning test.fixme into test.',
   )
 }
 
 export async function signInOnCloud(
   cloud: SessionTab,
-  account: SessionAccount
+  account: SessionAccount,
 ) {
   const { page } = cloud
   await cloud.goto('/cloud/login')
@@ -109,11 +111,11 @@ export async function signInOnCloud(
   await page.getByLabel('Password', { exact: true }).fill(account.password)
   const firebaseSignIn = page.waitForResponse(
     (response) =>
-      new URL(response.url()).pathname === '/v1/accounts:signInWithPassword'
+      new URL(response.url()).pathname === '/v1/accounts:signInWithPassword',
   )
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   expect((await firebaseSignIn).ok(), 'Firebase accepts the credentials').toBe(
-    true
+    true,
   )
   await expect(page, 'Cloud leaves the login page').not.toHaveURL(/\/login/)
 }
@@ -133,20 +135,28 @@ export const crossOriginSessionFixture = base.extend<
   sessionEnv: parseCrossOriginSessionEnv(process.env),
   networkPolicy: async ({ sessionEnv }, use, testInfo) => {
     const unexpected = new Set<string>()
-    await use({ origins: allowedOrigins(sessionEnv), unexpected })
+    const origins = allowedOrigins(sessionEnv)
+    function violation(request: Request) {
+      const url = new URL(request.url())
+      const refused = refusedComfyEgress(url, origins)
+      return (
+        refused && `${refused} ${request.method()} ${url.origin}${url.pathname}`
+      )
+    }
+    await use({ origins, unexpected, violation })
     const blocked = [...unexpected]
     await testInfo.attach('blocked-egress.json', {
       body: JSON.stringify(blocked),
-      contentType: 'application/json'
+      contentType: 'application/json',
     })
     expect(
       blocked.filter((entry) => entry.startsWith('Production ')),
-      'A session E2E run reached production'
+      'A session E2E run reached production',
     ).toEqual([])
   },
   context: async (
     { context, sessionEnv, networkPolicy, unifiedWebSession },
-    use
+    use,
   ) => {
     await context.addInitScript(
       ({ flag, enabled }) => {
@@ -154,7 +164,7 @@ export const crossOriginSessionFixture = base.extend<
           localStorage.setItem(`ff:${flag}`, JSON.stringify(enabled))
         }
       },
-      { flag: UNIFIED_WEB_SESSION, enabled: unifiedWebSession }
+      { flag: UNIFIED_WEB_SESSION, enabled: unifiedWebSession },
     )
     await installSessionRouting(context, sessionEnv, networkPolicy)
     await use(context)
@@ -163,11 +173,11 @@ export const crossOriginSessionFixture = base.extend<
     requireEnv(
       sessionEnv,
       ['SESSION_E2E_EMAIL', 'SESSION_E2E_PASSWORD'],
-      testInfo
+      testInfo,
     )
     await use({
       email: envValue(sessionEnv, 'SESSION_E2E_EMAIL'),
-      password: envValue(sessionEnv, 'SESSION_E2E_PASSWORD')
+      password: envValue(sessionEnv, 'SESSION_E2E_PASSWORD'),
     })
   },
   teamWorkspaceId: async ({ sessionEnv }, use, testInfo) => {
@@ -177,28 +187,28 @@ export const crossOriginSessionFixture = base.extend<
   cloudTab: async (
     { context, sessionEnv, unifiedWebSession },
     use,
-    testInfo
+    testInfo,
   ) => {
     requireEnv(sessionEnv, ['SESSION_E2E_CLOUD_URL'], testInfo)
     await use(
       new SessionTab(
         await context.newPage(),
         envValue(sessionEnv, 'SESSION_E2E_CLOUD_URL'),
-        { ff: `${UNIFIED_WEB_SESSION}:${unifiedWebSession}` }
-      )
+        { ff: `${UNIFIED_WEB_SESSION}:${unifiedWebSession}` },
+      ),
     )
   },
   websiteTab: async ({ context, sessionEnv }, use, testInfo) => {
     requireEnv(
       sessionEnv,
       ['SESSION_E2E_WEBSITE_URL', 'SESSION_E2E_WEBSITE_UPSTREAM'],
-      testInfo
+      testInfo,
     )
     await use(
       new SessionTab(
         await context.newPage(),
-        envValue(sessionEnv, 'SESSION_E2E_WEBSITE_URL')
-      )
+        envValue(sessionEnv, 'SESSION_E2E_WEBSITE_URL'),
+      ),
     )
   },
   billingTab: async ({ context, sessionEnv }, use, testInfo) => {
@@ -206,8 +216,8 @@ export const crossOriginSessionFixture = base.extend<
     await use(
       new SessionTab(
         await context.newPage(),
-        envValue(sessionEnv, 'SESSION_E2E_BILLING_URL')
-      )
+        envValue(sessionEnv, 'SESSION_E2E_BILLING_URL'),
+      ),
     )
   },
   platformTab: async ({ context, sessionEnv }, use, testInfo) => {
@@ -215,8 +225,8 @@ export const crossOriginSessionFixture = base.extend<
     await use(
       new SessionTab(
         await context.newPage(),
-        envValue(sessionEnv, 'SESSION_E2E_PLATFORM_URL')
-      )
+        envValue(sessionEnv, 'SESSION_E2E_PLATFORM_URL'),
+      ),
     )
-  }
+  },
 })

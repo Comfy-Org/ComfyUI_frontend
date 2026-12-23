@@ -1,6 +1,28 @@
+import { OPERATION_POLL_TIMING } from '@comfyorg/account-core/billing'
+import { MISSING_CUSTOMER_MESSAGE } from '@comfyorg/account-core/customerRecovery'
+import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
+import { COMFY_CLIENT } from '@comfyorg/account-core/requestAuth'
+import { SessionTokenError } from '@comfyorg/account-core/sessionTokenMint'
+import { ssoFlowStore } from '@comfyorg/account-core/telemetry'
+import {
+  WebSessionTokenError,
+  webSessionRequests,
+  webSessionResourceHeader,
+  webSessionSend,
+} from '@comfyorg/api-client/webSessionFetch'
+import type {
+  BillingBalanceResponse,
+  BillingCapabilitiesResponse,
+  BillingOpStatusResponse,
+  BillingStatusResponse,
+  CreateTopupResponse,
+} from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { respondToFetch } from '@comfyorg/test-utils/fetch'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import type { User, UserCredential } from 'firebase/auth'
+import { getActivePinia, setActivePinia } from 'pinia'
 import {
   afterEach,
   assert,
@@ -9,102 +31,80 @@ import {
   expect,
   it as baseIt,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import type { Mock } from 'vitest'
-import { getActivePinia, setActivePinia } from 'pinia'
 import { defineComponent, effectScope } from 'vue'
 import type { Router } from 'vue-router'
 
-import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
-import type {
-  BillingBalanceResponse,
-  BillingCapabilitiesResponse,
-  BillingOpStatusResponse,
-  BillingStatusResponse,
-  CreateTopupResponse
-} from '@comfyorg/ingest-types'
-import { OPERATION_POLL_TIMING } from '@comfyorg/account-core/billing'
-import { MISSING_CUSTOMER_MESSAGE } from '@comfyorg/account-core/customerRecovery'
-import { COMFY_CLIENT } from '@comfyorg/account-core/requestAuth'
-import { SessionTokenError } from '@comfyorg/account-core/sessionTokenMint'
-import { ssoFlowStore } from '@comfyorg/account-core/telemetry'
-import { respondToFetch } from '@comfyorg/test-utils/fetch'
-
 import { safeSessionStorage } from '@/base/storage/safeStorage'
-import {
-  clearPreservedQuery,
-  getPreservedQueryParam
-} from '@/platform/navigation/preservedQueryManager'
-import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { installCloudApiAuth } from '@/platform/auth/cloudApiAuthProvider'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   bootCloudIdentity,
-  cloudSignIn
+  cloudSignIn,
 } from '@/platform/auth/session/cloudIdentityBoot'
+import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import {
   markInteractiveSignIn,
-  takeInteractiveSignIn
+  takeInteractiveSignIn,
 } from '@/platform/auth/session/interactiveSignInMarker'
-import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import {
+  readSsoHint,
+  rememberSignedInSession,
+} from '@/platform/auth/session/ssoReentryStorage'
+import { useSessionCookie } from '@/platform/auth/session/useSessionCookie'
 import {
   captureSignInHandoff,
   resolveWorkspaceAccountChoice,
-  workspaceSsoReturnTo
+  workspaceSsoReturnTo,
 } from '@/platform/auth/session/workspaceSignInHandoff'
-import {
-  readSsoHint,
-  rememberSignedInSession
-} from '@/platform/auth/session/ssoReentryStorage'
-import { submitSurvey } from '@/platform/cloud/onboarding/auth'
-import { useSessionCookie } from '@/platform/auth/session/useSessionCookie'
 import { SSO_REQUIRED_DIALOG_KEY } from '@/platform/auth/sso/ssoRequiredDialogKey'
-import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
-import {
-  WebSessionTokenError,
-  webSessionRequests,
-  webSessionResourceHeader,
-  webSessionSend
-} from '@comfyorg/api-client/webSessionFetch'
-import { installCloudApiAuth } from '@/platform/auth/cloudApiAuthProvider'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { billingApi } from '@/platform/billing/api/billingApi'
-import { installWorkspaceApiAuth } from '@/platform/workspace/api/workspaceApiAuth'
-import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
-import {
-  getGlobalSetting,
-  setGlobalSetting
-} from '@/platform/settings/globalSettingsApi'
-import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
-import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
-import { api } from '@/scripts/api'
-import { getSessionOverride } from '@/utils/sessionFeatureFlagOverride'
-import type { ComfyApp } from '@/scripts/app'
-import { useExtensionService } from '@/platform/extensions/services/extensionService'
-import { createDisposablePinia } from '@/testing/pinia'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import {
   NO_PERSONAL_WORKSPACE,
-  useAuthStore
+  useAuthStore,
 } from '@/platform/auth/stores/authStore'
-import { getWorkspaceId } from '@/platform/workflow/persistence/base/storageKeys'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
+import { billingApi } from '@/platform/billing/api/billingApi'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
+import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
+import { submitSurvey } from '@/platform/cloud/onboarding/auth'
+import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
+import { useExtensionService } from '@/platform/extensions/services/extensionService'
+import {
+  clearPreservedQuery,
+  getPreservedQueryParam,
+} from '@/platform/navigation/preservedQueryManager'
+import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
+import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
+import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
+import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
+import {
+  getGlobalSetting,
+  setGlobalSetting,
+} from '@/platform/settings/globalSettingsApi'
 import {
   isStorageAvailable,
-  resetStorageAvailable
+  resetStorageAvailable,
 } from '@/platform/workflow/persistence/base/storageIO'
+import { getWorkspaceId } from '@/platform/workflow/persistence/base/storageKeys'
+import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
+import { installWorkspaceApiAuth } from '@/platform/workspace/api/workspaceApiAuth'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
+import { api } from '@/scripts/api'
+import type { ComfyApp } from '@/scripts/app'
 import { useDialogStore } from '@/stores/dialogStore'
+import { createDisposablePinia } from '@/testing/pinia'
 import type { ComfyExtension } from '@/types/comfy'
 import {
   resultItemUrl,
-  resultItemVhsAdvancedPreviewUrl
+  resultItemVhsAdvancedPreviewUrl,
 } from '@/utils/resultItemUrl'
+import { getSessionOverride } from '@/utils/sessionFeatureFlagOverride'
 
 type IdentityObserver = (user: User | null) => void
 
@@ -137,7 +137,7 @@ const identity = vi.hoisted(() => {
       state.user = null
       userObservers.forEach((observer) => observer(null))
       tokenObservers.forEach((observer) => observer(null))
-    }
+    },
   }
 })
 
@@ -148,7 +148,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,
   isCloud: true,
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 
 vi.mock(import('@/platform/auth/firebaseIdentity'), () => ({
@@ -171,8 +171,8 @@ vi.mock(import('@/platform/auth/firebaseIdentity'), () => ({
       identity.signIn(USER_B)
       return fromPartial<UserCredential>({ user: USER_B })
     },
-    signOut: firebaseSignOut
-  })
+    signOut: firebaseSignOut,
+  }),
 }))
 
 vi.mock(import('@/platform/extensions/services/extensionService'), () => ({
@@ -180,16 +180,16 @@ vi.mock(import('@/platform/extensions/services/extensionService'), () => ({
     fromPartial<ReturnType<typeof useExtensionService>>({
       registerExtension: (extension: ComfyExtension) => {
         registeredExtensions.push(extension)
-      }
-    })
+      },
+    }),
 }))
 
 vi.mock(import('@/views/layouts/LayoutDefault.vue'), async () => ({
-  default: defineComponent({ render: () => null })
+  default: defineComponent({ render: () => null }),
 }))
 
 vi.mock(import('@/platform/localUsers/UserSelectView.vue'), async () => ({
-  default: defineComponent({ render: () => null })
+  default: defineComponent({ render: () => null }),
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -203,7 +203,7 @@ const it = baseIt.extend<{ router: Router }>({
     const router = await createAppRouter()
     await use(router)
     router.options.history.destroy()
-  }
+  },
 })
 
 installCloudApiAuth()
@@ -214,12 +214,12 @@ const TEN_MINUTES_MS = 10 * 60 * 1000
 const cookieRevokeAll = {
   authorization: null,
   client: COMFY_CLIENT,
-  csrf: 'csrf-user-a'
+  csrf: 'csrf-user-a',
 }
 
 const USER_A = fromPartial<User>({
   uid: 'user-a',
-  getIdToken: async () => 'firebase-id-token'
+  getIdToken: async () => 'firebase-id-token',
 })
 
 const USER_B = fromPartial<User>({
@@ -228,7 +228,7 @@ const USER_B = fromPartial<User>({
   displayName: 'Firebase B',
   photoURL: 'https://example.com/b.png',
   providerData: [{ providerId: 'password' }],
-  getIdToken: async () => 'firebase-id-token-b'
+  getIdToken: async () => 'firebase-id-token-b',
 })
 
 type ServerSession =
@@ -248,7 +248,7 @@ interface SessionRequest {
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
@@ -257,8 +257,8 @@ function sessionBody(
   {
     provider = 'google.com',
     email = `${userId}@example.com`,
-    hasPersonalWorkspace
-  }: { provider?: string; email?: string; hasPersonalWorkspace?: boolean } = {}
+    hasPersonalWorkspace,
+  }: { provider?: string; email?: string; hasPersonalWorkspace?: boolean } = {},
 ) {
   return {
     user: {
@@ -267,19 +267,19 @@ function sessionBody(
       email_verified: true,
       sign_in_provider: provider,
       ...(hasPersonalWorkspace !== undefined && {
-        has_personal_workspace: hasPersonalWorkspace
-      })
+        has_personal_workspace: hasPersonalWorkspace,
+      }),
     },
     csrf_token: `csrf-${userId}`,
     expires_at: new Date(Date.now() + 86_400_000).toISOString(),
     absolute_expires_at: new Date(Date.now() + 604_800_000).toISOString(),
-    has_personal_workspace: true
+    has_personal_workspace: true,
   }
 }
 
 function installServer(
   initial: ServerSession,
-  features: Record<string, boolean> = {}
+  features: Record<string, boolean> = {},
 ) {
   const server = {
     session: initial,
@@ -294,7 +294,7 @@ function installServer(
       authorization: string | null
       client: string | null
       csrf: string | null
-    }[]
+    }[],
   }
 
   const answerCreate = (authorization: string | null): Response => {
@@ -310,7 +310,7 @@ function installServer(
         server.replaceMintedSessionWith ??
         (authorization === 'Bearer firebase-id-token-b'
           ? server.userIdForTokenB
-          : 'user-a')
+          : 'user-a'),
     }
     return jsonResponse({ success: true })
   }
@@ -324,8 +324,8 @@ function installServer(
       return jsonResponse(
         sessionBody(session.userId, {
           provider: session.provider,
-          email: session.email
-        })
+          email: session.email,
+        }),
       )
     const code = session === 'revoked' ? 'session_revoked' : 'no_session'
     return jsonResponse({ code, message: code }, 401)
@@ -333,7 +333,7 @@ function installServer(
 
   const answerSession = (
     method: string,
-    authorization: string | null
+    authorization: string | null,
   ): Response => {
     if (method === 'POST') return answerCreate(authorization)
     if (method === 'DELETE') {
@@ -351,7 +351,7 @@ function installServer(
     server.revokeAllRequests.push({
       authorization: headers.get('authorization'),
       client: headers.get('x-comfy-client'),
-      csrf: headers.get('x-csrf-token')
+      csrf: headers.get('x-csrf-token'),
     })
     if (server.revokeAllStatus !== 200) {
       const error = { code: 'unavailable', message: 'down' }
@@ -384,7 +384,7 @@ function installServer(
     server.requests.push({
       method,
       authorization,
-      credentials: init?.credentials ?? null
+      credentials: init?.credentials ?? null,
     })
     return answerSession(method, authorization)
   })
@@ -393,7 +393,7 @@ function installServer(
 
 function wireSessionCookieExtension() {
   const extension = registeredExtensions.find(
-    ({ name }) => name === 'Comfy.Cloud.SessionCookie'
+    ({ name }) => name === 'Comfy.Cloud.SessionCookie',
   )
   assert.exists(extension)
   const scope = effectScope()
@@ -401,7 +401,7 @@ function wireSessionCookieExtension() {
     const { onUserResolved, onTokenRefreshed, onUserLogout } = useCurrentUser()
     onUserResolved(
       (user) =>
-        void extension.onAuthUserResolved?.(user, fromPartial<ComfyApp>({}))
+        void extension.onAuthUserResolved?.(user, fromPartial<ComfyApp>({})),
     )
     onTokenRefreshed(() => void extension.onAuthTokenRefreshed?.())
     onUserLogout(() => void extension.onAuthUserLogout?.())
@@ -436,12 +436,12 @@ describe('cloud app on the shared web session', () => {
     await useAuthStore().login('user-a@example.com', 'password')
     hooks = wireSessionCookieExtension()
     await vi.waitFor(() =>
-      expect(methodsOf(server.requests)).toEqual(['POST', 'GET', 'GET'])
+      expect(methodsOf(server.requests)).toEqual(['POST', 'GET', 'GET']),
     )
     expect(server.requests[0]).toEqual({
       method: 'POST',
       authorization: 'Bearer firebase-id-token',
-      credentials: 'include'
+      credentials: 'include',
     })
     server.requests.length = 0
 
@@ -452,13 +452,13 @@ describe('cloud app on the shared web session', () => {
 
     await useAuthStore().logout()
     expect(server.requests).toEqual([
-      { method: 'DELETE', authorization: null, credentials: 'include' }
+      { method: 'DELETE', authorization: null, credentials: 'include' },
     ])
     server.requests.length = 0
 
     await useAuthStore().login('user-a@example.com', 'password')
     await vi.waitFor(() =>
-      expect(methodsOf(server.requests)).toEqual(['POST', 'GET'])
+      expect(methodsOf(server.requests)).toEqual(['POST', 'GET']),
     )
   })
 
@@ -475,13 +475,13 @@ describe('cloud app on the shared web session', () => {
       surface: 'auth',
       errorType: 'auth_session_cookie_delete_failed',
       level: 'error',
-      tags: { failure_code: 'SESSION_UNAVAILABLE', outcome: 'degraded' }
+      tags: { failure_code: 'SESSION_UNAVAILABLE', outcome: 'degraded' },
     })
   })
 
   it.for([
     { session: 'none', requiresSso: false },
-    { session: 'sso_required', requiresSso: true }
+    { session: 'sso_required', requiresSso: true },
   ] satisfies { session: ServerSession; requiresSso: boolean }[])(
     'an interactive sign-in answered $session tells the login page requiresSso=$requiresSso',
     async ({ session, requiresSso }) => {
@@ -491,7 +491,7 @@ describe('cloud app on the shared web session', () => {
       await useAuthStore().login('user-a@example.com', 'password')
 
       expect(await useSessionCookie().sessionRequiresSso()).toBe(requiresSso)
-    }
+    },
   )
 
   it.for([
@@ -500,29 +500,29 @@ describe('cloud app on the shared web session', () => {
       session: { userId: 'user-a' },
       requests: ['GET'],
       signsOutLocally: false,
-      outcome: 'signed_in'
+      outcome: 'signed_in',
     },
     {
       name: '200 for another user signs the remembered login out',
       session: { userId: 'user-b' },
       requests: ['GET'],
       signsOutLocally: true,
-      outcome: 'signed_in'
+      outcome: 'signed_in',
     },
     {
       name: '401 session_revoked signs out and never restores',
       session: 'revoked',
       requests: ['GET'],
       signsOutLocally: true,
-      outcome: 'revoked'
+      outcome: 'revoked',
     },
     {
       name: '401 no_session restores once from the remembered login',
       session: 'none',
       requests: ['GET', 'POST', 'GET'],
       signsOutLocally: false,
-      outcome: 'restored'
-    }
+      outcome: 'restored',
+    },
   ] satisfies {
     name: string
     session: ServerSession
@@ -541,12 +541,12 @@ describe('cloud app on the shared web session', () => {
       expect(methodsOf(server.requests)).toEqual(requests)
       expect(firebaseSignOut).toHaveBeenCalledTimes(signsOutLocally ? 1 : 0)
       expect(
-        useTelemetry()?.trackWebSessionEvent
+        useTelemetry()?.trackWebSessionEvent,
       ).toHaveBeenCalledExactlyOnceWith({
         name: 'session_bootstrap',
-        properties: { outcome, origin: location.origin }
+        properties: { outcome, origin: location.origin },
       })
-    }
+    },
   )
 
   it('reports a session revoked under a signed-in tab as signed out remotely', async () => {
@@ -560,7 +560,7 @@ describe('cloud app on the shared web session', () => {
 
     expect(useTelemetry()?.trackWebSessionEvent).toHaveBeenLastCalledWith({
       name: 'session_signed_out_remotely',
-      properties: { origin: location.origin }
+      properties: { origin: location.origin },
     })
     expect(isStorageAvailable()).toBe(false)
   })
@@ -581,7 +581,7 @@ describe('cloud app on the shared web session', () => {
       surface: 'auth',
       errorType: 'failure_signing_out_revoked_web_session_locally',
       level: 'error',
-      tags: { outcome: 'degraded' }
+      tags: { outcome: 'degraded' },
     })
   })
 
@@ -596,7 +596,7 @@ describe('cloud app on the shared web session', () => {
 
     expect(useCloudWebSessionStore().state).toMatchObject({
       phase: 'signed_out',
-      outcome: 'restore_failed'
+      outcome: 'restore_failed',
     })
     expect(firebaseSignOut).not.toHaveBeenCalled()
     expect(isStorageAvailable()).toBe(true)
@@ -607,8 +607,8 @@ describe('cloud app on the shared web session', () => {
     {
       name: 'a server failure is returned, not thrown',
       status: 503,
-      result: { status: 'error', code: 'SESSION_UNAVAILABLE' }
-    }
+      result: { status: 'error', code: 'SESSION_UNAVAILABLE' },
+    },
   ])('revoke-all: $name', async ({ status, result }) => {
     const server = installServer({ userId: 'user-a' })
     server.revokeAllStatus = status
@@ -665,13 +665,13 @@ describe('cloud app on the shared web session', () => {
     expect(isStorageAvailable()).toBe(false)
     expect(api.resetSocket).toHaveBeenCalledOnce()
     expect(
-      sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE)
+      sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE),
     ).toBeNull()
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'info',
-        description: expect.stringContaining('user-b@example.com')
-      })
+        description: expect.stringContaining('user-b@example.com'),
+      }),
     ])
   })
 })
@@ -685,7 +685,7 @@ interface ApiRequest {
 
 function recordApiRequest(
   input: RequestInfo | URL,
-  init: RequestInit | undefined
+  init: RequestInit | undefined,
 ): ApiRequest {
   return {
     method: (init?.method ?? 'GET').toUpperCase(),
@@ -693,10 +693,10 @@ function recordApiRequest(
     headers: Object.fromEntries(
       [...new Headers(init?.headers).entries()].map(([name, value]) => [
         name.toLowerCase(),
-        value
-      ])
+        value,
+      ]),
     ),
-    credentials: init?.credentials ?? null
+    credentials: init?.credentials ?? null,
   }
 }
 
@@ -712,7 +712,7 @@ function currentWorkspaceResponse(workspaceId: string | undefined): Response {
     type: isTeam ? 'team' : 'personal',
     role: isSharedPersonal ? 'member' : 'owner',
     auth_method: 'web_session',
-    permissions: ['owner:*']
+    permissions: ['owner:*'],
   })
 }
 
@@ -732,7 +732,7 @@ interface BillingScope {
 
 function capabilitiesResponse({
   userId,
-  workspaceId
+  workspaceId,
 }: BillingScope): BillingCapabilitiesResponse {
   return {
     auto_top_up_enabled: false,
@@ -765,15 +765,15 @@ function capabilitiesResponse({
       can_set_budgets: false,
       can_set_hard_caps: false,
       can_upgrade: false,
-      can_downgrade_to_personal: false
+      can_downgrade_to_personal: false,
     },
     rollout_defaults_applied: {
       can_downgrade_to_personal: false,
       can_subscribe_self_serve: false,
-      can_top_up: false
+      can_top_up: false,
     },
     revision: 1,
-    expires_at: new Date(Date.now() + TEN_MINUTES_MS).toISOString()
+    expires_at: new Date(Date.now() + TEN_MINUTES_MS).toISOString(),
   }
 }
 
@@ -789,12 +789,12 @@ function billingAnswer(path: string, scope: BillingScope): unknown {
         next_charge: null,
         occupied_seats: 1,
         scheduled_change: null,
-        team_credit_stop: null
+        team_credit_stop: null,
       } satisfies BillingStatusResponse
     case '/api/billing/balance':
       return {
         amount_micros: 12_500_000,
-        currency: 'USD'
+        currency: 'USD',
       } satisfies BillingBalanceResponse
     case '/api/billing/capabilities':
       return capabilitiesResponse(scope)
@@ -803,13 +803,13 @@ function billingAnswer(path: string, scope: BillingScope): unknown {
         amount_cents: 1000,
         billing_op_id: 'op-1',
         status: 'completed',
-        topup_id: 'topup-1'
+        topup_id: 'topup-1',
       } satisfies CreateTopupResponse
     case '/api/billing/ops/op-1':
       return {
         id: 'op-1',
         status: 'succeeded',
-        started_at: new Date(Date.now()).toISOString()
+        started_at: new Date(Date.now()).toISOString(),
       } satisfies BillingOpStatusResponse
     default:
       return {}
@@ -840,7 +840,7 @@ function installIngest(features: Record<string, boolean> = {}) {
     billingUnauthorized: 0,
     customerMissing: false,
     capabilitiesDown: false,
-    hasPersonalWorkspace: undefined as boolean | undefined
+    hasPersonalWorkspace: undefined as boolean | undefined,
   }
 
   const mint = (body: unknown): Response => {
@@ -853,7 +853,7 @@ function installIngest(features: Record<string, boolean> = {}) {
       user_id: 'uid-1',
       workspace: { id: 'ws-personal', name: 'Personal', type: 'personal' },
       role: 'owner',
-      permissions: []
+      permissions: [],
     })
   }
 
@@ -866,7 +866,7 @@ function installIngest(features: Record<string, boolean> = {}) {
 
   const respondBilling = ({
     path,
-    headers
+    headers,
   }: ApiRequest): Response | undefined => {
     if (path === '/customers') {
       ingest.customerMissing = false
@@ -886,8 +886,8 @@ function installIngest(features: Record<string, boolean> = {}) {
     return jsonResponse(
       billingAnswer(path, {
         userId: ingest.userId,
-        workspaceId: billingWorkspace(headers)
-      })
+        workspaceId: billingWorkspace(headers),
+      }),
     )
   }
 
@@ -900,9 +900,9 @@ function installIngest(features: Record<string, boolean> = {}) {
       ? jsonResponse({ code: 'unavailable', message: 'down' }, 503)
       : jsonResponse({
           ...sessionBody(ingest.userId, {
-            hasPersonalWorkspace: ingest.hasPersonalWorkspace
+            hasPersonalWorkspace: ingest.hasPersonalWorkspace,
           }),
-          csrf_token: ingest.csrfToken
+          csrf_token: ingest.csrfToken,
         })
   }
 
@@ -953,37 +953,37 @@ const postPrompt = () =>
   api.fetchApi('/prompt', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: '{}'
+    body: '{}',
   })
 
 const sessionRequest = (
   method: string,
   path: string,
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
 ): ApiRequest => ({
   method,
   path,
   headers: { 'x-comfy-client': COMFY_CLIENT, ...headers },
-  credentials: 'same-origin'
+  credentials: 'same-origin',
 })
 
 const LISTED = {
   role: 'owner',
   created_at: '2026-01-01T00:00:00Z',
-  joined_at: '2026-01-01T00:00:00Z'
+  joined_at: '2026-01-01T00:00:00Z',
 } as const
 
 const WORKSPACE_LIST = {
   workspaces: [
     { ...LISTED, id: 'ws-personal', name: 'Personal', type: 'personal' },
-    { ...LISTED, id: 'ws-team', name: 'Team', type: 'team' }
-  ]
+    { ...LISTED, id: 'ws-team', name: 'Team', type: 'team' },
+  ],
 }
 
 const STORED_CONSENT = {
   key: AGENT_CONSENT_SETTING_ID,
   value: true,
-  updated_at: '2026-01-01T00:00:00Z'
+  updated_at: '2026-01-01T00:00:00Z',
 }
 
 const PROMPT_HEADERS = { 'comfy-user': '', 'content-type': 'application/json' }
@@ -1006,17 +1006,17 @@ describe('cloud API requests on the shared web session', () => {
     vi.spyOn(workspaceApi, 'list').mockResolvedValue({
       workspaces: [
         { ...LISTED, id: 'ws-personal', name: 'Personal', type: 'personal' },
-        { ...LISTED, id: 'ws-team', name: 'Team', type: 'team' }
+        { ...LISTED, id: 'ws-team', name: 'Team', type: 'team' },
       ],
       can_create_workspace: true,
-      max_owned_workspaces: 10
+      max_owned_workspaces: 10,
     })
 
     await useTeamWorkspaceStore().initialize()
     await api.fetchApi('/queue')
     await postPrompt()
     expect(await useAuthStore().getAuthHeader()).toEqual({
-      Authorization: 'Bearer firebase-id-token'
+      Authorization: 'Bearer firebase-id-token',
     })
     await workspaceAuth.switchWorkspace('ws-personal')
     await api.fetchApi('/queue')
@@ -1028,21 +1028,21 @@ describe('cloud API requests on the shared web session', () => {
       sessionRequest('POST', '/api/prompt', {
         ...team,
         ...PROMPT_HEADERS,
-        'x-csrf-token': 'csrf-1'
+        'x-csrf-token': 'csrf-1',
       }),
       sessionRequest('GET', '/api/workspaces/current', {
-        'x-comfy-workspace-id': 'ws-personal'
+        'x-comfy-workspace-id': 'ws-personal',
       }),
       sessionRequest('GET', '/api/queue', {
         'x-comfy-workspace-id': 'ws-personal',
-        'comfy-user': ''
-      })
+        'comfy-user': '',
+      }),
     ])
     expect(workspaceAuth.currentWorkspace).toEqual({
       id: 'ws-personal',
       name: 'Personal',
       type: 'personal',
-      role: 'owner'
+      role: 'owner',
     })
   })
 
@@ -1052,22 +1052,22 @@ describe('cloud API requests on the shared web session', () => {
       sessionUser: 'user-a',
       sessionDown: false,
       status: 200,
-      tokens: ['csrf-1', 'session', 'csrf-2', 'csrf-2']
+      tokens: ['csrf-1', 'session', 'csrf-2', 'csrf-2'],
     },
     {
       name: 'a changed user abandons the request and the tab follows the new account',
       sessionUser: 'user-b',
       sessionDown: false,
       status: 403,
-      tokens: ['csrf-1', 'session', 'csrf-2']
+      tokens: ['csrf-1', 'session', 'csrf-2'],
     },
     {
       name: 'a failed re-read abandons the request',
       sessionUser: 'user-a',
       sessionDown: true,
       status: 403,
-      tokens: ['csrf-1', 'session', 'csrf-1']
-    }
+      tokens: ['csrf-1', 'session', 'csrf-1'],
+    },
   ])(
     'csrf_invalid: $name',
     async ({ sessionUser, sessionDown, status, tokens }) => {
@@ -1086,13 +1086,14 @@ describe('cloud API requests on the shared web session', () => {
       expect(
         ingest.requests
           .filter(
-            ({ path }) => path === '/api/auth/session' || path === '/api/prompt'
+            ({ path }) =>
+              path === '/api/auth/session' || path === '/api/prompt',
           )
           .map(({ path, headers }) =>
-            path === '/api/auth/session' ? 'session' : headers['x-csrf-token']
-          )
+            path === '/api/auth/session' ? 'session' : headers['x-csrf-token'],
+          ),
       ).toEqual(tokens)
-    }
+    },
   )
 
   it("names a member's Team-plan workspace on requests even when its type is personal", async () => {
@@ -1106,14 +1107,14 @@ describe('cloud API requests on the shared web session', () => {
     expect(workspaceAuth.currentWorkspace).toMatchObject({
       id: 'ws-shared-personal',
       type: 'personal',
-      role: 'member'
+      role: 'member',
     })
     expect(ingest.requests).toEqual([
       sessionRequest('POST', '/api/prompt', {
         'x-comfy-workspace-id': 'ws-shared-personal',
         ...PROMPT_HEADERS,
-        'x-csrf-token': 'csrf-1'
-      })
+        'x-csrf-token': 'csrf-1',
+      }),
     ])
   })
 
@@ -1134,19 +1135,19 @@ describe('cloud API requests on the shared web session', () => {
       sessionRequest('POST', '/api/prompt', {
         'x-comfy-workspace-id': 'ws-team',
         ...PROMPT_HEADERS,
-        'x-csrf-token': 'csrf-1'
+        'x-csrf-token': 'csrf-1',
       }),
       sessionRequest('POST', '/api/prompt', {
         'x-comfy-workspace-id': 'ws-team',
         ...PROMPT_HEADERS,
-        'x-csrf-token': 'csrf-1'
-      })
+        'x-csrf-token': 'csrf-1',
+      }),
     ])
   })
 
   it.for([
     { ssoEnabled: true, shown: true },
-    { ssoEnabled: false, shown: false }
+    { ssoEnabled: false, shown: false },
   ])(
     'sso_required is returned as is; the SSO screen shows: $shown (sso_enabled $ssoEnabled)',
     async ({ ssoEnabled, shown }) => {
@@ -1159,12 +1160,12 @@ describe('cloud API requests on the shared web session', () => {
       expect(response.status).toBe(403)
       expect(ingest.requests).toHaveLength(1)
       const dialog = useDialogStore().dialogStack.find(
-        ({ key }) => key === SSO_REQUIRED_DIALOG_KEY
+        ({ key }) => key === SSO_REQUIRED_DIALOG_KEY,
       )
       expect(dialog?.contentProps).toEqual(
-        shown ? { email: 'user-a@example.com' } : undefined
+        shown ? { email: 'user-a@example.com' } : undefined,
       )
-    }
+    },
   )
 
   it('reports a request sent on the session as authenticated', async () => {
@@ -1190,24 +1191,24 @@ describe('cloud API requests on the shared web session', () => {
       Object.fromEntries(
         Object.entries(headers ?? {}).map(([name, value]) => [
           name.toLowerCase(),
-          value
-        ])
+          value,
+        ]),
       )
 
     expect(sent).toEqual({
       'x-comfy-client': COMFY_CLIENT,
       'x-comfy-workspace-id': 'ws-team',
-      'x-csrf-token': 'csrf-1'
+      'x-csrf-token': 'csrf-1',
     })
     expect(lowercased(await authStore?.getAuthHeader())).toEqual(sent)
     expect(
-      lowercased(await api.getRequestAuthHeaders({ method: 'POST' }))
+      lowercased(await api.getRequestAuthHeaders({ method: 'POST' })),
     ).toEqual(sent)
     expect(
-      lowercased(await api.getRequestAuthHeaders({ method: 'GET' }))
+      lowercased(await api.getRequestAuthHeaders({ method: 'GET' })),
     ).toEqual({
       'x-comfy-client': COMFY_CLIENT,
-      'x-comfy-workspace-id': 'ws-team'
+      'x-comfy-workspace-id': 'ws-team',
     })
   })
 
@@ -1215,23 +1216,82 @@ describe('cloud API requests on the shared web session', () => {
     await bootOnSession()
     const workspaceAuth = useWorkspaceAuthStore()
 
-    await expect(workspaceAuth.switchWorkspace('ws-gone')).rejects.toThrow(
-      '403'
-    )
+    await expect(
+      workspaceAuth.switchWorkspace('ws-gone'),
+    ).rejects.toMatchObject({
+      message: 'Workspace switch refused with 403',
+      code: 'ACCESS_DENIED',
+    })
     expect(workspaceAuth.currentWorkspace).toBeNull()
   })
 
   it.for([
     {
+      name: 'an origin refusal',
+      body: { code: 'origin_not_allowed', message: 'origin refused' },
+      expected: 'SESSION_REQUEST_REFUSED',
+    },
+    {
+      name: 'a cross-site refusal',
+      body: { code: 'cross_site_request', message: 'cross-site request' },
+      expected: 'SESSION_REQUEST_REFUSED',
+    },
+    {
+      name: 'an unclassified refusal',
+      body: {},
+      expected: 'SESSION_REQUEST_REFUSED',
+    },
+    {
+      name: 'an SSO requirement',
+      body: { code: 'sso_required', message: 'use SSO' },
+      expected: 'SSO_REQUIRED',
+    },
+  ])(
+    'keeps $name distinct from a workspace denial',
+    async ({ body, expected }) => {
+      const ingest = await bootOnSession()
+      ingest.currentWorkspaceDown = () => jsonResponse(body, 403)
+
+      await expect(
+        useWorkspaceAuthStore().switchWorkspace('ws-team'),
+      ).rejects.toMatchObject({
+        code: expected,
+      })
+    },
+  )
+
+  it.for([
+    { selection: 'requested workspace', suppressSsoPrompt: false, shown: true },
+    { selection: 'fallback workspace', suppressSsoPrompt: true, shown: false },
+  ])(
+    'handles SSO for a $selection on the web session',
+    async ({ suppressSsoPrompt, shown }) => {
+      const ingest = await bootOnSession({ sso_enabled: true })
+      ingest.currentWorkspaceDown = () =>
+        jsonResponse({ code: 'sso_required', message: 'use SSO' }, 403)
+
+      await expect(
+        useWorkspaceAuthStore().switchWorkspace('ws-team', {
+          suppressSsoPrompt,
+        }),
+      ).rejects.toMatchObject({ code: 'SSO_REQUIRED' })
+      await vi.dynamicImportSettled()
+
+      expect(useDialogStore().isDialogOpen(SSO_REQUIRED_DIALOG_KEY)).toBe(shown)
+    },
+  )
+
+  it.for([
+    {
       name: 'a 503',
-      down: () => jsonResponse({ code: 'internal', message: 'down' }, 503)
+      down: () => jsonResponse({ code: 'internal', message: 'down' }, 503),
     },
     {
       name: 'a network failure',
       down: () => {
         throw new TypeError('Failed to fetch')
-      }
-    }
+      },
+    },
   ])(
     're-entering the current workspace keeps it through $name',
     async ({ down }) => {
@@ -1248,10 +1308,10 @@ describe('cloud API requests on the shared web session', () => {
       expect(ingest.requests).toEqual([
         sessionRequest('GET', '/api/queue', {
           'x-comfy-workspace-id': 'ws-team',
-          'comfy-user': ''
-        })
+          'comfy-user': '',
+        }),
       ])
-    }
+    },
   )
 })
 
@@ -1270,8 +1330,8 @@ describe('workspace API and global settings on the shared web session', () => {
     { workspace: 'ws-team', headers: { 'x-comfy-workspace-id': 'ws-team' } },
     {
       workspace: 'ws-personal',
-      headers: { 'x-comfy-workspace-id': 'ws-personal' }
-    }
+      headers: { 'x-comfy-workspace-id': 'ws-personal' },
+    },
   ])(
     'reads billing status in $workspace on the session cookie',
     async ({ workspace, headers }) => {
@@ -1286,10 +1346,10 @@ describe('workspace API and global settings on the shared web session', () => {
         sessionRequest('GET', '/api/billing/status', {
           accept: 'application/json, text/plain, */*',
           'content-type': 'application/json',
-          ...headers
-        })
+          ...headers,
+        }),
       ])
-    }
+    },
   )
 
   it('never mints a workspace token or re-reads the workspace after initializing', async () => {
@@ -1304,7 +1364,7 @@ describe('workspace API and global settings on the shared web session', () => {
       '/api/workspaces',
       '/api/workspaces/current',
       '/api/billing/status',
-      '/api/billing/status'
+      '/api/billing/status',
     ])
   })
 
@@ -1317,13 +1377,13 @@ describe('workspace API and global settings on the shared web session', () => {
 
     expect(
       ingest.requests.map(({ path, headers }) =>
-        path === '/api/auth/session' ? 'session' : headers['x-csrf-token']
-      )
+        path === '/api/auth/session' ? 'session' : headers['x-csrf-token'],
+      ),
     ).toEqual(['csrf-1', 'session', 'csrf-2'])
     expect(ingest.requests.map(({ path }) => path)).toEqual([
       '/api/billing/topup',
       '/api/auth/session',
-      '/api/billing/topup'
+      '/api/billing/topup',
     ])
   })
 
@@ -1335,7 +1395,7 @@ describe('workspace API and global settings on the shared web session', () => {
       name: 'WorkspaceApiError',
       status: 403,
       code: 'plan_required',
-      message: 'plan_required'
+      message: 'plan_required',
     })
   })
 
@@ -1344,7 +1404,7 @@ describe('workspace API and global settings on the shared web session', () => {
     ingest.refusals.push('no_workspace_access')
 
     await expect(billingApi.getBillingStatus()).rejects.toBeInstanceOf(
-      NoWorkspaceAccessError
+      NoWorkspaceAccessError,
     )
   })
 
@@ -1374,13 +1434,13 @@ describe('workspace API and global settings on the shared web session', () => {
       sessionRequest(
         'GET',
         `/api/global-settings/${AGENT_CONSENT_SETTING_ID}`,
-        team
+        team,
       ),
       sessionRequest('POST', '/api/global-settings', {
         ...team,
         'content-type': 'application/json',
-        'x-csrf-token': 'csrf-1'
-      })
+        'x-csrf-token': 'csrf-1',
+      }),
     ])
   })
 })
@@ -1415,7 +1475,7 @@ const MEDIA_ITEM = {
   subfolder: '',
   type: 'output',
   nodeId: '1',
-  mediaType: 'images'
+  mediaType: 'images',
 } as const
 
 describe('live updates and media on the shared web session', () => {
@@ -1497,11 +1557,11 @@ describe('live updates and media on the shared web session', () => {
     recovered.dispatchEvent(new Event('open'))
     recovered.dispatchEvent(
       new MessageEvent('message', {
-        data: JSON.stringify({ type: 'progress', data: { value: 1, max: 2 } })
-      })
+        data: JSON.stringify({ type: 'progress', data: { value: 1, max: 2 } }),
+      }),
     )
     expect(progress).toHaveBeenCalledWith(
-      expect.objectContaining({ detail: { value: 1, max: 2 } })
+      expect.objectContaining({ detail: { value: 1, max: 2 } }),
     )
   })
 
@@ -1509,9 +1569,9 @@ describe('live updates and media on the shared web session', () => {
     {
       name: 'missing cookie and Firebase login',
       remembered: false,
-      session: 'none'
+      session: 'none',
     },
-    { name: 'revoked session', remembered: true, session: 'revoked' }
+    { name: 'revoked session', remembered: true, session: 'revoked' },
   ] satisfies { name: string; remembered: boolean; session: ServerSession }[])(
     'stops socket retries and reports sign-out for $name even while hidden',
     async ({ remembered, session }) => {
@@ -1529,7 +1589,7 @@ describe('live updates and media on the shared web session', () => {
       expect(useCloudWebSessionStore().state.phase).toBe('signed_out')
       expect(signedOut).toHaveBeenCalledOnce()
       expect(methodsOf(server.requests)).toEqual(['GET'])
-    }
+    },
   )
 
   it('backs off through an outage without signing out and can then renew the session', async () => {
@@ -1560,7 +1620,7 @@ describe('live updates and media on the shared web session', () => {
           signal?.addEventListener('abort', () => {
             reject(new DOMException('aborted', 'AbortError'))
           })
-        })
+        }),
     },
     {
       name: 'while reading the body',
@@ -1572,17 +1632,17 @@ describe('live updates and media on the shared web session', () => {
               signal?.addEventListener('abort', () => {
                 body.error(new DOMException('aborted', 'AbortError'))
               })
-            }
+            },
           }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        )
-    }
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+    },
   ])(
     'resumes live progress after a session read stalls $name, without signing out',
     async ({ stall }) => {
       await bootHiddenSocket()
       vi.mocked(fetch).mockImplementationOnce((_input, init) =>
-        stall(init?.signal ?? undefined)
+        stall(init?.signal ?? undefined),
       )
       const progress = vi.fn()
       api.addEventListener('progress', progress)
@@ -1599,15 +1659,18 @@ describe('live updates and media on the shared web session', () => {
       recovered.dispatchEvent(new Event('open'))
       recovered.dispatchEvent(
         new MessageEvent('message', {
-          data: JSON.stringify({ type: 'progress', data: { value: 1, max: 2 } })
-        })
+          data: JSON.stringify({
+            type: 'progress',
+            data: { value: 1, max: 2 },
+          }),
+        }),
       )
       expect(progress).toHaveBeenCalledWith(
-        expect.objectContaining({ detail: { value: 1, max: 2 } })
+        expect.objectContaining({ detail: { value: 1, max: 2 } }),
       )
       expect(useCloudWebSessionStore().signedInUser?.id).toBe('user-a')
       expect(firebaseSignOut).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('waits for a pending session read and does not reopen a replaced socket', async () => {
@@ -1646,13 +1709,13 @@ describe('live updates and media on the shared web session', () => {
       vi
         .mocked(fetch)
         .mock.calls.map(
-          ([input]) => new URL(String(input), location.href).pathname
-        )
+          ([input]) => new URL(String(input), location.href).pathname,
+        ),
     ).toEqual(['/api/auth/session'])
   })
 
   it('sends a hidden tab to login once when its failed socket finds no remaining sign-in', async ({
-    router
+    router,
   }) => {
     const server = await bootHiddenSocket(false)
     await router.push('/cloud/login')
@@ -1662,14 +1725,14 @@ describe('live updates and media on the shared web session', () => {
     onTestFinished(
       router.afterEach((to) => {
         landings.push(to.path)
-      })
+      }),
     )
 
     server.session = 'none'
     FakeSocket.created.at(-1)?.closeFromServer()
     await vi.advanceTimersByTimeAsync(60_000)
     await vi.waitFor(() => expect(landings).toEqual(['/cloud/login']), {
-      timeout: 5_000
+      timeout: 5_000,
     })
     await vi.advanceTimersByTimeAsync(60_000)
 
@@ -1683,8 +1746,8 @@ describe('live updates and media on the shared web session', () => {
     await useWorkspaceAuthStore().switchWorkspace('ws-team')
     await vi.waitFor(() =>
       expect(api.socket).toEqual(
-        expect.objectContaining({ path: '/ws?workspace_id=ws-team' })
-      )
+        expect.objectContaining({ path: '/ws?workspace_id=ws-team' }),
+      ),
     )
     const socketsBefore = FakeSocket.created.length
     ingest.refusals.push('workspace_access_denied')
@@ -1714,32 +1777,32 @@ describe('live updates and media on the shared web session', () => {
     await workspaceAuth.switchWorkspace('ws-team')
     await vi.waitFor(() =>
       expect(api.socket).toEqual(
-        expect.objectContaining({ path: '/ws?workspace_id=ws-team' })
-      )
+        expect.objectContaining({ path: '/ws?workspace_id=ws-team' }),
+      ),
     )
     await workspaceAuth.switchWorkspace('ws-personal')
     await vi.waitFor(() =>
       expect(api.socket).toEqual(
-        expect.objectContaining({ path: '/ws?workspace_id=ws-personal' })
-      )
+        expect.objectContaining({ path: '/ws?workspace_id=ws-personal' }),
+      ),
     )
 
     expect(api.socket).toBe(FakeSocket.created.at(-1))
     const replaced = FakeSocket.created.slice(0, -1)
     expect(replaced.map(({ readyState }) => readyState)).toEqual(
-      replaced.map(() => FakeSocket.CLOSED)
+      replaced.map(() => FakeSocket.CLOSED),
     )
     expect(
-      FakeSocket.created.filter(({ path }) => path.includes('token'))
+      FakeSocket.created.filter(({ path }) => path.includes('token')),
     ).toEqual([])
     expect(ingest.requests.map(({ path }) => path)).not.toContain(
-      '/api/auth/token'
+      '/api/auth/token',
     )
   })
 
   it.for([
     { workspace: 'ws-team', suffix: '&workspace_id=ws-team' },
-    { workspace: 'ws-personal', suffix: '&workspace_id=ws-personal' }
+    { workspace: 'ws-personal', suffix: '&workspace_id=ws-personal' },
   ])(
     'media URLs name the selected workspace ($workspace)',
     async ({ workspace, suffix }) => {
@@ -1752,16 +1815,16 @@ describe('live updates and media on the shared web session', () => {
         api.apiURL('/vhs/viewvideo?filename=a.mp4'),
         api.apiURL('/api/view?filename=a.png'),
         api.apiURL('/assets/asset-1/content?disposition=inline'),
-        api.apiURL('/queue?view=1')
+        api.apiURL('/queue?view=1'),
       ]).toEqual([
         `/api/view?filename=output.png&type=output&subfolder=${suffix}`,
         `/api/viewvideo?filename=output.png&type=output&subfolder=${suffix}`,
         `/api/vhs/viewvideo?filename=a.mp4${suffix}`,
         `/api/view?filename=a.png${suffix}`,
         `/api/assets/asset-1/content?disposition=inline${suffix}`,
-        '/api/queue?view=1'
+        '/api/queue?view=1',
       ])
-    }
+    },
   )
 
   it('a media fetch names the team workspace in the header only', async () => {
@@ -1776,8 +1839,8 @@ describe('live updates and media on the shared web session', () => {
     expect(ingest.requests).toEqual([
       sessionRequest('GET', '/api/view', {
         'x-comfy-workspace-id': 'ws-team',
-        'comfy-user': ''
-      })
+        'comfy-user': '',
+      }),
     ])
   })
 
@@ -1786,8 +1849,8 @@ describe('live updates and media on the shared web session', () => {
     await useWorkspaceAuthStore().switchWorkspace('ws-team')
     await vi.waitFor(() =>
       expect(api.socket).toEqual(
-        expect.objectContaining({ path: '/ws?workspace_id=ws-team' })
-      )
+        expect.objectContaining({ path: '/ws?workspace_id=ws-team' }),
+      ),
     )
     const closed = api.socket
     assert.instanceOf(closed, FakeSocket)
@@ -1797,7 +1860,7 @@ describe('live updates and media on the shared web session', () => {
 
     await vi.waitFor(() => expect(api.socket).not.toBe(closed))
     expect(api.socket).toEqual(
-      expect.objectContaining({ path: '/ws?workspace_id=ws-team' })
+      expect.objectContaining({ path: '/ws?workspace_id=ws-team' }),
     )
   })
 
@@ -1842,7 +1905,7 @@ describe('comfy-api calls on the shared web session', () => {
 
     expect([first, second]).toEqual([
       { Authorization: 'Bearer session-jwt-1' },
-      { Authorization: 'Bearer session-jwt-1' }
+      { Authorization: 'Bearer session-jwt-1' },
     ])
     expect(mintRequests(ingest)).toEqual([
       {
@@ -1851,10 +1914,10 @@ describe('comfy-api calls on the shared web session', () => {
         headers: {
           'content-type': 'application/json',
           'x-comfy-client': COMFY_CLIENT,
-          'x-csrf-token': 'csrf-1'
+          'x-csrf-token': 'csrf-1',
         },
-        credentials: 'include'
-      }
+        credentials: 'include',
+      },
     ])
   })
 
@@ -1884,7 +1947,7 @@ describe('comfy-api calls on the shared web session', () => {
       jsonResponse({ code: 'session_revoked', message: 'revoked' }, 401)
 
     await expect(webSessionResourceHeader()).rejects.toMatchObject({
-      failure: { code: 'SESSION_REVOKED' }
+      failure: { code: 'SESSION_REVOKED' },
     })
   })
 
@@ -1894,54 +1957,54 @@ describe('comfy-api calls on the shared web session', () => {
       status: 401,
       serverCode: 'session_revoked',
       failure: 'SESSION_REVOKED',
-      copy: 'Your session ended. Sign in again to continue.'
+      copy: 'Your session ended. Sign in again to continue.',
     },
     {
       name: 'an expired session',
       status: 401,
       serverCode: 'session_expired',
       failure: 'SESSION_EXPIRED',
-      copy: 'Your session ended. Sign in again to continue.'
+      copy: 'Your session ended. Sign in again to continue.',
     },
     {
       name: 'no session',
       status: 401,
       failure: 'NO_SESSION',
-      copy: 'Your session ended. Sign in again to continue.'
+      copy: 'Your session ended. Sign in again to continue.',
     },
     {
       name: 'a stale CSRF token',
       status: 403,
       serverCode: 'csrf_invalid',
       failure: 'CSRF_STALE',
-      copy: 'Your request was refused. Reload the page and try again.'
+      copy: 'Your request was refused. Reload the page and try again.',
     },
     {
       name: 'a denied workspace',
       status: 403,
       serverCode: 'workspace_access_denied',
       failure: 'WORKSPACE_ACCESS_DENIED',
-      copy: "You don't have access to this workspace. Contact support if this keeps happening."
+      copy: "You don't have access to this workspace. Contact support if this keeps happening.",
     },
     {
       name: 'a missing workspace',
       status: 404,
       serverCode: 'NOT_FOUND',
       failure: 'WORKSPACE_ACCESS_DENIED',
-      copy: "You don't have access to this workspace. Contact support if this keeps happening."
+      copy: "You don't have access to this workspace. Contact support if this keeps happening.",
     },
     {
       name: 'a refused request',
       status: 403,
       failure: 'SESSION_REQUEST_REFUSED',
-      copy: 'Your request was refused. Reload the page and try again.'
+      copy: 'Your request was refused. Reload the page and try again.',
     },
     {
       name: 'a server error',
       status: 500,
       failure: 'SESSION_UNAVAILABLE',
-      copy: "We couldn't reach your account. Try again in a moment."
-    }
+      copy: "We couldn't reach your account. Try again in a moment.",
+    },
   ])(
     'a mint refused by $name rejects with the localized copy',
     async ({ status, serverCode, failure, copy }) => {
@@ -1949,30 +2012,30 @@ describe('comfy-api calls on the shared web session', () => {
       ingest.mintRefusal = () =>
         jsonResponse(
           serverCode ? { code: serverCode, message: 'refused' } : {},
-          status
+          status,
         )
 
       const rejection = await webSessionResourceHeader().catch(
-        (error: unknown) => error
+        (error: unknown) => error,
       )
 
       assert(rejection instanceof WebSessionTokenError)
       expect(rejection.failure.code).toBe(failure)
       expect(rejection.message).toBe(copy)
-    }
+    },
   )
 
   it.for([
     {
       ssoEnabled: false,
       copy: 'Your request was refused. Reload the page and try again.',
-      shown: false
+      shown: false,
     },
     {
       ssoEnabled: true,
       copy: 'Your organization requires single sign-on. Continue with SSO to sign in.',
-      shown: true
-    }
+      shown: true,
+    },
   ])(
     'a mint refused with sso_required is SSO_REQUIRED; the SSO screen shows: $shown (sso_enabled $ssoEnabled)',
     async ({ ssoEnabled, copy, shown }) => {
@@ -1981,7 +2044,7 @@ describe('comfy-api calls on the shared web session', () => {
         jsonResponse({ code: 'sso_required', message: 'use SSO' }, 403)
 
       const rejection = await webSessionResourceHeader().catch(
-        (error: unknown) => error
+        (error: unknown) => error,
       )
       await vi.dynamicImportSettled()
 
@@ -1989,7 +2052,7 @@ describe('comfy-api calls on the shared web session', () => {
       expect(rejection.failure.code).toBe('SSO_REQUIRED')
       expect(rejection.message).toBe(copy)
       expect(useDialogStore().isDialogOpen(SSO_REQUIRED_DIALOG_KEY)).toBe(shown)
-    }
+    },
   )
 
   it('a sign-out while the mint is in flight is not reported and says the session ended', async () => {
@@ -2006,11 +2069,11 @@ describe('comfy-api calls on the shared web session', () => {
     assert(rejection instanceof WebSessionTokenError)
     expect(rejection.failure.code).toBe('NO_SESSION')
     expect(rejection.message).toBe(
-      'Your session ended. Sign in again to continue.'
+      'Your session ended. Sign in again to continue.',
     )
     expect(reportError).not.toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ errorType: 'auth_session_token_mint_failure' })
+      expect.objectContaining({ errorType: 'auth_session_token_mint_failure' }),
     )
   })
 
@@ -2019,7 +2082,7 @@ describe('comfy-api calls on the shared web session', () => {
     ingest.mintRefusal = () => jsonResponse({}, 500)
 
     const rejection = await webSessionResourceHeader().catch(
-      (error: unknown) => error
+      (error: unknown) => error,
     )
 
     expect(rejection).toBeInstanceOf(SessionTokenError)
@@ -2046,7 +2109,7 @@ describe('comfy-api calls on the shared web session', () => {
     expect(rejection.failure.code).toBe('NO_SESSION')
     expect(reportError).not.toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ errorType: 'auth_session_token_mint_failure' })
+      expect.objectContaining({ errorType: 'auth_session_token_mint_failure' }),
     )
   })
 
@@ -2055,7 +2118,7 @@ describe('comfy-api calls on the shared web session', () => {
     ingest.mintRefusal = () => jsonResponse({}, 500)
 
     const rejection = await webSessionResourceHeader().catch(
-      (error: unknown) => error
+      (error: unknown) => error,
     )
 
     assert(rejection instanceof WebSessionTokenError)
@@ -2063,7 +2126,7 @@ describe('comfy-api calls on the shared web session', () => {
       errorType: 'auth_session_token_mint_failure',
       level: 'warning',
       surface: 'auth',
-      tags: { code: 'SESSION_UNAVAILABLE', http_status: 500 }
+      tags: { code: 'SESSION_UNAVAILABLE', http_status: 500 },
     })
   })
 
@@ -2071,7 +2134,7 @@ describe('comfy-api calls on the shared web session', () => {
     {
       name: 'a 401',
       refuse: () => jsonResponse({ code: 'session_revoked' }, 401),
-      reported: false
+      reported: false,
     },
     { name: 'a 403', refuse: () => jsonResponse({}, 403), reported: true },
     { name: 'a 429', refuse: () => jsonResponse({}, 429), reported: true },
@@ -2081,8 +2144,8 @@ describe('comfy-api calls on the shared web session', () => {
       refuse: (): Response => {
         throw new TypeError('Failed to fetch')
       },
-      reported: true
-    }
+      reported: true,
+    },
   ])('$name mint refusal reports: $reported', async ({ refuse, reported }) => {
     const ingest = await bootOnSession()
     ingest.mintRefusal = refuse
@@ -2122,7 +2185,7 @@ describe('billing SDK rails on a tab that arrived by session', () => {
     ingest.requests.map(({ method, path, headers }) => ({
       method,
       path,
-      authorization: headers.authorization
+      authorization: headers.authorization,
     }))
 
   const readRail = () => {
@@ -2143,7 +2206,7 @@ describe('billing SDK rails on a tab that arrived by session', () => {
 
   it.for([
     { workspace: 'ws-personal', mintedFor: 'ws-personal' },
-    { workspace: 'ws-team', mintedFor: 'ws-team' }
+    { workspace: 'ws-team', mintedFor: 'ws-team' },
   ])(
     'reads billing in $workspace with a token minted from the session cookie alone',
     async ({ workspace, mintedFor }) => {
@@ -2154,7 +2217,7 @@ describe('billing SDK rails on a tab that arrived by session', () => {
       assert(capabilities.status === 'ok')
       expect(capabilities.value.resolved_for).toEqual({
         user_id: 'user-a',
-        workspace_id: workspace
+        workspace_id: workspace,
       })
       expect(useAuthStore().currentUser).toBeNull()
       expect(ingest.mintedFor).toEqual([mintedFor])
@@ -2163,10 +2226,10 @@ describe('billing SDK rails on a tab that arrived by session', () => {
         {
           method: 'GET',
           path: '/api/billing/capabilities',
-          authorization: 'Bearer session-jwt-1'
-        }
+          authorization: 'Bearer session-jwt-1',
+        },
       ])
-    }
+    },
   )
 
   it('starts a top-up with the session-minted token and no Firebase login', async () => {
@@ -2177,25 +2240,25 @@ describe('billing SDK rails on a tab that arrived by session', () => {
 
     await expect(purchase).resolves.toMatchObject({
       billing_op_id: 'op-1',
-      status: 'completed'
+      status: 'completed',
     })
     expect(useAuthStore().currentUser).toBeNull()
     expect(ingest.mintedFor).toEqual(['ws-personal'])
     expect(
-      sent(ingest).filter(({ path }) => path === '/api/billing/topup')
+      sent(ingest).filter(({ path }) => path === '/api/billing/topup'),
     ).toEqual([
       {
         method: 'POST',
         path: '/api/billing/topup',
-        authorization: 'Bearer session-jwt-1'
-      }
+        authorization: 'Bearer session-jwt-1',
+      },
     ])
     expect(
       sent(ingest).filter(
         ({ path, authorization }) =>
           path.startsWith('/api/billing/') &&
-          authorization !== 'Bearer session-jwt-1'
-      )
+          authorization !== 'Bearer session-jwt-1',
+      ),
     ).toEqual([])
   })
 
@@ -2211,14 +2274,14 @@ describe('billing SDK rails on a tab that arrived by session', () => {
       {
         method: 'GET',
         path: '/api/billing/status',
-        authorization: 'Bearer session-jwt-1'
+        authorization: 'Bearer session-jwt-1',
       },
       { method: 'POST', path: '/api/auth/token', authorization: undefined },
       {
         method: 'GET',
         path: '/api/billing/status',
-        authorization: 'Bearer session-jwt-2'
-      }
+        authorization: 'Bearer session-jwt-2',
+      },
     ])
   })
 
@@ -2234,7 +2297,7 @@ describe('billing SDK rails on a tab that arrived by session', () => {
     expect(
       sent(ingest)
         .filter(({ path }) => path === '/api/billing/status')
-        .map(({ authorization }) => authorization)
+        .map(({ authorization }) => authorization),
     ).toEqual(['Bearer session-jwt-1', 'Bearer session-jwt-2'])
   })
 })
@@ -2261,7 +2324,7 @@ describe('the Run token on the shared web session', () => {
 
   it.for([
     { workspace: 'personal', expected: ['personal'] },
-    { workspace: 'ws-team', expected: ['ws-team'] }
+    { workspace: 'ws-team', expected: ['ws-team'] },
   ])(
     'mints the $workspace workspace token from the session',
     async ({ workspace, expected }) => {
@@ -2277,9 +2340,9 @@ describe('the Run token on the shared web session', () => {
       expect(
         ingest.requests
           .filter(({ path }) => path === '/api/auth/token')
-          .map(({ headers }) => headers.authorization)
+          .map(({ headers }) => headers.authorization),
       ).toEqual(expected.map(() => undefined))
-    }
+    },
   )
 
   it('reuses one mint across Runs and re-mints once it nears expiry', async () => {
@@ -2296,8 +2359,8 @@ describe('the Run token on the shared web session', () => {
     expect(
       ingest.requests.filter(
         ({ path, headers }) =>
-          path === '/api/auth/token' && !('authorization' in headers)
-      )
+          path === '/api/auth/token' && !('authorization' in headers),
+      ),
     ).toHaveLength(2)
   })
 
@@ -2316,7 +2379,7 @@ describe('the Run token on the shared web session', () => {
     expect([personal, team, personalAgain]).toEqual([
       'session-jwt-1',
       'session-jwt-2',
-      'session-jwt-1'
+      'session-jwt-1',
     ])
     expect(ingest.mintedFor).toEqual(['ws-personal', 'ws-team'])
   })
@@ -2331,7 +2394,7 @@ describe('the Run token on the shared web session', () => {
 
     ingest.mintRefusal = undefined
     await expect(authStore.getWorkspaceAuthToken()).resolves.toBe(
-      'session-jwt-1'
+      'session-jwt-1',
     )
   })
 
@@ -2341,7 +2404,7 @@ describe('the Run token on the shared web session', () => {
     ingest.mintRefusal = () =>
       new Response(JSON.stringify({ code: 'rate_limited', message: 'slow' }), {
         status: 429,
-        headers: { 'Content-Type': 'application/json', 'Retry-After': '60' }
+        headers: { 'Content-Type': 'application/json', 'Retry-After': '60' },
       })
 
     await expect(authStore.getWorkspaceAuthToken()).resolves.toBeUndefined()
@@ -2353,7 +2416,7 @@ describe('the Run token on the shared web session', () => {
 
     await vi.advanceTimersByTimeAsync(30_000)
     await expect(authStore.getWorkspaceAuthToken()).resolves.toBe(
-      'session-jwt-1'
+      'session-jwt-1',
     )
   })
 
@@ -2362,19 +2425,19 @@ describe('the Run token on the shared web session', () => {
       name: 'a missing workspace',
       refuse: () =>
         jsonResponse({ code: 'NOT_FOUND', message: 'not found' }, 404),
-      workspace: undefined
+      workspace: undefined,
     },
     {
       name: 'a denied workspace',
       refuse: () =>
         jsonResponse({ code: 'workspace_access_denied', message: 'no' }, 403),
-      workspace: undefined
+      workspace: undefined,
     },
     {
       name: 'a server error',
       refuse: () => jsonResponse({ code: 'internal', message: 'down' }, 503),
-      workspace: 'ws-team'
-    }
+      workspace: 'ws-team',
+    },
   ])(
     'a team token refused for $name leaves the workspace $workspace',
     async ({ refuse, workspace }) => {
@@ -2385,10 +2448,10 @@ describe('the Run token on the shared web session', () => {
       ingest.mintRefusal = refuse
 
       await expect(
-        useAuthStore().getWorkspaceAuthToken()
+        useAuthStore().getWorkspaceAuthToken(),
       ).resolves.toBeUndefined()
       expect(workspaceAuth.currentWorkspace?.id).toBe(workspace)
-    }
+    },
   )
 
   it('a team re-mint refused for a missing workspace drops it too', async () => {
@@ -2405,7 +2468,7 @@ describe('the Run token on the shared web session', () => {
 
     const result = await requests.remintWorkspaceToken({
       ...scope,
-      workspaceId: 'ws-team'
+      workspaceId: 'ws-team',
     })
 
     expect(result).toMatchObject({ code: 'WORKSPACE_ACCESS_DENIED' })
@@ -2414,7 +2477,7 @@ describe('the Run token on the shared web session', () => {
 
   const switchSessionTo = async (
     ingest: ReturnType<typeof installIngest>,
-    userId: string
+    userId: string,
   ) => {
     ingest.userId = userId
     await vi.advanceTimersByTimeAsync(TEN_MINUTES_MS)
@@ -2423,7 +2486,7 @@ describe('the Run token on the shared web session', () => {
 
   it.for([
     { name: 'another user', switches: ['user-b'] },
-    { name: 'another user and back', switches: ['user-b', 'user-a'] }
+    { name: 'another user and back', switches: ['user-b', 'user-a'] },
   ])(
     'a Run token whose session goes to $name while minting is not sent',
     async ({ switches }) => {
@@ -2436,21 +2499,21 @@ describe('the Run token on the shared web session', () => {
       release()
 
       await expect(pending).resolves.toBeUndefined()
-    }
+    },
   )
 
   it.for([
     {
       name: 'is signed out',
       change: () => useAuthStore().logout(),
-      code: 'NO_SESSION'
+      code: 'NO_SESSION',
     },
     {
       name: 'goes to another user',
       change: (ingest: ReturnType<typeof installIngest>) =>
         switchSessionTo(ingest, 'user-b'),
-      code: 'IDENTITY_CHANGED'
-    }
+      code: 'IDENTITY_CHANGED',
+    },
   ])(
     'a workspace token whose session $name while minting fails with $code',
     async ({ change, code }) => {
@@ -2467,7 +2530,7 @@ describe('the Run token on the shared web session', () => {
       release()
 
       expect(await pending).toMatchObject({ status: 'error', code })
-    }
+    },
   )
 
   it('a token asked for a scope another user has since taken is refused', async () => {
@@ -2482,7 +2545,7 @@ describe('the Run token on the shared web session', () => {
 
     expect(result).toMatchObject({
       status: 'error',
-      code: 'IDENTITY_CHANGED'
+      code: 'IDENTITY_CHANGED',
     })
   })
 
@@ -2522,14 +2585,14 @@ describe('a sibling tab on the unified Cloud JWT', () => {
     request: (_name: string, options: LockOptions) =>
       new Promise((_resolve, reject) => {
         options.signal?.addEventListener('abort', () =>
-          reject(new DOMException('abandoned', 'AbortError'))
+          reject(new DOMException('abandoned', 'AbortError')),
         )
-      })
+      }),
   })
 
   const publishFromSibling = () => {
     const sibling = new InMemoryChannel(
-      'comfy-account-refresh:user-a:ws-personal'
+      'comfy-account-refresh:user-a:ws-personal',
     )
     sibling.postMessage({
       token: 'sibling-jwt',
@@ -2537,7 +2600,7 @@ describe('a sibling tab on the unified Cloud JWT', () => {
       uid: 'user-a',
       workspace: { id: 'ws-personal', name: 'Personal', type: 'personal' },
       role: 'owner',
-      permissions: []
+      permissions: [],
     })
     sibling.close()
   }
@@ -2549,7 +2612,7 @@ describe('a sibling tab on the unified Cloud JWT', () => {
       .filter(
         ({ path, headers }) =>
           path === '/api/auth/token' &&
-          headers.authorization === 'Bearer firebase-id-token'
+          headers.authorization === 'Bearer firebase-id-token',
       )
 
   beforeEach(() => {
@@ -2579,8 +2642,8 @@ describe('a sibling tab on the unified Cloud JWT', () => {
       sessionRequest('POST', '/api/prompt', {
         'x-comfy-workspace-id': 'ws-team',
         ...PROMPT_HEADERS,
-        'x-csrf-token': 'csrf-1'
-      })
+        'x-csrf-token': 'csrf-1',
+      }),
     )
     expect(firebaseExchanges()).toEqual([])
   })
@@ -2608,8 +2671,8 @@ describe('a sibling tab on the unified Cloud JWT', () => {
       sessionRequest('POST', '/api/prompt', {
         'x-comfy-workspace-id': 'ws-team',
         ...PROMPT_HEADERS,
-        'x-csrf-token': 'csrf-1'
-      })
+        'x-csrf-token': 'csrf-1',
+      }),
     )
   })
 })
@@ -2617,7 +2680,7 @@ describe('a sibling tab on the unified Cloud JWT', () => {
 describe('billing on a tab that arrived by session', () => {
   const bootSessionOnly = async (
     features: Record<string, boolean> = {},
-    hasPersonalWorkspace?: boolean
+    hasPersonalWorkspace?: boolean,
   ) => {
     const ingest = installIngest(features)
     ingest.hasPersonalWorkspace = hasPersonalWorkspace
@@ -2632,18 +2695,18 @@ describe('billing on a tab that arrived by session', () => {
     ingest.requests.map(({ method, path, headers }) => ({
       method,
       path,
-      authorization: new Headers(headers).get('authorization')
+      authorization: new Headers(headers).get('authorization'),
     }))
 
   const SESSION_MINT = {
     method: 'POST',
     path: '/api/auth/token',
-    authorization: null
+    authorization: null,
   }
   const onSessionToken = (method: string, path: string) => ({
     method,
     path,
-    authorization: 'Bearer session-jwt-1'
+    authorization: 'Bearer session-jwt-1',
   })
 
   beforeEach(() => {
@@ -2661,8 +2724,8 @@ describe('billing on a tab that arrived by session', () => {
       name: 'customer provisioning',
       call: (authStore: ReturnType<typeof useAuthStore>) =>
         authStore.createCustomer(),
-      sent: [onSessionToken('POST', '/customers')]
-    }
+      sent: [onSessionToken('POST', '/customers')],
+    },
   ])(
     'the $name call is sent with the session-minted token',
     async ({ call, sent }) => {
@@ -2672,46 +2735,46 @@ describe('billing on a tab that arrived by session', () => {
 
       expect(authStore.currentUser).toBeNull()
       expect(authorizationsOf(ingest)).toEqual([SESSION_MINT, ...sent])
-    }
+    },
   )
 
   it.for([
     { sso: false, reported: false, sendsCustomers: true },
     { sso: true, reported: undefined, sendsCustomers: true },
     { sso: true, reported: true, sendsCustomers: true },
-    { sso: true, reported: false, sendsCustomers: false }
+    { sso: true, reported: false, sendsCustomers: false },
   ])(
     'sso_enabled $sso with has_personal_workspace $reported: a customer setup reaches /customers is $sendsCustomers',
     async ({ sso, reported, sendsCustomers }) => {
       const { ingest, authStore } = await bootSessionOnly(
         { sso_enabled: sso },
-        reported
+        reported,
       )
 
       await authStore.createCustomer().catch(() => undefined)
 
       expect(
-        ingest.requests.some(({ path }) => path.startsWith('/customers'))
+        ingest.requests.some(({ path }) => path.startsWith('/customers')),
       ).toBe(sendsCustomers)
-    }
+    },
   )
 
   it('provisions the email credential during Workspace recovery from an SSO session', async () => {
     const { ingest, authStore } = await bootSessionOnly(
       { sso_enabled: true },
-      false
+      false,
     )
     globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
     captureSignInHandoff()
 
     try {
       await expect(
-        authStore.login('user-a@example.com', 'password')
+        authStore.login('user-a@example.com', 'password'),
       ).resolves.toMatchObject({ user: { uid: 'user-a' } })
       expect(authorizationsOf(ingest)).toContainEqual({
         method: 'POST',
         path: '/customers',
-        authorization: 'Bearer firebase-id-token'
+        authorization: 'Bearer firebase-id-token',
       })
     } finally {
       resolveWorkspaceAccountChoice()
@@ -2721,14 +2784,14 @@ describe('billing on a tab that arrived by session', () => {
   it('refuses customer setup before /customers without a personal workspace', async () => {
     const { ingest, authStore } = await bootSessionOnly(
       { sso_enabled: true },
-      false
+      false,
     )
 
     await expect(authStore.createCustomer()).rejects.toMatchObject({
-      code: NO_PERSONAL_WORKSPACE
+      code: NO_PERSONAL_WORKSPACE,
     })
     expect(
-      ingest.requests.filter(({ path }) => path.startsWith('/customers'))
+      ingest.requests.filter(({ path }) => path.startsWith('/customers')),
     ).toEqual([])
   })
 
@@ -2737,19 +2800,19 @@ describe('billing on a tab that arrived by session', () => {
       name: 'resolves',
       capabilitiesDown: false,
       canTopUp: true,
-      authoritative: true
+      authoritative: true,
     },
     {
       name: 'is unavailable, withholding top-up',
       capabilitiesDown: true,
       canTopUp: false,
-      authoritative: false
-    }
+      authoritative: false,
+    },
   ])(
     'billing capabilities for the session user: the read $name',
     async (
       { capabilitiesDown, canTopUp, authoritative },
-      { onTestFinished }
+      { onTestFinished },
     ) => {
       const { ingest } = await bootSessionOnly()
       ingest.capabilitiesDown = capabilitiesDown
@@ -2765,15 +2828,15 @@ describe('billing on a tab that arrived by session', () => {
       expect({
         isReady: capabilities.isReady.value,
         canTopUp: capabilities.canTopUp.value,
-        authoritative: capabilities.snapshotAuthoritative.value
+        authoritative: capabilities.snapshotAuthoritative.value,
       }).toEqual({ isReady: true, canTopUp, authoritative })
-    }
+    },
   )
 })
 
 describe('a tab that arrived on the session with no Firebase login', () => {
   const bootSessionOnly = async (
-    session: ServerSession = { userId: 'user-a' }
+    session: ServerSession = { userId: 'user-a' },
   ) => {
     const server = installServer(session)
     await refreshRemoteConfig({ useAuth: false })
@@ -2846,7 +2909,7 @@ describe('a tab that arrived on the session with no Firebase login', () => {
     await authStore.logout()
 
     expect(server.requests).toEqual([
-      { method: 'DELETE', authorization: null, credentials: 'include' }
+      { method: 'DELETE', authorization: null, credentials: 'include' },
     ])
     expect(firebaseSignOut).not.toHaveBeenCalled()
     expect(useCurrentUser().isLoggedIn.value).toBe(false)
@@ -2857,7 +2920,7 @@ describe('a tab that arrived on the session with no Firebase login', () => {
 describe('booting the cloud identity from the session', () => {
   const install = async (
     session: ServerSession,
-    features?: Record<string, boolean>
+    features?: Record<string, boolean>,
   ) => {
     const server = installServer(session, features)
     await refreshRemoteConfig({ useAuth: false })
@@ -2901,20 +2964,20 @@ describe('booting the cloud identity from the session', () => {
       name: 'a remembered login',
       remembered: USER_A,
       signOutTakesEffect: true,
-      signOuts: 1
+      signOuts: 1,
     },
     {
       name: 'a remembered login that outlives the local sign-out',
       remembered: USER_A,
       signOutTakesEffect: false,
-      signOuts: 1
+      signOuts: 1,
     },
     {
       name: 'no remembered login',
       remembered: null,
       signOutTakesEffect: true,
-      signOuts: 0
-    }
+      signOuts: 0,
+    },
   ])(
     'a revoked session is signed out with $name',
     async ({ remembered, signOutTakesEffect, signOuts }) => {
@@ -2926,7 +2989,7 @@ describe('booting the cloud identity from the session', () => {
 
       expect(methodsOfServer(server)).toEqual(['GET'])
       expect(firebaseSignOut).toHaveBeenCalledTimes(signOuts)
-    }
+    },
   )
 
   it('stays pending through an outage without signing anyone out, then signs in', async () => {
@@ -2959,8 +3022,8 @@ describe('booting the cloud identity from the session', () => {
           setTimeout(() => {
             identity.signOut()
             resolve()
-          }, 1_000)
-        )
+          }, 1_000),
+        ),
     )
     identity.resolve(USER_B)
     let outcome: string | undefined
@@ -2985,7 +3048,7 @@ describe('booting the cloud identity from the session', () => {
         .mocked(fetch)
         .mock.calls.filter(
           ([input]) =>
-            new URL(String(input), location.href).pathname === '/api/queue'
+            new URL(String(input), location.href).pathname === '/api/queue',
         )
 
     const response = api.fetchApi('/queue')
@@ -2996,7 +3059,7 @@ describe('booting the cloud identity from the session', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     await response
     expect(queueReads().map(([, init]) => init?.credentials)).toEqual([
-      'same-origin'
+      'same-origin',
     ])
   })
 
@@ -3058,18 +3121,18 @@ describe('booting the cloud identity from the session', () => {
         expect(methodsOfServer(server)).not.toContain('POST')
         expect(router.currentRoute.value).toMatchObject({
           path: '/cloud/workspace-account',
-          query: { previousFullPath: '%2Fuser-select' }
+          query: { previousFullPath: '%2Fuser-select' },
         })
         await router.push('/cloud/login?switchAccount=true')
         expect(router.currentRoute.value.path).toBe('/cloud/login')
 
         await router.push('/user-select')
         expect(router.currentRoute.value.path).toBe('/cloud/workspace-account')
-      }
+      },
     )
 
     it('offers account choice while Cloud session reads are retrying', async ({
-      router
+      router,
     }) => {
       await install('network')
       const getIdToken = vi.fn(() => new Promise<string>(() => {}))
@@ -3087,7 +3150,7 @@ describe('booting the cloud identity from the session', () => {
     })
 
     it('discards a recovered Firebase proof after the Workspace sign-in deadline', async ({
-      router
+      router,
     }) => {
       const { server } = await install({ userId: 'user-a' })
       const getIdToken = vi.fn<() => Promise<string>>()
@@ -3096,7 +3159,7 @@ describe('booting the cloud identity from the session', () => {
         () =>
           new Promise((resolve) => {
             resolveProof = resolve
-          })
+          }),
       )
       getIdToken.mockResolvedValue('firebase-id-token')
       identity.resolve({ ...USER_A, getIdToken })
@@ -3104,7 +3167,7 @@ describe('booting the cloud identity from the session', () => {
         const controller = new AbortController()
         setTimeout(
           () => controller.abort(new DOMException('Timed out', 'TimeoutError')),
-          milliseconds
+          milliseconds,
         )
         return controller.signal
       })
@@ -3128,7 +3191,7 @@ describe('booting the cloud identity from the session', () => {
         userIdForTokenB: 'user-b',
         dropPosts: false,
         activeUser: 'user-b',
-        path: '/user-select'
+        path: '/user-select',
       },
       {
         scenario: 'reload with linked-account lookup',
@@ -3136,7 +3199,7 @@ describe('booting the cloud identity from the session', () => {
         dropPosts: false,
         activeUser: 'linked-user-b',
         path: '/user-select',
-        reload: 'normal'
+        reload: 'normal',
       },
       {
         scenario: 'reload with linked-account lookup unavailable',
@@ -3144,7 +3207,7 @@ describe('booting the cloud identity from the session', () => {
         dropPosts: false,
         activeUser: 'linked-user-b',
         path: '/user-select',
-        reload: 'lookup unavailable'
+        reload: 'lookup unavailable',
       },
       {
         scenario: 'boot in a sibling tab',
@@ -3152,7 +3215,7 @@ describe('booting the cloud identity from the session', () => {
         dropPosts: false,
         activeUser: 'linked-user-b',
         path: '/user-select',
-        reload: 'sibling tab'
+        reload: 'sibling tab',
       },
       {
         scenario: 'reload with no cookie and linked-account lookup unavailable',
@@ -3160,7 +3223,7 @@ describe('booting the cloud identity from the session', () => {
         dropPosts: false,
         activeUser: 'linked-user-b',
         path: '/user-select',
-        reload: 'missing cookie and unavailable lookup'
+        reload: 'missing cookie and unavailable lookup',
       },
       {
         scenario: 'another tab replaces the new session',
@@ -3168,15 +3231,15 @@ describe('booting the cloud identity from the session', () => {
         dropPosts: false,
         replaceMintedSessionWith: 'sibling-user',
         activeUser: 'sibling-user',
-        path: '/cloud/workspace-account'
+        path: '/cloud/workspace-account',
       },
       {
         scenario: 'session creation fails',
         userIdForTokenB: 'user-b',
         dropPosts: true,
         activeUser: 'user-a',
-        path: '/cloud/workspace-account'
-      }
+        path: '/cloud/workspace-account',
+      },
     ])(
       'opens $path when Workspace selects B and Cloud settles on $activeUser ($scenario)',
       async (
@@ -3186,9 +3249,9 @@ describe('booting the cloud identity from the session', () => {
           replaceMintedSessionWith,
           activeUser,
           path,
-          reload
+          reload,
         },
-        { router }
+        { router },
       ) => {
         const workspaceOrigin = 'https://workspace.example.com'
         vi.stubEnv('VITE_STAGING_WORKSPACE_ORIGIN', workspaceOrigin)
@@ -3201,8 +3264,8 @@ describe('booting the cloud identity from the session', () => {
         respondToFetch(/\/api\/auth\/desktop-login-codes\/exchange$/, () =>
           jsonResponse({
             status: 'complete',
-            custom_token: 'custom-token-for-b'
-          })
+            custom_token: 'custom-token-for-b',
+          }),
         )
         const workspace = {
           closed: false,
@@ -3213,11 +3276,11 @@ describe('booting the cloud identity from the session', () => {
                 source: fromPartial<Window>(workspace),
                 data: {
                   type: 'comfy.workspace-sign-in.code',
-                  code: `dlc_${'A'.repeat(43)}`
-                }
-              })
+                  code: `dlc_${'A'.repeat(43)}`,
+                },
+              }),
             )
-          }
+          },
         }
         vi.stubGlobal('opener', workspace)
         globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
@@ -3228,9 +3291,9 @@ describe('booting the cloud identity from the session', () => {
           expect(server.requests).toContainEqual(
             expect.objectContaining({
               method: 'POST',
-              authorization: 'Bearer firebase-id-token-b'
-            })
-          )
+              authorization: 'Bearer firebase-id-token-b',
+            }),
+          ),
         )
         await vi.advanceTimersByTimeAsync(5_000)
         await navigation
@@ -3258,7 +3321,7 @@ describe('booting the cloud identity from the session', () => {
               server.linkedLookupUnavailable = false
               await vi.advanceTimersByTimeAsync(5_000)
               await expect(
-                useCloudWebSessionStore().whenDecided()
+                useCloudWebSessionStore().whenDecided(),
               ).resolves.toBe('signed_in')
             } else {
               await expect(signIn).resolves.toBe('signed_in')
@@ -3266,11 +3329,11 @@ describe('booting the cloud identity from the session', () => {
             expect(useCloudWebSessionStore().signedInUser?.id).toBe(activeUser)
             expect(firebaseSignOut).not.toHaveBeenCalled()
             await expect(
-              useAuthStore().getFirebaseAuthHeader()
+              useAuthStore().getFirebaseAuthHeader(),
             ).resolves.toEqual(
               reload === 'lookup unavailable'
                 ? null
-                : { Authorization: 'Bearer firebase-id-token-b' }
+                : { Authorization: 'Bearer firebase-id-token-b' },
             )
           } finally {
             reloaded[Symbol.dispose]()
@@ -3278,11 +3341,11 @@ describe('booting the cloud identity from the session', () => {
             sessionStorage.removeItem('Comfy.WebSession.LinkedFirebaseUid')
           }
         }
-      }
+      },
     )
 
     it('offers recovery with the original destination when a Workspace SSO return stalls', async ({
-      router
+      router,
     }) => {
       await install('network')
       identity.resolve(null)
@@ -3296,14 +3359,14 @@ describe('booting the cloud identity from the session', () => {
 
       expect(router.currentRoute.value.path).toBe('/cloud/workspace-account')
       expect(router.currentRoute.value.query.previousFullPath).toBe(
-        encodeURIComponent(destination)
+        encodeURIComponent(destination),
       )
     })
 
     it.for([
       { failure: false, email: 'user-b@example.com', path: '/user-select' },
       { failure: true, email: 'user-b@example.com', path: '/cloud/login' },
-      { failure: false, email: undefined, path: '/cloud/workspace-account' }
+      { failure: false, email: undefined, path: '/cloud/workspace-account' },
     ])(
       'opens $path when a Workspace SSO return has failure=$failure and email=$email',
       async ({ failure, email, path }, { router }) => {
@@ -3315,7 +3378,7 @@ describe('booting the cloud identity from the session', () => {
 
         const returned = new URL(
           workspaceSsoReturnTo('/user-select', email),
-          location.origin
+          location.origin,
         )
         if (failure) returned.searchParams.set('sso_error', 'SSO_IDP_ERROR')
         await router.push(returned.pathname + returned.search)
@@ -3324,17 +3387,108 @@ describe('booting the cloud identity from the session', () => {
         if (failure) {
           expect(router.currentRoute.value.query).toMatchObject({
             previousFullPath: encodeURIComponent('/user-select'),
-            sso_error: 'SSO_IDP_ERROR'
+            sso_error: 'SSO_IDP_ERROR',
           })
         }
         expect(
-          router.currentRoute.value.query.workspace_sso_return
+          router.currentRoute.value.query.workspace_sso_return,
         ).toBeUndefined()
-      }
+      },
     )
 
+    it('keeps Workspace account choice available after the SSO deadline while Firebase initializes', async ({
+      router,
+    }) => {
+      await install('network', { sso_enabled: true })
+      vi.stubGlobal('opener', null)
+      globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+      captureSignInHandoff()
+
+      const destination = '/user-select?source=workspace#account'
+      const navigation = router.push(
+        workspaceSsoReturnTo(destination, 'user-b@example.com'),
+      )
+      await vi.advanceTimersByTimeAsync(32_000)
+      await navigation
+
+      expect(router.currentRoute.value.name).toBe('cloud-workspace-account')
+      expect(router.currentRoute.value.query.previousFullPath).toBe(
+        encodeURIComponent(destination),
+      )
+      expect(useAuthStore().isInitialized).toBe(false)
+    })
+
+    it('opens the Workspace SSO destination while Firebase is still initializing', async ({
+      router,
+    }) => {
+      await install(
+        { userId: 'user-b', provider: 'saml.workos' },
+        { sso_enabled: true },
+      )
+      vi.stubGlobal('opener', null)
+      globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+      captureSignInHandoff()
+
+      const destination = '/user-select?source=workspace#account'
+      const navigation = router.push(
+        workspaceSsoReturnTo(destination, 'user-b@example.com'),
+      )
+      await vi.advanceTimersByTimeAsync(32_000)
+      await navigation
+
+      expect(router.currentRoute.value.fullPath).toBe(destination)
+      expect(useCloudWebSessionStore().signedInUser?.id).toBe('user-b')
+      expect(useAuthStore().isInitialized).toBe(false)
+    })
+
+    it('restores an existing SSO session on a cold Cloud route while Firebase initializes', async ({
+      router,
+    }) => {
+      await install(
+        { userId: 'user-b', provider: 'saml.workos' },
+        { sso_enabled: true },
+      )
+
+      const destination = '/user-select?source=workspace#account'
+      const navigation = router.push(destination)
+      await vi.advanceTimersByTimeAsync(17_000)
+      await navigation
+
+      expect(router.currentRoute.value.fullPath).toBe(destination)
+      expect(useCloudWebSessionStore().signedInUser?.id).toBe('user-b')
+      expect(useAuthStore().isInitialized).toBe(false)
+    })
+
+    it('keeps the error and destination from a failed Workspace SSO return while Firebase initializes', async ({
+      router,
+    }) => {
+      await install('none', { sso_enabled: true })
+      vi.stubGlobal('opener', null)
+      globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+      captureSignInHandoff()
+
+      const destination = '/user-select?source=workspace#account'
+      const returned = new URL(
+        workspaceSsoReturnTo(destination, 'user-b@example.com'),
+        location.origin,
+      )
+      returned.searchParams.set('sso_error', 'SSO_IDP_ERROR')
+      const navigation = router.push(
+        returned.pathname + returned.search + returned.hash,
+      )
+      await vi.advanceTimersByTimeAsync(17_000)
+      await navigation
+
+      expect(router.currentRoute.value.name).toBe('cloud-login')
+      expect(router.currentRoute.value.query).toMatchObject({
+        previousFullPath: encodeURIComponent(destination),
+        sso_error: 'SSO_IDP_ERROR',
+      })
+      expect(useAuthStore().isInitialized).toBe(false)
+    })
+
     it('waits for a retrying SSO cookie even with a saved API key', async ({
-      router
+      router,
     }) => {
       const { server } = await install('network', { sso_enabled: true })
       identity.resolve(null)
@@ -3345,7 +3499,7 @@ describe('booting the cloud identity from the session', () => {
 
       const returned = workspaceSsoReturnTo(
         '/user-select',
-        'user-b@example.com'
+        'user-b@example.com',
       )
       const navigation = router.push(returned)
       await vi.waitFor(() => expect(methodsOfServer(server)).toContain('GET'))
@@ -3358,7 +3512,7 @@ describe('booting the cloud identity from the session', () => {
     })
 
     it('sends a revoked session to login, and a fresh sign-in there gets into the app without looping', async ({
-      router
+      router,
     }) => {
       await install('revoked')
       identity.resolve(null)
@@ -3371,7 +3525,7 @@ describe('booting the cloud identity from the session', () => {
     })
 
     it('waits for a slow session creation after a fresh sign-in instead of bouncing to login', async ({
-      router
+      router,
     }) => {
       await install('revoked')
       identity.resolve(null)
@@ -3387,7 +3541,7 @@ describe('booting the cloud identity from the session', () => {
             await new Promise((resolve) => setTimeout(resolve, 500))
           }
           return fetchNow(input, init)
-        }
+        },
       )
 
       await useAuthStore().login('user-a@example.com', 'password')
@@ -3399,7 +3553,7 @@ describe('booting the cloud identity from the session', () => {
     })
 
     it('lets the reload after that sign-in into the app', async ({
-      router
+      router,
     }) => {
       const { server } = await install('revoked')
       markInteractiveSignIn('user-a')
@@ -3412,13 +3566,13 @@ describe('booting the cloud identity from the session', () => {
       await expect(enterApp(router)).resolves.toBe('/user-select')
 
       expect(methodsOfServer(server).filter((m) => m === 'POST')).toEqual([
-        'POST'
+        'POST',
       ])
       reloaded[Symbol.dispose]()
     })
 
     it('opens the requested destination after retrying a pending sign-in on reload', async ({
-      router
+      router,
     }) => {
       const { server } = await install('revoked')
       identity.resolve(USER_A)
@@ -3430,7 +3584,7 @@ describe('booting the cloud identity from the session', () => {
       const destination = '/user-select?source=workspace#account'
       const navigation = router.push({
         path: '/cloud/workspace-account',
-        query: { previousFullPath: encodeURIComponent(destination) }
+        query: { previousFullPath: encodeURIComponent(destination) },
       })
       await vi.advanceTimersByTimeAsync(5_000)
       await navigation
@@ -3439,8 +3593,35 @@ describe('booting the cloud identity from the session', () => {
       expect(router.currentRoute.value.fullPath).toBe(destination)
     })
 
+    it.for([
+      { session: 'revoked' as const },
+      { session: { userId: 'user-b', provider: 'saml.workos' } },
+    ])(
+      'retries pending sign-in after Firebase restores on a reload with session=$session',
+      async ({ session }, { router }) => {
+        const { server } = await install(session, { sso_enabled: true })
+        vi.stubGlobal('opener', null)
+        globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
+        captureSignInHandoff()
+        markInteractiveSignIn('user-a')
+
+        const destination = '/user-select?source=workspace#account'
+        const navigation = router.push({
+          path: '/cloud/workspace-account',
+          query: { previousFullPath: encodeURIComponent(destination) },
+        })
+        await vi.advanceTimersByTimeAsync(1_000)
+        identity.resolve(USER_A)
+        await vi.advanceTimersByTimeAsync(5_000)
+        await navigation
+
+        expect(methodsOfServer(server)).toContain('POST')
+        expect(router.currentRoute.value.fullPath).toBe(destination)
+      },
+    )
+
     it('lets a public route through while the session read never answers', async ({
-      router
+      router,
     }) => {
       await install({ userId: 'user-a' })
       identity.resolve(null)
@@ -3450,7 +3631,7 @@ describe('booting the cloud identity from the session', () => {
         (input: RequestInfo | URL, init?: RequestInit) =>
           String(input).includes('/auth/session')
             ? new Promise<Response>(() => {})
-            : fetchNow(input, init)
+            : fetchNow(input, init),
       )
 
       const navigation = router.push('/cloud/forgot-password')
@@ -3461,7 +3642,7 @@ describe('booting the cloud identity from the session', () => {
     })
 
     it('lets a session-only tab in without a login page', async ({
-      router
+      router,
     }) => {
       await install({ userId: 'user-a' })
       identity.resolve(null)
@@ -3480,7 +3661,7 @@ describe('booting the cloud identity from the session', () => {
           router.beforeEach((to) => {
             expect(visited.has(to.fullPath)).toBe(false)
             visited.add(to.fullPath)
-          })
+          }),
         )
 
         await router.push(`${path}?desktop_login_code=dlc_${'A'.repeat(43)}`)
@@ -3490,10 +3671,10 @@ describe('booting the cloud identity from the session', () => {
         expect(
           getPreservedQueryParam(
             PRESERVED_QUERY_NAMESPACES.DESKTOP_LOGIN,
-            'desktop_login_code'
-          )
+            'desktop_login_code',
+          ),
         ).toBe(`dlc_${'A'.repeat(43)}`)
-      }
+      },
     )
 
     it('sends a revoked session to the login page', async ({ router }) => {
@@ -3522,7 +3703,7 @@ describe('booting the cloud identity from the session', () => {
           }),
           router.afterEach((to) => {
             landings.push(to.path)
-          })
+          }),
         )
         return { server, started, landings }
       }
@@ -3531,8 +3712,8 @@ describe('booting the cloud identity from the session', () => {
         { name: 'its heartbeat reads session_revoked', session: 'revoked' },
         {
           name: 'its heartbeat finds no session and no login to restore',
-          session: 'none'
-        }
+          session: 'none',
+        },
       ])(
         'sends the tab to the login page once, keeping its path, when $name',
         async ({ session }, { router }) => {
@@ -3546,13 +3727,13 @@ describe('booting the cloud identity from the session', () => {
 
           expect(landings).toEqual(['/cloud/login'])
           expect(router.currentRoute.value.query.previousFullPath).toBe(
-            encodeURIComponent('/user-select')
+            encodeURIComponent('/user-select'),
           )
-        }
+        },
       )
 
       it('closes the dialogs left open when the session is signed out elsewhere', async ({
-        router
+        router,
       }) => {
         const { server, landings } = await enterAppRecordingNavigations(router)
         const dialogs = useDialogStore()
@@ -3566,7 +3747,7 @@ describe('booting the cloud identity from the session', () => {
       })
 
       it('leaves the navigation of a sign-out in this tab to the sign-out flow', async ({
-        router
+        router,
       }) => {
         const { started } = await enterAppRecordingNavigations(router)
 
@@ -3578,7 +3759,7 @@ describe('booting the cloud identity from the session', () => {
     })
 
     it('waits out an outage instead of sending the tab to the login page', async ({
-      router
+      router,
     }) => {
       const { server } = await install('network')
       identity.resolve(null)
@@ -3693,18 +3874,18 @@ describe('signing in again after a sign-out', () => {
     {
       name: 'no marker: a genuine remote sign-out',
       mark: () => {},
-      waitMs: 0
+      waitMs: 0,
     },
     {
       name: 'a marker for another user',
       mark: () => markInteractiveSignIn('user-b'),
-      waitMs: 0
+      waitMs: 0,
     },
     {
       name: 'an expired marker',
       mark: () => markInteractiveSignIn('user-a'),
-      waitMs: 3 * 60_000
-    }
+      waitMs: 3 * 60_000,
+    },
   ])(
     'treats a revoked session as remote with $name',
     async ({ mark, waitMs }) => {
@@ -3718,7 +3899,7 @@ describe('signing in again after a sign-out', () => {
       expect(methodsSince(server)).toEqual(['GET'])
       expect(await webSessionSend()).toBeUndefined()
       expect(firebaseSignOut).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it('keeps the marker when a pending sign-in fails to create the session, so the next load retries', async () => {
@@ -3754,7 +3935,7 @@ describe('signing in again after a sign-out', () => {
 
     expect([
       takeInteractiveSignIn('user-a'),
-      takeInteractiveSignIn('user-a')
+      takeInteractiveSignIn('user-a'),
     ]).toEqual([true, false])
   })
 })
@@ -3782,7 +3963,7 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
   const loadPage = async (
     router: Router,
     session: ServerSession,
-    ssoEnabled = true
+    ssoEnabled = true,
   ) => {
     const page = createDisposablePinia()
     pages.push(page)
@@ -3806,20 +3987,20 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
     return {
       path: url.pathname,
       email: url.searchParams.get('email'),
-      returnTo: url.searchParams.get('return_to')
+      returnTo: url.searchParams.get('return_to'),
     }
   }
 
   const inAppThenLapsed = async (router: Router, ssoEnabled: boolean) => {
     const server = await loadPage(router, SSO_SESSION, ssoEnabled)
     await expect(visit(router, '/user-select')).resolves.toMatchObject({
-      landed: '/user-select'
+      landed: '/user-select',
     })
     const landings: string[] = []
     pages.push({
       [Symbol.dispose]: router.afterEach((to, _from, failure) => {
         if (!failure) landings.push(to.path)
-      })
+      }),
     })
     server.session = 'none'
     await vi.advanceTimersByTimeAsync(TEN_MINUTES_MS)
@@ -3835,11 +4016,11 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
       vi
         .mocked(useTelemetry()!.trackSsoEvent)
         .mock.calls.filter(
-          ([event]) => event.name === 'app:sso_sign_in_completed'
+          ([event]) => event.name === 'app:sso_sign_in_completed',
         )
 
     it('reports an SSO session after an attempt this tab continued, by id only', async ({
-      router
+      router,
     }) => {
       const attempt = ssoFlowStore.markContinued('cloud_login')
 
@@ -3849,16 +4030,16 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
         [
           {
             name: 'app:sso_sign_in_completed',
-            properties: { surface: 'cloud_login', flow_id: attempt.flowId }
-          }
-        ]
+            properties: { surface: 'cloud_login', flow_id: attempt.flowId },
+          },
+        ],
       ])
       expect(ssoFlowStore.current()).toBeUndefined()
       expect(useTelemetry()?.trackAuth).not.toHaveBeenCalled()
     })
 
     it('reports a lapse sent straight to SSO, then the SSO session it brings back', async ({
-      router
+      router,
     }) => {
       await inAppThenLapsed(router, true)
       await vi.waitFor(() => expect(assign).toHaveBeenCalledOnce())
@@ -3869,8 +4050,8 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
           surface: 'cloud_app',
           trigger: 'session_expired',
           presentation: 'redirect',
-          flow_id: expect.any(String)
-        }
+          flow_id: expect.any(String),
+        },
       })
 
       await loadPage(router, SSO_SESSION)
@@ -3881,10 +4062,10 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
             name: 'app:sso_sign_in_completed',
             properties: {
               surface: 'cloud_app',
-              flow_id: shown.properties.flow_id
-            }
-          }
-        ]
+              flow_id: shown.properties.flow_id,
+            },
+          },
+        ],
       ])
     })
 
@@ -3896,18 +4077,18 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
       {
         name: 'an SSO session with no attempt',
         arrange: () => {},
-        session: SSO_SESSION
+        session: SSO_SESSION,
       },
       {
         name: 'an SSO session after an attempt only shown, never continued',
         arrange: () => ssoFlowStore.start('cloud_login'),
-        session: SSO_SESSION
+        session: SSO_SESSION,
       },
       {
         name: 'a Google session during an attempt',
         arrange: () => ssoFlowStore.markContinued('cloud_login'),
-        session: { userId: 'user-a' }
-      }
+        session: { userId: 'user-a' },
+      },
     ])(
       'reports nothing for $name',
       async ({ arrange, session }, { router }) => {
@@ -3916,7 +4097,7 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
         await loadPage(router, session)
 
         expect(ssoSignIns()).toEqual([])
-      }
+      },
     )
   })
 
@@ -3931,24 +4112,24 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
         name: 'an SSO session leaves its email',
         session: SSO_SESSION,
         ssoEnabled: true,
-        hint: { email: 'user-a@example.com' }
+        hint: { email: 'user-a@example.com' },
       },
       {
         name: 'an OIDC SSO session leaves its email',
         session: { userId: 'user-a', provider: 'oidc.workos' },
         ssoEnabled: true,
-        hint: { email: 'user-a@example.com' }
+        hint: { email: 'user-a@example.com' },
       },
       {
         name: 'a Google session clears an earlier SSO hint',
         session: { userId: 'user-a' },
         ssoEnabled: true,
-        hint: null
-      }
+        hint: null,
+      },
     ])('$name', async ({ session, ssoEnabled, hint }, { router }) => {
       localStorage.setItem(
         'Comfy.WebSession.SsoHint',
-        JSON.stringify({ email: 'earlier@example.com' })
+        JSON.stringify({ email: 'earlier@example.com' }),
       )
 
       await loadPage(router, session, ssoEnabled)
@@ -3957,7 +4138,7 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
     })
 
     it('with sso_enabled off an SSO session leaves nothing', async ({
-      router
+      router,
     }) => {
       await loadPage(router, SSO_SESSION, false)
 
@@ -3985,7 +4166,7 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
   })
 
   it('sends a tab whose SSO session lapses under it to SSO, returning to its page', async ({
-    router
+    router,
   }) => {
     const landings = await inAppThenLapsed(router, true)
 
@@ -3993,32 +4174,66 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
     expect(startedAt(0)).toEqual({
       path: '/api/auth/sso/start',
       email: 'user-a@example.com',
-      returnTo: '/user-select'
+      returnTo: '/user-select',
     })
     expect(landings).toEqual([])
   })
 
+  it('preserves safe mode and the Open Cloud destination on automatic SSO re-entry', async ({
+    router,
+  }) => {
+    const originalUrl = window.location.href
+    const destination = '/?workspace=workspace-a&workspace_open=1#graph'
+    window.history.replaceState(
+      null,
+      '',
+      '/?workspace=workspace-a&workspace_open=1&safe=1#graph',
+    )
+    captureSafeExtensionBoot()
+    onTestFinished(() => {
+      window.history.replaceState(null, '', '/')
+      captureSafeExtensionBoot()
+      window.history.replaceState(null, '', originalUrl)
+    })
+    rememberSignedInSession({
+      id: 'user-a',
+      email: 'ada@acme.com',
+      emailVerified: true,
+      signInProvider: 'saml.workos',
+    })
+
+    await loadPage(router, 'none')
+    await visit(router, destination)
+
+    expect(assign).toHaveBeenCalledOnce()
+    expect(startedAt(0)).toEqual({
+      path: '/api/auth/sso/start',
+      email: 'ada@acme.com',
+      returnTo: '/?workspace=workspace-a&workspace_open=1&safe=1#graph',
+    })
+  })
+
   it('does not redirect when the re-entry attempt cannot be recorded', async ({
-    router
+    router,
   }) => {
     rememberSignedInSession({
       id: 'user-a',
       email: 'ada@acme.com',
       emailVerified: true,
-      signInProvider: 'saml.workos'
+      signInProvider: 'saml.workos',
     })
     vi.spyOn(safeSessionStorage, 'setItem').mockReturnValue('failed')
 
     await loadPage(router, 'none')
     await expect(visit(router, '/user-select')).resolves.toMatchObject({
-      landed: '/cloud/login'
+      landed: '/cloud/login',
     })
 
     expect(assign).not.toHaveBeenCalled()
   })
 
   it('with sso_enabled off sends that tab to the plain login page', async ({
-    router
+    router,
   }) => {
     const landings = await inAppThenLapsed(router, false)
 
@@ -4028,18 +4243,18 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
   })
 
   it('redirects a reload once per tab per five minutes, then opens the SSO entry instead', async ({
-    router
+    router,
   }) => {
     rememberSignedInSession({
       id: 'user-a',
       email: 'ada@acme.com',
       emailVerified: true,
-      signInProvider: 'saml.workos'
+      signInProvider: 'saml.workos',
     })
 
     await loadPage(router, 'none')
     await expect(visit(router, '/user-select')).resolves.toMatchObject({
-      landed: '/cloud/login'
+      landed: '/cloud/login',
     })
     expect(assign).toHaveBeenCalledOnce()
     expect(startedAt(0).email).toBe('ada@acme.com')
@@ -4049,8 +4264,8 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
       landed: '/cloud/login',
       query: {
         previousFullPath: encodeURIComponent('/user-select'),
-        sso: 'open'
-      }
+        sso: 'open',
+      },
     })
     expect(assign).toHaveBeenCalledOnce()
 
@@ -4061,19 +4276,19 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
   })
 
   it('shows the login page with the error when SSO comes back with sso_error', async ({
-    router
+    router,
   }) => {
     rememberSignedInSession({
       id: 'user-a',
       email: 'ada@acme.com',
       emailVerified: true,
-      signInProvider: 'saml.workos'
+      signInProvider: 'saml.workos',
     })
     await loadPage(router, 'none')
 
     const { landed, query } = await visit(
       router,
-      '/user-select?sso_error=SSO_IDP_ERROR'
+      '/user-select?sso_error=SSO_IDP_ERROR',
     )
 
     expect(landed).toBe('/cloud/login')
@@ -4089,14 +4304,14 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
 
       await expect(visit(router, '/user-select')).resolves.toEqual({
         landed: '/cloud/login',
-        query: { previousFullPath: encodeURIComponent('/user-select') }
+        query: { previousFullPath: encodeURIComponent('/user-select') },
       })
       expect(assign).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('sends a tab whose Google session lapses under it to the plain login page', async ({
-    router
+    router,
   }) => {
     const server = await loadPage(router, { userId: 'user-a' })
     await visit(router, '/user-select')
@@ -4105,16 +4320,16 @@ describe('a lapsed SSO session signs in again through SSO (sso_enabled)', () => 
     await vi.advanceTimersByTimeAsync(TEN_MINUTES_MS)
 
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.path).toBe('/cloud/login')
+      expect(router.currentRoute.value.path).toBe('/cloud/login'),
     )
     expect(router.currentRoute.value.query).toEqual({
-      previousFullPath: encodeURIComponent('/user-select')
+      previousFullPath: encodeURIComponent('/user-select'),
     })
     expect(assign).not.toHaveBeenCalled()
   })
 
   it('sends a tab that signed out here to the plain login page', async ({
-    router
+    router,
   }) => {
     await loadPage(router, SSO_SESSION)
     await visit(router, '/user-select')
@@ -4133,7 +4348,7 @@ describe('an SSO account with no Firebase login (sso_enabled)', () => {
 
   const install = async (
     session: ServerSession,
-    { sso, apiKey }: { sso: boolean; apiKey: boolean }
+    { sso, apiKey }: { sso: boolean; apiKey: boolean },
   ) => {
     const server = installServer(session, { sso_enabled: sso })
     await refreshRemoteConfig({ useAuth: false })
@@ -4165,7 +4380,7 @@ describe('an SSO account with no Firebase login (sso_enabled)', () => {
       session: { userId: 'user-a' },
       sessionReads: ['GET', 'GET'],
       onSession: true,
-      sessionOnlyUserId: 'user-a'
+      sessionOnlyUserId: 'user-a',
     },
     {
       name: 'SSO on: no session falls back to the key',
@@ -4173,7 +4388,7 @@ describe('an SSO account with no Firebase login (sso_enabled)', () => {
       session: 'none',
       sessionReads: ['GET'],
       onSession: false,
-      sessionOnlyUserId: undefined
+      sessionOnlyUserId: undefined,
     },
     {
       name: 'SSO on: a revoked session falls back to the key',
@@ -4181,7 +4396,7 @@ describe('an SSO account with no Firebase login (sso_enabled)', () => {
       session: 'revoked',
       sessionReads: ['GET'],
       onSession: false,
-      sessionOnlyUserId: undefined
+      sessionOnlyUserId: undefined,
     },
     {
       name: 'SSO off: the key wins without reading the session',
@@ -4189,14 +4404,14 @@ describe('an SSO account with no Firebase login (sso_enabled)', () => {
       session: { userId: 'user-a' },
       sessionReads: [],
       onSession: false,
-      sessionOnlyUserId: undefined
-    }
+      sessionOnlyUserId: undefined,
+    },
   ])(
     'boot with a stored API key: $name',
     async ({ sso, session, sessionReads, onSession, sessionOnlyUserId }) => {
       const { server, authStore } = await install(session, {
         sso,
-        apiKey: true
+        apiKey: true,
       })
 
       await expect(cloudSignIn()).resolves.toBe('signed_in')
@@ -4205,18 +4420,18 @@ describe('an SSO account with no Firebase login (sso_enabled)', () => {
       expect(useCloudWebSessionStore().isActive()).toBe(onSession)
       expect(authStore.sessionOnlyUser?.id).toBe(sessionOnlyUserId)
       expect(useCurrentUser().isApiKeyLogin.value).toBe(!onSession)
-    }
+    },
   )
 
   it.for([
     { name: 'a stored API key', apiKey: true },
-    { name: 'no stored API key', apiKey: false }
+    { name: 'no stored API key', apiKey: false },
   ])(
     'SSO on: a session-only tab with $name enters the app as the session user',
     async ({ apiKey }, { router }) => {
       const { authStore } = await install(
         { userId: 'user-a' },
-        { sso: true, apiKey }
+        { sso: true, apiKey },
       )
       await router.push('/cloud/login')
 
@@ -4226,18 +4441,18 @@ describe('an SSO account with no Firebase login (sso_enabled)', () => {
       expect(authStore.sessionOnlyUser?.id).toBe('user-a')
       expect(authStore.userId).toBe('user-a')
       expect(useCurrentUser().isApiKeyLogin.value).toBe(false)
-    }
+    },
   )
 
   it.for([
     { sso: true, sessionOnlyUserId: 'user-a' },
-    { sso: false, sessionOnlyUserId: undefined }
+    { sso: false, sessionOnlyUserId: undefined },
   ])(
     'the session user is the session-only identity only with SSO on ($sso)',
     async ({ sso, sessionOnlyUserId }) => {
       const { authStore } = await install(
         { userId: 'user-a' },
-        { sso, apiKey: false }
+        { sso, apiKey: false },
       )
       await bootCloudIdentity()
 
@@ -4245,14 +4460,14 @@ describe('an SSO account with no Firebase login (sso_enabled)', () => {
 
       identity.signIn(USER_A)
       expect(authStore.sessionOnlyUser).toBeUndefined()
-    }
+    },
   )
 
   describe('the onboarding survey', () => {
     const bootSessionOnlyTab = async (sso: boolean) => {
       const { server } = await install(
         { userId: 'user-a' },
-        { sso, apiKey: false }
+        { sso, apiKey: false },
       )
       await bootCloudIdentity()
       return server
@@ -4260,7 +4475,7 @@ describe('an SSO account with no Firebase login (sso_enabled)', () => {
 
     it.for([
       { sso: true, status: 'stored' },
-      { sso: false, status: 'cancelled' }
+      { sso: false, status: 'cancelled' },
     ])(
       'is stored for the session user only with SSO on ($sso)',
       async ({ sso, status }) => {
@@ -4272,7 +4487,7 @@ describe('an SSO account with no Firebase login (sso_enabled)', () => {
         identity.resolve(null)
 
         await expect(submission).resolves.toMatchObject({ status })
-      }
+      },
     )
 
     it('is not stored once the session moves to another account', async () => {
@@ -4286,7 +4501,7 @@ describe('an SSO account with no Firebase login (sso_enabled)', () => {
             await new Promise<void>((resolve) => (releaseSettings = resolve))
           }
           return fetchNow(input, init)
-        }
+        },
       )
 
       const submission = submitSurvey({ q1: 'a' }, 'user-a')
@@ -4319,7 +4534,7 @@ describe('an SSO session with no Firebase login reaching Firebase-only paths', (
     { sso: true, provider: 'saml.workos', inApp: true, code: 'S' },
     { sso: true, provider: 'oidc.workos', inApp: true, code: 'O' },
     { sso: true, provider: 'google.com', inApp: false, code: 'G' },
-    { sso: false, provider: 'saml.workos', inApp: false, code: 'F' }
+    { sso: false, provider: 'saml.workos', inApp: false, code: 'F' },
   ])(
     'a pending desktop login code on a $provider session-only tab (sso_enabled $sso)',
     async ({ sso, provider, inApp, code }, { router }) => {
@@ -4336,7 +4551,8 @@ describe('an SSO session with no Firebase login reaching Firebase-only paths', (
       const ssoNotice = useToast().toasts.filter(
         (toast) =>
           'title' in toast &&
-          toast.title === "Desktop sign-in isn't available for SSO accounts yet"
+          toast.title ===
+            "Desktop sign-in isn't available for SSO accounts yet",
       )
       expect({
         path,
@@ -4344,30 +4560,30 @@ describe('an SSO session with no Firebase login reaching Firebase-only paths', (
         noticed: ssoNotice.length,
         stashedCode: getPreservedQueryParam(
           PRESERVED_QUERY_NAMESPACES.DESKTOP_LOGIN,
-          'desktop_login_code'
-        )
+          'desktop_login_code',
+        ),
       }).toEqual(
         inApp
           ? {
               path: '/user-select',
               switchAccount: undefined,
               noticed: 1,
-              stashedCode: undefined
+              stashedCode: undefined,
             }
           : {
               path: '/cloud/login',
               switchAccount: 'true',
               noticed: 0,
-              stashedCode: desktopCode
-            }
+              stashedCode: desktopCode,
+            },
       )
-    }
+    },
   )
 
   describe('the legacy auth getters', () => {
     it.for([
       { sso: true, header: 'Bearer session-jwt-1', token: 'session-jwt-1' },
-      { sso: false, header: undefined, token: undefined }
+      { sso: false, header: undefined, token: undefined },
     ])(
       'authorize a session-only tab on the session first (sso_enabled $sso)',
       async ({ sso, header, token }) => {
@@ -4382,7 +4598,7 @@ describe('an SSO session with no Firebase login reaching Firebase-only paths', (
         expect(await authStore.getAuthHeader()).toEqual(expectedHeader)
         expect(await authStore.getWorkspaceAuthHeader()).toEqual(expectedHeader)
         expect(await authStore.getAuthToken()).toBe(token)
-      }
+      },
     )
   })
 
@@ -4396,7 +4612,7 @@ describe('an SSO session with no Firebase login reaching Firebase-only paths', (
   it.for([
     { sso: true, login: 'session', signIn: signInWithSessionOnly },
     { sso: true, login: 'firebase', signIn: signInWithFirebase },
-    { sso: false, login: 'firebase', signIn: signInWithFirebase }
+    { sso: false, login: 'firebase', signIn: signInWithFirebase },
   ])(
     'a stored API key does not outlive a $login sign-out on Cloud (sso_enabled $sso)',
     async ({ sso, signIn }) => {
@@ -4412,6 +4628,6 @@ describe('an SSO session with no Firebase login reaching Firebase-only paths', (
 
       expect(authStore.isAuthenticated).toBe(false)
       expect(useApiKeyAuthStore().getApiKey()).toBeNull()
-    }
+    },
   )
 })

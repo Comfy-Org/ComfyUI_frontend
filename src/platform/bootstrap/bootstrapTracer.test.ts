@@ -1,10 +1,9 @@
+import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
+import { useTelemetry as sharedUseTelemetry } from '@comfyorg/telemetry'
+import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import type { DatadogRum } from '@datadog/browser-rum'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { TelemetryEvents } from '@comfyorg/telemetry/types'
-import { useTelemetry as sharedUseTelemetry } from '@comfyorg/telemetry'
-import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 
 import { BootstrapTracer } from './bootstrapTracer'
 
@@ -13,13 +12,13 @@ const {
   addDurationVital,
   addTiming,
   rumInstalled,
-  setViewLoadingTime
+  setViewLoadingTime,
 } = vi.hoisted(() => ({
   addAction: vi.fn(),
   addDurationVital: vi.fn(),
   addTiming: vi.fn(),
   rumInstalled: { value: true },
-  setViewLoadingTime: vi.fn()
+  setViewLoadingTime: vi.fn(),
 }))
 
 vi.mock(import('@comfyorg/telemetry/rumContext'), () => ({
@@ -29,9 +28,9 @@ vi.mock(import('@comfyorg/telemetry/rumContext'), () => ({
           addAction,
           addDurationVital,
           addTiming,
-          setViewLoadingTime
+          setViewLoadingTime,
         })
-      : undefined
+      : undefined,
 }))
 vi.mock(import('@comfyorg/telemetry'))
 
@@ -49,7 +48,7 @@ describe('bootstrapTracer', () => {
     await tracer.settle('bootstrap/object-info', () => Promise.resolve('defs'))
 
     expect(tracer.summary().map((r) => r.name)).toEqual([
-      'bootstrap/object-info'
+      'bootstrap/object-info',
     ])
     expect(addTiming).toHaveBeenCalledExactlyOnceWith('bootstrap.object-info')
   })
@@ -63,10 +62,10 @@ describe('bootstrapTracer', () => {
     await tracer.settle('bootstrap/extensions-load', async () => {
       await vi.advanceTimersByTimeAsync(5)
       await tracer.settle('bootstrap/extensions-load-core', () =>
-        vi.advanceTimersByTimeAsync(40)
+        vi.advanceTimersByTimeAsync(40),
       )
       await tracer.settle('bootstrap/extensions-load-custom', () =>
-        vi.advanceTimersByTimeAsync(7)
+        vi.advanceTimersByTimeAsync(7),
       )
     })
 
@@ -76,14 +75,14 @@ describe('bootstrapTracer', () => {
       'bootstrap/extensions-load-core:end',
       'bootstrap/extensions-load-custom:start',
       'bootstrap/extensions-load-custom:end',
-      'bootstrap/extensions-load:end'
+      'bootstrap/extensions-load:end',
     ])
 
     const rows = tracer.summary()
     expect(rows.map((r) => r.name)).toEqual([
       'bootstrap/extensions-load',
       'bootstrap/extensions-load-core',
-      'bootstrap/extensions-load-custom'
+      'bootstrap/extensions-load-custom',
     ])
     expect(rows.map((r) => r.startMs)).toEqual([0, 5, 45])
     expect(addTiming).toHaveBeenCalledWith('bootstrap.extensions-load-core')
@@ -94,7 +93,7 @@ describe('bootstrapTracer', () => {
     new BootstrapTracer().milestone('stores-ready')
 
     expect(addTiming).toHaveBeenCalledExactlyOnceWith(
-      'bootstrap.milestone.stores-ready'
+      'bootstrap.milestone.stores-ready',
     )
   })
 
@@ -103,8 +102,8 @@ describe('bootstrapTracer', () => {
 
     await expect(
       tracer.settle('bootstrap/settings', () =>
-        Promise.reject(new Error('settings failed'))
-      )
+        Promise.reject(new Error('settings failed')),
+      ),
     ).rejects.toThrow('settings failed')
 
     expect(tracer.summary().map((r) => r.name)).toEqual(['bootstrap/settings'])
@@ -112,7 +111,7 @@ describe('bootstrapTracer', () => {
 
   it('reports one event covering phases that finish after the store loads', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     const tracer = new BootstrapTracer()
 
     await tracer.settle('bootstrap/settings', () => Promise.resolve())
@@ -128,19 +127,19 @@ describe('bootstrapTracer', () => {
     expect(Object.keys(metadata.phases)).toEqual([
       'bootstrap/settings',
       'bootstrap/object-info',
-      'bootstrap/extensions-setup'
+      'bootstrap/extensions-setup',
     ])
     expect(metadata.total_ms).toBeGreaterThanOrEqual(0)
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.BOOTSTRAP_COMPLETE,
-      metadata
+      metadata,
     )
     expect(setViewLoadingTime).toHaveBeenCalledOnce()
   })
 
   it('reports the wall-clock time no phase covers, counting overlaps once', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     const tracer = new BootstrapTracer()
 
     await vi.advanceTimersByTimeAsync(10)
@@ -163,14 +162,14 @@ describe('bootstrapTracer', () => {
       phases: {
         'startup/entry-modules': 10,
         'bootstrap/settings': 100,
-        'bootstrap/workflows': 100
-      }
+        'bootstrap/workflows': 100,
+      },
     })
   })
 
   it('reports how long the tab was hidden during startup', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     const visibility = vi
       .spyOn(document, 'visibilityState', 'get')
       .mockReturnValue('visible')
@@ -195,13 +194,13 @@ describe('bootstrapTracer', () => {
     expect(metadata).toMatchObject({
       total_ms: 200,
       hidden_ms: 150,
-      visible_ms: 50
+      visible_ms: 50,
     })
   })
 
   it('counts time before the tracer existed as hidden when startup began hidden', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     await vi.advanceTimersByTimeAsync(40)
     const visibility = vi
       .spyOn(document, 'visibilityState', 'get')
@@ -220,13 +219,13 @@ describe('bootstrapTracer', () => {
     expect(metadata).toMatchObject({
       total_ms: 200,
       hidden_ms: 100,
-      visible_ms: 100
+      visible_ms: 100,
     })
   })
 
   it('reads visibility changes from before the tracer existed when the browser buffers them', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     await vi.advanceTimersByTimeAsync(100)
     const entries = vi
       .spyOn(performance, 'getEntriesByType')
@@ -234,9 +233,9 @@ describe('bootstrapTracer', () => {
         type === 'visibility-state'
           ? [
               fromPartial<PerformanceEntry>({ name: 'hidden', startTime: 0 }),
-              fromPartial<PerformanceEntry>({ name: 'visible', startTime: 70 })
+              fromPartial<PerformanceEntry>({ name: 'visible', startTime: 70 }),
             ]
-          : []
+          : [],
       )
     const tracer = new BootstrapTracer()
     entries.mockRestore()
@@ -249,7 +248,7 @@ describe('bootstrapTracer', () => {
     expect(metadata).toMatchObject({
       total_ms: 200,
       hidden_ms: 70,
-      visible_ms: 130
+      visible_ms: 130,
     })
   })
 
@@ -274,13 +273,13 @@ describe('bootstrapTracer', () => {
       outcome: 'timed_out',
       total_ms: 300,
       hidden_ms: 200,
-      visible_ms: 100
+      visible_ms: 100,
     })
   })
 
   it('reports a failed startup, closing phases still open', () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     const tracer = new BootstrapTracer()
 
     tracer.startPhase('bootstrap/object-info')
@@ -294,7 +293,7 @@ describe('bootstrapTracer', () => {
     expect(Object.keys(metadata.phases)).toEqual(['bootstrap/object-info'])
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.BOOTSTRAP_COMPLETE,
-      metadata
+      metadata,
     )
     expect(setViewLoadingTime).not.toHaveBeenCalled()
   })
@@ -305,9 +304,9 @@ describe('bootstrapTracer', () => {
     await expect(
       tracer.settle('bootstrap/extensions-load', () =>
         tracer.settle('bootstrap/extensions-load-custom', () =>
-          Promise.reject(new UnauthorizedError('secret detail'))
-        )
-      )
+          Promise.reject(new UnauthorizedError('secret detail')),
+        ),
+      ),
     ).rejects.toThrow('secret detail')
     tracer.complete('failed')
 
@@ -315,11 +314,11 @@ describe('bootstrapTracer', () => {
     expect(metadata).toMatchObject({
       outcome: 'failed',
       failure_phase: 'bootstrap/extensions-load-custom',
-      failure_error: 'Error'
+      failure_error: 'Error',
     })
     expect(
       JSON.stringify(metadata),
-      'error messages can carry user data and must never reach RUM'
+      'error messages can carry user data and must never reach RUM',
     ).not.toContain('secret detail')
   })
 
@@ -329,12 +328,12 @@ describe('bootstrapTracer', () => {
     const second = new TypeError('custom failed')
 
     const core = tracer.settle('bootstrap/extensions-load-core', () =>
-      Promise.reject(first)
+      Promise.reject(first),
     )
     await expect(core).rejects.toBe(first)
 
     const custom = tracer.settle('bootstrap/extensions-load-custom', () =>
-      Promise.reject(second)
+      Promise.reject(second),
     )
     await expect(custom).rejects.toBe(second)
 
@@ -343,7 +342,7 @@ describe('bootstrapTracer', () => {
     const [, metadata] = addAction.mock.calls[0]
     expect(metadata).toMatchObject({
       failure_phase: 'bootstrap/extensions-load-core',
-      failure_error: 'RangeError'
+      failure_error: 'RangeError',
     })
   })
 
@@ -357,7 +356,7 @@ describe('bootstrapTracer', () => {
     const [, metadata] = addAction.mock.calls[0]
     expect(metadata).toMatchObject({
       failure_phase: 'bootstrap/settings',
-      failure_error: 'TypeError'
+      failure_error: 'TypeError',
     })
   })
 
@@ -366,7 +365,7 @@ describe('bootstrapTracer', () => {
     const rejection = new RangeError('bad defs')
 
     await expect(
-      tracer.settle('bootstrap/object-info', () => Promise.reject(rejection))
+      tracer.settle('bootstrap/object-info', () => Promise.reject(rejection)),
     ).rejects.toBe(rejection)
 
     tracer.noteFailure('bootstrap/settings', new TypeError('ignored'))
@@ -375,7 +374,7 @@ describe('bootstrapTracer', () => {
     const [, metadata] = addAction.mock.calls[0]
     expect(metadata).toMatchObject({
       failure_phase: 'bootstrap/object-info',
-      failure_error: 'RangeError'
+      failure_error: 'RangeError',
     })
   })
 
@@ -385,14 +384,14 @@ describe('bootstrapTracer', () => {
     error.name = 'Alice'
 
     await expect(
-      tracer.settle('bootstrap/settings', () => Promise.reject(error))
+      tracer.settle('bootstrap/settings', () => Promise.reject(error)),
     ).rejects.toThrow('boom')
     tracer.complete('failed')
 
     const [, metadata] = addAction.mock.calls[0]
     expect(metadata).toMatchObject({
       failure_phase: 'bootstrap/settings',
-      failure_error: 'Error'
+      failure_error: 'Error',
     })
   })
 
@@ -400,14 +399,14 @@ describe('bootstrapTracer', () => {
     const tracer = new BootstrapTracer()
 
     await expect(
-      tracer.settle('bootstrap/workflows', () => Promise.reject(undefined))
+      tracer.settle('bootstrap/workflows', () => Promise.reject(undefined)),
     ).rejects.toBeUndefined()
     tracer.complete('failed')
 
     const [, metadata] = addAction.mock.calls[0]
     expect(metadata).toMatchObject({
       failure_phase: 'bootstrap/workflows',
-      failure_error: 'undefined'
+      failure_error: 'undefined',
     })
   })
 
@@ -416,15 +415,15 @@ describe('bootstrapTracer', () => {
 
     await expect(
       tracer.settle('bootstrap/new-user', () =>
-        Promise.reject(new Error('handled by the caller'))
-      )
+        Promise.reject(new Error('handled by the caller')),
+      ),
     ).rejects.toThrow()
     tracer.complete('failed', { error: new TypeError('no canvas') })
 
     const [, metadata] = addAction.mock.calls[0]
     expect(metadata).toMatchObject({
       failure_phase: 'untraced',
-      failure_error: 'TypeError'
+      failure_error: 'TypeError',
     })
   })
 
@@ -434,12 +433,12 @@ describe('bootstrapTracer', () => {
     const terminal = new TypeError('workflow restore failed')
 
     await expect(
-      tracer.settle('bootstrap/new-user', () => Promise.reject(earlier))
+      tracer.settle('bootstrap/new-user', () => Promise.reject(earlier)),
     ).rejects.toBe(earlier)
     await expect(
       tracer.settle('bootstrap/workflow-restore', () =>
-        Promise.reject(terminal)
-      )
+        Promise.reject(terminal),
+      ),
     ).rejects.toBe(terminal)
 
     tracer.complete('failed', { error: terminal })
@@ -447,7 +446,7 @@ describe('bootstrapTracer', () => {
     const [, metadata] = addAction.mock.calls[0]
     expect(metadata).toMatchObject({
       failure_phase: 'bootstrap/workflow-restore',
-      failure_error: 'TypeError'
+      failure_error: 'TypeError',
     })
   })
 
@@ -456,14 +455,14 @@ describe('bootstrapTracer', () => {
     const error = new RangeError('bad defs')
 
     await expect(
-      tracer.settle('bootstrap/object-info', () => Promise.reject(error))
+      tracer.settle('bootstrap/object-info', () => Promise.reject(error)),
     ).rejects.toBe(error)
     tracer.complete('failed', { error })
 
     const [, metadata] = addAction.mock.calls[0]
     expect(metadata).toMatchObject({
       failure_phase: 'bootstrap/object-info',
-      failure_error: 'RangeError'
+      failure_error: 'RangeError',
     })
   })
 
@@ -473,7 +472,7 @@ describe('bootstrapTracer', () => {
     Object.defineProperty(error, 'name', {
       get() {
         throw new Error('getter')
-      }
+      },
     })
 
     tracer.complete('failed', { error })
@@ -503,7 +502,7 @@ describe('bootstrapTracer', () => {
     const [, metadata] = addAction.mock.calls[0]
     expect(metadata).toMatchObject({
       outcome: 'failed',
-      failure_phase: 'untraced'
+      failure_phase: 'untraced',
     })
   })
 
@@ -512,8 +511,8 @@ describe('bootstrapTracer', () => {
 
     await expect(
       tracer.settle('bootstrap/new-user', () =>
-        Promise.reject(new Error('handled by the caller'))
-      )
+        Promise.reject(new Error('handled by the caller')),
+      ),
     ).rejects.toThrow()
     tracer.complete()
 
@@ -529,7 +528,7 @@ describe('bootstrapTracer', () => {
 
     const lateRejection = new Error('workflows rejected after completion')
     await expect(
-      tracer.settle('bootstrap/workflows', () => Promise.reject(lateRejection))
+      tracer.settle('bootstrap/workflows', () => Promise.reject(lateRejection)),
     ).rejects.toBe(lateRejection)
     tracer.noteFailure('bootstrap/i18n', new Error('also late'))
 
@@ -558,7 +557,7 @@ describe('bootstrapTracer', () => {
 
   it('reports only once', () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     const tracer = new BootstrapTracer()
 
     tracer.complete()
@@ -569,7 +568,7 @@ describe('bootstrapTracer', () => {
 
   it('reports a startup still running at the watchdog deadline', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     const tracer = new BootstrapTracer()
 
     await tracer.settle('startup/remote-config', () => Promise.resolve())
@@ -587,7 +586,7 @@ describe('bootstrapTracer', () => {
 
   it('reaches Datadog directly when the registry does not exist yet', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     vi.mocked(sharedUseTelemetry).mockReturnValueOnce(null)
     const tracer = new BootstrapTracer()
 
@@ -598,8 +597,8 @@ describe('bootstrapTracer', () => {
     expect(addAction.mock.calls).toMatchObject([
       [
         TelemetryEvents.BOOTSTRAP_COMPLETE,
-        { outcome: 'timed_out', pending: ['startup/remote-config'] }
-      ]
+        { outcome: 'timed_out', pending: ['startup/remote-config'] },
+      ],
     ])
     expect(telemetry.trackBootstrapComplete).not.toHaveBeenCalled()
     expect(setViewLoadingTime).not.toHaveBeenCalled()
@@ -607,7 +606,7 @@ describe('bootstrapTracer', () => {
 
   it('reaches Datadog directly for a terminal outcome with no registry', () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     vi.mocked(sharedUseTelemetry).mockReturnValue(null)
 
     new BootstrapTracer().complete()
@@ -615,7 +614,7 @@ describe('bootstrapTracer', () => {
 
     expect(addAction.mock.calls).toMatchObject([
       [TelemetryEvents.BOOTSTRAP_COMPLETE, { outcome: 'completed' }],
-      [TelemetryEvents.BOOTSTRAP_COMPLETE, { outcome: 'failed' }]
+      [TelemetryEvents.BOOTSTRAP_COMPLETE, { outcome: 'failed' }],
     ])
     expect(telemetry.trackBootstrapComplete).not.toHaveBeenCalled()
     expect(setViewLoadingTime).toHaveBeenCalledOnce()
@@ -635,7 +634,7 @@ describe('bootstrapTracer', () => {
 
   it('still reports the terminal row after a watchdog row', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     const tracer = new BootstrapTracer()
 
     tracer.startPhase('auth-gate/user-store')
@@ -647,7 +646,7 @@ describe('bootstrapTracer', () => {
     expect(
       vi
         .mocked(telemetry.trackBootstrapComplete)
-        .mock.calls.map(([metadata]) => metadata.outcome)
+        .mock.calls.map(([metadata]) => metadata.outcome),
     ).toEqual(['timed_out', 'completed'])
     expect(tracer.outcome).toBe('completed')
   })
@@ -664,7 +663,7 @@ describe('bootstrapTracer', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.BOOTSTRAP_COMPLETE,
-      expect.objectContaining({ outcome: 'completed' })
+      expect.objectContaining({ outcome: 'completed' }),
     )
   })
 
@@ -676,7 +675,7 @@ describe('bootstrapTracer', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.BOOTSTRAP_COMPLETE,
-      expect.objectContaining({ outcome: 'timed_out' })
+      expect.objectContaining({ outcome: 'timed_out' }),
     )
   })
 
@@ -693,7 +692,7 @@ describe('bootstrapTracer', () => {
     tracer.complete()
 
     expect(
-      addAction.mock.calls.map(([, metadata]) => metadata.outcome)
+      addAction.mock.calls.map(([, metadata]) => metadata.outcome),
     ).toEqual(['timed_out', 'completed'])
   })
 
@@ -706,7 +705,7 @@ describe('bootstrapTracer', () => {
     tracer.complete('failed')
 
     expect(
-      addAction.mock.calls.map(([, metadata]) => metadata.outcome)
+      addAction.mock.calls.map(([, metadata]) => metadata.outcome),
     ).toEqual(['timed_out', 'failed'])
   })
 
@@ -718,13 +717,13 @@ describe('bootstrapTracer', () => {
     await vi.advanceTimersByTimeAsync(10_000)
     expect(addAction).toHaveBeenCalledExactlyOnceWith(
       TelemetryEvents.BOOTSTRAP_COMPLETE,
-      expect.objectContaining({ outcome: 'timed_out' })
+      expect.objectContaining({ outcome: 'timed_out' }),
     )
   })
 
   it('does not report a watchdog row once startup has completed', async () => {
     const telemetry = sharedUseTelemetry()
-    if (!telemetry) throw new Error('Expected telemetry mock')
+    assert.exists(telemetry, 'Expected telemetry mock')
     const tracer = new BootstrapTracer()
 
     tracer.armWatchdog(30_000)
@@ -753,16 +752,16 @@ describe('bootstrapTracer', () => {
         tracer.traceWorkflowVital(
           'workflow_load',
           loadTaking(250, 1200),
-          describeLoad
-        )
+          describeLoad,
+        ),
       ).resolves.toBe(1200)
 
       expect(addDurationVital).toHaveBeenCalledExactlyOnceWith(
         'workflow_load',
         expect.objectContaining({
           startTime: performance.timeOrigin + 100,
-          context: { outcome: 'loaded', node_count: 1200 }
-        })
+          context: { outcome: 'loaded', node_count: 1200 },
+        }),
       )
     })
 
@@ -773,12 +772,12 @@ describe('bootstrapTracer', () => {
       await tracer.traceWorkflowVital(
         'workflow_load',
         loadTaking(5, false),
-        describeLoad
+        describeLoad,
       )
 
       expect(addDurationVital).toHaveBeenCalledExactlyOnceWith(
         'workflow_load',
-        expect.objectContaining({ context: { outcome: 'skipped' } })
+        expect.objectContaining({ context: { outcome: 'skipped' } }),
       )
     })
 
@@ -791,13 +790,13 @@ describe('bootstrapTracer', () => {
         tracer.traceWorkflowVital(
           'workflow_load',
           () => Promise.reject(error),
-          describeLoad
-        )
+          describeLoad,
+        ),
       ).rejects.toBe(error)
 
       expect(addDurationVital).toHaveBeenCalledExactlyOnceWith(
         'workflow_load',
-        expect.objectContaining({ context: { outcome: 'failed' } })
+        expect.objectContaining({ context: { outcome: 'failed' } }),
       )
     })
 
@@ -807,7 +806,7 @@ describe('bootstrapTracer', () => {
       await tracer.traceWorkflowVital(
         'workflow_load',
         loadTaking(5, 3),
-        describeLoad
+        describeLoad,
       )
 
       expect(addDurationVital).not.toHaveBeenCalled()
@@ -825,8 +824,8 @@ describe('bootstrapTracer', () => {
         tracer.traceWorkflowVital(
           'workflow_load',
           loadTaking(5, 3),
-          describeLoad
-        )
+          describeLoad,
+        ),
       ).resolves.toBe(3)
     })
   })

@@ -1,5 +1,3 @@
-import type { Locator, Page } from '@playwright/test'
-
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import {
   AssetsSidebarTab,
@@ -7,10 +5,11 @@ import {
   NodeLibrarySidebarTab,
   NodeLibrarySidebarTabV2,
   SidebarTab,
-  WorkflowsSidebarTab
+  WorkflowsSidebarTab,
 } from '@e2e/fixtures/components/SidebarTab'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { TestIds } from '@e2e/fixtures/selectors'
+import type { Locator, Page } from '@playwright/test'
 
 export class ComfyMenu {
   private _appsTab: SidebarTab | null = null
@@ -86,7 +85,7 @@ export class ComfyMenu {
         )
       },
       currentTheme,
-      { timeout: 5000 }
+      { timeout: 5000 },
     )
   }
 

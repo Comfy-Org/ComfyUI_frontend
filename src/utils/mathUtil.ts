@@ -1,7 +1,7 @@
 import type {
   ReadOnlyRect,
   PointTuple,
-  Bounds
+  Bounds,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 /**
@@ -18,12 +18,45 @@ export function normalize(value: number, min: number, max: number): number {
 export function denormalize(
   normalized: number,
   min: number,
-  max: number
+  max: number,
 ): number {
   return min + normalized * (max - min)
 }
 
 type Vec2 = Readonly<PointTuple>
+
+/** The fewest decimal places, at most 100, that represent `value` exactly. */
+export function decimalPlaces(value: number): number {
+  let places = 0
+  while (places < 100 && Number(value.toFixed(places)) !== value) places++
+  return places
+}
+
+/** One unit in the last of `places` decimal places, such as 0.01 for 2. */
+export function decimalUnit(places: number): number {
+  return Number((10 ** -places).toFixed(places))
+}
+
+/** `value` rounded to the nearest multiple of `multiple`, without float error past `places` decimals. */
+export function roundToMultiple(
+  value: number,
+  multiple: number,
+  places = decimalPlaces(multiple),
+): number {
+  return Number((Math.round(value / multiple) * multiple).toFixed(places))
+}
+
+/** Decimal places, from 0 to 100, that show `value` to `digits` significant digits. */
+export function significantFractionDigits(
+  value: number,
+  digits: number,
+): number {
+  const magnitude =
+    Number.isFinite(value) && value !== 0
+      ? Math.floor(Math.log10(Math.abs(value)))
+      : 0
+  return Math.min(Math.max(digits - 1 - magnitude, 0), 100)
+}
 
 /** `value` wrapped into `[0, length)`. Unlike `%`, negatives wrap to the end. */
 export const wrapIndex = (value: number, length: number): number =>
@@ -86,7 +119,7 @@ export const lcm = (a: number, b: number): number => {
  * @returns Bounds object with union rectangle, or null if no rectangles provided
  */
 export function computeUnionBounds(
-  rectangles: readonly ReadOnlyRect[]
+  rectangles: readonly ReadOnlyRect[],
 ): Bounds | null {
   const n = rectangles.length
   if (n === 0) {
@@ -116,7 +149,7 @@ export function computeUnionBounds(
     x: minX,
     y: minY,
     width: maxX - minX,
-    height: maxY - minY
+    height: maxY - minY,
   }
 }
 
@@ -128,7 +161,7 @@ export function computeUnionBounds(
  */
 export function anyItemOverlapsRect(
   items: Iterable<{ pos: Vec2; size: Vec2 }>,
-  rect: ReadOnlyRect
+  rect: ReadOnlyRect,
 ): boolean {
   const rectRight = rect[0] + rect[2]
   const rectBottom = rect[1] + rect[3]

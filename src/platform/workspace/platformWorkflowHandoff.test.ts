@@ -1,23 +1,22 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import {
   answerWorkflowHandoff,
-  openPlatformWithWorkflow
+  openPlatformWithWorkflow,
 } from './platformWorkflowHandoff'
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org'
+  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org',
 }))
 
 const PLATFORM = 'https://platform.comfy.org'
@@ -32,7 +31,7 @@ function openedWindow() {
     postMessage,
     get closed() {
       return state.closed
-    }
+    },
   })
   return { wizard, postMessage, close: () => (state.closed = true) }
 }
@@ -40,7 +39,7 @@ function openedWindow() {
 function receive(
   data: unknown,
   source: Window,
-  origin: string = PLATFORM
+  origin: string = PLATFORM,
 ): void {
   window.dispatchEvent(new MessageEvent('message', { data, origin, source }))
 }
@@ -54,7 +53,7 @@ describe('answerWorkflowHandoff', () => {
       wizard,
       platformOrigin: PLATFORM,
       filename: 'portrait.json',
-      workflow: WORKFLOW
+      workflow: WORKFLOW,
     })
     stops.push(stop)
     return stop
@@ -79,9 +78,9 @@ describe('answerWorkflowHandoff', () => {
         type: 'comfy-build-handoff:workflow',
         nonce: NONCE,
         filename: 'portrait.json',
-        workflow: WORKFLOW
+        workflow: WORKFLOW,
       },
-      PLATFORM
+      PLATFORM,
     )
   })
 
@@ -90,32 +89,32 @@ describe('answerWorkflowHandoff', () => {
       message: 'carries another nonce',
       data: { ...READY, nonce: 'a-nonce-from-another-click' },
       origin: PLATFORM,
-      fromWizard: true
+      fromWizard: true,
     },
     {
       message: 'comes from another origin',
       data: READY,
       origin: 'https://platform.comfy.org.evil.example',
-      fromWizard: true
+      fromWizard: true,
     },
     {
       message: 'comes from another window',
       data: READY,
       origin: PLATFORM,
-      fromWizard: false
+      fromWizard: false,
     },
     {
       message: 'is not a ready message',
       data: { ...READY, type: 'comfy-build-handoff:workflow' },
       origin: PLATFORM,
-      fromWizard: true
+      fromWizard: true,
     },
     {
       message: 'is not an object',
       data: 'comfy-build-handoff:ready',
       origin: PLATFORM,
-      fromWizard: true
-    }
+      fromWizard: true,
+    },
   ])(
     'sends nothing when the message $message',
     ({ data, origin, fromWizard }) => {
@@ -127,7 +126,7 @@ describe('answerWorkflowHandoff', () => {
 
       expect(postMessage).not.toHaveBeenCalled()
       expect(other.postMessage).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('answers again when the wizard asks again after a slow sign-in', () => {
@@ -187,7 +186,7 @@ describe('openPlatformWithWorkflow', () => {
 
   function openWorkflow(
     prepareForSave?: () => void,
-    saved: SavedWorkflow = { nodes: [{ id: 1, type: 'BiRefNet' }] }
+    saved: SavedWorkflow = { nodes: [{ id: 1, type: 'BiRefNet' }] },
   ) {
     const workflow: { activeState: SavedWorkflow } & Record<string, unknown> = {
       filename: 'portrait',
@@ -197,8 +196,8 @@ describe('openPlatformWithWorkflow', () => {
           prepareForSave ??
           (() => {
             workflow.activeState = saved
-          })
-      }
+          }),
+      },
     }
     useWorkflowStore().activeWorkflow = fromAny(workflow)
     return saved
@@ -224,9 +223,9 @@ describe('openPlatformWithWorkflow', () => {
         type: 'comfy-build-handoff:workflow',
         nonce,
         filename: 'portrait.json',
-        workflow: WORKFLOW
+        workflow: WORKFLOW,
       },
-      PLATFORM
+      PLATFORM,
     )
     expect(vi.getTimerCount()).toBe(0)
   })
@@ -241,7 +240,7 @@ describe('openPlatformWithWorkflow', () => {
     vi.advanceTimersByTime(1000)
 
     expect(
-      new URL(String(open.mock.calls[0][0])).searchParams.get('correlation_id')
+      new URL(String(open.mock.calls[0][0])).searchParams.get('correlation_id'),
     ).toBe('journey-1')
   })
 
@@ -274,9 +273,9 @@ describe('openPlatformWithWorkflow', () => {
         type: 'comfy-build-handoff:workflow',
         nonce,
         filename: 'portrait.json',
-        workflow: WORKFLOW
+        workflow: WORKFLOW,
       },
-      PLATFORM
+      PLATFORM,
     )
   })
 
@@ -297,7 +296,7 @@ describe('openPlatformWithWorkflow', () => {
       id,
       type: 'Note',
       widgets_values: [note],
-      widgets_values_named: { text: note }
+      widgets_values_named: { text: note },
     }
   }
 
@@ -313,14 +312,14 @@ describe('openPlatformWithWorkflow', () => {
       widgets_values_named: {
         lora_name: 'style.safetensors',
         strength_model: 1,
-        strength_clip: 1
-      }
+        strength_clip: 1,
+      },
     }
     const markdownNote = {
       id: 3,
       type: 'MarkdownNote',
       widgets_values: [note],
-      widgets_values_named: { text: note }
+      widgets_values_named: { text: note },
     }
 
     const handed = handOver({
@@ -329,10 +328,10 @@ describe('openPlatformWithWorkflow', () => {
         subgraphs: [
           {
             nodes: [markdownNote],
-            definitions: { subgraphs: [{ nodes: [noteNode(4)] }] }
-          }
-        ]
-      }
+            definitions: { subgraphs: [{ nodes: [noteNode(4)] }] },
+          },
+        ],
+      },
     })
 
     expect(handed).toEqual({
@@ -341,10 +340,10 @@ describe('openPlatformWithWorkflow', () => {
         subgraphs: [
           {
             nodes: [{ id: 3, type: 'MarkdownNote', widgets_values: [note] }],
-            definitions: { subgraphs: [{ nodes: [positionalOnly(4)] }] }
-          }
-        ]
-      }
+            definitions: { subgraphs: [{ nodes: [positionalOnly(4)] }] },
+          },
+        ],
+      },
     })
   })
 
@@ -355,8 +354,8 @@ describe('openPlatformWithWorkflow', () => {
         id: 1,
         type: 'CLIPTextEncode',
         widgets_values: [note],
-        widgets_values_named: { text: note }
-      }
+        widgets_values_named: { text: note },
+      },
     },
     {
       when: 'it has more widgets than the long text',
@@ -364,8 +363,8 @@ describe('openPlatformWithWorkflow', () => {
         id: 1,
         type: 'PromptedLoader',
         widgets_values: [note, 'model.safetensors'],
-        widgets_values_named: { prompt: note, ckpt_name: 'model.safetensors' }
-      }
+        widgets_values_named: { prompt: note, ckpt_name: 'model.safetensors' },
+      },
     },
     {
       when: 'the positions lost the text',
@@ -373,8 +372,8 @@ describe('openPlatformWithWorkflow', () => {
         id: 1,
         type: 'Note',
         widgets_values: [],
-        widgets_values_named: { text: note }
-      }
+        widgets_values_named: { text: note },
+      },
     },
     {
       when: 'the positions hold another text',
@@ -382,9 +381,9 @@ describe('openPlatformWithWorkflow', () => {
         id: 1,
         type: 'Note',
         widgets_values: ['short'],
-        widgets_values_named: { text: note }
-      }
-    }
+        widgets_values_named: { text: note },
+      },
+    },
   ])('keeps the named copy of a long text when $when', ({ node }) => {
     expect(handOver({ nodes: [node] })).toEqual({ nodes: [node] })
   })
@@ -416,24 +415,24 @@ describe('openPlatformWithWorkflow', () => {
         openWorkflow()
         vi.spyOn(window, 'open').mockReturnValue(null)
       },
-      opens: 1
+      opens: 1,
     },
     {
       when: 'the tab comes back already closed',
       arrange: () => {
         openWorkflow()
         vi.spyOn(window, 'open').mockReturnValue(
-          fromPartial<Window>({ closed: true })
+          fromPartial<Window>({ closed: true }),
         )
       },
-      opens: 1
+      opens: 1,
     },
     {
       when: 'no workflow is open',
       arrange: () => {
         vi.spyOn(window, 'open')
       },
-      opens: 0
+      opens: 0,
     },
     {
       when: 'a local build has its blank tab blocked',
@@ -442,7 +441,7 @@ describe('openPlatformWithWorkflow', () => {
         vi.stubGlobal('__DISTRIBUTION__', 'localhost')
         vi.spyOn(window, 'open').mockReturnValue(null)
       },
-      opens: 1
+      opens: 1,
     },
     {
       when: 'a local build cannot reach into its blank tab',
@@ -453,7 +452,7 @@ describe('openPlatformWithWorkflow', () => {
         Object.assign(wizard, { close: vi.fn() })
         vi.spyOn(window, 'open').mockReturnValue(wizard)
       },
-      opens: 1
+      opens: 1,
     },
     {
       when: 'Desktop hands new tabs to the system browser',
@@ -462,8 +461,8 @@ describe('openPlatformWithWorkflow', () => {
         vi.stubGlobal('__comfyDesktop2', {})
         vi.spyOn(window, 'open')
       },
-      opens: 0
-    }
+      opens: 0,
+    },
   ])(
     'leaves the opening to the link and listens for nothing when $when',
     ({ arrange, opens }) => {
@@ -473,7 +472,7 @@ describe('openPlatformWithWorkflow', () => {
       expect(openPlatformWithWorkflow('custom-deployment-card')).toBe(false)
       expect(window.open).toHaveBeenCalledTimes(opens)
       expect(addListener).not.toHaveBeenCalledWith('message', expect.anything())
-    }
+    },
   )
 
   it('closes the blank tab a local build cannot reach into', () => {
@@ -499,7 +498,7 @@ describe('openPlatformWithWorkflow', () => {
     expect(open).not.toHaveBeenCalled()
     expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
       errorType: 'error_capturing_workflow_for_platform',
-      surface: 'platform'
+      surface: 'platform',
     })
   })
 })

@@ -3,16 +3,25 @@
  * Supports both job-based and asset-based workflow extraction
  */
 
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getAssetUrl } from '@/platform/assets/utils/assetUrlUtil'
-import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
+import { isCloud } from '@/platform/distribution/types'
 import {
   getJobApiPrompt,
-  getJobWorkflow
+  getJobWorkflow,
 } from '@/platform/queue/services/jobOutputCache'
+import { api } from '@/scripts/api'
+import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
+
+function fetchAssetFile(asset: AssetItem): Promise<Response> {
+  return isCloud && asset.hash
+    ? api.fetchApi(`/assets/${asset.id}/content`)
+    : fetch(getAssetUrl(asset))
+}
 
 /**
  * Extract workflow from AssetItem using jobs API
@@ -32,17 +41,14 @@ export async function extractWorkflowFromAsset(asset: AssetItem): Promise<{
 }> {
   const baseFilename = asset.name.replace(/\.[^/.]+$/, '.json')
 
-  // For output assets: use jobs API (with caching and validation)
   const metadata = getOutputAssetMetadata(asset.user_metadata)
   if (metadata?.jobId) {
     const workflow = await getJobWorkflow(metadata.jobId)
     return { workflow: workflow ?? null, filename: baseFilename }
   }
 
-  // For input assets: extract from file metadata (PNG/WEBP/FLAC with embedded workflow)
   try {
-    const fileUrl = getAssetUrl(asset)
-    const response = await fetch(fileUrl)
+    const response = await fetchAssetFile(asset)
     if (!response.ok) {
       return { workflow: null, filename: baseFilename }
     }
@@ -52,7 +58,6 @@ export async function extractWorkflowFromAsset(asset: AssetItem): Promise<{
 
     const workflowData = await getWorkflowDataFromFile(file)
     if (workflowData?.workflow) {
-      // Handle both string and object workflow data
       const workflow =
         typeof workflowData.workflow === 'string'
           ? parseJsonWithNonFinite<ComfyWorkflowJSON>(workflowData.workflow)
@@ -60,7 +65,7 @@ export async function extractWorkflowFromAsset(asset: AssetItem): Promise<{
 
       return {
         workflow,
-        filename: baseFilename
+        filename: baseFilename,
       }
     }
   } catch (error) {
@@ -69,7 +74,7 @@ export async function extractWorkflowFromAsset(asset: AssetItem): Promise<{
 
   return {
     workflow: null,
-    filename: baseFilename
+    filename: baseFilename,
   }
 }
 
@@ -84,7 +89,7 @@ export async function extractWorkflowFromAsset(asset: AssetItem): Promise<{
  * @returns The stored API-format graph, or undefined when there is none
  */
 export async function extractApiPromptFromAsset(
-  asset: AssetItem
+  asset: AssetItem,
 ): Promise<unknown> {
   const metadata = getOutputAssetMetadata(asset.user_metadata)
   if (!metadata?.jobId) return undefined

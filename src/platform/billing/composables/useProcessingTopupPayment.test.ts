@@ -1,14 +1,14 @@
 import type { HostedTopupCheckout } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { useProcessingTopupPayment } from '@/platform/billing/composables/useProcessingTopupPayment'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -20,29 +20,29 @@ function serveCheckout(checkoutState: HostedTopupCheckout['state']) {
       {
         amount_cents: 2500,
         created_at: '2026-10-20T00:00:00Z',
-        session_id: 'cs_bank'
-      }
+        session_id: 'cs_bank',
+      },
     ],
-    next_cursor: null
+    next_cursor: null,
   })
   vi.spyOn(billingApi, 'getTopupCheckout').mockResolvedValue({
     amount_cents: 2500,
     payment_amount_cents: 2500,
     session_id: 'cs_bank',
-    state: checkoutState
+    state: checkoutState,
   })
 }
 
 function checkout(
   state: HostedTopupCheckout['state'],
   paymentAmountCents: number | null,
-  sessionId: string
+  sessionId: string,
 ): HostedTopupCheckout {
   return {
     amount_cents: 2500,
     payment_amount_cents: paymentAmountCents,
     session_id: sessionId,
-    state
+    state,
   }
 }
 
@@ -50,7 +50,7 @@ function listed(sessionId: string) {
   return {
     amount_cents: 2500,
     created_at: '2026-10-20T00:00:00Z',
-    session_id: sessionId
+    session_id: sessionId,
   }
 }
 
@@ -76,8 +76,8 @@ function renderPayment(shown: Ref<boolean>) {
         })
         return { label }
       },
-      template: '<p role="status">{{ label }}</p>'
-    })
+      template: '<p role="status">{{ label }}</p>',
+    }),
   )
 }
 
@@ -104,7 +104,7 @@ describe('useProcessingTopupPayment', () => {
     serveCheckout('payment_processing')
     shown.value = true
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('2500')
+      expect(screen.getByRole('status')).toHaveTextContent('2500'),
     )
 
     shown.value = false
@@ -118,7 +118,7 @@ describe('useProcessingTopupPayment', () => {
     const first = deferred<HostedTopupCheckout>()
     vi.spyOn(billingApi, 'listTopupCheckouts').mockResolvedValue({
       checkouts: [listed('cs_bank')],
-      next_cursor: null
+      next_cursor: null,
     })
     let reads = 0
     vi.spyOn(billingApi, 'getTopupCheckout').mockImplementation(() => {
@@ -130,14 +130,14 @@ describe('useProcessingTopupPayment', () => {
     renderPayment(shown)
 
     await waitFor(() =>
-      expect(billingApi.getTopupCheckout).toHaveBeenCalledTimes(1)
+      expect(billingApi.getTopupCheckout).toHaveBeenCalledTimes(1),
     )
     shown.value = false
     await nextTick()
     shown.value = true
 
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('100')
+      expect(screen.getByRole('status')).toHaveTextContent('100'),
     )
     first.resolve(checkout('payment_processing', 2500, 'cs_bank'))
     await first.promise
@@ -150,7 +150,7 @@ describe('useProcessingTopupPayment', () => {
     const cause = new WorkspaceApiError('unavailable', 503)
     vi.spyOn(billingApi, 'listTopupCheckouts').mockResolvedValue({
       checkouts: [listed('cs_bank'), listed('cs_other')],
-      next_cursor: null
+      next_cursor: null,
     })
     vi.spyOn(billingApi, 'getTopupCheckout').mockImplementation((sessionId) => {
       if (sessionId === 'cs_other') return Promise.reject(cause)
@@ -159,11 +159,11 @@ describe('useProcessingTopupPayment', () => {
     renderPayment(ref(true))
 
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('withheld')
+      expect(screen.getByRole('status')).toHaveTextContent('withheld'),
     )
     expect(reportError).toHaveBeenCalledWith(cause, {
       errorType: 'failure_reading_topup_checkout',
-      surface: 'billing'
+      surface: 'billing',
     })
   })
 
@@ -172,7 +172,7 @@ describe('useProcessingTopupPayment', () => {
     const cause = new WorkspaceApiError('unavailable', 503)
     vi.spyOn(billingApi, 'listTopupCheckouts').mockResolvedValue({
       checkouts: [listed('cs_bank')],
-      next_cursor: null
+      next_cursor: null,
     })
     vi.spyOn(billingApi, 'getTopupCheckout').mockRejectedValue(cause)
     renderPayment(ref(true))
@@ -180,11 +180,26 @@ describe('useProcessingTopupPayment', () => {
     await waitFor(() =>
       expect(reportError).toHaveBeenCalledWith(cause, {
         errorType: 'failure_reading_topup_checkout',
-        surface: 'billing'
-      })
+        surface: 'billing',
+      }),
     )
     await nextTick()
     expect(screen.getByRole('status')).toHaveTextContent('none')
+  })
+
+  it('keeps a checkout read that got no answer in Datadog only', async () => {
+    enableProcessingRead()
+    const dropped = new WorkspaceApiError('Failed to fetch')
+    vi.spyOn(billingApi, 'listTopupCheckouts').mockRejectedValue(dropped)
+    renderPayment(ref(true))
+
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(dropped, {
+        errorType: 'failure_reading_topup_checkout',
+        surface: 'billing',
+        sentryMode: 'never',
+      }),
+    )
   })
 
   it('drops the processing notice when focus returns to a failed checkout', async () => {
@@ -193,16 +208,16 @@ describe('useProcessingTopupPayment', () => {
     renderPayment(ref(true))
 
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('2500')
+      expect(screen.getByRole('status')).toHaveTextContent('2500'),
     )
     const reads = vi.mocked(billingApi.getTopupCheckout).mock.calls.length
     vi.mocked(billingApi.getTopupCheckout).mockResolvedValue(
-      checkout('failed', null, 'cs_bank')
+      checkout('failed', null, 'cs_bank'),
     )
     leaveAndReturn()
 
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('none')
+      expect(screen.getByRole('status')).toHaveTextContent('none'),
     )
     expect(billingApi.getTopupCheckout).toHaveBeenCalledTimes(reads + 1)
   })
@@ -213,7 +228,7 @@ describe('useProcessingTopupPayment', () => {
     renderPayment(ref(true))
 
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('2500')
+      expect(screen.getByRole('status')).toHaveTextContent('2500'),
     )
     const cause = new WorkspaceApiError('bad gateway', 502)
     vi.mocked(billingApi.listTopupCheckouts).mockRejectedValue(cause)
@@ -222,8 +237,8 @@ describe('useProcessingTopupPayment', () => {
     await waitFor(() =>
       expect(reportError).toHaveBeenCalledWith(cause, {
         errorType: 'failure_reading_topup_checkout',
-        surface: 'billing'
-      })
+        surface: 'billing',
+      }),
     )
     expect(screen.getByRole('status')).toHaveTextContent('2500')
   })
@@ -234,7 +249,7 @@ describe('useProcessingTopupPayment', () => {
     renderPayment(ref(true))
 
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('2500')
+      expect(screen.getByRole('status')).toHaveTextContent('2500'),
     )
     const cause = new WorkspaceApiError('bad gateway', 502)
     vi.mocked(billingApi.getTopupCheckout).mockRejectedValue(cause)
@@ -243,8 +258,8 @@ describe('useProcessingTopupPayment', () => {
     await waitFor(() =>
       expect(reportError).toHaveBeenCalledWith(cause, {
         errorType: 'failure_reading_topup_checkout',
-        surface: 'billing'
-      })
+        surface: 'billing',
+      }),
     )
     await nextTick()
     expect(screen.getByRole('status')).toHaveTextContent('withheld')
@@ -254,30 +269,30 @@ describe('useProcessingTopupPayment', () => {
     enableProcessingRead()
     vi.spyOn(billingApi, 'listTopupCheckouts').mockResolvedValue({
       checkouts: [listed('cs_bank'), listed('cs_other')],
-      next_cursor: null
+      next_cursor: null,
     })
     vi.spyOn(billingApi, 'getTopupCheckout').mockImplementation((sessionId) =>
       Promise.resolve(
         sessionId === 'cs_other'
           ? checkout('open', null, sessionId)
-          : checkout('payment_processing', 2500, sessionId)
-      )
+          : checkout('payment_processing', 2500, sessionId),
+      ),
     )
     renderPayment(ref(true))
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('2500')
+      expect(screen.getByRole('status')).toHaveTextContent('2500'),
     )
 
     const cause = new WorkspaceApiError('bad gateway', 502)
     vi.mocked(billingApi.getTopupCheckout).mockImplementation((sessionId) =>
       sessionId === 'cs_other'
         ? Promise.reject(cause)
-        : Promise.resolve(checkout('payment_processing', 2500, sessionId))
+        : Promise.resolve(checkout('payment_processing', 2500, sessionId)),
     )
     leaveAndReturn()
 
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('withheld')
+      expect(screen.getByRole('status')).toHaveTextContent('withheld'),
     )
   })
 
@@ -286,26 +301,26 @@ describe('useProcessingTopupPayment', () => {
     serveCheckout('payment_processing')
     renderPayment(ref(true))
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('2500')
+      expect(screen.getByRole('status')).toHaveTextContent('2500'),
     )
 
     const cause = new WorkspaceApiError('bad gateway', 502)
     vi.mocked(billingApi.listTopupCheckouts).mockResolvedValue({
       checkouts: [listed('cs_bank'), listed('cs_other')],
-      next_cursor: null
+      next_cursor: null,
     })
     vi.mocked(billingApi.getTopupCheckout).mockImplementation((sessionId) =>
       sessionId === 'cs_other'
         ? Promise.reject(cause)
-        : Promise.resolve(checkout('fulfilled', 2500, sessionId))
+        : Promise.resolve(checkout('fulfilled', 2500, sessionId)),
     )
     leaveAndReturn()
 
     await waitFor(() =>
       expect(reportError).toHaveBeenCalledWith(cause, {
         errorType: 'failure_reading_topup_checkout',
-        surface: 'billing'
-      })
+        surface: 'billing',
+      }),
     )
     await nextTick()
     expect(screen.getByRole('status')).toHaveTextContent('none')
@@ -317,24 +332,24 @@ describe('useProcessingTopupPayment', () => {
     const workspaceARead = deferred<HostedTopupCheckout>()
     vi.spyOn(billingApi, 'listTopupCheckouts').mockResolvedValue({
       checkouts: [listed('cs_a')],
-      next_cursor: null
+      next_cursor: null,
     })
     vi.spyOn(billingApi, 'getTopupCheckout').mockReturnValue(
-      workspaceARead.promise
+      workspaceARead.promise,
     )
     renderPayment(ref(true))
     await waitFor(() =>
-      expect(billingApi.getTopupCheckout).toHaveBeenCalledWith('cs_a')
+      expect(billingApi.getTopupCheckout).toHaveBeenCalledWith('cs_a'),
     )
 
     const workspaceBList =
       deferred<Awaited<ReturnType<typeof billingApi.listTopupCheckouts>>>()
     vi.mocked(billingApi.listTopupCheckouts).mockReturnValueOnce(
-      workspaceBList.promise
+      workspaceBList.promise,
     )
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-b' })
     await waitFor(() =>
-      expect(billingApi.listTopupCheckouts).toHaveBeenCalledTimes(2)
+      expect(billingApi.listTopupCheckouts).toHaveBeenCalledTimes(2),
     )
 
     workspaceARead.resolve(checkout('payment_processing', 2500, 'cs_a'))
@@ -343,11 +358,11 @@ describe('useProcessingTopupPayment', () => {
     expect(screen.getByRole('status')).toHaveTextContent('none')
 
     vi.mocked(billingApi.getTopupCheckout).mockResolvedValue(
-      checkout('payment_processing', 100, 'cs_b')
+      checkout('payment_processing', 100, 'cs_b'),
     )
     workspaceBList.resolve({ checkouts: [listed('cs_b')], next_cursor: null })
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('100')
+      expect(screen.getByRole('status')).toHaveTextContent('100'),
     )
   })
 
@@ -356,16 +371,16 @@ describe('useProcessingTopupPayment', () => {
     serveCheckout('payment_processing')
     renderPayment(ref(true))
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('2500')
+      expect(screen.getByRole('status')).toHaveTextContent('2500'),
     )
 
     vi.mocked(billingApi.listTopupCheckouts).mockRejectedValue(
-      new WorkspaceApiError('Workspace billing owner required', 403)
+      new WorkspaceApiError('Workspace billing owner required', 403),
     )
     leaveAndReturn()
 
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('none')
+      expect(screen.getByRole('status')).toHaveTextContent('none'),
     )
     expect(reportError).not.toHaveBeenCalled()
   })
@@ -391,7 +406,7 @@ describe('useProcessingTopupPayment', () => {
     const view = renderPayment(ref(true))
 
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('2500')
+      expect(screen.getByRole('status')).toHaveTextContent('2500'),
     )
     const lists = vi.mocked(billingApi.listTopupCheckouts).mock.calls.length
     view.unmount()
@@ -405,13 +420,13 @@ describe('useProcessingTopupPayment', () => {
     serveCheckout('payment_processing')
     const view = renderPayment(ref(true))
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('2500')
+      expect(screen.getByRole('status')).toHaveTextContent('2500'),
     )
     const pending = deferred<HostedTopupCheckout>()
     vi.mocked(billingApi.getTopupCheckout).mockReturnValue(pending.promise)
     leaveAndReturn()
     await waitFor(() =>
-      expect(billingApi.getTopupCheckout).toHaveBeenCalledTimes(2)
+      expect(billingApi.getTopupCheckout).toHaveBeenCalledTimes(2),
     )
     leaveAndReturn()
     const lists = vi.mocked(billingApi.listTopupCheckouts).mock.calls.length
@@ -428,13 +443,13 @@ describe('useProcessingTopupPayment', () => {
     enableProcessingRead()
     vi.spyOn(billingApi, 'listTopupCheckouts').mockResolvedValue({
       checkouts: [listed('cs_bank')],
-      next_cursor: null
+      next_cursor: null,
     })
     const pending = deferred<HostedTopupCheckout>()
     vi.spyOn(billingApi, 'getTopupCheckout').mockReturnValue(pending.promise)
     const view = renderPayment(ref(true))
     await waitFor(() =>
-      expect(billingApi.getTopupCheckout).toHaveBeenCalledTimes(1)
+      expect(billingApi.getTopupCheckout).toHaveBeenCalledTimes(1),
     )
 
     view.unmount()

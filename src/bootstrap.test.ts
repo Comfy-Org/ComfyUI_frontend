@@ -1,6 +1,5 @@
-import { expect, it, vi } from 'vitest'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { expect, it, vi } from 'vitest'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
 
@@ -14,12 +13,12 @@ it('reports a main module initialization failure during boot', async () => {
   expect(reportError).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
       cause: expect.objectContaining({
-        message: 'Main module initialization failed'
-      })
+        message: 'Main module initialization failed',
+      }),
     }),
     {
       errorType: 'failure_initializing_app',
-      surface: 'platform'
-    }
+      surface: 'platform',
+    },
   )
 })

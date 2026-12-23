@@ -1,10 +1,10 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import type { ServerFact } from '@/platform/serverFacts/serverFact'
 import { formatSubscriptionDate } from '@/platform/billing/components/subscriptionPanelWorkspace.logic'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import type { ServerFact } from '@/platform/serverFacts/serverFact'
 
 type DeleteWorkspaceGate =
   | { status: 'hidden' }
@@ -22,7 +22,7 @@ const HIDDEN_DENIALS: ReadonlySet<string> = new Set([
   'not_workspace_owner',
   'personal_workspace',
   'sales_managed_plan',
-  'workspace_sso_attached'
+  'workspace_sso_attached',
 ])
 
 const DENIAL_TOOLTIP_KEYS: Readonly<Record<string, string>> = {
@@ -30,7 +30,7 @@ const DENIAL_TOOLTIP_KEYS: Readonly<Record<string, string>> = {
   billing_operation_parked:
     'workspacePanel.menu.deleteWorkspaceBillingParkedTooltip',
   billing_operation_in_progress:
-    'workspacePanel.menu.deleteWorkspaceBillingInProgressTooltip'
+    'workspacePanel.menu.deleteWorkspaceBillingInProgressTooltip',
 }
 
 const GENERIC_TOOLTIP_KEY =
@@ -39,7 +39,7 @@ const GENERIC_TOOLTIP_KEY =
 function resolveDeleteWorkspaceGate({
   resolved,
   canDelete,
-  denial
+  denial,
 }: DeleteWorkspaceGateInput): DeleteWorkspaceGate {
   if (!resolved) return { status: 'hidden' }
   if (canDelete) return { status: 'enabled' }
@@ -59,8 +59,8 @@ export function useDeleteWorkspaceGate() {
     resolveDeleteWorkspaceGate({
       resolved: hasResolvedCapabilities.value,
       canDelete: canDeleteWorkspace.value,
-      denial: deleteWorkspaceDenial.value
-    })
+      denial: deleteWorkspaceDenial.value,
+    }),
   )
 
   const tooltip = computed(() => {
@@ -72,7 +72,7 @@ export function useDeleteWorkspaceGate() {
         : undefined
     if (planEndDate) {
       return t('workspacePanel.menu.deleteWorkspaceAfterPlanEndsTooltip', {
-        date: planEndDate
+        date: planEndDate,
       })
     }
     const key =

@@ -1,19 +1,19 @@
 import { unref } from 'vue'
 import type { MaybeRef } from 'vue'
 
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type {
   LGraph,
   LGraphNode,
-  Subgraph
+  Subgraph,
 } from '@/lib/litegraph/src/litegraph'
-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { collectAllNodes } from '@/utils/graphTraversalUtil'
 
 export type NodeDefLookup = Record<string, ComfyNodeDefImpl | undefined>
 
 const isNodeMissingDefinition = (
   node: LGraphNode,
-  nodeDefsByName: NodeDefLookup
+  nodeDefsByName: NodeDefLookup,
 ) => {
   const nodeName = node.type
   if (!nodeName) return false
@@ -22,7 +22,7 @@ const isNodeMissingDefinition = (
 
 export const collectMissingNodes = (
   graph: LGraph | Subgraph | null | undefined,
-  nodeDefsByName: MaybeRef<NodeDefLookup>
+  nodeDefsByName: MaybeRef<NodeDefLookup>,
 ): LGraphNode[] => {
   if (!graph) return []
   const lookup = unref(nodeDefsByName)
@@ -31,7 +31,7 @@ export const collectMissingNodes = (
 
 export const graphHasMissingNodes = (
   graph: LGraph | Subgraph | null | undefined,
-  nodeDefsByName: MaybeRef<NodeDefLookup>
+  nodeDefsByName: MaybeRef<NodeDefLookup>,
 ) => {
   return collectMissingNodes(graph, nodeDefsByName).length > 0
 }

@@ -1,9 +1,10 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import type { PromptError } from '@comfyorg/api-client/types'
+import { getWorkflowMode } from '@comfyorg/graph-model/appMode'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { getWorkflowMode } from '@comfyorg/graph-model/appMode'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { normalizeExecutionTriggerSource } from '@comfyorg/telemetry/types'
@@ -11,7 +12,7 @@ import type {
   ExecutionContext,
   WorkflowExecutionContext,
   WorkflowExecutionIntent,
-  WorkflowQueueIntent
+  WorkflowQueueIntent,
 } from '@comfyorg/telemetry/types'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -19,35 +20,44 @@ import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   getGraphLoadGeneration,
-  isGraphLoading
+  isGraphLoading,
 } from '@/core/graph/graphLoadState'
 import { applyPromotedWidgetControl } from '@/core/graph/subgraph/promotedWidgetControl'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { t } from '@/i18n'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { isDesktopHostSignedIn } from '@/platform/auth/desktopHost/desktopHostSession'
 import { queueAuthToken } from '@/platform/auth/partnerNode/partnerNodeQueueToken'
 import { partnerRunGateBlocksAutoQueue } from '@/platform/auth/partnerNode/usePartnerNodesRunGate'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   showBudgetCheckUnavailableDialog,
   showOwnerBudgetRefusalDialog,
-  trackMemberBudgetRefusalViewed
+  trackMemberBudgetRefusalViewed,
 } from '@/platform/billing/budgetRefusalDialog'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { isCloud } from '@/platform/distribution/types'
+import { lineageWorkflowPath } from '@/platform/queue/submission/lineageWorkflowPath'
+import {
+  currentProjectId,
+  isAbortError,
+  isProjectChangedAbort,
+} from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
+  forwardDesktopRunImageOutput,
   getDesktopRunImageOutputBridge,
-  isDesktopRunImageOutputHost
+  isDesktopRunImageOutputHost,
 } from '@/platform/telemetry/desktopRunImageOutput'
 import {
   canObserveVisibleRunImage,
-  runImageOutput
+  runImageOutput,
 } from '@/platform/telemetry/runImageOutput'
-import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import type { RunImageOutputAttempt } from '@/platform/telemetry/runImageOutput'
 import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
 import { toWorkflowExecutionContext } from '@/platform/telemetry/utils/workflowExecutionContext'
+import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import { isEmbeddedChatNode } from '@/platform/workflow/execution/embeddedChatNode'
 import { promptBuildErrorFingerprint } from '@/platform/workflow/execution/promptBuildErrorFingerprint'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
@@ -60,20 +70,19 @@ import {
   resolveAccountPrecondition,
   retryAfterSeconds,
   servedRunRefusal,
-  withRefusalReason
+  withRefusalReason,
 } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { rescanAndSurfaceMissingNodes } from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
+import { handledDeploymentNotPermitted } from '@/platform/workspace/deploymentNotPermittedRun'
 import {
   handledReleaseChange,
-  loadedReleaseId
+  loadedReleaseId,
 } from '@/platform/workspace/loadedRelease'
 import { handledNotRunningDeployment } from '@/platform/workspace/notRunningDeploymentRun'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useDialogService } from '@/services/dialogService'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -82,20 +91,20 @@ import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
 import {
   collectAllNodes,
-  forEachNode,
   getExecutionIdByNode,
-  isExecutionPathActive
+  isExecutionPathActive,
+  mapUniqueNodes,
 } from '@/utils/graphTraversalUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 
 function ordinaryRunWithoutChat(
   output: ComfyApiWorkflow,
-  requested: NodeExecutionId[] | undefined
+  requested: NodeExecutionId[] | undefined,
 ) {
   const blocked = new Set(
     Object.keys(output).filter((id) =>
-      isEmbeddedChatNode(output[id].class_type)
-    )
+      isEmbeddedChatNode(output[id].class_type),
+    ),
   )
   if (!blocked.size) return undefined
   const consumers = new Map<string, string[]>()
@@ -126,14 +135,15 @@ function ordinaryRunWithoutChat(
     hasOutputs: targets
       ? targets.length > 0
       : remaining.some(
-          ([, node]) => getNodeDefByName(node.class_type)?.output_node !== false
-        )
+          ([, node]) =>
+            getNodeDefByName(node.class_type)?.output_node !== false,
+        ),
   }
 }
 
 function hasQueueingGraphReloadedInPlace(
   graph: LGraph,
-  queueingGraphGeneration: number
+  queueingGraphGeneration: number,
 ): boolean {
   return (
     isGraphLoading(graph) ||
@@ -145,11 +155,16 @@ interface QueueingScope {
   queueingWorkflowKey: string | undefined
   queueingGraph: LGraph
   queueingGraphGeneration: number
+  queueingProjectId: string | undefined
 }
 
 function hasQueueingScopeChanged(
   rootGraph: LGraph,
-  { queueingWorkflowKey, queueingGraph, queueingGraphGeneration }: QueueingScope
+  {
+    queueingWorkflowKey,
+    queueingGraph,
+    queueingGraphGeneration,
+  }: QueueingScope,
 ): boolean {
   const currentWorkflow = useWorkspaceStore().workflow.activeWorkflow as
     | ComfyWorkflow
@@ -189,19 +204,19 @@ function servedRefusal(error: unknown): unknown {
   if (!flags.billingNewUxEnabled) return undefined
   return error instanceof PromptExecutionError
     ? servedRunRefusal(error.response, {
-        readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled
+        readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled,
       })
     : undefined
 }
 
 function unshapedPromptFailure(
-  error: PromptExecutionError
+  error: PromptExecutionError,
 ): PromptError | null {
   if (Object.keys(error.response.node_errors ?? {}).length > 0) return null
   return {
     type: 'server_error',
     message: error.toString() || `HTTP ${error.status ?? 'error'}`,
-    details: ''
+    details: '',
   }
 }
 
@@ -213,7 +228,7 @@ function withCloudRefusalReason(promptError: PromptError, error: unknown) {
 
 function refusedBeforeQueueing(
   batchCount: number,
-  { intent, submission }: QueuePromptOptions
+  { intent, submission }: QueuePromptOptions,
 ): boolean {
   if (submission && (batchCount !== 1 || !api.clientId)) {
     submission.settle('rejected')
@@ -226,13 +241,13 @@ function refusedBeforeQueueing(
 
 function heldBeforeQueueing(
   { intent, queueNodeIds, submission }: QueuePromptOptions,
-  graph: LGraph
+  graph: LGraph,
 ): boolean {
   if (submission) return false
   let chatMayPrune: boolean | undefined
   return heldForCustomBuild(intent, queueNodeIds, (nodeId) => {
     chatMayPrune ??= collectAllNodes(graph, (node) =>
-      isEmbeddedChatNode(node.type)
+      isEmbeddedChatNode(node.type),
     ).some((node) => {
       const executionId = getExecutionIdByNode(graph, node)
       return executionId !== null && isExecutionPathActive(graph, executionId)
@@ -246,7 +261,7 @@ function refusedAfterChatPruning(
   ordinaryRun: ReturnType<typeof ordinaryRunWithoutChat>,
   output: ComfyApiWorkflow,
   intent: WorkflowQueueIntent | undefined,
-  queueNodeIds: NodeExecutionId[] | undefined
+  queueNodeIds: NodeExecutionId[] | undefined,
 ): boolean {
   if (ordinaryRun && !ordinaryRun.hasOutputs) {
     useToast().warning(t('chat.useSend'))
@@ -256,7 +271,7 @@ function refusedAfterChatPruning(
   return heldForCustomBuild(
     intent,
     queueNodeIds,
-    (nodeId) => nodeId === undefined || nodeId in output
+    (nodeId) => nodeId === undefined || nodeId in output,
   )
 }
 
@@ -268,13 +283,18 @@ function startRunImageOutput(
   batchCount: number,
   options: QueuePromptOptions,
   graph: LGraph,
-  workflow: ComfyWorkflow | undefined
+  workflow: ComfyWorkflow | undefined,
 ): RunImageOutputAttempt | undefined {
   const telemetry = useTelemetry()
+  const desktopHost = isDesktopRunImageOutputHost()
+  const localDesktop = desktopHost && !isCloud
+  const emit = localDesktop
+    ? forwardDesktopRunImageOutput
+    : telemetry?.trackRunImageOutput.bind(telemetry)
   if (
-    !telemetry ||
+    !emit ||
     !canObserveVisibleRunImage() ||
-    (isDesktopRunImageOutputHost() && !getDesktopRunImageOutputBridge()) ||
+    (desktopHost && !getDesktopRunImageOutputBridge()) ||
     batchCount !== 1 ||
     options.intent?.trigger_source !== 'button' ||
     options.queueNodeIds?.length ||
@@ -285,20 +305,15 @@ function startRunImageOutput(
   )
     return
 
-  if (!useFeatureFlags().flags.workflowRunImageOutputEnabled) return
-
-  const workspaceAttribution = workspaceRunEntry.forRun(
-    workflow?.instanceId,
-    graph
-  )
+  const workspaceAttribution = localDesktop
+    ? undefined
+    : workspaceRunEntry.forRun(workflow?.instanceId, graph)
   return runImageOutput.start(
     isCloud ? 'cloud' : 'local',
-    (metadata) =>
-      telemetry.trackRunImageOutput({
-        ...metadata,
-        ...workspaceAttribution
-      }),
-    options.runImageClickedAt
+    workspaceAttribution
+      ? (metadata) => emit({ ...metadata, ...workspaceAttribution })
+      : emit,
+    options.runImageClickedAt,
   )
 }
 
@@ -320,7 +335,7 @@ export class QueueSubmission {
   async queuePrompt(
     number: number,
     batchCount: number,
-    optionsOrQueueNodeIds: QueuePromptOptions | NodeExecutionId[]
+    optionsOrQueueNodeIds: QueuePromptOptions | NodeExecutionId[],
   ): Promise<boolean> {
     const options = Array.isArray(optionsOrQueueNodeIds)
       ? { queueNodeIds: optionsOrQueueNodeIds }
@@ -330,11 +345,12 @@ export class QueueSubmission {
       | ComfyWorkflow
       | undefined
     const queueingGraph = queueingWorkflow?.graph ?? this.app.rootGraph
+    const queueingRootGraphId = toRootGraphId(queueingGraph.id)
     const imageRun = startRunImageOutput(
       batchCount,
       options,
       queueingGraph,
-      queueingWorkflow
+      queueingWorkflow,
     )
     if (
       refusedBeforeQueueing(batchCount, options) ||
@@ -355,11 +371,12 @@ export class QueueSubmission {
         queueingWorkflow?.instanceId ?? queueingWorkflow?.path,
       queueingGraph,
       queueingGraphGeneration: getGraphLoadGeneration(queueingGraph),
-      imageRun
+      queueingProjectId: currentProjectId(),
+      imageRun,
     })
     api.dispatchCustomEvent('promptQueueing', {
       requestId,
-      batchCount
+      batchCount,
     })
 
     if (this.processingQueue) {
@@ -370,7 +387,9 @@ export class QueueSubmission {
     const executionStore = useExecutionStore()
     const executionErrorStore = useExecutionErrorStore()
     const telemetry = useTelemetry()
-    executionErrorStore.clearRunErrors()
+    executionErrorStore.clearRunErrors(queueingRootGraphId, {
+      keepNodeWarnings: true,
+    })
     let queueResultOverride: boolean | null = null
 
     let activeSubmission: QueuePromptOptions['submission']
@@ -382,7 +401,7 @@ export class QueueSubmission {
       } catch (error) {
         useDialogService().showErrorDialog(error, {
           title: t('errorDialog.promptExecutionError'),
-          reportType: 'promptExecutionError'
+          reportType: 'promptExecutionError',
         })
         for (const item of this.queueItems.splice(0)) {
           item.submission?.settle('rejected')
@@ -401,7 +420,7 @@ export class QueueSubmission {
         teamWorkspaceStore.workspaceTransitionGeneration
       const comfyOrgAuthToken = await queueAuthToken(
         workspaceAuthToken,
-        executionWorkspaceId
+        executionWorkspaceId,
       )
       const workspaceChangedWhileAuthenticating =
         (workspaceIdBeforeAuthentication !== executionWorkspaceId ||
@@ -426,8 +445,8 @@ export class QueueSubmission {
           new Error(t('toastMessages.userNotAuthenticated')),
           {
             title: t('errorDialog.promptExecutionError'),
-            reportType: 'promptExecutionError'
-          }
+            reportType: 'promptExecutionError',
+          },
         )
         for (const item of this.queueItems.splice(0)) {
           item.submission?.settle('rejected')
@@ -450,21 +469,24 @@ export class QueueSubmission {
         } = this.queueItems.pop()!
         activeSubmission = submission
         activeImageRun = imageRun
-        const { queueingGraph, queueingGraphGeneration } = queueingScope
+        const { queueingGraph, queueingGraphGeneration, queueingProjectId } =
+          queueingScope
+        const projectChanged = () => currentProjectId() !== queueingProjectId
         let queuedCount = 0
         let acceptedCount = 0
         const workflowExecutionIntent: WorkflowExecutionIntent = {
           trigger_source: normalizeExecutionTriggerSource(
-            workflowQueueIntent?.trigger_source
-          )
+            workflowQueueIntent?.trigger_source,
+          ),
         }
         const previewMethod = useSettingStore().get(
-          'Comfy.Execution.PreviewMethod'
+          'Comfy.Execution.PreviewMethod',
         )
 
         const isPartialExecution = !!queueNodeIds?.length
         let stoppedOnWorkflowChange = false
         for (let i = 0; i < batchCount; i++) {
+          if (projectChanged()) break
           if (hasQueueingScopeChanged(this.app.rootGraph, queueingScope)) {
             stoppedOnWorkflowChange = true
             break
@@ -477,23 +499,25 @@ export class QueueSubmission {
             } catch (error) {
               console.error(
                 '[Telemetry] Workflow context collection failed',
-                error
+                error,
               )
             }
           }
 
-          const queuedNodes = collectAllNodes(queueingGraph)
+          const queuedNodes = mapUniqueNodes(queueingGraph, (node) => node)
 
-          forEachNode(queueingGraph, (node) => {
+          for (const node of queuedNodes) {
             for (const widget of node.widgets ?? []) {
               widget.beforeQueued?.({ isPartialExecution })
             }
             applyPromotedWidgetControl(node, 'beforeQueued')
-          })
+          }
 
           const queuedWorkflow = useWorkspaceStore().workflow
             .activeWorkflow as ComfyWorkflow
-          const queuedRunErrorKey = executionErrorStore.captureRunErrorKey()
+          const queuedRootGraphId = toRootGraphId(queueingGraph.id)
+          const queueingGraphKeepsId = () =>
+            queueingGraph.id === queuedRootGraphId
           const queuedMode = getWorkflowMode(queuedWorkflow)
           const startTime = performance.now()
           const p = await this.app
@@ -504,20 +528,20 @@ export class QueueSubmission {
                 endTime: performance.now(),
                 success: false,
                 failureReason: 'prompt_build_failed',
-                ...workflowExecutionIntent
+                ...workflowExecutionIntent,
               })
               reportError(error, {
                 surface: 'graph',
                 errorType: 'error_building_prompt',
                 fingerprint: promptBuildErrorFingerprint(error),
-                logToConsole: false
+                logToConsole: false,
               })
               throw error
             })
           if (
             hasQueueingGraphReloadedInPlace(
               queueingGraph,
-              queueingGraphGeneration
+              queueingGraphGeneration,
             )
           ) {
             stoppedOnWorkflowChange = true
@@ -528,7 +552,7 @@ export class QueueSubmission {
             workflowContext = toWorkflowExecutionContext(executionContext, {
               executableNodeCount: Object.keys(p.output).length,
               executionScope: isPartialExecution ? 'partial' : 'full',
-              viewMode: queuedMode
+              viewMode: queuedMode,
             })
           }
           if (
@@ -541,8 +565,8 @@ export class QueueSubmission {
               new Error(t('errorDialog.workspaceChangedDuringExecution')),
               {
                 title: t('errorDialog.promptExecutionError'),
-                reportType: 'promptExecutionError'
-              }
+                reportType: 'promptExecutionError',
+              },
             )
             queueResultOverride = false
             break
@@ -568,24 +592,26 @@ export class QueueSubmission {
               ordinaryRun,
               output,
               workflowQueueIntent,
-              queueNodeIds
+              queueNodeIds,
             )
           ) {
             queueResultOverride = false
             break
           }
           if (submission && !api.clientId) break
+          if (projectChanged()) break
           const runSentAt = Date.now()
+          const runProjectId = currentProjectId()
           try {
             api.authToken = comfyOrgAuthToken
             api.apiKey = comfyOrgApiKey ?? undefined
             api.loadedReleaseId = loadedReleaseId()
-            executionErrorStore.recordNodeErrors(null, queuedRunErrorKey)
+            executionErrorStore.recordNodeErrors(queuedRootGraphId, null)
             imageRun?.beginSubmission(
               queueingGraph._nodes
                 .filter(isActiveSaveImage)
                 .map((node) => String(node.id))
-                .filter((id) => output[id]?.class_type === 'SaveImage')
+                .filter((id) => output[id]?.class_type === 'SaveImage'),
             )
             const res = await api.queuePrompt(
               number,
@@ -593,8 +619,11 @@ export class QueueSubmission {
               {
                 partialExecutionTargets: ordinaryRun ? targets : queueNodeIds,
                 previewMethod,
-                promptId: submission?.promptId
-              }
+                promptId: submission?.promptId,
+                workflowPath: isCloud
+                  ? lineageWorkflowPath(queuedWorkflow)
+                  : undefined,
+              },
             )
             const responseReceivedAt = performance.now()
             delete api.authToken
@@ -603,7 +632,7 @@ export class QueueSubmission {
             submissionAccepted = Boolean(res.prompt_id)
             imageRun?.accept(res.prompt_id, res.node_errors)
             activeSubmission?.settle(
-              res.prompt_id === submission?.promptId ? 'accepted' : 'unknown'
+              res.prompt_id === submission?.promptId ? 'accepted' : 'unknown',
             )
             activeSubmission = undefined
             if (!res.prompt_id) {
@@ -613,14 +642,15 @@ export class QueueSubmission {
                 success: false,
                 failureReason: 'submission_failed',
                 ...workflowExecutionIntent,
-                ...(workflowContext && { workflowContext })
+                ...(workflowContext && { workflowContext }),
               })
             }
-            executionErrorStore.recordSubmissionNodeErrors(
-              res.node_errors,
-              queuedRunErrorKey,
-              res.prompt_id
-            )
+            if (queueingGraphKeepsId())
+              executionErrorStore.recordSubmissionNodeErrors(
+                queuedRootGraphId,
+                res.node_errors,
+                res.prompt_id,
+              )
             queueResultOverride = null
             try {
               if (res.prompt_id) {
@@ -633,19 +663,20 @@ export class QueueSubmission {
                   workflow: queuedWorkflow,
                   mode: queuedMode,
                   workflowContext,
-                  workflowExecutionIntent
+                  workflowExecutionIntent,
                 })
               }
             } catch (error) {
               console.warn('Failed to store queued job metadata', {
                 promptId: res.prompt_id,
-                error
+                error,
               })
             }
-            if (executionErrorStore.hasNodeError) {
-              if (useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')) {
-                executionErrorStore.showErrorOverlay()
-              }
+            if (
+              queueingGraphKeepsId() &&
+              executionErrorStore.nodeErrorsFor(queuedRootGraphId)
+            ) {
+              executionErrorStore.showErrorOverlayIfViewed(queuedRootGraphId)
               this.app.canvas.draw(true, true)
             }
           } catch (error: unknown) {
@@ -660,6 +691,13 @@ export class QueueSubmission {
                 : 'unknown'
             activeSubmission?.settle(outcome)
             activeSubmission = undefined
+            if (
+              isProjectChangedAbort(error) ||
+              (isAbortError(error) && projectChanged())
+            ) {
+              queueResultOverride = false
+              break
+            }
             telemetry?.trackExecutionOutcome({
               startTime,
               endTime: performance.now(),
@@ -669,14 +707,15 @@ export class QueueSubmission {
                   ? 'submission_rejected'
                   : 'submission_failed',
               ...workflowExecutionIntent,
-              ...(workflowContext && { workflowContext })
+              ...(workflowContext && { workflowContext }),
             })
             if (error instanceof PromptExecutionError) {
               queueResultOverride = !error.response.node_errors
             }
             if (
               handledReleaseChange(error) ||
-              handledNotRunningDeployment(error, runSentAt)
+              handledNotRunningDeployment(error, runSentAt) ||
+              handledDeploymentNotPermitted(error, runProjectId)
             ) {
               queueResultOverride = false
               break
@@ -694,7 +733,7 @@ export class QueueSubmission {
                     if (
                       hasQueueingScopeChanged(
                         this.app.rootGraph,
-                        queueingScope
+                        queueingScope,
                       ) ||
                       teamWorkspaceStore.workspaceTransitionGeneration !==
                         executionWorkspaceGeneration
@@ -703,15 +742,15 @@ export class QueueSubmission {
                     this.app
                       .queuePrompt(number, remainingBatchCount, {
                         queueNodeIds,
-                        intent: workflowQueueIntent
+                        intent: workflowQueueIntent,
                       })
                       .catch(useErrorHandling().toastErrorHandler)
                     return 'resubmitted'
-                  }
+                  },
                 })
               reportError(error, {
                 surface: 'billing',
-                errorType: 'error_checking_workspace_budget'
+                errorType: 'error_checking_workspace_budget',
               })
               break
             }
@@ -733,7 +772,7 @@ export class QueueSubmission {
             const promptPrecondition = promptError
               ? (resolveAccountPrecondition({
                   exceptionType: promptError.type,
-                  exceptionMessage: promptError.message
+                  exceptionMessage: promptError.message,
                 }) ?? promptRefusalPrecondition(servedRefusal(error)))
               : undefined
             if (promptPrecondition) {
@@ -744,17 +783,17 @@ export class QueueSubmission {
                   creditsLocked: promptErrorHasLockedCredits(
                     error instanceof PromptExecutionError
                       ? error.response.error
-                      : null
+                      : null,
                   ),
                   ...(promptError?.type &&
                     promptError.type !== 'error' && {
-                      refusalType: promptError.type
+                      refusalType: promptError.type,
                     }),
                   ...(error instanceof PromptExecutionError &&
                     promptErrorNeedsGoogleSignIn(error.response.error) && {
-                      googleSignInRequired: true
-                    })
-                }
+                      googleSignInRequired: true,
+                    }),
+                },
               )
               if (opened) {
                 console.error(error)
@@ -765,7 +804,8 @@ export class QueueSubmission {
               error instanceof PromptExecutionError &&
               promptError?.type === 'missing_node_type'
             ) {
-              rescanAndSurfaceMissingNodes(this.app.rootGraph)
+              if (queueingGraphKeepsId())
+                rescanAndSurfaceMissingNodes(queueingGraph)
             } else if (
               error instanceof PromptExecutionError &&
               error.status === 403 &&
@@ -786,7 +826,7 @@ export class QueueSubmission {
                       : t('errorDialog.accessRestrictedMessage')
               useDialogService().showErrorDialog(new Error(detail), {
                 title: t('errorDialog.accessRestrictedTitle'),
-                reportType: 'accessRestrictedError'
+                reportType: 'accessRestrictedError',
               })
             } else if (
               !useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab') ||
@@ -794,16 +834,19 @@ export class QueueSubmission {
             ) {
               useDialogService().showErrorDialog(error, {
                 title: t('errorDialog.promptExecutionError'),
-                reportType: 'promptExecutionError'
+                reportType: 'promptExecutionError',
               })
             }
             console.error(error)
 
-            if (error instanceof PromptExecutionError) {
+            if (
+              error instanceof PromptExecutionError &&
+              queueingGraphKeepsId()
+            ) {
               const nodeErrors = error.response.node_errors
               executionErrorStore.recordNodeErrors(
+                queuedRootGraphId,
                 nodeErrors ?? null,
-                queuedRunErrorKey
               )
 
               if (
@@ -814,18 +857,16 @@ export class QueueSubmission {
                   ...withCloudRefusalReason(promptError, error),
                   ...(acceptedCount > 0 && {
                     batch_queued: acceptedCount,
-                    batch_requested: batchCount
-                  })
+                    batch_requested: batchCount,
+                  }),
                 }
                 executionErrorStore.recordSubmissionRefusal(
+                  queuedRootGraphId,
                   refusal,
-                  queuedRunErrorKey
                 )
               }
 
-              if (useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')) {
-                executionErrorStore.showErrorOverlay()
-              }
+              executionErrorStore.showErrorOverlayIfViewed(queuedRootGraphId)
               this.app.canvas.draw(true, true)
             }
             break
@@ -837,7 +878,7 @@ export class QueueSubmission {
           }
 
           executeWidgetsCallback(queuedNodes, 'afterQueued', {
-            isPartialExecution
+            isPartialExecution,
           })
           for (const node of queuedNodes) {
             applyPromotedWidgetControl(node, 'afterQueued')
@@ -853,8 +894,8 @@ export class QueueSubmission {
           useToast().warning(
             t('toastMessages.batchStoppedOnWorkflowChange', {
               queued: acceptedCount,
-              requested: batchCount
-            })
+              requested: batchCount,
+            }),
           )
         }
 
@@ -863,13 +904,13 @@ export class QueueSubmission {
           void this.app.ui.queue.update().catch((error) => {
             reportError(error, {
               surface: 'graph',
-              errorType: 'queue_ui_update_failure'
+              errorType: 'queue_ui_update_failure',
             })
           })
           api.dispatchCustomEvent('promptQueued', {
             number,
             batchCount: queuedCount,
-            requestId
+            requestId,
           })
         }
       }
@@ -883,6 +924,9 @@ export class QueueSubmission {
       })
       this.processingQueue = false
     }
-    return queueResultOverride ?? !executionErrorStore.lastNodeErrors
+    return (
+      queueResultOverride ??
+      !executionErrorStore.nodeErrorsFor(queueingRootGraphId)
+    )
   }
 }

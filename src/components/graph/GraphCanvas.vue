@@ -6,6 +6,7 @@
       tabindex="1"
       class="absolute inset-0 size-full touch-none bg-(image:--bg-img) bg-cover bg-center bg-no-repeat"
     />
+    <SelectionResizeHandles v-if="comfyAppReady" />
     <TransformPane
       v-if="shouldRenderVueNodes && comfyApp.canvas && comfyAppReady"
       ref="transformPaneRef"
@@ -52,6 +53,7 @@
       <TitleEditor />
       <SelectionToolbox v-if="selectionToolboxEnabled" />
       <NodeContextMenu />
+      <NodeOutputDetails v-if="flags.lineagePanelEnabled" />
       <DomWidgets v-if="!shouldRenderVueNodes" />
     </template>
     <slot name="legacy-menu" />
@@ -68,14 +70,45 @@
             ? 'topbar-workflow-tabs'
             : 'topbar-project-switcher'
         "
-        class="workflow-tabs-container pointer-events-auto relative flex h-(--workflow-tabs-height) w-full items-center border-b border-border/50 bg-background shadow-md"
+        class="workflow-tabs-container pointer-events-auto relative flex h-(--workflow-tabs-height) w-full items-center bg-background"
       >
-        <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
-        <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
+        <div
+          v-if="menuInTopbarCorner"
+          data-testid="topbar-comfy-menu-corner"
+          :inert="canvasStore.isPickingNodes"
+          :aria-hidden="canvasStore.isPickingNodes"
+          :class="
+            cn(
+              'flex h-full w-(--sidebar-width) shrink-0 border-r border-border/50 transition-[max-width,opacity] duration-300 ease-in-out [--sidebar-item-height:100%]',
+              isSmallSidebar
+                ? '[--sidebar-width:var(--sidebar-small-connected-width)]'
+                : '[--sidebar-width:var(--sidebar-default-connected-width)]',
+              canvasStore.isPickingNodes &&
+                'pointer-events-none overflow-hidden border-r-0 opacity-0',
+            )
+          "
+          :style="{
+            maxWidth: canvasStore.isPickingNodes
+              ? '0px'
+              : 'var(--sidebar-width)',
+          }"
+        >
+          <ComfyMenuButton tooltip-side="bottom" />
+        </div>
+        <div
+          data-testid="topbar-tab-bar-divider"
+          class="flex h-full min-w-0 flex-1 items-center border-b border-border/50 shadow-md"
+        >
+          <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
+          <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
+        </div>
       </div>
     </template>
     <template #side-toolbar>
-      <SideToolbar v-if="showUI && !isBuilderMode && !linearMode" />
+      <SideToolbar
+        v-if="showSideToolbar"
+        :hide-menu-button="menuInTopbarCorner"
+      />
     </template>
     <template v-if="betaMenuEnabled" #side-bar-panel>
       <div
@@ -132,7 +165,11 @@ let activeStartup: symbol | undefined
 </script>
 
 <script setup lang="ts">
-import { until, useEventListener } from '@vueuse/core'
+import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import { cn } from '@comfyorg/tailwind-utils'
+import { until, useEventListener, whenever } from '@vueuse/core'
+import { storeToRefs } from 'pinia'
 import {
   computed,
   defineAsyncComponent,
@@ -144,7 +181,7 @@ import {
   shallowRef,
   useTemplateRef,
   watch,
-  watchEffect
+  watchEffect,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -152,119 +189,126 @@ import { useRoute } from 'vue-router'
 import {
   isMiddleButtonEvent,
   isMiddleButtonHeld,
-  isMiddlePointerInput
+  isMiddlePointerInput,
 } from '@/base/pointerUtils'
-import { cn } from '@comfyorg/tailwind-utils'
-import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
-import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
-import TopMenuSection from '@/components/TopMenuSection.vue'
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import BottomPanel from '@/components/bottomPanel/BottomPanel.vue'
 import AppBuilder from '@/components/builder/AppBuilder.vue'
 import VueNodeSwitchPopup from '@/components/builder/VueNodeSwitchPopup.vue'
 import ExtensionSlot from '@/components/common/ExtensionSlot.vue'
 import DomWidgets from '@/components/graph/DomWidgets.vue'
-import SubgraphIoPanel from '@/components/graph/subgraph/SubgraphIoPanel.vue'
 import GraphCanvasMenu from '@/components/graph/GraphCanvasMenu.vue'
-import { createNodeProgressCanvasSync } from '@/components/graph/nodeProgressCanvasSync'
 import LinkOverlayCanvas from '@/components/graph/LinkOverlayCanvas.vue'
-import NodeTooltip from '@/components/graph/NodeTooltip.vue'
-import NodeContextMenu from '@/renderer/extensions/graphContextMenu/NodeContextMenu.vue'
 import NodeDragPreview from '@/components/graph/NodeDragPreview.vue'
+import { createNodeProgressCanvasSync } from '@/components/graph/nodeProgressCanvasSync'
 import NodeSelectionModeBanner from '@/components/graph/NodeSelectionModeBanner.vue'
+import NodeTooltip from '@/components/graph/NodeTooltip.vue'
 import SelectionToolbox from '@/components/graph/SelectionToolbox.vue'
+import SubgraphIoPanel from '@/components/graph/subgraph/SubgraphIoPanel.vue'
 import TitleEditor from '@/components/graph/TitleEditor.vue'
-import PropertiesPanel from '@/renderer/extensions/propertiesPanel/PropertiesPanel.vue'
-import PromptPanel from '@/renderer/extensions/textEditor/promptPanel/PromptPanel.vue'
-import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
-import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useAgentDockMount'
+import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
 import NodeSearchboxPopover from '@/components/searchbox/NodeSearchBoxPopover.vue'
+import ComfyMenuButton from '@/components/sidebar/ComfyMenuButton.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
 import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
-import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
-import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { useCanvasContextMenus } from '@/renderer/extensions/graphContextMenu/useCanvasContextMenus'
+import TopMenuSection from '@/components/TopMenuSection.vue'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { getSlotLinkCanvasMenu } from '@/composables/graph/slotLinkMenu'
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { useNodeBadge } from '@/composables/node/useNodeBadge'
-import { useNodeEmphasis } from '@/systems/nodeEmphasisSystem'
-import { useTextPreviewSystem } from '@/systems/textPreviewSystem'
+import { useAppMode } from '@/composables/useAppMode'
 import { useCanvasDrop } from '@/composables/useCanvasDrop'
-import { useContextMenuTranslation } from '@/renderer/extensions/graphContextMenu/useContextMenuTranslation'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useGlobalLitegraph } from '@/composables/useGlobalLitegraph'
-import { useGraphClipboard } from '@/renderer/core/clipboard/useGraphClipboard'
-import { shouldIgnoreCopyPaste } from '@/renderer/core/clipboard/clipboardTarget'
+import { useUrlActionLoaders } from '@/composables/useUrlActionLoaders'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
+import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
+import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
+import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
+import { updateControlWidgetLabel } from '@/core/graph/widgets/valueControlWidgets'
+import { setSlotMenuSource } from '@/lib/litegraph/src/canvas/slotMenuSource'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { useBootstrapStore } from '@/platform/bootstrap/bootstrapStore'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
+import { removeShareSnapshot } from '@/platform/cloud/signedOutPreview/shareSnapshot'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { isCloud } from '@/platform/distribution/types'
+import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useLitegraphSettings } from '@/platform/settings/composables/useLitegraphSettings'
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { isCloud } from '@/platform/distribution/types'
-import {
-  waitForDeploymentListing,
-  waitForDeploymentPick
-} from '@/platform/workspace/composables/waitForDeploymentPick'
-import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import {
   isWorkspaceTemplateEntryAbandoned,
   markWorkspaceRunEntryConsumed,
   trackWorkspaceTemplateEntry,
-  workspaceRunEntry
+  workspaceRunEntry,
 } from '@/platform/telemetry/workspaceRunEntry'
-import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useToast } from '@/components/ui/toast/toastStore'
+import { useThemeService } from '@/platform/theme/themeService'
+import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import { useWorkflowAutoSave } from '@/platform/workflow/persistence/composables/useWorkflowAutoSave'
 import { useWorkflowPersistenceV2 as useWorkflowPersistence } from '@/platform/workflow/persistence/composables/useWorkflowPersistenceV2'
-import { useNodeDataStore } from '@/stores/nodeDataStore'
+import type { TemplateActivationOptions } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import {
+  waitForDeploymentListing,
+  waitForDeploymentPick,
+} from '@/platform/workspace/composables/waitForDeploymentPick'
+import { hasPendingDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { arrangeForLegacyRender } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
+import { useSmartGuides } from '@/renderer/core/canvas/smartGuides/useSmartGuides'
+import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
+import { shouldIgnoreCopyPaste } from '@/renderer/core/clipboard/clipboardTarget'
+import { useGraphClipboard } from '@/renderer/core/clipboard/useGraphClipboard'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
+import { useFirstRunEntry } from '@/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry'
+import NodeContextMenu from '@/renderer/extensions/graphContextMenu/NodeContextMenu.vue'
+import { useCanvasContextMenus } from '@/renderer/extensions/graphContextMenu/useCanvasContextMenus'
+import { useContextMenuTranslation } from '@/renderer/extensions/graphContextMenu/useContextMenuTranslation'
+import MiniMap from '@/renderer/extensions/minimap/MiniMap.vue'
+import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
+import PropertiesPanel from '@/renderer/extensions/propertiesPanel/PropertiesPanel.vue'
+import PromptPanel from '@/renderer/extensions/textEditor/promptPanel/PromptPanel.vue'
+import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
+import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
+import SharedNodeTooltip from '@/renderer/extensions/vueNodes/components/SharedNodeTooltip.vue'
 import { useViewportPreview } from '@/renderer/extensions/vueNodes/preview/useViewportPreview'
 import { restoreGeometryBeforeVueNodes } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
-import SharedNodeTooltip from '@/renderer/extensions/vueNodes/components/SharedNodeTooltip.vue'
-import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
-import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
-import { useFirstRunEntry } from '@/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry'
-import MiniMap from '@/renderer/extensions/minimap/MiniMap.vue'
-import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
-import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
+import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { ChangeTracker } from '@/scripts/changeTracker'
-import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
-import { updateControlWidgetLabel } from '@/core/graph/widgets/valueControlWidgets'
-import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
-import { useThemeService } from '@/platform/theme/themeService'
 import { useNewUserService } from '@/services/useNewUserService'
-import { collapseOutsideSelectionOnPrimaryPointerDown } from '@/workbench/eventHelpers'
-import { storeToRefs } from 'pinia'
-
-import { useBootstrapStore } from '@/platform/bootstrap/bootstrapStore'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useExecutionStore } from '@/stores/executionStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useExecutionStore } from '@/stores/executionStore'
+import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useThemeStore } from '@/platform/theme/themeStore'
-import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
-import { useAppMode } from '@/composables/useAppMode'
+import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
+import { useNodeEmphasis } from '@/systems/nodeEmphasisSystem'
+import { useTextPreviewSystem } from '@/systems/textPreviewSystem'
 import { forEachNode } from '@/utils/graphTraversalUtil'
 import { isSubgraph } from '@/utils/typeGuardUtil'
+import { collapseOutsideSelectionOnPrimaryPointerDown } from '@/workbench/eventHelpers'
+import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useAgentDockMount'
 
-import SelectionRectangle from './SelectionRectangle.vue'
-import SmartGuidesOverlay from './SmartGuidesOverlay.vue'
 import DistributeGapHandles from './DistributeGapHandles.vue'
-import { useSmartGuides } from '@/renderer/core/canvas/smartGuides/useSmartGuides'
-import type { TemplateActivationOptions } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
-import { useUrlActionLoaders } from '@/composables/useUrlActionLoaders'
+import SelectionRectangle from './SelectionRectangle.vue'
+import SelectionResizeHandles from './selectionResize/SelectionResizeHandles.vue'
+import SmartGuidesOverlay from './SmartGuidesOverlay.vue'
 
 const { t } = useI18n()
 const emit = defineEmits<{
@@ -284,7 +328,7 @@ const comfyApp = useApp()
 const settingStore = useSettingStore()
 // Extensions still listen for `<id>.change` events on the legacy dialog.
 settingStore.onSettingChanged(({ id, value, oldValue }) =>
-  comfyApp.ui.settings.dispatchChange(id, value, oldValue)
+  comfyApp.ui.settings.dispatchChange(id, value, oldValue),
 )
 const nodeDefStore = useNodeDefStore()
 const workspaceStore = useWorkspaceStore()
@@ -301,7 +345,7 @@ if (isCloud) {
       if (workspaceRunEntry.leaveWorkflow(id) && isOnStartupHistoryEntry())
         markWorkspaceRunEntryConsumed(window.history)
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
   watch(
     () =>
@@ -310,7 +354,7 @@ if (isCloud) {
     (abandoned) => {
       if (abandoned) discardRetainedTemplateRetry()
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
   const route = useRoute()
   watch(
@@ -326,23 +370,26 @@ if (isCloud) {
       if (destination !== source && !subgraphNavigation)
         workspaceRunEntry.leaveRoute()
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 }
 const nodeProgressCanvasSync = createNodeProgressCanvasSync(
-  workflowStore.nodeToNodeLocatorId
+  workflowStore.nodeToNodeLocatorId,
 )
 const { linearMode } = storeToRefs(canvasStore)
 const openSubgraph = computed(() =>
-  isSubgraph(canvasStore.currentGraph) ? canvasStore.currentGraph : undefined
+  isSubgraph(canvasStore.currentGraph) ? canvasStore.currentGraph : undefined,
 )
 const { docked: agentDocked, DockedAgentPanel } = useAgentDockMount()
 const {
   hidden: isChromeHiddenByStartScreen,
-  chromeClass: startScreenChromeClass
+  chromeClass: startScreenChromeClass,
 } = useStartScreenChrome('bottom')
+const NodeOutputDetails = defineAsyncComponent(
+  () => import('@/platform/assets/components/details/NodeOutputDetails.vue'),
+)
 const NewTabStartScreen = defineAsyncComponent(
-  () => import('@/renderer/extensions/newTabStart/NewTabStartScreen.vue')
+  () => import('@/renderer/extensions/newTabStart/NewTabStartScreen.vue'),
 )
 const executionStore = useExecutionStore()
 const executionErrorStore = useExecutionErrorStore()
@@ -356,37 +403,53 @@ const { isReady: isSettingsReady, error: settingsError } =
   storeToRefs(settingStore)
 
 const betaMenuEnabled = computed(
-  () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled'
+  () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled',
 )
 const projectsStore = useProjectsStore()
 const projectSwitch = useProjectSwitchStore()
 const workflowTabsPosition = computed(() =>
-  settingStore.get('Comfy.Workflow.WorkflowTabsPosition')
+  settingStore.get('Comfy.Workflow.WorkflowTabsPosition'),
 )
 const showTopbarRow = computed(
   () =>
     workflowTabsPosition.value === 'Topbar' ||
-    (projectsStore.available && Boolean(projectsStore.selectedProject))
+    (projectsStore.available && Boolean(projectsStore.selectedProject)),
+)
+const showSideToolbar = computed(
+  () => showUI.value && !isBuilderMode.value && !linearMode.value,
+)
+const isSmallSidebar = computed(
+  () => settingStore.get('Comfy.Sidebar.Size') === 'small',
+)
+const menuInTopbarCorner = computed(
+  () =>
+    showSideToolbar.value &&
+    showTopbarRow.value &&
+    settingStore.get('Comfy.Sidebar.Location') === 'left' &&
+    settingStore.get('Comfy.Sidebar.Style') === 'connected',
 )
 const canvasMenuEnabled = computed(() =>
-  settingStore.get('Comfy.Graph.CanvasMenu')
+  settingStore.get('Comfy.Graph.CanvasMenu'),
 )
 const tooltipEnabled = computed(() => settingStore.get('Comfy.EnableTooltips'))
+const nameFieldStore = useNameFieldStore()
 const selectionToolboxEnabled = computed(
   () =>
-    settingStore.get('Comfy.Canvas.SelectionToolbox') &&
-    !canvasStore.isPickingNodes
+    (settingStore.get('Comfy.Canvas.SelectionToolbox') ||
+      !!nameFieldStore.target) &&
+    !canvasStore.isPickingNodes,
 )
 const activeSidebarTab = computed(() => {
   return workspaceStore.sidebarTab.activeSidebarTab
 })
 const showUI = computed(
-  () => !workspaceStore.focusMode && betaMenuEnabled.value
+  () => !workspaceStore.focusMode && betaMenuEnabled.value,
 )
 
 const minimapEnabled = computed(() => settingStore.get('Comfy.Minimap.Visible'))
 
 // Feature flags
+const { flags } = useFeatureFlags()
 const { shouldRenderVueNodes } = useVueFeatureFlags()
 
 // Error-clearing hooks run regardless of rendering mode (Vue or legacy canvas).
@@ -396,7 +459,7 @@ watch(
   (graph) => {
     cleanupErrorHooks?.()
     cleanupErrorHooks = graph ? installErrorClearingHooks(graph) : null
-  }
+  },
 )
 
 function exitToLegacyRendering(graph: LGraph | null) {
@@ -411,7 +474,7 @@ watch(
     if (previous && previous[0] !== enabled) {
       LiteGraph.vueNodesMode = enabled
       const rootGraphs = new Set(
-        workflowStore.openWorkflows.map((workflow) => workflow.graph)
+        workflowStore.openWorkflows.map((workflow) => workflow.graph),
       )
       if (graph) rootGraphs.add(graph.rootGraph)
       for (const rootGraph of rootGraphs) {
@@ -432,7 +495,7 @@ watch(
       exitToLegacyRendering(graph)
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watchEffect((onCleanup) => {
@@ -446,7 +509,7 @@ watch(
     if (oldValue && !newValue) {
       useWorkflowStore().updateActiveGraph()
     }
-  }
+  },
 )
 
 const nodeDataStore = useNodeDataStore()
@@ -462,7 +525,7 @@ useViewportPreview({
   enabled: () =>
     shouldRenderVueNodes.value &&
     settingStore.get('Comfy.Node.DownscaleImagePreviews'),
-  nodes: () => allNodes.value
+  nodes: () => allNodes.value,
 })
 
 function onLinkOverlayReady(el: HTMLCanvasElement) {
@@ -487,14 +550,14 @@ watchEffect(() => {
 
 watchEffect(() => {
   nodeDefStore.showExperimental = settingStore.get(
-    'Comfy.Node.ShowExperimental'
+    'Comfy.Node.ShowExperimental',
   )
 })
 
 watchEffect(() => {
   const spellcheckEnabled = settingStore.get('Comfy.TextareaWidget.Spellcheck')
   const textareas = document.querySelectorAll<HTMLTextAreaElement>(
-    'textarea.comfy-multiline-input'
+    'textarea.comfy-multiline-input',
   )
 
   textareas.forEach((textarea: HTMLTextAreaElement) => {
@@ -508,7 +571,7 @@ watchEffect(() => {
 watch(
   [
     () => settingStore.get('Comfy.WidgetControlMode'),
-    () => comfyApp.rootGraphOrUndefined
+    () => comfyApp.rootGraphOrUndefined,
   ],
   () => {
     if (!canvasStore.canvas) return
@@ -528,7 +591,7 @@ watch(
       }
     })
     canvasStore.canvas.setDirty(true)
-  }
+  },
 )
 
 watch(
@@ -537,7 +600,7 @@ watch(
     if (!canvas) return
 
     await themeService.setActiveTheme(currentPaletteId)
-  }
+  },
 )
 
 watch(
@@ -551,13 +614,13 @@ watch(
     await themeService.setActiveTheme(currentPaletteId)
     // Mark background canvas as dirty
     canvasStore.canvas.setDirty(false, true)
-  }
+  },
 )
 watch(
   () => themeStore.activePresetId,
   async (newValue) => {
     await settingStore.set('Comfy.ColorPalette', newValue)
-  }
+  },
 )
 
 /**
@@ -576,31 +639,44 @@ watch(
     [
       executionStore.nodeLocationProgressStates,
       canvasStore.canvas,
-      canvasStore.currentGraph
+      canvasStore.currentGraph,
     ] as const,
   ([nodeLocationProgressStates, canvas]) => {
     nodeProgressCanvasSync.sync(
       nodeLocationProgressStates,
       canvas,
-      canvas?.graph ?? canvasStore.currentGraph
+      canvas?.graph ?? canvasStore.currentGraph,
     )
-  }
+  },
 )
 
 onUnmounted(nodeProgressCanvasSync.dispose)
 
-// Repaint canvas when node errors change.
-// Slot error flags are reconciled by reconcileNodeErrorFlags in executionErrorStore.
 watch(
-  () => executionErrorStore.lastNodeErrors,
+  () => executionErrorStore.viewedDiagnostics?.nodeErrors ?? null,
   () => {
     comfyApp.canvas?.setDirty(true, true)
-  }
+  },
+)
+
+watch(
+  () => canvasStore.rootGraph,
+  (root) => {
+    if (root) executionErrorStore.syncLegacyErrorFlags(root)
+  },
+  { immediate: true },
+)
+
+watch(
+  () => canvasStore.rootGraphId,
+  (_, previousRootGraphId) => {
+    useErrorOverlayStore().dismissErrorOverlay(previousRootGraphId)
+  },
 )
 
 watch(
   () => canvasStore.selectedNodeIds,
-  () => canvasStore.canvas?.setDirty(true, true)
+  () => canvasStore.canvas?.setDirty(true, true),
 )
 
 useEventListener(
@@ -609,7 +685,7 @@ useEventListener(
   () => {
     toast.warning(t('toastMessages.nothingSelected'), { duration: 2000 })
   },
-  { passive: true }
+  { passive: true },
 )
 
 const comfyAppReady = ref(false)
@@ -625,7 +701,7 @@ const {
   hasRetryableDeploymentLink,
   isLinkedTemplateRouteCurrent,
   isOnStartupHistoryEntry,
-  clearLinkedTemplateRetry
+  clearLinkedTemplateRetry,
 } = useUrlActionLoaders()
 const restoringAbandonedTemplate =
   isCloud &&
@@ -648,7 +724,7 @@ const abandonOriginalTemplateEntry =
     : undefined
 if (isCloud) {
   watch(() => startupRoute.fullPath, updateStartupTemplateNavigation, {
-    flush: 'sync'
+    flush: 'sync',
   })
 }
 useCanvasDrop(canvasRef)
@@ -672,23 +748,33 @@ watch(
     if (!oldLocale) return
     await Promise.all([
       until(() => isSettingsReady.value || !!settingsError.value).toBe(true),
-      until(() => isI18nReady.value || !!i18nError.value).toBe(true)
+      until(() => isI18nReady.value || !!i18nError.value).toBe(true),
     ])
     if (settingsError.value || i18nError.value) {
       console.warn(
-        'Somehow the Locale setting was changed while the settings or i18n had a setup error'
+        'Somehow the Locale setting was changed while the settings or i18n had a setup error',
       )
     }
     await useCommandStore().execute('Comfy.RefreshNodeDefinitions')
     await useWorkflowService().reloadCurrentWorkflow()
-  }
+  },
+)
+const { goToSocketLinkDestination } = useLinkDestinationNavigation()
+whenever(
+  () => canvasStore.canvas,
+  (canvas) => {
+    setSlotMenuSource(canvas, (graph, target) =>
+      getSlotLinkCanvasMenu(canvas, graph, target, goToSocketLinkDestination),
+    )
+  },
+  { immediate: true },
 )
 useEventListener(
   () => canvasStore.canvas?.canvas,
   'litegraph:set-graph',
   () => {
     workflowStore.updateActiveGraph()
-  }
+  },
 )
 
 let disposed = false
@@ -697,7 +783,7 @@ const startupOwner = Symbol()
 
 function finishStartup(
   outcome: 'completed' | 'failed',
-  terminal?: { error: unknown }
+  terminal?: { error: unknown },
 ) {
   if (disposed) return
   workflowStore.markTabsRestored()
@@ -723,8 +809,8 @@ function showDeploymentLookupToast(isCurrent: () => boolean) {
       onClick: () => {
         if (deploymentLookupRetry?.toastId === toastId && isCurrent())
           window.location.reload()
-      }
-    }
+      },
+    },
   })
   deploymentLookupRetry = { toastId, isCurrent }
 }
@@ -735,19 +821,19 @@ function ownsWorkspaceRunEntry() {
 
 function captureStartupWorkflow(
   workflowId = workflowStore.activeWorkflow?.instanceId,
-  graph = comfyApp.rootGraph
+  graph = comfyApp.rootGraph,
 ) {
   workspaceRunEntry.trackStartupWorkflow(workflowId)
   return {
     workflowId,
     graph,
     graphGeneration: getGraphLoadGeneration(graph),
-    workspaceId: isCloud ? useTeamWorkspaceStore().workspaceId : undefined
+    workspaceId: isCloud ? useTeamWorkspaceStore().workspaceId : undefined,
   }
 }
 
 function isStartupGraphCurrent(
-  startup: ReturnType<typeof captureStartupWorkflow>
+  startup: ReturnType<typeof captureStartupWorkflow>,
 ) {
   return (
     startup.workflowId === workflowStore.activeWorkflow?.instanceId &&
@@ -769,11 +855,11 @@ function readListedDeploymentId() {
 }
 
 function matchesLinkedTemplateDestination(
-  activeDeploymentId: string | null | undefined
+  activeDeploymentId: string | null | undefined,
 ) {
   return workspaceRunEntry.canLoadLinkedTemplate({
     activeWorkspaceId: useTeamWorkspaceStore().workspaceId,
-    activeDeploymentId
+    activeDeploymentId,
   })
 }
 
@@ -796,7 +882,7 @@ async function prepareStartupDeployment(hasLinkedTemplateNavigation: boolean) {
   const offerLookupRetry = () => showDeploymentLookupToast(isCurrent)
   const bootWaitCompleted = await bootstrapTracer.settle(
     'bootstrap/deployment-pick',
-    () => waitForDeploymentPick(offerLookupRetry)
+    () => waitForDeploymentPick(offerLookupRetry),
   )
   if (!bootWaitCompleted) offerLookupRetry()
   if (!hasLinkedTemplateNavigation) return bootWaitCompleted
@@ -824,7 +910,7 @@ async function settleLinkedTemplateDestination(isCurrent: () => boolean) {
     retryOnReload:
       listed === undefined ||
       (!matchesBoot && matchesLinkedTemplateDestination(listed)),
-    deploymentConfirmed: matchesBoot && !hasRetryableDeploymentLink()
+    deploymentConfirmed: matchesBoot && !hasRetryableDeploymentLink(),
   }
 }
 
@@ -840,7 +926,7 @@ function matchesStartupTemplateRoute() {
     !hasNewerWorkflowLink() &&
     isLinkedTemplateRouteCurrent() &&
     ['workflowId', 'template', 'source', 'mode'].every(
-      (param) => startupRoute.query[param] === startupTemplateQuery[param]
+      (param) => startupRoute.query[param] === startupTemplateQuery[param],
     )
   )
 }
@@ -896,7 +982,7 @@ function updateStartupTemplateNavigation() {
 async function loadStartupTemplate(
   hasLinkedTemplateNavigation: boolean,
   deploymentConfirmed: boolean,
-  activation?: TemplateActivationOptions
+  activation?: TemplateActivationOptions,
 ) {
   let activatedWorkflow: ReturnType<typeof captureStartupWorkflow> | undefined
   if (startupTemplateNavigation === 'abandoned')
@@ -904,7 +990,7 @@ async function loadStartupTemplate(
   if (!hasLinkedTemplateNavigation && !hasTemplateOnlyWorkspaceLaunch) {
     const template = await workflowPersistence.loadTemplateFromUrlIfPresent(
       false,
-      activation
+      activation,
     )
     return { template, activatedWorkflow }
   }
@@ -927,21 +1013,21 @@ async function loadStartupTemplate(
       onActivated(workflow) {
         activatedWorkflow = captureStartupWorkflow(
           workflow.instanceId,
-          workflow.graph ?? undefined
+          workflow.graph ?? undefined,
         )
-      }
-    }
+      },
+    },
   )
   return {
     template: activatedWorkflow ? template : undefined,
-    activatedWorkflow
+    activatedWorkflow,
   }
 }
 
 async function finishWorkspaceRunEntry(
   startup: ReturnType<typeof captureStartupWorkflow>,
   deploymentConfirmed: boolean,
-  loadedTemplateId?: string
+  loadedTemplateId?: string,
 ) {
   if (!ownsWorkspaceRunEntry() || !isOnStartupHistoryEntry()) return
   const canConfirmDeployment =
@@ -965,13 +1051,13 @@ async function finishWorkspaceRunEntry(
     graph: startup.graph,
     graphGeneration: startup.graphGeneration,
     loadedTemplateId,
-    activeDeploymentId: readBootDeploymentId()
+    activeDeploymentId: readBootDeploymentId(),
   })
   if (settledWorkspaceEntry) markWorkspaceRunEntryConsumed(window.history)
 }
 
 function needsTemplateCatalogReload(
-  startup: ReturnType<typeof captureStartupWorkflow>
+  startup: ReturnType<typeof captureStartupWorkflow>,
 ) {
   const listed = readListedDeploymentId()
   return (
@@ -983,7 +1069,7 @@ function needsTemplateCatalogReload(
 }
 
 function retainLinkedTemplateRetry(
-  startup: ReturnType<typeof captureStartupWorkflow>
+  startup: ReturnType<typeof captureStartupWorkflow>,
 ) {
   if (
     !workspaceRunEntry.hasLinkedTemplateNavigation ||
@@ -1007,7 +1093,7 @@ function discardRetainedTemplateRetry() {
 
 async function preserveLinkedTemplateRetry(
   startup: ReturnType<typeof captureStartupWorkflow>,
-  reloading: boolean
+  reloading: boolean,
 ) {
   if (!retainLinkedTemplateRetry(startup) && !reloading)
     await clearLinkedTemplateRetry()
@@ -1027,7 +1113,7 @@ async function loadStartupLinks(
   deploymentConfirmed: boolean,
   loadedTemplateId: string | undefined,
   deferTemplateCleanup: boolean,
-  retryOnReload: boolean
+  retryOnReload: boolean,
 ) {
   let attributionStarted = false
   try {
@@ -1073,7 +1159,7 @@ async function showReadyEditor() {
 }
 
 async function loadDeferredLinkedTemplate(
-  startupWorkflow: ReturnType<typeof captureStartupWorkflow>
+  startupWorkflow: ReturnType<typeof captureStartupWorkflow>,
 ) {
   await showReadyEditor()
   if (disposed) return
@@ -1095,7 +1181,7 @@ async function loadDeferredLinkedTemplate(
       ...destination,
       retryOnReload: false,
       template: undefined,
-      activatedWorkflow: undefined
+      activatedWorkflow: undefined,
     }
   }
 
@@ -1104,8 +1190,8 @@ async function loadDeferredLinkedTemplate(
     destination.deploymentConfirmed,
     {
       isReady,
-      isCurrent
-    }
+      isCurrent,
+    },
   )
   if (isLinkedTemplateRouteCurrent()) return { ...destination, ...loaded }
 }
@@ -1115,7 +1201,7 @@ async function completeStartupLinks(
   deploymentConfirmed: boolean,
   urlTemplate: Awaited<ReturnType<typeof loadStartupTemplate>>['template'],
   hasLinkedTemplateNavigation: boolean,
-  startupOutcome: StartupOutcome | undefined
+  startupOutcome: StartupOutcome | undefined,
 ) {
   const showFallbackFirst = hasLinkedTemplateNavigation && !deploymentConfirmed
   let retryOnReload = false
@@ -1132,7 +1218,7 @@ async function completeStartupLinks(
     deploymentConfirmed,
     urlTemplate?.id,
     hasLinkedTemplateNavigation || hasTemplateOnlyWorkspaceLaunch,
-    retryOnReload
+    retryOnReload,
   )
 
   if (!showFallbackFirst) await showReadyEditor()
@@ -1142,21 +1228,47 @@ async function completeStartupLinks(
     await useFirstRunEntry().handleUrlWorkflow(
       startupOutcome,
       urlTemplate?.source === 'default' ? urlTemplate.id : undefined,
-      sharedStatus
+      sharedStatus,
     )
   } catch (error) {
     console.error('[GraphCanvas] Failed to offer the first-run tour:', error)
   }
 }
 
+async function restoreStartupWorkflow(
+  hasLinkedTemplateNavigation: boolean,
+  deploymentConfirmed: boolean,
+) {
+  if (isSignedOutPreview()) {
+    return {
+      outcome: 'url-intent' as const,
+      template: undefined,
+      activatedWorkflow: undefined,
+    }
+  }
+  const outcome = await workflowPersistence.initializeWorkflow()
+  await workflowPersistence.restoreWorkflowTabsState()
+  const result = await loadStartupTemplate(
+    hasLinkedTemplateNavigation,
+    deploymentConfirmed,
+  )
+  if (!workflowStore.activeWorkflow)
+    await useWorkflowService().loadDefaultWorkflow()
+  await useFirstRunEntry().handleStartupOutcome(outcome)
+  return { ...result, outcome }
+}
+
 onMounted(async () => {
+  if (isCloud && !hasPendingDeploymentSwitchProject()) api.prefetchNodeDefs()
   activeStartup = startupOwner
   bootstrapTracer.resumeWatchdog()
   comfyApp.vueAppReady = true
   workspaceStore.spinner = true
   let startupOutcome: StartupOutcome | undefined
   const hasLinkedTemplateNavigation =
-    !restoringAbandonedTemplate && workspaceRunEntry.hasLinkedTemplateNavigation
+    !isSignedOutPreview() &&
+    !restoringAbandonedTemplate &&
+    workspaceRunEntry.hasLinkedTemplateNavigation
   let urlTemplate: Awaited<ReturnType<typeof loadStartupTemplate>>['template']
   let deploymentConfirmed: boolean
   let startupWorkflow: ReturnType<typeof captureStartupWorkflow>
@@ -1190,24 +1302,24 @@ onMounted(async () => {
     await Promise.all([
       until(() => isI18nReady.value || !!i18nError.value).toBe(true),
       bootstrapTracer.settle('bootstrap/new-user', () =>
-        useNewUserService().initializeIfNewUser()
-      )
+        useNewUserService().initializeIfNewUser(),
+      ),
     ])
     if (i18nError.value) {
       console.warn(
         '[GraphCanvas] Failed to load custom nodes i18n:',
-        i18nError.value
+        i18nError.value,
       )
     }
 
     await bootstrapTracer.settle('bootstrap/extensions-load', () =>
-      loadExtensions(lateCustomNodeWork.signal)
+      loadExtensions(lateCustomNodeWork.signal),
     )
 
     const canvas = canvasRef.value
     if (!canvas) throw new TypeError('GraphCanvas mounted without a canvas')
     deploymentConfirmed = await prepareStartupDeployment(
-      hasLinkedTemplateNavigation
+      hasLinkedTemplateNavigation,
     )
     if (disposed) return
     await comfyApp.setup(canvas)
@@ -1220,7 +1332,7 @@ onMounted(async () => {
     window.app = comfyApp
     Object.defineProperty(window, 'graph', {
       configurable: true,
-      get: () => comfyApp.rootGraph
+      get: () => comfyApp.rootGraph,
     })
 
     comfyAppReady.value = true
@@ -1231,23 +1343,18 @@ onMounted(async () => {
 
     const loaded = await bootstrapTracer.settle(
       'bootstrap/workflow-restore',
-      async () => {
-        startupOutcome = await workflowPersistence.initializeWorkflow()
-        await workflowPersistence.restoreWorkflowTabsState()
-        const result = await loadStartupTemplate(
+      () =>
+        restoreStartupWorkflow(
           hasLinkedTemplateNavigation,
-          deploymentConfirmed
-        )
-        if (!workflowStore.activeWorkflow)
-          await useWorkflowService().loadDefaultWorkflow()
-        await useFirstRunEntry().handleStartupOutcome(startupOutcome)
-        return result
-      }
+          deploymentConfirmed,
+        ),
     )
+    startupOutcome = loaded.outcome
     urlTemplate = loaded.template
     startupWorkflow = loaded.activatedWorkflow ?? captureStartupWorkflow()
     bootstrapOutcome = 'completed'
   } catch (error) {
+    if (isSignedOutPreview()) removeShareSnapshot()
     startupError = { error }
     throw error
   } finally {
@@ -1258,13 +1365,14 @@ onMounted(async () => {
     deploymentConfirmed,
     urlTemplate,
     hasLinkedTemplateNavigation,
-    startupOutcome
+    startupOutcome,
   )
   startupLinksComplete = true
   await runAbandonedLaunchActions()
 })
 
 onBeforeUnmount(() => {
+  if (isSignedOutPreview()) removeShareSnapshot()
   dismissDeploymentLookupToast()
   if (startupTemplateNavigation === 'pending') abandonOriginalTemplateEntry?.()
   if (ownsWorkspaceRunEntry()) workspaceRunEntry.close()
@@ -1287,7 +1395,7 @@ useEventListener(
   canvasRef,
   'pointerdown',
   collapseOutsideSelectionOnPrimaryPointerDown,
-  { capture: true }
+  { capture: true },
 )
 
 function forwardPointerDownPanEvent(e: PointerEvent) {
@@ -1318,7 +1426,7 @@ function forwardKeyDownToCanvas(e: KeyboardEvent) {
 
 function forwardPanEvent(
   e: PointerEvent,
-  isMiddleInput: (event: PointerEvent) => boolean
+  isMiddleInput: (event: PointerEvent) => boolean,
 ) {
   if (!isMiddleInput(e)) return
   if (shouldIgnoreCopyPaste(e.target) && document.activeElement === e.target)

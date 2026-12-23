@@ -1,37 +1,48 @@
-import { getActivePinia } from 'pinia'
-import { render, screen, within } from '@testing-library/vue'
+import type { NodeError } from '@comfyorg/api-client/types'
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import * as distributionModule from '@/platform/distribution/types'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import type { NodeError } from '@comfyorg/api-client/types'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import LinearControls from '@/renderer/extensions/linearMode/LinearControls.vue'
 import { LINEAR_RUN_ERROR_WARNING_DESCRIPTION_ID } from '@/renderer/extensions/linearMode/linearRunErrorWarningIds'
+import { app } from '@/scripts/app'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { app } from '@/scripts/app'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 const overlayMock = vi.hoisted(() => ({
   overlayMessage: 'KSampler is missing a required input: model',
-  overlayTitle: 'Required input missing'
+  overlayTitle: 'Required input missing',
 }))
 
 const distributionMock = vi.hoisted(() => ({ isCloud: true }))
+
+const guestMock = vi.hoisted(() => ({ blocked: false, asked: 0 }))
+
+vi.mock(import('@/platform/cloud/signedOutPreview/signUpGate'), () => ({
+  blockForSignUp: () => {
+    guestMock.asked += 1
+    return guestMock.blocked
+  },
+}))
 
 vi.mock(import('@/scripts/app'))
 
@@ -44,9 +55,9 @@ vi.mock<unknown>(
   () => ({
     useErrorOverlayState: () => ({
       overlayMessage: overlayMock.overlayMessage,
-      overlayTitle: overlayMock.overlayTitle
-    })
-  })
+      overlayTitle: overlayMock.overlayTitle,
+    }),
+  }),
 )
 
 const i18n = createI18n({
@@ -56,29 +67,29 @@ const i18n = createI18n({
     en: {
       linearMode: {
         error: {
-          goto: 'Show errors in graph'
+          goto: 'Show errors in graph',
         },
         mobileNoWorkflow: 'No workflow',
         inputDownloads: {
           downloading:
             'Downloading {count} starter input | Downloading {count} starter inputs',
-          finalizing: 'Preparing downloaded starter inputs'
+          finalizing: 'Preparing downloaded starter inputs',
         },
         runCount: 'Run count',
-        viewJob: 'View job'
+        viewJob: 'View job',
       },
       menu: {
-        run: 'Run'
+        run: 'Run',
       },
       menuLabels: {
-        publish: 'Publish'
+        publish: 'Publish',
       },
       queue: {
         jobAddedToQueue: 'Job added to queue',
-        jobQueueing: 'Queueing'
-      }
-    }
-  }
+        jobQueueing: 'Queueing',
+      },
+    },
+  },
 })
 
 const nodeErrors: Record<string, NodeError> = {
@@ -90,10 +101,10 @@ const nodeErrors: Record<string, NodeError> = {
         type: 'required_input_missing',
         message: 'Missing input',
         details: '',
-        extra_info: { input_name: 'prompt' }
-      }
-    ]
-  }
+        extra_info: { input_name: 'prompt' },
+      },
+    ],
+  },
 }
 
 const missingModelCandidate: MissingModelCandidate = {
@@ -102,7 +113,7 @@ const missingModelCandidate: MissingModelCandidate = {
   widgetName: 'ckpt_name',
   isAssetSupported: false,
   name: 'missing.safetensors',
-  isMissing: true
+  isMissing: true,
 }
 
 const missingMediaCandidate: MissingMediaCandidate = {
@@ -111,10 +122,14 @@ const missingMediaCandidate: MissingMediaCandidate = {
   widgetName: 'image',
   mediaType: 'image',
   name: 'missing.png',
-  isMissing: true
+  isMissing: true,
 }
 
 type MissingResource = 'nodes' | 'models' | 'media'
+
+function viewedRootGraphId() {
+  return toRootGraphId(app.rootGraph.id)
+}
 
 function renderControls({
   hasError = false,
@@ -122,7 +137,7 @@ function renderControls({
   canRunWorkflows = true,
   showsSubscribeToRunPrompt = false,
   mobile = false,
-  realWidgets = false
+  realWidgets = false,
 }: {
   hasError?: boolean
   missingResource?: MissingResource
@@ -139,15 +154,17 @@ function renderControls({
   const pinia = getActivePinia()!
 
   useAppModeStore().selectedOutputs = [toNodeId(1)]
+  useCanvasStore().currentGraph = app.rootGraph
+  const rootId = viewedRootGraphId()
   if (hasError) {
-    useExecutionErrorStore().recordNodeErrors(nodeErrors)
+    useExecutionErrorStore().recordNodeErrors(rootId, nodeErrors)
   }
   if (missingResource === 'nodes') {
-    useMissingNodesErrorStore().setMissingNodeTypes(['MissingNode'])
+    useMissingNodesErrorStore().setMissingNodeTypes(rootId, ['MissingNode'])
   } else if (missingResource === 'models') {
-    useMissingModelStore().setMissingModels([missingModelCandidate])
+    useMissingModelStore().setMissingModels(rootId, [missingModelCandidate])
   } else if (missingResource === 'media') {
-    useMissingMediaStore().setMissingMedia([missingMediaCandidate])
+    useMissingMediaStore().setMissingMedia(rootId, [missingMediaCandidate])
   }
 
   const toastTarget = document.createElement('div')
@@ -155,7 +172,7 @@ function renderControls({
   return render(
     () =>
       h(TooltipProvider, { delayDuration: 0 }, () =>
-        h(LinearControls, { mobile, toastTo: toastTarget })
+        h(LinearControls, { mobile, toastTo: toastTarget }),
       ),
     {
       global: {
@@ -167,11 +184,11 @@ function renderControls({
           ScrubableNumberInput: true,
           FreeTierQuota: true,
           SubscribeToRunButton: {
-            template: '<button data-testid="subscribe-to-run-button" />'
-          }
-        }
-      }
-    }
+            template: '<button data-testid="subscribe-to-run-button" />',
+          },
+        },
+      },
+    },
   )
 }
 
@@ -180,12 +197,13 @@ function getRunButtonIcon() {
 }
 
 function clearMissingResource(resource: MissingResource) {
+  const rootId = viewedRootGraphId()
   if (resource === 'nodes') {
-    useMissingNodesErrorStore().setMissingNodeTypes([])
+    useMissingNodesErrorStore().setMissingNodeTypes(rootId, [])
   } else if (resource === 'models') {
-    useMissingModelStore().setMissingModels([])
+    useMissingModelStore().setMissingModels(rootId, [])
   } else {
-    useMissingMediaStore().setMissingMedia([])
+    useMissingMediaStore().setMissingMedia(rootId, [])
   }
 }
 
@@ -193,11 +211,25 @@ describe('LinearControls', () => {
   beforeEach(() => {
     distributionMock.isCloud = true
     vi.spyOn(distributionModule, 'isCloud', 'get').mockImplementation(
-      () => distributionMock.isCloud
+      () => distributionMock.isCloud,
     )
     useTemplateInputDownloadStore().clear()
     overlayMock.overlayMessage = 'KSampler is missing a required input: model'
     overlayMock.overlayTitle = 'Required input missing'
+    guestMock.blocked = false
+    guestMock.asked = 0
+  })
+
+  it('asks a signed-out guest to sign up instead of queueing a run', async () => {
+    guestMock.blocked = true
+    const execute = vi.spyOn(useCommandStore(), 'execute')
+    const user = userEvent.setup()
+
+    renderControls()
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+
+    expect(guestMock.asked).toBe(1)
+    expect(execute).not.toHaveBeenCalled()
   })
 
   it('shows a selected widget value on hover inside the App controls', async () => {
@@ -209,7 +241,7 @@ describe('LinearControls', () => {
     useCanvasStore().canvas = app.canvas
     useCanvasStore().linearMode = true
     useAppModeStore().selectedInputs = [
-      [widgetId(app.rootGraph.id, node.id, 'prompt'), 'prompt']
+      [widgetId(app.rootGraph.id, node.id, 'prompt'), 'prompt'],
     ]
     const user = userEvent.setup()
 
@@ -225,14 +257,14 @@ describe('LinearControls', () => {
       filename: missingMediaCandidate.name,
       progress: Number.NaN,
       status: 'downloading',
-      templateInputs: [{ templateId: 'template-a', assetId: 'asset-a' }]
+      templateInputs: [{ templateId: 'template-a', assetId: 'asset-a' }],
     })
 
     renderControls({ missingResource: 'media' })
 
     const status = screen.getByTestId('linear-input-download-status')
     expect(within(status).getByRole('progressbar')).not.toHaveAttribute(
-      'aria-valuenow'
+      'aria-valuenow',
     )
     expect(screen.getByRole('button', { name: 'Run' })).toBeDisabled()
   })
@@ -243,7 +275,7 @@ describe('LinearControls', () => {
       filename: missingMediaCandidate.name,
       progress: 1,
       status: 'completed',
-      templateInputs: [{ templateId: 'template-a', assetId: 'asset-a' }]
+      templateInputs: [{ templateId: 'template-a', assetId: 'asset-a' }],
     })
 
     renderControls({ missingResource: 'media' })
@@ -259,7 +291,7 @@ describe('LinearControls', () => {
       filename: missingMediaCandidate.name,
       progress: 0.42,
       status: 'downloading',
-      templateInputs: [{ templateId: 'template-a', assetId: 'asset-a' }]
+      templateInputs: [{ templateId: 'template-a', assetId: 'asset-a' }],
     })
 
     renderControls({ missingResource: 'media' })
@@ -268,14 +300,14 @@ describe('LinearControls', () => {
     expect(status).toHaveTextContent('Downloading 1 starter input')
     expect(within(status).getByRole('progressbar')).toHaveAttribute(
       'aria-valuenow',
-      '42'
+      '42',
     )
     expect(screen.getByRole('button', { name: 'Run' })).toBeDisabled()
   })
 
   it.for([
     { label: 'desktop', mobile: false },
-    { label: 'mobile', mobile: true }
+    { label: 'mobile', mobile: true },
   ])(
     'replaces the run button with the subscribe prompt in $label controls on Cloud',
     ({ mobile }) => {
@@ -283,14 +315,14 @@ describe('LinearControls', () => {
 
       expect(screen.getByTestId('subscribe-to-run-button')).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Run' })
+        screen.queryByRole('button', { name: 'Run' }),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   it.for([
     { label: 'desktop', mobile: false },
-    { label: 'mobile', mobile: true }
+    { label: 'mobile', mobile: true },
   ])(
     'keeps the run button instead of the subscribe prompt in $label controls off Cloud',
     ({ mobile }) => {
@@ -300,55 +332,55 @@ describe('LinearControls', () => {
 
       expect(screen.getByRole('button', { name: 'Run' })).toBeInTheDocument()
       expect(
-        screen.queryByTestId('subscribe-to-run-button')
+        screen.queryByTestId('subscribe-to-run-button'),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   it.for([
     { label: 'desktop', mobile: false },
-    { label: 'mobile', mobile: true }
+    { label: 'mobile', mobile: true },
   ])('renders Run as the inverted button in $label controls', ({ mobile }) => {
     renderControls({ mobile })
 
     expect(screen.getByRole('button', { name: 'Run' })).toHaveAttribute(
       'data-variant',
-      'inverted'
+      'inverted',
     )
   })
 
   it.for([
     { label: 'desktop', mobile: false },
-    { label: 'mobile', mobile: true }
+    { label: 'mobile', mobile: true },
   ])('shows a workflow error warning in $label controls', ({ mobile }) => {
     renderControls({ hasError: true, mobile })
 
     const warning = screen.getByRole('status')
     expect(
-      within(warning).getByText('Required input missing')
+      within(warning).getByText('Required input missing'),
     ).toBeInTheDocument()
     expect(
-      within(warning).getByText('KSampler is missing a required input: model')
+      within(warning).getByText('KSampler is missing a required input: model'),
     ).toBeInTheDocument()
     expect(
-      within(warning).getByRole('button', { name: 'Show errors in graph' })
+      within(warning).getByRole('button', { name: 'Show errors in graph' }),
     ).toBeInTheDocument()
     expect(within(warning).queryByLabelText('Close')).not.toBeInTheDocument()
     const runButton = screen.getByRole('button', { name: 'Run' })
     expect(runButton).toHaveAttribute(
       'aria-describedby',
-      LINEAR_RUN_ERROR_WARNING_DESCRIPTION_ID
+      LINEAR_RUN_ERROR_WARNING_DESCRIPTION_ID,
     )
     const description = screen.getByTestId(
-      'linear-validation-warning-description'
+      'linear-validation-warning-description',
     )
     expect(description).toHaveAttribute(
       'id',
-      LINEAR_RUN_ERROR_WARNING_DESCRIPTION_ID
+      LINEAR_RUN_ERROR_WARNING_DESCRIPTION_ID,
     )
     expect(description).toHaveTextContent('Required input missing')
     expect(description).toHaveTextContent(
-      'KSampler is missing a required input: model'
+      'KSampler is missing a required input: model',
     )
     expect(description).not.toHaveTextContent('Show errors in graph')
     expect(getRunButtonIcon()).toHaveClass('icon-[lucide--play]')
@@ -357,7 +389,7 @@ describe('LinearControls', () => {
   it.for([
     { label: 'nodes in desktop', missingResource: 'nodes', mobile: false },
     { label: 'models in mobile', missingResource: 'models', mobile: true },
-    { label: 'media in desktop', missingResource: 'media', mobile: false }
+    { label: 'media in desktop', missingResource: 'media', mobile: false },
   ] as const)(
     'clears the warning icon when missing $label are resolved',
     async ({ missingResource, mobile }) => {
@@ -369,12 +401,12 @@ describe('LinearControls', () => {
       await nextTick()
 
       expect(getRunButtonIcon()).toHaveClass('icon-[lucide--play]')
-    }
+    },
   )
 
   it.for([
     { label: 'desktop', mobile: false },
-    { label: 'mobile', mobile: true }
+    { label: 'mobile', mobile: true },
   ])(
     'does not show the workflow error warning in $label controls without graph errors',
     ({ mobile }) => {
@@ -382,28 +414,28 @@ describe('LinearControls', () => {
 
       expect(screen.queryByRole('status')).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Show errors in graph' })
+        screen.queryByRole('button', { name: 'Show errors in graph' }),
       ).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Run' })).not.toHaveAttribute(
-        'aria-describedby'
+        'aria-describedby',
       )
-    }
+    },
   )
 
   it.for([
     { label: 'desktop', mobile: false },
-    { label: 'mobile', mobile: true }
+    { label: 'mobile', mobile: true },
   ])(
     'does not show the workflow error warning in $label controls without an active subscription',
     ({ mobile }) => {
       renderControls({
         hasError: true,
         canRunWorkflows: false,
-        mobile
+        mobile,
       })
 
       expect(screen.queryByRole('status')).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('does not show the warning when the error copy is empty', () => {
@@ -413,7 +445,7 @@ describe('LinearControls', () => {
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Run' })).not.toHaveAttribute(
-      'aria-describedby'
+      'aria-describedby',
     )
   })
 })

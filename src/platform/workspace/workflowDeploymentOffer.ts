@@ -6,7 +6,7 @@ import type { DeploymentCompatibilityMark } from '@/platform/workspace/composabl
 
 /** The compatibility check's mark for a deployment, or for Comfy Cloud given null; null before an answer. */
 export type MarkFor = (
-  deploymentId: string | null
+  deploymentId: string | null,
 ) => DeploymentCompatibilityMark | null
 
 /** The compatibility check as the offer reads it: its marks, the node types of a check that could not answer, and whether that check is still to be retried. */
@@ -51,7 +51,7 @@ function nodesCloudLacks(markFor: MarkFor): readonly string[] | null {
 /** Whether the check's answer is about this workflow: every node it finds Comfy Cloud lacking is one the workflow runs, and it finds Cloud lacking every missing node the workflow runs. */
 export function answersForWorkflow(
   markFor: MarkFor,
-  workflow: CheckedWorkflow
+  workflow: CheckedWorkflow,
 ): boolean {
   const cloudLacks = nodesCloudLacks(markFor)
   if (cloudLacks === null) return false
@@ -75,14 +75,14 @@ export function canSwitchTo(choice: DeploymentChoice): boolean {
 
 /** Switch's list: ready deployments that run the workflow first, then the others that run it, then the rest. */
 export function inSwitchOrder(
-  choices: readonly DeploymentChoice[]
+  choices: readonly DeploymentChoice[],
 ): DeploymentChoice[] {
   const runsReady = (choice: DeploymentChoice) =>
     runs(choice) && choice.deployment.status === 'ready'
   return [
     ...choices.filter(runsReady),
     ...choices.filter((choice) => runs(choice) && !runsReady(choice)),
-    ...choices.filter((choice) => !runs(choice))
+    ...choices.filter((choice) => !runs(choice)),
   ]
 }
 
@@ -90,7 +90,7 @@ export function inSwitchOrder(
 export function offersFromEditorList(
   markFor: MarkFor,
   workflow: CheckedWorkflow,
-  { failedCheckNodeTypes }: CheckOutcome
+  { failedCheckNodeTypes }: CheckOutcome,
 ): boolean {
   return pendingServerFact(
     'BE-27617',
@@ -98,8 +98,8 @@ export function offersFromEditorList(
       isEqual(failedCheckNodeTypes, workflow.nodeTypes) &&
       markFor(null) === null &&
       workflow.missingNodeTypes.some((nodeType) =>
-        workflow.nodeTypes.includes(nodeType)
-      )
+        workflow.nodeTypes.includes(nodeType),
+      ),
   )
 }
 
@@ -108,7 +108,7 @@ export function workflowDeploymentOffer(
   deployments: readonly WorkspaceDeployment[],
   markFor: MarkFor,
   workflow: CheckedWorkflow,
-  outcome: CheckOutcome = NO_FAILED_CHECK
+  outcome: CheckOutcome = NO_FAILED_CHECK,
 ): WorkflowDeploymentOffer {
   if (offersFromEditorList(markFor, workflow, outcome)) {
     return { kind: 'noneRunIt', basis: 'editor_missing_list' }
@@ -121,7 +121,7 @@ export function workflowDeploymentOffer(
   }
   const choices = deployments.map((deployment) => ({
     deployment,
-    mark: markFor(deployment.deployment_id)
+    mark: markFor(deployment.deployment_id),
   }))
   if (choices.some(canSwitchTo)) {
     return { kind: 'switch', choices: inSwitchOrder(choices) }
@@ -130,7 +130,7 @@ export function workflowDeploymentOffer(
   const everyDeploymentAnswered = choices.every(({ mark }) => mark !== null)
   const offersCreate = pendingServerFact(
     'BE-27617',
-    choices.length > 0 && everyDeploymentAnswered
+    choices.length > 0 && everyDeploymentAnswered,
   )
   return offersCreate
     ? { kind: 'noneRunIt', basis: 'check' }

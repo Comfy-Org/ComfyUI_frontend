@@ -6,16 +6,15 @@ import type { LocationQueryRaw } from 'vue-router'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { isSafeExtensionBootActive } from '@/platform/customNodes/safeExtensionBoot'
 import {
   clearPreservedQuery,
   hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import { useWorkspaceSwitch } from './useWorkspaceSwitch'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const NAMESPACE = PRESERVED_QUERY_NAMESPACES.WORKSPACE
 
@@ -30,7 +29,7 @@ const NAMESPACE = PRESERVED_QUERY_NAMESPACES.WORKSPACE
  * value), so it's classified `invalid` directly here instead.
  */
 function readWorkspaceLinkFromQuery(
-  query: LocationQueryRaw
+  query: LocationQueryRaw,
 ): WorkspaceLinkRead | undefined {
   const raw = query.workspace
   if (raw === undefined) return undefined
@@ -62,7 +61,7 @@ export function useWorkspaceUrlLoader() {
   const toast = useToast()
   const { switchWorkspace } = useWorkspaceSwitch()
   const { activeWorkspace, workspaceName } = storeToRefs(
-    useTeamWorkspaceStore()
+    useTeamWorkspaceStore(),
   )
 
   function notifyStayed() {
@@ -70,8 +69,8 @@ export function useWorkspaceUrlLoader() {
       t(
         'workspace.deepLinkStayed',
         { workspaceName: workspaceName.value },
-        { escapeParameter: false }
-      )
+        { escapeParameter: false },
+      ),
     )
   }
 
@@ -80,7 +79,7 @@ export function useWorkspaceUrlLoader() {
    * re-trigger this loader on the same link. */
   async function stripParam(
     query: LocationQueryRaw,
-    isCurrent?: () => boolean
+    isCurrent?: () => boolean,
   ) {
     if (isCurrent?.() === false) return
     const cleanQuery = { ...query }
@@ -102,7 +101,7 @@ export function useWorkspaceUrlLoader() {
    * on the still-live page and get baked into the URL the reload re-fetches.
    */
   async function loadWorkspaceFromUrl(
-    isCurrent?: () => boolean
+    isCurrent?: () => boolean,
   ): Promise<boolean> {
     if (isCurrent?.() === false) return false
     hydratePreservedQuery(NAMESPACE)
@@ -134,17 +133,15 @@ export function useWorkspaceUrlLoader() {
   async function switchFromLink(
     query: LocationQueryRaw,
     workspaceId: string,
-    isCurrent?: () => boolean
+    isCurrent?: () => boolean,
   ): Promise<boolean> {
-    const keepSafeBoot = isSafeExtensionBootActive()
-    await stripParam(keepSafeBoot ? { ...query, safe: '' } : query, isCurrent)
+    await stripParam(query, isCurrent)
     if (await switchWorkspace(workspaceId, isCurrent)) return true
-    if (keepSafeBoot) await stripParam(query, isCurrent)
     if (isCurrent?.() !== false) notifyStayed()
     return false
   }
 
   return {
-    loadWorkspaceFromUrl
+    loadWorkspaceFromUrl,
   }
 }

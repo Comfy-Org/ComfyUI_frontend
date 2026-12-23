@@ -4,7 +4,7 @@
     :class="
       cn(
         '@container relative flex flex-col gap-6 rounded-2xl border bg-card px-6 py-5',
-        inactivePlan && 'text-muted-foreground'
+        inactivePlan && 'text-muted-foreground',
       )
     "
   >
@@ -52,7 +52,7 @@
           :class="
             cn(
               'icon-[lucide--coins] self-center',
-              !inactivePlan && 'text-credit'
+              !inactivePlan && 'text-credit',
             )
           "
         />
@@ -118,7 +118,7 @@
               {{
                 $t('subscription.creditsLeftOfTotal', {
                   remaining: monthlyRemainingDisplay,
-                  total: creditPoolTotalDisplay
+                  total: creditPoolTotalDisplay,
                 })
               }}
             </span>
@@ -126,7 +126,7 @@
               {{
                 $t('subscription.creditsLeftOfTotal', {
                   remaining: monthlyRemainingCompact,
-                  total: creditPoolTotalCompact
+                  total: creditPoolTotalCompact,
                 })
               }}
             </span>
@@ -212,7 +212,7 @@
         :class="
           cn(
             'w-full font-normal',
-            !isOutOfCredits && 'bg-muted text-foreground'
+            !isOutOfCredits && 'bg-muted text-foreground',
           )
         "
         :disabled="addCredits.kind === 'disabled'"
@@ -235,7 +235,7 @@
         size="lg"
         class="w-full font-normal"
         :loading="isUpdatingPayment"
-        @click="updatePayment"
+        @click="updatePaymentFromTile"
       >
         {{ $t('workspacePanel.billingStatus.updatePayment') }}
       </Button>
@@ -250,41 +250,40 @@
 </template>
 
 <script setup lang="ts">
-import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
+import { addCreditsAvailability } from '@comfyorg/account-core/billing'
+import Button from '@comfyorg/design-system/button/Button'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { useEventListener } from '@vueuse/core'
 import { computed, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
-
 import {
   formatCredits,
-  formatCreditsFromCents
+  formatCreditsFromCents,
 } from '@/base/credits/comfyCredits'
-import Button from '@comfyorg/design-system/button/Button'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { readWorkspaceBillingEvents } from '@/platform/billing/composables/readWorkspaceBillingEvents'
+import { usePrefetchAddCreditsAutoTopUpOffer } from '@/platform/billing/composables/useAddCreditsAutoTopUpOffer'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
+import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import { usePendingTopup } from '@/platform/billing/composables/usePendingTopup'
 import { useSubscriptionCredits } from '@/platform/billing/subscription/composables/useSubscriptionCredits'
 import {
   DEFAULT_TIER_KEY,
   isSalesManagedTier,
   toTierKey,
-  getTierCredits
+  getTierCredits,
 } from '@/platform/billing/subscription/constants/tierPricing'
 import { computeMonthlyUsage } from '@/platform/billing/subscription/utils/creditsProgress'
-import { isCloud } from '@/platform/distribution/types'
-import { useTelemetry } from '@comfyorg/telemetry'
+import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
-import { usePendingTopup } from '@/platform/billing/composables/usePendingTopup'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
-import { addCreditsAvailability } from '@comfyorg/account-core/billing'
-import { readWorkspaceBillingEvents } from '@/platform/billing/composables/readWorkspaceBillingEvents'
+import { isCloud } from '@/platform/distribution/types'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { usePrefetchAddCreditsAutoTopUpOffer } from '@/platform/billing/composables/useAddCreditsAutoTopUpOffer'
 
 const { zeroState = false, inactivePlan } = defineProps<{
   /** Hides the plan breakdown. The total stays the server balance. */
@@ -302,33 +301,38 @@ const {
   currentTeamCreditStop,
   subscriptionStatus,
   fetchBalance,
-  fetchStatus
+  fetchStatus,
 } = useBillingContext()
 const {
   canTopUp,
   topUpDenial,
   hasResolvedCapabilities,
   canViewWorkspaceUsage,
-  paymentRecoveryAvailable
+  paymentRecoveryAvailable,
 } = useBillingCapabilities()
-const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
+const { updatePayment, reportShownWhile, isUpdatingPayment } =
+  usePaymentRecoveryDialog()
+reportShownWhile('credits_tile', paymentRecoveryAvailable)
+function updatePaymentFromTile() {
+  void updatePayment('credits_tile')
+}
 const addCredits = computed(() =>
   addCreditsAvailability({
     resolved: hasResolvedCapabilities.value,
     canTopUp: canTopUp.value,
-    denial: topUpDenial.value
-  })
+    denial: topUpDenial.value,
+  }),
 )
 const refusalReasonId = useId()
 const refusalReason = computed(() =>
-  addCredits.value.kind === 'disabled' ? t(addCredits.value.reasonKey) : null
+  addCredits.value.kind === 'disabled' ? t(addCredits.value.reasonKey) : null,
 )
 const {
   prepaidCredits,
   totalCredits,
   monthlyBonusCreditsValue,
   prepaidCreditsValue,
-  isLoadingBalance
+  isLoadingBalance,
 } = useSubscriptionCredits()
 const { wrapWithErrorHandlingAsync } = useErrorHandling()
 const { shouldUseWorkspaceBilling } = useBillingRouting()
@@ -345,7 +349,7 @@ const tierKey = computed(() => {
 })
 
 const isAnnualBilling = computed(
-  () => subscription.value?.duration === 'ANNUAL'
+  () => subscription.value?.duration === 'ANNUAL',
 )
 
 // Paid plan with no reported duration: the allowance cycle is unknown, so no
@@ -356,7 +360,7 @@ const isDurationUnknown = computed(
     !!subscription.value?.tier &&
     !subscription.value.duration &&
     tierKey.value !== 'free' &&
-    tierKey.value !== 'founder'
+    tierKey.value !== 'founder',
 )
 
 const creditPoolTotalCredits = computed<number | null>(() => {
@@ -383,8 +387,8 @@ const inactiveCreditsNote = computed(() => {
 const usage = computed(() =>
   computeMonthlyUsage(
     monthlyBonusCreditsValue.value,
-    creditPoolTotalCredits.value ?? 0
-  )
+    creditPoolTotalCredits.value ?? 0,
+  ),
 )
 
 const refillsDateShort = computed(() => {
@@ -401,26 +405,26 @@ const hasRefillsDate = computed(() => refillsDateShort.value !== '')
 const refillsLabel = computed(() =>
   hasRefillsDate.value
     ? t('subscription.refillsDate', { date: refillsDateShort.value })
-    : t('subscription.refillsNextCycle')
+    : t('subscription.refillsNextCycle'),
 )
 
 const allowanceLabel = computed(() =>
-  t(isAnnualBilling.value ? 'subscription.yearly' : 'subscription.monthly')
+  t(isAnnualBilling.value ? 'subscription.yearly' : 'subscription.monthly'),
 )
 
 const usedAfterAllowanceLabel = computed(() =>
   t(
     isAnnualBilling.value
       ? 'subscription.usedAfterYearly'
-      : 'subscription.usedAfterMonthly'
-  )
+      : 'subscription.usedAfterMonthly',
+  ),
 )
 
 const formatCreditCount = (value: number) =>
   formatCredits({
     value,
     locale: locale.value,
-    numberOptions: { maximumFractionDigits: 0 }
+    numberOptions: { maximumFractionDigits: 0 },
   })
 
 const creditPoolTotalDisplay = computed(() => {
@@ -430,14 +434,14 @@ const creditPoolTotalDisplay = computed(() => {
 
 const usedDisplay = computed(() => formatCreditCount(usage.value.used))
 const monthlyRemainingDisplay = computed(() =>
-  formatCreditCount(usage.value.remaining)
+  formatCreditCount(usage.value.remaining),
 )
 
 const compactNumber = computed(
-  () => new Intl.NumberFormat(locale.value, { notation: 'compact' })
+  () => new Intl.NumberFormat(locale.value, { notation: 'compact' }),
 )
 const monthlyRemainingCompact = computed(() =>
-  compactNumber.value.format(usage.value.remaining)
+  compactNumber.value.format(usage.value.remaining),
 )
 const creditPoolTotalCompact = computed(() => {
   const total = creditPoolTotalCredits.value
@@ -452,14 +456,14 @@ const displayTotal = computed(() => {
   return formatCreditsFromCents({
     cents,
     locale: locale.value,
-    numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 }
+    numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 },
   })
 })
 // An ended sales-managed plan retains its prepaid balance: the note beside
 // this number says the credits become spendable once the plan is restored,
 // so the amount must survive the inactive state rather than read 0.
 const retainsPrepaidWhileInactive = computed(() =>
-  isSalesManagedTier(subscription.value?.tier)
+  isSalesManagedTier(subscription.value?.tier),
 )
 const displayPrepaid = computed(() => {
   if (zeroState) return formatCreditCount(0)
@@ -469,7 +473,7 @@ const displayPrepaid = computed(() => {
   return prepaidCredits.value
 })
 const usedBarWidth = computed(
-  () => `${(usage.value.usedFraction * 100).toFixed(2)}%`
+  () => `${(usage.value.usedFraction * 100).toFixed(2)}%`,
 )
 const monthlyUsageLabel = computed(() =>
   t(
@@ -478,14 +482,14 @@ const monthlyUsageLabel = computed(() =>
       : 'subscription.monthlyUsageProgress',
     {
       used: usedDisplay.value,
-      total: creditPoolTotalDisplay.value
-    }
-  )
+      total: creditPoolTotalDisplay.value,
+    },
+  ),
 )
 
 const isBalanceUnavailable = computed(
   () =>
-    balanceReadFailed.value && !isLoadingBalance.value && balance.value == null
+    balanceReadFailed.value && !isLoadingBalance.value && balance.value == null,
 )
 const balanceMissingReason = computed(() => {
   if (!canViewWorkspaceUsage.value)
@@ -507,7 +511,7 @@ const showBreakdown = computed(
     canAccessSubscriptionFeatures.value &&
     !zeroState &&
     !showsInactivePlanState.value &&
-    !balanceMissingReason.value
+    !balanceMissingReason.value,
 )
 // The monthly allowance bar is a Cloud-only presentation; Local/Desktop shows
 // only the total and additional-credit balances.
@@ -516,7 +520,7 @@ const showBar = computed(
     isCloud &&
     showBreakdown.value &&
     creditPoolTotalCredits.value !== null &&
-    creditPoolTotalCredits.value > 0
+    creditPoolTotalCredits.value > 0,
 )
 const creditsUseNote = computed(() => {
   if (
@@ -530,7 +534,7 @@ const creditsUseNote = computed(() => {
   return t(
     subscriptionStatus.value === 'ended'
       ? 'subscription.resubscribeToUseCredits'
-      : 'subscription.subscribeToUseCredits'
+      : 'subscription.subscribeToUseCredits',
   )
 })
 
@@ -539,7 +543,7 @@ const isMonthlyDepleted = computed(
     showBar.value &&
     !isLoadingBalance.value &&
     balance.value != null &&
-    monthlyBonusCreditsValue.value <= 0
+    monthlyBonusCreditsValue.value <= 0,
 )
 // Depletion needs only the remaining allowance, not its cycle, so the
 // cycle-neutral signals still work when the duration is unknown.
@@ -551,13 +555,13 @@ const isAllowanceDepleted = computed(
       showBreakdown.value &&
       !isLoadingBalance.value &&
       balance.value != null &&
-      monthlyBonusCreditsValue.value <= 0)
+      monthlyBonusCreditsValue.value <= 0),
 )
 const isOutOfCredits = computed(
-  () => isAllowanceDepleted.value && prepaidCreditsValue.value <= 0
+  () => isAllowanceDepleted.value && prepaidCreditsValue.value <= 0,
 )
 const isSpendingAdditional = computed(
-  () => isAllowanceDepleted.value && prepaidCreditsValue.value > 0
+  () => isAllowanceDepleted.value && prepaidCreditsValue.value > 0,
 )
 
 const emptyStateNotice = computed(() => {
@@ -566,7 +570,7 @@ const emptyStateNotice = computed(() => {
       title: hasRefillsDate.value
         ? t('subscription.outOfCreditsTitle', { date: refillsDateShort.value })
         : t('subscription.outOfCreditsTitleNoDate'),
-      description: t('subscription.outOfCreditsDescription')
+      description: t('subscription.outOfCreditsDescription'),
     }
   }
   if (isMonthlyDepleted.value) {
@@ -577,15 +581,15 @@ const emptyStateNotice = computed(() => {
               ? 'subscription.yearlyCreditsUsedUpTitle'
               : 'subscription.monthlyCreditsUsedUpTitle',
             {
-              date: refillsDateShort.value
-            }
+              date: refillsDateShort.value,
+            },
           )
         : t(
             isAnnualBilling.value
               ? 'subscription.yearlyCreditsUsedUpTitleNoDate'
-              : 'subscription.monthlyCreditsUsedUpTitleNoDate'
+              : 'subscription.monthlyCreditsUsedUpTitleNoDate',
           ),
-      description: t('subscription.monthlyCreditsUsedUpDescription')
+      description: t('subscription.monthlyCreditsUsedUpDescription'),
     }
   }
   return null
@@ -611,7 +615,7 @@ async function refreshCredits() {
       operation: 'topup',
       stage: 'succeeded',
       outcome: 'success',
-      duration_ms: Date.now() - completedTopup.startedAtMs
+      duration_ms: Date.now() - completedTopup.startedAtMs,
     })
   }
 }
@@ -649,7 +653,7 @@ const handleRefresh = wrapWithErrorHandlingAsync(refreshLatestCredits)
 function handleAddCredits() {
   telemetry?.trackAddApiCreditButtonClicked({ source: 'credits_panel' })
   void showTopUpCreditsDialog({
-    source: paymentIntentSourceForAddCreditsClick('credits_panel')
+    source: paymentIntentSourceForAddCreditsClick('credits_panel'),
   })
 }
 

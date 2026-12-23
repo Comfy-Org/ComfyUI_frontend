@@ -1,10 +1,10 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { app } from '@/scripts/app'
 
 import { canvasOrReport } from './touchCanvasAccess'
@@ -16,8 +16,8 @@ vi.mock(import('@/scripts/app'), () => ({
     canvasElRef: shallowRef(canvasEl),
     get canvasOrUndefined(): LGraphCanvas | undefined {
       return undefined
-    }
-  })
+    },
+  }),
 }))
 
 describe('canvasOrReport', () => {
@@ -34,7 +34,7 @@ describe('canvasOrReport', () => {
     bootstrapTracer.complete('failed')
     const press = new PointerEvent('pointerdown', {
       pointerType: 'touch',
-      isPrimary: true
+      isPrimary: true,
     })
 
     expect(canvasOrReport('press', press)).toBeUndefined()
@@ -54,9 +54,9 @@ describe('canvasOrReport', () => {
           hasWindowApp: false,
           hasCanvasEl: true,
           canvasElConnected: true,
-          targetIsCanvasEl: false
-        }
-      })
+          targetIsCanvasEl: false,
+        },
+      }),
     )
   })
 

@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, ref } from 'vue'
 
@@ -17,7 +17,7 @@ const KEYS = {
   az: 'sideToolbar.mediaAssets.sortAToZ',
   za: 'sideToolbar.mediaAssets.sortZToA',
   longest: 'sideToolbar.mediaAssets.sortLongestFirst',
-  fastest: 'sideToolbar.mediaAssets.sortFastestFirst'
+  fastest: 'sideToolbar.mediaAssets.sortFastestFirst',
 } as const
 
 interface MountOptions {
@@ -29,7 +29,7 @@ interface MountOptions {
 
 function mountWithModels(options: MountOptions = {}) {
   const viewMode = ref<MediaAssetViewMode>(
-    options.viewMode ?? MEDIA_ASSET_VIEW_MODE.list
+    options.viewMode ?? MEDIA_ASSET_VIEW_MODE.list,
   )
   const sortBy = ref<SortBy>(options.sortBy ?? 'newest')
 
@@ -40,7 +40,7 @@ function mountWithModels(options: MountOptions = {}) {
         viewMode,
         sortBy,
         showSortOptions: options.showSortOptions ?? false,
-        showGenerationTimeSort: options.showGenerationTimeSort ?? false
+        showGenerationTimeSort: options.showGenerationTimeSort ?? false,
       }
     },
     template: `
@@ -50,15 +50,15 @@ function mountWithModels(options: MountOptions = {}) {
         :showSortOptions="showSortOptions"
         :showGenerationTimeSort="showGenerationTimeSort"
       />
-    `
+    `,
   })
 
   const utils = render(Host, {
     global: {
       mocks: {
-        $t: (key: string) => key
-      }
-    }
+        $t: (key: string) => key,
+      },
+    },
   })
   return { ...utils, viewMode, sortBy, user: userEvent.setup() }
 }
@@ -79,18 +79,18 @@ describe('MediaAssetSettingsMenu', () => {
     it.for([
       {
         label: KEYS.gridSmall,
-        expected: MEDIA_ASSET_VIEW_MODE.gridSmall
+        expected: MEDIA_ASSET_VIEW_MODE.gridSmall,
       },
-      { label: KEYS.grid, expected: MEDIA_ASSET_VIEW_MODE.grid }
+      { label: KEYS.grid, expected: MEDIA_ASSET_VIEW_MODE.grid },
     ] as const)(
       'updates the v-model:viewMode to $expected when clicked',
       async ({ label, expected }) => {
         const { viewMode, user } = mountWithModels({
-          viewMode: MEDIA_ASSET_VIEW_MODE.list
+          viewMode: MEDIA_ASSET_VIEW_MODE.list,
         })
         await user.click(getButton(label))
         expect(viewMode.value).toBe(expected)
-      }
+      },
     )
   })
 
@@ -112,7 +112,7 @@ describe('MediaAssetSettingsMenu', () => {
     it('hides longest/fastest options unless showGenerationTimeSort is also true', () => {
       mountWithModels({
         showSortOptions: true,
-        showGenerationTimeSort: false
+        showGenerationTimeSort: false,
       })
       expect(screen.queryByRole('button', { name: KEYS.longest })).toBeNull()
       expect(screen.queryByRole('button', { name: KEYS.fastest })).toBeNull()
@@ -121,7 +121,7 @@ describe('MediaAssetSettingsMenu', () => {
     it('shows generation-time options when both flags are true', () => {
       mountWithModels({
         showSortOptions: true,
-        showGenerationTimeSort: true
+        showGenerationTimeSort: true,
       })
       expect(getButton(KEYS.longest)).toBeTruthy()
       expect(getButton(KEYS.fastest)).toBeTruthy()
@@ -135,7 +135,7 @@ describe('MediaAssetSettingsMenu', () => {
       { key: 'az', expected: 'az' },
       { key: 'za', expected: 'za' },
       { key: 'longest', expected: 'longest' },
-      { key: 'fastest', expected: 'fastest' }
+      { key: 'fastest', expected: 'fastest' },
     ]
 
     for (const { key, expected } of cases) {
@@ -143,7 +143,7 @@ describe('MediaAssetSettingsMenu', () => {
         const { sortBy, user } = mountWithModels({
           sortBy: 'newest',
           showSortOptions: true,
-          showGenerationTimeSort: true
+          showGenerationTimeSort: true,
         })
         await user.click(getButton(KEYS[key]))
         expect(sortBy.value).toBe(expected)

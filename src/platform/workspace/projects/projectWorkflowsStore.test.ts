@@ -1,58 +1,72 @@
 import type {
   WorkflowResponse,
   WorkflowVersionContentResponse,
-  WorkflowVersionResponse
+  WorkflowVersionResponse,
 } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
-
 import { getActivePinia } from 'pinia'
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { createApp, defineComponent, nextTick } from 'vue'
 
-import { i18n } from '@/i18n'
-import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
-import { useDialogStore } from '@/stores/dialogStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { i18n } from '@/i18n'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   currentProjectId,
   onProjectNotFound,
-  setSelectedProjectId
+  setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { DraftPayloadBackend } from '@/platform/workflow/persistence/base/draftPayloadStore'
+import {
+  draftPayloadStorage,
+  hydrateDraftPayloads,
+  resetDraftPayloadStoreForTests,
+} from '@/platform/workflow/persistence/base/draftPayloadStore'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { useWorkflowPersistenceV2 } from '@/platform/workflow/persistence/composables/useWorkflowPersistenceV2'
 import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { checkpointWorkflowRecovery } from '@/platform/workflow/persistence/workflowRecovery'
-import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   clearUnrecoveredDraftPaths,
   isUnrecoveredDraftPath,
-  markUnrecoveredDraftPaths
+  markUnrecoveredDraftPaths,
 } from '@/platform/workspace/projects/projectSwitchState'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {
   clearProjectWorkflowMeta,
   getProjectWorkflowMeta,
-  projectWorkflowDraftKey
+  projectWorkflowDraftKey,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import {
   formatProjectWorkflowError,
-  projectWorkflowsApi
+  projectWorkflowsApi,
 } from '@/platform/workspace/projects/projectWorkflowsApi'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { useApp } from '@/scripts/appInstance'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { defaultGraph } from '@/scripts/defaultGraph'
+import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(import('firebase/auth'), { spy: true })
 vi.mock(import('@/scripts/api'))
@@ -60,10 +74,10 @@ vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@/platform/workspace/confirmUnsavedWorkBeforeSwitch'), {
-  spy: true
+  spy: true,
 })
 vi.mock(import('@/platform/workspace/projects/projectWorkflowsApi'), {
-  spy: true
+  spy: true,
 })
 vi.mock(import('@vueuse/router'), async () => {
   const { ref } = await import('vue')
@@ -73,9 +87,9 @@ vi.mock(
   import('@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'),
   () => ({
     useSharedWorkflowUrlLoader: () => ({
-      loadSharedWorkflowFromUrl: vi.fn().mockResolvedValue('not-present')
-    })
-  })
+      loadSharedWorkflowFromUrl: vi.fn().mockResolvedValue('not-present'),
+    }),
+  }),
 )
 vi.mock<unknown>(
   import('@/platform/auth/composables/useCurrentUser'),
@@ -85,10 +99,10 @@ vi.mock<unknown>(
       useCurrentUser: () => ({
         isAuthInitialized: computed(() => true),
         onUserResolved: vi.fn(),
-        onUserLogout: vi.fn()
-      })
+        onUserLogout: vi.fn(),
+      }),
     }
-  }
+  },
 )
 
 function deferred<T>() {
@@ -104,7 +118,7 @@ function deferred<T>() {
 function row(
   id: string,
   name: string,
-  overrides: Partial<WorkflowResponse> = {}
+  overrides: Partial<WorkflowResponse> = {},
 ): WorkflowResponse {
   return {
     id,
@@ -114,13 +128,13 @@ function row(
     created_at: '2026-01-01T00:00:00Z',
     created_by: 'u-alice',
     updated_at: '2026-01-01T00:00:00Z',
-    ...overrides
+    ...overrides,
   }
 }
 
 async function enableProjectsAndSelect(projectId?: string) {
   vi.mocked(projectsApi.list).mockResolvedValueOnce(
-    structuredClone(listProjectsByRole.owner)
+    structuredClone(listProjectsByRole.owner),
   )
   const projectsStore = useProjectsStore()
   await projectsStore.load()
@@ -129,7 +143,7 @@ async function enableProjectsAndSelect(projectId?: string) {
 
 function draftExtra(
   draftStore: ReturnType<typeof useWorkflowDraftStoreV2>,
-  path: string
+  path: string,
 ): unknown {
   return JSON.parse(draftStore.getDraft(path)?.data ?? '{}').extra
 }
@@ -150,7 +164,7 @@ function confirmEveryDialog() {
 
 function createPersistenceTestHarness(
   store: ReturnType<typeof useWorkflowStore>,
-  { createBlankOnEmpty = false } = {}
+  { createBlankOnEmpty = false } = {},
 ) {
   let currentGraph = structuredClone(defaultGraph)
   const graphChangedHandlers: Array<() => void> = []
@@ -160,13 +174,13 @@ function createPersistenceTestHarness(
       if (type === 'graphChanged' && typeof listener === 'function') {
         graphChangedHandlers.push(() => listener(new Event('graphChanged')))
       }
-    }
+    },
   )
   vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
-    fromPartial({ serialize: () => currentGraph })
+    fromPartial({ serialize: () => currentGraph }),
   )
   vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-    fromPartial({ read_only: false })
+    fromPartial({ read_only: false }),
   )
   vi.spyOn(app, 'loadGraphData').mockImplementation(
     async (_graphData, _clean, _restoreView, workflow) => {
@@ -177,12 +191,12 @@ function createPersistenceTestHarness(
       if (createBlankOnEmpty) {
         const blank = store.createTemporary(
           'Unsaved Workflow.json',
-          defaultGraph
+          defaultGraph,
         )
         await store.openWorkflow(blank)
       }
       return true
-    }
+    },
   )
 
   let persistence!: ReturnType<typeof useWorkflowPersistenceV2>
@@ -190,7 +204,7 @@ function createPersistenceTestHarness(
     setup() {
       persistence = useWorkflowPersistenceV2()
       return () => null
-    }
+    },
   })
   const hostApp = createApp(PersistenceHost)
   const activePinia = getActivePinia()
@@ -207,7 +221,7 @@ function createPersistenceTestHarness(
   return {
     persistence,
     flushAutosave,
-    unmount: () => hostApp.unmount()
+    unmount: () => hostApp.unmount(),
   }
 }
 
@@ -218,30 +232,30 @@ beforeEach(() => {
   useWorkflowStore().provideChangeTracker(ChangeTracker)
   vi.mocked(api.listUserDataFullInfo).mockResolvedValue([])
   vi.mocked(api.getUserData).mockResolvedValue(
-    new Response(null, { status: 404 })
+    new Response(null, { status: 404 }),
   )
   vi.mocked(api.storeUserData).mockResolvedValue(
     new Response(
       JSON.stringify({
         path: 'workflows/default.json',
         modified: 100,
-        size: 20
+        size: 20,
       }),
-      { status: 200 }
-    )
+      { status: 200 },
+    ),
   )
   vi.mocked(api.moveUserData).mockResolvedValue(
     new Response(
       JSON.stringify({
         path: 'workflows/renamed.json',
         modified: 200,
-        size: 20
+        size: 20,
       }),
-      { status: 200 }
-    )
+      { status: 200 },
+    ),
   )
   vi.mocked(api.deleteUserData).mockResolvedValue(
-    new Response(null, { status: 204 })
+    new Response(null, { status: 204 }),
   )
   vi.mocked(projectWorkflowsApi.list).mockResolvedValue([])
 })
@@ -255,7 +269,7 @@ describe('project workflows panel integration', () => {
   it('uses /api/userdata when Projects is off even if a project id is set', async () => {
     setSelectedProjectId('proj-studio')
     vi.mocked(api.listUserDataFullInfo).mockResolvedValueOnce([
-      { path: 'legacy.json', modified: 1000, size: 42 }
+      { path: 'legacy.json', modified: 1000, size: 42 },
     ])
 
     const store = useWorkflowStore()
@@ -265,14 +279,14 @@ describe('project workflows panel integration', () => {
     expect(api.listUserDataFullInfo).toHaveBeenCalledWith('workflows')
     expect(projectWorkflowsApi.list).not.toHaveBeenCalled()
     expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
-      'workflows/legacy.json'
+      'workflows/legacy.json',
     ])
   })
 
   it('keeps using /api/userdata in the default project when Projects is available', async () => {
     await enableProjectsAndSelect()
     vi.mocked(api.listUserDataFullInfo).mockResolvedValueOnce([
-      { path: 'default-flow.json', modified: 1000, size: 42 }
+      { path: 'default-flow.json', modified: 1000, size: 42 },
     ])
 
     const store = useWorkflowStore()
@@ -282,7 +296,7 @@ describe('project workflows panel integration', () => {
     expect(api.listUserDataFullInfo).toHaveBeenCalledWith('workflows')
     expect(projectWorkflowsApi.list).not.toHaveBeenCalled()
     expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
-      'workflows/default-flow.json'
+      'workflows/default-flow.json',
     ])
   })
 
@@ -290,7 +304,7 @@ describe('project workflows panel integration', () => {
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
       row('wf-1', 'campaign/hero'),
-      row('wf-2', 'portrait-app', { default_view: 'app' })
+      row('wf-2', 'portrait-app', { default_view: 'app' }),
     ])
 
     const store = useWorkflowStore()
@@ -303,15 +317,15 @@ describe('project workflows panel integration', () => {
     expect(paths).toEqual(
       expect.arrayContaining([
         'workflows/campaign/hero.json',
-        'workflows/portrait-app.app.json'
-      ])
+        'workflows/portrait-app.app.json',
+      ]),
     )
   })
 
   it('opens, saves, renames, copies, and deletes a non-default project workflow through /api/workflows', async () => {
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-1', 'relight', { latest_version: 2 })
+      row('wf-1', 'relight', { latest_version: 2 }),
     ])
 
     const store = useWorkflowStore()
@@ -325,10 +339,10 @@ describe('project workflows panel integration', () => {
       version: 2,
       created_at: '2026-01-01T00:00:00Z',
       created_by: 'u-alice',
-      workflow_json: structuredClone(defaultGraph)
+      workflow_json: structuredClone(defaultGraph),
     }
     vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
-      row('wf-1', 'relight', { latest_version: 2 })
+      row('wf-1', 'relight', { latest_version: 2 }),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce(contentResp)
 
@@ -342,47 +356,47 @@ describe('project workflows panel integration', () => {
       version: 3,
       latest_version: 3,
       created_at: '2026-01-02T00:00:00Z',
-      created_by: 'u-alice'
+      created_by: 'u-alice',
     }
     vi.mocked(projectWorkflowsApi.saveVersion).mockResolvedValueOnce(
-      savedVersion
+      savedVersion,
     )
     await store.saveWorkflow(workflow)
     expect(projectWorkflowsApi.saveVersion).toHaveBeenCalledWith('wf-1', {
       base_version: 2,
-      workflow_json: expect.any(Object)
+      workflow_json: expect.any(Object),
     })
     expect(api.storeUserData).not.toHaveBeenCalled()
 
     vi.mocked(projectWorkflowsApi.rename).mockResolvedValueOnce(
-      row('wf-1', 'relight-final', { latest_version: 3 })
+      row('wf-1', 'relight-final', { latest_version: 3 }),
     )
     const renamed = await store.renameWorkflow(
       workflow,
-      'workflows/relight-final.json'
+      'workflows/relight-final.json',
     )
     expect(renamed).toBe(true)
     expect(projectWorkflowsApi.rename).toHaveBeenCalledWith('wf-1', {
-      name: 'relight-final'
+      name: 'relight-final',
     })
     expect(api.moveUserData).not.toHaveBeenCalled()
 
     vi.mocked(projectWorkflowsApi.fork).mockResolvedValueOnce(
-      row('wf-copy', 'relight-final (Copy)', { latest_version: 1 })
+      row('wf-copy', 'relight-final (Copy)', { latest_version: 1 }),
     )
 
     const forked = await store.forkProjectWorkflow(
       workflow,
-      'relight-final (Copy)'
+      'relight-final (Copy)',
     )
     expect(forked?.path).toBe('workflows/relight-final (Copy).json')
     expect(projectWorkflowsApi.fork).toHaveBeenCalledWith(
       'wf-1',
       { source_version: 3, name: 'relight-final (Copy)' },
-      'proj-studio'
+      'proj-studio',
     )
     expect(
-      store.getWorkflowByPath('workflows/relight-final (Copy).json')
+      store.getWorkflowByPath('workflows/relight-final (Copy).json'),
     ).not.toBeNull()
 
     vi.mocked(projectWorkflowsApi.remove).mockResolvedValueOnce(undefined)
@@ -399,7 +413,7 @@ describe('project workflows panel integration', () => {
     await temp.load()
 
     vi.mocked(projectWorkflowsApi.create).mockResolvedValueOnce(
-      row('wf-created', 'brand-new', { latest_version: 1 })
+      row('wf-created', 'brand-new', { latest_version: 1 }),
     )
 
     await store.saveWorkflow(temp)
@@ -407,7 +421,7 @@ describe('project workflows panel integration', () => {
     expect(projectWorkflowsApi.create).toHaveBeenCalledWith({
       name: 'brand-new',
       workflow_json: expect.any(Object),
-      default_view: 'workflow'
+      default_view: 'workflow',
     })
     expect(api.storeUserData).not.toHaveBeenCalled()
     expect(temp.isPersisted).toBe(true)
@@ -417,18 +431,18 @@ describe('project workflows panel integration', () => {
       version: 2,
       latest_version: 2,
       created_at: '2026-01-02T00:00:00Z',
-      created_by: 'u-alice'
+      created_by: 'u-alice',
     })
     await store.saveWorkflow(temp)
     expect(projectWorkflowsApi.saveVersion).toHaveBeenCalledWith('wf-created', {
       base_version: 1,
-      workflow_json: expect.any(Object)
+      workflow_json: expect.any(Object),
     })
   })
 
   it.for([
     { code: 'permission_denied', message: 'Viewer cannot modify workflows' },
-    { code: 'project_frozen', message: 'Project is frozen' }
+    { code: 'project_frozen', message: 'Project is frozen' },
   ])(
     'surfaces 403 $code through the error toast path on list and writes',
     async ({ code, message }) => {
@@ -444,43 +458,92 @@ describe('project workflows panel integration', () => {
       expect(listToast.description).toBe(`${message} (${code})`)
       useToast().dismiss(listToast.id)
       vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-        row('wf-1', 'locked')
+        row('wf-1', 'locked'),
       ])
       await store.syncWorkflows()
       const workflow = store.getWorkflowByPath('workflows/locked.json')
       assert.exists(workflow)
 
       vi.mocked(projectWorkflowsApi.rename).mockRejectedValueOnce(
-        formatProjectWorkflowError(refusal)
+        formatProjectWorkflowError(refusal),
       )
       const { wrapWithErrorHandlingAsync } = useErrorHandling()
       await wrapWithErrorHandlingAsync(() =>
-        store.renameWorkflow(workflow, 'workflows/new-name.json')
+        store.renameWorkflow(workflow, 'workflows/new-name.json'),
       )()
 
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
-          description: `${message} (${code})`
-        })
+          description: `${message} (${code})`,
+        }),
       ])
-    }
+    },
   )
 
-  it('sets isSyncFailed when syncWorkflows fails and clears it on a later successful sync', async () => {
+  it('returns true from syncWorkflowsResult when current generation applies, false on error or superseding, and keeps syncWorkflows returning undefined', async () => {
     await enableProjectsAndSelect('proj-studio')
     const store = useWorkflowStore()
-    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
-      new WorkspaceApiError('Internal Server Error', 500)
-    )
-
-    await store.syncWorkflows()
-    expect(store.isSyncFailed).toBe(true)
+    const refresh: () => Promise<void> = () => store.syncWorkflows()
 
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-1', 'recovered')
+      row('wf-0', 'initial'),
     ])
-    await store.syncWorkflows()
-    expect(store.isSyncFailed).toBe(false)
+    expect(await refresh()).toBeUndefined()
+
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('Internal Server Error', 500),
+    )
+    expect(await store.syncWorkflowsResult()).toBe(false)
+
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
+      new DOMException('The selected project changed', 'AbortError'),
+    )
+    expect(await store.syncWorkflowsResult()).toBe(false)
+
+    const first = deferred<WorkflowResponse[]>()
+    const second = deferred<WorkflowResponse[]>()
+    vi.mocked(projectWorkflowsApi.list)
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+
+    const sync1 = store.syncWorkflowsResult()
+    const sync2 = store.syncWorkflowsResult()
+    second.resolve([row('wf-2', 'latest')])
+    expect(await sync2).toBe(true)
+    first.resolve([row('wf-1', 'stale')])
+    expect(await sync1).toBe(false)
+  })
+
+  it('tells a failed, reported and superseded sync apart in syncWorkflowsOutcome', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    const store = useWorkflowStore()
+
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('Internal Server Error', 500),
+    )
+    expect(await store.syncWorkflowsOutcome()).toBe('failed')
+
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError('Viewer cannot list', 403, 'permission_denied'),
+    )
+    expect(await store.syncWorkflowsOutcome()).toBe('reported')
+
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
+      new DOMException('The selected project changed', 'AbortError'),
+    )
+    expect(await store.syncWorkflowsOutcome()).toBe('superseded')
+
+    const first = deferred<WorkflowResponse[]>()
+    const second = deferred<WorkflowResponse[]>()
+    vi.mocked(projectWorkflowsApi.list)
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise)
+    const sync1 = store.syncWorkflowsOutcome()
+    const sync2 = store.syncWorkflowsOutcome()
+    second.resolve([row('wf-2', 'latest')])
+    expect(await sync2).toBe('synced')
+    first.resolve([row('wf-1', 'stale')])
+    expect(await sync1).toBe('superseded')
   })
 
   it('applies both overlapping userdata syncs and reports an error from the first when Projects is off', async () => {
@@ -501,13 +564,13 @@ describe('project workflows panel integration', () => {
     second.resolve([{ path: 'second.json', modified: 200, size: 10 }])
     await sync2
     expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
-      'workflows/second.json'
+      'workflows/second.json',
     ])
 
     first.resolve([{ path: 'first.json', modified: 100, size: 10 }])
     await sync1
     expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
-      'workflows/first.json'
+      'workflows/first.json',
     ])
 
     vi.mocked(reportError).mockClear()
@@ -531,7 +594,7 @@ describe('project workflows panel integration', () => {
 
     expect(reportError).toHaveBeenCalledWith(firstFailure, {
       surface: 'graph',
-      errorType: 'error_listing_workflows'
+      errorType: 'error_listing_workflows',
     })
   })
 
@@ -544,7 +607,7 @@ describe('project workflows panel integration', () => {
         row('wf-1', 'gone-open'),
         row('wf-2', 'gone-rename'),
         row('wf-3', 'gone-delete'),
-        row('wf-4', 'gone-copy')
+        row('wf-4', 'gone-copy'),
       ])
 
       const store = useWorkflowStore()
@@ -553,7 +616,7 @@ describe('project workflows panel integration', () => {
       const notFound = new WorkspaceApiError(
         'Workflow not found',
         404,
-        'not_found'
+        'not_found',
       )
 
       const wfOpen = store.getWorkflowByPath('workflows/gone-open.json')
@@ -567,7 +630,7 @@ describe('project workflows panel integration', () => {
       assert.exists(wfRename)
       vi.mocked(projectWorkflowsApi.rename).mockRejectedValueOnce(notFound)
       await expect(
-        store.renameWorkflow(wfRename, 'workflows/still-gone.json')
+        store.renameWorkflow(wfRename, 'workflows/still-gone.json'),
       ).rejects.toThrow('Workflow not found')
       expect(store.getWorkflowByPath('workflows/gone-rename.json')).toBeNull()
 
@@ -575,7 +638,7 @@ describe('project workflows panel integration', () => {
       assert.exists(wfDelete)
       vi.mocked(projectWorkflowsApi.remove).mockRejectedValueOnce(notFound)
       await expect(store.deleteWorkflow(wfDelete)).rejects.toThrow(
-        'Workflow not found'
+        'Workflow not found',
       )
       expect(store.getWorkflowByPath('workflows/gone-delete.json')).toBeNull()
 
@@ -583,7 +646,7 @@ describe('project workflows panel integration', () => {
       assert.exists(wfCopy)
       vi.mocked(projectWorkflowsApi.fork).mockRejectedValueOnce(notFound)
       await expect(
-        store.forkProjectWorkflow(wfCopy, 'gone-copy (Copy)')
+        store.forkProjectWorkflow(wfCopy, 'gone-copy (Copy)'),
       ).rejects.toThrow('Workflow not found')
       expect(store.getWorkflowByPath('workflows/gone-copy.json')).toBeNull()
 
@@ -598,7 +661,7 @@ describe('project workflows panel integration', () => {
     withTwoProjects.projects.push({
       ...withTwoProjects.projects[1],
       id: 'proj-brand',
-      name: 'Brand'
+      name: 'Brand',
     })
     vi.mocked(projectsApi.list).mockResolvedValueOnce(withTwoProjects)
     const projectsStore = useProjectsStore()
@@ -608,23 +671,23 @@ describe('project workflows panel integration', () => {
 
     const studioPending = deferred<WorkflowResponse[]>()
     vi.mocked(projectWorkflowsApi.list).mockReturnValueOnce(
-      studioPending.promise
+      studioPending.promise,
     )
     const firstSync = store.syncWorkflows()
 
     projectsStore.select('proj-brand')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-brand', 'brand-flow', { project_id: 'proj-brand' })
+      row('wf-brand', 'brand-flow', { project_id: 'proj-brand' }),
     ])
     await store.syncWorkflows()
 
     studioPending.resolve([
-      row('wf-studio', 'stale-studio-flow', { project_id: 'proj-studio' })
+      row('wf-studio', 'stale-studio-flow', { project_id: 'proj-studio' }),
     ])
     await firstSync
 
     expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
-      'workflows/brand-flow.json'
+      'workflows/brand-flow.json',
     ])
   })
 
@@ -636,33 +699,33 @@ describe('project workflows panel integration', () => {
     const defaultPending =
       deferred<Array<{ path: string; modified: number; size: number }>>()
     vi.mocked(api.listUserDataFullInfo).mockReturnValueOnce(
-      fromPartial(defaultPending.promise)
+      fromPartial(defaultPending.promise),
     )
     const defaultSync = store.syncWorkflows()
 
     projectsStore.select('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-studio', 'studio-only')
+      row('wf-studio', 'studio-only'),
     ])
     await store.syncWorkflows()
 
     defaultPending.resolve([
-      { path: 'stale-default.json', modified: 500, size: 10 }
+      { path: 'stale-default.json', modified: 500, size: 10 },
     ])
     await defaultSync
 
     expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
-      'workflows/studio-only.json'
+      'workflows/studio-only.json',
     ])
   })
 
   it('never POSTs an active persisted default-project workflow to /api/workflows and disambiguates a same-named project row', async () => {
     await enableProjectsAndSelect()
     vi.mocked(api.listUserDataFullInfo).mockResolvedValueOnce([
-      { path: 'shared.json', modified: 1000, size: 42 }
+      { path: 'shared.json', modified: 1000, size: 42 },
     ])
     vi.mocked(api.getUserData).mockResolvedValueOnce(
-      new Response(JSON.stringify(defaultGraph), { status: 200 })
+      new Response(JSON.stringify(defaultGraph), { status: 200 }),
     )
 
     const store = useWorkflowStore()
@@ -674,15 +737,15 @@ describe('project workflows panel integration', () => {
 
     useProjectsStore().select('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-studio-shared', 'shared', { project_id: 'proj-studio' })
+      row('wf-studio-shared', 'shared', { project_id: 'proj-studio' }),
     ])
     await store.syncWorkflows()
 
     expect(store.getWorkflowByPath('workflows/shared.json')).toBe(
-      defaultWorkflow
+      defaultWorkflow,
     )
     expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
-      'workflows/shared (2).json'
+      'workflows/shared (2).json',
     ])
 
     await store.saveWorkflow(defaultWorkflow)
@@ -690,7 +753,7 @@ describe('project workflows panel integration', () => {
     expect(api.storeUserData).toHaveBeenCalledWith(
       'workflows/shared.json',
       expect.any(String),
-      expect.any(Object)
+      expect.any(Object),
     )
   })
 
@@ -699,7 +762,7 @@ describe('project workflows panel integration', () => {
     withTwoProjects.projects.push({
       ...withTwoProjects.projects[1],
       id: 'proj-brand',
-      name: 'Brand'
+      name: 'Brand',
     })
     vi.mocked(projectsApi.list).mockResolvedValueOnce(withTwoProjects)
     const projectsStore = useProjectsStore()
@@ -711,50 +774,50 @@ describe('project workflows panel integration', () => {
 
     projectsStore.select('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-studio-a', 'a', { project_id: 'proj-studio' })
+      row('wf-studio-a', 'a', { project_id: 'proj-studio' }),
     ])
     await store.syncWorkflows()
     const studioA = store.getWorkflowByPath('workflows/a.json')
     assert.exists(studioA)
     expect(projectWorkflowDraftKey(studioA)).toBe(
-      'projects/proj-studio/wf-studio-a'
+      'projects/proj-studio/wf-studio-a',
     )
 
     const editedInStudio = {
       ...structuredClone(defaultGraph),
-      extra: { editedIn: 'studio' }
+      extra: { editedIn: 'studio' },
     }
     draftStore.saveDraft(
       projectWorkflowDraftKey(studioA),
       JSON.stringify(editedInStudio),
       { name: studioA.key, isTemporary: false },
-      { minUpdatedAt: Date.now() + 10_000 }
+      { minUpdatedAt: Date.now() + 10_000 },
     )
 
     projectsStore.select('proj-brand')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-brand-a', 'a', { project_id: 'proj-brand' })
+      row('wf-brand-a', 'a', { project_id: 'proj-brand' }),
     ])
     await store.syncWorkflows()
     const brandA = store.getWorkflowByPath('workflows/a.json')
     assert.exists(brandA)
     expect(projectWorkflowDraftKey(brandA)).toBe(
-      'projects/proj-brand/wf-brand-a'
+      'projects/proj-brand/wf-brand-a',
     )
 
     const brandSaved = {
       ...structuredClone(defaultGraph),
-      extra: { savedIn: 'brand' }
+      extra: { savedIn: 'brand' },
     }
     vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
-      row('wf-brand-a', 'a', { project_id: 'proj-brand' })
+      row('wf-brand-a', 'a', { project_id: 'proj-brand' }),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce({
       id: 'ver-brand-2',
       version: 2,
       created_at: '2026-01-01T00:00:00Z',
       created_by: 'u-alice',
-      workflow_json: brandSaved
+      workflow_json: brandSaved,
     })
 
     const loadedBrand = await brandA.load()
@@ -766,7 +829,7 @@ describe('project workflows panel integration', () => {
       version: 3,
       latest_version: 3,
       created_at: '2026-01-02T00:00:00Z',
-      created_by: 'u-alice'
+      created_by: 'u-alice',
     })
     await store.saveWorkflow(brandA)
     expect(projectWorkflowsApi.saveVersion).toHaveBeenCalledWith(
@@ -774,9 +837,9 @@ describe('project workflows panel integration', () => {
       expect.objectContaining({
         base_version: 2,
         workflow_json: expect.objectContaining({
-          extra: { savedIn: 'brand' }
-        })
-      })
+          extra: { savedIn: 'brand' },
+        }),
+      }),
     )
 
     const localWorkflow = store.createNewTemporary('legacy.json', defaultGraph)
@@ -786,32 +849,32 @@ describe('project workflows panel integration', () => {
   it('keeps an open project workflow separate from a same-named default userdata file on switch back', async () => {
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-studio-foo', 'foo', { project_id: 'proj-studio' })
+      row('wf-studio-foo', 'foo', { project_id: 'proj-studio' }),
     ])
     const store = useWorkflowStore()
     await store.syncWorkflows()
     const studioFoo = store.getWorkflowByPath('workflows/foo.json')
     assert.exists(studioFoo)
     vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
-      row('wf-studio-foo', 'foo', { project_id: 'proj-studio' })
+      row('wf-studio-foo', 'foo', { project_id: 'proj-studio' }),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce({
       id: 'ver-2',
       version: 2,
       created_at: '2026-01-01T00:00:00Z',
       created_by: 'u-alice',
-      workflow_json: structuredClone(defaultGraph)
+      workflow_json: structuredClone(defaultGraph),
     })
     store.activeWorkflow = await studioFoo.load()
 
     useProjectsStore().select(listProjectsByRole.owner.projects[0].id)
     vi.mocked(api.listUserDataFullInfo).mockResolvedValueOnce([
-      { path: 'foo.json', modified: 2000, size: 50 }
+      { path: 'foo.json', modified: 2000, size: 50 },
     ])
     await store.syncWorkflows()
 
     expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
-      'workflows/foo.json'
+      'workflows/foo.json',
     ])
     expect(store.getWorkflowByPath('workflows/foo.json')).not.toBe(studioFoo)
     expect(store.activeWorkflow).toBe(studioFoo)
@@ -821,14 +884,14 @@ describe('project workflows panel integration', () => {
     await enableProjectsAndSelect()
     vi.mocked(api.listUserDataFullInfo).mockResolvedValueOnce([
       { path: 'edited.json', modified: 1000, size: 42 },
-      { path: 'other.json', modified: 1000, size: 42 }
+      { path: 'other.json', modified: 1000, size: 42 },
     ])
     vi.mocked(api.getUserData)
       .mockResolvedValueOnce(
-        new Response(JSON.stringify(defaultGraph), { status: 200 })
+        new Response(JSON.stringify(defaultGraph), { status: 200 }),
       )
       .mockResolvedValueOnce(
-        new Response(JSON.stringify(defaultGraph), { status: 200 })
+        new Response(JSON.stringify(defaultGraph), { status: 200 }),
       )
 
     const store = useWorkflowStore()
@@ -841,7 +904,7 @@ describe('project workflows panel integration', () => {
     const loadedEdited = await edited.load()
     loadedEdited.isModified = true
     store.openWorkflowsInBackground({
-      right: [edited.path, other.path]
+      right: [edited.path, other.path],
     })
     store.activeWorkflow = await other.load()
 
@@ -858,7 +921,7 @@ describe('project workflows panel integration', () => {
   it('duplicates a modified project workflow from activeState instead of forking', async () => {
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-1', 'dirty-flow', { latest_version: 2 })
+      row('wf-1', 'dirty-flow', { latest_version: 2 }),
     ])
     const store = useWorkflowStore()
     await store.syncWorkflows()
@@ -866,19 +929,19 @@ describe('project workflows panel integration', () => {
     assert.exists(workflow)
 
     vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
-      row('wf-1', 'dirty-flow', { latest_version: 2 })
+      row('wf-1', 'dirty-flow', { latest_version: 2 }),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce({
       id: 'ver-2',
       version: 2,
       created_at: '2026-01-01T00:00:00Z',
       created_by: 'u-alice',
-      workflow_json: structuredClone(defaultGraph)
+      workflow_json: structuredClone(defaultGraph),
     })
     const loaded = await workflow.load()
     loaded.changeTracker.activeState = {
       ...structuredClone(defaultGraph),
-      extra: { unsavedEdit: true }
+      extra: { unsavedEdit: true },
     }
     loaded.isModified = true
 
@@ -886,7 +949,7 @@ describe('project workflows panel integration', () => {
       .spyOn(app, 'loadGraphData')
       .mockResolvedValueOnce(true)
     await useWorkflowService().duplicateWorkflow(workflow, {
-      initiator: 'user'
+      initiator: 'user',
     })
 
     expect(projectWorkflowsApi.fork).not.toHaveBeenCalled()
@@ -895,14 +958,14 @@ describe('project workflows panel integration', () => {
       true,
       true,
       expect.objectContaining({ isTemporary: true }),
-      { initiator: 'user' }
+      { initiator: 'user' },
     )
   })
 
   it('keeps the save base_version pinned to the loaded version across refresh and surfaces 409 conflict', async () => {
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-1', 'conflict-flow', { latest_version: 2 })
+      row('wf-1', 'conflict-flow', { latest_version: 2 }),
     ])
     const store = useWorkflowStore()
     await store.syncWorkflows()
@@ -910,27 +973,27 @@ describe('project workflows panel integration', () => {
     assert.exists(workflow)
 
     vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
-      row('wf-1', 'conflict-flow', { latest_version: 2 })
+      row('wf-1', 'conflict-flow', { latest_version: 2 }),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce({
       id: 'ver-2',
       version: 2,
       created_at: '2026-01-01T00:00:00Z',
       created_by: 'u-alice',
-      workflow_json: structuredClone(defaultGraph)
+      workflow_json: structuredClone(defaultGraph),
     })
     store.activeWorkflow = await workflow.load()
 
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
       row('wf-1', 'conflict-flow', {
         latest_version: 3,
-        updated_at: '2026-01-03T00:00:00Z'
-      })
+        updated_at: '2026-01-03T00:00:00Z',
+      }),
     ])
     await store.syncWorkflows()
 
     const conflict = formatProjectWorkflowError(
-      new WorkspaceApiError('Version conflict', 409, 'version_conflict')
+      new WorkspaceApiError('Version conflict', 409, 'version_conflict'),
     )
     vi.mocked(projectWorkflowsApi.saveVersion).mockRejectedValueOnce(conflict)
 
@@ -939,33 +1002,172 @@ describe('project workflows panel integration', () => {
 
     expect(projectWorkflowsApi.saveVersion).toHaveBeenCalledWith('wf-1', {
       base_version: 2,
-      workflow_json: expect.any(Object)
+      workflow_json: expect.any(Object),
     })
     expect(useToast().toasts.at(-1)).toEqual(
       expect.objectContaining({
-        description: 'Version conflict (version_conflict)'
-      })
+        description: 'Version conflict (version_conflict)',
+      }),
     )
   })
+
+  it.for([
+    {
+      order: 'the reload finishes before the save commits',
+      steps: ['read', 'apply', 'commit', 'respond'],
+      nextSave: { base: 2, accepted: false, latest: 3 },
+    },
+    {
+      order: 'the reload starts before the save commits and finishes after it',
+      steps: ['read', 'commit', 'respond', 'apply'],
+      nextSave: { base: 2, accepted: false, latest: 3 },
+    },
+    {
+      order: 'the reload reads the committed save before its response arrives',
+      steps: ['commit', 'read', 'apply', 'respond'],
+      nextSave: { base: 3, accepted: true, latest: 4 },
+    },
+  ] as const)(
+    'saves a reopened workflow against the version it shows when $order',
+    async ({ steps: [first, second, third, fourth], nextSave }) => {
+      const graphWithEdit = (edit: string) => ({
+        ...structuredClone(defaultGraph),
+        extra: { edit },
+      })
+      const contentOf = (
+        version: number,
+        edit: string,
+      ): WorkflowVersionContentResponse => ({
+        id: `ver-${version}`,
+        version,
+        created_at: '2026-01-01T00:00:00Z',
+        created_by: 'u-alice',
+        workflow_json: graphWithEdit(edit),
+      })
+      await enableProjectsAndSelect('proj-studio')
+      vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+        row('wf-1', 'reopened', { latest_version: 2 }),
+      ])
+      vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
+        row('wf-1', 'reopened', { latest_version: 2 }),
+      )
+      vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce(
+        contentOf(2, 'original'),
+      )
+      const store = useWorkflowStore()
+      await store.syncWorkflows()
+      const { unmount } = createPersistenceTestHarness(store, {
+        createBlankOnEmpty: true,
+      })
+      onTestFinished(unmount)
+      const service = useWorkflowService()
+      const workflow = store.getWorkflowByPath('workflows/reopened.json')
+      assert.exists(workflow)
+      const edit = (name: string) => {
+        assert.exists(workflow.changeTracker)
+        vi.spyOn(workflow.changeTracker, 'prepareForSave').mockImplementation(
+          () => {},
+        )
+        workflow.changeTracker.activeState = graphWithEdit(name)
+        workflow.isModified = true
+      }
+
+      await store.openWorkflow(workflow)
+      edit('first edit')
+      const saveResponse = deferred<WorkflowVersionResponse>()
+      vi.mocked(projectWorkflowsApi.saveVersion).mockReturnValueOnce(
+        saveResponse.promise,
+      )
+      const pendingSave = service.saveWorkflow(workflow)
+      await service.closeWorkflow(workflow, { warnIfUnsaved: false })
+
+      const reload = deferred<WorkflowVersionContentResponse>()
+      vi.mocked(projectWorkflowsApi.getContent).mockReturnValueOnce(
+        reload.promise,
+      )
+      const reopening = store.openWorkflow(workflow)
+      let latest = contentOf(2, 'original')
+      let read = latest
+      const run = {
+        commit: () => {
+          latest = contentOf(3, 'first edit')
+        },
+        read: () => {
+          read = latest
+        },
+        apply: async () => {
+          reload.resolve(read)
+          await reopening
+        },
+        respond: async () => {
+          saveResponse.resolve({
+            id: 'ver-3',
+            version: 3,
+            latest_version: 3,
+            created_at: '2026-01-02T00:00:00Z',
+            created_by: 'u-alice',
+          })
+          await pendingSave
+        },
+      }
+      await run[first]()
+      await run[second]()
+      await run[third]()
+      await run[fourth]()
+
+      vi.mocked(projectWorkflowsApi.saveVersion).mockImplementationOnce(
+        async (_id, { base_version }) => {
+          if (base_version !== latest.version) {
+            throw new WorkspaceApiError(
+              'version conflict',
+              409,
+              'WORKFLOW_VERSION_CONFLICT',
+            )
+          }
+          return {
+            id: 'ver-4',
+            version: 4,
+            latest_version: 4,
+            created_at: '2026-01-03T00:00:00Z',
+            created_by: 'u-alice',
+          }
+        },
+      )
+      edit('second edit')
+      const accepted = await service.saveWorkflow(workflow).catch(() => false)
+
+      expect(accepted).toBe(nextSave.accepted)
+      expect(projectWorkflowsApi.saveVersion).toHaveBeenLastCalledWith('wf-1', {
+        base_version: nextSave.base,
+        workflow_json: expect.objectContaining({
+          extra: { edit: 'second edit' },
+        }),
+      })
+      expect(getProjectWorkflowMeta(workflow.instanceId)?.latestVersion).toBe(
+        nextSave.latest,
+      )
+      expect(workflow.isModified).toBe(!nextSave.accepted)
+    },
+  )
 
   it('keeps retained modified project workflows observable while userdata sync is pending', async () => {
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-studio-dirty', 'dirty', { project_id: 'proj-studio' })
+      row('wf-studio-dirty', 'dirty', { project_id: 'proj-studio' }),
     ])
     const store = useWorkflowStore()
     await store.syncWorkflows()
     const studioDirty = store.getWorkflowByPath('workflows/dirty.json')
     assert.exists(studioDirty)
     vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
-      row('wf-studio-dirty', 'dirty', { project_id: 'proj-studio' })
+      row('wf-studio-dirty', 'dirty', { project_id: 'proj-studio' }),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce({
       id: 'ver-2',
       version: 2,
       created_at: '2026-01-01T00:00:00Z',
       created_by: 'u-alice',
-      workflow_json: structuredClone(defaultGraph)
+      workflow_json: structuredClone(defaultGraph),
     })
     const loadedDirty = await studioDirty.load()
     loadedDirty.isModified = true
@@ -974,7 +1176,7 @@ describe('project workflows panel integration', () => {
     const pendingUserData =
       deferred<Array<{ path: string; modified: number; size: number }>>()
     vi.mocked(api.listUserDataFullInfo).mockReturnValueOnce(
-      fromPartial(pendingUserData.promise)
+      fromPartial(pendingUserData.promise),
     )
     const defaultSync = store.syncWorkflows()
 
@@ -985,17 +1187,17 @@ describe('project workflows panel integration', () => {
 
     expect(store.modifiedWorkflows).toContain(studioDirty)
     expect(store.persistedWorkflows.map((w) => w.path)).toEqual([
-      'workflows/dirty.json'
+      'workflows/dirty.json',
     ])
     expect(store.getWorkflowByPath('workflows/dirty.json')).not.toBe(
-      studioDirty
+      studioDirty,
     )
   })
 
   it('preserves a newer loadedVersion when an overlapping save finishes during rename', async () => {
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
-      row('wf-1', 'overlap', { latest_version: 2 })
+      row('wf-1', 'overlap', { latest_version: 2 }),
     ])
     const store = useWorkflowStore()
     await store.syncWorkflows()
@@ -1003,24 +1205,24 @@ describe('project workflows panel integration', () => {
     assert.exists(workflow)
 
     vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
-      row('wf-1', 'overlap', { latest_version: 2 })
+      row('wf-1', 'overlap', { latest_version: 2 }),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce({
       id: 'ver-2',
       version: 2,
       created_at: '2026-01-01T00:00:00Z',
       created_by: 'u-alice',
-      workflow_json: structuredClone(defaultGraph)
+      workflow_json: structuredClone(defaultGraph),
     })
     await workflow.load()
 
     const pendingRename = deferred<WorkflowResponse>()
     vi.mocked(projectWorkflowsApi.rename).mockReturnValueOnce(
-      pendingRename.promise
+      pendingRename.promise,
     )
     const renamePromise = store.renameWorkflow(
       workflow,
-      'workflows/overlap-renamed.json'
+      'workflows/overlap-renamed.json',
     )
 
     vi.mocked(projectWorkflowsApi.saveVersion).mockResolvedValueOnce({
@@ -1028,7 +1230,7 @@ describe('project workflows panel integration', () => {
       version: 3,
       latest_version: 3,
       created_at: '2026-01-02T00:00:00Z',
-      created_by: 'u-alice'
+      created_by: 'u-alice',
     })
     await store.saveWorkflow(workflow)
 
@@ -1040,13 +1242,13 @@ describe('project workflows panel integration', () => {
       version: 4,
       latest_version: 4,
       created_at: '2026-01-03T00:00:00Z',
-      created_by: 'u-alice'
+      created_by: 'u-alice',
     })
     await store.saveWorkflow(workflow)
 
     expect(projectWorkflowsApi.saveVersion).toHaveBeenLastCalledWith('wf-1', {
       base_version: 3,
-      workflow_json: expect.any(Object)
+      workflow_json: expect.any(Object),
     })
   })
 
@@ -1058,12 +1260,12 @@ describe('project workflows panel integration', () => {
 
     api.initialClientId = 'recovery-client'
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
-      fromPartial({ serialize: () => structuredClone(defaultGraph) })
+      fromPartial({ serialize: () => structuredClone(defaultGraph) }),
     )
 
     const localWorkflow = store.createNewTemporary(
       'local-dirty.json',
-      defaultGraph
+      defaultGraph,
     )
     const loadedLocal = await localWorkflow.load()
     loadedLocal.isModified = true
@@ -1079,12 +1281,12 @@ describe('project workflows panel integration', () => {
       temp.path,
       JSON.stringify(defaultGraph),
       { name: temp.key, isTemporary: true },
-      { minUpdatedAt: Date.now() + 10_000 }
+      { minUpdatedAt: Date.now() + 10_000 },
     )
     expect(draftStore.getDraft('workflows/first-save.json')).not.toBeNull()
 
     vi.mocked(projectWorkflowsApi.create).mockResolvedValueOnce(
-      row('wf-first', 'first-save', { latest_version: 1 })
+      row('wf-first', 'first-save', { latest_version: 1 }),
     )
     await store.saveWorkflow(temp)
 
@@ -1097,6 +1299,44 @@ describe('project workflows panel integration', () => {
     expect(checkpointWorkflowRecovery()).toBe(false)
   })
 
+  it('refuses the recovery checkpoint when an uncommitted IndexedDB draft cannot be rescued', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    useSettingStore().settingValues['Comfy.Workflow.Persist'] = true
+    const store = useWorkflowStore()
+    api.initialClientId = 'recovery-client'
+    vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
+      fromPartial({ serialize: () => structuredClone(defaultGraph) }),
+    )
+    const neverCommits: DraftPayloadBackend = {
+      close: () => {},
+      loadAll: async () => new Map(),
+      update: () => new Promise(() => {}),
+      clear: async () => {},
+    }
+    localStorage.setItem(
+      StorageKeys.draftIndexV3('personal'),
+      JSON.stringify({ v: 2, updatedAt: 1, order: [], entries: {} }),
+    )
+    resetDraftPayloadStoreForTests({ next: 'pending' })
+    onTestFinished(() => resetDraftPayloadStoreForTests())
+    await hydrateDraftPayloads({ open: async () => neverCommits })
+    expect(draftPayloadStorage()).toBe('indexedDB')
+    const realSetItem = localStorage.setItem.bind(localStorage)
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key.startsWith(StorageKeys.prefixes.draftPayloadRescue))
+        throw new DOMException('Quota exceeded', 'QuotaExceededError')
+      realSetItem(key, value)
+    })
+
+    const workflow = store.createNewTemporary('uncommitted.json', defaultGraph)
+    const loaded = await workflow.load()
+    loaded.isModified = true
+    store.openWorkflowsInBackground({ right: [workflow.path] })
+    store.activeWorkflow = loaded
+
+    expect(checkpointWorkflowRecovery()).toBe(false)
+  })
+
   it('preserves temporary and newly saved-then-edited workflows created while default-project userdata sync is pending', async () => {
     await enableProjectsAndSelect()
     const store = useWorkflowStore()
@@ -1104,7 +1344,7 @@ describe('project workflows panel integration', () => {
     const pendingUserData =
       deferred<Array<{ path: string; modified: number; size: number }>>()
     vi.mocked(api.listUserDataFullInfo).mockReturnValueOnce(
-      fromPartial(pendingUserData.promise)
+      fromPartial(pendingUserData.promise),
     )
 
     const syncPromise = store.syncWorkflows()
@@ -1123,47 +1363,47 @@ describe('project workflows panel integration', () => {
         JSON.stringify({
           path: 'workflows/foo.json',
           modified: 1500,
-          size: 64
+          size: 64,
         }),
-        { status: 200 }
-      )
+        { status: 200 },
+      ),
     )
     await store.saveWorkflow(foo)
     loadedFoo.changeTracker.activeState = {
       ...structuredClone(defaultGraph),
-      extra: { editedAfterSave: true }
+      extra: { editedAfterSave: true },
     }
     loadedFoo.isModified = true
 
     pendingUserData.resolve([
       { path: 'saved-default.json', modified: 1000, size: 42 },
-      { path: 'foo.json', modified: 1500, size: 64 }
+      { path: 'foo.json', modified: 1500, size: 64 },
     ])
     await syncPromise
 
     expect(store.getWorkflowByPath(temp.path)?.instanceId).toBe(temp.instanceId)
     expect(store.openWorkflows.map((w) => w.instanceId)).toContain(
-      temp.instanceId
+      temp.instanceId,
     )
     expect(store.modifiedWorkflows.map((w) => w.instanceId)).toContain(
-      temp.instanceId
+      temp.instanceId,
     )
 
     const liveFoo = store.getWorkflowByPath('workflows/foo.json')
     expect(liveFoo?.instanceId).toBe(foo.instanceId)
     expect(store.openWorkflows.map((w) => w.instanceId)).toContain(
-      foo.instanceId
+      foo.instanceId,
     )
     expect(store.modifiedWorkflows.map((w) => w.instanceId)).toContain(
-      foo.instanceId
+      foo.instanceId,
     )
     expect(liveFoo?.activeState?.extra).toEqual({ editedAfterSave: true })
 
     expect(store.persistedWorkflows.map((w) => w.path)).toEqual(
       expect.arrayContaining([
         'workflows/saved-default.json',
-        'workflows/foo.json'
-      ])
+        'workflows/foo.json',
+      ]),
     )
   })
 
@@ -1179,7 +1419,7 @@ describe('project workflows panel integration', () => {
     const pendingUserData =
       deferred<Array<{ path: string; modified: number; size: number }>>()
     vi.mocked(api.listUserDataFullInfo).mockReturnValueOnce(
-      fromPartial(pendingUserData.promise)
+      fromPartial(pendingUserData.promise),
     )
 
     const syncPromise = store.syncWorkflows()
@@ -1188,17 +1428,17 @@ describe('project workflows panel integration', () => {
     await store.renameWorkflow(renamed, 'workflows/after-rename.json')
 
     pendingUserData.resolve([
-      { path: 'saved-default.json', modified: 1000, size: 42 }
+      { path: 'saved-default.json', modified: 1000, size: 42 },
     ])
     await syncPromise
 
     expect(store.getWorkflowByPath('workflows/discard-me.json')).toBeNull()
     expect(store.getWorkflowByPath('workflows/before-rename.json')).toBeNull()
     expect(
-      store.getWorkflowByPath('workflows/after-rename.json')?.instanceId
+      store.getWorkflowByPath('workflows/after-rename.json')?.instanceId,
     ).toBe(renamed.instanceId)
     const renamedInstances = store.workflows.filter(
-      (w) => w.instanceId === renamed.instanceId
+      (w) => w.instanceId === renamed.instanceId,
     )
     expect(renamedInstances).toHaveLength(1)
   })
@@ -1215,13 +1455,13 @@ describe('project workflows panel integration', () => {
       temp.path,
       JSON.stringify(defaultGraph),
       { name: temp.key, isTemporary: true },
-      { minUpdatedAt: Date.now() + 10_000 }
+      { minUpdatedAt: Date.now() + 10_000 },
     )
     expect(draftStore.getDraft('workflows/fail-replace.json')).not.toBeNull()
 
     const pendingCreate = deferred<WorkflowResponse>()
     vi.mocked(projectWorkflowsApi.create).mockReturnValueOnce(
-      pendingCreate.promise
+      pendingCreate.promise,
     )
     const saveDraftSpy = vi
       .spyOn(draftStore, 'saveDraft')
@@ -1230,10 +1470,10 @@ describe('project workflows panel integration', () => {
     const savePromise = store.saveWorkflow(temp)
     loaded.changeTracker.activeState = {
       ...structuredClone(defaultGraph),
-      extra: { editedDuringSave: true }
+      extra: { editedDuringSave: true },
     }
     pendingCreate.resolve(
-      row('wf-fail-replace', 'fail-replace', { latest_version: 1 })
+      row('wf-fail-replace', 'fail-replace', { latest_version: 1 }),
     )
     await savePromise
 
@@ -1241,7 +1481,7 @@ describe('project workflows panel integration', () => {
       'projects/proj-studio/wf-fail-replace',
       expect.any(String),
       expect.any(Object),
-      expect.any(Object)
+      expect.any(Object),
     )
     expect(draftStore.getDraft('workflows/fail-replace.json')).not.toBeNull()
   })
@@ -1255,44 +1495,44 @@ describe('project workflows panel integration', () => {
 
     const holding = store.createNewTemporary(
       'Unsaved Workflow.json',
-      defaultGraph
+      defaultGraph,
     )
     const loaded = await holding.load()
     const originalDraft = {
       ...structuredClone(defaultGraph),
-      extra: { originalDraft: true }
+      extra: { originalDraft: true },
     }
     draftStore.saveDraft(
       holding.path,
       JSON.stringify(originalDraft),
       { name: holding.key, isTemporary: true },
-      { minUpdatedAt: Date.now() + 10_000 }
+      { minUpdatedAt: Date.now() + 10_000 },
     )
     markUnrecoveredDraftPaths(scope, [holding.path])
 
     try {
       const pendingCreate = deferred<WorkflowResponse>()
       vi.mocked(projectWorkflowsApi.create).mockReturnValueOnce(
-        pendingCreate.promise
+        pendingCreate.promise,
       )
 
       const savePromise = store.saveWorkflow(holding)
       loaded.changeTracker.activeState = {
         ...structuredClone(defaultGraph),
-        extra: { editedDuringSave: true }
+        extra: { editedDuringSave: true },
       }
       pendingCreate.resolve(
-        row('wf-holding-saved', 'Unsaved Workflow', { latest_version: 1 })
+        row('wf-holding-saved', 'Unsaved Workflow', { latest_version: 1 }),
       )
       await savePromise
 
       const newDraftKey = projectWorkflowDraftKey(holding)
       expect(newDraftKey).toBe('projects/proj-studio/wf-holding-saved')
       expect(
-        JSON.parse(draftStore.getDraft(holding.path)?.data ?? '{}')
+        JSON.parse(draftStore.getDraft(holding.path)?.data ?? '{}'),
       ).toEqual(originalDraft)
       expect(
-        JSON.parse(draftStore.getDraft(newDraftKey)?.data ?? '{}').extra
+        JSON.parse(draftStore.getDraft(newDraftKey)?.data ?? '{}').extra,
       ).toEqual({ editedDuringSave: true })
       expect(isUnrecoveredDraftPath(scope, holding.path)).toBe(true)
       expect(isUnrecoveredDraftPath(scope, newDraftKey)).toBe(false)
@@ -1312,24 +1552,24 @@ describe('project workflows panel integration', () => {
     const loaded = await temp.load()
     const preSaveDraft = {
       ...structuredClone(defaultGraph),
-      extra: { preSave: true }
+      extra: { preSave: true },
     }
     const targetDraftKey = 'projects/proj-studio/wf-guarded-skip'
     const originalTargetDraft = {
       ...structuredClone(defaultGraph),
-      extra: { originalTarget: true }
+      extra: { originalTarget: true },
     }
     draftStore.saveDraft(
       temp.path,
       JSON.stringify(preSaveDraft),
       { name: temp.key, isTemporary: true },
-      { minUpdatedAt: Date.now() + 10_000 }
+      { minUpdatedAt: Date.now() + 10_000 },
     )
     draftStore.saveDraft(
       targetDraftKey,
       JSON.stringify(originalTargetDraft),
       { name: 'guarded-skip.json', isTemporary: false },
-      { minUpdatedAt: Date.now() + 10_000 }
+      { minUpdatedAt: Date.now() + 10_000 },
     )
     markUnrecoveredDraftPaths(scope, [targetDraftKey])
 
@@ -1338,25 +1578,25 @@ describe('project workflows panel integration', () => {
       saveDraftSpy.mockClear()
       const pendingCreate = deferred<WorkflowResponse>()
       vi.mocked(projectWorkflowsApi.create).mockReturnValueOnce(
-        pendingCreate.promise
+        pendingCreate.promise,
       )
 
       const savePromise = store.saveWorkflow(temp)
       loaded.changeTracker.activeState = {
         ...structuredClone(defaultGraph),
-        extra: { editedDuringSave: true }
+        extra: { editedDuringSave: true },
       }
       pendingCreate.resolve(
-        row('wf-guarded-skip', 'guarded-skip', { latest_version: 1 })
+        row('wf-guarded-skip', 'guarded-skip', { latest_version: 1 }),
       )
       await savePromise
 
       expect(saveDraftSpy).not.toHaveBeenCalled()
       expect(JSON.parse(draftStore.getDraft(temp.path)?.data ?? '{}')).toEqual(
-        preSaveDraft
+        preSaveDraft,
       )
       expect(
-        JSON.parse(draftStore.getDraft(targetDraftKey)?.data ?? '{}')
+        JSON.parse(draftStore.getDraft(targetDraftKey)?.data ?? '{}'),
       ).toEqual(originalTargetDraft)
     } finally {
       clearUnrecoveredDraftPaths(scope)
@@ -1377,19 +1617,19 @@ describe('project workflows panel integration', () => {
     const otherPath = 'workflows/other.json'
     const originalTempDraft = {
       ...structuredClone(defaultGraph),
-      extra: { originalTempDraft: true }
+      extra: { originalTempDraft: true },
     }
     const newBlankEdit = {
       ...structuredClone(defaultGraph),
-      extra: { overwrittenByNewBlank: true }
+      extra: { overwrittenByNewBlank: true },
     }
 
     let currentSerializedGraph = structuredClone(defaultGraph)
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
-      fromPartial({ serialize: () => currentSerializedGraph })
+      fromPartial({ serialize: () => currentSerializedGraph }),
     )
     vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false })
+      fromPartial({ read_only: false }),
     )
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
@@ -1399,43 +1639,43 @@ describe('project workflows panel integration', () => {
         }
         const blank = store.createTemporary(
           'Unsaved Workflow.json',
-          defaultGraph
+          defaultGraph,
         )
         await store.openWorkflow(blank)
         return true
-      }
+      },
     )
 
     vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
       row('wf-other', 'other', { latest_version: 1 }),
-      row('wf-remote-unsaved', 'Unsaved Workflow', { latest_version: 1 })
+      row('wf-remote-unsaved', 'Unsaved Workflow', { latest_version: 1 }),
     ])
     vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
-      row('wf-other', 'other', { latest_version: 1 })
+      row('wf-other', 'other', { latest_version: 1 }),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
       id: 'wf-other-v1',
       version: 1,
       created_at: '2026-01-01T00:00:00Z',
       created_by: 'u-alice',
-      workflow_json: structuredClone(defaultGraph)
+      workflow_json: structuredClone(defaultGraph),
     })
     vi.mocked(projectWorkflowsApi.rename).mockResolvedValue(
-      row('wf-remote-unsaved', 'Renamed Away', { latest_version: 1 })
+      row('wf-remote-unsaved', 'Renamed Away', { latest_version: 1 }),
     )
 
     setSelectedProjectId('proj-studio')
     const studioScope = draftStore.getScope()
     draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
       name: 'Unsaved Workflow.json',
-      isTemporary: true
+      isTemporary: true,
     })
     tabState.setOpenPaths([tempPath, otherPath], 0)
     setSelectedProjectId(undefined)
 
     const defaultTab = store.createNewTemporary(
       'default-tab.json',
-      defaultGraph
+      defaultGraph,
     )
     await store.openWorkflow(defaultTab)
 
@@ -1461,7 +1701,7 @@ describe('project workflows panel integration', () => {
 
       const reusedTemp = store.createNewTemporary(
         'Unsaved Workflow.json',
-        defaultGraph
+        defaultGraph,
       )
       expect(reusedTemp.path).not.toBe(tempPath)
       reusedTemp.lastModified = Date.now() + 60_000
@@ -1478,10 +1718,10 @@ describe('project workflows panel integration', () => {
       await workflowService.openWorkflow(otherWorkflow)
 
       expect(
-        JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra
+        JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra,
       ).toEqual({ originalTempDraft: true })
       expect(
-        JSON.parse(draftStore.getDraft(reusedTemp.path)?.data ?? '{}').extra
+        JSON.parse(draftStore.getDraft(reusedTemp.path)?.data ?? '{}').extra,
       ).toEqual({ overwrittenByNewBlank: true })
     } finally {
       clearUnrecoveredDraftPaths(studioScope)
@@ -1500,14 +1740,14 @@ describe('project workflows panel integration', () => {
     const tempPath = 'workflows/Unsaved Workflow.json'
     const originalTempDraft = {
       ...structuredClone(defaultGraph),
-      extra: { survivedReload: true }
+      extra: { survivedReload: true },
     }
 
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
-      fromPartial({ serialize: () => structuredClone(defaultGraph) })
+      fromPartial({ serialize: () => structuredClone(defaultGraph) }),
     )
     vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false })
+      fromPartial({ read_only: false }),
     )
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
@@ -1516,29 +1756,29 @@ describe('project workflows panel integration', () => {
         }
         const blank = store.createTemporary(
           'Unsaved Workflow.json',
-          defaultGraph
+          defaultGraph,
         )
         await store.openWorkflow(blank)
         return true
-      }
+      },
     )
 
     vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
-      row('wf-remote-unsaved', 'Unsaved Workflow', { latest_version: 1 })
+      row('wf-remote-unsaved', 'Unsaved Workflow', { latest_version: 1 }),
     ])
 
     setSelectedProjectId('proj-studio')
     const studioScope = draftStore.getScope()
     draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
       name: 'Unsaved Workflow.json',
-      isTemporary: true
+      isTemporary: true,
     })
     tabState.setOpenPaths([tempPath], 0, { [tempPath]: tempPath })
     setSelectedProjectId(undefined)
 
     const defaultTab = store.createNewTemporary(
       'default-tab.json',
-      defaultGraph
+      defaultGraph,
     )
     await store.openWorkflow(defaultTab)
 
@@ -1550,12 +1790,12 @@ describe('project workflows panel integration', () => {
       expect(
         isUnrecoveredDraftPath(
           studioScope,
-          'projects/proj-studio/wf-remote-unsaved'
-        )
+          'projects/proj-studio/wf-remote-unsaved',
+        ),
       ).toBe(false)
       expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
       expect(
-        JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra
+        JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra,
       ).toEqual({ survivedReload: true })
     } finally {
       clearUnrecoveredDraftPaths(studioScope)
@@ -1574,19 +1814,19 @@ describe('project workflows panel integration', () => {
     const tempPath = 'workflows/Unsaved Workflow (1).json'
     const originalTempDraft = {
       ...structuredClone(defaultGraph),
-      extra: { originalTempDraft: true }
+      extra: { originalTempDraft: true },
     }
     const newTempEdit = {
       ...structuredClone(defaultGraph),
-      extra: { overwrittenByCheckpoint: true }
+      extra: { overwrittenByCheckpoint: true },
     }
 
     let currentSerializedGraph = structuredClone(defaultGraph)
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
-      fromPartial({ serialize: () => currentSerializedGraph })
+      fromPartial({ serialize: () => currentSerializedGraph }),
     )
     vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false })
+      fromPartial({ read_only: false }),
     )
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
@@ -1596,42 +1836,42 @@ describe('project workflows panel integration', () => {
         }
         const blank = store.createTemporary(
           'Unsaved Workflow.json',
-          defaultGraph
+          defaultGraph,
         )
         await store.openWorkflow(blank)
         return true
-      }
+      },
     )
 
     vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
-      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 }),
     ])
     vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
-      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 }),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
       id: 'wf-saved-occupant-v1',
       version: 1,
       created_at: '2026-01-01T00:00:00Z',
       created_by: 'u-alice',
-      workflow_json: structuredClone(defaultGraph)
+      workflow_json: structuredClone(defaultGraph),
     })
     vi.mocked(projectWorkflowsApi.rename).mockResolvedValue(
-      row('wf-saved-occupant', 'Moved Saved', { latest_version: 1 })
+      row('wf-saved-occupant', 'Moved Saved', { latest_version: 1 }),
     )
 
     setSelectedProjectId('proj-studio')
     const studioScope = draftStore.getScope()
     draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
       name: 'Unsaved Workflow (1).json',
-      isTemporary: true
+      isTemporary: true,
     })
     tabState.setOpenPaths([tempPath], 0, { [tempPath]: tempPath })
     setSelectedProjectId(undefined)
 
     const defaultTab = store.createNewTemporary(
       'default-tab.json',
-      defaultGraph
+      defaultGraph,
     )
     await store.openWorkflow(defaultTab)
 
@@ -1641,7 +1881,7 @@ describe('project workflows panel integration', () => {
       const occupant = store.getWorkflowByPath(tempPath)
       assert.exists(occupant)
       expect(projectWorkflowDraftKey(occupant)).toBe(
-        'projects/proj-studio/wf-saved-occupant'
+        'projects/proj-studio/wf-saved-occupant',
       )
       expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
       expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
@@ -1651,7 +1891,7 @@ describe('project workflows panel integration', () => {
 
       const reusedTemp = store.createNewTemporary(
         'Unsaved Workflow (1).json',
-        defaultGraph
+        defaultGraph,
       )
       expect(reusedTemp.path).not.toBe(tempPath)
       reusedTemp.lastModified = Date.now() + 60_000
@@ -1663,10 +1903,10 @@ describe('project workflows panel integration', () => {
       expect(checkpointWorkflowRecovery()).toBe(true)
       expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
       expect(
-        JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra
+        JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra,
       ).toEqual({ originalTempDraft: true })
       expect(
-        JSON.parse(draftStore.getDraft(reusedTemp.path)?.data ?? '{}').extra
+        JSON.parse(draftStore.getDraft(reusedTemp.path)?.data ?? '{}').extra,
       ).toEqual({ overwrittenByCheckpoint: true })
     } finally {
       clearUnrecoveredDraftPaths(studioScope)
@@ -1685,11 +1925,11 @@ describe('project workflows panel integration', () => {
     const tempPath = 'workflows/Unsaved Workflow (1).json'
     const originalTempDraft = {
       ...structuredClone(defaultGraph),
-      extra: { originalTempDraft: true }
+      extra: { originalTempDraft: true },
     }
     const newTempEdit = {
       ...structuredClone(defaultGraph),
-      extra: { overwrittenByAutosave: true }
+      extra: { overwrittenByAutosave: true },
     }
 
     let currentSerializedGraph = structuredClone(defaultGraph)
@@ -1700,13 +1940,13 @@ describe('project workflows panel integration', () => {
         if (type === 'graphChanged' && typeof listener === 'function') {
           graphChangedHandlers.push(() => listener(new Event('graphChanged')))
         }
-      }
+      },
     )
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
-      fromPartial({ serialize: () => currentSerializedGraph })
+      fromPartial({ serialize: () => currentSerializedGraph }),
     )
     vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false })
+      fromPartial({ read_only: false }),
     )
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
@@ -1716,42 +1956,42 @@ describe('project workflows panel integration', () => {
         }
         const blank = store.createTemporary(
           'Unsaved Workflow.json',
-          defaultGraph
+          defaultGraph,
         )
         await store.openWorkflow(blank)
         return true
-      }
+      },
     )
 
     vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
-      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 }),
     ])
     vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
-      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 }),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
       id: 'wf-saved-occupant-v1',
       version: 1,
       created_at: '2026-01-01T00:00:00Z',
       created_by: 'u-alice',
-      workflow_json: structuredClone(defaultGraph)
+      workflow_json: structuredClone(defaultGraph),
     })
     vi.mocked(projectWorkflowsApi.rename).mockResolvedValue(
-      row('wf-saved-occupant', 'Moved Saved', { latest_version: 1 })
+      row('wf-saved-occupant', 'Moved Saved', { latest_version: 1 }),
     )
 
     setSelectedProjectId('proj-studio')
     const studioScope = draftStore.getScope()
     draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
       name: 'Unsaved Workflow (1).json',
-      isTemporary: true
+      isTemporary: true,
     })
     tabState.setOpenPaths([tempPath], 0, { [tempPath]: tempPath })
     setSelectedProjectId(undefined)
 
     const defaultTab = store.createNewTemporary(
       'default-tab.json',
-      defaultGraph
+      defaultGraph,
     )
     await store.openWorkflow(defaultTab)
 
@@ -1759,7 +1999,7 @@ describe('project workflows panel integration', () => {
       setup() {
         useWorkflowPersistenceV2()
         return () => null
-      }
+      },
     })
     const hostApp = createApp(PersistenceHost)
     const activePinia = getActivePinia()
@@ -1776,7 +2016,7 @@ describe('project workflows panel integration', () => {
 
       const reusedTemp = store.createNewTemporary(
         'Unsaved Workflow (1).json',
-        defaultGraph
+        defaultGraph,
       )
       expect(reusedTemp.path).not.toBe(tempPath)
       reusedTemp.lastModified = Date.now() + 60_000
@@ -1790,10 +2030,10 @@ describe('project workflows panel integration', () => {
 
       expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
       expect(
-        JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra
+        JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra,
       ).toEqual({ originalTempDraft: true })
       expect(
-        JSON.parse(draftStore.getDraft(reusedTemp.path)?.data ?? '{}').extra
+        JSON.parse(draftStore.getDraft(reusedTemp.path)?.data ?? '{}').extra,
       ).toEqual({ overwrittenByAutosave: true })
     } finally {
       hostApp.unmount()
@@ -1813,14 +2053,14 @@ describe('project workflows panel integration', () => {
     const tempPath = 'workflows/Unsaved Workflow (1).json'
     const originalTempDraft = {
       ...structuredClone(defaultGraph),
-      extra: { originalTempDraft: true }
+      extra: { originalTempDraft: true },
     }
 
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
-      fromPartial({ serialize: () => structuredClone(defaultGraph) })
+      fromPartial({ serialize: () => structuredClone(defaultGraph) }),
     )
     vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false })
+      fromPartial({ read_only: false }),
     )
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
@@ -1830,32 +2070,32 @@ describe('project workflows panel integration', () => {
         }
         const blank = store.createTemporary(
           'Unsaved Workflow.json',
-          defaultGraph
+          defaultGraph,
         )
         await store.openWorkflow(blank)
         return true
-      }
+      },
     )
 
     let studioRows: WorkflowResponse[] = [
-      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 }),
     ]
     vi.mocked(projectWorkflowsApi.list).mockImplementation(
-      async () => studioRows
+      async () => studioRows,
     )
     vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
-      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 }),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
       id: 'wf-saved-occupant-v1',
       version: 1,
       created_at: '2026-01-01T00:00:00Z',
       created_by: 'u-alice',
-      workflow_json: structuredClone(defaultGraph)
+      workflow_json: structuredClone(defaultGraph),
     })
     vi.mocked(projectWorkflowsApi.rename).mockImplementation(async () => {
       const moved = row('wf-saved-occupant', 'Moved Saved', {
-        latest_version: 1
+        latest_version: 1,
       })
       studioRows = [moved]
       return moved
@@ -1865,14 +2105,14 @@ describe('project workflows panel integration', () => {
     const studioScope = draftStore.getScope()
     draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
       name: 'Unsaved Workflow (1).json',
-      isTemporary: true
+      isTemporary: true,
     })
     tabState.setOpenPaths([tempPath], 0, { [tempPath]: tempPath })
     setSelectedProjectId(undefined)
 
     const defaultTab = store.createNewTemporary(
       'default-tab.json',
-      defaultGraph
+      defaultGraph,
     )
     await store.openWorkflow(defaultTab)
 
@@ -1890,7 +2130,7 @@ describe('project workflows panel integration', () => {
       expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(false)
       expect(store.activeWorkflow?.path).toBe(tempPath)
       expect(store.activeWorkflow?.activeState.extra).toEqual({
-        originalTempDraft: true
+        originalTempDraft: true,
       })
       expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
     } finally {
@@ -1910,33 +2150,33 @@ describe('project workflows panel integration', () => {
     const tempPath = 'workflows/Unsaved Workflow (1).json'
     const originalTempDraft = {
       ...structuredClone(defaultGraph),
-      extra: { originalTempDraft: true }
+      extra: { originalTempDraft: true },
     }
     const newTempEdit = {
       ...structuredClone(defaultGraph),
-      extra: { overwrittenAfterReload: true }
+      extra: { overwrittenAfterReload: true },
     }
 
     vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
-      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 }),
     ])
     vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
-      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 }),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
       id: 'wf-saved-occupant-v1',
       version: 1,
       created_at: '2026-01-01T00:00:00Z',
       created_by: 'u-alice',
-      workflow_json: structuredClone(defaultGraph)
+      workflow_json: structuredClone(defaultGraph),
     })
     vi.mocked(projectWorkflowsApi.rename).mockResolvedValue(
-      row('wf-saved-occupant', 'Moved Saved', { latest_version: 1 })
+      row('wf-saved-occupant', 'Moved Saved', { latest_version: 1 }),
     )
 
     draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
       name: 'Unsaved Workflow (1).json',
-      isTemporary: true
+      isTemporary: true,
     })
     tabState.setOpenPaths([tempPath], 0, { [tempPath]: tempPath })
 
@@ -1948,7 +2188,7 @@ describe('project workflows panel integration', () => {
       const occupant = store.getWorkflowByPath(tempPath)
       assert.exists(occupant)
       expect(projectWorkflowDraftKey(occupant)).toBe(
-        'projects/proj-studio/wf-saved-occupant'
+        'projects/proj-studio/wf-saved-occupant',
       )
       expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
       expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
@@ -1959,7 +2199,7 @@ describe('project workflows panel integration', () => {
 
       const reusedTemp = store.createNewTemporary(
         'Unsaved Workflow (1).json',
-        defaultGraph
+        defaultGraph,
       )
       expect(reusedTemp.path).not.toBe(tempPath)
       reusedTemp.lastModified = Date.now() + 60_000
@@ -1974,10 +2214,10 @@ describe('project workflows panel integration', () => {
       expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
       expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
       expect(draftExtra(draftStore, tempPath)).toEqual({
-        originalTempDraft: true
+        originalTempDraft: true,
       })
       expect(draftExtra(draftStore, reusedTemp.path)).toEqual({
-        overwrittenAfterReload: true
+        overwrittenAfterReload: true,
       })
     } finally {
       harness.unmount()
@@ -1997,14 +2237,14 @@ describe('project workflows panel integration', () => {
     const tempPath = 'workflows/Unsaved Workflow (1).json'
     const originalTempDraft = {
       ...structuredClone(defaultGraph),
-      extra: { originalTempDraft: true }
+      extra: { originalTempDraft: true },
     }
 
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
-      fromPartial({ serialize: () => structuredClone(defaultGraph) })
+      fromPartial({ serialize: () => structuredClone(defaultGraph) }),
     )
     vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false })
+      fromPartial({ read_only: false }),
     )
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
@@ -2013,14 +2253,14 @@ describe('project workflows panel integration', () => {
           return true
         }
         return true
-      }
+      },
     )
 
     vi.mocked(projectWorkflowsApi.list).mockResolvedValue([])
 
     draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
       name: 'Unsaved Workflow (1).json',
-      isTemporary: true
+      isTemporary: true,
     })
     tabState.setOpenPaths([tempPath], 0, { [tempPath]: tempPath })
     markUnrecoveredDraftPaths(studioScope, [tempPath])
@@ -2030,7 +2270,7 @@ describe('project workflows panel integration', () => {
       setup() {
         persistence = useWorkflowPersistenceV2()
         return () => null
-      }
+      },
     })
     const hostApp = createApp(PersistenceHost)
     const activePinia = getActivePinia()
@@ -2045,7 +2285,7 @@ describe('project workflows panel integration', () => {
       expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(false)
       expect(store.activeWorkflow?.path).toBe(tempPath)
       expect(store.activeWorkflow?.activeState.extra).toEqual({
-        originalTempDraft: true
+        originalTempDraft: true,
       })
       expect(tabState.getOpenPathDraftKeys()).toBeUndefined()
     } finally {
@@ -2062,10 +2302,10 @@ describe('project workflows panel integration', () => {
     const path = 'workflows/flag-off.json'
 
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
-      fromPartial({ serialize: () => structuredClone(defaultGraph) })
+      fromPartial({ serialize: () => structuredClone(defaultGraph) }),
     )
     vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false })
+      fromPartial({ read_only: false }),
     )
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
@@ -2074,13 +2314,13 @@ describe('project workflows panel integration', () => {
           return true
         }
         return true
-      }
+      },
     )
     vi.mocked(api.listUserDataFullInfo).mockResolvedValue([
-      { path: 'flag-off.json', modified: 1000, size: 42 }
+      { path: 'flag-off.json', modified: 1000, size: 42 },
     ])
     vi.mocked(api.getUserData).mockResolvedValue(
-      new Response(JSON.stringify(defaultGraph), { status: 200 })
+      new Response(JSON.stringify(defaultGraph), { status: 200 }),
     )
 
     tabState.setOpenPaths([path], 0)
@@ -2090,7 +2330,7 @@ describe('project workflows panel integration', () => {
       setup() {
         persistence = useWorkflowPersistenceV2()
         return () => null
-      }
+      },
     })
     const hostApp = createApp(PersistenceHost)
     const activePinia = getActivePinia()
@@ -2108,13 +2348,13 @@ describe('project workflows panel integration', () => {
 
       expect(useProjectsStore().available).toBe(false)
       expect(
-        sessionStorage.getItem(StorageKeys.openPaths(api.initialClientId))
+        sessionStorage.getItem(StorageKeys.openPaths(api.initialClientId)),
       ).toBe(
         JSON.stringify({
           workspaceId: 'personal',
           paths: [path, another.path],
-          activeIndex: 1
-        })
+          activeIndex: 1,
+        }),
       )
       expect(tabState.getOpenPathDraftKeys()).toBeUndefined()
     } finally {
@@ -2135,15 +2375,15 @@ describe('project workflows panel integration', () => {
     const pathB = 'workflows/Temp B.json'
     const draftA = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'draft-a' }
+      extra: { marker: 'draft-a' },
     }
     const draftB = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'draft-b' }
+      extra: { marker: 'draft-b' },
     }
     const editedA = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'edited-a-after-retry' }
+      extra: { marker: 'edited-a-after-retry' },
     }
 
     let currentSerializedGraph = structuredClone(defaultGraph)
@@ -2154,13 +2394,13 @@ describe('project workflows panel integration', () => {
         if (type === 'graphChanged' && typeof listener === 'function') {
           graphChangedHandlers.push(() => listener(new Event('graphChanged')))
         }
-      }
+      },
     )
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
-      fromPartial({ serialize: () => currentSerializedGraph })
+      fromPartial({ serialize: () => currentSerializedGraph }),
     )
     vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false })
+      fromPartial({ read_only: false }),
     )
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
@@ -2170,32 +2410,32 @@ describe('project workflows panel integration', () => {
         }
         const blank = store.createTemporary(
           'Unsaved Workflow.json',
-          defaultGraph
+          defaultGraph,
         )
         await store.openWorkflow(blank)
         return true
-      }
+      },
     )
 
     setSelectedProjectId('proj-studio')
     const studioScope = draftStore.getScope()
     draftStore.saveDraft(pathA, JSON.stringify(draftA), {
       name: 'Unsaved Workflow.json',
-      isTemporary: true
+      isTemporary: true,
     })
     draftStore.saveDraft(pathB, JSON.stringify(draftB), {
       name: 'Temp B.json',
-      isTemporary: true
+      isTemporary: true,
     })
     tabState.setOpenPaths([pathA, pathB], 0, {
       [pathA]: pathA,
-      [pathB]: pathB
+      [pathB]: pathB,
     })
     setSelectedProjectId(undefined)
 
     const defaultTab = store.createNewTemporary(
       'default-tab.json',
-      defaultGraph
+      defaultGraph,
     )
     await store.openWorkflow(defaultTab)
 
@@ -2203,7 +2443,7 @@ describe('project workflows panel integration', () => {
       setup() {
         useWorkflowPersistenceV2()
         return () => null
-      }
+      },
     })
     const hostApp = createApp(PersistenceHost)
     const activePinia = getActivePinia()
@@ -2240,7 +2480,7 @@ describe('project workflows panel integration', () => {
       window.dispatchEvent(new Event('pagehide'))
 
       expect(
-        JSON.parse(draftStore.getDraft(active.path)?.data ?? '{}').extra
+        JSON.parse(draftStore.getDraft(active.path)?.data ?? '{}').extra,
       ).toEqual({ marker: 'edited-a-after-retry' })
     } finally {
       hostApp.unmount()
@@ -2261,48 +2501,48 @@ describe('project workflows panel integration', () => {
     const pathB = 'workflows/Temp B.json'
     const draftA = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'draft-a' }
+      extra: { marker: 'draft-a' },
     }
     const draftB = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'draft-b-protected' }
+      extra: { marker: 'draft-b-protected' },
     }
     const editedA = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'edited-a-on-partial-retry' }
+      extra: { marker: 'edited-a-on-partial-retry' },
     }
     const editedB = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'should-not-overwrite-b' }
+      extra: { marker: 'should-not-overwrite-b' },
     }
 
     let studioRows: WorkflowResponse[] = []
     vi.mocked(projectWorkflowsApi.list).mockImplementation(
-      async () => studioRows
+      async () => studioRows,
     )
 
     setSelectedProjectId('proj-studio')
     const studioScope = draftStore.getScope()
     draftStore.saveDraft(pathA, JSON.stringify(draftA), {
       name: 'Unsaved Workflow.json',
-      isTemporary: true
+      isTemporary: true,
     })
     draftStore.saveDraft(pathB, JSON.stringify(draftB), {
       name: 'Temp B.json',
-      isTemporary: true
+      isTemporary: true,
     })
     tabState.setOpenPaths([pathA, pathB], 0, {
       [pathA]: pathA,
-      [pathB]: pathB
+      [pathB]: pathB,
     })
     setSelectedProjectId(undefined)
 
     const harness = createPersistenceTestHarness(store, {
-      createBlankOnEmpty: true
+      createBlankOnEmpty: true,
     })
     const defaultTab = store.createNewTemporary(
       'default-tab.json',
-      defaultGraph
+      defaultGraph,
     )
     await store.openWorkflow(defaultTab)
 
@@ -2335,11 +2575,11 @@ describe('project workflows panel integration', () => {
       harness.flushAutosave(editedA)
       expect(checkpointWorkflowRecovery()).toBe(true)
       expect(draftExtra(draftStore, activeA.path)).toEqual({
-        marker: 'edited-a-on-partial-retry'
+        marker: 'edited-a-on-partial-retry',
       })
 
       vi.mocked(projectWorkflowsApi.rename).mockResolvedValueOnce(
-        row('wf-occupies-b', 'Temp B Moved', { latest_version: 1 })
+        row('wf-occupies-b', 'Temp B Moved', { latest_version: 1 }),
       )
       const occupantB = store.getWorkflowByPath(pathB)
       assert.exists(occupantB)
@@ -2357,10 +2597,10 @@ describe('project workflows panel integration', () => {
 
       expect(isUnrecoveredDraftPath(studioScope, pathB)).toBe(true)
       expect(draftExtra(draftStore, pathB)).toEqual({
-        marker: 'draft-b-protected'
+        marker: 'draft-b-protected',
       })
       expect(draftExtra(draftStore, reusedB.path)).toEqual({
-        marker: 'should-not-overwrite-b'
+        marker: 'should-not-overwrite-b',
       })
     } finally {
       harness.unmount()
@@ -2381,15 +2621,15 @@ describe('project workflows panel integration', () => {
     const pathB = 'workflows/Temp B.json'
     const draftA = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'cached-a' }
+      extra: { marker: 'cached-a' },
     }
     const draftB = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'draft-b' }
+      extra: { marker: 'draft-b' },
     }
     const editedA = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'edited-cached-a' }
+      extra: { marker: 'edited-cached-a' },
     }
 
     let currentSerializedGraph = structuredClone(defaultGraph)
@@ -2400,13 +2640,13 @@ describe('project workflows panel integration', () => {
         if (type === 'graphChanged' && typeof listener === 'function') {
           graphChangedHandlers.push(() => listener(new Event('graphChanged')))
         }
-      }
+      },
     )
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
-      fromPartial({ serialize: () => currentSerializedGraph })
+      fromPartial({ serialize: () => currentSerializedGraph }),
     )
     vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false })
+      fromPartial({ read_only: false }),
     )
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
@@ -2415,26 +2655,26 @@ describe('project workflows panel integration', () => {
           return true
         }
         return true
-      }
+      },
     )
 
     vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
-      row('wf-occupies-b', 'Temp B', { latest_version: 1 })
+      row('wf-occupies-b', 'Temp B', { latest_version: 1 }),
     ])
 
     const preloadedA = store.createNewTemporary('Temp A.json', draftA)
     await preloadedA.load()
     draftStore.saveDraft(pathA, JSON.stringify(draftA), {
       name: 'Temp A.json',
-      isTemporary: true
+      isTemporary: true,
     })
     draftStore.saveDraft(pathB, JSON.stringify(draftB), {
       name: 'Temp B.json',
-      isTemporary: true
+      isTemporary: true,
     })
     tabState.setOpenPaths([pathA, pathB], 0, {
       [pathA]: pathA,
-      [pathB]: pathB
+      [pathB]: pathB,
     })
     markUnrecoveredDraftPaths(studioScope, [pathA])
 
@@ -2446,7 +2686,7 @@ describe('project workflows panel integration', () => {
       setup() {
         persistence = useWorkflowPersistenceV2()
         return () => null
-      }
+      },
     })
     const hostApp = createApp(PersistenceHost)
     const activePinia = getActivePinia()
@@ -2472,7 +2712,7 @@ describe('project workflows panel integration', () => {
       window.dispatchEvent(new Event('pagehide'))
 
       expect(
-        JSON.parse(draftStore.getDraft(pathA)?.data ?? '{}').extra
+        JSON.parse(draftStore.getDraft(pathA)?.data ?? '{}').extra,
       ).toEqual({ marker: 'edited-cached-a' })
     } finally {
       hostApp.unmount()
@@ -2493,14 +2733,14 @@ describe('project workflows panel integration', () => {
     const movedPath = 'workflows/Moved Saved.json'
     const originalTempDraft = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'orphan-original-payload' }
+      extra: { marker: 'orphan-original-payload' },
     }
 
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
-      fromPartial({ serialize: () => structuredClone(defaultGraph) })
+      fromPartial({ serialize: () => structuredClone(defaultGraph) }),
     )
     vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false })
+      fromPartial({ read_only: false }),
     )
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
@@ -2509,28 +2749,28 @@ describe('project workflows panel integration', () => {
           return true
         }
         return true
-      }
+      },
     )
 
     let studioRows: WorkflowResponse[] = [
-      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 })
+      row('wf-saved-occupant', 'Unsaved Workflow (1)', { latest_version: 1 }),
     ]
     vi.mocked(projectWorkflowsApi.list).mockImplementation(
-      async () => studioRows
+      async () => studioRows,
     )
     vi.mocked(projectWorkflowsApi.get).mockImplementation(
-      async () => studioRows[0]
+      async () => studioRows[0],
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
       id: 'wf-saved-occupant-v1',
       version: 1,
       created_at: '2026-01-01T00:00:00Z',
       created_by: 'u-alice',
-      workflow_json: structuredClone(defaultGraph)
+      workflow_json: structuredClone(defaultGraph),
     })
     vi.mocked(projectWorkflowsApi.rename).mockImplementation(async () => {
       const moved = row('wf-saved-occupant', 'Moved Saved', {
-        latest_version: 1
+        latest_version: 1,
       })
       studioRows = [moved]
       return moved
@@ -2538,7 +2778,7 @@ describe('project workflows panel integration', () => {
 
     draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
       name: 'Unsaved Workflow (1).json',
-      isTemporary: true
+      isTemporary: true,
     })
     tabState.setOpenPaths([tempPath], 0, { [tempPath]: tempPath })
 
@@ -2547,7 +2787,7 @@ describe('project workflows panel integration', () => {
       setup() {
         persistence1 = useWorkflowPersistenceV2()
         return () => null
-      }
+      },
     })
     const hostApp1 = createApp(Host1)
     const activePinia = getActivePinia()
@@ -2567,7 +2807,7 @@ describe('project workflows panel integration', () => {
 
       expect(tabState.getOpenPaths()).toEqual({
         paths: [movedPath],
-        activeIndex: 0
+        activeIndex: 0,
       })
       expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
 
@@ -2583,7 +2823,7 @@ describe('project workflows panel integration', () => {
         setup() {
           persistence2 = useWorkflowPersistenceV2()
           return () => null
-        }
+        },
       })
       hostApp2 = createApp(Host2)
       if (activePinia) hostApp2.use(activePinia)
@@ -2596,18 +2836,18 @@ describe('project workflows panel integration', () => {
       expect(useWorkflowStore().activeWorkflow?.path).toBe(movedPath)
       expect(store.openWorkflows.map((w) => w.path)).toEqual([
         movedPath,
-        tempPath
+        tempPath,
       ])
       const restoredTemp = store.getWorkflowByPath(tempPath)
       assert.exists(restoredTemp)
       const loadedTemp = await restoredTemp.load()
       expect(loadedTemp.activeState.extra).toEqual({
-        marker: 'orphan-original-payload'
+        marker: 'orphan-original-payload',
       })
       expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(false)
       expect(tabState.getOpenPaths()).toEqual({
         paths: [movedPath, tempPath],
-        activeIndex: 0
+        activeIndex: 0,
       })
       expect(tabState.getOpenPathDraftKeys()).toBeUndefined()
     } finally {
@@ -2630,14 +2870,14 @@ describe('project workflows panel integration', () => {
     const movedPath = 'workflows/Moved Saved.json'
     const originalTempDraft = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'orphan-switch-payload' }
+      extra: { marker: 'orphan-switch-payload' },
     }
 
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
-      fromPartial({ serialize: () => structuredClone(defaultGraph) })
+      fromPartial({ serialize: () => structuredClone(defaultGraph) }),
     )
     vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false })
+      fromPartial({ read_only: false }),
     )
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
@@ -2647,32 +2887,32 @@ describe('project workflows panel integration', () => {
         }
         const blank = store.createTemporary(
           'Unsaved Workflow.json',
-          defaultGraph
+          defaultGraph,
         )
         await store.openWorkflow(blank)
         return true
-      }
+      },
     )
 
     vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
-      row('wf-moved', 'Moved Saved', { latest_version: 1 })
+      row('wf-moved', 'Moved Saved', { latest_version: 1 }),
     ])
     vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
-      row('wf-moved', 'Moved Saved', { latest_version: 1 })
+      row('wf-moved', 'Moved Saved', { latest_version: 1 }),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
       id: 'wf-moved-v1',
       version: 1,
       created_at: '2026-01-01T00:00:00Z',
       created_by: 'u-alice',
-      workflow_json: structuredClone(defaultGraph)
+      workflow_json: structuredClone(defaultGraph),
     })
 
     setSelectedProjectId('proj-studio')
     const studioScope = draftStore.getScope()
     draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
       name: 'Unsaved Workflow (1).json',
-      isTemporary: true
+      isTemporary: true,
     })
     tabState.setOpenPaths([movedPath], 0, { [tempPath]: tempPath })
     markUnrecoveredDraftPaths(studioScope, [tempPath])
@@ -2680,7 +2920,7 @@ describe('project workflows panel integration', () => {
 
     const defaultTab = store.createNewTemporary(
       'default-tab.json',
-      defaultGraph
+      defaultGraph,
     )
     await store.openWorkflow(defaultTab)
 
@@ -2690,13 +2930,13 @@ describe('project workflows panel integration', () => {
       expect(store.activeWorkflow?.path).toBe(movedPath)
       expect(store.openWorkflows.map((w) => w.path)).toEqual([
         movedPath,
-        tempPath
+        tempPath,
       ])
       const restoredTemp = store.getWorkflowByPath(tempPath)
       assert.exists(restoredTemp)
       const loadedTemp = await restoredTemp.load()
       expect(loadedTemp.activeState.extra).toEqual({
-        marker: 'orphan-switch-payload'
+        marker: 'orphan-switch-payload',
       })
       expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(false)
     } finally {
@@ -2717,14 +2957,14 @@ describe('project workflows panel integration', () => {
     const otherPath = 'workflows/Active Saved.json'
     const originalTempDraft = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'orphan-still-occupied-payload' }
+      extra: { marker: 'orphan-still-occupied-payload' },
     }
 
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(
-      fromPartial({ serialize: () => structuredClone(defaultGraph) })
+      fromPartial({ serialize: () => structuredClone(defaultGraph) }),
     )
     vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false })
+      fromPartial({ read_only: false }),
     )
     vi.spyOn(app, 'loadGraphData').mockImplementation(
       async (_graphData, _clean, _restoreView, workflow) => {
@@ -2733,27 +2973,27 @@ describe('project workflows panel integration', () => {
           return true
         }
         return true
-      }
+      },
     )
 
     vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
       row('wf-active', 'Active Saved', { latest_version: 1 }),
-      row('wf-still-occupies', 'Unsaved Workflow (1)', { latest_version: 1 })
+      row('wf-still-occupies', 'Unsaved Workflow (1)', { latest_version: 1 }),
     ])
     vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
-      row('wf-active', 'Active Saved', { latest_version: 1 })
+      row('wf-active', 'Active Saved', { latest_version: 1 }),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
       id: 'wf-active-v1',
       version: 1,
       created_at: '2026-01-01T00:00:00Z',
       created_by: 'u-alice',
-      workflow_json: structuredClone(defaultGraph)
+      workflow_json: structuredClone(defaultGraph),
     })
 
     draftStore.saveDraft(tempPath, JSON.stringify(originalTempDraft), {
       name: 'Unsaved Workflow (1).json',
-      isTemporary: true
+      isTemporary: true,
     })
     tabState.setOpenPaths([otherPath], 0, { [tempPath]: tempPath })
 
@@ -2762,7 +3002,7 @@ describe('project workflows panel integration', () => {
       setup() {
         persistence = useWorkflowPersistenceV2()
         return () => null
-      }
+      },
     })
     const hostApp = createApp(PersistenceHost)
     const activePinia = getActivePinia()
@@ -2779,7 +3019,7 @@ describe('project workflows panel integration', () => {
       expect(isUnrecoveredDraftPath(studioScope, tempPath)).toBe(true)
       expect(tabState.getOpenPathDraftKeys()?.[tempPath]).toBe(tempPath)
       expect(
-        JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra
+        JSON.parse(draftStore.getDraft(tempPath)?.data ?? '{}').extra,
       ).toEqual({ marker: 'orphan-still-occupied-payload' })
     } finally {
       hostApp.unmount()
@@ -2798,24 +3038,24 @@ describe('project workflows panel integration', () => {
     const otherTabPath = 'workflows/Unsaved Workflow (2).json'
     const protectedDraft = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'protected-original' }
+      extra: { marker: 'protected-original' },
     }
     const otherTabDraft = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'other-tab-unmarked' }
+      extra: { marker: 'other-tab-unmarked' },
     }
     const newTabEdit = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'new-tab-3' }
+      extra: { marker: 'new-tab-3' },
     }
 
     draftStore.saveDraft(protectedPath, JSON.stringify(protectedDraft), {
       name: 'Unsaved Workflow.json',
-      isTemporary: true
+      isTemporary: true,
     })
     draftStore.saveDraft(otherTabPath, JSON.stringify(otherTabDraft), {
       name: 'Unsaved Workflow (2).json',
-      isTemporary: true
+      isTemporary: true,
     })
     markUnrecoveredDraftPaths(studioScope, [protectedPath])
 
@@ -2823,7 +3063,7 @@ describe('project workflows panel integration', () => {
     try {
       const created = store.createNewTemporary(
         'Unsaved Workflow.json',
-        defaultGraph
+        defaultGraph,
       )
       expect(created.path).toBe('workflows/Unsaved Workflow (3).json')
 
@@ -2834,13 +3074,13 @@ describe('project workflows panel integration', () => {
       harness.flushAutosave(newTabEdit)
 
       expect(draftExtra(draftStore, protectedPath)).toEqual({
-        marker: 'protected-original'
+        marker: 'protected-original',
       })
       expect(draftExtra(draftStore, otherTabPath)).toEqual({
-        marker: 'other-tab-unmarked'
+        marker: 'other-tab-unmarked',
       })
       expect(draftExtra(draftStore, created.path)).toEqual({
-        marker: 'new-tab-3'
+        marker: 'new-tab-3',
       })
     } finally {
       harness.unmount()
@@ -2858,16 +3098,16 @@ describe('project workflows panel integration', () => {
     const protectedPath = 'workflows/Unsaved Workflow.json'
     const protectedDraft = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'protected-original' }
+      extra: { marker: 'protected-original' },
     }
     const laterEdit = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'still-autosaved-on-old-path' }
+      extra: { marker: 'still-autosaved-on-old-path' },
     }
 
     draftStore.saveDraft(protectedPath, JSON.stringify(protectedDraft), {
       name: 'Unsaved Workflow.json',
-      isTemporary: true
+      isTemporary: true,
     })
     markUnrecoveredDraftPaths(studioScope, [protectedPath])
 
@@ -2884,10 +3124,10 @@ describe('project workflows panel integration', () => {
       harness.flushAutosave(laterEdit)
 
       expect(draftExtra(draftStore, protectedPath)).toEqual({
-        marker: 'protected-original'
+        marker: 'protected-original',
       })
       expect(draftExtra(draftStore, loaded.path)).toEqual({
-        marker: 'still-autosaved-on-old-path'
+        marker: 'still-autosaved-on-old-path',
       })
     } finally {
       harness.unmount()
@@ -2903,26 +3143,26 @@ describe('project workflows panel integration', () => {
     const secondPath = 'workflows/Unsaved Workflow (2).json'
     const secondDraft = {
       ...structuredClone(defaultGraph),
-      extra: { marker: 'existing-draft-2' }
+      extra: { marker: 'existing-draft-2' },
     }
     draftStore.saveDraft(secondPath, JSON.stringify(secondDraft), {
       name: 'Unsaved Workflow (2).json',
-      isTemporary: true
+      isTemporary: true,
     })
 
     const created = store.createNewTemporary(
       'Unsaved Workflow.json',
-      defaultGraph
+      defaultGraph,
     )
     expect(useProjectsStore().available).toBe(false)
     expect(created.path).toBe('workflows/Unsaved Workflow.json')
     expect(draftExtra(draftStore, secondPath)).toEqual({
-      marker: 'existing-draft-2'
+      marker: 'existing-draft-2',
     })
 
     const renamed = await store.renameWorkflow(
       created,
-      'workflows/Renamed Flag Off.json'
+      'workflows/Renamed Flag Off.json',
     )
     expect(renamed).toBe(true)
     expect(created.path).toBe('workflows/Renamed Flag Off.json')
@@ -2938,7 +3178,7 @@ describe('project workflows panel integration', () => {
     const protectedPath = 'workflows/Unsaved Workflow.json'
 
     vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
-      row('wf-occupant', 'Unsaved Workflow', { latest_version: 1 })
+      row('wf-occupant', 'Unsaved Workflow', { latest_version: 1 }),
     ])
     await store.syncWorkflows()
     const occupant = store.getWorkflowByPath(protectedPath)
@@ -2948,9 +3188,9 @@ describe('project workflows panel integration', () => {
       protectedPath,
       JSON.stringify({
         ...structuredClone(defaultGraph),
-        extra: { marker: 'protected-temp' }
+        extra: { marker: 'protected-temp' },
       }),
-      { name: 'Unsaved Workflow.json', isTemporary: true }
+      { name: 'Unsaved Workflow.json', isTemporary: true },
     )
     markUnrecoveredDraftPaths(studioScope, [protectedPath])
 
@@ -2962,12 +3202,12 @@ describe('project workflows panel integration', () => {
     try {
       const otherTemp = store.createNewTemporary(
         'other-temp.json',
-        defaultGraph
+        defaultGraph,
       )
       await store.openWorkflow(otherTemp)
 
       const saved = await service.saveWorkflowAs(otherTemp, {
-        filename: 'Unsaved Workflow.json'
+        filename: 'Unsaved Workflow.json',
       })
 
       expect(saved).toBe(false)
@@ -2975,11 +3215,11 @@ describe('project workflows panel integration', () => {
       expect(deleteSpy).not.toHaveBeenCalled()
       expect(projectWorkflowsApi.remove).not.toHaveBeenCalled()
       expect(store.getWorkflowByPath(protectedPath)?.instanceId).toBe(
-        occupant.instanceId
+        occupant.instanceId,
       )
       expect(toastErrorSpy).toHaveBeenCalledOnce()
       expect(draftExtra(draftStore, protectedPath)).toEqual({
-        marker: 'protected-temp'
+        marker: 'protected-temp',
       })
     } finally {
       harness.unmount()
@@ -2998,17 +3238,17 @@ describe('project workflows panel integration', () => {
 
     vi.mocked(projectWorkflowsApi.list).mockResolvedValue([
       row('wf-occupant', 'Unsaved Workflow', { latest_version: 1 }),
-      row('wf-source', 'Source Saved', { latest_version: 1 })
+      row('wf-source', 'Source Saved', { latest_version: 1 }),
     ])
     vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
-      row('wf-source', 'Source Saved', { latest_version: 1 })
+      row('wf-source', 'Source Saved', { latest_version: 1 }),
     )
     vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
       id: 'wf-source-v1',
       version: 1,
       created_at: '2026-01-01T00:00:00Z',
       created_by: 'u-alice',
-      workflow_json: structuredClone(defaultGraph)
+      workflow_json: structuredClone(defaultGraph),
     })
     await store.syncWorkflows()
     const occupant = store.getWorkflowByPath(protectedPath)
@@ -3020,9 +3260,9 @@ describe('project workflows panel integration', () => {
       protectedPath,
       JSON.stringify({
         ...structuredClone(defaultGraph),
-        extra: { marker: 'protected-temp' }
+        extra: { marker: 'protected-temp' },
       }),
-      { name: 'Unsaved Workflow.json', isTemporary: true }
+      { name: 'Unsaved Workflow.json', isTemporary: true },
     )
     markUnrecoveredDraftPaths(studioScope, [protectedPath])
 
@@ -3034,14 +3274,14 @@ describe('project workflows panel integration', () => {
       await store.openWorkflow(source)
 
       const saved = await service.saveWorkflowAs(source, {
-        filename: 'Unsaved Workflow.json'
+        filename: 'Unsaved Workflow.json',
       })
 
       expect(saved).toBe(false)
       expect(deleteSpy).not.toHaveBeenCalled()
       expect(projectWorkflowsApi.remove).not.toHaveBeenCalled()
       expect(store.getWorkflowByPath(protectedPath)?.instanceId).toBe(
-        occupant.instanceId
+        occupant.instanceId,
       )
       expect(toastErrorSpy).toHaveBeenCalledOnce()
     } finally {
@@ -3057,16 +3297,16 @@ describe('project workflows panel integration', () => {
     const targetPath = 'workflows/existing.json'
 
     vi.mocked(api.listUserDataFullInfo).mockResolvedValue([
-      { path: 'existing.json', modified: 1000, size: 42 }
+      { path: 'existing.json', modified: 1000, size: 42 },
     ])
     vi.mocked(api.getUserData).mockResolvedValue(
-      new Response(JSON.stringify(defaultGraph), { status: 200 })
+      new Response(JSON.stringify(defaultGraph), { status: 200 }),
     )
     vi.mocked(api.storeUserData).mockResolvedValue(
       new Response(
         JSON.stringify({ path: targetPath, modified: 2000, size: 64 }),
-        { status: 200 }
-      )
+        { status: 200 },
+      ),
     )
     await store.syncWorkflows()
 
@@ -3080,13 +3320,13 @@ describe('project workflows panel integration', () => {
 
       expect(useProjectsStore().available).toBe(false)
       const saved = await service.saveWorkflowAs(temp, {
-        filename: 'existing.json'
+        filename: 'existing.json',
       })
 
       expect(saved).toBe(true)
       expect(deleteSpy).toHaveBeenCalledOnce()
       expect(store.getWorkflowByPath(targetPath)?.instanceId).toBe(
-        temp.instanceId
+        temp.instanceId,
       )
     } finally {
       harness.unmount()
@@ -3099,18 +3339,18 @@ describe('project workflows panel integration', () => {
     const service = useWorkflowService()
     const importedGraph = {
       ...structuredClone(defaultGraph),
-      extra: { importedMarker: 'from-local-file' }
+      extra: { importedMarker: 'from-local-file' },
     }
     const sourceSnapshot = structuredClone(importedGraph)
     const mockGraph = fromPartial<typeof app.rootGraph>({
       id: importedGraph.id,
       extra: {},
-      serialize: () => importedGraph
+      serialize: () => importedGraph,
     })
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(mockGraph)
     vi.spyOn(useApp(), 'rootGraphOrUndefined', 'get').mockReturnValue(mockGraph)
     vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false })
+      fromPartial({ read_only: false }),
     )
     vi.spyOn(useDialogStore(), 'showDialog').mockImplementation(({ props }) => {
       if (
@@ -3126,7 +3366,7 @@ describe('project workflows panel integration', () => {
     await service.afterLoadNewGraph(
       'imported-portrait',
       importedGraph,
-      mockGraph
+      mockGraph,
     )
 
     const opened = store.activeWorkflow
@@ -3140,8 +3380,8 @@ describe('project workflows panel integration', () => {
     vi.mocked(projectWorkflowsApi.create).mockResolvedValueOnce(
       row('wf-imported', 'imported-portrait', {
         latest_version: 1,
-        project_id: 'proj-studio'
-      })
+        project_id: 'proj-studio',
+      }),
     )
 
     const saved = await service.saveWorkflow(opened)
@@ -3151,16 +3391,16 @@ describe('project workflows panel integration', () => {
     expect(projectWorkflowsApi.create).toHaveBeenCalledWith({
       name: 'imported-portrait',
       workflow_json: expect.objectContaining({
-        extra: { importedMarker: 'from-local-file' }
+        extra: { importedMarker: 'from-local-file' },
       }),
-      default_view: 'workflow'
+      default_view: 'workflow',
     })
     expect(api.storeUserData).not.toHaveBeenCalled()
     expect(opened.isPersisted).toBe(true)
     expect(getProjectWorkflowMeta(opened.instanceId)).toMatchObject({
       id: 'wf-imported',
       projectId: 'proj-studio',
-      latestVersion: 1
+      latestVersion: 1,
     })
     expect(importedGraph).toEqual(sourceSnapshot)
   })
@@ -3170,17 +3410,17 @@ describe('project workflows panel integration', () => {
     const service = useWorkflowService()
     const importedGraph = {
       ...structuredClone(defaultGraph),
-      extra: { importedMarker: 'from-local-file-projects-off' }
+      extra: { importedMarker: 'from-local-file-projects-off' },
     }
     const mockGraph = fromPartial<typeof app.rootGraph>({
       id: importedGraph.id,
       extra: {},
-      serialize: () => importedGraph
+      serialize: () => importedGraph,
     })
     vi.spyOn(useApp(), 'rootGraph', 'get').mockReturnValue(mockGraph)
     vi.spyOn(useApp(), 'rootGraphOrUndefined', 'get').mockReturnValue(mockGraph)
     vi.spyOn(useApp(), 'canvas', 'get').mockReturnValue(
-      fromPartial({ read_only: false })
+      fromPartial({ read_only: false }),
     )
     vi.spyOn(useDialogStore(), 'showDialog').mockImplementation(({ props }) => {
       if (
@@ -3197,16 +3437,16 @@ describe('project workflows panel integration', () => {
         JSON.stringify({
           path: 'workflows/imported-portrait.json',
           modified: 2000,
-          size: 64
+          size: 64,
         }),
-        { status: 200 }
-      )
+        { status: 200 },
+      ),
     )
 
     await service.afterLoadNewGraph(
       'imported-portrait',
       importedGraph,
-      mockGraph
+      mockGraph,
     )
 
     const opened = store.activeWorkflow
@@ -3223,7 +3463,7 @@ describe('project workflows panel integration', () => {
     expect(typeof storedContent).toBe('string')
     assert(typeof storedContent === 'string')
     expect(JSON.parse(storedContent)).toMatchObject({
-      extra: { importedMarker: 'from-local-file-projects-off' }
+      extra: { importedMarker: 'from-local-file-projects-off' },
     })
     expect(projectWorkflowsApi.create).not.toHaveBeenCalled()
   })

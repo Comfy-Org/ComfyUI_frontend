@@ -1,8 +1,9 @@
+import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
 
 // Synthetic reproducer around two observed high-range ID values.
 export const nodeIdsFromReservedMintRange = {
@@ -13,7 +14,7 @@ export const nodeIdsFromReservedMintRange = {
     lastNodeId: 4_462_758_126_524_329,
     lastLinkId: 0,
     lastGroupId: 0,
-    lastRerouteId: 0
+    lastRerouteId: 0,
   },
   nodes: [
     {
@@ -24,7 +25,7 @@ export const nodeIdsFromReservedMintRange = {
       flags: {},
       order: 0,
       mode: 0,
-      properties: { proxyWidgets: [['3', 'seed']] }
+      properties: { proxyWidgets: [['3', 'seed']] },
     },
     {
       id: 103,
@@ -34,7 +35,7 @@ export const nodeIdsFromReservedMintRange = {
       flags: {},
       order: 1,
       mode: 0,
-      properties: { proxyWidgets: [['8', 'prompt']] }
+      properties: { proxyWidgets: [['8', 'prompt']] },
     },
     {
       id: 4_462_758_126_524_329,
@@ -43,7 +44,7 @@ export const nodeIdsFromReservedMintRange = {
       size: [100, 50],
       flags: {},
       order: 2,
-      mode: 0
+      mode: 0,
     },
     // Reserve the successor so remapping exercises collision recovery.
     {
@@ -53,8 +54,8 @@ export const nodeIdsFromReservedMintRange = {
       size: [100, 50],
       flags: {},
       order: 3,
-      mode: 0
-    }
+      mode: 0,
+    },
   ],
   definitions: {
     subgraphs: [
@@ -66,7 +67,7 @@ export const nodeIdsFromReservedMintRange = {
           lastNodeId: 0,
           lastLinkId: 0,
           lastGroupId: 0,
-          lastRerouteId: 0
+          lastRerouteId: 0,
         },
         name: 'SubgraphA',
         config: {},
@@ -83,7 +84,7 @@ export const nodeIdsFromReservedMintRange = {
             size: [100, 50],
             flags: {},
             order: 0,
-            mode: 0
+            mode: 0,
           },
           {
             id: 8,
@@ -92,7 +93,7 @@ export const nodeIdsFromReservedMintRange = {
             size: [100, 50],
             flags: {},
             order: 1,
-            mode: 0
+            mode: 0,
           },
           {
             id: 37,
@@ -101,8 +102,8 @@ export const nodeIdsFromReservedMintRange = {
             size: [100, 50],
             flags: {},
             order: 2,
-            mode: 0
-          }
+            mode: 0,
+          },
         ],
         links: [
           {
@@ -111,10 +112,10 @@ export const nodeIdsFromReservedMintRange = {
             origin_slot: 0,
             target_id: 8,
             target_slot: 0,
-            type: 'number'
-          }
+            type: 'number',
+          },
         ],
-        groups: []
+        groups: [],
       },
       {
         id: '22222222-2222-4222-8222-222222222222',
@@ -124,7 +125,7 @@ export const nodeIdsFromReservedMintRange = {
           lastNodeId: 0,
           lastLinkId: 0,
           lastGroupId: 0,
-          lastRerouteId: 0
+          lastRerouteId: 0,
         },
         name: 'SubgraphB',
         config: {},
@@ -141,7 +142,7 @@ export const nodeIdsFromReservedMintRange = {
             size: [100, 50],
             flags: {},
             order: 0,
-            mode: 0
+            mode: 0,
           },
           {
             id: 8,
@@ -150,7 +151,7 @@ export const nodeIdsFromReservedMintRange = {
             size: [100, 50],
             flags: {},
             order: 1,
-            mode: 0
+            mode: 0,
           },
           {
             id: 37,
@@ -159,8 +160,8 @@ export const nodeIdsFromReservedMintRange = {
             size: [100, 50],
             flags: {},
             order: 2,
-            mode: 0
-          }
+            mode: 0,
+          },
         ],
         links: [
           {
@@ -169,11 +170,11 @@ export const nodeIdsFromReservedMintRange = {
             origin_slot: 0,
             target_id: 37,
             target_slot: 0,
-            type: 'string'
-          }
+            type: 'string',
+          },
         ],
-        groups: []
-      }
-    ]
-  }
+        groups: [],
+      },
+    ],
+  },
 } as const satisfies SerialisableGraph

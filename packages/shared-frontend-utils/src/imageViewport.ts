@@ -17,7 +17,7 @@ export function fitScale(natural: Size2D, viewport: Size2D): number {
   if (natural.width <= 0 || natural.height <= 0) return 1
   return Math.min(
     viewport.width / natural.width,
-    viewport.height / natural.height
+    viewport.height / natural.height,
   )
 }
 
@@ -29,14 +29,14 @@ function clampAxis(offset: number, content: number, viewport: number) {
 function clampView(
   view: ImageView,
   natural: Size2D,
-  viewport: Size2D
+  viewport: Size2D,
 ): ImageView {
   const zoom = clampZoom(view.zoom)
   const scale = fitScale(natural, viewport) * zoom
   return {
     zoom,
     x: clampAxis(view.x, natural.width * scale, viewport.width),
-    y: clampAxis(view.y, natural.height * scale, viewport.height)
+    y: clampAxis(view.y, natural.height * scale, viewport.height),
   }
 }
 
@@ -50,7 +50,7 @@ export function zoomAt(
   zoom: number,
   anchor: Point2D,
   natural: Size2D,
-  viewport: Size2D
+  viewport: Size2D,
 ): ImageView {
   const next = clampZoom(zoom)
   const ratio = next / view.zoom
@@ -58,10 +58,10 @@ export function zoomAt(
     {
       zoom: next,
       x: anchor.x - (anchor.x - view.x) * ratio,
-      y: anchor.y - (anchor.y - view.y) * ratio
+      y: anchor.y - (anchor.y - view.y) * ratio,
     },
     natural,
-    viewport
+    viewport,
   )
 }
 
@@ -69,12 +69,12 @@ export function panBy(
   view: ImageView,
   delta: Point2D,
   natural: Size2D,
-  viewport: Size2D
+  viewport: Size2D,
 ): ImageView {
   return clampView(
     { ...view, x: view.x + delta.x, y: view.y + delta.y },
     natural,
-    viewport
+    viewport,
   )
 }
 
@@ -82,7 +82,7 @@ export function imageToViewportPercent(
   percent: number,
   view: ImageView,
   natural: Size2D,
-  viewport: Size2D
+  viewport: Size2D,
 ): number {
   const width = natural.width * fitScale(natural, viewport) * view.zoom
   return width > 0 ? (100 * view.x + percent * width) / viewport.width : percent
@@ -92,7 +92,7 @@ export function viewportToImagePercent(
   percent: number,
   view: ImageView,
   natural: Size2D,
-  viewport: Size2D
+  viewport: Size2D,
 ): number {
   const width = natural.width * fitScale(natural, viewport) * view.zoom
   return width > 0

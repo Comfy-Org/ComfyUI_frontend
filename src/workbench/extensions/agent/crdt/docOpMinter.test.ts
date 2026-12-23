@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+
 import {
   applyOps,
   mint,
@@ -6,60 +7,66 @@ import {
   NODE_INCARNATION_KEY,
   OPAQUE_WIDGETS_KEY,
   project,
-  WIDGET_FORM_KEY
+  WIDGET_FORM_KEY,
 } from '@comfyorg/comfy-multi-player'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
+import { asAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import { isRootGraphDocBound } from '@/lib/litegraph/src/docBoundGraphs'
 import {
   emitGraphIntent,
-  withGraphIntentSource
+  withGraphIntentSource,
 } from '@/lib/litegraph/src/graphIntents'
 import {
   LGraph,
   LGraphEventMode,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { emitGraphRestored } from '@/scripts/graphRestore'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { emitGraphRestored } from '@/scripts/graphRestore'
 import { useLitegraphService } from '@/services/litegraphService'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { createUuidv4 } from '@/utils/uuid'
 
+import { followedDoc } from './__fixtures__/followedDoc'
+import { readDocPromotedWidgets } from './agentSubgraphDefinitions'
 import {
   PROMOTED_WRITE_CATCH_UP_DEADLINE_MS,
   PROMOTED_WRITE_RETRY_MS,
   attachDocOpMinter,
-  wireNodeSnapshot
+  wireNodeSnapshot,
 } from './docOpMinter'
-import type { DocOpMinter, DocOpMinterDeps } from './docOpMinter'
+import type {
+  DeferredLinkInput,
+  DocOpMinter,
+  DocOpMinterDeps,
+} from './docOpMinter'
 import type { GraphOperation } from './graphOperations'
-import { readDocPromotedWidgets } from './agentSubgraphDefinitions'
-import { followedDoc } from './__fixtures__/followedDoc'
 import {
   LiveGraphApplier,
   readDocSlotNames,
-  readDocWidgetValue
+  readDocWidgetValue,
 } from './liveGraphApplier'
 import { mintWireOps } from './opEnvelope'
 
@@ -95,12 +102,12 @@ class TestAutogrowSink extends LGraphNode {
             template: {
               input: { required: { image: ['IMAGE', {}] } },
               names: ['image_1', 'image_2', 'image_3'],
-              min: 0
-            }
-          }
+              min: 0,
+            },
+          },
         ],
-        { name: IMAGES_GROUP, isOptional: false }
-      )
+        { name: IMAGES_GROUP, isOptional: false },
+      ),
     )
   }
 }
@@ -116,7 +123,7 @@ class TestLoadVideo extends LGraphNode {
   constructor() {
     super('Test Load Video')
     this.addInput('frame_load_cap', 'INT', {
-      widget: { name: 'frame_load_cap' }
+      widget: { name: 'frame_load_cap' },
     })
     this.addWidget('number', 'frame_load_cap', 1000, () => {})
     this.serialize_widgets = true
@@ -156,9 +163,9 @@ class TestDynamicGroup extends LGraphNode {
       template: {
         required: {
           lora_name: ['COMBO', { options: ['A', 'B'] }],
-          seed: ['INT', { default: 1, control_after_generate: true }]
-        }
-      }
+          seed: ['INT', { default: 1, control_after_generate: true }],
+        },
+      },
     })
   }
 }
@@ -173,7 +180,7 @@ class TestEmptyComboGroup extends LGraphNode {
       isOptional: false,
       min: 0,
       max: 3,
-      template: { required: { lora_name: ['COMBO', { options: [] }] } }
+      template: { required: { lora_name: ['COMBO', { options: [] }] } },
     })
   }
 }
@@ -185,8 +192,8 @@ const CATALOG: WidgetCatalog = {
     TestAutogrowSink: { widget_order: [] },
     TestPrompt: { widget_order: ['text'] },
     TestIntSource: { widget_order: [] },
-    TestLoadVideo: { widget_order: ['frame_load_cap'] }
-  }
+    TestLoadVideo: { widget_order: ['frame_load_cap'] },
+  },
 }
 
 function mintDocFrom(graph: LGraph, catalog: WidgetCatalog = CATALOG) {
@@ -195,19 +202,19 @@ function mintDocFrom(graph: LGraph, catalog: WidgetCatalog = CATALOG) {
 }
 
 const zDocInputs = z.array(
-  z.object({ name: z.string(), link: z.number().nullable() })
+  z.object({ name: z.string(), link: z.number().nullable() }),
 )
 
 function applyOutcomes(
   doc: ReturnType<typeof mint>,
   ops: GraphOperation[],
   catalog: WidgetCatalog = CATALOG,
-  baseVersion = 1
+  baseVersion = 1,
 ) {
   return applyOps(
     doc,
     mintWireOps(ops, { actor: 'human:user:tab', baseVersion }),
-    catalog
+    catalog,
   ).outcomes
 }
 
@@ -215,20 +222,20 @@ function applyMinted(
   doc: ReturnType<typeof mint>,
   ops: GraphOperation[],
   catalog: WidgetCatalog = CATALOG,
-  baseVersion = 1
+  baseVersion = 1,
 ) {
   return applyOutcomes(doc, ops, catalog, baseVersion).map(
-    (outcome) => outcome.outcome
+    (outcome) => outcome.outcome,
   )
 }
 
 function docInputs(
   doc: ReturnType<typeof mint>,
   nodeId: unknown,
-  catalog: WidgetCatalog = CATALOG
+  catalog: WidgetCatalog = CATALOG,
 ) {
   const node = project(doc, catalog).nodes.find(
-    (candidate) => String(candidate.id) === String(nodeId)
+    (candidate) => String(candidate.id) === String(nodeId),
   )
   return node ? zDocInputs.parse(node.inputs) : null
 }
@@ -254,14 +261,14 @@ function dynamicComboScenario(graph: LGraph) {
           options: [
             {
               key: 'scale by multiplier',
-              inputs: { required: { multiplier: ['FLOAT', {}] } }
+              inputs: { required: { multiplier: ['FLOAT', {}] } },
             },
             {
               key: 'match size',
-              inputs: { required: { match: ['IMAGE,MASK', {}] } }
-            }
-          ]
-        }
+              inputs: { required: { match: ['IMAGE,MASK', {}] } },
+            },
+          ],
+        },
       ],
       images: [
         'COMFY_AUTOGROW_V3',
@@ -269,11 +276,11 @@ function dynamicComboScenario(graph: LGraph) {
           template: {
             input: { required: { image: ['IMAGE', {}] } },
             names: ['image_1', 'image_2', 'image_3'],
-            min: 0
-          }
-        }
-      ]
-    }
+            min: 0,
+          },
+        },
+      ],
+    },
   }
   useNodeDefStore().addNodeDef({
     name: 'TestResize',
@@ -285,7 +292,7 @@ function dynamicComboScenario(graph: LGraph) {
     output: ['IMAGE'],
     output_name: ['IMAGE'],
     output_is_list: [false],
-    output_node: false
+    output_node: false,
   })
   const source = new TestSource()
   const resize = new LGraphNode('Test Resize', 'TestResize')
@@ -293,12 +300,12 @@ function dynamicComboScenario(graph: LGraph) {
   useLitegraphService().addNodeInput(
     resize,
     transformInputSpecV1ToV2(resizeType.required!.resize_type, {
-      name: 'resize_type'
-    })
+      name: 'resize_type',
+    }),
   )
   useLitegraphService().addNodeInput(
     resize,
-    transformInputSpecV1ToV2(resizeType.required!.images, { name: 'images' })
+    transformInputSpecV1ToV2(resizeType.required!.images, { name: 'images' }),
   )
   withGraphIntentSource('load', () => {
     graph.add(source)
@@ -307,8 +314,8 @@ function dynamicComboScenario(graph: LGraph) {
   const catalog: WidgetCatalog = {
     types: {
       ...CATALOG.types,
-      TestResize: { widget_order: ['resize_type'] }
-    }
+      TestResize: { widget_order: ['resize_type'] },
+    },
   }
   const doc = mintDocFrom(graph, catalog)
   const selector = resize.widgets[0]
@@ -340,6 +347,10 @@ function seedGraph(graph: LGraph) {
   return { source, sink, link }
 }
 
+function reportedErrorTypes() {
+  return vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
+}
+
 beforeEach(() => {
   LiteGraph.registerNodeType('TestSource', TestSource)
   LiteGraph.registerNodeType('TestSink', TestSink)
@@ -365,12 +376,16 @@ describe('attachDocOpMinter', () => {
   let mayWrite: boolean
   let preMint: boolean
   let docDefinitionIds: Set<string>
-  let docRoutesInterior: (
-    hostId: unknown,
-    definitionId: string,
-    interiorNodeId: unknown,
-    interiorLinkIds?: readonly unknown[]
-  ) => boolean
+  let docRoutesInterior: NonNullable<
+    DocOpMinterDeps['docRoutesInteriorThroughHost']
+  >
+  let docAddsInterior: NonNullable<
+    DocOpMinterDeps['docAddsInteriorThroughHost']
+  >
+  let unechoedInterior: NonNullable<DocOpMinterDeps['unechoedInteriorAdd']>
+  let docInteriorInputNames: NonNullable<
+    DocOpMinterDeps['docInteriorInputNames']
+  >
   let graphAvailable: boolean
   let unbound: boolean
   let refusals: Array<[string, string]>
@@ -379,6 +394,13 @@ describe('attachDocOpMinter', () => {
   let unboundLocalIntents: number
   let boundWorkflow: ComfyWorkflow
   let unboundVisibleIntentRootGraphIds: string[]
+  let backgroundWorkflowRootIds: Set<string>
+  let liveBoundGraph: LGraph | null
+  let heldByUnboundTab: boolean
+  let endedLinkIntents: DeferredLinkInput[]
+  let boundWorkflowIdValue: string | null
+  let droppedWorkflowEdits: string[]
+  let boundDoc: ReturnType<NonNullable<DocOpMinterDeps['boundDoc']>>
 
   function registeredDynamicComboScenario() {
     const scenario = dynamicComboScenario(graph)
@@ -399,6 +421,9 @@ describe('attachDocOpMinter', () => {
     preMint = false
     docDefinitionIds = new Set()
     docRoutesInterior = () => false
+    docAddsInterior = () => false
+    unechoedInterior = () => false
+    docInteriorInputNames = () => null
     graphAvailable = true
     unbound = false
     refusals = []
@@ -406,9 +431,16 @@ describe('attachDocOpMinter', () => {
     dynamicComboDocs = new Set()
     unboundLocalIntents = 0
     boundWorkflow = fromPartial<ComfyWorkflow>({
-      path: 'workflows/bound.json'
+      path: 'workflows/bound.json',
     })
     unboundVisibleIntentRootGraphIds = []
+    backgroundWorkflowRootIds = new Set()
+    liveBoundGraph = null
+    heldByUnboundTab = false
+    endedLinkIntents = []
+    boundWorkflowIdValue = 'workflow-bound'
+    droppedWorkflowEdits = []
+    boundDoc = null
     minter = attachDocOpMinter({
       isEnabled: () => enabled,
       isDocBound: () => bound,
@@ -419,6 +451,10 @@ describe('attachDocOpMinter', () => {
       enqueue: (operations) => minted.push(...operations),
       getGraph: () => (graphAvailable ? graph : null),
       boundRootGraphId: () => (unbound ? null : rootGraphId),
+      isBackgroundWorkflowWrite: (graphId) =>
+        backgroundWorkflowRootIds.has(graphId),
+      boundGraph: () => liveBoundGraph,
+      isHeldByUnboundTab: () => heldByUnboundTab,
       docInputNames: (nodeId) => docInputNames(nodeId),
       docWidgetValue: (nodeId, widgetName) =>
         docWidgetValue(nodeId, widgetName),
@@ -430,16 +466,24 @@ describe('attachDocOpMinter', () => {
         hostId,
         definitionId,
         interiorNodeId,
-        interiorLinkIds
+        interiorLinkIds,
       ) =>
         docRoutesInterior(
           hostId,
           definitionId,
           interiorNodeId,
-          interiorLinkIds
+          interiorLinkIds,
         ),
+      docAddsInteriorThroughHost: (address) => docAddsInterior(address),
+      unechoedInteriorAdd: (address, take) => unechoedInterior(address, take),
+      docInteriorInputNames: (address) => docInteriorInputNames(address),
+      boundDoc: () => boundDoc,
       onWidgetWriteRefused: (nodeId, widgetName) =>
-        refusals.push([nodeId, widgetName])
+        refusals.push([nodeId, widgetName]),
+      onDeferredLinkIntentEnded: (input) => endedLinkIntents.push(input),
+      boundWorkflowId: () => boundWorkflowIdValue,
+      onWorkflowEditsDropped: (workflowId) =>
+        droppedWorkflowEdits.push(workflowId),
     })
   })
 
@@ -472,9 +516,9 @@ describe('attachDocOpMinter', () => {
           code: 'missing_node_snapshot',
           graphId: graph.id,
           nodeId: node.id,
-          operations: ['add_node']
-        })
-      })
+          operations: ['add_node'],
+        }),
+      }),
     )
   })
 
@@ -496,7 +540,7 @@ describe('attachDocOpMinter', () => {
         .mocked(reportError)
         .mock.calls.filter(
           ([, meta]) =>
-            meta.errorType === 'agent_wire_positional_values_dropped'
+            meta.errorType === 'agent_wire_positional_values_dropped',
         )
     }
 
@@ -515,9 +559,9 @@ describe('attachDocOpMinter', () => {
           new Error('agent_wire_positional_values_dropped'),
           expect.objectContaining({
             surface: 'agent',
-            context: { nodeType, positional: 2, named: 1 }
-          })
-        ])
+            context: { nodeType, positional: 2, named: 1 },
+          }),
+        ]),
       )
     })
 
@@ -535,12 +579,12 @@ describe('attachDocOpMinter', () => {
           const note = new TestNote()
           note.addWidget('text', 'text', 'b', () => {})
           return note
-        }
+        },
       },
       {
         case: 'a subgraph host',
-        build: () => seedPromotedHost().host
-      }
+        build: () => seedPromotedHost().host,
+      },
     ])(
       'keeps the positional payload and stays silent for $case',
       ({ build }) => {
@@ -554,9 +598,9 @@ describe('attachDocOpMinter', () => {
 
         expect(dropped).not.toHaveBeenCalled()
         expect(snapshot?.widgets_values).toEqual(
-          node.serialize().widgets_values
+          node.serialize().widgets_values,
         )
-      }
+      },
     )
   })
 
@@ -575,10 +619,10 @@ describe('attachDocOpMinter', () => {
             pos: [10, 20],
             node: expect.objectContaining({
               type: 'TestSource',
-              widgets_values: { steps: 20 }
-            })
+              widgets_values: { steps: 20 },
+            }),
           }
-        }
+        },
       },
       {
         command: 'connect',
@@ -594,9 +638,9 @@ describe('attachDocOpMinter', () => {
             from_slot: 0,
             to_node: sink.id,
             to_slot: 0,
-            link_type: 'IMAGE'
+            link_type: 'IMAGE',
           }
-        }
+        },
       },
       {
         command: 'disconnect',
@@ -607,9 +651,9 @@ describe('attachDocOpMinter', () => {
             op: 'disconnect',
             link_id: link.id,
             to_node: sink.id,
-            to_slot: 0
+            to_slot: 0,
           }
-        }
+        },
       },
       {
         command: 'delete_node',
@@ -619,9 +663,9 @@ describe('attachDocOpMinter', () => {
           return {
             op: 'delete_node',
             node_id: sink.id,
-            removed_links: [link.id]
+            removed_links: [link.id],
           }
-        }
+        },
       },
       {
         command: 'set_widget',
@@ -632,9 +676,9 @@ describe('attachDocOpMinter', () => {
             op: 'set_widget',
             node_id: source.id,
             widget: 'steps',
-            value: 42
+            value: 42,
           }
-        }
+        },
       },
       {
         command: 'set_node_field title',
@@ -645,9 +689,9 @@ describe('attachDocOpMinter', () => {
             op: 'set_node_field',
             node_id: source.id,
             field: 'title',
-            value: 'Renamed'
+            value: 'Renamed',
           }
-        }
+        },
       },
       {
         command: 'set_node_field mode',
@@ -658,9 +702,9 @@ describe('attachDocOpMinter', () => {
             op: 'set_node_field',
             node_id: source.id,
             field: 'mode',
-            value: LGraphEventMode.BYPASS
+            value: LGraphEventMode.BYPASS,
           }
-        }
+        },
       },
       {
         command: 'set_node_field flags.collapsed',
@@ -671,9 +715,9 @@ describe('attachDocOpMinter', () => {
             op: 'set_node_field',
             node_id: source.id,
             field: 'flags.collapsed',
-            value: true
+            value: true,
           }
-        }
+        },
       },
       {
         command: 'set_node_field flags.pinned',
@@ -685,9 +729,9 @@ describe('attachDocOpMinter', () => {
             op: 'set_node_field',
             node_id: source.id,
             field: 'flags.pinned',
-            value: null
+            value: null,
           }
-        }
+        },
       },
       {
         command: 'clear',
@@ -695,8 +739,8 @@ describe('attachDocOpMinter', () => {
           const { source, sink } = seedGraph(g)
           g.clear()
           return { op: 'clear', removed_nodes: [source.id, sink.id] }
-        }
-      }
+        },
+      },
     ])('$command', async ({ act }) => {
       const expected = act(graph)
       await afterFlush()
@@ -710,7 +754,7 @@ describe('attachDocOpMinter', () => {
 
     async function restoreThrough(
       change: (seeded: Seeded) => unknown,
-      workflow = boundWorkflow
+      workflow = boundWorkflow,
     ) {
       const seeded = seedGraph(graph)
       const previous = await workflowJson(graph)
@@ -719,7 +763,7 @@ describe('attachDocOpMinter', () => {
         workflow,
         graph,
         previous,
-        next: await workflowJson(graph)
+        next: await workflowJson(graph),
       })
       await afterFlush()
       return expected
@@ -731,7 +775,7 @@ describe('attachDocOpMinter', () => {
         act: ({ source }: Seeded) => {
           source.pos = [300, 200]
           return []
-        }
+        },
       },
       {
         change: 'a node move and rename',
@@ -743,19 +787,19 @@ describe('attachDocOpMinter', () => {
               op: 'set_node_field',
               node_id: source.id,
               field: 'title',
-              value: 'Renamed'
-            }
+              value: 'Renamed',
+            },
           ]
-        }
+        },
       },
       {
         change: 'a node removal',
         act: ({ sink, link }: Seeded) => {
           graph.remove(sink)
           return [
-            { op: 'delete_node', node_id: sink.id, removed_links: [link.id] }
+            { op: 'delete_node', node_id: sink.id, removed_links: [link.id] },
           ]
-        }
+        },
       },
       {
         change: 'a node addition and its link',
@@ -770,7 +814,7 @@ describe('attachDocOpMinter', () => {
               node_id: sink.id,
               class_type: 'TestSink',
               pos: [40, 0],
-              node: expect.objectContaining({ type: 'TestSink' })
+              node: expect.objectContaining({ type: 'TestSink' }),
             },
             {
               op: 'connect',
@@ -779,10 +823,10 @@ describe('attachDocOpMinter', () => {
               from_slot: 0,
               to_node: sink.id,
               to_slot: 0,
-              link_type: 'IMAGE'
-            }
+              link_type: 'IMAGE',
+            },
           ]
-        }
+        },
       },
       {
         change: 'a link removal between surviving nodes',
@@ -793,10 +837,10 @@ describe('attachDocOpMinter', () => {
               op: 'disconnect',
               link_id: link.id,
               to_node: sink.id,
-              to_slot: 0
-            }
+              to_slot: 0,
+            },
           ]
-        }
+        },
       },
       {
         change: 'a widget value',
@@ -807,10 +851,10 @@ describe('attachDocOpMinter', () => {
               op: 'set_widget',
               node_id: source.id,
               widget: 'steps',
-              value: 42
-            }
+              value: 42,
+            },
           ]
-        }
+        },
       },
       {
         change: 'a mode',
@@ -821,10 +865,10 @@ describe('attachDocOpMinter', () => {
               op: 'set_node_field',
               node_id: source.id,
               field: 'mode',
-              value: LGraphEventMode.BYPASS
-            }
+              value: LGraphEventMode.BYPASS,
+            },
           ]
-        }
+        },
       },
       {
         change: 'a collapse',
@@ -835,10 +879,10 @@ describe('attachDocOpMinter', () => {
               op: 'set_node_field',
               node_id: source.id,
               field: 'flags.collapsed',
-              value: true
-            }
+              value: true,
+            },
           ]
-        }
+        },
       },
       {
         change: 'a pin',
@@ -849,11 +893,11 @@ describe('attachDocOpMinter', () => {
               op: 'set_node_field',
               node_id: source.id,
               field: 'flags.pinned',
-              value: true
-            }
+              value: true,
+            },
           ]
-        }
-      }
+        },
+      },
     ])('$change', async ({ act }) => {
       const expected = await restoreThrough(act)
 
@@ -862,7 +906,7 @@ describe('attachDocOpMinter', () => {
 
     it.for([
       { gate: 'the product is disabled', disable: () => (enabled = false) },
-      { gate: 'the minter is detached', disable: () => minter.detach() }
+      { gate: 'the minter is detached', disable: () => minter.detach() },
     ])('mints nothing while $gate', async ({ disable }) => {
       disable()
 
@@ -873,13 +917,13 @@ describe('attachDocOpMinter', () => {
 
     it.for([
       { delivery: 'can receive ops', canDeliver: true },
-      { delivery: 'cannot receive ops', canDeliver: false }
+      { delivery: 'cannot receive ops', canDeliver: false },
     ])(
       'leaves the document alone when the restored workflow is not the bound one and its document $delivery',
       async ({ canDeliver }) => {
         bound = canDeliver
         const other = fromPartial<ComfyWorkflow>({
-          path: 'workflows/other.json'
+          path: 'workflows/other.json',
         })
 
         await restoreThrough(({ sink }) => graph.remove(sink), other)
@@ -888,9 +932,9 @@ describe('attachDocOpMinter', () => {
 
         expect({ minted, unboundLocalIntents }).toEqual({
           minted: [],
-          unboundLocalIntents: 0
+          unboundLocalIntents: 0,
         })
-      }
+      },
     )
 
     it('records a restore its document cannot receive yet as unsynced', async () => {
@@ -900,7 +944,7 @@ describe('attachDocOpMinter', () => {
 
       expect({ minted, unboundLocalIntents }).toEqual({
         minted: [],
-        unboundLocalIntents: 1
+        unboundLocalIntents: 1,
       })
     })
 
@@ -920,7 +964,7 @@ describe('attachDocOpMinter', () => {
       await afterFlush()
 
       expect(minted).toEqual([
-        { op: 'delete_node', node_id: sink.id, removed_links: [link.id] }
+        { op: 'delete_node', node_id: sink.id, removed_links: [link.id] },
       ])
     })
 
@@ -950,15 +994,15 @@ describe('attachDocOpMinter', () => {
           op: 'set_node_field',
           node_id: renamed.id,
           field: 'title',
-          value: 'Renamed'
+          value: 'Renamed',
         },
         {
           op: 'add_node',
           node_id: addedId,
           class_type: 'TestSink',
           pos: [40, 0],
-          node: expect.objectContaining({ type: 'TestSink' })
-        }
+          node: expect.objectContaining({ type: 'TestSink' }),
+        },
       ])
     })
 
@@ -967,7 +1011,7 @@ describe('attachDocOpMinter', () => {
       await restoreThrough(({ sink }) => graph.remove(sink))
 
       boundWorkflow = fromPartial<ComfyWorkflow>({
-        path: 'workflows/next.json'
+        path: 'workflows/next.json',
       })
       bound = true
       minter.deliverHeldRestores()
@@ -1006,12 +1050,12 @@ describe('attachDocOpMinter', () => {
                 widget: 'steps',
                 value: 42,
                 path: [String(host.id), String(source.id)],
-                inner_widget: 'steps'
-              }
+                inner_widget: 'steps',
+              },
             ],
-            reported: []
+            reported: [],
           }
-        }
+        },
       },
       {
         change: 'an interior node removal',
@@ -1019,9 +1063,9 @@ describe('attachDocOpMinter', () => {
           subgraph.remove(sink)
           return {
             minted: [],
-            reported: ['agent_crdt_unrepresentable_subgraph_node_delete']
+            reported: ['agent_crdt_unrepresentable_subgraph_node_delete'],
           }
-        }
+        },
       },
       {
         change: 'an interior link removal',
@@ -1029,9 +1073,9 @@ describe('attachDocOpMinter', () => {
           sink.disconnectInput(0)
           return {
             minted: [],
-            reported: ['agent_crdt_unrepresentable_subgraph_disconnect']
+            reported: ['agent_crdt_unrepresentable_subgraph_disconnect'],
           }
-        }
+        },
       },
       {
         change: 'an interior rename',
@@ -1039,10 +1083,10 @@ describe('attachDocOpMinter', () => {
           source.title = 'Renamed'
           return {
             minted: [],
-            reported: ['agent_crdt_unrepresentable_subgraph_set_node_field']
+            reported: ['agent_crdt_unrepresentable_subgraph_set_node_field'],
           }
-        }
-      }
+        },
+      },
     ])('$change', async ({ act }) => {
       const seeded = seedSubgraphInterior()
       const previous = await workflowJson(graph)
@@ -1051,14 +1095,12 @@ describe('attachDocOpMinter', () => {
         workflow: boundWorkflow,
         graph,
         previous,
-        next: await workflowJson(graph)
+        next: await workflowJson(graph),
       })
       await afterFlush()
 
       expect(minted).toEqual(expected.minted)
-      expect(
-        vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
-      ).toEqual(expected.reported)
+      expect(reportedErrorTypes()).toEqual(expected.reported)
     })
 
     it('mints a restored interior node removal through the routable host', async () => {
@@ -1071,7 +1113,7 @@ describe('attachDocOpMinter', () => {
         workflow: boundWorkflow,
         graph,
         previous,
-        next: await workflowJson(graph)
+        next: await workflowJson(graph),
       })
       await afterFlush()
 
@@ -1079,8 +1121,8 @@ describe('attachDocOpMinter', () => {
         expect.objectContaining({
           op: 'delete_node',
           path: [String(host.id)],
-          node_id: String(sink.id)
-        })
+          node_id: String(sink.id),
+        }),
       ])
       expect(reportError).not.toHaveBeenCalled()
     })
@@ -1119,7 +1161,7 @@ describe('attachDocOpMinter', () => {
     graph.clear()
     await afterFlush()
     expect(minted).toEqual([
-      { op: 'clear', removed_nodes: [source.id, sink.id] }
+      { op: 'clear', removed_nodes: [source.id, sink.id] },
     ])
   })
 
@@ -1174,9 +1216,7 @@ describe('attachDocOpMinter', () => {
     expect(minted).toEqual([])
     expect(unboundLocalIntents).toBe(0)
     expect(unboundVisibleIntentRootGraphIds).toEqual([graph.id, graph.id])
-    expect(
-      vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
-    ).toEqual(['agent_crdt_op_for_unbound_graph'])
+    expect(reportedErrorTypes()).toEqual(['agent_crdt_op_for_unbound_graph'])
   })
 
   it('marks a visible-workflow widget edit whose live owner disappeared before routing', async () => {
@@ -1190,7 +1230,7 @@ describe('attachDocOpMinter', () => {
       nodeId: source.id,
       name: 'steps',
       value: 5,
-      previous: 20
+      previous: 20,
     })
     await afterFlush()
 
@@ -1213,9 +1253,9 @@ describe('attachDocOpMinter', () => {
         node: expect.objectContaining({
           widgets_values: { steps: 9 },
           title: 'Pasted',
-          mode: LGraphEventMode.BYPASS
-        })
-      })
+          mode: LGraphEventMode.BYPASS,
+        }),
+      }),
     ])
   })
 
@@ -1227,24 +1267,24 @@ describe('attachDocOpMinter', () => {
         op: 'set_node_field',
         node_id: source.id,
         field: 'title',
-        value: 'Renamed'
+        value: 'Renamed',
       },
       {
         op: 'set_node_field',
         node_id: source.id,
         field: 'flags.collapsed',
-        value: true
-      }
+        value: true,
+      },
     ])
 
     expect(outcomes).toEqual(['applied', 'applied'])
     const projected = project(doc, CATALOG).nodes.find(
-      (node) => String(node.id) === String(source.id)
+      (node) => String(node.id) === String(source.id),
     )
     expect(projected).toMatchObject({
       title: 'Renamed',
       flags: { collapsed: true },
-      widgets_values: [20, 'button-slot']
+      widgets_values: [20, 'button-slot'],
     })
   })
 
@@ -1269,14 +1309,14 @@ describe('attachDocOpMinter', () => {
     await afterFlush()
 
     expect(minted).toEqual([
-      expect.objectContaining({ op: 'disconnect', link_id: link.id })
+      expect.objectContaining({ op: 'disconnect', link_id: link.id }),
     ])
   })
 
   it('keeps command order across one tick and flushes the batch together', async () => {
     const { source, sink } = seedGraph(graph)
     const enqueue = vi.fn((operations: GraphOperation[]) =>
-      minted.push(...operations)
+      minted.push(...operations),
     )
     minter.detach()
     minter = attachDocOpMinter({
@@ -1291,7 +1331,7 @@ describe('attachDocOpMinter', () => {
       docPromotedWidgets: () => null,
       mayWritePromotedHost: () => true,
       docHasSubgraphDefinition: () => true,
-      onWidgetWriteRefused: () => {}
+      onWidgetWriteRefused: () => {},
     })
 
     const added = new TestSink()
@@ -1304,7 +1344,7 @@ describe('attachDocOpMinter', () => {
     expect(minted.map((operation) => operation.op)).toEqual([
       'add_node',
       'disconnect',
-      'connect'
+      'connect',
     ])
   })
 
@@ -1316,10 +1356,10 @@ describe('attachDocOpMinter', () => {
     await afterFlush()
 
     expect(minted[0]).toMatchObject({
-      node: { flags: { collapsed: true } }
+      node: { flags: { collapsed: true } },
     })
     expect(
-      (minted[0] as { node: { flags: object } }).node.flags
+      (minted[0] as { node: { flags: object } }).node.flags,
     ).not.toHaveProperty('ghost')
   })
 
@@ -1334,15 +1374,15 @@ describe('attachDocOpMinter', () => {
         class_type: 'TestNote',
         node: expect.objectContaining({
           widgets_values: { text: 'a note' },
-          widgets_values_form: { order: ['text'] }
-        })
-      })
+          widgets_values_form: { order: ['text'] },
+        }),
+      }),
     ])
     const doc = mint({ nodes: [], links: [] }, CATALOG)
     const { outcomes } = applyOps(
       doc,
       mintWireOps(minted, { actor: 'human:user:tab', baseVersion: 1 }),
-      CATALOG
+      CATALOG,
     )
     expect(outcomes).toEqual([expect.objectContaining({ outcome: 'applied' })])
 
@@ -1354,12 +1394,12 @@ describe('attachDocOpMinter', () => {
             op: 'set_widget',
             node_id: note.id,
             widget: 'text',
-            value: 'edited'
-          }
+            value: 'edited',
+          },
         ],
         CATALOG,
-        2
-      )
+        2,
+      ),
     ).toEqual([expect.objectContaining({ outcome: 'applied' })])
     doc.destroy()
   })
@@ -1386,7 +1426,7 @@ describe('attachDocOpMinter', () => {
         workflow: boundWorkflow,
         graph,
         previous,
-        next: await workflowJson(graph)
+        next: await workflowJson(graph),
       })
     }
 
@@ -1397,14 +1437,14 @@ describe('attachDocOpMinter', () => {
         act: async (source: LGraphNode, sink: LGraphNode) => {
           sink.disconnectInput(1)
           source.connect(0, sink, 1)
-        }
+        },
       },
       {
         action: 'disconnect',
         edit: 'a live edit',
         act: async (_source: LGraphNode, sink: LGraphNode) => {
           sink.disconnectInput(1)
-        }
+        },
       },
       {
         action: 'connect',
@@ -1412,15 +1452,15 @@ describe('attachDocOpMinter', () => {
         act: async (source: LGraphNode, sink: LGraphNode) => {
           withGraphIntentSource('load', () => sink.disconnectInput(1))
           await restoreThrough(() => source.connect(0, sink, 1))
-        }
+        },
       },
       {
         action: 'disconnect',
         edit: 'an undo/redo restore',
         act: async (_source: LGraphNode, sink: LGraphNode) => {
           await restoreThrough(() => sink.disconnectInput(1))
-        }
-      }
+        },
+      },
     ])(
       "$action from $edit mints the doc index of the live slot's name, not its live index",
       async ({ action, act }) => {
@@ -1434,9 +1474,9 @@ describe('attachDocOpMinter', () => {
         expect(minted.at(-1)).toMatchObject({
           op: action,
           to_node: sink.id,
-          to_slot: 0
+          to_slot: 0,
         })
-      }
+      },
     )
 
     it('falls back to the live index while the document has no such node yet', async () => {
@@ -1449,7 +1489,7 @@ describe('attachDocOpMinter', () => {
 
       expect(minted).toEqual([
         expect.objectContaining({ op: 'disconnect', to_slot: 1 }),
-        expect.objectContaining({ op: 'connect', to_slot: 1 })
+        expect.objectContaining({ op: 'connect', to_slot: 1 }),
       ])
     })
 
@@ -1461,14 +1501,12 @@ describe('attachDocOpMinter', () => {
       await afterFlush()
 
       expect(minted).toEqual([])
-      expect(
-        vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
-      ).toEqual(['agent_crdt_link_slot_not_in_doc'])
+      expect(reportedErrorTypes()).toEqual(['agent_crdt_link_slot_not_in_doc'])
     })
 
     it.for([
       { label: 'a declared input', declares: true },
-      { label: 'an input the definition does not declare', declares: false }
+      { label: 'an input the definition does not declare', declares: false },
     ])(
       'names the class and both input lists when the document lacks $label',
       async ({ declares }) => {
@@ -1481,12 +1519,12 @@ describe('attachDocOpMinter', () => {
           input: {
             required: declares
               ? { mask: ['MASK', {}], basic_pipe: ['BASIC_PIPE', {}] }
-              : { mask: ['MASK', {}] }
+              : { mask: ['MASK', {}] },
           },
           output: [],
           output_name: [],
           output_is_list: [],
-          output_node: false
+          output_node: false,
         })
         const source = new LGraphNode('Pipe Source')
         source.addOutput('basic_pipe', 'BASIC_PIPE')
@@ -1515,11 +1553,12 @@ describe('attachDocOpMinter', () => {
               classType: 'PipeSink',
               declared: declares,
               liveInputs: ['mask', 'basic_pipe'],
-              docInputs: ['mask']
-            }
-          })
+              docInputs: ['mask'],
+            },
+            tags: { slot_divergence: declares ? 'declared' : 'undeclared' },
+          }),
         )
-      }
+      },
     )
 
     it('grows an autogrow slot the document lacks instead of naming a live index, and the applier appends it', async () => {
@@ -1536,13 +1575,13 @@ describe('attachDocOpMinter', () => {
       expect(docInputs(doc, sink.id)).toEqual([
         { name: IMAGES_GROUP, link: null },
         { name: `${IMAGES_GROUP}.image_1`, link: sink.inputs[1].link },
-        { name: `${IMAGES_GROUP}.image_2`, link: null }
+        { name: `${IMAGES_GROUP}.image_2`, link: null },
       ])
 
       sources[1].connect(0, sink, 2)
       await afterFlush()
       expect(minted).toEqual([
-        expect.objectContaining({ op: 'connect', to_slot: 2 })
+        expect.objectContaining({ op: 'connect', to_slot: 2 }),
       ])
       expect(applyMinted(doc, minted)).toEqual(['applied'])
       minted.length = 0
@@ -1551,7 +1590,7 @@ describe('attachDocOpMinter', () => {
         IMAGES_GROUP,
         `${IMAGES_GROUP}.image_1`,
         `${IMAGES_GROUP}.image_2`,
-        `${IMAGES_GROUP}.image_3`
+        `${IMAGES_GROUP}.image_3`,
       ])
       sources[2].connect(0, sink, 3)
       await afterFlush()
@@ -1566,15 +1605,15 @@ describe('attachDocOpMinter', () => {
           to_node: sink.id,
           to_slot: null,
           link_type: 'IMAGE',
-          grow: { name: `${IMAGES_GROUP}.image_3`, type: 'IMAGE' }
-        }
+          grow: { name: `${IMAGES_GROUP}.image_3`, type: 'IMAGE' },
+        },
       ])
       expect(applyMinted(doc, minted)).toEqual(['applied'])
       expect(docInputs(doc, sink.id)).toEqual([
         { name: IMAGES_GROUP, link: null },
         { name: `${IMAGES_GROUP}.image_1`, link: sink.inputs[1].link },
         { name: `${IMAGES_GROUP}.image_2`, link: sink.inputs[2].link },
-        { name: `${IMAGES_GROUP}.image_3`, link: handWired }
+        { name: `${IMAGES_GROUP}.image_3`, link: handWired },
       ])
       doc.destroy()
     })
@@ -1593,10 +1632,10 @@ describe('attachDocOpMinter', () => {
           nodes: workflow.nodes.map((node) =>
             String(node.id) === String(video.id)
               ? { ...node, inputs: [] }
-              : node
-          )
+              : node,
+          ),
         },
-        CATALOG
+        CATALOG,
       )
       docInputNames = (nodeId) =>
         readDocSlotNames(doc, String(nodeId), 'inputs')
@@ -1617,13 +1656,13 @@ describe('attachDocOpMinter', () => {
           grow: {
             name: 'frame_load_cap',
             type: 'INT',
-            widget: 'frame_load_cap'
-          }
-        }
+            widget: 'frame_load_cap',
+          },
+        },
       ])
       expect(applyMinted(doc, minted)).toEqual(['applied'])
       expect(docInputs(doc, video.id)).toEqual([
-        { name: 'frame_load_cap', link: restored }
+        { name: 'frame_load_cap', link: restored },
       ])
       doc.destroy()
     })
@@ -1642,8 +1681,8 @@ describe('attachDocOpMinter', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'agent_crdt_link_slot_not_in_doc'
-        })
+          errorType: 'agent_crdt_link_slot_not_in_doc',
+        }),
       )
     })
 
@@ -1652,7 +1691,7 @@ describe('attachDocOpMinter', () => {
         edit: 'a live edit',
         apply: async (selectAndConnect: () => void) => {
           selectAndConnect()
-        }
+        },
       },
       {
         edit: 'an undo/redo restore',
@@ -1663,10 +1702,10 @@ describe('attachDocOpMinter', () => {
             workflow: boundWorkflow,
             graph,
             previous,
-            next: await workflowJson(graph)
+            next: await workflowJson(graph),
           })
-        }
-      }
+        },
+      },
     ])(
       'grows a dynamic-combo child selected in the same $edit',
       async ({ apply }) => {
@@ -1693,17 +1732,17 @@ describe('attachDocOpMinter', () => {
             op: 'set_widget',
             node_id: resize.id,
             widget: 'resize_type',
-            value: 'match size'
+            value: 'match size',
           }),
           expect.objectContaining({
             op: 'connect',
             to_node: resize.id,
             to_slot: null,
-            grow: { name: 'resize_type.match', type: 'IMAGE,MASK' }
-          })
+            grow: { name: 'resize_type.match', type: 'IMAGE,MASK' },
+          }),
         ])
         expect(reportError).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('refuses a dynamic-combo child after the document supersedes its pending selection', async () => {
@@ -1716,11 +1755,11 @@ describe('attachDocOpMinter', () => {
               op: 'set_widget',
               node_id: resize.id,
               widget: 'resize_type',
-              value: 'match size'
-            }
+              value: 'match size',
+            },
           ],
-          catalog
-        )
+          catalog,
+        ),
       ).toEqual(['applied'])
       docInputNames = (nodeId) =>
         readDocSlotNames(doc, String(nodeId), 'inputs')
@@ -1739,8 +1778,8 @@ describe('attachDocOpMinter', () => {
           op: 'set_widget',
           node_id: resize.id,
           widget: 'resize_type',
-          value: 'match size'
-        })
+          value: 'match size',
+        }),
       ])
       minted.length = 0
       expect(
@@ -1751,12 +1790,12 @@ describe('attachDocOpMinter', () => {
               op: 'set_widget',
               node_id: resize.id,
               widget: 'resize_type',
-              value: 'scale by multiplier'
-            }
+              value: 'scale by multiplier',
+            },
           ],
           catalog,
-          2
-        )
+          2,
+        ),
       ).toEqual(['applied'])
 
       const match = resize.findInputSlot('resize_type.match')
@@ -1768,8 +1807,8 @@ describe('attachDocOpMinter', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'agent_crdt_link_slot_not_in_doc'
-        })
+          errorType: 'agent_crdt_link_slot_not_in_doc',
+        }),
       )
     })
 
@@ -1783,11 +1822,11 @@ describe('attachDocOpMinter', () => {
               op: 'set_widget',
               node_id: resize.id,
               widget: 'resize_type',
-              value: 'match size'
-            }
+              value: 'match size',
+            },
           ],
-          catalog
-        )
+          catalog,
+        ),
       ).toEqual(['applied'])
       docInputNames = (nodeId) =>
         readDocSlotNames(doc, String(nodeId), 'inputs')
@@ -1803,8 +1842,8 @@ describe('attachDocOpMinter', () => {
           op: 'set_widget',
           node_id: resize.id,
           widget: 'resize_type',
-          value: 'scale by multiplier'
-        })
+          value: 'scale by multiplier',
+        }),
       ])
       minted.length = 0
       withGraphIntentSource('agent-remote', () => {
@@ -1820,8 +1859,8 @@ describe('attachDocOpMinter', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'agent_crdt_link_slot_not_in_doc'
-        })
+          errorType: 'agent_crdt_link_slot_not_in_doc',
+        }),
       )
     })
 
@@ -1836,11 +1875,11 @@ describe('attachDocOpMinter', () => {
               op: 'set_widget',
               node_id: resize.id,
               widget: 'resize_type',
-              value: 'match size'
-            }
+              value: 'match size',
+            },
           ],
-          catalog
-        )
+          catalog,
+        ),
       ).toEqual(['applied'])
       docInputNames = (nodeId) =>
         readDocSlotNames(doc, String(nodeId), 'inputs')
@@ -1858,8 +1897,8 @@ describe('attachDocOpMinter', () => {
           link_id: handWired,
           to_node: resize.id,
           to_slot: null,
-          grow: { name: 'resize_type.match', type: 'IMAGE,MASK' }
-        })
+          grow: { name: 'resize_type.match', type: 'IMAGE,MASK' },
+        }),
       ])
       minted.length = 0
 
@@ -1872,12 +1911,12 @@ describe('attachDocOpMinter', () => {
       await afterFlush()
 
       expect(minted).toEqual([
-        expect.objectContaining({ op: 'disconnect', link_id: handWired })
+        expect.objectContaining({ op: 'disconnect', link_id: handWired }),
       ])
       expect(applyMinted(doc, minted, catalog)).toEqual(['applied'])
       expect(docInputs(doc, resize.id, catalog)).toContainEqual({
         name: 'resize_type.match',
-        link: null
+        link: null,
       })
       expect(reportError).not.toHaveBeenCalled()
     })
@@ -1905,12 +1944,12 @@ describe('attachDocOpMinter', () => {
               op: 'set_widget',
               node_id: resize.id,
               widget: 'resize_type',
-              value: 'match size'
-            }
+              value: 'match size',
+            },
           ],
           catalog,
-          2
-        )
+          2,
+        ),
       ).toEqual(['applied'])
       withGraphIntentSource('agent-remote', () => {
         selector.value = 'match size'
@@ -1924,8 +1963,8 @@ describe('attachDocOpMinter', () => {
           op: 'connect',
           to_node: resize.id,
           to_slot: null,
-          grow: { name: 'resize_type.match', type: 'IMAGE,MASK' }
-        })
+          grow: { name: 'resize_type.match', type: 'IMAGE,MASK' },
+        }),
       ])
       expect(reportError).not.toHaveBeenCalled()
     })
@@ -1941,11 +1980,11 @@ describe('attachDocOpMinter', () => {
               op: 'set_widget',
               node_id: resize.id,
               widget: 'resize_type',
-              value: 'match size'
-            }
+              value: 'match size',
+            },
           ],
-          catalog
-        )
+          catalog,
+        ),
       ).toEqual(['applied'])
       docInputNames = (nodeId) =>
         readDocSlotNames(doc, String(nodeId), 'inputs')
@@ -1971,7 +2010,7 @@ describe('attachDocOpMinter', () => {
 
       expect(docInputs(doc, resize.id, catalog)).toContainEqual({
         name: 'resize_type.match',
-        link: rewired
+        link: rewired,
       })
       expect(reportError).not.toHaveBeenCalled()
     })
@@ -1987,11 +2026,11 @@ describe('attachDocOpMinter', () => {
               op: 'set_widget',
               node_id: resize.id,
               widget: 'resize_type',
-              value: 'match size'
-            }
+              value: 'match size',
+            },
           ],
-          catalog
-        )
+          catalog,
+        ),
       ).toEqual(['applied'])
       docInputNames = (nodeId) =>
         readDocSlotNames(doc, String(nodeId), 'inputs')
@@ -2017,9 +2056,105 @@ describe('attachDocOpMinter', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'agent_crdt_link_slot_workflow_changed'
-        })
+          errorType: 'agent_crdt_link_slot_workflow_changed',
+        }),
       )
+    })
+
+    describe('when a deferred link edit on a grown input is dropped', () => {
+      async function deferDisconnect() {
+        const { source, resize, doc, catalog, match } =
+          registeredDynamicComboScenario()
+        expect(
+          applyMinted(
+            doc,
+            [
+              {
+                op: 'set_widget',
+                node_id: resize.id,
+                widget: 'resize_type',
+                value: 'match size',
+              },
+            ],
+            catalog,
+          ),
+        ).toEqual(['applied'])
+        docInputNames = (nodeId) =>
+          readDocSlotNames(doc, String(nodeId), 'inputs')
+        docWidgetValue = (nodeId, widgetName) =>
+          readDocWidgetValue(doc, String(nodeId), widgetName)
+
+        source.connect(0, resize, match)
+        await afterFlush()
+        const grow = [...minted]
+        expect(grow).toHaveLength(1)
+        minted.length = 0
+
+        resize.disconnectInput(match)
+        await afterFlush()
+        expect(minted).toEqual([])
+        return { doc, grow, catalog }
+      }
+
+      async function dropDeferredDisconnect(rebind: () => void): Promise<void> {
+        const { doc, grow, catalog } = await deferDisconnect()
+        rebind()
+        expect(applyMinted(doc, grow, catalog)).toEqual(['applied'])
+        await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+        await afterFlush()
+        expect(minted).toEqual([])
+      }
+
+      it('marks the same workflow unsynced when a reload re-keys its root graph', async () => {
+        await dropDeferredDisconnect(() => {
+          rootGraphId = toRootGraphId(new LGraph().id)
+        })
+
+        expect(droppedWorkflowEdits).toEqual(['workflow-bound'])
+        expect(reportError).toHaveBeenCalledWith(
+          expect.any(Error),
+          expect.objectContaining({
+            errorType: 'agent_crdt_link_slot_workflow_changed',
+            tags: expect.objectContaining({ same_workflow: 'true' }),
+          }),
+        )
+      })
+
+      it('leaves the workflow it left to its document when another workflow binds', async () => {
+        await dropDeferredDisconnect(() => {
+          rootGraphId = toRootGraphId(new LGraph().id)
+          boundWorkflowIdValue = 'workflow-other'
+        })
+
+        expect(droppedWorkflowEdits).toEqual([])
+        expect(reportError).toHaveBeenCalledWith(
+          expect.any(Error),
+          expect.objectContaining({
+            errorType: 'agent_crdt_link_slot_workflow_changed',
+            tags: expect.objectContaining({ same_workflow: 'false' }),
+          }),
+        )
+      })
+
+      it('marks the workflow unsynced when the grow never reaches the document', async () => {
+        await deferDisconnect()
+        await vi.advanceTimersByTimeAsync(
+          PROMOTED_WRITE_CATCH_UP_DEADLINE_MS + PROMOTED_WRITE_RETRY_MS,
+        )
+        await afterFlush()
+
+        expect(droppedWorkflowEdits).toEqual(['workflow-bound'])
+      })
+
+      it('leaves the workflow to its document when the binding goes away first', async () => {
+        await deferDisconnect()
+        bound = false
+        unbound = true
+        await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+        await afterFlush()
+
+        expect(droppedWorkflowEdits).toEqual([])
+      })
     })
 
     it('cancels an unsent dynamic-combo grow when disconnected in the same tick', async () => {
@@ -2033,11 +2168,11 @@ describe('attachDocOpMinter', () => {
               op: 'set_widget',
               node_id: resize.id,
               widget: 'resize_type',
-              value: 'match size'
-            }
+              value: 'match size',
+            },
           ],
-          catalog
-        )
+          catalog,
+        ),
       ).toEqual(['applied'])
       docInputNames = (nodeId) =>
         readDocSlotNames(doc, String(nodeId), 'inputs')
@@ -2063,11 +2198,11 @@ describe('attachDocOpMinter', () => {
               op: 'set_widget',
               node_id: resize.id,
               widget: 'resize_type',
-              value: 'match size'
-            }
+              value: 'match size',
+            },
           ],
-          catalog
-        )
+          catalog,
+        ),
       ).toEqual(['applied'])
       docInputNames = (nodeId) =>
         readDocSlotNames(doc, String(nodeId), 'inputs')
@@ -2088,8 +2223,8 @@ describe('attachDocOpMinter', () => {
           op: 'connect',
           from_node: source.id,
           to_slot: null,
-          grow: { name: 'resize_type.match', type: 'IMAGE,MASK' }
-        })
+          grow: { name: 'resize_type.match', type: 'IMAGE,MASK' },
+        }),
       ])
       expect(reportError).not.toHaveBeenCalled()
     })
@@ -2105,11 +2240,11 @@ describe('attachDocOpMinter', () => {
               op: 'set_widget',
               node_id: resize.id,
               widget: 'resize_type',
-              value: 'match size'
-            }
+              value: 'match size',
+            },
           ],
-          catalog
-        )
+          catalog,
+        ),
       ).toEqual(['applied'])
       docInputNames = (nodeId) =>
         readDocSlotNames(doc, String(nodeId), 'inputs')
@@ -2127,7 +2262,7 @@ describe('attachDocOpMinter', () => {
       expect(applyMinted(doc, minted, catalog)).toEqual([
         'applied',
         'applied',
-        'applied'
+        'applied',
       ])
       minted.length = 0
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
@@ -2140,10 +2275,10 @@ describe('attachDocOpMinter', () => {
         { name: 'images', link: null },
         {
           name: 'images.image_1',
-          link: resize.inputs[resize.findInputSlot('images.image_1')].link
+          link: resize.inputs[resize.findInputSlot('images.image_1')].link,
         },
         { name: 'resize_type.match', link: resize.inputs[match].link },
-        { name: 'images.image_2', link: null }
+        { name: 'images.image_2', link: null },
       ])
     })
 
@@ -2158,11 +2293,11 @@ describe('attachDocOpMinter', () => {
               op: 'set_widget',
               node_id: resize.id,
               widget: 'resize_type',
-              value: 'match size'
-            }
+              value: 'match size',
+            },
           ],
-          catalog
-        )
+          catalog,
+        ),
       ).toEqual(['applied'])
       docInputNames = (nodeId) =>
         readDocSlotNames(doc, String(nodeId), 'inputs')
@@ -2185,9 +2320,9 @@ describe('attachDocOpMinter', () => {
           context: expect.objectContaining({
             nodeId: resize.id,
             input: 'resize_type.match',
-            operations: ['disconnect']
-          })
-        })
+            operations: ['disconnect'],
+          }),
+        }),
       )
 
       source.connect(0, resize, match)
@@ -2197,15 +2332,15 @@ describe('attachDocOpMinter', () => {
           op: 'connect',
           to_node: resize.id,
           to_slot: null,
-          grow: { name: 'resize_type.match', type: 'IMAGE,MASK' }
-        })
+          grow: { name: 'resize_type.match', type: 'IMAGE,MASK' },
+        }),
       ])
     })
 
     it.for([
       {
         removal: 'a live removal',
-        remove: async (node: LGraphNode) => graph.remove(node)
+        remove: async (node: LGraphNode) => graph.remove(node),
       },
       {
         removal: 'an undo/redo restore',
@@ -2216,10 +2351,10 @@ describe('attachDocOpMinter', () => {
             workflow: boundWorkflow,
             graph,
             previous,
-            next: await workflowJson(graph)
+            next: await workflowJson(graph),
           })
-        }
-      }
+        },
+      },
     ])(
       'drops pending dynamic-combo state when $removal removes its node',
       async ({ remove }) => {
@@ -2233,11 +2368,11 @@ describe('attachDocOpMinter', () => {
                 op: 'set_widget',
                 node_id: resize.id,
                 widget: 'resize_type',
-                value: 'match size'
-              }
+                value: 'match size',
+              },
             ],
-            catalog
-          )
+            catalog,
+          ),
         ).toEqual(['applied'])
         docInputNames = (nodeId) =>
           readDocSlotNames(doc, String(nodeId), 'inputs')
@@ -2251,7 +2386,7 @@ describe('attachDocOpMinter', () => {
         await remove(resize)
         await afterFlush()
         expect(minted).toEqual([
-          expect.objectContaining({ op: 'delete_node', node_id: resize.id })
+          expect.objectContaining({ op: 'delete_node', node_id: resize.id }),
         ])
         minted.length = 0
 
@@ -2259,7 +2394,7 @@ describe('attachDocOpMinter', () => {
 
         expect(minted).toEqual([])
         expect(reportError).not.toHaveBeenCalled()
-      }
+      },
     )
   })
 
@@ -2281,9 +2416,152 @@ describe('attachDocOpMinter', () => {
         widget: 'steps',
         value: 3,
         path: [String(host.id), String(interior.id)],
-        inner_widget: 'steps'
-      }
+        inner_widget: 'steps',
+      },
     ])
+  })
+
+  it('refuses an interior widget write on a definition with several instances', async () => {
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const first = createTestSubgraphNode(subgraph)
+    const second = createTestSubgraphNode(subgraph)
+    const interior = new TestSource()
+    withGraphIntentSource('load', () => {
+      graph.add(first)
+      graph.add(second)
+      subgraph.add(interior)
+    })
+    interior.widgets![0].value = 3
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(reportedErrorTypes()).toEqual([
+      'agent_crdt_unrepresentable_subgraph_set_widget',
+    ])
+    expect(refusals).toEqual([[interior.id, 'steps']])
+  })
+
+  it('restores the earliest value once when a refused widget is written twice', async () => {
+    vi.useFakeTimers()
+    try {
+      const subgraph = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const first = createTestSubgraphNode(subgraph)
+      const second = createTestSubgraphNode(subgraph)
+      const interior = new TestSource()
+      withGraphIntentSource('load', () => {
+        graph.add(first)
+        graph.add(second)
+        subgraph.add(interior)
+      })
+      const original = interior.widgets![0].value
+      interior.widgets![0].value = 3
+      interior.widgets![0].value = 4
+      await vi.runAllTimersAsync()
+
+      expect(interior.widgets![0].value).toBe(original)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  describe('a peer write between refused shared interior writes', () => {
+    function sharedInterior(): TestSource {
+      const subgraph = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const first = createTestSubgraphNode(subgraph)
+      const second = createTestSubgraphNode(subgraph)
+      const interior = new TestSource()
+      withGraphIntentSource('load', () => {
+        graph.add(first)
+        graph.add(second)
+        subgraph.add(interior)
+        interior.widgets![0].value = 20
+      })
+      return interior
+    }
+
+    it.for([
+      { label: 'a different', second: 4 },
+      { label: 'the same', second: 3 },
+    ])(
+      'keeps the peer value when $label refused value follows it',
+      async ({ second }) => {
+        vi.useFakeTimers()
+        try {
+          const interior = sharedInterior()
+          interior.widgets![0].value = 3
+          withGraphIntentSource('agent-remote', () => {
+            interior.widgets![0].value = 30
+          })
+          interior.widgets![0].value = second
+          await vi.runAllTimersAsync()
+
+          expect(interior.widgets![0].value).toBe(30)
+          expect(minted).toEqual([])
+        } finally {
+          vi.useRealTimers()
+        }
+      },
+    )
+
+    it('leaves the peer value alone when no refusal follows it', async () => {
+      vi.useFakeTimers()
+      try {
+        const interior = sharedInterior()
+        interior.widgets![0].value = 3
+        withGraphIntentSource('agent-remote', () => {
+          interior.widgets![0].value = 30
+        })
+        await vi.runAllTimersAsync()
+
+        expect(interior.widgets![0].value).toBe(30)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('restores nothing once the minter detaches', async () => {
+      vi.useFakeTimers()
+      try {
+        const interior = sharedInterior()
+        interior.widgets![0].value = 3
+        withGraphIntentSource('agent-remote', () => {
+          interior.widgets![0].value = 30
+        })
+        interior.widgets![0].value = 4
+        minter.detach()
+        await vi.runAllTimersAsync()
+
+        expect(interior.widgets![0].value).toBe(4)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  })
+
+  it('reports but shows no notice when value control writes a shared interior widget', async () => {
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const first = createTestSubgraphNode(subgraph)
+    const second = createTestSubgraphNode(subgraph)
+    const interior = new TestSource()
+    withGraphIntentSource('load', () => {
+      graph.add(first)
+      graph.add(second)
+      subgraph.add(interior)
+    })
+    asAutomaticWidgetWrite(() => {
+      interior.widgets![0].value = 3
+    })
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(reportedErrorTypes()).toEqual([
+      'agent_crdt_unrepresentable_subgraph_set_widget',
+    ])
+    expect(refusals).toEqual([])
   })
 
   function seedPromotedHost(hostWidgetValues?: unknown[]) {
@@ -2291,8 +2569,8 @@ describe('attachDocOpMinter', () => {
       rootGraph: graph,
       inputs: [
         { name: 'prefix', type: 'STRING' },
-        { name: 'text', type: 'STRING' }
-      ]
+        { name: 'text', type: 'STRING' },
+      ],
     })
     graph.subgraphs.set(subgraph.id, subgraph)
     const host = createTestSubgraphNode(subgraph)
@@ -2309,7 +2587,7 @@ describe('attachDocOpMinter', () => {
     const serialized = graph.serialize() as unknown as WorkflowJSON
     if (hostWidgetValues) {
       const hostNode = serialized.nodes.find(
-        (node) => String(node.id) === String(host.id)
+        (node) => String(node.id) === String(host.id),
       )
       assert.exists(hostNode)
       hostNode.widgets_values = hostWidgetValues
@@ -2353,8 +2631,8 @@ describe('attachDocOpMinter', () => {
         link_id: link.id,
         to_node: host.id,
         to_slot: null,
-        grow: { name: 'text', type: 'STRING', widget: 'text', promoted: true }
-      })
+        grow: { name: 'text', type: 'STRING', widget: 'text', promoted: true },
+      }),
     ])
     expect(reportError).not.toHaveBeenCalled()
     doc.destroy()
@@ -2376,9 +2654,9 @@ describe('attachDocOpMinter', () => {
         promoted: {
           value_index: 1,
           instance_path: [String(host.id)],
-          host_widgets_values: ['an interior default', undefined]
-        }
-      }
+          host_widgets_values: ['an interior default', undefined],
+        },
+      },
     ])
     const [write] = minted
     assert(write.op === 'set_widget' && write.path == null)
@@ -2386,18 +2664,18 @@ describe('attachDocOpMinter', () => {
     expect(applyOutcomes(doc, [named])).toEqual([
       expect.objectContaining({
         outcome: 'rejected',
-        reason: expect.objectContaining({ code: 'opaque_widgets' })
-      })
+        reason: expect.objectContaining({ code: 'opaque_widgets' }),
+      }),
     ])
 
     expect(applyMinted(doc, minted)).toEqual(['applied'])
     expect(
       project(doc, CATALOG).nodes.find(
-        (node) => String(node.id) === String(host.id)
-      )?.widgets_values
+        (node) => String(node.id) === String(host.id),
+      )?.widgets_values,
     ).toEqual([
       'an interior default',
-      'a prompt pasted while the agent panel is open'
+      'a prompt pasted while the agent panel is open',
     ])
     doc.destroy()
   })
@@ -2416,13 +2694,13 @@ describe('attachDocOpMinter', () => {
     assert(write.op === 'set_widget' && write.path == null)
     expect(write.promoted?.host_widgets_values).toEqual([
       'an interior default',
-      undefined
+      undefined,
     ])
     expect(applyMinted(doc, minted)).toEqual(['applied'])
     expect(
       project(doc, CATALOG).nodes.find(
-        (node) => String(node.id) === String(host.id)
-      )?.widgets_values
+        (node) => String(node.id) === String(host.id),
+      )?.widgets_values,
     ).toEqual(['an interior default', pasted])
     expect(
       applyMinted(counterfactualDoc, [
@@ -2430,10 +2708,10 @@ describe('attachDocOpMinter', () => {
           ...write,
           promoted: {
             ...write.promoted,
-            host_widgets_values: ['an interior default', pasted]
-          }
-        } as GraphOperation
-      ])
+            host_widgets_values: ['an interior default', pasted],
+          },
+        } as GraphOperation,
+      ]),
     ).toEqual(['rejected'])
 
     doc.destroy()
@@ -2451,29 +2729,29 @@ describe('attachDocOpMinter', () => {
         promoted: {
           value_index: 1,
           instance_path: [String(host.id)],
-          host_widgets_values: ['an interior default', undefined]
-        }
-      })
+          host_widgets_values: ['an interior default', undefined],
+        },
+      }),
     ])
     expect(applyMinted(doc, minted)).toEqual(['applied'])
     expect(
       project(doc, CATALOG).nodes.find(
-        (node) => String(node.id) === String(host.id)
-      )?.widgets_values
+        (node) => String(node.id) === String(host.id),
+      )?.widgets_values,
     ).toEqual(['an interior default', 'pasted'])
     doc.destroy()
   })
 
   it.for([
     { name: 'outnumbers', stored: ['first', 'second', 'extra'] },
-    { name: 'undercounts', stored: ['only'] }
+    { name: 'undercounts', stored: ['only'] },
   ])(
     'refuses a document whose stored array $name its matching promoted names',
     async ({ stored }) => {
       const { host, doc } = seedPromotedHost(stored)
       expect(readDocPromotedWidgets(doc, String(host.id))).toMatchObject({
         valueCount: stored.length,
-        promotedNames: ['prefix', 'text']
+        promotedNames: ['prefix', 'text'],
       })
 
       host.widgets[1].value = 'pasted'
@@ -2483,11 +2761,11 @@ describe('attachDocOpMinter', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'agent_crdt_promoted_widget_order_drift'
-        })
+          errorType: 'agent_crdt_promoted_widget_order_drift',
+        }),
       )
       doc.destroy()
-    }
+    },
   )
 
   it.for([
@@ -2496,33 +2774,33 @@ describe('attachDocOpMinter', () => {
       doc: {
         valueCount: 3,
         declaredNames: [],
-        promotedNames: ['prefix', 'text', 'other']
-      }
+        promotedNames: ['prefix', 'text', 'other'],
+      },
     },
     {
       name: 'declares the promoted widgets in another order',
       doc: {
         valueCount: 2,
         declaredNames: ['text', 'clip', 'prefix'],
-        promotedNames: ['text', 'prefix']
-      }
+        promotedNames: ['text', 'prefix'],
+      },
     },
     {
       name: 'stores another same-size promoted widget sequence',
       doc: {
         valueCount: 2,
         declaredNames: ['prefix', 'clip', 'text'],
-        promotedNames: ['prefix', 'clip']
-      }
+        promotedNames: ['prefix', 'clip'],
+      },
     },
     {
       name: 'cannot read the promoted widget sequence',
-      doc: { valueCount: 2, declaredNames: [], promotedNames: null }
+      doc: { valueCount: 2, declaredNames: [], promotedNames: null },
     },
     {
       name: 'cannot read the stored widget array',
-      doc: { valueCount: null, declaredNames: [], promotedNames: null }
-    }
+      doc: { valueCount: null, declaredNames: [], promotedNames: null },
+    },
   ])(
     'keeps the refusal rather than misplacing a value when the document $name',
     async ({ doc: docWidgets }) => {
@@ -2536,11 +2814,11 @@ describe('attachDocOpMinter', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'agent_crdt_promoted_widget_order_drift'
-        })
+          errorType: 'agent_crdt_promoted_widget_order_drift',
+        }),
       )
       doc.destroy()
-    }
+    },
   )
 
   it('drops a drifted host write without poisoning its same-tick batch', async () => {
@@ -2550,7 +2828,7 @@ describe('attachDocOpMinter', () => {
     docPromotedWidgets = () => ({
       valueCount: 2,
       declaredNames: ['text', 'prefix'],
-      promotedNames: ['text', 'prefix']
+      promotedNames: ['text', 'prefix'],
     })
 
     host.widgets[1].value = 'misplaced'
@@ -2562,8 +2840,8 @@ describe('attachDocOpMinter', () => {
         op: 'set_widget',
         node_id: source.id,
         widget: 'steps',
-        value: 42
-      }
+        value: 42,
+      },
     ])
     expect(applyMinted(doc, minted)).toEqual(['applied'])
     doc.destroy()
@@ -2584,8 +2862,8 @@ describe('attachDocOpMinter', () => {
         op: 'set_widget',
         node_id: source.id,
         widget: 'steps',
-        value: 42
-      }
+        value: 42,
+      },
     ])
     expect(applyMinted(doc, minted)).toEqual(['applied'])
     doc.destroy()
@@ -2606,8 +2884,8 @@ describe('attachDocOpMinter', () => {
       host
         .serialize()
         .widgets_values?.map((value, index) =>
-          index === write.promoted?.value_index ? undefined : value
-        )
+          index === write.promoted?.value_index ? undefined : value,
+        ),
     )
 
     // Over the wire, where an unset sibling becomes the same `null` a saved
@@ -2616,8 +2894,8 @@ describe('attachDocOpMinter', () => {
     expect(applyMinted(doc, overTheWire)).toEqual(['applied'])
     expect(
       project(doc, CATALOG).nodes.find(
-        (node) => String(node.id) === String(host.id)
-      )?.widgets_values
+        (node) => String(node.id) === String(host.id),
+      )?.widgets_values,
     ).toEqual([null, 'pasted'])
     doc.destroy()
   })
@@ -2629,7 +2907,7 @@ describe('attachDocOpMinter', () => {
       widgetName: 'extra',
       act: (host: ReturnType<typeof createTestSubgraphNode>) => {
         host.addWidget('text', 'extra', 'before', () => {}).value = 'after'
-      }
+      },
     },
     {
       name: 'a drifted host layout',
@@ -2639,11 +2917,11 @@ describe('attachDocOpMinter', () => {
         docPromotedWidgets = () => ({
           valueCount: 2,
           declaredNames: ['text', 'prefix'],
-          promotedNames: ['text', 'prefix']
+          promotedNames: ['text', 'prefix'],
         })
         host.widgets[1].value = 'misplaced'
-      }
-    }
+      },
+    },
   ])(
     'reports and notifies a refused write to $name',
     async ({ errorType, widgetName, act }) => {
@@ -2656,11 +2934,115 @@ describe('attachDocOpMinter', () => {
       expect(refusals).toEqual([[host.id, widgetName]])
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
-        expect.objectContaining({ errorType })
+        expect.objectContaining({ errorType }),
       )
       doc.destroy()
-    }
+    },
   )
+
+  describe('a link edit deferred until the document learns a grown input', () => {
+    const IMAGE_3 = `${IMAGES_GROUP}.image_3`
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+    })
+
+    async function sentGrow() {
+      const sources = [new TestSource(), new TestSource(), new TestSource()]
+      const sink = new TestAutogrowSink()
+      withGraphIntentSource('load', () => {
+        for (const source of sources) graph.add(source)
+        graph.add(sink)
+        sources[0].connect(0, sink, 1)
+      })
+      const doc = mintDocFrom(graph)
+      docInputNames = (nodeId) =>
+        readDocSlotNames(doc, String(nodeId), 'inputs')
+      sources[1].connect(0, sink, 2)
+      await afterFlush()
+      expect(applyMinted(doc, minted)).toEqual(['applied'])
+      minted.length = 0
+      sources[2].connect(0, sink, 3)
+      await afterFlush()
+      expect(minted).toEqual([
+        expect.objectContaining({ op: 'connect', grow: expect.anything() }),
+      ])
+      const grow = [...minted]
+      minted.length = 0
+      return { sources, sink, doc, grow }
+    }
+
+    it('reports the input only while an edit on it waits for the grown slot', async () => {
+      const { sources, sink, doc, grow } = await sentGrow()
+      const defers = (graphId: string = graph.id) =>
+        minter.defersLinkIntent(graphId, sink.id, IMAGE_3)
+      expect(defers()).toBe(false)
+
+      sources[0].connect(0, sink, 3)
+      await afterFlush()
+      expect(minted).toEqual([])
+      expect(defers()).toBe(true)
+      expect(defers('another-root-graph')).toBe(false)
+      expect(minter.defersLinkIntent(graph.id, sink.id, 'image_1')).toBe(false)
+
+      expect(applyMinted(doc, grow)).toEqual(['applied'])
+      expect(defers()).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      expect(defers()).toBe(false)
+      expect(minted).toContainEqual(
+        expect.objectContaining({
+          op: 'connect',
+          from_node: sources[0].id,
+          to_slot: 3,
+        }),
+      )
+      expect(endedLinkIntents).toEqual([])
+      doc.destroy()
+    })
+
+    it('announces a deferred edit dropped because the grow never landed', async () => {
+      const { sources, sink, doc } = await sentGrow()
+      sources[0].connect(0, sink, 3)
+      await afterFlush()
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_CATCH_UP_DEADLINE_MS)
+
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(false)
+      expect(minted).toEqual([])
+      expect(endedLinkIntents).toEqual([
+        { rootGraphId, nodeId: String(sink.id), inputName: IMAGE_3 },
+      ])
+      doc.destroy()
+    })
+
+    it('announces a released edit that mints nothing', async () => {
+      const { sink, doc, grow } = await sentGrow()
+      sink.disconnectInput(3)
+      await afterFlush()
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(true)
+
+      expect(applyMinted(doc, grow)).toEqual(['applied'])
+      let released = false
+      docInputNames = (nodeId) => {
+        const names = readDocSlotNames(doc, String(nodeId), 'inputs')
+        if (!released || names === null) {
+          released = names?.includes(IMAGE_3) ?? false
+          return names
+        }
+        return names.filter((name) => name !== IMAGE_3)
+      }
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+
+      expect(minter.defersLinkIntent(graph.id, sink.id, IMAGE_3)).toBe(false)
+      expect(minted).toEqual([])
+      expect(endedLinkIntents).toEqual([
+        { rootGraphId, nodeId: String(sink.id), inputName: IMAGE_3 },
+      ])
+      doc.destroy()
+    })
+  })
 
   describe('PM-2003: a promoted write made while the document is catching up', () => {
     beforeEach(() => {
@@ -2687,8 +3069,8 @@ describe('attachDocOpMinter', () => {
           node_id: host.id,
           widget: 'text',
           value: 'randomized',
-          promoted: expect.objectContaining({ value_index: 1 })
-        })
+          promoted: expect.objectContaining({ value_index: 1 }),
+        }),
       ])
       expect(refusals).toEqual([])
       expect(reportError).not.toHaveBeenCalled()
@@ -2725,7 +3107,7 @@ describe('attachDocOpMinter', () => {
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
 
       expect(
-        minted.map((op) => (op.op === 'set_widget' ? op.value : op.op))
+        minted.map((op) => (op.op === 'set_widget' ? op.value : op.op)),
       ).toEqual(['newer'])
       doc.destroy()
     })
@@ -2742,13 +3124,13 @@ describe('attachDocOpMinter', () => {
 
       expect(minted.map((op) => op.op === 'set_widget' && op.widget)).toEqual([
         'prefix',
-        'text'
+        'text',
       ])
       const last = minted.at(-1)
       assert(last?.op === 'set_widget')
       expect(last.promoted?.host_widgets_values).toEqual([
         'prefix edit',
-        undefined
+        undefined,
       ])
       doc.destroy()
     })
@@ -2769,8 +3151,8 @@ describe('attachDocOpMinter', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'agent_crdt_promoted_widget_doc_not_synced'
-        })
+          errorType: 'agent_crdt_promoted_widget_doc_not_synced',
+        }),
       )
       doc.destroy()
     })
@@ -2789,8 +3171,8 @@ describe('attachDocOpMinter', () => {
       expect(reportError).not.toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'agent_crdt_promoted_widget_doc_not_synced'
-        })
+          errorType: 'agent_crdt_promoted_widget_doc_not_synced',
+        }),
       )
       expect(unboundLocalIntents).toBe(1)
       expect(host.widgets[1].value).toBe('seed bumped by Run')
@@ -2811,7 +3193,7 @@ describe('attachDocOpMinter', () => {
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
 
       expect(
-        minted.map((op) => (op.op === 'set_widget' ? op.value : op.op))
+        minted.map((op) => (op.op === 'set_widget' ? op.value : op.op)),
       ).toEqual(['before the mint'])
       expect(refusals).toEqual([])
       expect(unboundLocalIntents).toBe(0)
@@ -2827,7 +3209,7 @@ describe('attachDocOpMinter', () => {
       docPromotedWidgets = () => ({
         valueCount: 2,
         declaredNames: ['text', 'prefix'],
-        promotedNames: ['text', 'prefix']
+        promotedNames: ['text', 'prefix'],
       })
       mayWrite = true
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
@@ -2837,8 +3219,8 @@ describe('attachDocOpMinter', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'agent_crdt_promoted_widget_order_drift'
-        })
+          errorType: 'agent_crdt_promoted_widget_order_drift',
+        }),
       )
       doc.destroy()
     })
@@ -2858,8 +3240,8 @@ describe('attachDocOpMinter', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'agent_crdt_promoted_widget_workflow_changed'
-        })
+          errorType: 'agent_crdt_promoted_widget_workflow_changed',
+        }),
       )
       doc.destroy()
     })
@@ -2875,7 +3257,7 @@ describe('attachDocOpMinter', () => {
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
 
       expect(
-        minted.map((op) => (op.op === 'set_widget' ? op.value : op.op))
+        minted.map((op) => (op.op === 'set_widget' ? op.value : op.op)),
       ).toEqual(['slow relay'])
       expect(refusals).toEqual([])
       doc.destroy()
@@ -2930,8 +3312,8 @@ describe('attachDocOpMinter', () => {
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'agent_crdt_promoted_widget_doc_not_synced'
-        })
+          errorType: 'agent_crdt_promoted_widget_doc_not_synced',
+        }),
       )
       expect(vi.getTimerCount()).toBe(0)
       doc.destroy()
@@ -2951,7 +3333,7 @@ describe('attachDocOpMinter', () => {
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
 
       expect(
-        minted.map((op) => (op.op === 'set_widget' ? op.value : op.op))
+        minted.map((op) => (op.op === 'set_widget' ? op.value : op.op)),
       ).toEqual(['during a load'])
       expect(refusals).toEqual([])
       doc.destroy()
@@ -2970,7 +3352,7 @@ describe('attachDocOpMinter', () => {
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
 
       expect(
-        minted.map((op) => (op.op === 'set_widget' ? op.value : op.op))
+        minted.map((op) => (op.op === 'set_widget' ? op.value : op.op)),
       ).toEqual(['across a resend'])
       expect(refusals).toEqual([])
       doc.destroy()
@@ -2987,7 +3369,7 @@ describe('attachDocOpMinter', () => {
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
 
       expect(
-        minted.map((op) => (op.op === 'set_widget' ? op.value : op.op))
+        minted.map((op) => (op.op === 'set_widget' ? op.value : op.op)),
       ).toEqual(['third attempt'])
       expect(refusals).toEqual([])
       doc.destroy()
@@ -3000,7 +3382,7 @@ describe('attachDocOpMinter', () => {
       host.widgets[1].value = 'first'
       await afterFlush()
       await vi.advanceTimersByTimeAsync(
-        PROMOTED_WRITE_CATCH_UP_DEADLINE_MS - 1_000
+        PROMOTED_WRITE_CATCH_UP_DEADLINE_MS - 1_000,
       )
       host.widgets[1].value = 'second'
       await afterFlush()
@@ -3075,7 +3457,7 @@ describe('attachDocOpMinter', () => {
     await afterFlush()
 
     expect(minted).toEqual([
-      expect.objectContaining({ node_id: host.id, widget: 'text' })
+      expect.objectContaining({ node_id: host.id, widget: 'text' }),
     ])
     expect(refusals).toEqual([])
     doc.destroy()
@@ -3086,7 +3468,7 @@ describe('attachDocOpMinter', () => {
     docPromotedWidgets = () => ({
       valueCount: 2,
       declaredNames: ['text', 'prefix'],
-      promotedNames: ['text', 'prefix']
+      promotedNames: ['text', 'prefix'],
     })
 
     host.widgets[1].value = 'p'
@@ -3102,8 +3484,8 @@ describe('attachDocOpMinter', () => {
         .mocked(reportError)
         .mock.calls.filter(
           ([, options]) =>
-            options.errorType === 'agent_crdt_promoted_widget_order_drift'
-        )
+            options.errorType === 'agent_crdt_promoted_widget_order_drift',
+        ),
     ).toHaveLength(1)
     doc.destroy()
   })
@@ -3115,7 +3497,7 @@ describe('attachDocOpMinter', () => {
     docPromotedWidgets = () => ({
       valueCount: 2,
       declaredNames: ['text', 'prefix'],
-      promotedNames: ['text', 'prefix']
+      promotedNames: ['text', 'prefix'],
     })
 
     host.widgets[1].value = 'p'
@@ -3129,15 +3511,15 @@ describe('attachDocOpMinter', () => {
 
     expect(minted).toEqual([
       expect.objectContaining({ node_id: source.id, value: 41 }),
-      expect.objectContaining({ node_id: source.id, value: 42 })
+      expect.objectContaining({ node_id: source.id, value: 42 }),
     ])
     expect(
       vi
         .mocked(reportError)
         .mock.calls.filter(
           ([, options]) =>
-            options.errorType === 'agent_crdt_promoted_widget_order_drift'
-        )
+            options.errorType === 'agent_crdt_promoted_widget_order_drift',
+        ),
     ).toHaveLength(1)
     doc.destroy()
   })
@@ -3147,7 +3529,7 @@ describe('attachDocOpMinter', () => {
     docPromotedWidgets = () => ({
       valueCount: 2,
       declaredNames: ['text', 'prefix'],
-      promotedNames: ['text', 'prefix']
+      promotedNames: ['text', 'prefix'],
     })
     first.host.widgets[1].value = 'first workflow'
     await afterFlush()
@@ -3158,7 +3540,7 @@ describe('attachDocOpMinter', () => {
     docPromotedWidgets = () => ({
       valueCount: 2,
       declaredNames: ['text', 'prefix'],
-      promotedNames: ['text', 'prefix']
+      promotedNames: ['text', 'prefix'],
     })
     second.host.widgets[1].value = 'second workflow'
     await afterFlush()
@@ -3168,8 +3550,8 @@ describe('attachDocOpMinter', () => {
         .mocked(reportError)
         .mock.calls.filter(
           ([, options]) =>
-            options.errorType === 'agent_crdt_promoted_widget_order_drift'
-        )
+            options.errorType === 'agent_crdt_promoted_widget_order_drift',
+        ),
     ).toHaveLength(2)
     first.doc.destroy()
     second.doc.destroy()
@@ -3179,8 +3561,8 @@ describe('attachDocOpMinter', () => {
     const workflow = JSON.parse(
       readFileSync(
         'browser_tests/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json',
-        'utf8'
-      )
+        'utf8',
+      ),
     ) as WorkflowJSON
     const doc = mint(workflow, CATALOG)
     const host = workflow.nodes.find((node) => String(node.id) === '11')
@@ -3198,9 +3580,9 @@ describe('attachDocOpMinter', () => {
         'positive',
         'negative',
         'latent_image',
-        'seed'
+        'seed',
       ],
-      promotedNames: ['text', 'seed']
+      promotedNames: ['text', 'seed'],
     })
     doc.destroy()
   })
@@ -3209,8 +3591,8 @@ describe('attachDocOpMinter', () => {
     const workflow = JSON.parse(
       readFileSync(
         'browser_tests/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json',
-        'utf8'
-      )
+        'utf8',
+      ),
     ) as WorkflowJSON
     const doc = mint(workflow, CATALOG)
     const host = workflow.nodes.find((node) => String(node.id) === '11')
@@ -3220,7 +3602,7 @@ describe('attachDocOpMinter', () => {
     expect(readDocPromotedWidgets(doc, '11')).toEqual({
       valueCount: 2,
       declaredNames: [],
-      promotedNames: undefined
+      promotedNames: undefined,
     })
     doc.destroy()
   })
@@ -3230,7 +3612,7 @@ describe('attachDocOpMinter', () => {
     docPromotedWidgets = () => ({
       valueCount: 2,
       declaredNames: ['prefix', 'clip', 'text'],
-      promotedNames: ['prefix', 'text']
+      promotedNames: ['prefix', 'text'],
     })
 
     host.widgets[1].value = 'pasted'
@@ -3239,8 +3621,8 @@ describe('attachDocOpMinter', () => {
     expect(minted).toEqual([
       expect.objectContaining({
         widget: 'text',
-        promoted: expect.objectContaining({ value_index: 1 })
-      })
+        promoted: expect.objectContaining({ value_index: 1 }),
+      }),
     ])
     expect(applyMinted(doc, minted)).toEqual(['applied'])
     doc.destroy()
@@ -3251,7 +3633,7 @@ describe('attachDocOpMinter', () => {
     docPromotedWidgets = () => ({
       valueCount: 0,
       declaredNames: [],
-      promotedNames: undefined
+      promotedNames: undefined,
     })
 
     host.widgets[1].value = 'pasted'
@@ -3259,8 +3641,8 @@ describe('attachDocOpMinter', () => {
 
     expect(minted).toEqual([
       expect.objectContaining({
-        promoted: expect.objectContaining({ value_index: 1 })
-      })
+        promoted: expect.objectContaining({ value_index: 1 }),
+      }),
     ])
     expect(applyMinted(doc, minted)).toEqual(['applied'])
     doc.destroy()
@@ -3269,9 +3651,9 @@ describe('attachDocOpMinter', () => {
   it.for([
     {
       name: 'declares another promoted order',
-      promotedNames: ['text', 'prefix']
+      promotedNames: ['text', 'prefix'],
     },
-    { name: 'cannot read its declared inputs', promotedNames: null }
+    { name: 'cannot read its declared inputs', promotedNames: null },
   ])(
     'refuses to seed an empty document array when the definition $name',
     async ({ promotedNames }) => {
@@ -3279,7 +3661,7 @@ describe('attachDocOpMinter', () => {
       docPromotedWidgets = () => ({
         valueCount: 0,
         declaredNames: [],
-        promotedNames
+        promotedNames,
       })
 
       host.widgets[1].value = 'pasted'
@@ -3287,7 +3669,7 @@ describe('attachDocOpMinter', () => {
 
       expect(minted).toEqual([])
       doc.destroy()
-    }
+    },
   )
 
   it('leaves a promoted widget on a nested host on the interior route', async () => {
@@ -3295,7 +3677,7 @@ describe('attachDocOpMinter', () => {
     graph.subgraphs.set(outer.id, outer)
     const inner = createTestSubgraph({
       rootGraph: graph,
-      inputs: [{ name: 'text', type: 'STRING' }]
+      inputs: [{ name: 'text', type: 'STRING' }],
     })
     graph.subgraphs.set(inner.id, inner)
     const outerHost = createTestSubgraphNode(outer)
@@ -3316,8 +3698,8 @@ describe('attachDocOpMinter', () => {
       expect.objectContaining({
         op: 'set_widget',
         path: [String(outerHost.id), String(nestedHost.id)],
-        inner_widget: 'text'
-      })
+        inner_widget: 'text',
+      }),
     ])
     expect(minted[0]).not.toHaveProperty('promoted')
   })
@@ -3327,7 +3709,7 @@ describe('attachDocOpMinter', () => {
     graph.subgraphs.set(inner.id, inner)
     const outer = createTestSubgraph({
       rootGraph: graph,
-      inputs: [{ name: 'text', type: 'STRING' }]
+      inputs: [{ name: 'text', type: 'STRING' }],
     })
     graph.subgraphs.set(outer.id, outer)
     withGraphIntentSource('load', () => {
@@ -3351,11 +3733,13 @@ describe('attachDocOpMinter', () => {
     await afterFlush()
 
     expect(
-      minted.map((op) => (op.op === 'define_subgraph' ? op.subgraph_id : op.op))
+      minted.map((op) =>
+        op.op === 'define_subgraph' ? op.subgraph_id : op.op,
+      ),
     ).toEqual(['add_node', inner.id, outer.id])
     expect(applyMinted(doc, minted)).toEqual(['applied', 'applied', 'applied'])
     expect(readDocPromotedWidgets(doc, String(host.id))).toMatchObject({
-      promotedNames: ['text']
+      promotedNames: ['text'],
     })
 
     minted = []
@@ -3366,8 +3750,8 @@ describe('attachDocOpMinter', () => {
       expect.objectContaining({
         op: 'set_widget',
         widget: 'text',
-        promoted: expect.objectContaining({ value_index: 0 })
-      })
+        promoted: expect.objectContaining({ value_index: 0 }),
+      }),
     ])
     expect(refusals).toEqual([])
     expect(applyMinted(doc, minted)).toEqual(['applied'])
@@ -3385,8 +3769,8 @@ describe('attachDocOpMinter', () => {
       expect.any(Error),
       expect.objectContaining({
         errorType: 'agent_crdt_subgraph_definition_unserializable',
-        context: { definitionId: inner.id }
-      })
+        context: { definitionId: inner.id },
+      }),
     )
   })
 
@@ -3395,14 +3779,14 @@ describe('attachDocOpMinter', () => {
     const interior = outer.nodes.find((node) => node.type === 'TestPrompt')
     assert.exists(interior)
     interior.configure(
-      Object.assign(interior.serialize(), { [NODE_INCARNATION_KEY]: '0' })
+      Object.assign(interior.serialize(), { [NODE_INCARNATION_KEY]: '0' }),
     )
     const serialize = interior.serialize.bind(interior)
     interior.serialize = () => ({
       ...serialize(),
       [OPAQUE_WIDGETS_KEY]: [37],
       [WIDGET_FORM_KEY]: { kind: 'positional' },
-      extension_payload: { [NODE_INCARNATION_KEY]: 'user-data' }
+      extension_payload: { [NODE_INCARNATION_KEY]: 'user-data' },
     })
     expect(interior.serialize()).toHaveProperty(NODE_INCARNATION_KEY)
     await afterFlush()
@@ -3410,13 +3794,13 @@ describe('attachDocOpMinter', () => {
     const definitions = minted.filter((op) => op.op === 'define_subgraph')
     expect(definitions.map((op) => op.subgraph_id)).toEqual([
       inner.id,
-      outer.id
+      outer.id,
     ])
     expect(definitions[1].subgraph_definition.nodes).toContainEqual(
       expect.objectContaining({
         type: 'TestPrompt',
-        extension_payload: { [NODE_INCARNATION_KEY]: 'user-data' }
-      })
+        extension_payload: { [NODE_INCARNATION_KEY]: 'user-data' },
+      }),
     )
     const nodeKeys = z
       .array(z.record(z.string(), z.unknown()))
@@ -3434,7 +3818,9 @@ describe('attachDocOpMinter', () => {
     await afterFlush()
 
     expect(
-      minted.map((op) => (op.op === 'define_subgraph' ? op.subgraph_id : op.op))
+      minted.map((op) =>
+        op.op === 'define_subgraph' ? op.subgraph_id : op.op,
+      ),
     ).toEqual(['add_node', outer.id])
   })
 
@@ -3445,7 +3831,7 @@ describe('attachDocOpMinter', () => {
       '$$node-text-preview',
       '',
       () => {},
-      { serialize: false }
+      { serialize: false },
     )
     preview.serialize = false
     const doc = mintDocFrom(graph)
@@ -3462,8 +3848,8 @@ describe('attachDocOpMinter', () => {
         op: 'set_widget',
         node_id: source.id,
         widget: 'steps',
-        value: 42
-      }
+        value: 42,
+      },
     ])
     expect(applyMinted(doc, minted)).toEqual(['applied'])
     doc.destroy()
@@ -3477,14 +3863,14 @@ describe('attachDocOpMinter', () => {
         source.widgets![0].options.serialize = false
         source.widgets![0].serialize = false
         source.widgets![0].value = 21
-      }
+      },
     },
     {
       name: 'button (live setter)',
       setup: () => {
         const { source } = seedGraph(graph)
         source.widgets![1].value = 'clicked'
-      }
+      },
     },
     {
       name: 'prompt serialize false (reachable subgraph)',
@@ -3504,9 +3890,9 @@ describe('attachDocOpMinter', () => {
           nodeId: source.id,
           name: 'steps',
           value: 21,
-          previous: 20
+          previous: 20,
         })
-      }
+      },
     },
     {
       name: 'button (reachable subgraph)',
@@ -3524,9 +3910,9 @@ describe('attachDocOpMinter', () => {
           nodeId: source.id,
           name: 'upload',
           value: 'clicked',
-          previous: 'button-slot'
+          previous: 'button-slot',
         })
-      }
+      },
     },
     {
       name: 'button on a virtual node',
@@ -3540,10 +3926,10 @@ describe('attachDocOpMinter', () => {
           nodeId: note.id,
           name: 'action',
           value: 'clicked',
-          previous: 'idle'
+          previous: 'idle',
         })
-      }
-    }
+      },
+    },
   ])('does not mint a non-value widget write: $name', async ({ setup }) => {
     setup()
     await afterFlush()
@@ -3563,7 +3949,7 @@ describe('attachDocOpMinter', () => {
       nodeId: source.id,
       name: 'steps',
       value: 21,
-      previous: 20
+      previous: 20,
     })
     await afterFlush()
 
@@ -3572,8 +3958,8 @@ describe('attachDocOpMinter', () => {
         op: 'set_widget',
         node_id: source.id,
         widget: 'steps',
-        value: 21
-      }
+        value: 21,
+      },
     ])
   })
 
@@ -3581,7 +3967,7 @@ describe('attachDocOpMinter', () => {
     const { source } = seedGraph(graph)
     const widget = source.widgets![0]
     const stored = useWidgetValueStore().getWidget(
-      widgetId(graph.id, source.id, widget.name)
+      widgetId(graph.id, source.id, widget.name),
     )
     assert.exists(stored)
     stored.serialize = false
@@ -3595,7 +3981,7 @@ describe('attachDocOpMinter', () => {
       nodeId: source.id,
       name: 'steps',
       value: 21,
-      previous: 20
+      previous: 20,
     })
     await afterFlush()
 
@@ -3604,8 +3990,8 @@ describe('attachDocOpMinter', () => {
         op: 'set_widget',
         node_id: source.id,
         widget: 'steps',
-        value: 21
-      }
+        value: 21,
+      },
     ])
   })
 
@@ -3614,7 +4000,7 @@ describe('attachDocOpMinter', () => {
       edit: 'edit',
       act: async (node: LGraphNode, value: string) => {
         node.widgets![0].value = value
-      }
+      },
     },
     {
       edit: 'undo/redo restore',
@@ -3627,10 +4013,10 @@ describe('attachDocOpMinter', () => {
           workflow: boundWorkflow,
           graph,
           previous,
-          next: await workflowJson(graph)
+          next: await workflowJson(graph),
         })
-      }
-    }
+      },
+    },
   ])(
     'keeps a large widget $edit inside the cost budget by leaving the previous value off the wire',
     async ({ act }) => {
@@ -3651,27 +4037,27 @@ describe('attachDocOpMinter', () => {
       const mintedKeys = Object.keys(minted[0])
       expect(mintedKeys).toHaveLength(4)
       expect(mintedKeys).toEqual(
-        expect.arrayContaining(['node_id', 'op', 'value', 'widget'])
+        expect.arrayContaining(['node_id', 'op', 'value', 'widget']),
       )
       expect(minted[0]).not.toHaveProperty('old')
       expect(applyMinted(doc, minted)).toEqual(['applied'])
       expect(readDocWidgetValue(doc, String(node.id), 'text')).toBe(`${held}x`)
       expect(
         applyMinted(counterfactualDoc, [
-          { ...minted[0], old: held } as GraphOperation
-        ])
+          { ...minted[0], old: held } as GraphOperation,
+        ]),
       ).toEqual(['rejected'])
 
       doc.destroy()
       counterfactualDoc.destroy()
-    }
+    },
   )
 
   it('uses the store prompt flag when a projected widget omits it', async () => {
     const { source } = seedGraph(graph)
     const widget = source.widgets![0]
     const stored = useWidgetValueStore().getWidget(
-      widgetId(graph.id, source.id, widget.name)
+      widgetId(graph.id, source.id, widget.name),
     )
     assert.exists(stored)
     stored.serialize = false
@@ -3685,7 +4071,7 @@ describe('attachDocOpMinter', () => {
       nodeId: source.id,
       name: 'steps',
       value: 21,
-      previous: 20
+      previous: 20,
     })
     await afterFlush()
 
@@ -3696,7 +4082,7 @@ describe('attachDocOpMinter', () => {
     const { source } = seedGraph(graph)
     const widget = source.widgets![0]
     const stored = useWidgetValueStore().getWidget(
-      widgetId(graph.id, source.id, widget.name)
+      widgetId(graph.id, source.id, widget.name),
     )
     assert.exists(stored)
     stored.serialize = false
@@ -3710,7 +4096,7 @@ describe('attachDocOpMinter', () => {
       nodeId: source.id,
       name: 'steps',
       value: 21,
-      previous: 20
+      previous: 20,
     })
     await afterFlush()
 
@@ -3721,7 +4107,7 @@ describe('attachDocOpMinter', () => {
     const { source } = seedGraph(graph)
     const button = source.widgets![1]
     const stored = useWidgetValueStore().getWidget(
-      widgetId(graph.id, source.id, button.name)
+      widgetId(graph.id, source.id, button.name),
     )
     assert.exists(stored)
     expect(stored.type).toBe('button')
@@ -3738,7 +4124,7 @@ describe('attachDocOpMinter', () => {
       nodeId: source.id,
       name: 'upload',
       value: 'clicked',
-      previous: 'button-slot'
+      previous: 'button-slot',
     })
     await afterFlush()
 
@@ -3756,7 +4142,7 @@ describe('attachDocOpMinter', () => {
       nodeId: source.id,
       name: 'steps',
       value: 21,
-      previous: 20
+      previous: 20,
     })
     await afterFlush()
 
@@ -3765,8 +4151,8 @@ describe('attachDocOpMinter', () => {
         op: 'set_widget',
         node_id: source.id,
         widget: 'steps',
-        value: 21
-      }
+        value: 21,
+      },
     ])
   })
 
@@ -3774,7 +4160,7 @@ describe('attachDocOpMinter', () => {
     const { source } = seedGraph(graph)
     const widget = source.widgets![0]
     const stored = useWidgetValueStore().getWidget(
-      widgetId(graph.id, source.id, widget.name)
+      widgetId(graph.id, source.id, widget.name),
     )
     assert.exists(stored)
     stored.serialize = false
@@ -3789,7 +4175,7 @@ describe('attachDocOpMinter', () => {
     async (type) => {
       const properties = {
         [NODE_INCARNATION_KEY]: 'user-owned',
-        label: 'kept'
+        label: 'kept',
       }
       const { doc, collector } = followedDoc(
         {
@@ -3803,12 +4189,12 @@ describe('attachDocOpMinter', () => {
               order: 0,
               mode: 0,
               properties,
-              extension_payload: { owner: 'custom-node' }
-            }
+              extension_payload: { owner: 'custom-node' },
+            },
           ],
-          links: []
+          links: [],
         },
-        CATALOG
+        CATALOG,
       )
       const stored = nodesMap(doc).get('41')
       assert.exists(stored)
@@ -3819,8 +4205,8 @@ describe('attachDocOpMinter', () => {
       expect(
         applier.applyChanges(doc, collector.take(), {
           actor: 'agent:test',
-          opIds: []
-        }).failureCount
+          opIds: [],
+        }).failureCount,
       ).toBe(0)
       const node = graph.getNodeById(toNodeId(41))
       assert.exists(node)
@@ -3840,12 +4226,12 @@ describe('attachDocOpMinter', () => {
       expect(operation.node).toMatchObject({
         type,
         properties,
-        extension_payload: { owner: 'custom-node' }
+        extension_payload: { owner: 'custom-node' },
       })
       expect(operation.node).not.toHaveProperty(NODE_INCARNATION_KEY)
       expect(operation.node).not.toHaveProperty(OPAQUE_WIDGETS_KEY)
       expect(operation.node).not.toHaveProperty(WIDGET_FORM_KEY)
-    }
+    },
   )
 
   it('omits bookkeeping supplied by a custom node serializer when minting', async () => {
@@ -3856,7 +4242,7 @@ describe('attachDocOpMinter', () => {
       [NODE_INCARNATION_KEY]: '0',
       [OPAQUE_WIDGETS_KEY]: [37],
       [WIDGET_FORM_KEY]: { kind: 'positional' },
-      extension_payload: { owner: 'custom-node' }
+      extension_payload: { owner: 'custom-node' },
     })
     graph.add(node)
     await afterFlush()
@@ -3866,7 +4252,7 @@ describe('attachDocOpMinter', () => {
     assert(operation.op === 'add_node')
     expect(operation.node).toMatchObject({
       type: 'TestSource',
-      extension_payload: { owner: 'custom-node' }
+      extension_payload: { owner: 'custom-node' },
     })
     expect(operation.node).not.toHaveProperty(NODE_INCARNATION_KEY)
     expect(operation.node).not.toHaveProperty(OPAQUE_WIDGETS_KEY)
@@ -3880,7 +4266,7 @@ describe('attachDocOpMinter', () => {
       nodeId: toNodeId(999),
       name: 'missing',
       value: 21,
-      previous: 20
+      previous: 20,
     })
     await afterFlush()
 
@@ -3898,7 +4284,7 @@ describe('attachDocOpMinter', () => {
       nodeId: node.id,
       name: 'steps',
       value: 21,
-      previous: 20
+      previous: 20,
     })
     await afterFlush()
 
@@ -3907,8 +4293,8 @@ describe('attachDocOpMinter', () => {
         op: 'set_widget',
         node_id: node.id,
         widget: 'steps',
-        value: 21
-      }
+        value: 21,
+      },
     ])
   })
 
@@ -3916,7 +4302,7 @@ describe('attachDocOpMinter', () => {
     const previousGraph = new LGraph()
     const { source } = seedGraph(previousGraph)
     const stored = useWidgetValueStore().getWidget(
-      widgetId(previousGraph.id, source.id, 'steps')
+      widgetId(previousGraph.id, source.id, 'steps'),
     )
     assert.exists(stored)
     stored.serialize = false
@@ -3929,7 +4315,7 @@ describe('attachDocOpMinter', () => {
       nodeId: source.id,
       name: 'steps',
       value: 21,
-      previous: 20
+      previous: 20,
     })
     await afterFlush()
 
@@ -3955,10 +4341,10 @@ describe('attachDocOpMinter', () => {
     await afterFlush()
 
     expect(minted).toEqual([
-      expect.objectContaining({ node_id: active.id, value: 31 })
+      expect.objectContaining({ node_id: active.id, value: 31 }),
     ])
     expect(
-      vi.mocked(reportError).mock.calls.map(([, options]) => options)
+      vi.mocked(reportError).mock.calls.map(([, options]) => options),
     ).toEqual([
       expect.objectContaining({
         errorType: 'agent_crdt_widget_owner_unresolved',
@@ -3971,24 +4357,154 @@ describe('attachDocOpMinter', () => {
           visibleRootGraphId: graph.id,
           ownerRootGraphId: null,
           ownerResolved: false,
-          intentGraphRegistered: false
-        })
+          intentGraphRegistered: false,
+        }),
       }),
       expect.objectContaining({
         errorType: 'agent_crdt_widget_owner_unresolved',
         context: expect.objectContaining({
           graphId: otherGraph.id,
-          nodeId: other.id
-        })
+          nodeId: other.id,
+        }),
       }),
       expect.objectContaining({
         errorType: 'agent_crdt_widget_owner_unresolved',
         context: expect.objectContaining({
           graphId: staleGraph.id,
-          nodeId: sibling.id
-        })
-      })
+          nodeId: sibling.id,
+        }),
+      }),
     ])
+  })
+
+  it('skips a widget write in a background workflow tab without reporting it', async () => {
+    const backgroundGraph = new LGraph()
+    const { source } = seedGraph(backgroundGraph)
+    backgroundWorkflowRootIds.add(backgroundGraph.id)
+
+    source.widgets![0].value = 21
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(reportError).not.toHaveBeenCalled()
+    expect(unboundVisibleIntentRootGraphIds).toEqual([])
+  })
+
+  describe('an interior widget write while the bound tab is not on the canvas', () => {
+    function boundTabWithInterior() {
+      const boundGraph = new LGraph()
+      rootGraphId = toRootGraphId(boundGraph.id)
+      liveBoundGraph = boundGraph
+      const subgraph = createTestSubgraph({ rootGraph: boundGraph })
+      boundGraph.subgraphs.set(subgraph.id, subgraph)
+      const host = createTestSubgraphNode(subgraph)
+      const { source } = seedGraph(subgraph)
+      withGraphIntentSource('load', () => boundGraph.add(host))
+      return { boundGraph, subgraph, host, source }
+    }
+
+    it('mints the root-keyed write with the interior path from the bound tab graph', async () => {
+      const { boundGraph, host, source } = boundTabWithInterior()
+
+      emitGraphIntent({
+        type: 'set_widget',
+        graphId: boundGraph.id,
+        nodeId: source.id,
+        name: 'steps',
+        value: 42,
+        previous: 20,
+      })
+      await afterFlush()
+
+      expect(minted).toEqual([
+        {
+          op: 'set_widget',
+          node_id: source.id,
+          widget: 'steps',
+          value: 42,
+          path: [String(host.id), String(source.id)],
+          inner_widget: 'steps',
+        },
+      ])
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('mints a subgraph-keyed write with the interior path from the bound tab graph', async () => {
+      const { subgraph, host, source } = boundTabWithInterior()
+
+      emitGraphIntent({
+        type: 'set_widget',
+        graphId: subgraph.id,
+        nodeId: source.id,
+        name: 'steps',
+        value: 42,
+        previous: 20,
+      })
+      await afterFlush()
+
+      expect(minted).toEqual([
+        {
+          op: 'set_widget',
+          node_id: source.id,
+          widget: 'steps',
+          value: 42,
+          path: [String(host.id), String(source.id)],
+          inner_widget: 'steps',
+        },
+      ])
+    })
+
+    function writeInteriorSteps(graphId: string, nodeId: NodeId) {
+      emitGraphIntent({
+        type: 'set_widget',
+        graphId,
+        nodeId,
+        name: 'steps',
+        value: 42,
+        previous: 20,
+      })
+    }
+
+    it('refuses the bound tab graph when it is not the bound document root', async () => {
+      const { boundGraph, source } = boundTabWithInterior()
+      rootGraphId = toRootGraphId(new LGraph().id)
+
+      writeInteriorSteps(boundGraph.id, source.id)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportError).toHaveBeenCalledOnce()
+    })
+
+    it('does not mint into the bound document when an unbound open tab also holds the node', async () => {
+      const { subgraph, source } = boundTabWithInterior()
+      heldByUnboundTab = true
+
+      writeInteriorSteps(subgraph.id, source.id)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+    })
+
+    it('lets the canvas graph answer before the bound tab graph', async () => {
+      const { subgraph, source } = boundTabWithInterior()
+      const visibleCopy = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(subgraph.id, visibleCopy)
+      const visibleHost = createTestSubgraphNode(visibleCopy)
+      const visibleSource = new TestSource()
+      visibleSource.id = source.id
+      withGraphIntentSource('load', () => {
+        visibleCopy.add(visibleSource)
+        graph.add(visibleHost)
+      })
+      expect(visibleSource.id).toBe(source.id)
+
+      writeInteriorSteps(subgraph.id, source.id)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(unboundVisibleIntentRootGraphIds).toEqual([graph.id])
+    })
   })
 
   it('reports distinct bound and visible roots for a late widget write', async () => {
@@ -4008,9 +4524,9 @@ describe('attachDocOpMinter', () => {
         context: expect.objectContaining({
           graphId: staleGraph.id,
           boundRootGraphId: boundGraph.id,
-          visibleRootGraphId: graph.id
-        })
-      })
+          visibleRootGraphId: graph.id,
+        }),
+      }),
     )
   })
 
@@ -4026,7 +4542,7 @@ describe('attachDocOpMinter', () => {
       nodeId: source.id,
       name: 'steps',
       value: 21,
-      previous: 20
+      previous: 20,
     })
     await afterFlush()
 
@@ -4039,9 +4555,9 @@ describe('attachDocOpMinter', () => {
           graphId: subgraph.id,
           ownerRootGraphId: graph.id,
           ownerResolved: true,
-          intentGraphRegistered: true
-        })
-      })
+          intentGraphRegistered: true,
+        }),
+      }),
     )
   })
 
@@ -4060,7 +4576,7 @@ describe('attachDocOpMinter', () => {
       nodeId: source.id,
       name: 'steps',
       value: 3,
-      previous: 20
+      previous: 20,
     })
     await afterFlush()
 
@@ -4071,8 +4587,8 @@ describe('attachDocOpMinter', () => {
         widget: 'steps',
         value: 3,
         path: [String(host.id), String(source.id)],
-        inner_widget: 'steps'
-      }
+        inner_widget: 'steps',
+      },
     ])
   })
 
@@ -4088,12 +4604,10 @@ describe('attachDocOpMinter', () => {
     await afterFlush()
 
     expect(minted).toEqual([])
-    expect(
-      vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
-    ).toEqual([
+    expect(reportedErrorTypes()).toEqual([
       'agent_crdt_unrepresentable_subgraph_node_create',
       'agent_crdt_unrepresentable_subgraph_connect',
-      'agent_crdt_unrepresentable_subgraph_node_delete'
+      'agent_crdt_unrepresentable_subgraph_node_delete',
     ])
   })
 
@@ -4127,8 +4641,8 @@ describe('attachDocOpMinter', () => {
           op: 'delete_node',
           path: [String(host.id)],
           node_id: sink.id,
-          removed_links: [linkId]
-        }
+          removed_links: [linkId],
+        },
       ])
       expect(reportError).not.toHaveBeenCalled()
     })
@@ -4164,9 +4678,9 @@ describe('attachDocOpMinter', () => {
         expect.objectContaining({
           op: 'delete_node',
           path: [String(host.id)],
-          node_id: sink.id
+          node_id: sink.id,
         }),
-        expect.objectContaining({ op: 'delete_node', node_id: host.id })
+        expect.objectContaining({ op: 'delete_node', node_id: host.id }),
       ])
       expect(minted[1]).not.toHaveProperty('path')
     })
@@ -4188,9 +4702,9 @@ describe('attachDocOpMinter', () => {
       await afterFlush()
 
       expect(minted).toEqual([])
-      expect(
-        vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
-      ).toEqual(['agent_crdt_unrepresentable_subgraph_node_delete'])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_node_delete',
+      ])
     })
 
     it('surfaces the removal when the document would reject the route', async () => {
@@ -4200,15 +4714,15 @@ describe('attachDocOpMinter', () => {
       await afterFlush()
 
       expect(minted).toEqual([])
-      expect(
-        vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
-      ).toEqual(['agent_crdt_unrepresentable_subgraph_node_delete'])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_node_delete',
+      ])
     })
 
     it('surfaces the removal from a definition with two live instances', async () => {
       const { subgraph, sink } = seedRoutedInterior()
       withGraphIntentSource('load', () =>
-        graph.add(createTestSubgraphNode(subgraph))
+        graph.add(createTestSubgraphNode(subgraph)),
       )
       docRoutesInterior = () => true
 
@@ -4216,9 +4730,376 @@ describe('attachDocOpMinter', () => {
       await afterFlush()
 
       expect(minted).toEqual([])
-      expect(
-        vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
-      ).toEqual(['agent_crdt_unrepresentable_subgraph_node_delete'])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_node_delete',
+      ])
+    })
+  })
+
+  function seedRoutableDefinition() {
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const host = createTestSubgraphNode(subgraph)
+    withGraphIntentSource('load', () => graph.add(host))
+    return { subgraph, host }
+  }
+
+  describe('subgraph-interior node creation', () => {
+    it('mints an add_node routed through the sole host the document accepts', async () => {
+      const { subgraph, host } = seedRoutableDefinition()
+      const asked: unknown[][] = []
+      docAddsInterior = ({ hostId, definitionId, interiorNodeId }) => {
+        asked.push([hostId, definitionId, interiorNodeId])
+        return true
+      }
+      const source = new TestSource()
+
+      subgraph.add(source)
+      await afterFlush()
+
+      expect(asked).toEqual([[host.id, subgraph.id, source.id]])
+      expect(minted).toEqual([
+        expect.objectContaining({
+          op: 'add_node',
+          path: [String(host.id)],
+          node_id: source.id,
+          class_type: 'TestSource',
+        }),
+      ])
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('keeps a root add_node free of a path', async () => {
+      docAddsInterior = () => true
+      const source = new TestSource()
+
+      graph.add(source)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({ op: 'add_node', node_id: source.id }),
+      ])
+      expect(minted[0]).not.toHaveProperty('path')
+    })
+
+    it('surfaces the add when the document would reject the route', async () => {
+      const { subgraph } = seedRoutableDefinition()
+
+      subgraph.add(new TestSource())
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_node_create',
+      ])
+    })
+
+    it('surfaces the add into a definition with two live instances', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      withGraphIntentSource('load', () =>
+        graph.add(createTestSubgraphNode(subgraph)),
+      )
+      docAddsInterior = () => true
+
+      subgraph.add(new TestSource())
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_node_create',
+      ])
+    })
+
+    it('surfaces a subgraph node created inside a definition', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const inner = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(inner.id, inner)
+      docAddsInterior = () => true
+
+      subgraph.add(createTestSubgraphNode(inner))
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_node_create',
+      ])
+    })
+
+    it('deletes an interior add removed after it was sent but before the doc echoed it', async () => {
+      const { subgraph, host } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      const taken: unknown[] = []
+      unechoedInterior = (address, take) => {
+        taken.push([address, take])
+        return true
+      }
+      const source = new TestSource()
+
+      subgraph.add(source)
+      await afterFlush()
+      subgraph.remove(source)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({ op: 'add_node', node_id: source.id }),
+        expect.objectContaining({
+          op: 'delete_node',
+          path: [String(host.id)],
+          node_id: source.id,
+        }),
+      ])
+      expect(taken).toEqual([
+        [
+          {
+            hostId: host.id,
+            definitionId: subgraph.id,
+            interiorNodeId: source.id,
+          },
+          true,
+        ],
+      ])
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('returns to document admission once the sent add has settled', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      const source = new TestSource()
+
+      subgraph.add(source)
+      await afterFlush()
+      subgraph.remove(source)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({ op: 'add_node', node_id: source.id }),
+      ])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_node_delete',
+      ])
+    })
+
+    it('surfaces the delete of a sent interior add once its host changed', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      unechoedInterior = () => true
+      const source = new TestSource()
+
+      subgraph.add(source)
+      await afterFlush()
+      withGraphIntentSource('load', () =>
+        graph.add(createTestSubgraphNode(subgraph)),
+      )
+      subgraph.remove(source)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({ op: 'add_node', node_id: source.id }),
+      ])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_node_delete',
+      ])
+    })
+
+    it('cancels an interior add removed before it is sent', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      const source = new TestSource()
+
+      subgraph.add(source)
+      subgraph.remove(source)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportError).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('subgraph-interior links', () => {
+    it('mints the adds and the link of a pasted pair in one batch', async () => {
+      const { subgraph, host } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      const source = new TestSource()
+      const sink = new TestSink()
+
+      subgraph.add(source)
+      subgraph.add(sink)
+      source.connect(0, sink, 0)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({
+          op: 'add_node',
+          path: [String(host.id)],
+          node_id: source.id,
+        }),
+        expect.objectContaining({
+          op: 'add_node',
+          path: [String(host.id)],
+          node_id: sink.id,
+        }),
+        {
+          op: 'connect',
+          path: [String(host.id)],
+          link_id: sink.inputs[0].link,
+          from_node: source.id,
+          from_slot: 0,
+          to_node: sink.id,
+          to_slot: 0,
+          link_type: 'IMAGE',
+        },
+      ])
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it("addresses a settled interior input by the document's own slot order", async () => {
+      const { subgraph, host } = seedRoutableDefinition()
+      const source = new TestSource()
+      const sink = new TestSink()
+      withGraphIntentSource('load', () => {
+        subgraph.add(source)
+        subgraph.add(sink)
+      })
+      docRoutesInterior = (_hostId, definitionId) =>
+        definitionId === subgraph.id
+      docInteriorInputNames = ({ interiorNodeId }) =>
+        interiorNodeId === sink.id ? ['other', 'image'] : null
+
+      source.connect(0, sink, 0)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({
+          op: 'connect',
+          path: [String(host.id)],
+          to_node: sink.id,
+          to_slot: 1,
+        }),
+      ])
+    })
+
+    it('links to a node whose add was sent but not yet echoed', async () => {
+      const { subgraph, host } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      const source = new TestSource()
+      const sink = new TestSink()
+      subgraph.add(source)
+      subgraph.add(sink)
+      await afterFlush()
+      minted.length = 0
+      unechoedInterior = ({ interiorNodeId }, take) =>
+        !take && (interiorNodeId === source.id || interiorNodeId === sink.id)
+
+      source.connect(0, sink, 0)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({
+          op: 'connect',
+          path: [String(host.id)],
+          to_slot: 0,
+        }),
+      ])
+    })
+
+    it('surfaces a link the document does not hold an input for', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const source = new TestSource()
+      const sink = new TestSink()
+      withGraphIntentSource('load', () => {
+        subgraph.add(source)
+        subgraph.add(sink)
+      })
+      docRoutesInterior = () => true
+      docInteriorInputNames = () => ['other']
+
+      source.connect(0, sink, 0)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_connect',
+      ])
+    })
+
+    it('surfaces a link to an endpoint the document does not hold', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const source = new TestSource()
+      const sink = new TestSink()
+      withGraphIntentSource('load', () => {
+        subgraph.add(source)
+        subgraph.add(sink)
+      })
+      docRoutesInterior = (_route, _definitionId, interiorNodeId) =>
+        interiorNodeId === sink.id
+      docInteriorInputNames = () => ['image']
+
+      source.connect(0, sink, 0)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_connect',
+      ])
+    })
+
+    it("surfaces a link from the definition's input node", async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const sink = new TestSink()
+      withGraphIntentSource('load', () => subgraph.add(sink))
+      subgraph.addInput('image', 'IMAGE')
+      docRoutesInterior = () => true
+      docInteriorInputNames = () => ['image']
+
+      subgraph.inputNode.slots[0].connect(sink.inputs[0], sink)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toContain(
+        'agent_crdt_unrepresentable_subgraph_connect',
+      )
+    })
+
+    it('surfaces a link inside a definition with two live instances', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const source = new TestSource()
+      const sink = new TestSink()
+      withGraphIntentSource('load', () => {
+        subgraph.add(source)
+        subgraph.add(sink)
+        graph.add(createTestSubgraphNode(subgraph))
+      })
+      docRoutesInterior = () => true
+      docInteriorInputNames = () => ['image']
+
+      source.connect(0, sink, 0)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_connect',
+      ])
+    })
+
+    it('drops the queued link of an interior add removed before it is sent', async () => {
+      const { subgraph, host } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      const source = new TestSource()
+      const sink = new TestSink()
+
+      subgraph.add(source)
+      subgraph.add(sink)
+      source.connect(0, sink, 0)
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({
+          op: 'add_node',
+          path: [String(host.id)],
+          node_id: source.id,
+        }),
+      ])
     })
   })
 
@@ -4234,9 +5115,9 @@ describe('attachDocOpMinter', () => {
     await afterFlush()
 
     expect(minted).toEqual([])
-    expect(
-      vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
-    ).toEqual(['agent_crdt_unrepresentable_subgraph_set_node_field'])
+    expect(reportedErrorTypes()).toEqual([
+      'agent_crdt_unrepresentable_subgraph_set_node_field',
+    ])
   })
 
   it('drops a subgraph-interior clear with neither a wire op nor telemetry', async () => {
@@ -4265,12 +5146,226 @@ describe('attachDocOpMinter', () => {
     await afterFlush()
 
     expect(minted).toEqual([])
-    expect(
-      vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
-    ).toEqual([
+    expect(reportedErrorTypes()).toEqual([
       'agent_crdt_op_for_unbound_graph',
-      'agent_crdt_op_for_unbound_graph'
+      'agent_crdt_op_for_unbound_graph',
     ])
+  })
+
+  describe('a queued interior link that changes before the batch flushes', () => {
+    it('is dropped when the link is removed before the flush', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      const source = new TestSource()
+      const sink = new TestSink()
+      subgraph.add(source)
+      subgraph.add(sink)
+
+      source.connect(0, sink, 0)
+      sink.disconnectInput(0)
+      await afterFlush()
+
+      expect(minted.map((operation) => operation.op)).toEqual([
+        'add_node',
+        'add_node',
+      ])
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('is omitted when its endpoint add cannot be minted', async () => {
+      const { subgraph, host } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      const source = new TestSource()
+      const sink = new TestSink()
+      subgraph.add(source)
+      subgraph.add(sink)
+      source.connect(0, sink, 0)
+      vi.spyOn(source, 'serialize').mockImplementation(() => {
+        throw new Error('private widget content')
+      })
+
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({
+          op: 'add_node',
+          path: [String(host.id)],
+          node_id: sink.id,
+        }),
+      ])
+    })
+
+    it('addresses the source slot the link holds when the add snapshot is taken', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      const source = new TestSource()
+      source.addOutput('second', 'IMAGE')
+      const sink = new TestSink()
+      subgraph.add(source)
+      subgraph.add(sink)
+
+      source.connect(1, sink, 0)
+      source.removeOutput(0)
+      await afterFlush()
+
+      const [, , connect] = minted
+      expect(connect).toEqual(
+        expect.objectContaining({ op: 'connect', from_slot: 0, to_slot: 0 }),
+      )
+      expect(minted[0]).toEqual(
+        expect.objectContaining({
+          node: expect.objectContaining({
+            outputs: [expect.objectContaining({ name: 'second' })],
+          }),
+        }),
+      )
+    })
+
+    it('addresses the target slot the link holds when the add snapshot is taken', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      docAddsInterior = () => true
+      const source = new TestSource()
+      const sink = new TestSink()
+      sink.addInput('second', 'IMAGE')
+      subgraph.add(source)
+      subgraph.add(sink)
+
+      source.connect(0, sink, 1)
+      sink.removeInput(0)
+      await afterFlush()
+
+      expect(minted[2]).toEqual(
+        expect.objectContaining({ op: 'connect', from_slot: 0, to_slot: 0 }),
+      )
+    })
+  })
+
+  describe('an interior delete while the same document catches up', () => {
+    let doc: object
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      doc = {}
+      boundDoc = { identity: doc, caughtUp: false }
+    })
+
+    function removeUnechoedInterior() {
+      const { subgraph, host } = seedRoutableDefinition()
+      const sink = new TestSink()
+      withGraphIntentSource('load', () => subgraph.add(sink))
+      subgraph.remove(sink)
+      return { subgraph, host, sink }
+    }
+
+    it('is held, then routed once the document has caught up', async () => {
+      const { host, sink } = removeUnechoedInterior()
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportError).not.toHaveBeenCalled()
+
+      boundDoc = { identity: doc, caughtUp: true }
+      unechoedInterior = ({ interiorNodeId }, take) =>
+        take === true && interiorNodeId === sink.id
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      await afterFlush()
+
+      expect(minted).toEqual([
+        expect.objectContaining({
+          op: 'delete_node',
+          path: [String(host.id)],
+          node_id: sink.id,
+        }),
+      ])
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('is cancelled when the node is restored before the document catches up', async () => {
+      const { subgraph, sink } = removeUnechoedInterior()
+      const previous = await workflowJson(graph)
+      withGraphIntentSource('load', () => subgraph.add(sink))
+      emitGraphRestored({
+        workflow: boundWorkflow,
+        graph,
+        previous,
+        next: await workflowJson(graph),
+      })
+      await afterFlush()
+
+      boundDoc = { identity: doc, caughtUp: true }
+      unechoedInterior = () => true
+      docRoutesInterior = () => true
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      await afterFlush()
+
+      expect(minted).not.toContainEqual(
+        expect.objectContaining({ op: 'delete_node' }),
+      )
+    })
+
+    it('is cancelled when the restore rebuilds the definition', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const sink = new TestSink()
+      withGraphIntentSource('load', () => subgraph.add(sink))
+      const withSink = graph.serialize()
+      subgraph.remove(sink)
+      const withoutSink = await workflowJson(graph)
+      withGraphIntentSource('load', () => graph.configure(withSink))
+      expect(graph.subgraphs.get(subgraph.id)).not.toBe(subgraph)
+      emitGraphRestored({
+        workflow: boundWorkflow,
+        graph,
+        previous: withoutSink,
+        next: await workflowJson(graph),
+      })
+      await afterFlush()
+
+      boundDoc = { identity: doc, caughtUp: true }
+      unechoedInterior = () => true
+      docRoutesInterior = () => true
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toEqual([])
+    })
+
+    it('is dropped and surfaced when the document is replaced', async () => {
+      removeUnechoedInterior()
+      await afterFlush()
+
+      boundDoc = { identity: {}, caughtUp: true }
+      unechoedInterior = () => true
+      docRoutesInterior = () => true
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_node_delete',
+      ])
+    })
+
+    it('is surfaced at once when the document has already caught up', async () => {
+      boundDoc = { identity: doc, caughtUp: true }
+      removeUnechoedInterior()
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_node_delete',
+      ])
+    })
+
+    it('is surfaced once the catch-up deadline passes', async () => {
+      removeUnechoedInterior()
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_CATCH_UP_DEADLINE_MS)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_node_delete',
+      ])
+    })
   })
 
   describe('closing a workflow tab disposes its graph', () => {
@@ -4278,13 +5373,13 @@ describe('attachDocOpMinter', () => {
       {
         name: 'release on close',
         dispose: (workflow: ReturnType<typeof temporaryWorkflowFor>) =>
-          workflow.releaseGraph()
+          workflow.releaseGraph(),
       },
       {
         name: 'replacement by a new graph',
         dispose: (workflow: ReturnType<typeof temporaryWorkflowFor>) =>
-          workflow.adoptGraph(new LGraph())
-      }
+          workflow.adoptGraph(new LGraph()),
+      },
     ])('mints no clear of the bound document on $name', async ({ dispose }) => {
       seedGraph(graph)
       const workflow = temporaryWorkflowFor(graph)
@@ -4343,8 +5438,8 @@ describe('attachDocOpMinter', () => {
           op: 'set_node_field',
           node_id: bound.id,
           field: 'title',
-          value: 'Renamed by an extension'
-        }
+          value: 'Renamed by an extension',
+        },
       ])
       expect(reportError).not.toHaveBeenCalled()
     })
@@ -4355,7 +5450,7 @@ describe('attachDocOpMinter', () => {
       const { source: disposed } = seedGraph(background)
       const colliding = createTestSubgraph({
         rootGraph: background,
-        id: graph.id
+        id: graph.id,
       })
       background.subgraphs.set(colliding.id, colliding)
       expect(colliding.id).toBe(graph.id)
@@ -4373,8 +5468,8 @@ describe('attachDocOpMinter', () => {
           op: 'set_node_field',
           node_id: bound.id,
           field: 'title',
-          value: 'Renamed across a shared id'
-        }
+          value: 'Renamed across a shared id',
+        },
       ])
       expect(reportError).not.toHaveBeenCalled()
     })
@@ -4409,14 +5504,14 @@ describe('attachDocOpMinter', () => {
         op: 'set_widget',
         node_id: node.id,
         widget: name,
-        value
+        value,
       })
       expect(minted).toEqual([
         setWidget('loras', 1),
         setWidget('loras', 2),
         setWidget('loras.1.lora_name', 'A'),
         setWidget('loras.1.seed', 1),
-        setWidget('loras.1.seed.0', 'randomize')
+        setWidget('loras.1.seed.0', 'randomize'),
       ])
     })
 
@@ -4433,7 +5528,7 @@ describe('attachDocOpMinter', () => {
         op: 'set_widget',
         node_id: node.id,
         widget: 'loras.1.lora_name',
-        value: 'A'
+        value: 'A',
       })
     })
 
@@ -4461,13 +5556,13 @@ describe('attachDocOpMinter', () => {
         op: 'set_widget',
         node_id: node.id,
         widget: name,
-        value
+        value,
       })
       expect(minted).toEqual([
         setWidget('loras.1.lora_name', 'A'),
         setWidget('loras.1.seed', 12),
         setWidget('loras.1.seed.0', 'decrement'),
-        setWidget('loras', 2)
+        setWidget('loras', 2),
       ])
     })
 
@@ -4483,8 +5578,8 @@ describe('attachDocOpMinter', () => {
           op: 'set_widget',
           node_id: node.id,
           widget: 'loras',
-          value: 2
-        }
+          value: 2,
+        },
       ])
     })
 
@@ -4500,7 +5595,7 @@ describe('attachDocOpMinter', () => {
 
         expect(widget('loras.1.seed').value).toBe(12)
         expect(minted).toEqual([])
-      }
+      },
     )
 
     it.for(['agent-remote', 'load'] as const)(
@@ -4515,7 +5610,7 @@ describe('attachDocOpMinter', () => {
 
         expect(widget('loras.2.lora_name').value).toBe('A')
         expect(minted).toEqual([])
-      }
+      },
     )
 
     it('mints null for an added field that has no value', async () => {
@@ -4527,7 +5622,7 @@ describe('attachDocOpMinter', () => {
 
       expect(minted).toEqual([
         expect.objectContaining({ widget: 'loras', value: 1 }),
-        expect.objectContaining({ widget: 'loras.0.lora_name', value: null })
+        expect.objectContaining({ widget: 'loras.0.lora_name', value: null }),
       ])
     })
 
@@ -4582,7 +5677,7 @@ describe('attachDocOpMinter', () => {
 describe('wireNodeSnapshot widget form (schema A24)', () => {
   function nodeDef(
     name: string,
-    required: NonNullable<ComfyNodeDefV1['input']>['required']
+    required: NonNullable<ComfyNodeDefV1['input']>['required'],
   ): ComfyNodeDefV1 {
     return {
       name,
@@ -4594,13 +5689,13 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
       output: [],
       output_name: [],
       output_is_list: [],
-      output_node: false
+      output_node: false,
     }
   }
 
   function nodeWith(
     type: string,
-    build: (node: LGraphNode) => void
+    build: (node: LGraphNode) => void,
   ): LGraphNode {
     const node = new LGraphNode(type, type)
     node.serialize_widgets = true
@@ -4613,8 +5708,8 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
       case: 'an extension widget the definition does not describe',
       definitions: [
         nodeDef('Display Int', {
-          input: ['INT', { forceInput: true }]
-        })
+          input: ['INT', { forceInput: true }],
+        }),
       ],
       type: 'Display Int',
       build: (n: LGraphNode) => {
@@ -4623,7 +5718,7 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
         n.addWidget('button', 'copy', 'copy', () => {})
       },
       values: { output: '' },
-      order: ['output']
+      order: ['output'],
     },
     {
       case: 'widgets the definition fully describes',
@@ -4633,7 +5728,7 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
         n.addWidget('number', 'steps', 20, () => {})
       },
       values: { steps: 20 },
-      order: ['steps']
+      order: ['steps'],
     },
     {
       case: 'a companion linked to a described widget',
@@ -4646,12 +5741,12 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
           'control_after_generate',
           'fixed',
           () => {},
-          { values: ['fixed', 'randomize'] }
+          { values: ['fixed', 'randomize'] },
         )
         seed.linkedWidgets = [control]
       },
       values: { seed: 1, control_after_generate: 'fixed' },
-      order: ['seed', 'control_after_generate']
+      order: ['seed', 'control_after_generate'],
     },
     {
       case: 'a class with no definition',
@@ -4661,7 +5756,7 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
         n.addWidget('text', 'output', '', () => {})
       },
       values: { output: '' },
-      order: ['output']
+      order: ['output'],
     },
     {
       case: 'integer-like widget names',
@@ -4672,8 +5767,8 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
         n.addWidget('text', '1', 'one', () => {})
       },
       values: { '2': 'two', '1': 'one' },
-      order: ['2', '1']
-    }
+      order: ['2', '1'],
+    },
   ])(
     'declares the live widget order for $case',
     ({ definitions, type, build, values, order }) => {
@@ -4682,9 +5777,9 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
 
       expect(wireNodeSnapshot(node)).toMatchObject({
         widgets_values: values,
-        widgets_values_form: { order }
+        widgets_values_form: { order },
       })
-    }
+    },
   )
 
   it.for([
@@ -4693,21 +5788,21 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
       definition: nodeDef('Dynamic', { mode: ['COMFY_DYNAMICGROUP_V3', {}] }),
       build: (n: LGraphNode) => {
         n.addWidget('number', 'mode.0.steps', 4, () => {})
-      }
+      },
     },
     {
       case: 'an autogrow input',
       definition: nodeDef('Dynamic', { mode: ['COMFY_AUTOGROW_V3', {}] }),
       build: (n: LGraphNode) => {
         n.addWidget('number', 'mode.steps', 4, () => {})
-      }
+      },
     },
     {
       case: 'no value widgets',
       definition: nodeDef('Dynamic', {}),
       build: (n: LGraphNode) => {
         n.addWidget('button', 'refresh', 'refresh', () => {})
-      }
+      },
     },
     {
       case: 'an unnamed value widget',
@@ -4715,7 +5810,7 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
       build: (n: LGraphNode) => {
         n.addWidget('text', 'prompt', 'a', () => {})
         n.addWidget('text', '', 'b', () => {})
-      }
+      },
     },
     {
       case: 'two value widgets sharing a name',
@@ -4723,8 +5818,8 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
       build: (n: LGraphNode) => {
         n.addWidget('text', 'prompt', 'a', () => {})
         n.addWidget('text', 'prompt', 'b', () => {})
-      }
-    }
+      },
+    },
   ])('declares no form for a node with $case', ({ definition, build }) => {
     useNodeDefStore().addNodeDef(definition)
     const node = nodeWith('Dynamic', build)
@@ -4745,7 +5840,7 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
 
     expect(wireNodeSnapshot(node)).toMatchObject({
       widgets_values: { prompt: 'a' },
-      widgets_values_form: { order: ['prompt'] }
+      widgets_values_form: { order: ['prompt'] },
     })
   })
 
@@ -4753,19 +5848,19 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
     const required = {
       seed: ['INT', { default: 1, control_after_generate: true }],
       sampler_name: [['euler', 'dpmpp_2m'], {}],
-      model: ['MODEL', {}]
+      model: ['MODEL', {}],
     } satisfies NonNullable<ComfyNodeDefV1['input']>['required']
     useNodeDefStore().addNodeDef(nodeDef('Real Sampler', required))
     const node = nodeWith('Real Sampler', (n) => {
       for (const [name, spec] of Object.entries(required))
         useLitegraphService().addNodeInput(
           n,
-          transformInputSpecV1ToV2(spec, { name })
+          transformInputSpecV1ToV2(spec, { name }),
         )
     })
 
     expect(wireNodeSnapshot(node)?.widgets_values_form).toEqual({
-      order: ['seed', 'control_after_generate', 'sampler_name']
+      order: ['seed', 'control_after_generate', 'sampler_name'],
     })
   })
 
@@ -4782,7 +5877,7 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
 
     expect(snapshot).toMatchObject({
       widgets_values: { prompt: 7, saved: 11 },
-      widgets_values_form: { order: ['prompt', 'saved'] }
+      widgets_values_form: { order: ['prompt', 'saved'] },
     })
     expect(
       applyOps(
@@ -4794,28 +5889,28 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
               node_id: snapshot.id,
               class_type: snapshot.type,
               pos: [0, 0],
-              node: snapshot
+              node: snapshot,
             },
             {
               op: 'set_widget',
               node_id: snapshot.id,
               widget: 'prompt',
-              value: 8
-            }
+              value: 8,
+            },
           ],
-          { actor: 'human:user:tab', baseVersion: 1 }
+          { actor: 'human:user:tab', baseVersion: 1 },
         ),
-        catalog
-      ).outcomes
+        catalog,
+      ).outcomes,
     ).toEqual([
       expect.objectContaining({ outcome: 'applied' }),
-      expect.objectContaining({ outcome: 'applied' })
+      expect.objectContaining({ outcome: 'applied' }),
     ])
     expect(project(doc, catalog).nodes).toEqual([
       expect.objectContaining({
         widgets_values: { prompt: 8, saved: 11 },
-        widgets_values_form: { order: ['prompt', 'saved'] }
-      })
+        widgets_values_form: { order: ['prompt', 'saved'] },
+      }),
     ])
     doc.destroy()
   })
@@ -4827,24 +5922,24 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
     })
     node.configure(
       Object.assign(node.serialize(), {
-        widgets_values_form: { order: ['steps', 'gone'] }
-      })
+        widgets_values_form: { order: ['steps', 'gone'] },
+      }),
     )
 
     expect(wireNodeSnapshot(node)?.widgets_values_form).toEqual({
-      order: ['steps']
+      order: ['steps'],
     })
   })
 
   it.for<{ catalogCase: string; catalog: WidgetCatalog }>([
     {
       catalogCase: 'lists no widgets for the class',
-      catalog: { types: { Described: { widget_order: [] } } }
+      catalog: { types: { Described: { widget_order: [] } } },
     },
     {
       catalogCase: 'does not list the class',
-      catalog: { types: {} }
-    }
+      catalog: { types: {} },
+    },
   ])(
     'mints a described node the applier accepts when the catalog $catalogCase',
     ({ catalog }) => {
@@ -4864,34 +5959,34 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
               node_id: snapshot.id,
               class_type: snapshot.type,
               pos: [0, 0],
-              node: snapshot
-            }
+              node: snapshot,
+            },
           ],
           {
             actor: 'human:user:tab',
-            baseVersion: 1
-          }
+            baseVersion: 1,
+          },
         ),
-        catalog
+        catalog,
       )
 
       expect(result.outcomes).toEqual([
-        expect.objectContaining({ outcome: 'applied' })
+        expect.objectContaining({ outcome: 'applied' }),
       ])
       expect(project(doc, catalog).nodes).toEqual([
         expect.objectContaining({
           type: 'Described',
           widgets_values: { steps: 20 },
-          widgets_values_form: { order: ['steps'] }
-        })
+          widgets_values_form: { order: ['steps'] },
+        }),
       ])
       doc.destroy()
-    }
+    },
   )
 
   it('keeps a catalogued dynamic combo writable after its selection changes', () => {
     useNodeDefStore().addNodeDef(
-      nodeDef('Dynamic', { mode: ['COMFY_DYNAMICCOMBO_V3', {}] })
+      nodeDef('Dynamic', { mode: ['COMFY_DYNAMICCOMBO_V3', {}] }),
     )
     const node = nodeWith('Dynamic', (n) => {
       n.addWidget('combo', 'mode', 'a', () => {}, { values: ['a', 'b'] })
@@ -4906,17 +6001,17 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
               default: 'a',
               options: {
                 a: { widgets: ['mode.steps'], defaults: { 'mode.steps': 4 } },
-                b: { widgets: ['mode.other'], defaults: { 'mode.other': 0 } }
-              }
-            }
-          }
-        }
-      }
+                b: { widgets: ['mode.other'], defaults: { 'mode.other': 0 } },
+              },
+            },
+          },
+        },
+      },
     }
     const snapshot = wireNodeSnapshot(node)!
     expect(snapshot).toMatchObject({
       widgets_values: ['a', 4],
-      widgets_values_form: { order: ['mode', 'mode.steps'] }
+      widgets_values_form: { order: ['mode', 'mode.steps'] },
     })
     const doc = mint({ nodes: [], links: [] }, catalog)
     const operations: GraphOperation[] = [
@@ -4925,22 +6020,22 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
         node_id: node.id,
         class_type: 'Dynamic',
         pos: [0, 0],
-        node: snapshot
+        node: snapshot,
       },
       { op: 'set_widget', node_id: node.id, widget: 'mode', value: 'b' },
-      { op: 'set_widget', node_id: node.id, widget: 'mode.other', value: 7 }
+      { op: 'set_widget', node_id: node.id, widget: 'mode.other', value: 7 },
     ]
 
     const { outcomes } = applyOps(
       doc,
       mintWireOps(operations, { actor: 'human:user:tab', baseVersion: 1 }),
-      catalog
+      catalog,
     )
 
     expect(outcomes.map((outcome) => outcome.outcome)).toEqual([
       'applied',
       'applied',
-      'applied'
+      'applied',
     ])
     expect(project(doc, catalog).nodes[0]?.widgets_values).toEqual(['b', 7])
     doc.destroy()
@@ -4961,21 +6056,21 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
                       'COMFY_DYNAMICGROUP_V3',
                       {
                         template: {
-                          required: { field: ['STRING', { default: '' }] }
-                        }
-                      }
-                    ]
-                  }
-                }
-              }
-            ]
-          }
-        ]
-      })
+                          required: { field: ['STRING', { default: '' }] },
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      }),
     )
     const node = nodeWith('Nested Group', (n) => {
       n.addWidget('combo', 'mode', 'grouped', () => {}, {
-        values: ['grouped']
+        values: ['grouped'],
       })
       n.addWidget('number', 'mode.rows', 1, () => {})
       n.addWidget('text', 'mode.rows.0.field', 'first', () => {})
@@ -4989,11 +6084,11 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
               min: 0,
               max: 3,
               widgets: ['field'],
-              defaults: { field: '' }
-            }
-          }
-        }
-      }
+              defaults: { field: '' },
+            },
+          },
+        },
+      },
     }
     const snapshot = wireNodeSnapshot(node)!
     expect(snapshot).not.toHaveProperty('widgets_values_form')
@@ -5008,36 +6103,36 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
             node_id: node.id,
             class_type: 'Nested Group',
             pos: [0, 0],
-            node: snapshot
+            node: snapshot,
           },
           {
             op: 'set_widget',
             node_id: node.id,
             widget: 'mode.rows',
-            value: 2
-          }
+            value: 2,
+          },
         ],
-        { actor: 'human:user:tab', baseVersion: 1 }
+        { actor: 'human:user:tab', baseVersion: 1 },
       ),
-      catalog
+      catalog,
     )
 
     expect(outcomes.map((outcome) => outcome.outcome)).toEqual([
       'applied',
-      'applied'
+      'applied',
     ])
     expect(project(doc, catalog).nodes[0]?.widgets_values).toEqual([
       'grouped',
       2,
       'first',
-      ''
+      '',
     ])
     doc.destroy()
   })
 
   it('applies an uncatalogued dynamic combo from its producer form', () => {
     useNodeDefStore().addNodeDef(
-      nodeDef('Dynamic', { mode: ['COMFY_DYNAMICCOMBO_V3', {}] })
+      nodeDef('Dynamic', { mode: ['COMFY_DYNAMICCOMBO_V3', {}] }),
     )
     const node = nodeWith('Dynamic', (n) => {
       n.addWidget('combo', 'mode', 'a', () => {}, { values: ['a', 'b'] })
@@ -5056,20 +6151,20 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
             node_id: node.id,
             class_type: 'Dynamic',
             pos: [0, 0],
-            node: snapshot
-          }
+            node: snapshot,
+          },
         ],
-        { actor: 'human:user:tab', baseVersion: 1 }
+        { actor: 'human:user:tab', baseVersion: 1 },
       ),
-      catalog
+      catalog,
     )
 
     expect(outcomes).toEqual([expect.objectContaining({ outcome: 'applied' })])
     expect(project(doc, catalog).nodes).toEqual([
       expect.objectContaining({
         widgets_values: ['a', 4],
-        widgets_values_form: { order: ['mode', 'mode.steps'] }
-      })
+        widgets_values_form: { order: ['mode', 'mode.steps'] },
+      }),
     ])
     doc.destroy()
   })
@@ -5089,7 +6184,7 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
     assert.exists(snapshot)
     expect(snapshot).toMatchObject({
       widgets_values: { prompt: 'kept' },
-      widgets_values_form: { order: ['prompt'] }
+      widgets_values_form: { order: ['prompt'] },
     })
     const { widgets_values_form: _form, ...undeclared } = snapshot
     const addNode = (payload: typeof snapshot): GraphOperation => ({
@@ -5097,23 +6192,23 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
       node_id: node.id,
       class_type: 'PackPrivate',
       pos: [0, 0],
-      node: payload
+      node: payload,
     })
     const declaredDoc = mint({ nodes: [], links: [] }, catalog)
     const undeclaredDoc = mint({ nodes: [], links: [] }, catalog)
 
     expect(applyMinted(declaredDoc, [addNode(snapshot)], catalog)).toEqual([
-      'applied'
+      'applied',
     ])
     expect(project(declaredDoc, catalog).nodes).toEqual([
-      expect.objectContaining({ widgets_values: { prompt: 'kept' } })
+      expect.objectContaining({ widgets_values: { prompt: 'kept' } }),
     ])
     expect(
-      applyOutcomes(undeclaredDoc, [addNode(undeclared)], catalog)
+      applyOutcomes(undeclaredDoc, [addNode(undeclared)], catalog),
     ).toEqual([
       expect.objectContaining({
-        reason: expect.objectContaining({ code: 'uncatalogued_widget_write' })
-      })
+        reason: expect.objectContaining({ code: 'uncatalogued_widget_write' }),
+      }),
     ])
     declaredDoc.destroy()
     undeclaredDoc.destroy()
@@ -5123,7 +6218,7 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
     const graph = new LGraph()
     const subgraph = createTestSubgraph({
       rootGraph: graph,
-      inputs: [{ name: 'text', type: 'STRING' }]
+      inputs: [{ name: 'text', type: 'STRING' }],
     })
     graph.subgraphs.set(subgraph.id, subgraph)
     const host = createTestSubgraphNode(subgraph)
@@ -5137,7 +6232,7 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
     const snapshot = wireNodeSnapshot(host)
 
     expect(host.serialize().widgets_values_named).toEqual({
-      text: 'an interior default'
+      text: 'an interior default',
     })
     expect(snapshot?.widgets_values).toEqual(['an interior default'])
     expect(snapshot).not.toHaveProperty('widgets_values_form')
@@ -5166,7 +6261,7 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
     function addThenEdit(
       node: LGraphNode,
       edits: { widget: string; value: unknown }[],
-      catalog: WidgetCatalog
+      catalog: WidgetCatalog,
     ) {
       const snapshot = wireNodeSnapshot(node)
       assert.exists(snapshot)
@@ -5179,16 +6274,16 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
             node_id: node.id,
             class_type: node.type,
             pos: [0, 0],
-            node: snapshot
+            node: snapshot,
           },
           ...edits.map(({ widget, value }): GraphOperation => ({
             op: 'set_widget',
             node_id: node.id,
             widget,
-            value
-          }))
+            value,
+          })),
         ],
-        catalog
+        catalog,
       )
       const projected = project(doc, catalog).nodes
       doc.destroy()
@@ -5198,17 +6293,17 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
     it.for<{ catalogCase: string; catalog: WidgetCatalog }>([
       {
         catalogCase: 'lists no widgets for the class',
-        catalog: { types: { PackSeed: { widget_order: [] } } }
+        catalog: { types: { PackSeed: { widget_order: [] } } },
       },
       {
         catalogCase: 'does not list the class',
-        catalog: { types: {} }
-      }
+        catalog: { types: {} },
+      },
     ])(
       'applies a human edit of a companion linked from an extension-only widget when the catalog $catalogCase',
       ({ catalog }) => {
         useNodeDefStore().addNodeDef(
-          nodeDef('PackSeed', { image: ['IMAGE', {}] })
+          nodeDef('PackSeed', { image: ['IMAGE', {}] }),
         )
         const node = nodeWith('PackSeed', (n) => {
           n.addInput('image', 'IMAGE')
@@ -5218,7 +6313,7 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
             'control_after_generate',
             'fixed',
             () => {},
-            { values: ['fixed', 'randomize'] }
+            { values: ['fixed', 'randomize'] },
           )
           seed.linkedWidgets = [control]
         })
@@ -5226,21 +6321,21 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
         const { outcomes, projected } = addThenEdit(
           node,
           [{ widget: 'control_after_generate', value: 'randomize' }],
-          catalog
+          catalog,
         )
 
         expect(outcomes).toEqual(['applied', 'applied'])
         expect(projected).toEqual([
           expect.objectContaining({
-            widgets_values: { seed: 1, control_after_generate: 'randomize' }
-          })
+            widgets_values: { seed: 1, control_after_generate: 'randomize' },
+          }),
         ])
-      }
+      },
     )
 
     it('applies a human edit of a dotted dynamic child the pinned catalog does not list', () => {
       useNodeDefStore().addNodeDef(
-        nodeDef('Dynamic', { mode: ['COMFY_DYNAMICCOMBO_V3', {}] })
+        nodeDef('Dynamic', { mode: ['COMFY_DYNAMICCOMBO_V3', {}] }),
       )
       const node = nodeWith('Dynamic', (n) => {
         n.addWidget('combo', 'mode', 'a', () => {}, { values: ['a', 'b'] })
@@ -5257,23 +6352,23 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
                 options: {
                   a: {
                     widgets: ['mode.steps'],
-                    defaults: { 'mode.steps': 4 }
+                    defaults: { 'mode.steps': 4 },
                   },
                   b: {
                     widgets: ['mode.other'],
-                    defaults: { 'mode.other': 0 }
-                  }
-                }
-              }
-            }
-          }
-        }
+                    defaults: { 'mode.other': 0 },
+                  },
+                },
+              },
+            },
+          },
+        },
       }
 
       const { outcomes } = addThenEdit(
         node,
         [{ widget: 'mode.x', value: 7 }],
-        catalog
+        catalog,
       )
 
       expect(outcomes).toEqual(['applied', 'applied'])

@@ -1,13 +1,15 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
+import { isAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
+import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 import { applyPromotedWidgetControl } from './promotedWidgetControl'
@@ -21,14 +23,14 @@ class SeedNode extends LGraphNode {
     const seed = this.addWidget('number', 'seed', 1, () => {}, {
       min: 0,
       max: 1_000_000,
-      step2: 1
+      step2: 1,
     })
     const control = this.addWidget(
       'combo',
       'control_after_generate',
       controlMode,
       () => {},
-      { values: ['fixed', 'increment', 'decrement', 'randomize'] }
+      { values: ['fixed', 'increment', 'decrement', 'randomize'] },
     )
     control[IS_CONTROL_WIDGET] = true
     control.beforeQueued = () => {}
@@ -62,6 +64,22 @@ describe('applyPromotedWidgetControl', () => {
     applyPromotedWidgetControl(host, 'afterQueued')
 
     expect(promotedSeedValue(host)).toBe(2)
+  })
+
+  it('writes the promoted value as an automatic widget write', () => {
+    const host = createPromotedSeedHost('increment')
+    const seen: boolean[] = []
+    onTestFinished(
+      onGraphIntent((event) => {
+        if (event.type === 'set_widget') seen.push(isAutomaticWidgetWrite())
+      }),
+    )
+
+    applyPromotedWidgetControl(host, 'afterQueued')
+
+    expect(promotedSeedValue(host)).toBe(2)
+    expect(seen).toContain(true)
+    expect(seen).not.toContain(false)
   })
 
   it('leaves the value unchanged when the control mode is fixed', () => {

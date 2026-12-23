@@ -55,13 +55,13 @@ const KINDS: Record<TileKind, { tone: string; icon: string }> = {
   '3d': { tone: 'var(--chart-5)', icon: 'icon-[lucide--box]' },
   image: {
     tone: 'var(--muted-foreground)',
-    icon: 'icon-[lucide--image]'
+    icon: 'icon-[lucide--image]',
   },
   video: {
     tone: 'var(--muted-foreground)',
-    icon: 'icon-[lucide--video]'
+    icon: 'icon-[lucide--video]',
   },
-  file: { tone: 'var(--muted-foreground)', icon: 'icon-[lucide--binary]' }
+  file: { tone: 'var(--muted-foreground)', icon: 'icon-[lucide--binary]' },
 }
 
 const KIND_BY_EXTENSION: Record<string, TileKind> = {
@@ -71,7 +71,7 @@ const KIND_BY_EXTENSION: Record<string, TileKind> = {
   yaml: 'code',
   yml: 'code',
   csv: 'table',
-  tsv: 'table'
+  tsv: 'table',
 }
 
 const KIND_BY_MEDIA_TYPE: Record<string, TileKind> = {
@@ -79,7 +79,7 @@ const KIND_BY_MEDIA_TYPE: Record<string, TileKind> = {
   audio: 'audio',
   '3D': '3d',
   image: 'image',
-  video: 'video'
+  video: 'video',
 }
 
 const { name, size = 'lg' } = defineProps<{
@@ -99,11 +99,11 @@ const kind = computed<TileKind>(
   () =>
     KIND_BY_EXTENSION[extension.value] ??
     KIND_BY_MEDIA_TYPE[getMediaTypeFromFilename(name)] ??
-    'file'
+    'file',
 )
 
 const nameHash = computed(() =>
-  [...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7)
+  [...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7),
 )
 
 function pick(n: number) {
@@ -125,7 +125,7 @@ function bar(
   y: number,
   width: number,
   height = 4,
-  strong = false
+  strong = false,
 ): HintRect {
   return { x, y, width, height, strong }
 }
@@ -134,7 +134,7 @@ function docHint(pick: Pick) {
   return [
     bar(0, 2, 48, 7, true),
     ...[0, 1, 2, 3].map((i) => bar(0, 18 + i * 10, 70 + pick(i) * 30)),
-    bar(0, 58, 40)
+    bar(0, 58, 40),
   ]
 }
 
@@ -149,7 +149,7 @@ function codeHint(pick: Pick) {
 
 function tableHint() {
   return Array.from({ length: 20 }, (_, i) =>
-    bar((i % 4) * 25.5, Math.floor(i / 4) * 13, 23.5, 11, i < 4)
+    bar((i % 4) * 25.5, Math.floor(i / 4) * 13, 23.5, 11, i < 4),
   )
 }
 
@@ -165,7 +165,7 @@ const HINTS: Partial<Record<TileKind, (pick: Pick) => HintRect[]>> = {
   doc: docHint,
   code: codeHint,
   table: tableHint,
-  audio: audioHint
+  audio: audioHint,
 }
 
 const hint = computed(() => HINTS[kind.value]?.(pick) ?? [])

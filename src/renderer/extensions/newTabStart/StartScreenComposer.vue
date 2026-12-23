@@ -50,11 +50,11 @@
 </template>
 
 <script setup lang="ts">
+import { useTelemetry } from '@comfyorg/telemetry'
 import { useEventListener } from '@vueuse/core'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useTelemetry } from '@comfyorg/telemetry'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue'
 import { useAgentAttachments } from '@/workbench/extensions/agent/composables/agent/useAgentAttachments'
@@ -68,7 +68,7 @@ import type { ComposerAttachment } from '@/workbench/extensions/agent/types/comp
 import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 import {
   AGENT_ATTACH_ACCEPT,
-  isFileDrag
+  isFileDrag,
 } from '@/workbench/extensions/agent/utils/attachableFiles'
 
 import { isPlainEscape } from './startScreenShared'
@@ -88,7 +88,7 @@ const rest = createAgentRestClient()
 const attachments = useAgentAttachments({
   uploadImage: rest.uploadImage,
   draftScope: () => uploadScope,
-  userId: () => undefined
+  userId: () => undefined,
 })
 const { warnWorkflowUnavailable, warnRestoreFailed } =
   useAgentWorkflowOpenNotices()
@@ -100,12 +100,12 @@ const workflowResolver = useAgentWorkflowResolver({
   getWorkflowDraft: (workflowId) => rest.getWorkflowDraft(workflowId),
   getWorkflowContent: (workflowId) => rest.getWorkflowContent(workflowId),
   getWorkflowSidebarFile: (workflowId) =>
-    rest.getWorkflowSidebarFile(workflowId)
+    rest.getWorkflowSidebarFile(workflowId),
 })
 const workflowSelection = useAgentWorkflowSelection({
   resolver: workflowResolver,
   warnWorkflowUnavailable,
-  warnRestoreFailed
+  warnRestoreFailed,
 })
 
 const composerRef = useTemplateRef<{
@@ -130,7 +130,7 @@ useEventListener(
   (event: DragEvent) => {
     if (!event.relatedTarget) clearFileDrag()
   },
-  { capture: true }
+  { capture: true },
 )
 
 function onDragEnter(event: DragEvent): void {
@@ -161,7 +161,7 @@ async function onDrop(event: DragEvent): Promise<void> {
 function onSend(
   text: string,
   attachments: ComposerAttachment[],
-  workflowReferences?: WorkflowReference[]
+  workflowReferences?: WorkflowReference[],
 ): void {
   emit('send', { text, attachments, workflowReferences })
 }
