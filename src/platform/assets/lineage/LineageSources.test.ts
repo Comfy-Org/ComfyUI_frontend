@@ -5,7 +5,7 @@ import type {
   LineageInput,
 } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosResponse } from 'axios'
 import axios from 'axios'
@@ -165,9 +165,19 @@ describe('Sources', () => {
     ],
     ['not_recorded', { reason: 'not_recorded' }, "Can't match"],
     [
-      'copies that all fit',
+      'copies of one upload',
       { state: 'ambiguous', groups: [group(['a', 'b'])] },
+      'a.png',
+    ],
+    [
+      'copies in different groups',
+      { state: 'ambiguous', groups: [group(['a']), group(['b'])] },
       'Same content as 2 files',
+    ],
+    [
+      'copies in one group that lists none to open',
+      { state: 'ambiguous', groups: [group([], { count: 3 })] },
+      'Same content as 3 files',
     ],
     [
       'copies that do not fit',
@@ -192,7 +202,23 @@ describe('Sources', () => {
     [
       'unrecorded inputs',
       lineage([], { inputs_recorded: false, inputs_complete: false }),
-      "Comfy didn't record which files made this one, so these are our best guess from the workflow.",
+      "Comfy didn't record the sources for this file.",
+    ],
+    [
+      'unrecorded inputs that only have files it could not check',
+      lineage([input('image', { reason: 'too_many_inputs' })], {
+        inputs_recorded: false,
+        inputs_complete: false,
+      }),
+      "Comfy didn't record the sources for this file.",
+    ],
+    [
+      'unrecorded inputs guessed from the workflow',
+      lineage([input('image', { reason: 'not_recorded' })], {
+        inputs_recorded: false,
+        inputs_complete: false,
+      }),
+      "Comfy didn't record the sources for this file, so these are our best guess from the workflow.",
     ],
     [
       'a partial list',
@@ -204,6 +230,24 @@ describe('Sources', () => {
     await screen.findByRole('region', { name: 'Sources' })
 
     expect(screen.getByText(help)).toBeInTheDocument()
+    expect(screen.queryByText('Not captured')).not.toBeInTheDocument()
+  })
+
+  it('shows copies of one upload as a single file that opens', async () => {
+    const user = userEvent.setup()
+    const { onOpen } = renderSources(
+      lineage([
+        input('image', { state: 'ambiguous', groups: [group(['a', 'b'])] }),
+      ]),
+    )
+    const sources = await screen.findByRole('region', { name: 'Sources' })
+    await user.click(await screen.findByRole('button', { name: /a\.png/ }))
+
+    expect(onOpen.mock.calls).toEqual([
+      [{ kind: 'file', asset: expect.objectContaining({ id: 'a' }) }],
+    ])
+    expect(within(sources).getAllByRole('listitem')).toHaveLength(1)
+    expect(sources).not.toHaveTextContent(/same content/i)
   })
 
   it('lists every file of a run whose workflow is gone without claiming a match', async () => {
@@ -282,7 +326,7 @@ describe('Sources', () => {
     const user = userEvent.setup()
     const copies = input('image', {
       state: 'ambiguous',
-      groups: [group(['a', 'b'])],
+      groups: [group(['a']), group(['b'])],
     })
     const { onOpen } = renderSources(
       lineage([input('mask', { state: 'ok', asset_id: 'photo' }), copies]),

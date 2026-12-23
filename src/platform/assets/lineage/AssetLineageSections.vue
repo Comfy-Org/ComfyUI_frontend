@@ -36,6 +36,7 @@
 <script setup lang="ts">
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import type { LineageInput } from '@comfyorg/ingest-types'
+import { whenever } from '@vueuse/core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -44,13 +45,20 @@ import LineageOrigin from '@/platform/assets/lineage/LineageOrigin.vue'
 import LineageRunFacts from '@/platform/assets/lineage/LineageRunFacts.vue'
 import { describeSources } from '@/platform/assets/lineage/lineageSources'
 import LineageSourcesCard from '@/platform/assets/lineage/LineageSourcesCard.vue'
+import {
+  trackLineageInputsViewed,
+  trackLineagePanelOpened,
+  trackLineagePinViewed,
+} from '@/platform/assets/lineage/lineageTelemetry'
 import type { LineageStep } from '@/platform/assets/lineage/lineageTrail'
 import { useAssetLineage } from '@/platform/assets/lineage/useAssetLineage'
 
-const { assetId, isUpload } = defineProps<{
+const { assetId, isUpload, isHidden } = defineProps<{
   /** The asset's cloud id; without one nothing is requested or shown. */
   assetId?: string
   isUpload: boolean
+  /** The file is behind its list of copies, so nothing counts as viewed. */
+  isHidden?: boolean
 }>()
 
 const emit = defineEmits<{ open: [step: LineageStep] }>()
@@ -68,6 +76,21 @@ const run = computed(() =>
 
 const sources = computed(() =>
   lineage.value ? describeSources(lineage.value) : undefined,
+)
+
+whenever(
+  () => !isHidden && assetId,
+  () => trackLineagePanelOpened(isUpload),
+  { immediate: true, once: true },
+)
+
+whenever(
+  () => !isHidden && lineage.value,
+  (loaded) => {
+    if (sources.value) trackLineageInputsViewed(loaded)
+    if (loaded.capture) trackLineagePinViewed(loaded.capture)
+  },
+  { once: true },
 )
 
 function openCopies(input: LineageInput) {

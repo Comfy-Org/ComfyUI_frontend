@@ -3328,6 +3328,7 @@
     "lastUpdated": "Last updated",
     "topUp": {
       "deniedTopupsPaused": "Credit top-ups are paused for this workspace right now.",
+      "dialogLoadFailed": "Couldn't open this dialog. Reload the page and try again.",
       "deniedCreatorOnly": "Only the person who created this workspace can finish setting up its billing.",
       "insufficientTitle": "Insufficient Credits",
       "insufficientMessage": "You don't have enough credits to run this workflow.",
@@ -4306,7 +4307,8 @@
       "autoTopUpSkipped": {
         "overLimit": {
           "title": "Auto top-up skipped",
-          "body": "This top-up would cost {attempted} with tax, which is more than the {remaining} left in your monthly limit. You weren’t charged."
+          "body": "This top-up would cost {attempted}, which is more than the {remaining} left in your monthly limit. You weren’t charged.",
+          "bodyWithTax": "This top-up would cost {attempted} with tax, which is more than the {remaining} left in your monthly limit. You weren’t charged."
         },
         "noAddress": {
           "title": "Auto top-up needs your billing address",
@@ -5699,12 +5701,14 @@
       "downloaded": "History downloaded",
       "failed": "Couldn't export the history. Try again.",
       "limited": "You've reached the hourly export limit.",
-      "files": "File names and content hashes",
       "included": "What's included",
-      "noPrompts": "Prompts aren't included.",
       "steps": "Every step and when it happened",
       "title": "Export history",
-      "workflows": "Workflow names and versions"
+      "workflows": "Workflow names and versions",
+      "ids": "Asset IDs and content hashes",
+      "people": "Names of people who ran each step",
+      "excluded": "Not included",
+      "prompts": "Prompts"
     },
     "filesCount": "{count} file | {count} files",
     "generationDetails": "Generation details",
@@ -5714,13 +5718,13 @@
       "editClaimed": "The uploader says they edited this in the mask editor, but we can't confirm that.",
       "editStripped": "This file was uploaded without its saved workflow.",
       "identical": "These files are identical, but that doesn't mean one was made from the other.",
-      "notCaptured": "Comfy didn't record which files made this one, so these are our best guess from the workflow.",
       "partial": "Some files used to make this one might be missing from this list.",
+      "sourcesGuessed": "Comfy didn't record the sources for this file, so these are our best guess from the workflow.",
+      "sourcesNotRecorded": "Comfy didn't record the sources for this file.",
       "tooMany": "This file was made from more files than we can check at once. Any we couldn't check show as Unavailable.",
       "workflowGone": "This run used the files below, but its workflow is gone, so we can't tell which of them made this file."
     },
     "noInputs": "Made without any files",
-    "notCaptured": "Not captured",
     "notChecked": "Not checked",
     "openedFiles": "Files you opened",
     "ranOn": "Ran on",

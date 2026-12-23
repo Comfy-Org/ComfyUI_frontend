@@ -76,6 +76,7 @@ function arrange(options: {
   canManageSubscription?: boolean
   autoTopUp?: 'autoTopUpFailed' | 'autoTopUpOff'
   skippedReload?: SkippedAutoReload
+  limitIncludesTax?: boolean
   addressEditorWorkspace?: string | null
   suppressed?: boolean
   linkPerDestination?: boolean
@@ -105,7 +106,10 @@ function arrange(options: {
   const skippedReload = ref(options.skippedReload ?? null)
   vi.mocked(useAutoTopUpTaxFacts).mockReturnValue({
     limitIncludesTax: computed(() =>
-      receiveServerFact('monthly_limit_includes_tax', false),
+      receiveServerFact(
+        'monthly_limit_includes_tax',
+        options.limitIncludesTax ?? false,
+      ),
     ),
     skippedReload: computed(() => skippedReload.value),
   })
@@ -871,15 +875,29 @@ describe('useCreditBanner', () => {
 
       expect(banner).toHaveTextContent('Auto top-up skipped')
       expect(banner).toHaveTextContent(
-        'This top-up would cost $21.73 with tax, which is more than the $21.72 left in your monthly limit. You weren’t charged.',
+        'This top-up would cost $21.73, which is more than the $21.72 left in your monthly limit. You weren’t charged.',
       )
       expect(link).toHaveAttribute(
         'href',
-        'https://platform.test/profile/billing',
+        'https://platform.test/profile/billing?auto_top_up=manage',
       )
       expect(openedDestinations()).toEqual([
         { target: 'auto_top_up', action: 'manage' },
       ])
+    })
+
+    it('says the skipped price is with tax when the monthly limit includes tax', () => {
+      arrange({
+        isCloud: true,
+        skippedReload: OVER_LIMIT,
+        limitIncludesTax: true,
+      })
+
+      expect(
+        screen.getByTestId('billing-banner-autoTopUpSkipped'),
+      ).toHaveTextContent(
+        'This top-up would cost $21.73 with tax, which is more than the $21.72 left in your monthly limit. You weren’t charged.',
+      )
     })
 
     it('offers no fix for a monthly limit skip when billing permits none', () => {
