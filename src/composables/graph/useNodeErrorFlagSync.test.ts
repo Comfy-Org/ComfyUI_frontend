@@ -1,5 +1,5 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { describe, expect, it, onTestFinished } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -11,12 +11,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import {
-  createMockCanvasRenderingContext2D,
-  createTestCanvas,
-} from '@/utils/__tests__/canvasTestUtils'
 
 function stepsTooBig(nodeId: string | number) {
   return {
@@ -51,7 +46,6 @@ function syncedSubgraphGraph() {
     graph,
     id: toRootGraphId(graph.id),
     interiorNode,
-    subgraph,
     subgraphNode,
     store,
   }
@@ -79,14 +73,6 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
       nodeB,
       store: useExecutionErrorStore(),
     }
-  }
-
-  function attachCanvas(graph: LGraph) {
-    const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
-    onTestFinished(() => canvas.unbindEvents())
-    canvas.dirty_canvas = false
-    useCanvasStore().canvas = canvas
-    return canvas
   }
 
   function setupGraphWithStore() {
@@ -162,49 +148,19 @@ describe('reconcileNodeErrorFlags (via syncLegacyErrorFlags)', () => {
     expect(nodeA.inputs[1].hasErrors).toBe(false)
   })
 
-  it.for([
-    {
-      viewing: 'the root graph',
-      arrange: () => {
-        const { graph, id, nodeA, store } = setupGraphWithStore()
-        return { viewed: graph, id, store, nodeId: String(nodeA.id) }
-      },
-    },
-    {
-      viewing: 'a subgraph',
-      arrange: () => {
-        const { subgraph, id, interiorNode, store } = syncedSubgraphGraph()
-        return { viewed: subgraph, id, store, nodeId: `50:${interiorNode.id}` }
-      },
-    },
-  ])(
-    'marks the viewed canvas dirty after a reconcile while viewing $viewing',
-    async ({ arrange }) => {
-      const { viewed, id, store, nodeId } = arrange()
-      const canvas = attachCanvas(viewed)
-
-      store.recordNodeErrors(id, stepsTooBig(nodeId))
-      await nextTick()
-
-      expect(canvas.dirty_canvas).toBe(true)
-    },
-  )
-
   it('clears has_errors and slot hasErrors when errors are removed', async () => {
-    const { graph, id, nodeA, store } = setupGraphWithStore()
+    const { id, nodeA, store } = setupGraphWithStore()
 
     store.recordNodeErrors(id, stepsTooBig(nodeA.id))
     await nextTick()
     expect(nodeA.has_errors).toBe(true)
     expect(nodeA.inputs[1].hasErrors).toBe(true)
-    const canvas = attachCanvas(graph)
 
     store.recordNodeErrors(id, null)
     await nextTick()
 
     expect(nodeA.has_errors).toBeFalsy()
     expect(nodeA.inputs[1].hasErrors).toBe(false)
-    expect(canvas.dirty_canvas).toBe(true)
   })
 
   it('ignores errors recorded for another root graph with the same node id', async () => {

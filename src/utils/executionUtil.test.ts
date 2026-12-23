@@ -8,7 +8,6 @@ import {
   createTestSubgraph,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { nodeError } from '@/utils/__tests__/nodeErrorHelpers'
@@ -293,16 +292,14 @@ describe('graphToPrompt when a virtual node throws', () => {
 
   it.for([
     {
-      case: 'a top-level node',
-      thrown: new Error('preset missing'),
-      message: 'preset missing',
+      case: 'a top-level node that throws a string',
+      thrown: 'preset missing',
       add: (graph: LGraph, thrown: unknown) =>
         String(addThrowingNode(graph, thrown).id),
     },
     {
       case: 'a node inside a subgraph, by execution id',
       thrown: new Error('preset missing'),
-      message: 'preset missing',
       add: (graph: LGraph, thrown: unknown) => {
         const subgraph = createTestSubgraph({ rootGraph: graph })
         const inner = addThrowingNode(subgraph, thrown)
@@ -311,68 +308,41 @@ describe('graphToPrompt when a virtual node throws', () => {
         return `${host.id}:${inner.id}`
       },
     },
-    {
-      case: 'a node that throws a string',
-      thrown: 'preset missing',
-      message: 'preset missing',
-      add: (graph: LGraph, thrown: unknown) =>
-        String(addThrowingNode(graph, thrown).id),
-    },
-    {
-      case: 'a node that throws an object without a message',
-      thrown: { code: 'E_PRESET' },
-      message: '',
-      add: (graph: LGraph, thrown: unknown) =>
-        String(addThrowingNode(graph, thrown).id),
-    },
-    {
-      case: 'a node that throws an object whose message getter throws',
-      thrown: {
-        get message(): string {
-          throw new Error('message unavailable')
-        },
-      },
-      message: '',
-      add: (graph: LGraph, thrown: unknown) =>
-        String(addThrowingNode(graph, thrown).id),
-    },
   ])(
     'marks $case and rejects with the thrown value',
-    async ({ thrown, add, message }) => {
+    async ({ thrown, add }) => {
       const graph = createTestRootGraph()
-      const rootGraphId = toRootGraphId(graph.id)
       const executionId = add(graph, thrown)
       useCanvasStore().currentGraph = graph
-      useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
-        true
-      const store = useExecutionErrorStore()
-      const earlier = nodeError([
-        { type: 'value_not_in_list', message: 'bad', details: 'bad' },
-      ])
-      store.recordNodeErrors(rootGraphId, { '99': earlier }, 'job-1')
 
       await expect(graphToPrompt(graph)).rejects.toBe(thrown)
-      store.recordSubmissionNodeErrors(rootGraphId, {}, 'job-1')
 
-      expect({
-        nodeErrors: store.nodeErrorsFor(rootGraphId),
-        overlayOpen: store.isErrorOverlayOpenFor(rootGraphId),
-      }).toEqual({
-        nodeErrors: {
-          '99': earlier,
-          [executionId]: nodeError(
-            [
-              {
-                type: 'exception_during_validation',
-                message,
-                details: message,
-              },
-            ],
-            'PresetText|pysssss',
-          ),
-        },
-        overlayOpen: true,
+      expect(
+        useExecutionErrorStore().nodeErrorsFor(toRootGraphId(graph.id)),
+      ).toEqual({
+        [executionId]: nodeError(
+          [
+            {
+              type: 'exception_during_validation',
+              message: 'preset missing',
+              details: 'preset missing',
+            },
+          ],
+          'PresetText|pysssss',
+        ),
       })
     },
   )
+
+  it('records nothing for a graph that is not on screen', async () => {
+    const graph = createTestRootGraph()
+    addThrowingNode(graph, 'preset missing')
+    useCanvasStore().currentGraph = createTestRootGraph()
+
+    await expect(graphToPrompt(graph)).rejects.toBe('preset missing')
+
+    expect(
+      useExecutionErrorStore().nodeErrorsFor(toRootGraphId(graph.id)),
+    ).toBeNull()
+  })
 })

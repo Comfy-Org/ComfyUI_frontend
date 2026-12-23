@@ -73,7 +73,7 @@ export const graphToPrompt = async (
       try {
         innerNode.applyToGraph?.()
       } catch (error) {
-        recordVirtualNodeFailure({ graph, node: innerNode, error })
+        recordVirtualNodeFailure(graph, innerNode, error)
         return Promise.reject(error)
       }
     }

@@ -1292,27 +1292,6 @@ describe('absorbed-error retirement on candidate resolution', () => {
     expect(store.nodeErrorsFor(id)?.['1'].errors).toEqual([blockingError()])
   })
 
-  it('retires an absorbed error that a merge kept while its candidate was unverified', async () => {
-    const store = useExecutionErrorStore()
-    const modelStore = useMissingModelStore()
-    const { id } = createRoot()
-    modelStore.setMissingModels(id, [absorbedModelCandidate()])
-    store.recordNodeErrors(id, {
-      '1': nodeError([absorbedError(), blockingError()]),
-    })
-    await nextTick()
-    modelStore.setMissingModels(id, [
-      { ...absorbedModelCandidate(), isMissing: undefined },
-    ])
-    await nextTick()
-    store.mergeNodeErrors(id, { '5': nodeError([blockingError()]) })
-
-    modelStore.setMissingModels(id, [])
-    await nextTick()
-
-    expect(store.nodeErrorsFor(id)?.['1'].errors).toEqual([blockingError()])
-  })
-
   it('drops the node entry entirely when only absorbed errors remain', async () => {
     const store = useExecutionErrorStore()
     const modelStore = useMissingModelStore()

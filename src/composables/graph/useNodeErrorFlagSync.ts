@@ -4,7 +4,6 @@ import { computed, watch } from 'vue'
 
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { hasErrorForSlot } from '@/utils/executionErrorUtil'
 import { forEachNode, getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 
@@ -81,7 +80,6 @@ function reconcileNodeErrorFlags(
         !!slot.name && !!ownErrors && hasErrorForSlot(ownErrors, slot.name)
     }
   })
-  useCanvasStore().canvas?.setDirty(true)
 }
 
 interface NodeErrorFlagSources {

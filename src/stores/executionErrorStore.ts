@@ -428,16 +428,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     reconcileAbsorbedErrors(rootGraphId, currentResourceCandidates(rootGraphId))
   }
 
-  /** Sets `nodeErrors`' node entries in the root graph's record, keeping its job id and absorbed errors. */
-  function mergeNodeErrors(
-    rootGraphId: RootGraphId,
-    nodeErrors: Record<string, NodeError>,
-  ) {
-    updateRunErrors(rootGraphId, {
-      nodeErrors: { ...nodeErrorsFor(rootGraphId), ...nodeErrors },
-    })
-  }
-
   /**
    * Records submission `jobId`'s node errors. An empty response keeps errors
    * already recorded for `jobId` and clears any other job's.
@@ -776,7 +766,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     syncLegacyErrorFlags,
 
     recordNodeErrors,
-    mergeNodeErrors,
     recordSubmissionNodeErrors,
     surfaceNodeErrors,
     showErrorOverlayIfViewed,
