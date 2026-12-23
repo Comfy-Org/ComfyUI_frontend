@@ -32,6 +32,7 @@ function describeFiles(asset: AssetItem): string {
   const metadata = getOutputAssetMetadata(asset.user_metadata)
   return JSON.stringify([
     asset.name,
+    metadata?.assetId,
     metadata?.nodeId,
     metadata?.subfolder,
     metadata?.outputCount,
@@ -196,18 +197,21 @@ export function useOutputStacks({
       return []
     }
 
-    const excludeOutputKey =
-      getOutputKey({
-        nodeId: metadata.nodeId,
-        subfolder: metadata.subfolder,
-        filename: asset.name,
-      }) ?? undefined
+    const cover = metadata.assetId
+      ? { excludeAssetId: metadata.assetId }
+      : {
+          excludeOutputKey:
+            getOutputKey({
+              nodeId: metadata.nodeId,
+              subfolder: metadata.subfolder,
+              filename: asset.name,
+            }) ?? undefined,
+        }
 
     try {
       return await resolveOutputAssetItems(metadata, {
         createdAt: asset.created_at,
-        excludeAssetId: metadata.assetId,
-        excludeOutputKey,
+        ...cover,
       })
     } catch (error) {
       console.error('Failed to resolve stack children:', error)

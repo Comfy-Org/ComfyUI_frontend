@@ -155,26 +155,57 @@ describe('useOutputStacks', () => {
     ])
   })
 
-  it('lists a file that has the same name as the file shown on the card', async () => {
-    const [job] = unflattenOutputAssets(
-      ['other', 'cover'].map((id, second) =>
-        createAsset({
-          id,
-          name: 'same.png',
-          job_id: 'job-1',
-          created_at: `2025-01-01T00:00:0${second}.000Z`,
-          user_metadata: {},
-        }),
-      ),
+  describe('when two files of a job have the same name', () => {
+    function jobOf(...files: Partial<AssetItem>[]) {
+      const [job] = unflattenOutputAssets(
+        files.map((file, second) =>
+          createAsset({
+            name: 'same.png',
+            job_id: 'job-1',
+            created_at: `2025-01-01T00:00:0${second}.000Z`,
+            user_metadata: {},
+            ...file,
+          }),
+        ),
+      )
+      return job
+    }
+
+    it.for([
+      { files: 'no node', user_metadata: {} },
+      {
+        files: 'the same node',
+        user_metadata: { jobId: 'job-1', nodeId: '9', subfolder: '' },
+      },
+    ])(
+      'lists the one that is not on the card, from $files',
+      async ({ user_metadata }) => {
+        const job = jobOf(
+          { id: 'other', user_metadata },
+          { id: 'cover', user_metadata },
+        )
+        const { assetItems, toggleStack } = useOutputStacks({
+          assets: ref([job]),
+        })
+
+        await toggleStack(job)
+
+        expect(assetItems.value.map(({ id }) => id)).toEqual(['job-1', 'other'])
+      },
     )
-    const { assetItems, toggleStack } = useOutputStacks({ assets: ref([job]) })
 
-    await toggleStack(job)
+    it('lists the previous cover when the other file takes its place', async () => {
+      const assets = ref([jobOf({ id: 'a' }, { id: 'b' })])
+      const { assetItems, toggleStack } = useOutputStacks({ assets })
+      await toggleStack(assets.value[0])
+      expect(assetItems.value.map(({ id }) => id)).toEqual(['job-1', 'a'])
 
-    expect(assetItems.value.map(({ asset }) => asset.id)).toEqual([
-      job.id,
-      'other',
-    ])
+      assets.value = [jobOf({ id: 'a' }, { id: 'b', tags: ['temp'] })]
+
+      await vi.waitFor(() =>
+        expect(assetItems.value.map(({ id }) => id)).toEqual(['job-1', 'b']),
+      )
+    })
   })
 
   describe('when the search changes', () => {
