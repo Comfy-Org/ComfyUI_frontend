@@ -8,9 +8,9 @@ import {
   createTestSubgraph,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { nodeError } from '@/utils/__tests__/nodeErrorHelpers'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 
 import { graphToPrompt } from './executionUtil'
 
@@ -281,8 +281,8 @@ describe('graphToPrompt _meta pack identity', () => {
 
 describe('graphToPrompt when a virtual node throws', () => {
   function addThrowingNode(graph: LGraph, thrown: unknown) {
-    const node = makeNode('Preset Text', 'PresetText|pysssss', true)
-    node.type = 'PresetText|pysssss'
+    const node = new LGraphNode('Preset Text', 'PresetText|pysssss')
+    node.isVirtualNode = true
     node.applyToGraph = () => {
       throw thrown
     }
@@ -313,7 +313,8 @@ describe('graphToPrompt when a virtual node throws', () => {
     async ({ thrown, add }) => {
       const graph = createTestRootGraph()
       const executionId = add(graph, thrown)
-      useCanvasStore().currentGraph = graph
+      addThrowingNode(graph, 'a later failure')
+      showGraphOnCanvas(graph)
 
       await expect(graphToPrompt(graph)).rejects.toBe(thrown)
 
@@ -337,7 +338,7 @@ describe('graphToPrompt when a virtual node throws', () => {
   it('records nothing for a graph that is not on screen', async () => {
     const graph = createTestRootGraph()
     addThrowingNode(graph, 'preset missing')
-    useCanvasStore().currentGraph = createTestRootGraph()
+    showGraphOnCanvas(createTestRootGraph())
 
     await expect(graphToPrompt(graph)).rejects.toBe('preset missing')
 

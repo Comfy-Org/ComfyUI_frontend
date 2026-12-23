@@ -8,7 +8,7 @@ import type {
 import { viewedRootGraph } from '@/platform/workflow/management/viewedRootGraph'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
-/** Replaces the node errors of the root graph on screen with the virtual node whose `applyToGraph` threw; a build of any other graph records nothing. */
+/** Replaces the node errors of the root graph on screen with one for the virtual node whose `applyToGraph` threw; a build of any other graph records nothing. */
 export function recordVirtualNodeFailure(
   graph: LGraph,
   { id, type }: Pick<ExecutableLGraphNode, 'id' | 'type'>,
