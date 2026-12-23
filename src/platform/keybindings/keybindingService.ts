@@ -50,7 +50,7 @@ const GENERATED_DIALOG_KEY = /^dialog-[a-z0-9]+$/
 function toDialogKeyTag(key: string) {
   if (GENERATED_DIALOG_KEY.test(key)) return 'generated'
   if (key.startsWith('extension-')) return 'extension'
-  return key
+  return 'other'
 }
 
 function reportBlockedSave(

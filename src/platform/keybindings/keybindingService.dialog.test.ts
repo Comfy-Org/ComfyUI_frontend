@@ -285,7 +285,7 @@ describe('keybindingService - dialog gate', () => {
       tags: {
         command_id: 'Comfy.SaveWorkflow',
         modal_source: 'managed_dialog',
-        dialog_key: 'templates-dialog',
+        dialog_key: 'other',
       },
     })
   })
@@ -293,6 +293,7 @@ describe('keybindingService - dialog gate', () => {
   it.for([
     { key: 'dialog-k3x9q2a', tag: 'generated' },
     { key: 'extension-my-node-settings', tag: 'extension' },
+    { key: 'my-extension-dialog', tag: 'other' },
   ])('reports dialog key $key as $tag', async ({ key, tag }) => {
     useDialogStore().dialogStack.push(createTestDialogInstance(key))
 
