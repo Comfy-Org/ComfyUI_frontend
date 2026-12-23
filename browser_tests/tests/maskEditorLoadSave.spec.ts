@@ -54,6 +54,25 @@ test.describe('Mask Editor load/save', { tag: '@vue-nodes' }, () => {
     expect(observedBodyLength).toBeGreaterThan(256)
   })
 
+  test('Save names the source image on both masked uploads', async ({
+    maskEditor,
+  }) => {
+    const dialog = await maskEditor.openDialog()
+    await maskEditor.drawStrokeAndExpectPixels(dialog)
+    const originalRefs = await maskEditor.recordOriginalRefs()
+
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(dialog).toBeHidden()
+
+    const sourceImage = { filename: 'image64x64.webp', type: 'input' }
+    expect(Object.fromEntries(originalRefs)).toEqual({
+      'clipspace-mask': sourceImage,
+      'clipspace-paint': null,
+      'clipspace-painted': null,
+      'clipspace-painted-masked': sourceImage,
+    })
+  })
+
   test('Canvas dimensions match the loaded image', async ({ maskEditor }) => {
     const dialog = await maskEditor.openDialog()
 
