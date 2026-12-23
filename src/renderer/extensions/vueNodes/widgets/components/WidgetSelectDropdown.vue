@@ -1,33 +1,33 @@
 <script setup lang="ts">
+import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import type { OwnershipOption } from '@comfyorg/assets-core/filtering'
+import { isWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import type { MediaSelectionLimits } from '@comfyorg/object-info-parser'
+import { SUPPORTED_EXTENSIONS_ACCEPT } from '@comfyorg/viewport3d/load3d/constants'
 import { computed, provide, ref, toRef, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { SUPPORTED_EXTENSIONS_ACCEPT } from '@comfyorg/viewport3d/load3d/constants'
+import { useAssetWidgetData } from '@/platform/assets/composables/useAssetWidgetData'
 import FormDropdown from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/FormDropdown.vue'
 import { AssetKindKey } from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/types'
 import type { LayoutMode } from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/types'
 import WidgetLayoutField from '@/renderer/extensions/vueNodes/widgets/components/layout/WidgetLayoutField.vue'
-import { useAssetWidgetData } from '@/platform/assets/composables/useAssetWidgetData'
 import { useWidgetSelectActions } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectActions'
 import { useWidgetSelectItems } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectItems'
 import {
   widgetNodeLocatorId,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
-import type { MediaSelectionLimits } from '@comfyorg/object-info-parser'
-import type { OwnershipOption } from '@comfyorg/assets-core/filtering'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { AssetKind } from '@/types/widgetTypes'
 import { toMediaSelection } from '@/utils/mediaUploadUtil'
 import { pagedItems } from '@/utils/pagedList'
 import {
   PANEL_EXCLUDED_PROPS,
-  filterWidgetProps
+  filterWidgetProps,
 } from '@/utils/widgetPropFilter'
-import { isWidgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 interface Props {
   widgetId: WidgetId
@@ -47,7 +47,7 @@ const inputId = useId()
 
 provide(
   AssetKindKey,
-  computed(() => props.assetKind)
+  computed(() => props.assetKind),
 )
 
 const modelValue = defineModel<WidgetValue>({
@@ -57,7 +57,7 @@ const modelValue = defineModel<WidgetValue>({
       ? useWidgetValueStore().getWidget(id)?.options.values
       : undefined
     return (Array.isArray(values) ? values[0] : undefined) ?? ''
-  }
+  },
 })
 const selectionModelValue = computed({
   get: (): string | string[] | undefined => {
@@ -67,7 +67,7 @@ const selectionModelValue = computed({
   },
   set: (value: string | string[] | undefined) => {
     modelValue.value = value
-  }
+  },
 })
 
 const { t } = useI18n()
@@ -75,7 +75,7 @@ const { t } = useI18n()
 const options = computed(() => widgetOptions(props.widgetId))
 
 const combinedProps = computed(() =>
-  filterWidgetProps(options.value, PANEL_EXCLUDED_PROPS)
+  filterWidgetProps(options.value, PANEL_EXCLUDED_PROPS),
 )
 
 const getAssetData = () => {
@@ -95,7 +95,7 @@ const {
   filterOptions,
   ownershipOptions,
   baseModelOptions,
-  selectedSet: selected
+  selectedSet: selected,
 } = useWidgetSelectItems({
   getOptionLabel: () => options.value.getOptionLabel,
   modelValue: selectionModelValue,
@@ -104,7 +104,7 @@ const {
   isAssetMode: () => props.isAssetMode ?? false,
   filterSelected,
   ownershipSelected,
-  baseModelSelected
+  baseModelSelected,
 })
 
 const { updateSelectedItems, handleFilesUpdate } = useWidgetSelectActions({
@@ -115,7 +115,7 @@ const { updateSelectedItems, handleFilesUpdate } = useWidgetSelectActions({
   uploadSubfolder: () => props.uploadSubfolder,
   widgetId: () => props.widgetId,
   videoOnly: () => props.assetKind === 'video',
-  selectionLimits: () => props.selectionLimits
+  selectionLimits: () => props.selectionLimits,
 })
 
 const placeholder = computed(() => {

@@ -6,59 +6,59 @@ const CHECKOUT = entryPath('checkout', { plan: 'pro_monthly' })
 
 test('without the flag, checkout is the embedded checkout', async ({
   page,
-  signIn
+  signIn,
 }) => {
   await signIn(CHECKOUT)
 
   await expect(
-    page.getByRole('heading', { name: 'Confirm your payment' })
+    page.getByRole('heading', { name: 'Confirm your payment' }),
   ).toBeVisible()
   await expect(
-    page.getByRole('heading', { name: 'Checkout', exact: true })
+    page.getByRole('heading', { name: 'Checkout', exact: true }),
   ).toBeHidden()
 })
 
 test('with the flag on full_page, checkout is the full-page checkout', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.checkoutUi = 'full_page'
   await signIn(CHECKOUT)
 
   await expect(
-    page.getByRole('heading', { name: 'Checkout', exact: true })
+    page.getByRole('heading', { name: 'Checkout', exact: true }),
   ).toBeVisible()
   await expect(
-    page.getByRole('heading', { name: 'Confirm your payment' })
+    page.getByRole('heading', { name: 'Confirm your payment' }),
   ).toBeHidden()
   expect(
     cloud.requests.some(
       (request) =>
         request.path === '/features' &&
-        request.authorization === 'Bearer e2e-workspace-jwt'
-    )
+        request.authorization === 'Bearer e2e-workspace-jwt',
+    ),
   ).toBe(true)
 })
 
 test('when the flag read fails, checkout falls back to the embedded checkout', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.checkoutUi = 'full_page'
   cloud.reply('GET', '/features', (request) =>
     request.authorization === null
       ? { body: { firebase_config: E2E_FIREBASE_CONFIG } }
-      : { status: 500, body: { billing_web_checkout_ui: 'full_page' } }
+      : { status: 500, body: { billing_web_checkout_ui: 'full_page' } },
   )
   await signIn(CHECKOUT)
 
   await expect(
-    page.getByRole('heading', { name: 'Confirm your payment' })
+    page.getByRole('heading', { name: 'Confirm your payment' }),
   ).toBeVisible()
   await expect(
-    page.getByRole('heading', { name: 'Checkout', exact: true })
+    page.getByRole('heading', { name: 'Checkout', exact: true }),
   ).toBeHidden()
 })
 
@@ -66,7 +66,7 @@ test('top-up remains usable across reload when the flag serves embedded', async 
   context,
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   await installFakeStripe(context)
   cloud.scenario.checkoutUi = 'embedded'

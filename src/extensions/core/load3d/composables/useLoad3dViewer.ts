@@ -1,17 +1,5 @@
-import { ref, toRaw, watch } from 'vue'
 import QuickLRU from '@alloc/quick-lru'
-
-import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
-import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
-import { chooseMediaFile } from '@/extensions/core/chooseMediaFile'
 import { createLoad3d } from '@comfyorg/viewport3d/load3d/createLoad3d'
-import { load3dHost } from '@/extensions/core/load3d/load3dHost'
-import { isLoad3dResultViewerNode } from '@/extensions/core/load3d/nodeTypes'
-import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
-import {
-  isAssetPreviewSupported,
-  persistThumbnail
-} from '@/platform/assets/utils/assetPreviewUtil'
 import type {
   AnimationItem,
   BackgroundRenderModeType,
@@ -23,16 +11,28 @@ import type {
   MaterialMode,
   ModelConfig,
   SceneConfig,
-  UpDirection
+  UpDirection,
 } from '@comfyorg/viewport3d/load3d/interfaces'
-import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
+import { ref, toRaw, watch } from 'vue'
+
 import { useToast } from '@/components/ui/toast/toastStore'
-import { api } from '@/scripts/api'
+import { chooseMediaFile } from '@/extensions/core/chooseMediaFile'
+import { load3dHost } from '@/extensions/core/load3d/load3dHost'
 import {
   copyLoad3dState,
-  handleViewportRefresh
+  handleViewportRefresh,
 } from '@/extensions/core/load3d/load3dInstances'
+import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
+import { isLoad3dResultViewerNode } from '@/extensions/core/load3d/nodeTypes'
+import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
+import { t } from '@/i18n'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import {
+  isAssetPreviewSupported,
+  persistThumbnail,
+} from '@/platform/assets/utils/assetPreviewUtil'
+import { api } from '@/scripts/api'
 
 interface Load3dViewerState {
   backgroundColor: string
@@ -73,11 +73,11 @@ const DEFAULT_STANDALONE_CONFIG: Load3dViewerState = {
   upDirection: 'original',
   materialMode: 'original',
   gizmoEnabled: false,
-  gizmoMode: 'translate'
+  gizmoMode: 'translate',
 }
 
 const standaloneConfigCache = new QuickLRU<string, Load3dViewerState>({
-  maxSize: 50
+  maxSize: 50,
 })
 
 /**
@@ -113,7 +113,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
   const materialModes = ref<readonly MaterialMode[]>([
     'original',
     'normal',
-    'wireframe'
+    'wireframe',
   ])
 
   const captureAdapterFlags = (source: Load3d) => {
@@ -163,7 +163,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
     upDirection: 'original',
     materialMode: 'original',
     gizmoEnabled: false,
-    gizmoMode: 'translate'
+    gizmoMode: 'translate',
   })
 
   watch(backgroundColor, (newColor) => {
@@ -174,8 +174,8 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       console.error('Error updating background color:', error)
       useToast().warning(
         t('toastMessages.failedToUpdateBackgroundColor', {
-          color: newColor
-        })
+          color: newColor,
+        }),
       )
     }
   })
@@ -188,8 +188,8 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       console.error('Error toggling grid:', error)
       useToast().warning(
         t('toastMessages.failedToToggleGrid', {
-          show: newValue ? 'on' : 'off'
-        })
+          show: newValue ? 'on' : 'off',
+        }),
       )
     }
   })
@@ -202,8 +202,8 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       console.error('Error toggling camera:', error)
       useToast().warning(
         t('toastMessages.failedToToggleCamera', {
-          camera: newCameraType
-        })
+          camera: newCameraType,
+        }),
       )
     }
   })
@@ -226,8 +226,8 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       console.error('Error updating light intensity:', error)
       useToast().warning(
         t('toastMessages.failedToUpdateLightIntensity', {
-          intensity: newValue
-        })
+          intensity: newValue,
+        }),
       )
     }
   })
@@ -251,8 +251,8 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       console.error('Error updating background render mode:', error)
       useToast().warning(
         t('toastMessages.failedToUpdateBackgroundRenderMode', {
-          mode: newValue
-        })
+          mode: newValue,
+        }),
       )
     }
   })
@@ -265,8 +265,8 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       console.error('Error updating up direction:', error)
       useToast().warning(
         t('toastMessages.failedToUpdateUpDirection', {
-          direction: newValue
-        })
+          direction: newValue,
+        }),
       )
     }
   })
@@ -279,8 +279,8 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       console.error('Error updating material mode:', error)
       useToast().warning(
         t('toastMessages.failedToUpdateMaterialMode', {
-          mode: newValue
-        })
+          mode: newValue,
+        }),
       )
     }
   })
@@ -323,7 +323,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       'animationListChange',
       (newValue: AnimationItem[]) => {
         animations.value = newValue
-      }
+      },
     )
 
     load3d.addEventListener(
@@ -331,7 +331,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       (data: { progress: number; currentTime: number; duration: number }) => {
         animationProgress.value = data.progress
         animationDuration.value = data.duration
-      }
+      },
     )
 
     load3d.addEventListener('animationSelectionChange', (index: number) => {
@@ -342,7 +342,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       const clips = load3d.animationManager.animationClips
       animations.value = clips.map((clip, index) => ({
         name: clip.name || `Animation ${index + 1}`,
-        index
+        index,
       }))
       const duration = load3d.getAnimationDuration()
       animationDuration.value = duration
@@ -372,7 +372,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
    */
   const initializeViewer = async (
     containerRef: HTMLElement,
-    source: Load3d
+    source: Load3d,
   ) => {
     if (!node) return
 
@@ -390,10 +390,10 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
         getDimensions: hasTargetDimensions
           ? () => ({
               width: width.value as number,
-              height: height.value as number
+              height: height.value as number,
             })
           : undefined,
-        isViewerMode: hasTargetDimensions
+        isViewerMode: hasTargetDimensions,
       })
 
       if (mouseOnViewer) {
@@ -474,7 +474,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
         upDirection: upDirection.value,
         materialMode: materialMode.value,
         gizmoEnabled: gizmoEnabled.value,
-        gizmoMode: gizmoMode.value
+        gizmoMode: gizmoMode.value,
       }
 
       setupAnimationEvents()
@@ -493,7 +493,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
    */
   const initializeStandaloneViewer = async (
     containerRef: HTMLElement,
-    modelUrl: string
+    modelUrl: string,
   ) => {
     let mounted: Load3d | null = null
     try {
@@ -507,7 +507,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       load3d = createLoad3d(containerRef, load3dHost, {
         width: 800,
         height: 600,
-        isViewerMode: true
+        isViewerMode: true,
       })
 
       if (mouseOnViewer) {
@@ -585,7 +585,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       upDirection: upDirection.value,
       materialMode: materialMode.value,
       gizmoEnabled: gizmoEnabled.value,
-      gizmoMode: gizmoMode.value
+      gizmoMode: gizmoMode.value,
     })
   }
 
@@ -628,8 +628,8 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       console.error('Error exporting model:', error)
       useToast().warning(
         t('toastMessages.failedToExportModel', {
-          format: format.toUpperCase()
-        })
+          format: format.toUpperCase(),
+        }),
       )
     }
   }
@@ -671,16 +671,16 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       showGrid: initialState.value.showGrid,
       backgroundColor: initialState.value.backgroundColor,
       backgroundImage: initialState.value.backgroundImage,
-      backgroundRenderMode: initialState.value.backgroundRenderMode
+      backgroundRenderMode: initialState.value.backgroundRenderMode,
     }
 
     nodeValue.properties['Camera Config'] = {
       cameraType: initialState.value.cameraType,
-      fov: initialState.value.fov
+      fov: initialState.value.fov,
     }
 
     nodeValue.properties['Light Config'] = {
-      intensity: initialState.value.lightIntensity
+      intensity: initialState.value.lightIntensity,
     }
 
     const existingModelConfig = nodeValue.properties['Model Config'] as
@@ -695,8 +695,8 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
         mode: initialState.value.gizmoMode,
         position: { x: 0, y: 0, z: 0 },
         rotation: { x: 0, y: 0, z: 0 },
-        scale: { x: 1, y: 1, z: 1 }
-      }
+        scale: { x: 1, y: 1, z: 1 },
+      },
     }
 
     const currentCameraConfig = nodeValue.properties['Camera Config'] as
@@ -704,7 +704,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       | undefined
     nodeValue.properties['Camera Config'] = {
       ...currentCameraConfig,
-      state: initialState.value.cameraState
+      state: initialState.value.cameraState,
     }
   }
 
@@ -723,17 +723,17 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       showGrid: showGrid.value,
       backgroundColor: backgroundColor.value,
       backgroundImage: backgroundImage.value,
-      backgroundRenderMode: backgroundRenderMode.value
+      backgroundRenderMode: backgroundRenderMode.value,
     }
 
     nodeValue.properties['Camera Config'] = {
       cameraType: cameraType.value,
       fov: fov.value,
-      state: viewerCameraState
+      state: viewerCameraState,
     }
 
     nodeValue.properties['Light Config'] = {
-      intensity: lightIntensity.value
+      intensity: lightIntensity.value,
     }
 
     const gizmoTransform = load3d.getGizmoTransform()
@@ -749,8 +749,8 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
         mode: gizmoMode.value,
         position: gizmoTransform.position,
         rotation: gizmoTransform.rotation,
-        scale: gizmoTransform.scale
-      }
+        scale: gizmoTransform.scale,
+      },
     }
 
     await copyLoad3dState(load3d, sourceLoad3d)
@@ -781,7 +781,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
    */
   const getUploadSubfolder = () => {
     const resourceFolder = String(
-      node?.properties['Resource Folder'] ?? ''
+      node?.properties['Resource Folder'] ?? '',
     ).trim()
     return resourceFolder ? `3d/${resourceFolder}` : '3d'
   }
@@ -806,7 +806,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
     try {
       const uploadPath = await Load3dUtils.uploadFile(
         file,
-        getUploadSubfolder()
+        getUploadSubfolder(),
       )
 
       if (uploadPath) {
@@ -835,7 +835,7 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
     try {
       const uploadedPath = await Load3dUtils.uploadFile(
         file,
-        getUploadSubfolder()
+        getUploadSubfolder(),
       )
 
       if (!uploadedPath) {
@@ -846,8 +846,8 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
       const modelUrl = api.apiURL(
         Load3dUtils.getResourceURL(
           ...Load3dUtils.splitFilePath(uploadedPath),
-          'input'
-        )
+          'input',
+        ),
       )
 
       const outcome = await load3d.loadModel(modelUrl)
@@ -938,6 +938,6 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
 
     hasSkeleton: false,
     intensity: lightIntensity,
-    showSkeleton: false
+    showSkeleton: false,
   }
 }

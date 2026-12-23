@@ -3,7 +3,7 @@ import { test } from '@e2e/fixtures/legacyGraphInstancePatchesFixture'
 import {
   openSecondWorkflowTab,
   readLegacyGraphInstancePatches,
-  removeGraphNode
+  removeGraphNode,
 } from '@e2e/fixtures/utils/legacyGraphInstancePatches'
 
 test(
@@ -24,5 +24,5 @@ test(
     const result = await readLegacyGraphInstancePatches(comfyPage)
     expect.soft(result.beforeChange).toBeGreaterThan(switched.beforeChange)
     expect.soft(result.afterChange).toBeGreaterThan(switched.afterChange)
-  }
+  },
 )

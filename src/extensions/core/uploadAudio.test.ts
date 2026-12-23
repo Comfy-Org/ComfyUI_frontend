@@ -1,3 +1,5 @@
+import type { IStringComboWidget } from '@comfyorg/graph-model/widgets'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromAny } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -6,35 +8,33 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
+import '@/scripts/domWidget'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
-import '@/scripts/domWidget'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
-import type { IStringComboWidget } from '@comfyorg/graph-model/widgets'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { ComfyExtension } from '@/types/comfy'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { uploadTimeoutMs } from '@/utils/uploadTimeout'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 const {
   mockMediaRecorderConstruct,
   mockMediaRecorderStart,
   mockMediaRecorderStop,
-  mockStopAllTracks
+  mockStopAllTracks,
 } = vi.hoisted(() => {
   return {
     mockMediaRecorderConstruct: vi.fn(),
     mockMediaRecorderStart: vi.fn(),
     mockMediaRecorderStop: vi.fn(),
-    mockStopAllTracks: vi.fn()
+    mockStopAllTracks: vi.fn(),
   }
 })
 
@@ -51,24 +51,24 @@ vi.mock(import('extendable-media-recorder'), () => ({
       constructor() {
         mockMediaRecorderConstruct()
       }
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock(import('@/composables/node/useNodeDragAndDrop'), () => ({
   useNodeDragAndDrop: (_node, options) => {
     capturedDragDrop = options.onDrop
-  }
+  },
 }))
 
 vi.mock(import('@/composables/node/useNodeFileInput'), () => ({
-  useNodeFileInput: () => ({ openFileSelection: vi.fn() })
+  useNodeFileInput: () => ({ openFileSelection: vi.fn() }),
 }))
 
 vi.mock(import('@/composables/node/useNodePaste'), () => ({
   useNodePaste: (_node, options) => {
     capturedPaste = options.onPaste
-  }
+  },
 }))
 
 vi.mock(import('@/i18n'))
@@ -78,8 +78,8 @@ vi.mock(
   () => ({
     getResourceURL: (subfolder, filename, type = 'input') =>
       `/view?filename=${filename}&subfolder=${subfolder}&type=${type}`,
-    splitFilePath: (path) => ['', path]
-  })
+    splitFilePath: (path) => ['', path],
+  }),
 )
 
 vi.mock(import('@/scripts/api'))
@@ -92,8 +92,8 @@ vi.mock(import('@/services/audioService'), () => ({
   useAudioService: () => ({
     stopAllTracks: mockStopAllTracks,
     registerWavEncoder: vi.fn(),
-    convertBlobToFileAndSubmit: vi.fn()
-  })
+    convertBlobToFileAndSubmit: vi.fn(),
+  }),
 }))
 
 const { audioWidgetExtension, recordAudioExtension, uploadAudioExtension } =
@@ -118,7 +118,7 @@ function successResponse(name: string, subfolder?: string) {
 function failResponse(status = 500) {
   return new Response(null, {
     status,
-    statusText: 'Server Error'
+    statusText: 'Server Error',
   })
 }
 
@@ -142,7 +142,7 @@ function createAudioNode() {
     value: 'previous.mp3',
     y: 0,
     options: { values: ['previous.mp3'] },
-    callback: vi.fn()
+    callback: vi.fn(),
   })
   node.addDOMWidget('audioUI', 'audioUI', document.createElement('audio'))
   node.isUploading = false
@@ -177,7 +177,7 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
       name: 'upload',
       value: '',
       callback: expect.any(Function),
-      options: { socketless: true }
+      options: { socketless: true },
     })
   })
 
@@ -200,7 +200,7 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
     audioWidget.options.values = ['none', 'other.mp3']
     audioWidget.callback?.(audioWidget.value)
     expect(api.apiURL).toHaveBeenCalledWith(
-      '/view?filename=none&subfolder=&type=input'
+      '/view?filename=none&subfolder=&type=input',
     )
   })
 
@@ -213,15 +213,15 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
       description: '',
       input: {
         required: {
-          audio: [['a.mp3', 'b.mp3'], { audio_upload: true, min: 0, max: 2 }]
-        }
+          audio: [['a.mp3', 'b.mp3'], { audio_upload: true, min: 0, max: 2 }],
+        },
       },
       output: [],
       output_is_list: [],
       output_name: [],
       output_node: false,
       deprecated: false,
-      experimental: false
+      experimental: false,
     })
   }
 
@@ -240,7 +240,7 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
     AUDIOUPLOAD(node, 'upload')
 
     expect(api.apiURL).toHaveBeenCalledWith(
-      '/view?filename=b.mp3&subfolder=&type=input'
+      '/view?filename=b.mp3&subfolder=&type=input',
     )
   })
 
@@ -257,7 +257,7 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
       'audio',
       ['b.mp3', 'c.mp3'],
       ['a.mp3', 'b.mp3'],
-      audioWidget
+      audioWidget,
     )
   })
 
@@ -273,7 +273,7 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
     await capturedDragDrop!([
       createFile('c.mp3'),
       createFile('d.mp3'),
-      createFile('e.mp3')
+      createFile('e.mp3'),
     ])
 
     expect(audioWidget.value).toEqual(['c.mp3', 'e.mp3'])
@@ -289,7 +289,7 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
     vi.mocked(api.fetchApi).mockReturnValueOnce(
       new Promise((resolve) => {
         resolveUpload = resolve
-      })
+      }),
     )
 
     const upload = capturedDragDrop!([createFile()])
@@ -307,7 +307,7 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
       'audio',
       'pasted/uploaded.mp3',
       'clip.mp3',
-      audioWidget
+      audioWidget,
     )
     expect(node.graph?.setDirtyCanvas).toHaveBeenCalledWith(true)
   })
@@ -337,7 +337,7 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
     expect(audioWidget.value).toBe('previous.mp3')
     expect(useToast().warning).toHaveBeenCalledWith('g.uploadFailed')
     expect(t).toHaveBeenCalledWith('g.uploadFailed', {
-      reason: '500 - Server Error'
+      reason: '500 - Server Error',
     })
     expect(node.graph?.setDirtyCanvas).toHaveBeenCalledWith(true)
   })
@@ -371,7 +371,7 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
 
     expect(api.fetchApi).toHaveBeenCalledWith(
       '/upload/image',
-      expect.objectContaining({ timeoutMs: uploadTimeoutMs([file]) })
+      expect.objectContaining({ timeoutMs: uploadTimeoutMs([file]) }),
     )
   })
 
@@ -380,7 +380,7 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
     const { audioWidget, node } = createAudioNode()
     AUDIOUPLOAD(node, 'upload')
     vi.mocked(api.fetchApi).mockRejectedValueOnce(
-      new DOMException('Fetch timeout', 'TimeoutError')
+      new DOMException('Fetch timeout', 'TimeoutError'),
     )
 
     await capturedDragDrop!([createFile()])
@@ -422,7 +422,7 @@ describe('Comfy.AudioWidget AUDIO_UI widget', () => {
       python_module: 'nodes_audio',
       inputs: {},
       outputs: [],
-      output_node: false
+      output_node: false,
     }
 
     AUDIO_UI(node, 'audioUI')
@@ -432,7 +432,7 @@ describe('Comfy.AudioWidget AUDIO_UI widget', () => {
     expect(domWidget.serialize).toBe(false)
     expect(domWidget.options.serialize).toBe(false)
     expect(
-      useDomWidgetStore().activeWidgetStates.map(({ widget }) => widget)
+      useDomWidgetStore().activeWidgetStates.map(({ widget }) => widget),
     ).toEqual([domWidget])
   })
 })
@@ -450,9 +450,9 @@ const RECORDER_FAILURE_REPORT = {
     failure_kind: 'caught_unexpected',
     feature_area: 'assets',
     operation: 'execute',
-    outcome: 'recovered'
+    outcome: 'recovered',
   },
-  level: 'error'
+  level: 'error',
 }
 
 async function pressRecord() {
@@ -471,7 +471,7 @@ async function pressRecord() {
 describe('Comfy.RecordAudio AUDIO_RECORD widget', () => {
   it('starts recording without reporting a failure', async () => {
     vi.stubGlobal('navigator', {
-      mediaDevices: { getUserMedia: vi.fn().mockResolvedValue({}) }
+      mediaDevices: { getUserMedia: vi.fn().mockResolvedValue({}) },
     })
 
     const recordWidget = await pressRecord()
@@ -492,7 +492,7 @@ describe('Comfy.RecordAudio AUDIO_RECORD widget', () => {
       throw new Error('recorder stop failed')
     })
     vi.stubGlobal('navigator', {
-      mediaDevices: { getUserMedia: vi.fn().mockResolvedValue({}) }
+      mediaDevices: { getUserMedia: vi.fn().mockResolvedValue({}) },
     })
 
     await pressRecord()
@@ -500,7 +500,7 @@ describe('Comfy.RecordAudio AUDIO_RECORD widget', () => {
     expect(reportError).toHaveBeenCalledTimes(1)
     expect(reportError).toHaveBeenCalledWith(
       accessError,
-      RECORDER_FAILURE_REPORT
+      RECORDER_FAILURE_REPORT,
     )
     expect(mockMediaRecorderStop).toHaveBeenCalledTimes(1)
   })
@@ -512,7 +512,7 @@ describe('Comfy.RecordAudio AUDIO_RECORD widget', () => {
     })
     const stream = { id: 'granted-stream' }
     vi.stubGlobal('navigator', {
-      mediaDevices: { getUserMedia: vi.fn().mockResolvedValue(stream) }
+      mediaDevices: { getUserMedia: vi.fn().mockResolvedValue(stream) },
     })
 
     const recordWidget = await pressRecord()
@@ -520,7 +520,7 @@ describe('Comfy.RecordAudio AUDIO_RECORD widget', () => {
     expect(reportError).toHaveBeenCalledTimes(1)
     expect(reportError).toHaveBeenCalledWith(
       constructionError,
-      RECORDER_FAILURE_REPORT
+      RECORDER_FAILURE_REPORT,
     )
     expect(mockStopAllTracks).toHaveBeenCalledWith(stream)
     expect(useToast().warning).toHaveBeenCalledWith('g.recordingFailedToStart')
@@ -531,12 +531,12 @@ describe('Comfy.RecordAudio AUDIO_RECORD widget', () => {
   it('treats a rejected getUserMedia as a permission denial rather than a fault', async () => {
     const permissionError = new DOMException(
       'Permission denied',
-      'NotAllowedError'
+      'NotAllowedError',
     )
     vi.stubGlobal('navigator', {
       mediaDevices: {
-        getUserMedia: vi.fn().mockRejectedValue(permissionError)
-      }
+        getUserMedia: vi.fn().mockRejectedValue(permissionError),
+      },
     })
 
     await pressRecord()
@@ -549,14 +549,14 @@ describe('Comfy.RecordAudio AUDIO_RECORD widget', () => {
   it('reports a non-permission getUserMedia failure', async () => {
     const accessError = new DOMException('No microphone found', 'NotFoundError')
     vi.stubGlobal('navigator', {
-      mediaDevices: { getUserMedia: vi.fn().mockRejectedValue(accessError) }
+      mediaDevices: { getUserMedia: vi.fn().mockRejectedValue(accessError) },
     })
 
     await pressRecord()
 
     expect(reportError).toHaveBeenCalledWith(
       accessError,
-      RECORDER_FAILURE_REPORT
+      RECORDER_FAILURE_REPORT,
     )
     expect(useToast().warning).toHaveBeenCalledWith('g.recordingFailedToStart')
     expect(useToast().warning).not.toHaveBeenCalledWith('g.micPermissionDenied')

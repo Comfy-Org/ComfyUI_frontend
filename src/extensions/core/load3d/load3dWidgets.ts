@@ -1,3 +1,13 @@
+import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { IComboWidget, IStringWidget } from '@comfyorg/graph-model/widgets'
+import type { CustomInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { CAMERA_ANGLE_VIEW_WIDGET_NAME } from '@comfyorg/viewport3d/cameraAngle/types'
+import type { CameraAngleViewMode } from '@comfyorg/viewport3d/cameraAngle/types'
+import {
+  LOAD3D_NONE_MODEL,
+  SUPPORTED_EXTENSIONS_ACCEPT,
+} from '@comfyorg/viewport3d/load3d/constants'
 import { defineAsyncComponent } from 'vue'
 import type { Component } from 'vue'
 
@@ -6,42 +16,32 @@ import { useNodeDragAndDrop } from '@/composables/node/useNodeDragAndDrop'
 import { chooseMediaFile } from '@/extensions/core/chooseMediaFile'
 import { isViewMode } from '@/extensions/core/load3d/cameraAngle/widgetBridge'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
-import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
 import { recordModelChange } from '@/extensions/core/load3d/recordModelChange'
+import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
 import { isSupportedModelFilename } from '@/extensions/core/load3d/supportedModelFile'
 import { viewportMinHeight } from '@/extensions/core/load3d/viewportMinHeight'
 import { t } from '@/i18n'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { IComboWidget, IStringWidget } from '@comfyorg/graph-model/widgets'
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
-import type { CustomInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { api } from '@/scripts/api'
 import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
 import type { CustomComfyWidgetConstructor } from '@/types/comfy'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { addToComboValues } from '@/utils/litegraphUtil'
-import { CAMERA_ANGLE_VIEW_WIDGET_NAME } from '@comfyorg/viewport3d/cameraAngle/types'
-import type { CameraAngleViewMode } from '@comfyorg/viewport3d/cameraAngle/types'
-import {
-  LOAD3D_NONE_MODEL,
-  SUPPORTED_EXTENSIONS_ACCEPT
-} from '@comfyorg/viewport3d/load3d/constants'
 
 const VIEWPORT_SHELL_MIN_HEIGHT = 300
 
 const Load3D = defineAsyncComponent(
-  () => import('@/extensions/core/load3d/components/Load3D.vue')
+  () => import('@/extensions/core/load3d/components/Load3D.vue'),
 )
 const Load3DAdvanced = defineAsyncComponent(
-  () => import('@/extensions/core/load3d/components/Load3DAdvanced.vue')
+  () => import('@/extensions/core/load3d/components/Load3DAdvanced.vue'),
 )
 const CameraInfo = defineAsyncComponent(
-  () => import('@/extensions/core/load3d/components/cameraInfo/CameraInfo.vue')
+  () => import('@/extensions/core/load3d/components/cameraInfo/CameraInfo.vue'),
 )
 const CameraAngle = defineAsyncComponent(
   () =>
-    import('@/extensions/core/load3d/components/cameraAngle/CameraAngle.vue')
+    import('@/extensions/core/load3d/components/cameraAngle/CameraAngle.vue'),
 )
 
 const VIEWPORT_STATE_NODES = new Set([
@@ -50,7 +50,7 @@ const VIEWPORT_STATE_NODES = new Set([
   'PreviewGaussianSplat',
   'PreviewPointCloud',
   'SaveGaussianSplat',
-  'SavePointCloud'
+  'SavePointCloud',
 ])
 
 function resourceSubfolder(node: LGraphNode) {
@@ -66,7 +66,7 @@ async function handleModelUpload(file: File, node: LGraphNode) {
   try {
     const uploadPath = await Load3dUtils.uploadFile(
       file,
-      resourceSubfolder(node)
+      resourceSubfolder(node),
     )
 
     if (!uploadPath) {
@@ -77,8 +77,8 @@ async function handleModelUpload(file: File, node: LGraphNode) {
     const modelUrl = api.apiURL(
       Load3dUtils.getResourceURL(
         ...Load3dUtils.splitFilePath(uploadPath),
-        'input'
-      )
+        'input',
+      ),
     )
 
     const { waitForLoad3d, markLoad3dSceneDirty } =
@@ -135,7 +135,7 @@ async function clearModel(node: LGraphNode) {
   } catch (error) {
     reportError(error, {
       errorType: 'error_loading_3d_extensions',
-      surface: 'graph'
+      surface: 'graph',
     })
   }
 }
@@ -164,7 +164,7 @@ function addModelDragAndDrop(node: LGraphNode) {
       await handleModelUpload(file, node)
       return [file]
     },
-    onResultItemDrop: (item) => selectModelAsset(item, node)
+    onResultItemDrop: (item) => selectModelAsset(item, node),
   })
 }
 
@@ -199,7 +199,7 @@ function addModelFileButtons(node: LGraphNode) {
     'uploadExtraResources',
     () => {
       resourcesInput.click()
-    }
+    },
   )
 
   node.addWidget('button', 'clear', 'clear', () => {
@@ -211,7 +211,7 @@ function addViewportWidget(
   node: LGraphNode,
   component: Component,
   inputSpec: CustomInputSpec,
-  type: string
+  type: string,
 ) {
   const widget = new ComponentWidgetImpl({
     node,
@@ -220,8 +220,8 @@ function addViewportWidget(
     inputSpec,
     options: {
       hideInPanel: true,
-      getMinHeight: () => viewportMinHeight(node)
-    }
+      getMinHeight: () => viewportMinHeight(node),
+    },
   })
   widget.type = type
   addWidget(node, widget)
@@ -244,7 +244,7 @@ export const load3dWidgets: Record<string, CustomComfyWidgetConstructor> = {
       node,
       Load3D,
       { name, type: 'Load3D', isPreview: false },
-      'load3D'
+      'load3D',
     )
   },
 
@@ -253,7 +253,7 @@ export const load3dWidgets: Record<string, CustomComfyWidgetConstructor> = {
       node,
       Load3D,
       { name: 'image', type: 'Preview3D', isPreview: true },
-      'load3D'
+      'load3D',
     )
   },
 
@@ -263,7 +263,7 @@ export const load3dWidgets: Record<string, CustomComfyWidgetConstructor> = {
       node,
       Load3DAdvanced,
       { name: 'viewport_state', type: 'LOAD_3D_ADVANCED', isPreview: false },
-      'load3DAdvanced'
+      'load3DAdvanced',
     )
   },
 
@@ -275,13 +275,13 @@ export const load3dWidgets: Record<string, CustomComfyWidgetConstructor> = {
       inputSpec: {
         name: 'camera_info_state',
         type: 'CAMERA_INFO_STATE',
-        isPreview: false
+        isPreview: false,
       },
       options: {
         serialize: false,
         hideInPanel: true,
-        getMinHeight: () => VIEWPORT_SHELL_MIN_HEIGHT
-      }
+        getMinHeight: () => VIEWPORT_SHELL_MIN_HEIGHT,
+      },
     })
     widget.type = 'cameraInfo'
     widget.serialize = false
@@ -298,7 +298,7 @@ export const load3dWidgets: Record<string, CustomComfyWidgetConstructor> = {
       inputSpec: {
         name: CAMERA_ANGLE_VIEW_WIDGET_NAME,
         type: 'CAMERA_ANGLE_VIEW',
-        isPreview: false
+        isPreview: false,
       },
       options: {
         serialize: false,
@@ -307,11 +307,11 @@ export const load3dWidgets: Record<string, CustomComfyWidgetConstructor> = {
         getValue: () => viewMode,
         setValue: (value) => {
           if (isViewMode(value)) viewMode = value
-        }
-      }
+        },
+      },
     })
     widget.type = 'cameraAngle'
     addWidget(node, widget)
     return { widget }
-  }
+  },
 }

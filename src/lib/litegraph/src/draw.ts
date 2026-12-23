@@ -1,7 +1,8 @@
-import type { Rectangle } from './infrastructure/Rectangle'
-import type { CanvasColour } from '@comfyorg/graph-model/interfaces'
-import { litegraph } from './litegraphInstance'
 import { RenderShape, TitleMode } from '@comfyorg/graph-model/globalEnums'
+import type { CanvasColour } from '@comfyorg/graph-model/interfaces'
+
+import type { Rectangle } from './infrastructure/Rectangle'
+import { litegraph } from './litegraphInstance'
 import { cachedMeasureText } from './utils/textMeasureCache'
 
 const ELLIPSIS = '\u2026'
@@ -10,7 +11,7 @@ const ONE_DOT_LEADER = '\u2024'
 
 export enum SlotType {
   Array = 'array',
-  Event = -1
+  Event = -1,
 }
 
 /** @see RenderShape */
@@ -19,7 +20,7 @@ export enum SlotShape {
   Arrow = RenderShape.ARROW,
   Grid = RenderShape.GRID,
   Circle = RenderShape.CIRCLE,
-  HollowCircle = RenderShape.HollowCircle
+  HollowCircle = RenderShape.HollowCircle,
 }
 
 /** @see LinkDirection */
@@ -27,7 +28,7 @@ export enum SlotDirection {}
 
 export enum LabelPosition {
   Left = 'left',
-  Right = 'right'
+  Right = 'right',
 }
 
 export interface IDrawBoundingOptions {
@@ -77,8 +78,8 @@ export function strokeShape(
     color,
     padding = 6,
     collapsed = false,
-    lineWidth: thickness = 1
-  }: IDrawBoundingOptions = {}
+    lineWidth: thickness = 1,
+  }: IDrawBoundingOptions = {},
 ): void {
   // These param defaults are not compile-time static, and must be re-evaluated at runtime
   round_radius ??= litegraph().ROUND_RADIUS
@@ -106,7 +107,7 @@ export function strokeShape(
         x - padding,
         y - padding,
         width + 2 * padding,
-        height + 2 * padding
+        height + 2 * padding,
       )
       break
     }
@@ -123,7 +124,7 @@ export function strokeShape(
         y - padding,
         width + 2 * padding,
         height + 2 * padding,
-        cornerRadii
+        cornerRadii,
       )
       break
     }
@@ -157,7 +158,7 @@ export function strokeShape(
 function truncateTextToWidth(
   ctx: CanvasRenderingContext2D,
   text: string,
-  maxWidth: number
+  maxWidth: number,
 ): string {
   if (!(maxWidth > 0)) return ''
 
@@ -213,7 +214,7 @@ export function drawTextInArea({
   ctx,
   text,
   area,
-  align = 'left'
+  align = 'left',
 }: IDrawTextInAreaOptions) {
   const { left, right, bottom, width, centreX: centerX } = area
 

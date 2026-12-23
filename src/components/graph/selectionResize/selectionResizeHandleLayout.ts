@@ -3,7 +3,7 @@ import type { SelectionResizeEdges } from '@comfyorg/graph-model/arrange/selecti
 import type {
   Bounds,
   Point2D,
-  Size2D
+  Size2D,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 interface SelectionResizeHandle {
@@ -36,14 +36,14 @@ function markClassOf(edges: SelectionResizeEdges) {
 
 function handleOn(
   edges: SelectionResizeEdges,
-  i18nKey: string
+  i18nKey: string,
 ): SelectionResizeHandle {
   return {
     id: compassOf(edges),
     edges,
     i18nKey,
     cursorClass: cursorClassOf(edges),
-    markClass: markClassOf(edges)
+    markClass: markClassOf(edges),
   }
 }
 
@@ -55,7 +55,7 @@ const SELECTION_RESIZE_HANDLES = [
   handleOn({ x: 'end', y: 'end' }, 'g.resizeSelectionFromBottomRight'),
   handleOn({ y: 'end' }, 'g.resizeSelectionFromBottom'),
   handleOn({ x: 'start', y: 'end' }, 'g.resizeSelectionFromBottomLeft'),
-  handleOn({ x: 'start' }, 'g.resizeSelectionFromLeft')
+  handleOn({ x: 'start' }, 'g.resizeSelectionFromLeft'),
 ]
 
 const MIN_FRAME_SIDE = 24
@@ -69,11 +69,11 @@ function fitsFrame(edges: SelectionResizeEdges, { width, height }: Size2D) {
 
 export function resizeHandlesFor(
   frameOnScreen: Size2D,
-  draggedEdges?: SelectionResizeEdges
+  draggedEdges?: SelectionResizeEdges,
 ): SelectionResizeHandle[] {
   const draggedId = draggedEdges && compassOf(draggedEdges)
   return SELECTION_RESIZE_HANDLES.filter(
-    ({ id, edges }) => id === draggedId || fitsFrame(edges, frameOnScreen)
+    ({ id, edges }) => id === draggedId || fitsFrame(edges, frameOnScreen),
   )
 }
 
@@ -98,7 +98,7 @@ function reachAlong(
   edge: RowEnd | undefined,
   outward: number,
   inward: number,
-  besideCorners: number
+  besideCorners: number,
 ): Reach {
   if (!edge)
     return { before: besideCorners, after: besideCorners, fraction: 0.5 }
@@ -109,7 +109,7 @@ function reachAlong(
 
 export function hitAreaOf(
   edges: SelectionResizeEdges,
-  { x, y, width, height, padding }: FrameOnScreen
+  { x, y, width, height, padding }: FrameOnScreen,
 ): HandleHitArea {
   const cornerInward = Math.min(CORNER_REACH, padding)
   const outward = isCorner(edges) ? CORNER_REACH : SIDE_REACH
@@ -121,6 +121,6 @@ export function hitAreaOf(
     y: y + height * down.fraction - down.before,
     width: across.before + across.after,
     height: down.before + down.after,
-    markOffset: { x: across.before, y: down.before }
+    markOffset: { x: across.before, y: down.before },
   }
 }

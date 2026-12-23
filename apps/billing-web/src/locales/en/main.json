@@ -327,6 +327,8 @@
         },
         "autoTopUp": {
           "pending": "Turning on auto top-up…",
+          "unconfirmed": "Your credits were added. We couldn't confirm whether auto top-up turned on. Check your settings in Billing.",
+          "consentChanged": "Your credits were added. We didn't turn on auto top-up because the settings, card, or spending limit changed during checkout.",
           "failed": "Your credits were added, but auto top-up couldn't be turned on.",
           "openBilling": "Turn it on in Billing settings"
         },
@@ -509,8 +511,13 @@
       },
       "autoTopUp": {
         "title": "Auto top-up turns on with this payment",
+        "review": "Review auto top-up",
+        "authorize": "I authorize automatic charges under these terms after this payment.",
+        "saveCard": "We’ll save the card you pay with as your default and use it for auto top-ups. The monthly limit is {max}, including tax. Turn off auto top-up anytime in Billing.",
+        "existingCard": "We’ll charge your existing default card for auto top-ups. The monthly limit is {max}, including tax. Turn off auto top-up anytime in Billing.",
         "rule": "When your balance drops below {threshold} credits, we buy enough to bring it back to {target} credits.",
         "workspaceMaximum": "the current workspace maximum of {amount}",
+        "originalWorkspaceMaximum": "the original workspace maximum of {amount}",
         "consentDefaultCard": "Top-ups are charged to your default card, {card}, up to {max} a month. Turn this off anytime in Billing.",
         "consentNoCard": "Top-ups are charged to the card you pay with, up to {max} a month. Turn this off anytime in Billing.",
         "consentDefaultCardNoLimit": "Top-ups are charged to your default card, {card}, up to the monthly maximum. Turn this off anytime in Billing.",
@@ -518,6 +525,7 @@
         "consentEitherCard": "Top-ups are charged to your default card, or to the card you pay with if you have none, up to {max} a month. Turn this off anytime in Billing.",
         "consentEitherCardNoLimit": "Top-ups are charged to your default card, or to the card you pay with if you have none, up to the monthly maximum. Turn this off anytime in Billing.",
         "card": "{brand} ···· {last4}",
+        "reviewTerms": "Review auto top-up terms",
         "hostedNote": "You'll pay on Stripe's secure checkout next."
       }
     },

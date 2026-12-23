@@ -1,26 +1,5 @@
-import type { MaybeRef, Ref } from 'vue'
-
-import { toRef, useDebounceFn } from '@vueuse/core'
-import { isEqual } from 'es-toolkit'
-import { getActivePinia } from 'pinia'
-import { ref, toRaw, watch } from 'vue'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { useChainCallback } from '@/composables/functional/useChainCallback'
-import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
-import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
-import type { ModelStats } from '@comfyorg/viewport3d/load3d/modelStats'
 import { createLoad3d } from '@comfyorg/viewport3d/load3d/createLoad3d'
-import { load3dHost } from '@/extensions/core/load3d/load3dHost'
-import { isLoad3dResultViewerNode } from '@/extensions/core/load3d/nodeTypes'
-import { recordModelChange } from '@/extensions/core/load3d/recordModelChange'
-import { chooseMediaFile } from '@/extensions/core/chooseMediaFile'
-import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
-import {
-  isAssetPreviewSupported,
-  persistThumbnail
-} from '@/platform/assets/utils/assetPreviewUtil'
 import type {
   AnimationItem,
   CameraConfig,
@@ -35,18 +14,37 @@ import type {
   ModelConfig,
   StoredModelConfig,
   SceneConfig,
-  UpDirection
+  UpDirection,
 } from '@comfyorg/viewport3d/load3d/interfaces'
+import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
+import type { ModelStats } from '@comfyorg/viewport3d/load3d/modelStats'
+import { toRef, useDebounceFn } from '@vueuse/core'
+import { isEqual } from 'es-toolkit'
+import { getActivePinia } from 'pinia'
+import type { MaybeRef, Ref } from 'vue'
+import { ref, toRaw, watch } from 'vue'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useChainCallback } from '@/composables/functional/useChainCallback'
+import { chooseMediaFile } from '@/extensions/core/chooseMediaFile'
+import { load3dHost } from '@/extensions/core/load3d/load3dHost'
+import { keepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
+import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
+import { isLoad3dResultViewerNode } from '@/extensions/core/load3d/nodeTypes'
+import { recordModelChange } from '@/extensions/core/load3d/recordModelChange'
+import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import {
+  isAssetPreviewSupported,
+  persistThumbnail,
+} from '@/platform/assets/utils/assetPreviewUtil'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { api } from '@/scripts/api'
-import { previewedMediaFile } from '@/utils/mediaUploadUtil'
 import { useApp } from '@/scripts/appInstance'
-import { keepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
+import { previewedMediaFile } from '@/utils/mediaUploadUtil'
 
 type Load3dReadyCallback = (load3d: Load3d) => void
 export const nodeToLoad3dMap = new Map<LGraphNode, Load3d>()
@@ -77,13 +75,13 @@ export const isLoad3dSceneDirty = (node: LGraphNode): boolean =>
   load3dSceneDirty.get(node) !== false
 
 export const getLoad3dOutputCache = (
-  node: LGraphNode
+  node: LGraphNode,
 ): Load3dCachedOutput | undefined => load3dOutputCache.get(node)
 
 export const setLoad3dOutputCache = (
   node: LGraphNode,
   output: Load3dCachedOutput,
-  sceneRevision: number = getLoad3dSceneRevision(node)
+  sceneRevision: number = getLoad3dSceneRevision(node),
 ): boolean => {
   if (getLoad3dSceneRevision(node) !== sceneRevision) return false
   load3dOutputCache.set(node, output)
@@ -118,13 +116,13 @@ const reattachedNodes = new WeakSet<LGraphNode>()
 
 const hasGizmoTransform = ({ position, rotation, scale }: GizmoConfig) =>
   [position.x, position.y, position.z, rotation.x, rotation.y, rotation.z].some(
-    (value) => value !== 0
+    (value) => value !== 0,
   ) || [scale.x, scale.y, scale.z].some((value) => value !== 1)
 
 const invokePersistentReadyCallback = (
   node: LGraphNode,
   callback: Load3dReadyCallback,
-  instance: Load3d
+  instance: Load3d,
 ): void => {
   if (reattachedNodes.has(node))
     keepingLoadedModel(instance, () => invokeReadyCallback(callback, instance))
@@ -139,7 +137,7 @@ const nodeShowing = (instance: Load3d): LGraphNode | null => {
 }
 
 const dimensionsOf = (
-  node: LGraphNode | null
+  node: LGraphNode | null,
 ): { width: number; height: number } | null => {
   const width = node?.widgets?.find((w) => w.name === 'width')?.value
   const height = node?.widgets?.find((w) => w.name === 'height')?.value
@@ -150,7 +148,7 @@ const dimensionsOf = (
 
 const invokeReadyCallback = (
   callback: Load3dReadyCallback,
-  instance: Load3d
+  instance: Load3d,
 ): void => {
   try {
     callback(instance)
@@ -161,7 +159,7 @@ const invokeReadyCallback = (
 
 export const waitForLoad3d = (
   node: LGraphNode,
-  callback: Load3dReadyCallback
+  callback: Load3dReadyCallback,
 ): void => {
   const rawNode = toRaw(node)
   const existingInstance = nodeToLoad3dMap.get(rawNode)
@@ -181,7 +179,7 @@ export const waitForLoad3d = (
 
 export const onLoad3dReady = (
   node: LGraphNode,
-  callback: Load3dReadyCallback
+  callback: Load3dReadyCallback,
 ): void => {
   const rawNode = toRaw(node)
 
@@ -213,7 +211,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
 
   watch(
     () => (getActivePinia() ? useCanvasStore().appScalePercentage : 0),
-    debouncedHandleResize
+    debouncedHandleResize,
   )
 
   const defaultSceneConfig = (): SceneConfig => ({
@@ -222,7 +220,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       ? '#' + useSettingStore().get('Comfy.Load3D.BackgroundColor')
       : '#282828',
     backgroundImage: '',
-    backgroundRenderMode: 'tiled'
+    backgroundRenderMode: 'tiled',
   })
 
   const defaultGizmoConfig = (): GizmoConfig => ({
@@ -230,20 +228,20 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
     mode: 'translate',
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
-    scale: { x: 1, y: 1, z: 1 }
+    scale: { x: 1, y: 1, z: 1 },
   })
 
   const defaultModelConfig = (): ModelConfig => ({
     upDirection: 'original',
     materialMode: 'original',
     showSkeleton: false,
-    gizmo: defaultGizmoConfig()
+    gizmo: defaultGizmoConfig(),
   })
 
   const defaultCameraConfig = (): CameraConfig => ({
     cameraType: 'perspective',
     fov: 75,
-    hasCustomUp: false
+    hasCustomUp: false,
   })
 
   const defaultLightConfig = (): LightConfig => ({
@@ -252,8 +250,8 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       enabled: false,
       hdriPath: '',
       showAsBackground: false,
-      intensity: 1
-    }
+      intensity: 1,
+    },
   })
 
   const sceneConfig = ref<SceneConfig>(defaultSceneConfig())
@@ -290,12 +288,12 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
     'original',
     'clay',
     'normal',
-    'wireframe'
+    'wireframe',
   ])
 
   const createNodeLoad3d = (
     container: HTMLElement,
-    node: LGraphNode
+    node: LGraphNode,
   ): Load3d => {
     let instance: Load3d | null = null
     const shownNode = () => (instance && nodeShowing(instance)) ?? node
@@ -311,14 +309,14 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
         const target = shownNode()
         useApp().canvas.selectNode(target)
         showNodeOptions(event, { nodeId: target.id })
-      }
+      },
     })
     return instance
   }
 
   const initializeLoad3dKeeping = async (
     containerRef: HTMLElement | null,
-    kept: Load3d | null
+    kept: Load3d | null,
   ) => {
     viewerContainer = containerRef
     const rawNode = toRaw(nodeRef.value)
@@ -367,7 +365,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
           if (load3d) {
             load3d.domElement.hidden = this.flags.collapsed ?? false
           }
-        }
+        },
       )
 
       ensureNodeCleanupChained(node)
@@ -409,7 +407,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
     return {
       ...defaultSceneConfig(),
       ...saved,
-      backgroundRenderMode: saved.backgroundRenderMode || 'tiled'
+      backgroundRenderMode: saved.backgroundRenderMode || 'tiled',
     }
   }
 
@@ -424,8 +422,8 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       gizmo: {
         ...defaultGizmoConfig(),
         ...saved.gizmo,
-        scale: saved.gizmo?.scale ?? defaultGizmoConfig().scale
-      }
+        scale: saved.gizmo?.scale ?? defaultGizmoConfig().scale,
+      },
     }
   }
 
@@ -438,8 +436,8 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       hdriEnabled: saved?.hdri?.enabled ?? false,
       config: {
         intensity: saved?.intensity ?? defaults.intensity,
-        hdri: { ...defaults.hdri!, ...saved?.hdri, enabled: false }
-      }
+        hdri: { ...defaults.hdri!, ...saved?.hdri, enabled: false },
+      },
     }
   }
 
@@ -458,15 +456,15 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
   const restoreHdri = async (
     instance: Load3d,
     node: LGraphNode,
-    enable: boolean
+    enable: boolean,
   ) => {
     const hdriPath = lightConfig.value.hdri?.hdriPath
     if (!hdriPath) return
     const hdriUrl = api.apiURL(
       Load3dUtils.getResourceURL(
         ...Load3dUtils.splitFilePath(hdriPath),
-        'input'
-      )
+        'input',
+      ),
     )
     try {
       if (
@@ -478,28 +476,28 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       console.warn('Failed to restore HDRI:', error)
       lightConfig.value = {
         ...lightConfig.value,
-        hdri: { ...lightConfig.value.hdri!, hdriPath: '', enabled: false }
+        hdri: { ...lightConfig.value.hdri!, hdriPath: '', enabled: false },
       }
       return
     }
     if (enable && isCurrentInitialization(instance, node)) {
       lightConfig.value = {
         ...lightConfig.value,
-        hdri: { ...lightConfig.value.hdri!, enabled: true }
+        hdri: { ...lightConfig.value.hdri!, enabled: true },
       }
     }
   }
 
   const restoreConfigurationsFromNode = async (
     instance: Load3d,
-    node: LGraphNode
+    node: LGraphNode,
   ) => {
     restoreSceneConfig(node, instance)
     replaceConfig(modelConfig, savedModelConfigOf(node))
     replaceConfig(
       cameraConfig,
       (node.properties['Camera Config'] as CameraConfig | null | undefined) ??
-        defaultCameraConfig()
+        defaultCameraConfig(),
     )
     const savedLight = savedLightConfigOf(node)
     replaceConfig(lightConfig, savedLight.config)
@@ -582,14 +580,14 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       writeNodeConfig('Scene Config', newValue, defaultSceneConfig())
       markDirty()
     },
-    { deep: true }
+    { deep: true },
   )
 
   watch(
     () => sceneConfig.value.showGrid,
     (showGrid) => {
       load3d?.toggleGrid(showGrid)
-    }
+    },
   )
 
   watch(
@@ -597,7 +595,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
     (color) => {
       if (!load3d || lightConfig.value.hdri?.enabled) return
       load3d.setBackgroundColor(color)
-    }
+    },
   )
 
   watch(
@@ -605,14 +603,14 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
     async (image) => {
       if (!load3d) return
       await load3d.setBackgroundImage(image || '')
-    }
+    },
   )
 
   watch(
     () => sceneConfig.value.backgroundRenderMode,
     (mode) => {
       if (mode) load3d?.setBackgroundRenderMode(mode)
-    }
+    },
   )
 
   watch(
@@ -621,28 +619,28 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       writeNodeConfig('Model Config', newValue, defaultModelConfig())
       markDirty()
     },
-    { deep: true }
+    { deep: true },
   )
 
   watch(
     () => modelConfig.value.upDirection,
     (newValue) => {
       if (load3d) load3d.setUpDirection(newValue)
-    }
+    },
   )
 
   watch(
     () => modelConfig.value.materialMode,
     (newValue) => {
       if (load3d) load3d.setMaterialMode(newValue)
-    }
+    },
   )
 
   watch(
     () => modelConfig.value.showSkeleton,
     (newValue) => {
       if (load3d) load3d.setShowSkeleton(newValue)
-    }
+    },
   )
 
   watch(
@@ -658,7 +656,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       }
       markDirty()
     },
-    { deep: true }
+    { deep: true },
   )
 
   watch(
@@ -670,7 +668,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       }
       persistLightConfigToNode()
       load3d.setLightIntensity(intensity)
-    }
+    },
   )
 
   watch(
@@ -680,7 +678,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       if (intensity === undefined) return
       persistLightConfigToNode()
       load3d.setHDRIIntensity(intensity)
-    }
+    },
   )
 
   watch(
@@ -690,7 +688,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       if (show === undefined) return
       persistLightConfigToNode()
       load3d.setHDRIAsBackground(show)
-    }
+    },
   )
 
   watch(
@@ -704,12 +702,12 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       if (!enabled && prevEnabled === true) {
         lightConfig.value = {
           ...lightConfig.value,
-          intensity: lastNonHdriLightIntensity.value
+          intensity: lastNonHdriLightIntensity.value,
         }
       }
       persistLightConfigToNode()
       load3d.setHDRIEnabled(enabled)
-    }
+    },
   )
 
   watch(playing, (newValue) => {
@@ -795,8 +793,8 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
           ...lightConfig.value.hdri!,
           hdriPath: '',
           enabled: false,
-          showAsBackground: false
-        }
+          showAsBackground: false,
+        },
       }
       capturedLoad3d.clearHDRI()
       return
@@ -819,8 +817,8 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
     const hdriUrl = api.apiURL(
       Load3dUtils.getResourceURL(
         ...Load3dUtils.splitFilePath(uploadedPath),
-        'input'
-      )
+        'input',
+      ),
     )
 
     try {
@@ -840,7 +838,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       const mappedHdriIntensity = Load3dUtils.mapSceneLightIntensityToHdri(
         lightConfig.value.intensity,
         sceneMin,
-        sceneMax
+        sceneMax,
       )
       lightConfig.value = {
         ...lightConfig.value,
@@ -849,8 +847,8 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
           hdriPath: uploadedPath,
           enabled: true,
           showAsBackground: true,
-          intensity: mappedHdriIntensity
-        }
+          intensity: mappedHdriIntensity,
+        },
       }
     } catch (error) {
       console.error('Failed to load HDRI:', error)
@@ -861,8 +859,8 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
           ...lightConfig.value.hdri!,
           hdriPath: '',
           enabled: false,
-          showAsBackground: false
-        }
+          showAsBackground: false,
+        },
       }
       useToast().warning(t('toastMessages.failedToLoadHDRI'))
     } finally {
@@ -905,8 +903,8 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       console.error('Error exporting model:', error)
       useToast().warning(
         t('toastMessages.failedToExportModel', {
-          format: format.toUpperCase()
-        })
+          format: format.toUpperCase(),
+        }),
       )
     }
   }
@@ -947,8 +945,8 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       const modelUrl = api.apiURL(
         Load3dUtils.getResourceURL(
           ...Load3dUtils.splitFilePath(uploadedPath),
-          isPreview.value ? 'output' : 'input'
-        )
+          isPreview.value ? 'output' : 'input',
+        ),
       )
 
       loadingMessage.value = t('load3d.loadingModel')
@@ -1010,7 +1008,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
             fov,
             state,
             hasCustomUp: true,
-            useCustomUp: value.usingCustomUp
+            useCustomUp: value.usingCustomUp,
           }
         : { cameraType, fov, state, hasCustomUp: false }
     },
@@ -1045,8 +1043,8 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
             mode: 'translate',
             position: { x: 0, y: 0, z: 0 },
             rotation: { x: 0, y: 0, z: 0 },
-            scale: { x: 1, y: 1, z: 1 }
-          }
+            scale: { x: 1, y: 1, z: 1 },
+          },
         }
       }
     },
@@ -1066,7 +1064,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       materialModes.value = caps?.materialModes ?? [
         'original',
         'normal',
-        'wireframe'
+        'wireframe',
       ]
       hasSkeleton.value = load3d?.hasSkeleton() ?? false
       refreshModelStats()
@@ -1080,7 +1078,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
       const node = nodeRef.value
       if (node?.properties['Last Time Model Folder'] === 'temp') return
       const modelWidget = node?.widgets?.find(
-        (w) => w.name === 'model_file' || w.name === 'image'
+        (w) => w.name === 'model_file' || w.name === 'image',
       )
       const widgetValue = previewedMediaFile(modelWidget?.value)
       const value =
@@ -1142,7 +1140,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
           node.properties['Camera Config'] = {
             cameraType: cameraConfig.value.cameraType,
             fov: cameraConfig.value.fov,
-            state: cameraState
+            state: cameraState,
           }
         }
         markLoad3dSceneDirty(node)
@@ -1157,7 +1155,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
         modelConfig.value.gizmo.mode = data.mode
       }
       syncSceneModels()
-    }
+    },
   } as const
 
   const handleToggleGizmo = (enabled: boolean) => {
@@ -1228,7 +1226,7 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
         if (controller.signal.aborted) return
         reportError(error, {
           errorType: 'error_computing_load3d_model_stats',
-          surface: 'graph'
+          surface: 'graph',
         })
       })
   }
@@ -1308,6 +1306,6 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
     handleResetGizmoTransform,
     handleFitToViewer,
     handleCenterCameraOnModel,
-    cleanup
+    cleanup,
   }
 }

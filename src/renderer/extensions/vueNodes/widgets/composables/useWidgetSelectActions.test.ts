@@ -1,21 +1,21 @@
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { computed, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, ref } from 'vue'
 
+import { useToast } from '@/components/ui/toast/toastStore'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import enMessages from '@/locales/en/main.json'
 import { resolveWidgetValueAsset } from '@/platform/assets/integration/resolveWidgetValueAsset'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { FormDropdownItem } from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/types'
-import { useWidgetSelectActions } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectActions'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
+import { useWidgetSelectActions } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectActions'
 import { widgetOptions } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { useToast } from '@/components/ui/toast/toastStore'
-import enMessages from '@/locales/en/main.json'
 
 const mockCaptureCanvasState = vi.hoisted(() => vi.fn())
 
@@ -28,7 +28,7 @@ function comboWidget(values?: string[]) {
     name: 'image',
     type: 'combo',
     value: undefined,
-    options: values ? { values } : {}
+    options: values ? { values } : {},
   })
 }
 
@@ -37,13 +37,13 @@ function createItems(...names: string[]): FormDropdownItem[] {
     id: `input-${i}`,
     name,
     label: name,
-    preview_url: ''
+    preview_url: '',
   }))
 }
 
 beforeEach(() => {
   useWorkflowStore().activeWorkflow = fromPartial({
-    changeTracker: { captureCanvasState: mockCaptureCanvasState }
+    changeTracker: { captureCanvasState: mockCaptureCanvasState },
   })
 })
 
@@ -57,7 +57,7 @@ describe('useWidgetSelectActions', () => {
         dropdownItems: computed(() => items),
         widgetId: comboWidget(),
         uploadFolder: () => 'input',
-        uploadSubfolder: () => undefined
+        uploadSubfolder: () => undefined,
       })
 
       updateSelectedItems(new Set(['input-1']))
@@ -74,7 +74,7 @@ describe('useWidgetSelectActions', () => {
         dropdownItems: computed(() => items),
         widgetId: comboWidget(),
         uploadFolder: () => 'input',
-        uploadSubfolder: () => undefined
+        uploadSubfolder: () => undefined,
       })
 
       updateSelectedItems(new Set())
@@ -92,7 +92,7 @@ describe('useWidgetSelectActions', () => {
         widgetId: comboWidget(),
         uploadFolder: () => 'input',
         uploadSubfolder: () => undefined,
-        selectionLimits: () => ({ min: 0, max: 3 })
+        selectionLimits: () => ({ min: 0, max: 3 }),
       })
 
       updateSelectedItems(new Set(['input-2', 'input-0']))
@@ -109,17 +109,17 @@ describe('useWidgetSelectActions', () => {
         dropdownItems: computed(() => []),
         widgetId: comboWidget(['existing.mp4']),
         uploadFolder: () => 'input',
-        uploadSubfolder: () => undefined
+        uploadSubfolder: () => undefined,
       })
 
       await handleFilesUpdate([
-        new File(['video'], 'extensionless', { type: 'video/mp4' })
+        new File(['video'], 'extensionless', { type: 'video/mp4' }),
       ])
 
       expect(api.fetchApi).not.toHaveBeenCalled()
       expect(modelValue.value).toBe('existing.mp4')
       expect(useToast().warning).toHaveBeenCalledWith(
-        enMessages.g.videoFilenameExtensionRequired
+        enMessages.g.videoFilenameExtensionRequired,
       )
     })
 
@@ -131,7 +131,7 @@ describe('useWidgetSelectActions', () => {
         widgetId: comboWidget(['existing.mp4']),
         uploadFolder: () => 'input',
         uploadSubfolder: () => undefined,
-        videoOnly: () => true
+        videoOnly: () => true,
       })
 
       await handleFilesUpdate([new File(['video'], 'extensionless')])
@@ -139,7 +139,7 @@ describe('useWidgetSelectActions', () => {
       expect(api.fetchApi).not.toHaveBeenCalled()
       expect(modelValue.value).toBe('existing.mp4')
       expect(useToast().warning).toHaveBeenCalledWith(
-        enMessages.g.videoFilenameExtensionRequired
+        enMessages.g.videoFilenameExtensionRequired,
       )
     })
 
@@ -147,8 +147,8 @@ describe('useWidgetSelectActions', () => {
       vi.mocked(api.fetchApi).mockResolvedValue(
         fromPartial<Response>({
           status: 200,
-          json: () => Promise.resolve({ name: 'uploaded.png', subfolder: '' })
-        })
+          json: () => Promise.resolve({ name: 'uploaded.png', subfolder: '' }),
+        }),
       )
 
       const modelValue = ref<string | undefined>('img_001.png')
@@ -159,11 +159,11 @@ describe('useWidgetSelectActions', () => {
         dropdownItems: computed(() => items),
         widgetId: comboWidget(widgetValues),
         uploadFolder: () => 'input',
-        uploadSubfolder: () => undefined
+        uploadSubfolder: () => undefined,
       })
 
       const file = new File(['test'], 'uploaded.png', {
-        type: 'image/png'
+        type: 'image/png',
       })
       await handleFilesUpdate([file])
 
@@ -174,7 +174,7 @@ describe('useWidgetSelectActions', () => {
     it('keeps saved names the dropdown cannot list when a list-valued selection changes', () => {
       const modelValue = ref<string | string[] | undefined>([
         'gone.png',
-        'a.png'
+        'a.png',
       ])
       const items = createItems('a.png', 'b.png')
       const { updateSelectedItems } = useWidgetSelectActions({
@@ -183,7 +183,7 @@ describe('useWidgetSelectActions', () => {
         widgetId: comboWidget(),
         uploadFolder: () => 'input',
         uploadSubfolder: () => undefined,
-        selectionLimits: () => ({ min: 0, max: 3 })
+        selectionLimits: () => ({ min: 0, max: 3 }),
       })
 
       updateSelectedItems(new Set(['input-0', 'input-1']))
@@ -199,16 +199,16 @@ describe('useWidgetSelectActions', () => {
             Promise.resolve({
               name: 'uploaded.png',
               subfolder: '',
-              asset: { preview_id: 'preview-1' }
-            })
-        })
+              asset: { preview_id: 'preview-1' },
+            }),
+        }),
       )
       const locatorId = fromPartial<NodeLocatorId>('7')
       const listPreview = {
         images: [
           { filename: 'a.png', subfolder: '', type: 'input' as const },
-          { filename: 'b.png', subfolder: '', type: 'input' as const }
-        ]
+          { filename: 'b.png', subfolder: '', type: 'input' as const },
+        ],
       }
       useNodeOutputStore().nodeOutputs[locatorId] = listPreview
       const { handleFilesUpdate } = useWidgetSelectActions({
@@ -218,11 +218,11 @@ describe('useWidgetSelectActions', () => {
         uploadFolder: () => 'input',
         uploadSubfolder: () => undefined,
         locatorId: () => locatorId,
-        selectionLimits: () => ({ min: 0, max: 2 })
+        selectionLimits: () => ({ min: 0, max: 2 }),
       })
 
       await handleFilesUpdate([
-        new File(['test'], 'uploaded.png', { type: 'image/png' })
+        new File(['test'], 'uploaded.png', { type: 'image/png' }),
       ])
 
       expect(useNodeOutputStore().nodeOutputs[locatorId]).toEqual(listPreview)
@@ -233,20 +233,20 @@ describe('useWidgetSelectActions', () => {
         name: 'appends an upload and keeps the newest up to max',
         uploaded: 'uploaded.png',
         max: 2,
-        expected: ['b.png', 'uploaded.png']
+        expected: ['b.png', 'uploaded.png'],
       },
       {
         name: 'moves a re-uploaded file to the end instead of listing it twice',
         uploaded: 'a.png',
         max: 3,
-        expected: ['b.png', 'a.png']
-      }
+        expected: ['b.png', 'a.png'],
+      },
     ])('$name in a list-valued picker', async ({ uploaded, max, expected }) => {
       vi.mocked(api.fetchApi).mockResolvedValue(
         fromPartial<Response>({
           status: 200,
-          json: () => Promise.resolve({ name: uploaded, subfolder: '' })
-        })
+          json: () => Promise.resolve({ name: uploaded, subfolder: '' }),
+        }),
       )
       const modelValue = ref<string | string[] | undefined>(['a.png', 'b.png'])
       const { handleFilesUpdate } = useWidgetSelectActions({
@@ -255,11 +255,11 @@ describe('useWidgetSelectActions', () => {
         widgetId: comboWidget(['a.png', 'b.png']),
         uploadFolder: () => 'input',
         uploadSubfolder: () => undefined,
-        selectionLimits: () => ({ min: 0, max })
+        selectionLimits: () => ({ min: 0, max }),
       })
 
       await handleFilesUpdate([
-        new File(['test'], uploaded, { type: 'image/png' })
+        new File(['test'], uploaded, { type: 'image/png' }),
       ])
 
       expect(modelValue.value).toEqual(expected)
@@ -267,23 +267,23 @@ describe('useWidgetSelectActions', () => {
 
     it('gives each concurrent upload the response timeout of the whole batch', async () => {
       vi.mocked(api.fetchApi).mockImplementation(async () =>
-        Response.json({ name: 'a.png', subfolder: '' })
+        Response.json({ name: 'a.png', subfolder: '' }),
       )
       const { handleFilesUpdate } = useWidgetSelectActions({
         modelValue: ref<string | undefined>(),
         dropdownItems: computed(() => []),
         widgetId: comboWidget([]),
         uploadFolder: () => 'input',
-        uploadSubfolder: () => undefined
+        uploadSubfolder: () => undefined,
       })
 
       await handleFilesUpdate([
         new File([new Uint8Array(2_621_440)], 'a.png'),
-        new File([new Uint8Array(2_621_440)], 'b.png')
+        new File([new Uint8Array(2_621_440)], 'b.png'),
       ])
 
       expect(
-        vi.mocked(api.fetchApi).mock.calls.map(([, init]) => init?.timeoutMs)
+        vi.mocked(api.fetchApi).mock.calls.map(([, init]) => init?.timeoutMs),
       ).toEqual([140_000, 140_000])
     })
 
@@ -291,8 +291,8 @@ describe('useWidgetSelectActions', () => {
       vi.mocked(api.fetchApi).mockResolvedValue(
         fromPartial<Response>({
           status: 200,
-          json: () => Promise.resolve({ name: 'new.png', subfolder: '' })
-        })
+          json: () => Promise.resolve({ name: 'new.png', subfolder: '' }),
+        }),
       )
 
       const modelValue = ref<string | undefined>()
@@ -302,7 +302,7 @@ describe('useWidgetSelectActions', () => {
         dropdownItems: computed(() => []),
         widgetId: id,
         uploadFolder: () => 'input',
-        uploadSubfolder: () => undefined
+        uploadSubfolder: () => undefined,
       })
 
       await handleFilesUpdate([new File(['test'], 'new.png')])
@@ -316,8 +316,8 @@ describe('useWidgetSelectActions', () => {
       vi.mocked(api.fetchApi).mockResolvedValue(
         fromPartial<Response>({
           status: 200,
-          json: () => Promise.resolve({ name: 'same.png', subfolder: '' })
-        })
+          json: () => Promise.resolve({ name: 'same.png', subfolder: '' }),
+        }),
       )
       const graph = new LGraph()
       vi.mocked(app).rootGraph = graph
@@ -328,7 +328,7 @@ describe('useWidgetSelectActions', () => {
         'image',
         'same.png',
         (value) => received.push(value),
-        { values: ['same.png'] }
+        { values: ['same.png'] },
       )
       graph.add(node)
       const modelValue = ref<string | undefined>('same.png')
@@ -337,7 +337,7 @@ describe('useWidgetSelectActions', () => {
         dropdownItems: computed(() => []),
         widgetId: widgetId(graph.id, node.id, 'image'),
         uploadFolder: () => 'input',
-        uploadSubfolder: () => undefined
+        uploadSubfolder: () => undefined,
       })
 
       await handleFilesUpdate([new File(['edited'], 'same.png')])
@@ -349,8 +349,8 @@ describe('useWidgetSelectActions', () => {
       vi.mocked(api.fetchApi).mockResolvedValue(
         fromPartial<Response>({
           status: 200,
-          json: () => Promise.resolve({ name: 'uploaded.png', subfolder: '' })
-        })
+          json: () => Promise.resolve({ name: 'uploaded.png', subfolder: '' }),
+        }),
       )
 
       const writeModel = vi.fn<(value: string | undefined) => void>()
@@ -359,7 +359,7 @@ describe('useWidgetSelectActions', () => {
         dropdownItems: computed(() => []),
         widgetId: comboWidget([]),
         uploadFolder: () => 'input',
-        uploadSubfolder: () => undefined
+        uploadSubfolder: () => undefined,
       })
 
       await handleFilesUpdate([new File(['test'], 'uploaded.png')])
@@ -371,8 +371,8 @@ describe('useWidgetSelectActions', () => {
       vi.mocked(api.fetchApi).mockResolvedValue(
         fromPartial<Response>({
           status: 500,
-          statusText: 'Internal Server Error'
-        })
+          statusText: 'Internal Server Error',
+        }),
       )
 
       const modelValue = ref<string | undefined>('original.png')
@@ -381,7 +381,7 @@ describe('useWidgetSelectActions', () => {
         dropdownItems: computed(() => []),
         widgetId: comboWidget([]),
         uploadFolder: () => 'input',
-        uploadSubfolder: () => undefined
+        uploadSubfolder: () => undefined,
       })
 
       await handleFilesUpdate([new File(['test'], 'fail.png')])
@@ -389,7 +389,7 @@ describe('useWidgetSelectActions', () => {
       expect(modelValue.value).toBe('original.png')
 
       expect(useToast().warning).toHaveBeenCalledWith(
-        'Upload failed: Internal Server Error'
+        'Upload failed: Internal Server Error',
       )
     })
 
@@ -397,8 +397,8 @@ describe('useWidgetSelectActions', () => {
       vi.mocked(api.fetchApi).mockResolvedValue(
         fromPartial<Response>({
           status: 502,
-          statusText: ''
-        })
+          statusText: '',
+        }),
       )
 
       const { handleFilesUpdate } = useWidgetSelectActions({
@@ -406,7 +406,7 @@ describe('useWidgetSelectActions', () => {
         dropdownItems: computed(() => []),
         widgetId: comboWidget([]),
         uploadFolder: () => 'input',
-        uploadSubfolder: () => undefined
+        uploadSubfolder: () => undefined,
       })
 
       await handleFilesUpdate([new File(['test'], 'fail.png')])
@@ -419,8 +419,8 @@ describe('useWidgetSelectActions', () => {
       vi.mocked(api.fetchApi).mockResolvedValue(
         fromPartial<Response>({
           status: 413,
-          statusText: 'Payload Too Large'
-        })
+          statusText: 'Payload Too Large',
+        }),
       )
 
       const { handleFilesUpdate } = useWidgetSelectActions({
@@ -428,13 +428,13 @@ describe('useWidgetSelectActions', () => {
         dropdownItems: computed(() => []),
         widgetId: comboWidget([]),
         uploadFolder: () => 'input',
-        uploadSubfolder: () => undefined
+        uploadSubfolder: () => undefined,
       })
 
       await handleFilesUpdate([new File(['test'], 'huge.png')])
 
       expect(useToast().warning).toHaveBeenCalledWith(
-        'File is too large to upload.'
+        'File is too large to upload.',
       )
     })
 
@@ -443,8 +443,8 @@ describe('useWidgetSelectActions', () => {
       vi.mocked(api.fetchApi).mockResolvedValue(
         fromPartial<Response>({
           status: 413,
-          statusText: 'Payload Too Large'
-        })
+          statusText: 'Payload Too Large',
+        }),
       )
 
       const { handleFilesUpdate } = useWidgetSelectActions({
@@ -452,13 +452,13 @@ describe('useWidgetSelectActions', () => {
         dropdownItems: computed(() => []),
         widgetId: comboWidget([]),
         uploadFolder: () => 'input',
-        uploadSubfolder: () => undefined
+        uploadSubfolder: () => undefined,
       })
 
       await handleFilesUpdate([new File(['test'], 'huge.png')])
 
       expect(useToast().warning).toHaveBeenCalledWith(
-        'File is too large to upload (limit: 100 MB).'
+        'File is too large to upload (limit: 100 MB).',
       )
     })
   })
@@ -467,21 +467,21 @@ describe('useWidgetSelectActions', () => {
     it.for([
       {
         value: 'scenes\\sky.exr',
-        image: { filename: 'sky.exr', subfolder: 'scenes', type: 'input' }
+        image: { filename: 'sky.exr', subfolder: 'scenes', type: 'input' },
       },
       {
         value: 'sky.exr [output]',
-        image: { filename: 'sky.exr', subfolder: '', type: 'output' }
+        image: { filename: 'sky.exr', subfolder: '', type: 'output' },
       },
       {
         value: 'renders/sky.hdr [temp]',
-        image: { filename: 'sky.hdr', subfolder: 'renders', type: 'temp' }
-      }
+        image: { filename: 'sky.hdr', subfolder: 'renders', type: 'temp' },
+      },
     ])(
       'previews $value from its root, subfolder and filename',
       async ({ value, image }) => {
         vi.mocked(resolveWidgetValueAsset).mockResolvedValue(
-          fromPartial({ preview_id: 'preview-1' })
+          fromPartial({ preview_id: 'preview-1' }),
         )
         const locatorId = fromPartial<NodeLocatorId>('7')
 
@@ -491,15 +491,15 @@ describe('useWidgetSelectActions', () => {
           widgetId: comboWidget(),
           uploadFolder: () => 'input',
           uploadSubfolder: () => undefined,
-          locatorId: () => locatorId
+          locatorId: () => locatorId,
         })
 
         await vi.waitFor(() =>
           expect(useNodeOutputStore().nodeOutputs[locatorId]?.images).toEqual([
-            { ...image, preview_id: 'preview-1' }
-          ])
+            { ...image, preview_id: 'preview-1' },
+          ]),
         )
-      }
+      },
     )
   })
 })

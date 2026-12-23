@@ -6,7 +6,7 @@ import {
   NO_RESPONSE,
   SCOPE_CHANGED,
   createBillingHarness,
-  httpOk
+  httpOk,
 } from './__fixtures__/billingHarness'
 import { usePreviewSubscribe } from './usePreviewSubscribe'
 
@@ -26,12 +26,12 @@ function quoteBody(planSlug: string, costTodayCents: number) {
       seat_summary: {
         seat_count: 1,
         total_cost_cents: 2000,
-        total_credits_cents: 2000
+        total_credits_cents: 2000,
       },
       slug: planSlug,
-      tier: 'PRO'
+      tier: 'PRO',
     },
-    transition_type: 'upgrade'
+    transition_type: 'upgrade',
   }
 }
 
@@ -55,7 +55,7 @@ describe('usePreviewSubscribe', () => {
 
     expect(preview.preview.value).toMatchObject({
       cost_today_cents: 1500,
-      new_plan: { slug: 'pro_monthly' }
+      new_plan: { slug: 'pro_monthly' },
     })
     expect(preview.loading.value).toBe(false)
 
@@ -74,12 +74,12 @@ describe('usePreviewSubscribe', () => {
     await Promise.all([abandoned, wanted])
 
     const [first] = calls.filter(
-      (call) => call.route === PREVIEW_SUBSCRIBE_ROUTE
+      (call) => call.route === PREVIEW_SUBSCRIBE_ROUTE,
     )
     expect(first.signal?.aborted).toBe(true)
     expect(
       preview.preview.value,
-      'a price for the plan the host moved off never lands on screen'
+      'a price for the plan the host moved off never lands on screen',
     ).toBeUndefined()
     expect(preview.failure.value).toEqual(NO_RESPONSE)
   })
@@ -92,16 +92,16 @@ describe('usePreviewSubscribe', () => {
 
     answer('POST', PREVIEW_SUBSCRIBE_ROUTE, SCOPE_CHANGED)
     await expect(
-      preview.quote({ planSlug: 'creator_monthly' })
+      preview.quote({ planSlug: 'creator_monthly' }),
     ).resolves.toEqual(SCOPE_CHANGED)
 
     expect(
       preview.preview.value,
-      'a price for the workspace the host left is not this one'
+      'a price for the workspace the host left is not this one',
     ).toBeUndefined()
     expect(
       preview.failure.value,
-      'the user did not cause the switch and has nothing to retry'
+      'the user did not cause the switch and has nothing to retry',
     ).toBeUndefined()
   })
 
@@ -113,12 +113,12 @@ describe('usePreviewSubscribe', () => {
 
     answer('POST', PREVIEW_SUBSCRIBE_ROUTE, NO_RESPONSE)
     await expect(
-      preview.quote({ planSlug: 'creator_monthly' })
+      preview.quote({ planSlug: 'creator_monthly' }),
     ).resolves.toEqual(NO_RESPONSE)
 
     expect(preview.failure.value).toEqual(NO_RESPONSE)
     expect(preview.preview.value).toMatchObject({
-      new_plan: { slug: 'pro_monthly' }
+      new_plan: { slug: 'pro_monthly' },
     })
   })
 })

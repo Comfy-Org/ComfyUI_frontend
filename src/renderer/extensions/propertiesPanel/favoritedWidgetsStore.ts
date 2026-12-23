@@ -1,17 +1,17 @@
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import { isNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
 import { st } from '@/i18n'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useApp } from '@/scripts/appInstance'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { isNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useApp } from '@/scripts/appInstance'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 /**
  * Unique identifier for a favorited widget.
@@ -73,7 +73,7 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
   /** In-memory array of favorited widget IDs, ordered for display */
   const favoritedIds = ref<string[]>([])
 
-  // TODO(ADR-SUBGRAPH-PROMOTION-0009): key favorites by the host-scoped WidgetId instead of
+  // TODO(ADR-SUBGRAPH-PROMOTION-represent-promoted-widgets-as-linked-inputs): key favorites by the host-scoped WidgetId instead of
   // (nodeLocatorId, widgetName). That drops the isShownOnParents/favoriteNode
   // indirection for promoted widgets. Deferred: needs a one-time migration of
   // the persisted workflow.extra.favoritedWidgets format.
@@ -103,7 +103,7 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
   }
 
   function normalizeFavoritedId(
-    id: FavoritedWidgetId | { nodeId?: unknown; widgetName?: unknown } | null
+    id: FavoritedWidgetId | { nodeId?: unknown; widgetName?: unknown } | null,
   ): FavoritedWidgetId | null {
     if (!id || !id.widgetName) return null
 
@@ -111,7 +111,7 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
       if (!isNodeLocatorId(id.nodeLocatorId)) return null
       return {
         nodeLocatorId: id.nodeLocatorId,
-        widgetName: id.widgetName
+        widgetName: id.widgetName,
       }
     }
 
@@ -120,7 +120,7 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
       if (!parsedNodeId) return null
       return {
         nodeLocatorId: workflowStore.nodeIdToNodeLocatorId(parsedNodeId),
-        widgetName: String(id.widgetName)
+        widgetName: String(id.widgetName),
       }
     }
 
@@ -129,11 +129,11 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
 
   function createFavoriteId(
     node: LGraphNode,
-    widgetName: string
+    widgetName: string,
   ): FavoritedWidgetId {
     return {
       nodeLocatorId: workflowStore.nodeToNodeLocatorId(node),
-      widgetName
+      widgetName,
     }
   }
 
@@ -203,7 +203,7 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
         ...id,
         node: null,
         widget: null,
-        label: `${id.widgetName} (node deleted)`
+        label: `${id.widgetName} (node deleted)`,
       }
     }
 
@@ -213,21 +213,21 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
         ...id,
         node,
         widget: null,
-        label: `${id.widgetName} (widget not found)`
+        label: `${id.widgetName} (widget not found)`,
       }
     }
 
     const fallbackNodeTitle = st('rightSidePanel.fallbackNodeTitle', 'Node')
     const nodeTitle = resolveNodeDisplayName(node, {
       emptyLabel: fallbackNodeTitle,
-      untitledLabel: fallbackNodeTitle
+      untitledLabel: fallbackNodeTitle,
     })
     const widgetLabel = widget.label || widget.name
     return {
       ...id,
       node,
       widget,
-      label: `${nodeTitle} / ${widgetLabel}`
+      label: `${nodeTitle} / ${widgetLabel}`,
     }
   }
 
@@ -247,7 +247,7 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
    */
   const validFavoritedWidgets = computed((): ValidFavoritedWidget[] => {
     return favoritedWidgets.value.filter(
-      (fw) => fw.node !== null && fw.widget !== null
+      (fw) => fw.node !== null && fw.widget !== null,
     ) as ValidFavoritedWidget[]
   })
 
@@ -256,7 +256,7 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
    */
   function isFavorited(node: LGraphNode, widgetName: string): boolean {
     return favoritedIds.value.includes(
-      getFavoriteKey(createFavoriteId(node, widgetName))
+      getFavoriteKey(createFavoriteId(node, widgetName)),
     )
   }
 
@@ -310,8 +310,8 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
     const validKeys = validFavoritedWidgets.value.map((fw) =>
       getFavoriteKey({
         nodeLocatorId: fw.nodeLocatorId,
-        widgetName: fw.widgetName
-      })
+        widgetName: fw.widgetName,
+      }),
     )
     const validSet = new Set(validKeys)
 
@@ -331,8 +331,8 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
     favoritedIds.value = reorderedWidgets.map((fw) =>
       getFavoriteKey({
         nodeLocatorId: fw.nodeLocatorId,
-        widgetName: fw.widgetName
-      })
+        widgetName: fw.widgetName,
+      }),
     )
     saveToWorkflow()
   }
@@ -343,7 +343,7 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
     () => {
       loadFromWorkflow()
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
@@ -358,6 +358,6 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
     toggleFavorite,
     clearFavorites,
     pruneInvalidFavorites,
-    reorderFavorites
+    reorderFavorites,
   }
 })

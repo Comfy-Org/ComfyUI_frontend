@@ -1,14 +1,13 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
+import { useElementSize, useWindowSize } from '@vueuse/core'
 import type {
   DropdownMenuSubContentEmits,
-  DropdownMenuSubContentProps
+  DropdownMenuSubContentProps,
 } from 'reka-ui'
-import { useElementSize, useWindowSize } from '@vueuse/core'
 import { DropdownMenuSubContent, useForwardPropsEmits } from 'reka-ui'
 import { computed, inject, provide } from 'vue'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 import { menuLevelKey, menuSubTriggerKey, useSlotElement } from './menuLevel'
 import type { MenuLevel } from './menuLevel'
@@ -33,13 +32,13 @@ const forwarded = useForwardPropsEmits(restProps, emits)
 const {
   element: contentElement,
   track: trackContent,
-  release: releaseContent
+  release: releaseContent,
 } = useSlotElement()
 const parentLevel = inject(menuLevelKey, undefined)
 const triggerElement = inject(menuSubTriggerKey, undefined)
 const { width: viewportWidth } = useWindowSize()
 const { width: contentWidth } = useElementSize(contentElement, undefined, {
-  box: 'border-box'
+  box: 'border-box',
 })
 
 function spanOf(element: HTMLElement) {
@@ -65,7 +64,7 @@ const geometry = computed(() => {
     parentSide: parentLevel.side.value,
     width: contentWidth.value,
     gap,
-    viewportWidth: viewportWidth.value
+    viewportWidth: viewportWidth.value,
   })
   return { side, gap, parentSpan, triggerSpan: spanOf(trigger) }
 })
@@ -78,7 +77,7 @@ const placement = computed(() => {
     side === 'right'
       ? [
           parentSpan.right - triggerSpan.right,
-          viewportWidth.value - parentSpan.right - width
+          viewportWidth.value - parentSpan.right - width,
         ]
       : [triggerSpan.left - parentSpan.left, parentSpan.left - width]
   return {
@@ -87,14 +86,14 @@ const placement = computed(() => {
     collisionPadding:
       side === 'right'
         ? { left: Math.max(0, parentSpan.left) }
-        : { right: Math.max(0, viewportWidth.value - parentSpan.left) }
+        : { right: Math.max(0, viewportWidth.value - parentSpan.left) },
   }
 })
 
 provide(menuLevelKey, {
   element: contentElement,
   side: computed(() => geometry.value?.side ?? 'right'),
-  parent: parentLevel
+  parent: parentLevel,
 })
 </script>
 
@@ -110,7 +109,7 @@ provide(menuLevelKey, {
         maxHeight === 'available' &&
           'max-h-(--reka-dropdown-menu-content-available-height)',
         maxHeight === 'compact' && 'max-h-64',
-        className
+        className,
       )
     "
     @pointermove.stop

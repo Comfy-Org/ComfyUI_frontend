@@ -9,7 +9,7 @@ import {
   createOpenAiTranslator,
   createRequestCounter,
   mapWithConcurrency,
-  translateLocaleItems
+  translateLocaleItems,
 } from './translate'
 import { formatUsageSummary } from './update-locales'
 
@@ -20,14 +20,14 @@ const translationConfig = {
   maxSourceCharsPerRequest: 1000,
   requestConcurrency: 1,
   maxTranslationRounds: 3,
-  strictProtectedTokens: false
+  strictProtectedTokens: false,
 }
 
 const docsLink: TranslationItem = {
   id: '1',
   context: 'index.json: docs.cta',
   source: 'Read the <a href="/docs">guide</a> first',
-  preserve: ['</a>', '<a href="/docs">']
+  preserve: ['</a>', '<a href="/docs">'],
 }
 
 describe('translateLocaleItems', () => {
@@ -36,8 +36,8 @@ describe('translateLocaleItems', () => {
       id: '1',
       context: 'main.json: greeting',
       source: 'Hello {name}',
-      preserve: ['{name}']
-    }
+      preserve: ['{name}'],
+    },
   ]
 
   it('retries items whose translation corrupts protected tokens', async () => {
@@ -48,16 +48,16 @@ describe('translateLocaleItems', () => {
         Object.fromEntries(
           batch.map((item) => [
             item.id,
-            calls === 1 ? 'Bonjour name' : 'Bonjour {name}'
-          ])
-        )
+            calls === 1 ? 'Bonjour name' : 'Bonjour {name}',
+          ]),
+        ),
       )
     }
     const translations = await translateLocaleItems(
       locale,
       items,
       flaky,
-      translationConfig
+      translationConfig,
     )
     expect(translations.get('1')).toBe('Bonjour {name}')
     expect(calls).toBe(2)
@@ -66,10 +66,10 @@ describe('translateLocaleItems', () => {
   it('fails after exhausting rounds when tokens stay corrupted', async () => {
     const corrupting: TranslateBatch = (_batchLocale, batch) =>
       Promise.resolve(
-        Object.fromEntries(batch.map((item) => [item.id, 'Bonjour name']))
+        Object.fromEntries(batch.map((item) => [item.id, 'Bonjour name'])),
       )
     await expect(
-      translateLocaleItems(locale, items, corrupting, translationConfig)
+      translateLocaleItems(locale, items, corrupting, translationConfig),
     ).rejects.toThrow(/failed for 1 strings/)
   })
 
@@ -79,15 +79,18 @@ describe('translateLocaleItems', () => {
       calls++
       return Promise.resolve(
         Object.fromEntries(
-          batch.map((item) => [item.id, calls === 1 ? '   ' : 'Bonjour {name}'])
-        )
+          batch.map((item) => [
+            item.id,
+            calls === 1 ? '   ' : 'Bonjour {name}',
+          ]),
+        ),
       )
     }
     const translations = await translateLocaleItems(
       locale,
       items,
       blankFirst,
-      translationConfig
+      translationConfig,
     )
     expect(translations.get('1')).toBe('Bonjour {name}')
     expect(calls).toBe(2)
@@ -99,8 +102,8 @@ describe('translateLocaleItems', () => {
         id,
         context: `main.json: key${id}`,
         source: `Source ${id}`,
-        preserve: []
-      })
+        preserve: [],
+      }),
     )
     let inFlight = 0
     let maxInFlight = 0
@@ -113,7 +116,7 @@ describe('translateLocaleItems', () => {
     }
     const translations = await translateLocaleItems(locale, sixItems, gated, {
       ...translationConfig,
-      requestConcurrency: 2
+      requestConcurrency: 2,
     })
     expect(translations.size).toBe(6)
     expect(maxInFlight).toBe(2)
@@ -124,12 +127,12 @@ describe('translateLocaleItems', () => {
       id,
       context: `main.json: key${id}`,
       source: `Source ${id}`,
-      preserve: []
+      preserve: [],
     }))
     const responses: Array<Record<string, string>> = [
       { '1': 'ok1', '2': 'ok2', '3': 'WRONG' },
       {},
-      { '3': 'ok3' }
+      { '3': 'ok3' },
     ]
     let call = 0
     const crossTalking: TranslateBatch = () =>
@@ -138,7 +141,7 @@ describe('translateLocaleItems', () => {
       locale,
       threeItems,
       crossTalking,
-      translationConfig
+      translationConfig,
     )
     expect(translations.get('3')).toBe('ok3')
   })
@@ -151,9 +154,9 @@ describe('translateLocaleItems', () => {
         Object.fromEntries(
           batch.map((item) => [
             item.id,
-            seenNotes.length === 1 ? 'Bonjour {nom}' : 'Bonjour {name}'
-          ])
-        )
+            seenNotes.length === 1 ? 'Bonjour {nom}' : 'Bonjour {name}',
+          ]),
+        ),
       )
     }
     await translateLocaleItems(locale, items, flaky, translationConfig)
@@ -169,7 +172,7 @@ describe('translateLocaleItems', () => {
       rejected: 'Lisez </a>d\'abord le <a href="/docs">guide',
       accepted: 'Lisez d\'abord le <a href="/docs">guide</a>',
       retryNote:
-        'A previous attempt was rejected (malformed HTML nesting at </a>). Reproduce every "preserve" substring exactly as written.'
+        'A previous attempt was rejected (malformed HTML nesting at </a>). Reproduce every "preserve" substring exactly as written.',
     },
     {
       name: 'a localized source URL',
@@ -177,8 +180,8 @@ describe('translateLocaleItems', () => {
       rejected: '先阅读<a href="/zh-CN/docs">指南</a>',
       accepted: '先阅读<a href="/docs">指南</a>',
       retryNote:
-        'A previous attempt was rejected (missing <a href="/docs">; added <a href="/zh-CN/docs">). Reproduce every "preserve" substring exactly as written.'
-    }
+        'A previous attempt was rejected (missing <a href="/docs">; added <a href="/zh-CN/docs">). Reproduce every "preserve" substring exactly as written.',
+    },
   ])(
     'retries $name in strict mode until a corrected translation arrives',
     async ({ locale, rejected, accepted, retryNote }) => {
@@ -188,8 +191,8 @@ describe('translateLocaleItems', () => {
         return Object.fromEntries(
           batch.map(({ id }) => [
             id,
-            requests.length === 1 ? rejected : accepted
-          ])
+            requests.length === 1 ? rejected : accepted,
+          ]),
         )
       }
 
@@ -202,13 +205,13 @@ describe('translateLocaleItems', () => {
           maxSourceCharsPerRequest: 1000,
           requestConcurrency: 1,
           maxTranslationRounds: 2,
-          strictProtectedTokens: true
-        }
+          strictProtectedTokens: true,
+        },
       )
 
       expect(translations).toEqual(new Map([['1', accepted]]))
       expect(requests).toEqual([[docsLink], [{ ...docsLink, retryNote }]])
-    }
+    },
   )
 })
 
@@ -221,7 +224,7 @@ describe('mapWithConcurrency', () => {
         if (item === 1) throw new Error('boom')
         await new Promise((resolve) => setTimeout(resolve, 5))
         return item
-      })
+      }),
     ).rejects.toThrow('boom')
     expect(started).toEqual([1, 2])
   })
@@ -233,17 +236,17 @@ describe('chunkItems', () => {
       id,
       context: id,
       source: 'x'.repeat(size),
-      preserve: []
+      preserve: [],
     })
     const chunks = chunkItems(
       [item('1', 10), item('2', 10), item('3', 90), item('4', 200)],
       3,
-      100
+      100,
     )
     expect(chunks.map((chunk) => chunk.map(({ id }) => id))).toEqual([
       ['1', '2'],
       ['3'],
-      ['4']
+      ['4'],
     ])
   })
 })
@@ -254,13 +257,13 @@ describe('buildSystemPrompt', () => {
     buildSystemPrompt(locale, {
       translationContext: 'a test application',
       glossary: '',
-      strictProtectedTokens
+      strictProtectedTokens,
     })
 
   it('keeps every plural form and omits markup rules outside strict mode', () => {
     const prompt = promptFor(false)
     expect(prompt).toContain(
-      'Retain the number and order of | separated plural forms.'
+      'Retain the number and order of | separated plural forms.',
     )
     expect(prompt).not.toContain('collapse')
     expect(prompt).not.toContain('markup')
@@ -269,10 +272,10 @@ describe('buildSystemPrompt', () => {
   it('allows only a full plural collapse and forbids localized routes in strict mode', () => {
     const prompt = promptFor(true)
     expect(prompt).toContain(
-      'Keep the number and order of | separated plural forms, or collapse them\nto one form when Japanese does not distinguish them.'
+      'Keep the number and order of | separated plural forms, or collapse them\nto one form when Japanese does not distinguish them.',
     )
     expect(prompt).toContain(
-      'Keep URLs and attribute values unchanged. Do not invent localized routes.'
+      'Keep URLs and attribute values unchanged. Do not invent localized routes.',
     )
   })
 })
@@ -283,26 +286,26 @@ describe('createOpenAiTranslator', () => {
       id: '1',
       context: 'main.json: greeting',
       source: 'Hello {name}',
-      preserve: ['{name}']
+      preserve: ['{name}'],
     },
     {
       id: '2',
       context: 'main.json: farewell',
       source: 'Goodbye {name}',
-      preserve: ['{name}']
-    }
+      preserve: ['{name}'],
+    },
   ]
 
   function jsonResponse(body: unknown): Response {
     return new Response(JSON.stringify(body), {
       status: 200,
-      headers: { 'content-type': 'application/json' }
+      headers: { 'content-type': 'application/json' },
     })
   }
 
   function response(
     content: string,
-    overrides: Partial<OpenAiResponse> = {}
+    overrides: Partial<OpenAiResponse> = {},
   ): Response {
     const body = {
       object: 'response',
@@ -316,17 +319,17 @@ describe('createOpenAiTranslator', () => {
           type: 'message',
           role: 'assistant',
           status: 'completed',
-          content: [{ type: 'output_text', text: content, annotations: [] }]
-        }
+          content: [{ type: 'output_text', text: content, annotations: [] }],
+        },
       ],
-      ...overrides
+      ...overrides,
     } satisfies Partial<OpenAiResponse>
     return jsonResponse(body)
   }
 
   const truncated: Partial<OpenAiResponse> = {
     status: 'incomplete',
-    incomplete_details: { reason: 'max_output_tokens' }
+    incomplete_details: { reason: 'max_output_tokens' },
   }
 
   function translatorFor(
@@ -339,7 +342,7 @@ describe('createOpenAiTranslator', () => {
         | 'translationContext'
         | 'glossary'
       >
-    > = {}
+    > = {},
   ) {
     let calls = 0
     const requestBodies: string[] = []
@@ -368,7 +371,7 @@ describe('createOpenAiTranslator', () => {
       strictProtectedTokens: false,
       maxTruncationSplitDepth: 3,
       fetchFn,
-      ...overrides
+      ...overrides,
     })
     return { translate, callCount: () => calls, requestBodies, requestUrls }
   }
@@ -380,11 +383,11 @@ describe('createOpenAiTranslator', () => {
         return body.includes('main.json: greeting')
           ? response('{"1": "Bonjour {name}"}')
           : response('{"2": "Au revoir {name}"}')
-      }
+      },
     )
     await expect(translate(locale, items)).resolves.toEqual({
       '1': 'Bonjour {name}',
-      '2': 'Au revoir {name}'
+      '2': 'Au revoir {name}',
     })
     expect(callCount()).toBe(3)
     const halves = requestBodies.slice(1)
@@ -392,27 +395,27 @@ describe('createOpenAiTranslator', () => {
       halves.some(
         (body) =>
           body.includes('main.json: greeting') &&
-          !body.includes('main.json: farewell')
-      )
+          !body.includes('main.json: farewell'),
+      ),
     ).toBe(true)
     expect(
       halves.some(
         (body) =>
           body.includes('main.json: farewell') &&
-          !body.includes('main.json: greeting')
-      )
+          !body.includes('main.json: greeting'),
+      ),
     ).toBe(true)
   })
 
   it('defers a single string whose translation keeps truncating', async () => {
     const { translate, callCount } = translatorFor([
       response('{"1": "Bonj', truncated),
-      response('{"1": "Bonj', truncated)
+      response('{"1": "Bonj', truncated),
     ])
     await expect(translate(locale, items.slice(0, 1))).resolves.toEqual({})
     expect(callCount()).toBe(2)
     expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining('main.json: greeting')
+      expect.stringContaining('main.json: greeting'),
     )
   })
 
@@ -421,16 +424,16 @@ describe('createOpenAiTranslator', () => {
       id: String(index),
       context: `main.json: ${name}`,
       source: name,
-      preserve: []
+      preserve: [],
     }))
     const { translate, callCount } = translatorFor(
       Array.from({ length: 8 }, () => response('{"0": "Bonj', truncated)),
-      { maxTruncationSplitDepth: 1 }
+      { maxTruncationSplitDepth: 1 },
     )
     await expect(translate(locale, wide)).resolves.toEqual({})
     expect(callCount()).toBe(3)
     expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining('maxTruncationSplitDepth 1')
+      expect.stringContaining('maxTruncationSplitDepth 1'),
     )
   })
 
@@ -447,23 +450,23 @@ describe('createOpenAiTranslator', () => {
     { name: 'missing keys', content: '{"1":"Bonjour {name}"}' },
     {
       name: 'unexpected keys',
-      content: '{"1":"Bonjour {name}","2":"Au revoir {name}","3":"stray"}'
-    }
+      content: '{"1":"Bonjour {name}","2":"Au revoir {name}","3":"stray"}',
+    },
   ])('defers $name after one retry', async ({ content }) => {
     const { translate, callCount } = translatorFor([
       response(content),
-      response(content)
+      response(content),
     ])
     await expect(translate(locale, items)).resolves.toEqual({})
     expect(callCount()).toBe(2)
     expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining('deferring 2 strings for retry')
+      expect.stringContaining('deferring 2 strings for retry'),
     )
   })
 
   it.for([
     { name: 'invalid JSON', content: 'not json' },
-    { name: 'missing keys', content: '{"1":"Bonjour {name}"}' }
+    { name: 'missing keys', content: '{"1":"Bonjour {name}"}' },
   ])(
     'recovers from $name and counts usage for both attempts',
     async ({ content }) => {
@@ -473,23 +476,23 @@ describe('createOpenAiTranslator', () => {
         output_tokens: 4,
         total_tokens: 14,
         input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
-        output_tokens_details: { reasoning_tokens: 2 }
+        output_tokens_details: { reasoning_tokens: 2 },
       }
       const { translate, callCount } = translatorFor(
         [
           response(content, { usage }),
-          response('{"1":"Bonjour {name}","2":"Au revoir {name}"}', { usage })
+          response('{"1":"Bonjour {name}","2":"Au revoir {name}"}', { usage }),
         ],
-        { onUsage: (usage) => usages.push(usage) }
+        { onUsage: (usage) => usages.push(usage) },
       )
       await expect(translate(locale, items)).resolves.toEqual({
         '1': 'Bonjour {name}',
-        '2': 'Au revoir {name}'
+        '2': 'Au revoir {name}',
       })
       expect(formatUsageSummary(usages, callCount())).toBe(
-        'OpenAI usage: 2 HTTP requests for 2 responses; 20 input, 8 output (4 reasoning), 28 total tokens.'
+        'OpenAI usage: 2 HTTP requests for 2 responses; 20 input, 8 output (4 reasoning), 28 total tokens.',
       )
-    }
+    },
   )
 
   it('recovers from malformed HTTP JSON and reports unavailable usage', async () => {
@@ -499,20 +502,20 @@ describe('createOpenAiTranslator', () => {
       output_tokens: 4,
       total_tokens: 14,
       input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
-      output_tokens_details: { reasoning_tokens: 2 }
+      output_tokens_details: { reasoning_tokens: 2 },
     }
     const { translate, callCount } = translatorFor(
       [
         new Response('{', {
-          headers: { 'content-type': 'application/json' }
+          headers: { 'content-type': 'application/json' },
         }),
-        response('{"1":"Bonjour {name}","2":"Au revoir {name}"}', { usage })
+        response('{"1":"Bonjour {name}","2":"Au revoir {name}"}', { usage }),
       ],
-      { onUsage: (usage) => usages.push(usage) }
+      { onUsage: (usage) => usages.push(usage) },
     )
     await expect(translate(locale, items)).resolves.toEqual({
       '1': 'Bonjour {name}',
-      '2': 'Au revoir {name}'
+      '2': 'Au revoir {name}',
     })
     expect(usages).toEqual([undefined, usage])
     expect(callCount()).toBe(2)
@@ -522,13 +525,13 @@ describe('createOpenAiTranslator', () => {
     const { translate, callCount } = translatorFor(
       () =>
         new Response('{', {
-          headers: { 'content-type': 'application/json' }
-        })
+          headers: { 'content-type': 'application/json' },
+        }),
     )
     await expect(translate(locale, items)).resolves.toEqual({})
     expect(callCount()).toBe(2)
     expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining('deferring 2 strings for retry')
+      expect.stringContaining('deferring 2 strings for retry'),
     )
   })
 
@@ -536,28 +539,28 @@ describe('createOpenAiTranslator', () => {
     { name: 'a null envelope', body: null },
     {
       name: 'missing output',
-      body: { object: 'response', status: 'completed' }
+      body: { object: 'response', status: 'completed' },
     },
     {
       name: 'null output',
-      body: { object: 'response', status: 'completed', output: null }
+      body: { object: 'response', status: 'completed', output: null },
     },
     {
       name: 'missing message content',
       body: {
         object: 'response',
         status: 'completed',
-        output: [{ type: 'message' }]
-      }
-    }
+        output: [{ type: 'message' }],
+      },
+    },
   ])('recovers from $name within the request budget', async ({ body }) => {
     const { translate, callCount } = translatorFor([
       jsonResponse(body),
-      response('{"1":"Bonjour {name}","2":"Au revoir {name}"}')
+      response('{"1":"Bonjour {name}","2":"Au revoir {name}"}'),
     ])
     await expect(translate(locale, items)).resolves.toEqual({
       '1': 'Bonjour {name}',
-      '2': 'Au revoir {name}'
+      '2': 'Au revoir {name}',
     })
     expect(callCount()).toBe(2)
   })
@@ -568,18 +571,18 @@ describe('createOpenAiTranslator', () => {
       output_tokens: 4,
       total_tokens: 14,
       input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
-      output_tokens_details: { reasoning_tokens: 2 }
+      output_tokens_details: { reasoning_tokens: 2 },
     }
     const onUsage = vi.fn()
     const { translate, callCount } = translatorFor(
       () => jsonResponse({ status: 'completed', output: null, usage }),
-      { onUsage }
+      { onUsage },
     )
     await expect(translate(locale, items)).resolves.toEqual({})
     expect(callCount()).toBe(2)
     expect(onUsage.mock.calls).toEqual([[usage], [usage]])
     expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining('invalid response envelope')
+      expect.stringContaining('invalid response envelope'),
     )
   })
 
@@ -589,8 +592,8 @@ describe('createOpenAiTranslator', () => {
     { name: 'a fractional total', invalid: { total_tokens: 14.5 } },
     {
       name: 'an invalid reasoning count',
-      invalid: { output_tokens_details: { reasoning_tokens: '2' } }
-    }
+      invalid: { output_tokens_details: { reasoning_tokens: '2' } },
+    },
   ])(
     'retries usage with $name without corrupting totals',
     async ({ invalid }) => {
@@ -599,7 +602,7 @@ describe('createOpenAiTranslator', () => {
         output_tokens: 4,
         total_tokens: 14,
         input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
-        output_tokens_details: { reasoning_tokens: 2 }
+        output_tokens_details: { reasoning_tokens: 2 },
       }
       const usages: OpenAiResponse['usage'][] = []
       const { translate, callCount } = translatorFor(
@@ -609,23 +612,23 @@ describe('createOpenAiTranslator', () => {
               object: 'response',
               status: 'completed',
               output: [],
-              usage: { ...usage, ...invalid }
+              usage: { ...usage, ...invalid },
             }),
-            { headers: { 'content-type': 'application/json' } }
+            { headers: { 'content-type': 'application/json' } },
           ),
-          response('{"1":"Bonjour {name}","2":"Au revoir {name}"}', { usage })
+          response('{"1":"Bonjour {name}","2":"Au revoir {name}"}', { usage }),
         ],
-        { onUsage: (usage) => usages.push(usage) }
+        { onUsage: (usage) => usages.push(usage) },
       )
       await expect(translate(locale, items)).resolves.toEqual({
         '1': 'Bonjour {name}',
-        '2': 'Au revoir {name}'
+        '2': 'Au revoir {name}',
       })
       expect(usages).toEqual([undefined, usage])
       expect(formatUsageSummary(usages, callCount())).toBe(
-        'OpenAI usage: 2 HTTP requests for 2 responses; 10 input, 4 output (2 reasoning), 14 total tokens.'
+        'OpenAI usage: 2 HTTP requests for 2 responses; 10 input, 4 output (2 reasoning), 14 total tokens.',
       )
-    }
+    },
   )
 
   it('defers persistently invalid usage after one retry', async () => {
@@ -637,17 +640,17 @@ describe('createOpenAiTranslator', () => {
             object: 'response',
             status: 'completed',
             output: [],
-            usage: 'invalid'
+            usage: 'invalid',
           }),
-          { headers: { 'content-type': 'application/json' } }
+          { headers: { 'content-type': 'application/json' } },
         ),
-      { onUsage }
+      { onUsage },
     )
     await expect(translate(locale, items)).resolves.toEqual({})
     expect(callCount()).toBe(2)
     expect(onUsage.mock.calls).toEqual([[undefined], [undefined]])
     expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining('invalid token usage')
+      expect.stringContaining('invalid token usage'),
     )
   })
 
@@ -655,13 +658,13 @@ describe('createOpenAiTranslator', () => {
     {
       status: 'completed',
       error: null,
-      expected: { '1': 'Bonjour {name}', '2': 'Au revoir {name}' }
+      expected: { '1': 'Bonjour {name}', '2': 'Au revoir {name}' },
     },
     {
       status: 'failed',
       error: { code: 'server_error', message: 'Generation failed' },
-      expected: {}
-    }
+      expected: {},
+    },
   ] satisfies {
     status: OpenAiResponse['status']
     error: OpenAiResponse['error']
@@ -671,29 +674,29 @@ describe('createOpenAiTranslator', () => {
     async ({ status, error, expected }) => {
       const failed = {
         status: 'failed',
-        error: { code: 'server_error', message: 'Generation failed' }
+        error: { code: 'server_error', message: 'Generation failed' },
       } satisfies Partial<OpenAiResponse>
       const { translate, callCount } = translatorFor([
         response('', failed),
         response('{"1":"Bonjour {name}","2":"Au revoir {name}"}', {
           status,
-          error
-        })
+          error,
+        }),
       ])
       await expect(translate(locale, items)).resolves.toEqual(expected)
       expect(callCount()).toBe(2)
-    }
+    },
   )
 
   it('accepts a successful response without a status', async () => {
     const { translate, callCount } = translatorFor(() =>
       response('{"1":"Bonjour {name}","2":"Au revoir {name}"}', {
-        status: undefined
-      })
+        status: undefined,
+      }),
     )
     await expect(translate(locale, items)).resolves.toEqual({
       '1': 'Bonjour {name}',
-      '2': 'Au revoir {name}'
+      '2': 'Au revoir {name}',
     })
     expect(callCount()).toBe(1)
   })
@@ -703,23 +706,23 @@ describe('createOpenAiTranslator', () => {
       name: 'content filtering',
       overrides: {
         status: 'incomplete',
-        incomplete_details: { reason: 'content_filter' }
-      }
+        incomplete_details: { reason: 'content_filter' },
+      },
     },
     {
       name: 'an incomplete response without a reason',
-      overrides: { status: 'incomplete', incomplete_details: null }
+      overrides: { status: 'incomplete', incomplete_details: null },
     },
     {
       name: 'an incomplete response with empty details',
-      overrides: { status: 'incomplete', incomplete_details: {} }
+      overrides: { status: 'incomplete', incomplete_details: {} },
     },
     {
       name: 'a permanent failure',
       overrides: {
         status: 'failed',
-        error: { code: 'invalid_prompt', message: 'Invalid input' }
-      }
+        error: { code: 'invalid_prompt', message: 'Invalid input' },
+      },
     },
     {
       name: 'a refusal',
@@ -731,11 +734,11 @@ describe('createOpenAiTranslator', () => {
             role: 'assistant',
             status: 'completed',
             content: [
-              { type: 'refusal', refusal: 'Cannot translate this input' }
-            ]
-          }
-        ]
-      }
+              { type: 'refusal', refusal: 'Cannot translate this input' },
+            ],
+          },
+        ],
+      },
     },
     {
       name: 'a refusal alongside valid translations',
@@ -751,12 +754,12 @@ describe('createOpenAiTranslator', () => {
               {
                 type: 'output_text',
                 text: '{"1":"Bonjour {name}","2":"Au revoir {name}"}',
-                annotations: []
-              }
-            ]
-          }
-        ]
-      }
+                annotations: [],
+              },
+            ],
+          },
+        ],
+      },
     },
     {
       name: 'a refusal alongside malformed JSON',
@@ -769,12 +772,12 @@ describe('createOpenAiTranslator', () => {
             status: 'completed',
             content: [
               { type: 'refusal', refusal: 'Cannot translate this input' },
-              { type: 'output_text', text: 'not json', annotations: [] }
-            ]
-          }
-        ]
-      }
-    }
+              { type: 'output_text', text: 'not json', annotations: [] },
+            ],
+          },
+        ],
+      },
+    },
   ] satisfies { name: string; overrides: Partial<OpenAiResponse> }[])(
     'defers $name without accepting output text',
     async ({ overrides }) => {
@@ -783,27 +786,27 @@ describe('createOpenAiTranslator', () => {
         output_tokens: 4,
         total_tokens: 14,
         input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
-        output_tokens_details: { reasoning_tokens: 2 }
+        output_tokens_details: { reasoning_tokens: 2 },
       }
       const onUsage = vi.fn()
       const { translate, callCount } = translatorFor(
         () =>
           response('{"1":"Bonjour {name}","2":"Au revoir {name}"}', {
             ...overrides,
-            usage
+            usage,
           }),
-        { onUsage }
+        { onUsage },
       )
       await expect(translate(locale, items)).resolves.toEqual({})
       expect(callCount()).toBe(1)
       expect(onUsage).toHaveBeenCalledExactlyOnceWith(usage)
-    }
+    },
   )
 
   it('defers a response with no output text', async () => {
     const { translate, callCount } = translatorFor([
       response('', { output: [] }),
-      response('', { output: [] })
+      response('', { output: [] }),
     ])
     await expect(translate(locale, items)).resolves.toEqual({})
     expect(callCount()).toBe(2)
@@ -814,25 +817,25 @@ describe('createOpenAiTranslator', () => {
       name: 'JSON split across text parts',
       messages: [['{"1":"Bonjour {name}",', '"2":"Au revoir {name}"}']],
       expected: { '1': 'Bonjour {name}', '2': 'Au revoir {name}' },
-      calls: 1
+      calls: 1,
     },
     {
       name: 'JSON split across messages',
       messages: [['{"1":"Bonjour {name}",'], ['"2":"Au revoir {name}"}']],
       expected: { '1': 'Bonjour {name}', '2': 'Au revoir {name}' },
-      calls: 1
+      calls: 1,
     },
     {
       name: 'conflicting JSON documents',
       messages: [
         [
           '{"1":"Bonjour {name}","2":"Au revoir {name}"}',
-          '{"1":"Salut {name}","2":"Adieu {name}"}'
-        ]
+          '{"1":"Salut {name}","2":"Adieu {name}"}',
+        ],
       ],
       expected: {},
-      calls: 2
-    }
+      calls: 2,
+    },
   ])(
     'validates $name as one translation result',
     async ({ messages, expected, calls }) => {
@@ -846,14 +849,14 @@ describe('createOpenAiTranslator', () => {
             content: parts.map((text) => ({
               type: 'output_text',
               text,
-              annotations: []
-            }))
-          }))
-        })
+              annotations: [],
+            })),
+          })),
+        }),
       )
       await expect(translate(locale, items)).resolves.toEqual(expected)
       expect(callCount()).toBe(calls)
-    }
+    },
   )
 
   it.for(['1', 'pricing.hero.title'])(
@@ -865,7 +868,7 @@ describe('createOpenAiTranslator', () => {
       const targetLocale = { ...locale, guidance: 'Use a formal tone.' }
       const { translate, requestBodies, requestUrls } = translatorFor(
         [response(JSON.stringify(translated))],
-        { glossary }
+        { glossary },
       )
       await expect(translate(targetLocale, batch)).resolves.toEqual(translated)
       expect(requestUrls).toEqual(['https://api.openai.com/v1/responses'])
@@ -884,26 +887,26 @@ describe('createOpenAiTranslator', () => {
               type: 'object',
               properties: { [id]: { type: 'string' } },
               required: [id],
-              additionalProperties: false
-            }
-          }
-        }
+              additionalProperties: false,
+            },
+          },
+        },
       })
       expect(request).toMatchObject({
-        instructions: expect.stringContaining(glossary)
+        instructions: expect.stringContaining(glossary),
       })
       expect(request).toMatchObject({
-        instructions: expect.stringContaining('a test application')
+        instructions: expect.stringContaining('a test application'),
       })
       expect(request).toMatchObject({
-        instructions: expect.stringContaining(targetLocale.guidance)
+        instructions: expect.stringContaining(targetLocale.guidance),
       })
       expect(request).toMatchObject({
         instructions: expect.stringContaining(
-          'preserve substring byte for byte'
-        )
+          'preserve substring byte for byte',
+        ),
       })
-    }
+    },
   )
 
   it('reports usage for truncated and successful responses', async () => {
@@ -929,12 +932,12 @@ describe('createOpenAiTranslator', () => {
               output_tokens: outputTokens,
               total_tokens: inputTokens + outputTokens,
               input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
-              output_tokens_details: { reasoning_tokens: 0 }
-            }
-          }
+              output_tokens_details: { reasoning_tokens: 0 },
+            },
+          },
         )
       },
-      { onUsage }
+      { onUsage },
     )
     await translate(locale, items)
     expect(onUsage).toHaveBeenCalledTimes(3)
@@ -944,10 +947,10 @@ describe('createOpenAiTranslator', () => {
 
   it('fails immediately on non-retryable statuses', async () => {
     const { translate, callCount } = translatorFor([
-      new Response('bad key', { status: 401 })
+      new Response('bad key', { status: 401 }),
     ])
     await expect(translate(locale, items)).rejects.toMatchObject({
-      status: 401
+      status: 401,
     })
     expect(callCount()).toBe(1)
   })
@@ -959,8 +962,8 @@ describe('createOpenAiTranslator', () => {
       {
         onUsage: () => {
           throw error
-        }
-      }
+        },
+      },
     )
     await expect(translate(locale, items)).rejects.toBe(error)
     expect(callCount()).toBe(1)

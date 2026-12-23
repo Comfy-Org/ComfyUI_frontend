@@ -1,6 +1,8 @@
+import assert from 'node:assert/strict'
+
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 
@@ -20,14 +22,14 @@ test.describe(
           const sampler = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
           const cfgWidget = await samplerRef.getWidgetByName('cfg')
           const originalBounds = await sampler.boundingBox()
-          if (!originalBounds) throw new Error('KSampler is not rendered')
+          assert(originalBounds, 'KSampler is not rendered')
 
           return {
             sampler,
             samplerId: String(samplerRef.id),
             cfgWidget,
             originalBounds,
-            originalCfg: await cfgWidget.getValue()
+            originalCfg: await cfgWidget.getValue(),
           }
         })
 
@@ -55,7 +57,7 @@ test.describe(
         await new ExecutionHelper(comfyPage).run({
           onPromptRequest: (body) => {
             requestBody = body
-          }
+          },
         })
         expect(requestBody).toMatchObject({
           prompt: {
@@ -66,16 +68,16 @@ test.describe(
                 model: ['4', 0],
                 positive: ['6', 0],
                 negative: ['7', 0],
-                latent_image: ['5', 0]
-              }
-            }
-          }
+                latent_image: ['5', 0],
+              },
+            },
+          },
         })
       })
     })
 
     test('the original subgraph remains usable after deleting its copy', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { original, originalId, copy } =
         await test.step('Copy and paste the subgraph through its Vue node', async () => {
@@ -92,19 +94,19 @@ test.describe(
           await comfyPage.clipboard.paste()
 
           await expect(
-            comfyPage.vueNodes.getNodeByTitle('New Subgraph')
+            comfyPage.vueNodes.getNodeByTitle('New Subgraph'),
           ).toHaveCount(2)
           await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
           const copy = comfyPage.vueNodes.emphasizedNodes
           await expect(copy).not.toHaveAttribute(
             'data-node-id',
-            String(originalRef.id)
+            String(originalRef.id),
           )
 
           return {
             original: original.root,
             originalId: String(originalRef.id),
-            copy
+            copy,
           }
         })
 
@@ -119,5 +121,5 @@ test.describe(
         await expect(comfyPage.vueNodes.nodes).toHaveCount(2)
       })
     })
-  }
+  },
 )

@@ -9,7 +9,7 @@ import type { BillingServerCode } from './billingContracts'
  * erased at runtime.
  */
 export function readBillingErrorCode(
-  body: unknown
+  body: unknown,
 ): BillingServerCode | undefined {
   const parsed = zErrorResponse.safeParse(body)
   return parsed.success ? (parsed.data.code as BillingServerCode) : undefined
@@ -27,7 +27,7 @@ export function readBillingErrorMessage(body: unknown): string | undefined {
 }
 
 export function readBillingErrorDetails(
-  body: unknown
+  body: unknown,
 ): ErrorResponse['details'] {
   const parsed = zErrorResponse.safeParse(body)
   return parsed.success ? parsed.data.details : undefined

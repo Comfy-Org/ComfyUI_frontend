@@ -29,7 +29,7 @@ export interface HistoryGroups {
 
 export const EMPTY_HISTORY_GROUPS: HistoryGroups = {
   recent: [],
-  workflows: []
+  workflows: [],
 }
 
 export interface HistoryWorkflowMeta {
@@ -79,7 +79,7 @@ function sortByRecency(sessions: readonly ChatSession[]): ChatSession[] {
 }
 
 function groupRank(
-  group: Pick<WorkflowHistoryGroup, 'isCurrent' | 'isOpen'>
+  group: Pick<WorkflowHistoryGroup, 'isCurrent' | 'isOpen'>,
 ): number {
   if (group.isCurrent) return 0
   if (group.isOpen) return 1
@@ -87,13 +87,13 @@ function groupRank(
 }
 
 function toHistoryWorkflowStatus(
-  status: WorkflowExecutionStatus | undefined
+  status: WorkflowExecutionStatus | undefined,
 ): 'failed' | 'running' | undefined {
   return status === 'failed' || status === 'running' ? status : undefined
 }
 
 function groupSessionsByWorkflow(
-  ordered: readonly ChatSession[]
+  ordered: readonly ChatSession[],
 ): Map<string, ChatSession[]> {
   const grouped = new Map<string, ChatSession[]>()
   for (const session of ordered) {
@@ -108,7 +108,7 @@ function groupSessionsByWorkflow(
 function pickTabOwnerSessionId(
   workflowSessions: readonly ChatSession[],
   activeSessionId: string | null,
-  rememberedId: string | undefined
+  rememberedId: string | undefined,
 ): string {
   const hasSession = (id: string) =>
     workflowSessions.some((session) => session.id === id)
@@ -122,7 +122,7 @@ function pickTabOwnerSessionId(
 function resolveSessionStatus(
   live: LiveThreadTurnState | undefined,
   tabSignals: HistoryTabStatusInput | undefined,
-  hasLiveTurnInWorkflow: boolean
+  hasLiveTurnInWorkflow: boolean,
 ): ResolvedTabPrimaryStatus | undefined {
   if (live === undefined && tabSignals === undefined) return undefined
   const useWorkflowTurnSignals =
@@ -135,7 +135,7 @@ function resolveSessionStatus(
       live !== undefined || (useWorkflowTurnSignals && tabSignals.agentWorking),
     agentReplied: tabSignals?.agentReplied ?? false,
     editWaiting: tabSignals?.editWaiting ?? false,
-    workflowStatus: toHistoryWorkflowStatus(tabSignals?.workflowStatus)
+    workflowStatus: toHistoryWorkflowStatus(tabSignals?.workflowStatus),
   })
 }
 
@@ -144,7 +144,7 @@ export function resolveHistoryStatuses({
   activeSessionId,
   tabStatusesByWorkflowId,
   rememberedChatByWorkflowId,
-  liveTurnsBySessionId
+  liveTurnsBySessionId,
 }: ResolveHistoryStatusesOptions): Map<string, ResolvedTabPrimaryStatus> {
   const ordered = sortByRecency(sessions)
   const sessionsByWorkflowId = groupSessionsByWorkflow(ordered)
@@ -160,8 +160,8 @@ export function resolveHistoryStatuses({
       pickTabOwnerSessionId(
         workflowSessions,
         activeSessionId,
-        rememberedChatByWorkflowId.get(workflowId)
-      )
+        rememberedChatByWorkflowId.get(workflowId),
+      ),
     )
   }
 
@@ -174,7 +174,7 @@ export function resolveHistoryStatuses({
     const resolved = resolveSessionStatus(
       liveTurnsBySessionId.get(session.id),
       isTabOwner ? tabStatusesByWorkflowId.get(workflowId) : undefined,
-      workflowId !== undefined && workflowsWithLiveTurns.has(workflowId)
+      workflowId !== undefined && workflowsWithLiveTurns.has(workflowId),
     )
     if (resolved !== undefined) statuses.set(session.id, resolved)
   }
@@ -197,7 +197,7 @@ interface RawWorkflowGroup {
 
 function defaultFormatDuplicateWorkflowName(
   name: string,
-  index: number
+  index: number,
 ): string {
   return `${name} (${index})`
 }
@@ -206,7 +206,7 @@ function describeWorkflowGroup(
   session: ChatSession,
   workflowsById: ReadonlyMap<string, HistoryWorkflowMeta>,
   currentWorkflowId: string | null,
-  fallbackWorkflowName: string
+  fallbackWorkflowName: string,
 ): WorkflowGroupDescriptor {
   const workflowId = session.workflowId?.trim() || undefined
   const meta =
@@ -219,14 +219,14 @@ function describeWorkflowGroup(
     workflowName: resolvedName || fallbackWorkflowName,
     isOpen: workflowId !== undefined && isOpen,
     isCurrent:
-      workflowId !== undefined && isOpen && workflowId === currentWorkflowId
+      workflowId !== undefined && isOpen && workflowId === currentWorkflowId,
   }
 }
 
 function pickRecentItems(
   ordered: readonly ChatSession[],
   itemsBySessionId: ReadonlyMap<string, ChatHistoryItem>,
-  activeSessionId: string | null
+  activeSessionId: string | null,
 ): ChatHistoryItem[] {
   const activeSession =
     activeSessionId !== null
@@ -237,7 +237,7 @@ function pickRecentItems(
         activeSession,
         ...ordered
           .filter(({ id }) => id !== activeSession.id)
-          .slice(0, RECENT_HISTORY_LIMIT - 1)
+          .slice(0, RECENT_HISTORY_LIMIT - 1),
       ]
     : ordered.slice(0, RECENT_HISTORY_LIMIT)
 
@@ -248,7 +248,7 @@ function pickRecentItems(
 
 function compareRawWorkflowGroups(
   a: RawWorkflowGroup,
-  b: RawWorkflowGroup
+  b: RawWorkflowGroup,
 ): number {
   const rankDiff = groupRank(a.descriptor) - groupRank(b.descriptor)
   if (rankDiff !== 0) return rankDiff
@@ -257,10 +257,10 @@ function compareRawWorkflowGroups(
 
 function disambiguateGroupNames(
   groups: readonly RawWorkflowGroup[],
-  formatDuplicateWorkflowName: (name: string, index: number) => string
+  formatDuplicateWorkflowName: (name: string, index: number) => string,
 ): string[] {
   const claimedNames = new Set(
-    groups.map(({ descriptor }) => descriptor.workflowName)
+    groups.map(({ descriptor }) => descriptor.workflowName),
   )
   const seenBaseNames = new Set<string>()
   return groups.map(({ descriptor: { workflowName } }) => {
@@ -286,7 +286,7 @@ export function buildHistoryGroups({
   workflowsById,
   statusBySessionId,
   fallbackWorkflowName,
-  formatDuplicateWorkflowName = defaultFormatDuplicateWorkflowName
+  formatDuplicateWorkflowName = defaultFormatDuplicateWorkflowName,
 }: BuildHistoryGroupsOptions): HistoryGroups {
   if (sessions.length === 0) return { recent: [], workflows: [] }
 
@@ -298,7 +298,7 @@ export function buildHistoryGroups({
       session,
       workflowsById,
       currentWorkflowId,
-      fallbackWorkflowName
+      fallbackWorkflowName,
     )
     const existing = rawGroupsByKey.get(descriptor.key)
     if (existing) existing.sessions.push(session)
@@ -306,11 +306,11 @@ export function buildHistoryGroups({
   }
 
   const sortedRawGroups = [...rawGroupsByKey.values()].sort(
-    compareRawWorkflowGroups
+    compareRawWorkflowGroups,
   )
   const resolvedNames = disambiguateGroupNames(
     sortedRawGroups,
-    formatDuplicateWorkflowName
+    formatDuplicateWorkflowName,
   )
   const itemsBySessionId = new Map<string, ChatHistoryItem>()
   const workflows: WorkflowHistoryGroup[] = sortedRawGroups.map(
@@ -321,50 +321,50 @@ export function buildHistoryGroups({
           session,
           workflowName,
           isCurrent: session.id === activeSessionId,
-          status: statusBySessionId?.get(session.id)
+          status: statusBySessionId?.get(session.id),
         }
         itemsBySessionId.set(session.id, item)
         return item
       })
       return { ...descriptor, workflowName, items }
-    }
+    },
   )
 
   return {
     recent: pickRecentItems(ordered, itemsBySessionId, activeSessionId),
-    workflows
+    workflows,
   }
 }
 
 export function formatCompactRelativeTime(
   timestampMs: number,
   nowMs: number,
-  translate: (key: string, params?: Record<string, unknown>) => string
+  translate: (key: string, params?: Record<string, unknown>) => string,
 ): string {
   if (!Number.isFinite(timestampMs) || timestampMs <= 0) return ''
   const elapsedMs = Math.max(0, nowMs - timestampMs)
   if (elapsedMs < MINUTE_MS) return translate('g.relativeTime.now')
   if (elapsedMs < HOUR_MS)
     return translate('agent.historyTimeMinutes', {
-      count: Math.floor(elapsedMs / MINUTE_MS)
+      count: Math.floor(elapsedMs / MINUTE_MS),
     })
   if (elapsedMs < DAY_MS)
     return translate('agent.historyTimeHours', {
-      count: Math.floor(elapsedMs / HOUR_MS)
+      count: Math.floor(elapsedMs / HOUR_MS),
     })
   if (elapsedMs < WEEK_MS)
     return translate('agent.historyTimeDays', {
-      count: Math.floor(elapsedMs / DAY_MS)
+      count: Math.floor(elapsedMs / DAY_MS),
     })
   if (elapsedMs < MONTH_MS)
     return translate('agent.historyTimeWeeks', {
-      count: Math.floor(elapsedMs / WEEK_MS)
+      count: Math.floor(elapsedMs / WEEK_MS),
     })
   if (elapsedMs < YEAR_MS)
     return translate('agent.historyTimeMonths', {
-      count: Math.floor(elapsedMs / MONTH_MS)
+      count: Math.floor(elapsedMs / MONTH_MS),
     })
   return translate('agent.historyTimeYears', {
-    count: Math.floor(elapsedMs / YEAR_MS)
+    count: Math.floor(elapsedMs / YEAR_MS),
   })
 }

@@ -22,7 +22,7 @@ export interface OutputImageRef {
 // filename; requiring one prevents a value payload that merely CONTAINS a
 // filename field from being collapsed (and its sibling keys dropped).
 function isFileRef(
-  value: unknown
+  value: unknown,
 ): value is { filename: string; subfolder?: string; type?: string } {
   if (typeof value !== 'object' || value === null) return false
   const ref = value as Record<string, unknown>
@@ -42,7 +42,7 @@ function isFileRef(
 // where it is not (video containers embed timestamps).
 async function canonicalize(
   value: unknown,
-  fetchFile: (ref: OutputImageRef) => Promise<Buffer>
+  fetchFile: (ref: OutputImageRef) => Promise<Buffer>,
 ): Promise<unknown> {
   if (Array.isArray(value)) {
     const out = []
@@ -54,7 +54,7 @@ async function canonicalize(
     const ref: OutputImageRef = {
       filename: value.filename,
       subfolder: value.subfolder ?? '',
-      type: value.type ?? 'output'
+      type: value.type ?? 'output',
     }
     // Sibling keys (format, frame_rate, ...) are content - keep them; only
     // the run-varying filename collapses to its extension.
@@ -63,7 +63,7 @@ async function canonicalize(
       if (key !== 'filename')
         rest[key] = await canonicalize(
           (value as Record<string, unknown>)[key],
-          fetchFile
+          fetchFile,
         )
     if (ext === '.png')
       return { ...rest, file: ext, pixels: hashPngPixels(await fetchFile(ref)) }
@@ -74,7 +74,7 @@ async function canonicalize(
     for (const key of Object.keys(value).sort())
       out[key] = await canonicalize(
         (value as Record<string, unknown>)[key],
-        fetchFile
+        fetchFile,
       )
     return out
   }
@@ -84,7 +84,7 @@ async function canonicalize(
 // One digest per sink node: sha256 over the canonicalized payload JSON.
 export async function hashSinkPayloads(
   outputsByNode: Record<string, unknown>,
-  fetchFile: (ref: OutputImageRef) => Promise<Buffer>
+  fetchFile: (ref: OutputImageRef) => Promise<Buffer>,
 ): Promise<Record<string, string>> {
   const observed: Record<string, string> = {}
   for (const nodeId of Object.keys(outputsByNode).sort()) {
@@ -105,7 +105,7 @@ const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
 export function hashPngPixels(file: Buffer): string {
   if (!file.subarray(0, 8).equals(PNG_SIGNATURE))
     throw new Error(
-      `not a PNG (starts ${file.subarray(0, 8).toString('hex')}) - S15 hashes cover PNG sinks only`
+      `not a PNG (starts ${file.subarray(0, 8).toString('hex')}) - S15 hashes cover PNG sinks only`,
     )
   const hash = createHash('sha256')
   let offset = 8
@@ -116,7 +116,7 @@ export function hashPngPixels(file: Buffer): string {
     const chunkType = file.toString('latin1', offset + 4, offset + 8)
     if (offset + 12 + length > file.length)
       throw new Error(
-        `PNG chunk ${chunkType} overruns the buffer - truncated file?`
+        `PNG chunk ${chunkType} overruns the buffer - truncated file?`,
       )
     if (chunkType === 'IDAT') {
       hash.update(file.subarray(offset + 8, offset + 8 + length))
@@ -149,17 +149,17 @@ export interface CuratedOutputHashes {
 export function recordObservedHashes(
   filePath: string,
   workflowKey: string,
-  observed: Record<string, string>
+  observed: Record<string, string>,
 ): void {
   const existing: CuratedOutputHashes = existsSync(filePath)
     ? JSON.parse(readFileSync(filePath, 'utf-8'))
     : {
         recordedAt: {
           core: process.env.CN_OUTPUT_HASHES_CORE ?? 'unpinned-local',
-          run: process.env.GITHUB_RUN_ID ?? 'local'
+          run: process.env.GITHUB_RUN_ID ?? 'local',
         },
         schema: 1,
-        workflows: {}
+        workflows: {},
       }
   existing.workflows[workflowKey] = observed
   mkdirSync(dirname(filePath), { recursive: true })
@@ -174,7 +174,7 @@ export function compareOutputHashes(input: {
   const { workflowKey, observed, committed } = input
   if (!committed.recordedAt.core)
     throw new Error(
-      'curatedOutputHashes fixture is not schema 1 with recordedAt provenance - re-record it (docs/custom-node-regression-suite.md Step 5c)'
+      'curatedOutputHashes fixture is not schema 1 with recordedAt provenance - re-record it (docs/custom-node-regression-suite.md Step 5c)',
     )
   const provenance = `(baseline recorded at core ${committed.recordedAt.core}, run ${committed.recordedAt.run})`
   const expected = committed.workflows[workflowKey]
@@ -182,12 +182,12 @@ export function compareOutputHashes(input: {
     return [
       `S15: no committed hashes for '${workflowKey}' - a curated run workflow ` +
         `must enroll its outputs (RECORD_OUTPUT_HASHES=1 run, commit the ` +
-        `fixture) or carry a ledger entry with a mechanism`
+        `fixture) or carry a ledger entry with a mechanism`,
     ]
   if (Object.keys(expected).length === 0)
     return [
       `S15: '${workflowKey}' has no committed output hashes - add an observable ` +
-        `sink before recording its baseline`
+        `sink before recording its baseline`,
     ]
   const problems: string[] = []
   for (const [key, digest] of Object.entries(expected)) {
@@ -195,20 +195,20 @@ export function compareOutputHashes(input: {
     if (actual === undefined)
       problems.push(
         `${workflowKey} ${key}: committed hash but the output is gone - the ` +
-          `sink no longer produces this output`
+          `sink no longer produces this output`,
       )
     else if (actual !== digest)
       problems.push(
         `${workflowKey} ${key}: output hash changed - expected ${digest}, got ` +
           `${actual}. A frontend change altered what this workflow produces ` +
-          provenance
+          provenance,
       )
   }
   for (const key of Object.keys(observed))
     if (!(key in expected))
       problems.push(
         `${workflowKey} ${key}: new output with no committed hash - enroll it ` +
-          `(a new output appearing is also a behavior change)`
+          `(a new output appearing is also a behavior change)`,
       )
   return problems
 }

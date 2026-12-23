@@ -1,6 +1,6 @@
 import type {
   BudgetHeldJobNotResumed,
-  BudgetHeldJobsResumeRequest
+  BudgetHeldJobsResumeRequest,
 } from '@comfyorg/ingest-types'
 import { zBudgetHeldJobsResumeResult } from '@comfyorg/ingest-types/zod'
 import { chunk } from 'es-toolkit'
@@ -25,19 +25,19 @@ type FetchApi = (url: string, init?: RequestInit) => Promise<Response>
 
 async function postResume(
   fetchApi: FetchApi,
-  body: BudgetHeldJobsResumeRequest
+  body: BudgetHeldJobsResumeRequest,
 ) {
   const res = await fetchApi('/billing/budgets/held-jobs/resume', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
   }).catch(() => undefined)
   if (!res) return { ok: false, reason: 'unreachable', status: 0 } as const
   if (!res.ok) {
     return { ok: false, reason: 'rejected', status: res.status } as const
   }
   const parsed = zBudgetHeldJobsResumeResult.safeParse(
-    await res.json().catch(() => undefined)
+    await res.json().catch(() => undefined),
   )
   return parsed.success
     ? ({ ok: true, ...parsed.data } as const)
@@ -62,12 +62,12 @@ async function* pagesForAllHeld(fetchApi: FetchApi) {
 }
 
 async function collectPages(
-  pages: AsyncIterable<ResumePage>
+  pages: AsyncIterable<ResumePage>,
 ): Promise<HeldJobsResumeOutcome> {
   const resumedPages: HeldJobsResumed[] = []
   const completed = () => ({
     resumed: resumedPages.flatMap((page) => page.resumed),
-    not_resumed: resumedPages.flatMap((page) => page.not_resumed)
+    not_resumed: resumedPages.flatMap((page) => page.not_resumed),
   })
   for await (const page of pages) {
     if (!page.ok) return { ...page, ...completed() }
@@ -82,9 +82,9 @@ async function collectPages(
  */
 export function resumeHeldJobs(
   fetchApi: FetchApi,
-  jobIds?: string[]
+  jobIds?: string[],
 ): Promise<HeldJobsResumeOutcome> {
   return collectPages(
-    jobIds?.length ? pagesForIds(fetchApi, jobIds) : pagesForAllHeld(fetchApi)
+    jobIds?.length ? pagesForIds(fetchApi, jobIds) : pagesForAllHeld(fetchApi),
   )
 }

@@ -1,10 +1,9 @@
 <script setup lang="ts">
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import ContextMenu from '@comfyorg/design-system/menu/ContextMenu'
+import { cn } from '@comfyorg/tailwind-utils'
 import { inject, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import ContextMenu from '@comfyorg/design-system/menu/ContextMenu'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import { DROPDOWN_PANEL_CLASS } from './shared'
 import { AssetKindKey } from './types'
@@ -66,8 +65,8 @@ function removeMenu(item: FormDropdownItem): MenuItem[] {
       label: t('g.remove'),
       icon: 'icon-[lucide--trash-2]',
       variant: 'destructive',
-      command: () => emit('deselect', item.id)
-    }
+      command: () => emit('deselect', item.id),
+    },
   ]
 }
 </script>
@@ -78,7 +77,7 @@ function removeMenu(item: FormDropdownItem): MenuItem[] {
       :class="
         cn(
           'mb-1 text-xs text-muted-foreground',
-          items.length < 2 && 'invisible'
+          items.length < 2 && 'invisible',
         )
       "
     >
@@ -107,7 +106,7 @@ function removeMenu(item: FormDropdownItem): MenuItem[] {
             :class="
               cn(
                 'relative size-12 shrink-0 cursor-grab overflow-hidden rounded-sm bg-muted outline-offset-1 focus-visible:outline-2 focus-visible:outline-foreground',
-                draggedIndex === index && 'opacity-50'
+                draggedIndex === index && 'opacity-50',
               )
             "
             @dragstart="draggedIndex = index"
@@ -147,7 +146,7 @@ function removeMenu(item: FormDropdownItem): MenuItem[] {
           v-if="items.length < max"
           :aria-label="
             $t('widgets.uploadSelect.nextSelectionSlot', {
-              index: items.length + 1
+              index: items.length + 1,
             })
           "
           class="flex size-12 shrink-0 items-center justify-center rounded-sm border border-dashed border-muted-foreground/50 text-xs text-muted-foreground"

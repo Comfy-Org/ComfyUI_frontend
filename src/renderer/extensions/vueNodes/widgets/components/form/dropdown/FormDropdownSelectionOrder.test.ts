@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { createI18n } from 'vue-i18n'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
 
 import FormDropdownSelectionOrder from './FormDropdownSelectionOrder.vue'
 import type { FormDropdownItem } from './types'
@@ -12,14 +12,14 @@ const i18n = createI18n({
   messages: {
     en: {
       g: { remove: 'Remove' },
-      widgets: { uploadSelect: { nextSelectionSlot: '{index}. Empty' } }
-    }
-  }
+      widgets: { uploadSelect: { nextSelectionSlot: '{index}. Empty' } },
+    },
+  },
 })
 
 const items: FormDropdownItem[] = ['a.png', 'b.png', 'c.png'].map((name) => ({
   id: name,
-  name
+  name,
 }))
 
 function renderOrder({ max = items.length } = {}) {
@@ -27,7 +27,7 @@ function renderOrder({ max = items.length } = {}) {
   const onDeselect = vi.fn()
   render(FormDropdownSelectionOrder, {
     props: { items, max, onReorder, onDeselect },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { onReorder, onDeselect, entries: screen.getAllByRole('listitem') }
 }
@@ -39,7 +39,7 @@ describe('FormDropdownSelectionOrder', () => {
     expect(entries.map((entry) => entry.getAttribute('aria-label'))).toEqual([
       '1. a.png',
       '2. b.png',
-      '3. c.png'
+      '3. c.png',
     ])
   })
 
@@ -47,7 +47,7 @@ describe('FormDropdownSelectionOrder', () => {
     { key: '{ArrowRight}', index: 0, expected: ['b.png', 'a.png', 'c.png'] },
     { key: '{ArrowLeft}', index: 2, expected: ['a.png', 'c.png', 'b.png'] },
     { key: '{ArrowLeft}', index: 0, expected: undefined },
-    { key: '{ArrowRight}', index: 2, expected: undefined }
+    { key: '{ArrowRight}', index: 2, expected: undefined },
   ])('moves entry $index with $key', async ({ key, index, expected }) => {
     const user = userEvent.setup()
     const { onReorder, entries } = renderOrder()
@@ -100,15 +100,15 @@ describe('FormDropdownSelectionOrder', () => {
 
   it.for([
     { max: 3, expected: ['1. a.png', '2. b.png', '3. c.png'] },
-    { max: 5, expected: ['1. a.png', '2. b.png', '3. c.png', '4. Empty'] }
+    { max: 5, expected: ['1. a.png', '2. b.png', '3. c.png', '4. Empty'] },
   ])(
     'shows an empty slot for the next pick only below max $max',
     ({ max, expected }) => {
       const { entries } = renderOrder({ max })
 
       expect(entries.map((entry) => entry.getAttribute('aria-label'))).toEqual(
-        expected
+        expected,
       )
-    }
+    },
   )
 })
