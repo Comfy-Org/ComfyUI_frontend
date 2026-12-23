@@ -15,6 +15,17 @@ export interface ExpectedTurn {
 }
 
 export const RECORDED_EXPECTATIONS: Partial<Record<string, ExpectedTurn[]>> = {
+  // https://github.com/Comfy-Org/cloud/pull/24218
+  'agent-rec-failure-evidence': [
+    {
+      text: "The job failed with a content_blocked failure category, meaning the model provider's content filter refused one of your inputs on content-policy grounds. The error message states the provider refused the input but doesn't specify whether it was your first image, second image, or the prompt—only that retrying the same input will not succeed.",
+      groups: [[{ label: 'Wait for job', count: 1, failed: true }]],
+    },
+    {
+      text: 'The workflow is missing the file reference.png, but uploading it again will not guarantee success—you must attach it to the chat so I can re-bind it to the load node with the correct filename before retrying the run.',
+      groups: [[{ label: 'Wait for job', count: 1, failed: true }]],
+    },
+  ],
   // https://github.com/Comfy-Org/cloud/issues/22005#issuecomment-7926385591
   // https://github.com/Comfy-Org/cloud/pull/24003
   'agent-rec-failed-job-timing': [
