@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 
-import { E2E_FIREBASE_CONFIG, E2E_USER } from './fixtures/env'
 import type { MockCloud } from './fixtures/cloud'
+import { E2E_FIREBASE_CONFIG, E2E_USER } from './fixtures/env'
 import { entryPath, expect, test } from './fixtures/test'
 
 const POSTHOG_HOST = 'https://posthog.e2e.test'

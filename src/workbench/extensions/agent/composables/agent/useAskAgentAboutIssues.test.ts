@@ -1,21 +1,20 @@
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import type { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
-import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
-
-import { fromPartial } from '@total-typescript/shoehorn'
-
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
 
 import { useAskAgentAboutIssues } from './useAskAgentAboutIssues'
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const consent = vi.hoisted(() => ({
@@ -108,7 +107,10 @@ describe('useAskAgentAboutIssues', () => {
 
     await askAgentAboutIssues(context)
 
-    expect(trackAgentPanelOpened).toHaveBeenCalledWith({ source })
+    expect(trackAgentPanelOpened).toHaveBeenCalledWith({
+      source,
+      auth_state: 'signed_out',
+    })
   })
 
   it('does nothing when the agent is unavailable', async () => {

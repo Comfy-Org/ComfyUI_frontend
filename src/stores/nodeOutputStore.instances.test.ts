@@ -1,24 +1,24 @@
-import { assert, describe, expect, it, vi } from 'vitest'
-
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import {
-  createTestRootGraph,
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { app } from '@/scripts/app'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { createMockCanvas } from '@/utils/__tests__/canvasTestUtils'
-import { writeExecutedOutput } from '@/utils/nodeOutputLayers'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   createNodeExecutionId,
   createNodeLocatorId,
   tryNormalizeNodeExecutionId,
 } from '@comfyorg/graph-model/nodeIdentification'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { assert, describe, expect, it, vi } from 'vitest'
+
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { app } from '@/scripts/app'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { createMockCanvas } from '@/utils/__tests__/canvasTestUtils'
+import { writeExecutedOutput } from '@/utils/nodeOutputLayers'
 
 vi.mock(import('@/scripts/app'))
 

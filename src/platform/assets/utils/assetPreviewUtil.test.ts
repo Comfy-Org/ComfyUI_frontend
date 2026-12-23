@@ -1,7 +1,7 @@
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import {
   findOutputAsset,
   findServerPreviewUrl,
@@ -9,7 +9,6 @@ import {
   persistThumbnail,
   resolvePreviewUrl,
 } from '@/platform/assets/utils/assetPreviewUtil'
-
 import { api } from '@/scripts/api'
 
 const mockUploadAssetFromBase64 = vi.hoisted(() => vi.fn())

@@ -1,3 +1,18 @@
+import type {
+  BillingClient,
+  BillingTelemetryFailure,
+  PreviewSubscribeInput,
+} from '@comfyorg/account-core/billing'
+import type {
+  BillingBalanceResponse,
+  BillingStatusResponse,
+  CreateTopupResponse,
+  PreviewSubscribeOptions,
+  PreviewSubscribeResponse,
+  SubscribeOptions,
+} from '@comfyorg/billing-core'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   computed,
   getCurrentScope,
@@ -7,48 +22,12 @@ import {
   watch,
 } from 'vue'
 
-import type {
-  BillingClient,
-  BillingTelemetryFailure,
-  PreviewSubscribeInput,
-} from '@comfyorg/account-core/billing'
-
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { t } from '@/i18n'
-import { useBillingPlans } from '@/platform/billing/subscription/composables/useBillingPlans'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
-import { createBillingPortalReporter } from '@/platform/billing/utils/billingPortalTelemetry'
-import type {
-  BillingBalanceResponse,
-  BillingStatusResponse,
-  CreateTopupResponse,
-  PreviewSubscribeOptions,
-  PreviewSubscribeResponse,
-  SubscribeOptions,
-} from '@comfyorg/billing-core'
 import { billingApi } from '@/platform/billing/api/billingApi'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { reserveBillingTab } from '@/platform/billing/billingTab'
-import { openHostedBillingTabOutcome } from '@/platform/billing/openHostedBillingTab'
-import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
-import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
-import type {
-  SettledSubscribeResponse,
-  SubscriptionRailOutcome,
-} from '@/platform/billing/sdk/subscriptionOperationView'
-import { SettledOperationError } from '@/platform/billing/sdk/subscriptionOperationView'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { readOnRail } from '@/platform/billing/composables/readOnRail'
-import type { BillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
-import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
-import { useSubscriptionRail } from '@/platform/billing/composables/useSubscriptionRail'
-import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { subscribeInputFrom } from '@/platform/billing/subscribeInput'
-import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-
 import type {
   BalanceInfo,
   BillingActions,
@@ -57,6 +36,25 @@ import type {
   BillingStatusReadOptions,
   SubscriptionInfo,
 } from '@/platform/billing/composables/types'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import type { BillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
+import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
+import { useSubscriptionRail } from '@/platform/billing/composables/useSubscriptionRail'
+import { openHostedBillingTabOutcome } from '@/platform/billing/openHostedBillingTab'
+import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
+import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
+import type {
+  SettledSubscribeResponse,
+  SubscriptionRailOutcome,
+} from '@/platform/billing/sdk/subscriptionOperationView'
+import { SettledOperationError } from '@/platform/billing/sdk/subscriptionOperationView'
+import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
+import { subscribeInputFrom } from '@/platform/billing/subscribeInput'
+import { useBillingPlans } from '@/platform/billing/subscription/composables/useBillingPlans'
+import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
+import { createBillingPortalReporter } from '@/platform/billing/utils/billingPortalTelemetry'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 export class CancellationScopeChangedError extends Error {
   constructor(message: string) {
@@ -273,6 +271,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       prepaidBalanceMicros: data.prepaid_balance_micros ?? 0,
       cloudCreditBalanceMicros: data.cloud_credit_balance_micros ?? 0,
       cloudCreditDisplayBalanceCents: data.cloud_credit_display_balance_cents,
+      spendableBalance: data.spendable_balance,
       suggestedTopupAmountCents: data.suggested_topup_amount_cents,
       minTopupCents: data.min_topup_cents,
       minTopupCredits: data.min_topup_credits,

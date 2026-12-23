@@ -1,16 +1,17 @@
-import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { Semaphore, delay, partition, withTimeout } from 'es-toolkit'
-
-import { t } from '@/i18n'
 import { zJobExecutionMetaEntry } from '@comfyorg/api-client/jobs/jobTypes'
 import type {
   ExecutionError,
   JobDetail,
 } from '@comfyorg/api-client/jobs/jobTypes'
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { Semaphore, delay, partition, withTimeout } from 'es-toolkit'
+
+import { t } from '@/i18n'
+import { isCloud } from '@/platform/distribution/types'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
-import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
 
 type JobId = JobDetail['id']
 type TaskOutput = TaskItemImpl['outputs']
@@ -278,6 +279,7 @@ export function useReconnectQueueRefresh() {
       followedIds.add(executionStore.activeJobId)
     }
     const followed = [...followedIds]
+    if (isCloud && followed.length === 0) return
     await queueStore.updateFresh()
     const activeJobIds = new Set([
       ...queueStore.runningTasks.map((t) => t.jobId),

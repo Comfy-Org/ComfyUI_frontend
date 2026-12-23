@@ -3,16 +3,24 @@ import { join } from 'node:path'
 
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { DetachedWindowAPI } from 'happy-dom'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import type { GraphView } from '@/platform/cloud/signedOutPreview/sharedGraphView'
+import { sharedGraphView } from '@/platform/cloud/signedOutPreview/sharedGraphView'
 import {
   markSharedGraphLoaded,
   removeShareSnapshot,
   showSharedGraph,
 } from '@/platform/cloud/signedOutPreview/shareSnapshot'
-import type { GraphView } from '@/platform/cloud/signedOutPreview/sharedGraphView'
-import { sharedGraphView } from '@/platform/cloud/signedOutPreview/sharedGraphView'
 import { useApp } from '@/scripts/appInstance'
 
 vi.mock(import('@/scripts/appInstance'), () => ({ useApp: vi.fn() }))
@@ -545,6 +553,19 @@ describe('the saved copy loader in index.html', () => {
     await settled()
 
     expect(document.getElementById('share-snapshot')).toBeNull()
+  })
+
+  it('keeps the copy until the mounted editor finishes a slow share load', async () => {
+    serve(listed, () => Promise.resolve(reply(200, copyHtml)))
+    runLoader(`?share=${SHARE_ID}&preview=1`)
+    await settled()
+    const served = window.__SHARE_SNAPSHOT__
+    assert.exists(served)
+    served.managed = true
+    await vi.advanceTimersByTimeAsync(16_000)
+    expect(shownCopy().host).not.toBeNull()
+    removeShareSnapshot()
+    expect(shownCopy().host).toBeNull()
   })
 
   it('takes the copy down after 15 seconds if the app never does', async () => {

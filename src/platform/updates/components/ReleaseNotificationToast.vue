@@ -48,26 +48,25 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import NotificationPopup from '@comfyorg/design-system/common/NotificationPopup'
+import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
 import { default as DOMPurify } from 'dompurify'
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import NotificationPopup from '@comfyorg/design-system/common/NotificationPopup'
-import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
-import Button from '@comfyorg/design-system/button/Button'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useExternalLink } from '@/composables/useExternalLink'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { isDesktop } from '@/platform/distribution/types'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import {
   defaultUpdateToastDeliveryDeps,
   gateUpdateToastDelivery,
 } from '@/platform/messaging/updateToastDelivery'
-import { formatVersionAnchor } from '@/utils/formatUtil'
-import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
-
 import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 import { useReleaseStore } from '@/platform/updates/common/releaseStore'
+import { formatVersionAnchor } from '@/utils/formatUtil'
+import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 
 const { position = 'bottom-left', isVisible = true } = defineProps<{
   position?: 'bottom-left' | 'bottom-right'
@@ -190,14 +189,14 @@ const dismissToast = () => {
 
 const handleSkip = () => {
   if (latestRelease.value) {
-    void releaseStore.handleSkipRelease(latestRelease.value.version)
+    releaseStore.handleSkipRelease(latestRelease.value.version)
   }
   dismissToast()
 }
 
 const handleLearnMore = () => {
   if (latestRelease.value) {
-    void releaseStore.handleShowChangelog(
+    releaseStore.handleShowChangelog(
       latestRelease.value.version,
       'release_toast',
     )

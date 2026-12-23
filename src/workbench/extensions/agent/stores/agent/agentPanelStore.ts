@@ -1,37 +1,39 @@
-import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
-import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
-import type { AgentNodeAsk } from '@/workbench/extensions/agent/types/agentNodeAsk'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type {
+  AgentPanelAuthState,
+  AgentPanelCloseSource,
+  AgentPanelOpenedMetadata,
+  AgentTargetUnavailableMetadata,
+} from '@comfyorg/telemetry/types'
 import { useEventListener, useWindowSize } from '@vueuse/core'
 import { clamp } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, toRaw, watch } from 'vue'
 
-import { readComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature'
-import { isCloud } from '@/platform/distribution/types'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   SIDEBAR_MIN_WIDTH,
   SIDE_TOOLBAR_WIDTH,
 } from '@/constants/splitterConstants'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type {
-  AgentPanelCloseSource,
-  AgentPanelOpenedMetadata,
-  AgentTargetUnavailableMetadata,
-} from '@comfyorg/telemetry/types'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { isCloud } from '@/platform/distribution/types'
+import { readComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { api } from '@/scripts/api'
+import type { HeldGate } from '@/workbench/extensions/agent/composables/agent/useAgentSendGates'
 import { endAutomaticActivationVisits } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
+import type { AgentNodeAsk } from '@/workbench/extensions/agent/types/agentNodeAsk'
+import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 
 import type {
   CreditTransitionNoticeEvent,
   CreditTransitionNoticeState,
 } from './creditTransitionNoticeState'
 import { reduceCreditTransitionNotice } from './creditTransitionNoticeState'
-import type { HeldGate } from '@/workbench/extensions/agent/composables/agent/useAgentSendGates'
-import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 
 const PANEL_MIN_WIDTH = 420
 const PANEL_MAX_WIDTH = 960
@@ -293,6 +295,12 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     reportedCreditUsageExposure.value = false
   }
 
+  function currentAuthState(): AgentPanelAuthState {
+    const { isAuthInitialized, isLoggedIn } = useCurrentUser()
+    if (isLoggedIn.value) return 'signed_in'
+    return isAuthInitialized.value ? 'signed_out' : 'unknown'
+  }
+
   const restoredOpenHeld = ref(false)
   const isVisible = computed(
     () => enabled.value && isOpen.value && !restoredOpenHeld.value,
@@ -306,7 +314,10 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     hasEverOpened.value = true
     if (openedAt !== null) return
     startOpenEpoch()
-    useTelemetry()?.trackAgentPanelOpened({ source: 'restored' })
+    useTelemetry()?.trackAgentPanelOpened({
+      source: 'restored',
+      auth_state: currentAuthState(),
+    })
   })
 
   const { width: windowWidth } = useWindowSize()
@@ -343,7 +354,10 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     if (isOpen.value && !wasHeld) return
     isOpen.value = true
     startOpenEpoch()
-    useTelemetry()?.trackAgentPanelOpened({ source })
+    useTelemetry()?.trackAgentPanelOpened({
+      source,
+      auth_state: currentAuthState(),
+    })
   }
 
   function close(source: AgentPanelCloseSource): void {

@@ -24,6 +24,7 @@
 
 <script setup lang="ts">
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+
 import type { NodePreviewPart } from '@/systems/nodePreviewSystem'
 
 import LivePreview from './LivePreview.vue'

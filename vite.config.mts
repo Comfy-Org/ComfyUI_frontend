@@ -1,23 +1,24 @@
+import { execSync } from 'child_process'
+import { existsSync } from 'fs'
+import type { IncomingMessage, ServerResponse } from 'http'
+import { resolve } from 'path'
+import { Readable } from 'stream'
+import type { ReadableStream as NodeReadableStream } from 'stream/web'
+
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
-import { execSync } from 'child_process'
 import { config as dotenvConfig } from 'dotenv'
-import type { IncomingMessage, ServerResponse } from 'http'
-import { Readable } from 'stream'
-import type { ReadableStream as NodeReadableStream } from 'stream/web'
 import { visualizer } from 'rollup-plugin-visualizer'
 import { FileSystemIconLoader } from 'unplugin-icons/loaders'
 import IconsResolver from 'unplugin-icons/resolver'
 import Icons from 'unplugin-icons/vite'
-import Components from 'unplugin-vue-components/vite'
 import typegpuPlugin from 'unplugin-typegpu/vite'
-import { existsSync } from 'fs'
-import { resolve } from 'path'
-import { defineConfig } from 'vitest/config'
+import Components from 'unplugin-vue-components/vite'
 import type { ProxyOptions } from 'vite'
 import { createHtmlPlugin } from 'vite-plugin-html'
 import vueDevTools from 'vite-plugin-vue-devtools'
+import { defineConfig } from 'vitest/config'
 
 import { cloudflareAccessHeaders } from './build/cloudflareAccess.ts'
 import {
@@ -570,6 +571,16 @@ export default defineConfig({
         })
       },
     },
+    {
+      name: 'inject-frontend-commit',
+      transformIndexHtml: () => [
+        {
+          tag: 'script',
+          children: `globalThis.__COMFYUI_FRONTEND_COMMIT__=${JSON.stringify(GIT_COMMIT)}`,
+          injectTo: 'head-prepend',
+        },
+      ],
+    },
     // Exclude proprietary fonts from non-cloud builds
     {
       name: 'exclude-proprietary-fonts',
@@ -909,7 +920,9 @@ export default defineConfig({
     __COMFYUI_FRONTEND_VERSION__: JSON.stringify(
       process.env.npm_package_version,
     ),
-    __COMFYUI_FRONTEND_COMMIT__: JSON.stringify(GIT_COMMIT),
+    __COMFYUI_FRONTEND_COMMIT__: process.env.VITEST
+      ? JSON.stringify(GIT_COMMIT)
+      : 'globalThis.__COMFYUI_FRONTEND_COMMIT__',
     __SENTRY_DSN__: JSON.stringify(process.env.SENTRY_DSN || ''),
     __ALGOLIA_APP_ID__: JSON.stringify(process.env.ALGOLIA_APP_ID || ''),
     __ALGOLIA_API_KEY__: JSON.stringify(process.env.ALGOLIA_API_KEY || ''),

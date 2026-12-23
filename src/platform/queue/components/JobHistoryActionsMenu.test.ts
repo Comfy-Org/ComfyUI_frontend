@@ -2,8 +2,8 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import JobHistoryActionsMenu from '@/platform/queue/components/JobHistoryActionsMenu.vue'
 import { i18n } from '@/i18n'
+import JobHistoryActionsMenu from '@/platform/queue/components/JobHistoryActionsMenu.vue'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
@@ -42,8 +42,8 @@ describe('JobHistoryActionsMenu', () => {
       screen.getByRole('menuitemcheckbox', { name: 'Show run progress bar' }),
     )
 
-    expect(useSettingStore().set).toHaveBeenCalledTimes(1)
-    expect(useSettingStore().set).toHaveBeenCalledWith(
+    expect(useSettingStore().setInBackground).toHaveBeenCalledTimes(1)
+    expect(useSettingStore().setInBackground).toHaveBeenCalledWith(
       'Comfy.Queue.ShowRunProgressBar',
       false,
     )

@@ -1,3 +1,9 @@
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import type {
+  ReadOnlyRect,
+  Rect,
+  Point2D as Point,
+} from '@comfyorg/shared-frontend-utils/geometry'
 import {
   TransitionPresets,
   useElementBounding,
@@ -11,12 +17,6 @@ import type { Ref } from 'vue'
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
-import type {
-  ReadOnlyRect,
-  Rect,
-  Point2D as Point,
-} from '@comfyorg/shared-frontend-utils/geometry'
 import { getSelectedLinksAnchor } from '@/lib/litegraph/src/canvas/linkSelection'
 import { LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'

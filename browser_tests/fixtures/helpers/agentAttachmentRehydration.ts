@@ -1,17 +1,13 @@
+import type { MediaKind } from '@comfyorg/assets-core/media'
+import type { AgentMessage } from '@comfyorg/ingest-types'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
-import type {
-  AgentMessage,
-  AgentPostMessageRequest,
-} from '@comfyorg/ingest-types'
-
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { MediaKind } from '@comfyorg/assets-core/media'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
-
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 export const BARE_DIGEST = 'a'.repeat(64)
 export const PLAIN_FILENAME = 'ComfyUI_00002_.png'
@@ -52,7 +48,7 @@ export async function dropLibraryAsset(
 }
 
 export function resolvedImageRefs(
-  posted: AgentPostMessageRequest,
+  posted: ParsedAgentPostMessageRequest,
 ): Record<string, unknown> {
   return {
     text: posted.content,
@@ -67,8 +63,8 @@ export function resolvedImageRefs(
 
 export async function serveHistory(
   page: Page,
-  requests: AgentPostMessageRequest[],
-  content: (posted: AgentPostMessageRequest) => Record<string, unknown>,
+  requests: ParsedAgentPostMessageRequest[],
+  content: (posted: ParsedAgentPostMessageRequest) => Record<string, unknown>,
 ): Promise<void> {
   await page.route('**/api/agent/threads/*/messages', (route) => {
     if (route.request().method() !== 'GET') return route.fallback()

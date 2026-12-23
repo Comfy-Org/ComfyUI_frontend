@@ -1,5 +1,11 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  createNodeExecutionId,
+  createNodeLocatorId,
+} from '@comfyorg/graph-model/nodeIdentification'
 import { assert, describe, expect, it, vi } from 'vitest'
 
+import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
@@ -8,19 +14,13 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { setPreviewDisplay } from '@/systems/nodePreviewSystem'
-import type { PreviewDisplay } from '@/systems/nodePreviewSystem'
 import {
   getPreviewExposureHostLocator,
   usePreviewExposureStore,
 } from '@/stores/previewExposureStore'
-import {
-  createNodeExecutionId,
-  createNodeLocatorId,
-} from '@comfyorg/graph-model/nodeIdentification'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { setPreviewDisplay } from '@/systems/nodePreviewSystem'
+import type { PreviewDisplay } from '@/systems/nodePreviewSystem'
 
-import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import { usePromotedPreviews } from './usePromotedPreviews'
 
 vi.mock(import('@/scripts/app'))

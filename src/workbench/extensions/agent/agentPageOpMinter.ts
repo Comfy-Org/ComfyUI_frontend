@@ -1,15 +1,15 @@
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { isEqual } from 'es-toolkit'
 import type { EffectScope } from 'vue'
 import { effectScope, watch } from 'vue'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
-import type { DocOpMinter } from './crdt/docOpMinter'
+import type { DocOpMinter, InteriorNodeAddress } from './crdt/docOpMinter'
 import { attachDocOpMinter } from './crdt/docOpMinter'
 import { reportLostEdit } from './crdt/reportLostEdit'
 import { retainedAgentFollowerSessionRef } from './crdt/useAgentCrdtFollower'
@@ -23,6 +23,8 @@ export interface AgentPanelOpMinterInputs {
   isBoundWorkflow(workflow: ComfyWorkflow): boolean
   /** The bound workflow's own serialized root graph id. */
   boundRootGraphId(): RootGraphId | null
+  /** The bound workflow's id, or null when none is bound. */
+  boundWorkflowId?(): string | null
   /** The bound workflow tab's own live root graph, on the canvas or not. */
   boundGraph?(): LGraph | null
   visibleWorkflowIdFor(rootGraph: LGraph): string | null
@@ -145,9 +147,23 @@ export function retainDocOpMinterForPage(
         interiorNodeId,
         interiorLinkIds,
       ) ?? false,
+    docAddsInteriorThroughHost: (address: InteriorNodeAddress) =>
+      session()?.docAddsInteriorThroughHost(address) ?? false,
+    unechoedInteriorAdd: (address: InteriorNodeAddress, take?: boolean) =>
+      session()?.unechoedInteriorAdd(address, take) ?? false,
+    boundDoc: () => session()?.boundDoc() ?? null,
+    docInteriorInputNames: (address: InteriorNodeAddress) =>
+      session()?.docInteriorInputNames(address) ?? null,
+    docFeedsInteriorInputFromIo: (
+      address: InteriorNodeAddress,
+      targetSlot: number,
+    ) => session()?.docFeedsInteriorInputFromIo(address, targetSlot) ?? true,
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
       session()?.notifyWidgetWriteRefused(nodeId, widgetName),
     onDeferredLinkIntentEnded: (input) => session()?.replayHeldLinks(input),
+    boundWorkflowId: () => owner.inputs.boundWorkflowId?.() ?? null,
+    onWorkflowEditsDropped: (workflowId: string) =>
+      session()?.noteUnboundLocalIntent(workflowId),
   })
   owner.minter = attached
   minters.set(transport, owner)

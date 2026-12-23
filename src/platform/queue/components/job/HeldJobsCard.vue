@@ -45,10 +45,10 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 
 const { heldJobIds, canResumeAll, result } = defineProps<{

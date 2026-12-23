@@ -1,6 +1,6 @@
+import { useNodeCanvasImagePreview } from '@/composables/node/useNodeCanvasImagePreview'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useNodeCanvasImagePreview } from '@/composables/node/useNodeCanvasImagePreview'
 import { PREVIEW_ZONE_DEFAULT_HEIGHT } from '@/renderer/extensions/vueNodes/components/imagePreviewLayout'
 import { activityInside, previewDisplay } from '@/systems/nodePreviewSystem'
 

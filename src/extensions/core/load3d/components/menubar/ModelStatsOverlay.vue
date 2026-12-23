@@ -10,10 +10,9 @@
 </template>
 
 <script setup lang="ts">
+import type { ModelStats } from '@comfyorg/viewport3d/load3d/modelStats'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import type { ModelStats } from '@comfyorg/viewport3d/load3d/modelStats'
 
 const { stats } = defineProps<{ stats: ModelStats }>()
 

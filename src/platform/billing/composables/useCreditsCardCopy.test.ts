@@ -1,11 +1,3 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
-import { h } from 'vue'
-import { createI18n } from 'vue-i18n'
-
-import type { BalanceInfo } from '@/platform/billing/composables/types'
-import enMessages from '@/locales/en/main.json'
 import {
   addCreditsAvailability,
   deriveCreditsCard,
@@ -16,6 +8,14 @@ import type {
 } from '@comfyorg/account-core/billing'
 import { BillingCreditsCard } from '@comfyorg/account-ui/billing'
 import type { PlanRequiredNote } from '@comfyorg/account-ui/billing'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
+import { h } from 'vue'
+import { createI18n } from 'vue-i18n'
+
+import enMessages from '@/locales/en/main.json'
+import type { BalanceInfo } from '@/platform/billing/composables/types'
 
 import { useCreditsCardCopy } from './useCreditsCardCopy'
 
@@ -172,6 +172,69 @@ describe('BillingCreditsCard with the app copy', () => {
       notes: [
         'You used 211 more credits than you had. Add credits to keep running.',
       ],
+    },
+    {
+      case: 'a served split with pending usage already taken out of the rows',
+      facts: {
+        balance: {
+          ...balanceOf({ effective: 664.5, plan: 100, topUp: 700 }),
+          pendingChargesCents: 135.5,
+          spendableBalance: {
+            plan_cents: 0,
+            top_up_cents: 664.5,
+            uncovered_usage_cents: 0,
+          },
+        },
+      },
+      available: '1,402',
+      plan: '0 of 1,000',
+      topUp: '1,402',
+      inUse: true,
+      addCredits: true,
+      notes: [],
+    },
+    {
+      case: 'a served split with uncovered usage said once',
+      facts: {
+        balance: {
+          ...balanceOf({ effective: -100, plan: 260, topUp: 700 }),
+          pendingChargesCents: 1060,
+          spendableBalance: {
+            plan_cents: 0,
+            top_up_cents: 0,
+            uncovered_usage_cents: 100,
+          },
+        },
+      },
+      available: '-211',
+      plan: '0 of 1,000',
+      topUp: '0',
+      inUse: false,
+      addCredits: true,
+      notes: [
+        'You used 211 more credits than you had. Add credits to keep running.',
+      ],
+    },
+    {
+      case: 'a served split on a paused plan as received',
+      facts: {
+        billingStatus: 'paused',
+        planKind: 'paused',
+        balance: {
+          ...balanceOf({ effective: 700, plan: 400, topUp: 300 }),
+          spendableBalance: {
+            plan_cents: 400,
+            top_up_cents: 300,
+            uncovered_usage_cents: 0,
+          },
+        },
+      },
+      available: '1,477',
+      plan: '844 of 1,000',
+      topUp: '633',
+      inUse: false,
+      addCredits: true,
+      notes: [],
     },
     {
       case: 'no plan with the served plan-required note',

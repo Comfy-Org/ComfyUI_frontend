@@ -13,29 +13,29 @@ import type {
   AccountCredential,
   SessionSnapshot,
 } from '@comfyorg/account-core/session'
+import type { Plan } from '@comfyorg/billing-core'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { render } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope } from 'vue'
 
-import type { SubscriptionInfo } from '@/platform/billing/composables/types'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { i18n } from '@/i18n'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { Plan } from '@comfyorg/billing-core'
-import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
-import { useDowngradeToPersonal } from '@/platform/billing/composables/useDowngradeToPersonal'
-import { useSubscriptionCheckout } from '@/platform/billing/composables/useSubscriptionCheckout'
-import { useWorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
-import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import {
   stubAccountIdentityPort,
   stubFirebaseAuthHarness,
 } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
+import type { SubscriptionInfo } from '@/platform/billing/composables/types'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
+import { useDowngradeToPersonal } from '@/platform/billing/composables/useDowngradeToPersonal'
+import { useSubscriptionCheckout } from '@/platform/billing/composables/useSubscriptionCheckout'
+import { useWorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
+import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/composables/useFeatureFlags'))

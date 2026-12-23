@@ -1,5 +1,4 @@
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { AGENT_SUBGRAPH_HOST_ID } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 

@@ -1,10 +1,8 @@
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
+import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 import { z } from 'zod'
-
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
-
-import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 const zDraftContent = z.object({
   nodes: z.array(z.object({ type: z.string() })),
@@ -25,7 +23,7 @@ test.describe(
         agentPanel,
         comfyPage,
       }) => {
-        const posted: AgentPostMessageRequest[] = []
+        const posted: ParsedAgentPostMessageRequest[] = []
         await comfyPage.page.route(
           '**/api/agent/threads/*/messages',
           (route) => {

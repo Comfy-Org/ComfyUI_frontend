@@ -1,27 +1,35 @@
-import { useMemoize } from '@vueuse/core'
-import { FirebaseError } from 'firebase/app'
-import { AuthErrorCodes, getAdditionalUserInfo } from 'firebase/auth'
-import type { User, UserCredential } from 'firebase/auth'
-
 import type { PopupSignInOptions } from '@comfyorg/account-core/firebase'
-import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
-
-import {
-  isSsoRequiredRefusal,
-  ssoRequiredOrganizationId,
-} from '@comfyorg/account-core/sso'
 import {
   CUSTOMER_PROVISIONING_PATH,
   customerProvisioningRequest,
   signUpWithProvisioning,
   socialSignInWithProvisioning,
 } from '@comfyorg/account-core/provisioning'
-
+import {
+  isSsoRequiredRefusal,
+  ssoRequiredOrganizationId,
+} from '@comfyorg/account-core/sso'
+import type { AuthTokenRequest } from '@comfyorg/api-client/apiAuthProvider'
+import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
+import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import {
+  webSessionRequests,
+  webSessionResourceHeader,
+} from '@comfyorg/api-client/webSessionFetch'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { useMemoize } from '@vueuse/core'
+import { FirebaseError } from 'firebase/app'
+import { AuthErrorCodes, getAdditionalUserInfo } from 'firebase/auth'
+import type { User, UserCredential } from 'firebase/auth'
+import { defineStore } from 'pinia'
+import { computed, ref, watch } from 'vue'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { getComfyApiBaseUrl } from '@/config/comfyApi'
 import { t } from '@/i18n'
+import { provideAuthStore } from '@/platform/auth/authStoreAccess'
 import {
   desktopHostUser,
   desktopHostWorkspaceToken,
@@ -31,38 +39,27 @@ import {
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import { provideEnsureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
 import {
   cancelWorkspaceSignInHandoff,
   needsWorkspaceAccountChoice,
 } from '@/platform/auth/session/workspaceSignInHandoff'
-import { provideEnsureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
-import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
-import {
-  webSessionRequests,
-  webSessionResourceHeader,
-} from '@comfyorg/api-client/webSessionFetch'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { fetchWithUnifiedRemint } from '@/platform/auth/unified/remintRetry'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { DISTRIBUTION, isCloud } from '@/platform/distribution/types'
 import { clearOnboardingReplay } from '@/platform/onboarding/onboardingReplay'
 import { invalidateRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
-import { takeShareAuthAttribution } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { api } from '@/scripts/api'
-import { useDialogService } from '@/services/dialogService'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { provideAuthStore } from '@/platform/auth/authStoreAccess'
-import type { AuthTokenRequest } from '@comfyorg/api-client/apiAuthProvider'
-import type { AuthHeader } from '@comfyorg/api-client/authTypes'
-import type { operations } from '@/types/comfyRegistryTypes'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   fenceWorkflowStorageForAuthState,
   prepareWorkflowLogoutTransition,
 } from '@/platform/workflow/persistence/base/storageIO'
 import { setStorageAccountSubject } from '@/platform/workflow/persistence/base/storageKeys'
+import { takeShareAuthAttribution } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { api } from '@/scripts/api'
+import { useDialogService } from '@/services/dialogService'
+import type { operations } from '@/types/comfyRegistryTypes'
 
 type CreateCustomerResponse =
   operations['createCustomer']['responses']['201']['content']['application/json']
@@ -900,6 +897,7 @@ export const useAuthStore = defineStore('auth', () => {
     userId,
 
     // Actions
+    awaitUnifiedMint,
     login,
     loginWithCustomToken,
     register,

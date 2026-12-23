@@ -956,6 +956,10 @@ export type AgentPostMessageRequest = {
     content?: {
       [key: string]: unknown
     }
+    /**
+     * The workflow document seq this canvas reflects (the doc_seq of the last update the client applied). When the stored document is already ahead of it, the canvas missed writes, so the turn is not seeded from it and runs on the stored document; the canvas selection is dropped with it. Omit when unknown — the canvas is then seeded as before.
+     */
+    doc_seq?: number
   }
   model_selection?: AgentModelSelection
   /**
@@ -1729,6 +1733,74 @@ export type AssetInfo = {
   storage_url: string
 }
 
+export type AssetLineageResponse = JobInputsResponse & {
+  asset: {
+    /**
+     * Set when this file was made by editing another file, as an input's `groups[].edit`; `sources` then match that file too. Null when `hash` is null.
+     */
+    edit: {
+      /**
+       * True for `edited`: the uploader's claim, which the server did not verify. False for `stripped`, the server's own record.
+       */
+      claimed: boolean
+      /**
+       * `edited` or `stripped`. Open: clients tolerate unknown values.
+       */
+      via: string
+    } | null
+    /**
+     * `blake3:<hex>`; null when not yet computed.
+     */
+    hash: string | null
+    id: string
+    /**
+     * Readable outputs with the same content created at or before this file, under the same read rule and limit as an input's `groups[].sources`. Null when `hash` is null.
+     */
+    sources: Array<LineageSource> | null
+    /**
+     * More readable sources matched than are listed.
+     */
+    sources_truncated: boolean
+  }
+  capture: LineageCapture
+  /**
+   * The producing job. Null when there is none or the caller cannot read it; the two look the same on purpose.
+   */
+  job: {
+    create_time: string
+    id: string
+    /**
+     * Who submitted the job. Null once that account has asked to be deleted.
+     */
+    run_by: {
+      /**
+       * The user id.
+       */
+      id: string
+      /**
+       * The user's display name, as on workspace member lists; empty when none is on file.
+       */
+      name: string
+    } | null
+    /**
+     * The job's status, as on `GET /api/jobs/{job_id}`.
+     */
+    status: string
+  } | null
+}
+
+export type AssetLineageSourcesResponse = {
+  groups: Array<LineageGroup>
+  /**
+   * Pass back as `cursor` for the next page. Absent on the last page.
+   */
+  next_cursor?: string
+  /**
+   * The scan stopped at its cap of 1,000 readable candidates, so the list was cut.
+   */
+  truncated: boolean
+}
+
 /**
  * Metadata for a remotely hosted asset resolved by URL.
  */
@@ -2169,7 +2241,11 @@ export type AutoTopUpMemberView = {
  */
 export type AutoTopUpSetup = {
   /**
-   * Absent for ready; required for frozen or unavailable. Frozen reasons are
+   * Absent for ready; present for frozen. Absent for unavailable only while
+   * later credits cover this workspace's earlier uncovered usage: auto top-up
+   * is not offered and the owner cannot clear it. Clients reject a whole
+   * response over a reason they do not list, so that one is not named here.
+   * Frozen reasons are
    * payment_past_due, billing_paused, billing_awaiting_payment_method,
    * billing_payment_pending, default_payment_method_missing,
    * default_payment_method_unsupported and billing_operation_parked.
@@ -2321,11 +2397,11 @@ export type BillingBalanceResponse = {
    */
   min_topup_credits?: number
   /**
-   * Pending/unbilled charges from draft invoices. Cents of `currency`, the same value as `pending_charges_micros`, which is misnamed. A fractional `number`, deliberately not the integer-cents convention other `*_cents` fields in this spec use -- do not decode it as an integer.
+   * Pending/unbilled charges from draft invoices. Includes usage carried from closed invoices for a workspace in credit overrun recovery, so do not present it as this month's usage. Cents of `currency`, the same value as `pending_charges_micros`, which is misnamed. A fractional `number`, deliberately not the integer-cents convention other `*_cents` fields in this spec use -- do not decode it as an integer.
    */
   pending_charges_cents?: number
   /**
-   * DEPRECATED misnomer: this value is CENTS, not micros. Divide by 100. Use `pending_charges_cents`. Pending/unbilled charges from draft invoices.
+   * DEPRECATED misnomer: this value is CENTS, not micros. Divide by 100. Use `pending_charges_cents`. Pending/unbilled charges from draft invoices. Includes usage carried from closed invoices for a workspace in credit overrun recovery, so do not present it as this month's usage.
    *
    * @deprecated
    */
@@ -2346,6 +2422,10 @@ export type BillingBalanceResponse = {
   scoped_balance_cents?: {
     [key: string]: number
   }
+  /**
+   * Present only for a workspace in credit overrun recovery whose effective balance is authoritative. When absent, show the balance from the other fields as before; absent does not mean zero.
+   */
+  spendable_balance?: SpendableBalance
   /**
    * Amount in cents to prefill for a top-up when the effective balance is negative: covers the shortfall plus the minimum top-up, rounded up to a whole dollar, never below the default amount and never above max_topup_cents. Null when the balance is zero or positive, or not authoritative.
    */
@@ -8253,6 +8333,10 @@ export type JobDetailResponse = {
    */
   can_delete?: boolean
   /**
+   * The saved workflow the job ran from, as checked at submit. Its fields are null when the job has no capture, the caller cannot read the saved workflow (same rule as `GET /api/workflows/{id}`), or the capture could not be read. Absent unless the request sets `include_capture=true`, and absent when lineage is off for the caller's workspace. `pin: verified` means the editor canvas submitted with the job matched `workflow_version_id`; it does not prove the executed API prompt was that version.
+   */
+  capture?: LineageCapture
+  /**
    * Job creation timestamp (Unix timestamp in milliseconds)
    */
   create_time: number
@@ -8402,7 +8486,9 @@ export type JobDetailResponse = {
    * UUID of the cloud workflow version this job is pinned to, if the
    * submission carried one (see PromptRequest's workflow_version_id).
    * Absent for jobs submitted without that association, including
-   * every job submitted through the public API v2 today.
+   * every job submitted through the public API v2 today. Set from the
+   * submission and never checked against the canvas: read
+   * `capture.pin` before treating this version as the canvas that ran.
    *
    */
   workflow_version_id?: string
@@ -8569,6 +8655,25 @@ export type JobHeldBudget = {
    * Spend counted against the limit when the job was held, in millionths of a US dollar. Owner only.
    */
   spent_micro_usd?: number
+}
+
+/**
+ * A job's inputs as the caller sees them.
+ */
+export type JobInputsResponse = {
+  inputs: Array<LineageInput>
+  /**
+   * True when every file input the stored graph names has a recorded input link. Says nothing about whether the caller can read the matched record. Also false for a scan, a removed graph, or a call that left slots unresolved past its per-call cap (`reason: too_many_inputs`), none of which depends on the caller. Do not read false as an error: it says the list may be partial.
+   */
+  inputs_complete: boolean
+  /**
+   * False when no input links were recorded (jobs from before recording, or a lost write): `inputs` then come from a best-effort scan of the stored graph, each with `reason: not_recorded`, and an empty list does not mean the job read nothing.
+   */
+  inputs_recorded: boolean
+  /**
+   * Whether the job's stored graph is the one that ran: `intact` or `removed`. Null when the job has no capture. Open: clients tolerate unknown values.
+   */
+  stored_graph: string | null
 }
 
 /**
@@ -8750,6 +8855,122 @@ export type LabelRef = {
    * Slug identifier (e.g. "video-generation", "flux").
    */
   name: string
+}
+
+/**
+ * The saved workflow the job ran from, as checked at submit. Null when the job has no capture. When the caller cannot read the linked saved workflow, or it has been deleted, every field is null, `pin` included. A job linked to no saved workflow returns only `pin: none`. So an all-null capture never says which workflow, nor whether it is hidden, deleted or (on the job detail) not recorded yet: show it as not available. The fork ids are also null when not captured or not readable.
+ */
+export type LineageCapture = {
+  cloud_workflow_id: string | null
+  /**
+   * The version this one was copied from.
+   */
+  forked_from_version_id: string | null
+  /**
+   * The workflow this one was copied from.
+   */
+  forked_from_workflow_id: string | null
+  /**
+   * Whether the submitted canvas matched `workflow_version_id`: `verified`, `mismatch`, or `none` (no checked version). `none` with `cloud_workflow_id` null means the job was not linked to a saved workflow (an unsaved canvas, or no saved version matched). Null, with every other field null too, means a workflow is linked but the caller cannot read it or it was deleted. On `GET /api/jobs/{job_id}` it also means the capture is not recorded yet or could not be read. Open: clients tolerate unknown values.
+   */
+  pin: string | null
+  /**
+   * The number of `workflow_version_id` within its workflow (1, 2, ...). Null when `workflow_version_id` is null or that version is gone.
+   */
+  version: number | null
+  /**
+   * The saved workflow's current name. Null exactly when `cloud_workflow_id` is.
+   */
+  workflow_name: string | null
+  workflow_version_id: string | null
+} | null
+
+/**
+ * Copies of the same file with the same owner, sources and edit ("N copies of the same upload"). Carries no owner id.
+ */
+export type LineageGroup = {
+  asset_ids: Array<string>
+  count: number
+  /**
+   * Set when the records were made by editing another file; `sources` then match that file.
+   */
+  edit: {
+    /**
+     * True for `edited`: the uploader's claim, which the server did not verify. False for `stripped`, the server's own record.
+     */
+    claimed: boolean
+    /**
+     * `edited` or `stripped`. Open: clients tolerate unknown values.
+     */
+    via: string
+  } | null
+  /**
+   * Readable outputs these records may have been made from.
+   */
+  sources: Array<LineageSource>
+  /**
+   * More readable sources matched than are listed.
+   */
+  sources_truncated: boolean
+}
+
+/**
+ * One input slot. When `state` is `unavailable`, `via`, `match`, `digest` and `asset_id` are null and `groups` is empty, so missing and restricted look the same.
+ */
+export type LineageInput = {
+  /**
+   * The matched record, set only when the caller can read it (`state` `ok` or `external`); null otherwise.
+   */
+  asset_id: string | null
+  /**
+   * `blake3:<hex>` of the bytes the job read.
+   */
+  digest: string | null
+  /**
+   * The first 10 readable candidate records, newest first, grouped as one card per set of copies with the same owner, sources and edit. Hidden records are never listed or counted. Empty, with `truncated` true, once the call's budget for looking up sources is spent.
+   */
+  groups: Array<LineageGroup>
+  /**
+   * Position within a list-valued input; 0 otherwise.
+   */
+  item_index: number
+  /**
+   * How the record was matched; `digest` for every input today. Open: clients tolerate unknown values.
+   */
+  match: string | null
+  node_id: string
+  /**
+   * Set when the slot could not be checked against the graph: `not_recorded` (from a scan), `graph_removed` (the stored graph was removed, so which output used this input is unknown) or `too_many_inputs` (left unresolved past the per-call cap). Open: clients tolerate unknown values.
+   */
+  reason: string | null
+  /**
+   * The input name on the node.
+   */
+  slot: string
+  /**
+   * Opaque token naming this slot for `/lineage/sources`. Null when there is nothing to page.
+   */
+  slot_ref: string | null
+  /**
+   * `ok` (one readable record), `ambiguous` (several readable candidates), `deleted` (only soft-deleted records the caller can read remain), `external` (a readable record imported from a URL) or `unavailable` (everything else: nothing readable remains, someone else's deleted or hidden record, or a local file, whose `via` is null). Open: clients tolerate unknown values and render an unknown `state` as `unavailable`.
+   */
+  state: string
+  /**
+   * True when `groups` is not every readable match: the scan stopped at its candidate cap, more than 10 records matched, or the call's source budget ran out. Page on with `GET /api/assets/{id}/lineage/sources` and `slot_ref`.
+   */
+  truncated: boolean
+  /**
+   * How the job got the file: `upload` or `output_ref` today. Open: clients tolerate unknown values.
+   */
+  via: string | null
+}
+
+export type LineageSource = {
+  asset_id: string
+  /**
+   * The output's job; null unless the caller can read it.
+   */
+  job_id: string | null
 }
 
 /**
@@ -10664,6 +10885,15 @@ export type PromptRequest = {
    */
   workflow_id?: string
   /**
+   * Path of the saved workflow file the editor ran, such as
+   * `workflows/folder/name.json`, for a workflow outside any project.
+   * Optional and advisory: the server links the job to a saved workflow
+   * only after its own name and content checks, and ignores it when
+   * `workflow_id` or `workflow_version_id` is sent. Never stored.
+   *
+   */
+  workflow_path?: string
+  /**
    * UUID identifying the workflow version to associate with this job
    */
   workflow_version_id?: string
@@ -11269,6 +11499,24 @@ export type SpendBudgetDetail = {
   set_by: string
   spent_credits?: number
   spent_micro_usd?: number
+}
+
+/**
+ * How the effective balance divides between Plan and Top-up credits once pending usage is taken out. Answers "what do the Plan and Top-up rows show, and how much usage is still uncovered". plan_cents + top_up_cents - uncovered_usage_cents equals the effective balance. Show each value as received: pending charges are already taken out of all three. Not the credits granted or held (those are the separate gross balances), and not whether a run may start. Fractional cents.
+ */
+export type SpendableBalance = {
+  /**
+   * Plan credits left to spend, in cents. Never negative.
+   */
+  plan_cents: number
+  /**
+   * Top-up credits left to spend, in cents. Never negative.
+   */
+  top_up_cents: number
+  /**
+   * Usage that neither credit covers, in cents, as a positive number. Later grants cover it before they add to the rows above. Above 0 only when both of them are 0.
+   */
+  uncovered_usage_cents: number
 }
 
 /**
@@ -16377,6 +16625,119 @@ export type GetAssetContentResponses = {
 export type GetAssetContentResponse =
   GetAssetContentResponses[keyof GetAssetContentResponses]
 
+export type GetAssetLineageData = {
+  body?: never
+  path: {
+    /**
+     * Asset ID
+     */
+    id: string
+  }
+  query?: never
+  url: '/api/assets/{id}/lineage'
+}
+
+export type GetAssetLineageErrors = {
+  /**
+   * The path `id` is not a UUID (refused before the handler runs), or `workspace_id_invalid` as `SessionWorkspaceIDInvalid` describes.
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * `asset_not_found`: unknown, or not readable by the caller.
+   */
+  404: ErrorResponse
+  /**
+   * `RATE_LIMITED`: too many lineage reads by this user in the current clock hour.
+   */
+  429: ErrorResponse
+}
+
+export type GetAssetLineageError =
+  GetAssetLineageErrors[keyof GetAssetLineageErrors]
+
+export type GetAssetLineageResponses = {
+  /**
+   * OK
+   */
+  200: AssetLineageResponse
+}
+
+export type GetAssetLineageResponse =
+  GetAssetLineageResponses[keyof GetAssetLineageResponses]
+
+export type GetAssetLineageSourcesData = {
+  body?: never
+  path: {
+    /**
+     * Asset ID
+     */
+    id: string
+  }
+  query: {
+    /**
+     * Opaque slot token from `GET /api/assets/{id}/lineage`. Do not build or edit one.
+     */
+    slot_ref: string
+    /**
+     * The previous page's `next_cursor`, unchanged. Opaque and not signed: the server re-derives scope and access from `slot_ref` alone on every page and treats the cursor only as an untrusted scan position.
+     */
+    cursor?: string
+    /**
+     * Most records per page. Above 50 is read as 50; zero or less is `422` `invalid_request`.
+     */
+    limit?: number
+  }
+  url: '/api/assets/{id}/lineage/sources'
+}
+
+export type GetAssetLineageSourcesErrors = {
+  /**
+   * `invalid_cursor`: the cursor is not well-formed. Also an `id` that is not a UUID, and `workspace_id_invalid` as `SessionWorkspaceIDInvalid` describes.
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * `asset_not_found` when the asset is unknown or not readable by the caller; `job_not_found` for a bad `slot_ref`.
+   */
+  404: ErrorResponse
+  /**
+   * `invalid_request`: `limit` is zero or less.
+   */
+  422: ErrorResponse
+  /**
+   * `RATE_LIMITED`: too many lineage reads by this user in the current clock hour.
+   */
+  429: ErrorResponse
+}
+
+export type GetAssetLineageSourcesError =
+  GetAssetLineageSourcesErrors[keyof GetAssetLineageSourcesErrors]
+
+export type GetAssetLineageSourcesResponses = {
+  /**
+   * OK
+   */
+  200: AssetLineageSourcesResponse
+}
+
+export type GetAssetLineageSourcesResponse =
+  GetAssetLineageSourcesResponses[keyof GetAssetLineageSourcesResponses]
+
 export type RemoveAssetTagsData = {
   body: {
     /**
@@ -17085,6 +17446,58 @@ export type ImportPublishedAssetsResponses = {
 
 export type ImportPublishedAssetsResponse2 =
   ImportPublishedAssetsResponses[keyof ImportPublishedAssetsResponses]
+
+export type CreateLineageTraceExportData = {
+  body: {
+    /**
+     * The assets to trace, 1 to 50.
+     */
+    asset_ids: Array<string>
+  }
+  path?: never
+  query?: never
+  url: '/api/assets/lineage/export'
+}
+
+export type CreateLineageTraceExportErrors = {
+  /**
+   * `INVALID_REQUEST`: `asset_ids` is empty or names more than 50 assets. Also an id that is not a UUID, and `workspace_id_invalid` as `SessionWorkspaceIDInvalid` describes.
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * `not_found`: the workspace lacks the lineage read flag.
+   */
+  404: ErrorResponse
+  /**
+   * `RATE_LIMITED`: too many trace exports by this user in the current clock hour.
+   */
+  429: ErrorResponse
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+}
+
+export type CreateLineageTraceExportError =
+  CreateLineageTraceExportErrors[keyof CreateLineageTraceExportErrors]
+
+export type CreateLineageTraceExportResponses = {
+  /**
+   * Accepted - trace task queued
+   */
+  202: AssetDownloadResponse
+}
+
+export type CreateLineageTraceExportResponse =
+  CreateLineageTraceExportResponses[keyof CreateLineageTraceExportResponses]
 
 export type PruneAssetsData = {
   body?: never
@@ -22946,6 +23359,10 @@ export type GetJobDetailData = {
      *
      */
     short_link?: 'ephemeral_tool_chain' | 'default'
+    /**
+     * Set `true` to receive `capture`. Omitted or `false`, `capture` is absent and the response costs nothing extra.
+     */
+    include_capture?: boolean
   }
   url: '/api/jobs/{job_id}'
 }
@@ -23086,6 +23503,53 @@ export type CancelJobResponses = {
 }
 
 export type CancelJobResponse = CancelJobResponses[keyof CancelJobResponses]
+
+export type GetJobInputsData = {
+  body?: never
+  path: {
+    /**
+     * Job identifier (UUID)
+     */
+    job_id: string
+  }
+  query?: never
+  url: '/api/jobs/{job_id}/inputs'
+}
+
+export type GetJobInputsErrors = {
+  /**
+   * The path `job_id` is not a UUID (refused before the handler runs), or `workspace_id_invalid` as `SessionWorkspaceIDInvalid` describes.
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * `job_not_found`: unknown, or not readable by the caller.
+   */
+  404: ErrorResponse
+  /**
+   * `RATE_LIMITED`: too many lineage reads by this user in the current clock hour.
+   */
+  429: ErrorResponse
+}
+
+export type GetJobInputsError = GetJobInputsErrors[keyof GetJobInputsErrors]
+
+export type GetJobInputsResponses = {
+  /**
+   * OK
+   */
+  200: JobInputsResponse
+}
+
+export type GetJobInputsResponse =
+  GetJobInputsResponses[keyof GetJobInputsResponses]
 
 export type CancelJobsData = {
   body: JobsCancelRequest

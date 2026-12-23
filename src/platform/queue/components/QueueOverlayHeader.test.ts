@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { i18n } from '@/i18n'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 import QueueOverlayHeader from './QueueOverlayHeader.vue'
@@ -204,8 +204,8 @@ describe('QueueOverlayHeader', () => {
       screen.getByRole('menuitemcheckbox', { name: 'Show run progress bar' }),
     )
 
-    expect(useSettingStore().set).toHaveBeenCalledTimes(1)
-    expect(useSettingStore().set).toHaveBeenCalledWith(
+    expect(useSettingStore().setInBackground).toHaveBeenCalledTimes(1)
+    expect(useSettingStore().setInBackground).toHaveBeenCalledWith(
       'Comfy.Queue.ShowRunProgressBar',
       false,
     )

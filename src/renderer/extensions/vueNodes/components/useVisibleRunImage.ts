@@ -1,5 +1,6 @@
-import { onScopeDispose } from 'vue'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { onScopeDispose } from 'vue'
+
 import {
   canObserveVisibleRunImage,
   runImageOutput,

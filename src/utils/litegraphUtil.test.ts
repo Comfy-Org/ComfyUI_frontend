@@ -1,13 +1,13 @@
-import { describe, expect, it, vi } from 'vitest'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 import { createNode } from './createNode'
@@ -395,12 +395,27 @@ describe('isVideoOutput', () => {
     expect(isVideoOutput(output)).toBe(false)
   })
 
-  it('reports video when animated outputs are not webp or png', () => {
-    expect(
-      isVideoOutput({
-        animated: [true],
-        images: [{ filename: 'clip.mp4', type: 'output' }],
-      }),
-    ).toBe(true)
-  })
+  it.for(['clip.webp', 'clip.png', 'clip.gif', 'CLIP.GIF'])(
+    'does not report an animated %s as video',
+    (filename) => {
+      expect(
+        isVideoOutput({
+          animated: [true],
+          images: [{ filename, type: 'output' }],
+        }),
+      ).toBe(false)
+    },
+  )
+
+  it.for(['clip.mp4', 'clip.unknownext'])(
+    'reports an animated %s as video',
+    (filename) => {
+      expect(
+        isVideoOutput({
+          animated: [true],
+          images: [{ filename, type: 'output' }],
+        }),
+      ).toBe(true)
+    },
+  )
 })

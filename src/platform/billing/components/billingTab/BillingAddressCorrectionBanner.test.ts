@@ -1,6 +1,6 @@
 import { useTelemetry } from '@comfyorg/telemetry'
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
 import { nextTick } from 'vue'
@@ -72,11 +72,11 @@ function setActiveWorkspace(id: string) {
   store.activeWorkspaceId = id
 }
 
-function renderBanner(port: BillingAddressPort) {
+function renderBanner(port: BillingAddressPort, autoTopUpSkipped = false) {
   const readStatus = vi.spyOn(port, 'readStatus')
   const createProfileSession = vi.spyOn(port, 'createProfileSession')
   const { unmount } = render(BillingAddressCorrectionBanner, {
-    props: { port },
+    props: { port, autoTopUpSkipped },
     global: { plugins: [i18n] },
   })
   return { readStatus, createProfileSession, unmount }
@@ -123,6 +123,41 @@ describe('BillingAddressCorrectionBanner', () => {
     expect(await screen.findByText(TITLE)).toBeInTheDocument()
     expect(readStatus).toHaveBeenCalledWith(FIXTURE_WORKSPACE_ID)
   })
+
+  it.for([
+    {
+      name: 'only asks for the address',
+      autoTopUpSkipped: false,
+      body: 'We need a valid billing address to calculate tax on your next invoice.',
+    },
+    {
+      name: 'also explains a skipped auto top-up',
+      autoTopUpSkipped: true,
+      body: 'We need a valid billing address to calculate tax. We skipped your auto top-up, so you weren’t charged.',
+    },
+  ])(
+    '$name and opens the same Stripe session',
+    async ({ autoTopUpSkipped, body }) => {
+      const { createProfileSession } = renderBanner(
+        fixtureBillingAddressPort(['ownerInvalid']),
+        autoTopUpSkipped,
+      )
+      const fix = await screen.findByRole('button', { name: ACTION })
+
+      expect(screen.getByText(TITLE)).toBeInTheDocument()
+      expect(screen.getByText(body)).toBeInTheDocument()
+
+      await userEvent.click(fix)
+
+      expect(createProfileSession).toHaveBeenCalledExactlyOnceWith(
+        FIXTURE_WORKSPACE_ID,
+        `${window.location.origin}/?settings=plan-credits&workspace=${FIXTURE_WORKSPACE_ID}`,
+      )
+      expect(
+        useTelemetry()?.trackBillingAddressCorrectionClicked,
+      ).toHaveBeenCalledExactlyOnceWith({ workspace_id: FIXTURE_WORKSPACE_ID })
+    },
+  )
 
   it.for<BillingAddressStatusFixture>([
     'member',

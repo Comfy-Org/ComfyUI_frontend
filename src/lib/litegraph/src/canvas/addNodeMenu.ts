@@ -2,12 +2,11 @@ import type {
   LGraphCanvas,
   LGraphNode,
 } from '@comfyorg/graph-model/entityRegistry'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { partition } from 'es-toolkit'
 
 import type { CategoryMenuEntry } from '@/base/common/categoryMenu'
 import { buildCategoryMenu } from '@/base/common/categoryMenu'
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
-
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 

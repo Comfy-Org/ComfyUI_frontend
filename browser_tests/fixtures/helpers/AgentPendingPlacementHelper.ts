@@ -1,10 +1,9 @@
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { expect } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 import { z } from 'zod'
-
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import type { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 
 type MouseButton = 'left' | 'right' | 'middle'
 

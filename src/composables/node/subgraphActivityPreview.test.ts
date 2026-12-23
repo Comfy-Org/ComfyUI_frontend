@@ -1,3 +1,5 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { describe, expect, it, vi } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -10,8 +12,6 @@ import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { setPreviewDisplay } from '@/systems/nodePreviewSystem'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 
 import { drawSubgraphActivityPreview } from './subgraphActivityPreview'
 

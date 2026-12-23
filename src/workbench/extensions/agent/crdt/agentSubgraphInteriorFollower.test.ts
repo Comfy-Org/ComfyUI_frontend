@@ -4,6 +4,10 @@ import type {
   WidgetCatalog,
   WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   assert,
   beforeEach,
@@ -26,10 +30,6 @@ import {
   enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'
@@ -508,6 +508,54 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(state.instance.subgraph.getNodeById(id)).toBe(original)
   })
 
+  it('creates the node a peer adds under an id a renumbered interior holds live', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const original = interiorOf(state)
+    const id = original.id
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: id,
+        class_type: 'interior-node',
+        pos: [0, 0],
+        node: {
+          id,
+          type: 'interior-node',
+          pos: [0, 0],
+          inputs: [],
+          outputs: [],
+          widgets_values: [55, 66],
+        },
+      },
+      1,
+    )
+
+    const nodes = state.instance.subgraph.nodes
+    expect(nodes).toHaveLength(2)
+    expect(nodes).toContain(original)
+    expect(interiorWidgets(state)).toEqual({ value: 1, detail: 10 })
+    const created = nodes.find((node) => node !== original)
+    expect(created?.widgets?.map((w) => w.value)).toEqual([55, 66])
+
+    deliver(
+      state,
+      {
+        op: 'set_widget',
+        node_id: id,
+        widget: 'detail',
+        value: 99,
+        path: ['1', String(id)],
+        inner_widget: 'detail',
+      },
+      2,
+    )
+
+    expect(interiorWidgets(state)).toEqual({ value: 1, detail: 10 })
+    expect(created?.widgets?.map((w) => w.value)).toEqual([55, 99])
+  })
+
   it('removes the remapped live interior node, not the root node sharing its id', () => {
     const state = startFollower({ rootIdCollidesWithInterior: true })
     const rootNode = state.graph.getNodeById(toNodeId(7))
@@ -598,6 +646,54 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
 
     expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBe(added)
     expect(state.instance.subgraph.nodes).toHaveLength(2)
+  })
+
+  it('routes an edit after the echo of a local add to that same node, with no duplicate', () => {
+    const state = startFollower()
+    const original = interiorOf(state)
+    const added = LiteGraph.createNode('interior-node')!
+    added.id = toNodeId(50)
+    state.instance.subgraph.add(added)
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'interior-node',
+        pos: [0, 0],
+        node: {
+          id: 50,
+          type: 'interior-node',
+          pos: [0, 0],
+          inputs: [],
+          outputs: [],
+          widgets_values: [55, 66],
+        },
+      },
+      1,
+    )
+    deliver(
+      state,
+      {
+        op: 'set_widget',
+        node_id: 50,
+        widget: 'detail',
+        value: 99,
+        path: ['1', '50'],
+        inner_widget: 'detail',
+      },
+      2,
+    )
+
+    expect(state.instance.subgraph.nodes).toHaveLength(2)
+    expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBe(added)
+    expect(added.widgets?.map((w) => w.value)).toEqual([55, 99])
+    expect(
+      Object.fromEntries(
+        (original.widgets ?? []).map((w) => [w.name, w.value]),
+      ),
+    ).toEqual({ value: 1, detail: 10 })
   })
 
   it('does not bring back an interior node this tab removed on an unrelated definition change', () => {

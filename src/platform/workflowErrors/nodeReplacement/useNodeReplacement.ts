@@ -1,29 +1,37 @@
-import {
-  canTransferReplacementOwnership,
-  transferReplacementOwnership,
-} from '@/core/graph/nodeShell/nodeShellState'
-import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
+import { holdsWidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { useToast } from '@/components/ui/toast/toastStore'
 import {
   claimOutputNames,
   followOutputMoves,
   readOutputNames,
 } from '@/core/graph/namedOutputs/namedOutputs'
+import {
+  canTransferReplacementOwnership,
+  transferReplacementOwnership,
+} from '@/core/graph/nodeShell/nodeShellState'
+import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
+import { t } from '@/i18n'
 import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
+import type { LLink } from '@/lib/litegraph/src/LLink'
 import {
   inputLink,
   inputLinkId,
   outputLinks,
 } from '@/lib/litegraph/src/node/slotLinks'
-import type { LLink } from '@/lib/litegraph/src/LLink'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
-import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
-import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { isNodeBindable } from '@/lib/litegraph/src/utils/type'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { t } from '@/i18n'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { viewedRootGraph } from '@/platform/workflow/management/viewedRootGraph'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
@@ -31,23 +39,17 @@ import type {
   MissingNodeType,
   NodeReplacement,
 } from '@/platform/workflowErrors/nodeReplacement/types'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
-import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
 import { useApp } from '@/scripts/appInstance'
-import { viewedRootGraph } from '@/platform/workflow/management/viewedRootGraph'
+import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useWidgetComponents } from '@/stores/widgetComponents'
 import type { EndpointPatch, EndpointUpdate } from '@/stores/linkStore'
 import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
-import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
+import { useWidgetComponents } from '@/stores/widgetComponents'
 import {
   collectAllNodes,
   getExecutionIdByNode,
 } from '@/utils/graphTraversalUtil'
+import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
 
 interface WidgetAssignment {
   name: string
@@ -225,7 +227,7 @@ function assignMappedInputs(
   const assigned: WidgetAssignment[] = []
   function assign(name: string, value: unknown) {
     const widget = newNode.widgets?.find((w) => w.name === name)
-    if (!widget) return
+    if (!widget || !holdsWidgetValue(widget)) return
     try {
       widget.value = value as TWidgetValue
       assigned.push({ name, value: widget.value })

@@ -1,11 +1,11 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { maxBy } from 'es-toolkit'
 import type { RectEdges } from '@comfyorg/shared-frontend-utils/geometry'
 import {
   intersectRects,
   rectArea,
   subtractRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
+import { maxBy } from 'es-toolkit'
 
 const MIN_VIEWPORT_SHARE = 1 / 3
 

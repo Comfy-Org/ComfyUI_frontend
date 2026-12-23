@@ -168,6 +168,9 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useAsyncState } from '@vueuse/core'
 import {
   CollapsibleContent,
@@ -176,13 +179,11 @@ import {
 } from 'reka-ui'
 import { computed, ref } from 'vue'
 
-import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
-import AssetSectionList from '@/platform/workflow/sharing/components/AssetSectionList.vue'
-import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
-import Button from '@comfyorg/design-system/button/Button'
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
-import { cn } from '@comfyorg/tailwind-utils'
+import AssetSectionList from '@/platform/workflow/sharing/components/AssetSectionList.vue'
+import { reportSharedWorkflowLoadFailure } from '@/platform/workflow/sharing/services/sharedWorkflowLoadError'
+import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
+import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 
 type OpeningAction = 'copy-and-open' | 'open-only'
 
@@ -207,7 +208,14 @@ const {
   state: sharedWorkflow,
   isLoading,
   error,
-} = useAsyncState(() => workflowShareService.getSharedWorkflow(shareId), null)
+} = useAsyncState(() => workflowShareService.getSharedWorkflow(shareId), null, {
+  onError: (loadError) =>
+    reportSharedWorkflowLoadFailure(
+      loadError,
+      'error_loading_shared_workflow',
+      shareId,
+    ),
+})
 
 const nonOwnedAssets = computed(
   () => sharedWorkflow.value?.assets.filter((a) => !a.in_library) ?? [],

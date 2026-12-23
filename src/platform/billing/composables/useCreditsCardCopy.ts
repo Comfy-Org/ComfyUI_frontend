@@ -47,6 +47,7 @@ export function useCreditsBreakdownCopy() {
   return computed<CreditsBreakdownCopy>(() => ({
     planCredits: t('profileMenu.planCredits'),
     topUpCredits: t('profileMenu.topUpCredits'),
+    uncoveredUsage: t('profileMenu.uncoveredUsage'),
     pendingUsage: (count, credits) =>
       t(`${k}.pendingUsage`, { count }, credits),
     planOfPool: t(`${k}.planOfPool`, {

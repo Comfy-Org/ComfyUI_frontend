@@ -1,10 +1,10 @@
+import { extractWorkflow } from '@comfyorg/api-client/fetchJobs'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import userEvent from '@testing-library/user-event'
 import { screen, within } from '@testing-library/vue'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { extractWorkflow } from '@comfyorg/api-client/fetchJobs'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { markGraphLoadFailurePresented } from '@/services/graphLoadFailure'
 
 import { api } from './api'

@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
 import {
   HAND_SET,
   agentHandSetWidgetsTest as test,
   draftValues,
 } from '@e2e/fixtures/agentHandSetWidgetsFixture'
+import { expect } from '@playwright/test'
 
 const REFUSALS_OUTLASTING_RETRY_BUDGET = 4
 

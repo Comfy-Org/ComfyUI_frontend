@@ -1,32 +1,32 @@
-import { getActivePinia } from 'pinia'
-import { render, screen } from '@testing-library/vue'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, markRaw, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import PropertiesPanel from '@/renderer/extensions/propertiesPanel/PropertiesPanel.vue'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
+import PropertiesPanel from '@/renderer/extensions/propertiesPanel/PropertiesPanel.vue'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
-import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
-import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { ChangeTracker } from '@/scripts/changeTracker'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
+import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
 
 const mockApp = vi.hoisted(() => ({
   isGraphReady: true,

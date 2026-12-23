@@ -1,3 +1,9 @@
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  createNodeExecutionId,
+  tryNormalizeNodeExecutionId,
+} from '@comfyorg/graph-model/nodeIdentification'
 import { assert, describe, expect, it, vi } from 'vitest'
 
 import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
@@ -14,12 +20,6 @@ import {
   getPreviewExposureHostLocator,
   usePreviewExposureStore,
 } from '@/stores/previewExposureStore'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import {
-  createNodeExecutionId,
-  tryNormalizeNodeExecutionId,
-} from '@comfyorg/graph-model/nodeIdentification'
 
 import {
   activityInside,

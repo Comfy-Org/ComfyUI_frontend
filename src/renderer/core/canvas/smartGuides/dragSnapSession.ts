@@ -1,10 +1,25 @@
+import type { VisualBox } from '@comfyorg/graph-model/arrange/arrange'
+import {
+  buildSnapIndex,
+  resizeEdgesOf,
+  snapMove,
+  snapResize,
+  snapSearchArea,
+  thresholdAt,
+} from '@comfyorg/graph-model/arrange/snapSolver'
+import type {
+  SnapAttachment,
+  SnapIndex,
+  SnapOptions,
+  WireAnchor,
+} from '@comfyorg/graph-model/arrange/snapSolver'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type {
   Bounds,
   Point2D,
   ReadOnlyRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
 
 import type {
   GestureSnapProvider,
@@ -23,23 +38,8 @@ import { containsRect, overlapBounding } from '@/lib/litegraph/src/measure'
 import { SubgraphInputNode } from '@/lib/litegraph/src/subgraph/SubgraphInputNode'
 import { SubgraphOutputNode } from '@/lib/litegraph/src/subgraph/SubgraphOutputNode'
 import { positionableBox, unionBox } from '@/lib/litegraph/src/utils/arrange'
-import type { VisualBox } from '@comfyorg/graph-model/arrange/arrange'
 
 import { activeGuides } from './smartGuidesState'
-import {
-  buildSnapIndex,
-  resizeEdgesOf,
-  snapMove,
-  snapResize,
-  snapSearchArea,
-  thresholdAt,
-} from '@comfyorg/graph-model/arrange/snapSolver'
-import type {
-  SnapAttachment,
-  SnapIndex,
-  SnapOptions,
-  WireAnchor,
-} from '@comfyorg/graph-model/arrange/snapSolver'
 
 export interface SmartGuidesConfig extends SnapOptions {
   distance: number

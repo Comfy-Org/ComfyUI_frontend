@@ -1,3 +1,6 @@
+import { readSsoError, ssoStartUrl } from '@comfyorg/account-core/sso'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { until } from '@vueuse/core'
 import { delay, omit } from 'es-toolkit'
 import { computed, ref, watch } from 'vue'
@@ -13,18 +16,10 @@ import type {
   Router,
 } from 'vue-router'
 
-import { readSsoError, ssoStartUrl } from '@comfyorg/account-core/sso'
-
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import type { CloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
 import { cloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
-import {
-  isWorkspaceSsoReturn,
-  needsWorkspaceAccountChoice,
-  requireWorkspaceAccountChoice,
-  settleWorkspaceSsoReturn,
-  WORKSPACE_SSO_RETURN_PARAM,
-} from '@/platform/auth/session/workspaceSignInHandoff'
 import {
   readsSignedInWebSession,
   useCloudWebSessionStore,
@@ -35,38 +30,41 @@ import {
   markSsoReentry,
   readSsoHint,
 } from '@/platform/auth/session/ssoReentryStorage'
+import {
+  isWorkspaceSsoReturn,
+  needsWorkspaceAccountChoice,
+  requireWorkspaceAccountChoice,
+  settleWorkspaceSsoReturn,
+  WORKSPACE_SSO_RETURN_PARAM,
+} from '@/platform/auth/session/workspaceSignInHandoff'
+import { SSO_ENTRY_OPEN_QUERY } from '@/platform/auth/sso/ssoEntryQuery'
 import { trackSsoRequiredShown } from '@/platform/auth/sso/ssoTelemetry'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { isCloud, isDesktop } from '@/platform/distribution/types'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
-import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { useDialogStore } from '@/stores/dialogStore'
-import { useUserStore } from '@/platform/localUsers/userStore'
-import LayoutDefault from '@/views/layouts/LayoutDefault.vue'
-
 import { captureOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
-import { SSO_ENTRY_OPEN_QUERY } from '@/platform/auth/sso/ssoEntryQuery'
-import { decideSsoReentry } from '@/platform/cloud/onboarding/sso/ssoReentry'
 import {
   hasPendingDesktopLoginCode,
   installDesktopLoginRedemption,
 } from '@/platform/cloud/onboarding/desktopLoginRedemption'
-import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
-import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
-import { unmatchedRouteRedirect } from '@/platform/navigation/unmatchedRoute'
+import { decideSsoReentry } from '@/platform/cloud/onboarding/sso/ssoReentry'
 import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
-import { withSafeExtensionBootPath } from '@/platform/customNodes/safeExtensionBoot'
-import { preserveLoggedOutShareAuthAttribution } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
+import { removeShareSnapshot } from '@/platform/cloud/signedOutPreview/shareSnapshot'
 import {
   admitSignedOutPreview,
   isSignedOutPreview,
   leaveForSignedInShare,
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
-import { removeShareSnapshot } from '@/platform/cloud/signedOutPreview/shareSnapshot'
+import { withSafeExtensionBootPath } from '@/platform/customNodes/safeExtensionBoot'
+import { isCloud, isDesktop } from '@/platform/distribution/types'
+import { useUserStore } from '@/platform/localUsers/userStore'
+import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
+import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
+import { unmatchedRouteRedirect } from '@/platform/navigation/unmatchedRoute'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import { preserveLoggedOutShareAuthAttribution } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
+import { useDialogStore } from '@/stores/dialogStore'
+import LayoutDefault from '@/views/layouts/LayoutDefault.vue'
 
 /**
  * Determine base path for the router.

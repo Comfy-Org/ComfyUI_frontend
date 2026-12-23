@@ -1,9 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import frMessages from '@/locales/fr/main.json' with { type: 'json' }
-
 import { agentConsentTest as test } from '@e2e/fixtures/agentConsentFixture'
 import { agentConsentTelemetryTest as telemetryTest } from '@e2e/fixtures/agentConsentTelemetryFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -13,6 +7,11 @@ import {
 } from '@e2e/fixtures/utils/desktopLoginHandoff'
 import { trackDialogFlash } from '@e2e/fixtures/utils/flashDetector'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import frMessages from '@/locales/fr/main.json' with { type: 'json' }
 
 async function requestConsentFromOpenPanel(page: Page): Promise<void> {
   const openButton = page.getByRole('button', {
