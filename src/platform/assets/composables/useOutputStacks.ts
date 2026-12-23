@@ -204,10 +204,11 @@ export function useOutputStacks({
       }) ?? undefined
 
     try {
-      return await resolveOutputAssetItems(metadata, {
+      const files = await resolveOutputAssetItems(metadata, {
         createdAt: asset.created_at,
         excludeOutputKey,
       })
+      return files.filter(({ id }) => id !== metadata.assetId)
     } catch (error) {
       console.error('Failed to resolve stack children:', error)
       return []
