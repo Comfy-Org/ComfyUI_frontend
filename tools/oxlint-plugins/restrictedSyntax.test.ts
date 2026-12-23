@@ -83,14 +83,14 @@ export type Optional = string | undefined
 export const empty = null
 export type Derived = typeof empty
 export const isEmpty = (value: unknown) => value === null
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'nullable.vue'),
     source: `<script setup lang="ts">
 defineProps<{ value: string | null }>()
 </script>
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'assertion.tsx'),
@@ -428,17 +428,17 @@ describe('restricted syntax rules', () => {
 
   it('rejects explicit null types at error severity while allowing null values and derived types', () => {
     const nullTypeFindings = findings.filter(
-      ({ code }) => code === 'typescript(no-restricted-types)'
+      ({ code }) => code === 'typescript(no-restricted-types)',
     )
     expect(locations(nullTypeFindings)).toEqual([
       ['nullable.ts', 1],
       ['nullable.ts', 2],
-      ['nullable.vue', 2]
+      ['nullable.vue', 2],
     ])
     expect(nullTypeFindings.map(({ severity }) => severity)).toEqual([
       'error',
       'error',
-      'error'
+      'error',
     ])
   })
 
