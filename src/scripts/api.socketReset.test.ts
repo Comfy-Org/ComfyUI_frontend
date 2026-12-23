@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { installCloudApiAuth } from '@/platform/auth/cloudApiAuthProvider'
-import { api } from '@/scripts/api'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { api } from '@/scripts/api'
 
 vi.mock(import('firebase/auth'))
 
@@ -33,7 +33,7 @@ class FakeWebSocket {
   addEventListener = vi.fn(
     (event: string, handler: (event: unknown) => void) => {
       this.handlers[event] = handler
-    }
+    },
   )
   close = vi.fn(() => {
     this.readyState = FakeWebSocket.CLOSED

@@ -10,7 +10,8 @@ on:
       - main
 
 concurrency:
-  group: pr-report-${{ github.event.workflow_run.head_sha }}
+  group: >-
+    pr-report-${{ github.event.workflow_run.head_sha }}${{ github.event.workflow_run.name == 'CI: Tests E2E' && startsWith(github.event.workflow_run.display_title, 'E2E metadata for ') && '-metadata' || '' }}
   cancel-in-progress: true
 
 permissions: {}
@@ -25,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     if: >
       github.repository == 'Comfy-Org/ComfyUI_frontend' &&
+      !(github.event.workflow_run.name == 'CI: Tests E2E' && startsWith(github.event.workflow_run.display_title, 'E2E metadata for ')) &&
       github.event.workflow_run.event == 'pull_request'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,6 +91,7 @@ jobs:
         uses: ./.github/actions/find-workflow-run
         with:
           workflow-id: ci-tests-e2e.yaml
+          run-name: E2E tests for ${{ steps.pr-meta.outputs.number }}
           head-sha: ${{ steps.pr-meta.outputs.head-sha }}
           event: pull_request
           artifact-name: e2e-coverage

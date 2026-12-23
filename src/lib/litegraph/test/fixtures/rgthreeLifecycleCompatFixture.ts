@@ -3,7 +3,7 @@ import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 import type {
   CleanExtensionDrawContext,
-  CleanExtensionScheduler
+  CleanExtensionScheduler,
 } from './cleanExtensionCompatFixture'
 
 /**
@@ -17,7 +17,7 @@ export const RGTHREE_LIFECYCLE_FIXTURE_IDENTITY = Object.freeze({
     '5a0f8d72d0be3c6573477943a18295310f82dd4b1d99a506517bb6956af1790d',
   reroutePatternSource: 'rgthree-comfy@629c514a',
   reroutePatternSha256:
-    'fea80b78a4e055446ad69628c2ea436f06eda52a31382e005a5476f1a6e65b24'
+    'fea80b78a4e055446ad69628c2ea436f06eda52a31382e005a5476f1a6e65b24',
 })
 
 interface RgthreeLifecycleCounters {
@@ -87,14 +87,14 @@ function getRegistry(): RgthreeLifecycleRegistry {
   const registry = {
     activeInstallations: new WeakMap<CanvasPrototype, ActiveInstallation>(),
     wrapperDepths: new WeakMap<CanvasPrototype, number>(),
-    wrapperStates: new WeakMap<DrawNode, DrawNodeWrapperState>()
+    wrapperStates: new WeakMap<DrawNode, DrawNodeWrapperState>(),
   }
   scope[registryKey] = registry
   return registry
 }
 
 export function getRgthreePrototypeWrapperDepth(
-  prototype: CanvasPrototype
+  prototype: CanvasPrototype,
 ): number {
   return getRegistry().wrapperDepths.get(prototype) ?? 0
 }
@@ -112,7 +112,7 @@ function resolveRgthreeLifecycleDrawNode(drawNode: DrawNode): DrawNode {
 export function disposeRgthreeLifecycleDrawNodeWrapper(
   prototype: CanvasPrototype,
   wrapper: DrawNode,
-  previous: DrawNode
+  previous: DrawNode,
 ): void {
   const replacement = resolveRgthreeLifecycleDrawNode(previous)
   if (prototype.drawNode === wrapper) {
@@ -134,7 +134,7 @@ export function createRgthreeLifecycleInstaller() {
   return (
     prototype: CanvasPrototype,
     host: RgthreeLifecycleHost,
-    scheduler: CleanExtensionScheduler
+    scheduler: CleanExtensionScheduler,
   ): RgthreeLifecycleInstallation => {
     const registry = getRegistry()
     const active = registry.activeInstallations.get(prototype)
@@ -150,7 +150,7 @@ export function createRgthreeLifecycleInstaller() {
     const wrapper: DrawNode = function (
       this: RgthreeLifecycleCanvas,
       node,
-      context
+      context,
     ) {
       const result = wrapperState.previous.call(this, node, context)
       if (installation.disposed) return result
@@ -194,7 +194,7 @@ export function createRgthreeLifecycleInstaller() {
         disposeRgthreeLifecycleDrawNodeWrapper(
           prototype,
           wrapper,
-          wrapperState.previous
+          wrapperState.previous,
         )
         registry.wrapperDepths.set(prototype, depth - 1)
         host.events.removeEventListener('fixture:refresh', onRefresh)
@@ -202,7 +202,7 @@ export function createRgthreeLifecycleInstaller() {
         cancelTimer()
         counters.timerCancellations++
         registry.activeInstallations.delete(prototype)
-      }
+      },
     }
     registry.activeInstallations.set(prototype, installation)
     return installation
@@ -214,7 +214,7 @@ export const installRgthreeLifecycleFixture = createRgthreeLifecycleInstaller()
 function readRerouteFacades(
   node: LGraphNode,
   graph: LGraph | null,
-  counters: RgthreeLifecycleCounters
+  counters: RgthreeLifecycleCounters,
 ): void {
   void node.pos[0]
   void node.pos[1]
@@ -256,6 +256,6 @@ function createCounters(): RgthreeLifecycleCounters {
     outputLinksReads: 0,
     graphLinkReads: 0,
     positionComponentReads: 0,
-    sizeComponentReads: 0
+    sizeComponentReads: 0,
   }
 }

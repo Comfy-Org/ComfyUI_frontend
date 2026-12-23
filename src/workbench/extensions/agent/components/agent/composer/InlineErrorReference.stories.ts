@@ -4,6 +4,7 @@ import { fn } from 'storybook/test'
 import '@/workbench/extensions/agent/agentPanel.css'
 
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+
 import InlineErrorReference from './InlineErrorReference.vue'
 
 const meta: Meta<typeof InlineErrorReference> = {
@@ -13,14 +14,14 @@ const meta: Meta<typeof InlineErrorReference> = {
   decorators: [
     () => ({
       template:
-        '<div class="agent-scope w-96 rounded-lg border border-border-subtle bg-secondary-background p-3 font-inter text-[14px]/5 wrap-anywhere whitespace-pre-wrap text-base-foreground"><story />&#32;Can you fix this issue for me?</div>'
-    })
+        '<div class="agent-scope w-96 rounded-lg border border-border-subtle bg-secondary-background p-3 font-inter text-[14px]/5 wrap-anywhere whitespace-pre-wrap text-base-foreground"><story />&#32;Can you fix this issue for me?</div>',
+    }),
   ],
   args: {
     removeLabel: 'Remove attached issue',
     countLabel: '3 problems',
-    onRemove: fn()
-  }
+    onRemove: fn(),
+  },
 }
 
 export default meta
@@ -34,8 +35,8 @@ const warning: AgentErrorContext = {
   problems: [
     { category: 'missing_media', message: 'image missing' },
     { category: 'missing_media', message: 'mask missing' },
-    { category: 'missing_media', message: 'video missing' }
-  ]
+    { category: 'missing_media', message: 'video missing' },
+  ],
 }
 
 const error: AgentErrorContext = {
@@ -43,11 +44,11 @@ const error: AgentErrorContext = {
   count: 1,
   label: 'Execution failed',
   severity: 'error',
-  problems: [{ category: 'execution_failure', message: 'RuntimeError: boom' }]
+  problems: [{ category: 'execution_failure', message: 'RuntimeError: boom' }],
 }
 
 export const Warning: Story = { args: { context: warning } }
 
 export const Error: Story = {
-  args: { context: error, countLabel: '1 problem' }
+  args: { context: error, countLabel: '1 problem' },
 }

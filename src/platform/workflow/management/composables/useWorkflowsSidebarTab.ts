@@ -1,7 +1,7 @@
 import { markRaw } from 'vue'
 
-import WorkflowsSidebarTab from '@/platform/workflow/management/components/sidebar/WorkflowsSidebarTab.vue'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import WorkflowsSidebarTab from '@/platform/workflow/management/components/sidebar/WorkflowsSidebarTab.vue'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { SidebarTabExtension } from '@/types/extensionTypes'
 
@@ -24,6 +24,6 @@ export const useWorkflowsSidebarTab = (): SidebarTabExtension => {
     tooltip: 'sideToolbar.workflows',
     label: 'sideToolbar.labels.workflows',
     component: markRaw(WorkflowsSidebarTab),
-    type: 'vue'
+    type: 'vue',
   }
 }

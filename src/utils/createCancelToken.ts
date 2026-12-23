@@ -5,6 +5,6 @@ export function createCancelToken() {
     cancel: () => {
       canceled = true
     },
-    isCancelled: () => canceled
+    isCancelled: () => canceled,
   }
 }

@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { cn } from '@comfyorg/tailwind-utils'
-import { computed, ref } from 'vue'
-import type { ComponentPublicInstance } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Input from '@comfyorg/design-system/input/Input'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import Menu from '@comfyorg/design-system/menu/Menu'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed, ref } from 'vue'
+import type { ComponentPublicInstance } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import WorkflowTabStatus from '@/platform/workflow/management/components/tabs/WorkflowTabStatus.vue'
 import type { ChatHistoryItem } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
@@ -23,7 +22,7 @@ const {
   failed = false,
   renaming = false,
   relativeTime = '',
-  focusInput
+  focusInput,
 } = defineProps<{
   item: ChatHistoryItem
   showWorkflowName?: boolean
@@ -53,15 +52,15 @@ const menuItems = computed<MenuItem[]>(() => [
   {
     label: t('g.rename'),
     icon: 'icon-[lucide--pencil]',
-    command: () => emit('startRename')
+    command: () => emit('startRename'),
   },
   { separator: true },
   {
     label: t('g.delete'),
     icon: 'icon-[lucide--trash-2]',
     variant: 'destructive',
-    command: () => emit('delete')
-  }
+    command: () => emit('delete'),
+  },
 ])
 
 function onRenameKeydown(event: KeyboardEvent): void {
@@ -91,7 +90,7 @@ function onRenameBlur(event: FocusEvent): void {
           : showWorkflowName
             ? 'items-start'
             : 'items-center',
-        item.isCurrent && !renaming && 'bg-foreground/7 hover:bg-foreground/11'
+        item.isCurrent && !renaming && 'bg-foreground/7 hover:bg-foreground/11',
       )
     "
   >
@@ -119,7 +118,7 @@ function onRenameBlur(event: FocusEvent): void {
         :class="
           cn(
             'group-focus-within:pr-13 group-hover:pr-13 pointer-coarse:pr-13',
-            menuOpen && 'pr-13'
+            menuOpen && 'pr-13',
           )
         "
         @select="emit('select')"
@@ -130,7 +129,7 @@ function onRenameBlur(event: FocusEvent): void {
           cn(
             'shrink-0 text-xs text-muted-foreground tabular-nums group-focus-within:hidden group-hover:hidden pointer-coarse:hidden',
             showWorkflowName && 'pt-2',
-            menuOpen && 'hidden'
+            menuOpen && 'hidden',
           )
         "
       >
@@ -140,7 +139,7 @@ function onRenameBlur(event: FocusEvent): void {
         :class="
           cn(
             'absolute top-1/2 right-1 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100',
-            menuOpen && 'opacity-100'
+            menuOpen && 'opacity-100',
           )
         "
       >

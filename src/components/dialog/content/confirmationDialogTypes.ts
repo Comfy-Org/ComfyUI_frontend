@@ -5,5 +5,6 @@ export type ConfirmationDialogType =
   | 'overwriteBlueprint'
   | 'delete'
   | 'dirtyClose'
+  | 'discardClose'
   | 'reinstall'
   | 'info'

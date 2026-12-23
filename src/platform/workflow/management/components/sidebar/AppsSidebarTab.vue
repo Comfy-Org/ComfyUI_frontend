@@ -49,11 +49,12 @@
 
 <script setup lang="ts">
 import Badge from '@comfyorg/design-system/badge/Badge'
-import NoResultsPlaceholder from '@comfyorg/design-system/common/NoResultsPlaceholder'
-import BaseWorkflowsSidebarTab from '@/platform/workflow/management/components/sidebar/BaseWorkflowsSidebarTab.vue'
 import Button from '@comfyorg/design-system/button/Button'
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import NoResultsPlaceholder from '@comfyorg/design-system/common/NoResultsPlaceholder'
+
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import BaseWorkflowsSidebarTab from '@/platform/workflow/management/components/sidebar/BaseWorkflowsSidebarTab.vue'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
 const commandStore = useCommandStore()

@@ -12,7 +12,7 @@ export const TEAM_WORKSPACE: WorkspaceWithRole = {
   type: 'team',
   created_at: '2026-01-03T00:00:00Z',
   joined_at: '2026-01-03T00:00:00Z',
-  role: 'owner'
+  role: 'owner',
 }
 
 export const WORKSPACE_SWITCHER_WORKSPACES: WorkspaceWithRole[] = [
@@ -22,7 +22,7 @@ export const WORKSPACE_SWITCHER_WORKSPACES: WorkspaceWithRole[] = [
     type: 'personal',
     created_at: '2026-01-01T00:00:00Z',
     joined_at: '2026-01-01T00:00:00Z',
-    role: 'owner'
+    role: 'owner',
   },
   {
     id: 'ws-team-long',
@@ -30,9 +30,9 @@ export const WORKSPACE_SWITCHER_WORKSPACES: WorkspaceWithRole[] = [
     type: 'team',
     created_at: '2026-01-02T00:00:00Z',
     joined_at: '2026-01-02T00:00:00Z',
-    role: 'member'
+    role: 'member',
   },
-  TEAM_WORKSPACE
+  TEAM_WORKSPACE,
 ]
 
 /**
@@ -49,7 +49,7 @@ export function createManyWorkspacesResponse(): WorkspaceWithRole[] {
       type: 'team',
       created_at: '2026-01-04T00:00:00Z',
       joined_at: '2026-01-04T00:00:00Z',
-      role: 'member'
+      role: 'member',
     })),
     {
       id: 'ws-off-screen',
@@ -57,7 +57,7 @@ export function createManyWorkspacesResponse(): WorkspaceWithRole[] {
       type: 'team',
       created_at: '2026-01-05T00:00:00Z',
       joined_at: '2026-01-05T00:00:00Z',
-      role: 'member'
-    }
+      role: 'member',
+    },
   ]
 }

@@ -7,7 +7,7 @@
         cn(
           'grow border-0 border-t',
           type === 'dashed' && 'border-dashed',
-          type === 'dotted' && 'border-dotted'
+          type === 'dotted' && 'border-dotted',
         )
       "
     />
@@ -21,7 +21,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 const {
   text,
   position = 'left',
-  type = 'solid'
+  type = 'solid',
 } = defineProps<{
   text: string
   position?: 'left' | 'right'

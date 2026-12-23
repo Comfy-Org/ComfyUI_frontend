@@ -1,10 +1,10 @@
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { InputWidgetConfig } from '@comfyorg/graph-model/appMode'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 const RESIZABLE_SELECTOR = 'textarea, [data-slot="drop-zone-indicator"]'
 
 export function useAppModeWidgetResizing(
-  onResize: (widget: IBaseWidget, config: InputWidgetConfig) => void
+  onResize: (widget: IBaseWidget, config: InputWidgetConfig) => void,
 ) {
   let gesture:
     | { widget: IBaseWidget; resizable: HTMLElement; startHeight: number }

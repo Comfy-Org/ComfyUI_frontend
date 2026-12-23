@@ -1,7 +1,7 @@
 import type { Bounds, PanZoom } from '@comfyorg/shared-frontend-utils/geometry'
 import {
   boundsToEdges,
-  intersectRects
+  intersectRects,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { CSSProperties, Ref } from 'vue'
 import { ref } from 'vue'
@@ -16,12 +16,12 @@ interface UseDomClippingReturn {
     element: HTMLElement,
     canvasElement: HTMLCanvasElement,
     isSelected: boolean,
-    selectedArea?: Bounds & PanZoom
+    selectedArea?: Bounds & PanZoom,
   ) => void
 }
 
 export function useDomClipping(
-  options: ClippingOptions = {}
+  options: ClippingOptions = {},
 ): UseDomClippingReturn {
   const style = ref<CSSProperties>({})
   const { margin = 4 } = options
@@ -30,7 +30,7 @@ export function useDomClipping(
     elementRect: DOMRect,
     canvasRect: DOMRect,
     isSelected: boolean,
-    selectedArea?: Bounds & PanZoom
+    selectedArea?: Bounds & PanZoom,
   ): string => {
     if (!isSelected && selectedArea) {
       const { scale, offset } = selectedArea
@@ -39,7 +39,7 @@ export function useDomClipping(
         x: elementRect.left - canvasRect.left,
         y: elementRect.top - canvasRect.top,
         width: elementRect.width,
-        height: elementRect.height
+        height: elementRect.height,
       })
       const intersection = intersectRects(
         elementBounds,
@@ -47,8 +47,8 @@ export function useDomClipping(
           x: (selectedArea.x + offset[0] - margin) * scale,
           y: (selectedArea.y + offset[1] - margin) * scale,
           width: (selectedArea.width + 2 * margin) * scale,
-          height: (selectedArea.height + 2 * margin) * scale
-        })
+          height: (selectedArea.height + 2 * margin) * scale,
+        }),
       )
 
       if (!intersection) {
@@ -72,7 +72,7 @@ export function useDomClipping(
     element: HTMLElement,
     canvasElement: HTMLCanvasElement,
     isSelected: boolean,
-    selectedArea?: Bounds & PanZoom
+    selectedArea?: Bounds & PanZoom,
   ) => {
     if (pendingRaf) cancelAnimationFrame(pendingRaf)
     pendingRaf = requestAnimationFrame(() => {
@@ -84,18 +84,18 @@ export function useDomClipping(
         elementRect,
         canvasRect,
         isSelected,
-        selectedArea
+        selectedArea,
       )
 
       style.value = {
         clipPath: clipPath || 'none',
-        willChange: 'clip-path'
+        willChange: 'clip-path',
       }
     })
   }
 
   return {
     style,
-    updateClipPath
+    updateClipPath,
   }
 }

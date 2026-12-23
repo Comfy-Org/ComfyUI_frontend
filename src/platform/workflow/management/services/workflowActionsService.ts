@@ -5,9 +5,10 @@
  */
 
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
+
 import { useWorkflowDownload } from '@/platform/workflow/management/composables/useWorkflowDownload'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
 
 /** Outcome of opening a workflow; `handled` means the loader already showed the failure. */
@@ -42,7 +43,7 @@ export function useWorkflowActionsService() {
    */
   const exportWorkflowAction = async (
     workflow: ComfyWorkflowJSON | null,
-    defaultFilename: string
+    defaultFilename: string,
   ): Promise<{
     success: boolean
     cancelled?: boolean
@@ -61,7 +62,7 @@ export function useWorkflowActionsService() {
       return {
         success: false,
         error:
-          error instanceof Error ? error.message : 'Failed to export workflow'
+          error instanceof Error ? error.message : 'Failed to export workflow',
       }
     }
   }
@@ -82,7 +83,7 @@ export function useWorkflowActionsService() {
    */
   const openWorkflowAction = async (
     workflow: ComfyWorkflowJSON | null,
-    filename: string
+    filename: string,
   ): Promise<WorkflowOpenResult> => {
     if (!workflow) {
       return { success: false, error: 'No workflow data available' }
@@ -92,7 +93,7 @@ export function useWorkflowActionsService() {
       const temp = workflowStore.createTemporary(filename, workflow)
       const opened = await workflowService.openWorkflow(temp, {
         initiator: 'user',
-        opening: 'brought_in'
+        opening: 'brought_in',
       })
       if (opened) return { success: true }
       return { success: false, errorPresentation: 'handled' }
@@ -103,13 +104,13 @@ export function useWorkflowActionsService() {
           error instanceof Error ? error.message : 'Failed to open workflow',
         errorPresentation: isGraphLoadFailurePresented(error)
           ? 'handled'
-          : undefined
+          : undefined,
       }
     }
   }
 
   return {
     exportWorkflowAction,
-    openWorkflowAction
+    openWorkflowAction,
   }
 }

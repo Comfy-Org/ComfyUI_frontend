@@ -1,7 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
-
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { InputWidgetConfig } from '@comfyorg/graph-model/appMode'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { describe, expect, it, vi } from 'vitest'
 
 import { useAppModeWidgetResizing } from './useAppModeWidgetResizing'
 
@@ -12,7 +11,7 @@ const WIDGET_IMAGE = { name: 'image' } as IBaseWidget
 function setHeight(el: HTMLElement, height: number) {
   Object.defineProperty(el, 'offsetHeight', {
     value: height,
-    configurable: true
+    configurable: true,
   })
 }
 
@@ -36,7 +35,7 @@ describe('useAppModeWidgetResizing', () => {
 
     function bind(wrapper: HTMLElement, widget: IBaseWidget) {
       wrapper.addEventListener('pointerdown', (e) => onPointerDown(widget, e), {
-        capture: true
+        capture: true,
       })
       wrapper.addEventListener('pointerup', onPointerUp, { capture: true })
     }
@@ -96,19 +95,19 @@ describe('useAppModeWidgetResizing', () => {
     bind(second.wrapper, WIDGET_OTHER)
 
     first.textarea.dispatchEvent(
-      new PointerEvent('pointerdown', { bubbles: true })
+      new PointerEvent('pointerdown', { bubbles: true }),
     )
     setHeight(first.textarea, 250)
 
     second.textarea.dispatchEvent(
-      new PointerEvent('pointerdown', { bubbles: true })
+      new PointerEvent('pointerdown', { bubbles: true }),
     )
     setHeight(second.textarea, 300)
     first.textarea.dispatchEvent(
-      new PointerEvent('pointerup', { bubbles: true })
+      new PointerEvent('pointerup', { bubbles: true }),
     )
     second.textarea.dispatchEvent(
-      new PointerEvent('pointerup', { bubbles: true })
+      new PointerEvent('pointerup', { bubbles: true }),
     )
 
     expect(onResize).toHaveBeenCalledTimes(1)

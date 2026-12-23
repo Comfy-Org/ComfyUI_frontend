@@ -8,7 +8,7 @@
       cn(
         !disabled && 'cursor-pointer',
         selection.invalid &&
-          'ring-1 ring-destructive focus-within:ring-destructive'
+          'ring-1 ring-destructive focus-within:ring-destructive',
       )
     "
   >
@@ -41,6 +41,7 @@
       by="key"
       :disabled
       ignore-filter
+      loop
       selection-behavior="replace"
       :reset-search-term-on-select="false"
       @update:model-value="selectOption"
@@ -55,7 +56,7 @@
               WidgetInputBaseClass,
               'flex w-full min-w-0 items-center overflow-hidden not-disabled:bg-transparent',
               useWidgetHeight(),
-              disabled && 'opacity-50'
+              disabled && 'opacity-50',
             )
           "
         >
@@ -130,7 +131,7 @@
           :class="
             cn(
               'z-overlay overflow-hidden rounded-lg border border-solid border-border bg-background p-0 shadow-md',
-              'max-w-(--reka-combobox-content-available-width) min-w-[min(var(--widget-select-open-width),var(--reka-combobox-content-available-width))]'
+              'max-w-(--reka-combobox-content-available-width) min-w-[min(var(--widget-select-open-width),var(--reka-combobox-content-available-width))]',
             )
           "
           :style="{ '--widget-select-open-width': `${openWidth}px` }"
@@ -208,7 +209,7 @@
               cn(
                 'max-h-[min(30.5rem,max(2rem,calc(var(--reka-combobox-content-available-height,100dvh)-3rem)))] min-w-full scrollbar-thin scrollbar-thumb-smoke-500/50 scrollbar-track-transparent scrollbar-gutter-stable overflow-y-auto p-1 text-xs',
                 showFolderHeader &&
-                  'max-h-[min(30.5rem,max(2rem,calc(var(--reka-combobox-content-available-height,100dvh)-5.5rem)))]'
+                  'max-h-[min(30.5rem,max(2rem,calc(var(--reka-combobox-content-available-height,100dvh)-5.5rem)))]',
               )
             "
             @pointerdown.capture.self="handleViewportPointerDown"
@@ -237,7 +238,7 @@
                   cn(
                     'flex h-8 w-full cursor-pointer items-center justify-between gap-3 rounded-sm p-2 outline-none select-none',
                     'hover:bg-secondary data-highlighted:bg-secondary',
-                    'data-[state=checked]:bg-foreground/10 data-[state=checked]:hover:bg-foreground/10 data-[state=checked]:data-highlighted:bg-foreground/20'
+                    'data-[state=checked]:bg-foreground/10 data-[state=checked]:hover:bg-foreground/10 data-[state=checked]:data-highlighted:bg-foreground/20',
                   )
                 "
                 @select="handleOptionSelect($event, option)"
@@ -279,6 +280,13 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { isWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { cn } from '@comfyorg/tailwind-utils'
+import { maxBy } from 'es-toolkit'
 import {
   ComboboxPortal,
   ComboboxAnchor,
@@ -288,34 +296,27 @@ import {
   ComboboxItemIndicator,
   ComboboxRoot,
   ComboboxTrigger,
-  ComboboxVirtualizer
+  ComboboxVirtualizer,
 } from 'reka-ui'
-import { maxBy } from 'es-toolkit'
 import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
 import {
   resolveComboValues,
-  useComboOptions
+  useComboOptions,
 } from '@/renderer/extensions/vueNodes/widgets/composables/useComboOptions'
 import type { ComboItem } from '@/renderer/extensions/vueNodes/widgets/composables/useComboOptions'
 import { useRestoreFocusOnViewportPointer } from '@/renderer/extensions/vueNodes/widgets/composables/useRestoreFocusOnViewportPointer'
+import { replayComboboxNavigation } from '@/renderer/extensions/vueNodes/widgets/utils/replayComboboxNavigation'
 import {
   widgetLabel,
   widgetName,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { replayComboboxNavigation } from '@/renderer/extensions/vueNodes/widgets/utils/replayComboboxNavigation'
+import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { useWidgetHeight } from '@/types/widgetTypes'
-import { isWidgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import { WidgetInputBaseClass } from './layout'
 import WidgetLayoutField from './layout/WidgetLayoutField.vue'
@@ -344,7 +345,7 @@ const modelValue = defineModel<WidgetValue>({
       ? useWidgetValueStore().getWidget(id)?.options.values
       : undefined
     return resolveComboValues(values)[0] ?? ''
-  }
+  },
 })
 
 const folderLocks = useWidgetFolderLockStore()
@@ -373,11 +374,11 @@ const {
   openingDirectory,
   browseOptions,
   parentDirectory,
-  refreshOptions
+  refreshOptions,
 } = useComboOptions(() => options.value, modelValue, {
   filenameSummary: () => filenameSummary,
   lockedDirectory,
-  onSelect: selectOption
+  onSelect: selectOption,
 })
 const sizer = useTemplateRef('sizer')
 const widestLabel = computed(() => {
@@ -389,47 +390,47 @@ const widestLabel = computed(() => {
 const disabled = computed(() => Boolean(options.value.disabled))
 const placeholder = computed(() => options.value.placeholder ?? '')
 const filterPlaceholder = computed(
-  () => options.value.filterPlaceholder ?? placeholder.value
+  () => options.value.filterPlaceholder ?? placeholder.value,
 )
 
 const folderPath = computed(
-  () => directory.value.join(' / ') || t('widgets.allFolders')
+  () => directory.value.join(' / ') || t('widgets.allFolders'),
 )
 const lockIcon = computed(() =>
-  lockedDirectory.value ? 'icon-[lucide--lock]' : 'icon-[lucide--lock-open]'
+  lockedDirectory.value ? 'icon-[lucide--lock]' : 'icon-[lucide--lock-open]',
 )
 const showFolderHeader = computed(
-  () => hasFolders.value || Boolean(lockedDirectory.value)
+  () => hasFolders.value || Boolean(lockedDirectory.value),
 )
 const canLockDirectory = computed(
-  () => Boolean(lockedDirectory.value) || directory.value.length > 0
+  () => Boolean(lockedDirectory.value) || directory.value.length > 0,
 )
 const lockedDescription = computed(() =>
   lockedDirectory.value
     ? t(
         'widgets.folderLocked',
         { name: lockedDirectory.value.join(' / ') },
-        { escapeParameter: false }
+        { escapeParameter: false },
       )
-    : undefined
+    : undefined,
 )
 const displayValue = computed(
-  () => selection.value.summary || placeholder.value || '\u00a0'
+  () => selection.value.summary || placeholder.value || '\u00a0',
 )
 const lockLabel = computed(() =>
   lockedDirectory.value
     ? t(
         'widgets.unlockFolder',
         { name: lockedDirectory.value.join(' / ') },
-        { escapeParameter: false }
+        { escapeParameter: false },
       )
     : directory.value.length
       ? t(
           'widgets.lockFolder',
           { name: folderPath.value },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
-      : t('widgets.browseToLockFolder')
+      : t('widgets.browseToLockFolder'),
 )
 
 async function toggleFolderLock() {
@@ -444,15 +445,15 @@ async function toggleFolderLock() {
 const activeDescendant = computed((): string | undefined =>
   browseOptions.value.length
     ? combobox.value?.highlightedElement?.id
-    : undefined
+    : undefined,
 )
 
 const backLabel = computed(() =>
   t(
     'widgets.backFromFolder',
     { name: folderPath.value },
-    { escapeParameter: false }
-  )
+    { escapeParameter: false },
+  ),
 )
 
 function accessibleOptionLabel(option: ComboItem) {
@@ -460,7 +461,7 @@ function accessibleOptionLabel(option: ComboItem) {
   return t(
     'widgets.selectFolder',
     { name: option.label },
-    { escapeParameter: false }
+    { escapeParameter: false },
   )
 }
 

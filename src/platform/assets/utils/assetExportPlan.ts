@@ -1,9 +1,9 @@
+import { getAssetType } from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { CreateAssetExportData } from '@comfyorg/ingest-types'
 
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import { getAssetType } from '@comfyorg/assets-core/metadata'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 
 export function hasGroupedAssetOutputs(assets: AssetItem[]): boolean {
   return assets.some((asset) => {
@@ -20,14 +20,14 @@ export async function expandAssetsForDownload(assets: AssetItem[]) {
       if (!metadata) return [asset]
       try {
         const resolved = await resolveOutputAssetItems(metadata, {
-          createdAt: asset.created_at
+          createdAt: asset.created_at,
         })
         return resolved.length > 0 ? resolved : [asset]
       } catch (error) {
         console.error('Failed to expand grouped asset for download:', error)
         return [asset]
       }
-    })
+    }),
   )
   const seen = new Set<string>()
   return expanded.flat().filter((asset) => {
@@ -38,7 +38,7 @@ export async function expandAssetsForDownload(assets: AssetItem[]) {
 }
 
 export function buildAssetExportRequest(
-  assets: AssetItem[]
+  assets: AssetItem[],
 ): CreateAssetExportData['body'] {
   const jobIds = new Set<string>()
   const assetIds: string[] = []
@@ -67,7 +67,7 @@ export function buildAssetExportRequest(
   const jobAssetNameFilters = Object.fromEntries(
     [...namesByJobId]
       .filter(([jobId]) => !wholeJobIds.has(jobId))
-      .map(([jobId, names]): [string, string[]] => [jobId, [...names]])
+      .map(([jobId, names]): [string, string[]] => [jobId, [...names]]),
   )
 
   return {
@@ -77,6 +77,6 @@ export function buildAssetExportRequest(
       ? { job_asset_name_filters: jobAssetNameFilters }
       : {}),
     naming_strategy: jobIds.size > 1 ? 'group_by_job_time' : 'preserve',
-    include_previews: true
+    include_previews: true,
   }
 }

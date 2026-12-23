@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { TabsTrigger } from 'reka-ui'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
@@ -7,12 +7,12 @@ import type { PropType } from 'vue'
 import { defineComponent, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { ChangeTracker } from '@/scripts/changeTracker'
-import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { ChangeTracker } from '@/scripts/changeTracker'
 
 import WorkflowTabs from './WorkflowTabs.vue'
 
@@ -22,7 +22,7 @@ vi.mock(import('@comfyorg/telemetry'))
 const distribution = vi.hoisted(() => ({
   isCloud: false,
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 
 const overflowObservers = vi.hoisted<
@@ -41,11 +41,11 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   },
   get isNightly() {
     return distribution.isNightly
-  }
+  },
 }))
 
 vi.mock(import('@/composables/useWorkflowStatusDismissal'), () => ({
-  useWorkflowStatusDismissal: vi.fn()
+  useWorkflowStatusDismissal: vi.fn(),
 }))
 
 vi.mock(import('@/composables/element/useOverflowObserver'), async () => {
@@ -59,9 +59,9 @@ vi.mock(import('@/composables/element/useOverflowObserver'), async () => {
         isOverflowing: readonly(isOverflowing),
         disposed: readonly(ref(false)),
         checkOverflow,
-        dispose: vi.fn()
+        dispose: vi.fn(),
       }
-    }
+    },
   }
 })
 
@@ -70,15 +70,15 @@ vi.mock(import('@/platform/workflow/management/services/workflowService'))
 vi.mock(import('@/components/TopbarActions.vue'), () => ({
   default: defineComponent({
     name: 'TopbarActionsStub',
-    render: () => h('div', { 'data-testid': 'topbar-actions' })
-  })
+    render: () => h('div', { 'data-testid': 'topbar-actions' }),
+  }),
 }))
 
 vi.mock(import('./WorkflowOverflowMenu.vue'), () => ({
   default: defineComponent({
     name: 'WorkflowOverflowMenuStub',
-    render: () => h('div', { 'data-testid': 'workflow-overflow-menu' })
-  })
+    render: () => h('div', { 'data-testid': 'workflow-overflow-menu' }),
+  }),
 }))
 
 vi.mock(import('./WorkflowTab.vue'), () => ({
@@ -89,12 +89,12 @@ vi.mock(import('./WorkflowTab.vue'), () => ({
         type: Object as PropType<{
           workflow: { path: string; filename?: string }
         }>,
-        required: true
+        required: true,
       },
       triggerId: {
         type: String,
-        default: undefined
-      }
+        default: undefined,
+      },
     },
     emits: ['closeOthers'],
     render() {
@@ -106,17 +106,17 @@ vi.mock(import('./WorkflowTab.vue'), () => ({
             h(
               'button',
               { id: this.triggerId, type: 'button' },
-              this.workflowOption.workflow.filename
-            )
+              this.workflowOption.workflow.filename,
+            ),
         ),
         h(
           'button',
           { type: 'button', onClick: () => this.$emit('closeOthers') },
-          `Close tabs other than ${this.workflowOption.workflow.filename}`
-        )
+          `Close tabs other than ${this.workflowOption.workflow.filename}`,
+        ),
       ]
-    }
-  })
+    },
+  }),
 }))
 
 function renderComponent(errorHandler?: (error: unknown) => void) {
@@ -124,14 +124,14 @@ function renderComponent(errorHandler?: (error: unknown) => void) {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: enMessages }
+    messages: { en: enMessages },
   })
 
   const result = render(WorkflowTabs, {
     global: {
       config: { errorHandler },
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 
   return { user, ...result }
@@ -144,7 +144,7 @@ beforeEach(() => {
   distribution.isDesktop = false
   distribution.isNightly = false
   useSettingStore().$patch({
-    settingValues: { 'Comfy.UI.TabBarLayout': 'Default' }
+    settingValues: { 'Comfy.UI.TabBarLayout': 'Default' },
   })
   overflowObservers.length = 0
 })
@@ -175,12 +175,12 @@ describe('WorkflowTabs selection and overflow', () => {
     expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
       firstWorkflow,
       {
-        initiator: 'user'
-      }
+        initiator: 'user',
+      },
     )
     expect(screen.getByRole('tab', { name: 'First workflow' })).toHaveAttribute(
       'aria-selected',
-      'true'
+      'true',
     )
   })
 
@@ -193,8 +193,8 @@ describe('WorkflowTabs selection and overflow', () => {
     expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
       secondWorkflow,
       {
-        initiator: 'user'
-      }
+        initiator: 'user',
+      },
     )
   })
 
@@ -209,8 +209,8 @@ describe('WorkflowTabs selection and overflow', () => {
     expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
       secondWorkflow,
       {
-        initiator: 'user'
-      }
+        initiator: 'user',
+      },
     )
   })
 
@@ -225,8 +225,8 @@ describe('WorkflowTabs selection and overflow', () => {
     expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
       firstWorkflow,
       {
-        initiator: 'user'
-      }
+        initiator: 'user',
+      },
     )
   })
 
@@ -239,13 +239,13 @@ describe('WorkflowTabs selection and overflow', () => {
 
     await user.click(
       screen.getByRole('button', {
-        name: 'Close tabs other than Second workflow'
-      })
+        name: 'Close tabs other than Second workflow',
+      }),
     )
 
     expect(useWorkflowService().closeWorkflows).toHaveBeenCalledExactlyOnceWith(
       [thirdWorkflow, firstWorkflow],
-      { warnIfUnsaved: true, initiator: 'user' }
+      { warnIfUnsaved: true, initiator: 'user' },
     )
     expect(useWorkflowService().closeWorkflow).not.toHaveBeenCalled()
   })
@@ -262,10 +262,10 @@ describe('WorkflowTabs selection and overflow', () => {
     expect(errorHandler.mock.calls[0][0]).toBe(error)
     expect(screen.getByRole('tab', { name: 'First workflow' })).toHaveAttribute(
       'aria-selected',
-      'true'
+      'true',
     )
     expect(
-      screen.getByRole('tab', { name: 'Second workflow' })
+      screen.getByRole('tab', { name: 'Second workflow' }),
     ).toHaveAttribute('aria-selected', 'false')
   })
 
@@ -278,10 +278,10 @@ describe('WorkflowTabs selection and overflow', () => {
 
     expect(screen.getByRole('tab', { name: 'First workflow' })).toHaveAttribute(
       'aria-selected',
-      'true'
+      'true',
     )
     expect(
-      screen.getByRole('tab', { name: 'Second workflow' })
+      screen.getByRole('tab', { name: 'Second workflow' }),
     ).toHaveAttribute('aria-selected', 'false')
     expect(secondTab).toHaveFocus()
   })
@@ -298,10 +298,10 @@ describe('WorkflowTabs selection and overflow', () => {
 
     expect(screen.getByRole('tab', { name: 'First workflow' })).toHaveAttribute(
       'aria-selected',
-      'true'
+      'true',
     )
     expect(
-      screen.getByRole('tab', { name: 'Second workflow' })
+      screen.getByRole('tab', { name: 'Second workflow' }),
     ).toHaveAttribute('aria-selected', 'false')
   })
 
@@ -314,7 +314,7 @@ describe('WorkflowTabs selection and overflow', () => {
     renderComponent()
     await waitFor(() => expect(overflowObservers).toHaveLength(1))
     expect(
-      screen.queryByTestId('workflow-overflow-menu')
+      screen.queryByTestId('workflow-overflow-menu'),
     ).not.toBeInTheDocument()
     const tabList = screen.getByTestId('workflow-tabs-list')
     expect(tabList).not.toHaveClass('after:w-px')
@@ -337,20 +337,20 @@ describe('WorkflowTabs selection and overflow', () => {
 
     const tabs = screen.getAllByRole('tab')
     const tablist = screen.getByRole('tablist', {
-      name: enMessages.g.openWorkflows
+      name: enMessages.g.openWorkflows,
     })
     expect(screen.getAllByRole('tablist')).toEqual([tablist])
     const tabStrip = screen.getByTestId('workflow-tab-strip')
     const newWorkflowButton = screen.getByRole('button', {
-      name: enMessages.sideToolbar.newBlankWorkflow
+      name: enMessages.sideToolbar.newBlankWorkflow,
     })
     expect(
       tabStrip.compareDocumentPosition(tablist) &
-        Node.DOCUMENT_POSITION_FOLLOWING
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).not.toBe(0)
     expect(
       tablist.compareDocumentPosition(newWorkflowButton) &
-        Node.DOCUMENT_POSITION_FOLLOWING
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).not.toBe(0)
     const ownedIds = (tablist.getAttribute('aria-owns') ?? '')
       .split(/\s+/)
@@ -369,7 +369,7 @@ describe('WorkflowTabs selection and overflow', () => {
     renderComponent()
     await waitFor(() => expect(overflowObservers).toHaveLength(1))
     await waitFor(() =>
-      expect(overflowObservers[0].checkOverflow).toHaveBeenCalled()
+      expect(overflowObservers[0].checkOverflow).toHaveBeenCalled(),
     )
     await nextTick()
     overflowObservers[0].checkOverflow.mockClear()
@@ -381,7 +381,7 @@ describe('WorkflowTabs selection and overflow', () => {
       expect(overflowObservers[0].checkOverflow).toHaveBeenCalledOnce()
       expect(scrollIntoView).toHaveBeenCalledWith({
         block: 'nearest',
-        inline: 'nearest'
+        inline: 'nearest',
       })
     })
   })
@@ -391,14 +391,14 @@ describe('WorkflowTabs selection and overflow', () => {
       edge: 'right',
       initialScrollLeft: 661,
       tabRect: new DOMRect(503.375, 0, 201.015625, 37),
-      expectedScrollLeft: 662
+      expectedScrollLeft: 662,
     },
     {
       edge: 'left',
       initialScrollLeft: 100,
       tabRect: new DOMRect(3.625, 0, 201.015625, 37),
-      expectedScrollLeft: 99
-    }
+      expectedScrollLeft: 99,
+    },
   ])(
     'nudges scrollLeft past a subpixel $edge overhang after scrollIntoView',
     async ({ initialScrollLeft, tabRect, expectedScrollLeft }) => {
@@ -406,14 +406,14 @@ describe('WorkflowTabs selection and overflow', () => {
       renderComponent()
       await waitFor(() => expect(overflowObservers).toHaveLength(1))
       await waitFor(() =>
-        expect(overflowObservers[0].checkOverflow).toHaveBeenCalled()
+        expect(overflowObservers[0].checkOverflow).toHaveBeenCalled(),
       )
       await nextTick()
 
       const tabStrip = screen.getByTestId('workflow-tab-strip')
       tabStrip.scrollLeft = initialScrollLeft
       vi.spyOn(tabStrip, 'getBoundingClientRect').mockReturnValue(
-        new DOMRect(4, 0, 700, 37)
+        new DOMRect(4, 0, 700, 37),
       )
       const secondTab = screen.getByRole('tab', { name: 'Second workflow' })
       vi.spyOn(secondTab, 'getBoundingClientRect').mockReturnValue(tabRect)
@@ -423,12 +423,12 @@ describe('WorkflowTabs selection and overflow', () => {
 
       await waitFor(() => expect(scrollIntoView).toHaveBeenCalled())
       expect(tabStrip.scrollLeft).toBe(expectedScrollLeft)
-    }
+    },
   )
 
   it.for([
     { propertyName: 'flex-shrink', resizesTabs: true },
-    { propertyName: 'background-color', resizesTabs: false }
+    { propertyName: 'background-color', resizesTabs: false },
   ])(
     'treats the end of a $propertyName transition as a tab resize: $resizesTabs',
     async ({ propertyName, resizesTabs }) => {
@@ -436,7 +436,7 @@ describe('WorkflowTabs selection and overflow', () => {
       renderComponent()
       await waitFor(() => expect(overflowObservers).toHaveLength(1))
       await waitFor(() =>
-        expect(overflowObservers[0].checkOverflow).toHaveBeenCalled()
+        expect(overflowObservers[0].checkOverflow).toHaveBeenCalled(),
       )
       await nextTick()
       scrollIntoView.mockClear()
@@ -444,16 +444,16 @@ describe('WorkflowTabs selection and overflow', () => {
 
       screen.getByRole('tab', { name: 'Second workflow' }).dispatchEvent(
         Object.assign(new Event('transitionend', { bubbles: true }), {
-          propertyName
-        })
+          propertyName,
+        }),
       )
       await nextTick()
 
       expect(overflowObservers[0].checkOverflow).toHaveBeenCalledTimes(
-        resizesTabs ? 1 : 0
+        resizesTabs ? 1 : 0,
       )
       expect(scrollIntoView).toHaveBeenCalledTimes(resizesTabs ? 1 : 0)
-    }
+    },
   )
 })
 
@@ -464,29 +464,29 @@ describe('WorkflowTabs scrolling', () => {
       deltaX: 0,
       deltaY: 7,
       deltaMode: WheelEvent.DOM_DELTA_PIXEL,
-      expectedLeft: 7
+      expectedLeft: 7,
     },
     {
       name: 'line',
       deltaX: 0,
       deltaY: 2,
       deltaMode: WheelEvent.DOM_DELTA_LINE,
-      expectedLeft: 32
+      expectedLeft: 32,
     },
     {
       name: 'page',
       deltaX: 0,
       deltaY: 1,
       deltaMode: WheelEvent.DOM_DELTA_PAGE,
-      expectedLeft: 320
+      expectedLeft: 320,
     },
     {
       name: 'vertical-dominant diagonal',
       deltaX: 2,
       deltaY: 7,
       deltaMode: WheelEvent.DOM_DELTA_PIXEL,
-      expectedLeft: 7
-    }
+      expectedLeft: 7,
+    },
   ])(
     'handles $name wheel input once',
     ({ deltaX, deltaY, deltaMode, expectedLeft }) => {
@@ -499,14 +499,14 @@ describe('WorkflowTabs scrolling', () => {
         deltaX,
         deltaY,
         deltaMode,
-        cancelable: true
+        cancelable: true,
       })
 
       tabStrip.dispatchEvent(event)
 
       expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ left: expectedLeft })
       expect(event.defaultPrevented).toBe(true)
-    }
+    },
   )
 
   it('preserves horizontal wheel input', () => {
@@ -516,7 +516,7 @@ describe('WorkflowTabs scrolling', () => {
     tabStrip.scrollBy = scrollBy
     const event = new WheelEvent('wheel', {
       deltaX: 7,
-      cancelable: true
+      cancelable: true,
     })
 
     tabStrip.dispatchEvent(event)
@@ -534,7 +534,7 @@ describe('WorkflowTabs scrolling', () => {
       tabStrip.scrollBy = scrollBy
       const event = new WheelEvent('wheel', {
         deltaY: 7,
-        cancelable: true
+        cancelable: true,
       })
       Object.defineProperty(event, modifier, { value: true })
 
@@ -542,7 +542,7 @@ describe('WorkflowTabs scrolling', () => {
 
       expect(scrollBy).not.toHaveBeenCalled()
       expect(event.defaultPrevented).toBe(false)
-    }
+    },
   )
 
   it('does not reveal the active tab after unrelated overflow measurements', async () => {
@@ -554,7 +554,7 @@ describe('WorkflowTabs scrolling', () => {
     workflowStore.attachWorkflow(workflow, 0)
     workflowStore.activeWorkflow = workflow
     await waitFor(() =>
-      expect(overflowObservers[0].checkOverflow).toHaveBeenCalled()
+      expect(overflowObservers[0].checkOverflow).toHaveBeenCalled(),
     )
     await nextTick()
     await nextTick()

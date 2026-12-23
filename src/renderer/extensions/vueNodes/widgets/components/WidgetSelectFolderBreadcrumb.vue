@@ -14,7 +14,7 @@
           $t(
             'widgets.goToFolder',
             { name: crumb.path.join(' / ') },
-            { escapeParameter: false }
+            { escapeParameter: false },
           )
         "
         class="min-w-0 shrink truncate px-1 text-xs font-normal hover:underline focus-visible:ring-inset"
@@ -29,7 +29,7 @@
         :class="
           cn(
             'min-w-0 shrink truncate px-1',
-            crumb.path.length === directory.length && 'text-foreground'
+            crumb.path.length === directory.length && 'text-foreground',
           )
         "
         >{{ crumb.name }}</span
@@ -39,10 +39,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 const { directory, lockedDirectory, searchQuery } = defineProps<{
   directory: string[]
@@ -64,8 +63,8 @@ const crumbs = computed(() =>
       navigable:
         path.length < directory.length &&
         path.length >= (lockedDirectory?.length ?? 0) &&
-        !searchQuery.trim()
+        !searchQuery.trim(),
     }
-  })
+  }),
 )
 </script>

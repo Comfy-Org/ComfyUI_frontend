@@ -1,3 +1,5 @@
+import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import {
@@ -7,21 +9,21 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import en from '@/locales/en/main.json'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { api } from '@/scripts/api'
-import * as registryService from '@/services/comfyRegistryService'
-import type { components as RegistryComponents } from '@/types/comfyRegistryTypes'
+import en from '@/locales/en/main.json'
 import PackUpdateButton from '@/platform/customNodes/manager/components/manager/button/PackUpdateButton.vue'
 import ManagerProgressToast from '@/platform/customNodes/manager/components/ManagerProgressToast.vue'
 import { useComfyManagerService } from '@/platform/customNodes/manager/services/comfyManagerService'
+import { useServerLogs } from '@/platform/customNodes/manager/services/useServerLogs'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
-import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
+import { api } from '@/scripts/api'
+import * as registryService from '@/services/comfyRegistryService'
+import type { components as RegistryComponents } from '@/types/comfyRegistryTypes'
 
 type InstalledPacksResponse =
   ManagerComponents['schemas']['InstalledPacksResponse']
@@ -32,19 +34,21 @@ vi.mock(
   import('@/platform/customNodes/manager/services/comfyManagerService'),
 
   () => ({
-    useComfyManagerService: vi.fn()
-  })
+    useComfyManagerService: vi.fn(),
+  }),
 )
+
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 vi.mock(
   import('@/platform/customNodes/manager/services/useServerLogs'),
   () => ({
-    useServerLogs: () => ({
+    useServerLogs: vi.fn(() => ({
       startListening: vi.fn(),
       stopListening: vi.fn(),
-      logs: ref([])
-    })
-  })
+      logs: ref([]),
+    })),
+  }),
 )
 
 vi.mock(
@@ -53,9 +57,9 @@ vi.mock(
     useApplyChanges: () => ({
       isRestarting: ref(false),
       isRestartCompleted: ref(false),
-      applyChanges: vi.fn()
-    })
-  })
+      applyChanges: vi.fn(),
+    }),
+  }),
 )
 
 interface EnabledDisabledTestCase {
@@ -79,7 +83,7 @@ describe('useComfyManagerStore', () => {
 
   const triggerPacksChange = async (
     installedPacks: InstalledPacksResponse,
-    store: ReturnType<typeof useComfyManagerStore>
+    store: ReturnType<typeof useComfyManagerStore>,
   ) => {
     // Simulate change in value to properly trigger watchers. Required even for immediate watchers.
     store.installedPacks = {}
@@ -102,7 +106,7 @@ describe('useComfyManagerStore', () => {
         done_count: 0,
         in_progress_count: 0,
         pending_count: 1,
-        is_processing: false
+        is_processing: false,
       }),
       getTaskHistory: vi.fn().mockResolvedValue(null),
       listInstalledPacks: vi.fn().mockResolvedValue({}),
@@ -116,7 +120,7 @@ describe('useComfyManagerStore', () => {
       updateAllPacks: vi.fn().mockResolvedValue(''),
       updateComfyUI: vi.fn().mockResolvedValue(''),
       rebootComfyUI: vi.fn().mockResolvedValue(null),
-      isLegacyManagerUI: vi.fn().mockResolvedValue(false)
+      isLegacyManagerUI: vi.fn().mockResolvedValue(false),
     }
 
     vi.mocked(useComfyManagerService).mockReturnValue(mockManagerService)
@@ -124,7 +128,7 @@ describe('useComfyManagerStore', () => {
 
   const noInstalledPacks: InstalledPacksResponse = {}
   const previousInstallation: InstalledPacksResponse = {
-    'test-pack': { cnr_id: 'test-pack', ver: '1.0.0', enabled: true }
+    'test-pack': { cnr_id: 'test-pack', ver: '1.0.0', enabled: true },
   }
 
   it.for([
@@ -140,9 +144,9 @@ describe('useComfyManagerStore', () => {
         expect.objectContaining({
           kind: 'error',
           description:
-            'This action is not allowed by the current security configuration. See the terminal for details.'
-        })
-      ]
+            'This action is not allowed by the current security configuration. See the terminal for details.',
+        }),
+      ],
     },
     {
       name: 'download failure',
@@ -154,9 +158,9 @@ describe('useComfyManagerStore', () => {
       expectedToasts: [
         expect.objectContaining({
           kind: 'error',
-          description: 'Download failed'
-        })
-      ]
+          description: 'Download failed',
+        }),
+      ],
     },
     {
       name: 'failed version switch',
@@ -168,9 +172,9 @@ describe('useComfyManagerStore', () => {
       expectedToasts: [
         expect.objectContaining({
           kind: 'error',
-          description: 'Version installation denied'
-        })
-      ]
+          description: 'Version installation denied',
+        }),
+      ],
     },
     {
       name: 'successful installation',
@@ -178,11 +182,11 @@ describe('useComfyManagerStore', () => {
       result: 'success',
       initialInstalled: noInstalledPacks,
       installed: {
-        'test-pack': { cnr_id: 'test-pack', ver: '2.0.0', enabled: true }
+        'test-pack': { cnr_id: 'test-pack', ver: '2.0.0', enabled: true },
       },
       expectedInstalled: true,
-      expectedToasts: []
-    }
+      expectedToasts: [],
+    },
   ] as const)(
     'handles $name on task completion',
     async ({
@@ -191,7 +195,7 @@ describe('useComfyManagerStore', () => {
       initialInstalled,
       installed,
       expectedInstalled,
-      expectedToasts
+      expectedToasts,
     }) => {
       const store = useComfyManagerStore()
       await store.refreshInstalledList()
@@ -202,7 +206,7 @@ describe('useComfyManagerStore', () => {
         mode: 'cache',
         channel: 'default',
         version: '2.0.0',
-        selected_version: '2.0.0'
+        selected_version: '2.0.0',
       })
       expect(store.isPackInstalling('test-pack')).toBe(true)
       const taskId = vi.mocked(mockManagerService.installPack).mock.calls[0][1]
@@ -210,7 +214,7 @@ describe('useComfyManagerStore', () => {
       const taskStatus = {
         status_str: status,
         completed: true,
-        messages: [result]
+        messages: [result],
       }
       const detail: ManagerComponents['schemas']['MessageTaskDone'] = {
         ui_id: taskId,
@@ -229,10 +233,10 @@ describe('useComfyManagerStore', () => {
               kind: 'install',
               result,
               status: taskStatus,
-              timestamp: '2026-09-19T00:00:00Z'
-            }
-          }
-        }
+              timestamp: '2026-09-19T00:00:00Z',
+            },
+          },
+        },
       }
       api.dispatchCustomEvent('cm-task-completed', detail)
       await nextTick()
@@ -245,15 +249,128 @@ describe('useComfyManagerStore', () => {
 
       api.dispatchCustomEvent('cm-task-completed', detail)
       expect(useToast().toasts).toEqual(expectedToasts)
-    }
+    },
   )
+
+  describe('task log streams', () => {
+    const installRequest = (
+      id: string,
+    ): ManagerComponents['schemas']['InstallPackParams'] => ({
+      id,
+      mode: 'cache',
+      channel: 'default',
+      version: '2.0.0',
+      selected_version: '2.0.0',
+    })
+
+    const stopListeningOf = (call: number) =>
+      vi.mocked(useServerLogs).mock.results[call].value.stopListening
+
+    const completeTask = (
+      taskId: string,
+      pendingTaskIds: string[] = [],
+    ): void => {
+      const status = {
+        status_str: 'success' as const,
+        completed: true,
+        messages: [],
+      }
+      api.dispatchCustomEvent('cm-task-completed', {
+        ui_id: taskId,
+        kind: 'install',
+        result: 'success',
+        status,
+        timestamp: '2026-09-19T00:00:00Z',
+        state: {
+          installed_packs: {},
+          running_queue: [],
+          pending_queue: pendingTaskIds.map((ui_id) => ({
+            ui_id,
+            client_id: 'test-client',
+            kind: 'install' as const,
+            params: installRequest('test-pack'),
+          })),
+          history: {},
+        },
+      })
+    }
+
+    it('stops only the stream of the task that completed', async () => {
+      const store = useComfyManagerStore()
+      await store.installPack.call(installRequest('first-pack'))
+      await store.installPack.call(installRequest('second-pack'))
+      const [first, second] = vi
+        .mocked(mockManagerService.installPack)
+        .mock.calls.map((call) => call[1])
+      assert.isDefined(first)
+      assert.isDefined(second)
+
+      completeTask(first, [second])
+
+      expect(stopListeningOf(0)).toHaveBeenCalledOnce()
+      expect(stopListeningOf(1)).not.toHaveBeenCalled()
+    })
+
+    it('keeps a stream open while its request still has queued subtasks', async () => {
+      const store = useComfyManagerStore()
+      await store.installPack.call(installRequest('test-pack'))
+      const taskId = vi.mocked(mockManagerService.installPack).mock.calls[0][1]
+      assert.isDefined(taskId)
+
+      completeTask(`${taskId}_a`, [`${taskId}_b`])
+      expect(stopListeningOf(0)).not.toHaveBeenCalled()
+
+      completeTask(`${taskId}_b`)
+      expect(stopListeningOf(0)).toHaveBeenCalledOnce()
+    })
+
+    it('stops the stream when submitting the task fails', async () => {
+      vi.mocked(mockManagerService.installPack).mockResolvedValueOnce(null)
+      const store = useComfyManagerStore()
+
+      await store.installPack.call(installRequest('test-pack'))
+
+      expect(stopListeningOf(0)).toHaveBeenCalledOnce()
+    })
+
+    it('stops every stream when task state is reset', async () => {
+      const store = useComfyManagerStore()
+      await store.installPack.call(installRequest('test-pack'))
+
+      store.resetTaskState()
+
+      expect(stopListeningOf(0)).toHaveBeenCalledOnce()
+    })
+
+    it('reports a stream that fails to stop instead of rejecting', async () => {
+      const failure = new Error('unsubscribe failed')
+      vi.mocked(useServerLogs).mockReturnValueOnce({
+        startListening: vi.fn(),
+        stopListening: vi.fn().mockRejectedValue(failure),
+        logs: ref([]),
+      })
+      const store = useComfyManagerStore()
+      await store.installPack.call(installRequest('test-pack'))
+
+      store.resetTaskState()
+
+      await vi.waitFor(() =>
+        expect(reportError).toHaveBeenCalledWith(
+          failure,
+          expect.objectContaining({
+            errorType: 'failure_stopping_task_log_stream',
+          }),
+        ),
+      )
+    })
+  })
 
   it('clears a rejected installation request and lets the user retry', async () => {
     vi.mocked(mockManagerService.installPack).mockImplementationOnce(
       async () => {
         mockManagerService.error.value = 'Request rejected. Check the terminal.'
         return null
-      }
+      },
     )
     const store = useComfyManagerStore()
     const request: ManagerComponents['schemas']['InstallPackParams'] = {
@@ -261,7 +378,7 @@ describe('useComfyManagerStore', () => {
       mode: 'cache',
       channel: 'default',
       version: '2.0.0',
-      selected_version: '2.0.0'
+      selected_version: '2.0.0',
     }
     await store.installPack.call(request)
 
@@ -271,8 +388,8 @@ describe('useComfyManagerStore', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'error',
-        description: 'Request rejected. Check the terminal.'
-      })
+        description: 'Request rejected. Check the terminal.',
+      }),
     ])
     expect(mockManagerService.startQueue).not.toHaveBeenCalled()
 
@@ -286,7 +403,7 @@ describe('useComfyManagerStore', () => {
       async () => {
         mockManagerService.error.value = 'Queue start temporarily unavailable'
         return null
-      }
+      },
     )
     const store = useComfyManagerStore()
     const request: ManagerComponents['schemas']['InstallPackParams'] = {
@@ -294,7 +411,7 @@ describe('useComfyManagerStore', () => {
       mode: 'cache',
       channel: 'default',
       version: '1.1.0',
-      selected_version: '1.1.0'
+      selected_version: '1.1.0',
     }
     await store.installPack.call(request)
     expect(store.isPackInstalling('test-pack')).toBe(true)
@@ -302,8 +419,8 @@ describe('useComfyManagerStore', () => {
     expect(store.failedTasksIds).toEqual([])
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
-        description: 'Queue start temporarily unavailable'
-      })
+        description: 'Queue start temporarily unavailable',
+      }),
     ])
 
     await store.installPack.call(request)
@@ -318,7 +435,7 @@ describe('useComfyManagerStore', () => {
     const status: ManagerComponents['schemas']['TaskExecutionStatus'] = {
       status_str: 'error',
       completed: true,
-      messages: [result]
+      messages: [result],
     }
     const completion: ManagerComponents['schemas']['MessageTaskDone'] = {
       ui_id: taskId,
@@ -337,10 +454,10 @@ describe('useComfyManagerStore', () => {
             kind: 'install',
             result,
             status,
-            timestamp: '2026-09-19T00:00:00Z'
-          }
-        }
-      }
+            timestamp: '2026-09-19T00:00:00Z',
+          },
+        },
+      },
     }
     api.dispatchCustomEvent('cm-task-completed', completion)
     await nextTick()
@@ -348,7 +465,7 @@ describe('useComfyManagerStore', () => {
     expect(store.isPackInstalled('test-pack')).toBe(false)
     expect(store.isProcessingTasks).toBe(false)
     expect(useToast().toasts.at(-1)).toEqual(
-      expect.objectContaining({ kind: 'error', description: result })
+      expect.objectContaining({ kind: 'error', description: result }),
     )
   })
 
@@ -359,13 +476,13 @@ describe('useComfyManagerStore', () => {
       mode: 'cache',
       channel: 'default',
       version: '1.0.0',
-      selected_version: '1.0.0'
+      selected_version: '1.0.0',
     })
     vi.mocked(mockManagerService.installPack).mockImplementationOnce(
       async () => {
         mockManagerService.error.value = 'Request rejected'
         return null
-      }
+      },
     )
 
     await store.installPack.call({
@@ -373,7 +490,7 @@ describe('useComfyManagerStore', () => {
       mode: 'cache',
       channel: 'default',
       version: '2.0.0',
-      selected_version: '2.0.0'
+      selected_version: '2.0.0',
     })
 
     expect(store.isPackInstalling('pending-pack')).toBe(true)
@@ -382,8 +499,8 @@ describe('useComfyManagerStore', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'error',
-        description: 'Request rejected'
-      })
+        description: 'Request rejected',
+      }),
     ])
   })
 
@@ -392,7 +509,7 @@ describe('useComfyManagerStore', () => {
       async () => {
         mockManagerService.error.value = 'Request rejected'
         return null
-      }
+      },
     )
     const store = useComfyManagerStore()
     await store.installPack.call({
@@ -400,7 +517,7 @@ describe('useComfyManagerStore', () => {
       mode: 'cache',
       channel: 'default',
       version: '2.0.0',
-      selected_version: '2.0.0'
+      selected_version: '2.0.0',
     })
     await nextTick()
     const rejectedId = store.taskLogs[0].taskId
@@ -415,7 +532,7 @@ describe('useComfyManagerStore', () => {
       kind: 'enable',
       result: 'Enabled',
       timestamp: '2026-09-20T00:00:00Z',
-      status: { status_str: 'success', completed: true, messages: [] }
+      status: { status_str: 'success', completed: true, messages: [] },
     }
     api.dispatchCustomEvent('cm-task-completed', {
       ui_id: taskId,
@@ -427,8 +544,8 @@ describe('useComfyManagerStore', () => {
         installed_packs: {},
         running_queue: [],
         pending_queue: [],
-        history: { [taskId]: completed }
-      }
+        history: { [taskId]: completed },
+      },
     })
     await nextTick()
     expect(store.isProcessingTasks).toBe(false)
@@ -447,15 +564,15 @@ describe('useComfyManagerStore', () => {
     {
       state: 'disabled',
       installed: {
-        'pack-a': { cnr_id: 'pack-a', ver: '1.0.0', enabled: false }
-      }
+        'pack-a': { cnr_id: 'pack-a', ver: '1.0.0', enabled: false },
+      },
     },
-    { state: 'uninstalled', installed: {} }
+    { state: 'uninstalled', installed: {} },
   ])(
     'does not update a pack $state during its version lookup',
     async ({ installed }) => {
       vi.mocked(mockManagerService.listInstalledPacks).mockResolvedValue({
-        'pack-a': { cnr_id: 'pack-a', ver: '1.0.0', enabled: true }
+        'pack-a': { cnr_id: 'pack-a', ver: '1.0.0', enabled: true },
       })
       const store = useComfyManagerStore()
       await store.refreshInstalledList()
@@ -465,29 +582,119 @@ describe('useComfyManagerStore', () => {
       const registry = registryService.useComfyRegistryService()
       vi.spyOn(registry, 'getPackVersions').mockReturnValue(versions.promise)
       vi.spyOn(registryService, 'useComfyRegistryService').mockReturnValue(
-        registry
+        registry,
       )
 
       const updating = store.updatePacks([{ id: 'pack-a' }])
       store.installedPacks = installed
       await nextTick()
       versions.resolve([
-        { version: '1.1.0', status: 'NodeVersionStatusActive' }
+        { version: '1.1.0', status: 'NodeVersionStatusActive' },
       ])
       await updating
 
       expect(mockManagerService.installPack).not.toHaveBeenCalled()
       expect(store.isProcessingTasks).toBe(false)
-    }
+    },
   )
+
+  it('finishes a task the Manager skipped without an error or restart action', async () => {
+    const store = useComfyManagerStore()
+    await store.updatePack.call({ id: 'up-to-date-pack', version: 'nightly' })
+    const taskId = vi.mocked(mockManagerService.updatePack).mock.calls[0][1]
+    assert.isDefined(taskId)
+    const skipped: ManagerComponents['schemas']['TaskHistoryItem'] = {
+      ui_id: taskId,
+      client_id: 'test-client',
+      kind: 'update',
+      result: 'skip',
+      timestamp: '2026-11-30T00:00:00Z',
+      status: { status_str: 'skip', completed: true, messages: [] },
+    }
+    render(ManagerProgressToast, {
+      global: {
+        plugins: [
+          createI18n({ legacy: false, locale: 'en', messages: { en } }),
+        ],
+      },
+    })
+    api.dispatchCustomEvent('cm-task-completed', {
+      ui_id: taskId,
+      kind: skipped.kind,
+      result: skipped.result,
+      timestamp: skipped.timestamp,
+      status: skipped.status,
+      state: {
+        installed_packs: {},
+        running_queue: [],
+        pending_queue: [],
+        history: { [taskId]: skipped },
+      },
+    })
+    await nextTick()
+    expect(store.isTaskFailed(store.taskLogs[0].taskId)).toBe(false)
+    expect(screen.getByText(en.g.completed, { selector: 'span' })).toBeVisible()
+    expect(screen.queryByText('Failed')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Apply Changes' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('counts a task the Manager skipped as done while another task waits', async () => {
+    const store = useComfyManagerStore()
+    await store.updatePack.call({ id: 'up-to-date-pack', version: 'nightly' })
+    await store.updatePack.call({ id: 'waiting-pack', version: 'nightly' })
+    const [skippedId, waitingId] = vi
+      .mocked(mockManagerService.updatePack)
+      .mock.calls.map(([, taskId]) => taskId)
+    assert.isDefined(skippedId)
+    assert.isDefined(waitingId)
+    const skipped: ManagerComponents['schemas']['TaskHistoryItem'] = {
+      ui_id: skippedId,
+      client_id: 'test-client',
+      kind: 'update',
+      result: 'skip',
+      timestamp: '2026-11-30T00:00:00Z',
+      status: { status_str: 'skip', completed: true, messages: [] },
+    }
+    render(ManagerProgressToast, {
+      global: {
+        plugins: [
+          createI18n({ legacy: false, locale: 'en', messages: { en } }),
+        ],
+      },
+    })
+    api.dispatchCustomEvent('cm-task-completed', {
+      ui_id: skippedId,
+      kind: skipped.kind,
+      result: skipped.result,
+      timestamp: skipped.timestamp,
+      status: skipped.status,
+      state: {
+        installed_packs: {},
+        running_queue: [],
+        pending_queue: [
+          {
+            ui_id: waitingId,
+            client_id: 'test-client',
+            kind: 'update',
+            params: { node_name: 'waiting-pack', node_ver: 'nightly' },
+          },
+        ],
+        history: { [skippedId]: skipped },
+      },
+    })
+    await nextTick()
+    expect(screen.getByText('1 of 2')).toBeVisible()
+  })
 
   it('keeps Apply Changes hidden until Update All finishes preparing every pack', async () => {
     const installed: InstalledPacksResponse = {
       'pack-a': { cnr_id: 'pack-a', ver: '1.0.0', enabled: true },
-      'pack-b': { cnr_id: 'pack-b', ver: '1.0.0', enabled: true }
+      'pack-b': { cnr_id: 'pack-b', ver: '1.0.0', enabled: true },
     }
     vi.mocked(mockManagerService.listInstalledPacks).mockResolvedValue(
-      installed
+      installed,
     )
     const store = useComfyManagerStore()
     await store.refreshInstalledList()
@@ -505,14 +712,14 @@ describe('useComfyManagerStore', () => {
     const registry = registryService.useComfyRegistryService()
     vi.spyOn(registry, 'getPackVersions').mockImplementation(getVersions)
     vi.spyOn(registryService, 'useComfyRegistryService').mockReturnValue(
-      registry
+      registry,
     )
     const global = {
-      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })]
+      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
     }
     render(PackUpdateButton, {
       props: { nodePacks: [{ id: 'pack-a' }, { id: 'pack-b' }] },
-      global
+      global,
     })
     render(ManagerProgressToast, { global })
     await userEvent.click(screen.getByRole('button', { name: 'Update All' }))
@@ -525,7 +732,7 @@ describe('useComfyManagerStore', () => {
       kind: 'install',
       result: 'Done',
       timestamp: '2026-09-20T00:00:00Z',
-      status: { status_str: 'success', completed: true, messages: [] }
+      status: { status_str: 'success', completed: true, messages: [] },
     }
     api.dispatchCustomEvent('cm-task-completed', {
       ui_id: taskId,
@@ -537,22 +744,24 @@ describe('useComfyManagerStore', () => {
         installed_packs: installed,
         running_queue: [],
         pending_queue: [],
-        history: { [taskId]: completed }
-      }
+        history: { [taskId]: completed },
+      },
     })
     await nextTick()
     try {
       expect(screen.getByRole('button', { name: 'Update All' })).toBeDisabled()
       expect(
-        screen.queryByRole('button', { name: 'Apply Changes' })
+        screen.queryByRole('button', { name: 'Apply Changes' }),
       ).not.toBeInTheDocument()
     } finally {
       secondVersions.resolve([])
       await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Update All' })).toBeEnabled()
+        expect(
+          screen.getByRole('button', { name: 'Update All' }),
+        ).toBeEnabled(),
       )
       expect(
-        screen.getByRole('button', { name: 'Apply Changes' })
+        screen.getByRole('button', { name: 'Apply Changes' }),
       ).toBeEnabled()
     }
   })
@@ -563,29 +772,29 @@ describe('useComfyManagerStore', () => {
       kind: 'update',
       taskSuffix: '',
       run: (store: ReturnType<typeof useComfyManagerStore>) =>
-        store.updatePack.call({ id: 'pending-pack', version: '1.0.0' })
+        store.updatePack.call({ id: 'pending-pack', version: '1.0.0' }),
     },
     {
       method: 'updateAllPacks',
       kind: 'update',
       taskSuffix: '_pending-pack',
       run: (store: ReturnType<typeof useComfyManagerStore>) =>
-        store.updateAllPacks.call({})
+        store.updateAllPacks.call({}),
     },
     {
       method: 'enablePack',
       kind: 'enable',
       taskSuffix: '',
       run: (store: ReturnType<typeof useComfyManagerStore>) =>
-        store.enablePack({ id: 'pending-pack', version: '1.0.0' })
+        store.enablePack({ id: 'pending-pack', version: '1.0.0' }),
     },
     {
       method: 'disablePack',
       kind: 'disable',
       taskSuffix: '',
       run: (store: ReturnType<typeof useComfyManagerStore>) =>
-        store.disablePack({ id: 'pending-pack', version: '1.0.0' })
-    }
+        store.disablePack({ id: 'pending-pack', version: '1.0.0' }),
+    },
   ] as const
 
   it.for(scenarios)(
@@ -599,7 +808,7 @@ describe('useComfyManagerStore', () => {
       const status: ManagerComponents['schemas']['TaskExecutionStatus'] = {
         status_str: 'error',
         completed: true,
-        messages: ['Operation failed']
+        messages: ['Operation failed'],
       }
       const historyItem: ManagerComponents['schemas']['TaskHistoryItem'] = {
         ui_id: taskId,
@@ -607,7 +816,7 @@ describe('useComfyManagerStore', () => {
         kind,
         result: 'Operation failed',
         status,
-        timestamp: '2026-09-19T00:00:00Z'
+        timestamp: '2026-09-19T00:00:00Z',
       }
       const detail: ManagerComponents['schemas']['MessageTaskDone'] = {
         ui_id: taskId,
@@ -619,8 +828,8 @@ describe('useComfyManagerStore', () => {
           installed_packs: {},
           running_queue: [],
           pending_queue: [],
-          history: { [taskId]: historyItem }
-        }
+          history: { [taskId]: historyItem },
+        },
       }
       api.dispatchCustomEvent('cm-task-completed', detail)
       await nextTick()
@@ -628,14 +837,14 @@ describe('useComfyManagerStore', () => {
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'error',
-          description: 'Operation failed'
-        })
+          description: 'Operation failed',
+        }),
       ])
       expect(store.failedTasksLogs.map((log) => log.taskId)).toEqual([
-        baseTaskId
+        baseTaskId,
       ])
       expect(store.succeededTasksLogs).toEqual([])
-    }
+    },
   )
 
   it.for<{
@@ -650,29 +859,29 @@ describe('useComfyManagerStore', () => {
       eventStatus: undefined,
       historyStatus: 'error',
       clientId: 'test-client',
-      toastCount: 1
+      toastCount: 1,
     },
     {
       name: 'history success without event status',
       eventStatus: undefined,
       historyStatus: 'success',
       clientId: 'test-client',
-      toastCount: 0
+      toastCount: 0,
     },
     {
       name: 'another client history failure',
       eventStatus: undefined,
       historyStatus: 'error',
       clientId: 'other-client',
-      toastCount: 0
+      toastCount: 0,
     },
     {
       name: 'explicit event success over history failure',
       eventStatus: { status_str: 'success', completed: true, messages: [] },
       historyStatus: 'error',
       clientId: 'test-client',
-      toastCount: 0
-    }
+      toastCount: 0,
+    },
   ])(
     'uses the completion status contract for $name',
     async ({ eventStatus, historyStatus, clientId, toastCount }) => {
@@ -685,9 +894,9 @@ describe('useComfyManagerStore', () => {
         status: {
           status_str: historyStatus,
           completed: true,
-          messages: []
+          messages: [],
         },
-        timestamp: '2026-09-19T00:00:00Z'
+        timestamp: '2026-09-19T00:00:00Z',
       }
       const detail: ManagerComponents['schemas']['MessageTaskDone'] = {
         ui_id: historyItem.ui_id,
@@ -699,14 +908,14 @@ describe('useComfyManagerStore', () => {
           installed_packs: {},
           running_queue: [],
           pending_queue: [],
-          history: { [historyItem.ui_id]: historyItem }
-        }
+          history: { [historyItem.ui_id]: historyItem },
+        },
       }
       api.dispatchCustomEvent('cm-task-completed', detail)
       await nextTick()
       api.dispatchCustomEvent('cm-task-completed', detail)
       expect(useToast().toasts).toHaveLength(toastCount)
-    }
+    },
   )
 
   it.for(scenarios)(
@@ -721,18 +930,18 @@ describe('useComfyManagerStore', () => {
         async () => {
           mockManagerService.error.value = 'Request rejected'
           return null
-        }
+        },
       )
       await store.installPack.call({
         id: 'rejected-pack',
         version: '1.0.0',
         selected_version: '1.0.0',
         mode: 'cache',
-        channel: 'default'
+        channel: 'default',
       })
       expect(store.isProcessingTasks).toBe(true)
       expect(store.isTaskInProgress(taskId)).toBe(true)
-    }
+    },
   )
 
   it('keeps an empty Update All batch completed when another request starts', async () => {
@@ -741,7 +950,7 @@ describe('useComfyManagerStore', () => {
       done_count: 0,
       in_progress_count: 0,
       pending_count: 0,
-      is_processing: false
+      is_processing: false,
     })
     const store = useComfyManagerStore()
     await store.updateAllPacks.call({})
@@ -768,7 +977,7 @@ describe('useComfyManagerStore', () => {
       ui_id: 'other-request',
       client_id: 'test-client',
       kind: 'enable',
-      params: { cnr_id: 'other-pack' }
+      params: { cnr_id: 'other-pack' },
     }
     api.dispatchCustomEvent('cm-task-started', {
       ui_id: otherTask.ui_id,
@@ -778,8 +987,8 @@ describe('useComfyManagerStore', () => {
         running_queue: [otherTask],
         pending_queue: [],
         history: {},
-        installed_packs: {}
-      }
+        installed_packs: {},
+      },
     })
     await nextTick()
 
@@ -805,7 +1014,7 @@ describe('useComfyManagerStore', () => {
       ui_id: 'other-request',
       client_id: 'test-client',
       kind: 'enable',
-      params: { cnr_id: 'other-pack' }
+      params: { cnr_id: 'other-pack' },
     }
     api.dispatchCustomEvent('cm-task-started', {
       ui_id: otherTask.ui_id,
@@ -815,8 +1024,8 @@ describe('useComfyManagerStore', () => {
         running_queue: [otherTask],
         pending_queue: [],
         history: {},
-        installed_packs: {}
-      }
+        installed_packs: {},
+      },
     })
     expect(store.isTaskInProgress(taskId)).toBe(true)
     response.resolve({
@@ -824,7 +1033,7 @@ describe('useComfyManagerStore', () => {
       done_count: 0,
       in_progress_count: 1,
       pending_count: 0,
-      is_processing: true
+      is_processing: true,
     })
     await updating
 
@@ -836,7 +1045,7 @@ describe('useComfyManagerStore', () => {
   it('keeps a request in progress when a different request is rejected before acceptance', async () => {
     const response = deferred<string | null>()
     vi.mocked(mockManagerService.enablePack).mockReturnValueOnce(
-      response.promise
+      response.promise,
     )
     const store = useComfyManagerStore()
     const enabling = store.enablePack({ id: 'pending-pack', version: '1.0.0' })
@@ -853,7 +1062,7 @@ describe('useComfyManagerStore', () => {
       async () => {
         mockManagerService.error.value = 'Unable to confirm queue status'
         return null
-      }
+      },
     )
     const store = useComfyManagerStore()
     await store.updateAllPacks.call({})
@@ -864,7 +1073,7 @@ describe('useComfyManagerStore', () => {
       done_count: 0,
       in_progress_count: 0,
       pending_count: 0,
-      is_processing: false
+      is_processing: false,
     })
     await store.startQueue()
     expect(store.isProcessingTasks).toBe(false)
@@ -879,7 +1088,7 @@ describe('useComfyManagerStore', () => {
       olderError: 'Older startup failed',
       newerResult: '',
       newerError: null,
-      expectedToasts: []
+      expectedToasts: [],
     },
     {
       name: 'older failure after a newer failure',
@@ -888,8 +1097,8 @@ describe('useComfyManagerStore', () => {
       newerResult: null,
       newerError: 'Latest startup failed',
       expectedToasts: [
-        expect.objectContaining({ description: 'Latest startup failed' })
-      ]
+        expect.objectContaining({ description: 'Latest startup failed' }),
+      ],
     },
     {
       name: 'older success after a newer failure',
@@ -898,9 +1107,9 @@ describe('useComfyManagerStore', () => {
       newerResult: null,
       newerError: 'Latest startup failed',
       expectedToasts: [
-        expect.objectContaining({ description: 'Latest startup failed' })
-      ]
-    }
+        expect.objectContaining({ description: 'Latest startup failed' }),
+      ],
+    },
   ])(
     'preserves the latest queue startup result: $name',
     async ({
@@ -908,7 +1117,7 @@ describe('useComfyManagerStore', () => {
       olderError,
       newerResult,
       newerError,
-      expectedToasts
+      expectedToasts,
     }) => {
       const response = deferred<string | null>()
       const requested = deferred<void>()
@@ -930,7 +1139,7 @@ describe('useComfyManagerStore', () => {
         done_count: 0,
         in_progress_count: 0,
         pending_count: 0,
-        is_processing: false
+        is_processing: false,
       })
 
       mockManagerService.error.value = olderError
@@ -940,7 +1149,7 @@ describe('useComfyManagerStore', () => {
       expect(store.isProcessingTasks).toBe(true)
       expect(store.queueError).toBe(newerError)
       expect(useToast().toasts).toEqual(expectedToasts)
-    }
+    },
   )
 
   it('ignores a startup failure from before reset while a new submission is pending', async () => {
@@ -956,7 +1165,7 @@ describe('useComfyManagerStore', () => {
     store.resetTaskState()
     const submission = deferred<string | null>()
     vi.mocked(mockManagerService.disablePack).mockReturnValueOnce(
-      submission.promise
+      submission.promise,
     )
     const disabling = store.disablePack({ id: 'new-pack', version: '1.0.0' })
     onTestFinished(async () => {
@@ -995,7 +1204,7 @@ describe('useComfyManagerStore', () => {
       kind: 'update',
       result: 'success',
       status: { status_str: 'success', completed: true, messages: [] },
-      timestamp: '2026-09-19T00:00:00Z'
+      timestamp: '2026-09-19T00:00:00Z',
     }
     api.dispatchCustomEvent('cm-task-completed', {
       ui_id: taskId,
@@ -1007,15 +1216,15 @@ describe('useComfyManagerStore', () => {
         running_queue: [],
         pending_queue: [],
         installed_packs: {},
-        history: { [taskId]: historyItem }
-      }
+        history: { [taskId]: historyItem },
+      },
     })
     response.resolve({
       total_count: 1,
       done_count: 0,
       in_progress_count: 1,
       pending_count: 0,
-      is_processing: true
+      is_processing: true,
     })
     await updating
     expect(store.isProcessingTasks).toBe(false)
@@ -1040,7 +1249,7 @@ describe('useComfyManagerStore', () => {
       done_count: 0,
       in_progress_count: 0,
       pending_count: 0,
-      is_processing: false
+      is_processing: false,
     })
     await emptyBatch
     expect(store.isProcessingTasks).toBe(true)
@@ -1054,11 +1263,16 @@ describe('useComfyManagerStore', () => {
           enabled: true,
           cnr_id: 'name',
           ver: '1.0.2',
-          aux_id: undefined
+          aux_id: undefined,
         },
-        name: { enabled: true, cnr_id: 'name', ver: '1.0.0', aux_id: undefined }
+        name: {
+          enabled: true,
+          cnr_id: 'name',
+          ver: '1.0.0',
+          aux_id: undefined,
+        },
       },
-      expectState: 'enabled'
+      expectState: 'enabled',
     },
     {
       desc: 'Two disabled versions',
@@ -1067,16 +1281,16 @@ describe('useComfyManagerStore', () => {
           enabled: false,
           cnr_id: 'name',
           ver: '1.0.2',
-          aux_id: undefined
+          aux_id: undefined,
         },
         name: {
           enabled: false,
           cnr_id: 'name',
           ver: '1.0.0',
-          aux_id: undefined
-        }
+          aux_id: undefined,
+        },
       },
-      expectState: 'disabled'
+      expectState: 'disabled',
     },
     {
       desc: 'Enabled version and pinned disabled version',
@@ -1085,11 +1299,16 @@ describe('useComfyManagerStore', () => {
           enabled: false,
           cnr_id: 'name',
           ver: '1.0.2',
-          aux_id: undefined
+          aux_id: undefined,
         },
-        name: { enabled: true, cnr_id: 'name', ver: '1.0.0', aux_id: undefined }
+        name: {
+          enabled: true,
+          cnr_id: 'name',
+          ver: '1.0.0',
+          aux_id: undefined,
+        },
       },
-      expectState: 'enabled'
+      expectState: 'enabled',
     },
     {
       desc: 'Disabled version and pinned enabled version',
@@ -1098,16 +1317,16 @@ describe('useComfyManagerStore', () => {
           enabled: true,
           cnr_id: 'name',
           ver: '1.0.2',
-          aux_id: undefined
+          aux_id: undefined,
         },
         name: {
           enabled: false,
           cnr_id: 'name',
           ver: '1.0.0',
-          aux_id: undefined
-        }
+          aux_id: undefined,
+        },
       },
-      expectState: 'enabled'
+      expectState: 'enabled',
     },
     {
       desc: 'Pinned enabled version, Pinned disabled version',
@@ -1116,16 +1335,16 @@ describe('useComfyManagerStore', () => {
           enabled: false,
           cnr_id: 'name',
           ver: '1.0.2',
-          aux_id: undefined
+          aux_id: undefined,
         },
         'name@1_0_3': {
           enabled: true,
           cnr_id: 'name',
           ver: '1.0.3',
-          aux_id: undefined
-        }
+          aux_id: undefined,
+        },
       },
-      expectState: 'enabled'
+      expectState: 'enabled',
     },
     {
       desc: 'Two enabled non-CNR versions',
@@ -1135,16 +1354,16 @@ describe('useComfyManagerStore', () => {
           enabled: true,
           aux_id: 'author/name',
           cnr_id: undefined,
-          ver: '1.0.2'
+          ver: '1.0.2',
         },
         'author/name': {
           enabled: true,
           aux_id: 'author/name',
           cnr_id: undefined,
-          ver: '1.0.0'
-        }
+          ver: '1.0.0',
+        },
       },
-      expectState: 'enabled'
+      expectState: 'enabled',
     },
     {
       desc: 'Two disabled non-CNR versions',
@@ -1154,16 +1373,16 @@ describe('useComfyManagerStore', () => {
           enabled: false,
           aux_id: 'author/name',
           cnr_id: undefined,
-          ver: '1.0.2'
+          ver: '1.0.2',
         },
         'author/name': {
           enabled: false,
           aux_id: 'author/name',
           cnr_id: undefined,
-          ver: '1.0.0'
-        }
+          ver: '1.0.0',
+        },
       },
-      expectState: 'disabled'
+      expectState: 'disabled',
     },
     {
       desc: 'Non-CNR disabled version, CNR enabled version',
@@ -1173,16 +1392,16 @@ describe('useComfyManagerStore', () => {
           enabled: false,
           aux_id: 'author/name',
           cnr_id: undefined,
-          ver: '1.0.0'
+          ver: '1.0.0',
         },
         'author/name@1_0_2': {
           enabled: true,
           cnr_id: 'author/name',
           ver: '1.0.2',
-          aux_id: undefined
-        }
+          aux_id: undefined,
+        },
       },
-      expectState: 'enabled'
+      expectState: 'enabled',
     },
     {
       desc: 'Disabled non-CNR version, CNR disabled version',
@@ -1192,16 +1411,16 @@ describe('useComfyManagerStore', () => {
           enabled: false,
           aux_id: 'author/name',
           cnr_id: undefined, // non-CNR pack
-          ver: '1.0.0'
+          ver: '1.0.0',
         },
         'author/name@1_0_2': {
           enabled: false,
           cnr_id: 'author/name', // CNR pack
           ver: '1.0.2',
-          aux_id: undefined
-        }
+          aux_id: undefined,
+        },
       },
-      expectState: 'disabled'
+      expectState: 'disabled',
     },
     {
       desc: 'Enabled non-CNR version, two versions',
@@ -1211,24 +1430,29 @@ describe('useComfyManagerStore', () => {
           enabled: true,
           aux_id: 'author/name',
           cnr_id: undefined,
-          ver: '1.0.0'
+          ver: '1.0.0',
         },
         'author/name@1_0_2': {
           enabled: true,
           cnr_id: 'author/name',
           ver: '1.0.2',
-          aux_id: undefined
-        }
+          aux_id: undefined,
+        },
       },
-      expectState: 'enabled'
+      expectState: 'enabled',
     },
     {
       desc: 'Enabled CNR version',
       packName: 'name',
       installed: {
-        name: { enabled: true, cnr_id: 'name', ver: '1.0.0', aux_id: undefined }
+        name: {
+          enabled: true,
+          cnr_id: 'name',
+          ver: '1.0.0',
+          aux_id: undefined,
+        },
       },
-      expectState: 'enabled'
+      expectState: 'enabled',
     },
     {
       desc: 'Disabled CNR version',
@@ -1238,10 +1462,10 @@ describe('useComfyManagerStore', () => {
           enabled: false,
           cnr_id: 'name',
           ver: '1.0.0',
-          aux_id: undefined
-        }
+          aux_id: undefined,
+        },
       },
-      expectState: 'disabled'
+      expectState: 'disabled',
     },
     {
       desc: 'Enabled non-CNR version',
@@ -1251,10 +1475,10 @@ describe('useComfyManagerStore', () => {
           enabled: true,
           aux_id: 'author/name',
           cnr_id: undefined,
-          ver: '1.0.0'
-        }
+          ver: '1.0.0',
+        },
       },
-      expectState: 'enabled'
+      expectState: 'enabled',
     },
     {
       desc: 'Disabled non-CNR version',
@@ -1264,10 +1488,10 @@ describe('useComfyManagerStore', () => {
           enabled: false,
           aux_id: 'author/name',
           cnr_id: undefined,
-          ver: '1.0.0'
-        }
+          ver: '1.0.0',
+        },
       },
-      expectState: 'disabled'
+      expectState: 'disabled',
     },
     {
       desc: 'Pack not installed',
@@ -1276,11 +1500,11 @@ describe('useComfyManagerStore', () => {
           enabled: true,
           cnr_id: 'a different pack',
           ver: '1.0.0',
-          aux_id: undefined
-        }
+          aux_id: undefined,
+        },
       },
-      expectState: 'disabled'
-    }
+      expectState: 'disabled',
+    },
   ]
 
   describe('isPackEnabled', () => {
@@ -1294,7 +1518,7 @@ describe('useComfyManagerStore', () => {
 
         const enabled = expectState === 'enabled'
         expect(store.isPackEnabled(packName)).toBe(enabled)
-      }
+      },
     )
   })
 
@@ -1321,7 +1545,7 @@ describe('useComfyManagerStore', () => {
         channel: 'dev',
         mode: 'cache',
         selected_version: 'latest',
-        version: 'latest'
+        version: 'latest',
       })
 
       // Check that the pack is marked as installing
@@ -1338,7 +1562,7 @@ describe('useComfyManagerStore', () => {
         channel: 'dev',
         mode: 'cache',
         selected_version: 'latest',
-        version: 'latest'
+        version: 'latest',
       })
 
       // Install pack 2
@@ -1348,7 +1572,7 @@ describe('useComfyManagerStore', () => {
         channel: 'dev',
         mode: 'cache',
         selected_version: 'latest',
-        version: 'latest'
+        version: 'latest',
       })
 
       // Both should be installing
@@ -1365,18 +1589,18 @@ describe('useComfyManagerStore', () => {
           enabled: false,
           cnr_id: 'ComfyUI-GGUF',
           ver: '1.1.4',
-          aux_id: undefined
+          aux_id: undefined,
         },
         'ComfyUI-Manager': {
           enabled: true,
           cnr_id: 'ComfyUI-Manager',
           ver: '2.0.0',
-          aux_id: undefined
-        }
+          aux_id: undefined,
+        },
       }
 
       vi.mocked(mockManagerService.listInstalledPacks).mockResolvedValue(
-        mockPacks
+        mockPacks,
       )
 
       const store = useComfyManagerStore()
@@ -1387,13 +1611,13 @@ describe('useComfyManagerStore', () => {
         enabled: false,
         cnr_id: 'ComfyUI-GGUF',
         ver: '1.1.4',
-        aux_id: undefined
+        aux_id: undefined,
       })
       expect(store.installedPacks['ComfyUI-Manager']).toEqual({
         enabled: true,
         cnr_id: 'ComfyUI-Manager',
         ver: '2.0.0',
-        aux_id: undefined
+        aux_id: undefined,
       })
 
       // Version suffixed keys should not exist
@@ -1406,18 +1630,18 @@ describe('useComfyManagerStore', () => {
           enabled: true,
           cnr_id: 'test-pack',
           ver: '1.0.0',
-          aux_id: undefined
+          aux_id: undefined,
         },
         'test-pack@1_1_0': {
           enabled: false,
           cnr_id: 'test-pack',
           ver: '1.1.0',
-          aux_id: undefined
-        }
+          aux_id: undefined,
+        },
       }
 
       vi.mocked(mockManagerService.listInstalledPacks).mockResolvedValue(
-        mockPacks
+        mockPacks,
       )
 
       const store = useComfyManagerStore()
@@ -1434,12 +1658,12 @@ describe('useComfyManagerStore', () => {
           enabled: false,
           cnr_id: 'disabled-pack',
           ver: '2.0.0',
-          aux_id: undefined
-        }
+          aux_id: undefined,
+        },
       }
 
       vi.mocked(mockManagerService.listInstalledPacks).mockResolvedValue(
-        mockPacks
+        mockPacks,
       )
 
       const store = useComfyManagerStore()

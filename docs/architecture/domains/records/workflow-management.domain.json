@@ -8,6 +8,9 @@
     },
     {
       "path": "src/scripts/defaultGraph.ts"
+    },
+    {
+      "path": "src/core/graph/rootGraphRelease.ts"
     }
   ],
   "publicEntryPoints": [],

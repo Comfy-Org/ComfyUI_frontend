@@ -7,7 +7,7 @@ const fonts =
 export function cachedMeasureText(
   ctx: CanvasRenderingContext2D,
   text: string,
-  fontStyle = ctx.font
+  fontStyle = ctx.font,
 ): number {
   const key = `${fontStyle}\0${text}`
   const cached = fonts?.status === 'loading' ? undefined : cache.get(key)

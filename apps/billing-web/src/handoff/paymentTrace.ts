@@ -4,12 +4,12 @@ import {
   RESUBSCRIBE_ROUTE,
   SUBSCRIBE_ROUTE,
   TOPUP_CHECKOUT_ROUTE,
-  TOPUP_ROUTE
+  TOPUP_ROUTE,
 } from '@comfyorg/account-core/billing'
 import {
   zCreateTopupResponse,
   zResubscribeResponse,
-  zSubscribeResponse
+  zSubscribeResponse,
 } from '@comfyorg/ingest-types/zod'
 
 /** What a handoff session's payments left behind that the operation pointer cannot remember. */
@@ -36,7 +36,7 @@ export type PaymentEvent =
 
 function outcomeLearned(
   trace: PaymentTrace,
-  operationId: string
+  operationId: string,
 ): PaymentTrace {
   return trace.accepted === operationId
     ? { ...trace, accepted: undefined }
@@ -48,7 +48,7 @@ function afterSuccess(trace: PaymentTrace, operationId: string): PaymentTrace {
   return {
     ...trace,
     paid: operationId,
-    unanswered: trace.unanswered === 'lost' ? undefined : trace.unanswered
+    unanswered: trace.unanswered === 'lost' ? undefined : trace.unanswered,
   }
 }
 
@@ -61,7 +61,7 @@ function afterParking(trace: PaymentTrace, operationId: string): PaymentTrace {
 /** Returns the same trace when the event teaches the tab nothing new. */
 export function tracePayment(
   trace: PaymentTrace,
-  event: PaymentEvent
+  event: PaymentEvent,
 ): PaymentTrace {
   switch (event.type) {
     case 'start_sent':
@@ -74,7 +74,7 @@ export function tracePayment(
       return {
         ...trace,
         accepted: event.operationId,
-        unanswered: trace.unanswered === 'sent' ? undefined : trace.unanswered
+        unanswered: trace.unanswered === 'sent' ? undefined : trace.unanswered,
       }
     case 'start_unanswered':
       return trace.unanswered === 'lost'
@@ -83,14 +83,14 @@ export function tracePayment(
     case 'payment_succeeded':
       return afterSuccess(
         outcomeLearned(trace, event.operationId),
-        event.operationId
+        event.operationId,
       )
     case 'payment_failed':
       return outcomeLearned(trace, event.operationId)
     case 'payment_parked':
       return afterParking(
         outcomeLearned(trace, event.operationId),
-        event.operationId
+        event.operationId,
       )
     case 'subscription_kept':
       return { ...trace, kept: event.operationId }
@@ -99,7 +99,7 @@ export function tracePayment(
 
 /** What an operation the lifecycle reports teaches the tab about a payment. */
 export function paymentEventOf(
-  operation: BillingOperationState
+  operation: BillingOperationState,
 ): PaymentEvent | undefined {
   if (operation.kind === 'cancel') return undefined
   if (operation.phase === 'succeeded')
@@ -117,12 +117,12 @@ export interface TracedWrite {
   readonly unanswered?: PaymentEvent
   readonly answered: (
     response: Pick<Response, 'ok' | 'status'>,
-    body: unknown
+    body: unknown,
   ) => PaymentEvent | undefined
 }
 
 function paymentStart(
-  acceptedOperation: (body: unknown) => string | undefined
+  acceptedOperation: (body: unknown) => string | undefined,
 ): TracedWrite {
   return {
     sent: { type: 'start_sent' },
@@ -133,7 +133,7 @@ function paymentStart(
         return { type: 'start_accepted', operationId }
       const refused = status >= 400 && status < 500
       return { type: refused ? 'start_refused' : 'start_unanswered' }
-    }
+    },
   }
 }
 
@@ -143,13 +143,13 @@ const KEEP_SUBSCRIPTION: TracedWrite = {
     return kept?.success
       ? { type: 'subscription_kept', operationId: kept.data.billing_op_id }
       : undefined
-  }
+  },
 }
 
 const PAYMENT_ON_A_HOSTED_PAGE = paymentStart(() => undefined)
 
 const TOPUP = paymentStart(
-  (body) => zCreateTopupResponse.safeParse(body).data?.billing_op_id
+  (body) => zCreateTopupResponse.safeParse(body).data?.billing_op_id,
 )
 
 /** The write routes whose exchange with Cloud a handoff tab traces, by route. */
@@ -157,11 +157,11 @@ export const TRACED_WRITES: ReadonlyMap<string, TracedWrite> = new Map([
   [
     SUBSCRIBE_ROUTE,
     paymentStart(
-      (body) => zSubscribeResponse.safeParse(body).data?.billing_op_id
-    )
+      (body) => zSubscribeResponse.safeParse(body).data?.billing_op_id,
+    ),
   ],
   [TOPUP_ROUTE, TOPUP],
   [INTERACTIVE_TOPUP_ROUTE, TOPUP],
   [TOPUP_CHECKOUT_ROUTE, PAYMENT_ON_A_HOSTED_PAGE],
-  [RESUBSCRIBE_ROUTE, KEEP_SUBSCRIPTION]
+  [RESUBSCRIBE_ROUTE, KEEP_SUBSCRIPTION],
 ])

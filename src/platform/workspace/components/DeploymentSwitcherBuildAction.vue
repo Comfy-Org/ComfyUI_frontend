@@ -36,15 +36,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import MenuItem from '@comfyorg/design-system/menu/MenuItem'
 import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
+import { computed } from 'vue'
+
 import { trackDeploymentLinkOpened } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import {
   platformSurfaceLink,
-  platformLinkRel
+  platformLinkRel,
 } from '@/platform/workspace/utils/platformLink'
+
 import { switcherItemClass } from './deploymentSwitcherStyles'
 
 const { hasDeployments, canCreate = true } = defineProps<{
@@ -53,6 +54,6 @@ const { hasDeployments, canCreate = true } = defineProps<{
 }>()
 const emit = defineEmits<{ createCustomDeployment: [] }>()
 const buildsUrl = computed(() =>
-  platformSurfaceLink('/profile/builds', 'deployment-switcher')
+  platformSurfaceLink('/profile/builds', 'deployment-switcher'),
 )
 </script>

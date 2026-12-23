@@ -6,20 +6,20 @@ import {
   expiredTickets,
   extractTickets,
   fetchIssueStates,
-  preflight
+  preflight,
 } from './pendingServerFacts'
 
 const SOURCE_PATHSPECS = [
   ':(glob)src/**/*.ts',
   ':(glob)src/**/*.vue',
   ':(glob)apps/*/src/**/*.ts',
-  ':(glob)apps/*/src/**/*.vue'
+  ':(glob)apps/*/src/**/*.vue',
 ]
 const TEST_FILE = /\.(test|spec)\.ts$|\/__tests__\//
 
 function listSourceFiles(): string[] {
   return execFileSync('git', ['ls-files', '-z', '--', ...SOURCE_PATHSPECS], {
-    encoding: 'utf8'
+    encoding: 'utf8',
   })
     .split('\0')
     .filter((file) => file && !TEST_FILE.test(file))
@@ -39,7 +39,7 @@ for (const file of listSourceFiles()) {
     else
       referencesByTicket.set(ticket, [
         ...(referencesByTicket.get(ticket) ?? []),
-        location
+        location,
       ])
   }
 }
@@ -54,8 +54,8 @@ const outcome = preflight({
   nonLiteral,
   readCredentials: () => ({
     clientId: process.env.LINEAR_CLIENT_ID,
-    clientSecret: process.env.LINEAR_CLIENT_SECRET
-  })
+    clientSecret: process.env.LINEAR_CLIENT_SECRET,
+  }),
 })
 if (outcome.kind === 'fail') fail(outcome.lines)
 if (outcome.kind === 'pass') {
@@ -66,7 +66,7 @@ if (outcome.kind === 'pass') {
 const fetched = await fetchIssueStates({
   credentials: outcome.credentials,
   tickets,
-  fetch
+  fetch,
 })
 if (!fetched.ok) fail([fetched.reason])
 
@@ -78,20 +78,20 @@ if (closed.length || unknown.length) {
   fail([
     ...closed.flatMap(({ ticket, state }) => [
       `${ticket} is ${state}; its pendingServerFact bridge has expired:`,
-      ...locationsOf(ticket)
+      ...locationsOf(ticket),
     ]),
     ...unknown.flatMap((ticket) => [
       `${ticket} does not exist in Linear's BE team:`,
-      ...locationsOf(ticket)
+      ...locationsOf(ticket),
     ]),
     '',
     'Render the field the backend now ships and delete the pendingServerFact wrapper.',
-    'For an unknown ticket, fix the identifier. See ADR-API-SERVER-FACTS-0042.'
+    'For an unknown ticket, fix the identifier. See ADR-API-SERVER-FACTS-server-facts-are-rendered-not-derived.',
   ])
 }
 
 process.stdout.write(
   tickets.length
     ? `All ${tickets.length} pendingServerFact ticket(s) are still open.\n`
-    : 'Linear app credentials verified. No pendingServerFact call sites.\n'
+    : 'Linear app credentials verified. No pendingServerFact call sites.\n',
 )

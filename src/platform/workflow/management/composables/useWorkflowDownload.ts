@@ -9,13 +9,13 @@ export function useWorkflowDownload() {
 
   async function promptFilename(
     defaultName: string,
-    extension = '.json'
+    extension = '.json',
   ): Promise<string | null> {
     if (!settingStore.get('Comfy.PromptFilename')) return defaultName
     const filename = await dialogService.prompt({
       title: t('workflowService.exportWorkflow'),
       message: t('workflowService.enterFilenamePrompt'),
-      defaultValue: defaultName
+      defaultValue: defaultName,
     })
     if (!filename) return null
     return filename.toLowerCase().endsWith(extension)
@@ -25,7 +25,7 @@ export function useWorkflowDownload() {
 
   async function downloadJson(
     data: unknown,
-    defaultName: string
+    defaultName: string,
   ): Promise<boolean> {
     const json = JSON.stringify(data, null, 2)
     const filename = await promptFilename(defaultName)

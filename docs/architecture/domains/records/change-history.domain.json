@@ -37,7 +37,7 @@
       ]
     }
   ],
-  "adrs": ["docs/adr/HISTORY-PREVIEW-0045-workflow-owned-layout-previews.md"],
+  "adrs": ["docs/adr/HISTORY-PREVIEW-workflow-owned-layout-previews.md"],
   "compatibilityPromises": [
     "src/scripts/changeTracker.ts stays in src/scripts so window.comfyAPI.changeTracker and the legacy scripts/changeTracker.js shim keep their exports.",
     "activeWorkflow.changeTracker keeps captureCanvasState, undoQueue, beforeChange, and afterChange because extensions call them.",

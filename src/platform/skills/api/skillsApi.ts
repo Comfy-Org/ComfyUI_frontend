@@ -1,36 +1,36 @@
 import {
   zAgentBuiltinSkillListResponse,
   zAgentSkill,
-  zAgentSkillListResponse
+  zAgentSkillListResponse,
 } from '@comfyorg/ingest-types/zod'
 
-import { parseErrorResponse } from '@/platform/remote/comfyui/errors'
-import { api } from '@/scripts/api'
-
+import {
+  parseErrorResponse,
+  UNKNOWN_ERROR_CODE,
+} from '@/platform/remote/comfyui/errors'
 import type {
   BuiltinSkill,
   SkillPack,
-  SkillPackPublishRequest
+  SkillPackPublishRequest,
 } from '@/platform/skills/types'
 import { MAX_NAME_LENGTH, PACK_NAME_PATTERN } from '@/platform/skills/types'
+import { api } from '@/scripts/api'
 
 const LOOPBACK_ONLY_CODE = 'agent_loopback_only'
+const ORIGIN_NOT_ALLOWED_CODE = 'origin_not_allowed'
+const CLIENT_HEADER = 'X-Comfy-Client'
 
 export class SkillPacksApiError extends Error {
   constructor(
     message: string,
     public readonly status: number,
-    public readonly code?: string
+    public readonly code?: string,
   ) {
     super(message)
     this.name = 'SkillPacksApiError'
   }
 }
 
-/**
- * Agent responses use `{ error }`; ingest uses the canonical ErrorResponse.
- * Preserve either producer's message, preferring explicit `message` fields.
- */
 async function toApiError(response: Response): Promise<SkillPacksApiError> {
   const body: unknown = await response
     .clone()
@@ -48,16 +48,30 @@ async function toApiError(response: Response): Promise<SkillPacksApiError> {
     return new SkillPacksApiError(body.error, response.status, code)
   }
   const errorData = await parseErrorResponse(response)
-  return new SkillPacksApiError(errorData.message, response.status)
+  const code =
+    errorData.code === UNKNOWN_ERROR_CODE ? undefined : errorData.code
+  return new SkillPacksApiError(errorData.message, response.status, code)
 }
 
 export function isLoopbackOnlyRefusal(
-  error: unknown
+  error: unknown,
 ): error is SkillPacksApiError {
   return (
     error instanceof SkillPacksApiError &&
     error.status === 403 &&
     error.code === LOOPBACK_ONLY_CODE
+  )
+}
+
+/** Ingest's 403 for a cookie-only request sent without X-Comfy-Client. */
+export function isClientHeaderMissingRefusal(
+  error: unknown,
+): error is SkillPacksApiError {
+  return (
+    error instanceof SkillPacksApiError &&
+    error.status === 403 &&
+    error.code === ORIGIN_NOT_ALLOWED_CODE &&
+    error.message.includes(CLIENT_HEADER)
   )
 }
 
@@ -80,7 +94,7 @@ export async function listBuiltinSkills(): Promise<BuiltinSkillsListResult> {
       return { status: 'error', error: await toApiError(response) }
     }
     const skills = zAgentBuiltinSkillListResponse.parse(
-      await response.json()
+      await response.json(),
     ).skills
     return { status: 'ok', skills }
   } catch (error) {
@@ -90,12 +104,12 @@ export async function listBuiltinSkills(): Promise<BuiltinSkillsListResult> {
 
 /** Publishing an existing name replaces that pack. */
 export async function publishSkillPack(
-  payload: SkillPackPublishRequest
+  payload: SkillPackPublishRequest,
 ): Promise<SkillPack> {
   const response = await api.fetchApi('/agent/skills', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(payload),
   })
   if (!response.ok) throw await toApiError(response)
   return zAgentSkill.parse(await response.json())
@@ -107,7 +121,7 @@ export async function deleteSkillPack(name: string): Promise<void> {
   }
   const response = await api.fetchApi(
     `/agent/skills/${encodeURIComponent(name)}`,
-    { method: 'DELETE' }
+    { method: 'DELETE' },
   )
   if (!response.ok) throw await toApiError(response)
 }

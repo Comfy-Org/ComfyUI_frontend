@@ -46,8 +46,9 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+
 import { useExternalLink } from '@/composables/useExternalLink'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useSubscriptionActions } from '@/platform/billing/subscription/composables/useSubscriptionActions'
 import { isCloud } from '@/platform/distribution/types'
 import { platformLink } from '@/platform/workspace/utils/platformLink'
@@ -55,7 +56,7 @@ import { platformLink } from '@/platform/workspace/utils/platformLink'
 const {
   showInvoiceHistory = true,
   showUsageActivity = true,
-  showPlansLink = false
+  showPlansLink = false,
 } = defineProps<{
   showInvoiceHistory?: boolean
   showUsageActivity?: boolean
@@ -83,9 +84,9 @@ function handleOpenPartnerNodesInfo() {
   window.open(
     buildDocsUrl(docsPaths.partnerNodesPricing, {
       campaign: 'subscription_footer',
-      includeLocale: true
+      includeLocale: true,
     }),
-    '_blank'
+    '_blank',
   )
 }
 </script>

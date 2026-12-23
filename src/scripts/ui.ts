@@ -1,31 +1,32 @@
-import type { Point2D as Position2D } from '@comfyorg/shared-frontend-utils/geometry'
-import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { WORKFLOW_ACCEPT_STRING } from '@/platform/workflow/core/types/formats'
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
+import type { Point2D as Position2D } from '@comfyorg/shared-frontend-utils/geometry'
+import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   WorkflowOpenSource,
-  WorkflowQueueIntent
+  WorkflowQueueIntent,
 } from '@comfyorg/telemetry/types'
+
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { ComfyList } from '@/platform/queue/legacy/ComfyList'
 import type {
   LegacyQueueApp,
-  LegacyQueueHost
+  LegacyQueueHost,
 } from '@/platform/queue/legacy/types'
 import {
   setupLegacyAutoQueue,
-  updateLegacyAutoQueueStatus
+  updateLegacyAutoQueueStatus,
 } from '@/platform/queue/runtime/legacyAutoQueue'
+import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { WORKFLOW_ACCEPT_STRING } from '@/platform/workflow/core/types/formats'
 import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
 
 import { api } from './api'
 import { ComfyDialog as _ComfyDialog } from './ui/dialog'
-import { $el as _$el } from './ui/utils'
 import { ComfySettingsDialog } from './ui/settings'
 import { toggleSwitch } from './ui/toggleSwitch'
+import { $el as _$el } from './ui/utils'
 
 export const ComfyDialog = _ComfyDialog
 export const $el = _$el
@@ -35,7 +36,7 @@ export interface LegacyUIApp extends LegacyQueueApp {
   handleFile(
     file: File,
     openSource?: WorkflowOpenSource,
-    options?: { initiator?: 'user' }
+    options?: { initiator?: 'user' },
   ): Promise<void | false>
   refreshComboInNodes(): Promise<boolean>
   openClipspace(): void
@@ -75,11 +76,11 @@ function dragElement(dragEl: HTMLElement, signal: AbortSignal): () => void {
     try {
       newPosX = Math.min(
         document.body.clientWidth - dragEl.clientWidth,
-        Math.max(0, dragEl.offsetLeft)
+        Math.max(0, dragEl.offsetLeft),
       )
       newPosY = Math.min(
         document.body.clientHeight - dragEl.clientHeight,
-        Math.max(0, dragEl.offsetTop)
+        Math.max(0, dragEl.offsetTop),
       )
 
       positionElement()
@@ -111,8 +112,8 @@ function dragElement(dragEl: HTMLElement, signal: AbortSignal): () => void {
         'Comfy.MenuPosition',
         JSON.stringify({
           x: dragEl.offsetLeft,
-          y: dragEl.offsetTop
-        })
+          y: dragEl.offsetTop,
+        }),
       )
     }
   }
@@ -157,11 +158,11 @@ function dragElement(dragEl: HTMLElement, signal: AbortSignal): () => void {
 
     newPosX = Math.min(
       document.body.clientWidth - dragEl.clientWidth,
-      Math.max(0, dragEl.offsetLeft + posDiffX)
+      Math.max(0, dragEl.offsetLeft + posDiffX),
     )
     newPosY = Math.min(
       document.body.clientHeight - dragEl.clientHeight,
-      Math.max(0, dragEl.offsetTop + posDiffY)
+      Math.max(0, dragEl.offsetTop + posDiffY),
     )
 
     positionElement()
@@ -172,7 +173,7 @@ function dragElement(dragEl: HTMLElement, signal: AbortSignal): () => void {
     () => {
       ensureInBounds()
     },
-    { signal }
+    { signal },
   )
 
   function closeDragElement() {
@@ -219,7 +220,7 @@ export class ComfyUI {
         void this.queue.update()
         void this.history.update()
       },
-      { signal: this.lifetime.signal }
+      { signal: this.lifetime.signal },
     )
 
     this.setup(document.body)
@@ -247,7 +248,7 @@ export class ComfyUI {
         if (file) {
           try {
             await this.app.handleFile(file, 'file_button', {
-              initiator: 'user'
+              initiator: 'user',
             })
           } catch (error) {
             console.error('Failed to load file:', error)
@@ -257,7 +258,7 @@ export class ComfyUI {
             fileInput.value = ''
           }
         }
-      }
+      },
     })
     this.fileInput = fileInput
 
@@ -268,19 +269,19 @@ export class ComfyUI {
       [
         {
           text: 'instant',
-          tooltip: 'A new prompt will be queued as soon as the queue reaches 0'
+          tooltip: 'A new prompt will be queued as soon as the queue reaches 0',
         },
         {
           text: 'change',
           tooltip:
-            'A new prompt will be queued when the queue is at 0 and the graph is/has changed'
-        }
+            'A new prompt will be queued when the queue is at 0 and the graph is/has changed',
+        },
       ],
       {
         onChange: (value) => {
           this.autoQueueMode = value.item.value
-        }
-      }
+        },
+      },
     )
     autoQueueModeEl.style.display = 'none'
 
@@ -297,43 +298,43 @@ export class ComfyUI {
               overflow: 'hidden',
               position: 'relative',
               width: '100%',
-              cursor: 'default'
-            }
+              cursor: 'default',
+            },
           },
           [
             $el('span.drag-handle'),
             $el('span.comfy-menu-queue-size', {
-              $: (q) => (this.queueSize = q)
+              $: (q) => (this.queueSize = q),
             }),
             $el('div.comfy-menu-actions', [
               $el('button.comfy-settings-btn', {
                 textContent: '⚙️',
                 onclick: () => {
                   useSettingsDialog().show()
-                }
+                },
               }),
               $el('button.comfy-close-menu-btn', {
                 textContent: '\u00d7',
                 onclick: () => {
                   this.host.enterFocusMode()
-                }
-              })
-            ])
-          ]
+                },
+              }),
+            ]),
+          ],
         ),
         $el('button.comfy-queue-btn', {
           id: 'queue-button',
           textContent: 'Queue Prompt',
           onclick: () => {
             const workflowQueueIntent = {
-              trigger_source: 'legacy_ui'
+              trigger_source: 'legacy_ui',
             } as const
             this.host.trackRunButton(workflowQueueIntent)
             useTelemetry()?.trackWorkflowExecution()
             void this.app.queuePrompt(0, this.batchCount, {
-              intent: workflowQueueIntent
+              intent: workflowQueueIntent,
             })
-          }
+          },
         }),
         $el('div', {}, [
           $el('label', { innerHTML: 'Extra options' }, [
@@ -349,20 +350,20 @@ export class ComfyUI {
                   ? Number.parseInt(
                       (
                         document.getElementById(
-                          'batchCountInputRange'
+                          'batchCountInputRange',
                         ) as HTMLInputElement
-                      ).value
+                      ).value,
                     )
                   : 1
                 ;(
                   document.getElementById(
-                    'autoQueueCheckbox'
+                    'autoQueueCheckbox',
                   ) as HTMLInputElement
                 ).checked = false
                 this.autoQueueEnabled = false
-              }
-            })
-          ])
+              },
+            }),
+          ]),
         ]),
         $el(
           'div',
@@ -382,10 +383,10 @@ export class ComfyUI {
                   this.batchCount = Number(input.value)
                   ;(
                     document.getElementById(
-                      'batchCountInputRange'
+                      'batchCountInputRange',
                     ) as HTMLInputElement
                   ).value = this.batchCount.toString()
-                }
+                },
               }),
               $el('input', {
                 id: 'batchCountInputRange',
@@ -399,16 +400,16 @@ export class ComfyUI {
                   this.batchCount = Number(input.value)
                   ;(
                     document.getElementById(
-                      'batchCountInputNumber'
+                      'batchCountInputNumber',
                     ) as HTMLInputElement
                   ).value = input.value
-                }
-              })
+                },
+              }),
             ]),
             $el('div', [
               $el('label', {
                 for: 'autoQueueCheckbox',
-                innerHTML: 'Auto Queue'
+                innerHTML: 'Auto Queue',
               }),
               $el('input', {
                 id: 'autoQueueCheckbox',
@@ -422,11 +423,11 @@ export class ComfyUI {
                   autoQueueModeEl.style.display = this.autoQueueEnabled
                     ? ''
                     : 'none'
-                }
+                },
               }),
-              autoQueueModeEl
-            ])
-          ]
+              autoQueueModeEl,
+            ]),
+          ],
         ),
         $el('div.comfy-menu-btns', [
           $el('button', {
@@ -434,14 +435,14 @@ export class ComfyUI {
             textContent: 'Queue Front',
             onclick: () => {
               const workflowQueueIntent = {
-                trigger_source: 'legacy_ui'
+                trigger_source: 'legacy_ui',
               } as const
               this.host.trackRunButton(workflowQueueIntent)
               useTelemetry()?.trackWorkflowExecution()
               void this.app.queuePrompt(-1, this.batchCount, {
-                intent: workflowQueueIntent
+                intent: workflowQueueIntent,
               })
-            }
+            },
           }),
           $el('button', {
             $: (b) => (this.queue.button = b as HTMLButtonElement),
@@ -450,7 +451,7 @@ export class ComfyUI {
             onclick: () => {
               this.history.hide()
               this.queue.toggle()
-            }
+            },
           }),
           $el('button', {
             $: (b) => (this.history.button = b as HTMLButtonElement),
@@ -459,8 +460,8 @@ export class ComfyUI {
             onclick: () => {
               this.queue.hide()
               this.history.toggle()
-            }
-          })
+            },
+          }),
         ]),
         this.queue.element,
         this.history.element,
@@ -469,7 +470,7 @@ export class ComfyUI {
           textContent: 'Save',
           onclick: () => {
             void useCommandStore().execute('Comfy.ExportWorkflow')
-          }
+          },
         }),
         $el('button', {
           id: 'comfy-dev-save-api-button',
@@ -477,24 +478,24 @@ export class ComfyUI {
           style: { width: '100%', display: 'none' },
           onclick: () => {
             void useCommandStore().execute('Comfy.ExportWorkflowAPI')
-          }
+          },
         }),
         $el('button', {
           id: 'comfy-load-button',
           textContent: 'Load',
-          onclick: () => fileInput.click()
+          onclick: () => fileInput.click(),
         }),
         $el('button', {
           id: 'comfy-refresh-button',
           textContent: 'Refresh',
           onclick: () => {
             void this.app.refreshComboInNodes().catch(() => {})
-          }
+          },
         }),
         $el('button', {
           id: 'comfy-clipspace-button',
           textContent: 'Clipspace',
-          onclick: () => this.app.openClipspace()
+          onclick: () => this.app.openClipspace(),
         }),
         $el('button', {
           id: 'comfy-clear-button',
@@ -508,7 +509,7 @@ export class ComfyUI {
               this.host.resetView()
               api.dispatchCustomEvent('graphCleared')
             }
-          }
+          },
         }),
         $el('button', {
           id: 'comfy-load-default-button',
@@ -520,25 +521,25 @@ export class ComfyUI {
             ) {
               this.host.resetView()
               await this.app.loadGraphData(undefined, true, true, null, {
-                initiator: 'user'
+                initiator: 'user',
               })
             }
-          }
+          },
         }),
         $el('button', {
           id: 'comfy-reset-view-button',
           textContent: 'Reset View',
           onclick: async () => {
             this.host.resetView()
-          }
-        })
-      ]
+          },
+        }),
+      ],
     ) as HTMLDivElement
     this.menuContainer.style.display = 'none'
 
     this.restoreMenuPosition = dragElement(
       this.menuContainer,
-      this.lifetime.signal
+      this.lifetime.signal,
     )
 
     this.queueSize.textContent = 'Queue size: X'

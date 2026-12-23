@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import Button from '@comfyorg/design-system/button/Button'
 
 import type { ResolvedTabPrimaryStatus } from '@/platform/workflow/management/components/tabs/workflowTabStatus'
 import WorkflowTabStatus from '@/platform/workflow/management/components/tabs/WorkflowTabStatus.vue'
@@ -14,7 +13,7 @@ const {
   status,
   loading = false,
   failed = false,
-  soft = false
+  soft = false,
 } = defineProps<{
   title: string
   subtitle?: string
@@ -43,7 +42,7 @@ const errorId = useId()
         cn(
           'min-w-0 justify-start gap-2 py-2 text-left text-xs font-normal hover:bg-transparent',
           subtitle ? 'items-start' : 'items-center',
-          soft ? 'text-foreground/85' : 'text-foreground'
+          soft ? 'text-foreground/85' : 'text-foreground',
         )
       "
       @click="emit('select')"
@@ -53,7 +52,7 @@ const errorId = useId()
         :class="
           cn(
             'inline-flex size-4 shrink-0 items-center justify-center',
-            subtitle && 'mt-px'
+            subtitle && 'mt-px',
           )
         "
       >

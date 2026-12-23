@@ -2,7 +2,7 @@ import { ref, watch } from 'vue'
 
 import type {
   Point2D as Offset,
-  Point2D as Point
+  Point2D as Point,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { useMaskEditorStore } from './maskEditorStore'
 
@@ -18,7 +18,7 @@ import {
   getMidpoint,
   getWheelZoomFactor,
   interpolateView,
-  isDoubleTap
+  isDoubleTap,
 } from './panZoomUtils'
 
 export function usePanAndZoom() {
@@ -75,7 +75,7 @@ export function usePanAndZoom() {
       currentImage.width,
       currentImage.height,
       zoom_ratio.value,
-      pan_offset.value
+      pan_offset.value,
     )
 
     if (!canvasContainer.value) {
@@ -87,7 +87,7 @@ export function usePanAndZoom() {
       width: styles.containerWidth,
       height: styles.containerHeight,
       left: styles.containerLeft,
-      top: styles.containerTop
+      top: styles.containerTop,
     })
 
     if (!rgbCanvas.value) {
@@ -126,7 +126,7 @@ export function usePanAndZoom() {
     pan_offset.value = calculateDragPan(
       mouseDownPoint.value,
       { x: event.clientX, y: event.clientY },
-      initialPan.value
+      initialPan.value,
     )
 
     await invalidatePanZoom()
@@ -136,7 +136,7 @@ export function usePanAndZoom() {
     pan_offset.value = calculateSingleTouchPan(
       lastTouchPoint.value,
       { x: touch.clientX, y: touch.clientY },
-      pan_offset.value
+      pan_offset.value,
     )
 
     await invalidatePanZoom()
@@ -146,7 +146,7 @@ export function usePanAndZoom() {
 
   const touchToPoint = (touch: Touch): Point => ({
     x: touch.clientX,
-    y: touch.clientY
+    y: touch.clientY,
   })
 
   const handleTouchStart = (event: TouchEvent): void => {
@@ -195,7 +195,7 @@ export function usePanAndZoom() {
       // Apply midpoint drag
       const draggedPan: Offset = {
         x: pan_offset.value.x + midpoint.x - lastTouchMidPoint.value.x,
-        y: pan_offset.value.y + midpoint.y - lastTouchMidPoint.value.y
+        y: pan_offset.value.y + midpoint.y - lastTouchMidPoint.value.y,
       }
 
       if (!maskCanvas.value) {
@@ -212,7 +212,7 @@ export function usePanAndZoom() {
         pinchFactor,
         draggedPan,
         focalX,
-        focalY
+        focalY,
       )
 
       zoom_ratio.value = result.zoomRatio
@@ -254,7 +254,7 @@ export function usePanAndZoom() {
       getWheelZoomFactor(event.deltaY),
       pan_offset.value,
       focalX,
-      focalY
+      focalY,
     )
 
     zoom_ratio.value = result.zoomRatio
@@ -297,7 +297,7 @@ export function usePanAndZoom() {
       imageWidth: image.value.width,
       imageHeight: image.value.height,
       toolPanelWidth,
-      sidePanelWidth
+      sidePanelWidth,
     })
 
     const startTime = performance.now()
@@ -311,7 +311,7 @@ export function usePanAndZoom() {
         fitResult.zoomRatio,
         startPan,
         fitResult.panOffset,
-        eased
+        eased,
       )
 
       zoom_ratio.value = frame.zoomRatio
@@ -335,7 +335,7 @@ export function usePanAndZoom() {
     img: HTMLImageElement,
     root: HTMLElement,
     toolPanel?: HTMLElement | null,
-    sidePanel?: HTMLElement | null
+    sidePanel?: HTMLElement | null,
   ): Promise<void> => {
     rootElement.value = root
     toolPanelElement.value = toolPanel || null
@@ -349,7 +349,7 @@ export function usePanAndZoom() {
       imageWidth: img.width,
       imageHeight: img.height,
       toolPanelWidth,
-      sidePanelWidth
+      sidePanelWidth,
     })
 
     if (image.value === null) {
@@ -372,7 +372,7 @@ export function usePanAndZoom() {
     async () => {
       if (interpolatedZoomRatio.value === 1) return
       await smoothResetView()
-    }
+    },
   )
 
   const addPenPointerId = (pointerId: number): void => {
@@ -399,6 +399,6 @@ export function usePanAndZoom() {
     zoom,
     invalidatePanZoom,
     addPenPointerId,
-    removePenPointerId
+    removePenPointerId,
   }
 }
