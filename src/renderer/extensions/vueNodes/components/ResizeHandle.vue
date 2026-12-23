@@ -1,15 +1,15 @@
 <script setup lang="ts" generic="D extends ResizeDirection">
+import type {
+  CompassCorners,
+  Point2D,
+} from '@comfyorg/shared-frontend-utils/geometry'
+import { cn } from '@comfyorg/tailwind-utils'
 import type { HTMLAttributes } from 'vue'
 import { computed } from 'vue'
 
-import type {
-  CompassCorners,
-  Point2D
-} from '@comfyorg/shared-frontend-utils/geometry'
-import { cn } from '@comfyorg/tailwind-utils'
 import {
   isCorner,
-  resizeAxes
+  resizeAxes,
 } from '@/renderer/extensions/vueNodes/interactions/resize/resizeDirection'
 import type { ResizeDirection } from '@/renderer/extensions/vueNodes/interactions/resize/resizeDirection'
 
@@ -18,20 +18,20 @@ const ARROW_KEY_DELTAS: Partial<Record<string, Point2D>> = {
   ArrowLeft: { x: -KEYBOARD_STEP, y: 0 },
   ArrowRight: { x: KEYBOARD_STEP, y: 0 },
   ArrowUp: { x: 0, y: -KEYBOARD_STEP },
-  ArrowDown: { x: 0, y: KEYBOARD_STEP }
+  ArrowDown: { x: 0, y: KEYBOARD_STEP },
 }
 
 const CORNER_LABELS: Record<CompassCorners, string> = {
   SE: 'g.resizeFromBottomRight',
   NE: 'g.resizeFromTopRight',
   SW: 'g.resizeFromBottomLeft',
-  NW: 'g.resizeFromTopLeft'
+  NW: 'g.resizeFromTopLeft',
 }
 
 const {
   direction,
   focusable = false,
-  class: className
+  class: className,
 } = defineProps<{
   direction: D
   focusable?: boolean
@@ -45,7 +45,7 @@ const emit = defineEmits<{
 
 const axes = computed(() => resizeAxes(direction))
 const label = computed(() =>
-  isCorner(direction) ? CORNER_LABELS[direction] : undefined
+  isCorner(direction) ? CORNER_LABELS[direction] : undefined,
 )
 const cursorClass = computed(() => {
   const { x, y } = axes.value
@@ -86,7 +86,7 @@ function onKeydown(event: KeyboardEvent) {
         label &&
           'rounded-sm text-muted-foreground hover:text-foreground focus-visible:text-foreground focus-visible:outline-1 focus-visible:outline-ring',
         cursorClass,
-        className
+        className,
       )
     "
     @pointerdown.stop="emit('resize', $event, direction)"
@@ -100,7 +100,7 @@ function onKeydown(event: KeyboardEvent) {
         cn(
           'absolute icon-[comfy--resize-corner] size-2/5',
           axes.x === 1 ? 'left-1' : 'right-1 -scale-x-100',
-          axes.y === 1 ? 'top-1' : 'bottom-1 -scale-y-100'
+          axes.y === 1 ? 'top-1' : 'bottom-1 -scale-y-100',
         )
       "
     />

@@ -1,12 +1,12 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
+import { TestIds } from '@e2e/fixtures/selectors'
 import {
   openContextMenu,
-  openMultiNodeContextMenu
+  openMultiNodeContextMenu,
 } from '@e2e/fixtures/utils/contextMenuTestHelpers'
-import { TestIds } from '@e2e/fixtures/selectors'
 
 test.describe(
   'Vue Node Context Menu — Extended Coverage',
@@ -18,11 +18,11 @@ test.describe(
 
     test.describe('Single Node Actions', () => {
       test('should change node color via Color submenu', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const nodeRef = await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
         const initialColor = await nodeRef.getProperty<string | undefined>(
-          'color'
+          'color',
         )
 
         await test.step('Choose a color from the submenu', async () => {
@@ -30,7 +30,7 @@ test.describe(
           const colorSubmenu = await comfyPage.contextMenu.openColorSubmenu()
           const redSwatch = colorSubmenu.getByRole('menuitem', {
             name: 'Red',
-            exact: true
+            exact: true,
           })
           await redSwatch.click()
         })
@@ -43,7 +43,7 @@ test.describe(
       })
 
       test('should change node shape via Shape submenu', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const nodeRef = await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
 
@@ -58,7 +58,7 @@ test.describe(
       })
 
       test('should delete node via Delete context menu', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const initialCount = await comfyPage.nodeOps.getGraphNodesCount()
 
@@ -69,15 +69,15 @@ test.describe(
       })
 
       test('should not show Run Branch for non-output nodes', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const menu = await openContextMenu(comfyPage, 'Load Checkpoint')
         await expect(menu).toBeVisible()
         await expect(
           menu.getByRole('menuitem', {
             name: 'Run Branch',
-            exact: true
-          })
+            exact: true,
+          }),
         ).toBeHidden()
       })
 
@@ -89,8 +89,8 @@ test.describe(
         await expect(
           comfyPage.contextMenu.ariaMenu.getByRole('menuitem', {
             name: 'Run Branch',
-            exact: true
-          })
+            exact: true,
+          }),
         ).toBeVisible()
       })
     })
@@ -112,31 +112,31 @@ test.describe(
             comfyPage.page.evaluate(
               (nodeId) =>
                 window.app!.graph.getNodeById(nodeId)?.imgs?.length ?? 0,
-              loadImageNode.id
-            )
+              loadImageNode.id,
+            ),
           )
           .toBeGreaterThan(0)
       })
 
       test('should open mask editor via context menu', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await openContextMenu(comfyPage, 'Load Image')
         await comfyPage.contextMenu.clickMenuItemExact('Open in Mask Editor')
 
         await expect(
-          comfyPage.page.getByRole('heading', { name: 'Mask Editor' })
+          comfyPage.page.getByRole('heading', { name: 'Mask Editor' }),
         ).toBeVisible()
       })
     })
 
     test.describe('Multi-Node Actions', () => {
       test('should align selected nodes to the context node', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const nodeTitles = ['KSampler', 'Load Checkpoint', 'Empty Latent Image']
         const nodeRefs = await Promise.all(
-          nodeTitles.map((title) => comfyPage.nodeOps.getNodeRefByTitle(title))
+          nodeTitles.map((title) => comfyPage.nodeOps.getNodeRefByTitle(title)),
         )
         const contextNode = nodeRefs[1]
         const contextNodeInitialY = (
@@ -144,7 +144,7 @@ test.describe(
         )[1]
 
         expect(
-          (await nodeRefs[0].getProperty<[number, number]>('pos'))[1]
+          (await nodeRefs[0].getProperty<[number, number]>('pos'))[1],
         ).not.toBe(contextNodeInitialY)
 
         await test.step('Align selected nodes to the top of the context node', async () => {
@@ -153,7 +153,7 @@ test.describe(
           await menu
             .getByRole('menuitem', {
               name: 'Align Selected To',
-              exact: true
+              exact: true,
             })
             .hover()
 
@@ -169,8 +169,8 @@ test.describe(
             .poll(async () => {
               const positions = await Promise.all(
                 nodeRefs.map((node) =>
-                  node.getProperty<[number, number]>('pos')
-                )
+                  node.getProperty<[number, number]>('pos'),
+                ),
               )
               return positions.map((position) => position[1])
             })
@@ -179,7 +179,7 @@ test.describe(
       })
 
       test('should distribute selected nodes via Distribute Nodes submenu', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const threeNodes = ['Load Checkpoint', 'KSampler', 'Empty Latent Image']
 
@@ -189,14 +189,14 @@ test.describe(
           await menu
             .getByRole('menuitem', {
               name: 'Distribute Nodes',
-              exact: true
+              exact: true,
             })
             .hover()
 
           const horizontalItem = menu
             .getByRole('menuitem', {
               name: 'Horizontal',
-              exact: true
+              exact: true,
             })
             .last()
           await expect(horizontalItem).toBeVisible()
@@ -206,13 +206,13 @@ test.describe(
         await test.step('Distribute selected nodes evenly', async () => {
           const nodeRefs = await Promise.all(
             threeNodes.map((title) =>
-              comfyPage.nodeOps.getNodeRefByTitle(title)
-            )
+              comfyPage.nodeOps.getNodeRefByTitle(title),
+            ),
           )
           await expect
             .poll(async () => {
               const bounds = await Promise.all(
-                nodeRefs.map((node) => node.getBounding())
+                nodeRefs.map((node) => node.getBounding()),
               )
               const sorted = bounds.toSorted((a, b) => a.x - b.x)
               const gap1 = sorted[1].x - (sorted[0].x + sorted[0].width)
@@ -224,7 +224,7 @@ test.describe(
       })
 
       test('should keep the right-clicked node extension options for multiple nodes', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const nodeTitle = 'KSampler'
         const node = await comfyPage.nodeOps.getNodeRefByTitle(nodeTitle)
@@ -238,8 +238,8 @@ test.describe(
               callback: (_value, _options, _event, _menu, clickedNode) => {
                 document.body.dataset.contextMenuNodeActionTarget =
                   clickedNode === graphNode ? 'matched' : 'mismatched'
-              }
-            }
+              },
+            },
           ]
         }, node.id)
 
@@ -248,7 +248,7 @@ test.describe(
         await comfyPage.contextMenu.openFor(fixture.header)
         const nodeOnlyAction = comfyPage.page.getByRole('menuitem', {
           name: 'Node-only action',
-          exact: true
+          exact: true,
         })
         await expect(nodeOnlyAction).toBeVisible()
         await nodeOnlyAction.click()
@@ -256,7 +256,7 @@ test.describe(
           .poll(() =>
             comfyPage.page
               .locator('body')
-              .getAttribute('data-context-menu-node-action-target')
+              .getAttribute('data-context-menu-node-action-target'),
           )
           .toBe('matched')
 
@@ -265,11 +265,11 @@ test.describe(
         })
         const multiNodeMenu = await openMultiNodeContextMenu(comfyPage, [
           nodeTitle,
-          'Load Checkpoint'
+          'Load Checkpoint',
         ])
         const multiNodeAction = multiNodeMenu.getByRole('menuitem', {
           name: 'Node-only action',
-          exact: true
+          exact: true,
         })
         await expect(multiNodeAction).toBeVisible()
         await multiNodeAction.click()
@@ -277,7 +277,7 @@ test.describe(
           .poll(() =>
             comfyPage.page
               .locator('body')
-              .getAttribute('data-context-menu-node-action-target')
+              .getAttribute('data-context-menu-node-action-target'),
           )
           .toBe('matched')
       })
@@ -285,7 +285,7 @@ test.describe(
 
     test.describe('Menu Visibility Invariants', () => {
       test('should disable Delete for a non-removable node', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const node = await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
         await comfyPage.page.evaluate((nodeId) => {
@@ -298,13 +298,13 @@ test.describe(
         await expect(
           comfyPage.contextMenu.ariaMenu.getByRole('menuitem', {
             name: 'Delete',
-            exact: true
-          })
+            exact: true,
+          }),
         ).toBeDisabled()
       })
 
       test('should disable Delete when another selected node blocks deletion', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const protectedNode =
           await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
@@ -317,28 +317,28 @@ test.describe(
         const menu = await openMultiNodeContextMenu(
           comfyPage,
           ['KSampler', 'Load Checkpoint'],
-          'Load Checkpoint'
+          'Load Checkpoint',
         )
         await expect(
-          menu.getByRole('menuitem', { name: 'Delete', exact: true })
+          menu.getByRole('menuitem', { name: 'Delete', exact: true }),
         ).toBeDisabled()
       })
     })
 
     test.describe('Widget Extra Options', () => {
       test('should show widget-specific options when right-clicking a named widget', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const nodeRef = await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
         await comfyPage.nodeOps.panToNode(nodeRef)
 
         const widgetLocator = comfyPage.vueNodes.getWidgetRowByLabel(
           'KSampler',
-          'seed'
+          'seed',
         )
         await expect(
           widgetLocator,
-          'KSampler must expose a "seed" widget'
+          'KSampler must expose a "seed" widget',
         ).toBeVisible()
 
         await widgetLocator.click({ button: 'right' })
@@ -347,10 +347,10 @@ test.describe(
         await menu.waitFor({ state: 'visible' })
         await expect(
           menu.getByRole('menuitem', {
-            name: /^(Favorite|Unfavorite) Widget: seed$/
-          })
+            name: /^(Favorite|Unfavorite) Widget: seed$/,
+          }),
         ).toBeVisible()
       })
     })
-  }
+  },
 )

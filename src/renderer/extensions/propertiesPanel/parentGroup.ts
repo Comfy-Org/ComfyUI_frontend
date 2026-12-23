@@ -1,23 +1,23 @@
 import type { InjectionKey } from 'vue'
 
 import type { LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { containsCentre, containsRect } from '@/lib/litegraph/src/measure'
+import { containsCenter, containsRect } from '@/lib/litegraph/src/measure'
 
 /** Provides the group a node is listed under in the panel, or null. */
 export const GetNodeParentGroupKey: InjectionKey<
   (node: LGraphNode) => LGraphGroup | null
 > = Symbol('getNodeParentGroup')
 
-/** The innermost, then smallest, group whose bounds contain the node's centre. */
+/** The innermost, then smallest, group whose bounds contain the node's center. */
 export function findParentGroup(
   groups: readonly LGraphGroup[],
-  node: LGraphNode
+  node: LGraphNode,
 ): LGraphGroup | null {
   let parent: LGraphGroup | null = null
 
   for (const group of groups) {
     const groupRect = group.boundingRect
-    if (!containsCentre(groupRect, node.boundingRect)) continue
+    if (!containsCenter(groupRect, node.boundingRect)) continue
 
     if (!parent) {
       parent = group

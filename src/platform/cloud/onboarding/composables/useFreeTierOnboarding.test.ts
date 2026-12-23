@@ -40,7 +40,7 @@ describe('useFreeTierOnboarding', () => {
     it('returns true when remote config says enabled', () => {
       useRemoteConfigStore().acceptConfig(
         { free_tier_credits: 50, new_free_tier_subscriptions: true },
-        false
+        false,
       )
       const { isFreeTierEnabled } = useFreeTierOnboarding()
       expect(isFreeTierEnabled.value).toBe(true)
@@ -49,7 +49,7 @@ describe('useFreeTierOnboarding', () => {
     it('returns false when remote config says disabled', () => {
       useRemoteConfigStore().acceptConfig(
         { free_tier_credits: 50, new_free_tier_subscriptions: false },
-        false
+        false,
       )
       const { isFreeTierEnabled } = useFreeTierOnboarding()
       expect(isFreeTierEnabled.value).toBe(false)

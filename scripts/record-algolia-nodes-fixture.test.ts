@@ -4,13 +4,13 @@ import { DEFAULT_PAGE_SIZE } from '../src/constants/searchConstants'
 import recorded from '../src/services/providers/__fixtures__/algoliaNodesIndex.json'
 import type {
   NodesIndexFixture,
-  RecordedResponse
+  RecordedResponse,
 } from '../src/services/providers/__fixtures__/algoliaNodesIndexFixture'
 import {
   RECORDED_QUERIES,
   recordNodesIndex,
   toRecordedResponse,
-  toRecordingRequest
+  toRecordingRequest,
 } from './record-algolia-nodes-fixture'
 
 const committedFixture: NodesIndexFixture = recorded
@@ -29,7 +29,7 @@ describe('recordNodesIndex', () => {
   it('regenerates the committed fixture from the same index answers', async () => {
     const regenerated = await recordNodesIndex(
       indexFrom(committedFixture.responses),
-      RECORDED_QUERIES
+      RECORDED_QUERIES,
     )
 
     expect(regenerated).toEqual(committedFixture)
@@ -41,21 +41,21 @@ describe('recordNodesIndex', () => {
       async (queries) => {
         searched.push(queries)
         return queries.map((query) =>
-          query === 'gguf' ? { nbHits: 1, hits: [] } : emptyResponse
+          query === 'gguf' ? { nbHits: 1, hits: [] } : emptyResponse,
         )
       },
-      ['gguf', 'kijai/comfyui-kjnodes']
+      ['gguf', 'kijai/comfyui-kjnodes'],
     )
 
     expect(searched).toEqual([
       ['gguf', 'kijai/comfyui-kjnodes'],
-      ['comfyui-kjnodes', 'comfyui kjnodes']
+      ['comfyui-kjnodes', 'comfyui kjnodes'],
     ])
     expect(Object.keys(fixture.responses)).toEqual([
       'gguf',
       'kijai/comfyui-kjnodes',
       'comfyui-kjnodes',
-      'comfyui kjnodes'
+      'comfyui kjnodes',
     ])
   })
 
@@ -66,45 +66,45 @@ describe('recordNodesIndex', () => {
         searched.push(queries)
         return queries.map(() => emptyResponse)
       },
-      ['kijai/comfyui-kjnodes', 'comfyui-kjnodes']
+      ['kijai/comfyui-kjnodes', 'comfyui-kjnodes'],
     )
 
     expect(searched).toEqual([
       ['kijai/comfyui-kjnodes', 'comfyui-kjnodes'],
-      ['comfyui kjnodes']
+      ['comfyui kjnodes'],
     ])
   })
 
   it.for([
     { returned: 1, error: 'Missing response for query "comfyui-kjnodes"' },
-    { returned: 3, error: 'Got 3 responses for 2 queries' }
+    { returned: 3, error: 'Got 3 responses for 2 queries' },
   ])(
     'rejects an index that answers $returned of 2 queries',
     async ({ returned, error }) => {
       await expect(
         recordNodesIndex(
           async () => Array.from({ length: returned }, () => emptyResponse),
-          ['gguf', 'comfyui-kjnodes']
-        )
+          ['gguf', 'comfyui-kjnodes'],
+        ),
       ).rejects.toThrow(error)
-    }
+    },
   )
 
   it('refuses to regenerate from an unrecorded query named like an Object.prototype key', async () => {
     await expect(
-      indexFrom(committedFixture.responses)(['constructor'])
+      indexFrom(committedFixture.responses)(['constructor']),
     ).rejects.toThrow('Unrecorded query "constructor"')
   })
 
   it('records a rewrite named like an Object.prototype key', async () => {
     const fixture = await recordNodesIndex(
       async (queries) => queries.map(() => emptyResponse),
-      ['-constructor']
+      ['-constructor'],
     )
 
     expect(Object.keys(fixture.responses)).toEqual([
       '-constructor',
-      'constructor'
+      'constructor',
     ])
   })
 })
@@ -114,7 +114,7 @@ describe('toRecordedResponse', () => {
     const description = `${'x'.repeat(59)}😀😀`
 
     const [hit] = toRecordedResponse({
-      hits: [{ objectID: 'pack', description }]
+      hits: [{ objectID: 'pack', description }],
     }).hits
 
     expect(hit.description).toBe(`${'x'.repeat(59)}😀`)
@@ -132,9 +132,9 @@ describe('toRecordedResponse', () => {
           total_install: 42,
           publisher_id: 'kijai',
           latest_version: '1.5.0',
-          comfy_nodes: ['GetImageSize']
-        }
-      ]
+          comfy_nodes: ['GetImageSize'],
+        },
+      ],
     })
 
     expect(response).toEqual({
@@ -148,9 +148,9 @@ describe('toRecordedResponse', () => {
           total_install: 42,
           publisher_id: 'kijai',
           latest_version: '1.5.0',
-          comfy_nodes: []
-        }
-      ]
+          comfy_nodes: [],
+        },
+      ],
     })
   })
 })
@@ -167,11 +167,11 @@ describe('toRecordingRequest', () => {
         'description',
         'total_install',
         'publisher_id',
-        'latest_version'
+        'latest_version',
       ],
       hitsPerPage: DEFAULT_PAGE_SIZE,
       page: 0,
-      analytics: false
+      analytics: false,
     })
   })
 })

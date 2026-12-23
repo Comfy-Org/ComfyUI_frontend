@@ -26,7 +26,7 @@ function categoryLabel(segment: string): string {
 function compareLabels(a: { label: string }, b: { label: string }): number {
   return a.label.localeCompare(b.label, undefined, {
     numeric: true,
-    sensitivity: 'base'
+    sensitivity: 'base',
   })
 }
 
@@ -34,7 +34,7 @@ function compareLabels(a: { label: string }, b: { label: string }): number {
 export function buildCategoryMenu<T>(
   items: readonly T[],
   categoryOf: (item: T) => string | undefined,
-  labelOf: (item: T) => string
+  labelOf: (item: T) => string,
 ): CategoryMenuEntry<T>[] {
   const root = newFolder<T>('', '')
   for (const item of items) {
@@ -44,7 +44,7 @@ export function buildCategoryMenu<T>(
       if (existing) return existing
       const created = newFolder<T>(
         categoryLabel(segment),
-        `${parent.path}${segment}/`
+        `${parent.path}${segment}/`,
       )
       parent.folders.set(segment, created)
       return created
@@ -59,13 +59,13 @@ export function buildCategoryMenu<T>(
         kind: 'category',
         label: child.label,
         path: child.path,
-        children: toEntries(child)
+        children: toEntries(child),
       }))
     const leaves = folder.items
       .map((item): CategoryMenuEntry<T> => ({
         kind: 'item',
         label: labelOf(item),
-        item
+        item,
       }))
       .sort(compareLabels)
     return [...categories, ...leaves]

@@ -48,22 +48,25 @@
 </template>
 
 <script setup lang="ts">
-import { default as DOMPurify } from 'dompurify'
-import { computed, onMounted, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
+import Button from '@comfyorg/design-system/button/Button'
 import NotificationPopup from '@comfyorg/design-system/common/NotificationPopup'
 import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
-import Button from '@comfyorg/design-system/button/Button'
+import { default as DOMPurify } from 'dompurify'
+import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useExternalLink } from '@/composables/useExternalLink'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { isDesktop } from '@/platform/distribution/types'
-import { formatVersionAnchor } from '@/utils/formatUtil'
-import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
-
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import {
+  defaultUpdateToastDeliveryDeps,
+  gateUpdateToastDelivery,
+} from '@/platform/messaging/updateToastDelivery'
 import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 import { useReleaseStore } from '@/platform/updates/common/releaseStore'
+import { formatVersionAnchor } from '@/utils/formatUtil'
+import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 
 const { position = 'bottom-left', isVisible = true } = defineProps<{
   position?: 'bottom-left' | 'bottom-right'
@@ -83,16 +86,40 @@ const latestRelease = computed<ReleaseNote | null>(() => {
   return releaseStore.recentRelease
 })
 
-// Show toast when new version available and not dismissed
+const wantedVersion = computed(() =>
+  releaseStore.shouldShowToast && !isDismissed.value
+    ? (latestRelease.value?.version ?? null)
+    : null,
+)
+
+const delivery = gateUpdateToastDelivery(
+  wantedVersion,
+  defaultUpdateToastDeliveryDeps(),
+)
+onScopeDispose(delivery.stop)
+
 const shouldShow = computed(
-  () => releaseStore.shouldShowToast && !isDismissed.value && isVisible
+  () =>
+    wantedVersion.value !== null &&
+    delivery.allowed.value === wantedVersion.value &&
+    isVisible,
+)
+
+watch(
+  shouldShow,
+  async (visible) => {
+    if (!visible) return
+    await nextTick()
+    delivery.confirmShown()
+  },
+  { immediate: true },
 )
 
 // Generate changelog URL with version anchor (language-aware)
 const changelogUrl = computed(() => {
   const changelogBaseUrl = buildDocsUrl('/changelog', {
     campaign: 'release_notification',
-    includeLocale: true
+    includeLocale: true,
   })
   if (latestRelease.value?.version) {
     const versionAnchor = formatVersionAnchor(latestRelease.value.version)
@@ -112,7 +139,7 @@ const formattedContent = computed(() => {
     const contentWithoutTitle = markdown.replace(/^# .+$/m, '')
     const contentWithoutImages = contentWithoutTitle.replace(
       /!\[.*?\]\(.*?\)/g,
-      ''
+      '',
     )
 
     // Check if there's meaningful content left after cleanup
@@ -139,7 +166,7 @@ let hideTimer: ReturnType<typeof setTimeout> | null = null
 const startAutoHide = () => {
   if (hideTimer) clearTimeout(hideTimer)
   hideTimer = setTimeout(() => {
-    dismissToast()
+    hideToast()
   }, 8000) // 8 second auto-hide
 }
 
@@ -150,23 +177,28 @@ const clearAutoHide = () => {
   }
 }
 
-const dismissToast = () => {
+const hideToast = () => {
   isDismissed.value = true
   clearAutoHide()
 }
 
+const dismissToast = () => {
+  delivery.dismiss()
+  hideToast()
+}
+
 const handleSkip = () => {
   if (latestRelease.value) {
-    void releaseStore.handleSkipRelease(latestRelease.value.version)
+    releaseStore.handleSkipRelease(latestRelease.value.version)
   }
   dismissToast()
 }
 
 const handleLearnMore = () => {
   if (latestRelease.value) {
-    void releaseStore.handleShowChangelog(
+    releaseStore.handleShowChangelog(
       latestRelease.value.version,
-      'release_toast'
+      'release_toast',
     )
   }
   dismissToast()
@@ -176,10 +208,10 @@ const handleUpdate = async () => {
   if (latestRelease.value) {
     releaseStore.handleUpdateClicked(latestRelease.value.version)
   }
+  dismissToast()
   if (isDesktop) {
     try {
       await useCommandStore().execute('Comfy-Desktop.CheckForUpdates')
-      dismissToast()
     } catch (error) {
       toastErrorHandler(error)
     }
@@ -189,11 +221,10 @@ const handleUpdate = async () => {
   window.open(
     buildDocsUrl('/installation/update_comfyui', {
       campaign: 'release_notification',
-      includeLocale: true
+      includeLocale: true,
     }),
-    '_blank'
+    '_blank',
   )
-  dismissToast()
 }
 
 watch(
@@ -206,7 +237,7 @@ watch(
       clearAutoHide()
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 // Initialize on mount
@@ -221,6 +252,6 @@ onMounted(async () => {
 defineExpose({
   handleSkip,
   handleLearnMore,
-  handleUpdate
+  handleUpdate,
 })
 </script>

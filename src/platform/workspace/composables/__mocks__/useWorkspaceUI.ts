@@ -7,7 +7,7 @@ function defaults(): ReturnType<typeof realUseWorkspaceUI> {
   return {
     permissions: computed(() => ({
       canViewOtherMembers: false,
-      canViewPendingInvites: false
+      canViewPendingInvites: false,
     })),
     uiConfig: computed(() => ({
       showMembersList: false,
@@ -19,12 +19,12 @@ function defaults(): ReturnType<typeof realUseWorkspaceUI> {
       pendingGridCols: 'grid-cols-[50%_20%_20%_10%]',
       headerGridCols: 'grid-cols-1',
       workspaceMenuAction: null,
-      workspaceMenuDisabledTooltip: null
+      workspaceMenuDisabledTooltip: null,
     })),
     workspaceType: computed(() => 'personal'),
     workspaceRole: computed(() => 'owner'),
     isInPersonalWorkspace: computed(() => true),
-    isWorkspaceMenuInHeader: computed(() => false)
+    isWorkspaceMenuInHeader: computed(() => false),
   }
 }
 

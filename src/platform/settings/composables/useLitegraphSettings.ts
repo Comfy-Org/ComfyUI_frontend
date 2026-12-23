@@ -1,12 +1,13 @@
+import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
 import { watch, watchEffect } from 'vue'
 
+import { setAllHiddenLinksRevealed } from '@/lib/litegraph/src/canvas/linkRevealState'
 import { clearLinkSelection } from '@/lib/litegraph/src/canvas/linkSelection'
 import {
   CanvasPointer,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
-import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
 import { useSettingStore } from '@/platform/settings/settingStore'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -22,7 +23,7 @@ export const useLitegraphSettings = () => {
     [
       () => settingStore.get('Comfy.Graph.CanvasInfo'),
       () => canvasStore.canvas,
-      () => canvasStore.isPickingNodes
+      () => canvasStore.isPickingNodes,
     ],
     ([canvasInfoEnabled, canvas, picking]) => {
       if (canvas) {
@@ -30,7 +31,7 @@ export const useLitegraphSettings = () => {
         canvas.draw(false, true)
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   watchEffect(() => {
@@ -49,25 +50,31 @@ export const useLitegraphSettings = () => {
 
   watchEffect(() => {
     LiteGraph.snaps_for_comfy = settingStore.get(
-      'Comfy.Node.AutoSnapLinkToSlot'
+      'Comfy.Node.AutoSnapLinkToSlot',
     )
   })
 
   watchEffect(() => {
     LiteGraph.snap_highlights_node = settingStore.get(
-      'Comfy.Node.SnapHighlightsNode'
+      'Comfy.Node.SnapHighlightsNode',
     )
   })
 
   watchEffect(() => {
     LGraphNode.keepAllLinksOnBypass = settingStore.get(
-      'Comfy.Node.BypassAllLinksOnDelete'
+      'Comfy.Node.BypassAllLinksOnDelete',
     )
   })
 
   watchEffect(() => {
     LiteGraph.middle_click_slot_add_default_node = settingStore.get(
-      'Comfy.Node.MiddleClickRerouteNode'
+      'Comfy.Node.MiddleClickRerouteNode',
+    )
+  })
+
+  watchEffect(() => {
+    LiteGraph.prefer_link_reroutes = settingStore.get(
+      'LiteGraph.Reroute.PreferLinkReroutes',
     )
   })
 
@@ -81,13 +88,25 @@ export const useLitegraphSettings = () => {
         canvas.setDirty(false, true)
       }
     },
-    { immediate: true }
+    { immediate: true },
+  )
+
+  watch(
+    [
+      () => settingStore.get('Comfy.Canvas.RevealHiddenLinks'),
+      () => canvasStore.canvas,
+    ],
+    ([revealed, canvas]) => {
+      setAllHiddenLinksRevealed(revealed)
+      canvas?.setDirty(false, true)
+    },
+    { immediate: true },
   )
 
   watch(
     [
       () => settingStore.get('LiteGraph.Canvas.MinFontSizeForLOD'),
-      () => canvasStore.canvas
+      () => canvasStore.canvas,
     ],
     ([minFontSizeForLOD, canvas]) => {
       if (canvas) {
@@ -95,13 +114,13 @@ export const useLitegraphSettings = () => {
         canvas.setDirty(true, true)
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   watch(
     [
       () => settingStore.get('Comfy.Graph.LinkMarkers'),
-      () => canvasStore.canvas
+      () => canvasStore.canvas,
     ],
     ([linkMarkerShape, canvas]) => {
       if (canvas) {
@@ -109,7 +128,7 @@ export const useLitegraphSettings = () => {
         canvas.setDirty(false, true)
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   watchEffect(() => {
@@ -132,7 +151,7 @@ export const useLitegraphSettings = () => {
 
   watchEffect(() => {
     CanvasPointer.doubleClickTime = settingStore.get(
-      'Comfy.Pointer.DoubleClickTime'
+      'Comfy.Pointer.DoubleClickTime',
     )
   })
 
@@ -150,13 +169,13 @@ export const useLitegraphSettings = () => {
 
   watchEffect(() => {
     LiteGraph.context_menu_scaling = settingStore.get(
-      'LiteGraph.ContextMenu.Scaling'
+      'LiteGraph.ContextMenu.Scaling',
     )
   })
 
   watchEffect(() => {
     LiteGraph.Reroute.maxSplineOffset = settingStore.get(
-      'LiteGraph.Reroute.SplineOffset'
+      'LiteGraph.Reroute.SplineOffset',
     )
   })
 
@@ -172,37 +191,37 @@ export const useLitegraphSettings = () => {
 
   watchEffect(() => {
     const leftMouseBehavior = settingStore.get(
-      'Comfy.Canvas.LeftMouseClickBehavior'
+      'Comfy.Canvas.LeftMouseClickBehavior',
     ) as 'panning' | 'select'
     LiteGraph.leftMouseClickBehavior = leftMouseBehavior
   })
 
   watchEffect(() => {
     const mouseWheelScroll = settingStore.get(
-      'Comfy.Canvas.MouseWheelScroll'
+      'Comfy.Canvas.MouseWheelScroll',
     ) as 'panning' | 'zoom'
     LiteGraph.mouseWheelScroll = mouseWheelScroll
   })
 
   watchEffect(() => {
     LiteGraph.saveViewportWithGraph = settingStore.get(
-      'Comfy.EnableWorkflowViewRestore'
+      'Comfy.EnableWorkflowViewRestore',
     )
   })
   watchEffect(() => {
     LiteGraph.trimNumericTrailingZeros = settingStore.get(
-      'Comfy.TrimFloatTrailingZeros'
+      'Comfy.TrimFloatTrailingZeros',
     )
   })
   watchEffect(() => {
     LiteGraph.namedValuesRestore = settingStore.get(
-      'Comfy.Workflow.NamedValuesRestore'
+      'Comfy.Workflow.NamedValuesRestore',
     )
   })
 
   watchEffect(() => {
     const selectChildren = settingStore.get(
-      'LiteGraph.Group.SelectChildrenOnClick'
+      'LiteGraph.Group.SelectChildrenOnClick',
     )
     if (canvasStore.canvas)
       canvasStore.canvas.groupSelectChildren = selectChildren

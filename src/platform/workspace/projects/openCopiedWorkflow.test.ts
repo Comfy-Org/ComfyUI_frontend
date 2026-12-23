@@ -1,3 +1,4 @@
+import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -12,13 +13,13 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { openCopiedWorkflow } from '@/platform/workspace/projects/openCopiedWorkflow'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {
   clearProjectWorkflowMeta,
-  setProjectWorkflowMeta
+  setProjectWorkflowMeta,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const openWorkflowMock = vi.fn()
@@ -33,9 +34,9 @@ vi.mock(import('@/platform/workflow/core/services/workflowService'), () =>
     useWorkflowService: () =>
       fromPartial({
         openWorkflow: openWorkflowMock,
-        loadBlankWorkflow: loadBlankWorkflowMock
-      })
-  })
+        loadBlankWorkflow: loadBlankWorkflowMock,
+      }),
+  }),
 )
 
 const copiedRow: WorkflowResponse = {
@@ -45,12 +46,12 @@ const copiedRow: WorkflowResponse = {
   project_id: 'proj-studio',
   created_at: '2026-01-01T00:00:00Z',
   created_by: 'u-alice',
-  updated_at: '2026-01-01T00:00:00Z'
+  updated_at: '2026-01-01T00:00:00Z',
 }
 
 async function loadProjects() {
   vi.mocked(projectsApi.list).mockResolvedValueOnce(
-    structuredClone(listProjectsByRole.owner)
+    structuredClone(listProjectsByRole.owner),
   )
   await useProjectsStore().load()
 }
@@ -70,13 +71,14 @@ function registerCopiedWorkflow() {
   setProjectWorkflowMeta(workflow.instanceId, {
     id: copiedRow.id,
     projectId: 'proj-studio',
-    latestVersion: 1
+    latestVersion: 1,
   })
   return workflow
 }
 
 beforeEach(() => {
   openWorkflowMock.mockResolvedValue(true)
+  vi.mocked(projectWorkflowsApi.list).mockResolvedValue([])
 })
 
 afterEach(() => {
@@ -98,10 +100,10 @@ describe('openCopiedWorkflow', () => {
     expect(switchSpy).toHaveBeenCalledWith('proj-studio')
     expect(openWorkflowMock).toHaveBeenCalledWith(copied, {
       initiator: 'user',
-      isCurrent: expect.any(Function)
+      isCurrent: expect.any(Function),
     })
     const [{ isCurrent }] = openWorkflowMock.mock.calls[0].slice(1) as [
-      { isCurrent: () => boolean }
+      { isCurrent: () => boolean },
     ]
     expect(isCurrent()).toBe(true)
     useProjectsStore().select('proj-default')
@@ -123,11 +125,11 @@ describe('openCopiedWorkflow', () => {
     expect(switchSpy).toHaveBeenCalledWith('proj-studio')
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([
-      expect.objectContaining({ id: toastId, kind: 'success' })
+      expect.objectContaining({ id: toastId, kind: 'success' }),
     ])
     expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
       name: 'projects:copy_opened',
-      properties: { outcome: 'stayed' }
+      properties: { outcome: 'stayed' },
     })
   })
 
@@ -142,11 +144,11 @@ describe('openCopiedWorkflow', () => {
     expect(result).toBe(false)
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([
-      expect.objectContaining({ id: toastId, kind: 'success' })
+      expect.objectContaining({ id: toastId, kind: 'success' }),
     ])
     expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledWith({
       name: 'projects:copy_opened',
-      properties: { outcome: 'failed' }
+      properties: { outcome: 'failed' },
     })
   })
 
@@ -164,8 +166,8 @@ describe('openCopiedWorkflow', () => {
       expect.objectContaining({ id: toastId, kind: 'success' }),
       expect.objectContaining({
         kind: 'error',
-        title: t('projects.errors.notFound')
-      })
+        title: t('projects.errors.notFound'),
+      }),
     ])
   })
 
@@ -175,8 +177,8 @@ describe('openCopiedWorkflow', () => {
     const copied = registerCopiedWorkflow()
     const switchSpy = vi.spyOn(useProjectSwitchStore(), 'switchToOutcome')
     const syncSpy = vi
-      .spyOn(useWorkflowStore(), 'syncWorkflows')
-      .mockResolvedValue(undefined)
+      .spyOn(useWorkflowStore(), 'syncWorkflowsResult')
+      .mockResolvedValue(true)
     const toastId = useToast().success('Copied to Studio')
 
     const result = await openCopiedWorkflow('proj-studio', copiedRow, toastId)
@@ -186,7 +188,7 @@ describe('openCopiedWorkflow', () => {
     expect(syncSpy).toHaveBeenCalledOnce()
     expect(openWorkflowMock).toHaveBeenCalledWith(copied, {
       initiator: 'user',
-      isCurrent: expect.any(Function)
+      isCurrent: expect.any(Function),
     })
     expect(useToast().toasts).toEqual([])
   })
@@ -195,10 +197,11 @@ describe('openCopiedWorkflow', () => {
     await loadProjects()
     useProjectsStore().select('proj-studio')
     registerCopiedWorkflow()
-    vi.spyOn(useWorkflowStore(), 'syncWorkflows').mockImplementation(
+    vi.spyOn(useWorkflowStore(), 'syncWorkflowsResult').mockImplementation(
       async () => {
         useProjectsStore().select('proj-default')
-      }
+        return false
+      },
     )
     const toastId = useToast().success('Copied to Studio')
 
@@ -207,7 +210,7 @@ describe('openCopiedWorkflow', () => {
     expect(result).toBe(false)
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([
-      expect.objectContaining({ id: toastId, kind: 'success' })
+      expect.objectContaining({ id: toastId, kind: 'success' }),
     ])
   })
 
@@ -215,7 +218,7 @@ describe('openCopiedWorkflow', () => {
     await loadProjects()
     registerCopiedWorkflow()
     vi.spyOn(useProjectSwitchStore(), 'switchToOutcome').mockResolvedValue(
-      'switched'
+      'switched',
     )
     const toastId = useToast().success('Copied to Studio')
 
@@ -224,7 +227,7 @@ describe('openCopiedWorkflow', () => {
     expect(result).toBe(false)
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([
-      expect.objectContaining({ id: toastId, kind: 'success' })
+      expect.objectContaining({ id: toastId, kind: 'success' }),
     ])
   })
 
@@ -232,7 +235,7 @@ describe('openCopiedWorkflow', () => {
     await loadProjects()
     registerCopiedWorkflow()
     vi.spyOn(useProjectSwitchStore(), 'switchToOutcome').mockRejectedValueOnce(
-      new Error('Storage quota exceeded')
+      new Error('Storage quota exceeded'),
     )
     const toastId = useToast().success('Copied to Studio')
 
@@ -244,8 +247,8 @@ describe('openCopiedWorkflow', () => {
       expect.objectContaining({ id: toastId, kind: 'success' }),
       expect.objectContaining({
         kind: 'error',
-        title: 'Storage quota exceeded'
-      })
+        title: 'Storage quota exceeded',
+      }),
     ])
   })
 
@@ -253,7 +256,7 @@ describe('openCopiedWorkflow', () => {
     await loadProjects()
     registerCopiedWorkflow()
     vi.spyOn(useProjectSwitchStore(), 'switchToOutcome').mockRejectedValueOnce(
-      new DOMException('Switch aborted', 'AbortError')
+      new DOMException('Switch aborted', 'AbortError'),
     )
     const toastId = useToast().success('Copied to Studio')
 
@@ -262,7 +265,7 @@ describe('openCopiedWorkflow', () => {
     expect(result).toBe(false)
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([
-      expect.objectContaining({ id: toastId, kind: 'success' })
+      expect.objectContaining({ id: toastId, kind: 'success' }),
     ])
   })
 
@@ -272,10 +275,10 @@ describe('openCopiedWorkflow', () => {
     const defaultCopy: WorkflowResponse = {
       ...copiedRow,
       id: 'wf-default-copy',
-      project_id: undefined
+      project_id: undefined,
     }
     const userdataWorkflow = useWorkflowStore().createNewTemporary(
-      'portraits/relight.json'
+      'portraits/relight.json',
     )
     const switchSpy = mockSwitchToSelectsProject()
     const toastId = useToast().success('Copied to Default')
@@ -283,14 +286,14 @@ describe('openCopiedWorkflow', () => {
     const result = await openCopiedWorkflow(
       'proj-default',
       defaultCopy,
-      toastId
+      toastId,
     )
 
     expect(result).toBe(true)
     expect(switchSpy).toHaveBeenCalledWith('proj-default')
     expect(openWorkflowMock).toHaveBeenCalledWith(userdataWorkflow, {
       initiator: 'user',
-      isCurrent: expect.any(Function)
+      isCurrent: expect.any(Function),
     })
     expect(useToast().toasts).toEqual([])
   })
@@ -300,7 +303,7 @@ describe('openCopiedWorkflow', () => {
     registerCopiedWorkflow()
     mockSwitchToSelectsProject()
     openWorkflowMock.mockRejectedValueOnce(
-      new WorkspaceApiError('You do not have access to this workflow', 403)
+      new WorkspaceApiError('You do not have access to this workflow', 403),
     )
     const showDialogSpy = vi.spyOn(useDialogStore(), 'showDialog')
 
@@ -310,8 +313,8 @@ describe('openCopiedWorkflow', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'error',
-        title: 'You do not have access to this workflow'
-      })
+        title: 'You do not have access to this workflow',
+      }),
     ])
     expect(reportError).not.toHaveBeenCalled()
     expect(showDialogSpy).not.toHaveBeenCalled()
@@ -330,8 +333,8 @@ describe('openCopiedWorkflow', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'error',
-        title: 'Network Error'
-      })
+        title: 'Network Error',
+      }),
     ])
   })
 
@@ -343,19 +346,19 @@ describe('openCopiedWorkflow', () => {
 
     expect(result).toBe(false)
     expect(useToast().toasts).toEqual([
-      expect.objectContaining({ kind: 'error' })
+      expect.objectContaining({ kind: 'error' }),
     ])
     expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
       name: 'projects:copy_opened',
-      properties: { outcome: 'not_found' }
+      properties: { outcome: 'not_found' },
     })
   })
 
   it('tracks projects:copy_opened as failed when syncing the destination workflow list fails', async () => {
     await loadProjects()
     useProjectsStore().select('proj-studio')
-    vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
-      new WorkspaceApiError('Internal Server Error', 500)
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValue(
+      new WorkspaceApiError('Internal Server Error', 500),
     )
     const toastId = useToast().success('Copied to Studio')
 
@@ -365,7 +368,61 @@ describe('openCopiedWorkflow', () => {
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
       name: 'projects:copy_opened',
-      properties: { outcome: 'failed' }
+      properties: { outcome: 'failed' },
+    })
+  })
+
+  it('tracks projects:copy_opened as failed when the destination workflow list returns 401', async () => {
+    await loadProjects()
+    useProjectsStore().select('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValue(
+      new UnauthorizedError('Unauthorized'),
+    )
+    const toastId = useToast().success('Copied to Studio')
+
+    const result = await openCopiedWorkflow('proj-studio', copiedRow, toastId)
+
+    expect(result).toBe(false)
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:copy_opened',
+      properties: { outcome: 'failed' },
+    })
+  })
+
+  it('syncs only once and tracks failed when the already-selected destination list returns 403', async () => {
+    await loadProjects()
+    useProjectsStore().select('proj-studio')
+    const syncSpy = vi.spyOn(useWorkflowStore(), 'syncWorkflowsResult')
+    vi.mocked(projectWorkflowsApi.list).mockRejectedValue(
+      new WorkspaceApiError('Forbidden', 403, 'permission_denied'),
+    )
+    const toastId = useToast().success('Copied to Studio')
+
+    const result = await openCopiedWorkflow('proj-studio', copiedRow, toastId)
+
+    expect(result).toBe(false)
+    expect(syncSpy).toHaveBeenCalledOnce()
+    expect(openWorkflowMock).not.toHaveBeenCalled()
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:copy_opened',
+      properties: { outcome: 'failed' },
+    })
+  })
+
+  it('opens the copy when it appears after openCopiedWorkflow syncs the destination list', async () => {
+    await loadProjects()
+    mockSwitchToSelectsProject()
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([copiedRow])
+    const toastId = useToast().success('Copied to Studio')
+
+    const result = await openCopiedWorkflow('proj-studio', copiedRow, toastId)
+
+    expect(result).toBe(true)
+    expect(openWorkflowMock).toHaveBeenCalledOnce()
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:copy_opened',
+      properties: { outcome: 'opened' },
     })
   })
 
@@ -374,7 +431,7 @@ describe('openCopiedWorkflow', () => {
     useProjectsStore().select('proj-studio')
     const copied = registerCopiedWorkflow()
     vi.mocked(projectWorkflowsApi.list).mockRejectedValueOnce(
-      new WorkspaceApiError('Internal Server Error', 500)
+      new WorkspaceApiError('Internal Server Error', 500),
     )
     const toastId = useToast().success('Copied to Studio')
 
@@ -383,11 +440,11 @@ describe('openCopiedWorkflow', () => {
     expect(result).toBe(true)
     expect(openWorkflowMock).toHaveBeenCalledWith(copied, {
       initiator: 'user',
-      isCurrent: expect.any(Function)
+      isCurrent: expect.any(Function),
     })
     expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
       name: 'projects:copy_opened',
-      properties: { outcome: 'opened' }
+      properties: { outcome: 'opened' },
     })
   })
 
@@ -395,12 +452,12 @@ describe('openCopiedWorkflow', () => {
     await loadProjects()
     const workflowStore = useWorkflowStore()
     const samePathDifferentId = workflowStore.createNewTemporary(
-      'portraits/relight.json'
+      'portraits/relight.json',
     )
     setProjectWorkflowMeta(samePathDifferentId.instanceId, {
       id: 'wf-different-id',
       projectId: 'proj-studio',
-      latestVersion: 1
+      latestVersion: 1,
     })
     mockSwitchToSelectsProject()
     const toastId = useToast().success('Copied to Studio')
@@ -411,7 +468,7 @@ describe('openCopiedWorkflow', () => {
     expect(openWorkflowMock).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([
       expect.objectContaining({ id: toastId, kind: 'success' }),
-      expect.objectContaining({ kind: 'error' })
+      expect.objectContaining({ kind: 'error' }),
     ])
   })
 

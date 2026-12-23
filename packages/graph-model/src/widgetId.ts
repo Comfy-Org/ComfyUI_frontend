@@ -5,7 +5,7 @@ type UUID = string
 /**
  * A widget's canonical identity: `graphId:nodeId:name`.
  * Duplicate widget names must be normalized before deriving this ID.
- * See ADR-ECS-0008's "Widget identity keys on name" section.
+ * See ADR-ECS-entity-component-system's "Widget identity keys on name" section.
  */
 export type WidgetId = string & { readonly __brand: 'WidgetId' }
 
@@ -15,12 +15,12 @@ const WIDGET_ID_PATTERN = /^(?<graphId>[^:]+):(?<nodeId>[^:]+):(?<name>[^:]+)$/u
 export function widgetId(
   graphId: UUID,
   localNodeId: NodeId,
-  name: string
+  name: string,
 ): WidgetId {
   return [
     graphId,
     encodeURIComponent(String(localNodeId)),
-    encodeURIComponent(name)
+    encodeURIComponent(name),
   ].join(SEPARATOR) as WidgetId
 }
 
@@ -50,7 +50,7 @@ export function widgetNameKey(widget: { name: unknown }): string | undefined {
 /** Returns the name key this widget owns by position on its node. */
 export function ownedWidgetNameKey(
   widgets: readonly { name: unknown }[],
-  widget: { name: unknown }
+  widget: { name: unknown },
 ): string | undefined {
   const key = readName(widget)
   if (key === UNREADABLE_NAME) return undefined
@@ -63,36 +63,14 @@ export function ownedWidgetNameKey(
 }
 
 export function ensureUniqueWidgetNames(
-  widgets: readonly { name: string }[]
+  widgets: readonly { name: string }[],
 ): boolean {
   try {
-    const reserved = new Set(widgets.map(({ name }) => name))
-    const used = new Set<string>()
-    const seen = new Set<unknown>()
-    const renames: { widget: { name: string }; name: string }[] = []
-
-    for (const widget of widgets) {
-      // The same widget object may transiently occupy multiple array slots
-      // (e.g. during an index-assignment reorder). Identity duplicates are
-      // one widget, not a name collision — never rename them.
-      if (seen.has(widget)) continue
-      seen.add(widget)
-      if (!used.has(widget.name)) {
-        used.add(widget.name)
-        continue
-      }
-
-      let index = 1
-      while (
-        used.has(`${widget.name}#${index}`) ||
-        reserved.has(`${widget.name}#${index}`)
-      ) {
-        index++
-      }
-      const name = `${widget.name}#${index}`
-      used.add(name)
-      renames.push({ widget, name })
-    }
+    const distinct = [...new Set(widgets)]
+    const names = uniqueNames(distinct.map(({ name }) => name))
+    const renames = distinct.flatMap((widget, index) =>
+      names[index] === widget.name ? [] : [{ widget, name: names[index] }],
+    )
 
     if (renames.some(({ widget }) => !nameIsWritable(widget))) {
       console.warn('Cannot safely rename duplicate widgets')
@@ -158,11 +136,32 @@ function readableNames(widgets: readonly { name: unknown }[]): Set<string> {
 
 function freeSuffixedName(
   name: string,
-  isTaken: (candidate: string) => boolean
+  isTaken: (candidate: string) => boolean,
 ): string {
   let index = 1
   while (isTaken(`${name}#${index}`)) index++
   return `${name}#${index}`
+}
+
+/** `name`, or the first free `name#n` when `name` is taken. */
+export function uniqueName(
+  name: string,
+  isTaken: (candidate: string) => boolean,
+): string {
+  return isTaken(name) ? freeSuffixedName(name, isTaken) : name
+}
+
+/** The names in order, each repeat given the first `name#n` that no other name uses. */
+export function uniqueNames(names: readonly string[]): string[] {
+  const reserved = new Set(names)
+  const used = new Set<string>()
+  return names.map((name) => {
+    const unique = used.has(name)
+      ? freeSuffixedName(name, (c) => used.has(c) || reserved.has(c))
+      : name
+    used.add(unique)
+    return unique
+  })
 }
 
 function resolveCollision(
@@ -170,11 +169,11 @@ function resolveCollision(
   key: string,
   used: Set<string>,
   reserved: Set<string>,
-  isNameTaken: (name: string) => boolean
+  isNameTaken: (name: string) => boolean,
 ): 'renamed' | 'unresolved-duplicate' | 'duplicate-name' {
   const candidate = freeSuffixedName(
     key,
-    (name) => used.has(name) || reserved.has(name) || isNameTaken(name)
+    (name) => used.has(name) || reserved.has(name) || isNameTaken(name),
   )
   if (tryRename(widget, candidate)) {
     used.add(candidate)
@@ -186,7 +185,7 @@ function resolveCollision(
 
 export function dropUnrenamableDuplicateWidgets<T extends { name: unknown }>(
   widgets: T[],
-  isNameTaken: (name: string) => boolean = () => false
+  isNameTaken: (name: string) => boolean = () => false,
 ): RefusedWidget<T>[] {
   const kept: T[] = []
   const refused: RefusedWidget<T>[] = []
@@ -247,7 +246,7 @@ export function parseWidgetId(id: WidgetId): {
   return {
     graphId: groups.graphId,
     nodeId: toNodeId(decodeWidgetIdSegment(groups.nodeId)),
-    name: decodeWidgetIdSegment(groups.name)
+    name: decodeWidgetIdSegment(groups.name),
   }
 }
 

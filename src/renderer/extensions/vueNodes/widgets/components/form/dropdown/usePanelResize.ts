@@ -1,8 +1,8 @@
+import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 import { useEventListener } from '@vueuse/core'
 import { ref } from 'vue'
 import type { Ref } from 'vue'
 
-import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 import { resizeAxes } from '@/renderer/extensions/vueNodes/interactions/resize/resizeDirection'
 import type { ResizeDirection } from '@/renderer/extensions/vueNodes/interactions/resize/resizeDirection'
 
@@ -23,7 +23,7 @@ export function usePanelResize({
   size,
   alignOffset,
   side,
-  anchor
+  anchor,
 }: {
   size: Ref<PanelSize | undefined>
   alignOffset: Ref<number>
@@ -35,7 +35,7 @@ export function usePanelResize({
 
   function beginResize(
     handle: EventTarget | null,
-    direction: ResizeDirection
+    direction: ResizeDirection,
   ): PanelMeasure | undefined {
     const panel = handle instanceof HTMLElement && handle.parentElement
     if (!panel) return
@@ -44,7 +44,7 @@ export function usePanelResize({
     const room = roomInViewport(
       rect,
       { width: window.innerWidth, height: window.innerHeight },
-      direction
+      direction,
     )
     side.value = panel.dataset.side === 'top' ? 'top' : 'bottom'
     const anchorElement = anchor()
@@ -55,19 +55,19 @@ export function usePanelResize({
         : alignOffset.value,
       max: {
         width: Math.min(parseFloat(style.maxWidth) || Infinity, room.width),
-        height: Math.min(parseFloat(style.maxHeight) || Infinity, room.height)
-      }
+        height: Math.min(parseFloat(style.maxHeight) || Infinity, room.height),
+      },
     }
   }
 
   function resizeFrom(
     panel: PanelMeasure,
     direction: ResizeDirection,
-    pointer: Point2D
+    pointer: Point2D,
   ) {
     const next = resizePanel(panel.start, pointer, {
       direction,
-      max: panel.max
+      max: panel.max,
     })
     size.value = next
     alignOffset.value =
@@ -99,7 +99,7 @@ export function usePanelResize({
       if (moveEvent.pointerId !== pointerId) return
       resizeFrom(panel, direction, {
         x: moveEvent.clientX - event.clientX,
-        y: moveEvent.clientY - event.clientY
+        y: moveEvent.clientY - event.clientY,
       })
     })
     const stopUp = useEventListener(window, 'pointerup', end)
@@ -109,7 +109,7 @@ export function usePanelResize({
   function nudge(
     event: KeyboardEvent,
     direction: ResizeDirection,
-    delta: Point2D
+    delta: Point2D,
   ) {
     const panel = beginResize(event.currentTarget, direction)
     if (panel) resizeFrom(panel, direction, delta)

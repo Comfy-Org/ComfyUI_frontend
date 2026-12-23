@@ -58,7 +58,7 @@ app.registerExtension({
         hiddenAncestor,
         cssHiddenAncestor,
         inlineHiddenAncestor,
-        style
+        style,
       )
 
       const onRemoved = this.onRemoved
@@ -72,5 +72,5 @@ app.registerExtension({
         onRemoved?.apply(this, removeArgs)
       }
     }
-  }
+  },
 })

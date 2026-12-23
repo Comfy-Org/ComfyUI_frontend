@@ -15,20 +15,20 @@ const VIEWPORT_PADDING = 8
 export function resizePanel(
   start: PanelSize,
   pointer: { x: number; y: number },
-  { direction, max }: { direction: ResizeDirection; max: PanelSize }
+  { direction, max }: { direction: ResizeDirection; max: PanelSize },
 ): PanelSize {
   const axes = resizeAxes(direction)
   return {
     width: clamp(
       start.width + axes.x * pointer.x,
       MIN_PANEL_SIZE.width,
-      max.width
+      max.width,
     ),
     height: clamp(
       start.height + axes.y * pointer.y,
       MIN_PANEL_SIZE.height,
-      max.height
-    )
+      max.height,
+    ),
   }
 }
 
@@ -36,7 +36,7 @@ export function resizePanel(
 export function roomInViewport(
   rect: Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>,
   viewport: PanelSize,
-  direction: ResizeDirection
+  direction: ResizeDirection,
 ): PanelSize {
   const axes = resizeAxes(direction)
   const room = (sign: number, before: number, after: number) =>
@@ -47,7 +47,7 @@ export function roomInViewport(
         : Infinity
   return {
     width: room(axes.x, rect.right, viewport.width - rect.left),
-    height: room(axes.y, rect.bottom, viewport.height - rect.top)
+    height: room(axes.y, rect.bottom, viewport.height - rect.top),
   }
 }
 
@@ -55,6 +55,6 @@ export function roomInViewport(
 export function atLeastMinimumSize(size: PanelSize): PanelSize {
   return {
     width: Math.max(size.width, MIN_PANEL_SIZE.width),
-    height: Math.max(size.height, MIN_PANEL_SIZE.height)
+    height: Math.max(size.height, MIN_PANEL_SIZE.height),
   }
 }

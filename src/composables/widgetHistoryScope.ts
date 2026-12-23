@@ -1,18 +1,19 @@
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import {
-  widgetName,
-  widgetNodeLocatorId
-} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { useApp } from '@/scripts/appInstance'
-import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  widgetName,
+  widgetNodeLocatorId,
+} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { useApp } from '@/scripts/appInstance'
+import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
+
 export function locateWidgetNode(
   id: WidgetId,
-  fallbackNodeId?: NodeId
+  fallbackNodeId?: NodeId,
 ): { graph: LGraph; nodeId: NodeId } | null {
   const nodeLocatorId = widgetNodeLocatorId(id)
   const located = nodeLocatorId ? parseNodeLocatorId(nodeLocatorId) : null
@@ -30,13 +31,13 @@ export function locateWidgetNode(
 
 export function widgetHistoryScope(
   id: WidgetId,
-  fallbackNodeId?: NodeId
+  fallbackNodeId?: NodeId,
 ): WidgetHistoryScope | null {
   const location = locateWidgetNode(id, fallbackNodeId)
   return location
     ? {
         rootGraphId: useApp().rootGraph.id,
-        widgetId: widgetId(location.graph.id, location.nodeId, widgetName(id))
+        widgetId: widgetId(location.graph.id, location.nodeId, widgetName(id)),
       }
     : null
 }

@@ -15,8 +15,8 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
 
-import BillingInfoTip from './BillingInfoTip.vue'
 import type { AutoTopUpLine } from './autoTopUpCardView'
+import BillingInfoTip from './BillingInfoTip.vue'
 
 const { lines, lineClass } = defineProps<{
   lines: readonly AutoTopUpLine[]

@@ -1,7 +1,19 @@
 const WIDGET_ITEMS = 'widgets'
 
 export const NODE_MENU_SECTIONS = {
-  slot: ['hideSlotLinks'],
+  slot: [
+    'goToSetter',
+    'goToGetters',
+    'goToLinkedNode',
+    'hideSlotLinks',
+    'showSlotLinks',
+    'disconnectSlotLinks',
+    'nameOutput',
+    'connectNamedOutput',
+    'connectToInput',
+    'makeSetter',
+    'removeOutputName',
+  ],
   media: [
     'openImage',
     'maskEditor',
@@ -9,7 +21,8 @@ export const NODE_MENU_SECTIONS = {
     'pasteImage',
     'saveImage',
     'previewResolution',
-    'downloadImages'
+    'downloadImages',
+    'howItWasMade',
   ],
   selection: ['rename', 'copy', 'duplicate'],
   actions: [
@@ -19,24 +32,25 @@ export const NODE_MENU_SECTIONS = {
     'bypass',
     'groupAlways',
     'groupNever',
-    'groupBypass'
+    'groupBypass',
   ],
   structure: [
     'convertSubgraph',
     'addSubgraphToLibrary',
     'unpackSubgraph',
+    'convertToNamedLinks',
     'frameNodes',
     'align',
     'distribute',
     'tidyUp',
     'fitGroup',
     'collapse',
-    'fitHeight'
+    'fitHeight',
   ],
   properties: ['nodeInfo', 'propertiesPanel', 'shape', 'color', 'advanced'],
   legacy: ['editSubgraphWidgets', 'copyClipspace', 'pasteClipspace'],
   widgets: [WIDGET_ITEMS],
-  delete: ['delete']
+  delete: ['delete'],
 } as const
 
 type NodeMenuEntry =
@@ -53,16 +67,17 @@ export type NodeMenuLayout = Record<string, readonly NodeMenuEntry[]> & {
 
 /** The node menu order of litegraph's native menu, for the litegraph renderer. */
 export const CLASSIC_NODE_MENU_SECTIONS = {
-  slot: ['hideSlotLinks'],
+  slot: NODE_MENU_SECTIONS.slot,
   media: NODE_MENU_SECTIONS.media,
   header: [
     WIDGET_ITEMS,
     'convertSubgraph',
     'addSubgraphToLibrary',
     'unpackSubgraph',
+    'convertToNamedLinks',
     'propertiesPanel',
     'advanced',
-    'nodeInfo'
+    'nodeInfo',
   ],
   node: ['rename', 'fitHeight', 'collapse', 'pin', 'color', 'shape'],
   actions: [
@@ -75,16 +90,16 @@ export const CLASSIC_NODE_MENU_SECTIONS = {
     'copyClipspace',
     'pasteClipspace',
     'copy',
-    'duplicate'
+    'duplicate',
   ],
   structure: ['frameNodes', 'align', 'distribute', 'tidyUp', 'fitGroup'],
   legacy: ['editSubgraphWidgets'],
-  delete: ['delete']
+  delete: ['delete'],
 } as const satisfies NodeMenuLayout
 
 /** Whether a layout entry stands for the clicked widget's items rather than one item. */
 export function isWidgetItems(
-  entry: NodeMenuEntry
+  entry: NodeMenuEntry,
 ): entry is typeof WIDGET_ITEMS {
   return entry === WIDGET_ITEMS
 }
@@ -93,14 +108,14 @@ const callbackIds = new WeakMap<object, NodeMenuItemId>()
 
 export function markNodeMenuCallback<T extends object>(
   callback: T,
-  id: NodeMenuItemId
+  id: NodeMenuItemId,
 ): T {
   callbackIds.set(callback, id)
   return callback
 }
 
 export function getNodeMenuCallbackId(
-  callback: object
+  callback: object,
 ): NodeMenuItemId | undefined {
   return callbackIds.get(callback)
 }

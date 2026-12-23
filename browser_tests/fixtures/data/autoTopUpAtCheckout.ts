@@ -4,14 +4,14 @@ import type {
   CreateTopupCheckoutResponse,
   HostedTopupCheckout,
   ListSavedPaymentMethodsResponse,
-  TopupQuoteResponse
+  TopupQuoteResponse,
 } from '@comfyorg/ingest-types'
 
 export const AUTO_TOP_UP_CHECKOUT_SESSION_ID = 'cs_test_front3912'
 
 export const AUTO_TOP_UP_CHECKOUT: CreateTopupCheckoutResponse = {
   checkout_url: `https://checkout.stripe.com/c/pay/${AUTO_TOP_UP_CHECKOUT_SESSION_ID}`,
-  session_id: AUTO_TOP_UP_CHECKOUT_SESSION_ID
+  session_id: AUTO_TOP_UP_CHECKOUT_SESSION_ID,
 }
 
 export const DEFAULT_VISA: ListSavedPaymentMethodsResponse[number] = {
@@ -19,13 +19,13 @@ export const DEFAULT_VISA: ListSavedPaymentMethodsResponse[number] = {
   type: 'card',
   brand: 'visa',
   last4: '4242',
-  is_default: true
+  is_default: true,
 }
 
 export const FIFTY_DOLLAR_QUOTE: TopupQuoteResponse = {
   amount_cents: 5000,
   credits: 10_550,
-  expires_at: '2099-01-01T00:00:00Z'
+  expires_at: '2099-01-01T00:00:00Z',
 }
 
 export const AUTO_TOP_UP_OFF: AutoReloadSettings = {
@@ -51,13 +51,13 @@ export const AUTO_TOP_UP_OFF: AutoReloadSettings = {
   spent_this_cycle_cents: 0,
   status: 'off',
   target_credits: null,
-  threshold_credits: null
+  threshold_credits: null,
 }
 
 export const BALANCE_AFTER_FIFTY_DOLLARS: BillingBalanceResponse = {
   amount_micros: 50_000_000,
   currency: 'usd',
-  effective_balance_micros: 50_000_000
+  effective_balance_micros: 50_000_000,
 }
 
 export const AUTO_TOP_UP_ACTIVATED: HostedTopupCheckout = {
@@ -70,6 +70,6 @@ export const AUTO_TOP_UP_ACTIVATED: HostedTopupCheckout = {
     threshold_credits: 1000,
     target_credits: 11_550,
     monthly_budget_cents: 6_000_000,
-    monthly_budget_is_default: true
-  }
+    monthly_budget_is_default: true,
+  },
 }

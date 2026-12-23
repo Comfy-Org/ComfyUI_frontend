@@ -1,20 +1,19 @@
 <script setup lang="ts">
-import { PopoverRoot, PopoverTrigger, useForwardProps } from 'reka-ui'
-import { computed, ref, watch } from 'vue'
-
+import Button from '@comfyorg/design-system/button/Button'
 import type {
   ColorPickerProps,
-  HSVA
+  HSVA,
 } from '@comfyorg/design-system/lib/color-picker/types'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import {
   hexToHsva,
-  hexToRgb,
+  hsvToRgb,
   hsvaToHex,
-  rgbToHex
+  rgbToHex,
 } from '@comfyorg/shared-frontend-utils/colorUtil'
-import Button from '@comfyorg/design-system/button/Button'
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { cn } from '@comfyorg/tailwind-utils'
+import { PopoverRoot, PopoverTrigger, useForwardProps } from 'reka-ui'
+import { computed, ref, watch } from 'vue'
 
 import ColorPickerPanel from './ColorPickerPanel.vue'
 
@@ -33,7 +32,7 @@ const {
   redLabel,
   greenLabel,
   blueLabel,
-  saturationBrightnessLabel,
+  saturationValueLabel,
   formatLabel,
   ...restProps
 } = defineProps<ColorPickerProps>()
@@ -47,65 +46,37 @@ function readHsva(hex: string): HSVA {
   return next
 }
 
-function withHexPrefix(hex: string) {
-  return hex.startsWith('#') ? hex : `#${hex}`
-}
-
-function applyAlpha(hex: string, alpha: number) {
-  if (alpha >= 100) return hex
-  const alphaHex = Math.round((alpha / 100) * 255)
-    .toString(16)
-    .padStart(2, '0')
-  return `${hex}${alphaHex}`
-}
-
 const hsva = ref<HSVA>(readHsva(modelValue.value))
-const exactHex = ref(modelValue.value)
 const displayMode = ref<'hex' | 'rgba'>('hex')
 let isReadingModel = false
-let previousHsva = { ...hsva.value }
 
 watch(modelValue, (newVal) => {
-  exactHex.value = newVal
-  const current = hsvaToHex(hsva.value)
-  if (newVal !== current) {
-    isReadingModel = true
-    try {
-      hsva.value = readHsva(newVal)
-    } finally {
-      isReadingModel = false
-    }
+  if (newVal === hsvaToHex(hsva.value)) return
+  isReadingModel = true
+  try {
+    hsva.value = readHsva(newVal)
+  } finally {
+    isReadingModel = false
   }
 })
 
 watch(
   hsva,
   (newHsva) => {
-    const colorChanged =
-      newHsva.h !== previousHsva.h ||
-      newHsva.s !== previousHsva.s ||
-      newHsva.v !== previousHsva.v
-    previousHsva = { ...newHsva }
     if (isReadingModel) return
-    const rgbHex = colorChanged
-      ? hsvaToHex({ ...newHsva, a: 100 })
-      : rgbToHex(baseRgb.value)
-    const hex = applyAlpha(rgbHex, newHsva.a)
-    exactHex.value = hex
+    const hex = hsvaToHex(newHsva)
     if (hex !== modelValue.value) {
       modelValue.value = hex
     }
   },
-  { deep: true, flush: 'sync' }
+  { deep: true, flush: 'sync' },
 )
 
-const baseRgb = computed(() => hexToRgb(withHexPrefix(exactHex.value)))
+const baseRgb = computed(() => hsvToRgb(hsva.value))
 
-const previewColor = computed(() =>
-  applyAlpha(rgbToHex(baseRgb.value), hsva.value.a)
-)
+const previewColor = computed(() => hsvaToHex(hsva.value))
 
-const displayHex = computed(() => rgbToHex(baseRgb.value).toLowerCase())
+const displayHex = computed(() => rgbToHex(baseRgb.value))
 
 const isOpen = ref(false)
 </script>
@@ -123,7 +94,7 @@ const isOpen = ref(false)
             cn(
               'w-full gap-0 overflow-clip border border-solid border-transparent p-0 pr-2 font-normal',
               isOpen && 'border-border',
-              className
+              className,
             )
           "
         >
@@ -131,7 +102,7 @@ const isOpen = ref(false)
             class="m-2 size-4 shrink-0 rounded-sm"
             :style="{
               backgroundImage: `linear-gradient(${previewColor}, ${previewColor}), repeating-conic-gradient(#808080 0% 25%, transparent 0% 50%)`,
-              backgroundSize: 'auto, 4px 4px'
+              backgroundSize: 'auto, 4px 4px',
             }"
           />
           <div
@@ -159,7 +130,6 @@ const isOpen = ref(false)
       <ColorPickerPanel
         v-model:hsva="hsva"
         v-model:display-mode="displayMode"
-        :color-value="exactHex"
         :alpha
         :hex-label
         :rgba-label
@@ -168,7 +138,7 @@ const isOpen = ref(false)
         :red-label
         :green-label
         :blue-label
-        :saturation-brightness-label
+        :saturation-value-label
         :format-label
       />
     </PopoverContent>

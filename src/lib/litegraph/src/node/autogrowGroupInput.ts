@@ -1,12 +1,16 @@
-import { shallowRef } from 'vue'
-
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { shallowReadonly, shallowRef } from 'vue'
+
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { inputHasLink } from '@/lib/litegraph/src/node/slotLinks'
 
 const subgraphInputDragType = shallowRef<ISlotType>()
+
+export const activeSubgraphInputDragType = shallowReadonly(
+  subgraphInputDragType,
+)
 
 export function setSubgraphInputDragType(type: ISlotType | undefined): boolean {
   if (subgraphInputDragType.value === type) return false
@@ -16,7 +20,7 @@ export function setSubgraphInputDragType(type: ISlotType | undefined): boolean {
 
 export function isHiddenAutogrowGroupInput(
   node: LGraphNode,
-  input: INodeInputSlot
+  input: INodeInputSlot,
 ): boolean {
   const groups = node.comfyDynamic?.autogrow
   if (input.widget || !groups || !Object.hasOwn(groups, input.name))
