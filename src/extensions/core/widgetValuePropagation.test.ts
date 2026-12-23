@@ -4,6 +4,7 @@ import {
 } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
@@ -122,5 +123,68 @@ describe('applyFirstWidgetValueToGraph', () => {
     applyFirstWidgetValueToGraph(sourceNode, [], (value) => `${value}-saved`)
 
     expect(targetWidget.value).toBe('draft-saved')
+  })
+
+  it('propagates through chained Reroute nodes to the downstream widget', () => {
+    const targetWidget = createWidget('seed', 222222)
+    const targetNode = createTargetNode(targetWidget, 7)
+    const firstReroute = fromPartial<LGraphNode>({
+      id: toNodeId(3),
+      type: 'Reroute',
+      isVirtualNode: true,
+      inputs: [{}],
+      outputs: [{}],
+    })
+    const secondReroute = fromPartial<LGraphNode>({
+      id: toNodeId(4),
+      type: 'Reroute',
+      isVirtualNode: true,
+      inputs: [{}],
+      outputs: [{}],
+    })
+    const sourceNode = createSourceNode({
+      targetNode: firstReroute,
+      widgets: [createWidget('source', 888888)],
+    })
+
+    const nodes = [firstReroute, secondReroute, targetNode]
+    const links: Record<number, { targetNodeId: NodeId; targetSlot: number }> = {
+      2: { targetNodeId: secondReroute.id, targetSlot: 0 },
+      3: { targetNodeId: targetNode.id, targetSlot: 0 },
+    }
+    useLinkStore().registerLink(GRAPH_SCOPE, {
+      id: toLinkId(2),
+      graphId: GRAPH_SCOPE.owningGraphId,
+      originNodeId: firstReroute.id,
+      originSlot: 0,
+      targetNodeId: secondReroute.id,
+      targetSlot: 0,
+      type: 'INT',
+    })
+    useLinkStore().registerLink(GRAPH_SCOPE, {
+      id: toLinkId(3),
+      graphId: GRAPH_SCOPE.owningGraphId,
+      originNodeId: secondReroute.id,
+      originSlot: 0,
+      targetNodeId: targetNode.id,
+      targetSlot: 0,
+      type: 'INT',
+    })
+    sourceNode.graph!.getNodeById = vi.fn((id: NodeId) =>
+      nodes.find((node) => node.id === id) ?? null,
+    ) as unknown as NonNullable<LGraphNode['graph']>['getNodeById']
+    sourceNode.graph!.getLink = vi.fn((id: number) =>
+      links[id]
+        ? fromPartial({
+            id: toLinkId(id),
+            target_id: links[id].targetNodeId,
+            target_slot: links[id].targetSlot,
+          })
+        : null,
+    ) as unknown as NonNullable<LGraphNode['graph']>['getLink']
+
+    applyFirstWidgetValueToGraph(sourceNode)
+
+    expect(targetWidget.value).toBe(888888)
   })
 })
