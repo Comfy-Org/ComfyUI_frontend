@@ -14,6 +14,7 @@ import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type {
   ExportedSubgraphInstance,
@@ -622,14 +623,19 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     this._applyPromotedWidgetValues(
       !restoreNamed || keepLegacyPositional ? info.widgets_values : undefined,
       restoreNamed ? named : undefined,
+      restoreNamed
+        ? info.properties?.proxyWidgetErrorQuarantine
+        : this.properties.proxyWidgetErrorQuarantine,
     )
   }
 
   private _applyPromotedWidgetValues(
     widgetValues: ExportedSubgraphInstance['widgets_values'],
     namedValues: ExportedSubgraphInstance['widgets_values_named'],
+    quarantine: NodeProperty | undefined,
   ): void {
-    const quarantineValuesByInputName = this._readQuarantineHostValuesByName()
+    const quarantineValuesByInputName =
+      this._readQuarantineHostValuesByName(quarantine)
 
     for (const [
       valueIndex,
@@ -670,13 +676,11 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     })
   }
 
-  private _readQuarantineHostValuesByName(): Map<string, TWidgetValue> {
+  private _readQuarantineHostValuesByName(
+    quarantine: NodeProperty | undefined,
+  ): Map<string, TWidgetValue> {
     return new Map(
-      [
-        ...parseProxyWidgetErrorQuarantine(
-          this.properties.proxyWidgetErrorQuarantine,
-        ),
-      ]
+      [...parseProxyWidgetErrorQuarantine(quarantine)]
         .reverse()
         .flatMap(({ originalEntry: [sourceNodeId, name], hostValue }) =>
           sourceNodeId === '-1' && hostValue !== undefined

@@ -2434,6 +2434,19 @@ describe('SubgraphWidgetPromotion', () => {
           reloaded.configure(serialized)
 
           expect(promotedWidgetStateByName(reloaded, 'value').value).toBeNull()
+
+          reloaded.configure(
+            {
+              ...serialized,
+              properties: {},
+              widgets_values_named: { value: 'fresh value' },
+            },
+            { restoreNamed: true },
+          )
+
+          expect(promotedWidgetStateByName(reloaded, 'value').value).toBe(
+            'fresh value',
+          )
         },
       )
 
