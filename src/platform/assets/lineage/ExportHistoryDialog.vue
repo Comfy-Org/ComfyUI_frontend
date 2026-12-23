@@ -76,6 +76,7 @@ import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { exportHistory } from '@/platform/assets/lineage/exportHistory'
+import { trackLineageExportEnded } from '@/platform/assets/lineage/lineageTelemetry'
 import { retryWaitText } from '@/platform/assets/lineage/retryWaitText'
 import { createToastId } from '@/types/toastId'
 
@@ -118,6 +119,7 @@ async function start() {
   phase.value = 'exporting'
   const outcome = await exportHistory(assetId, request.signal)
   if (outcome.status === 'canceled') return
+  trackLineageExportEnded(outcome.status)
   if (outcome.status === 'failed' || outcome.status === 'limited') {
     phase.value = 'asking'
     toast.error(failureMessage(outcome), { id: toastId })
