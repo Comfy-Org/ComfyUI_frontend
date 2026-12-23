@@ -54,8 +54,8 @@ describe('McpSettingsPanel', () => {
     {
       tile: 'Grok Build (Cursor)',
       title: 'Connect Comfy to Grok Build (Cursor)',
-      buttons: [],
-      heading: 'Steps',
+      buttons: ['Add to Grok Build'],
+      heading: 'Or do it by hand',
       steps: 4,
     },
     {
@@ -151,6 +151,42 @@ describe('McpSettingsPanel', () => {
 
     expect(copyToClipboard).toHaveBeenCalledOnce()
     expect(useTelemetry()!.trackMcpSettingsEvent).not.toHaveBeenCalled()
+  })
+
+  it('opens Grok Build with an install link for the same server entry', async () => {
+    const user = renderPanel()
+    await user.click(
+      screen.getByRole('button', { name: 'Grok Build (Cursor)' }),
+    )
+    const button = card().getByRole('link', { name: 'Add to Grok Build' })
+    const href = button.getAttribute('href')!
+    const link = new URL(href)
+
+    expect(`${link.protocol}//${link.host}${link.pathname}`).toBe(
+      'cursor://anysphere.cursor-deeplink/mcp/install',
+    )
+    expect(link.searchParams.get('name')).toBe('comfy-cloud')
+    expect(JSON.parse(atob(link.searchParams.get('config')!))).toEqual({
+      url: 'https://cloud.comfy.org/mcp',
+    })
+    expect(href).toBe(
+      'cursor://anysphere.cursor-deeplink/mcp/install?name=comfy-cloud&config=eyJ1cmwiOiJodHRwczovL2Nsb3VkLmNvbWZ5Lm9yZy9tY3AifQ%3D%3D',
+    )
+    expect(button).not.toHaveAttribute('target')
+    expect(
+      card().getByText(
+        'Opens Grok Build. Click Install, then connect comfy-cloud, sign in to Comfy and choose a workspace.',
+      ),
+    ).toBeVisible()
+
+    button.addEventListener('click', (event) => event.preventDefault())
+    await user.click(button)
+
+    expect(
+      useTelemetry()!.trackMcpSettingsEvent,
+    ).toHaveBeenCalledExactlyOnceWith(
+      trackedEvent('cursor', 'open_add_to_assistant'),
+    )
   })
 
   it('opens ChatGPT at the Comfy Cloud plugin and tracks the click', async () => {

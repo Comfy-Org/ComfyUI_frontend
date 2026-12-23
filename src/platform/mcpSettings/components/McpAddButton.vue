@@ -3,15 +3,19 @@
     <Button
       as="a"
       :href
-      target="_blank"
-      rel="noopener noreferrer"
+      :target="opensWebPage ? '_blank' : undefined"
+      :rel="opensWebPage ? 'noopener noreferrer' : undefined"
       variant="inverted"
       size="lg"
       class="w-fit"
       @click="emit('open')"
     >
       {{ $t('mcpSettings.addTo', { assistant }) }}
-      <i class="icon-[lucide--arrow-up-right]" aria-hidden="true" />
+      <i
+        v-if="opensWebPage"
+        class="icon-[lucide--arrow-up-right]"
+        aria-hidden="true"
+      />
     </Button>
     <p v-if="noteKey" class="m-0 text-sm text-muted-foreground">
       {{ $t(noteKey) }}
@@ -21,6 +25,7 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
+import { computed } from 'vue'
 
 const { href, assistant, noteKey } = defineProps<{
   href: string
@@ -29,4 +34,6 @@ const { href, assistant, noteKey } = defineProps<{
 }>()
 
 const emit = defineEmits<{ open: [] }>()
+
+const opensWebPage = computed(() => /^https?:/.test(href))
 </script>

@@ -8066,6 +8066,7 @@
     "searchTerms": "Claude, ChatGPT, Grok Build, Cursor, Claude Code, connector, plugin",
     "chooseAssistant": "Choose your assistant",
     "addTo": "Add to {assistant}",
+    "cursorAddNote": "Opens Grok Build. Click Install, then connect comfy-cloud, sign in to Comfy and choose a workspace.",
     "claudeAddNote": "Claude will ask you to check the address, because Comfy isn't in its directory. It should be cloud.comfy.org.",
     "steps": "Steps",
     "byHand": "Or do it by hand",

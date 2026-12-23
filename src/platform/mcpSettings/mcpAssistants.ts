@@ -71,15 +71,15 @@ const CREATE_API_KEY: McpStepLink = {
   action: 'create_api_key',
 }
 
+const CLOUD_SERVER_ENTRY = { url: CLOUD_MCP_URL }
+
 const CURSOR_CONFIG = JSON.stringify(
-  {
-    mcpServers: {
-      [CLOUD_SERVER]: { url: CLOUD_MCP_URL },
-    },
-  },
+  { mcpServers: { [CLOUD_SERVER]: CLOUD_SERVER_ENTRY } },
   null,
   2,
 )
+
+const CURSOR_INSTALL_LINK = `cursor://anysphere.cursor-deeplink/mcp/install?name=${CLOUD_SERVER}&config=${encodeURIComponent(btoa(JSON.stringify(CLOUD_SERVER_ENTRY)))}`
 
 function step(key: string, extra: Omit<McpStep, 'key'> = {}): McpStep {
   return { key: `${STEP}.${key}`, ...extra }
@@ -116,6 +116,10 @@ export const MCP_ASSISTANTS: readonly McpAssistant[] = [
     id: 'cursor',
     telemetryId: 'cursor',
     icon: 'icon-[comfy--grok]',
+    addLink: {
+      href: CURSOR_INSTALL_LINK,
+      noteKey: 'mcpSettings.cursorAddNote',
+    },
     steps: [
       step('cursorPaste', {
         copy: {
