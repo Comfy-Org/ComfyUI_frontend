@@ -2,7 +2,7 @@ import type {
   ActivityPart,
   PartState,
   ThinkingPart,
-  ToolPart
+  ToolPart,
 } from './agentMessageParts'
 
 interface ToolRow {
@@ -10,6 +10,8 @@ interface ToolRow {
   name: string
   skill?: string
   download?: string
+  downloadBytes?: number
+  downloadTotalBytes?: number
   state: PartState
   ok?: boolean
   runApprovalBlocked?: boolean
@@ -28,7 +30,7 @@ export type ActivityRow = ToolRow | ThinkingRow
 
 function matchingToolStep(
   previous: ActivityRow | undefined,
-  part: ToolPart
+  part: ToolPart,
 ): ToolRow | undefined {
   if (
     previous?.kind !== 'tool' ||
@@ -43,7 +45,7 @@ function matchingToolStep(
 
 function foldCanvasConfirmed(
   previous: boolean | undefined,
-  next: boolean | undefined
+  next: boolean | undefined,
 ): boolean | undefined {
   if (previous === false || next === false) return false
   return previous ?? next
@@ -53,7 +55,7 @@ function thinkingRow(part: ThinkingPart): ThinkingRow {
   const row: ThinkingRow = {
     kind: 'thinking',
     text: part.text,
-    state: part.state
+    state: part.state,
   }
   if (part.truncated) row.truncated = true
   return row
@@ -70,11 +72,13 @@ export function foldActivity(parts: readonly ActivityPart[]): ActivityRow[] {
     if (previous) {
       previous.count += 1
       if (part.state === 'streaming') previous.state = 'streaming'
+      previous.downloadBytes = part.downloadBytes
+      previous.downloadTotalBytes = part.downloadTotalBytes
       if (part.ok !== undefined) previous.ok = part.ok
       else if (part.state === 'done') previous.ok = undefined
       previous.canvasConfirmed = foldCanvasConfirmed(
         previous.canvasConfirmed,
-        part.canvasConfirmed
+        part.canvasConfirmed,
       )
     } else {
       rows.push({
@@ -82,11 +86,13 @@ export function foldActivity(parts: readonly ActivityPart[]): ActivityRow[] {
         name: part.name,
         skill: part.skill,
         download: part.download,
+        downloadBytes: part.downloadBytes,
+        downloadTotalBytes: part.downloadTotalBytes,
         state: part.state,
         ok: part.ok,
         runApprovalBlocked: part.runApprovalBlocked,
         canvasConfirmed: part.canvasConfirmed,
-        count: 1
+        count: 1,
       })
     }
   }

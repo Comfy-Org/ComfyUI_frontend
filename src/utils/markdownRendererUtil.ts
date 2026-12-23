@@ -1,6 +1,6 @@
 import { default as DOMPurify } from 'dompurify'
 import { Renderer, marked } from 'marked'
-import type { Tokens } from 'marked'
+import type { Tokenizer, Tokens } from 'marked'
 
 const ALLOWED_TAGS = ['video', 'source']
 const ALLOWED_ATTRS = [
@@ -9,7 +9,7 @@ const ALLOWED_ATTRS = [
   'loop',
   'muted',
   'preload',
-  'poster'
+  'poster',
 ]
 
 type RuntimeLinkToken = Omit<Tokens.Link, 'tokens'> & {
@@ -56,8 +56,15 @@ export function resolveMarkdownUrl(href: string, baseUrl: string): string {
   return href
 }
 
-// Create a marked Renderer that prefixes relative URLs with base
-function createMarkdownRenderer(baseUrl?: string): Renderer {
+interface MarkdownOverrides {
+  table?: Renderer['table']
+  tokenizer?: Tokenizer
+}
+
+function createMarkdownRenderer(
+  baseUrl?: string,
+  renderTable?: Renderer['table'],
+): Renderer {
   const normalizedBase = baseUrl ? baseUrl.replace(/\/+$/, '') : ''
   const renderer = new Renderer()
   renderer.image = ({ href, title, text }) => {
@@ -66,7 +73,6 @@ function createMarkdownRenderer(baseUrl?: string): Renderer {
     return `<img src="${escapeHtml(src)}" alt="${escapeHtml(text)}"${titleAttr} />`
   }
   renderer.link = ({ href, title, tokens, text }: RuntimeLinkToken) => {
-    // For autolinks (bare URLs), tokens may be undefined, so fall back to text
     const target = resolveMarkdownUrl(href, normalizedBase)
     const linkText =
       text === href
@@ -77,29 +83,32 @@ function createMarkdownRenderer(baseUrl?: string): Renderer {
     const titleAttr = title ? ` title="${escapeHtml(title)}"` : ''
     return `<a href="${escapeHtml(target)}" ${titleAttr} target="_blank" rel="noopener noreferrer">${linkText}</a>`
   }
+  if (renderTable) renderer.table = renderTable
   return renderer
 }
 
 export function renderMarkdownToHtml(
   markdown: string,
-  baseUrl?: string
+  baseUrl?: string,
+  { table, tokenizer }: MarkdownOverrides = {},
 ): string {
   if (!markdown) return ''
 
   let html = marked.parse(markdown, {
-    renderer: createMarkdownRenderer(baseUrl),
-    gfm: true // Enable GitHub Flavored Markdown (including autolinks)
+    renderer: createMarkdownRenderer(baseUrl, table),
+    ...(tokenizer && { tokenizer }),
+    gfm: true,
   }) as string
 
   if (baseUrl) {
     html = html.replace(
       MEDIA_SRC_REGEX,
-      `$1${baseUrl.replace(/\/+$/, '')}/$2$3`
+      `$1${baseUrl.replace(/\/+$/, '')}/$2$3`,
     )
   }
 
   return DOMPurify.sanitize(html, {
     ADD_TAGS: ALLOWED_TAGS,
-    ADD_ATTR: [...ALLOWED_ATTRS, 'target', 'rel']
+    ADD_ATTR: [...ALLOWED_ATTRS, 'target', 'rel'],
   })
 }

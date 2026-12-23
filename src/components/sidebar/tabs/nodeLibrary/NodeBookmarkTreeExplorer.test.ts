@@ -4,14 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import type {
   TreeExplorerDragAndDropData,
   TreeExplorerNode,
-  TreeNode
+  TreeNode,
 } from '@/types/treeExplorerTypes'
 
 import NodeBookmarkTreeExplorer from './NodeBookmarkTreeExplorer.vue'
@@ -34,9 +34,9 @@ const { mockToggleNodeOnEvent, captureRoot, getRoot, resetRoot } = vi.hoisted(
       getRoot: () => capturedRoot as TreeExplorerNode<ComfyNodeDefImpl>,
       resetRoot: () => {
         capturedRoot = null
-      }
+      },
     }
-  }
+  },
 )
 
 const mockFolderNodeDef = fromPartial<ComfyNodeDefImpl>({
@@ -44,7 +44,7 @@ const mockFolderNodeDef = fromPartial<ComfyNodeDefImpl>({
   category: '',
   nodePath: 'MyFolder/',
   isDummyFolder: true,
-  display_name: 'MyFolder'
+  display_name: 'MyFolder',
 })
 
 const mockLeafNodeDef = fromPartial<ComfyNodeDefImpl>({
@@ -52,7 +52,7 @@ const mockLeafNodeDef = fromPartial<ComfyNodeDefImpl>({
   category: 'MyFolder',
   nodePath: 'MyFolder/CLIPTextEncode',
   isDummyFolder: false,
-  display_name: 'CLIP Text Encode'
+  display_name: 'CLIP Text Encode',
 })
 
 const mockBookmarkedRoot: TreeNode = {
@@ -70,11 +70,11 @@ const mockBookmarkedRoot: TreeNode = {
           key: 'CLIPTextEncode',
           label: 'CLIP Text Encode',
           leaf: true,
-          data: mockLeafNodeDef
-        }
-      ]
-    }
-  ]
+          data: mockLeafNodeDef,
+        },
+      ],
+    },
+  ],
 }
 
 vi.mock(import('@/services/litegraphService'))
@@ -82,8 +82,8 @@ vi.mock(import('@/services/litegraphService'))
 vi.mock<unknown>(import('@/composables/useTreeExpansion'), () => ({
   useTreeExpansion: () => ({
     expandNode: vi.fn(),
-    toggleNodeOnEvent: mockToggleNodeOnEvent
-  })
+    toggleNodeOnEvent: mockToggleNodeOnEvent,
+  }),
 }))
 
 vi.mock<unknown>(import('@/components/common/TreeExplorer.vue'), () => ({
@@ -93,20 +93,20 @@ vi.mock<unknown>(import('@/components/common/TreeExplorer.vue'), () => ({
     props: ['root', 'expandedKeys'],
     setup(props: { root: TreeExplorerNode }) {
       captureRoot(props.root)
-    }
-  }
+    },
+  },
 }))
 
 vi.mock<unknown>(import('@/components/common/CustomizationDialog.vue'), () => ({
   default: {
     name: 'FolderCustomizationDialog',
     template: '<div />',
-    props: ['modelValue', 'initialIcon', 'initialColor']
-  }
+    props: ['modelValue', 'initialIcon', 'initialColor'],
+  },
 }))
 
 vi.mock<unknown>(import('@/components/node/NodePreview.vue'), () => ({
-  default: { name: 'NodePreview', template: '<div />' }
+  default: { name: 'NodePreview', template: '<div />' },
 }))
 
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
@@ -122,7 +122,7 @@ describe('NodeBookmarkTreeExplorer', () => {
   > {
     render(NodeBookmarkTreeExplorer, {
       global: { plugins: [i18n], stubs: { teleport: true } },
-      props: { filteredNodeDefs: [], openNodeHelp: vi.fn() }
+      props: { filteredNodeDefs: [], openNodeHelp: vi.fn() },
     })
     await nextTick()
     const root = getRoot()
@@ -138,8 +138,8 @@ describe('NodeBookmarkTreeExplorer', () => {
       await folderNode?.handleDrop?.call(
         folderNode,
         fromPartial<TreeExplorerDragAndDropData<ComfyNodeDefImpl>>({
-          data: { data: mockLeafNodeDef }
-        })
+          data: { data: mockLeafNodeDef },
+        }),
       )
 
       expect(useNodeBookmarkStore().addBookmark).toHaveBeenCalled()
@@ -153,12 +153,12 @@ describe('NodeBookmarkTreeExplorer', () => {
       await folderNode?.handleDrop?.call(
         folderNode,
         fromPartial<TreeExplorerDragAndDropData<ComfyNodeDefImpl>>({
-          data: { data: mockLeafNodeDef }
-        })
+          data: { data: mockLeafNodeDef },
+        }),
       )
 
       expect(useNodeBookmarkStore().toggleBookmark).toHaveBeenCalledWith(
-        mockLeafNodeDef
+        mockLeafNodeDef,
       )
       expect(useNodeBookmarkStore().addBookmark).toHaveBeenCalled()
     })
@@ -170,8 +170,8 @@ describe('NodeBookmarkTreeExplorer', () => {
       await folderNode?.handleDrop?.call(
         folderNode,
         fromPartial<TreeExplorerDragAndDropData<ComfyNodeDefImpl>>({
-          data: { data: undefined }
-        })
+          data: { data: undefined },
+        }),
       )
 
       expect(useNodeBookmarkStore().addBookmark).not.toHaveBeenCalled()
@@ -187,7 +187,7 @@ describe('NodeBookmarkTreeExplorer', () => {
       await leafNode?.handleClick?.call(leafNode, mockEvent)
 
       expect(useLitegraphService().addNodeOnGraph).toHaveBeenCalledWith(
-        mockLeafNodeDef
+        mockLeafNodeDef,
       )
     })
 
@@ -200,7 +200,7 @@ describe('NodeBookmarkTreeExplorer', () => {
 
       expect(mockToggleNodeOnEvent).toHaveBeenCalledWith(
         mockEvent,
-        expect.objectContaining({ key: folderNode?.key })
+        expect.objectContaining({ key: folderNode?.key }),
       )
     })
   })
@@ -212,25 +212,25 @@ describe('NodeBookmarkTreeExplorer', () => {
 
       await folderNode?.handleDelete?.call({
         ...folderNode,
-        data: mockFolderNodeDef
+        data: mockFolderNodeDef,
       })
 
       expect(useNodeBookmarkStore().deleteBookmarkFolder).toHaveBeenCalledWith(
-        mockFolderNodeDef
+        mockFolderNodeDef,
       )
     })
 
     it.for([
       { userBlueprint: false, deletes: false },
-      { userBlueprint: true, deletes: true }
+      { userBlueprint: true, deletes: true },
     ])(
       'offers blueprint delete on a leaf when user blueprint is $userBlueprint',
       async ({ userBlueprint, deletes }) => {
         vi.mocked(useSubgraphStore().deleteBlueprint).mockResolvedValue(
-          undefined
+          undefined,
         )
         vi.mocked(useSubgraphStore().isUserBlueprint).mockReturnValue(
-          userBlueprint
+          userBlueprint,
         )
         const root = await renderAndGetRoot()
         const leafNode = root.children?.[0]?.children?.[0]
@@ -238,9 +238,9 @@ describe('NodeBookmarkTreeExplorer', () => {
         await leafNode?.handleDelete?.call(leafNode)
 
         expect(
-          vi.mocked(useSubgraphStore().deleteBlueprint).mock.calls
+          vi.mocked(useSubgraphStore().deleteBlueprint).mock.calls,
         ).toEqual(deletes ? [[mockLeafNodeDef.name]] : [])
-      }
+      },
     )
 
     it('is a no-op when node data is missing', async () => {

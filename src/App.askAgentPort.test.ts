@@ -13,11 +13,11 @@ vi.mock(import('@/platform/telemetry/assetLoadErrorReporting'))
 vi.mock(import('@/scripts/app'), () => ({ app: {} as ComfyApp }))
 
 vi.mock(import('@/composables/useAgentExtensionNotices'), () => ({
-  useAgentExtensionNotices: vi.fn()
+  useAgentExtensionNotices: vi.fn(),
 }))
 
 vi.mock(
-  import('@/platform/customNodes/manager/composables/useConflictDetection')
+  import('@/platform/customNodes/manager/composables/useConflictDetection'),
 )
 
 vi.mock(
@@ -25,9 +25,9 @@ vi.mock(
   () => ({
     createAskAgentPort: () => ({
       canAskAgent: ref(true),
-      askAgentAboutIssues: vi.fn(async () => {})
-    })
-  })
+      askAgentAboutIssues: vi.fn(async () => {}),
+    }),
+  }),
 )
 
 function probe(testId: string) {
@@ -35,18 +35,18 @@ function probe(testId: string) {
     setup() {
       return { reached: useAskAgentPort().canAskAgent }
     },
-    template: `<div data-testid="${testId}">{{ reached ? 'reached' : 'fallback' }}</div>`
+    template: `<div data-testid="${testId}">{{ reached ? 'reached' : 'fallback' }}</div>`,
   })
 }
 
 vi.mock(import('@/components/dialog/GlobalDialog.vue'), () => ({
-  default: probe('dialog-subtree')
+  default: probe('dialog-subtree'),
 }))
 
 describe('Ask agent port reachability', () => {
   it('reaches a dialog descendant, which injects the fallback without a provider above router-view', () => {
     const { unmount } = render(App, {
-      global: { stubs: { RouterView: probe('router-subtree') } }
+      global: { stubs: { RouterView: probe('router-subtree') } },
     })
 
     expect(screen.getByTestId('dialog-subtree')).toHaveTextContent('reached')

@@ -1,10 +1,18 @@
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from '@testing-library/vue'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowAutoSave } from '@/platform/workflow/persistence/composables/useWorkflowAutoSave'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import {
+  clearProjectWorkflowMeta,
+  setProjectWorkflowMeta,
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))
@@ -14,7 +22,7 @@ vi.mock(import('@/platform/workflow/core/services/workflowService'))
 const modifiedWorkflow = {
   isModified: true,
   isPersisted: true,
-  changeTracker: { hasPreview: false }
+  changeTracker: { hasPreview: false },
 }
 
 function fireGraphChanged() {
@@ -32,9 +40,9 @@ function fireGraphChanged() {
         groups: [],
         config: {},
         extra: {},
-        version: 0.4
-      }
-    })
+        version: 0.4,
+      },
+    }),
   )
 }
 
@@ -48,7 +56,7 @@ describe('useWorkflowAutoSave', () => {
     useSettingStore().settingValues['Comfy.Workflow.AutoSave'] = 'after delay'
     useSettingStore().settingValues['Comfy.Workflow.AutoSaveDelay'] = 1000
     Object.assign(useWorkflowStore(), {
-      activeWorkflow: { ...modifiedWorkflow }
+      activeWorkflow: { ...modifiedWorkflow },
     })
 
     render({
@@ -56,13 +64,13 @@ describe('useWorkflowAutoSave', () => {
       setup() {
         useWorkflowAutoSave()
         return {}
-      }
+      },
     })
 
     vi.advanceTimersByTime(1000)
 
     expect(useWorkflowService().saveWorkflow).toHaveBeenCalledWith(
-      useWorkflowStore().activeWorkflow
+      useWorkflowStore().activeWorkflow,
     )
   })
 
@@ -70,7 +78,7 @@ describe('useWorkflowAutoSave', () => {
     useSettingStore().settingValues['Comfy.Workflow.AutoSave'] = 'after delay'
     useSettingStore().settingValues['Comfy.Workflow.AutoSaveDelay'] = 1000
     Object.assign(useWorkflowStore(), {
-      activeWorkflow: { ...modifiedWorkflow, isModified: false }
+      activeWorkflow: { ...modifiedWorkflow, isModified: false },
     })
 
     render({
@@ -78,13 +86,13 @@ describe('useWorkflowAutoSave', () => {
       setup() {
         useWorkflowAutoSave()
         return {}
-      }
+      },
     })
 
     vi.advanceTimersByTime(1000)
 
     expect(useWorkflowService().saveWorkflow).not.toHaveBeenCalledWith(
-      useWorkflowStore().activeWorkflow
+      useWorkflowStore().activeWorkflow,
     )
   })
 
@@ -92,7 +100,7 @@ describe('useWorkflowAutoSave', () => {
     useSettingStore().settingValues['Comfy.Workflow.AutoSave'] = 'after delay'
     const changeTracker = { hasPreview: true }
     Object.assign(useWorkflowStore(), {
-      activeWorkflow: { ...modifiedWorkflow, changeTracker }
+      activeWorkflow: { ...modifiedWorkflow, changeTracker },
     })
     render({ setup: useWorkflowAutoSave, render: () => null })
 
@@ -108,7 +116,7 @@ describe('useWorkflowAutoSave', () => {
     useSettingStore().settingValues['Comfy.Workflow.AutoSave'] = 'off'
     useSettingStore().settingValues['Comfy.Workflow.AutoSaveDelay'] = 1000
     Object.assign(useWorkflowStore(), {
-      activeWorkflow: { ...modifiedWorkflow }
+      activeWorkflow: { ...modifiedWorkflow },
     })
 
     render({
@@ -116,7 +124,7 @@ describe('useWorkflowAutoSave', () => {
       setup() {
         useWorkflowAutoSave()
         return {}
-      }
+      },
     })
 
     vi.advanceTimersByTime(1000)
@@ -128,7 +136,7 @@ describe('useWorkflowAutoSave', () => {
     useSettingStore().settingValues['Comfy.Workflow.AutoSave'] = 'after delay'
     useSettingStore().settingValues['Comfy.Workflow.AutoSaveDelay'] = 2000
     Object.assign(useWorkflowStore(), {
-      activeWorkflow: { ...modifiedWorkflow }
+      activeWorkflow: { ...modifiedWorkflow },
     })
 
     render({
@@ -136,7 +144,7 @@ describe('useWorkflowAutoSave', () => {
       setup() {
         useWorkflowAutoSave()
         return {}
-      }
+      },
     })
 
     vi.advanceTimersByTime(1000)
@@ -152,7 +160,7 @@ describe('useWorkflowAutoSave', () => {
     useSettingStore().settingValues['Comfy.Workflow.AutoSave'] = 'after delay'
     useSettingStore().settingValues['Comfy.Workflow.AutoSaveDelay'] = 2000
     Object.assign(useWorkflowStore(), {
-      activeWorkflow: { ...modifiedWorkflow }
+      activeWorkflow: { ...modifiedWorkflow },
     })
 
     render({
@@ -160,7 +168,7 @@ describe('useWorkflowAutoSave', () => {
       setup() {
         useWorkflowAutoSave()
         return {}
-      }
+      },
     })
 
     fireGraphChanged()
@@ -180,7 +188,7 @@ describe('useWorkflowAutoSave', () => {
     useSettingStore().settingValues['Comfy.Workflow.AutoSave'] = 'after delay'
     useSettingStore().settingValues['Comfy.Workflow.AutoSaveDelay'] = 1000
     Object.assign(useWorkflowStore(), {
-      activeWorkflow: { ...modifiedWorkflow }
+      activeWorkflow: { ...modifiedWorkflow },
     })
 
     try {
@@ -189,11 +197,11 @@ describe('useWorkflowAutoSave', () => {
         setup() {
           useWorkflowAutoSave()
           return {}
-        }
+        },
       })
 
       vi.mocked(useWorkflowService()).saveWorkflow.mockRejectedValue(
-        new Error('Test Error')
+        new Error('Test Error'),
       )
 
       vi.advanceTimersByTime(1000)
@@ -201,7 +209,7 @@ describe('useWorkflowAutoSave', () => {
 
       expect(console.error).toHaveBeenCalledWith(
         'Auto save failed:',
-        expect.any(Error)
+        expect.any(Error),
       )
     } finally {
       vi.mocked(console.error).mockRestore()
@@ -212,7 +220,7 @@ describe('useWorkflowAutoSave', () => {
     useSettingStore().settingValues['Comfy.Workflow.AutoSave'] = 'after delay'
     useSettingStore().settingValues['Comfy.Workflow.AutoSaveDelay'] = 1000
     Object.assign(useWorkflowStore(), {
-      activeWorkflow: { ...modifiedWorkflow }
+      activeWorkflow: { ...modifiedWorkflow },
     })
 
     render({
@@ -220,7 +228,7 @@ describe('useWorkflowAutoSave', () => {
       setup() {
         useWorkflowAutoSave()
         return {}
-      }
+      },
     })
 
     let resolveSave: (saved: boolean) => void
@@ -229,7 +237,7 @@ describe('useWorkflowAutoSave', () => {
     })
 
     vi.mocked(useWorkflowService()).saveWorkflow.mockImplementationOnce(
-      () => firstSavePromise
+      () => firstSavePromise,
     )
 
     vi.advanceTimersByTime(1000)
@@ -251,7 +259,7 @@ describe('useWorkflowAutoSave', () => {
       setup() {
         useWorkflowAutoSave()
         return {}
-      }
+      },
     })
 
     unmount()
@@ -263,7 +271,7 @@ describe('useWorkflowAutoSave', () => {
     useSettingStore().settingValues['Comfy.Workflow.AutoSave'] = 'after delay'
     useSettingStore().settingValues['Comfy.Workflow.AutoSaveDelay'] = 0
     Object.assign(useWorkflowStore(), {
-      activeWorkflow: { ...modifiedWorkflow }
+      activeWorkflow: { ...modifiedWorkflow },
     })
 
     render({
@@ -271,7 +279,7 @@ describe('useWorkflowAutoSave', () => {
       setup() {
         useWorkflowAutoSave()
         return {}
-      }
+      },
     })
 
     await vi.runAllTimersAsync()
@@ -292,7 +300,7 @@ describe('useWorkflowAutoSave', () => {
     useSettingStore().settingValues['Comfy.Workflow.AutoSave'] = 'after delay'
     useSettingStore().settingValues['Comfy.Workflow.AutoSaveDelay'] = 1000
     Object.assign(useWorkflowStore(), {
-      activeWorkflow: { ...modifiedWorkflow, isPersisted: false }
+      activeWorkflow: { ...modifiedWorkflow, isPersisted: false },
     })
 
     render({
@@ -300,13 +308,49 @@ describe('useWorkflowAutoSave', () => {
       setup() {
         useWorkflowAutoSave()
         return {}
-      }
+      },
     })
 
     vi.advanceTimersByTime(1000)
 
     expect(useWorkflowService().saveWorkflow).not.toHaveBeenCalledWith(
-      useWorkflowStore().activeWorkflow
+      useWorkflowStore().activeWorkflow,
     )
+  })
+
+  it('skips autosave when canWriteWorkflow is false for the workflow project', async () => {
+    onTestFinished(() => {
+      clearProjectWorkflowMeta()
+      setSelectedProjectId(undefined)
+    })
+    vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
+      listProjectsByRole.viewer,
+    )
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+
+    useSettingStore().settingValues['Comfy.Workflow.AutoSave'] = 'after delay'
+    useSettingStore().settingValues['Comfy.Workflow.AutoSaveDelay'] = 1000
+    Object.assign(useWorkflowStore(), {
+      activeWorkflow: { ...modifiedWorkflow, instanceId: 'wf-readonly' },
+    })
+    setProjectWorkflowMeta('wf-readonly', {
+      id: 'remote-1',
+      projectId: 'proj-studio',
+      latestVersion: 1,
+    })
+
+    render({
+      template: `<div></div>`,
+      setup() {
+        useWorkflowAutoSave()
+        return {}
+      },
+    })
+
+    vi.advanceTimersByTime(1000)
+
+    expect(useWorkflowService().saveWorkflow).not.toHaveBeenCalled()
   })
 })

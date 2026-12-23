@@ -1,8 +1,8 @@
+import { toError } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { MediaRecorder as ExtendableMediaRecorder } from 'extendable-media-recorder'
 import { onUnmounted, ref } from 'vue'
 
 import { useAudioService } from '@/services/audioService'
-import { toError } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 interface AudioRecorderOptions {
   onRecordingComplete?: (audioBlob: Blob) => Promise<void>
@@ -34,7 +34,7 @@ export function useAudioRecorder(options: AudioRecorderOptions = {}) {
 
       // Create media recorder
       mediaRecorder.value = new ExtendableMediaRecorder(stream.value, {
-        mimeType: 'audio/wav'
+        mimeType: 'audio/wav',
       }) as unknown as MediaRecorder
 
       mediaRecorder.value.ondataavailable = (e) => {
@@ -107,6 +107,6 @@ export function useAudioRecorder(options: AudioRecorderOptions = {}) {
     mediaRecorder,
     startRecording,
     stopRecording,
-    dispose
+    dispose,
   }
 }

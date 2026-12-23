@@ -11,7 +11,7 @@ const { presentation } = defineProps<{
 const noteKey = computed(() =>
   presentation.kind === 'subscribed' && presentation.planCreditLine
     ? TOP_UP_PLAN_CREDIT_LINE_KEYS[presentation.planCreditLine]
-    : null
+    : null,
 )
 </script>
 

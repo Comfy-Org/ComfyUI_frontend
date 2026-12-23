@@ -20,7 +20,7 @@ export const RETURN_TARGETS = [
   'comfyui_workspace',
   'comfyui_credits',
   'platform_account',
-  'platform_billing'
+  'platform_billing',
 ] as const
 
 export type ReturnTarget = (typeof RETURN_TARGETS)[number]
@@ -35,28 +35,28 @@ const RETURN_TARGET_DESTINATIONS: Readonly<
   comfyui_workspace: {
     production: 'https://cloud.comfy.org/',
     staging: 'https://stagingcloud.comfy.org/',
-    test: 'https://testcloud.comfy.org/'
+    test: 'https://testcloud.comfy.org/',
   },
   // The cloud app's credits settings page, the same URL the Workshop builds as
   // `WORKSHOP_CREDITS_URL`.
   comfyui_credits: {
     production: 'https://cloud.comfy.org/?settings=plan-credits',
     staging: 'https://stagingcloud.comfy.org/?settings=plan-credits',
-    test: 'https://testcloud.comfy.org/?settings=plan-credits'
+    test: 'https://testcloud.comfy.org/?settings=plan-credits',
   },
   // Platform lives in its own repository and names no account route here, so
   // its origin root is the destination until that app names one.
   platform_account: {
     production: 'https://platform.comfy.org/',
     staging: 'https://stagingplatform.comfy.org/',
-    test: 'https://testplatform.comfy.org/'
+    test: 'https://testplatform.comfy.org/',
   },
   // Platform's own billing page, `pages/profile/billing.vue` in that app.
   platform_billing: {
     production: 'https://platform.comfy.org/profile/billing',
     staging: 'https://stagingplatform.comfy.org/profile/billing',
-    test: 'https://testplatform.comfy.org/profile/billing'
-  }
+    test: 'https://testplatform.comfy.org/profile/billing',
+  },
 }
 
 export function isReturnTarget(value: string): value is ReturnTarget {
@@ -71,7 +71,7 @@ export function isReturnTarget(value: string): value is ReturnTarget {
  */
 export function resolveReturnTarget(
   target: string,
-  environment: BillingEnvironment
+  environment: BillingEnvironment,
 ): URL | undefined {
   if (!isReturnTarget(target)) return undefined
 

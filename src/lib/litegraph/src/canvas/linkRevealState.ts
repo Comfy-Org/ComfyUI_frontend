@@ -8,10 +8,17 @@ interface ActiveReveal {
 
 const revealsByKind = {
   hover: new Map<RootGraphId, ActiveReveal>(),
-  drag: new Map<RootGraphId, ActiveReveal>()
+  drag: new Map<RootGraphId, ActiveReveal>(),
 } as const
 
 export type LinkRevealKind = keyof typeof revealsByKind
+
+let allHiddenLinksRevealed = false
+
+/** Draws every hidden link as its wire, as hovering its nametag does, until turned off. */
+export function setAllHiddenLinksRevealed(revealed: boolean): void {
+  allHiddenLinksRevealed = revealed
+}
 
 function setsEqual(first: ReadonlySet<LinkId>, second: ReadonlySet<LinkId>) {
   return (
@@ -24,7 +31,7 @@ export function setRevealedLinks(
   rootGraphId: RootGraphId,
   linkIds: Iterable<LinkId>,
   owner: object,
-  kind: LinkRevealKind = 'hover'
+  kind: LinkRevealKind = 'hover',
 ): boolean {
   const next = new Set(linkIds)
   if (next.size === 0) return clearRevealedLinks(owner)
@@ -55,9 +62,10 @@ export function clearRootLinkReveals(rootGraphId: RootGraphId): boolean {
 
 export function isLinkRevealed(
   rootGraphId: RootGraphId,
-  linkId: LinkId
+  linkId: LinkId,
 ): boolean {
   return (
+    allHiddenLinksRevealed ||
     revealsByKind.hover.get(rootGraphId)?.linkIds.has(linkId) === true ||
     revealsByKind.drag.get(rootGraphId)?.linkIds.has(linkId) === true
   )

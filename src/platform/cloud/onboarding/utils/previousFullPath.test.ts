@@ -10,7 +10,7 @@ describe('getSafePreviousFullPath', () => {
 
   test('decodes and returns internal relative paths', () => {
     const query: LocationQuery = {
-      previousFullPath: encodeURIComponent('/some/path?x=1')
+      previousFullPath: encodeURIComponent('/some/path?x=1'),
     }
     expect(getSafePreviousFullPath(query)).toBe('/some/path?x=1')
   })
@@ -19,30 +19,30 @@ describe('getSafePreviousFullPath', () => {
   // params, so the editor opens on the deployment after sign-in.
   test('keeps the query of a link to the editor root', () => {
     const query: LocationQuery = {
-      previousFullPath: encodeURIComponent('/?workspace=ws-1&deployment=dep-1')
+      previousFullPath: encodeURIComponent('/?workspace=ws-1&deployment=dep-1'),
     }
     expect(getSafePreviousFullPath(query)).toBe(
-      '/?workspace=ws-1&deployment=dep-1'
+      '/?workspace=ws-1&deployment=dep-1',
     )
   })
 
   test('rejects protocol-relative urls', () => {
     const query: LocationQuery = {
-      previousFullPath: encodeURIComponent('//evil.com')
+      previousFullPath: encodeURIComponent('//evil.com'),
     }
     expect(getSafePreviousFullPath(query)).toBeNull()
   })
 
   test('rejects a backslash-prefixed url the browser would treat as protocol-relative', () => {
     const query: LocationQuery = {
-      previousFullPath: encodeURIComponent('/\\evil.com')
+      previousFullPath: encodeURIComponent('/\\evil.com'),
     }
     expect(getSafePreviousFullPath(query)).toBeNull()
   })
 
   test('rejects absolute external urls', () => {
     const query: LocationQuery = {
-      previousFullPath: encodeURIComponent('https://evil.com/path')
+      previousFullPath: encodeURIComponent('https://evil.com/path'),
     }
     expect(getSafePreviousFullPath(query)).toBeNull()
   })
@@ -51,12 +51,12 @@ describe('getSafePreviousFullPath', () => {
     const query: LocationQuery = {
       previousFullPath: [
         encodeURIComponent('/first'),
-        encodeURIComponent('//evil.com')
-      ]
+        encodeURIComponent('//evil.com'),
+      ],
     }
     expect(
       getSafePreviousFullPath(query),
-      'reading the last entry would let an attacker override a legitimate value by appending a second one'
+      'reading the last entry would let an attacker override a legitimate value by appending a second one',
     ).toBe('/first')
   })
 
@@ -64,15 +64,15 @@ describe('getSafePreviousFullPath', () => {
     const query: LocationQuery = {
       previousFullPath: [
         encodeURIComponent('https://evil.com'),
-        encodeURIComponent('/safe')
-      ]
+        encodeURIComponent('/safe'),
+      ],
     }
     expect(getSafePreviousFullPath(query)).toBeNull()
   })
 
   test('rejects malformed encodings', () => {
     const query: LocationQuery = {
-      previousFullPath: '%E0%A4%A'
+      previousFullPath: '%E0%A4%A',
     }
     expect(getSafePreviousFullPath(query)).toBeNull()
   })

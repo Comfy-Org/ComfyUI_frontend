@@ -38,13 +38,13 @@ export const noUnreadHoistedMockState: Rule = {
   meta: {
     type: 'suggestion',
     docs: {
-      description: 'Use vi.hoisted only for values hoisted mock code reads'
+      description: 'Use vi.hoisted only for values hoisted mock code reads',
     },
     schema: [],
     messages: {
       unreadHoisted:
-        "'{{ name }}' comes from vi.hoisted but no vi.mock factory or other vi.hoisted callback reads it. Declare it as a plain const, or configure the mocked module through vi.mocked(importedFn)."
-    }
+        "'{{ name }}' comes from vi.hoisted but no vi.mock factory or other vi.hoisted callback reads it. Declare it as a plain const, or configure the mocked module through vi.mocked(importedFn).",
+    },
   },
   create(context) {
     return {
@@ -52,17 +52,17 @@ export const noUnreadHoistedMockState: Rule = {
         if (viMethod(node.init) !== 'hoisted') return
         for (const variable of context.sourceCode.getDeclaredVariables(node)) {
           const readByHoistedCode = variable.references.some((reference) =>
-            isReadByHoistedCode(reference.identifier)
+            isReadByHoistedCode(reference.identifier),
           )
           if (!readByHoistedCode) {
             context.report({
               node: variable.identifiers[0] ?? node,
               messageId: 'unreadHoisted',
-              data: { name: variable.name }
+              data: { name: variable.name },
             })
           }
         }
-      }
+      },
     }
-  }
+  },
 }

@@ -41,7 +41,7 @@ const parseTraceCountry = (body: string): string | undefined => {
 async function fetchWithin<T>(
   url: string,
   init: RequestInit,
-  read: (response: Response) => Promise<T>
+  read: (response: Response) => Promise<T>,
 ): Promise<T> {
   const controller = new AbortController()
   let expire: ReturnType<typeof setTimeout> | undefined
@@ -56,7 +56,7 @@ async function fetchWithin<T>(
   try {
     return await Promise.race([
       fetch(url, { ...init, signal: controller.signal }).then(read),
-      deadline
+      deadline,
     ])
   } finally {
     clearTimeout(expire)
@@ -69,7 +69,7 @@ export async function getClientCountry(): Promise<string | undefined> {
     const body = await fetchWithin(
       CLIENT_COUNTRY_URL,
       { cache: 'no-store' },
-      async (response) => (response.ok ? response.text() : undefined)
+      async (response) => (response.ok ? response.text() : undefined),
     )
     return body === undefined ? undefined : parseTraceCountry(body)
   } catch {

@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 
@@ -29,7 +29,7 @@ test.describe('Vue Multiline String Widget', { tag: '@vue-nodes' }, () => {
   })
 
   test('keeps paragraph breaks across a serialize and reload round-trip', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const textarea = getFirstMultilineStringWidget(comfyPage)
 
@@ -37,7 +37,7 @@ test.describe('Vue Multiline String Widget', { tag: '@vue-nodes' }, () => {
       'First paragraph, ending in a space ',
       '',
       'Second paragraph',
-      'still the second paragraph'
+      'still the second paragraph',
     ].join('\n')
 
     await textarea.fill(paragraphs)
@@ -48,7 +48,7 @@ test.describe('Vue Multiline String Widget', { tag: '@vue-nodes' }, () => {
     await comfyPage.vueNodes.waitForNodes()
 
     await expect(getFirstMultilineStringWidget(comfyPage)).toHaveValue(
-      paragraphs
+      paragraphs,
     )
   })
 
@@ -89,12 +89,12 @@ test.describe('Vue Multiline String Widget', { tag: '@vue-nodes' }, () => {
       await comfyMouse.middleDragFromCenter(
         textarea,
         { x: 140, y: 90 },
-        { steps: 10 }
+        { steps: 10 },
       )
 
       await expect
         .poll(() => comfyPage.canvasOps.getOffset())
         .not.toEqual(offsetBefore)
-    }
+    },
   )
 })

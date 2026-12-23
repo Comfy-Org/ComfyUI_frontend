@@ -1,3 +1,9 @@
+import {
+  assetDeleteImageFixture as baseTest,
+  DROPPED_FILE,
+  TARGET_ASSET,
+  TARGET_CARD_TEXT,
+} from '@e2e/fixtures/assetDeleteImageFixture'
 /**
  * FE-230: Deleting an asset must clear the Load Image node preview, widget
  * value, and mark the workflow dirty.
@@ -11,13 +17,6 @@
  * `isCloud === true` (see `useMediaAssetActions.deleteAssetApi`).
  */
 import { expect } from '@playwright/test'
-
-import {
-  assetDeleteImageFixture as baseTest,
-  DROPPED_FILE,
-  TARGET_ASSET,
-  TARGET_CARD_TEXT
-} from '@e2e/fixtures/assetDeleteImageFixture'
 
 baseTest.describe(
   'FE-230 asset delete clears Load Image preview',
@@ -50,7 +49,7 @@ baseTest.describe(
             comfyPage.page.evaluate((nodeId) => {
               const node = window.app!.graph.getNodeById(nodeId)
               return node?.imgs?.length ?? 0
-            }, loadImageNode.id)
+            }, loadImageNode.id),
           )
           .toBe(0)
 
@@ -58,7 +57,7 @@ baseTest.describe(
         await expect
           .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
           .toBe(true)
-      }
+      },
     )
 
     baseTest.describe('Refused deletion', () => {
@@ -75,7 +74,7 @@ baseTest.describe(
               await sidebar.rightClickAsset(TARGET_CARD_TEXT)
               await sidebar.contextMenuItem('Delete').click()
               await comfyPage.confirmDialog.click('delete')
-            }
+            },
           )
 
           await expect
@@ -89,15 +88,15 @@ baseTest.describe(
               comfyPage.page.evaluate((nodeId) => {
                 const node = window.app!.graph.getNodeById(nodeId)
                 return node?.imgs?.length ?? 0
-              }, loadImageNode.id)
+              }, loadImageNode.id),
             )
             .toBeGreaterThan(0)
           await expect
             .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
             .toBe(false)
           await expect(sidebar.assetCards).toHaveCount(1)
-        }
+        },
       )
     })
-  }
+  },
 )

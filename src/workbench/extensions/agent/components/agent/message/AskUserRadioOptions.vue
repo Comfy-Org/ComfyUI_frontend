@@ -1,24 +1,24 @@
 <script setup lang="ts">
-import type { AgentAskOption } from '@comfyorg/ingest-types'
 import RadioGroup from '@comfyorg/design-system/radio-group/RadioGroup'
 import RadioGroupItem from '@comfyorg/design-system/radio-group/RadioGroupItem'
+import type { AgentAskOption } from '@comfyorg/ingest-types'
 
 import AskUserOptionLabel from './AskUserOptionLabel.vue'
 import {
   askUserOptionDescribedBy,
   askUserOptionId,
-  askUserOptionRowClass
+  askUserOptionRowClass,
 } from './askUserOptions'
 
 const {
   options,
   idPrefix,
-  labelledBy,
-  disabled = false
+  labeledBy,
+  disabled = false,
 } = defineProps<{
   options: AgentAskOption[]
   idPrefix: string
-  labelledBy: string
+  labeledBy: string
   disabled?: boolean
 }>()
 
@@ -33,7 +33,7 @@ function choose(value: unknown): void {
   <RadioGroup
     :model-value="modelValue"
     :disabled
-    :aria-labelledby="labelledBy"
+    :aria-labelledby="labeledBy"
     class="flex-col gap-0.5 text-sm/5"
     @update:model-value="choose"
   >

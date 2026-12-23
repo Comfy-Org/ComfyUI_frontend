@@ -18,6 +18,7 @@
         :queued-count="queuedCount"
         :displayed-job-groups="displayedJobGroups"
         :has-failed-jobs="hasFailedJobs"
+        :has-held-jobs="hasHeldJobs"
         @show-assets="toggleAssetsSidebar"
         @clear-history="onClearHistoryFromMenu"
         @clear-queued="cancelQueuedWorkflows"
@@ -35,6 +36,7 @@
         :current-node-name
         :running-count="runningCount"
         :queued-count="queuedCount"
+        :can-interrupt-all="cancelableRunningJobIds.length > 0"
         :bottom-row-class="bottomRowClass"
         @interrupt-all="interruptAll"
         @clear-queued="cancelQueuedWorkflows"
@@ -53,22 +55,22 @@
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
+import { useErrorHandling } from '@/composables/useErrorHandling'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
+import { useQueueProgress } from '@/platform/execution/composables/useQueueProgress'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import QueueOverlayActive from '@/platform/queue/components/QueueOverlayActive.vue'
 import QueueOverlayExpanded from '@/platform/queue/components/QueueOverlayExpanded.vue'
-import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
 import { useJobList } from '@/platform/queue/composables/useJobList'
-import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { useQueueClearHistoryDialog } from '@/platform/queue/composables/useQueueClearHistoryDialog'
-import { useQueueProgress } from '@/platform/execution/composables/useQueueProgress'
 import { useResultGallery } from '@/platform/queue/composables/useResultGallery'
-import { useErrorHandling } from '@/composables/useErrorHandling'
-import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
-import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
-import { api } from '@/scripts/api'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useExecutionStore } from '@/stores/executionStore'
+import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { useExecutionStore } from '@/stores/executionStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 type OverlayState = 'hidden' | 'active' | 'expanded'
@@ -84,6 +86,7 @@ const emit = defineEmits<{
 
 const { t, n } = useI18n()
 const queueStore = useQueueStore()
+const { canCancelJob } = useProjectPermissions()
 const commandStore = useCommandStore()
 const executionStore = useExecutionStore()
 const assetsStore = useAssetsStore()
@@ -97,7 +100,7 @@ const {
   totalPercent,
   totalPercentFormatted,
   currentNodePercent,
-  currentNodePercentFormatted
+  currentNodePercentFormatted,
 } = useQueueProgress()
 const isHovered = ref(false)
 const isOverlayHovered = computed(() => isHovered.value || menuHovered)
@@ -109,10 +112,16 @@ const isExpanded = computed({
       internalExpanded.value = value
     }
     emit('update:expanded', value)
-  }
+  },
 })
 
 const runningCount = computed(() => queueStore.runningTasks.length)
+const cancelableRunningJobIds = computed(() =>
+  queueStore.runningTasks
+    .filter((task) => canCancelJob(task.job))
+    .map((task) => task.jobId)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0),
+)
 const queuedCount = computed(() => queueStore.pendingTasks.length)
 const isExecuting = computed(() => !executionStore.isIdle)
 const hasActiveJob = computed(() => runningCount.value > 0 || isExecuting.value)
@@ -126,7 +135,7 @@ const overlayState = computed<OverlayState>(() => {
 const showBackground = computed(
   () =>
     overlayState.value === 'expanded' ||
-    (overlayState.value === 'active' && isOverlayHovered.value)
+    (overlayState.value === 'active' && isOverlayHovered.value),
 )
 
 const isVisible = computed(() => overlayState.value !== 'hidden')
@@ -134,7 +143,7 @@ const isVisible = computed(() => overlayState.value !== 'hidden')
 const containerClass = computed(() =>
   showBackground.value
     ? 'border-border bg-background shadow-md'
-    : 'border-transparent bg-transparent shadow-none'
+    : 'border-transparent bg-transparent shadow-none',
 )
 
 const bottomRowClass = computed(
@@ -143,17 +152,17 @@ const bottomRowClass = computed(
       overlayState.value === 'active' && isOverlayHovered.value
         ? 'opacity-100 pointer-events-auto'
         : 'opacity-0 pointer-events-none'
-    }`
+    }`,
 )
 const runningJobsLabel = computed(() =>
   t('sideToolbar.queueProgressOverlay.runningJobsLabel', {
-    count: n(runningCount.value)
-  })
+    count: n(runningCount.value),
+  }),
 )
 const queuedJobsLabel = computed(() =>
   t('sideToolbar.queueProgressOverlay.queuedJobsLabel', {
-    count: n(queuedCount.value)
-  })
+    count: n(queuedCount.value),
+  }),
 )
 const headerTitle = computed(() => {
   if (!hasActiveJob.value) {
@@ -170,7 +179,7 @@ const headerTitle = computed(() => {
 
   return t('sideToolbar.queueProgressOverlay.runningQueuedSummary', {
     running: runningJobsLabel.value,
-    queued: queuedJobsLabel.value
+    queued: queuedJobsLabel.value,
   })
 })
 
@@ -179,9 +188,10 @@ const {
   selectedWorkflowFilter,
   selectedSortMode,
   hasFailedJobs,
+  hasHeldJobs,
   filteredTasks,
   groupedJobItems,
-  currentNodeName
+  currentNodeName,
 } = useJobList()
 
 const displayedJobGroups = computed(() => groupedJobItems.value)
@@ -197,7 +207,7 @@ const onCancelItem = wrapWithErrorHandlingAsync(async (item: JobListItem) => {
     item.state === 'pending'
   ) {
     // State-agnostic cancel (see api.ts cancelJob for the runtime-parity caveat).
-    await api.cancelJob(jobId)
+    await queueStore.cancelJob(jobId)
     executionStore.clearInitializationByJobId(jobId)
     await queueStore.update()
   }
@@ -212,7 +222,7 @@ const onDeleteItem = wrapWithErrorHandlingAsync(async (item: JobListItem) => {
 const {
   galleryActiveIndex,
   galleryItems,
-  onViewItem: openResultGallery
+  onViewItem: openResultGallery,
 } = useResultGallery(() => filteredTasks.value)
 
 const setExpanded = (expanded: boolean) => {
@@ -257,7 +267,7 @@ const inspectJobAsset = wrapWithErrorHandlingAsync(
     trackFeatureUsed()
     await openResultGallery(item)
     await focusAssetInSidebar(item, request)
-  }
+  },
 )
 
 const cancelQueuedWorkflows = wrapWithErrorHandlingAsync(async () => {
@@ -267,15 +277,12 @@ const cancelQueuedWorkflows = wrapWithErrorHandlingAsync(async () => {
 
 const interruptAll = wrapWithErrorHandlingAsync(async () => {
   trackFeatureUsed()
-  const tasks = queueStore.runningTasks
-  const jobIds = tasks
-    .map((task) => task.jobId)
-    .filter((id): id is string => typeof id === 'string' && id.length > 0)
+  const jobIds = cancelableRunningJobIds.value
 
   if (!jobIds.length) return
 
   // State-agnostic batch cancel (see api.ts cancelJobs for the runtime-parity caveat).
-  await api.cancelJobs(jobIds)
+  await queueStore.cancelJobs(jobIds)
   executionStore.clearInitializationByJobIds(jobIds)
   await queueStore.update()
 })

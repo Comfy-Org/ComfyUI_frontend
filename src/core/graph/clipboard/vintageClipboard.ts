@@ -2,59 +2,89 @@ import type {
   LGraph,
   LGraphCanvas,
   LGraphNode,
-  Vector2
+  Vector2,
 } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 
-/** Creates serialised nodes and links in `graph` at `position`; returns the created nodes in serialised order. */
-export function deserialiseIntoGraph(
-  data: string,
-  graph: LGraph,
-  position: Readonly<Vector2>
-): LGraphNode[] {
-  const deserialised = JSON.parse(data)
+import { liveSlotByName } from './graphTransfer'
 
-  const topLeft = [Infinity, Infinity]
-  for (const { pos } of deserialised.nodes) {
+function topLeftPosition(
+  nodes: readonly { pos?: Readonly<Vector2> }[],
+  fallback: Readonly<Vector2>,
+): Vector2 {
+  const topLeft: Vector2 = [Infinity, Infinity]
+  for (const { pos = fallback } of nodes) {
     if (topLeft[0] > pos[0]) topLeft[0] = pos[0]
     if (topLeft[1] > pos[1]) topLeft[1] = pos[1]
   }
+  return Number.isFinite(topLeft[0]) && Number.isFinite(topLeft[1])
+    ? topLeft
+    : [fallback[0], fallback[1]]
+}
 
-  if (!Number.isFinite(topLeft[0]) || !Number.isFinite(topLeft[1])) {
-    topLeft[0] = position[0]
-    topLeft[1] = position[1]
-  }
-
-  const nodes: LGraphNode[] = []
-  for (const info of deserialised.nodes) {
-    const node = LiteGraph.createNode(info.type)
+export function deserializeIntoGraph(
+  data: string,
+  graph: LGraph,
+  position: Readonly<Vector2>,
+): LGraphNode[] {
+  const deserialized = JSON.parse(data)
+  const nodesBySourceIndex: (LGraphNode | null)[] = []
+  const savedInputNames: string[][] = []
+  const savedOutputNames: string[][] = []
+  const topLeft = topLeftPosition(deserialized.nodes, position)
+  for (const info of deserialized.nodes) {
+    const node = LiteGraph.createNode(info.type, undefined, {
+      targetGraph: graph,
+    })
+    nodesBySourceIndex.push(node)
+    savedInputNames.push(
+      (info.inputs ?? []).map(({ name }: { name: string }) => name),
+    )
+    savedOutputNames.push(
+      (info.outputs ?? []).map(({ name }: { name: string }) => name),
+    )
     if (!node) continue
 
     node.configure(info)
 
     node.pos = [
       node.pos[0] + position[0] - topLeft[0],
-      node.pos[1] + position[1] - topLeft[1]
+      node.pos[1] + position[1] - topLeft[1],
     ]
 
     withNodeAddSource('paste', () => graph.add(node, true))
-    nodes.push(node)
   }
 
-  for (const info of deserialised.links) {
-    const relativeId = info[0]
-    const outNode = relativeId != null ? nodes[relativeId] : undefined
+  for (const info of deserialized.links) {
+    const [outIndex, outSlot, inIndex, inSlot] = info
+    const outNode = outIndex != null ? nodesBySourceIndex[outIndex] : undefined
 
-    const inNode = nodes[info[2]]
-    if (outNode) outNode.connect(info[1], inNode, info[3])
+    const inNode = nodesBySourceIndex[inIndex]
+    if (outNode && inNode)
+      outNode.connect(
+        liveSlotByName(
+          outNode.outputs,
+          savedOutputNames[outIndex]?.[outSlot],
+          outSlot,
+        ),
+        inNode,
+        liveSlotByName(
+          inNode.inputs,
+          savedInputNames[inIndex]?.[inSlot],
+          inSlot,
+        ),
+      )
     else console.warn('Warning, nodes missing on pasting')
   }
-  return nodes
+  const createdNodes = nodesBySourceIndex.filter(
+    (node): node is LGraphNode => node !== null,
+  )
+  return createdNodes
 }
 
 /** Inserts legacy relative-index payloads, configuring nodes before graph attachment. */
-export function deserialiseAndCreate(data: string, canvas: LGraphCanvas): void {
+export function deserializeAndCreate(data: string, canvas: LGraphCanvas): void {
   if (!data) return
 
   const { graph, graph_mouse } = canvas
@@ -62,7 +92,7 @@ export function deserialiseAndCreate(data: string, canvas: LGraphCanvas): void {
   canvas.emitBeforeChange()
   try {
     graph.beforeChange()
-    canvas.selectNodes(deserialiseIntoGraph(data, graph, graph_mouse))
+    canvas.selectNodes(deserializeIntoGraph(data, graph, graph_mouse))
     graph.afterChange()
   } finally {
     canvas.emitAfterChange()

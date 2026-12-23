@@ -2,10 +2,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
-
-import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 
 const TEST_PRESET = {
   name: 'test-preset',
@@ -13,16 +12,16 @@ const TEST_PRESET = {
     {
       commandId: 'Comfy.Canvas.SelectAll',
       combo: { key: 'a', ctrl: true, shift: true },
-      targetElementId: 'graph-canvas-container'
-    }
+      targetElementId: 'graph-canvas-container',
+    },
   ],
   unsetBindings: [
     {
       commandId: 'Comfy.Canvas.SelectAll',
       combo: { key: 'a', ctrl: true },
-      targetElementId: 'graph-canvas-container'
-    }
-  ]
+      targetElementId: 'graph-canvas-container',
+    },
+  ],
 }
 
 async function importPreset(page: Page, preset: typeof TEST_PRESET) {
@@ -43,13 +42,13 @@ test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 test.afterEach(async ({ comfyPage }) => {
   await comfyPage.request.fetch(
     `${comfyPage.url}/api/userdata/keybindings%2Ftest-preset.json`,
-    { method: 'DELETE' }
+    { method: 'DELETE' },
   )
 })
 
 test.describe('Keybinding Presets', { tag: '@keyboard' }, () => {
   test('Can import a preset, use remapped keybinding, and switch back to default', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.setTimeout(30000)
     const { page } = comfyPage
@@ -94,7 +93,7 @@ test.describe('Keybinding Presets', { tag: '@keyboard' }, () => {
 
     // Handle unsaved changes dialog if the preset was marked as modified
     const discardButton = page.getByRole('button', {
-      name: /Discard and Switch/i
+      name: /Discard and Switch/i,
     })
     if (await discardButton.isVisible({ timeout: 2000 }).catch(() => false)) {
       await discardButton.click()
@@ -178,7 +177,7 @@ test.describe('Keybinding Presets', { tag: '@keyboard' }, () => {
 
     // Confirm deletion in the dialog
     const confirmDialog = page.getByRole('dialog', {
-      name: /Delete the current preset/i
+      name: /Delete the current preset/i,
     })
     await confirmDialog.getByRole('button', { name: /Delete/i }).click()
 
@@ -196,20 +195,20 @@ test.describe('Keybinding Presets', { tag: '@keyboard' }, () => {
         (route) =>
           route.request().method() === 'DELETE'
             ? route.fulfill({ status: 500, body: 'delete refused' })
-            : route.fallback()
+            : route.fallback(),
       )
       await comfyPage.settingDialog.open()
       await comfyPage.settingDialog.category('Keybinding').click()
       await importPreset(page, TEST_PRESET)
       await expect(
-        page.locator('#keybinding-panel-actions').getByRole('combobox')
+        page.locator('#keybinding-panel-actions').getByRole('combobox'),
       ).toContainText('test-preset')
       await expect(comfyPage.toast.visibleToasts).toHaveCount(0)
     })
 
     test('Keeps the imported preset when deletion is refused', async ({
       comfyPage,
-      page
+      page,
     }) => {
       test.setTimeout(30000)
       const presetTrigger = page
@@ -220,12 +219,12 @@ test.describe('Keybinding Presets', { tag: '@keyboard' }, () => {
         await page.getByTestId('keybinding-preset-menu').click()
         await page.getByRole('menuitem', { name: /Delete preset/i }).click()
         const confirmDialog = page.getByRole('dialog', {
-          name: /Delete the current preset/i
+          name: /Delete the current preset/i,
         })
         await confirmDialog.getByRole('button', { name: /Delete/i }).click()
 
         await expect(comfyPage.toast.toastErrors).toContainText(
-          'Failed to delete preset "test-preset"'
+          'Failed to delete preset "test-preset"',
         )
         await expect(comfyPage.toast.toastSuccesses).toHaveCount(0)
         await expect(presetTrigger).toContainText('test-preset')
@@ -234,7 +233,7 @@ test.describe('Keybinding Presets', { tag: '@keyboard' }, () => {
       await test.step('The refused preset remains available', async () => {
         await presetTrigger.click()
         await expect(
-          page.getByRole('option', { name: /test-preset/i })
+          page.getByRole('option', { name: /test-preset/i }),
         ).toBeVisible()
         await page.keyboard.press('Escape')
         await comfyPage.settingDialog.close()
@@ -283,7 +282,7 @@ test.describe('Keybinding Presets', { tag: '@keyboard' }, () => {
     // Cleanup: delete the my-custom-preset file
     await comfyPage.request.fetch(
       `${comfyPage.url}/api/userdata/keybindings%2Fmy-custom-preset.json`,
-      { method: 'DELETE' }
+      { method: 'DELETE' },
     )
   })
 })

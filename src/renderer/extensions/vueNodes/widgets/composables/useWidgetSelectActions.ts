@@ -1,31 +1,32 @@
+import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { UploadImageResponse } from '@comfyorg/ingest-types'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { toValue } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
-import type { UploadImageResponse } from '@comfyorg/ingest-types'
 
-import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useErrorHandling } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
 import { resolveWidgetValueAsset } from '@/platform/assets/integration/resolveWidgetValueAsset'
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { FormDropdownItem } from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/types'
-import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
-import { api } from '@/scripts/api'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { api } from '@/scripts/api'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { parseImageWidgetValue } from '@/utils/imageUtil'
-import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 import {
   isExtensionlessVideo,
-  isUntypedOrVideoWithoutExtension
+  isUntypedOrVideoWithoutExtension,
 } from '@/utils/mediaUploadUtil'
 import { isResultItemType } from '@/utils/typeGuardUtil'
+import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 
 const BYTES_PER_MB = 1024 * 1024
 interface UploadResponse extends UploadImageResponse {
@@ -35,17 +36,17 @@ interface UploadResponse extends UploadImageResponse {
 function buildUploadErrorMessage(resp: Response) {
   if (resp.status === 413) {
     const maxUploadSize = api.getServerFeature<number>(
-      ServerFeatureFlag.MAX_UPLOAD_SIZE
+      ServerFeatureFlag.MAX_UPLOAD_SIZE,
     )
     return typeof maxUploadSize === 'number' && maxUploadSize > 0
       ? t('g.uploadFileTooLargeWithLimit', {
-          limit: Math.round(maxUploadSize / BYTES_PER_MB)
+          limit: Math.round(maxUploadSize / BYTES_PER_MB),
         })
       : t('g.uploadFileTooLarge')
   }
 
   return t('g.uploadFailed', {
-    reason: resp.statusText || `HTTP ${resp.status}`
+    reason: resp.statusText || `HTTP ${resp.status}`,
   })
 }
 
@@ -93,9 +94,9 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
         filename,
         preview_id: asset.preview_id,
         subfolder,
-        type: isResultItemType(type) ? type : undefined
+        type: isResultItemType(type) ? type : undefined,
       })
-    }
+    },
   )
 
   void showHdrPreviewIfApplicable(modelValue.value)
@@ -117,7 +118,7 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
     file: File,
     timeoutMs: number,
     isPasted: boolean = false,
-    formFields: Partial<{ type: ResultItemType }> = {}
+    formFields: Partial<{ type: ResultItemType }> = {},
   ) {
     const body = new FormData()
     body.append('image', file)
@@ -131,7 +132,7 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
     const resp = await api.fetchApi('/upload/image', {
       method: 'POST',
       body,
-      timeoutMs
+      timeoutMs,
     })
 
     if (resp.status !== 200) {
@@ -152,7 +153,7 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
     const folder = toValue(options.uploadFolder) ?? 'input'
     const timeoutMs = uploadTimeoutMs(files)
     const uploadPromises = files.map((file) =>
-      uploadFile(file, timeoutMs, false, { type: folder })
+      uploadFile(file, timeoutMs, false, { type: folder }),
     )
     return (await Promise.all(uploadPromises)).filter((data) => !!data)
   }
@@ -163,12 +164,13 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
       filename: upload.name,
       preview_id: upload.asset.preview_id,
       subfolder: upload.subfolder,
-      type: isResultItemType(upload.type) ? upload.type : undefined
+      type: isResultItemType(upload.type) ? upload.type : undefined,
     })
   }
 
   const handleFilesUpdate = wrapWithErrorHandlingAsync(
     async (files: File[]) => {
+      if (blockForSignUp()) return
       if (files.length === 0) return
       const isRejectedVideo = toValue(options.videoOnly)
         ? isUntypedOrVideoWithoutExtension
@@ -194,11 +196,11 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
       showUploadPreview(uploadedResponses[0])
 
       useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
-    }
+    },
   )
 
   return {
     updateSelectedItems,
-    handleFilesUpdate
+    handleFilesUpdate,
   }
 }

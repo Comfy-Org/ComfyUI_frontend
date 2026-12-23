@@ -1,9 +1,8 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { makeTemplate } from '@e2e/fixtures/data/templateFixtures'
 import { withTemplates } from '@e2e/fixtures/helpers/TemplateHelper'
 import { templateApiFixture } from '@e2e/fixtures/templateApiFixture'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, templateApiFixture)
 
@@ -18,8 +17,8 @@ const test = mergeTests(comfyPageFixture, templateApiFixture)
 test.describe('Template search sort', () => {
   test.use({
     initialSettings: {
-      'Comfy.Templates.SortBy': 'newest'
-    }
+      'Comfy.Templates.SortBy': 'newest',
+    },
   })
 
   test.beforeEach(async ({ comfyPage, templateApi }) => {
@@ -27,8 +26,8 @@ test.describe('Template search sort', () => {
       withTemplates([
         makeTemplate({ name: 'wan-rare', title: 'Wan Rare', usage: 1 }),
         makeTemplate({ name: 'wan-common', title: 'Wan Common', usage: 9000 }),
-        makeTemplate({ name: 'flux-other', title: 'Flux Other', usage: 5 })
-      ])
+        makeTemplate({ name: 'flux-other', title: 'Flux Other', usage: 5 }),
+      ]),
     )
     await templateApi.mock()
 
@@ -38,7 +37,7 @@ test.describe('Template search sort', () => {
   })
 
   test('defaults an active search to Popular and ranks matches by usage', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const dialog = comfyPage.templatesDialog
     await expect(dialog.sortSelect).toHaveText('Newest')
@@ -48,12 +47,12 @@ test.describe('Template search sort', () => {
 
     await expect(dialog.sortSelect).toHaveText('Popular')
     await expect(comfyPage.templates.allTemplateCards.first()).toContainText(
-      'Wan Common'
+      'Wan Common',
     )
   })
 
   test('keeps the search sort when the category changes mid-search', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const dialog = comfyPage.templatesDialog
 
@@ -72,7 +71,7 @@ test.describe('Template search sort', () => {
   })
 
   test('restores the persisted browse sort when the search is cleared', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const dialog = comfyPage.templatesDialog
 

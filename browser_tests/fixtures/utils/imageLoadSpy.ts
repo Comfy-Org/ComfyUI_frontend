@@ -12,7 +12,7 @@ export async function trackHandledImageLoads(page: Page) {
     const w = window as ImageLoadWindow
     const src = Object.getOwnPropertyDescriptor(
       HTMLImageElement.prototype,
-      'src'
+      'src',
     )!
     const tracked = new Map<object, TrackedImage>()
     w.__trackedImages = tracked
@@ -27,10 +27,10 @@ export async function trackHandledImageLoads(page: Page) {
             setTimeout(() => {
               entry.handled = true
             }),
-          { once: true }
+          { once: true },
         )
         src.set!.call(this, value)
-      }
+      },
     })
     const nativePostMessage = Worker.prototype.postMessage
     Worker.prototype.postMessage = new Proxy(nativePostMessage, {
@@ -56,7 +56,7 @@ export async function trackHandledImageLoads(page: Page) {
           worker.addEventListener('message', onReply)
         }
         Reflect.apply(postMessage, worker, args)
-      }
+      },
     })
     w.__restoreImageSrc = () => {
       Object.defineProperty(HTMLImageElement.prototype, 'src', src)
@@ -68,11 +68,11 @@ export async function trackHandledImageLoads(page: Page) {
 export function imageLoadProgress(page: Page, urlPart: string) {
   return page.evaluate((part) => {
     const images = [
-      ...((window as ImageLoadWindow).__trackedImages?.values() ?? [])
+      ...((window as ImageLoadWindow).__trackedImages?.values() ?? []),
     ].filter(({ src }) => src.includes(part))
     return {
       started: images.length,
-      handled: images.filter(({ handled }) => handled).length
+      handled: images.filter(({ handled }) => handled).length,
     }
   }, urlPart)
 }

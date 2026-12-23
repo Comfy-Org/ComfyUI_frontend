@@ -32,7 +32,7 @@
       :class="
         cn(
           'flex flex-col px-3',
-          !hidePresets && 'mt-2 border-t border-border/50 pt-2'
+          !hidePresets && 'mt-2 border-t border-border/50 pt-2',
         )
       "
     >
@@ -55,28 +55,28 @@ export const DEFAULT_CATEGORY = 'most-relevant'
 </script>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
+import { RovingFocusGroup, RovingFocusItem } from 'reka-ui'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RovingFocusGroup, RovingFocusItem } from 'reka-ui'
 
 import NodeSearchCategoryTreeNode, {
   CATEGORY_SELECTED_CLASS,
-  CATEGORY_UNSELECTED_CLASS
+  CATEGORY_UNSELECTED_CLASS,
 } from '@/components/searchbox/v2/NodeSearchCategoryTreeNode.vue'
-import Button from '@comfyorg/design-system/button/Button'
 import type { CategoryNode } from '@/components/searchbox/v2/NodeSearchCategoryTreeNode.vue'
-import { nodeOrganizationService } from '@/services/nodeOrganizationService'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { nodeOrganizationService } from '@/services/nodeOrganizationService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { TreeNode } from '@/types/treeExplorerTypes'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   hideChevrons = false,
   hidePresets = false,
   nodeDefs,
   rootLabel,
-  rootKey
+  rootKey,
 } = defineProps<{
   hideChevrons?: boolean
   hidePresets?: boolean
@@ -86,7 +86,7 @@ const {
 }>()
 
 const selectedCategory = defineModel<string>('selectedCategory', {
-  required: true
+  required: true,
 })
 
 const emit = defineEmits<{
@@ -97,13 +97,13 @@ const { t } = useI18n()
 const nodeDefStore = useNodeDefStore()
 
 const topCategories = computed(() => [
-  { id: DEFAULT_CATEGORY, label: t('g.mostRelevant') }
+  { id: DEFAULT_CATEGORY, label: t('g.mostRelevant') },
 ])
 
 const categoryTree = computed<CategoryNode[]>(() => {
   const defs = nodeDefs ?? nodeDefStore.visibleNodeDefs
   const tree = nodeOrganizationService.organizeNodes(defs, {
-    groupBy: 'category'
+    groupBy: 'category',
   })
 
   const stripRootPrefix = (key: string) => key.replace(/^root\//, '')
@@ -113,7 +113,7 @@ const categoryTree = computed<CategoryNode[]>(() => {
     return {
       key: stripRootPrefix(node.key),
       label: node.label,
-      ...(children?.length ? { children } : {})
+      ...(children?.length ? { children } : {}),
     }
   }
 
@@ -127,7 +127,7 @@ const categoryTree = computed<CategoryNode[]>(() => {
         label: node.label,
         ...(node.children?.length
           ? { children: node.children.map(prefixKeys) }
-          : {})
+          : {}),
       }
     }
     return [{ key, label: rootLabel, children: nodes.map(prefixKeys) }]
@@ -150,7 +150,7 @@ watch(
       }
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function categoryBtnClass(id: string) {
@@ -159,7 +159,7 @@ function categoryBtnClass(id: string) {
     hideChevrons ? 'pl-3' : 'pl-9',
     selectedCategory.value === id
       ? CATEGORY_SELECTED_CLASS
-      : CATEGORY_UNSELECTED_CLASS
+      : CATEGORY_UNSELECTED_CLASS,
   )
 }
 

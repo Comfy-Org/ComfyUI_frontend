@@ -3,7 +3,7 @@
  * mid-refresh. The returned function disarms it and drops that queued one.
  */
 export function registerRefreshOnReturn(
-  refresh: (returned: Event) => Promise<unknown>
+  refresh: (returned: Event) => Promise<unknown>,
 ): () => void {
   let away = true
   let inFlight = false

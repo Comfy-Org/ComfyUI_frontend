@@ -1,23 +1,22 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { CameraState } from '@comfyorg/viewport3d/load3d/interfaces'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 
-import type { useLoad3d } from '@/extensions/core/load3d/composables/useLoad3d'
-import type { CameraState } from '@comfyorg/viewport3d/load3d/interfaces'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { ComfyApp } from '@/scripts/app'
-import { app } from '@/scripts/app'
-import type { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
-import * as graphTraversal from '@/utils/graphTraversalUtil'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { useToast } from '@/components/ui/toast/toastStore'
 import {
   load3dExtension,
   preview3DAdvancedExtension,
   preview3DExtension,
-  save3DAdvancedExtension
+  save3DAdvancedExtension,
 } from '@/extensions/core/load3d/load3d'
+import type { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { ComfyApp } from '@/scripts/app'
+import { app } from '@/scripts/app'
+import * as graphTraversal from '@/utils/graphTraversalUtil'
 
 const {
   waitForLoad3dMock,
@@ -25,7 +24,7 @@ const {
   configureMock,
   configureForSaveMeshMock,
   getLoad3dMock,
-  nodeToLoad3dMap
+  nodeToLoad3dMap,
 } = vi.hoisted(() => {
   return {
     waitForLoad3dMock: vi.fn(),
@@ -33,7 +32,7 @@ const {
     configureMock: vi.fn(),
     configureForSaveMeshMock: vi.fn(),
     getLoad3dMock: vi.fn(),
-    nodeToLoad3dMap: new Map<object, unknown>()
+    nodeToLoad3dMap: new Map<object, unknown>(),
   }
 })
 
@@ -41,8 +40,8 @@ vi.mock(import('@/extensions/core/load3d/services/load3dService'), () => ({
   useLoad3dService: () =>
     fromPartial<ReturnType<typeof useLoad3dService>>({
       getLoad3d: getLoad3dMock,
-      handleViewerClose: vi.fn()
-    })
+      handleViewerClose: vi.fn(),
+    }),
 }))
 
 vi.mock(import('@/extensions/core/load3d/composables/useLoad3d'), () => {
@@ -50,11 +49,8 @@ vi.mock(import('@/extensions/core/load3d/composables/useLoad3d'), () => {
   const sceneRevisions = new WeakMap<LGraphNode, number>()
   const outputCache = new WeakMap<LGraphNode, unknown>()
   return {
-    useLoad3d: () =>
-      fromPartial<ReturnType<typeof useLoad3d>>({
-        waitForLoad3d: waitForLoad3dMock,
-        onLoad3dReady: onLoad3dReadyMock
-      }),
+    waitForLoad3d: (_node, callback) => waitForLoad3dMock(callback),
+    onLoad3dReady: (_node, callback) => onLoad3dReadyMock(callback),
     nodeToLoad3dMap: fromAny(nodeToLoad3dMap),
     markLoad3dSceneDirty: (node: LGraphNode | null) => {
       if (!node) return
@@ -67,13 +63,13 @@ vi.mock(import('@/extensions/core/load3d/composables/useLoad3d'), () => {
     setLoad3dOutputCache: (
       node: LGraphNode,
       value: unknown,
-      revision: number = sceneRevisions.get(node) ?? 0
+      revision: number = sceneRevisions.get(node) ?? 0,
     ) => {
       if ((sceneRevisions.get(node) ?? 0) !== revision) return false
       outputCache.set(node, value)
       sceneDirty.set(node, false)
       return true
-    }
+    },
   }
 })
 
@@ -82,8 +78,8 @@ vi.mock(import('@/extensions/core/load3d/Load3DConfiguration'), () => ({
     class {
       configure = configureMock
       configureForSaveMesh = configureForSaveMeshMock
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock(import('@/extensions/core/load3d/Load3dUtils'), () => ({
@@ -92,15 +88,15 @@ vi.mock(import('@/extensions/core/load3d/Load3dUtils'), () => ({
     getResourceURL: vi.fn(() => '/view'),
     uploadFile: vi.fn(),
     uploadMultipleFiles: vi.fn(),
-    uploadTempImage: vi.fn()
-  })
+    uploadTempImage: vi.fn(),
+  }),
 }))
 
 vi.mock(
   import('@/extensions/core/load3d/components/Load3dViewerContent.vue'),
   () => ({
-    default: defineComponent({ render: () => null })
-  })
+    default: defineComponent({ render: () => null }),
+  }),
 )
 
 vi.mock(import('@/scripts/api'))
@@ -109,9 +105,9 @@ vi.mock(import('@/scripts/app'), () => ({
   app: fromPartial<ComfyApp>({
     canvas: { selected_nodes: {} },
     rootGraph: {},
-    rootGraphOrUndefined: {}
+    rootGraphOrUndefined: {},
   }),
-  ComfyApp: fromAny({ copyToClipspace: vi.fn(), clipspace_return_node: null })
+  ComfyApp: fromAny({ copyToClipspace: vi.fn(), clipspace_return_node: null }),
 }))
 
 vi.mock(import('@/utils/graphTraversalUtil'))
@@ -119,7 +115,7 @@ vi.mock(import('@/utils/graphTraversalUtil'))
 vi.mock(import('@/i18n'))
 
 vi.mock(import('@/utils/litegraphUtil'), () => ({
-  isLoad3dNode: vi.fn(() => true)
+  isLoad3dNode: vi.fn(() => true),
 }))
 
 interface FakeWidget {
@@ -134,14 +130,14 @@ function makePreview3DNode(
     comfyClass: string
     properties: Record<string, unknown>
     widgets: FakeWidget[]
-  }> = {}
+  }> = {},
 ): LGraphNode {
   return {
     constructor: { comfyClass: overrides.comfyClass ?? 'Preview3D' },
     size: [400, 550],
     setSize: vi.fn(),
     widgets: overrides.widgets ?? [{ name: 'model_file', value: '' }],
-    properties: overrides.properties ?? {}
+    properties: overrides.properties ?? {},
   } as unknown as LGraphNode
 }
 
@@ -150,14 +146,14 @@ function makePreview3DAdvancedNode(
     comfyClass: string
     properties: Record<string, unknown>
     widgets: FakeWidget[]
-  }> = {}
+  }> = {},
 ): LGraphNode {
   return {
     constructor: { comfyClass: overrides.comfyClass ?? 'Preview3DAdvanced' },
     size: [400, 550],
     setSize: vi.fn(),
     widgets: overrides.widgets ?? [{ name: 'viewport_state', value: '' }],
-    properties: overrides.properties ?? {}
+    properties: overrides.properties ?? {},
   } as unknown as LGraphNode
 }
 
@@ -166,7 +162,7 @@ function makeLoad3DNode(
     comfyClass: string
     properties: Record<string, unknown>
     widgets: FakeWidget[]
-  }> = {}
+  }> = {},
 ): LGraphNode {
   return {
     constructor: { comfyClass: overrides.comfyClass ?? 'Load3D' },
@@ -177,9 +173,9 @@ function makeLoad3DNode(
       { name: 'model_file', value: '', options: { values: [] } },
       { name: 'width', value: 512 },
       { name: 'height', value: 512 },
-      { name: 'image', value: '' }
+      { name: 'image', value: '' },
     ],
-    properties: overrides.properties ?? {}
+    properties: overrides.properties ?? {},
   } as unknown as LGraphNode
 }
 
@@ -191,6 +187,8 @@ interface FakeLoad3d {
   getCameraState: ReturnType<typeof vi.fn>
   getCurrentCameraType: ReturnType<typeof vi.fn>
   getModelInfo: ReturnType<typeof vi.fn>
+  getAppliedAnimation: ReturnType<typeof vi.fn>
+  getLightInfo: ReturnType<typeof vi.fn>
   applyModelTransform: ReturnType<typeof vi.fn>
   isSplatModel: ReturnType<typeof vi.fn>
   forceRender: ReturnType<typeof vi.fn>
@@ -207,11 +205,13 @@ function makeLoad3dMock(): FakeLoad3d {
     getCameraState: vi.fn(() => ({ position: [0, 0, 5], target: [0, 0, 0] })),
     getCurrentCameraType: vi.fn(() => 'perspective'),
     getModelInfo: vi.fn(() => null),
+    getAppliedAnimation: vi.fn(() => null),
+    getLightInfo: vi.fn(() => ({ lights: [] })),
     applyModelTransform: vi.fn(),
     isSplatModel: vi.fn(() => false),
     forceRender: vi.fn(),
     cameraManager: { perspectiveCamera: { fov: 35 } },
-    currentLoadGeneration: 0
+    currentLoadGeneration: 0,
   }
 }
 
@@ -255,8 +255,8 @@ describe('Comfy.Preview3D.nodeCreated', () => {
     const node = makePreview3DNode({
       properties: {
         'Last Time Model File': 'prev/model.glb',
-        'Camera Config': { cameraType: 'perspective', state: cameraState }
-      }
+        'Camera Config': { cameraType: 'perspective', state: cameraState },
+      },
     })
 
     await preview3DExtension.nodeCreated!(node, app)
@@ -265,7 +265,7 @@ describe('Comfy.Preview3D.nodeCreated', () => {
       loadFolder: 'output',
       modelWidget: expect.objectContaining({ value: 'prev/model.glb' }),
       cameraState,
-      silentOnNotFound: true
+      silentOnNotFound: true,
     })
   })
 
@@ -275,7 +275,7 @@ describe('Comfy.Preview3D.nodeCreated', () => {
       onReadyCallbacks.push(cb)
     })
     const node = makePreview3DNode({
-      properties: { 'Last Time Model File': 'persisted/model.glb' }
+      properties: { 'Last Time Model File': 'persisted/model.glb' },
     })
 
     await preview3DExtension.nodeCreated!(node, app)
@@ -301,15 +301,15 @@ describe('Comfy.Preview3D.nodeCreated', () => {
     expect(configureMock).toHaveBeenCalledWith(
       expect.objectContaining({
         loadFolder: 'output',
-        silentOnNotFound: true
-      })
+        silentOnNotFound: true,
+      }),
     )
   })
 
   it('forwards bgImagePath to load3d.setBackgroundImage on execute', async () => {
     const load3d = makeLoad3dMock()
     waitForLoad3dMock.mockImplementation((cb: (l: FakeLoad3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
     const node = makePreview3DNode()
 
@@ -323,30 +323,30 @@ describe('Comfy.Preview3D.nodeCreated', () => {
     const load3d = makeLoad3dMock()
     load3d.currentLoadGeneration = 5
     waitForLoad3dMock.mockImplementation((cb: (l: FakeLoad3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
     const extrinsics = [
       [1, 0, 0, 0],
       [0, 1, 0, 0],
       [0, 0, 1, 0],
-      [0, 0, 0, 1]
+      [0, 0, 0, 1],
     ]
     const intrinsics = [
       [1, 0, 0],
       [0, 1, 0],
-      [0, 0, 1]
+      [0, 0, 1],
     ]
 
     const node = makePreview3DNode()
     await preview3DExtension.nodeCreated!(node, app)
     node.onExecuted!({
-      result: ['mesh.glb', undefined, undefined, extrinsics, intrinsics]
+      result: ['mesh.glb', undefined, undefined, extrinsics, intrinsics],
     })
     await flush()
 
     expect(load3d.setCameraFromMatrices).toHaveBeenCalledWith(
       extrinsics,
-      intrinsics
+      intrinsics,
     )
   })
 
@@ -358,16 +358,16 @@ describe('Comfy.Preview3D.nodeCreated', () => {
       () =>
         new Promise<void>((resolve) => {
           resolveIdle = resolve
-        })
+        }),
     )
     waitForLoad3dMock.mockImplementation((cb: (l: FakeLoad3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
 
     const node = makePreview3DNode()
     await preview3DExtension.nodeCreated!(node, app)
     node.onExecuted!({
-      result: ['mesh.glb', undefined, undefined, [[1]], [[1]]]
+      result: ['mesh.glb', undefined, undefined, [[1]], [[1]]],
     })
 
     load3d.currentLoadGeneration = 6
@@ -384,7 +384,7 @@ describe('Comfy.Preview3D.nodeCreated', () => {
     node.onExecuted!({ result: [] })
 
     expect(useToast().warning).toHaveBeenCalledWith(
-      'toastMessages.unableToGetModelFilePath'
+      'toastMessages.unableToGetModelFilePath',
     )
   })
 })
@@ -405,7 +405,7 @@ describe('Comfy.Load3D.nodeCreated', () => {
       { name: 'model_file', value: 'model.glb' },
       { name: 'width', type: 'number', value: 1024 },
       { name: 'height', type: 'number', value: 768 },
-      { name: 'image', value: '' }
+      { name: 'image', value: '' },
     ]
     const node = makeLoad3DNode({ widgets })
 
@@ -418,8 +418,8 @@ describe('Comfy.Load3D.nodeCreated', () => {
         cameraState: undefined,
         width: widgets[1],
         height: widgets[2],
-        onSceneInvalidated: expect.any(Function)
-      })
+        onSceneInvalidated: expect.any(Function),
+      }),
     )
   })
 
@@ -428,7 +428,7 @@ describe('Comfy.Load3D.nodeCreated', () => {
       { name: 'model_file', value: '' },
       { name: 'width', value: 512 },
       { name: 'height', value: 512 },
-      { name: 'image', value: '' }
+      { name: 'image', value: '' },
     ]
     const node = makeLoad3DNode({ widgets })
 
@@ -439,7 +439,7 @@ describe('Comfy.Load3D.nodeCreated', () => {
 
   it('skips configure when required widgets are missing', async () => {
     const node = makeLoad3DNode({
-      widgets: [{ name: 'model_file', value: '' }]
+      widgets: [{ name: 'model_file', value: '' }],
     })
 
     await load3dExtension.nodeCreated!(node, app)
@@ -453,7 +453,7 @@ describe('getNodeMenuItems', () => {
 
   it('Comfy.Load3D returns [] for non-Load3D nodes', async () => {
     const node = {
-      constructor: { comfyClass: 'OtherNode' }
+      constructor: { comfyClass: 'OtherNode' },
     } as unknown as LGraphNode
 
     expect(load3dExtension.getNodeMenuItems!(node)).toEqual([])
@@ -461,7 +461,7 @@ describe('getNodeMenuItems', () => {
 
   it('Comfy.Preview3D returns [] for non-Preview3D nodes', async () => {
     const node = {
-      constructor: { comfyClass: 'OtherNode' }
+      constructor: { comfyClass: 'OtherNode' },
     } as unknown as LGraphNode
 
     expect(preview3DExtension.getNodeMenuItems!(node)).toEqual([])
@@ -470,7 +470,7 @@ describe('getNodeMenuItems', () => {
   it('returns [] when no load3d instance exists for the node', async () => {
     getLoad3dMock.mockReturnValue(null)
     const node = {
-      constructor: { comfyClass: 'Preview3D' }
+      constructor: { comfyClass: 'Preview3D' },
     } as unknown as LGraphNode
 
     expect(preview3DExtension.getNodeMenuItems!(node)).toEqual([])
@@ -479,7 +479,7 @@ describe('getNodeMenuItems', () => {
   it('returns [] for splat models', async () => {
     getLoad3dMock.mockReturnValue({ isSplatModel: () => true })
     const node = {
-      constructor: { comfyClass: 'Preview3D' }
+      constructor: { comfyClass: 'Preview3D' },
     } as unknown as LGraphNode
 
     expect(preview3DExtension.getNodeMenuItems!(node)).toEqual([])
@@ -488,12 +488,12 @@ describe('getNodeMenuItems', () => {
   it('returns export menu items for non-splat 3D nodes', async () => {
     getLoad3dMock.mockReturnValue({ isSplatModel: () => false })
     const node = {
-      constructor: { comfyClass: 'Preview3D' }
+      constructor: { comfyClass: 'Preview3D' },
     } as unknown as LGraphNode
 
     expect(preview3DExtension.getNodeMenuItems!(node)).toEqual([
       null,
-      expect.objectContaining({ content: 'Save' })
+      expect.objectContaining({ content: 'Save' }),
     ])
   })
 })
@@ -506,7 +506,7 @@ describe('Comfy.Preview3D.onNodeOutputsUpdated', () => {
     vi.mocked(graphTraversal.getNodeByLocatorId).mockReturnValue(node)
 
     preview3DExtension.onNodeOutputsUpdated!({
-      '7': { result: ['sub\\nested\\mesh.glb', { position: [1, 2, 3] }] }
+      '7': { result: ['sub\\nested\\mesh.glb', { position: [1, 2, 3] }] },
     } as never)
 
     const modelWidget = node.widgets!.find((w) => w.name === 'model_file')!
@@ -516,8 +516,8 @@ describe('Comfy.Preview3D.onNodeOutputsUpdated', () => {
       expect.objectContaining({
         loadFolder: 'output',
         cameraState: { position: [1, 2, 3] },
-        silentOnNotFound: true
-      })
+        silentOnNotFound: true,
+      }),
     )
   })
 
@@ -526,7 +526,7 @@ describe('Comfy.Preview3D.onNodeOutputsUpdated', () => {
     vi.mocked(graphTraversal.getNodeByLocatorId).mockReturnValue(node)
 
     preview3DExtension.onNodeOutputsUpdated!({
-      '7': { result: [undefined] }
+      '7': { result: [undefined] },
     } as never)
 
     expect(graphTraversal.getNodeByLocatorId).not.toHaveBeenCalled()
@@ -537,7 +537,7 @@ describe('Comfy.Preview3D.onNodeOutputsUpdated', () => {
     vi.mocked(graphTraversal.getNodeByLocatorId).mockReturnValue(null)
 
     preview3DExtension.onNodeOutputsUpdated!({
-      '7': { result: ['mesh.glb'] }
+      '7': { result: ['mesh.glb'] },
     } as never)
 
     expect(configureMock).not.toHaveBeenCalled()
@@ -548,7 +548,7 @@ describe('Comfy.Preview3D.onNodeOutputsUpdated', () => {
     vi.mocked(graphTraversal.getNodeByLocatorId).mockReturnValue(node)
 
     preview3DExtension.onNodeOutputsUpdated!({
-      '7': { result: ['mesh.glb'] }
+      '7': { result: ['mesh.glb'] },
     } as never)
 
     expect(configureMock).not.toHaveBeenCalled()
@@ -557,21 +557,21 @@ describe('Comfy.Preview3D.onNodeOutputsUpdated', () => {
   it('re-applies even when the file path is unchanged so camera/bg updates do not get dropped', async () => {
     const node = makePreview3DNode({
       properties: { 'Last Time Model File': 'mesh.glb' },
-      widgets: [{ name: 'model_file', value: 'mesh.glb' }]
+      widgets: [{ name: 'model_file', value: 'mesh.glb' }],
     })
     vi.mocked(graphTraversal.getNodeByLocatorId).mockReturnValue(node)
 
     preview3DExtension.onNodeOutputsUpdated!({
       '7': {
-        result: ['mesh.glb', { position: [9, 9, 9] }, 'new-bg.png']
-      }
+        result: ['mesh.glb', { position: [9, 9, 9] }, 'new-bg.png'],
+      },
     } as never)
 
     expect(configureMock).toHaveBeenCalledWith(
       expect.objectContaining({
         cameraState: { position: [9, 9, 9] },
-        bgImagePath: 'new-bg.png'
-      })
+        bgImagePath: 'new-bg.png',
+      }),
     )
   })
 })
@@ -584,14 +584,14 @@ describe('Comfy.Save3DAdvanced.onNodeOutputsUpdated', () => {
     vi.mocked(graphTraversal.getNodeByLocatorId).mockReturnValue(node)
 
     save3DAdvancedExtension.onNodeOutputsUpdated!({
-      '7': { result: ['3d\\ComfyUI_00001.glb'] }
+      '7': { result: ['3d\\ComfyUI_00001.glb'] },
     } as never)
 
     expect(node.properties['Last Time Model File']).toBe('3d/ComfyUI_00001.glb')
     expect(configureForSaveMeshMock).toHaveBeenCalledWith(
       'output',
       '3d/ComfyUI_00001.glb',
-      expect.objectContaining({ silentOnNotFound: true })
+      expect.objectContaining({ silentOnNotFound: true }),
     )
   })
 
@@ -602,11 +602,11 @@ describe('Comfy.Save3DAdvanced.onNodeOutputsUpdated', () => {
     save3DAdvancedExtension.onNodeOutputsUpdated!({
       [createNodeLocatorId(null, toNodeId(7))]: {
         '3d': [
-          { filename: 'ComfyUI_00001.glb', subfolder: '3d', type: 'output' }
+          { filename: 'ComfyUI_00001.glb', subfolder: '3d', type: 'output' },
         ],
         camera_info: [null],
-        model_3d_info: []
-      }
+        model_3d_info: [],
+      },
     })
 
     expect(node.properties['Last Time Model File']).toBe('3d/ComfyUI_00001.glb')
@@ -614,7 +614,7 @@ describe('Comfy.Save3DAdvanced.onNodeOutputsUpdated', () => {
     expect(configureForSaveMeshMock).toHaveBeenCalledWith(
       'output',
       '3d/ComfyUI_00001.glb',
-      expect.objectContaining({ silentOnNotFound: true })
+      expect.objectContaining({ silentOnNotFound: true }),
     )
   })
 
@@ -623,7 +623,7 @@ describe('Comfy.Save3DAdvanced.onNodeOutputsUpdated', () => {
     vi.mocked(graphTraversal.getNodeByLocatorId).mockReturnValue(node)
 
     save3DAdvancedExtension.onNodeOutputsUpdated!({
-      '7': { result: ['mesh.glb'] }
+      '7': { result: ['mesh.glb'] },
     } as never)
 
     expect(configureForSaveMeshMock).not.toHaveBeenCalled()
@@ -634,8 +634,8 @@ describe('Comfy.Save3DAdvanced.onNodeOutputsUpdated', () => {
       comfyClass: 'Save3DAdvanced',
       properties: {
         'Last Time Model File': 'preview3d_advanced_1.glb',
-        'Last Time Model Folder': 'temp'
-      }
+        'Last Time Model Folder': 'temp',
+      },
     })
 
     await save3DAdvancedExtension.nodeCreated!(node, app)
@@ -643,7 +643,7 @@ describe('Comfy.Save3DAdvanced.onNodeOutputsUpdated', () => {
     expect(configureForSaveMeshMock).toHaveBeenCalledWith(
       'temp',
       'preview3d_advanced_1.glb',
-      { silentOnNotFound: true }
+      { silentOnNotFound: true },
     )
   })
 })
@@ -670,7 +670,7 @@ describe('Comfy.Preview3DAdvanced.nodeCreated', () => {
 
   it('restores via configureForSaveMesh when Last Time Model File is persisted', async () => {
     const node = makePreview3DAdvancedNode({
-      properties: { 'Last Time Model File': 'prev/model.glb' }
+      properties: { 'Last Time Model File': 'prev/model.glb' },
     })
 
     await preview3DAdvancedExtension.nodeCreated!(node, app)
@@ -678,7 +678,7 @@ describe('Comfy.Preview3DAdvanced.nodeCreated', () => {
     expect(configureForSaveMeshMock).toHaveBeenCalledWith(
       'temp',
       'prev/model.glb',
-      { silentOnNotFound: true }
+      { silentOnNotFound: true },
     )
   })
 
@@ -686,8 +686,8 @@ describe('Comfy.Preview3DAdvanced.nodeCreated', () => {
     const node = makePreview3DAdvancedNode({
       properties: {
         'Last Time Model File': '3d/kept.glb',
-        'Last Time Model Folder': 'output'
-      }
+        'Last Time Model Folder': 'output',
+      },
     })
 
     await preview3DAdvancedExtension.nodeCreated!(node, app)
@@ -695,20 +695,20 @@ describe('Comfy.Preview3DAdvanced.nodeCreated', () => {
     expect(configureForSaveMeshMock).toHaveBeenCalledWith(
       'output',
       '3d/kept.glb',
-      { silentOnNotFound: true }
+      { silentOnNotFound: true },
     )
   })
 
   it('restores the saved camera state after model load when reloading the page', async () => {
     const persistedCameraState = {
       position: [1, 2, 3],
-      target: [0, 0, 0]
+      target: [0, 0, 0],
     } as unknown as CameraState
     const load3dInstance = makeLoad3dMock()
     onLoad3dReadyMock.mockImplementationOnce(
       (cb: (load3d: FakeLoad3d) => void) => {
         cb(load3dInstance)
-      }
+      },
     )
     const node = makePreview3DAdvancedNode({
       properties: {
@@ -716,16 +716,16 @@ describe('Comfy.Preview3DAdvanced.nodeCreated', () => {
         'Camera Config': {
           cameraType: 'perspective',
           fov: 35,
-          state: persistedCameraState
-        }
-      }
+          state: persistedCameraState,
+        },
+      },
     })
 
     await preview3DAdvancedExtension.nodeCreated!(node, app)
     await flush()
 
     expect(load3dInstance.setCameraState).toHaveBeenCalledWith(
-      persistedCameraState
+      persistedCameraState,
     )
     expect(load3dInstance.forceRender).toHaveBeenCalled()
   })
@@ -735,10 +735,10 @@ describe('Comfy.Preview3DAdvanced.nodeCreated', () => {
     onLoad3dReadyMock.mockImplementationOnce(
       (cb: (load3d: FakeLoad3d) => void) => {
         cb(load3dInstance)
-      }
+      },
     )
     const node = makePreview3DAdvancedNode({
-      properties: { 'Last Time Model File': 'prev/model.glb' }
+      properties: { 'Last Time Model File': 'prev/model.glb' },
     })
 
     await preview3DAdvancedExtension.nodeCreated!(node, app)
@@ -762,7 +762,7 @@ describe('Comfy.Preview3DAdvanced.nodeCreated', () => {
 
     const load3d = makeLoad3dMock()
     waitForLoad3dMock.mockImplementation((cb: (l: FakeLoad3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
     nodeToLoad3dMap.set(node, load3d)
 
@@ -775,7 +775,7 @@ describe('Comfy.Preview3DAdvanced.nodeCreated', () => {
       normal: '',
       camera_info: { position: [0, 0, 5], target: [0, 0, 0] },
       recording: '',
-      model_3d_info: []
+      model_3d_info: [],
     })
   })
 
@@ -787,11 +787,11 @@ describe('Comfy.Preview3DAdvanced.nodeCreated', () => {
     const modelInfo = {
       position: { x: 1, y: 2, z: 3 },
       quaternion: { x: 0, y: 0, z: 0, w: 1 },
-      scale: { x: 1, y: 1, z: 1 }
+      scale: { x: 1, y: 1, z: 1 },
     }
     load3d.getModelInfo = vi.fn(() => modelInfo)
     waitForLoad3dMock.mockImplementation((cb: (l: FakeLoad3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
     nodeToLoad3dMap.set(node, load3d)
 
@@ -813,7 +813,7 @@ describe('Comfy.Preview3DAdvanced.nodeCreated', () => {
     expect(configureForSaveMeshMock).toHaveBeenCalledWith(
       'temp',
       'sub/nested/mesh.glb',
-      { silentOnNotFound: true }
+      { silentOnNotFound: true },
     )
   })
 
@@ -821,13 +821,13 @@ describe('Comfy.Preview3DAdvanced.nodeCreated', () => {
     const load3d = makeLoad3dMock()
     load3d.currentLoadGeneration = 5
     waitForLoad3dMock.mockImplementation((cb: (l: FakeLoad3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
     const cameraState = {
       position: { x: 1, y: 2, z: 3 },
       target: { x: 0, y: 0, z: 0 },
       zoom: 1,
-      cameraType: 'perspective'
+      cameraType: 'perspective',
     }
     const node = makePreview3DAdvancedNode()
 
@@ -842,18 +842,18 @@ describe('Comfy.Preview3DAdvanced.nodeCreated', () => {
     const load3d = makeLoad3dMock()
     load3d.currentLoadGeneration = 5
     waitForLoad3dMock.mockImplementation((cb: (l: FakeLoad3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
     const transform = {
       position: { x: 1, y: 2, z: 3 },
       quaternion: { x: 0, y: 0, z: 0, w: 1 },
-      scale: { x: 2, y: 2, z: 2 }
+      scale: { x: 2, y: 2, z: 2 },
     }
     const node = makePreview3DAdvancedNode()
 
     await preview3DAdvancedExtension.nodeCreated!(node, app)
     node.onExecuted!({
-      result: ['mesh.glb', undefined, [transform]]
+      result: ['mesh.glb', undefined, [transform]],
     })
     await flush()
 
@@ -863,13 +863,13 @@ describe('Comfy.Preview3DAdvanced.nodeCreated', () => {
   it('onExecuted does not call applyModelTransform when model_3d_info is empty', async () => {
     const load3d = makeLoad3dMock()
     waitForLoad3dMock.mockImplementation((cb: (l: FakeLoad3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
     const node = makePreview3DAdvancedNode()
 
     await preview3DAdvancedExtension.nodeCreated!(node, app)
     node.onExecuted!({
-      result: ['mesh.glb', undefined, []]
+      result: ['mesh.glb', undefined, []],
     })
     await flush()
 
@@ -879,7 +879,7 @@ describe('Comfy.Preview3DAdvanced.nodeCreated', () => {
   it('onExecuted defensively skips cameraState apply when result[1] is missing', async () => {
     const load3d = makeLoad3dMock()
     waitForLoad3dMock.mockImplementation((cb: (l: FakeLoad3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
     const node = makePreview3DAdvancedNode()
 
@@ -898,10 +898,10 @@ describe('Comfy.Preview3DAdvanced.nodeCreated', () => {
       () =>
         new Promise<void>((resolve) => {
           resolveIdle = resolve
-        })
+        }),
     )
     waitForLoad3dMock.mockImplementation((cb: (l: FakeLoad3d) => void) =>
-      cb(load3d)
+      cb(load3d),
     )
 
     const node = makePreview3DAdvancedNode()
@@ -923,7 +923,7 @@ describe('Comfy.Preview3DAdvanced.nodeCreated', () => {
     node.onExecuted!({ result: [] })
 
     expect(useToast().warning).toHaveBeenCalledWith(
-      'toastMessages.unableToGetModelFilePath'
+      'toastMessages.unableToGetModelFilePath',
     )
     expect(configureForSaveMeshMock).not.toHaveBeenCalled()
   })
@@ -934,7 +934,7 @@ describe('Comfy.Preview3DAdvanced.getNodeMenuItems', () => {
 
   it('returns [] for non-Preview3DAdvanced nodes', async () => {
     const node = {
-      constructor: { comfyClass: 'OtherNode' }
+      constructor: { comfyClass: 'OtherNode' },
     } as unknown as LGraphNode
 
     expect(preview3DAdvancedExtension.getNodeMenuItems!(node)).toEqual([])
@@ -943,7 +943,7 @@ describe('Comfy.Preview3DAdvanced.getNodeMenuItems', () => {
   it('returns [] when no load3d instance exists for the node', async () => {
     getLoad3dMock.mockReturnValue(null)
     const node = {
-      constructor: { comfyClass: 'Preview3DAdvanced' }
+      constructor: { comfyClass: 'Preview3DAdvanced' },
     } as unknown as LGraphNode
 
     expect(preview3DAdvancedExtension.getNodeMenuItems!(node)).toEqual([])
@@ -952,7 +952,7 @@ describe('Comfy.Preview3DAdvanced.getNodeMenuItems', () => {
   it('returns [] for splat models', async () => {
     getLoad3dMock.mockReturnValue({ isSplatModel: () => true })
     const node = {
-      constructor: { comfyClass: 'Preview3DAdvanced' }
+      constructor: { comfyClass: 'Preview3DAdvanced' },
     } as unknown as LGraphNode
 
     expect(preview3DAdvancedExtension.getNodeMenuItems!(node)).toEqual([])
@@ -961,12 +961,12 @@ describe('Comfy.Preview3DAdvanced.getNodeMenuItems', () => {
   it('returns export menu items for non-splat models', async () => {
     getLoad3dMock.mockReturnValue({ isSplatModel: () => false })
     const node = {
-      constructor: { comfyClass: 'Preview3DAdvanced' }
+      constructor: { comfyClass: 'Preview3DAdvanced' },
     } as unknown as LGraphNode
 
     expect(preview3DAdvancedExtension.getNodeMenuItems!(node)).toEqual([
       null,
-      expect.objectContaining({ content: 'Save' })
+      expect.objectContaining({ content: 'Save' }),
     ])
   })
 })
@@ -986,7 +986,7 @@ describe('Comfy.Save3DAdvanced.nodeCreated', () => {
   it('restores persisted models from the output folder, not temp', async () => {
     const node = makePreview3DAdvancedNode({
       comfyClass: 'Save3DAdvanced',
-      properties: { 'Last Time Model File': '3d/ComfyUI_00001_.glb' }
+      properties: { 'Last Time Model File': '3d/ComfyUI_00001_.glb' },
     })
 
     await save3DAdvancedExtension.nodeCreated!(node, app)
@@ -994,7 +994,7 @@ describe('Comfy.Save3DAdvanced.nodeCreated', () => {
     expect(configureForSaveMeshMock).toHaveBeenCalledWith(
       'output',
       '3d/ComfyUI_00001_.glb',
-      { silentOnNotFound: true }
+      { silentOnNotFound: true },
     )
   })
 
@@ -1007,7 +1007,7 @@ describe('Comfy.Save3DAdvanced.nodeCreated', () => {
     expect(configureForSaveMeshMock).toHaveBeenCalledWith(
       'output',
       '3d/ComfyUI_00002_.glb',
-      { silentOnNotFound: true }
+      { silentOnNotFound: true },
     )
   })
 
@@ -1031,7 +1031,7 @@ describe('Comfy.Save3DAdvanced.nodeCreated', () => {
     expect(configureForSaveMeshMock).toHaveBeenCalledWith(
       'output',
       '3d/ComfyUI_00003_.glb',
-      { silentOnNotFound: true }
+      { silentOnNotFound: true },
     )
   })
 })
@@ -1049,11 +1049,13 @@ describe('Comfy.Load3D scene widget serializeValue caching', () => {
       captureScene: vi.fn(async () => ({
         scene: 'scene-data',
         mask: 'mask-data',
-        normal: 'normal-data'
+        normal: 'normal-data',
       })),
       handleResize: vi.fn(),
       getModelInfo: vi.fn(() => null),
-      getRecordingData: vi.fn(() => null)
+      getAppliedAnimation: vi.fn(() => null),
+      getLightInfo: vi.fn(() => ({ lights: [] })),
+      getRecordingData: vi.fn(() => null),
     }
   }
 
@@ -1067,15 +1069,15 @@ describe('Comfy.Load3D scene widget serializeValue caching', () => {
     let counter = 0
     uploadTempImage.mockImplementation(
       async (_data: unknown, kind: string) => ({
-        name: `${kind}-${++counter}.png`
-      })
+        name: `${kind}-${++counter}.png`,
+      }),
     )
 
     const widgets: FakeWidget[] = [
       { name: 'model_file', value: 'm.glb' },
       { name: 'width', value: 256 },
       { name: 'height', value: 256 },
-      { name: 'image', value: '' }
+      { name: 'image', value: '' },
     ]
     const node = makeLoad3DNode({ widgets, properties: {} })
     const load3d = makeFullFakeLoad3d()
@@ -1096,7 +1098,7 @@ describe('Comfy.Load3D scene widget serializeValue caching', () => {
       () =>
         new Promise<void>((resolve) => {
           releaseLoad = resolve
-        })
+        }),
     )
 
     const pending = serialize()
@@ -1182,7 +1184,7 @@ describe('Comfy.Load3D scene widget serializeValue caching', () => {
       { name: 'model_file', value: 'm.glb' },
       { name: 'width', value: 256 },
       { name: 'height', value: 256 },
-      { name: 'image', value: '' }
+      { name: 'image', value: '' },
     ]
     const node = makeLoad3DNode({ widgets })
     await load3dExtension.nodeCreated!(node, app)

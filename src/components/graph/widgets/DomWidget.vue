@@ -28,6 +28,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import { useAbsolutePosition } from '@/composables/element/useAbsolutePosition'
 import { useDomClipping } from '@/composables/element/useDomClipping'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { findFirstNode } from '@/lib/litegraph/src/utils/collections'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -47,14 +48,14 @@ const emit = defineEmits<{
 
 const widgetElement = ref<HTMLElement | undefined>()
 const { style: positionStyle, updatePosition } = useAbsolutePosition({
-  useTransform: true
+  useTransform: true,
 })
 const { style: clippingStyle, updateClipPath } = useDomClipping()
 
 const canvasStore = useCanvasStore()
 const settingStore = useSettingStore()
 const enableDomClipping = computed(() =>
-  settingStore.get('Comfy.DOMClippingEnabled')
+  settingStore.get('Comfy.DOMClippingEnabled'),
 )
 const style = computed<CSSProperties>(() => {
   const isDisabled = widget.computedDisabled
@@ -67,7 +68,7 @@ const style = computed<CSSProperties>(() => {
       !widgetState.visible || widgetState.readonly || isDisabled
         ? 'none'
         : 'auto',
-    opacity: isDisabled ? 0.5 : 1
+    opacity: isDisabled ? 0.5 : 1,
   }
 })
 
@@ -93,7 +94,7 @@ const updateDomClipping = () => {
         width: renderArea[2],
         height: renderArea[3],
         scale,
-        offset: [offset[0], offset[1]] as [number, number]
+        offset: [offset[0], offset[1]] as [number, number],
       }
     : undefined
 
@@ -101,7 +102,7 @@ const updateDomClipping = () => {
     widgetElement.value,
     lgCanvas.canvas,
     isSelected,
-    selectedAreaConfig
+    selectedAreaConfig,
   )
 }
 
@@ -123,7 +124,7 @@ watch(
     () => widgetState.visible,
     left,
     top,
-    enableDomClipping
+    enableDomClipping,
   ],
   () => {
     updatePosition(widgetState)
@@ -131,7 +132,7 @@ watch(
       updateDomClipping()
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(
@@ -140,7 +141,7 @@ watch(
     if (!newVisible && oldVisible) {
       widget.options.onHide?.(widget)
     }
-  }
+  },
 )
 useEventListener(document, 'mousedown', (event) => {
   if (!isDOMWidget(widget) || !widgetState.visible || !widget.element.blur) {
@@ -165,11 +166,11 @@ onMounted(() => {
       const ownerNode = widgetState.widget.node
       lgCanvas.selectNode(ownerNode)
       lgCanvas.bringToFront(ownerNode)
-    }
+    },
   )
 })
 
-const inputSpec = widget.node.constructor.nodeData
+const inputSpec = nodeDefinition(widget.node)
 const tooltip = inputSpec?.inputs?.[widget.name]?.tooltip
 
 // Mount DOM element when widget is or becomes visible
@@ -189,7 +190,7 @@ const mountElementIfVisible = () => {
     reportDomWidgetMountFailure(error, {
       nodeId: widget.node.id,
       nodeType: widget.node.type,
-      widgetName: widget.name
+      widgetName: widget.name,
     })
   }
 }
@@ -204,7 +205,7 @@ watch(
   () => widgetState.visible,
   () => {
     mountElementIfVisible()
-  }
+  },
 )
 
 whenever(() => !canvasStore.linearMode, mountElementIfVisible)

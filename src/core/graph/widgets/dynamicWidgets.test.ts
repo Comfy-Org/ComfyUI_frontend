@@ -1,3 +1,12 @@
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+import type {
+  ComfyInputsSpec,
+  ComfyNodeDef as ComfyNodeDefV1,
+  zAutogrowOptions,
+  zDynamicComboInputSpec,
+} from '@comfyorg/object-info-parser'
 import {
   afterEach,
   assert,
@@ -5,29 +14,30 @@ import {
   describe,
   expect,
   test,
-  vi
+  vi,
 } from 'vitest'
+import type { z } from 'zod'
+
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import {
   addAutogrow,
-  addDynamicCombo
+  addDynamicCombo,
 } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
 import { liveAutogrowGroupOf } from '@/core/graph/widgets/dynamicWidgets'
+import { realignGroupWidgetChildLinks } from '@/lib/litegraph/src/linkDeduplication'
 import {
   LGraph,
   LGraphCanvas,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
-import { realignGroupWidgetChildLinks } from '@/lib/litegraph/src/linkDeduplication'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { app } from '@/scripts/app'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useLinkStore } from '@/stores/linkStore'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
 const originalNamedValuesRestore = LiteGraph.namedValuesRestore
@@ -67,7 +77,7 @@ function inputSnapshot(node: LGraphNode) {
     type,
     label,
     widget: widget ? { ...widget } : undefined,
-    alwaysVisible
+    alwaysVisible,
   }))
 }
 
@@ -140,7 +150,7 @@ describe('Dynamic Combos', () => {
     selector.value = '1'
     expect(widgetSnapshot(node)).toEqual([
       { name: '0', type: 'combo', value: '1' },
-      { name: '0.0.0.0', type: 'text', value: '' }
+      { name: '0.0.0.0', type: 'text', value: '' },
     ])
   })
   test.fails('Does not mutate when the dynamic input socket is missing', () => {
@@ -148,10 +158,9 @@ describe('Dynamic Combos', () => {
     addDynamicCombo(node, [['INT'], ['IMAGE']])
     const selector = node.widgets[0]
     const inputIndex = node.inputs.findIndex(
-      (input) => input.name === selector.name
+      (input) => input.name === selector.name,
     )
     expect(inputIndex).toBeGreaterThanOrEqual(0)
-    if (inputIndex < 0) return
     const [input] = node.inputs.splice(inputIndex, 1)
     const inputsBefore = inputSnapshot(node)
     const widgetsBefore = widgetSnapshot(node)
@@ -167,7 +176,7 @@ describe('Dynamic Combos', () => {
     selector.value = '1'
     expect(node.inputs.map(({ name, type }) => ({ name, type }))).toEqual([
       { name: '0', type: 'COMFY_DYNAMICCOMBO_V3' },
-      { name: '0.0.0.0', type: 'IMAGE' }
+      { name: '0.0.0.0', type: 'IMAGE' },
     ])
   })
   test('Dynamically added inputs are well ordered', () => {
@@ -204,7 +213,7 @@ describe('Dynamic Combos', () => {
     const retained = connectInput(node, 1, graph)
     const removed = [connectInput(node, 2, graph), connectInput(node, 3, graph)]
     const removedSources = removed.map((link) =>
-      graph.getNodeById(link.origin_id)
+      graph.getNodeById(link.origin_id),
     )
     const unrelated = connectInput(node, 4, graph)
     const onConnectionsChange =
@@ -219,7 +228,7 @@ describe('Dynamic Combos', () => {
       expect(graph.getLink(link.id)).toBeUndefined()
     }
     for (const source of removedSources) {
-      if (!source) throw new Error('Removed link source node not found')
+      assert.exists(source, 'Removed link source node not found')
       expect(source.isOutputConnected(0)).toBe(false)
     }
     const disconnectedLinks = onConnectionsChange.mock.calls
@@ -261,7 +270,7 @@ describe('Dynamic Combos', () => {
       1,
       true,
       link,
-      node.inputs[1]
+      node.inputs[1],
     )
   })
   test('Restoring serialised state preserves the saved node height', () => {
@@ -347,6 +356,43 @@ describe('Dynamic Combos', () => {
   })
 })
 describe('Autogrow', () => {
+  test('keeps every link when unpacking a subgraph', () => {
+    class AutogrowTestNode extends LGraphNode {
+      constructor() {
+        super('autogrow')
+        this.widgets = []
+        addAutogrow(this, { input: { required: { image: ['IMAGE', {}] } } })
+      }
+    }
+    LiteGraph.registerNodeType('test/autogrow-unpack', AutogrowTestNode)
+    const subgraph = createTestSubgraph()
+    const host = createTestSubgraphNode(subgraph)
+    const graph = host.graph!
+    graph.add(host)
+    const inner = LiteGraph.createNode('test/autogrow-unpack')!
+    subgraph.add(inner)
+    connectInput(inner, 1, subgraph)
+    connectInput(inner, 2, subgraph)
+    const third = connectInput(inner, 3, subgraph)
+    subgraph.getNodeById(third.origin_id)!.title = 'source 3'
+    const second = connectInput(inner, 2, subgraph)
+    subgraph.getNodeById(second.origin_id)!.title = 'source 2'
+    const first = connectInput(inner, 1, subgraph)
+    subgraph.getNodeById(first.origin_id)!.title = 'source 1'
+
+    graph.unpackSubgraph(host, { skipMissingNodes: true })
+
+    const unpacked = graph.nodes.find((n) => n.type === inner.type)!
+    expect(
+      unpacked.inputs.map((_, slot) => unpacked.isInputConnected(slot)),
+    ).toStrictEqual([false, true, true, true, false])
+    expect(
+      unpacked.inputs.map((_, slot) => {
+        const link = unpacked.getInputLink(slot)
+        return link ? graph.getNodeById(link.origin_id)?.title : undefined
+      }),
+    ).toStrictEqual([undefined, 'source 1', 'source 2', 'source 3', undefined])
+  })
   const inputsSpec = { required: { image: ['IMAGE', {}] } }
   test('Can name by prefix', () => {
     const graph = new LGraph()
@@ -429,6 +475,47 @@ describe('Autogrow', () => {
     await nextTick()
     expect(node.inputs.length).toBe(6)
   })
+  const seedTemplate = {
+    input: { required: { seed: ['INT', { control_after_generate: true }] } },
+    prefix: 'seed',
+  }
+  function seedControls(node: LGraphNode) {
+    return node.widgets?.filter((w) =>
+      w.name.startsWith('control_after_generate'),
+    )
+  }
+
+  test('shrinking a grown seed group removes the discarded row’s control', async () => {
+    const graph = new LGraph()
+    const node = testNode()
+    graph.add(node)
+    addAutogrow(node, seedTemplate)
+    connectInput(node, 1, graph)
+    connectInput(node, 2, graph)
+    expect(seedControls(node)).toHaveLength(3)
+
+    node.disconnectInput(2)
+    await nextTick()
+
+    expect(seedControls(node)).toHaveLength(2)
+  })
+
+  test('connecting the group input removes seed controls until the group returns', () => {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'seeds', type: 'COMFY_AUTOGROW_V3' }],
+    })
+    const node = testNode()
+    subgraph.add(node)
+    addAutogrow(node, { ...seedTemplate, min: 0 })
+    expect(seedControls(node)).toHaveLength(1)
+
+    assert.exists(subgraph.inputs[0].connect(node.inputs[0], node))
+    expect(seedControls(node)).toHaveLength(0)
+
+    subgraph.inputs[0].disconnect()
+    expect(seedControls(node)).toHaveLength(1)
+  })
+
   test('rejects a link to the group input from a node output', () => {
     const graph = new LGraph()
     const node = testNode()
@@ -440,7 +527,7 @@ describe('Autogrow', () => {
   })
   test('a subgraph input link to the group input replaces the group members until it is removed', () => {
     const subgraph = createTestSubgraph({
-      inputs: [{ name: 'images', type: 'COMFY_AUTOGROW_V3' }]
+      inputs: [{ name: 'images', type: 'COMFY_AUTOGROW_V3' }],
     })
     const node = testNode()
     subgraph.add(node)
@@ -454,6 +541,44 @@ describe('Autogrow', () => {
     subgraph.inputs[0].disconnect()
     expect(node.inputs.map((input) => input.name)).toEqual(members)
   })
+  test('the group input takes a row and accepts hits only during a compatible subgraph input drag', () => {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'images', type: 'COMFY_AUTOGROW_V3' }],
+    })
+    const node = testNode()
+    subgraph.add(node)
+    addAutogrow(node, { min: 1, input: inputsSpec, prefix: 'test' })
+    const canvasElement = document.createElement('canvas')
+    canvasElement.getContext = vi
+      .fn()
+      .mockReturnValue(createMockCanvasRenderingContext2D())
+    const canvas = new LGraphCanvas(canvasElement, subgraph, {
+      skip_render: true,
+      skip_events: true,
+    })
+    const hitAtSlot = (slot: number) =>
+      node.getInputOnPos(node.getInputPos(slot))?.name
+    const firstRow = node.getInputPos(1)
+
+    expect(hitAtSlot(0)).toBeUndefined()
+    expect(hitAtSlot(1)).toBe('0.test0')
+
+    canvas.linkConnector.dragNewFromSubgraphInput(
+      subgraph,
+      subgraph.inputNode,
+      subgraph.inputs[0],
+    )
+    canvas.processMouseMove(new PointerEvent('pointermove'))
+
+    expect(node.getInputPos(0)).toEqual(firstRow)
+    expect(hitAtSlot(0)).toBe('0')
+    expect(hitAtSlot(1)).toBe('0.test0')
+
+    canvas.linkConnector.reset(true)
+
+    expect(node.getInputPos(1)).toEqual(firstRow)
+    expect(hitAtSlot(0)).toBeUndefined()
+  })
   test(
     'Disconnecting a just-connected slot still compacts to one spare slot ' +
       '(PM-1496)',
@@ -464,7 +589,7 @@ describe('Autogrow', () => {
       addAutogrow(node, {
         min: 0,
         input: inputsSpec,
-        names: ['image_1', 'image_2', 'image_3', 'image_4']
+        names: ['image_1', 'image_2', 'image_3', 'image_4'],
       })
 
       connectInput(node, 1, graph)
@@ -478,12 +603,12 @@ describe('Autogrow', () => {
       expect(node.inputs.map((i) => i.name)).toEqual([
         '0',
         '0.image_1',
-        '0.image_2'
+        '0.image_2',
       ])
       expect(node.isInputConnected(1)).toBe(true)
       expect(node.isInputConnected(2)).toBe(false)
       expect(node.getInputLink(1)?.target_slot).toBe(1)
-    }
+    },
   )
   test(
     'A same-slot swap in progress does not drop a genuine connect on a ' +
@@ -495,7 +620,7 @@ describe('Autogrow', () => {
       addAutogrow(node, {
         min: 0,
         input: inputsSpec,
-        names: ['image_1', 'image_2', 'image_3', 'image_4']
+        names: ['image_1', 'image_2', 'image_3', 'image_4'],
       })
 
       connectInput(node, 1, graph)
@@ -510,14 +635,14 @@ describe('Autogrow', () => {
         swapSource.outputs[0].type,
         swapSource.outputs[0],
         swapSource,
-        0
+        0,
       )
       node.onConnectionsChange?.(
         LiteGraph.INPUT,
         1,
         false,
         oldLink,
-        node.inputs[1]
+        node.inputs[1],
       )
 
       connectInput(node, 2, graph)
@@ -527,9 +652,9 @@ describe('Autogrow', () => {
         '0',
         '0.image_1',
         '0.image_2',
-        '0.image_3'
+        '0.image_3',
       ])
-    }
+    },
   )
   test(
     'A genuine occupied-slot replacement via connectSlots does not drop a ' +
@@ -541,7 +666,7 @@ describe('Autogrow', () => {
       addAutogrow(node, {
         min: 0,
         input: inputsSpec,
-        names: ['image_1', 'image_2', 'image_3', 'image_4']
+        names: ['image_1', 'image_2', 'image_3', 'image_4'],
       })
 
       connectInput(node, 1, graph)
@@ -549,7 +674,7 @@ describe('Autogrow', () => {
       expect(node.inputs.map((i) => i.name)).toEqual([
         '0',
         '0.image_1',
-        '0.image_2'
+        '0.image_2',
       ])
 
       const oldLink = node.getInputLink(1)
@@ -563,7 +688,7 @@ describe('Autogrow', () => {
           if (contype !== LiteGraph.INPUT || slot !== 1 || iscon) return
           sawSwapTail = true
           connectInput(node, 2, graph)
-        }
+        },
       )
 
       const replacement = testNode()
@@ -574,7 +699,7 @@ describe('Autogrow', () => {
 
       expect(
         sawSwapTail,
-        'a connect on slot 2 lands between the disconnect and connect that connectSlots fires while replacing slot 1'
+        'a connect on slot 2 lands between the disconnect and connect that connectSlots fires while replacing slot 1',
       ).toBe(true)
       expect(node.getInputLink(1)).toBe(newLink)
       expect(oldSource?.isOutputConnected(0)).toBe(false)
@@ -586,9 +711,9 @@ describe('Autogrow', () => {
         '0',
         '0.image_1',
         '0.image_2',
-        '0.image_3'
+        '0.image_3',
       ])
-    }
+    },
   )
   test(
     'A slot reconnected before its deferred disconnect compaction runs ' +
@@ -600,7 +725,7 @@ describe('Autogrow', () => {
       addAutogrow(node, {
         min: 0,
         input: inputsSpec,
-        names: ['image_1', 'image_2', 'image_3', 'image_4']
+        names: ['image_1', 'image_2', 'image_3', 'image_4'],
       })
 
       connectInput(node, 1, graph)
@@ -618,7 +743,7 @@ describe('Autogrow', () => {
       expect(graph.getLink(reconnectLink.id)).toBe(reconnectLink)
       const sourceNode = graph.getNodeById(reconnectLink.origin_id)
       expect(sourceNode?.isOutputConnected(0)).toBe(true)
-    }
+    },
   )
   test('Autogrow compaction never emits a negative input slot', async () => {
     const graph = new LGraph()
@@ -636,7 +761,7 @@ describe('Autogrow', () => {
     await nextTick()
 
     const inputCalls = onConnectionsChange.mock.calls.filter(
-      ([type]) => type === LiteGraph.INPUT
+      ([type]) => type === LiteGraph.INPUT,
     )
     expect(inputCalls.every(([, slot]) => slot >= 0)).toBe(true)
     expect(inputCalls.filter(([, , connected]) => !connected)).toHaveLength(1)
@@ -655,7 +780,7 @@ describe('Autogrow', () => {
       .spyOn(useLinkStore(), 'updateEndpoints')
       .mockReturnValue({
         ok: false,
-        error: { code: 'occupied-target', message: 'Target is occupied' }
+        error: { code: 'occupied-target', message: 'Target is occupied' },
       })
 
     node.disconnectInput(2)
@@ -702,7 +827,7 @@ describe('Autogrow', () => {
       staleDisconnectCallback?.(0)
 
       expect(onConnectionsChange).toHaveBeenCalledTimes(
-        callbackCountBeforeFlush
+        callbackCountBeforeFlush,
       )
     } finally {
       requestAnimationFrameSpy.mockRestore()
@@ -724,7 +849,7 @@ describe('Autogrow', () => {
       '0.img1',
       '3',
       '3.vid0',
-      '3.vid1'
+      '3.vid1',
     ])
 
     connectInput(node, 2, graph)
@@ -735,7 +860,7 @@ describe('Autogrow', () => {
       '0.img2',
       '3',
       '3.vid0',
-      '3.vid1'
+      '3.vid1',
     ])
 
     const vid0Index = node.inputs.findIndex((i) => i.name === '3.vid0')
@@ -773,14 +898,14 @@ describe('Autogrow', () => {
       '3.b0',
       '3.b1',
       '3.b2',
-      'aa'
+      'aa',
     ])
     const slots = newNode.inputs.map((_, slot) => slot)
     expect(slots.filter((slot) => newNode.isInputConnected(slot))).toEqual([
-      1, 2, 5, 6
+      1, 2, 5, 6,
     ])
     expect(
-      slots.map((slot) => newNode.getInputLink(slot)?.target_slot)
+      slots.map((slot) => newNode.getInputLink(slot)?.target_slot),
     ).toEqual([
       undefined,
       1,
@@ -790,7 +915,7 @@ describe('Autogrow', () => {
       5,
       6,
       undefined,
-      undefined
+      undefined,
     ])
   })
 })
@@ -805,41 +930,157 @@ class SourceNode extends LGraphNode {
   }
 }
 
+type ChildInputs = NonNullable<ComfyInputsSpec['required']>
+
+type DynamicComboInputSpec = z.infer<typeof zDynamicComboInputSpec>
+
+type AutogrowInputSpec = [
+  type: 'COMFY_AUTOGROW_V3',
+  options: z.infer<typeof zAutogrowOptions>,
+]
+
+type ComboOption = [key: string, childInputs: ChildInputs]
+
+function dynamicCombo({
+  defaultOption,
+  remainingOptions = [],
+}: {
+  defaultOption: ComboOption
+  remainingOptions?: ComboOption[]
+}): DynamicComboInputSpec {
+  const options = [defaultOption, ...remainingOptions]
+  const declaredKeys = options.map(([key]) => key)
+  const realizedKeys = Object.keys(
+    Object.fromEntries(declaredKeys.map((key) => [key, null])),
+  )
+  if (realizedKeys.length !== declaredKeys.length)
+    throw new Error(
+      `Duplicate option keys: ${declaredKeys.filter((key, index) => declaredKeys.indexOf(key) !== index).join(', ')}`,
+    )
+  if (realizedKeys.some((key, index) => key !== declaredKeys[index]))
+    throw new Error(
+      `Applying the combo would order options as [${realizedKeys.join(', ')}] instead of [${declaredKeys.join(', ')}].`,
+    )
+
+  return [
+    'COMFY_DYNAMICCOMBO_V3',
+    {
+      options: options.map(([key, inputs]) => ({
+        key,
+        inputs: { required: inputs },
+      })),
+    },
+  ]
+}
+
+describe('dynamicCombo fixture builder', () => {
+  function option(key: string): ComboOption {
+    return [key, {}]
+  }
+
+  const rejectedCases: {
+    name: string
+    defaultOption: ComboOption
+    remainingOptions: ComboOption[]
+    message: RegExp
+  }[] = [
+    {
+      name: 'a numeric key after a named one',
+      defaultOption: option('Seedance'),
+      remainingOptions: [option('0')],
+      message: /\[0, Seedance\] instead of \[Seedance, 0\]/,
+    },
+    {
+      name: 'numeric keys out of ascending order',
+      defaultOption: option('0'),
+      remainingOptions: [option('2'), option('1')],
+      message: /\[0, 1, 2\] instead of \[0, 2, 1\]/,
+    },
+    {
+      name: 'a key declared twice',
+      defaultOption: option('a'),
+      remainingOptions: [option('b'), option('a')],
+      message: /Duplicate option keys: a/,
+    },
+  ]
+
+  test.for(rejectedCases)(
+    'rejects $name',
+    ({ defaultOption, remainingOptions, message }) => {
+      expect(() => dynamicCombo({ defaultOption, remainingOptions })).toThrow(
+        message,
+      )
+    },
+  )
+
+  test('accepts a numeric key too large to be an array index', () => {
+    expect(() =>
+      dynamicCombo({
+        defaultOption: option('0'),
+        remainingOptions: [option('Seedance'), option('4294967295')],
+      }),
+    ).not.toThrow()
+  })
+})
+
+function autogrow(template: {
+  names: string[]
+  min: number
+  input: ChildInputs
+}): AutogrowInputSpec {
+  const { names, min, input } = template
+  return [
+    'COMFY_AUTOGROW_V3',
+    { template: { input: { required: input }, names, min } },
+  ]
+}
+
+function testNodeDef({
+  name,
+  displayName,
+  required,
+  output,
+  outputName = [...output],
+}: {
+  name: string
+  displayName: string
+  required: ChildInputs
+  output: string[]
+  outputName?: string[]
+}): ComfyNodeDefV1 {
+  return {
+    name,
+    display_name: displayName,
+    category: 'testing',
+    python_module: 'nodes',
+    description: '',
+    input: { required },
+    output,
+    output_name: outputName,
+    output_node: false,
+  }
+}
+
 /**
  * A reduced `ResizeImageMaskNode` (FE-258): a dynamic combo whose default
  * option lays out a `width` child, and whose other option lays out a
  * `multiplier` child instead.
  */
-const resizeNodeDef: ComfyNodeDefV1 = {
+const resizeNodeDef = testNodeDef({
   name: RESIZE_NODE_TYPE,
-  display_name: 'Resize Image Mask',
-  category: 'testing',
-  python_module: 'nodes',
-  description: '',
-  input: {
-    required: {
-      image: ['IMAGE', {}],
-      resize_type: [
-        'COMFY_DYNAMICCOMBO_V3',
-        {
-          options: [
-            {
-              key: 'scale dimensions',
-              inputs: { required: { width: ['INT', {}] } }
-            },
-            {
-              key: 'scale by multiplier',
-              inputs: { required: { multiplier: ['FLOAT', {}] } }
-            }
-          ]
-        }
-      ]
-    }
+  displayName: 'Resize Image Mask',
+  required: {
+    image: ['IMAGE', {}],
+    resize_type: dynamicCombo({
+      defaultOption: ['scale dimensions', { width: ['INT', {}] }],
+      remainingOptions: [
+        ['scale by multiplier', { multiplier: ['FLOAT', {}] }],
+      ],
+    }),
   },
   output: ['IMAGE'],
-  output_name: ['resized'],
-  output_node: false
-}
+  outputName: ['resized'],
+})
 
 /**
  * The node saved on `scale by multiplier`, so its serialized inputs carry
@@ -863,7 +1104,7 @@ function savedDynamicComboChildWorkflow(): SerialisableGraph {
         mode: 0,
         inputs: [],
         outputs: [{ name: 'out', type: 'FLOAT', links: [1] }],
-        properties: {}
+        properties: {},
       },
       {
         id: 2,
@@ -875,12 +1116,12 @@ function savedDynamicComboChildWorkflow(): SerialisableGraph {
         mode: 0,
         inputs: [
           { name: 'image', type: 'IMAGE', link: null },
-          { name: 'resize_type.multiplier', type: 'FLOAT', link: 1 }
+          { name: 'resize_type.multiplier', type: 'FLOAT', link: 1 },
         ],
         outputs: [{ name: 'resized', type: 'IMAGE', links: [] }],
         properties: {},
-        widgets_values: ['scale by multiplier', 4]
-      }
+        widgets_values: ['scale by multiplier', 4],
+      },
     ],
     links: [
       {
@@ -889,9 +1130,9 @@ function savedDynamicComboChildWorkflow(): SerialisableGraph {
         origin_slot: 0,
         target_id: 2,
         target_slot: 1,
-        type: 'FLOAT'
-      }
-    ]
+        type: 'FLOAT',
+      },
+    ],
   }
 }
 
@@ -901,6 +1142,18 @@ describe('Dynamic combo child links on workflow load (FE-258)', () => {
     await useLitegraphService().registerNodeDef(RESIZE_NODE_TYPE, resizeNodeDef)
   })
 
+  test('lays out the default option, which the saved workflow does not select', () => {
+    const graph = new LGraph()
+    const node = LiteGraph.createNode(RESIZE_NODE_TYPE)
+    assert.ok(node, 'resize node')
+    graph.add(node)
+
+    const children = node.inputs
+      .map((input) => input.name)
+      .filter((name) => name.startsWith('resize_type.'))
+    expect(children).toEqual(['resize_type.width'])
+  })
+
   test('keeps the link on the child the selected option lays out', () => {
     const graph = new LGraph()
     graph.configure(savedDynamicComboChildWorkflow())
@@ -908,14 +1161,14 @@ describe('Dynamic combo child links on workflow load (FE-258)', () => {
     const target = graph.getNodeById(toNodeId(2))
     assert.ok(target, 'configured target node')
     const multiplierSlot = target.inputs.findIndex(
-      (input) => input.name === 'resize_type.multiplier'
+      (input) => input.name === 'resize_type.multiplier',
     )
     expect({
       inputNames: target.inputs.map((input) => input.name),
-      multiplierLinkId: target.getInputLink(multiplierSlot)?.id
+      multiplierLinkId: target.getInputLink(multiplierSlot)?.id,
     }).toEqual({
       inputNames: ['image', 'resize_type', 'resize_type.multiplier'],
-      multiplierLinkId: toLinkId(1)
+      multiplierLinkId: toLinkId(1),
     })
   })
 })
@@ -928,53 +1181,32 @@ const REFERENCE_NODE_TYPE = 'test/AutogrowInsideCombo'
  * are named `model.reference_images.<ordinal>` and its registry key is
  * `model.reference_images`.
  */
-const referenceNodeDef: ComfyNodeDefV1 = {
+const referenceNodeDef = testNodeDef({
   name: REFERENCE_NODE_TYPE,
-  display_name: 'Autogrow Inside Combo',
-  category: 'testing',
-  python_module: 'nodes',
-  description: '',
-  input: {
-    required: {
-      model: [
-        'COMFY_DYNAMICCOMBO_V3',
+  displayName: 'Autogrow Inside Combo',
+  required: {
+    model: dynamicCombo({
+      defaultOption: [
+        'Seedance',
         {
-          options: [
-            {
-              key: 'Seedance',
-              inputs: {
-                required: {
-                  generate_audio: ['BOOLEAN', { default: true }],
-                  reference_images: [
-                    'COMFY_AUTOGROW_V3',
-                    {
-                      template: {
-                        input: {
-                          required: { reference_image: ['IMAGE', {}] }
-                        },
-                        names: ['image_1', 'image_2', 'image_3'],
-                        min: 2
-                      }
-                    }
-                  ]
-                }
-              }
-            }
-          ]
-        }
-      ]
-    }
+          generate_audio: ['BOOLEAN', { default: true }],
+          reference_images: autogrow({
+            names: ['image_1', 'image_2', 'image_3'],
+            min: 2,
+            input: { reference_image: ['IMAGE', {}] },
+          }),
+        },
+      ],
+    }),
   },
   output: ['VIDEO'],
-  output_name: ['VIDEO'],
-  output_node: false
-}
+})
 
 describe('Autogrow nested inside a group widget (FE-258)', () => {
   beforeEach(async () => {
     await useLitegraphService().registerNodeDef(
       REFERENCE_NODE_TYPE,
-      referenceNodeDef
+      referenceNodeDef,
     )
   })
 
@@ -993,8 +1225,9 @@ describe('Autogrow nested inside a group widget (FE-258)', () => {
       inputs: node.inputs.map((input) => ({
         name: input.name,
         type: String(input.type),
-        link: input.name === 'model.reference_images.image_3' ? nested.id : null
-      }))
+        link:
+          input.name === 'model.reference_images.image_3' ? nested.id : null,
+      })),
     })
 
     expect(nested.target_slot).toBe(connectedSlot)
@@ -1008,46 +1241,27 @@ const GROWN_NODE_TYPE = 'test/AutogrowBeforeOrdinaryChild'
  * group is followed by an ordinary child input. Reloading such a node replays
  * both links, and the group grows a slot while doing so.
  */
-const grownNodeDef: ComfyNodeDefV1 = {
+const grownNodeDef = testNodeDef({
   name: GROWN_NODE_TYPE,
-  display_name: 'Autogrow Before Ordinary Child',
-  category: 'testing',
-  python_module: 'nodes',
-  description: '',
-  input: {
-    required: {
-      model: [
-        'COMFY_DYNAMICCOMBO_V3',
+  displayName: 'Autogrow Before Ordinary Child',
+  required: {
+    model: dynamicCombo({
+      defaultOption: [
+        'gpt-image-1',
         {
-          options: [
-            {
-              key: 'gpt-image-1',
-              inputs: {
-                required: {
-                  seed: ['INT', { default: 0 }],
-                  images: [
-                    'COMFY_AUTOGROW_V3',
-                    {
-                      template: {
-                        input: { required: { image: ['IMAGE', {}] } },
-                        names: ['image_1', 'image_2', 'image_3', 'image_4'],
-                        min: 0
-                      }
-                    }
-                  ],
-                  mask: ['MASK', { forceInput: true }]
-                }
-              }
-            }
-          ]
-        }
-      ]
-    }
+          seed: ['INT', { default: 0 }],
+          images: autogrow({
+            names: ['image_1', 'image_2', 'image_3', 'image_4'],
+            min: 0,
+            input: { image: ['IMAGE', {}] },
+          }),
+          mask: ['MASK', { forceInput: true }],
+        },
+      ],
+    }),
   },
   output: ['IMAGE'],
-  output_name: ['IMAGE'],
-  output_node: false
-}
+})
 
 class ImageMaskSourceNode extends LGraphNode {
   constructor(title?: string) {
@@ -1076,10 +1290,10 @@ describe('Autogrow followed by an ordinary combo child (FE-258)', () => {
     source.connect(1, node, slotOf('model.mask'))
     const inputNames = (target: LGraphNode) =>
       target.inputs.map(
-        (input, slot) => `${input.name}${target.getInputLink(slot) ? '*' : ''}`
+        (input, slot) => `${input.name}${target.getInputLink(slot) ? '*' : ''}`,
       )
     const before = inputNames(node).filter((name) =>
-      name.startsWith('model.images.')
+      name.startsWith('model.images.'),
     )
 
     const reloaded = new LGraph()
@@ -1089,9 +1303,9 @@ describe('Autogrow followed by an ordinary combo child (FE-258)', () => {
     assert.ok(reloadedNode, 'reloaded node')
     expect({
       images: inputNames(reloadedNode).filter((name) =>
-        name.startsWith('model.images.')
+        name.startsWith('model.images.'),
       ),
-      maskConnected: inputNames(reloadedNode).includes('model.mask*')
+      maskConnected: inputNames(reloadedNode).includes('model.mask*'),
     }).toEqual({ images: before, maskConnected: true })
   })
 })
@@ -1108,7 +1322,7 @@ const multiAutogrowNodeDef: ComfyNodeDefV1 = {
     required: {
       clip: ['CLIP', {}],
       prompt: ['STRING', {}],
-      width: ['INT', { default: 1344 }]
+      width: ['INT', { default: 1344 }],
     },
     optional: {
       ref_images: [
@@ -1118,9 +1332,9 @@ const multiAutogrowNodeDef: ComfyNodeDefV1 = {
             input: { required: { ref_image: ['IMAGE', {}] } },
             prefix: 'ref_image_',
             min: 0,
-            max: 9
-          }
-        }
+            max: 9,
+          },
+        },
       ],
       ref_audios: [
         'COMFY_AUTOGROW_V3',
@@ -1129,19 +1343,19 @@ const multiAutogrowNodeDef: ComfyNodeDefV1 = {
             input: { required: { ref_audio: ['AUDIO', {}] } },
             prefix: 'ref_audio_',
             min: 0,
-            max: 3
-          }
-        }
-      ]
-    }
+            max: 3,
+          },
+        },
+      ],
+    },
   },
   input_order: {
     required: ['clip', 'prompt', 'width'],
-    optional: ['ref_images', 'ref_audios']
+    optional: ['ref_images', 'ref_audios'],
   },
   output: ['CONDITIONING'],
   output_name: ['positive'],
-  output_node: false
+  output_node: false,
 }
 
 class ImageSourceNode extends LGraphNode {
@@ -1156,13 +1370,13 @@ describe('Sibling autogrow groups across a save and restore', () => {
     LiteGraph.registerNodeType('test/ImageSource', ImageSourceNode)
     await useLitegraphService().registerNodeDef(
       MULTI_AUTOGROW_NODE_TYPE,
-      multiAutogrowNodeDef
+      multiAutogrowNodeDef,
     )
   })
 
   function inputNames(target: LGraphNode) {
     return target.inputs.map(
-      (input, slot) => `${input.name}${target.getInputLink(slot) ? '*' : ''}`
+      (input, slot) => `${input.name}${target.getInputLink(slot) ? '*' : ''}`,
     )
   }
 
@@ -1181,8 +1395,8 @@ describe('Sibling autogrow groups across a save and restore', () => {
         0,
         node,
         node.inputs.findIndex(
-          (input) => input.name === `ref_images.ref_image_${ordinal}`
-        )
+          (input) => input.name === `ref_images.ref_image_${ordinal}`,
+        ),
       )
     }
     return { graph, node, sources }
@@ -1213,7 +1427,7 @@ describe('Sibling autogrow groups across a save and restore', () => {
     const { after } = saveAndRestoreWithImagesConnected(5)
 
     expect(after.filter((name) => name.startsWith('ref_audios.'))).toEqual([
-      'ref_audios.ref_audio_0'
+      'ref_audios.ref_audio_0',
     ])
   })
 
@@ -1226,7 +1440,7 @@ describe('Sibling autogrow groups across a save and restore', () => {
     expect(
       clone.inputs
         .map(({ name }) => name)
-        .filter((name) => name.startsWith('ref_images.'))
+        .filter((name) => name.startsWith('ref_images.')),
     ).toEqual(['ref_images.ref_image_0'])
   })
 
@@ -1238,23 +1452,62 @@ describe('Sibling autogrow groups across a save and restore', () => {
       .mockReturnValue(createMockCanvasRenderingContext2D())
     const canvas = new LGraphCanvas(canvasElement, graph, {
       skip_render: true,
-      skip_events: true
+      skip_events: true,
     })
 
     const pasted = canvas._deserializeItems(
       canvas._serializeItems([node, sources[2]]),
-      { position: [300, 300] }
+      { position: [300, 300] },
     )
 
     const pastedNode = pasted?.nodes.get(serializeNodeId(node.id))
     assert.ok(pastedNode, 'pasted node')
     expect(
-      inputNames(pastedNode).filter((name) => name.startsWith('ref_images.'))
+      inputNames(pastedNode).filter((name) => name.startsWith('ref_images.')),
     ).toEqual([
       'ref_images.ref_image_0',
       'ref_images.ref_image_1',
       'ref_images.ref_image_2*',
-      'ref_images.ref_image_3'
+      'ref_images.ref_image_3',
+    ])
+  })
+
+  test('reconnects a link saved before autogrow groups had their own slot', () => {
+    const { graph, node, sources } = nodeWithImagesConnected(3)
+    const canvasElement = document.createElement('canvas')
+    canvasElement.getContext = vi
+      .fn()
+      .mockReturnValue(createMockCanvasRenderingContext2D())
+    const canvas = new LGraphCanvas(canvasElement, graph, {
+      skip_render: true,
+      skip_events: true,
+    })
+    const copied = canvas._serializeItems([node, sources[2]])
+    const copiedNode = copied.nodes?.find(
+      (info) => info.type === MULTI_AUTOGROW_NODE_TYPE,
+    )
+    const copiedLink = copied.links?.find(
+      (link) => link.origin_id === serializeNodeId(sources[2].id),
+    )
+    assert.ok(copiedNode?.inputs && copiedLink, 'copied node and link')
+    copiedNode.inputs = copiedNode.inputs.filter(
+      (input) => !['ref_images', 'ref_audios'].includes(input.name),
+    )
+    copiedLink.target_slot = copiedNode.inputs.findIndex(
+      (input) => input.name === 'ref_images.ref_image_2',
+    )
+
+    const pasted = canvas._deserializeItems(copied, { position: [300, 300] })
+
+    const pastedNode = pasted?.nodes.get(serializeNodeId(node.id))
+    assert.ok(pastedNode, 'pasted node')
+    expect(
+      inputNames(pastedNode).filter((name) => name.startsWith('ref_images.')),
+    ).toEqual([
+      'ref_images.ref_image_0',
+      'ref_images.ref_image_1',
+      'ref_images.ref_image_2*',
+      'ref_images.ref_image_3',
     ])
   })
 })

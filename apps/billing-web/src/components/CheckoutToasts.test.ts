@@ -10,12 +10,12 @@ async function renderToasts() {
     props: {
       toasts: [
         { key: 'failure', severity: 'error', summary: 'Error', detail: 'x' },
-        { key: 'success', severity: 'success', summary: 'Done' }
+        { key: 'success', severity: 'success', summary: 'Done' },
       ],
       closeLabel: 'Close',
-      onClose
+      onClose,
     },
-    global: { plugins: [createBillingI18n()] }
+    global: { plugins: [createBillingI18n()] },
   })
   expect(await screen.findAllByRole('alert')).toHaveLength(2)
   return onClose

@@ -1,13 +1,14 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { api } from '@/scripts/api'
+
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { NodeSourceType } from '@/types/nodeSource'
 import { extractCustomNodeName } from '@/platform/customNodes/manager/utils/packUtils'
+import { api } from '@/scripts/api'
+import { NodeSourceType } from '@/types/nodeSource'
 
 class NodeHelpService {
   async fetchNodeHelp(
     node: ComfyNodeDefImpl,
-    locale: string
+    locale: string,
   ): Promise<string | undefined> {
     if (node.python_module.split('.')[0] === 'blueprint') {
       return node.description || undefined
@@ -24,7 +25,7 @@ class NodeHelpService {
 
   private async fetchCustomNodeHelp(
     node: ComfyNodeDefImpl,
-    locale: string
+    locale: string,
   ): Promise<string | undefined> {
     const customNodeName = extractCustomNodeName(node.python_module)
     if (!customNodeName) {
@@ -33,22 +34,22 @@ class NodeHelpService {
     }
 
     const localeDoc = await this.tryFetchMarkdown(
-      `/extensions/${customNodeName}/docs/${node.name}/${locale}.md`
+      `/extensions/${customNodeName}/docs/${node.name}/${locale}.md`,
     )
     if (localeDoc.status === 'found') return localeDoc.text
 
     const fallbackDoc = await this.tryFetchMarkdown(
-      `/extensions/${customNodeName}/docs/${node.name}.md`
+      `/extensions/${customNodeName}/docs/${node.name}.md`,
     )
     return helpText(fallbackDoc.status === 'absent' ? localeDoc : fallbackDoc)
   }
 
   private async fetchCoreNodeHelp(
     node: ComfyNodeDefImpl,
-    locale: string
+    locale: string,
   ): Promise<string | undefined> {
     return helpText(
-      await this.tryFetchMarkdown(`/docs/${node.name}/${locale}.md`)
+      await this.tryFetchMarkdown(`/docs/${node.name}/${locale}.md`),
     )
   }
 
@@ -63,8 +64,8 @@ class NodeHelpService {
         return markdownFailure(
           path,
           new Error(
-            `Failed to fetch node help (${res.status} ${res.statusText}) at ${path}`
-          )
+            `Failed to fetch node help (${res.status} ${res.statusText}) at ${path}`,
+          ),
         )
       }
       const contentType = res.headers.get('content-type') ?? ''
@@ -87,7 +88,7 @@ function markdownFailure(path: string, error: unknown): MarkdownFetch {
   reportError(error, {
     errorType: 'node_help_fetch_failure',
     surface: 'graph',
-    context: { path }
+    context: { path },
   })
   return { status: 'failed', error }
 }

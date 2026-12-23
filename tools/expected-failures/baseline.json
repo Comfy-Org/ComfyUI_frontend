@@ -60,10 +60,6 @@
     "classification": "live-defect"
   },
   {
-    "id": "playwright:browser_tests/tests/sidebar/assetPanelDragOntoLoadImageWidget.spec.ts:<expression:title>:1",
-    "classification": "live-defect"
-  },
-  {
     "id": "playwright:browser_tests/tests/workflow/failureRecovery.spec.ts:keeps the workflow name when its rename request fails:1",
     "classification": "live-defect"
   },
@@ -165,6 +161,14 @@
   },
   {
     "id": "vitest:src/platform/assets/stores/assetsStore.test.ts:rolls back when the server confirms the update was rejected:1",
+    "classification": "live-defect"
+  },
+  {
+    "id": "playwright:browser_tests/tests/sidebar/assets-filter.spec.ts:Unchecking the active filter restores the 3D preview card:1",
+    "classification": "live-defect"
+  },
+  {
+    "id": "vitest:src/platform/assets/components/sidebar/AssetsSidebarTab.test.ts:stops showing an output deleted from inside an open folder:1",
     "classification": "live-defect"
   }
 ]

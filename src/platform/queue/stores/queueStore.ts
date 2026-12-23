@@ -1,14 +1,24 @@
-import { defineStore } from 'pinia'
-import { isEqual } from 'es-toolkit'
-import { computed, ref, shallowRef, toValue } from 'vue'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import {
+  awaitWithAbort,
+  createTimeoutSignal,
+} from '@comfyorg/api-client/abortSignal'
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
-import { api } from '@/scripts/api'
-import { useExecutionStore } from '@/stores/executionStore'
+import { JobsAuthSuppressedError } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
+import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { isEqual, sortBy } from 'es-toolkit'
+import { defineStore } from 'pinia'
+import { computed, ref, shallowRef, toValue } from 'vue'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { isCloud } from '@/platform/distribution/types'
 import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
+import { api } from '@/scripts/api'
+import { useExecutionStore } from '@/stores/executionStore'
+import { isAbortError } from '@/utils/typeGuardUtil'
 export const useQueueStore = defineStore('queue', () => {
   const runningTasks = shallowRef<TaskItemImpl[]>([])
   const pendingTasks = shallowRef<TaskItemImpl[]>([])
@@ -25,18 +35,18 @@ export const useQueueStore = defineStore('queue', () => {
       [
         ...pendingTasks.value,
         ...runningTasks.value,
-        ...historyTasks.value
-      ] as TaskItemImpl[]
+        ...historyTasks.value,
+      ] as TaskItemImpl[],
   )
   const flatTasks = computed<TaskItemImpl[]>(() =>
-    tasks.value.flatMap((task: TaskItemImpl) => task.flatten())
+    tasks.value.flatMap((task: TaskItemImpl) => task.flatten()),
   )
   const lastJobHistoryPriority = computed<number>(() =>
-    historyTasks.value.length ? historyTasks.value[0].job.priority : -1
+    historyTasks.value.length ? historyTasks.value[0].job.priority : -1,
   )
   const hasPendingTasks = computed<boolean>(() => pendingTasks.value.length > 0)
   const activeJobsCount = computed(
-    () => pendingTasks.value.length + runningTasks.value.length
+    () => pendingTasks.value.length + runningTasks.value.length,
   )
   let currentUpdate: Promise<void> = Promise.resolve()
   const update = async () => {
@@ -59,12 +69,17 @@ export const useQueueStore = defineStore('queue', () => {
   function applyHeldSnapshot() {
     const listedElsewhere = new Set(
       [...runningTasks.value, ...pendingTasks.value, ...historyTasks.value].map(
-        (task) => task.jobId
-      )
+        (task) => task.jobId,
+      ),
     )
     heldTasks.value = heldSnapshot.filter(
-      (task) => !listedElsewhere.has(task.jobId)
+      (task) => !listedElsewhere.has(task.jobId),
     )
+  }
+  function logFetchFailure(label: string, error: unknown) {
+    if (!isAbortError(error) && !(error instanceof JobsAuthSuppressedError)) {
+      console.error(label, error)
+    }
   }
   async function refreshHeldTasks() {
     if (heldRefresh.inFlight) {
@@ -78,7 +93,7 @@ export const useQueueStore = defineStore('queue', () => {
       heldSnapshot = held.map((job) => new TaskItemImpl(job))
       applyHeldSnapshot()
     } catch (error) {
-      console.error('Failed to fetch held jobs:', error)
+      logFetchFailure('Failed to fetch held jobs:', error)
     } finally {
       heldRefresh.inFlight = false
       if (hasSkippedHeldRefresh()) void refreshHeldTasks()
@@ -93,7 +108,7 @@ export const useQueueStore = defineStore('queue', () => {
       if (includeHeld) void refreshHeldTasks()
       const [queueResult, historyResult] = await Promise.allSettled([
         api.getQueue({ throwOnError: true }),
-        api.getHistory(maxHistoryItems.value, { throwOnError: true })
+        api.getHistory(maxHistoryItems.value, { throwOnError: true }),
       ])
       if (queueResult.status === 'fulfilled') {
         const queue = queueResult.value
@@ -110,13 +125,15 @@ export const useQueueStore = defineStore('queue', () => {
         })
         const activeJobIds = new Set([
           ...queue.Running.map((j) => j.id),
-          ...queue.Pending.map((j) => j.id)
+          ...queue.Pending.map((j) => j.id),
         ])
         executionStore.recordJobIdsAtLoad(activeJobIds)
-        executionStore.reconcileInitializingJobs(activeJobIds)
+        executionStore.reconcileInitializingJobs(
+          new Set(sortBy(queue.Pending, ['create_time']).map((j) => j.id)),
+        )
         useJobModelDownloadStore().reconcileActiveJobs(activeJobIds)
       } else {
-        console.error('Failed to fetch queue:', queueResult.reason)
+        logFetchFailure('Failed to fetch queue:', queueResult.reason)
       }
       if (historyResult.status === 'fulfilled') {
         const history = historyResult.value
@@ -125,32 +142,42 @@ export const useQueueStore = defineStore('queue', () => {
           .sort((a, b) => b.create_time - a.create_time)
           .slice(0, toValue(maxHistoryItems))
         const existingByJobId = new Map(
-          currentHistory.map((impl) => [impl.jobId, impl])
+          currentHistory.map((impl) => [impl.jobId, impl]),
         )
+        const hasHistoryJobChanged = (
+          existing: TaskItemImpl,
+          job: JobListItem,
+        ): boolean => {
+          if (existing.outputsCount !== (job.outputs_count ?? undefined)) {
+            return true
+          }
+          if (
+            existing.previewableOutputsCount !==
+            (job.previewable_outputs_count ?? undefined)
+          ) {
+            return true
+          }
+          if (existing.job.can_cancel !== job.can_cancel) return true
+          if (existing.job.can_delete !== job.can_delete) return true
+          return !isEqual(existing.job.deployment, job.deployment)
+        }
         const nextHistoryTasks = sortedHistory.map((job) => {
           const existing = existingByJobId.get(job.id)
           if (!existing) return new TaskItemImpl(job)
-          if (
-            existing.outputsCount !== (job.outputs_count ?? undefined) ||
-            existing.previewableOutputsCount !==
-              (job.previewable_outputs_count ?? undefined) ||
-            !isEqual(existing.job.deployment, job.deployment)
-          ) {
-            return new TaskItemImpl(job)
-          }
+          if (hasHistoryJobChanged(existing, job)) return new TaskItemImpl(job)
           return existing
         })
         const isHistoryUnchanged =
           nextHistoryTasks.length === currentHistory.length &&
           nextHistoryTasks.every(
-            (task, index) => task === currentHistory[index]
+            (task, index) => task === currentHistory[index],
           )
         if (!isHistoryUnchanged) {
           historyTasks.value = nextHistoryTasks
         }
         hasFetchedHistorySnapshot.value = true
       } else {
-        console.error('Failed to fetch history:', historyResult.reason)
+        logFetchFailure('Failed to fetch history:', historyResult.reason)
       }
       if (includeHeld) {
         applyHeldSnapshot()
@@ -166,30 +193,57 @@ export const useQueueStore = defineStore('queue', () => {
       }
     }
   }
+  function trackQueueClear(response: Promise<boolean>) {
+    const confirmation = awaitWithAbort(response, createTimeoutSignal(5_000))
+    runImageOutput.reconcileQueueClear(confirmation, async (jobId) => {
+      const signal = createTimeoutSignal(5_000)
+      const status = await awaitWithAbort(
+        api.getJobStatus(jobId, signal),
+        signal,
+      )
+      if (status === 'cancelled') return status
+      if (status === undefined || (!isCloud && status === 'not_found'))
+        return 'unknown'
+    })
+  }
+
   const clear = async (
-    targets: ('queue' | 'history')[] = ['queue', 'history']
+    targets: ('queue' | 'history')[] = ['queue', 'history'],
   ) => {
     const pendingJobIds = pendingTasks.value.map((task) => task.jobId)
     const results = await Promise.all(
-      targets.map(async (type) => ({
-        type,
-        cleared: await api.clearItems(type)
-      }))
+      targets.map(async (type) => {
+        const response = Promise.resolve().then(() => api.clearItems(type))
+        if (type === 'queue') trackQueueClear(response)
+        return { type, cleared: await response }
+      }),
     )
-    if (results.some(({ type, cleared }) => type === 'queue' && cleared)) {
+    if (results.some(({ type, cleared }) => type === 'queue' && cleared))
       useExecutionStore().clearInitializationByJobIds(pendingJobIds)
-    }
     const failed = results.filter(({ cleared }) => !cleared)
     if (failed.length) {
       reportError('Failed to clear job lists', {
         errorType: 'error_clearing_job_lists',
         surface: 'platform',
-        context: { targets: failed.map(({ type }) => type) }
+        context: { targets: failed.map(({ type }) => type) },
       })
     }
     if (results.some(({ cleared }) => cleared)) await update()
     return failed.length === 0
   }
+  async function cancelJob(jobId: string) {
+    const result = await api.cancelJob(jobId)
+    if (result?.cancelled) runImageOutput.observeFailure(jobId, 'cancelled')
+    return result
+  }
+
+  async function cancelJobs(jobIds: string[]) {
+    const result = await api.cancelJobs(jobIds)
+    for (const jobId of result?.cancelled ?? []) {
+      runImageOutput.observeFailure(jobId, 'cancelled')
+    }
+  }
+
   const deleteTask = async (task: TaskItemImpl) => {
     await api.deleteItem(task.apiTaskType, task.jobId)
     await update()
@@ -210,28 +264,31 @@ export const useQueueStore = defineStore('queue', () => {
     update,
     updateFresh,
     clear,
-    delete: deleteTask
+    cancelJob,
+    cancelJobs,
+    delete: deleteTask,
   }
 })
 export const useQueuePendingTaskCountStore = defineStore(
   'queuePendingTaskCount',
   {
     state: () => ({
-      count: 0
+      count: 0,
     }),
     actions: {
       update(e: CustomEvent<StatusWsMessageStatus | null>) {
         const queueRemaining = e.detail?.exec_info?.queue_remaining
         if (queueRemaining != null) this.count = queueRemaining
-      }
-    }
-  }
+      },
+    },
+  },
 )
 export const useQueueUIStore = defineStore('queueUIStore', () => {
   const settingStore = useSettingStore()
   const isOverlayExpanded = computed({
     get: () => settingStore.get('Comfy.Queue.History.Expanded'),
-    set: (value) => settingStore.set('Comfy.Queue.History.Expanded', value)
+    set: (value) =>
+      settingStore.setInBackground('Comfy.Queue.History.Expanded', value),
   })
   function toggleOverlay() {
     isOverlayExpanded.value = !isOverlayExpanded.value
