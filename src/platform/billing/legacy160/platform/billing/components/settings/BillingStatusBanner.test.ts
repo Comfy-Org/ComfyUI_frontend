@@ -1378,6 +1378,7 @@ describe('BillingStatusBanner', () => {
       )
       expect(
         screen.queryByRole('button', { name: 'Resume plan' }),
+        'the Enterprise gate must hide Reactivate even when the rail would allow it',
       ).not.toBeInTheDocument()
     })
 
