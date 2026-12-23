@@ -111,11 +111,13 @@ describe('McpAssistantPicker', () => {
       expect(screen.getByTestId('mcp-card-blurb')).toHaveTextContent(
         'Use Comfy in Claude on the web or in the Claude desktop app.',
       )
-      expect(screen.getByTestId('mcp-steps-heading')).toHaveTextContent('Steps')
+      expect(screen.getByTestId('mcp-steps-heading')).toHaveTextContent(
+        'Or do it by hand',
+      )
       const steps = screen.getAllByTestId('mcp-step')
       expect(steps).toHaveLength(3)
       expect(steps[1]).toHaveTextContent(
-        '2Add a custom connector. Name it Comfy and paste this server URL',
+        '2Paste this server URL. If it asks for a name, use Comfy',
       )
       expect(steps[1]).toContainElement(screen.getByTestId('mcp-cloud-address'))
       expect(screen.getByTestId('mcp-test-step')).toHaveTextContent(
@@ -132,7 +134,9 @@ describe('McpAssistantPicker', () => {
           .map((l) => l.textContent?.trim()),
       ).toEqual(['Local (this computer)', 'Comfy Cloud'])
       expect(stepTexts()[0]).toMatch(/^Local \(this computer\)1In Claude/)
-      expect(stepTexts()[3]).toMatch(/^Comfy Cloud4In Claude, open Customize/)
+      expect(stepTexts()[3]).toMatch(
+        /^Comfy CloudAdd to Claude.*Or do it by hand4In Claude, open Plugins/,
+      )
     })
 
     it('puts the install command first when Comfy MCP is not installed', () => {
@@ -162,6 +166,80 @@ describe('McpAssistantPicker', () => {
           }),
         }),
       )
+    })
+  })
+
+  describe('Add button', () => {
+    function trackSpy() {
+      const trackLocalMcpEvent = vi.fn()
+      vi.mocked(useTelemetry).mockReturnValue({
+        trackLocalMcpEvent,
+      } as unknown as ReturnType<typeof useTelemetry>)
+      return trackLocalMcpEvent
+    }
+
+    it('opens Claude with the address filled in, above the by-hand steps, and tracks it', async () => {
+      const trackLocalMcpEvent = trackSpy()
+      const user = userEvent.setup()
+      renderPicker({ targets: 'cloud' })
+      const button = screen.getByRole('link', { name: 'Add to Claude' })
+      expect(button.getAttribute('href')).toContain(
+        'connectorUrl=https%3A%2F%2Fcloud.comfy.org%2Fmcp',
+      )
+      expect(button).toHaveAttribute('target', '_blank')
+      expect(screen.getByTestId('mcp-add-action')).toHaveTextContent(
+        'It should be cloud.comfy.org.',
+      )
+      button.addEventListener('click', (e) => e.preventDefault())
+      await user.click(button)
+      expect(trackLocalMcpEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          properties: expect.objectContaining({
+            action: 'open_add_to_assistant',
+            assistant: 'claude',
+          }),
+        }),
+      )
+    })
+
+    it('sits with the Comfy Cloud steps on both, not above the Local ones', () => {
+      renderPicker()
+      expect(screen.getByTestId('mcp-steps-heading')).toHaveTextContent('Steps')
+      const cloudStep = screen.getAllByTestId('mcp-step')[3]
+      expect(cloudStep).toContainElement(screen.getByTestId('mcp-add-action'))
+      expect(cloudStep).toContainElement(screen.getByTestId('mcp-by-hand'))
+    })
+
+    it('is hidden for Local only', () => {
+      renderPicker({ targets: 'local' })
+      expect(screen.queryByTestId('mcp-add-action')).not.toBeInTheDocument()
+    })
+
+    it('opens the Comfy Cloud page in ChatGPT, with no note', async () => {
+      const user = userEvent.setup()
+      renderPicker()
+      await user.click(screen.getByTestId('mcp-assistant-chatgpt'))
+      expect(
+        screen
+          .getByRole('link', { name: 'Add to ChatGPT' })
+          .getAttribute('href'),
+      ).toContain('chatgpt.com/plugins/')
+      expect(screen.getByTestId('mcp-add-action')).not.toHaveTextContent(
+        'directory',
+      )
+      expect(screen.getByTestId('mcp-steps-heading')).toHaveTextContent(
+        'Or do it by hand',
+      )
+      expect(screen.getAllByTestId('mcp-step')[0]).toHaveTextContent(
+        'In ChatGPT, open Plugins and search for Comfy Cloud',
+      )
+    })
+
+    it('has no button for ChatGPT on Local only', async () => {
+      const user = userEvent.setup()
+      renderPicker({ targets: 'local' })
+      await user.click(screen.getByTestId('mcp-assistant-chatgpt'))
+      expect(screen.queryByTestId('mcp-add-action')).not.toBeInTheDocument()
     })
   })
 

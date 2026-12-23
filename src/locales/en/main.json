@@ -8055,7 +8055,10 @@
       "comfyIn": "Comfy in {assistant}",
       "setupSteps": "Setup steps",
       "connectTo": "Connect Comfy to {assistant}",
-      "steps": "Steps"
+      "steps": "Steps",
+      "addTo": "Add to {assistant}",
+      "byHand": "Or do it by hand",
+      "claudeAddNote": "Claude will ask you to check the address, because Comfy isn't in its directory. It should be cloud.comfy.org."
     },
     "assistants": {
       "claude": {
@@ -8087,8 +8090,10 @@
     },
     "step": {
       "installLocal": "Install Comfy MCP. Paste this into your terminal and press Enter",
-      "claudeOpenConnectors": "In Claude, open Customize, then Connectors",
-      "claudeAddConnector": "Add a custom connector. Name it Comfy and paste this server URL",
+      "claudeOpenPlugins": "In Claude, open Plugins, then Add, and choose to add a custom connector",
+      "claudePasteUrl": "Paste this server URL. If it asks for a name, use Comfy",
+      "claudeContinueSignIn": "Click Continue, then sign in to Comfy",
+      "chatgptOpenPlugins": "In ChatGPT, open Plugins and search for Comfy Cloud",
       "connectAndSignIn": "Click Connect and sign in to Comfy",
       "claudeOpenConfig": "In Claude, open Settings, then Developer, then Edit config",
       "pasteConfig": "Paste this config and save",
@@ -8097,8 +8102,6 @@
       "claudeCodePlugin": "In Claude Code, run these commands. You only add the marketplace once",
       "claudeCodeMcp": "In Claude Code, type /mcp",
       "claudeCodeSignIn": "Choose comfy-cloud, then sign in to Comfy",
-      "chatgptAddConnector": "In ChatGPT's settings, add a custom connector. Name it Comfy and paste this server URL",
-      "chatgptSignIn": "Sign in to Comfy when ChatGPT asks",
       "cursorPaste": "Paste this into ~/.cursor/mcp.json",
       "cursorKey": "Create a {link} and set COMFY_API_KEY in Cursor's environment",
       "cursorKeyBoth": "For Comfy Cloud, create a {link} and set COMFY_API_KEY in Cursor's environment",
@@ -8120,7 +8123,7 @@
       "inTerminalLocal": "In your terminal (Local)",
       "inTerminalCloud": "In your terminal (Comfy Cloud)",
       "claude": {
-        "cloud": "Remove Comfy from Claude's connectors.",
+        "cloud": "In Claude, open Plugins and remove Comfy.",
         "local": "Remove {local} from the config file and restart Claude."
       },
       "cursor": {
@@ -8128,7 +8131,7 @@
         "local": "Remove {local} from Cursor's mcp.json.",
         "both": "Remove {local} and {cloud} from Cursor's mcp.json."
       },
-      "chatgpt": "Remove Comfy in ChatGPT's settings.",
+      "chatgpt": "In ChatGPT, open Plugins and disconnect Comfy Cloud.",
       "other": "Remove Comfy from your assistant's MCP settings."
     }
   }

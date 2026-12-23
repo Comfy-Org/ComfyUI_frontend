@@ -3,6 +3,8 @@ import type { McpSettingsAction } from '@comfyorg/telemetry/types'
 import { getLocalMcpClients } from '@/platform/localMcp/localMcpClients'
 import type { LocalMcpTools } from '@/platform/localMcp/localMcpClients'
 import {
+  CHATGPT_APP_URL,
+  CLAUDE_ADD_CONNECTOR_URL,
   CLAUDE_CODE_PLUGIN_COMMANDS,
   CLOUD_MCP_URL,
   COMFY_API_KEYS_URL,
@@ -44,9 +46,17 @@ export interface McpStep {
   readonly scope?: McpScope
 }
 
+/** A button that adds Comfy Cloud to the assistant from its own site. */
+export interface McpAddAction {
+  readonly href: string
+  readonly noteKey?: string
+}
+
 /** One assistant's setup for the chosen targets. Every `*Key` is an i18n key. */
 export interface McpSetupPlan {
   readonly steps: readonly McpStep[]
+  /** Comfy Cloud only: shown above the Cloud steps, which become the by-hand way. */
+  readonly action?: McpAddAction
   readonly noteKey?: string
   readonly disconnect?: McpDisconnect
 }
@@ -99,10 +109,15 @@ const PLUGIN_BLOCK = commandBlock(
 )
 
 const CLAUDE_CLOUD_STEPS: McpStep[] = [
-  step('claudeOpenConnectors'),
-  step('claudeAddConnector', { address: true }),
-  step('connectAndSignIn'),
+  step('claudeOpenPlugins'),
+  step('claudePasteUrl', { address: true }),
+  step('claudeContinueSignIn'),
 ]
+
+const CLAUDE_ACTION: McpAddAction = {
+  href: CLAUDE_ADD_CONNECTOR_URL,
+  noteKey: 'mcpSettings.cloud.claudeAddNote',
+}
 
 const CLAUDE_CODE_CLOUD_STEPS: McpStep[] = [
   step('claudeCodePlugin', { code: PLUGIN_BLOCK }),
@@ -113,13 +128,11 @@ const CLAUDE_CODE_CLOUD_STEPS: McpStep[] = [
 function cloudPlan(id: McpAssistantId): McpSetupPlan {
   switch (id) {
     case 'claude':
-      return { steps: CLAUDE_CLOUD_STEPS }
+      return { steps: CLAUDE_CLOUD_STEPS, action: CLAUDE_ACTION }
     case 'chatgpt':
       return {
-        steps: [
-          step('chatgptAddConnector', { address: true }),
-          step('chatgptSignIn'),
-        ],
+        steps: [step('chatgptOpenPlugins'), step('connectAndSignIn')],
+        action: { href: CHATGPT_APP_URL },
       }
     case 'other':
       return {
@@ -253,14 +266,15 @@ function setupPlan(
         step('pasteConfig', { code: configBlock(localConfigs(local).json) }),
         step('restartClaude'),
       ]
-      return {
-        steps: withCloud
-          ? [
+      return withCloud
+        ? {
+            steps: [
               ...scoped('local', localSteps),
               ...scoped('cloud', CLAUDE_CLOUD_STEPS),
-            ]
-          : localSteps,
-      }
+            ],
+            action: CLAUDE_ACTION,
+          }
+        : { steps: localSteps }
     }
     case 'claudeCode': {
       const run = step('runInstall', {

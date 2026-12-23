@@ -27,7 +27,7 @@ function codes(id: McpAssistantId, targets: McpTargets) {
 }
 
 describe('getMcpSetupPlan', () => {
-  it.each(['claude', 'chatgpt', 'other'] as const)(
+  it.each(['claude', 'other'] as const)(
     'adds %s to Comfy Cloud by its server address, inside a step',
     (id) => {
       const { steps } = getMcpSetupPlan(id, 'cloud')
@@ -91,6 +91,20 @@ describe('getMcpSetupPlan', () => {
     const { steps } = getMcpSetupPlan('cursor', 'both')
     expect(steps.every((s) => s.scope === undefined)).toBe(true)
     expect(steps[1].key).toBe('mcpSettings.step.cursorKeyBoth')
+  })
+
+  it.each([
+    ['claude', 'cloud', true],
+    ['claude', 'both', true],
+    ['claude', 'local', false],
+    ['chatgpt', 'cloud', true],
+    ['chatgpt', 'both', true],
+    ['chatgpt', 'local', false],
+    ['cursor', 'cloud', false],
+    ['claudeCode', 'cloud', false],
+    ['other', 'cloud', false],
+  ] as const)('%s on %s has an add button: %s', (id, targets, has) => {
+    expect(!!getMcpSetupPlan(id, targets).action).toBe(has)
   })
 
   it('has no setup for ChatGPT on Local only', () => {

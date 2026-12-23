@@ -97,6 +97,13 @@
         </p>
       </div>
 
+      <McpAddAction
+        v-if="plan.action && !actionInList"
+        :action="plan.action"
+        :assistant="assistantName"
+        @open="track('open_add_to_assistant')"
+      />
+
       <CollapsibleRoot
         v-if="steps.length"
         v-model:open="stepsOpen"
@@ -121,7 +128,13 @@
           class="m-0 text-sm font-medium text-muted-foreground"
           data-testid="mcp-steps-heading"
         >
-          {{ $t('mcpSettings.cloud.steps') }}
+          {{
+            $t(
+              plan.action && !actionInList
+                ? 'mcpSettings.cloud.byHand'
+                : 'mcpSettings.cloud.steps',
+            )
+          }}
         </h5>
         <CollapsibleContent data-testid="mcp-setup-steps">
           <ol class="m-0 flex list-none flex-col gap-4 p-0">
@@ -143,6 +156,26 @@
               >
                 {{ $t(`mcpSettings.local.scope.${step.scope}`) }}
               </span>
+              <template
+                v-if="
+                  plan.action &&
+                  actionInList &&
+                  startsScope(index) &&
+                  step.scope === 'cloud'
+                "
+              >
+                <McpAddAction
+                  :action="plan.action"
+                  :assistant="assistantName"
+                  @open="track('open_add_to_assistant')"
+                />
+                <span
+                  class="text-xs font-medium text-muted-foreground"
+                  data-testid="mcp-by-hand"
+                >
+                  {{ $t('mcpSettings.cloud.byHand') }}
+                </span>
+              </template>
               <div class="flex gap-3">
                 <span
                   class="grid size-6 shrink-0 place-items-center rounded-full bg-background text-xs text-muted-foreground"
@@ -299,6 +332,7 @@ import type { McpAssistantId } from '@/platform/mcpSettings/mcpAssistants'
 import { getMcpSetupPlan } from '@/platform/mcpSettings/mcpSetupPlans'
 import type { McpStep, McpTargets } from '@/platform/mcpSettings/mcpSetupPlans'
 
+import McpAddAction from './McpAddAction.vue'
 import McpCopyField from './McpCopyField.vue'
 
 const {
@@ -339,7 +373,7 @@ watch(
 const MINUTE = 60 * 1000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
-const { locale } = useI18n()
+const { locale, t } = useI18n()
 
 function formatRelative(timestamp: number): string {
   const elapsed = Date.now() - timestamp
@@ -391,6 +425,14 @@ const steps = computed<readonly McpStep[]>(() => {
   const scope = planSteps[0]?.scope
   return [{ ...INSTALL_STEP, scope }, ...planSteps]
 })
+
+const actionInList = computed(() =>
+  steps.value.some((s) => s.scope === 'cloud'),
+)
+
+const assistantName = computed(() =>
+  t(`mcpSettings.assistants.${selectedId.value}.askName`),
+)
 
 function startsScope(index: number): boolean {
   const scope = steps.value[index].scope
