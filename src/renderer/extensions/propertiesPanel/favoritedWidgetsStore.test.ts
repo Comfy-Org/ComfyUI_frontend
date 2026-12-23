@@ -359,6 +359,31 @@ describe('useFavoritedWidgetsStore', () => {
       )
     })
 
+    it('moves an unversioned favorite to its host when that host sits in a definition shared by two outer hosts', () => {
+      const { subgraph: inner } = createPromotingSubgraph()
+      const outer = createTestSubgraph({ rootGraph: app.rootGraph })
+      app.rootGraph.subgraphs.set(outer.id, outer)
+      const innerHost = createTestSubgraphNode(inner, {
+        id: 7,
+        parentGraph: outer,
+      })
+      outer.add(innerHost)
+      innerHost._internalConfigureAfterSlots()
+      addHost(outer, 5)
+      addHost(outer, 6)
+
+      adoptIntoLiveGraph({
+        favorites: [{ nodeLocatorId: `${inner.id}:40`, widgetName: 'text' }],
+      })
+
+      expect(
+        useFavoritedWidgetsStore().isFavorited(
+          innerHost,
+          widgetOf(innerHost, 'Prompt'),
+        ),
+      ).toBe(true)
+    })
+
     it('drops an unversioned favorite whose source is promoted on several hosts', () => {
       const { subgraph } = createPromotingSubgraph()
       addHost(subgraph, 5)

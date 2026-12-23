@@ -21,7 +21,7 @@ import { z } from 'zod'
 
 import { promotedInputSource } from '@/core/graph/subgraph/promotedInputWidget'
 import { useWidgetFavoriteStore } from '@/stores/widgetFavoriteStore'
-import { collectAllNodes, getNodeByLocatorId } from '@/utils/graphTraversalUtil'
+import { getNodeByLocatorId, mapUniqueNodes } from '@/utils/graphTraversalUtil'
 
 interface FavoritedWidget {
   nodeLocatorId: NodeLocatorId
@@ -103,11 +103,11 @@ function moveToPromotingHost(
   const parsed = parseNodeLocatorId(favorite.nodeLocatorId)
   const subgraphUuid = parsed?.subgraphUuid
   if (!parsed || !subgraphUuid) return [favorite]
-  const promotions = collectAllNodes(graph).flatMap((node) =>
+  const promotions = mapUniqueNodes(graph, (node) =>
     node.isSubgraphNode() && node.subgraph.id === subgraphUuid
       ? hostScopedFavorites(node, favorite, parsed.localNodeId)
-      : [],
-  )
+      : undefined,
+  ).flat()
   if (promotions.length > 1) return 'ambiguous'
   return promotions.length === 1 ? promotions : [favorite]
 }
@@ -183,7 +183,10 @@ export function legacyFavoritedWidgets(
   favorites: readonly RankedFavorite[],
 ): LegacyFavoritedWidgets | undefined {
   const nodesById = new Map(
-    collectAllNodes(graph).map((node) => [String(node.id), node]),
+    mapUniqueNodes(graph, (node): [string, LGraphNode] => [
+      String(node.id),
+      node,
+    ]),
   )
   const legacy = rankFavorites(favorites).flatMap(([id]) => {
     const { nodeId, name } = parseWidgetId(id)

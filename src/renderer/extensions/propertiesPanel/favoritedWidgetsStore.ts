@@ -10,7 +10,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { NodeWidgetsList } from '@/renderer/extensions/propertiesPanel/parameters/widgetSections'
 import { useApp } from '@/scripts/appInstance'
 import { useWidgetFavoriteStore } from '@/stores/widgetFavoriteStore'
-import { collectAllNodes } from '@/utils/graphTraversalUtil'
+import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
 import { getWidgetIdForNode } from '@/utils/litegraphUtil'
 
 /** Widgets starred for the properties panel, ranked by their widget favorite components. */
@@ -23,14 +23,14 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
     if (!graph) return []
     const ranked = rankFavorites(favorites.entries(graph.id))
     const live = new Map<WidgetId, NodeWidgetsList[number]>(
-      collectAllNodes(graph).flatMap((node) =>
+      mapUniqueNodes(graph, (node) =>
         (node.widgets ?? []).flatMap(
           (widget): [WidgetId, NodeWidgetsList[number]][] => {
             const id = getWidgetIdForNode(node, widget)
             return id ? [[id, { node, widget }]] : []
           },
         ),
-      ),
+      ).flat(),
     )
     return ranked.flatMap(([id]) => live.get(id) ?? [])
   })
