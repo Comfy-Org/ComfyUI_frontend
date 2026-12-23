@@ -21,7 +21,11 @@ import {
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { AuthStoreError, useAuthStore } from '@/platform/auth/stores/authStore'
+import {
+  AuthStoreError,
+  NOT_AUTHENTICATED,
+  useAuthStore,
+} from '@/platform/auth/stores/authStore'
 import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import {
   capturePreservedQuery,
@@ -1287,7 +1291,19 @@ describe('useAuthStore', () => {
       await expect(store.getFirebaseAuthHeaderOrThrow()).rejects.toMatchObject({
         name: 'AuthStoreError',
         message: i18n.global.t('toastMessages.userNotAuthenticated'),
+        code: NOT_AUTHENTICATED,
       })
+    })
+
+    it('leaves the code off when a signed-in user has no token yet', async () => {
+      mockUser.getIdToken.mockResolvedValueOnce(undefined)
+
+      const error = await store
+        .getFirebaseAuthHeaderOrThrow()
+        .catch((e: unknown) => e)
+
+      expect(error).toMatchObject({ name: 'AuthStoreError' })
+      expect(error).not.toMatchObject({ code: NOT_AUTHENTICATED })
     })
   })
 

@@ -21,11 +21,7 @@ function normalizeTimestamp(value: number | string): number {
   return value
 }
 
-/**
- * A non-success answer to a user data load, delete or rename. It carries no
- * file path, so error reports group by action and status and never hold a
- * file name.
- */
+/** A refused user data load, delete or rename; no file path, so reports group. */
 export class UserFileRequestError extends Error {
   constructor(
     readonly action: 'load' | 'delete' | 'rename',

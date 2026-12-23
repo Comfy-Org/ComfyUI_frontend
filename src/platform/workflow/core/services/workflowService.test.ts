@@ -5032,11 +5032,14 @@ describe('useWorkflowService', () => {
         })
       })
 
-      it('does not report a failed load again from the close prompt', async () => {
+      it('does not report a background load failure again from the close prompt', async () => {
         const workflow = modifiedWritableWorkflow('workflows/load-401.json')
-        vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(
-          new UserFileRequestError('load', 401, 'Unauthorized'),
+        const refused = new UserFileRequestError('load', 401, 'Unauthorized')
+        vi.spyOn(workflow, 'load').mockRejectedValue(refused)
+        await expect(service.loadWorkflowInBackground(workflow)).rejects.toBe(
+          refused,
         )
+        vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(refused)
 
         const closed = await service.closeWorkflow(workflow)
 
@@ -5044,7 +5047,27 @@ describe('useWorkflowService', () => {
         expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
           description: t('sideToolbar.workflowTab.dirtyCloseSaveSessionEnded'),
         })
-        expect(reportErrorMock).not.toHaveBeenCalled()
+        expect(reportErrorMock).toHaveBeenCalledExactlyOnceWith(
+          refused,
+          expect.objectContaining({ errorType: 'workflow_load_failure' }),
+        )
+      })
+
+      it('reports a load failure that no background load reported', async () => {
+        const workflow = modifiedWritableWorkflow('workflows/reload-500.json')
+        const refused = new UserFileRequestError(
+          'load',
+          500,
+          'Internal Server Error',
+        )
+        vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(refused)
+
+        await service.closeWorkflow(workflow)
+
+        expect(reportErrorMock).toHaveBeenCalledExactlyOnceWith(
+          refused,
+          expect.objectContaining({ errorType: 'workflow_close_save_failure' }),
+        )
       })
     })
 

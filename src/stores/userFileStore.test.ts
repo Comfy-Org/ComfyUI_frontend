@@ -110,10 +110,9 @@ describe('useUserFileStore', () => {
 
       it('clears the loading flag and keeps the status when the load fails', async () => {
         const file = new UserFile('file1.txt', 123, 100)
-        vi.mocked(api.getUserData).mockResolvedValue({
-          status: 401,
-          statusText: 'Unauthorized',
-        } as Response)
+        vi.mocked(api.getUserData).mockResolvedValue(
+          new Response(null, { status: 401, statusText: 'Unauthorized' }),
+        )
 
         const error = await file.load().catch((e: unknown) => e)
 
@@ -190,10 +189,9 @@ describe('useUserFileStore', () => {
 
       it('throws a typed error with the status and no file name when refused', async () => {
         const file = new UserFile('workflows/secret name.json', 123, 100)
-        vi.mocked(api.deleteUserData).mockResolvedValue({
-          status: 401,
-          statusText: 'Unauthorized',
-        } as Response)
+        vi.mocked(api.deleteUserData).mockResolvedValue(
+          new Response(null, { status: 401, statusText: 'Unauthorized' }),
+        )
 
         const error = await file.delete().catch((e: unknown) => e)
 
@@ -227,10 +225,9 @@ describe('useUserFileStore', () => {
 
       it('throws a typed error and keeps the old path when refused', async () => {
         const file = new UserFile('file1.txt', 123, 100)
-        vi.mocked(api.moveUserData).mockResolvedValue({
-          status: 401,
-          statusText: 'Unauthorized',
-        } as Response)
+        vi.mocked(api.moveUserData).mockResolvedValue(
+          new Response(null, { status: 401, statusText: 'Unauthorized' }),
+        )
 
         const error = await file.rename('newfile.txt').catch((e: unknown) => e)
 

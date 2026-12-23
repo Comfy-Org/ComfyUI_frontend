@@ -332,6 +332,8 @@ export function resetWorkflowLoadQueueForTests(): {
   return drained
 }
 
+const reportedWorkflowLoadFailures = new WeakSet<Error>()
+
 function queueWorkflowLoad<T>(
   load: () => Promise<T>,
   workflowPath?: string,
@@ -345,6 +347,7 @@ function queueWorkflowLoad<T>(
         surface: 'graph',
         errorType: 'workflow_load_failure',
       })
+      if (error instanceof Error) reportedWorkflowLoadFailures.add(error)
       return undefined
     })
     .finally(() => {
@@ -1131,7 +1134,6 @@ export const useWorkflowService = () => {
     unreadableWorkflowToastIds.delete(workflow.path)
   }
 
-  /** True when a save step failed because the sign-in session ended. */
   const isSessionEndedError = (error: unknown): boolean =>
     ((error instanceof UserDataStoreError ||
       error instanceof UserFileRequestError) &&
@@ -1148,11 +1150,9 @@ export const useWorkflowService = () => {
     try {
       return await saveWorkflow(workflow)
     } catch (error) {
-      // storeUserData and the background load already reported their own
-      // failures.
       if (
         !(error instanceof UserDataStoreError) &&
-        !(error instanceof UserFileRequestError && error.action === 'load')
+        !(error instanceof Error && reportedWorkflowLoadFailures.has(error))
       ) {
         reportError(error, {
           surface: 'platform',
