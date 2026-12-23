@@ -1246,6 +1246,41 @@ describe('AssetDetailsModal', () => {
           ).not.toBeInTheDocument()
         })
 
+        it('opens the workflow of a generated source from its job', async () => {
+          const { openWorkflow } = useMediaAssetActions()
+          enableLineagePanel()
+          vi.spyOn(ingestApiClient, 'get').mockImplementation(async (url) => {
+            const at = url.replace(/^.*\/assets\//, '')
+            if (at === `${id}/lineage`)
+              return { data: { ...runWithoutCapture, inputs: [photo] } }
+            if (at.endsWith('/lineage')) return { data: runWithoutCapture }
+            return {
+              data: asset('photo-used.png', {
+                id: at,
+                tags: ['output'],
+                job_id: '3f8fad5b-d9cb-469f-a165-70867728950e',
+              }),
+            }
+          })
+          await renderModal(night, [night, image])
+          const user = userEvent.setup()
+          await user.click(
+            await info().findByRole('button', { name: /photo-used\.png/ }),
+          )
+          await user.click(
+            screen.getByRole('button', { name: 'Open as workflow' }),
+          )
+
+          expect(openWorkflow).toHaveBeenCalledWith(
+            expect.objectContaining({
+              id: photoId,
+              user_metadata: expect.objectContaining({
+                jobId: '3f8fad5b-d9cb-469f-a165-70867728950e',
+              }),
+            }),
+          )
+        })
+
         it('returns to the open file when it is picked in the filmstrip', async () => {
           const { user } = await openNight()
           await user.click(
