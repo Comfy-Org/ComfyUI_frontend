@@ -8,6 +8,7 @@ import type {
   AuthErrorCopy,
 } from '@comfyorg/account-core/firebaseAuthError'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError as reportTelemetryError } from '@comfyorg/telemetry/reportError'
 import type { AuthFlowAction } from '@comfyorg/telemetry/types'
 import { FirebaseError } from 'firebase/app'
 import { ref } from 'vue'
@@ -184,6 +185,16 @@ export const useAuthActions = () => {
         return
       }
       if (isCloud && !(await clearAllWorkspaceStorage())) {
+        // Datadog only: shows how often sign-out leaves the page open.
+        reportTelemetryError(
+          new Error('Sign-out left saved workspace data in this browser'),
+          {
+            surface: 'platform',
+            errorType: 'signout_cleanup_failure',
+            level: 'warning',
+            sentryMode: 'never',
+          },
+        )
         toast.warning(t('g.warning'), {
           description: t('auth.signOut.cleanupFailed'),
           closable: false,
