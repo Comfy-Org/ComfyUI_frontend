@@ -16,7 +16,7 @@ import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
-import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
+import { agentOnboardedKeys } from '@e2e/fixtures/utils/agentStorageScope'
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
 import { mockCloudBootRoutes } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -27,7 +27,6 @@ import type { Page, Route, WebSocketRoute } from '@playwright/test'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { DOC_PROTOCOL_VERSION } from '@/workbench/extensions/agent/crdt/docFrameClient'
 import type { PermanentDocSubscribeRefusalCode } from '@/workbench/extensions/agent/crdt/docFrameCodes'
 import type {
@@ -39,10 +38,6 @@ import { zAgentAdmissionError } from '@/workbench/extensions/agent/schemas/agent
 
 const THREAD_ID = 'd4c016c4-3b8c-44cf-97de-1ae27e43e718'
 const TURN_ID = '3818ba00-d772-4a3f-98c1-9312725b577d'
-const AGENT_COACH_SEEN_KEYS = [
-  StorageKeys.agentOnboarded(agentStorageScope()),
-  StorageKeys.agentOnboarded('personal'),
-]
 /** The cloud workflow id a turn ack binds the posting tab to. */
 export const WORKFLOW_ID = 'a81718a4-02ae-41e6-ae85-c33b7bb880f6'
 
@@ -427,7 +422,7 @@ async function mockAgentBoot(
     },
     {
       initiallyOpen: agentPanelInitiallyOpen,
-      onboardingKeys: AGENT_COACH_SEEN_KEYS,
+      onboardingKeys: agentOnboardedKeys(),
       onboardingCompleted: agentOnboardingCompleted,
       debugEnabled: crdtDebugEnabled,
     },

@@ -21,7 +21,10 @@ import {
 } from '@e2e/fixtures/data/agent/agentComposerPerformance'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
-import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
+import {
+  agentOnboardedKeys,
+  agentStorageScope,
+} from '@e2e/fixtures/utils/agentStorageScope'
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -357,11 +360,12 @@ export async function bootAgentApp(
 ): Promise<void> {
   const { onboardingCompleted = true } = options
   await page.addInitScript(
-    ({ key, completed }) => {
-      if (localStorage.getItem(key) === null)
-        localStorage.setItem(key, String(completed))
+    ({ keys, completed }) => {
+      for (const key of keys)
+        if (localStorage.getItem(key) === null)
+          localStorage.setItem(key, String(completed))
     },
-    { key: AGENT_ONBOARDING_SCOPE_KEY, completed: onboardingCompleted },
+    { keys: agentOnboardedKeys(), completed: onboardingCompleted },
   )
   await mockAgentBoot(page, { agentFlag, ...options })
   await options.beforeNavigate?.(page)

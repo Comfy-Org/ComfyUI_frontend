@@ -14,7 +14,7 @@ import {
   ENDED_STANDARD_BILLING_STATUS,
 } from '@e2e/fixtures/data/cloudWorkspace'
 import { WORKSPACE_SWITCHER_WORKSPACES } from '@e2e/fixtures/data/workspaceSwitcher'
-import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
+import { agentOnboardedKeys } from '@e2e/fixtures/utils/agentStorageScope'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import { mockWorkspaceList } from '@e2e/fixtures/utils/workspaceMocks'
@@ -24,7 +24,6 @@ import { mergeTests } from '@playwright/test'
 
 import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 interface AgentIdentityRead {
   workspaceId: string
@@ -60,8 +59,8 @@ export const agentWorkspaceSwitcherTest = base.extend<{
       (onboardingKeys) => {
         for (const key of onboardingKeys) localStorage.setItem(key, 'true')
       },
-      ['personal', 'ws-team'].map((scopeWorkspace) =>
-        StorageKeys.agentOnboarded(agentStorageScope(scopeWorkspace)),
+      ['personal', 'ws-team'].flatMap((scopeWorkspace) =>
+        agentOnboardedKeys(scopeWorkspace),
       ),
     )
 

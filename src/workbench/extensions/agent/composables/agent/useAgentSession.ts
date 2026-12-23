@@ -752,6 +752,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     getAccountStorageSubject,
     (next, previous) => {
       if (typeof previous === 'string' && next !== previous) {
+        owner.value = null
         pendingThread.value = undefined
         accountGeneration++
         loadGeneration++

@@ -510,6 +510,35 @@ describe('useAgentSession (v1 composition root)', () => {
     session.stop()
   })
 
+  it.for([
+    { path: 'directly', between: 'user-2' },
+    { path: 'through a sign-out', between: null },
+  ])(
+    'persists a send for the account that replaced the first one $path',
+    async ({ between }) => {
+      const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+        thread_id: 'bob-thread',
+        message_id: 'msg-1',
+      }))
+      const session = useAgentSession({
+        rest: fakeRest({ postMessage }),
+        events: fakeEvents().source,
+      })
+      session.start()
+      setStorageAccountSubject(between)
+      setStorageAccountSubject('user-2')
+
+      await expect(session.sendMessage('make a dog')).resolves.toBe(true)
+      expect(
+        localStorage.getItem(StorageKeys.agentThread('user-2:personal')),
+      ).toBe('bob-thread')
+      expect(
+        localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+      ).toBeNull()
+      session.stop()
+    },
+  )
+
   it.for<{
     kind: string
     content: string
