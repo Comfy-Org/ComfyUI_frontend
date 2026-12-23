@@ -84,6 +84,7 @@ import {
 import {
   allSubgraphDefinitions,
   declaredInputNames,
+  readBoundaryDeclarations,
   resolveBoundaryInput,
   readDocPromotedWidgets,
   readSubgraphDefinitions,
@@ -94,6 +95,7 @@ import {
   readSubgraphInteriorWidgets,
 } from './agentSubgraphDefinitions'
 import type {
+  BoundaryDeclarations,
   DocPromotedWidgets,
   InteriorLink,
   InteriorSlotNames,
@@ -2301,10 +2303,11 @@ export class LiveGraphApplier {
     if (changes.interiorLinkAdds?.size) {
       const docLinks = readSubgraphInteriorLinks(doc)
       const slotNames = readSubgraphInteriorSlotNames(doc)
+      const boundaries = readBoundaryDeclarations(doc)
       forEachInteriorAdd(graph, changes.interiorLinkAdds, docLinks, (add) =>
         this.try(context, () =>
           this.buildInteriorLink(
-            doc,
+            boundaries,
             add.subgraph,
             add.definitionId,
             add.entry,
@@ -2424,7 +2427,7 @@ export class LiveGraphApplier {
   }
 
   private buildInteriorInputLink(
-    doc: Y.Doc,
+    boundaries: BoundaryDeclarations,
     subgraph: LGraph,
     definitionId: string,
     link: InteriorLink,
@@ -2440,20 +2443,21 @@ export class LiveGraphApplier {
         )
       : -1
     const input = target?.inputs[targetSlot]
+    // The desired state already holds; do not re-report it after each refusal.
+    if (input?.link != null) return
     const slots =
       subgraph.rootGraph.subgraphs.get(definitionId)?.inputNode.slots
     const source = resolveBoundaryInput(
-      doc,
+      boundaries,
       definitionId,
       link.originSlot,
       slots,
     )
-    if (
-      !target ||
-      !input ||
-      !source ||
-      !LiteGraph.isValidConnection(source.type, input.type)
-    ) {
+    const typeCompatible =
+      !!source &&
+      !!input &&
+      LiteGraph.isValidConnection(source.type, input.type)
+    if (!target || !input || !source || !typeCompatible) {
       this.reportOnce(
         `interior-link:${definitionId}:${link.id}`,
         `Cannot resolve document interior link ${link.id} on the canvas`,
@@ -2462,24 +2466,37 @@ export class LiveGraphApplier {
           definitionId,
           linkId: link.id,
           originFound: !!source,
-          targetFound: !!input,
+          targetFound: !!target,
+          inputFound: !!input,
+          typeCompatible,
         },
       )
       return
     }
-    if (input.link != null) return
-    source.connect(input, target)
+    if (source.connect(input, target)) return
+    this.reportOnce(
+      `interior-link:${definitionId}:${link.id}`,
+      `Live graph refused document interior link ${link.id}`,
+      'agent_graph_link_refused',
+      { definitionId, linkId: link.id },
+    )
   }
 
   private buildInteriorLink(
-    doc: Y.Doc,
+    boundaries: BoundaryDeclarations,
     subgraph: LGraph,
     definitionId: string,
     link: InteriorLink,
     slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
   ): void {
     if (link.origin === String(SUBGRAPH_INPUT_ID)) {
-      this.buildInteriorInputLink(doc, subgraph, definitionId, link, slotNames)
+      this.buildInteriorInputLink(
+        boundaries,
+        subgraph,
+        definitionId,
+        link,
+        slotNames,
+      )
       return
     }
     if (isInteriorIoEndpoint(link)) return
