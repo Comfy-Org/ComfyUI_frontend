@@ -3488,7 +3488,7 @@
   },
   "src/platform/workflow/management/stores/workflowStore.ts": {
     "comfy/no-new-error-throw": {
-      "count": 2
+      "count": 1
     },
     "comfy/no-reexports": {
       "count": 2
