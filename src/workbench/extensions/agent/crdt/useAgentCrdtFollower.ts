@@ -1719,14 +1719,14 @@ function startAgentCrdtFollower(
     graph,
     restoreHistory,
   }: ReconcileConfiguredGraphOptions): void => {
-    if (
-      restoreHistory ||
-      !bridge.isSubscribeBaselineIntegrated ||
-      graph !== getGraph() ||
-      !isTargetActive.value ||
-      !configuredGraphMatchesTarget(graph)
-    )
-      return
+    const blocked = [
+      restoreHistory,
+      !bridge.isSubscribeBaselineIntegrated,
+      graph !== getGraph(),
+      !isTargetActive.value,
+      !configuredGraphMatchesTarget(graph),
+    ].some(Boolean)
+    if (blocked) return
     const bound = subscribedWorkflowId.value
     if (bound === null) return
     const outcome = projection.reconcileLinks(bound, pendingLinkInputs(bound))
