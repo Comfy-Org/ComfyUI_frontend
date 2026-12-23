@@ -14,10 +14,11 @@
             :from-width="agentComposerFromWidth"
             @close="agentComposerOpen = false"
           />
-          <OutputNameField
+          <NameField
             v-else-if="nameField"
             :key="nameField.key"
             :value="nameField.value"
+            :edits="nameField.edits"
             @submit="submitName"
             @cancel="closeName"
           />
@@ -183,7 +184,7 @@ import AskAgentComposer from '@/components/graph/selectionToolbox/AskAgentCompos
 import ColorPickerButton from '@/components/graph/selectionToolbox/ColorPickerButton.vue'
 import ExecuteButton from '@/components/graph/selectionToolbox/ExecuteButton.vue'
 import LinkDestinationButton from '@/components/graph/selectionToolbox/LinkDestinationButton.vue'
-import OutputNameField from '@/components/graph/selectionToolbox/OutputNameField.vue'
+import NameField from '@/components/graph/selectionToolbox/NameField.vue'
 import SlotLinkActions from '@/components/graph/selectionToolbox/SlotLinkActions.vue'
 import TidyUpButton from '@/components/graph/selectionToolbox/TidyUpButton.vue'
 import ToolboxButton from '@/components/graph/selectionToolbox/ToolboxButton.vue'
@@ -199,8 +200,8 @@ import {
   closeNameField,
   nameFieldValue,
   submitNameField,
-} from '@/core/graph/namedOutputs/nameField'
-import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
+} from '@/core/graph/nameField/nameField'
+import { useNameFieldStore } from '@/core/graph/nameField/nameFieldStore'
 import { st } from '@/i18n'
 import {
   areSelectedLinksHidden,
@@ -337,11 +338,11 @@ const nameField = computed(() => {
   const target = nameFieldStore.target
   const graph = canvasStore.canvas?.graph
   if (!target || !graph) return undefined
-  const key =
-    target.kind === 'output'
-      ? `output:${target.nodeId}:${target.slot}`
-      : `links:${target.linkIds.join()}`
-  return { key, value: nameFieldValue(graph, target) }
+  return {
+    key: JSON.stringify(target),
+    value: nameFieldValue(graph, target),
+    edits: target.kind === 'slotLabel' ? 'slotLabel' : 'linkName',
+  } as const
 })
 
 function closeName(): void {

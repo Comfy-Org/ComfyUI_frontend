@@ -60,9 +60,13 @@ export class SubgraphHelper {
   public readonly outputPorts: Locator
   public readonly addInputSocket: Locator
   public readonly addOutputSocket: Locator
+  public readonly slotLabelField: Locator
 
   constructor(private readonly comfyPage: ComfyPageHost) {
     this.editor = new SubgraphEditor(comfyPage)
+    this.slotLabelField = comfyPage.page
+      .getByTestId('name-field')
+      .getByRole('textbox', { name: 'Rename Slot' })
     const { subgraphIo, node } = TestIds
     this.inputPanel = comfyPage.page.getByTestId(subgraphIo.inputPanel)
     this.outputPanel = comfyPage.page.getByTestId(subgraphIo.outputPanel)
@@ -155,8 +159,8 @@ export class SubgraphHelper {
     const row = await this.portRow(type, name)
     await row.getByTestId(TestIds.node.slotConnectionDot).dblclick()
     await expect(
-      this.comfyPage.nodeOps.promptDialogInput,
-      'double-clicking a port opens the rename prompt',
+      this.slotLabelField,
+      'double-clicking a port opens the slot label field',
     ).toBeVisible()
   }
 
@@ -176,7 +180,7 @@ export class SubgraphHelper {
    *
    * @param inputName Optional name of the specific input slot to target (e.g., 'text').
    *                  If not provided, tries the first available input slot.
-   * @returns Promise that resolves when the rename dialog appears
+   * @returns Promise that resolves when the slot label field appears
    */
   async doubleClickInputSlot(inputName?: string): Promise<void> {
     return this.doubleClickPort('input', inputName)
@@ -188,7 +192,7 @@ export class SubgraphHelper {
    *
    * @param outputName Optional name of the specific output slot to target.
    *                   If not provided, tries the first available output slot.
-   * @returns Promise that resolves when the rename dialog appears
+   * @returns Promise that resolves when the slot label field appears
    */
   async doubleClickOutputSlot(outputName?: string): Promise<void> {
     return this.doubleClickPort('output', outputName)

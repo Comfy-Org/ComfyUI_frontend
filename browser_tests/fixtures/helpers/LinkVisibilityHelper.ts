@@ -15,7 +15,7 @@ export class LinkVisibilityHelper {
 
   constructor(private readonly comfyPage: ComfyPage) {
     this.nameField = comfyPage.page
-      .getByTestId('output-name-field')
+      .getByTestId('name-field')
       .getByRole('textbox')
   }
 

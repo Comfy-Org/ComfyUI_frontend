@@ -10,8 +10,8 @@ import { getSlotLinkCanvasMenu } from '@/composables/graph/slotLinkMenu'
 import {
   nameFieldValue,
   submitNameField,
-} from '@/core/graph/namedOutputs/nameField'
-import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
+} from '@/core/graph/nameField/nameField'
+import { useNameFieldStore } from '@/core/graph/nameField/nameFieldStore'
 import { getAddNodeMenuContext } from '@/lib/litegraph/src/canvas/addNodeMenu'
 import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import {

@@ -338,7 +338,10 @@ test.describe(
             initialSlotPosition.y,
           )
           await comfyPage.contextMenu.clickMenuItemExact('Rename Slot')
-          await comfyPage.nodeOps.fillLegacyWidgetDialog(renamedLabel)
+          const { slotLabelField } = comfyPage.subgraph
+          await slotLabelField.fill(renamedLabel)
+          await slotLabelField.press('Enter')
+          await expect(slotLabelField).toBeHidden()
         })
 
         await test.step('move the source node', async () => {

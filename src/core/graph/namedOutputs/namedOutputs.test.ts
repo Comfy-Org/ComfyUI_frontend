@@ -3,6 +3,12 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
+import {
+  nameFieldValue,
+  openOutputNameField,
+  submitNameField,
+} from '@/core/graph/nameField/nameField'
+import { useNameFieldStore } from '@/core/graph/nameField/nameFieldStore'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { layoutGraphLinkBadges } from '@/lib/litegraph/src/canvas/linkBadgeRenderer'
 import { drawHiddenLinkBadges } from '@/lib/litegraph/src/canvas/linkBadges'
@@ -43,12 +49,6 @@ import {
   renameNamedLinks,
   setOutputName,
 } from './namedOutputs'
-import {
-  nameFieldValue,
-  openOutputNameField,
-  submitNameField,
-} from './nameField'
-import { useNameFieldStore } from './nameFieldStore'
 
 function createHost(events: string[] = []) {
   return {

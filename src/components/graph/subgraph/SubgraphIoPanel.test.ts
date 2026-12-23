@@ -12,6 +12,7 @@ import {
   getOutputLabels,
   setOutputName,
 } from '@/core/graph/namedOutputs/namedOutputs'
+import { useNameFieldStore } from '@/core/graph/nameField/nameFieldStore'
 import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
@@ -21,7 +22,6 @@ import {
 import { reorderSubgraphInputs } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
-import { useDialogService } from '@/services/dialogService'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
 import { testI18n } from '@/utils/__tests__/testI18n'
@@ -30,7 +30,6 @@ import { isSubgraph } from '@/utils/typeGuardUtil'
 import SubgraphIoPanel from './SubgraphIoPanel.vue'
 
 vi.mock(import('@/scripts/app'))
-vi.mock(import('@/services/dialogService'))
 
 const edits: {
   name: string
@@ -350,36 +349,24 @@ describe('subgraph input node ports', () => {
       pressed: 'label',
       widgetInputs: [],
       target: () => screen.getByText('first'),
-      prompts: 1,
-      expected: ['renamed'],
+      opened: expect.objectContaining({ kind: 'slotLabel', slot: 0 }),
     },
     {
       pressed: 'widget',
       widgetInputs: ['first'],
       target: () => screen.getByTestId('node-widget'),
-      prompts: 0,
-      expected: ['first'],
+      opened: null,
     },
   ])(
-    'prompts $prompts time(s) to rename when the port $pressed is double-pressed',
-    async ({ widgetInputs, target, prompts, expected }) => {
-      vi.mocked(useDialogService().prompt).mockResolvedValue('renamed')
-      const { graph } = await renderInputNode(
-        'inputNode',
-        ['first'],
-        widgetInputs,
-      )
+    'double-pressing the port $pressed opens the label field only for a label',
+    async ({ widgetInputs, target, opened }) => {
+      await renderInputNode('inputNode', ['first'], widgetInputs)
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
       vi.advanceTimersByTime(1)
       await user.dblClick(target())
 
-      expect(useDialogService().prompt).toHaveBeenCalledTimes(prompts)
-      await vi.waitFor(() =>
-        expect(graph.inputs.map((input) => input.displayName)).toEqual(
-          expected,
-        ),
-      )
+      expect(useNameFieldStore().target).toEqual(opened)
     },
   )
 
@@ -394,7 +381,7 @@ describe('subgraph input node ports', () => {
     await user.click(label)
     await user.keyboard('{/Alt}{/Control}')
 
-    expect(useDialogService().prompt).not.toHaveBeenCalled()
+    expect(useNameFieldStore().target).toBeNull()
   })
 
   it('does not count a drag as the first click of a rename', async () => {
@@ -411,7 +398,7 @@ describe('subgraph input node ports', () => {
       { keys: '[MouseLeft]', target: label, coords: { x: 0, y: 0 } },
     ])
 
-    expect(useDialogService().prompt).not.toHaveBeenCalled()
+    expect(useNameFieldStore().target).toBeNull()
   })
 
   it('ignores Alt+ArrowDown while a handle drag is in progress', async () => {
