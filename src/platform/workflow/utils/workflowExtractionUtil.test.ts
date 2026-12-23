@@ -9,6 +9,11 @@ vi.mock(import('@/platform/queue/services/jobOutputCache'), () => ({
 }))
 vi.mock(import('@/scripts/metadata/parser'), { spy: true })
 
+const flags = vi.hoisted(() => ({ lineagePanelEnabled: false }))
+vi.mock(import('@/composables/useFeatureFlags'), () => ({
+  useFeatureFlags: () => fromPartial({ flags }),
+}))
+
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
@@ -45,6 +50,10 @@ function mockFetchOk(blob: Blob): void {
 }
 
 describe('extractWorkflowFromAsset', () => {
+  beforeEach(() => {
+    Object.assign(flags, { lineagePanelEnabled: false })
+  })
+
   it('routes output assets through the jobs API', async () => {
     vi.mocked(getJobWorkflow).mockResolvedValue(blankGraph)
 
@@ -64,6 +73,22 @@ describe('extractWorkflowFromAsset', () => {
     )
 
     expect(result).toEqual({ workflow: null, filename: 'image.json' })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('reads the workflow inside the file when the job has none and the lineage panel is on', async () => {
+    Object.assign(flags, { lineagePanelEnabled: true })
+    vi.mocked(getJobWorkflow).mockResolvedValue(undefined)
+    mockFetchOk(new Blob(['ignored'], { type: 'image/png' }))
+    vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
+      workflow: JSON.stringify(blankGraph),
+    })
+
+    const result = await extractWorkflowFromAsset(
+      makeAsset({ user_metadata: jobMetadata }),
+    )
+
+    expect(result).toEqual({ workflow: blankGraph, filename: 'image.json' })
   })
 
   it('parses a string workflow from embedded file metadata', async () => {
