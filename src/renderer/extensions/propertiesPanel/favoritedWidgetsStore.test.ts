@@ -3,7 +3,7 @@ import { assert, describe, expect, it, vi } from 'vitest'
 
 import { adoptSavedFavoritedWidgets } from '@/core/graph/favoritedWidgets'
 import { promotedInputWidgets } from '@/core/graph/subgraph/promotedInputWidget'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
@@ -165,7 +165,18 @@ describe('useFavoritedWidgetsStore', () => {
   })
 
   it('reloads a saved workflow to the same favorites serialization', () => {
-    const sampler = addNode(3, 'KSampler', ['seed', 'steps'])
+    class ReloadedSampler extends LGraphNode {
+      constructor(title: string) {
+        super(title)
+        this.addWidget('number', 'seed', 0, () => {})
+        this.addWidget('number', 'steps', 0, () => {})
+      }
+    }
+    LiteGraph.registerNodeType('test/favorites-sampler', ReloadedSampler)
+    const sampler = new ReloadedSampler('KSampler')
+    sampler.type = 'test/favorites-sampler'
+    sampler.id = toNodeId(3)
+    app.rootGraph.add(sampler)
     const store = useFavoritedWidgetsStore()
     store.toggleFavorite(sampler, widgetOf(sampler, 'steps'))
     store.toggleFavorite(sampler, widgetOf(sampler, 'seed'))
@@ -173,6 +184,7 @@ describe('useFavoritedWidgetsStore', () => {
 
     app.rootGraph.configure(app.rootGraph.serialize())
 
+    expect(favoriteNames(store)).toEqual(['steps', 'seed'])
     expect(savedFavorites()).toEqual(saved)
     expect(app.rootGraph.extra).not.toHaveProperty('favoritedWidgets')
   })
