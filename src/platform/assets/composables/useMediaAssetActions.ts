@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { isUnresolvedOutput } from '@/platform/assets/adapters/outputAssetResolver'
 import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
 import {
   reconcileDeletedAssetReferences,
@@ -347,6 +348,7 @@ export function useMediaAssetActions() {
 
   async function deleteAssetsWithOutcome(
     input: AssetItem[] | AssetItem,
+    onDeleted?: (deletedIds: ReadonlySet<string>) => void,
   ): Promise<AssetDeleteOutcome> {
     const assets = Array.isArray(input) ? input : [input]
     async function getDeletionPlan(): Promise<DeleteOperation[] | null> {
@@ -358,6 +360,7 @@ export function useMediaAssetActions() {
       let failure: { error: unknown } | undefined
       for (const asset of assets) {
         const metadata = getOutputAssetMetadata(asset.user_metadata)
+        if (metadata && isUnresolvedOutput(asset, metadata)) return null
         if (metadata?.jobId !== asset.id || metadata.assetId) {
           operations.push(
             ...buildAssetDeletionPlan([asset], { assetsEnabled: true }),
@@ -391,12 +394,14 @@ export function useMediaAssetActions() {
 
     const deletedVariants = new Set<string>()
     const invalidatedModelTags = new Set<string>()
+    const deletedIds = new Set<string>()
     let deletedAssetCount = 0
     async function deleteAsset(operation: AssetDeletion) {
       const deleted = await withSlot(deleteSlots, () =>
         assetService.deleteAsset(operation.id),
       )
       if (!deleted) return false
+      deletedIds.add(operation.id)
       deletedAssetCount++
       for (const variant of operation.variants) deletedVariants.add(variant)
       for (const tag of operation.tags ?? []) {
@@ -411,7 +416,10 @@ export function useMediaAssetActions() {
       const deleted = await withSlot(deleteSlots, () =>
         api.deleteItem('history', operation.id),
       )
-      if (deleted) deletedJobCount++
+      if (deleted) {
+        deletedIds.add(operation.id)
+        deletedJobCount++
+      }
       return deleted
     }
     async function performDelete(
@@ -493,6 +501,7 @@ export function useMediaAssetActions() {
         : deletedJobCount || deletedAssetCount
           ? 'warning'
           : 'error'
+    if (deletedIds.size) onDeleted?.(deletedIds)
     const resultMessages: string[] = []
     if (plannedAssetCount) {
       resultMessages.push(

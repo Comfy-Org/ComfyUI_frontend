@@ -7,6 +7,7 @@ import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosResponse } from 'axios'
 import axios from 'axios'
+import { omit } from 'es-toolkit'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -44,7 +45,9 @@ const NO_CAPTURED_WORKFLOW: NonNullable<LineageCapture> = {
 const SAVED_WORKFLOW: NonNullable<LineageCapture> = {
   ...NO_CAPTURED_WORKFLOW,
   cloud_workflow_id: 'wf-1',
+  workflow_name: 'Harbor scene',
   workflow_version_id: 'ver-3',
+  version: 3,
   pin: 'verified',
 }
 
@@ -97,8 +100,6 @@ function lineageRequests() {
 
 beforeEach(() => {
   answers.clear()
-  answers.set('/workflows/wf-1', { name: 'Harbor scene', latest_version: 9 })
-  answers.set('/workflow-versions/ver-3/content', { version: 3 })
   vi.spyOn(ingestApiClient, 'get').mockImplementation(async (url) => {
     const route = [...answers.keys()].find((path) => url.endsWith(path))
     const answer = route && answers.get(route)
@@ -127,14 +128,38 @@ describe('AssetLineageSections', () => {
     expect(section()).not.toBeInTheDocument()
   })
 
-  it('shows when the file ran and the version that ran, not the latest', async () => {
+  it('shows when the file ran and the version that ran, with no further request', async () => {
     answers.set('/assets/a-1/lineage', lineage('a-1'))
     renderSections({ assetId: 'a-1' })
 
     expect(await screen.findByText('v3')).toBeInTheDocument()
     expect(screen.getByText('Harbor scene')).toBeInTheDocument()
     expect(screen.getByText(/Dec 12, 2026/)).toBeInTheDocument()
-    expect(screen.queryByText('v9')).not.toBeInTheDocument()
+    expect(
+      vi.mocked(ingestApiClient.get).mock.calls.map(([url]) => url),
+    ).toEqual([expect.stringMatching(/\/assets\/a-1\/lineage$/)])
+  })
+
+  it.for([
+    {
+      when: 'a named user',
+      runBy: { id: 'u-1', name: 'Ada Park' },
+      shown: 'Ada Park',
+    },
+    { when: 'an empty name', runBy: { id: 'u-1', name: '' }, shown: undefined },
+    { when: 'no user', runBy: null, shown: undefined },
+  ])('names who ran the job for $when', async ({ runBy, shown }) => {
+    const read = lineage('a-1')
+    answers.set('/assets/a-1/lineage', {
+      ...read,
+      job: read.job && { ...read.job, run_by: runBy },
+    })
+    renderSections({ assetId: 'a-1' })
+    await screen.findByText('Ran on')
+
+    expect(screen.queryByText('Run by')?.nextElementSibling?.textContent).toBe(
+      shown,
+    )
   })
 
   it('says a version too large to compare was not checked, without the edit help', async () => {
@@ -179,17 +204,22 @@ describe('AssetLineageSections', () => {
     ],
     [
       'an unchecked workflow without a version',
-      { ...SAVED_WORKFLOW, workflow_version_id: null, pin: 'none' },
+      {
+        ...SAVED_WORKFLOW,
+        workflow_version_id: null,
+        version: null,
+        pin: 'none',
+      },
       ['Harbor scene', 'Unavailable'],
     ],
     [
       'an unchecked version it cannot read',
-      { ...SAVED_WORKFLOW, workflow_version_id: 'ver-gone', pin: 'none' },
+      { ...SAVED_WORKFLOW, version: null, pin: 'none' },
       ['Harbor scene', 'Unavailable'],
     ],
     [
       'a matching version it cannot read',
-      { ...SAVED_WORKFLOW, workflow_version_id: 'ver-gone' },
+      { ...SAVED_WORKFLOW, version: null },
       ['Harbor scene', 'Unavailable'],
     ],
     [
@@ -222,6 +252,17 @@ describe('AssetLineageSections', () => {
           .map((part) => part.textContent.trim()),
       ).toEqual(shown),
     )
+  })
+
+  it('shows the version as unavailable when the response has none', async () => {
+    answers.set('/assets/a-1/lineage', {
+      ...lineage('a-1'),
+      capture: omit(SAVED_WORKFLOW, ['version']),
+    })
+    renderSections({ assetId: 'a-1' })
+
+    expect(await screen.findByText('Unavailable')).toBeInTheDocument()
+    expect(screen.queryByText(/undefined/)).not.toBeInTheDocument()
   })
 
   it('leaves the workflow out when the run recorded no capture', async () => {
