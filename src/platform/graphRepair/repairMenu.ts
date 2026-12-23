@@ -5,10 +5,15 @@ import type {
 } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
+  canvasPrimitiveRepair,
+  nodePrimitiveRepair,
+} from '@/platform/graphRepair/primitiveNodeRepair'
+import {
   canvasRerouteRepair,
   nodeRerouteRepair,
 } from '@/platform/graphRepair/rerouteNodeRepair'
 import { canvasSetGetRepair } from '@/platform/graphRepair/setGetRepair'
+import { coreEquivalentRepair } from '@/platform/workflowErrors/nodeReplacement/coreEquivalentRepair'
 
 /** An eligible repair action for one menu invocation. */
 export interface RepairMenuItem {
@@ -31,7 +36,11 @@ export function getNodeRepairItems(
   const nodes = canvas.selectedItems.has(node)
     ? [...canvas.selectedItems].filter((item) => item instanceof LGraphNode)
     : [node]
-  return compact([nodeRerouteRepair(graph, nodes)])
+  return compact([
+    coreEquivalentRepair(nodes),
+    nodePrimitiveRepair(graph, nodes),
+    nodeRerouteRepair(graph, nodes),
+  ])
 }
 
 /** Repairs for the canvas menu, scoped to the graph the canvas shows. */
@@ -39,6 +48,7 @@ export function getCanvasRepairItems(canvas: LGraphCanvas): RepairMenuItem[] {
   const graph = canvas.graph
   if (!graph || canvas.state.readOnly) return []
   return compact([
+    canvasPrimitiveRepair(graph),
     canvasRerouteRepair(graph),
     canvasSetGetRepair(canvas, graph),
   ])

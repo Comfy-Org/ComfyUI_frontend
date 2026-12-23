@@ -446,6 +446,11 @@ function replaceWithMapping(
     ),
   )
   claimOutputNames(nodeGraph, newNode)
+  try {
+    newNode.onAdded?.(nodeGraph)
+  } catch (error) {
+    console.error(`Failed to add replacement node ${newNode.id}`, error)
+  }
 
   for (const { name, value } of assignedWidgets) {
     const widget = newNode.widgets?.find((w) => w.name === name)
@@ -530,7 +535,8 @@ function removeReplacedServerTypes(
   useDeprecatedNodesStore().removeByType(types)
 }
 
-function replacePlaceholder(
+/** Swaps a node for a new node of the replacement's type in place, keeping its id and links; returns whether it did. */
+export function replacePlaceholder(
   node: LGraphNode,
   replacement: NodeReplacement,
 ): boolean {
