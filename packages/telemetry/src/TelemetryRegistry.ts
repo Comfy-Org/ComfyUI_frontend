@@ -60,6 +60,7 @@ import type {
   BeginCheckoutMetadata,
   BootstrapCompleteMetadata,
   CustomDeploymentTelemetryEvent,
+  McpSettingsTelemetryEvent,
   ProjectsTelemetryEvent,
   DefaultViewSetMetadata,
   EnterLinearMetadata,
@@ -597,6 +598,10 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackCustomDeploymentEvent(event: CustomDeploymentTelemetryEvent): void {
     this.dispatch((provider) => provider.trackCustomDeploymentEvent?.(event))
+  }
+
+  trackMcpSettingsEvent(event: McpSettingsTelemetryEvent): void {
+    this.dispatch((provider) => provider.trackMcpSettingsEvent?.(event))
   }
 
   trackProjectsEvent(event: ProjectsTelemetryEvent): void {
