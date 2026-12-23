@@ -186,3 +186,98 @@ it('finishes a complete scan at exactly 1024 boxes', async () => {
   const workflow = new File([signature, ...prefix, exif], 'workflow.jxl')
   expect(await getFromJxlFile(workflow)).toEqual(metadata)
 })
+
+function exifWithSharedText(
+  secondLength: number,
+  shift = 0,
+  hasWorkflow = true,
+) {
+  // TIFF header, three IFD0 entries and the next-IFD pointer.
+  const directory = Buffer.alloc(8 + 2 + 3 * 12 + 4)
+  directory.write('II')
+  directory.writeUInt16LE(42, 2)
+  directory.writeUInt32LE(8, 4)
+  directory.writeUInt16LE(3, 8)
+  const description = Buffer.alloc(102, 65)
+  description.fill(0, 99)
+  const workflow = Buffer.from('workflow:{"nodes":[]}\0')
+  if (!hasWorkflow) workflow.fill(0)
+  const entries = [
+    [270, 101, directory.length],
+    [305, secondLength, directory.length + shift],
+    [65000, workflow.length, directory.length + description.length],
+  ] as const
+  for (const [index, [tag, length, offset]] of entries.entries()) {
+    const at = 10 + index * 12
+    directory.writeUInt16LE(tag, at)
+    directory.writeUInt16LE(2, at + 2)
+    directory.writeUInt32LE(length, at + 4)
+    directory.writeUInt32LE(offset, at + 8)
+  }
+  const payload = Buffer.concat([
+    Buffer.alloc(4),
+    directory,
+    description,
+    workflow,
+  ])
+  return Buffer.concat([
+    boxHeader('Exif', payload.length + 8, 'short'),
+    payload,
+  ])
+}
+
+it('can still recover a later Exif box after an incomplete directory', async () => {
+  const file = new File([signature, exifWithSharedText(100), exif], 'later.jxl')
+  expect(await getFromJxlFile(file)).toEqual(metadata)
+})
+
+it('models restoration, absence and incomplete scans across Exif boxes', async () => {
+  const shared = { length: 101, shift: 0, hasWorkflow: true }
+  const overlap = { ...shared, length: 100 }
+  const box = fc.record({
+    length: fc.oneof(
+      fc.constantFrom(51, 52, 101),
+      fc.integer({ min: 5, max: 101 }),
+    ),
+    shift: fc.integer({ min: 0, max: 1 }),
+    hasWorkflow: fc.boolean(),
+  })
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(box, { minLength: 1, maxLength: 5 }),
+      async (boxes) => {
+        const parts = boxes.map(({ length, shift, hasWorkflow }) =>
+          exifWithSharedText(length, shift, hasWorkflow),
+        )
+        const result = await getFromJxlFile(
+          new File([signature, ...parts], 'ranges.jxl'),
+        )
+
+        // The directory adds 50 bytes of headroom and the first tag leaves
+        // one byte unused. Only an exact alias costs zero additional bytes.
+        const complete = boxes.filter(
+          ({ length, shift }) =>
+            length <= 51 || (shift === 0 && length === 101),
+        )
+        const expected = complete.some((entry) => entry.hasWorkflow)
+          ? { workflow: '{"nodes":[]}' }
+          : complete.length < boxes.length
+            ? 'incomplete'
+            : undefined
+        const actual =
+          result instanceof JxlScanLimitError ? 'incomplete' : result
+        expect(actual).toEqual(expected)
+      },
+    ),
+    {
+      examples: [
+        [[shared]],
+        [[overlap]],
+        [[{ ...shared, shift: 1 }]],
+        [[{ ...shared, hasWorkflow: false }]],
+        [[{ ...shared, length: 51 }]],
+        [[{ ...shared, length: 52 }]],
+      ],
+    },
+  )
+})

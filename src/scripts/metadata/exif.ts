@@ -15,34 +15,67 @@ function readDirectory(data: Uint8Array) {
   return { view, littleEndian, ifdOffset, entryCount }
 }
 
-export function readExifText(data: Uint8Array): Record<string, string> {
+function readTextRange(
+  view: DataView,
+  entryOffset: number,
+  littleEndian: boolean,
+) {
+  if (view.getUint16(entryOffset + 2, littleEndian) !== 2) return
+  const length = view.getUint32(entryOffset + 4, littleEndian)
+  const valueOffset =
+    length <= 4
+      ? entryOffset + 8
+      : view.getUint32(entryOffset + 8, littleEndian)
+  if (length < 2 || valueOffset + length > view.byteLength) return
+
+  return { valueOffset, length }
+}
+
+function decodeField(
+  decoder: TextDecoder,
+  bytes: Uint8Array,
+): [string, string] | null {
+  const value = decoder.decode(
+    bytes.at(-1) === 0 ? bytes.subarray(0, -1) : bytes,
+  )
+  const separator = value.indexOf(':')
+  return separator > 0
+    ? [value.slice(0, separator), value.slice(separator + 1)]
+    : null
+}
+
+export function readExifText(data: Uint8Array): {
+  fields: Record<string, string>
+  incomplete: boolean
+} {
   const directory = readDirectory(data)
-  if (!directory) return {}
+  if (!directory) return { fields: {}, incomplete: false }
   const { view, littleEndian, ifdOffset, entryCount } = directory
   const fields = new Map<string, string>()
   const decoder = new TextDecoder()
+  const decoded = new Map<string, [string, string] | null>()
   let decodedBytes = 0
   for (let i = 0; i < entryCount; i++) {
     const entryOffset = ifdOffset + 2 + i * 12
-    if (view.getUint16(entryOffset + 2, littleEndian) !== 2) continue
-    const length = view.getUint32(entryOffset + 4, littleEndian)
-    const valueOffset =
-      length <= 4
-        ? entryOffset + 8
-        : view.getUint32(entryOffset + 8, littleEndian)
-    if (length < 2 || valueOffset + length > data.byteLength) continue
+    const textRange = readTextRange(view, entryOffset, littleEndian)
+    if (!textRange) continue
+    const { valueOffset, length } = textRange
 
-    decodedBytes += length
-    if (decodedBytes > data.byteLength) break
+    // TIFF tags may share storage. Reuse parsed fields in directory order.
+    const range = `${valueOffset}:${length}`
+    let field = decoded.get(range)
+    if (field === undefined) {
+      decodedBytes += length
+      if (decodedBytes > data.byteLength)
+        return { fields: Object.fromEntries(fields), incomplete: true }
 
-    const end = valueOffset + length
-    const value = decoder.decode(
-      data.subarray(valueOffset, data[end - 1] === 0 ? end - 1 : end),
-    )
-    const separator = value.indexOf(':')
-    if (separator > 0) {
-      fields.set(value.slice(0, separator), value.slice(separator + 1))
+      field = decodeField(
+        decoder,
+        data.subarray(valueOffset, valueOffset + length),
+      )
+      decoded.set(range, field)
     }
+    if (field) fields.set(...field)
   }
-  return Object.fromEntries(fields)
+  return { fields: Object.fromEntries(fields), incomplete: false }
 }

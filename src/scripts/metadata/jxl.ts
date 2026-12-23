@@ -69,7 +69,8 @@ async function readTiff(
 }
 
 function extractWorkflow(tiff: DataView) {
-  const fields = readExifText(new Uint8Array(tiff.buffer))
+  const { fields, incomplete } = readExifText(new Uint8Array(tiff.buffer))
+  if (incomplete) return new JxlScanLimitError()
   const workflow = fields.workflow || fields.Workflow
   const prompt = fields.prompt || fields.Prompt
   if (workflow || prompt) return { workflow, prompt }
@@ -80,6 +81,17 @@ function hasJxlSignature(signature: DataView) {
     signature.byteLength === JXL_SIGNATURE.length &&
     JXL_SIGNATURE.every((byte, index) => byte === signature.getUint8(index))
   )
+}
+
+async function readExifBox(
+  file: File,
+  box: { payload: number; end: number },
+  remaining: number,
+) {
+  const tiff = await readTiff(file, box.payload, box.end, remaining)
+  if (!tiff || tiff instanceof JxlReadError)
+    return { bytesRead: 0, metadata: tiff }
+  return { bytesRead: tiff.byteLength, metadata: extractWorkflow(tiff) }
 }
 
 export async function getFromJxlFile(file: File) {
@@ -96,15 +108,16 @@ export async function getFromJxlFile(file: File) {
     start = box.end
     if (box.type !== EXIF_BOX_TYPE) continue
 
-    const tiff = await readTiff(file, box.payload, box.end, remainingExifBytes)
-    if (tiff instanceof JxlScanLimitError) {
-      skippedExif = tiff
+    const { bytesRead, metadata } = await readExifBox(
+      file,
+      box,
+      remainingExifBytes,
+    )
+    remainingExifBytes -= bytesRead
+    if (metadata instanceof JxlScanLimitError) {
+      skippedExif = metadata
       continue
     }
-    if (tiff instanceof JxlReadError) return tiff
-    if (!tiff) continue
-    remainingExifBytes -= tiff.byteLength
-    const metadata = extractWorkflow(tiff)
     if (metadata) return metadata
   }
   if (start + 8 <= file.size) return new JxlScanLimitError()

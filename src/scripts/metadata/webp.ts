@@ -33,7 +33,7 @@ export function getFromWebpFile(file: File) {
           }
           return readExifText(
             webp.subarray(exifOffset, exifOffset + exifLength),
-          )
+          ).fields
         }
 
         offset += 8 + chunk_length + (chunk_length % 2)
