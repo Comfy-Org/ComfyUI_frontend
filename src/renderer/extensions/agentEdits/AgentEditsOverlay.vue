@@ -68,6 +68,7 @@ const { t } = useI18n()
 const {
   view,
   hasRun,
+  turnKey,
   workingAgent,
   animates,
   goToEdits,
@@ -92,12 +93,29 @@ const title = computed(() => {
 })
 
 const announcement = ref('')
-function announceEachMessageOnce(): void {
-  if (title.value || !hasRun.value) announcement.value = title.value
-  else if (workingAgent.value && !announcement.value)
-    announcement.value = t('agentEdits.editing', { agent: workingAgent.value })
+const announcedThisTurn = new Set<string>()
+function forgetAnnouncements(): void {
+  announcedThisTurn.clear()
+  announcement.value = ''
 }
-watch([title, hasRun, workingAgent], announceEachMessageOnce, {
+function nextMessage(): string {
+  if (title.value) return title.value
+  return workingAgent.value && !announcement.value
+    ? t('agentEdits.editing', { agent: workingAgent.value })
+    : ''
+}
+function announceOncePerTurn(): void {
+  if (!hasRun.value) {
+    announcement.value = ''
+    return
+  }
+  const message = nextMessage()
+  if (!message || (!isFinished.value && announcedThisTurn.has(message))) return
+  announcedThisTurn.add(message)
+  announcement.value = message
+}
+watch(turnKey, forgetAnnouncements)
+watch([title, hasRun, workingAgent, turnKey], announceOncePerTurn, {
   immediate: true,
 })
 
