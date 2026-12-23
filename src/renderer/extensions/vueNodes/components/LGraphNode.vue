@@ -323,6 +323,7 @@ import { useI18n } from 'vue-i18n'
 import { usePromotedPreviews } from '@/composables/node/usePromotedPreviews'
 import { useAppMode } from '@/composables/useAppMode'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import { hasUnpromotedWidgets } from '@/core/graph/subgraph/promotionUtils'
 import { st } from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -433,7 +434,7 @@ const errorSeverity = computed(() =>
   getNodeErrorSeverity(
     nodeData,
     executionErrorStore.viewedDiagnostics,
-    lgraphNode.value,
+    lgraphNode.value ?? null,
   ),
 )
 
@@ -878,7 +879,7 @@ function resolveLGraphNode() {
   return getNodeByLocatorId(rootGraph, locatorId)
 }
 
-const lgraphNode = computed(resolveLGraphNode)
+const lgraphNode = useLiveGraphNode(resolveLGraphNode)
 const liveInputImage = useLiveInputImage(lgraphNode, nodeData.id)
 
 const titleButtons = computed(

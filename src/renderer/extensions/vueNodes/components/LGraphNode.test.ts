@@ -9,6 +9,7 @@ import type { ResultItem } from '@comfyorg/graph-model/nodeOutput'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
 import { toSelectableKey } from '@comfyorg/graph-state/selection/selectionState'
 import { setSelectedIn } from '@comfyorg/graph-state/selection/selectionStore'
 import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
@@ -17,7 +18,11 @@ import type {
   INodeOutputSlot,
   LGraphNode as LiteGraphNode,
 } from '@comfyorg/litegraph/litegraph'
-import { LGraph } from '@comfyorg/litegraph/litegraph'
+import {
+  LGraph,
+  LGraphNode as GraphNode,
+  LiteGraph,
+} from '@comfyorg/litegraph/litegraph'
 import { getNodeByLocatorId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
@@ -1282,5 +1287,35 @@ describe('LGraphNode', () => {
       expect(parentListener).toHaveBeenCalled()
       expect(app.dragOverNode).toBe(mockData.mockLgraphNode)
     })
+  })
+})
+
+describe('LGraphNode after a node is attached under its id', () => {
+  it('reads the node attached under its id', async () => {
+    LiteGraph.registerNodeType('OutputNode', class extends GraphNode {})
+    const graph = new LGraph()
+    const node = LiteGraph.createNode('OutputNode')
+    assert.exists(node)
+    node.hideOutputImages = true
+    graph.add(node)
+    vi.mocked(getNodeByLocatorId).mockImplementation((_root, locatorId) =>
+      graph.getNodeById(toNodeId(locatorId)),
+    )
+    useCanvasStore().currentGraph = graph
+    const nodeData = useNodeDataStore().getNode(graph.id, node.id)
+    assert.exists(nodeData)
+    seedNodeOutputs([{ filename: 'output.png', type: 'output' }])
+    renderLGraphNode({ nodeData })
+    expect(screen.queryAllByTestId('node-content')).toHaveLength(0)
+
+    graph.remove(node)
+    const replacement = LiteGraph.createNode('OutputNode')
+    assert.exists(replacement)
+    replacement.id = node.id
+    replacement.hideOutputImages = false
+    graph.add(replacement)
+    await nextTick()
+
+    expect(screen.queryAllByTestId('node-content')).toHaveLength(1)
   })
 })

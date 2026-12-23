@@ -107,6 +107,7 @@
         </section>
 
         <AssetLineageSections
+          :key="asset.id"
           :asset-id="identity?.id"
           :is-upload
           @open="trail = [...trail, $event]"

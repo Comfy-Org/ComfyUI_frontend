@@ -1,5 +1,6 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { AssetLineageResponse, LineageInput } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -18,6 +19,7 @@ import {
   setIngestApiAuth,
 } from '@/platform/remote/ingest/ingestApi'
 
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/composables/useFeatureFlags'))
 
 setIngestApiAuth({
@@ -1065,6 +1067,7 @@ describe('AssetDetailsModal', () => {
         await new Promise((resolve) => setTimeout(resolve))
 
         expect(get).not.toHaveBeenCalled()
+        expect(useTelemetry()!.trackLineageEvent).not.toHaveBeenCalled()
         expect(post).not.toHaveBeenCalled()
         expect(
           info().queryByRole('region', { name: 'Generation details' }),
@@ -1231,6 +1234,42 @@ describe('AssetDetailsModal', () => {
           expect(
             info().getByRole('region', { name: 'Same content as 2 files' }),
           ).toBeVisible()
+        })
+
+        const opens = () =>
+          vi
+            .mocked(useTelemetry()!.trackLineageEvent)
+            .mock.calls.flatMap(([{ name, properties }]) =>
+              name === 'lineage:panel_opened' ? [properties] : [],
+            )
+
+        it('counts an opened source and the return as files shown', async () => {
+          const { user } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /photo-used\.png/ }),
+          )
+          await info().findByText('Made without any files')
+          await user.click(info().getByRole('button', { name: 'night.png' }))
+
+          await vi.waitFor(() =>
+            expect(opens()).toEqual([
+              { is_upload: false },
+              { is_upload: true },
+              { is_upload: false },
+            ]),
+          )
+        })
+
+        it('does not count a list of copies or a refreshed record as another file', async () => {
+          const { user, rerender } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /Same content as 2 files/ }),
+          )
+          await user.click(info().getByRole('button', { name: 'Back' }))
+          await rerender({ asset: { ...night } })
+          await nextTick()
+
+          expect(opens()).toEqual([{ is_upload: false }])
         })
 
         it('starts over when the dialog moves to another file', async () => {
