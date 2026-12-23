@@ -173,6 +173,47 @@ describe('DocChangeCollector', () => {
     expect(changes.interiorLinkAdds?.get('def')).toEqual(new Set(['accepted']))
   })
 
+  it('collects nested peers on delivery, insertion and same-key replacement', () => {
+    const { doc, collector } = setup()
+    const definitions = doc.getMap('definitions')
+    const children = new Y.Map<unknown>()
+    definitions.set(
+      'outer',
+      new Y.Map([['definitions', new Y.Map([['subgraphs', children]])]]),
+    )
+    collector.take()
+    const peer = (id: string) => {
+      doc
+        .getMap('__stamps')
+        .set(JSON.stringify(['interior_node_order', id, 'peer']), [
+          1,
+          'a',
+          'op',
+        ])
+      return new Y.Map([['nodes', new Y.Map([['peer', docNode()]])]])
+    }
+    children.set('inner', peer('inner'))
+    expect(collector.take().interiorAdds?.get('inner')).toEqual(
+      new Set(['peer']),
+    )
+    children.set('inner', peer('inner'))
+    expect(collector.take().interiorAdds?.get('inner')).toEqual(
+      new Set(['peer']),
+    )
+    definitions.set(
+      'outer',
+      new Y.Map([
+        [
+          'definitions',
+          new Y.Map([['subgraphs', new Y.Map([['deep', peer('deep')]])]]),
+        ],
+      ]),
+    )
+    expect(collector.take().interiorAdds?.get('deep')).toEqual(
+      new Set(['peer']),
+    )
+  })
+
   it('records interior widget edits under their definition and node (FE-3468)', () => {
     const { doc, collector } = setup()
     doc.transact(() => {

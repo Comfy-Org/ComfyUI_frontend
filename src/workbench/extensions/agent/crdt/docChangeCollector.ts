@@ -171,20 +171,25 @@ export class DocChangeCollector {
       this.interiorDefinitions.add(definitionId)
       this.collectInteriorKeys(event, definitionId, path.at(-1))
     }
-    if (event.target === this.definitionsMap && event instanceof Y.YMapEvent) {
+    if (!(event instanceof Y.YMapEvent)) return
+    if (event.target === this.definitionsMap || path.at(-1) === 'subgraphs') {
       for (const [id, change] of event.changes.keys) {
         this.interiorDefinitions.add(id)
         // Yjs reports a newly delivered definition only at its parent.
-        if (change.action === 'add') this.collectInitialAdditions(id)
+        if (change.action !== 'delete')
+          this.collectInitialAdditions(id, event.target.get(id))
       }
     }
   }
 
-  private collectInitialAdditions(id: string): void {
-    const definition = this.definitionsMap.get(id)
+  private collectInitialAdditions(id: string, definition: unknown): void {
     if (!(definition instanceof Y.Map)) return
-    // Only post-mint additions have order stamps. Seed ids may have
-    // been remapped by LiteGraph and must go through existing pairing.
+    this.interiorDefinitions.add(id)
+    const definitions = definition.get('definitions')
+    const nested = definitions instanceof Y.Map && definitions.get('subgraphs')
+    if (nested instanceof Y.Map)
+      nested.forEach((child, key) => this.collectInitialAdditions(key, child))
+    // Stamps are candidates. The applier pairs already-present nodes first.
     for (const [container, stamp, into] of [
       ['nodes', 'interior_node_order', this.interiorAdds],
       ['links', 'interior_link_order', this.interiorLinkAdds],

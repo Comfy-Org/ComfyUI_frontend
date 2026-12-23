@@ -226,6 +226,88 @@ test.describe(
   'Agent subgraph-interior creates and links across two tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5025242943
+    test('fresh tabs retain a peer replacement', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const host = agentSubgraphHostDoc()
+      host.apply([
+        {
+          op: 'connect',
+          path: ['11'],
+          link_id: 30,
+          from_node: 10,
+          from_slot: 0,
+          to_node: 11,
+          to_slot: 1,
+          link_type: 'CONDITIONING',
+        },
+      ])
+      expect(documentShape(host).links).toEqual([
+        'CLIPTextEncode:0->KSampler:1',
+      ])
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await Promise.all(
+          fresh.tabs.map(async ({ page, nodes }) => {
+            await expect
+              .poll(() =>
+                page.evaluate(() => {
+                  const graph = window.app!.canvas.graph!
+                  const sink = graph.nodes.find((n) => n.type === 'KSampler')!
+                  return [...graph.links.values()]
+                    .filter(
+                      (l) => l.target_id === sink.id && l.target_slot === 1,
+                    )
+                    .map((l) => [
+                      String(l.origin_id),
+                      l.origin_slot,
+                      l.target_slot,
+                    ])
+                }),
+              )
+              .toEqual([['10', 0, 1]])
+            const id = await humanAdd(page, 'CLIPTextEncode', [100, 900])
+            await expect(nodes.getNodeLocator(id)).toBeVisible()
+          }),
+        )
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    test('fresh tabs omit a peer-deleted remapped seed sampler', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const host = agentSubgraphHostDoc()
+      host.apply([
+        {
+          op: 'delete_node',
+          path: ['11'],
+          node_id: 11,
+          removed_links: [12, 13, 14, 15, 16],
+        },
+      ])
+      expect(documentShape(host).nodes).toEqual(['CLIPTextEncode'])
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        const shapes = await Promise.all(
+          fresh.tabs.map(({ page, seedIds }) => canvasShape(page, seedIds)),
+        )
+        test.fail(
+          true,
+          'FRONT-5428: the absent node has no durable mapping to the remapped live id',
+        )
+        expect(shapes).toEqual([documentShape(host), documentShape(host)])
+      } finally {
+        await fresh.close()
+      }
+    })
+
     for (const { reorder, expected } of [
       { reorder: false, expected: null },
       { reorder: true, expected: [-10, 7, 'seed', 'INT', 'INT'] },

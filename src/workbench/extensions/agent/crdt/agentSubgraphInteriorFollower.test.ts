@@ -399,6 +399,31 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(interiorWidgets(state)).toEqual({ value: 1, detail: 77 })
   })
 
+  it('pairs a restored stamped seed with its remapped live node on reopen', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const original = interiorOf(state)
+    const follower = new FollowerDoc()
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    fresh.bind('workflow', follower)
+    state.hostDoc
+      .getMap('__stamps')
+      .set(
+        JSON.stringify([
+          'interior_node_order',
+          state.instance.subgraph.id,
+          '7',
+        ]),
+        [2, 'peer', 'undo'],
+      )
+    const update = Y.encodeStateAsUpdate(state.hostDoc)
+    follower.applyRemoteUpdate(update)
+    expect(
+      fresh.applyFrame({ workflowId: 'workflow', seq: 1, update }),
+    ).toMatchObject({ applied: true })
+    expect(state.instance.subgraph.nodes).toHaveLength(1)
+    expect(interiorOf(state)).toBe(original)
+  })
+
   it('applies an interior edit when a fresh applier meets a pre-existing definition', () => {
     const state = startFollower({ rootIdCollidesWithInterior: true })
     const fresh = new AgentCrdtProjection(() => state.graph)

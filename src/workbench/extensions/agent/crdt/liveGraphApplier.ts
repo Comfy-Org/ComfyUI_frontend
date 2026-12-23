@@ -2266,9 +2266,10 @@ export class LiveGraphApplier {
     context: RemoteApplyContext,
     mode: ApplyMode,
   ): void {
+    if (changes.interiorAdds?.size || changes.interiorLinkAdds?.size)
+      this.pairExistingInteriors(graph, doc, changes)
     if (changes.interiorAdds?.size) {
       const docNodes = readSubgraphInteriorNodes(doc)
-      this.pairExistingInteriors(graph, doc, changes.interiorAdds)
       forEachInteriorAdd(graph, changes.interiorAdds, docNodes, (add) =>
         this.try(context, () =>
           this.buildInteriorNode(
@@ -2301,16 +2302,35 @@ export class LiveGraphApplier {
   private pairExistingInteriors(
     graph: LGraph,
     doc: Y.Doc,
-    adds: ReadonlyMap<string, ReadonlySet<string>>,
+    changes: FrameChanges,
   ): void {
-    const unpaired = [...adds.keys()].filter((id) => !this.interiorIds.has(id))
+    const ids = new Set([
+      ...(changes.interiorAdds?.keys() ?? []),
+      ...(changes.interiorLinkAdds?.keys() ?? []),
+    ])
+    const unpaired = [...ids].filter((id) => !this.interiorIds.has(id))
     if (unpaired.length === 0) return
     const docTypes = readSubgraphInteriorTypes(doc)
     for (const definitionId of unpaired) {
       const subgraph = graph.rootGraph.subgraphs.get(definitionId)
       const types = docTypes.get(definitionId)
       if (!subgraph || !types) continue
-      const added = adds.get(definitionId)
+      // An undo or autosave can leave stamped nodes on the canvas.
+      // Pair the complete set first when all typed counterparts exist.
+      const all = [...types].map(([id, type]) => ({ id, type }))
+      if (all.length === subgraph.nodes.length) {
+        const mapping = pairInteriors(all, subgraph.nodes)
+        if (
+          all.every(
+            ({ id, type }) =>
+              subgraph.getNodeById(mapping.get(id))?.type === type,
+          )
+        ) {
+          this.interiorIds.set(definitionId, mapping)
+          continue
+        }
+      }
+      const added = changes.interiorAdds?.get(definitionId)
       const existing = [...types]
         .filter(([id]) => !added?.has(id))
         .map(([id, type]) => ({ id, type }))
