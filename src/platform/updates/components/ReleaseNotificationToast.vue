@@ -189,14 +189,14 @@ const dismissToast = () => {
 
 const handleSkip = () => {
   if (latestRelease.value) {
-    void releaseStore.handleSkipRelease(latestRelease.value.version)
+    releaseStore.handleSkipRelease(latestRelease.value.version)
   }
   dismissToast()
 }
 
 const handleLearnMore = () => {
   if (latestRelease.value) {
-    void releaseStore.handleShowChangelog(
+    releaseStore.handleShowChangelog(
       latestRelease.value.version,
       'release_toast',
     )

@@ -17,6 +17,7 @@ const storedOutputIdentityKey = Symbol('storedOutputIdentity')
 
 type StoredOutputIdentity = {
   type: ResultItemType
+  assetId?: string
   hash?: string
 }
 
@@ -26,14 +27,14 @@ type WithStoredOutputIdentity = {
 
 function withStoredOutputIdentity(
   item: AssetItem,
-  { type, hash }: AugmentedResultItem,
+  { type, assetId, hash }: AugmentedResultItem,
 ): AssetItem {
   if (!type) return item
-  const identity: StoredOutputIdentity = { type, hash }
+  const identity: StoredOutputIdentity = { type, assetId, hash }
   return Object.assign(item, { [storedOutputIdentityKey]: identity })
 }
 
-/** Root and stored hash of the grouped output an expanded stack item was built from. */
+/** Root, asset ID and stored hash of the grouped output an expanded stack item was built from. */
 export function getStoredOutputIdentity(
   asset: AssetItem & WithStoredOutputIdentity,
 ): StoredOutputIdentity | undefined {
@@ -46,11 +47,13 @@ type OutputAssetMapOptions = {
   createdAt?: string
   executionTimeInSeconds?: number
   workflow?: OutputAssetMetadata['workflow']
+  excludeAssetId?: string
   excludeOutputKey?: string
 }
 
 type ResolveOutputAssetItemsOptions = {
   createdAt?: string
+  excludeAssetId?: string
   excludeOutputKey?: string
   fallbackItems?: AssetItem[]
 }
@@ -85,6 +88,7 @@ function mapOutputsToAssetItems({
   createdAt,
   executionTimeInSeconds,
   workflow,
+  excludeAssetId,
   excludeOutputKey,
 }: OutputAssetMapOptions): AssetItem[] {
   const createdAtValue = createdAt ?? new Date().toISOString()
@@ -93,6 +97,9 @@ function mapOutputsToAssetItems({
   return outputs.reduce<AssetItem[]>((items, output) => {
     const outputKey = getOutputKey(output)
     if (!output.filename || !outputKey || outputKey === excludeOutputKey) {
+      return items
+    }
+    if (output.assetId && output.assetId === excludeAssetId) {
       return items
     }
     if (seenOutputKeys.has(outputKey)) {
@@ -198,20 +205,6 @@ function createUniquePairing(
   }
 }
 
-/**
- * Resolves persisted job outputs to real asset entities via
- * GET /api/jobs/{job_id}/assets, matching by filename (the stable identifier
- * across the history and asset id spaces). Cloud-only; degrades to the
- * unresolved items when the endpoint returns nothing (e.g. not yet deployed).
- *
- * A filename duplicated on either side — among the outputs or among the
- * returned assets — falls back to `(filename, node_id)`, which separates the
- * common collision of one filename written by two different nodes. An output
- * still ambiguous under that pair, or whose asset carries no `node_id`, is
- * left unresolved: `zJobOutputAsset` carries no subfolder and the endpoint's
- * ordering is unspecified, so nothing else pairs duplicates reliably, and a
- * wrong pairing would render one file's preview under another's identity.
- */
 async function enrichWithJobAssets(
   jobId: string,
   items: AssetItem[],
@@ -241,6 +234,11 @@ async function enrichWithJobAssets(
   )
 
   return items.map((item) => {
+    const knownAssetId = getStoredOutputIdentity(item)?.assetId
+    if (knownAssetId) {
+      const ownAsset = jobAssets.find(({ id }) => id === knownAssetId)
+      return ownAsset ? overlayJobAsset(item, ownAsset) : item
+    }
     const match =
       matchByName(item.name) ??
       matchByNodeScopedName(
@@ -254,6 +252,7 @@ export async function resolveOutputAssetItems(
   metadata: OutputAssetMetadata,
   {
     createdAt,
+    excludeAssetId,
     excludeOutputKey,
     fallbackItems,
   }: ResolveOutputAssetItemsOptions = {},
@@ -274,6 +273,7 @@ export async function resolveOutputAssetItems(
     createdAt,
     executionTimeInSeconds: metadata.executionTimeInSeconds,
     workflow: metadata.workflow,
+    excludeAssetId,
     excludeOutputKey,
   })
 

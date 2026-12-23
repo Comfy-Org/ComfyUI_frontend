@@ -849,6 +849,23 @@ describe('useTeamWorkspaceStore', () => {
       expect(mockWorkspaceApi.list).toHaveBeenCalledTimes(4)
     })
 
+    it('gives up at once when the account is scheduled for deletion', async () => {
+      const refusal = new mockWorkspaceApiError(
+        'Account has been scheduled for deletion',
+        403,
+        'FORBIDDEN',
+      )
+      mockWorkspaceApi.list.mockRejectedValue(refusal)
+
+      const store = useTeamWorkspaceStore()
+      const initialization = store.initialize().catch((e: unknown) => e)
+      await vi.advanceTimersByTimeAsync(7000)
+
+      expect(await initialization).toBe(refusal)
+      expect(mockWorkspaceApi.list).toHaveBeenCalledOnce()
+      expect(store.initState).toBe('error')
+    })
+
     it.for([
       { code: 'SESSION_REVOKED' as const, attempts: 2 },
       { code: 'TOKEN_REVOKED' as const, attempts: 1 },

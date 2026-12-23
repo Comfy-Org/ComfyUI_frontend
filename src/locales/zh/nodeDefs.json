@@ -2018,7 +2018,7 @@
     "inputs": {
       "draft_task_id": {
         "name": "draft_task_id",
-        "tooltip": "使用 Seedance 2.5 Draft 模型运行的 Seedance 2.5 节点输出的 draft_task_id，或粘贴的草稿任务 ID。将该节点的种子控制设为固定，否则下次运行会生成新的草稿，而不是复用你审核过的草稿。草稿创建后可在 7 天内渲染。"
+        "tooltip": "使用 Seedance 2.5 Draft 模型运行的 Seedance 节点所输出的 draft_task_id，或粘贴的草稿任务 ID。请将该节点的种子控制设为固定，否则下一次运行会生成新的草稿，而不是复用你已审阅的草稿。草稿创建后可在 7 天内渲染。"
       },
       "resolution": {
         "name": "分辨率",
@@ -2036,8 +2036,8 @@
     }
   },
   "ByteDance2FirstLastFrameNode": {
-    "description": "使用 Seedance 2.0 从首帧图像和可选的末帧图像生成视频。",
-    "display_name": "ByteDance Seedance 2.0 首帧-末帧生成视频",
+    "description": "使用 Seedance 2.6、2.5 或 2.0，根据首帧图像和可选的尾帧图像生成视频。",
+    "display_name": "ByteDance Seedance 2.6 首尾帧转视频",
     "inputs": {
       "control_after_generate": {
         "name": "生成后控制"
@@ -2060,7 +2060,7 @@
       },
       "model": {
         "name": "模型",
-        "tooltip": "Seedance 2.5 是最新模型，支持最长 30 秒的视频、4k 以及 mp4/mov 输出；Seedance 2.5 Draft 可快速预览 480p，其 draft_task_id 可在 Seedance 2.5 Draft to Final Video 节点中渲染为 1080p 或 4k 成片；Seedance 2.5 Flash 支持最长 30 秒的 480p 和 720p 视频；Seedance 2.0 提供最高质量和 4k；Fast 针对速度优化；Mini 生成速度最快、成本最低。"
+        "tooltip": "Seedance 2.6：最新模型，可生成最长 30 秒的 720p 至 4k 视频；Seedance 2.5：可生成最长 30 秒的 480p 至 4k 视频；Seedance 2.5 Draft：快速生成 480p 预览，其 draft_task_id 可在 Seedance 2.5 Draft 转最终视频节点中渲染为 1080p 或 4k 最终视频；Seedance 2.5 Flash：可生成最长 30 秒的 480p 和 720p 视频；Seedance 2.0：提供最高质量和 4k；Fast：针对速度优化；Mini：生成速度最快、成本最低。"
       },
       "model_duration": {
         "name": "时长"
@@ -2105,7 +2105,7 @@
       },
       "model": {
         "name": "模型",
-        "tooltip": "Seedance 2.5 是最新模型，支持最长 30 秒的视频、4k 以及 mp4/mov 输出；Seedance 2.5 Draft 可快速预览 480p，其 draft_task_id 可在 Seedance 2.5 Draft to Final Video 节点中渲染为 1080p 或 4k 成片；Seedance 2.5 Flash 支持最长 30 秒的 480p 和 720p 视频；Seedance 2.0 提供最高质量和 4k；Fast 针对速度优化；Mini 生成速度最快、成本最低。"
+        "tooltip": "Seedance 2.6：最新模型，可生成最长 30 秒的 720p 至 4k 视频；Seedance 2.5：可生成最长 30 秒的 480p 至 4k 视频；Seedance 2.5 Draft：快速生成 480p 预览，其 draft_task_id 可在 Seedance 2.5 Draft 转最终视频节点中渲染为 1080p 或 4k 最终视频；Seedance 2.5 Flash：可生成最长 30 秒的 480p 和 720p 视频；Seedance 2.0：提供最高质量和 4k；Fast：针对速度优化；Mini：生成速度最快、成本最低。"
       },
       "model_auto_downscale": {
         "name": "自动降采样"
@@ -2150,15 +2150,15 @@
     }
   },
   "ByteDance2ReferenceNodeV2": {
-    "description": "使用 Seedance 2.5 或 2.0，结合参考图像、视频和音频来生成、编辑或扩展视频。支持多模态参考、视频编辑和视频扩展。",
-    "display_name": "ByteDance Seedance 2.5 参考图转视频",
+    "description": "使用 Seedance 2.6、2.5 或 2.0，结合参考图像、视频和音频生成、编辑或扩展视频。支持多模态参考、视频编辑和视频扩展。",
+    "display_name": "ByteDance Seedance 2.6 参考转视频",
     "inputs": {
       "control_after_generate": {
         "name": "生成后控制"
       },
       "model": {
         "name": "模型",
-        "tooltip": "Seedance 2.5 是最新模型，支持最长 30 秒的视频、4k 以及 mp4/mov 输出；Seedance 2.5 Draft 可快速预览 480p，其 draft_task_id 可在 Seedance 2.5 Draft to Final Video 节点中渲染为 1080p 或 4k 成片；Seedance 2.5 Flash 支持最长 30 秒的 480p 和 720p 视频；Seedance 2.0 提供最高质量和 4k；Fast 针对速度优化；Mini 生成速度最快、成本最低。"
+        "tooltip": "Seedance 2.6：最新模型，可生成最长 30 秒的 720p 至 4k 视频；Seedance 2.5：可生成最长 30 秒的 480p 至 4k 视频；Seedance 2.5 Draft：快速生成 480p 预览，其 draft_task_id 可在 Seedance 2.5 Draft 转最终视频节点中渲染为 1080p 或 4k 最终视频；Seedance 2.5 Flash：可生成最长 30 秒的 480p 和 720p 视频；Seedance 2.0：提供最高质量和 4k；Fast：针对速度优化；Mini：生成速度最快、成本最低。"
       },
       "model_auto_downscale": {
         "name": "自动降采样"
@@ -2207,15 +2207,15 @@
     }
   },
   "ByteDance2TextToVideoNode": {
-    "description": "基于文本提示词，使用 Seedance 2.0 模型生成视频。",
-    "display_name": "ByteDance Seedance 2.0 文本生成视频",
+    "description": "根据文本提示词，使用 Seedance 2.6、2.5 或 2.0 模型生成视频。",
+    "display_name": "ByteDance Seedance 2.6 文本转视频",
     "inputs": {
       "control_after_generate": {
         "name": "生成后控制"
       },
       "model": {
         "name": "模型",
-        "tooltip": "Seedance 2.5 是最新模型，支持最长 30 秒的视频、4k 以及 mp4/mov 输出；Seedance 2.5 Draft 可快速预览 480p，其 draft_task_id 可在 Seedance 2.5 Draft to Final Video 节点中渲染为 1080p 或 4k 成片；Seedance 2.5 Flash 支持最长 30 秒的 480p 和 720p 视频；Seedance 2.0 提供最高质量和 4k；Fast 针对速度优化；Mini 生成速度最快、成本最低。"
+        "tooltip": "Seedance 2.6：最新模型，可生成最长 30 秒的 720p 至 4k 视频；Seedance 2.5：可生成最长 30 秒的 480p 至 4k 视频；Seedance 2.5 Draft：快速生成 480p 预览，其 draft_task_id 可在 Seedance 2.5 Draft 转最终视频节点中渲染为 1080p 或 4k 最终视频；Seedance 2.5 Flash：可生成最长 30 秒的 480p 和 720p 视频；Seedance 2.0：提供最高质量和 4k；Fast：针对速度优化；Mini：生成速度最快、成本最低。"
       },
       "model_duration": {
         "name": "时长"
@@ -2408,6 +2408,115 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeed3DImageToMesh": {
+    "description": "使用 ByteDance Seed3D 3.0 将单个物体的照片转换为无纹理 3D 网格，可用于 3D 打印或作为基础模型。必须提供正面视图；背面视图可补全正面无法显示的一侧。",
+    "display_name": "ByteDance Seed3D 3.0：图像转网格",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "file_format": {
+        "name": "file_format"
+      },
+      "geometry_quality": {
+        "name": "geometry_quality",
+        "tooltip": "精细表面浮雕从高档开始提供。低档和中档模型的尺寸约为 2 个单位，高档及以上约为 1 个单位。"
+      },
+      "geometry_quality_face_count": {
+        "name": "face_count"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_bottom": {
+        "name": "image_bottom"
+      },
+      "image_front": {
+        "name": "image_front"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "image_top": {
+        "name": "image_top"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "种子控制节点是否应重新运行；无论种子为何，结果均不具确定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeed3DImageToModel": {
+    "description": "使用 ByteDance Seed3D 3.0 将单个物体的照片转换为带纹理的 3D 模型。必须提供正面视图；背面视图可补全正面无法显示的一侧。",
+    "display_name": "ByteDance Seed3D 3.0：图像转模型",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "file_format": {
+        "name": "file_format"
+      },
+      "geometry_quality": {
+        "name": "geometry_quality",
+        "tooltip": "精细表面浮雕从高档开始提供。低档和中档模型的尺寸约为 2 个单位，高档及以上约为 1 个单位。"
+      },
+      "geometry_quality_face_count": {
+        "name": "面数"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_bottom": {
+        "name": "底部图像"
+      },
+      "image_front": {
+        "name": "image_front"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "image_top": {
+        "name": "image_top"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "种子控制节点是否应重新运行；无论种子为何，结果均不具确定性。"
+      },
+      "texture_resolution": {
+        "name": "texture_resolution"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3D 模型",
+        "tooltip": null
+      },
+      "1": {
+        "name": "基础颜色",
+        "tooltip": null
+      },
+      "2": {
+        "name": "金属度",
+        "tooltip": null
+      },
+      "3": {
+        "name": "粗糙度",
         "tooltip": null
       }
     }
@@ -4332,6 +4441,15 @@
       },
       "conditioning_to": {
         "name": "条件到"
+      }
+    }
+  },
+  "ConditioningEmpty": {
+    "description": "不含提示词的条件，供不使用提示词的模型使用。无需文本编码器。",
+    "display_name": "空条件",
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -8291,7 +8409,7 @@
       },
       "threshold": {
         "name": "阈值",
-        "tooltip": "当评分至少为此值时，`result` 为真。干净、清晰的图像评分约为 7 到 8，严重受损的图像约为 3 到 5。"
+        "tooltip": "得分至少为此值时，`result` 为 true。干净、清晰的图像得分约为 7 至 8.5，严重损坏的图像约为 2 至 5。"
       },
       "video": {
         "name": "视频",
@@ -8334,7 +8452,7 @@
       },
       "threshold": {
         "name": "阈值",
-        "tooltip": "当“是”的概率至少达到此值时，答案为“是”。明确的“是”答案得分约为 0.85 到 0.92，因此设为 0.9 或更高会排除其中许多答案。"
+        "tooltip": "当“是”的概率至少为此值时，答案为“是”。使用 gemini-decision-2 时，明确的“是”答案得分约为 0.97 至 0.99；使用 gemini-decision-1 时约为 0.85 至 0.92。"
       },
       "video": {
         "name": "视频",
@@ -12637,6 +12755,25 @@
       }
     }
   },
+  "KandinskyImageSRScheduler": {
+    "description": "Kandinsky ImageSR 的 sigma 值；它使用单个 Euler 步采样。创意度设置起始 sigma。按缩放倍率使用双三次插值放大图像，将其拆分为 1024x1024 或更大的图块，图块之间重叠 25{'%'}，使用 FLUX.1 VAE 对其编码，并以相同的重叠度合并解码后的图块。更大的图块得分略高，但占用更多显存。",
+    "display_name": "Kandinsky ImageSR 调度器",
+    "inputs": {
+      "creativity": {
+        "name": "创意度",
+        "tooltip": "值越高，生成的新细节越多。小数值会在参考级别之间插值。"
+      },
+      "scale": {
+        "name": "缩放倍率",
+        "tooltip": "图像放大的倍率；对于任何更大的尺寸，使用 4。1、2 和 4 之间的值会在参考级别之间插值。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "KarrasScheduler": {
     "display_name": "Karras调度器",
     "inputs": {
@@ -15834,11 +15971,15 @@
     }
   },
   "LtxApiVideoAlphaGen": {
-    "description": "提取与输入视频逐帧匹配的灰度 Alpha 蒙版（白色为前景）。使用 Get Video Components 和 Image To Mask 将其转换为遮罩。不保留音频。",
+    "description": "提取与输入视频逐帧匹配的灰度 alpha 蒙版（白色为前景）。可选遮罩指定要抠像的主体。使用“获取视频组件”和“图像转遮罩”将抠像结果转换为遮罩。不会保留音频。",
     "display_name": "LTX 视频 AlphaGen",
     "inputs": {
       "control_after_generate": {
         "name": "生成后控制"
+      },
+      "mask_count": {
+        "name": "遮罩数量",
+        "tooltip": "要发送的主体遮罩数量。设为 0 时，LTX 会为主要主体抠像。先从第 0 帧的一个遮罩开始；在片段中分散添加更多遮罩，可持续跟踪快速移动的主体。"
       },
       "seed": {
         "name": "种子",
@@ -15846,7 +15987,7 @@
       },
       "video": {
         "name": "视频",
-        "tooltip": "最长 10 秒，任意方向均不超过 3840x2160。"
+        "tooltip": "任一方向最大 3840x2160，短边至少 480。1080p 最多 3072 帧，1440p 最多 2800 帧，4K 最多 720 帧。"
       }
     },
     "outputs": {
@@ -15874,6 +16015,40 @@
       "video": {
         "name": "视频",
         "tooltip": "粗略合成视频：元素已放置在视频素材上。帧率为 20 至 60 fps，时长最长 20 秒，任一方向至少为 448x256，至多为 3840x2176。1080p 最多 761 帧，1440p 最多 417 帧，4K 最多 185 帧。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoLayoutToRender": {
+    "description": "以参考图像的视觉风格渲染 3D 布局，例如黏土渲染或视口预览渲染。布局决定相机、运动和时序；外观图像成为第一帧。保留尺寸、帧率、帧数和音频。",
+    "display_name": "LTX 视频布局转渲染",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "keyframes": {
+        "name": "关键帧",
+        "tooltip": "要固定到片段的额外渲染布局帧数量。"
+      },
+      "look": {
+        "name": "外观",
+        "tooltip": "以最终外观渲染的布局第一帧，例如使用图像编辑模型。它会被居中裁剪以匹配视频。展示其他场景的外观图像会替换布局的内容。"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "描述渲染结果。外观图像主导结果，因此当其与布局匹配时，默认提示词即可适用。即使布局中没有，名称在此处提及的对象也可能出现。"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "用于确定节点是否应重新运行的种子；无论种子为何，实际结果均不具有确定性。"
+      },
+      "video": {
+        "name": "视频",
+        "tooltip": "布局。20 至 60 帧/秒，最多 385 帧，长边最大 1920，短边至少 512。"
       }
     },
     "outputs": {
@@ -17866,6 +18041,96 @@
       },
       "model_seed": {
         "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoApi": {
+    "description": "使用 Meta 的 Muse Video 模型，根据文本提示词生成带音频的视频；还可选择使用参考图像和音频进行引导。",
+    "display_name": "Meta Muse 视频",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "要使用的模型。"
+      },
+      "model_duration": {
+        "name": "时长"
+      },
+      "model_prompt": {
+        "name": "提示词"
+      },
+      "model_ratio": {
+        "name": "比例"
+      },
+      "model_seed": {
+        "name": "种子"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoEditApi": {
+    "description": "使用 Meta 的 Muse Video 模型，依据文本提示词编辑或遵循现有视频。",
+    "display_name": "Meta Muse 视频编辑",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "要使用的模型。"
+      },
+      "model_duration": {
+        "name": "时长"
+      },
+      "model_prompt": {
+        "name": "提示词"
+      },
+      "model_ratio": {
+        "name": "比例"
+      },
+      "model_seed": {
+        "name": "种子"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoExtendApi": {
+    "description": "使用 Meta 的 Muse Video 模型，依据文本提示词扩展现有视频。",
+    "display_name": "Meta Muse 视频扩展",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "要使用的模型。"
+      },
+      "model_duration": {
+        "name": "时长"
+      },
+      "model_prompt": {
+        "name": "提示词"
+      },
+      "model_ratio": {
+        "name": "比例"
+      },
+      "model_seed": {
+        "name": "种子"
       }
     },
     "outputs": {
@@ -21724,6 +21989,61 @@
       }
     }
   },
+  "MossImageNode": {
+    "description": "根据提示词使用 MOSS Image 生成图像，可选择使用边界框放置对象和文本。",
+    "display_name": "MOSS 图像",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "宽高比"
+      },
+      "bounding_boxes": {
+        "name": "边界框",
+        "tooltip": "来自“创建边界框”的可选框，用于在图像中放置对象或文本。位置相对于画布，因此请按图像的宽高比设置。"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "guidance_scale": {
+        "name": "引导尺度",
+        "tooltip": "与提示词的贴合程度。MOSS 建议使用 3 到 6；对于短提示词可使用更高值。"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "SFT 渲染文本更可靠。Base 是微调前的模型，呈现不同的视觉效果。"
+      },
+      "negative_prompt": {
+        "name": "负面提示词",
+        "tooltip": "希望减少显示的内容。在引导尺度为 1 时无效。"
+      },
+      "prompt": {
+        "name": "提示词",
+        "tooltip": "要生成的内容。使用边界框时，请在此描述整体场景和风格。提示词和边界框合计最好不超过 10,000 个字符。"
+      },
+      "prompt_enhance": {
+        "name": "提示词增强",
+        "tooltip": "让 MOSS 用更多细节重写提示词，这对短提示词尤其有帮助。即使使用相同的种子，结果也会有所不同。连接边界框时不会使用或收费。"
+      },
+      "resolution": {
+        "name": "分辨率"
+      },
+      "seed": {
+        "name": "种子"
+      },
+      "steps": {
+        "name": "步数",
+        "tooltip": "步数较少速度更快，但细节更少。MOSS 建议至少使用 50 步。"
+      },
+      "watermark": {
+        "name": "水印",
+        "tooltip": "是否在图像中添加“AI 生成”水印。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MultiGPU_WorkUnits": {
     "description": "准备模型以通过拆分工作单元加速采样。\n\n应放置在修改模型对象本身的节点之后，例如编译或注意力切换节点。\n\n除这些例外外，此节点可按任意顺序放置。",
     "display_name": "多GPU CFG 拆分",
@@ -24272,6 +24592,76 @@
       }
     }
   },
+  "QuiverIconsNode": {
+    "description": "使用 Quiver AI，根据一份共享的风格说明生成一组风格协调的图标 SVG。",
+    "display_name": "Quiver 图标集",
+    "inputs": {
+      "colors": {
+        "name": "颜色",
+        "tooltip": "该图标集应使用的、以逗号分隔的十六进制颜色，例如 #0f172a、#f97316。留空以让模型选择。"
+      },
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "fill_style": {
+        "name": "填充样式",
+        "tooltip": "图标是绘制为轮廓还是填充形状。"
+      },
+      "height": {
+        "name": "高度",
+        "tooltip": "输出 SVG 画布（viewBox）的高度，以用户单位计。设置宽度和高度以控制输出大小和宽高比；将任一项留为 0 以让模型选择，通常会得到正方形画布。"
+      },
+      "line_cap": {
+        "name": "线帽",
+        "tooltip": "开放描边端点的绘制方式。"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "用于绘制该图标集的模型。Telos 对结构的推理更多，在复杂图标上能更好地保留细节，价格大致相同。"
+      },
+      "save_style": {
+        "name": "保存风格",
+        "tooltip": "要求 Quiver 保存本次运行的风格并返回其 ID，以便后续运行扩展该图标集。受您的 Quiver 组织存储策略约束。"
+      },
+      "seed": {
+        "name": "种子",
+        "tooltip": "用于确定节点是否应重新运行的种子；无论种子如何，实际结果均不具有确定性。"
+      },
+      "stroke_width": {
+        "name": "描边宽度",
+        "tooltip": "每条轮廓的精确描边宽度，以用户单位计。设为 0 以让模型选择。"
+      },
+      "style_prompt": {
+        "name": "风格提示词",
+        "tooltip": "图标集中每个图标共享的外观，例如描边粗细、线条端点、圆角、颜色以及使用多少细节。"
+      },
+      "style_ref": {
+        "name": "风格引用",
+        "tooltip": "来自先前运行的已保存风格 ID，用于以相同风格绘制新主题。其优先级高于风格提示词、参考图像和下方的风格控件。"
+      },
+      "style_reference_images": {
+        "name": "风格参考图像",
+        "tooltip": "最多 14 个用于复制风格的现有图标。"
+      },
+      "subjects": {
+        "name": "主题",
+        "tooltip": "每行一个图标主题，最多 9 个。主题之间必须不同；空行将被忽略。"
+      },
+      "width": {
+        "name": "宽度",
+        "tooltip": "输出 SVG 画布（viewBox）的宽度，以用户单位计。设置宽度和高度以控制输出大小和宽高比；将任一项留为 0 以让模型选择，通常会得到正方形画布。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "每个主题对应一个 SVG，顺序与主题列出的顺序一致。"
+      },
+      "1": {
+        "name": "风格引用",
+        "tooltip": "已保存的风格 ID，仅当 save_style 请求保存且 Quiver 已保存时提供。将其反馈到 style_ref，以相同风格添加主题。"
+      }
+    }
+  },
   "QuiverImageToSVGNode": {
     "description": "使用Quiver AI将光栅图像矢量化为SVG。",
     "display_name": "Quiver 图像转 SVG（旧版）",
@@ -26190,6 +26580,10 @@
       "0": {
         "name": "模型文件",
         "tooltip": null
+      },
+      "1": {
+        "name": "Rodin 任务 ID",
+        "tooltip": null
       }
     }
   },
@@ -26267,6 +26661,53 @@
       "0": {
         "name": "模型文件",
         "tooltip": null
+      },
+      "1": {
+        "name": "Rodin 任务 ID",
+        "tooltip": null
+      }
+    }
+  },
+  "Rodin3D_PolyGen": {
+    "description": "根据图像、文本、Rodin 任务或现有 3D 模型创建干净的低多边形模型。",
+    "display_name": "Rodin 3D 智能低多边形",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "seed": {
+        "name": "随机种子",
+        "tooltip": "不会发送到 Rodin。更改它可使用相同输入再次运行。"
+      },
+      "source": {
+        "name": "来源"
+      },
+      "source_face_count": {
+        "name": "face_count"
+      },
+      "source_geometry_file_format": {
+        "name": "geometry_file_format"
+      },
+      "source_material": {
+        "name": "material"
+      },
+      "source_mesh_mode": {
+        "name": "mesh_mode"
+      },
+      "source_resolution": {
+        "name": "resolution"
+      },
+      "source_texture_mode": {
+        "name": "texture_mode"
+      },
+      "source_uhd_texture": {
+        "name": "uhd_texture"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_file",
+        "tooltip": null
       }
     }
   },
@@ -26294,6 +26735,44 @@
       },
       "1": {
         "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Rodin3D_Rigging": {
+    "description": "为 3D 角色或生物添加骨架和蒙皮权重，并可选择添加现成动画。",
+    "display_name": "Rodin 3D 绑定",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成后控制"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "一个角色的 GLB、FBX、OBJ、STL 或 USDZ 文件，应直立并面向前方：+Y 向上且 +Z 向前；对于 STL，则 +Z 向上且 -Y 向前。连接此项或 rodin_task_id 其中之一。"
+      },
+      "rodin_task_id": {
+        "name": "rodin_task_id",
+        "tooltip": "来自 Rodin Gen-2.5 节点的任务 ID。连接此项或 model_3d 其中之一。"
+      },
+      "seed": {
+        "name": "随机种子",
+        "tooltip": "不会发送到 Rodin。更改它可使用相同输入再次运行。"
+      },
+      "skeleton": {
+        "name": "骨架",
+        "tooltip": "auto 会选择最接近的骨架。请自行选择一个以添加动画。"
+      },
+      "skeleton_export_format": {
+        "name": "export_format"
+      },
+      "skinning_method": {
+        "name": "skinning_method",
+        "tooltip": "表面跟随骨骼的方式。如果某些部分被拉伸或撕裂，请尝试另一种方式。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_file",
         "tooltip": null
       }
     }
@@ -29741,7 +30220,7 @@
       },
       "generate_type": {
         "name": "generate_type",
-        "tooltip": "Geometry 仅返回无纹理网格，且仅提供 GLB 格式。"
+        "tooltip": "几何体仅返回未贴图的 GLB 网格，OBJ 输出也会包含该网格。"
       },
       "generate_type_bake_lighting": {
         "name": "bake_lighting"
@@ -29809,7 +30288,7 @@
       },
       "generate_type": {
         "name": "generate_type",
-        "tooltip": "几何模式仅返回无纹理网格，且仅提供 GLB 格式。"
+        "tooltip": "几何体仅返回未贴图的 GLB 网格，OBJ 输出也会包含该网格。"
       },
       "generate_type_bake_lighting": {
         "name": "bake_lighting"
@@ -31617,7 +32096,7 @@
       },
       "quad": {
         "name": "四边形",
-        "tooltip": "四边形网格输出。Tripo 以 FBX 格式提供四边形网格，因此结果会出现在 FBX 输出中，而 GLB 输出保持为空。"
+        "tooltip": "四边形网格输出。Tripo 以 FBX 格式提供四边形网格。"
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31657,11 +32136,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "启用 quad 时为空。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "仅在启用 quad 时填充。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       }
     }
   },
@@ -31698,7 +32177,7 @@
       },
       "quad": {
         "name": "四边形",
-        "tooltip": "四边形网格输出。Tripo 将四边形网格作为 FBX 交付，因此结果会出现在 FBX 输出中，GLB 输出保持为空。"
+        "tooltip": "四边形网格输出。Tripo 以 FBX 格式提供四边形网格。"
       },
       "smart_low_poly": {
         "name": "智能低模",
@@ -31730,11 +32209,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "启用四边形时为空。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "仅在启用四边形时填充。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       }
     }
   },
@@ -31854,7 +32333,7 @@
       },
       "quad": {
         "name": "四边形",
-        "tooltip": "四边形网格输出。Tripo 以 FBX 格式提供四边形网格，因此结果会出现在 FBX 输出中，而 GLB 输出保持为空。"
+        "tooltip": "四边形网格输出。Tripo 以 FBX 格式提供四边形网格。"
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31890,11 +32369,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "启用 quad 时为空。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "仅在启用 quad 时填充。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       }
     }
   },
@@ -32116,11 +32595,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "启用 quad 时为空。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "仅在启用 quad 时填充。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       }
     }
   },
@@ -32176,11 +32655,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "启用 quad 时为空。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "仅在启用 quad 时填充。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       }
     }
   },
@@ -32239,11 +32718,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "启用 quad 时为空。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "仅在启用 quad 时填充。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       }
     }
   },
@@ -32281,11 +32760,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "当 out_format 为 glb 时填充。"
+        "tooltip": "采用 out_format 格式的模型。GLB 和 FBX 包含相同的文件。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "当 out_format 为 fbx 时填充。"
+        "tooltip": "采用 out_format 格式的模型。GLB 和 FBX 包含相同的文件。"
       }
     }
   },
@@ -32310,7 +32789,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "四边形网格输出。Tripo 将四边形网格以 FBX 形式提供，因此结果会出现在 FBX 输出上，GLB 输出保持为空。"
+        "tooltip": "四边形网格输出。Tripo 以 FBX 格式提供四边形网格。"
       }
     },
     "outputs": {
@@ -32324,11 +32803,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "启用 quad 时为空。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "仅在启用 quad 时填充。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       }
     }
   },
@@ -32385,11 +32864,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "当 out_format 为 glb 时填充。"
+        "tooltip": "采用 out_format 格式的模型。GLB 和 FBX 包含相同的文件。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "当 out_format 为 fbx 时填充。"
+        "tooltip": "采用 out_format 格式的模型。GLB 和 FBX 包含相同的文件。"
       }
     }
   },
@@ -32481,11 +32960,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "源模型为 FBX 时为空。"
+        "tooltip": "采用源模型格式的模型：对于四边形网格等 FBX 源模型，使用 FBX；否则使用 GLB。GLB 和 FBX 包含相同的文件。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "仅当源模型为 FBX 时才会填充，例如四边形网格。"
+        "tooltip": "采用源模型格式的模型：对于四边形网格等 FBX 源模型，使用 FBX；否则使用 GLB。GLB 和 FBX 包含相同的文件。"
       },
       "3": {
         "name": "UV 图集",
@@ -32624,7 +33103,7 @@
       },
       "quad": {
         "name": "四边形",
-        "tooltip": "四边形网格输出。Tripo 将四边形网格以 FBX 格式提供，因此结果会出现在 FBX 输出端口，GLB 输出端口保持为空。"
+        "tooltip": "四边形网格输出。Tripo 以 FBX 格式提供四边形网格。"
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -32661,11 +33140,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "启用 quad 时为空。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "仅在启用 quad 时填充。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       }
     }
   },
@@ -32705,7 +33184,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "四边形网格输出。Tripo 将四边形网格作为 FBX 提供，因此结果会出现在 FBX 输出中，GLB 输出将保持为空。"
+        "tooltip": "四边形网格输出。Tripo 以 FBX 格式提供四边形网格。"
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -32734,11 +33213,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "启用 quad 时为空。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "仅在启用 quad 时填充。"
+        "tooltip": "Tripo 返回的模型：启用 quad 时为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       }
     }
   },
@@ -32797,11 +33276,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "当源为四边形网格或 FBX 导入时为空。"
+        "tooltip": "Tripo 返回的模型：对于四边形网格和 FBX 导入文件为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "对于四边形网格和 FBX 导入，Tripo 返回 FBX；否则为空。"
+        "tooltip": "Tripo 返回的模型：对于四边形网格和 FBX 导入文件为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       }
     }
   },
@@ -32852,11 +33331,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "当源模型为四边形网格或导入的 FBX 时为空。"
+        "tooltip": "Tripo 返回的模型：对于四边形网格和 FBX 导入文件为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Tripo 会为四边形网格和导入的 FBX 返回 FBX；否则为空。"
+        "tooltip": "Tripo 返回的模型：对于四边形网格和 FBX 导入文件为 FBX，否则为 GLB。GLB 和 FBX 包含相同的文件。"
       }
     }
   },
@@ -37010,6 +37489,35 @@
     "outputs": {
       "0": {
         "name": "网格",
+        "tooltip": null
+      }
+    }
+  },
+  "YuE2EncodeAceMusicFlashAudioCodes": {
+    "description": "使用 YuE2 文本编码器对来自 ACE Music Flash Generate Music 的音频代码进行编码。将 seconds 连接到 Empty YuE2 Latent Audio。",
+    "display_name": "YuE2 编码 ACE Music Flash 音频代码",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "来自 YuE2 检查点的 CLIP。"
+      },
+      "conditioning": {
+        "name": "条件",
+        "tooltip": "来自 ACE Music Flash Generate Music 的条件。"
+      },
+      "lyrics": {
+        "name": "歌词"
+      },
+      "style": {
+        "name": "风格"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "秒",
         "tooltip": null
       }
     }

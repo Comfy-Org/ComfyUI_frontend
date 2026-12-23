@@ -12,6 +12,7 @@ import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/
 import DockedAgentPanel from './DockedAgentPanel.vue'
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(
   import('@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'),
 )

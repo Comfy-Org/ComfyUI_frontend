@@ -24,10 +24,15 @@ import type { BillingAddressPort } from '@/platform/billing/billingAddress/billi
 import { useBillingAddressCorrection } from '@/platform/billing/composables/useBillingAddressCorrection'
 import { useBillingBannerCopy } from '@/platform/billing/composables/useBillingBannerCopy'
 
-const { port = httpBillingAddressPort } = defineProps<{
-  port?: BillingAddressPort
-}>()
+const { port = httpBillingAddressPort, autoTopUpSkipped = false } =
+  defineProps<{
+    port?: BillingAddressPort
+    autoTopUpSkipped?: boolean
+  }>()
 
-const { view, opening, open } = useBillingAddressCorrection(port)
+const { view, opening, open } = useBillingAddressCorrection(
+  port,
+  () => autoTopUpSkipped,
+)
 const { copy } = useBillingBannerCopy()
 </script>

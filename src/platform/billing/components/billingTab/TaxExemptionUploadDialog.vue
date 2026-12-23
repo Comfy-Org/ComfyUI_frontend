@@ -165,8 +165,11 @@ function kilobytes(file: File): number {
 }
 
 function pick(file: File | undefined) {
-  if (phase.value.kind === 'uploading') return
-  if (file?.type === 'application/pdf') phase.value = { kind: 'ready', file }
+  if (!file || phase.value.kind === 'uploading') return
+  phase.value =
+    file.type === 'application/pdf'
+      ? { kind: 'ready', file }
+      : { kind: 'failed', file, reason: 'wrong_type' }
 }
 
 function choose(event: Event) {

@@ -271,6 +271,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       prepaidBalanceMicros: data.prepaid_balance_micros ?? 0,
       cloudCreditBalanceMicros: data.cloud_credit_balance_micros ?? 0,
       cloudCreditDisplayBalanceCents: data.cloud_credit_display_balance_cents,
+      spendableBalance: data.spendable_balance,
       suggestedTopupAmountCents: data.suggested_topup_amount_cents,
       minTopupCents: data.min_topup_cents,
       minTopupCredits: data.min_topup_credits,

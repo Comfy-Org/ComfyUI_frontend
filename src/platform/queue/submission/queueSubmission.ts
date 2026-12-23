@@ -38,6 +38,7 @@ import {
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { isCloud } from '@/platform/distribution/types'
+import { lineageWorkflowPath } from '@/platform/queue/submission/lineageWorkflowPath'
 import {
   currentProjectId,
   isAbortError,
@@ -78,6 +79,7 @@ import {
   loadedReleaseId,
 } from '@/platform/workspace/loadedRelease'
 import { handledNotRunningDeployment } from '@/platform/workspace/notRunningDeploymentRun'
+import { projectWorkflowRunIds } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
@@ -490,6 +492,9 @@ export class QueueSubmission {
             stoppedOnWorkflowChange = true
             break
           }
+          const queuedWorkflow = useWorkspaceStore().workflow
+            .activeWorkflow as ComfyWorkflow
+          const queuedCloudWorkflow = projectWorkflowRunIds(queuedWorkflow)
           let executionContext: ExecutionContext | undefined
           let submissionAccepted = false
           if (telemetry) {
@@ -512,8 +517,6 @@ export class QueueSubmission {
             applyPromotedWidgetControl(node, 'beforeQueued')
           }
 
-          const queuedWorkflow = useWorkspaceStore().workflow
-            .activeWorkflow as ComfyWorkflow
           const queuedRootGraphId = toRootGraphId(queueingGraph.id)
           const queueingGraphKeepsId = () =>
             queueingGraph.id === queuedRootGraphId
@@ -619,6 +622,10 @@ export class QueueSubmission {
                 partialExecutionTargets: ordinaryRun ? targets : queueNodeIds,
                 previewMethod,
                 promptId: submission?.promptId,
+                cloudWorkflow: queuedCloudWorkflow,
+                workflowPath: isCloud
+                  ? lineageWorkflowPath(queuedWorkflow)
+                  : undefined,
               },
             )
             const responseReceivedAt = performance.now()

@@ -78,7 +78,7 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
         await route.fulfill(
           jsonRoute({
             token: SWITCHED_ACCOUNTS[account].workspaceToken,
-            expires_at: '2100-01-01T00:00:00.000Z',
+            expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
             user_id: SWITCHED_ACCOUNTS[account].uid,
             workspace: {
               id: 'ws-personal',

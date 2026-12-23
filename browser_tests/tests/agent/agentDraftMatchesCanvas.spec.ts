@@ -1,6 +1,6 @@
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { expect } from '@playwright/test'
 import type { Route } from '@playwright/test'
 import { z } from 'zod'
@@ -74,7 +74,7 @@ test.describe(
       // Records the body of every turn the panel posts, then hands the
       // request back to the conversation harness, which acks it. Registered
       // from the test body so it resolves ahead of the harness's own route.
-      const posted: AgentPostMessageRequest[] = []
+      const posted: ParsedAgentPostMessageRequest[] = []
       await page.route('**/api/agent/threads/*/messages', (route: Route) => {
         const request = route.request()
         if (request.method() === 'POST')
