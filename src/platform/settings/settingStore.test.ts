@@ -1194,6 +1194,56 @@ describe('useSettingStore', () => {
     })
   })
 
+  describe('setManyInBackground', () => {
+    beforeEach(() => {
+      store.addSetting({
+        id: 'Comfy.Release.Version',
+        name: 'Release version',
+        type: 'hidden',
+        defaultValue: '',
+      })
+      store.addSetting({
+        id: 'Comfy.Release.Status',
+        name: 'Release status',
+        type: 'hidden',
+        defaultValue: 'skipped',
+      })
+    })
+
+    it('reports a failed save once as a warning and keeps the new values', async () => {
+      const timeout = new DOMException('Fetch timeout', 'TimeoutError')
+      vi.mocked(api.storeSettings).mockRejectedValueOnce(timeout)
+
+      store.setManyInBackground({
+        'Comfy.Release.Version': '1.2.3',
+        'Comfy.Release.Status': "what's new seen",
+      })
+      await vi.waitFor(() => expect(reportError).toHaveBeenCalledTimes(1))
+
+      expect(reportError).toHaveBeenCalledWith(timeout, {
+        surface: 'platform',
+        errorType: 'failure_writing_setting',
+        level: 'warning',
+        sentryMode: 'once_per_page',
+        tags: { setting: 'Comfy.Release.Version' },
+      })
+      expect(store.get('Comfy.Release.Version')).toBe('1.2.3')
+      expect(store.get('Comfy.Release.Status')).toBe("what's new seen")
+    })
+
+    it('does not report a save the session ended for', async () => {
+      vi.mocked(api.storeSettings).mockRejectedValueOnce(
+        new UnauthorizedError('Session ended'),
+      )
+
+      store.setManyInBackground({ 'Comfy.Release.Version': '1.2.3' })
+      await vi.waitFor(() => expect(api.storeSettings).toHaveBeenCalled())
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(reportError).not.toHaveBeenCalled()
+    })
+  })
+
   describe('setMany', () => {
     it('should set multiple values and make a single API call', async () => {
       const onChange1 = vi.fn()

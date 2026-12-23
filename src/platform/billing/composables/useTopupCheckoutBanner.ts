@@ -45,21 +45,14 @@ export function useTopupCheckoutBanner(enabled: MaybeRefOrGetter<boolean>) {
 
   async function readTopupCheckouts(): Promise<TopupCheckoutSnapshot> {
     const launchedScope = workspaceScope()
-    let listed: Awaited<ReturnType<typeof billingApi.listTopupCheckouts>>
-    try {
-      listed = await billingApi.listTopupCheckouts()
-      reportedFailures.delete('list:sentry')
-      reportedFailures.delete('list:never')
-    } catch (error) {
-      reportCheckoutReadFailure(error, 'list')
-      throw error
-    }
-    const { checkouts } = listed
+    const { checkouts } = await billingApi.listTopupCheckouts()
     const reads = await Promise.allSettled(
       checkouts.map(({ session_id }) =>
         billingApi.getTopupCheckout(session_id),
       ),
     )
+    reportedFailures.delete('list:sentry')
+    reportedFailures.delete('list:never')
     if (workspaceScope() !== launchedScope) return read.state.value
     const lastKnown = new Map(
       read.state.value.checkouts.map((known) => [known.session_id, known]),
@@ -80,6 +73,7 @@ export function useTopupCheckoutBanner(enabled: MaybeRefOrGetter<boolean>) {
   const read = useAsyncState(readTopupCheckouts, NO_CHECKOUTS, {
     immediate: false,
     resetOnExecute: false,
+    onError: (error) => reportCheckoutReadFailure(error, 'list'),
   })
   const dismissed = shallowRef<ReadonlySet<string>>(new Set())
 

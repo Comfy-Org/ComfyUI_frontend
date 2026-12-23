@@ -172,6 +172,7 @@ export function useAgentDocumentSync({
     getGraph: () =>
       useApp().isGraphReady ? (useApp().rootGraphOrUndefined ?? null) : null,
     boundRootGraphId,
+    boundWorkflowId: () => boundWorkflowId.value,
     boundGraph: () => {
       const bound = boundWorkflowId.value
       return bound === null

@@ -1518,7 +1518,7 @@
       "count": 4
     },
     "comfy/no-positional-boolean-params": {
-      "count": 9
+      "count": 11
     }
   },
   "src/components/graph/NodeTooltip.test.ts": {
@@ -1837,7 +1837,7 @@
   },
   "src/core/graph/widgets/dynamicWidgets.ts": {
     "comfy/no-new-error-throw": {
-      "count": 7
+      "count": 5
     },
     "comfy/no-positional-boolean-params": {
       "count": 1
@@ -2591,11 +2591,6 @@
       "count": 1
     }
   },
-  "src/platform/assets/components/sidebar/AssetsSidebarTab.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
   "src/platform/assets/composables/useAssetBrowser.perf.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -3051,11 +3046,6 @@
       "count": 5
     }
   },
-  "src/platform/billing/composables/useTopupCheckoutBanner.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
   "src/platform/billing/composables/useTopupOperation.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 9
@@ -3104,11 +3094,6 @@
   },
   "src/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/platform/billing/legacy160/platform/billing/composables/useTopupCheckoutBanner.ts": {
-    "comfy/no-new-error-throw": {
       "count": 1
     }
   },
@@ -3946,7 +3931,7 @@
   },
   "src/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader.ts": {
     "comfy/no-positional-boolean-params": {
-      "count": 2
+      "count": 3
     }
   },
   "src/platform/workflow/sharing/services/comfyHubService.ts": {
