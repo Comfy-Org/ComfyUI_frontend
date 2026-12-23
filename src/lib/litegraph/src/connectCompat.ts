@@ -128,39 +128,27 @@ function resolveOutputIndex(
     typeof outputSlot === 'string'
       ? sourceNode.findOutputSlot(outputSlot)
       : outputSlot
-  if (typeof outputSlot === 'string' && outputIndex === -1) {
-    return refuseConnection(
-      'Connect: output slot name not found',
-      {
-        graphId: sourceNode.graph?.id,
-        sourceNodeId: sourceNode.id,
-        sourceNodeType: sourceNode.type,
-        requestedOutputSlot: outputSlot,
-        resolvedOutputIndex: outputIndex,
-        outputCount: outputs.length,
-      },
-      graph,
-    )
-  }
   if (
-    typeof outputSlot === 'number' &&
-    (!Number.isInteger(outputIndex) ||
-      outputIndex < 0 ||
-      outputIndex >= outputs.length)
-  ) {
-    return refuseConnection(
-      'Connect: output slot index out of range',
-      {
-        graphId: sourceNode.graph?.id,
-        sourceNodeId: sourceNode.id,
-        sourceNodeType: sourceNode.type,
-        requestedOutputSlot: outputSlot,
-        outputCount: outputs.length,
-      },
-      graph,
-    )
-  }
-  return outputIndex
+    Number.isInteger(outputIndex) &&
+    outputIndex >= 0 &&
+    outputIndex < outputs.length
+  )
+    return outputIndex
+
+  return refuseConnection(
+    typeof outputSlot === 'string'
+      ? 'Connect: output slot name not found'
+      : 'Connect: output slot index out of range',
+    {
+      graphId: graph.id,
+      sourceNodeId: sourceNode.id,
+      sourceNodeType: sourceNode.type,
+      requestedOutputSlot: outputSlot,
+      resolvedOutputIndex: outputIndex,
+      outputCount: outputs.length,
+    },
+    graph,
+  )
 }
 
 function resolveTargetNode(
