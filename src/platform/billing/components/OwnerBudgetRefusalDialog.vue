@@ -29,7 +29,7 @@
             t(
               'subscription.plansLink.budgetRefused.owner.moreBudgets',
               { n: refusal.otherBudgets.length },
-              refusal.otherBudgets.length
+              refusal.otherBudgets.length,
             )
           }}
           <i
@@ -54,7 +54,7 @@
                 }}</span>
                 {{
                   t('subscription.plansLink.budgetRefused.owner.ofLimit', {
-                    limit: credits(budget.limitCredits)
+                    limit: credits(budget.limitCredits),
                   })
                 }}
               </span>
@@ -86,24 +86,24 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
-import Button from '@comfyorg/design-system/button/Button'
 import { formatCredits } from '@/base/credits/comfyCredits'
+import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { usePlatformHandoff } from '@/platform/billing/composables/usePlatformHandoff'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { ownerBudgetRefusalKey } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { formatResetDate } from '@/platform/workflowErrors/errorCatalog/promptErrorResolver'
-import { usePlatformHandoff } from '@/platform/billing/composables/usePlatformHandoff'
 import { platformLinkRel } from '@/platform/workspace/utils/platformLink'
-import { useTelemetry } from '@comfyorg/telemetry'
 
 const {
   refusal,
   onClose,
-  heldJob = false
+  heldJob = false,
 } = defineProps<{
   refusal: OwnerBudgetRefusal
   onClose: () => void
@@ -119,7 +119,7 @@ useTelemetry()?.trackBillingEvent({
   reason: refusal.reason,
   view: 'owner',
   has_reset_date: true,
-  can_set_budgets: canSetBudgets.value
+  can_set_budgets: canSetBudgets.value,
 })
 
 const { t, te, locale } = useI18n()
@@ -127,7 +127,7 @@ const { t, te, locale } = useI18n()
 const showsOtherBudgets = ref(false)
 const { href: budgetsHref, track: trackRaiseBudget } = usePlatformHandoff(
   '/profile/billing?tab=budgets',
-  { target: 'budgets' }
+  { target: 'budgets' },
 )
 
 function raiseBudget() {
@@ -142,7 +142,7 @@ function toggleOtherBudgets() {
     operation: 'budget_refusal',
     stage: 'other_budgets_expanded',
     outcome: 'pending',
-    reason: refusal.reason
+    reason: refusal.reason,
   })
 }
 
@@ -150,7 +150,7 @@ function credits(value: number): string {
   return formatCredits({
     value,
     locale: locale.value,
-    numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 }
+    numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 },
   })
 }
 
@@ -166,15 +166,15 @@ const body = computed(() => {
     {
       spent: credits(refusal.spentCredits),
       limit: credits(refusal.limitCredits),
-      resetDate: formatResetDate(refusal.resetsAt)
-    }
+      resetDate: formatResetDate(refusal.resetsAt),
+    },
   )
   return [
     sentence,
     t('subscription.plansLink.budgetRefused.runningJobsMayStop'),
     ...(refusal.otherBudgets.length === 0
       ? [t('subscription.plansLink.budgetRefused.owner.creditsDontRaiseBudget')]
-      : [])
+      : []),
   ].join(' ')
 })
 </script>

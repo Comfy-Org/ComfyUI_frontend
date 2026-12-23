@@ -1,12 +1,12 @@
-import { render, screen } from '@testing-library/vue'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import WidgetBoundingBox from './WidgetBoundingBox.vue'
 
@@ -16,9 +16,9 @@ const i18n = createI18n({
   messages: {
     en: {
       boundingBox: { x: 'X', y: 'Y', width: 'Width', height: 'Height' },
-      widgetHistory: { undo: 'Undo', redo: 'Redo' }
-    }
-  }
+      widgetHistory: { undo: 'Undo', redo: 'Redo' },
+    },
+  },
 })
 
 vi.mock(import('@/scripts/app'))
@@ -29,7 +29,7 @@ const ScrubableNumberInputStub = defineComponent({
     modelValue: { type: Number, default: 0 },
     min: { type: Number, default: 0 },
     step: { type: Number, default: 1 },
-    disabled: { type: Boolean, default: false }
+    disabled: { type: Boolean, default: false },
   },
 
   emits: ['update:modelValue'],
@@ -42,7 +42,7 @@ const ScrubableNumberInputStub = defineComponent({
       :data-step="step"
       @input="$emit('update:modelValue', Number(($event.target).value))"
     />
-  `
+  `,
 })
 
 function renderBox(initial: Bounds, disabled = false, widgetId?: WidgetId) {
@@ -53,13 +53,13 @@ function renderBox(initial: Bounds, disabled = false, widgetId?: WidgetId) {
     components: { WidgetBoundingBox },
     setup: () => ({ value, disabled, widgetId, onEditEnd }),
     template:
-      '<WidgetBoundingBox v-model="value" :disabled="disabled" :widget-id="widgetId" @edit-end="onEditEnd" />'
+      '<WidgetBoundingBox v-model="value" :disabled="disabled" :widget-id="widgetId" @edit-end="onEditEnd" />',
   })
   const utils = render(Harness, {
     global: {
       plugins: [i18n],
-      stubs: { ScrubableNumberInput: ScrubableNumberInputStub }
-    }
+      stubs: { ScrubableNumberInput: ScrubableNumberInputStub },
+    },
   })
   return { ...utils, value, editEnds }
 }
@@ -105,7 +105,7 @@ describe('WidgetBoundingBox', () => {
         x: 55,
         y: 20,
         width: 100,
-        height: 200
+        height: 200,
       })
     })
 

@@ -10,7 +10,7 @@ const INNER = '2a3b4c5d-6e7f-4081-9293-a4b5c6d7e8f9'
 const ROOT_HOST = '5'
 
 const CATALOG: WidgetCatalog = {
-  types: { CLIPTextEncode: { widget_order: ['text'] } }
+  types: { CLIPTextEncode: { widget_order: ['text'] } },
 }
 
 function definition(id: string, nodes: object[], nested: object[] = []) {
@@ -18,7 +18,7 @@ function definition(id: string, nodes: object[], nested: object[] = []) {
     id,
     nodes,
     links: [],
-    ...(nested.length > 0 ? { definitions: { subgraphs: nested } } : {})
+    ...(nested.length > 0 ? { definitions: { subgraphs: nested } } : {}),
   }
 }
 
@@ -33,12 +33,12 @@ function nestedDoc() {
           [{ id: 1, type: INNER, widgets_values: [] }],
           [
             definition(INNER, [
-              { id: 1, type: 'CLIPTextEncode', widgets_values: ['saved'] }
-            ])
-          ]
-        )
-      ]
-    }
+              { id: 1, type: 'CLIPTextEncode', widgets_values: ['saved'] },
+            ]),
+          ],
+        ),
+      ],
+    },
   }
   return mint(workflow, CATALOG)
 }
@@ -46,7 +46,7 @@ function nestedDoc() {
 function deepWrite(
   opId: string,
   path: [string, ...string[]],
-  widget = 'text'
+  widget = 'text',
 ): Op {
   return {
     op_id: opId,
@@ -58,7 +58,7 @@ function deepWrite(
     widget,
     value: 'typed',
     path,
-    inner_widget: widget
+    inner_widget: widget,
   }
 }
 
@@ -75,11 +75,11 @@ describe('changesForRejectedOps on a refused write two subgraphs deep', () => {
       doc,
       [deepWrite('refused', [ROOT_HOST, '1', '2'])],
       undefined,
-      { docInteriorId: innerRenumbered }
+      { docInteriorId: innerRenumbered },
     )
 
     expect(changes.interiors).toEqual(
-      new Map([[INNER, new Map([['1', new Set(['text'])]])]])
+      new Map([[INNER, new Map([['1', new Set(['text'])]])]]),
     )
   })
 
@@ -90,7 +90,7 @@ describe('changesForRejectedOps on a refused write two subgraphs deep', () => {
       doc,
       [deepWrite('refused', [ROOT_HOST, '1', '1'])],
       undefined,
-      { docInteriorId: innerRenumbered }
+      { docInteriorId: innerRenumbered },
     )
 
     expect(changes.interiors).toBeUndefined()
@@ -105,8 +105,8 @@ describe('changesForRejectedOps on a refused write two subgraphs deep', () => {
       undefined,
       {
         docInteriorId: innerRenumbered,
-        newer: [deepWrite('newer', [ROOT_HOST, '1', '2'])]
-      }
+        newer: [deepWrite('newer', [ROOT_HOST, '1', '2'])],
+      },
     )
 
     expect(changes.interiors).toBeUndefined()
@@ -121,10 +121,77 @@ describe('changesForRejectedOps on a refused write two subgraphs deep', () => {
       undefined,
       {
         docInteriorId: innerRenumbered,
-        newer: [deepWrite('newer', [ROOT_HOST, '1', '2'], 'other')]
-      }
+        newer: [deepWrite('newer', [ROOT_HOST, '1', '2'], 'other')],
+      },
     )
 
     expect(changes.interiors?.get(INNER)?.get('1')).toEqual(new Set(['text']))
+  })
+})
+
+function linkedDoc() {
+  const workflow = {
+    nodes: [{ id: Number(ROOT_HOST), type: OUTER, widgets_values: [] }],
+    links: [],
+    definitions: {
+      subgraphs: [
+        {
+          id: OUTER,
+          nodes: [
+            { id: 1, type: 'PrimitiveInt', widgets_values: [] },
+            { id: 2, type: 'PrimitiveInt', widgets_values: [] },
+            { id: 3, type: 'PrimitiveInt', widgets_values: [] },
+          ],
+          links: [
+            [10, 1, 0, 2, 0, 'INT'],
+            [11, 1, 0, 3, 0, 'INT'],
+            [12, 1, 0, 2, 1, 'INT'],
+          ],
+        },
+      ],
+    },
+  }
+  return mint(workflow, CATALOG)
+}
+
+function routedConnect(linkId: number, toNode: number, toSlot: number): Op {
+  return {
+    op_id: `connect-${linkId}`,
+    actor: 'human:test:tab',
+    base_version: 1,
+    stamp: [1, 'human:test:tab'],
+    op: 'connect',
+    path: [ROOT_HOST],
+    link_id: linkId,
+    from_node: 1,
+    from_slot: 0,
+    to_node: toNode,
+    to_slot: toSlot,
+    link_type: 'INT',
+  }
+}
+
+describe('changesForRejectedOps on refused interior connects', () => {
+  it('replays only the document link into each refused input', () => {
+    const doc = linkedDoc()
+
+    const changes = changesForRejectedOps(doc, [
+      routedConnect(20, 2, 0),
+      routedConnect(21, 3, 0),
+    ])
+
+    expect(changes.interiorLinkDeletes?.get(OUTER)).toEqual(
+      new Set(['20', '21']),
+    )
+    expect(changes.interiorLinkAdds?.get(OUTER)).toEqual(new Set(['10', '11']))
+  })
+
+  it('replays nothing for an input the document has no link into', () => {
+    const doc = linkedDoc()
+
+    const changes = changesForRejectedOps(doc, [routedConnect(22, 3, 1)])
+
+    expect(changes.interiorLinkDeletes?.get(OUTER)).toEqual(new Set(['22']))
+    expect(changes.interiorLinkAdds).toBeUndefined()
   })
 })

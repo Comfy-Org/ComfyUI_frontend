@@ -31,10 +31,10 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { useI18n } from 'vue-i18n'
 
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
-import Button from '@comfyorg/design-system/button/Button'
 
 const { onClose, onSignUp } = defineProps<{
   onClose: () => void

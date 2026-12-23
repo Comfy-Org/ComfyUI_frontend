@@ -1,11 +1,9 @@
-import { expect } from '@playwright/test'
-
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
@@ -15,7 +13,7 @@ test.describe('Optional input', { tag: ['@screenshot', '@node'] }, () => {
   for (const { name, shape } of [
     { name: 'No shape specified', shape: undefined },
     { name: 'Wrong shape specified', shape: RenderShape.GRID },
-    { name: 'Correct shape specified', shape: RenderShape.HollowCircle }
+    { name: 'Correct shape specified', shape: RenderShape.HollowCircle },
   ]) {
     test(name, async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow('inputs/optional_input_no_shape', {
@@ -23,15 +21,15 @@ test.describe('Optional input', { tag: ['@screenshot', '@node'] }, () => {
           5: {
             inputs: [
               { name: 'required_input', type: 'IMAGE', link: null },
-              { name: 'optional_input', type: 'IMAGE', link: null, shape }
-            ]
-          }
-        }
+              { name: 'optional_input', type: 'IMAGE', link: null, shape },
+            ],
+          },
+        },
       })
       await expectRegionScreenshot(
         comfyPage.page,
         await comfyPage.nodeOps.getAllNodeRefs(),
-        'optional_input.png'
+        'optional_input.png',
       )
     })
   }
@@ -40,7 +38,7 @@ test.describe('Optional input', { tag: ['@screenshot', '@node'] }, () => {
     test.info().annotations.push({
       type: 'regression',
       description:
-        'PR #10704 - forceInput sockets should preserve declaration order'
+        'PR #10704 - forceInput sockets should preserve declaration order',
     })
 
     await comfyPage.workflow.loadWorkflow('inputs/force_input')
@@ -50,14 +48,14 @@ test.describe('Optional input', { tag: ['@screenshot', '@node'] }, () => {
         comfyPage.page.evaluate((nodeId) => {
           const node = window.app!.graph.getNodeById(nodeId)
           return node?.inputs.map((input) => input.name)
-        }, toNodeId(5))
+        }, toNodeId(5)),
       )
       .toEqual(['int_input', 'int_input_widget', 'float_input'])
 
     await expectRegionScreenshot(
       comfyPage.page,
       await comfyPage.nodeOps.getAllNodeRefs(),
-      'force_input.png'
+      'force_input.png',
     )
   })
 
@@ -66,7 +64,7 @@ test.describe('Optional input', { tag: ['@screenshot', '@node'] }, () => {
     await expectRegionScreenshot(
       comfyPage.page,
       await comfyPage.nodeOps.getAllNodeRefs(),
-      'default_input.png'
+      'default_input.png',
     )
   })
 
@@ -74,12 +72,12 @@ test.describe('Optional input', { tag: ['@screenshot', '@node'] }, () => {
     await comfyPage.workflow.loadWorkflow('inputs/only_optional_inputs')
     await comfyPage.expectNodeCount(1)
     await expect(
-      comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+      comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
     ).toBeHidden()
 
     // If the node's multiline text widget is visible, then it was loaded successfully
     await expect(comfyPage.page.locator('.comfy-multiline-input')).toHaveCount(
-      1
+      1,
     )
   })
 
@@ -106,7 +104,7 @@ test.describe('Optional input', { tag: ['@screenshot', '@node'] }, () => {
     const inputNames = await comfyPage.page.evaluate(
       (nodeId) =>
         window.app!.graph.getNodeById(nodeId)!.inputs.map(({ name }) => name),
-      toNodeId(3)
+      toNodeId(3),
     )
 
     expect(inputNames).not.toContain('breadth')
@@ -117,18 +115,18 @@ test.describe('Optional input', { tag: ['@screenshot', '@node'] }, () => {
     await expectRegionScreenshot(
       comfyPage.page,
       await comfyPage.nodeOps.getAllNodeRefs(),
-      'simple_slider.png'
+      'simple_slider.png',
     )
   })
 
   test('unknown converted widget', async ({ comfyPage }) => {
     await comfyPage.workflow.loadWorkflow(
-      'missing/missing_nodes_converted_widget'
+      'missing/missing_nodes_converted_widget',
     )
     await expectRegionScreenshot(
       comfyPage.page,
       await comfyPage.nodeOps.getAllNodeRefs(),
-      'missing_nodes_converted_widget.png'
+      'missing_nodes_converted_widget.png',
     )
   })
 
@@ -141,15 +139,15 @@ test.describe('Optional input', { tag: ['@screenshot', '@node'] }, () => {
             { name: 'positive', type: 'CONDITIONING', link: null },
             { name: 'negative', type: 'CONDITIONING', link: null },
             { name: 'latent_image', type: 'LATENT', link: null },
-            { name: 'dynamic_input', type: 'FLOAT', link: null }
-          ]
-        }
-      }
+            { name: 'dynamic_input', type: 'FLOAT', link: null },
+          ],
+        },
+      },
     })
     await expectRegionScreenshot(
       comfyPage.page,
       await comfyPage.nodeOps.getAllNodeRefs(),
-      'dynamically_added_input.png'
+      'dynamically_added_input.png',
     )
   })
 })
@@ -162,7 +160,7 @@ test.describe('Renamed converted widget values', { tag: ['@node'] }, () => {
     const [width, height, batchSize] = await Promise.all([
       node.getWidgetByName('width'),
       node.getWidgetByName('height'),
-      node.getWidgetByName('batch_size')
+      node.getWidgetByName('batch_size'),
     ])
 
     expect.soft(await width.getValue()).toBe(640)

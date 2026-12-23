@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { User } from 'firebase/auth'
 import { fromPartial } from '@total-typescript/shoehorn'
+import type { User } from 'firebase/auth'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, nextTick, ref } from 'vue'
 import type { EffectScope, Ref } from 'vue'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
@@ -14,7 +14,7 @@ vi.mock(import('firebase/auth'))
 
 import {
   partnerRunGateBlocksAutoQueue,
-  usePartnerNodesRunGate
+  usePartnerNodesRunGate,
 } from './usePartnerNodesRunGate'
 
 const state = vi.hoisted(
@@ -22,7 +22,7 @@ const state = vi.hoisted(
     ({}) as {
       hasPartnerNodes: Ref<boolean>
       partnerNodes: Ref<{ nodeName: string; displayName: string }[]>
-    }
+    },
 )
 
 vi.mock(import('@/composables/node/usePartnerNodesInGraph'), async () => {
@@ -30,9 +30,9 @@ vi.mock(import('@/composables/node/usePartnerNodesInGraph'), async () => {
   return {
     usePartnerNodesInGraph: () => ({
       partnerNodes: computed(() => state.partnerNodes.value),
-      hasPartnerNodes: computed(() => state.hasPartnerNodes.value)
+      hasPartnerNodes: computed(() => state.hasPartnerNodes.value),
     }),
-    scanPartnerNodesInGraph: () => state.partnerNodes.value
+    scanPartnerNodesInGraph: () => state.partnerNodes.value,
   }
 })
 
@@ -46,14 +46,14 @@ beforeEach(() => {
 
 const mockReportError = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 
 let scope: EffectScope
 
 async function storeApiKeyStillValidating() {
   vi.spyOn(useAuthStore(), 'createCustomer').mockReturnValue(
-    new Promise(() => {})
+    new Promise(() => {}),
   )
   await useApiKeyAuthStore().storeApiKey('stored-key')
 }
@@ -133,10 +133,10 @@ describe('usePartnerNodesRunGate', () => {
         sentryMode: 'never',
         tags: expect.objectContaining({
           trigger: 'run-button',
-          partnerNodeCount: 1
+          partnerNodeCount: 1,
         }),
-        context: { partnerNodeTypes: ['Kling'] }
-      })
+        context: { partnerNodeTypes: ['Kling'] },
+      }),
     )
   })
 
@@ -146,25 +146,25 @@ describe('usePartnerNodesRunGate', () => {
         held: 'no session',
         firebase: false,
         apiKey: false,
-        sentryMode: 'never'
+        sentryMode: 'never',
       },
       {
         held: 'a Firebase user',
         firebase: true,
         apiKey: false,
-        sentryMode: 'once_per_page'
+        sentryMode: 'once_per_page',
       },
       {
         held: 'a validated API key',
         firebase: false,
         apiKey: true,
-        sentryMode: 'once_per_page'
-      }
+        sentryMode: 'once_per_page',
+      },
     ])('while holding $held', async ({ firebase, apiKey, sentryMode }) => {
       useCurrentUser().isLoggedIn = computed(() => false)
       if (firebase) {
         vi.spyOn(firebaseIdentity, 'currentUser').mockReturnValue(
-          fromPartial<User>({ uid: 'u1' })
+          fromPartial<User>({ uid: 'u1' }),
         )
       }
       if (apiKey) {
@@ -183,9 +183,9 @@ describe('usePartnerNodesRunGate', () => {
           sentryMode,
           tags: expect.objectContaining({
             hasFirebaseSession: firebase,
-            hasStoredApiKey: apiKey
-          })
-        })
+            hasStoredApiKey: apiKey,
+          }),
+        }),
       )
     })
   })
@@ -206,14 +206,14 @@ describe('usePartnerNodesRunGate', () => {
     useAuthStore().isInitialized = false
     const { gate } = setup()
     expect(gate.value, 'unresolved auth must never read as signed-out').toBe(
-      'none'
+      'none',
     )
 
     loggedIn.value = true
     useAuthStore().isInitialized = true
     await nextTick()
     expect(gate.value, 'a signed-in resolution keeps the gate open').toBe(
-      'none'
+      'none',
     )
 
     loggedIn.value = false
@@ -229,14 +229,14 @@ describe('usePartnerNodesRunGate', () => {
     const { gate } = setup()
     await nextTick()
     expect(gate.value, 'a validating key must never read as signed-out').toBe(
-      'none'
+      'none',
     )
     expect(mockReportError).not.toHaveBeenCalled()
 
     await useApiKeyAuthStore().clearStoredApiKey()
     await nextTick()
     expect(gate.value, 'a rejected key leaves the user signed out').toBe(
-      'sign-in'
+      'sign-in',
     )
   })
 
@@ -268,8 +268,8 @@ describe('partnerRunGateBlocksAutoQueue', () => {
         surface: 'billing',
         errorType: 'partner_run_gate_blocked',
         sentryMode: 'never',
-        tags: expect.objectContaining({ trigger: 'auto-queue' })
-      })
+        tags: expect.objectContaining({ trigger: 'auto-queue' }),
+      }),
     )
   })
 

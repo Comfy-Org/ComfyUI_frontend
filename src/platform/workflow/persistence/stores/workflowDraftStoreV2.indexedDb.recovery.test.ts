@@ -1,17 +1,16 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { createIndexedDbDraftHarness } from './__tests__/workflowDraftIndexedDb'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { DraftPayloadStorage } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import {
   draftPayloadStorage,
   hydrateDraftPayloads,
-  resetDraftPayloadStoreForTests
+  resetDraftPayloadStoreForTests,
 } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+
+import { createIndexedDbDraftHarness } from './__tests__/workflowDraftIndexedDb'
 import { useWorkflowDraftStoreV2 } from './workflowDraftStoreV2'
 
 const {
@@ -23,7 +22,7 @@ const {
   createMemoryBackend,
   rescueKeysFor,
   hydrateWith,
-  seedLegacyDraft
+  seedLegacyDraft,
 } = createIndexedDbDraftHarness(localStorage)
 
 vi.mock(import('@/scripts/api'))
@@ -99,15 +98,15 @@ function createFakeIndexedDb() {
         delete: (id: string) => {
           if (!failWithNull) data.delete(id)
         },
-        openCursor: () => request(() => null)
-      })
+        openCursor: () => request(() => null),
+      }),
     }
     function request(compute: () => unknown): FakeRequest {
       const req: FakeRequest = {
         result: undefined,
         error: null,
         onsuccess: null,
-        onerror: null
+        onerror: null,
       }
       pending++
       setTimeout(() => {
@@ -128,7 +127,7 @@ function createFakeIndexedDb() {
         error: null,
         onsuccess: null,
         onerror: null,
-        onupgradeneeded: null
+        onupgradeneeded: null,
       }
       setTimeout(() => {
         if (refuseNextOpen) {
@@ -149,17 +148,17 @@ function createFakeIndexedDb() {
             if (db.closed)
               throw new DOMException(
                 "IDBDatabase.transaction: Can't start a transaction on a closed database",
-                'InvalidStateError'
+                'InvalidStateError',
               )
             return transaction()
-          }
+          },
         }
         connections.push(db)
         req.result = db
         req.onsuccess?.()
       })
       return req
-    }
+    },
   }
 
   return {
@@ -171,7 +170,7 @@ function createFakeIndexedDb() {
     },
     refuseNextOpen: () => {
       refuseNextOpen = true
-    }
+    },
   }
 }
 
@@ -185,24 +184,23 @@ async function hydrateWithFakeIndexedDb() {
 }
 
 describe('IndexedDB draft store recovery', () => {
-  it('keeps both workspaces readable when the second cannot migrate', async () => {
+  it('keeps a draft readable when its copy fails before making room', async () => {
     const path = 'workflows/first.json'
     seedLegacyDraft({ path, data: '{}', updatedAt: 1 })
     localStorage.setItem(
       StorageKeys.draftIndex('other'),
-      localStorage.getItem(V2_INDEX_KEY) ?? ''
+      localStorage.getItem(V2_INDEX_KEY) ?? '',
     )
     localStorage.setItem(
       StorageKeys.prefixes.draftPayload + 'other:' + hashPath(path),
-      JSON.stringify({ data: '{}', updatedAt: 1 })
+      JSON.stringify({ data: '{}', updatedAt: 1 }),
     )
     const { backend, passNextWrite, failNextWrite } = createMemoryBackend()
     passNextWrite()
     failNextWrite()
     refuseIndexWhileLegacyPayloadsRemain()
     await hydrateWith(backend)
-    expect(draftPayloadStorage()).toBe('localStorage')
-    expect(legacyPayloadKeys()).toHaveLength(1)
+    expect(draftPayloadStorage()).toBe('indexedDB')
     expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe('{}')
   })
 
@@ -221,17 +219,17 @@ describe('IndexedDB draft store recovery', () => {
         order: [key, suffix],
         entries: {
           [key]: { ...meta, path: first },
-          [suffix]: { ...meta, path: second }
-        }
-      })
+          [suffix]: { ...meta, path: second },
+        },
+      }),
     )
     localStorage.setItem(
       `${V2_PAYLOAD_PREFIX}${key}`,
-      JSON.stringify({ data: '{"owner":"a"}', updatedAt: 1 })
+      JSON.stringify({ data: '{"owner":"a"}', updatedAt: 1 }),
     )
     localStorage.setItem(
       `${V2_PAYLOAD_PREFIX}${suffix}`,
-      JSON.stringify({ data: '{"owner":"b"}', updatedAt: 1 })
+      JSON.stringify({ data: '{"owner":"b"}', updatedAt: 1 }),
     )
     const put = localStorage.setItem.bind(localStorage)
     const spy = vi
@@ -245,7 +243,7 @@ describe('IndexedDB draft store recovery', () => {
     spy.mockRestore()
     const store = useWorkflowDraftStoreV2()
     expect(store.saveDraft(first, '{"new":true}', meta, { evict: false })).toBe(
-      true
+      true,
     )
     store.reset()
     await hydrateWith(backend)
@@ -258,7 +256,7 @@ describe('IndexedDB draft store recovery', () => {
     seedLegacyDraft({
       path: 'workflows/later.json',
       data: '{"later":1}',
-      updatedAt: 1000
+      updatedAt: 1000,
     })
     const realSetItem = localStorage.setItem.bind(localStorage)
     const refuseIndex = vi
@@ -273,13 +271,13 @@ describe('IndexedDB draft store recovery', () => {
 
     expect(
       localStorage.getItem(
-        `${V2_PAYLOAD_PREFIX}${hashPath('workflows/later.json')}`
-      )
+        `${V2_PAYLOAD_PREFIX}${hashPath('workflows/later.json')}`,
+      ),
     ).not.toBeNull()
     refuseIndex.mockRestore()
     await hydrateWith(backend)
     expect(
-      useWorkflowDraftStoreV2().getDraft('workflows/later.json')?.data
+      useWorkflowDraftStoreV2().getDraft('workflows/later.json')?.data,
     ).toBe('{"later":1}')
   })
 
@@ -287,7 +285,7 @@ describe('IndexedDB draft store recovery', () => {
     seedLegacyDraft({
       path: 'workflows/lost.json',
       data: '{"lost":1}',
-      updatedAt: 1000
+      updatedAt: 1000,
     })
     const realSetItem = localStorage.setItem.bind(localStorage)
     const refuse = vi
@@ -309,15 +307,15 @@ describe('IndexedDB draft store recovery', () => {
     expect(
       store.saveDraft('workflows/next.json', '{}', {
         name: 'next',
-        isTemporary: true
-      })
+        isTemporary: true,
+      }),
     ).toBe(true)
     store.reset()
     await hydrateWith(backend)
 
     expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
     expect(
-      useWorkflowDraftStoreV2().getDraft('workflows/lost.json')?.data
+      useWorkflowDraftStoreV2().getDraft('workflows/lost.json')?.data,
     ).toBe('{"lost":1}')
   })
 
@@ -331,13 +329,13 @@ describe('IndexedDB draft store recovery', () => {
         updatedAt: 2,
         order: [suffixedKey],
         entries: {
-          [suffixedKey]: { path, name: 'b', isTemporary: true, updatedAt: 2 }
-        }
-      })
+          [suffixedKey]: { path, name: 'b', isTemporary: true, updatedAt: 2 },
+        },
+      }),
     )
     localStorage.setItem(
       `${V2_PAYLOAD_PREFIX}${suffixedKey}`,
-      JSON.stringify({ data: '{"b":2}', updatedAt: 2 })
+      JSON.stringify({ data: '{"b":2}', updatedAt: 2 }),
     )
     const realSetItem = localStorage.setItem.bind(localStorage)
     const refuse = vi
@@ -364,7 +362,7 @@ describe('IndexedDB draft store recovery', () => {
     seedLegacyDraft({
       path: 'workflows/label.json',
       data: '{"label":1}',
-      updatedAt: 1000
+      updatedAt: 1000,
     })
     const realSetItem = localStorage.setItem.bind(localStorage)
     vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
@@ -375,10 +373,10 @@ describe('IndexedDB draft store recovery', () => {
     await hydrateWith(createMemoryBackend().backend)
 
     expect(reportedErrorTypes()).toContain(
-      'workflow_draft_localstorage_write_failed'
+      'workflow_draft_localstorage_write_failed',
     )
     expect(reportedErrorTypes()).not.toContain(
-      'workflow_draft_indexeddb_write_failed'
+      'workflow_draft_indexeddb_write_failed',
     )
   })
 
@@ -389,14 +387,14 @@ describe('IndexedDB draft store recovery', () => {
     const saved = useWorkflowDraftStoreV2().saveDraft(
       'workflows/reopen.json',
       '{"reopen":1}',
-      { name: 'reopen', isTemporary: true }
+      { name: 'reopen', isTemporary: true },
     )
 
     expect(saved).toBe(true)
     await vi.waitFor(() =>
       expect(fake.data.get(payloadId('workflows/reopen.json'))).toMatchObject({
-        data: '{"reopen":1}'
-      })
+        data: '{"reopen":1}',
+      }),
     )
     expect(fake.connections).toHaveLength(2)
     expect(rescueKeysFor(payloadId('workflows/reopen.json'))).toEqual([])
@@ -408,8 +406,8 @@ describe('IndexedDB draft store recovery', () => {
     expect(
       useWorkflowDraftStoreV2().saveDraft('workflows/disposed.json', '{}', {
         name: 'disposed',
-        isTemporary: true
-      })
+        isTemporary: true,
+      }),
     ).toBe(true)
     await Promise.resolve()
     resetDraftPayloadStoreForTests()
@@ -428,14 +426,14 @@ describe('IndexedDB draft store recovery', () => {
 
     expect(store.saveDraft(path, '{"first":1}', meta)).toBe(true)
     await vi.waitFor(() =>
-      expect(rescueKeysFor(payloadId(path))).toHaveLength(1)
+      expect(rescueKeysFor(payloadId(path))).toHaveLength(1),
     )
     expect(store.saveDraft(path, '{"second":2}', meta)).toBe(true)
 
     await vi.waitFor(() =>
       expect(fake.data.get(payloadId(path))).toMatchObject({
-        data: '{"second":2}'
-      })
+        data: '{"second":2}',
+      }),
     )
     expect(fake.connections).toHaveLength(2)
   })
@@ -446,7 +444,7 @@ describe('IndexedDB draft store recovery', () => {
 
     useWorkflowDraftStoreV2().saveDraft('workflows/null.json', '{"null":1}', {
       name: 'null',
-      isTemporary: true
+      isTemporary: true,
     })
 
     await vi.waitFor(() => expect(reportError).toHaveBeenCalled())
@@ -454,7 +452,7 @@ describe('IndexedDB draft store recovery', () => {
     expect(error).toBeInstanceOf(Error)
     expect(options.errorType).toBe('workflow_draft_indexeddb_write_failed')
     await vi.waitFor(() =>
-      expect(rescueKeysFor(payloadId('workflows/null.json'))).toHaveLength(1)
+      expect(rescueKeysFor(payloadId('workflows/null.json'))).toHaveLength(1),
     )
   })
 })

@@ -10,13 +10,13 @@ import type {
   Project,
   ProjectMember,
   SetProjectMemberRequest,
-  UpdateProjectRequest
+  UpdateProjectRequest,
 } from '@comfyorg/ingest-types'
 
 import {
   handleAxiosError,
   ingestApiClient,
-  requestAuth
+  requestAuth,
 } from '@/platform/remote/ingest/ingestApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
@@ -28,7 +28,7 @@ function pathId(id: string): string | undefined {
 
 function invalidPathId(): Promise<never> {
   return Promise.reject(
-    new WorkspaceApiError('Invalid id for a projects request path')
+    new WorkspaceApiError('Invalid id for a projects request path'),
   )
 }
 
@@ -38,7 +38,7 @@ export const projectsApi = {
     try {
       const response = await ingestApiClient.get<ListProjectsResponse>(
         ingestApiUrl('/projects'),
-        auth
+        auth,
       )
       return response.data
     } catch (err) {
@@ -52,7 +52,7 @@ export const projectsApi = {
     try {
       const response = await ingestApiClient.get<Project>(
         ingestApiUrl(`/projects/${projectIdPath}`),
-        auth
+        auth,
       )
       return response.data
     } catch (err) {
@@ -65,7 +65,7 @@ export const projectsApi = {
       const response = await ingestApiClient.post<Project>(
         ingestApiUrl('/projects'),
         payload,
-        auth
+        auth,
       )
       return response.data
     } catch (err) {
@@ -74,7 +74,7 @@ export const projectsApi = {
   },
   async update(
     projectId: string,
-    payload: UpdateProjectRequest
+    payload: UpdateProjectRequest,
   ): Promise<Project> {
     const projectIdPath = pathId(projectId)
     if (projectIdPath === undefined) return invalidPathId()
@@ -83,7 +83,7 @@ export const projectsApi = {
       const response = await ingestApiClient.patch<Project>(
         ingestApiUrl(`/projects/${projectIdPath}`),
         payload,
-        auth
+        auth,
       )
       return response.data
     } catch (err) {
@@ -97,7 +97,7 @@ export const projectsApi = {
     try {
       const response = await ingestApiClient.get<ListProjectMembersResponse>(
         ingestApiUrl(`/projects/${projectIdPath}/members`),
-        auth
+        auth,
       )
       return response.data
     } catch (err) {
@@ -105,7 +105,7 @@ export const projectsApi = {
     }
   },
   async listMemberCandidates(
-    projectId: string
+    projectId: string,
   ): Promise<ListProjectMemberCandidatesResponse> {
     const projectIdPath = pathId(projectId)
     if (projectIdPath === undefined) return invalidPathId()
@@ -114,7 +114,7 @@ export const projectsApi = {
       const response =
         await ingestApiClient.get<ListProjectMemberCandidatesResponse>(
           ingestApiUrl(`/projects/${projectIdPath}/member-candidates`),
-          auth
+          auth,
         )
       return response.data
     } catch (err) {
@@ -124,7 +124,7 @@ export const projectsApi = {
   async setMember(
     projectId: string,
     userId: UserId,
-    payload: SetProjectMemberRequest
+    payload: SetProjectMemberRequest,
   ): Promise<ProjectMember> {
     const projectIdPath = pathId(projectId)
     if (projectIdPath === undefined) return invalidPathId()
@@ -135,7 +135,7 @@ export const projectsApi = {
       const response = await ingestApiClient.put<ProjectMember>(
         ingestApiUrl(`/projects/${projectIdPath}/members/${userIdPath}`),
         payload,
-        auth
+        auth,
       )
       return response.data
     } catch (err) {
@@ -151,20 +151,20 @@ export const projectsApi = {
     try {
       await ingestApiClient.delete(
         ingestApiUrl(`/projects/${projectIdPath}/members/${userIdPath}`),
-        auth
+        auth,
       )
     } catch (err) {
       handleAxiosError(err, 'removeMember')
     }
   },
   async listAccessEvents(
-    params: ListWorkspaceAccessEventsData['query'] = {}
+    params: ListWorkspaceAccessEventsData['query'] = {},
   ): Promise<ListAccessEventsResponse> {
     const auth = await requestAuth()
     try {
       const response = await ingestApiClient.get<ListAccessEventsResponse>(
         ingestApiUrl('/workspace/access-events'),
-        { ...auth, params }
+        { ...auth, params },
       )
       return response.data
     } catch (err) {
@@ -179,7 +179,7 @@ export const projectsApi = {
       const response = await ingestApiClient.put<Member>(
         ingestApiUrl(`/workspace/members/${userIdPath}/admin`),
         null,
-        auth
+        auth,
       )
       return response.data
     } catch (err) {
@@ -193,11 +193,11 @@ export const projectsApi = {
     try {
       const response = await ingestApiClient.delete<Member>(
         ingestApiUrl(`/workspace/members/${userIdPath}/admin`),
-        auth
+        auth,
       )
       return response.data
     } catch (err) {
       handleAxiosError(err, 'revokeWorkspaceAdmin')
     }
-  }
+  },
 }

@@ -10,17 +10,17 @@ describe('resolveReturnTarget', () => {
     [
       'comfyui_credits',
       'production',
-      'https://cloud.comfy.org/?settings=plan-credits'
+      'https://cloud.comfy.org/?settings=plan-credits',
     ],
     [
       'comfyui_credits',
       'staging',
-      'https://stagingcloud.comfy.org/?settings=plan-credits'
+      'https://stagingcloud.comfy.org/?settings=plan-credits',
     ],
     [
       'comfyui_credits',
       'test',
-      'https://testcloud.comfy.org/?settings=plan-credits'
+      'https://testcloud.comfy.org/?settings=plan-credits',
     ],
     ['platform_account', 'production', 'https://platform.comfy.org/'],
     ['platform_account', 'staging', 'https://stagingplatform.comfy.org/'],
@@ -28,18 +28,18 @@ describe('resolveReturnTarget', () => {
     [
       'platform_billing',
       'production',
-      'https://platform.comfy.org/profile/billing'
+      'https://platform.comfy.org/profile/billing',
     ],
     [
       'platform_billing',
       'staging',
-      'https://stagingplatform.comfy.org/profile/billing'
+      'https://stagingplatform.comfy.org/profile/billing',
     ],
     [
       'platform_billing',
       'test',
-      'https://testplatform.comfy.org/profile/billing'
-    ]
+      'https://testplatform.comfy.org/profile/billing',
+    ],
   ] as const)('resolves %s in %s', ([target, environment, expected]) => {
     expect(resolveReturnTarget(target, environment)?.href).toBe(expected)
   })
@@ -47,7 +47,7 @@ describe('resolveReturnTarget', () => {
   it.for([
     ['workshop_credits', 'production'],
     ['attacker_site', 'production'],
-    ['https://attacker.example', 'production']
+    ['https://attacker.example', 'production'],
   ] as const)('leaves %s in %s unresolved', ([target, environment]) => {
     expect(resolveReturnTarget(target, environment)).toBeUndefined()
   })
@@ -57,7 +57,7 @@ describe('resolveReturnTarget', () => {
     first?.searchParams.set('billing_result', 'success')
 
     expect(resolveReturnTarget('comfyui_workspace', 'production')?.href).toBe(
-      'https://cloud.comfy.org/'
+      'https://cloud.comfy.org/',
     )
   })
 })

@@ -1,7 +1,6 @@
-import { describe, expect, it } from 'vitest'
-
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { parseSlotId, slotId } from '@comfyorg/graph-model/slotId'
+import { describe, expect, it } from 'vitest'
 
 describe('slotId', () => {
   it('uses the legacy slot key format', () => {
@@ -17,7 +16,7 @@ describe('slotId', () => {
     const nodeId = toNodeId('node-1')
 
     expect(
-      [slotId(nodeId, 'output', 0), slotId(nodeId, 'input', 0)].sort()
+      [slotId(nodeId, 'output', 0), slotId(nodeId, 'input', 0)].sort(),
     ).toEqual([slotId(nodeId, 'input', 0), slotId(nodeId, 'output', 0)])
   })
 
@@ -26,7 +25,7 @@ describe('slotId', () => {
       key: slotId(toNodeId('node-with-hyphens'), 'output', 12),
       nodeId: toNodeId('node-with-hyphens'),
       direction: 'output',
-      index: 12
+      index: 12,
     })
   })
 

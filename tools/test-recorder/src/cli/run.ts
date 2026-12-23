@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import type {
   SpawnSyncOptionsWithBufferEncoding,
-  SpawnSyncReturns
+  SpawnSyncReturns,
 } from 'node:child_process'
 
 type CommandOutput = Buffer | null | undefined
@@ -36,12 +36,12 @@ export function quoteForCmd(argument: string): string {
 export function runCommand(
   command: string,
   args: string[],
-  options: SpawnSyncOptionsWithBufferEncoding = {}
+  options: SpawnSyncOptionsWithBufferEncoding = {},
 ): RunCommandResult {
   const shell = options.shell ?? needsShell()
   const finalArgs = shell === true ? args.map(quoteForCmd) : args
   return spawnSync(command, finalArgs, {
     ...options,
-    shell
+    shell,
   })
 }

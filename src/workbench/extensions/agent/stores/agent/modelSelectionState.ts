@@ -2,7 +2,7 @@ import type {
   AgentModelFeatureGroup,
   AgentModelFeatureSelection,
   AgentModelFeatures,
-  AgentModelSelection
+  AgentModelSelection,
 } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 
 type ModelSelectionSource = string
@@ -60,18 +60,18 @@ export type ModelSelectionEvent =
 
 export const INITIAL_MODEL_SELECTION_STATE: ModelSelectionState = {
   phase: 'idle',
-  threadId: null
+  threadId: null,
 }
 
 export function normalizeModelThreadId(
-  threadId: string | null | undefined
+  threadId: string | null | undefined,
 ): string | null {
   if (!threadId || threadId === 'new') return null
   return threadId
 }
 
 export function activeModelSelectionData(
-  state: ModelSelectionState
+  state: ModelSelectionState,
 ): ModelSelectionData | null {
   if (state.phase === 'ready') return state.data
   if (state.phase === 'loading') return state.previous
@@ -79,7 +79,7 @@ export function activeModelSelectionData(
 }
 
 export function selectedModelFromData(
-  data: ModelSelectionData | null
+  data: ModelSelectionData | null,
 ): AgentModelFeatureSelection | null {
   if (!data) return null
   return (
@@ -91,7 +91,7 @@ export function selectedModelFromData(
 
 function previousDataForThread(
   state: ModelSelectionState,
-  threadId: string | null
+  threadId: string | null,
 ): ModelSelectionData | null {
   if (state.threadId !== threadId) return null
   return activeModelSelectionData(state)
@@ -99,7 +99,7 @@ function previousDataForThread(
 
 function previousThreadModelForLoad(
   state: ModelSelectionState,
-  threadId: string | null
+  threadId: string | null,
 ): AgentModelFeatureSelection | null {
   if (state.threadId === threadId) {
     return state.phase === 'loading' ? state.previousThreadModel : null
@@ -112,7 +112,7 @@ function previousThreadModelForLoad(
 
 function mergeRefusedSelection(
   existing: RefusedSelectionScope | undefined,
-  incoming: RefusedSelectionScope
+  incoming: RefusedSelectionScope,
 ): RefusedSelectionScope {
   if (existing?.kind === 'all' || incoming.kind === 'all') {
     return { kind: 'all' }
@@ -123,7 +123,7 @@ function mergeRefusedSelection(
 
 function withRefusedSelection(
   state: ModelSelectionState,
-  scope: RefusedSelectionScope
+  scope: RefusedSelectionScope,
 ): ModelSelectionState {
   if (state.phase === 'ready') {
     return {
@@ -132,9 +132,9 @@ function withRefusedSelection(
         ...state.data,
         refusedSelection: mergeRefusedSelection(
           state.data.refusedSelection,
-          scope
-        )
-      }
+          scope,
+        ),
+      },
     }
   }
   if (state.phase === 'loading' && state.previous !== null) {
@@ -144,23 +144,23 @@ function withRefusedSelection(
         ...state.previous,
         refusedSelection: mergeRefusedSelection(
           state.previous.refusedSelection,
-          scope
-        )
-      }
+          scope,
+        ),
+      },
     }
   }
   return state
 }
 
 function withDefaultSelectionFallback(
-  state: ModelSelectionState
+  state: ModelSelectionState,
 ): ModelSelectionState {
   const existing = activeModelSelectionData(state)
   if (!existing) return state
   const updated: ModelSelectionData = {
     ...existing,
     selectedId: existing.defaultSelectionId,
-    selectionSource: 'default'
+    selectionSource: 'default',
   }
   if (state.phase === 'ready') return { ...state, data: updated }
   if (state.phase === 'loading') return { ...state, previous: updated }
@@ -169,7 +169,7 @@ function withDefaultSelectionFallback(
 
 function resolveDefaultSelectionId(
   selections: readonly AgentModelFeatureSelection[],
-  requestedDefault: string | undefined
+  requestedDefault: string | undefined,
 ): string {
   const hasDefault =
     requestedDefault !== undefined &&
@@ -180,7 +180,7 @@ function resolveDefaultSelectionId(
 function resolveInitialSelection(
   selections: readonly AgentModelFeatureSelection[],
   defaultSelectionId: string,
-  serverSelected: AgentModelFeatures['selected']
+  serverSelected: AgentModelFeatures['selected'],
 ): { selectedId: string; selectionSource: ModelSelectionSource } {
   if (
     serverSelected &&
@@ -188,30 +188,30 @@ function resolveInitialSelection(
   ) {
     return {
       selectedId: serverSelected.selection,
-      selectionSource: serverSelected.source ?? 'default'
+      selectionSource: serverSelected.source ?? 'default',
     }
   }
 
   return {
     selectedId: defaultSelectionId,
-    selectionSource: 'default'
+    selectionSource: 'default',
   }
 }
 
 function resolveFeaturesData(
-  features: AgentModelFeatures
+  features: AgentModelFeatures,
 ): ModelSelectionData | null {
   const selections = features.selections ?? []
   if (!features.enabled || selections.length === 0) return null
 
   const defaultSelectionId = resolveDefaultSelectionId(
     selections,
-    features.default_selection
+    features.default_selection,
   )
   const { selectedId, selectionSource } = resolveInitialSelection(
     selections,
     defaultSelectionId,
-    features.selected
+    features.selected,
   )
 
   return {
@@ -219,13 +219,13 @@ function resolveFeaturesData(
     groups: features.groups ?? [],
     defaultSelectionId,
     selectedId,
-    selectionSource
+    selectionSource,
   }
 }
 
 export function reduceModelSelection(
   state: ModelSelectionState,
-  event: ModelSelectionEvent
+  event: ModelSelectionEvent,
 ): ModelSelectionState {
   switch (event.type) {
     case 'load_started':
@@ -233,7 +233,7 @@ export function reduceModelSelection(
         phase: 'loading',
         threadId: event.threadId,
         previous: previousDataForThread(state, event.threadId),
-        previousThreadModel: previousThreadModelForLoad(state, event.threadId)
+        previousThreadModel: previousThreadModelForLoad(state, event.threadId),
       }
     case 'load_succeeded': {
       const data = resolveFeaturesData(event.features)
@@ -247,14 +247,14 @@ export function reduceModelSelection(
     case 'load_retryable_error':
       return {
         phase: 'error',
-        threadId: event.threadId
+        threadId: event.threadId,
       }
     case 'load_restored': {
       if (state.phase !== 'loading' || state.previous === null) return state
       return {
         phase: 'ready',
         threadId: state.threadId,
-        data: state.previous
+        data: state.previous,
       }
     }
     case 'override_refused':
@@ -275,8 +275,8 @@ export function reduceModelSelection(
           ...existing,
           selectedId: event.selectionId,
           selectionSource: state.threadId === null ? 'saved_default' : 'thread',
-          refusedSelection: undefined
-        }
+          refusedSelection: undefined,
+        },
       }
     }
     case 'thread_adopted': {
@@ -289,7 +289,7 @@ export function reduceModelSelection(
 }
 
 export function resolveTurnModelSelection(
-  state: ModelSelectionState
+  state: ModelSelectionState,
 ): AgentModelSelection | undefined {
   const data = activeModelSelectionData(state)
   if (!data) return undefined

@@ -1,6 +1,6 @@
 import type {
   AutoTopUpCardCopy,
-  AutoTopUpMemberBlockCopy
+  AutoTopUpMemberBlockCopy,
 } from '@comfyorg/account-ui/billing'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -21,13 +21,13 @@ export function useAutoTopUpCardCopy() {
       on: t(`${k}.status.on`),
       onHold: t(`${k}.status.onHold`),
       limitReached: t(`${k}.status.limitReached`),
-      maximumReached: t(`${k}.status.maximumReached`)
+      maximumReached: t(`${k}.status.maximumReached`),
     },
     actions: {
       addPaymentMethod: t(`${k}.actions.addPaymentMethod`),
       manage: t(`${k}.actions.manage`),
       turnOn: t(`${k}.actions.turnOn`),
-      updatePayment: t(`${k}.actions.updatePayment`)
+      updatePayment: t(`${k}.actions.updatePayment`),
     },
     failed: t(`${k}.failed`),
     turnedOff: t(`${k}.turnedOff`),
@@ -46,7 +46,7 @@ export function useAutoTopUpCardCopy() {
     pausedByRemainder: (date) => t(`${k}.pausedByRemainder`, { date }),
     pausedByRemainderNoDate: t(`${k}.pausedByRemainderNoDate`),
     maximumReached: (date) => t(`${k}.maximumReached`, { date }),
-    maximumReachedNoDate: t(`${k}.maximumReachedNoDate`)
+    maximumReachedNoDate: t(`${k}.maximumReachedNoDate`),
   }))
 }
 
@@ -63,7 +63,7 @@ export function useAutoTopUpMemberBlockCopy() {
       on: t(`${k}.status.on`),
       onHold: t(`${k}.status.onHold`),
       limitReached: t(`${k}.status.limitReached`),
-      maximumReached: t(`${k}.status.maximumReached`)
+      maximumReached: t(`${k}.status.maximumReached`),
     },
     on: (target, threshold) => t(`${k}.memberStatus.on`, { target, threshold }),
     limitReached: (date) => t(`${k}.memberStatus.limitReached`, { date }),
@@ -72,6 +72,6 @@ export function useAutoTopUpMemberBlockCopy() {
     maximumReachedNoDate: t(`${k}.memberStatus.maximumReachedNoDate`),
     failed: t(`${k}.memberStatus.failed`),
     turnedOff: t(`${k}.memberStatus.turnedOff`),
-    onHold: t(`${k}.memberStatus.onHold`)
+    onHold: t(`${k}.memberStatus.onHold`),
   }))
 }

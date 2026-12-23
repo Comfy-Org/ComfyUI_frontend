@@ -12,7 +12,7 @@ import type { AccountUser } from './sessionContracts'
  * consumer would share and tear down the same activation.
  */
 export interface LazyIdentity<
-  TUser extends AccountUser
+  TUser extends AccountUser,
 > extends AccountIdentity<TUser> {
   /**
    * Resolves once the loaded identity has delivered its current user, or at
@@ -33,18 +33,18 @@ export interface LazyIdentity<
  * a subscriber reaches signed-out instead of hanging in `pending` forever.
  */
 export function createUnavailableIdentity<
-  TUser extends AccountUser
+  TUser extends AccountUser,
 >(): AccountIdentity<TUser> {
   return brandIdentity<TUser>({
     onUserChanged: (callback) => {
       callback(null)
       return () => undefined
-    }
+    },
   })
 }
 
 export function createLazyIdentity<TUser extends AccountUser>(
-  load: () => Promise<AccountIdentity<TUser>>
+  load: () => Promise<AccountIdentity<TUser>>,
 ): LazyIdentity<TUser> {
   const listeners = new Set<(user: TUser | null) => void>()
   let generation = 0
@@ -88,7 +88,7 @@ export function createLazyIdentity<TUser extends AccountUser>(
         } catch (deliverError) {
           console.warn(
             'lazyIdentity: a listener threw delivering signed-out after a load failure',
-            deliverError
+            deliverError,
           )
         } finally {
           reject(error)
@@ -121,9 +121,9 @@ export function createLazyIdentity<TUser extends AccountUser>(
         return () => {
           listeners.delete(listener)
         }
-      }
+      },
     }),
     activate,
-    deactivate
+    deactivate,
   }
 }

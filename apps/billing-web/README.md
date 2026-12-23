@@ -89,6 +89,10 @@ and auto top-up status. While a purchase has no operation ID, ignore other
 workspace receipts. Poll a processing purchase by its ID. For an already paid
 purchase with no operation ID, check the same purchase once more for the
 receipt and keep payment closed even if the receipt remains unavailable.
+If another tab paid while the buyer reviewed enrollment, follow the paid
+purchase’s operation and show the enrollment outcome separately. While
+activation is pending and no operation ID is available, the activation
+check also looks for the receipt. Never start another charge.
 
 For a link without an owner-selected limit, label the current workspace
 maximum explicitly and leave the buyer’s own limit unset in the request.
@@ -97,8 +101,50 @@ Carried balance recovery requires both the original purchase ID and the failed
 operation ID. This route preserves the original auto top-up terms even when
 tax applies. If the link omits a monthly limit, wait for the workspace maximum
 and offer a retry if it cannot load. Show the limit before the buyer continues.
-The fresh hosted route still rejects a purchase with enrollment or an earlier
-direct attempt.
+
+For taxed auto top-up, Add Credits opens a purchase even on desktop, with
+a blocked popup or with unified billing off. Reopen checks the original purchase and reuses it unless Cloud confirms
+expiry. Only then does it start a new purchase with the original selection
+and require fresh consent. A failed read keeps the original link.
+If the enrollment offer is unavailable, let the buyer retry or uncheck
+auto top-up for credits only. After they uncheck it, open a new purchase
+without auto top-up. This replaces the earlier purchase even if its response
+was lost. If the replacement fails, keep the buyer in Add Credits.
+For a handoff or direct link without a purchase ID, create the purchase on
+**Review auto top-up terms**. If the quote predates the tax rollout,
+`TOPUP_ENROLLMENT_PURCHASE_REQUIRED` also starts this step. Keep the original
+settings in the link and the consent token out of it.
+
+A fresh purchase with auto top-up can continue to hosted checkout only when
+Cloud offers a consent token, a frozen monthly limit including tax and a card
+policy. Billing Web compares the original amount, threshold, target and
+optional budget with the link. Show today’s purchase amount plus tax separately
+from the automatic spending limit. When the buyer omitted a limit, identify
+the original workspace maximum saved with the purchase. The buyer must check
+the authorization box.
+Immediately before payment, the page reads the purchase again. A changed
+token, card policy, limit or purchase stops the handoff. Earlier direct
+attempts cannot use this route. If Cloud returns a frozen limit without a
+token, the buyer must start Add credits again. This also applies when tax is
+turned off and the quote would otherwise offer an in-page card form.
+
+Only the purchase checkout POST carries the token. Keep it out of URLs and
+logs. The submitted settings omit the budget when the original purchase used
+the default, even though the buyer reviews its exact dollar limit. The public
+Stripe return page remains neutral. Reopening the authenticated purchase link
+shows pending or failed activation separately from the paid credit purchase.
+When the purchase reports `failed` with `auto_top_up_activation_reason` set
+to `consent_changed`, confirm the credits and leave out the prompt to turn
+auto top-up back on. Other or missing reasons keep the setup guidance.
+If activation stays pending after the last check, keep payment closed and
+ask the buyer to check Billing. If activation finishes before the operation
+ID arrives, check the same purchase once more for its receipt.
+
+Deploy compatible Billing Web and Cloud versions before enabling enrollment.
+During rollback, keep a compatible Billing Web version available for open
+enrollment links until the purchases expire or settle. If an older client
+blocks a link, restore the compatible client and reopen the original link.
+A credits-only purchase requires a separate buyer choice.
 
 ## Authentication
 
@@ -132,7 +178,7 @@ Firebase, and the mode never changes after that. On the session path:
   sign in. A sign-in creates the shared session, so the next page load needs no
   Firebase.
 
-See [ADR-AUTH-SESSION-0037](../../docs/adr/AUTH-SESSION-0037-shared-web-session-on-a-host-only-cookie.md)
+See [ADR-AUTH-SESSION-shared-web-session-on-a-host-only-cookie](../../docs/adr/AUTH-SESSION-shared-web-session-on-a-host-only-cookie.md)
 for the decision and `packages/account-core/docs/web-session.md` for the
 shared building blocks.
 
@@ -277,7 +323,7 @@ pnpm --filter @comfyorg/billing-web build
 
 The app deploys to Vercel as a static SPA from
 `apps/billing-web/vercel.json`. Vercel hosts the MVP only;
-[ADR-BILLING-WEB-0031](../../docs/adr/BILLING-WEB-0031-static-spa-boundary.md)
+[ADR-BILLING-WEB-static-spa-boundary](../../docs/adr/BILLING-WEB-static-spa-boundary.md)
 targets self-hosted nginx for production billing traffic, so keep the build a
 plain directory of static files and express hosting behavior in ways an nginx
 rule can reproduce. Two workflows own the deploys, both driving prebuilt
@@ -389,7 +435,7 @@ pnpm --filter @comfyorg/billing-web build --base=/billing/
 
 Built assets and history routes then resolve under the same prefix. Which
 prefix a deployment uses belongs to the hosting-provider decision deferred in
-`docs/adr/BILLING-WEB-0031-static-spa-boundary.md`.
+`docs/adr/BILLING-WEB-static-spa-boundary.md`.
 
 `pnpm dev:cloud:billing-web` runs the Cloud frontend on port 5173 and this app
 on port 5174. The command supplies `VITE_BILLING_WEB_URL` to the Cloud frontend.

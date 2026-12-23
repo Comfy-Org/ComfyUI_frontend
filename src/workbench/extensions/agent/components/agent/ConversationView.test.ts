@@ -1,13 +1,13 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { getActivePinia } from 'pinia'
-import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { defineComponent, nextTick } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { useIntersectionObserver, useResizeObserver } from '@vueuse/core'
+import { getActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, nextTick } from 'vue'
 
 const intersectionCallbacks = vi.hoisted(
-  () => [] as ((entries: { isIntersecting: boolean }[]) => void)[]
+  () => [] as ((entries: { isIntersecting: boolean }[]) => void)[],
 )
 const resizeCallbacks = vi.hoisted(() => [] as (() => void)[])
 vi.mock(import('@vueuse/core'), { spy: true })
@@ -16,8 +16,8 @@ vi.mocked(useIntersectionObserver).mockImplementation((_target, callback) => {
   intersectionCallbacks.push((entries) =>
     callback(
       entries.map((entry) => fromPartial(entry)),
-      fromPartial({})
-    )
+      fromPartial({}),
+    ),
   )
   return fromPartial({ stop: vi.fn() })
 })
@@ -27,16 +27,16 @@ vi.mocked(useResizeObserver).mockImplementation((_target, callback) => {
 })
 
 import { i18n } from '@/i18n'
-import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import {
   listBuiltinSkills,
-  listSkillPacks
+  listSkillPacks,
 } from '@/platform/skills/api/skillsApi'
+import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
 import {
   toTurnId,
-  zAgentWsEvent
+  zAgentWsEvent,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { AgentMessages } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { AgentChatEvent } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
@@ -47,25 +47,25 @@ import ConversationView from './ConversationView.vue'
 
 const T = toTurnId('msg-1')
 const assistantMessage = (
-  overrides: Partial<AssistantMessage> = {}
+  overrides: Partial<AssistantMessage> = {},
 ): AssistantMessage => ({
   id: toTurnId('msg-1'),
   role: 'assistant',
   parts: [{ type: 'text', text: 'hello', state: 'done' }],
   streaming: false,
   thinking: false,
-  ...overrides
+  ...overrides,
 })
 const chat = (raw: unknown): AgentChatEvent => zAgentWsEvent.parse(raw)
 const thinking = (id: string, delta: string) =>
   chat({
     type: 'agent_thinking',
-    data: { delta, message_id: id, thread_id: 'th' }
+    data: { delta, message_id: id, thread_id: 'th' },
   })
 const delta = (id: string, text: string) =>
   chat({
     type: 'agent_message_delta',
-    data: { delta: text, message_id: id, thread_id: 'th' }
+    data: { delta: text, message_id: id, thread_id: 'th' },
   })
 const toolCall = (id: string, name: string, status: string) =>
   chat({
@@ -75,20 +75,20 @@ const toolCall = (id: string, name: string, status: string) =>
       tool_name: name,
       status,
       message_id: id,
-      thread_id: 'th'
-    }
+      thread_id: 'th',
+    },
   })
 const done = (id: string) =>
   chat({
     type: 'agent_message_done',
-    data: { message_id: id, thread_id: 'th', usage: null }
+    data: { message_id: id, thread_id: 'th', usage: null },
   })
 
 const PORTRAIT_SKILL_LINK =
   '[Use the saved skill /portrait](skill://portrait?description=Original)'
 const skillHistoryRow = (
   id: string,
-  turnId: string
+  turnId: string,
 ): AgentMessages[number] => ({
   id,
   thread_id: 'th',
@@ -96,7 +96,7 @@ const skillHistoryRow = (
   turn_id: turnId,
   status: 'complete',
   role: 'user',
-  content: { text: `${PORTRAIT_SKILL_LINK} render it` }
+  content: { text: `${PORTRAIT_SKILL_LINK} render it` },
 })
 
 const Harness = defineComponent({
@@ -109,7 +109,7 @@ const Harness = defineComponent({
     :entries="store.entries"
     :conversation-id="store.threadId"
     user-name="Ada"
-  />`
+  />`,
 })
 
 function mountHarness() {
@@ -125,11 +125,11 @@ describe('ConversationView', () => {
         intersectionCallbacks.push((entries) =>
           callback(
             entries.map((entry) => fromPartial(entry)),
-            fromPartial({})
-          )
+            fromPartial({}),
+          ),
         )
         return fromPartial({ stop: vi.fn() })
-      }
+      },
     )
     vi.mocked(useResizeObserver).mockImplementation((_target, callback) => {
       resizeCallbacks.push(() => callback([], fromPartial({})))
@@ -150,7 +150,7 @@ describe('ConversationView', () => {
     store.setThreadId('first')
     store.hydrate([
       skillHistoryRow('row-1', 'turn-1'),
-      skillHistoryRow('row-2', 'turn-2')
+      skillHistoryRow('row-2', 'turn-2'),
     ])
     expect(await screen.findAllByTestId('skill-reference')).toHaveLength(2)
     await waitFor(() => expect(skills.catalogConfirmed).toBe(true))
@@ -174,7 +174,7 @@ describe('ConversationView', () => {
       open: (store) => {
         store.hydrate([skillHistoryRow('row-1', 'turn-1')])
         store.reset()
-      }
+      },
     },
     {
       conversation: 'a loaded conversation without skills',
@@ -187,10 +187,10 @@ describe('ConversationView', () => {
             turn_id: 'turn-1',
             status: 'complete',
             role: 'user',
-            content: { text: 'plain prompt' }
-          }
-        ])
-    }
+            content: { text: 'plain prompt' },
+          },
+        ]),
+    },
   ])(
     'leaves the refresh for a live turn that first uses a skill in $conversation to the session',
     async ({ open }) => {
@@ -200,7 +200,7 @@ describe('ConversationView', () => {
       vi.mocked(listSkillPacks).mockResolvedValue([])
       vi.mocked(listBuiltinSkills).mockResolvedValue({
         status: 'ok',
-        skills: []
+        skills: [],
       })
       open(useAgentConversationStore())
       const { store } = mountHarness()
@@ -210,7 +210,7 @@ describe('ConversationView', () => {
       expect(await screen.findByTestId('skill-reference')).toBeInTheDocument()
       await nextTick()
       expect(listSkillPacks).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('wire-driven v1 turn renders user pill, spinner, reasoning-free text, work summary', async () => {
@@ -230,7 +230,7 @@ describe('ConversationView', () => {
     expect(screen.getByText('cat', { selector: 'strong' })).toBeInTheDocument()
     expect(store.entries.at(-1)).toMatchObject({
       role: 'assistant',
-      streaming: false
+      streaming: false,
     })
   })
 
@@ -291,17 +291,17 @@ describe('ConversationView', () => {
 
   it('starts a restored conversation at the latest message', async () => {
     const assistant = assistantMessage({
-      parts: [{ type: 'text', text: 'latest reply', state: 'done' }]
+      parts: [{ type: 'text', text: 'latest reply', state: 'done' }],
     })
     render(ConversationView, {
       props: { entries: [assistant] },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     const scrollContainer = screen.getByTestId('agent-conversation-scroll')
     Object.defineProperties(scrollContainer, {
       scrollTo: { value: undefined },
       scrollHeight: { value: 512 },
-      scrollTop: { value: 0, writable: true }
+      scrollTop: { value: 0, writable: true },
     })
     await nextTick()
 
@@ -323,7 +323,7 @@ describe('ConversationView', () => {
     Object.defineProperties(scrollContainer, {
       scrollHeight: { get: () => scrollHeight },
       scrollTop: { get: () => scrollTop },
-      clientHeight: { value: 500 }
+      clientHeight: { value: 500 },
     })
     await nextTick()
     for (const callback of resizeCallbacks) callback()
@@ -352,24 +352,24 @@ describe('ConversationView', () => {
             ? (y ?? optionsOrX)
             : (optionsOrX?.top ?? 0)
         scrollTop = Math.min(top, 500)
-      }
+      },
     )
     Element.prototype.scrollTo = scrollTo
 
     const { rerender } = render(ConversationView, {
       props: { entries: [assistant] },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(
-      screen.queryByRole('button', { name: 'Latest' })
+      screen.queryByRole('button', { name: 'Latest' }),
     ).not.toBeInTheDocument()
 
     const scrollContainer = screen.getByTestId('agent-conversation-scroll')
     Object.defineProperties(scrollContainer, {
       scrollHeight: { value: 1_000 },
       scrollTop: { get: () => scrollTop },
-      clientHeight: { value: 500 }
+      clientHeight: { value: 500 },
     })
     await nextTick()
     scrollTop = 100
@@ -383,7 +383,7 @@ describe('ConversationView', () => {
     expect(scrollContainer.scrollTop).toBe(500)
     await fireEvent.scroll(scrollContainer)
     expect(
-      screen.queryByRole('button', { name: 'Latest' })
+      screen.queryByRole('button', { name: 'Latest' }),
     ).not.toBeInTheDocument()
 
     scrollTo.mockClear()
@@ -391,9 +391,9 @@ describe('ConversationView', () => {
       entries: [
         {
           ...assistant,
-          parts: [{ type: 'text', text: 'hello again', state: 'done' }]
-        }
-      ]
+          parts: [{ type: 'text', text: 'hello again', state: 'done' }],
+        },
+      ],
     })
     await nextTick()
     expect(scrollTo).toHaveBeenCalled()
@@ -401,31 +401,31 @@ describe('ConversationView', () => {
 
   it('resumes following when the conversation identity changes', async () => {
     const assistant = assistantMessage({
-      parts: [{ type: 'text', text: 'first thread', state: 'done' }]
+      parts: [{ type: 'text', text: 'first thread', state: 'done' }],
     })
     const scrollTo = vi.fn()
     Element.prototype.scrollTo = scrollTo
     const { rerender } = render(ConversationView, {
       props: { entries: [assistant], conversationId: 'thread-1' },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     const scrollContainer = screen.getByTestId('agent-conversation-scroll')
     Object.defineProperties(scrollContainer, {
       scrollHeight: { value: 1_000 },
       scrollTop: { value: 100 },
-      clientHeight: { value: 500 }
+      clientHeight: { value: 500 },
     })
     await nextTick()
     await fireEvent.scroll(scrollContainer)
     expect(
-      await screen.findByRole('button', { name: 'Latest' })
+      await screen.findByRole('button', { name: 'Latest' }),
     ).toBeInTheDocument()
 
     scrollTo.mockClear()
     await rerender({
       conversationId: 'thread-2',
-      entries: [assistant]
+      entries: [assistant],
     })
     await userEvent.pointer([{ target: scrollContainer, keys: '[MouseLeft>]' }])
     await fireEvent.scroll(scrollContainer)
@@ -435,15 +435,15 @@ describe('ConversationView', () => {
         {
           ...assistant,
           id: toTurnId('msg-2'),
-          parts: [{ type: 'text', text: 'other thread', state: 'done' }]
-        }
-      ]
+          parts: [{ type: 'text', text: 'other thread', state: 'done' }],
+        },
+      ],
     })
     await nextTick()
     await nextTick()
 
     expect(
-      screen.queryByRole('button', { name: 'Latest' })
+      screen.queryByRole('button', { name: 'Latest' }),
     ).not.toBeInTheDocument()
     expect(scrollTo).toHaveBeenCalled()
   })
@@ -451,19 +451,19 @@ describe('ConversationView', () => {
   it('does not re-enable following when a new conversation receives its id', async () => {
     const assistant = assistantMessage({
       parts: [{ type: 'text', text: 'first reply', state: 'done' }],
-      streaming: true
+      streaming: true,
     })
     const scrollTo = vi.fn()
     Element.prototype.scrollTo = scrollTo
     const { rerender } = render(ConversationView, {
       props: { entries: [assistant], conversationId: null },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     const scrollContainer = screen.getByTestId('agent-conversation-scroll')
     Object.defineProperties(scrollContainer, {
       scrollHeight: { value: 1_000 },
       scrollTop: { value: 100 },
-      clientHeight: { value: 500 }
+      clientHeight: { value: 500 },
     })
     await nextTick()
     await userEvent.pointer([{ target: scrollContainer, keys: '[MouseLeft>]' }])
@@ -477,10 +477,10 @@ describe('ConversationView', () => {
         {
           ...assistant,
           parts: [
-            { type: 'text', text: 'first reply continued', state: 'done' }
-          ]
-        }
-      ]
+            { type: 'text', text: 'first reply continued', state: 'done' },
+          ],
+        },
+      ],
     })
     await nextTick()
     await nextTick()
@@ -492,7 +492,7 @@ describe('ConversationView', () => {
   it.for([
     { distance: 0.5, follows: true },
     { distance: 1.1, follows: false },
-    { distance: 16.4, follows: false }
+    { distance: 16.4, follows: false },
   ])(
     'follows only within the intent tolerance at $distance px',
     async ({ distance, follows }) => {
@@ -501,17 +501,17 @@ describe('ConversationView', () => {
       Element.prototype.scrollTo = scrollTo
       const { rerender } = render(ConversationView, {
         props: { entries: [assistant] },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
       const scrollContainer = screen.getByTestId('agent-conversation-scroll')
       Object.defineProperties(scrollContainer, {
         scrollHeight: { value: 1_000 },
         scrollTop: { value: 500 - distance },
-        clientHeight: { value: 500 }
+        clientHeight: { value: 500 },
       })
       await nextTick()
       await userEvent.pointer([
-        { target: scrollContainer, keys: '[MouseLeft>]' }
+        { target: scrollContainer, keys: '[MouseLeft>]' },
       ])
       await fireEvent.scroll(scrollContainer)
 
@@ -520,17 +520,17 @@ describe('ConversationView', () => {
         entries: [
           {
             ...assistant,
-            parts: [{ type: 'text', text: 'hello again', state: 'done' }]
-          }
-        ]
+            parts: [{ type: 'text', text: 'hello again', state: 'done' }],
+          },
+        ],
       })
       await nextTick()
 
       expect(Boolean(screen.queryByRole('button', { name: 'Latest' }))).toBe(
-        !follows
+        !follows,
       )
       expect(scrollTo).toHaveBeenCalledTimes(follows ? 1 : 0)
-    }
+    },
   )
 
   it('preserves a scroll-away while the content watcher waits to render', async () => {
@@ -539,14 +539,14 @@ describe('ConversationView', () => {
     Element.prototype.scrollTo = scrollTo
     const { rerender } = render(ConversationView, {
       props: { entries: [assistant] },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     let scrollTop = 500
     const scrollContainer = screen.getByTestId('agent-conversation-scroll')
     Object.defineProperties(scrollContainer, {
       scrollHeight: { value: 1_000 },
       scrollTop: { get: () => scrollTop },
-      clientHeight: { value: 500 }
+      clientHeight: { value: 500 },
     })
     await nextTick()
     scrollTo.mockClear()
@@ -555,9 +555,9 @@ describe('ConversationView', () => {
       entries: [
         {
           ...assistant,
-          parts: [{ type: 'text', text: 'hello again', state: 'done' }]
-        }
-      ]
+          parts: [{ type: 'text', text: 'hello again', state: 'done' }],
+        },
+      ],
     })
     scrollTop = 480
     scrollContainer.dispatchEvent(new Event('scroll'))
@@ -577,14 +577,14 @@ describe('ConversationView', () => {
     Element.prototype.scrollTo = scrollTo
     render(ConversationView, {
       props: { entries: [assistant] },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     let scrollHeight = 276
     const scrollContainer = screen.getByTestId('agent-conversation-scroll')
     Object.defineProperties(scrollContainer, {
       scrollHeight: { get: () => scrollHeight },
       scrollTop: { get: () => scrollTop },
-      clientHeight: { value: 272 }
+      clientHeight: { value: 272 },
     })
     await nextTick()
 
@@ -597,7 +597,7 @@ describe('ConversationView', () => {
 
     expect(scrollTop).toBe(132)
     expect(
-      screen.queryByRole('button', { name: 'Latest' })
+      screen.queryByRole('button', { name: 'Latest' }),
     ).not.toBeInTheDocument()
   })
 
@@ -606,7 +606,7 @@ describe('ConversationView', () => {
 
     const { container } = render(ConversationView, {
       props: { entries: [assistant] },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     // oxlint-disable-next-line testing-library/no-node-access -- scroll container has no queryable role; mask classes are the behavior under test
@@ -631,7 +631,7 @@ describe('ConversationView', () => {
     Object.defineProperties(scroll, {
       scrollHeight: { value: 1_000 },
       scrollTop: { value: 100 },
-      clientHeight: { value: 500 }
+      clientHeight: { value: 500 },
     })
     await fireEvent.scroll(scroll)
     expect(scroll.classList.contains(bottomMask)).toBe(true)
@@ -642,7 +642,7 @@ describe('ConversationView', () => {
     const sendingLabel = i18n.global.t('agent.sendingMessage')
     const { rerender } = render(ConversationView, {
       props: { entries: [assistantMessage()] },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     const statusRegions = screen.getAllByRole('status')
@@ -659,15 +659,15 @@ describe('ConversationView', () => {
           id: toTurnId('cm-1'),
           role: 'user',
           text: 'first sending',
-          pending: { clientMessageId: 'cm-1', status: 'sending' }
+          pending: { clientMessageId: 'cm-1', status: 'sending' },
         },
         {
           id: toTurnId('cm-2'),
           role: 'user',
           text: 'second sending',
-          pending: { clientMessageId: 'cm-2', status: 'sending' }
-        }
-      ]
+          pending: { clientMessageId: 'cm-2', status: 'sending' },
+        },
+      ],
     })
 
     expect(screen.getAllByRole('status')).toEqual([status])
@@ -680,9 +680,9 @@ describe('ConversationView', () => {
         {
           id: toTurnId('cm-1'),
           role: 'user',
-          text: 'first sending'
-        }
-      ]
+          text: 'first sending',
+        },
+      ],
     })
 
     expect(screen.getAllByRole('status')).toEqual([status])

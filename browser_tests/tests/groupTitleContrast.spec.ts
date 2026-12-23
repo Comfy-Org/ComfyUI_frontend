@@ -2,7 +2,7 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { setGroupColor } from '@e2e/fixtures/utils/groupHelpers'
 import {
   expectRegionScreenshot,
-  graphItems
+  graphItems,
 } from '@e2e/fixtures/utils/screenshotRegion'
 
 const GROUP_TITLE = 'Group'
@@ -17,15 +17,15 @@ test.describe(
     })
 
     test('renders readable title text when a group color is set to black', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await setGroupColor(comfyPage, GROUP_TITLE, POOR_CONTRAST_COLOR)
 
       await expectRegionScreenshot(
         comfyPage.page,
         [graphItems(comfyPage.page, 'groups')],
-        'group-title-contrast-black.png'
+        'group-title-contrast-black.png',
       )
     })
-  }
+  },
 )

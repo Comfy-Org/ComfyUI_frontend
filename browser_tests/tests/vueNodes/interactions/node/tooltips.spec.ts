@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { Tooltip } from '@e2e/fixtures/components/Tooltip'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -11,8 +11,8 @@ test.describe('tooltips', { tag: '@vue-nodes' }, async () => {
     viewport: { width: 1920, height: 1080 },
     initialSettings: {
       'Comfy.EnableTooltips': true,
-      'LiteGraph.Node.TooltipDelay': 0
-    }
+      'LiteGraph.Node.TooltipDelay': 0,
+    },
   })
 
   test('widget value tooltips', async ({ comfyPage }) => {
@@ -29,14 +29,14 @@ test.describe('tooltips', { tag: '@vue-nodes' }, async () => {
       .hover()
     await expect(tooltip).toBeVisible()
     await expect(tooltip, "doesn't display for prompts").not.toContainText(
-      'purple galaxy bottle'
+      'purple galaxy bottle',
     )
 
     await test.step('switch slot content and placement, then dismiss on pointerdown', async () => {
       const slots = new Tooltip(comfyPage.page)
       await comfyPage.vueNodes.getInputSlotRow('3', 0).hover()
       await expect(tooltip).toHaveText(
-        'The model used for denoising the input latent.'
+        'The model used for denoising the input latent.',
       )
       await expect(slots.surface(tooltip)).toHaveAttribute('data-side', 'left')
 
@@ -51,7 +51,7 @@ test.describe('tooltips', { tag: '@vue-nodes' }, async () => {
 
   for (const widgetTop of [350, 44]) {
     test(`keeps widget hints clear of the slot drop area at y=${widgetTop}`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
       const node = await comfyPage.nodeOps.getNodeRefById('3')
@@ -61,7 +61,7 @@ test.describe('tooltips', { tag: '@vue-nodes' }, async () => {
       expect(rowBox).not.toBeNull()
       await comfyPage.canvasOps.pan(
         { x: 0, y: widgetTop - rowBox!.y },
-        { x: 1000, y: 400 }
+        { x: 1000, y: 400 },
       )
 
       await row.hover()
@@ -78,40 +78,40 @@ test.describe('tooltips', { tag: '@vue-nodes' }, async () => {
         expect(slotBox).not.toBeNull()
         expect(
           hintBox!.y + hintBox!.height <= slotBox!.y ||
-            hintBox!.y >= slotBox!.y + slotBox!.height
+            hintBox!.y >= slotBox!.y + slotBox!.height,
         ).toBe(true)
         expect(hintBox!.y).toBeGreaterThanOrEqual(0)
         expect(hintBox!.y + hintBox!.height).toBeLessThanOrEqual(
-          comfyPage.page.viewportSize()!.height
+          comfyPage.page.viewportSize()!.height,
         )
       }).toPass({ timeout: 5000 })
     })
   }
 
   test('shows widget hints in the subgraph input panel', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow(
       'subgraphs/agent-subgraph-with-two-promoted-widgets',
       {
-        nodes: { 11: { widgets_values: ['a photo of a pier', 1234567890123] } }
-      }
+        nodes: { 11: { widgets_values: ['a photo of a pier', 1234567890123] } },
+      },
     )
     await comfyPage.vueNodes.enterSubgraph('11')
     const seed = comfyPage.vueNodes.getWidgetRowByLabel(
       comfyPage.subgraph.inputPanel,
-      'seed'
+      'seed',
     )
 
     await seed.hover()
 
     await expect(new Tooltip(comfyPage.page).open).toContainText(
-      '1234567890123'
+      '1234567890123',
     )
   })
 
   test('shows widget hints after leaving the builder preview for the App', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await setupBuilder(comfyPage, undefined, ['steps'])
     await comfyPage.appMode.steps.goToPreview()
@@ -125,12 +125,12 @@ test.describe('tooltips', { tag: '@vue-nodes' }, async () => {
     await steps.hover()
 
     await expect(new Tooltip(comfyPage.page).open).toContainText(
-      'The number of steps used in the denoising process.'
+      'The number of steps used in the denoising process.',
     )
   })
 
   test('truncated title tooltip closes while editing and after deletion', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const longTitle = 'Sampler with a title far too long for its header'
     const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
@@ -142,7 +142,7 @@ test.describe('tooltips', { tag: '@vue-nodes' }, async () => {
       await node.title.hover()
       await expect(tooltip).toContainText(longTitle)
       await expect(tooltip).toContainText(
-        'Uses the provided model, positive and negative conditioning to denoise the latent image.'
+        'Uses the provided model, positive and negative conditioning to denoise the latent image.',
       )
       await expect(tooltip.getByText(longTitle)).toHaveCSS('font-weight', '600')
     })

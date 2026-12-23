@@ -1,13 +1,14 @@
-import { useAppMode } from '@/composables/useAppMode'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   ExecutionTriggerSource,
-  RunButtonProperties
+  RunButtonProperties,
 } from '@comfyorg/telemetry/types'
+
+import { useAppMode } from '@/composables/useAppMode'
+import { getWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
 import { getActionbarDockState } from '@/platform/telemetry/utils/getActionbarDockState'
 import { getAgentPanelOpen } from '@/platform/telemetry/utils/getAgentPanelOpen'
 import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
-import { getWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
 
 type RunButtonTelemetryOptions = {
   subscribe_to_run?: boolean
@@ -15,7 +16,7 @@ type RunButtonTelemetryOptions = {
 }
 
 export function getRunButtonTelemetryProperties(
-  options?: RunButtonTelemetryOptions
+  options?: RunButtonTelemetryOptions,
 ): RunButtonProperties {
   const executionContext = getExecutionContext()
   const { mode, isAppMode } = useAppMode()
@@ -36,7 +37,7 @@ export function getRunButtonTelemetryProperties(
     is_app_mode: isAppMode.value,
     dock_state: getActionbarDockState(),
     agent_panel_open: getAgentPanelOpen(),
-    ...getWorkspaceTelemetryContext()
+    ...getWorkspaceTelemetryContext(),
   }
 }
 

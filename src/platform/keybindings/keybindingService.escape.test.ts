@@ -1,24 +1,24 @@
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { markRaw } from 'vue'
+import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
+import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import { KeyComboImpl } from '@comfyorg/keybindings/keyCombo'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { markRaw } from 'vue'
 
+import { registerCoreKeybindingCommands } from '@/platform/keybindings/__fixtures__/registerCoreKeybindingCommands'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { CORE_KEYBINDINGS } from '@/platform/keybindings/defaults'
 import {
   clearEscapeOverrides,
-  registerEscapeOverride
+  registerEscapeOverride,
 } from '@/platform/keybindings/escapeOverride'
-import { KeyComboImpl } from '@comfyorg/keybindings/keyCombo'
-import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
-import { registerCoreKeybindingCommands } from '@/platform/keybindings/__fixtures__/registerCoreKeybindingCommands'
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
-import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import type { DialogInstance } from '@/stores/dialogStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 function createTestDialogInstance(
   key: string,
-  overrides: Partial<DialogInstance> = {}
+  overrides: Partial<DialogInstance> = {},
 ): DialogInstance {
   return {
     key,
@@ -27,14 +27,14 @@ function createTestDialogInstance(
     contentProps: {},
     dialogComponentProps: {},
     priority: 0,
-    ...overrides
+    ...overrides,
   }
 }
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
-    canvas: null
-  }
+    canvas: null,
+  },
 }))
 
 beforeEach(() => {
@@ -67,7 +67,7 @@ describe('keybindingService - Escape key handling', () => {
       altKey?: boolean
       metaKey?: boolean
       shiftKey?: boolean
-    } = {}
+    } = {},
   ): KeyboardEvent {
     const event = new KeyboardEvent('keydown', {
       key,
@@ -76,7 +76,7 @@ describe('keybindingService - Escape key handling', () => {
       metaKey: options.metaKey ?? false,
       shiftKey: options.shiftKey ?? false,
       bubbles: true,
-      cancelable: true
+      cancelable: true,
     })
 
     event.preventDefault = vi.fn()
@@ -90,7 +90,7 @@ describe('keybindingService - Escape key handling', () => {
     await keybindingService.keybindHandler(event)
 
     expect(useCommandStore().execute).toHaveBeenCalledWith(
-      'Comfy.Graph.ExitSubgraph'
+      'Comfy.Graph.ExitSubgraph',
     )
   })
 
@@ -114,8 +114,8 @@ describe('keybindingService - Escape key handling', () => {
     keybindingStore.addDefaultKeybinding(
       new KeybindingImpl({
         commandId: 'Test.CtrlEscape',
-        combo: { key: 'Escape', ctrl: true }
-      })
+        combo: { key: 'Escape', ctrl: true },
+      }),
     )
 
     keybindingService = useKeybindingService()
@@ -140,18 +140,18 @@ describe('keybindingService - Escape key handling', () => {
 
       expect(event.preventDefault).not.toHaveBeenCalled()
       expect(useCommandStore().execute).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('does not throw when Escape fires with a non-Element target (e.g. document, in Safari when nothing has focus)', async () => {
     const event = createKeyboardEvent('Escape', {
-      target: document as unknown as Element
+      target: document as unknown as Element,
     })
 
     await expect(keybindingService.keybindHandler(event)).resolves.not.toThrow()
 
     expect(useCommandStore().execute).toHaveBeenCalledWith(
-      'Comfy.Graph.ExitSubgraph'
+      'Comfy.Graph.ExitSubgraph',
     )
   })
 
@@ -173,7 +173,7 @@ describe('keybindingService - Escape key handling', () => {
       await keybindingService.keybindHandler(event)
 
       expect(useCommandStore().execute).toHaveBeenCalledWith(
-        'Comfy.Graph.ExitSubgraph'
+        'Comfy.Graph.ExitSubgraph',
       )
     })
 
@@ -184,7 +184,7 @@ describe('keybindingService - Escape key handling', () => {
       await keybindingService.keybindHandler(event)
 
       expect(useCommandStore().execute).toHaveBeenCalledWith(
-        'Comfy.Graph.ExitSubgraph'
+        'Comfy.Graph.ExitSubgraph',
       )
     })
 
@@ -194,10 +194,10 @@ describe('keybindingService - Escape key handling', () => {
 
       useCommandStore().registerCommand({
         id: 'Test.BareF9',
-        function: () => {}
+        function: () => {},
       })
       useKeybindingStore().addDefaultKeybinding(
-        new KeybindingImpl({ commandId: 'Test.BareF9', combo: { key: 'F9' } })
+        new KeybindingImpl({ commandId: 'Test.BareF9', combo: { key: 'F9' } }),
       )
 
       const event = createKeyboardEvent('F9')
@@ -242,7 +242,7 @@ describe('keybindingService - Escape key handling', () => {
 
   it('should verify Escape keybinding exists in CORE_KEYBINDINGS', () => {
     const escapeBinding = CORE_KEYBINDINGS.find(
-      (kb) => kb.combo.key === 'Escape' && !kb.combo.ctrl && !kb.combo.alt
+      (kb) => kb.combo.key === 'Escape' && !kb.combo.ctrl && !kb.combo.alt,
     )
 
     expect(escapeBinding).toBeDefined()
@@ -255,7 +255,7 @@ describe('keybindingService - Escape key handling', () => {
       ctrlKey: false,
       altKey: false,
       metaKey: false,
-      shiftKey: false
+      shiftKey: false,
     })
 
     const keyCombo = KeyComboImpl.fromEvent(event)
@@ -268,7 +268,7 @@ describe('keybindingService - Escape key handling', () => {
 
   it('should still close legacy modals on Escape when no keybinding matched', async () => {
     useKeybindingStore().removeAllKeybindingsForCommand(
-      'Comfy.Graph.ExitSubgraph'
+      'Comfy.Graph.ExitSubgraph',
     )
     keybindingService = useKeybindingService()
 
@@ -279,7 +279,7 @@ describe('keybindingService - Escape key handling', () => {
 
     const originalGetComputedStyle = window.getComputedStyle
     window.getComputedStyle = vi.fn().mockReturnValue({
-      getPropertyValue: vi.fn().mockReturnValue('block')
+      getPropertyValue: vi.fn().mockReturnValue('block'),
     })
 
     try {

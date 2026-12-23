@@ -47,6 +47,7 @@ const defaultFlags: FeatureFlags = {
   billingNewUxEnabled: false,
   billingAutoTopUpAtCheckoutEnabled: false,
   billingAddressCorrectionEnabled: false,
+  taxExemptionUploadEnabled: false,
   billingSdkRailEnabled: false,
   unifiedBillingSettingsEnabled: false,
   autoTopUpTaxNoticeEnabled: false,
@@ -58,13 +59,14 @@ const defaultFlags: FeatureFlags = {
   assetManagementEnabled: false,
   assetFoldersEnabled: false,
   assetSearchEnabled: false,
+  lineagePanelEnabled: false,
   agentCrdtDebugEnabled: false,
-  agentInAppExperienceEnabled: false
+  agentInAppExperienceEnabled: false,
 }
 
 const featureFlags: ReturnType<typeof realUseFeatureFlags> = {
   flags: reactive({ ...defaultFlags }),
-  featureFlag: vi.fn((_, defaultValue) => computed(() => defaultValue))
+  featureFlag: vi.fn((_, defaultValue) => computed(() => defaultValue)),
 }
 
 export const useFeatureFlags = vi.fn(() => {

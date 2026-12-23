@@ -26,5 +26,5 @@ const MAX_LINK_ID = String(Number.MAX_SAFE_INTEGER)
 
 /** The strings `parseLinkId` accepts, as an RE2-safe pattern. */
 export const canonicalLinkIdPattern = new RegExp(
-  `^(?:0|-?(?:[1-9][0-9]{0,${MAX_LINK_ID.length - 2}}|${digitsAtMost(MAX_LINK_ID).join('|')}))$`
+  `^(?:0|-?(?:[1-9][0-9]{0,${MAX_LINK_ID.length - 2}}|${digitsAtMost(MAX_LINK_ID).join('|')}))$`,
 )

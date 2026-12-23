@@ -1,8 +1,9 @@
+import type { NodeAddSource } from '@comfyorg/telemetry/types'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { NodeAddSource } from '@comfyorg/telemetry/types'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import { useNodeZIndex } from '@/renderer/extensions/vueNodes/composables/useNodeZIndex'
 import { isSelectOnly } from '@/utils/litegraphUtil'
@@ -16,7 +17,7 @@ import { isSelectOnly } from '@/utils/litegraphUtil'
 export async function createNode(
   canvas: LGraphCanvas,
   name: string,
-  source?: NodeAddSource
+  source?: NodeAddSource,
 ): Promise<LGraphNode | null> {
   if (!name) {
     return null
@@ -27,10 +28,10 @@ export async function createNode(
 
   const {
     graph,
-    graph_mouse: [posX, posY]
+    graph_mouse: [posX, posY],
   } = canvas
   const newNode = LiteGraph.createNode(name, undefined, {
-    targetGraph: graph ?? undefined
+    targetGraph: graph ?? undefined,
   })
   await new Promise((r) => setTimeout(r, 0))
 

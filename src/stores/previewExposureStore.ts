@@ -1,20 +1,19 @@
 import type { SubgraphNode } from '@comfyorg/graph-model/entityRegistry'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
 import type {
   PreviewExposureChainContext,
-  ResolvedPreviewChain
+  ResolvedPreviewChain,
 } from '@/core/graph/subgraph/preview/previewExposureChain'
 import { resolvePreviewExposureChain } from '@/core/graph/subgraph/preview/previewExposureChain'
 import type { PromotedWidgetSource } from '@/core/graph/subgraph/promotedWidgetTypes'
 import type { PreviewExposure } from '@/core/schemas/previewExposureSchema'
-
 import { nextUniqueName } from '@/lib/litegraph/src/strings'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type { UUID } from '@/utils/uuid'
 
 const EMPTY_EXPOSURES: readonly PreviewExposure[] = Object.freeze([])
@@ -28,27 +27,27 @@ type PreviewExposureInput = Omit<PreviewExposure, 'sourceNodeId'> & {
 }
 
 function normalizePreviewExposure(
-  exposure: PreviewExposureInput
+  exposure: PreviewExposureInput,
 ): PreviewExposure {
   return {
     ...exposure,
-    sourceNodeId: toNodeId(exposure.sourceNodeId)
+    sourceNodeId: toNodeId(exposure.sourceNodeId),
   }
 }
 
 export function getPreviewExposureHostLocator(
-  host: SubgraphNode
+  host: SubgraphNode,
 ): NodeLocatorId | null {
   const locator = tryGetPreviewExposureHostLocator(host)
   if (locator) return locator
   console.error(
-    `Cannot create preview exposure host locator for node ${String(host.id)}`
+    `Cannot create preview exposure host locator for node ${String(host.id)}`,
   )
   return null
 }
 
 export function tryGetPreviewExposureHostLocator(
-  host: SubgraphNode
+  host: SubgraphNode,
 ): NodeLocatorId | null {
   const graphId = host.graph?.isRootGraph ? null : (host.graph?.id ?? null)
   return createNodeLocatorId(graphId, host.id)
@@ -58,7 +57,7 @@ export const usePreviewExposureStore = defineStore('previewExposure', () => {
   const exposures = ref(new Map<UUID, Map<string, PreviewExposure[]>>())
 
   function _getHostsForGraph(
-    rootGraphId: UUID
+    rootGraphId: UUID,
   ): Map<string, PreviewExposure[]> {
     const hosts = exposures.value.get(rootGraphId)
     if (hosts) return hosts
@@ -70,14 +69,14 @@ export const usePreviewExposureStore = defineStore('previewExposure', () => {
 
   function _getExposuresRef(
     rootGraphId: UUID,
-    hostNodeLocator: string
+    hostNodeLocator: string,
   ): PreviewExposure[] | undefined {
     return exposures.value.get(rootGraphId)?.get(hostNodeLocator)
   }
 
   function getExposures(
     rootGraphId: UUID,
-    hostNodeLocator: string
+    hostNodeLocator: string,
   ): readonly PreviewExposure[] {
     return _getExposuresRef(rootGraphId, hostNodeLocator) ?? EMPTY_EXPOSURES
   }
@@ -85,7 +84,7 @@ export const usePreviewExposureStore = defineStore('previewExposure', () => {
   function setExposures(
     rootGraphId: UUID,
     hostNodeLocator: string,
-    next: readonly PreviewExposureInput[]
+    next: readonly PreviewExposureInput[],
   ): void {
     const hosts = _getHostsForGraph(rootGraphId)
     if (next.length === 0) {
@@ -99,7 +98,7 @@ export const usePreviewExposureStore = defineStore('previewExposure', () => {
   function addExposure(
     rootGraphId: UUID,
     hostNodeLocator: string,
-    source: { sourceNodeId: SerializedNodeId; sourcePreviewName: string }
+    source: { sourceNodeId: SerializedNodeId; sourcePreviewName: string },
   ): PreviewExposure {
     const hosts = _getHostsForGraph(rootGraphId)
     const current = hosts.get(hostNodeLocator) ?? []
@@ -108,7 +107,7 @@ export const usePreviewExposureStore = defineStore('previewExposure', () => {
     const entry: PreviewExposure = {
       name,
       sourceNodeId: toNodeId(source.sourceNodeId),
-      sourcePreviewName: source.sourcePreviewName
+      sourcePreviewName: source.sourcePreviewName,
     }
     hosts.set(hostNodeLocator, [...current, entry])
     return entry
@@ -117,7 +116,7 @@ export const usePreviewExposureStore = defineStore('previewExposure', () => {
   function removeExposure(
     rootGraphId: UUID,
     hostNodeLocator: string,
-    name: string
+    name: string,
   ): void {
     const current = _getExposuresRef(rootGraphId, hostNodeLocator)
     if (!current?.length) return
@@ -139,11 +138,11 @@ export const usePreviewExposureStore = defineStore('previewExposure', () => {
 
   function getExposuresAsPromotionShape(
     rootGraphId: UUID,
-    hostNodeLocator: string
+    hostNodeLocator: string,
   ): PromotedWidgetSource[] {
     return getExposures(rootGraphId, hostNodeLocator).map((exposure) => ({
       sourceNodeId: exposure.sourceNodeId,
-      sourceWidgetName: exposure.sourcePreviewName
+      sourceWidgetName: exposure.sourcePreviewName,
     }))
   }
 
@@ -155,11 +154,11 @@ export const usePreviewExposureStore = defineStore('previewExposure', () => {
     rootGraphId: UUID,
     hostNodeLocator: string,
     name: string,
-    resolveNestedHost?: ResolveNestedHostFn
+    resolveNestedHost?: ResolveNestedHostFn,
   ): ResolvedPreviewChain | undefined {
     const ctx: PreviewExposureChainContext = {
       getExposures,
-      resolveNestedHost: resolveNestedHost ?? (() => undefined)
+      resolveNestedHost: resolveNestedHost ?? (() => undefined),
     }
     return resolvePreviewExposureChain(rootGraphId, hostNodeLocator, name, ctx)
   }
@@ -172,6 +171,6 @@ export const usePreviewExposureStore = defineStore('previewExposure', () => {
     removeExposure,
     clearHost,
     clearGraph,
-    resolveChain
+    resolveChain,
   }
 })
