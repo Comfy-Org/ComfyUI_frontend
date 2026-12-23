@@ -70,9 +70,9 @@ function parsePLYHeader(lines: string[]): PLYHeader | null {
       z: zIndex,
       red: redIndex,
       green: greenIndex,
-      blue: blueIndex
+      blue: blueIndex,
     },
-    headerEndLine
+    headerEndLine,
   }
 }
 
@@ -123,7 +123,7 @@ function parsePLYVertices(lines: string[], header: PLYHeader): PLYData {
   return {
     positions,
     colors,
-    vertexCount: vertexIndex
+    vertexCount: vertexIndex,
   }
 }
 
@@ -158,12 +158,12 @@ const GAUSSIAN_SPLAT_PROPERTIES = [
   'rot_0',
   'rot_1',
   'rot_2',
-  'rot_3'
+  'rot_3',
 ]
 
 function readPLYHeaderLines(arrayBuffer: ArrayBuffer): string[] | null {
   const text = new TextDecoder('latin1').decode(
-    arrayBuffer.slice(0, PLY_HEADER_SCAN_BYTES)
+    arrayBuffer.slice(0, PLY_HEADER_SCAN_BYTES),
   )
   const lines = text.split('\n').map((line) => line.trim())
   const end = lines.indexOf('end_header')

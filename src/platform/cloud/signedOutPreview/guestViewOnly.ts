@@ -9,7 +9,7 @@ const VIEW_COMMANDS = new Set([
   'Comfy.Canvas.ZoomOut',
   'Comfy.Canvas.FitView',
   'Comfy.Canvas.ToggleMinimap',
-  'Comfy.Canvas.ToggleLinkVisibility'
+  'Comfy.Canvas.ToggleLinkVisibility',
 ])
 
 const VIEW_CONTROLS = [
@@ -21,7 +21,7 @@ const VIEW_CONTROLS = [
   '[data-testid^="zoom-"]',
   '[data-testid="toggle-minimap-button"]',
   '[data-testid="toggle-link-visibility-button"]',
-  '[data-reka-toast-viewport]'
+  '[data-reka-toast-viewport]',
 ].join(',')
 
 const GRAPH_ITEMS = '[data-node-id], .dom-widget'
@@ -47,8 +47,8 @@ const CONTROLS = [
     'slider',
     'spinbutton',
     'link',
-    'textbox'
-  ].map((role) => `[role="${role}"]`)
+    'textbox',
+  ].map((role) => `[role="${role}"]`),
 ].join(',')
 
 const EDITABLE =
@@ -105,7 +105,7 @@ function graphItemVerdict(event: PointerEvent, element: Element): Verdict {
 function primaryPressVerdict(
   event: PointerEvent,
   element: Element,
-  canvas: LGraphCanvas
+  canvas: LGraphCanvas,
 ): Verdict {
   const onCanvas = element === canvas.canvas
   if (element.closest(GRAPH_ITEMS) || (onCanvas && isOverNode(event, canvas)))
@@ -123,7 +123,7 @@ function verdictFor(event: PointerEvent, canvas: LGraphCanvas): Verdict {
 
 function listen<K extends keyof WindowEventMap>(
   type: K,
-  listener: (event: WindowEventMap[K]) => void
+  listener: (event: WindowEventMap[K]) => void,
 ): () => void {
   window.addEventListener(type, listener, true)
   return () => window.removeEventListener(type, listener, true)
@@ -164,7 +164,7 @@ export function installGuestViewOnly(): () => void {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      time: event.timeStamp
+      time: event.timeStamp,
     }
     const verdict = verdictFor(event, canvas)
     if (verdict === 'block') return block(event)
@@ -193,7 +193,7 @@ export function installGuestViewOnly(): () => void {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      time: event.timeStamp
+      time: event.timeStamp,
     }
     rememberCanvasTap(end)
     if (
@@ -264,7 +264,7 @@ export function installGuestViewOnly(): () => void {
     listen('keyup', onKeyUp),
     listen('paste', onPaste),
     listen('dragover', onDragOver),
-    listen('drop', block)
+    listen('drop', block),
   ]
   uninstall = () => {
     for (const stop of stops) stop()

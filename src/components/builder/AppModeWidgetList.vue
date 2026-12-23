@@ -1,32 +1,32 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, provide, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import WidgetDescription from '@/components/builder/WidgetDescription.vue'
 import { useAppModeWidgetResizing } from '@/components/builder/useAppModeWidgetResizing'
 import { getLoaderDropIndicator } from '@/components/builder/useLoaderDropIndicator'
 import { useResolvedSelectedInputs } from '@/components/builder/useResolvedSelectedInputs'
-import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
+import WidgetDescription from '@/components/builder/WidgetDescription.vue'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { deriveWidgetRenderState } from '@/lib/litegraph/src/utils/widget'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { useMaskEditor } from '@/renderer/extensions/maskEditor/composables/useMaskEditor'
+import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
 import DropZone from '@/renderer/extensions/linearMode/DropZone.vue'
+import { useMaskEditor } from '@/renderer/extensions/maskEditor/composables/useMaskEditor'
 import NodeWidgets from '@/renderer/extensions/vueNodes/components/NodeWidgets.vue'
 import { useApp } from '@/scripts/appInstance'
 import { draggableItemClass } from '@/scripts/ui/draggableList'
+import { useAppModeStore } from '@/stores/appModeStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { useAppModeStore } from '@/stores/appModeStore'
-import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
-import { cn } from '@comfyorg/tailwind-utils'
 import { HideLayoutFieldKey, WidgetHeightKey } from '@/types/widgetTypes'
-import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import { promptRenameWidget } from '@/utils/widgetUtil'
 
 interface WidgetEntry {
@@ -52,7 +52,7 @@ const linkStore = useLinkStore()
 const maskEditor = useMaskEditor()
 
 const { onPointerDown, onPointerUp } = useAppModeWidgetResizing(
-  (widget, config) => appModeStore.updateInputConfig(widget, config)
+  (widget, config) => appModeStore.updateInputConfig(widget, config),
 )
 
 provide(HideLayoutFieldKey, true)
@@ -62,7 +62,7 @@ const resolvedInputs = useResolvedSelectedInputs()
 
 function ensureSelectedWidgetState(
   widgetId: WidgetId,
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): void {
   if (widgetValueStore.getWidget(widgetId)) return
 
@@ -74,9 +74,9 @@ function ensureSelectedWidgetState(
       options: widget.options,
       label: widget.label,
       serialize: widget.serialize,
-      disabled: widget.disabled
+      disabled: widget.disabled,
     },
-    deriveWidgetRenderState(widget, widgetId)
+    deriveWidgetRenderState(widget, widgetId),
   )
 }
 
@@ -111,8 +111,8 @@ const mappedSelections = computed((): WidgetEntry[] => {
         description: config?.description,
         nodeData: fullNodeData,
         widgetIds: [widgetId],
-        action: { widget, node }
-      }
+        action: { widget, node },
+      },
     ]
   })
 })
@@ -123,8 +123,18 @@ function getDropIndicator(node: LGraphNode, id: WidgetId) {
     label: t,
     onMaskEdit: maskEditor.openMaskEditor,
     widgetValueStore,
-    previewRevision: templateInputDownloadStore.previewRevision
+    previewRevision: templateInputDownloadStore.previewRevision,
   })
+}
+
+function nodeHasSurfacedErrors(node: LGraphNode): boolean {
+  const rootGraph = node.graph?.rootGraph
+  return (
+    !!rootGraph &&
+    !!executionErrorStore.diagnosticsFor(rootGraph).surfacedNodeErrors?.[
+      node.id
+    ]
+  )
 }
 
 function nodeToNodeData(node: LGraphNode, id: WidgetId) {
@@ -132,10 +142,10 @@ function nodeToNodeData(node: LGraphNode, id: WidgetId) {
 
   return {
     ...node._state,
-    hasErrors: !!executionErrorStore.surfacedNodeErrors?.[node.id],
+    hasErrors: nodeHasSurfacedErrors(node),
     dropIndicator,
     onDragDrop: node.onDragDrop,
-    onDragOver: node.onDragOver
+    onDragOver: node.onDragOver,
   }
 }
 
@@ -160,7 +170,7 @@ defineExpose({ handleDragDrop })
       nodeData,
       widgetIds,
       action,
-      description
+      description,
     } in mappedSelections"
     :key
     :class="cn(builderMode && ['pointer-events-auto', draggableItemClass])"
@@ -176,7 +186,7 @@ defineExpose({ handleDragDrop })
       :class="
         cn(
           'mt-1.5 flex min-h-8 items-center gap-1 px-3',
-          builderMode && 'drag-handle'
+          builderMode && 'drag-handle',
         )
       "
     >
@@ -200,13 +210,13 @@ defineExpose({ handleDragDrop })
             label: t('g.rename'),
             // fallow-ignore-next-line css-token-drift
             icon: 'icon-[lucide--pencil]',
-            command: () => promptRenameWidget(action.widget, action.node, t)
+            command: () => promptRenameWidget(action.widget, action.node, t),
           },
           {
             label: t('g.remove'),
             icon: 'icon-[lucide--x]',
-            command: () => appModeStore.removeSelectedInput(action.widget)
-          }
+            command: () => appModeStore.removeSelectedInput(action.widget),
+          },
         ]"
       >
         <template #trigger>
@@ -244,7 +254,7 @@ defineExpose({ handleDragDrop })
         cn(
           builderMode && 'pointer-events-none',
           persistedHeight &&
-            '**:data-[slot=drop-zone-indicator]:h-(--persisted-height) [&_textarea]:h-(--persisted-height)'
+            '**:data-[slot=drop-zone-indicator]:h-(--persisted-height) [&_textarea]:h-(--persisted-height)',
         )
       "
       :inert="builderMode || undefined"
@@ -264,7 +274,7 @@ defineExpose({ handleDragDrop })
           :class="
             cn(
               'gap-y-3 rounded-lg py-1 [&_textarea]:basis-auto [&_textarea]:resize-y **:[.col-span-2]:grid-cols-1',
-              nodeData.hasErrors && 'ring-2 ring-destructive ring-inset'
+              nodeData.hasErrors && 'ring-2 ring-destructive ring-inset',
             )
           "
         />

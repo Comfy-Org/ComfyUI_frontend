@@ -1,13 +1,12 @@
-import { assert, describe, expect, it } from 'vitest'
-
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { assert, describe, expect, it } from 'vitest'
 
 import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
 
 import {
   buildAllErrorContext,
-  buildGroupErrorContext
+  buildGroupErrorContext,
 } from './buildAgentErrorContext'
 import type { MissingGroupContext } from './buildAgentErrorContext'
 import type { ErrorGroup } from './types'
@@ -16,7 +15,7 @@ const EMPTY_CONTEXT: MissingGroupContext = {
   missingPackGroups: [],
   swapNodeGroups: [],
   missingModelGroups: [],
-  missingMediaGroups: []
+  missingMediaGroups: [],
 }
 
 function executionGroup(): ErrorGroup {
@@ -39,11 +38,11 @@ function executionGroup(): ErrorGroup {
             message: 'RuntimeError: tensor mismatch',
             details: 'Traceback line 1\nline 2',
             isRuntimeError: true,
-            exceptionType: 'RuntimeError'
-          }
-        ]
-      }
-    ]
+            exceptionType: 'RuntimeError',
+          },
+        ],
+      },
+    ],
   }
 }
 
@@ -60,11 +59,11 @@ function missingModelGroup(): MissingModelGroup {
           widgetName: 'ckpt_name',
           name: 'sd_xl.safetensors',
           isAssetSupported: true,
-          isMissing: true
+          isMissing: true,
         },
-        referencingNodes: [{ nodeId: '4', widgetName: 'ckpt_name' }]
-      }
-    ]
+        referencingNodes: [{ nodeId: '4', widgetName: 'ckpt_name' }],
+      },
+    ],
   }
 }
 
@@ -76,7 +75,7 @@ function missingModelErrorGroup(): ErrorGroup {
     displayTitle: 'Missing Models',
     count: 1,
     priority: 2,
-    blockedLastRun: false
+    blockedLastRun: false,
   }
 }
 
@@ -93,13 +92,13 @@ function missingMediaGroup(): MissingMediaGroup {
           widgetName: 'image',
           mediaType: 'image',
           name: 'photo.png',
-          isMissing: true
+          isMissing: true,
         },
         referencingNodes: [
-          { nodeId: '7', nodeType: 'LoadImage', widgetName: 'image' }
-        ]
-      }
-    ]
+          { nodeId: '7', nodeType: 'LoadImage', widgetName: 'image' },
+        ],
+      },
+    ],
   }
 }
 
@@ -111,7 +110,7 @@ function missingMediaErrorGroup(): ErrorGroup {
     displayTitle: 'Missing Inputs',
     count: 1,
     priority: 3,
-    blockedLastRun: false
+    blockedLastRun: false,
   }
 }
 
@@ -122,7 +121,7 @@ describe('buildGroupErrorContext', () => {
     group.cards[0].errors[0] = {
       ...group.cards[0].errors[0],
       catalogId: 'server_out_of_memory',
-      jobId: 'job-123'
+      jobId: 'job-123',
     }
 
     const context = buildGroupErrorContext(group, EMPTY_CONTEXT)
@@ -131,7 +130,7 @@ describe('buildGroupErrorContext', () => {
       catalogId: 'server_out_of_memory',
       jobId: 'job-123',
       nodeId: '5',
-      nodeType: 'KSampler'
+      nodeType: 'KSampler',
     })
   })
 
@@ -144,9 +143,9 @@ describe('buildGroupErrorContext', () => {
       errors: [
         {
           message: 'the input file does not exist',
-          catalogId: 'image_not_loaded'
-        }
-      ]
+          catalogId: 'image_not_loaded',
+        },
+      ],
     }
 
     const context = buildGroupErrorContext(group, EMPTY_CONTEXT)
@@ -159,18 +158,18 @@ describe('buildGroupErrorContext', () => {
   it('carries the group catalog id onto missing-resource problems', () => {
     const context = buildGroupErrorContext(
       { ...missingModelErrorGroup(), catalogId: 'missing_model' },
-      { ...EMPTY_CONTEXT, missingModelGroups: [missingModelGroup()] }
+      { ...EMPTY_CONTEXT, missingModelGroups: [missingModelGroup()] },
     )
 
     expect(context.problems[0]).toMatchObject({
       category: 'missing_model',
-      catalogId: 'missing_model'
+      catalogId: 'missing_model',
     })
   })
 
   it('captures an execution card with node id, type, message, and details', () => {
     const context = buildGroupErrorContext(executionGroup(), EMPTY_CONTEXT, {
-      workflowName: 'My Workflow'
+      workflowName: 'My Workflow',
     })
 
     expect(context).toMatchObject({
@@ -178,7 +177,7 @@ describe('buildGroupErrorContext', () => {
       count: 1,
       severity: 'error',
       label: 'Execution failed',
-      workflowName: 'My Workflow'
+      workflowName: 'My Workflow',
     })
     expect(context.problems[0]).toMatchObject({
       category: 'execution_failure',
@@ -186,14 +185,20 @@ describe('buildGroupErrorContext', () => {
       details: 'Traceback line 1\nline 2',
       nodeId: '5',
       nodeType: 'KSampler',
-      nodeTitle: 'Sampler'
+      nodeTitle: 'Sampler',
     })
+  })
+
+  it('labels a warning group as an execution warning', () => {
+    const group = { ...executionGroup(), severity: 'warning' as const }
+    const context = buildGroupErrorContext(group, EMPTY_CONTEXT)
+    expect(context.problems[0].category).toBe('execution_warning')
   })
 
   it('reads missing-model references from the sub-group context as warnings', () => {
     const context = buildGroupErrorContext(missingModelErrorGroup(), {
       ...EMPTY_CONTEXT,
-      missingModelGroups: [missingModelGroup()]
+      missingModelGroups: [missingModelGroup()],
     })
 
     expect(context.severity).toBe('warning')
@@ -203,24 +208,24 @@ describe('buildGroupErrorContext', () => {
         message:
           'Missing model "sd_xl.safetensors" in checkpoints (widget ckpt_name)',
         nodeId: '4',
-        nodeType: 'CheckpointLoaderSimple'
-      }
+        nodeType: 'CheckpointLoaderSimple',
+      },
     ])
   })
 
   it('reads missing-media references from the sub-group context', () => {
     const context = buildGroupErrorContext(missingMediaErrorGroup(), {
       ...EMPTY_CONTEXT,
-      missingMediaGroups: [missingMediaGroup()]
+      missingMediaGroups: [missingMediaGroup()],
     })
 
     expect(context.problems[0]).toMatchObject({
       category: 'missing_media',
       nodeId: '7',
-      nodeType: 'LoadImage'
+      nodeType: 'LoadImage',
     })
     expect(context.problems[0].message).toContain(
-      'Missing image input "photo.png"'
+      'Missing image input "photo.png"',
     )
   })
 })
@@ -232,7 +237,7 @@ describe('buildGroupErrorContext identity and count', () => {
     group.cards[0] = {
       ...group.cards[0],
       nodeId: createNodeExecutionId([17, 3]),
-      graphNodeId: '3'
+      graphNodeId: '3',
     }
 
     const context = buildGroupErrorContext(group, EMPTY_CONTEXT)
@@ -244,12 +249,12 @@ describe('buildGroupErrorContext identity and count', () => {
     const group = missingModelGroup()
     group.models[0].referencingNodes = [
       { nodeId: '4', widgetName: 'ckpt_name' },
-      { nodeId: '9', widgetName: 'ckpt_name' }
+      { nodeId: '9', widgetName: 'ckpt_name' },
     ]
 
     const context = buildGroupErrorContext(missingModelErrorGroup(), {
       ...EMPTY_CONTEXT,
-      missingModelGroups: [group]
+      missingModelGroups: [group],
     })
 
     expect(context.count).toBe(1)
@@ -257,8 +262,8 @@ describe('buildGroupErrorContext identity and count', () => {
       {
         category: 'missing_model',
         message:
-          'Missing model "sd_xl.safetensors" in checkpoints (used by node #4 widget ckpt_name, node #9 widget ckpt_name)'
-      }
+          'Missing model "sd_xl.safetensors" in checkpoints (used by node #4 widget ckpt_name, node #9 widget ckpt_name)',
+      },
     ])
   })
 
@@ -266,7 +271,7 @@ describe('buildGroupErrorContext identity and count', () => {
     const models = missingModelGroup()
     models.models[0].referencingNodes = [
       { nodeId: '4', widgetName: 'ckpt_name' },
-      { nodeId: '9', widgetName: 'ckpt_name' }
+      { nodeId: '9', widgetName: 'ckpt_name' },
     ]
 
     const context = buildAllErrorContext(
@@ -274,9 +279,9 @@ describe('buildGroupErrorContext identity and count', () => {
       {
         ...EMPTY_CONTEXT,
         missingModelGroups: [models],
-        missingMediaGroups: [missingMediaGroup()]
+        missingMediaGroups: [missingMediaGroup()],
       },
-      { label: 'All issues' }
+      { label: 'All issues' },
     )
 
     expect(context.count).toBe(2)
@@ -291,9 +296,9 @@ describe('buildGroupErrorContext identity and count', () => {
       suffix: ' is not installed',
       payload: {
         missingPackGroups: [
-          { packId: null, nodeTypes: NODE_TYPES, isResolving: false }
-        ]
-      }
+          { packId: null, nodeTypes: NODE_TYPES, isResolving: false },
+        ],
+      },
     },
     {
       type: 'swap_nodes' as const,
@@ -303,11 +308,11 @@ describe('buildGroupErrorContext identity and count', () => {
           {
             type: 'UnknownSampler',
             newNodeId: undefined,
-            nodeTypes: NODE_TYPES
-          }
-        ]
-      }
-    }
+            nodeTypes: NODE_TYPES,
+          },
+        ],
+      },
+    },
   ])('reads both $type payload shapes', ({ type, suffix, payload }) => {
     const group: ErrorGroup = {
       type,
@@ -316,12 +321,12 @@ describe('buildGroupErrorContext identity and count', () => {
       displayTitle: 'Missing nodes',
       count: 2,
       priority: 0,
-      blockedLastRun: false
+      blockedLastRun: false,
     }
 
     const context = buildGroupErrorContext(group, {
       ...EMPTY_CONTEXT,
-      ...payload
+      ...payload,
     })
 
     expect(context.problems).toEqual([
@@ -329,14 +334,14 @@ describe('buildGroupErrorContext identity and count', () => {
         category: 'missing_node',
         message: `Missing node type "UnknownLoader"${suffix}`,
         nodeId: undefined,
-        nodeType: 'UnknownLoader'
+        nodeType: 'UnknownLoader',
       },
       {
         category: 'missing_node',
         message: `Missing node type "UnknownSampler"${suffix}`,
         nodeId: '12',
-        nodeType: 'UnknownSampler'
-      }
+        nodeType: 'UnknownSampler',
+      },
     ])
   })
 })
@@ -346,7 +351,7 @@ describe('buildAllErrorContext', () => {
     const context = buildAllErrorContext(
       [executionGroup(), missingModelErrorGroup()],
       { ...EMPTY_CONTEXT, missingModelGroups: [missingModelGroup()] },
-      { label: 'All issues', workflowName: 'My Workflow' }
+      { label: 'All issues', workflowName: 'My Workflow' },
     )
 
     expect(context).toMatchObject({
@@ -361,16 +366,16 @@ describe('buildAllErrorContext', () => {
           details: 'Traceback line 1\nline 2',
           nodeId: '5',
           nodeType: 'KSampler',
-          nodeTitle: 'Sampler'
+          nodeTitle: 'Sampler',
         },
         {
           category: 'missing_model',
           message:
             'Missing model "sd_xl.safetensors" in checkpoints (widget ckpt_name)',
           nodeId: '4',
-          nodeType: 'CheckpointLoaderSimple'
-        }
-      ]
+          nodeType: 'CheckpointLoaderSimple',
+        },
+      ],
     })
   })
 
@@ -378,7 +383,7 @@ describe('buildAllErrorContext', () => {
     const context = buildAllErrorContext(
       [missingMediaErrorGroup()],
       { ...EMPTY_CONTEXT, missingMediaGroups: [missingMediaGroup()] },
-      { label: 'Setup required', scope: 'card' }
+      { label: 'Setup required', scope: 'card' },
     )
 
     expect(context.scope).toBe('card')

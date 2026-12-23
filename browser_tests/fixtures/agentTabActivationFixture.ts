@@ -1,6 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
 import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -10,6 +7,10 @@ import { tabActivationChats } from '@e2e/fixtures/data/agent/tabActivationChats'
 import { AgentWorkflowChatsMock } from '@e2e/fixtures/helpers/agentWorkflowChats'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 class TabActivationChats {
   readonly panel: AgentPanel
@@ -26,9 +27,9 @@ class TabActivationChats {
       this.page.waitForResponse(
         (response) =>
           new URL(response.url()).pathname === '/api/agent/threads' &&
-          response.request().method() === 'GET'
+          response.request().method() === 'GET',
       ),
-      action()
+      action(),
     ])
     expect(await response.finished()).toBeNull()
     await nextFrame(this.page)
@@ -41,8 +42,11 @@ class TabActivationChats {
 
   async selectChatFromHistory(title: string): Promise<void> {
     await this.refreshAfter(() => this.panel.historyButton.click())
+    const recent = this.panel.root.getByRole('region', {
+      name: enMessages.agent.historyRecent,
+    })
     await this.refreshAfter(() =>
-      this.panel.root.getByRole('button', { name: title, exact: true }).click()
+      recent.getByRole('button', { name: title, exact: true }).click(),
     )
   }
 
@@ -54,7 +58,7 @@ class TabActivationChats {
   async waitForFollowToSettle(): Promise<void> {
     await nextFrame(this.page)
     await expect(
-      this.panel.root.getByTestId('agent-panel-footer')
+      this.panel.root.getByTestId('agent-panel-footer'),
     ).not.toHaveAttribute('inert')
   }
 }
@@ -71,18 +75,18 @@ export const tabActivationTest = agentTest.extend<{
       (route) => {
         if (route.request().method() !== 'GET')
           unexpectedMutations.push(
-            `${route.request().method()} ${new URL(route.request().url()).pathname}`
+            `${route.request().method()} ${new URL(route.request().url()).pathname}`,
           )
         return route.fulfill({ status: 404, json: {} })
-      }
+      },
     )
     await page.routeWebSocket(AGENT_SOCKET_URL, () => {})
     await page.routeWebSocket(/\/ws(?:\?|$)/, (ws) => {
       ws.send(
         JSON.stringify({
           type: 'status',
-          data: { status: { exec_info: { queue_remaining: 0 } } }
-        })
+          data: { status: { exec_info: { queue_remaining: 0 } } },
+        }),
       )
     })
     await bootAgentApp(page, agentFlagEnabled, {
@@ -91,25 +95,25 @@ export const tabActivationTest = agentTest.extend<{
         await page.route('**/api/agent/threads/*/messages', (route) => {
           if (route.request().method() === 'GET')
             tabChats.transcriptReads.push(
-              new URL(route.request().url()).pathname.split('/')[4]
+              new URL(route.request().url()).pathname.split('/')[4],
             )
           return route.fallback()
         })
         await page.route('**/api/agent/run-mode', (route) =>
-          route.fulfill(jsonRoute(agentComposerRunMode))
+          route.fulfill(jsonRoute(agentComposerRunMode)),
         )
         await page.route('**/api/experiment/models', (route) =>
-          route.fulfill(jsonRoute([]))
+          route.fulfill(jsonRoute([])),
         )
         await page.route('**/api/internal/cloud_analytics', (route) =>
-          route.fulfill({ status: 204 })
+          route.fulfill({ status: 204 }),
         )
-      }
+      },
     })
     await tabChats.panel.open()
     await use(tabChats)
     if (await tabChats.panel.root.getByTestId('agent-panel-footer').isVisible())
       await tabChats.waitForFollowToSettle()
     expect(unexpectedMutations).toEqual([])
-  }
+  },
 })

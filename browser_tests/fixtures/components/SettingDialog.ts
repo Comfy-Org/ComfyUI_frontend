@@ -1,13 +1,12 @@
-import type { Locator, Page } from '@playwright/test'
-
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
-import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import { BaseDialog } from '@e2e/fixtures/components/BaseDialog'
 import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
+import { KeybindingPanel } from '@e2e/fixtures/components/KeybindingPanel'
+import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
 import type { SettingsHelper } from '@e2e/fixtures/helpers/SettingsHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { BaseDialog } from '@e2e/fixtures/components/BaseDialog'
-import { KeybindingPanel } from '@e2e/fixtures/components/KeybindingPanel'
 import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
+import type { Locator, Page } from '@playwright/test'
 
 type ComfyPageHost = ComfyPageCore & {
   readonly command: CommandHelper
@@ -25,7 +24,7 @@ export class SettingDialog extends BaseDialog {
 
   constructor(
     page: Page,
-    public readonly comfyPage: ComfyPageHost
+    public readonly comfyPage: ComfyPageHost,
   ) {
     super(page, TestIds.dialogs.settings)
     this.categories = this.root.locator('nav').getByRole('button')
@@ -50,11 +49,11 @@ export class SettingDialog extends BaseDialog {
     await this.category('Extension').click()
     await expect(this.extensionActionsButton).toHaveAttribute(
       'aria-haspopup',
-      'menu'
+      'menu',
     )
     await this.extensionActionsButton.click()
     await expect(
-      this.comfyPage.contextMenu.menuItem('Enable Selected')
+      this.comfyPage.contextMenu.menuItem('Enable Selected'),
     ).toBeVisible()
   }
 
@@ -69,7 +68,7 @@ export class SettingDialog extends BaseDialog {
     await this.page
       .getByRole('option', {
         name: locale === 'zh' ? '中文' : 'English',
-        exact: true
+        exact: true,
       })
       .click()
     await expect
@@ -114,7 +113,7 @@ export class SettingDialog extends BaseDialog {
 
   async goToAboutPanel() {
     const aboutButton = this.root.locator('nav').getByRole('button', {
-      name: 'About'
+      name: 'About',
     })
     await aboutButton.click()
     await this.page.locator('.about-container').waitFor()

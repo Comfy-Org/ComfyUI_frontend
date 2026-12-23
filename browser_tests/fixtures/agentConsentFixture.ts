@@ -10,11 +10,11 @@ export const agentConsentTest = agentTest.extend<{
     async ({ page }, use) => {
       await use(await trackElementFlash(page, 'docked-agent-panel'))
     },
-    { auto: true }
+    { auto: true },
   ],
   typeform: async ({ page }, use) => {
     const typeform = new TypeformEmbed(page)
     await typeform.stubScript()
     await use(typeform)
-  }
+  },
 })

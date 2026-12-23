@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -7,18 +8,18 @@ import {
   EXPECTED_PROMPT_NAN_COERCED,
   EXPECTED_WORKFLOW,
   mockFileReaderAbort,
-  mockFileReaderError
+  mockFileReaderError,
 } from './__fixtures__/helpers'
 import { getFromIsobmffFile } from './isobmff'
 
 const fixturePath = path.resolve(__dirname, '__fixtures__/with_metadata.mp4')
 const nanFixturePath = path.resolve(
   __dirname,
-  '__fixtures__/with_nan_metadata.mp4'
+  '__fixtures__/with_nan_metadata.mp4',
 )
 const legacyCommentFixturePath = path.resolve(
   __dirname,
-  '__fixtures__/with_vhs_legacy_comment.mp4'
+  '__fixtures__/with_vhs_legacy_comment.mp4',
 )
 
 describe('ISOBMFF (MP4) metadata', () => {
@@ -76,7 +77,7 @@ describe('ISOBMFF (MP4) metadata', () => {
       const file = new File(
         [mdatHeader(PADDING_BYTES), new Uint8Array(PADDING_BYTES), bytes],
         'long.mp4',
-        { type: 'video/mp4' }
+        { type: 'video/mp4' },
       )
 
       const result = await getFromIsobmffFile(file)
@@ -90,7 +91,7 @@ describe('ISOBMFF (MP4) metadata', () => {
       const file = new File(
         [largeMdatHeader(PADDING_BYTES), new Uint8Array(PADDING_BYTES), bytes],
         'long.mp4',
-        { type: 'video/mp4' }
+        { type: 'video/mp4' },
       )
 
       const result = await getFromIsobmffFile(file)
@@ -103,16 +104,16 @@ describe('ISOBMFF (MP4) metadata', () => {
       const bytes = new Uint8Array(fs.readFileSync(fixturePath))
       const udtaStart = Buffer.from(bytes).indexOf('udta') - 4
       const udtaSize = new DataView(bytes.buffer, bytes.byteOffset).getUint32(
-        udtaStart
+        udtaStart,
       )
       const file = new File(
         [
           mdatHeader(PADDING_BYTES),
           new Uint8Array(PADDING_BYTES),
-          bytes.slice(udtaStart, udtaStart + udtaSize)
+          bytes.slice(udtaStart, udtaStart + udtaSize),
         ],
         'long.mp4',
-        { type: 'video/mp4' }
+        { type: 'video/mp4' },
       )
 
       const result = await getFromIsobmffFile(file)
@@ -128,7 +129,7 @@ describe('ISOBMFF (MP4) metadata', () => {
       const file = new File(
         [mdatHeader(PADDING_BYTES), new Uint8Array(PADDING_BYTES), moovHeader],
         'truncated.mp4',
-        { type: 'video/mp4' }
+        { type: 'video/mp4' },
       )
 
       expect(await getFromIsobmffFile(file)).toEqual({})
@@ -137,7 +138,7 @@ describe('ISOBMFF (MP4) metadata', () => {
 
   it('returns empty for non-ISOBMFF data', async () => {
     const file = new File([new Uint8Array(16)], 'fake.mp4', {
-      type: 'video/mp4'
+      type: 'video/mp4',
     })
 
     const result = await getFromIsobmffFile(file)

@@ -1,8 +1,8 @@
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { useI18n } from 'vue-i18n'
 
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { SidebarTabExtension } from '@/types/extensionTypes'
 
@@ -20,7 +20,7 @@ export function useAgentSidebarTabs() {
   function sourceExtension(tab: SidebarTabExtension) {
     const name = workspaceStore.sidebarTab.getSourceExtensionName(tab.id)
     return extensionStore.extensions.find(
-      (extension) => extension.name === name
+      (extension) => extension.name === name,
     )
   }
 
@@ -41,13 +41,13 @@ export function useAgentSidebarTabs() {
       {
         label: t('g.manageExtensions'),
         icon: 'icon-[lucide--settings]',
-        command: () => settingsDialog.show('extension')
+        command: () => settingsDialog.show('extension'),
       },
       {
         label: t('g.disableExtension'),
         icon: 'icon-[lucide--circle-off]',
-        command: () => disableTabExtension(tab)
-      }
+        command: () => disableTabExtension(tab),
+      },
     ]
   }
 

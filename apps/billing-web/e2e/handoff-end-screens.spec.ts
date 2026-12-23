@@ -5,7 +5,7 @@ import { E2E_USER } from './fixtures/env'
 import {
   declinedOperation,
   pendingOperation,
-  succeededOperation
+  succeededOperation,
 } from './fixtures/scenario'
 import { installFakeStripe } from './fixtures/stripe'
 import { entryPath, expect, test } from './fixtures/test'
@@ -48,14 +48,14 @@ test.beforeEach(async ({ context, page, cloud }) => {
       expires_at: new Date(Date.now() + SESSION_MS).toISOString(),
       user: { id: E2E_USER.uid, email: E2E_USER.email },
       workspace: { id: E2E_USER.workspaceId, name: 'Acme', type: 'team' },
-      role: 'owner'
-    }
+      role: 'owner',
+    },
   }))
   await page.clock.install()
 })
 
 test('a handoff session that never started a payment ends on the link screen, and keeps it across a reload', async ({
-  page
+  page,
 }) => {
   await page.goto(TOPUP_HANDOFF)
   await expect(payButton(page)).toBeEnabled()
@@ -74,17 +74,17 @@ test('a handoff session that never started a payment ends on the link screen, an
 
 test('a handoff session that already paid ends on the payment that went through, with its workspace and reference, and keeps that across a reload', async ({
   page,
-  cloud
+  cloud,
 }) => {
   cloud.scenario.operations.op_topup = {
     ...succeededOperation('op_topup'),
     amount_charged_cents: 2500,
-    credits_added: 5275
+    credits_added: 5275,
   }
   await page.goto(TOPUP_HANDOFF)
   await payButton(page).click()
   await expect(
-    page.getByRole('heading', { name: '5,275 credits added' })
+    page.getByRole('heading', { name: '5,275 credits added' }),
   ).toBeVisible()
 
   await page.clock.fastForward(SESSION_MS)
@@ -105,11 +105,11 @@ test('a handoff session that already paid ends on the payment that went through,
 
 test('a handoff session whose payment request got no readable answer ends unconfirmed, without saying nothing was charged, and keeps that across a reload', async ({
   page,
-  cloud
+  cloud,
 }) => {
   cloud.reply('POST', '/billing/topup', () => ({
     status: 500,
-    body: { code: 'INTERNAL', message: 'boom' }
+    body: { code: 'INTERNAL', message: 'boom' },
   }))
   await page.goto(TOPUP_HANDOFF)
   await payButton(page).click()
@@ -132,7 +132,7 @@ test('a handoff session whose payment request got no readable answer ends unconf
 
 test('a handoff session whose payment the card declined ends on the link screen, where nothing was charged, and keeps it across a reload', async ({
   page,
-  cloud
+  cloud,
 }) => {
   cloud.scenario.operations.op_topup = declinedOperation('op_topup')
   await page.goto(TOPUP_HANDOFF)
@@ -154,14 +154,14 @@ test('a handoff session whose payment the card declined ends on the link screen,
 
 test('a handoff session that only cancelled a subscription ends on the link screen, not on an unconfirmed payment, and keeps it across a reload', async ({
   page,
-  cloud
+  cloud,
 }) => {
   await page.goto('/handoff?intent=subscription#token=one-time-token')
   await page.getByRole('button', { name: 'Cancel subscription' }).click()
   await page.getByRole('button', { name: 'Confirm cancellation' }).click()
   await expect
     .poll(() =>
-      cloud.requests.some(({ path }) => path === '/billing/ops/op_cancel')
+      cloud.requests.some(({ path }) => path === '/billing/ops/op_cancel'),
     )
     .toBe(true)
 
@@ -180,7 +180,7 @@ test('a handoff session that only cancelled a subscription ends on the link scre
 
 test('a handoff tab left checking a payment turns into the payment that went through once Cloud reports it, with no reload, and keeps no bearer after', async ({
   page,
-  cloud
+  cloud,
 }) => {
   let status = 'pending'
   cloud.reply('GET', OUTCOME, () => ({ body: { status } }))
@@ -200,7 +200,7 @@ test('a handoff tab left checking a payment turns into the payment that went thr
   await expect(page.getByText('A payment for Acme went through.')).toBeVisible()
   await expect(paymentCode(page)).toHaveText('op_topup')
   expect(
-    new Set(outcomeReads(cloud).map(({ authorization }) => authorization))
+    new Set(outcomeReads(cloud).map(({ authorization }) => authorization)),
   ).toEqual(new Set(['Bearer handoff-scoped-session']))
   expect(await storedHandoff(page)).not.toContain('handoff-scoped-session')
   const readsToLearnIt = outcomeReads(cloud).length
@@ -214,7 +214,7 @@ test('a handoff tab left checking a payment turns into the payment that went thr
 
 test('a handoff tab left checking a payment goes on checking it after a reload', async ({
   page,
-  cloud
+  cloud,
 }) => {
   let status = 'pending'
   cloud.reply('GET', OUTCOME, () => ({ body: { status } }))
@@ -232,7 +232,7 @@ test('a handoff tab left checking a payment goes on checking it after a reload',
 
 test('a handoff tab left checking a payment that Cloud then reports failed ends unconfirmed with its code, never saying nothing was charged', async ({
   page,
-  cloud
+  cloud,
 }) => {
   cloud.reply('GET', OUTCOME, () => ({ body: { status: 'failed' } }))
   await page.goto(TOPUP_HANDOFF)
@@ -254,14 +254,14 @@ test('a handoff tab left checking a payment that Cloud then reports failed ends 
 
 test('a handoff tab left checking a payment ends unconfirmed, and stops asking, once Cloud refuses the ended session', async ({
   page,
-  cloud
+  cloud,
 }) => {
   cloud.reply('GET', OUTCOME, () => ({
     status: 401,
     body: {
       code: 'INVALID_CREDENTIAL',
-      message: 'The billing session has ended'
-    }
+      message: 'The billing session has ended',
+    },
   }))
   await page.goto(TOPUP_HANDOFF)
   await payAndOutliveTheSession(page, cloud)
@@ -279,14 +279,14 @@ test('a handoff tab left checking a payment ends unconfirmed, and stops asking, 
 test('a signed-in tab that is not a handoff never asks for a payment outcome and keeps no handoff record, with a payment still settling half an hour on', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   await signIn(entryPath('top-up', { amount_cents: '2500' }))
   await payAndOutliveTheSession(page, cloud)
 
   await expect(page.getByTestId('handoff-ending')).toBeHidden()
   expect(
-    cloud.requests.filter(({ path }) => path.endsWith('/outcome'))
+    cloud.requests.filter(({ path }) => path.endsWith('/outcome')),
   ).toEqual([])
   expect(await storedHandoff(page)).toBeNull()
 })

@@ -8,7 +8,7 @@ import {
   retireKnownAskParts,
   toAskOrNoticePart,
   toAskPart,
-  toAskResolution
+  toAskResolution,
 } from './agentMessageParts'
 
 type AskInput = Parameters<typeof toAskPart>[0]
@@ -19,12 +19,12 @@ const askUser = (ask: Partial<AskInput> = {}): AskInput => ({
   prompt: 'Which model should I use?',
   options: [
     { id: 'sdxl', label: 'SDXL', description: 'Fast, 1024px' },
-    { id: 'flux', label: 'Flux Dev' }
+    { id: 'flux', label: 'Flux Dev' },
   ],
   min_selections: 1,
   max_selections: 1,
   allow_other: false,
-  ...ask
+  ...ask,
 })
 
 describe('toAskPart ask_user', () => {
@@ -35,19 +35,19 @@ describe('toAskPart ask_user', () => {
       prompt: 'Which model should I use?',
       options: [
         { id: 'sdxl', label: 'SDXL', description: 'Fast, 1024px' },
-        { id: 'flux', label: 'Flux Dev', description: undefined }
+        { id: 'flux', label: 'Flux Dev', description: undefined },
       ],
       minSelections: 1,
       maxSelections: 1,
-      allowOther: false
+      allowOther: false,
     })
   })
 
   it('carries multi-choice bounds and allow_other through', () => {
     expect(
       toAskPart(
-        askUser({ min_selections: 2, max_selections: 3, allow_other: true })
-      )
+        askUser({ min_selections: 2, max_selections: 3, allow_other: true }),
+      ),
     ).toMatchObject({ minSelections: 2, maxSelections: 3, allowOther: true })
   })
 
@@ -56,16 +56,16 @@ describe('toAskPart ask_user', () => {
       askUser({
         options: [
           { id: 'a', label: 'A', description: '   ' },
-          { id: 'b', label: 'B' }
-        ]
-      })
+          { id: 'b', label: 'B' },
+        ],
+      }),
     )
     expect(part).toMatchObject({
       type: 'askUser',
       options: [
         { id: 'a', label: 'A', description: undefined },
-        { id: 'b', label: 'B', description: undefined }
-      ]
+        { id: 'b', label: 'B', description: undefined },
+      ],
     })
   })
 
@@ -73,35 +73,35 @@ describe('toAskPart ask_user', () => {
     'renders nothing for an ask whose kind is %s',
     (kind) => {
       expect(toAskPart(askUser({ kind }))).toBeUndefined()
-    }
+    },
   )
 
   it('renders an Other-only ask and drops an empty one', () => {
     expect(
-      toAskPart(askUser({ options: [], allow_other: true }))
+      toAskPart(askUser({ options: [], allow_other: true })),
     ).toMatchObject({
       type: 'askUser',
       options: [],
       minSelections: 1,
-      maxSelections: 1
+      maxSelections: 1,
     })
     expect(toAskPart(askUser({ options: [] }))).toBeUndefined()
   })
 
   it('raises a negative minimum to zero', () => {
     expect(
-      toAskPart(askUser({ min_selections: -1, max_selections: 2 }))
+      toAskPart(askUser({ min_selections: -1, max_selections: 2 })),
     ).toMatchObject({ minSelections: 0, maxSelections: 2 })
   })
 
   it('caps the maximum at what can actually be chosen', () => {
     expect(
-      toAskPart(askUser({ min_selections: 1, max_selections: 5 }))
+      toAskPart(askUser({ min_selections: 1, max_selections: 5 })),
     ).toMatchObject({ minSelections: 1, maxSelections: 2 })
     expect(
       toAskPart(
-        askUser({ min_selections: 3, max_selections: 4, allow_other: true })
-      )
+        askUser({ min_selections: 3, max_selections: 4, allow_other: true }),
+      ),
     ).toMatchObject({ minSelections: 3, maxSelections: 3 })
   })
 
@@ -111,17 +111,17 @@ describe('toAskPart ask_user', () => {
         options: [
           { id: 'a', label: 'First' },
           { id: 'b', label: 'B' },
-          { id: 'a', label: 'Second' }
+          { id: 'a', label: 'Second' },
         ],
-        max_selections: 3
-      })
+        max_selections: 3,
+      }),
     )
     expect(part).toMatchObject({
       options: [
         { id: 'a', label: 'First' },
-        { id: 'b', label: 'B' }
+        { id: 'b', label: 'B' },
       ],
-      maxSelections: 2
+      maxSelections: 2,
     })
   })
 
@@ -132,9 +132,9 @@ describe('toAskPart ask_user', () => {
         options: Array.from({ length: 75 }, (_, index) => ({
           id: `o${index}`,
           label: 'l'.repeat(210),
-          description: 'd'.repeat(510)
-        }))
-      })
+          description: 'd'.repeat(510),
+        })),
+      }),
     )
     assert(part?.type === 'askUser')
     expect(part.options).toHaveLength(50)
@@ -148,14 +148,14 @@ describe('toAskPart ask_user', () => {
       toAskPart(
         askUser({
           kind: 'run_approval',
-          context: { workflow_id: 'wf-1', workflow_name: 'Portrait' }
-        })
-      )
+          context: { workflow_id: 'wf-1', workflow_name: 'Portrait' },
+        }),
+      ),
     ).toEqual({
       type: 'runApproval',
       askId: 'turn-1:call-1',
       workflowId: 'wf-1',
-      workflowName: 'Portrait'
+      workflowName: 'Portrait',
     })
   })
 })
@@ -163,11 +163,11 @@ describe('toAskPart ask_user', () => {
 describe('toAskPart expires_at', () => {
   it('carries the server deadline as epoch ms', () => {
     const part = toAskPart(
-      askUser({ kind: 'run_approval', expires_at: '2026-12-01T10:15:00Z' })
+      askUser({ kind: 'run_approval', expires_at: '2026-12-01T10:15:00Z' }),
     )
     expect(part?.expiresAtMs).toBe(Date.parse('2026-12-01T10:15:00Z'))
     expect(askExpiresAtMsOf(part ? [part] : [], 'turn-1:call-1')).toBe(
-      Date.parse('2026-12-01T10:15:00Z')
+      Date.parse('2026-12-01T10:15:00Z'),
     )
   })
 
@@ -175,15 +175,15 @@ describe('toAskPart expires_at', () => {
     const part = toAskPart(askUser())
     expect(part).not.toHaveProperty('expiresAtMs')
     expect(askExpiresAtMsOf(part ? [part] : [], 'turn-1:call-1')).toBe(
-      undefined
+      undefined,
     )
   })
 
   it('leaves the deadline out of an ask it cannot render', () => {
     expect(
       toAskPart(
-        askUser({ max_selections: 0, expires_at: '2026-12-01T10:15:00Z' })
-      )
+        askUser({ max_selections: 0, expires_at: '2026-12-01T10:15:00Z' }),
+      ),
     ).toBeUndefined()
   })
 })
@@ -195,17 +195,17 @@ describe('toAskPart delete_approval', () => {
       prompt: 'Delete 2 nodes?',
       options: [
         { id: 'delete', label: 'Delete' },
-        { id: 'keep', label: 'Keep' }
+        { id: 'keep', label: 'Keep' },
       ],
       context: {
         action: 'delete_nodes',
         nodes: [
           { id: '12', type: 'KSampler', title: 'Hero sampler' },
           { id: '13', type: 'VAEDecode', title: '  ' },
-          { id: '12', type: 'KSampler', title: 'A repeat' }
-        ]
+          { id: '12', type: 'KSampler', title: 'A repeat' },
+        ],
       },
-      ...ask
+      ...ask,
     })
 
   it('lists each node once, title before type', () => {
@@ -215,9 +215,9 @@ describe('toAskPart delete_approval', () => {
       prompt: 'Delete 2 nodes?',
       nodes: [
         { id: '12', name: 'Hero sampler' },
-        { id: '13', name: 'VAEDecode' }
+        { id: '13', name: 'VAEDecode' },
       ],
-      hiddenNodeCount: 0
+      hiddenNodeCount: 0,
     })
   })
 
@@ -228,10 +228,10 @@ describe('toAskPart delete_approval', () => {
           context: {
             action: 'delete_nodes',
             nodes: [{ id: '12', type: 'KSampler' }],
-            hidden_node_count: 20
-          }
-        })
-      )
+            hidden_node_count: 20,
+          },
+        }),
+      ),
     ).toMatchObject({ hiddenNodeCount: 20 })
   })
 
@@ -240,24 +240,24 @@ describe('toAskPart delete_approval', () => {
     { name: 'no nodes', context: { action: 'delete_nodes' } },
     {
       name: 'nodes not an array',
-      context: { action: 'delete_nodes', nodes: 'oops' }
+      context: { action: 'delete_nodes', nodes: 'oops' },
     },
     { name: 'an empty list', context: { action: 'delete_nodes', nodes: [] } },
     {
       name: 'a blank id',
-      context: { action: 'delete_nodes', nodes: [{ id: '12' }, { id: '  ' }] }
+      context: { action: 'delete_nodes', nodes: [{ id: '12' }, { id: '  ' }] },
     },
     {
       name: 'an unreadable entry next to a readable one',
       context: {
         action: 'delete_nodes',
-        nodes: [{ id: '12' }, { type: 'NoId' }]
-      }
-    }
+        nodes: [{ id: '12' }, { type: 'NoId' }],
+      },
+    },
   ])('falls back to the notice with $name in context', ({ context }) => {
     expect(toAskOrNoticePart(deleteApproval({ context }))).toEqual({
       type: 'askUnavailable',
-      askId: 'turn-1:call-1'
+      askId: 'turn-1:call-1',
     })
   })
 
@@ -270,17 +270,17 @@ describe('toAskPart delete_approval', () => {
           nodes: [
             {
               id: `${prefix}-a`,
-              title: 'x'.repeat(210)
+              title: 'x'.repeat(210),
             },
-            { id: `${prefix}-b` }
-          ]
-        }
-      })
+            { id: `${prefix}-b` },
+          ],
+        },
+      }),
     )
     assert(part?.type === 'deleteApproval')
     expect(part.nodes.map(({ id }) => id)).toEqual([
       `${prefix}-a`,
-      `${prefix}-b`
+      `${prefix}-b`,
     ])
     expect(part.nodes[0].name).toBe(`${'x'.repeat(199)}\u2026`)
   })
@@ -291,9 +291,9 @@ describe('toAskPart delete_approval', () => {
       ask: {
         options: [
           { id: 'yes', label: 'Yes' },
-          { id: 'no', label: 'No' }
-        ]
-      }
+          { id: 'no', label: 'No' },
+        ],
+      },
     },
     {
       name: 'a third option',
@@ -301,16 +301,16 @@ describe('toAskPart delete_approval', () => {
         options: [
           { id: 'delete', label: 'Delete' },
           { id: 'keep', label: 'Keep' },
-          { id: 'delete_all', label: 'Delete all' }
-        ]
-      }
+          { id: 'delete_all', label: 'Delete all' },
+        ],
+      },
     },
     {
       name: 'only one of the two',
-      ask: { options: [{ id: 'delete', label: 'Delete' }] }
+      ask: { options: [{ id: 'delete', label: 'Delete' }] },
     },
     { name: 'free text', ask: { allow_other: true } },
-    { name: 'a multi-choice', ask: { max_selections: 2 } }
+    { name: 'a multi-choice', ask: { max_selections: 2 } },
   ])('renders nothing for $name', ({ ask }) => {
     expect(toAskPart(deleteApproval(ask))).toBeUndefined()
   })
@@ -321,10 +321,10 @@ describe('toAskPart delete_approval', () => {
     expect(
       retireAskParts([card], card.askId, {
         status: 'answered',
-        selected: ['keep']
-      })
+        selected: ['keep'],
+      }),
     ).toEqual([
-      { ...card, resolution: { status: 'answered', selected: ['keep'] } }
+      { ...card, resolution: { status: 'answered', selected: ['keep'] } },
     ])
   })
 })
@@ -338,9 +338,9 @@ describe('toAskPart paused', () => {
       context: {
         message: 'Paused until credits are added.',
         reason: 'no_funds',
-        recheck_after_seconds: 60
+        recheck_after_seconds: 60,
       },
-      ...ask
+      ...ask,
     })
 
   it('carries the server reason, copy and recheck window through', () => {
@@ -350,21 +350,21 @@ describe('toAskPart paused', () => {
       prompt: 'Paused until credits are added.',
       message: 'Paused until credits are added.',
       reason: 'no_funds',
-      recheckAfterSeconds: 60
+      recheckAfterSeconds: 60,
     })
   })
 
   it('accepts a Resume option when selecting it is optional on the wire', () => {
     expect(toAskPart(pausedAsk({ min_selections: 0 }))).toMatchObject({
       type: 'paused',
-      askId: 'turn-1:call-1'
+      askId: 'turn-1:call-1',
     })
   })
 
   it.for<{ name: string; ask: Partial<AskInput> }>([
     {
       name: 'a selection minimum Resume cannot meet',
-      ask: { min_selections: 2 }
+      ask: { min_selections: 2 },
     },
     { name: 'a selection maximum above one', ask: { max_selections: 2 } },
     { name: 'free text beside Resume', ask: { allow_other: true } },
@@ -373,11 +373,11 @@ describe('toAskPart paused', () => {
       ask: {
         options: [
           { id: 'resume', label: 'Resume' },
-          { id: 'stop', label: 'Stop' }
-        ]
-      }
+          { id: 'stop', label: 'Stop' },
+        ],
+      },
     },
-    { name: 'no pause context at all', ask: { context: undefined } }
+    { name: 'no pause context at all', ask: { context: undefined } },
   ])('renders nothing for $name', ({ ask }) => {
     expect(toAskPart(pausedAsk(ask))).toBeUndefined()
   })
@@ -387,18 +387,18 @@ describe('toAskOrNoticePart', () => {
   it('stands a notice in for an ask it cannot render', () => {
     expect(toAskOrNoticePart(askUser({ kind: 'paused' }))).toEqual({
       type: 'askUnavailable',
-      askId: 'turn-1:call-1'
+      askId: 'turn-1:call-1',
     })
   })
 
   it.for<{ name: string; ask: Partial<AskInput> }>([
     {
       name: 'a minimum above the options it can show',
-      ask: { min_selections: 3, max_selections: 5 }
+      ask: { min_selections: 3, max_selections: 5 },
     },
     {
       name: 'a minimum above the maximum',
-      ask: { min_selections: 2, max_selections: 1 }
+      ask: { min_selections: 2, max_selections: 1 },
     },
     { name: 'a zero maximum', ask: { min_selections: 0, max_selections: 0 } },
     {
@@ -407,16 +407,16 @@ describe('toAskOrNoticePart', () => {
         options: [
           { id: 'a', label: 'A' },
           { id: 'a', label: 'A again' },
-          { id: 'b', label: 'B' }
+          { id: 'b', label: 'B' },
         ],
         min_selections: 3,
-        max_selections: 3
-      }
-    }
+        max_selections: 3,
+      },
+    },
   ])('stands a notice in for $name', ({ ask }) => {
     expect(toAskOrNoticePart(askUser(ask))).toEqual({
       type: 'askUnavailable',
-      askId: 'turn-1:call-1'
+      askId: 'turn-1:call-1',
     })
   })
 })
@@ -427,7 +427,7 @@ describe('retireAskParts', () => {
     const parts: MessagePart[] = [
       { type: 'runApproval', askId: 'run' },
       toAskOrNoticePart(askUser({ ask_id: 'question' })),
-      unrelated
+      unrelated,
     ]
 
     expect(
@@ -435,16 +435,16 @@ describe('retireAskParts', () => {
         parts,
         new Map([
           ['run', { status: 'retired' }],
-          ['question', { status: 'answered', selected: ['flux'] }]
-        ])
-      )
+          ['question', { status: 'answered', selected: ['flux'] }],
+        ]),
+      ),
     ).toEqual([
       expect.objectContaining({
         type: 'askUser',
         askId: 'question',
-        resolution: { status: 'answered', selected: ['flux'] }
+        resolution: { status: 'answered', selected: ['flux'] },
       }),
-      unrelated
+      unrelated,
     ])
   })
 
@@ -454,7 +454,7 @@ describe('retireAskParts', () => {
     { type: 'text', text: 'before', state: 'done' },
     { type: 'runApproval', askId: 'run' },
     { type: 'askUnavailable', askId: 'odd' },
-    question
+    question,
   ]
 
   const retired: AskUserResolution = { status: 'retired' }
@@ -463,12 +463,12 @@ describe('retireAskParts', () => {
     expect(retireAskParts(parts, 'run', retired)).toEqual([
       parts[0],
       parts[2],
-      question
+      question,
     ])
     expect(retireAskParts(parts, 'odd', retired)).toEqual([
       parts[0],
       parts[1],
-      question
+      question,
     ])
   })
 
@@ -478,31 +478,31 @@ describe('retireAskParts', () => {
     prompt: 'Paused until credits are added.',
     message: 'Paused until credits are added.',
     reason: 'no_funds',
-    recheckAfterSeconds: 60
+    recheckAfterSeconds: 60,
   }
 
   it.for<AskUserResolution>([
     { status: 'answered', selected: ['resume'] },
     { status: 'closed' },
-    { status: 'retired' }
+    { status: 'retired' },
   ])('drops a pause the server settled as $status', (resolution) => {
     expect(retireAskParts([pause], 'pause', resolution)).toEqual([])
   })
 
   it('keeps a pause whose answer was never confirmed', () => {
     expect(retireAskParts([pause], 'pause', { status: 'unconfirmed' })).toEqual(
-      [pause]
+      [pause],
     )
   })
 
   it('keeps an ask_user card read-only with its resolution', () => {
     expect(
       retireAskParts(parts, 'q', { status: 'answered', selected: ['flux'] }).at(
-        -1
-      )
+        -1,
+      ),
     ).toEqual({
       ...question,
-      resolution: { status: 'answered', selected: ['flux'] }
+      resolution: { status: 'answered', selected: ['flux'] },
     })
   })
 
@@ -516,61 +516,61 @@ describe('retireAskParts', () => {
       name: 'a server answer replaces a local retirement',
       shown: { status: 'retired' },
       next: { status: 'answered', selected: ['sdxl'] },
-      expected: { status: 'answered', selected: ['sdxl'] }
+      expected: { status: 'answered', selected: ['sdxl'] },
     },
     {
       name: 'a server cancel replaces an unknown outcome',
       shown: { status: 'unconfirmed' },
       next: { status: 'closed' },
-      expected: { status: 'closed' }
+      expected: { status: 'closed' },
     },
     {
       name: 'a server answer replaces an unknown outcome',
       shown: { status: 'unconfirmed' },
       next: { status: 'answered', selected: ['flux'] },
-      expected: { status: 'answered', selected: ['flux'] }
+      expected: { status: 'answered', selected: ['flux'] },
     },
     {
       name: 'an unknown outcome outlasts a local retirement',
       shown: { status: 'unconfirmed' },
       next: { status: 'retired' },
-      expected: { status: 'unconfirmed' }
+      expected: { status: 'unconfirmed' },
     },
     {
       name: 'a server answer outlasts a local retirement',
       shown: { status: 'answered', selected: ['sdxl'] },
       next: { status: 'retired' },
-      expected: { status: 'answered', selected: ['sdxl'] }
+      expected: { status: 'answered', selected: ['sdxl'] },
     },
     {
       name: 'a server cancel outlasts a local retirement',
       shown: { status: 'closed' },
       next: { status: 'retired' },
-      expected: { status: 'closed' }
+      expected: { status: 'closed' },
     },
     {
       name: 'a server cancel outlasts an unknown outcome',
       shown: { status: 'closed' },
       next: { status: 'unconfirmed' },
-      expected: { status: 'closed' }
+      expected: { status: 'closed' },
     },
     {
       name: 'a named answer replaces an unnamed one',
       shown: { status: 'answered', selected: [] },
       next: { status: 'answered', selected: ['flux'] },
-      expected: { status: 'answered', selected: ['flux'] }
+      expected: { status: 'answered', selected: ['flux'] },
     },
     {
       name: 'a named answer outlasts an unnamed one',
       shown: { status: 'answered', selected: ['flux'] },
       next: { status: 'answered', selected: [] },
-      expected: { status: 'answered', selected: ['flux'] }
-    }
+      expected: { status: 'answered', selected: ['flux'] },
+    },
   ])('$name', ({ shown, next, expected }) => {
     const settled = retireAskParts(
       retireAskParts(parts, 'q', shown),
       'q',
-      next
+      next,
     ).at(-1)
     assert(settled?.type === 'askUser')
     expect(settled.resolution).toEqual(expected)
@@ -583,7 +583,7 @@ describe('retireAskParts', () => {
   it('returns the same array when the card keeps the resolution it shows', () => {
     const answered = retireAskParts(parts, 'q', {
       status: 'answered',
-      selected: ['flux']
+      selected: ['flux'],
     })
     expect(retireAskParts(answered, 'q', retired)).toBe(answered)
   })
@@ -598,38 +598,38 @@ describe('toAskResolution', () => {
     {
       name: 'a cancelled ask',
       data: { status: 'cancelled', selected: null },
-      expected: { status: 'closed' }
+      expected: { status: 'closed' },
     },
     {
       name: 'an expired ask',
       data: { status: 'expired', selected: null },
-      expected: { status: 'closed' }
+      expected: { status: 'closed' },
     },
     {
       name: 'an outcome the server does not report',
       data: {},
-      expected: { status: 'retired' }
+      expected: { status: 'retired' },
     },
     {
       name: 'an answer naming no selection',
       data: { status: 'answered' },
-      expected: { status: 'answered', selected: [] }
+      expected: { status: 'answered', selected: [] },
     },
     {
       name: 'the committed ids',
       data: { status: 'answered', selected: ['oil'] },
-      expected: { status: 'answered', selected: ['oil'] }
+      expected: { status: 'answered', selected: ['oil'] },
     },
     {
       name: 'the committed free text',
       data: { status: 'answered', selected: null, other_text: 'watercolor' },
-      expected: { status: 'answered', selected: [], otherText: 'watercolor' }
+      expected: { status: 'answered', selected: [], otherText: 'watercolor' },
     },
     {
       name: 'an empty free text',
       data: { status: 'answered', selected: ['oil'], other_text: '' },
-      expected: { status: 'answered', selected: ['oil'] }
-    }
+      expected: { status: 'answered', selected: ['oil'] },
+    },
   ])('reads $name', ({ data, expected }) => {
     expect(toAskResolution(data)).toEqual(expected)
   })
@@ -640,7 +640,7 @@ describe('isCreditsStopPart', () => {
     {
       name: 'a refused-send paywall',
       part: { type: 'paywall' },
-      expected: true
+      expected: true,
     },
     {
       name: 'an admission pause for no funds',
@@ -650,9 +650,9 @@ describe('isCreditsStopPart', () => {
         prompt: 'p',
         message: 'm',
         reason: 'no_funds',
-        recheckAfterSeconds: 60
+        recheckAfterSeconds: 60,
       },
-      expected: true
+      expected: true,
     },
     {
       name: 'an administrator pause',
@@ -662,15 +662,15 @@ describe('isCreditsStopPart', () => {
         prompt: 'p',
         message: 'm',
         reason: 'workspace_paused',
-        recheckAfterSeconds: 60
+        recheckAfterSeconds: 60,
       },
-      expected: false
+      expected: false,
     },
     {
       name: 'a run approval',
       part: { type: 'runApproval', askId: 'run' },
-      expected: false
-    }
+      expected: false,
+    },
   ])('reports $expected for $name', ({ part, expected }) => {
     expect(isCreditsStopPart(part)).toBe(expected)
   })

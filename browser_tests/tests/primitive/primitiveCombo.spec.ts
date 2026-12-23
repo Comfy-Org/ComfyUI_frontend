@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
 
@@ -9,12 +9,12 @@ test.describe(
   { tag: ['@vue-nodes', '@node', '@widget'] },
   () => {
     test('Binds from its source select, searched by display or internal name', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const combo = await comfyPage.nodeOps.addNode(
         'PrimitiveCombo',
         {},
-        { x: 40, y: 120 }
+        { x: 40, y: 120 },
       )
       const node = comfyPage.vueNodes.getNodeLocator(String(combo.id))
       const value = node.getByRole('combobox', { name: 'value' })
@@ -28,7 +28,7 @@ test.describe(
       await test.step('Sources are grouped in pack folders', async () => {
         await source.open()
         await expect(
-          source.options.getByText('Comfy Core', { exact: true })
+          source.options.getByText('Comfy Core', { exact: true }),
         ).toBeVisible()
       })
 
@@ -36,8 +36,8 @@ test.describe(
         await source.searchInput.fill('Upscale Image upscale')
         await expect(
           source.options.getByText('Upscale Image · upscale_method', {
-            exact: true
-          })
+            exact: true,
+          }),
         ).toBeVisible()
       })
 
@@ -51,13 +51,13 @@ test.describe(
 
       await test.step('The Combo lists the bound input options under its name', async () => {
         await expect(source.trigger).toHaveText(
-          'Upscale Image · upscale_method'
+          'Upscale Image · upscale_method',
         )
         await expect(
-          node.getByRole('combobox', { name: 'upscale_method' })
+          node.getByRole('combobox', { name: 'upscale_method' }),
         ).toHaveText('nearest-exact')
         await expect(
-          comfyPage.vueNodes.getWidgetRowByLabel(node, 'options_filter')
+          comfyPage.vueNodes.getWidgetRowByLabel(node, 'options_filter'),
         ).toBeVisible()
       })
 
@@ -71,19 +71,19 @@ test.describe(
     })
 
     test('Binds to the combo input it is first linked to and drives it at queue time', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const combo = await comfyPage.nodeOps.addNode(
         'PrimitiveCombo',
         {},
-        { x: 40, y: 120 }
+        { x: 40, y: 120 },
       )
       const sampler = comfyPage.vueNodes.getNodeLocator('3')
       const node = comfyPage.vueNodes.getNodeLocator(String(combo.id))
 
       await test.step('Set KSampler scheduler to karras', async () => {
         await new WidgetSelectDefaultFixture(sampler, 'scheduler').selectOption(
-          'karras'
+          'karras',
         )
       })
 
@@ -92,16 +92,16 @@ test.describe(
           .getOutputSlotConnectionDot(String(combo.id), 0)
           .dragTo(sampler.getByRole('combobox', { name: 'scheduler' }))
         await expect(
-          node.getByRole('combobox', { name: 'scheduler' })
+          node.getByRole('combobox', { name: 'scheduler' }),
         ).toHaveText('karras')
         await expect(
-          new WidgetSelectDefaultFixture(node, 'source').trigger
+          new WidgetSelectDefaultFixture(node, 'source').trigger,
         ).toBeHidden()
       })
 
       await test.step('The prompt sends the Combo value to KSampler, not the Combo', async () => {
         await new WidgetSelectDefaultFixture(node, 'scheduler').selectOption(
-          'exponential'
+          'exponential',
         )
         await expect
           .poll(() =>
@@ -109,21 +109,21 @@ test.describe(
               const { output } = await window.app!.graphToPrompt()
               return {
                 scheduler: output['3'].inputs.scheduler,
-                comboQueued: String(comboId) in output
+                comboQueued: String(comboId) in output,
               }
-            }, combo.id)
+            }, combo.id),
           )
           .toEqual({ scheduler: 'exponential', comboQueued: false })
       })
     })
 
     test('Clears its source so the next link binds it again', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const combo = await comfyPage.nodeOps.addNode(
         'PrimitiveCombo',
         {},
-        { x: 40, y: 120 }
+        { x: 40, y: 120 },
       )
       const sampler = comfyPage.vueNodes.getNodeLocator('3')
       const node = comfyPage.vueNodes.getNodeLocator(String(combo.id))
@@ -132,10 +132,10 @@ test.describe(
       const comboLinks = () =>
         comfyPage.page.evaluate((comboId) => {
           const sampler = window.app!.graph.nodes.find(
-            (node) => String(node.id) === '3'
+            (node) => String(node.id) === '3',
           )!
           return sampler.inputs.flatMap((input, index) =>
-            sampler.getInputNode(index)?.id === comboId ? [input.name] : []
+            sampler.getInputNode(index)?.id === comboId ? [input.name] : [],
           )
         }, combo.id)
 
@@ -148,7 +148,7 @@ test.describe(
           .getOutputSlotConnectionDot(String(combo.id), 0)
           .dragTo(sampler.getByRole('combobox', { name: 'scheduler' }))
         await expect(
-          node.getByRole('combobox', { name: 'scheduler' })
+          node.getByRole('combobox', { name: 'scheduler' }),
         ).toBeVisible()
       })
 
@@ -162,7 +162,7 @@ test.describe(
       await test.step('Undo restores the source and its link in one step', async () => {
         await comfyPage.keyboard.undo()
         await expect(
-          node.getByRole('combobox', { name: 'scheduler' })
+          node.getByRole('combobox', { name: 'scheduler' }),
         ).toBeVisible()
         await expect.poll(comboLinks).toEqual(['scheduler'])
         await clear.click()
@@ -173,7 +173,7 @@ test.describe(
           .getOutputSlotConnectionDot(String(combo.id), 0)
           .dragTo(sampler.getByRole('combobox', { name: 'sampler_name' }))
         await expect(
-          node.getByRole('combobox', { name: 'sampler_name' })
+          node.getByRole('combobox', { name: 'sampler_name' }),
         ).toHaveText('euler')
         await expect.poll(comboLinks).toEqual(['sampler_name'])
       })
@@ -181,34 +181,34 @@ test.describe(
 
     test('Dims the combo inputs a bound Combo cannot drive while its link is dragged', async ({
       comfyPage,
-      comfyMouse
+      comfyMouse,
     }) => {
       const combo = await comfyPage.nodeOps.addNode(
         'PrimitiveCombo',
         {},
-        { x: 40, y: 120 }
+        { x: 40, y: 120 },
       )
       const node = comfyPage.vueNodes.getNodeLocator(String(combo.id))
       const sampler = comfyPage.vueNodes.getNodeLocator('3')
       const samplerName = sampler.getByRole('combobox', {
-        name: 'sampler_name'
+        name: 'sampler_name',
       })
       const scheduler = sampler.getByRole('combobox', { name: 'scheduler' })
       const samplerNameSlot = comfyPage.vueNodes.getWidgetInputSlot(
         sampler,
-        'sampler_name'
+        'sampler_name',
       )
       const schedulerSlot = comfyPage.vueNodes.getWidgetInputSlot(
         sampler,
-        'scheduler'
+        'scheduler',
       )
 
       await test.step('Bind the Combo to KSampler sampler_name', async () => {
         await new WidgetSelectDefaultFixture(node, 'source').selectOption(
-          'KSampler · sampler_name'
+          'KSampler · sampler_name',
         )
         await expect(
-          node.getByRole('combobox', { name: 'sampler_name' })
+          node.getByRole('combobox', { name: 'sampler_name' }),
         ).toHaveText('euler')
       })
 
@@ -217,17 +217,17 @@ test.describe(
         .boundingBox()
       await comfyMouse.move({
         x: output!.x + output!.width / 2,
-        y: output!.y + output!.height / 2
+        y: output!.y + output!.height / 2,
       })
       await comfyMouse.down()
 
       await test.step('Only the sampler_name socket shows before hovering a row', async () => {
         await comfyMouse.move({ x: output!.x + 200, y: output!.y + 300 })
         await expect(
-          comfyPage.vueNodes.getWidgetSocketReveal(sampler, 'sampler_name')
+          comfyPage.vueNodes.getWidgetSocketReveal(sampler, 'sampler_name'),
         ).toHaveCSS('opacity', '1')
         await expect(
-          comfyPage.vueNodes.getWidgetSocketReveal(sampler, 'scheduler')
+          comfyPage.vueNodes.getWidgetSocketReveal(sampler, 'scheduler'),
         ).toHaveCSS('opacity', '0')
       })
 
@@ -248,35 +248,35 @@ test.describe(
           .poll(() =>
             comfyPage.page.evaluate((comboId) => {
               const sampler = window.app!.graph.nodes.find(
-                (node) => String(node.id) === '3'
+                (node) => String(node.id) === '3',
               )!
               return sampler.inputs.flatMap((input, index) =>
-                sampler.getInputNode(index)?.id === comboId ? [input.name] : []
+                sampler.getInputNode(index)?.id === comboId ? [input.name] : [],
               )
-            }, combo.id)
+            }, combo.id),
           )
           .toEqual(['sampler_name'])
       })
     })
 
     test('Keeps the source and value of a Combo bound to a node that is not installed', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const combo = await comfyPage.nodeOps.addNode(
         'PrimitiveCombo',
         {},
-        { x: 40, y: 120 }
+        { x: 40, y: 120 },
       )
       const workflow = await comfyPage.workflow.getExportedWorkflow()
       const saved = workflow.nodes.find(
-        (n) => String(n.id) === String(combo.id)
+        (n) => String(n.id) === String(combo.id),
       )!
       saved.widgets_values = ['kept', 'MissingPack.choice', 'fixed', '']
       saved.widgets_values_named = {
         value: 'kept',
         source: 'MissingPack.choice',
         control_after_generate: 'fixed',
-        options_filter: ''
+        options_filter: '',
       }
       await comfyPage.nodeOps.loadGraph(workflow)
 
@@ -285,13 +285,13 @@ test.describe(
       await expect(source).toHaveText('MissingPack.choice')
       await expect(source).toHaveAttribute('aria-invalid', 'true')
       await expect(node.getByRole('combobox', { name: 'choice' })).toHaveText(
-        'kept'
+        'kept',
       )
       const exported = await comfyPage.workflow.getExportedWorkflow()
       expect(
         exported.nodes.find((n) => String(n.id) === String(combo.id))
-          ?.widgets_values
+          ?.widgets_values,
       ).toEqual(['kept', 'MissingPack.choice', 'fixed', ''])
     })
-  }
+  },
 )

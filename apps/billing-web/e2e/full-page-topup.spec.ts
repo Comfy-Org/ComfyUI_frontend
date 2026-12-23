@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test'
 import {
   capabilitiesWith,
   challengeRequiredOperation,
-  succeededOperation
+  succeededOperation,
 } from './fixtures/scenario'
 import { installFakeStripe } from './fixtures/stripe'
 import { entryPath, expect, test as base } from './fixtures/test'
@@ -19,8 +19,8 @@ const test = base.extend<{ fullPage: void }>({
       cloud.scenario.checkoutUi = 'full_page'
       await use(undefined)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 const TOPUP = entryPath('top-up', { amount_cents: '2500' })
@@ -33,7 +33,7 @@ const creditsIcon = (page: Page) =>
 test('265-4362: the summary leads with the credits the server quotes and dates their expiry, with no promo entry', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   await signIn(TOPUP)
 
@@ -45,10 +45,10 @@ test('265-4362: the summary leads with the credits the server quotes and dates t
   await expect(summary).toContainText('Expire September 30, 2027')
   await expect(summary).toContainText('Total due today$25.00')
   await expect(
-    page.getByRole('button', { name: 'Add promo code' })
+    page.getByRole('button', { name: 'Add promo code' }),
   ).toBeHidden()
   const quote = cloud.requests.find(
-    (request) => request.path === '/billing/topup/quote'
+    (request) => request.path === '/billing/topup/quote',
   )
   expect(quote?.body).toEqual({ amount_cents: 2500 })
 })
@@ -56,7 +56,7 @@ test('265-4362: the summary leads with the credits the server quotes and dates t
 test('names the default card the top-up charges, read-only', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = [
     {
@@ -64,20 +64,20 @@ test('names the default card the top-up charges, read-only', async ({
       type: 'card',
       brand: 'mastercard',
       last4: '4402',
-      is_default: false
+      is_default: false,
     },
     {
       id: 'pm_e2e_visa',
       type: 'card',
       brand: 'visa',
       last4: '3184',
-      is_default: true
-    }
+      is_default: true,
+    },
   ]
   await signIn(TOPUP)
 
   await expect(
-    page.getByRole('heading', { name: 'Payment method' })
+    page.getByRole('heading', { name: 'Payment method' }),
   ).toBeVisible()
   await expect(page.getByText('·· 3184')).toBeVisible()
   await expect(page.getByText('·· 4402')).toBeHidden()
@@ -87,38 +87,38 @@ test('names the default card the top-up charges, read-only', async ({
 
 test('a saved-methods read that never answers still opens a payable top-up, naming no card', async ({
   page,
-  signIn
+  signIn,
 }) => {
   await page.route('**/billing/payment-methods', () => {})
   await signIn(TOPUP)
 
   await expect(payButton(page)).toBeEnabled()
   await expect(
-    page.getByRole('heading', { name: 'Payment method' })
+    page.getByRole('heading', { name: 'Payment method' }),
   ).toBeHidden()
 })
 
 test('a failed saved-methods read names no card, and Pay stays live', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.reply('GET', '/billing/payment-methods', () => ({
     status: 500,
-    body: { code: 'INTERNAL', message: 'boom' }
+    body: { code: 'INTERNAL', message: 'boom' },
   }))
   await signIn(TOPUP)
 
   await expect(payButton(page)).toBeEnabled()
   await expect(page.getByText('·· 4242')).toBeHidden()
   await expect(
-    page.getByRole('heading', { name: 'Payment method' })
+    page.getByRole('heading', { name: 'Payment method' }),
   ).toBeHidden()
 })
 
 test('180-6679: Pay reads just Pay, over terms that authorize one charge and link Terms and Privacy Policy', async ({
   page,
-  signIn
+  signIn,
 }) => {
   await signIn(TOPUP)
 
@@ -126,46 +126,46 @@ test('180-6679: Pay reads just Pay, over terms that authorize one charge and lin
   await expect(
     page.getByText(
       "By continuing, you agree to Comfy Org's Terms and Privacy Policy, and authorize Comfy Org to charge your payment method once for this purchase.",
-      { exact: true }
-    )
+      { exact: true },
+    ),
   ).toBeVisible()
   await expect(page.getByRole('link', { name: 'Terms' })).toHaveAttribute(
     'href',
-    'https://comfy.org/terms-of-service/'
+    'https://comfy.org/terms-of-service/',
   )
   await expect(
-    page.getByRole('link', { name: 'Privacy Policy' })
+    page.getByRole('link', { name: 'Privacy Policy' }),
   ).toHaveAttribute('href', 'https://comfy.org/privacy-policy/')
 })
 
 test('77-3783: a Pay that goes through names the credits added and what they cost', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.operations.op_topup = {
     ...succeededOperation('op_topup'),
     amount_charged_cents: 2500,
-    credits_added: 5275
+    credits_added: 5275,
   }
   await signIn(TOPUP)
   await payButton(page).click()
 
   await expect(
-    page.getByRole('heading', { name: '5,275 credits added' })
+    page.getByRole('heading', { name: '5,275 credits added' }),
   ).toBeVisible()
   await expect(
-    page.getByText('Credits for Personal have been successfully added.')
+    page.getByText('Credits for Personal have been successfully added.'),
   ).toBeVisible()
   await expect(page.getByTestId('checkout-ending-receipt')).toContainText(
-    'Added+5,275'
+    'Added+5,275',
   )
   await expect(page.getByTestId('checkout-ending-receipt')).toContainText(
-    'Amount paid$25.00'
+    'Amount paid$25.00',
   )
   await expect(creditsIcon(page)).toBeVisible()
   const topups = cloud.requests.filter(
-    (request) => request.path === '/billing/topup'
+    (request) => request.path === '/billing/topup',
   )
   expect(topups).toHaveLength(1)
 })
@@ -173,20 +173,20 @@ test('77-3783: a Pay that goes through names the credits added and what they cos
 test('FRONT-4219: a refused saved-card challenge ends unpaid and Pay starts a fresh top-up', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.operations.op_topup = {
     ...challengeRequiredOperation('op_topup', 'pi_topup_secret'),
-    action_url: 'https://invoice.stripe.com/i/e2e_topup'
+    action_url: 'https://invoice.stripe.com/i/e2e_topup',
   }
   cloud.scenario.operations.op_topup_retry = challengeRequiredOperation(
     'op_topup_retry',
-    'pi_topup_retry_secret'
+    'pi_topup_retry_secret',
   )
   const topups = () =>
     cloud.requests.filter(
       (request) =>
-        request.method === 'POST' && request.path === '/billing/topup'
+        request.method === 'POST' && request.path === '/billing/topup',
     )
   cloud.reply('POST', '/billing/topup', () => {
     const id = topups().length === 1 ? 'op_topup' : 'op_topup_retry'
@@ -195,8 +195,8 @@ test('FRONT-4219: a refused saved-card challenge ends unpaid and Pay starts a fr
         amount_cents: 2500,
         billing_op_id: id,
         status: 'pending',
-        topup_id: id
-      }
+        topup_id: id,
+      },
     }
   })
   await page.addInitScript(() => {
@@ -212,7 +212,7 @@ test('FRONT-4219: a refused saved-card challenge ends unpaid and Pay starts a fr
   await expect(page).toHaveURL(/\/v1\/top-up\?/)
 
   await page.evaluate(
-    "window.__e2eFakeStripe.releaseNextAction({ paymentIntent: { status: 'requires_action' } })"
+    "window.__e2eFakeStripe.releaseNextAction({ paymentIntent: { status: 'requires_action' } })",
   )
   const completedAt = new Date().toISOString()
   cloud.scenario.operations.op_topup = {
@@ -222,10 +222,10 @@ test('FRONT-4219: a refused saved-card challenge ends unpaid and Pay starts a fr
     retryable: true,
     recovery_action: 'retry',
     started_at: completedAt,
-    completed_at: completedAt
+    completed_at: completedAt,
   }
   await expect(
-    page.getByText('Payment not completed', { exact: true })
+    page.getByText('Payment not completed', { exact: true }),
   ).toBeVisible()
   const receipt = page.getByRole('heading', { name: '5,275 credits added' })
   await expect(receipt).toBeHidden()
@@ -237,7 +237,7 @@ test('FRONT-4219: a refused saved-card challenge ends unpaid and Pay starts a fr
     .poll(() => page.evaluate('window.__e2eFakeStripe?.nextActionCalls'))
     .toEqual([
       { clientSecret: 'pi_topup_secret' },
-      { clientSecret: 'pi_topup_retry_secret' }
+      { clientSecret: 'pi_topup_retry_secret' },
     ])
   expect(topups()).toHaveLength(2)
   const [first, retry] = topups()
@@ -247,10 +247,10 @@ test('FRONT-4219: a refused saved-card challenge ends unpaid and Pay starts a fr
   cloud.scenario.operations.op_topup_retry = {
     ...succeededOperation('op_topup_retry'),
     amount_charged_cents: 2500,
-    credits_added: 5275
+    credits_added: 5275,
   }
   await page.evaluate(
-    "window.__e2eFakeStripe.releaseNextAction({ paymentIntent: { status: 'succeeded' } })"
+    "window.__e2eFakeStripe.releaseNextAction({ paymentIntent: { status: 'succeeded' } })",
   )
 
   await expect(receipt).toBeVisible()
@@ -260,17 +260,17 @@ test('FRONT-4219: a refused saved-card challenge ends unpaid and Pay starts a fr
 test('394-4991 / 410-5225: credits still landing read Payment received, and a reload once they land is Already completed with no balance', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.operations.op_topup = {
     ...succeededOperation('op_topup'),
-    amount_charged_cents: 2500
+    amount_charged_cents: 2500,
   }
   await signIn(TOPUP)
   await payButton(page).click()
 
   await expect(
-    page.getByRole('heading', { name: 'Payment received' })
+    page.getByRole('heading', { name: 'Payment received' }),
   ).toBeVisible()
   const receipt = page.getByTestId('checkout-ending-receipt')
   await expect(receipt).toContainText('Payment$25.00')
@@ -280,12 +280,12 @@ test('394-4991 / 410-5225: credits still landing read Payment received, and a re
 
   cloud.scenario.operations.op_topup = {
     ...cloud.scenario.operations.op_topup,
-    credits_added: 5275
+    credits_added: 5275,
   }
   await page.reload()
 
   await expect(
-    page.getByRole('heading', { name: 'Already completed' })
+    page.getByRole('heading', { name: 'Already completed' }),
   ).toBeVisible()
   await expect(receipt).toContainText('Added+5,275')
   await expect(receipt).toContainText('Amount paid$25.00')
@@ -297,59 +297,59 @@ test('394-4991 / 410-5225: credits still landing read Payment received, and a re
 test('a workspace the server will not let top up sees Checkout not available', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   const refused = capabilitiesWith({ can_top_up: false })
   cloud.reply('GET', '/billing/capabilities', () => ({
     body: {
       ...refused,
-      denied_reasons: { can_top_up: 'not_workspace_owner' }
+      denied_reasons: { can_top_up: 'not_workspace_owner' },
     },
-    headers: { 'x-capability-revision': String(refused.revision) }
+    headers: { 'x-capability-revision': String(refused.revision) },
   }))
   await signIn(TOPUP)
 
   await expect(
-    page.getByRole('heading', { name: 'Checkout not available' })
+    page.getByRole('heading', { name: 'Checkout not available' }),
   ).toBeVisible()
   await expect(page.getByTestId('checkout-ending-code')).toHaveText(
-    'NOT_WORKSPACE_OWNER'
+    'NOT_WORKSPACE_OWNER',
   )
 })
 
 for (const { name, extra } of [
   { name: 'no amount', extra: {} },
-  { name: 'an unreadable amount', extra: { amount_cents: '12.50' } }
+  { name: 'an unreadable amount', extra: { amount_cents: '12.50' } },
 ]) {
   test(`769-15773: a top-up link with ${name} is not valid, and Add credits opens Platform Billing`, async ({
     page,
     cloud,
-    signIn
+    signIn,
   }) => {
     await signIn(entryPath('top-up', extra))
 
     await expect(
-      page.getByRole('heading', { name: "This link isn't valid" })
+      page.getByRole('heading', { name: "This link isn't valid" }),
     ).toBeVisible()
     await expect(
       page.getByText(
-        "The amount in your link isn't valid. Nothing has been charged. Choose an amount in your billing settings."
-      )
+        "The amount in your link isn't valid. Nothing has been charged. Choose an amount in your billing settings.",
+      ),
     ).toBeVisible()
     await expect(page.getByTestId('checkout-ending-code')).toHaveText(
-      'CHECKOUT_LINK_INVALID'
+      'CHECKOUT_LINK_INVALID',
     )
     await expect(
-      page.getByRole('link', { name: 'Contact support' })
+      page.getByRole('link', { name: 'Contact support' }),
     ).toBeVisible()
     expect(
-      cloud.requests.some((request) => request.path === '/billing/topup/quote')
+      cloud.requests.some((request) => request.path === '/billing/topup/quote'),
     ).toBe(false)
 
     await page.getByRole('button', { name: 'Add credits' }).click()
 
     await expect(page).toHaveURL(
-      'https://testplatform.comfy.org/settings/billing?workspace=ws_e2e'
+      'https://testplatform.comfy.org/settings/billing?workspace=ws_e2e',
     )
   })
 }

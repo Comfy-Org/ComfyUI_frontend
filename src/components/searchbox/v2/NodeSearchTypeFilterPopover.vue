@@ -33,7 +33,7 @@
               t(
                 'g.itemsSelected',
                 { count: selectedValues.length },
-                selectedValues.length
+                selectedValues.length,
               )
             }}
           </span>
@@ -62,7 +62,7 @@
                 cn(
                   'flex size-4 shrink-0 items-center justify-center rounded-sm border',
                   selectedSet.has(option) &&
-                    'border-primary bg-primary text-foreground'
+                    'border-primary bg-primary text-foreground',
                 )
               "
             >
@@ -92,23 +92,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import type { AcceptableValue } from 'reka-ui'
-
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import { cn } from '@comfyorg/tailwind-utils'
+import type { AcceptableValue } from 'reka-ui'
 import {
   ListboxContent,
   ListboxFilter,
   ListboxItem,
   ListboxRoot,
   PopoverRoot,
-  PopoverTrigger
+  PopoverTrigger,
 } from 'reka-ui'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { FilterChip } from '@/components/searchbox/v2/filterChip'
 import { getLinkTypeColor } from '@/utils/litegraphUtil'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { chip, selectedValues } = defineProps<{
   chip: FilterChip
@@ -142,11 +141,11 @@ function onSelectionChange(value: AcceptableValue) {
 }
 
 const filteredOptions = computed(() => {
-  const { fuseSearch } = chip.filter
+  const { optionSearch } = chip.filter
   if (searchQuery.value) {
-    return fuseSearch.search(searchQuery.value).slice(0, 64)
+    return optionSearch.search(searchQuery.value).slice(0, 64)
   }
-  return fuseSearch.data.slice().sort()
+  return optionSearch.data.slice().sort()
 })
 
 function closeWithEscape() {

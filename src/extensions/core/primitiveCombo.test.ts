@@ -1,7 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
-
-import type { ComfyInputsSpec } from '@comfyorg/object-info-parser'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { ComfyInputsSpec } from '@comfyorg/object-info-parser'
+import { describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -12,7 +11,7 @@ const mockReportError = vi.hoisted(() => vi.fn())
 
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 
 const SAMPLERS = ['euler', 'heun', 'dpmpp_2m']
@@ -29,14 +28,14 @@ function seedNodeDef(name: string, input: ComfyInputsSpec) {
     output: [],
     output_is_list: [],
     output_name: [],
-    output_node: false
+    output_node: false,
   })
   return useNodeDefStore().getNodeDefByName(name)!
 }
 
 function seedKSampler() {
   return seedNodeDef('KSampler', {
-    required: { sampler_name: [SAMPLERS], scheduler: [SCHEDULERS] }
+    required: { sampler_name: [SAMPLERS], scheduler: [SCHEDULERS] },
   })
 }
 
@@ -44,11 +43,11 @@ function comboTarget(
   graph: LGraph,
   name: string,
   values: string[],
-  type = 'KSampler'
+  type = 'KSampler',
 ) {
   const target = new LGraphNode(type, type)
   const widget = target.addWidget('combo', name, values[1], () => {}, {
-    values
+    values,
   })
   target.addInput(name, 'COMBO', { widget: { name: widget.name } })
   graph.add(target)
@@ -62,7 +61,7 @@ function primitiveCombo(graph: LGraph, source = '') {
   node.configure({
     ...saved,
     widgets_values: ['', source, 'fixed', ''],
-    widgets_values_named: undefined
+    widgets_values_named: undefined,
   })
   return node
 }
@@ -76,7 +75,7 @@ function widgetValues(node: LGraphNode) {
   return Object.fromEntries(
     node
       .widgets!.filter((w) => w.serialize !== false)
-      .map((w) => [w.name, w.value])
+      .map((w) => [w.name, w.value]),
   )
 }
 
@@ -96,7 +95,7 @@ describe('PrimitiveCombo', () => {
     expect(node.isVirtualNode).toBe(true)
     expect([first, second].map((target) => target.widgets![0].value)).toEqual([
       'normal',
-      'normal'
+      'normal',
     ])
   })
 
@@ -127,7 +126,7 @@ describe('PrimitiveCombo', () => {
 
     expect(widgetValues(node)).toMatchObject({
       value: 'heun',
-      source: 'KSampler.sampler_name'
+      source: 'KSampler.sampler_name',
     })
   })
 
@@ -155,21 +154,21 @@ describe('PrimitiveCombo', () => {
     expect(comboValues(picker)).toEqual([
       'KSampler.sampler_name',
       'KSampler.scheduler',
-      'Upscale.method'
+      'Upscale.method',
     ])
     expect(picker.options.getOptionLabel?.('KSampler.scheduler')).toBe(
-      'KSampler · scheduler'
+      'KSampler · scheduler',
     )
 
     picker.callback?.('KSampler.scheduler')
 
     expect(widgetValues(node)).toMatchObject({
       value: 'normal',
-      source: 'KSampler.scheduler'
+      source: 'KSampler.scheduler',
     })
     expect(picker.value).toBe('KSampler.scheduler')
     expect(node.widgets!.find((w) => w.name === 'value')!.label).toBe(
-      'scheduler'
+      'scheduler',
     )
   })
 
@@ -179,29 +178,29 @@ describe('PrimitiveCombo', () => {
       type: 'KSampler',
       name: 'sampler_name',
       values: SAMPLERS,
-      linked: true
+      linked: true,
     },
     {
       target: 'another node offering every bound option and more',
       type: 'SamplerSelector',
       name: 'sampler',
       values: [...SAMPLERS, 'lms'],
-      linked: true
+      linked: true,
     },
     {
       target: 'another node missing one bound option',
       type: 'SamplerSelector',
       name: 'sampler',
       values: ['euler', 'heun'],
-      linked: false
+      linked: false,
     },
     {
       target: 'a combo input with other options',
       type: 'KSampler',
       name: 'scheduler',
       values: SCHEDULERS,
-      linked: false
-    }
+      linked: false,
+    },
   ])(
     'links a bound Combo to $target only when it accepts every option',
     ({ type, name, values, linked }) => {
@@ -211,10 +210,10 @@ describe('PrimitiveCombo', () => {
       const target = comboTarget(graph, name, values, type)
 
       expect(node.canConnectTo(target, target.inputs[0], node.outputs[0])).toBe(
-        linked
+        linked,
       )
       expect(node.connect(0, target, 0) !== null).toBe(linked)
-    }
+    },
   )
 
   it('refuses a link to a combo input whose options callback throws', () => {
@@ -225,7 +224,7 @@ describe('PrimitiveCombo', () => {
     target.addWidget('combo', 'sampler', 'euler', () => {}, {
       values: () => {
         throw new Error('broken')
-      }
+      },
     })
     target.addInput('sampler', 'COMBO', { widget: { name: 'sampler' } })
     graph.add(target)
@@ -233,7 +232,7 @@ describe('PrimitiveCombo', () => {
     expect(node.connect(0, target, 0)).toBeNull()
     expect(mockReportError).toHaveBeenCalledWith(expect.any(Error), {
       errorType: 'error_reading_combo_options',
-      surface: 'graph'
+      surface: 'graph',
     })
   })
 
@@ -244,7 +243,7 @@ describe('PrimitiveCombo', () => {
     value.value = 'karras'
     const target = new LGraphNode('Selector', 'Selector')
     target.addWidget('combo', 'scheduler', 'normal', () => {}, {
-      values: () => SCHEDULERS
+      values: () => SCHEDULERS,
     })
     target.addInput('scheduler', 'COMBO', { widget: { name: 'scheduler' } })
     graph.add(target)
@@ -258,20 +257,20 @@ describe('PrimitiveCombo', () => {
     { source: 'Pack.v2.Selector.choice', label: 'choice' },
     { source: 'Pack', label: undefined },
     { source: '.choice', label: undefined },
-    { source: 'Pack.v2.Selector.', label: undefined }
+    { source: 'Pack.v2.Selector.', label: undefined },
   ])(
     'binds to a saved source $source only when it names a node input',
     ({ source, label }) => {
       seedNodeDef('Pack.v2.Selector', { required: { choice: [['a', 'b']] } })
       const value = primitiveCombo(new LGraph(), source).widgets!.find(
-        (w) => w.name === 'value'
+        (w) => w.name === 'value',
       )!
 
       expect({ label: value.label, hidden: value.hidden }).toEqual({
         label,
-        hidden: label === undefined
+        hidden: label === undefined,
       })
-    }
+    },
   )
 
   it('links an unbound Combo to any combo input', () => {
@@ -281,7 +280,7 @@ describe('PrimitiveCombo', () => {
     const target = comboTarget(graph, 'scheduler', SCHEDULERS)
 
     expect(node.canConnectTo(target, target.inputs[0], node.outputs[0])).toBe(
-      true
+      true,
     )
     expect(node.connect(0, target, 0)).not.toBeNull()
   })
@@ -294,7 +293,7 @@ describe('PrimitiveCombo', () => {
       'value',
       'control_after_generate',
       'options_filter',
-      'clear_source'
+      'clear_source',
     ])
   })
 
@@ -319,7 +318,7 @@ describe('PrimitiveCombo', () => {
 
     expect(widgetValues(node)).toMatchObject({
       value: 'karras',
-      source: 'KSampler.scheduler'
+      source: 'KSampler.scheduler',
     })
   })
 
@@ -327,7 +326,7 @@ describe('PrimitiveCombo', () => {
     const node = primitiveCombo(new LGraph())
 
     expect(node.widgets!.find((w) => w.name === 'options_filter')!.label).toBe(
-      'options_filter'
+      'options_filter',
     )
   })
 
@@ -363,7 +362,7 @@ describe('PrimitiveCombo', () => {
 
   it.for([
     { value: 'karras', linked: true },
-    { value: 'kept', linked: false }
+    { value: 'kept', linked: false },
   ])(
     'links a Combo bound to a node that is not installed only when the target lists its value $value',
     ({ value, linked }) => {
@@ -377,7 +376,7 @@ describe('PrimitiveCombo', () => {
       expect(node.connect(0, target, 0) !== null).toBe(linked)
       expect(source.hidden).toBe(false)
       expect(source.value).toBe('MissingPack.choice')
-    }
+    },
   )
 })
 
@@ -389,18 +388,18 @@ describe('PrimitiveCombo source options', () => {
         scheduler: ['COMBO', { options: SCHEDULERS }],
         steps: ['INT', {}],
         image: [['a.png'], { image_upload: true }],
-        model: ['COMBO', { remote: { route: '/models' } }]
+        model: ['COMBO', { remote: { route: '/models' } }],
       },
-      optional: { mode: [['fast', 'slow']] }
+      optional: { mode: [['fast', 'slow']] },
     })
     const source = primitiveCombo(new LGraph()).widgets!.find(
-      (w) => w.name === 'source'
+      (w) => w.name === 'source',
     )!
 
     expect(comboValues(source)).toEqual([
       'Mixed.mode',
       'Mixed.sampler_name',
-      'Mixed.scheduler'
+      'Mixed.scheduler',
     ])
   })
 })

@@ -4,11 +4,12 @@ import * as THREE from 'three'
 import { isGaussianSplatPLY } from './loader/ply'
 import { isSpzV4 } from './loader/spz'
 
+import { fileExtensionOf } from './ModelAdapter'
 import type {
   ModelAdapter,
   ModelAdapterCapabilities,
   ModelLoadContext,
-  ModelLoadResult
+  ModelLoadResult,
 } from './ModelAdapter'
 
 export class SplatModelAdapter implements ModelAdapter {
@@ -21,12 +22,12 @@ export class SplatModelAdapter implements ModelAdapter {
     lighting: false,
     exportable: true,
     materialModes: [],
-    fitTargetSize: 20
+    fitTargetSize: 20,
   }
 
   async matches(
     extension: string,
-    fetchBytes: () => Promise<ArrayBuffer>
+    fetchBytes: () => Promise<ArrayBuffer>,
   ): Promise<boolean> {
     if (extension !== 'ply') return true
     return isGaussianSplatPLY(await fetchBytes())
@@ -36,14 +37,18 @@ export class SplatModelAdapter implements ModelAdapter {
     ctx: ModelLoadContext,
     _path: string,
     filename: string,
-    fetchBytes: () => Promise<ArrayBuffer>
+    fetchBytes: () => Promise<ArrayBuffer>,
+    extension: string,
   ): Promise<ModelLoadResult> {
     const arrayBuffer = await fetchBytes()
     const isStoredYUp = isSpzV4(arrayBuffer)
 
     const splatMesh = new SplatMesh({
       fileBytes: arrayBuffer,
-      fileName: filename
+      fileName:
+        fileExtensionOf(filename) === extension
+          ? filename
+          : `${filename}.${extension}`,
     })
     await splatMesh.initialized
     if (!isStoredYUp) splatMesh.quaternion.set(1, 0, 0, 0)
@@ -72,7 +77,7 @@ export class SplatModelAdapter implements ModelAdapter {
   defaultCameraPose(): { size: THREE.Vector3; center: THREE.Vector3 } {
     return {
       size: new THREE.Vector3(5, 5, 5),
-      center: new THREE.Vector3(0, 2.5, 0)
+      center: new THREE.Vector3(0, 2.5, 0),
     }
   }
 }

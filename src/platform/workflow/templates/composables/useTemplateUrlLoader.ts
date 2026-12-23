@@ -1,14 +1,14 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { clearPreservedQuery } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
-import { useTelemetry } from '@comfyorg/telemetry'
+import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
-import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import type { TemplateActivationOptions } from './useTemplateWorkflows'
 import { useTemplateWorkflows } from './useTemplateWorkflows'
 
@@ -65,7 +65,7 @@ export function useTemplateUrlLoader() {
 
   const withTemplateMode = (
     mode: string | undefined,
-    activation?: TemplateActivationOptions
+    activation?: TemplateActivationOptions,
   ): TemplateActivationOptions | undefined => {
     if (mode !== 'linear') return activation
     return {
@@ -75,7 +75,7 @@ export function useTemplateUrlLoader() {
         if (activation?.isCurrent?.() === false) return
         useTelemetry()?.trackEnterLinear({ source: 'template_url' })
         canvasStore.linearMode = true
-      }
+      },
     }
   }
 
@@ -86,7 +86,7 @@ export function useTemplateUrlLoader() {
    */
   const loadTemplateFromUrl = async (
     deferCleanup = false,
-    activation?: TemplateActivationOptions
+    activation?: TemplateActivationOptions,
   ): Promise<{ id: string; source: string } | undefined> => {
     const templateParam = route.query.template
 
@@ -96,7 +96,7 @@ export function useTemplateUrlLoader() {
 
     if (!isValidParameter(templateParam)) {
       console.warn(
-        `[useTemplateUrlLoader] Invalid template parameter format: ${templateParam}`
+        `[useTemplateUrlLoader] Invalid template parameter format: ${templateParam}`,
       )
       return
     }
@@ -105,7 +105,7 @@ export function useTemplateUrlLoader() {
 
     if (!isValidParameter(sourceParam)) {
       console.warn(
-        `[useTemplateUrlLoader] Invalid source parameter format: ${sourceParam}`
+        `[useTemplateUrlLoader] Invalid source parameter format: ${sourceParam}`,
       )
       return
     }
@@ -117,14 +117,14 @@ export function useTemplateUrlLoader() {
       (typeof modeParam !== 'string' || !isValidParameter(modeParam))
     ) {
       console.warn(
-        `[useTemplateUrlLoader] Invalid mode parameter format: ${modeParam}`
+        `[useTemplateUrlLoader] Invalid mode parameter format: ${modeParam}`,
       )
       return
     }
 
     if (modeParam && !isSupportedMode(modeParam)) {
       console.warn(
-        `[useTemplateUrlLoader] Unsupported mode parameter: ${modeParam}. Supported modes: ${SUPPORTED_MODES.join(', ')}`
+        `[useTemplateUrlLoader] Unsupported mode parameter: ${modeParam}. Supported modes: ${SUPPORTED_MODES.join(', ')}`,
       )
     }
 
@@ -132,13 +132,13 @@ export function useTemplateUrlLoader() {
       await templateWorkflows.loadTemplates()
       if (sourceParam === 'default')
         await useWorkflowTemplatesStore().resolveTemplatesByName([
-          templateParam
+          templateParam,
         ])
 
       const result = await templateWorkflows.loadWorkflowTemplate(
         templateParam,
         sourceParam,
-        withTemplateMode(modeParam, activation)
+        withTemplateMode(modeParam, activation),
       )
 
       if (result !== 'loaded') return
@@ -147,10 +147,10 @@ export function useTemplateUrlLoader() {
     } catch (error) {
       console.error(
         '[useTemplateUrlLoader] Failed to load template from URL:',
-        error
+        error,
       )
       toast.error(t('g.error'), {
-        description: t('templateWorkflows.error.loading')
+        description: t('templateWorkflows.error.loading'),
       })
     } finally {
       if (!deferCleanup) void clearTemplateUrlIntent()
@@ -159,6 +159,6 @@ export function useTemplateUrlLoader() {
 
   return {
     loadTemplateFromUrl,
-    clearTemplateUrlIntent
+    clearTemplateUrlIntent,
   }
 }

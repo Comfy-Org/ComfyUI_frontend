@@ -1,5 +1,9 @@
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { mint } from '@comfyorg/comfy-multi-player'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import { render, screen, within } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import {
   assert,
@@ -7,20 +11,15 @@ import {
   describe,
   expect,
   it,
-  onTestFinished
+  onTestFinished,
 } from 'vitest'
 import { computed, defineComponent, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 import * as Y from 'yjs'
 
-import { render, screen, within } from '@testing-library/vue'
-
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useNodeDataStore } from '@/stores/nodeDataStore'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { AgentCrdtProjection } from '@/workbench/extensions/agent/crdt/agentCrdtProjection'
 import { FollowerDoc } from '@/workbench/extensions/agent/crdt/followerDoc'
 
@@ -85,20 +84,23 @@ const WORKFLOW_ID = 'wf-media'
 const CATALOG: WidgetCatalog = {
   types: {
     MediaNode: { widget_order: [] },
-    OtherMediaNode: { widget_order: [] }
-  }
+    OtherMediaNode: { widget_order: [] },
+  },
 }
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
   return {
     ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({ ...node, flags: { ...flags } }))
+    nodes: nodes.map(({ flags, ...node }) => ({
+      ...node,
+      flags: { ...flags },
+    })),
   }
 }
 
@@ -122,7 +124,7 @@ function videoItemFor(nodeId: string | number): AugmentedResultItem {
     type: 'output',
     mediaType: 'video',
     nodeId,
-    previewUrl: videoUrlFor(nodeId)
+    previewUrl: videoUrlFor(nodeId),
   }
 }
 
@@ -136,7 +138,7 @@ function renderCanvasHost(graph: LGraph) {
   const host = defineComponent({
     setup() {
       const allNodes = computed(() =>
-        nodeDataStore.getGraphNodesFor(scope.rootGraphId, scope.owningGraphId)
+        nodeDataStore.getGraphNodesFor(scope.rootGraphId, scope.owningGraphId),
       )
       return () =>
         h(
@@ -148,16 +150,16 @@ function renderCanvasHost(graph: LGraph) {
               [
                 h(NodeContent, {
                   nodeId: nodeData.id,
-                  media: { type: 'video', items: [videoItemFor(nodeData.id)] }
-                })
-              ]
-            )
-          )
+                  media: { type: 'video', items: [videoItemFor(nodeData.id)] },
+                }),
+              ],
+            ),
+          ),
         )
-    }
+    },
   })
   const { unmount } = render(host, {
-    global: { plugins: [getActivePinia()!, i18n] }
+    global: { plugins: [getActivePinia()!, i18n] },
   })
   onTestFinished(unmount)
   /**
@@ -179,7 +181,7 @@ function renderCanvasHost(graph: LGraph) {
     recordIds: () =>
       nodeDataStore
         .getGraphNodesFor(scope.rootGraphId, scope.owningGraphId)
-        .map(({ id }) => String(id))
+        .map(({ id }) => String(id)),
   }
 }
 
@@ -197,7 +199,7 @@ function bindProjection(graph: LGraph, saved: ISerialisedGraph) {
       seq: ++seq,
       update,
       actor: 'agent:comfy:host',
-      opIds: []
+      opIds: [],
     })
   }
   expect(deliverTo(follower, host)).toMatchObject({ applied: true })
@@ -271,11 +273,11 @@ describe('a node video element survives an agent lineage reset', () => {
     expect(
       await replaceLineage({
         ...saved,
-        nodes: saved.nodes.map((serialised) => ({
-          ...serialised,
-          type: 'OtherMediaNode'
-        }))
-      })
+        nodes: saved.nodes.map((serialized) => ({
+          ...serialized,
+          type: 'OtherMediaNode',
+        })),
+      }),
     ).toMatchObject({ applied: true })
     await nextTick()
 

@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { SelectTriggerProps } from 'reka-ui'
 import { SelectIcon, SelectTrigger } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   class: className,
@@ -41,7 +40,7 @@ const {
         'data-placeholder:text-muted-foreground',
         'disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-secondary',
         '[&>span]:truncate',
-        className
+        className,
       )
     "
   >

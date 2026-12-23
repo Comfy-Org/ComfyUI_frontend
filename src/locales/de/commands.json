@@ -44,8 +44,14 @@
   "Comfy_BrowseTemplates": {
     "label": "Vorlagen durchsuchen"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "Set/Get-Nodes in benannte Verbindungen umwandeln"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "Kopieren"
+  },
+  "Comfy_Canvas_CycleLinkVisibility": {
+    "label": "Canvas-Link-Sichtbarkeit umschalten"
   },
   "Comfy_Canvas_DeleteSelectedItems": {
     "label": "Ausgewählte Elemente löschen"
@@ -88,6 +94,9 @@
   },
   "Comfy_Canvas_SelectAll": {
     "label": "Alle auswählen"
+  },
+  "Comfy_Canvas_SelectedNodes_ConvertOutputsToNamedLinks": {
+    "label": "Ausgaben der ausgewählten Nodes in benannte Links umwandeln"
   },
   "Comfy_Canvas_ShowSelectedLinks": {
     "label": "Ausgewählte Verbindungen anzeigen"
@@ -244,6 +253,9 @@
   },
   "Comfy_NewBlankWorkflow": {
     "label": "Neuer leerer Workflow"
+  },
+  "Comfy_NewTabStart_FocusSearch": {
+    "label": "Suche auf dem Startbildschirm fokussieren"
   },
   "Comfy_Onboarding_Replay": {
     "label": "Onboarding wiederholen"

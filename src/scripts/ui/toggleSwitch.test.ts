@@ -9,11 +9,11 @@ function readState(container: HTMLElement) {
   const labels = [...container.querySelectorAll('label')]
   return {
     selected: labels.map((label) =>
-      label.classList.contains('comfy-toggle-selected')
+      label.classList.contains('comfy-toggle-selected'),
     ),
     checked: labels.map(
-      (label) => label.querySelector('input')?.checked ?? false
-    )
+      (label) => label.querySelector('input')?.checked ?? false,
+    ),
   }
 }
 
@@ -23,36 +23,36 @@ describe('toggleSwitch', () => {
       name: 'defaults to the first item',
       items: ['a', 'b', 'c'],
       expected: [true, false, false],
-      initialValue: 'a'
+      initialValue: 'a',
     },
     {
       name: 'honours the last selected item',
       items: [
         { text: 'a', selected: true },
         { text: 'b', value: 'B', selected: true },
-        { text: 'c' }
+        { text: 'c' },
       ],
       expected: [false, true, false],
-      initialValue: 'B'
-    }
+      initialValue: 'B',
+    },
   ])('$name', ({ items, expected, initialValue }) => {
     const onChange = vi.fn()
     const container = toggleSwitch('mode', items, { onChange })
 
     expect(readState(container)).toEqual({
       selected: expected,
-      checked: expected
+      checked: expected,
     })
     expect(onChange).toHaveBeenCalledExactlyOnceWith({
       item: expect.objectContaining({ value: initialValue }),
-      prev: undefined
+      prev: undefined,
     })
   })
 
   it('moves the selection and reports the previous item on change', () => {
     const onChange = vi.fn()
     const container = toggleSwitch('mode', ['instant', 'change'], {
-      onChange
+      onChange,
     })
     onChange.mockClear()
 
@@ -62,18 +62,18 @@ describe('toggleSwitch', () => {
 
     expect(readState(container)).toEqual({
       selected: [false, true],
-      checked: [false, true]
+      checked: [false, true],
     })
     expect(onChange).toHaveBeenCalledExactlyOnceWith({
       item: { text: 'change', value: 'change' },
-      prev: { text: 'instant', value: 'instant' }
+      prev: { text: 'instant', value: 'instant' },
     })
   })
 
   describe('on a browser without Array.prototype.findLastIndex', () => {
     const descriptor = Object.getOwnPropertyDescriptor(
       Array.prototype,
-      'findLastIndex'
+      'findLastIndex',
     )
 
     afterEach(() => {
@@ -88,12 +88,12 @@ describe('toggleSwitch', () => {
       const container = toggleSwitch('mode', [
         { text: 'a', selected: true },
         { text: 'b', value: 'B', selected: true },
-        { text: 'c' }
+        { text: 'c' },
       ])
 
       expect(readState(container)).toEqual({
         selected: [false, true, false],
-        checked: [false, true, false]
+        checked: [false, true, false],
       })
     })
   })
@@ -101,7 +101,7 @@ describe('toggleSwitch', () => {
   it('renders value, tooltip and radio grouping', () => {
     const container = toggleSwitch('mode', [
       { text: 'Fast', value: 'fast', tooltip: 'Go fast' },
-      'slow'
+      'slow',
     ])
 
     const [fast, slow] = [...container.querySelectorAll('label')]
@@ -110,7 +110,7 @@ describe('toggleSwitch', () => {
     expect(slow.title).toBe('')
     expect(slow.querySelector('input')?.value).toBe('slow')
     expect(
-      [...container.querySelectorAll('input')].map((input) => input.name)
+      [...container.querySelectorAll('input')].map((input) => input.name),
     ).toEqual(['mode', 'mode'])
   })
 })

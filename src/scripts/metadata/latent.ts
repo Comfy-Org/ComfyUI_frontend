@@ -1,20 +1,20 @@
 export function getFromLatentFile(
-  file: File
+  file: File,
 ): Promise<Record<string, string> | undefined> {
   return new Promise((r) => {
     const reader = new FileReader()
     reader.onload = (event) => {
       try {
         const safetensorsData = new Uint8Array(
-          event.target?.result as ArrayBuffer
+          event.target?.result as ArrayBuffer,
         )
         const dataView = new DataView(safetensorsData.buffer)
         const headerSize = dataView.getUint32(0, true)
         const offset = 8
         const header = JSON.parse(
           new TextDecoder().decode(
-            safetensorsData.slice(offset, offset + headerSize)
-          )
+            safetensorsData.slice(offset, offset + headerSize),
+          ),
         )
         r(header.__metadata__)
       } catch {

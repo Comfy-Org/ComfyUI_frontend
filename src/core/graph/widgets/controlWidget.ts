@@ -4,7 +4,7 @@ export const CONTROL_OPTIONS = [
   'fixed',
   'increment',
   'decrement',
-  'randomize'
+  'randomize',
 ] as const
 export type ControlOptions = (typeof CONTROL_OPTIONS)[number]
 

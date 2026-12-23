@@ -32,7 +32,7 @@
       >
         {{
           t('rightSidePanel.missingNodePacks.andMore', {
-            count: offer.choices.length - NAMED
+            count: offer.choices.length - NAMED,
           })
         }}
       </Button>
@@ -41,9 +41,9 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useMissingNodeDeploymentOffer } from '@/platform/workspace/composables/useMissingNodeDeploymentOffer'
 
 const NAMED = 3

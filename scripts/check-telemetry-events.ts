@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 import type { TelemetryEventName } from '@comfyorg/telemetry/types'
 
-const ADR = 'docs/adr/TELEMETRY-EVENTS-0079-posthog-event-naming.md'
+const ADR = 'docs/adr/TELEMETRY-EVENTS-posthog-event-naming.md'
 const BASELINE = 'packages/telemetry/event-names.baseline.json'
 const LABEL = 'posthog-event-change'
 
@@ -52,7 +52,7 @@ const PAST_PARTICIPLES_WITHOUT_ED = new Set([
   'undone',
   'withdrawn',
   'won',
-  'written'
+  'written',
 ])
 const PRESENT_TENSE_ENDING_IN_ED = new Set([
   'bleed',
@@ -65,7 +65,7 @@ const PRESENT_TENSE_ENDING_IN_ED = new Set([
   'seed',
   'shred',
   'speed',
-  'succeed'
+  'succeed',
 ])
 const PARTICLES = new Set([
   'away',
@@ -75,7 +75,7 @@ const PARTICLES = new Set([
   'off',
   'on',
   'out',
-  'up'
+  'up',
 ])
 
 type NamingRules = {
@@ -104,14 +104,14 @@ export const BILLING_WEB_TEMPLATE_EVENTS = {
   webReturnClicked: 'billing.web_return.clicked',
   webSessionSigninRequired: 'billing.web_session.signin_required',
   webSessionEstablished: 'billing.web_session.established',
-  webSessionFailed: 'billing.web_session.failed'
+  webSessionFailed: 'billing.web_session.failed',
 } as const satisfies Record<string, TelemetryEventName>
 
 export async function loadRegistrySources() {
   const [{ TelemetryEvents }, billing, session] = await Promise.all([
     import('@comfyorg/telemetry/types'),
     import('@comfyorg/account-core/billing'),
-    import('@comfyorg/account-core/telemetry')
+    import('@comfyorg/account-core/telemetry'),
   ])
   return {
     TelemetryEvents,
@@ -120,7 +120,7 @@ export async function loadRegistrySources() {
     SESSION_TELEMETRY_EVENT: session.SESSION_TELEMETRY_EVENT,
     BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT:
       session.BILLING_CHECKOUT_FRICTION_TELEMETRY_EVENT,
-    BILLING_WEB_TEMPLATE_EVENTS
+    BILLING_WEB_TEMPLATE_EVENTS,
   }
 }
 
@@ -129,8 +129,8 @@ export async function loadRegistry(): Promise<Registry> {
   const sources = await loadRegistrySources()
   return Object.fromEntries(
     Object.entries(sources).flatMap(([source, names]) =>
-      Object.entries(names).map(([key, name]) => [`${source}.${key}`, name])
-    )
+      Object.entries(names).map(([key, name]) => [`${source}.${key}`, name]),
+    ),
   )
 }
 
@@ -145,7 +145,7 @@ export function checkEventName(name: string, rules: NamingRules): string[] {
   const [, domain] = match
   if (rules.domains && !rules.domains.includes(domain))
     problems.push(
-      `${name}: domain "${domain}" is not one of ${rules.domains.join(', ')}`
+      `${name}: domain "${domain}" is not one of ${rules.domains.join(', ')}`,
     )
   if (rules.requirePastTense && !isPastTense(finalVerb(name)))
     problems.push(`${name}: verb must be past tense`)
@@ -184,7 +184,7 @@ function checkExceptions(baseline: Baseline): string[] {
 
 export function checkRegistry(
   registry: Registry,
-  baseline: Baseline
+  baseline: Baseline,
 ): string[] {
   const problems: string[] = []
   for (const [key, name] of Object.entries(registry))
@@ -192,20 +192,20 @@ export function checkRegistry(
       problems.push(`${key}: not in ${BASELINE}; add "${key}": "${name}"`)
     else if (baseline.events[key] !== name)
       problems.push(
-        `${key}: the registry and ${BASELINE} disagree; renaming a live event needs the ${LABEL} label`
+        `${key}: the registry and ${BASELINE} disagree; renaming a live event needs the ${LABEL} label`,
       )
   for (const key of Object.keys(baseline.events))
     if (!own(registry, key))
       problems.push(
-        `${key}: in ${BASELINE} but no longer in the registry; removing a live event needs the ${LABEL} label`
+        `${key}: in ${BASELINE} but no longer in the registry; removing a live event needs the ${LABEL} label`,
       )
   const names = new Set(Object.values(registry))
   for (const name of names)
     if (!POSTHOG_OWNED.test(name) && !own(baseline.exceptions, name))
       problems.push(
         ...checkEventName(name, baseline.rules).map(
-          (problem) => `${problem} (see ${ADR})`
-        )
+          (problem) => `${problem} (see ${ADR})`,
+        ),
       )
   return [...problems, ...checkExceptions(baseline)]
 }
@@ -215,7 +215,7 @@ export function expiredExceptions(baseline: Baseline, today: string): string[] {
     .filter(([, exception]) => exception.sunset < today)
     .map(
       ([name, exception]) =>
-        `${name}: exception passed its ${exception.sunset} sunset; ${exception.owner} should migrate it or extend the date`
+        `${name}: exception passed its ${exception.sunset} sunset; ${exception.owner} should migrate it or extend the date`,
     )
 }
 
@@ -250,8 +250,8 @@ function git(args: string[]): { status: number; stdout: string } {
       status: 0,
       stdout: execFileSync('git', args, {
         encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'inherit']
-      })
+        stdio: ['ignore', 'pipe', 'inherit'],
+      }),
     }
   } catch (error) {
     return { status: (error as { status?: number }).status ?? 1, stdout: '' }
@@ -270,17 +270,17 @@ function readBaselineAt(ref: string): Baseline | null {
   return JSON.parse(shown.stdout) as Baseline
 }
 
-function labelled(changes: string[]): string[] {
+function labeled(changes: string[]): string[] {
   if (!changes.length) return []
   if (process.env.POSTHOG_EVENT_CHANGE_APPROVED === 'true') {
     process.stdout.write(
-      `Approved by the ${LABEL} label:\n${changes.map((change) => `  ${change}`).join('\n')}\n`
+      `Approved by the ${LABEL} label:\n${changes.map((change) => `  ${change}`).join('\n')}\n`,
     )
     return []
   }
   return changes.map(
     (change) =>
-      `${change}: dashboards depend on frozen names; add the ${LABEL} label once the insights are migrated`
+      `${change}: dashboards depend on frozen names; add the ${LABEL} label once the insights are migrated`,
   )
 }
 
@@ -294,13 +294,13 @@ async function main(argv: string[]): Promise<number> {
   } else {
     const ref = argv[baseIndex + 1] ?? ''
     const base = readBaselineAt(ref)
-    if (base) problems.push(...labelled(compareBaselines(base, head)))
+    if (base) problems.push(...labeled(compareBaselines(base, head)))
     else process.stdout.write(`No ${BASELINE} at ${ref}; nothing to compare\n`)
   }
 
   for (const warning of expiredExceptions(
     head,
-    new Date().toISOString().slice(0, 10)
+    new Date().toISOString().slice(0, 10),
   ))
     process.stdout.write(`::warning::${warning}\n`)
 

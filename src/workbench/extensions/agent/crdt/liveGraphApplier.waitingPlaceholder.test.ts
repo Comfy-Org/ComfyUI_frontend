@@ -1,5 +1,5 @@
 import { nodesMap, OPAQUE_WIDGETS_KEY } from '@comfyorg/comfy-multi-player'
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { showPlaceholdersAsWaiting } from '@/platform/customNodes/lateLoading/waitingNodes'
@@ -15,12 +15,12 @@ describe('LiveGraphApplier on a node waiting for its pack', () => {
     const { doc, collector } = followedDoc(
       {
         nodes: [{ id: 1, type: 'LatePackNode', pos: [0, 0], size: [210, 100] }],
-        links: []
+        links: [],
       },
-      { types: {} }
+      { types: {} },
     )
     const docNode = nodesMap(doc).get('1')
-    if (!docNode) throw new Error('no node 1 in the document')
+    assert.exists(docNode, 'no node 1 in the document')
     doc.transact(() => {
       docNode.delete('widgets')
       docNode.set(OPAQUE_WIDGETS_KEY, { prompt: 'original' })
@@ -31,12 +31,12 @@ describe('LiveGraphApplier on a node waiting for its pack', () => {
 
     showPlaceholdersAsWaiting(graph)
     doc.transact(() =>
-      docNode.set(OPAQUE_WIDGETS_KEY, { prompt: 'updated remotely' })
+      docNode.set(OPAQUE_WIDGETS_KEY, { prompt: 'updated remotely' }),
     )
     applier.applyChanges(doc, collector.take(), context)
 
     expect(graph.nodes[0].serialize().widgets_values).toEqual({
-      prompt: 'updated remotely'
+      prompt: 'updated remotely',
     })
   })
 })

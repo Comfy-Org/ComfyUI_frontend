@@ -35,7 +35,7 @@ export function createAgentEventSource({
   reconnectDelayMs = 1000,
   maxReconnectDelayMs = 30_000,
   random = Math.random,
-  reportFailure = () => {}
+  reportFailure = () => {},
 }: AgentEventSourceOptions): AgentEventSocket {
   const listeners = new Set<(raw: unknown) => void>()
   const statusListeners = new Set<(live: boolean) => void>()
@@ -45,8 +45,8 @@ export function createAgentEventSource({
     () => void connect(),
     () => nextReconnectDelayMs,
     {
-      immediate: false
-    }
+      immediate: false,
+    },
   )
   let connectGeneration = 0
   let connecting = false
@@ -67,7 +67,7 @@ export function createAgentEventSource({
     if (listeners.size === 0 || reconnectTimer.isPending.value) return
     const ceiling = Math.min(
       maxReconnectDelayMs,
-      reconnectDelayMs * 2 ** failedConnects
+      reconnectDelayMs * 2 ** failedConnects,
     )
     failedConnects += 1
     nextReconnectDelayMs = ceiling * (0.5 + 0.5 * random())
@@ -82,7 +82,7 @@ export function createAgentEventSource({
 
   function reportFailureOnce(
     error: unknown,
-    failure: AgentSocketFailure
+    failure: AgentSocketFailure,
   ): void {
     if (reportedFailures.has(failure)) return
     reportedFailures.add(failure)
@@ -212,6 +212,6 @@ export function createAgentEventSource({
       statusListeners.add(listener)
       listener(socket?.readyState === WebSocket.OPEN)
       return () => statusListeners.delete(listener)
-    }
+    },
   }
 }

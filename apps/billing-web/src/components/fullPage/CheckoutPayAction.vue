@@ -1,18 +1,17 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import type { PendingBillingOperation } from '@comfyorg/account-core/billing'
 import { CheckoutTermsNote } from '@comfyorg/account-ui/billing/checkout'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { InlineOutcome, SubmitPhase } from '@/checkout/checkoutPage'
 import { isChallengeReopenable } from '@/checkout/checkoutPage'
 import { unbrokenDate } from '@/checkout/longDate'
 import { supportLinkFor, supportLinkWithCode } from '@/checkout/payVerdict'
-import { termsCopy } from '@/checkout/termsCopy'
 import type { PlanPurchase } from '@/checkout/summaryLedger'
+import { termsCopy } from '@/checkout/termsCopy'
 import CancelPaymentControl from '@/components/fullPage/CancelPaymentControl.vue'
 import InlineOutcomeCard from '@/components/fullPage/InlineOutcomeCard.vue'
 import type { KeepSubscriptionConsent } from '@/components/fullPage/KeepSubscriptionNotice.vue'
@@ -35,11 +34,11 @@ const {
   outcome,
   consent,
   termsBelow = false,
-  purchase = 'subscribe'
+  purchase = 'subscribe',
 } = defineProps<
   PayContext & {
     /** A top-up buys credits once, so it authorizes no recurring charge. */
-    purchase?: PlanPurchase | 'credits'
+    purchase?: PlanPurchase | 'credits' | 'hostedCredits' | 'reviewEnrollment'
     disabled: boolean
     loading?: boolean
     /** The submit area's phase; only the visible pay action carries one, so the page has one live region. */
@@ -64,20 +63,28 @@ const { d, t, te } = useI18n()
 const PURCHASE_COPY = {
   subscribe: {
     pay: 'checkout.payAndSubscribe',
-    agreement: 'checkout.fullPage.terms.agreement'
+    agreement: 'checkout.fullPage.terms.agreement',
   },
   upgrade: {
     pay: 'checkout.fullPage.confirmUpgrade',
-    agreement: 'checkout.fullPage.terms.agreement'
+    agreement: 'checkout.fullPage.terms.agreement',
   },
   change: {
     pay: 'checkout.fullPage.confirmChange',
-    agreement: 'checkout.fullPage.terms.agreement'
+    agreement: 'checkout.fullPage.terms.agreement',
+  },
+  reviewEnrollment: {
+    pay: 'checkout.fullPage.autoTopUp.reviewTerms',
+    agreement: 'checkout.fullPage.terms.agreementOnce',
+  },
+  hostedCredits: {
+    pay: 'checkout.fullPage.carriedBalance.continue',
+    agreement: 'checkout.fullPage.terms.agreementOnce',
   },
   credits: {
     pay: 'checkout.fullPage.payForCredits',
-    agreement: 'checkout.fullPage.terms.agreementOnce'
-  }
+    agreement: 'checkout.fullPage.terms.agreementOnce',
+  },
 } as const
 
 const payLabel = computed(() => t(PURCHASE_COPY[purchase].pay))
@@ -92,7 +99,7 @@ const supportLink = computed(() =>
     ? supportLinkFor(outcome)
     : phase?.kind === 'unknown' && phase.operationId
       ? supportLinkWithCode(phase.operationId)
-      : undefined
+      : undefined,
 )
 
 /** Pay without the tick submits nothing and hands the click back to the consent. */
@@ -108,7 +115,7 @@ function challengeFootnote(operation: PendingBillingOperation): string {
     return t('checkout.fullPage.phase.challenge')
   return t('checkout.fullPage.phase.challengeVerifyBy', {
     date: unbrokenDate(d(deadline, { month: 'long', day: 'numeric' })),
-    time: unbrokenDate(d(deadline, { hour: 'numeric', minute: '2-digit' }))
+    time: unbrokenDate(d(deadline, { hour: 'numeric', minute: '2-digit' })),
   })
 }
 
@@ -133,11 +140,11 @@ const footnote = computed(() => {
 const paymentAction = computed(() =>
   phase?.kind === 'challenge' || phase?.kind === 'payment_action'
     ? phase
-    : undefined
+    : undefined,
 )
 const challenge = computed(() => paymentAction.value?.operation)
 const cancel = computed(() =>
-  phase?.kind === 'processing' ? phase.cancel : paymentAction.value?.cancel
+  phase?.kind === 'processing' ? phase.cancel : paymentAction.value?.cancel,
 )
 
 const canceling = computed(() => cancel.value === 'canceling')
@@ -147,7 +154,7 @@ const reopenable = computed(
   () =>
     !reopening &&
     challenge.value !== undefined &&
-    isChallengeReopenable(challenge.value)
+    isChallengeReopenable(challenge.value),
 )
 
 const continueLabel = computed(() => {
@@ -155,7 +162,7 @@ const continueLabel = computed(() => {
   return t(
     operation?.actionUrl && operation.authenticationState !== 'requires_action'
       ? 'checkout.fullPage.phase.finishPayment'
-      : 'checkout.fullPage.phase.completeVerification'
+      : 'checkout.fullPage.phase.completeVerification',
   )
 })
 
@@ -184,7 +191,7 @@ const PRIMARY_BUTTON =
         :class="
           cn(
             'm-0 text-center text-xs/4 text-muted-foreground',
-            footnote === '' && 'sr-only'
+            footnote === '' && 'sr-only',
           )
         "
         data-testid="checkout-phase-footnote"
@@ -228,7 +235,7 @@ const PRIMARY_BUTTON =
         :class="
           cn(
             buttonVariants({ variant: 'tertiary', size: 'lg' }),
-            'w-full font-semibold no-underline'
+            'w-full font-semibold no-underline',
           )
         "
       >

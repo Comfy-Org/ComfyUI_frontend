@@ -10,15 +10,15 @@ const i18n = createI18n({
   locale: 'en',
   messages: {
     en: {
-      assetDetails: { fit: 'Fit', zoom: 'Zoom', zoomLevel: 'Zoom: {level}' }
-    }
-  }
+      assetDetails: { fit: 'Fit', zoom: 'Zoom', zoomLevel: 'Zoom: {level}' },
+    },
+  },
 })
 
 async function openMenu(scale: number | null) {
   render(AssetDetailsZoomMenu, {
     props: { scale },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   await userEvent.click(screen.getByTestId('asset-details-zoom'))
 }
