@@ -42,7 +42,7 @@ export async function loadRestOfJobs(
   while (!isComplete() && mayContinue()) {
     if (pagesLoaded === MAX_PAGES) return undefined
     if (await list.loadMore()) pagesLoaded++
-    else if (!wasInterrupted()) return undefined
+    else if (!isComplete() && !wasInterrupted()) return undefined
   }
   if (isAnyUnlisted()) return undefined
 

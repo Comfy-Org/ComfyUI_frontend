@@ -174,4 +174,23 @@ describe('loadRestOfJobs', () => {
 
     expect(await loadLastJob()).toBeUndefined()
   })
+
+  it('returns the whole job when a refresh reaches the end first', async () => {
+    const { loadLastJob } = await listSplitJob()
+    let finishRefresh = (_: Response) => {}
+    fetchApi.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishRefresh = resolve
+        }),
+    )
+    const refreshing = refreshAll()
+    await vi.waitFor(() => expect(fetchApi).toHaveBeenCalledTimes(2))
+
+    const loading = loadLastJob()
+    finishRefresh(page([newerJob, loadedFile, file('first', SPLIT_JOB, 1)]))
+    await refreshing
+
+    expect(fileIds(await loading)).toEqual([['first', 'second']])
+  })
 })
