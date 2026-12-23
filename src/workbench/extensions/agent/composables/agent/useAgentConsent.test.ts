@@ -522,6 +522,27 @@ describe('useAgentConsent', () => {
     await request
   })
 
+  it('reports a rate-limited load to Datadog only', async () => {
+    fetchWithUnifiedRemint.mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: 'Too Many Requests' }), {
+        status: 429,
+      }),
+    )
+
+    const request = useAgentConsent().withConsent('button_click', vi.fn())
+    const dialog = await waitForConsentDialog()
+
+    expect(dialog.contentProps.error).toBe('load')
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'agent_consent_setting_load_failure',
+      sentryMode: 'never',
+    })
+
+    dismissConsent(dialog)
+    await request
+  })
+
   it('still reports a load the server refused without a session at error level', async () => {
     fetchWithUnifiedRemint.mockResolvedValueOnce(
       new Response(
