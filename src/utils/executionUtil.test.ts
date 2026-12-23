@@ -1,6 +1,6 @@
 import type { CurveData } from '@comfyorg/graph-model/curve'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
@@ -299,7 +299,7 @@ describe('graphToPrompt when a virtual node throws', () => {
         String(addThrowingNode(graph, thrown).id),
     },
     {
-      case: 'a node inside a subgraph',
+      case: 'a subgraph node that throws an Error',
       thrown: new Error('preset missing'),
       message: 'preset missing',
       add: (graph: LGraph, thrown: unknown) => {
@@ -333,11 +333,15 @@ describe('graphToPrompt when a virtual node throws', () => {
     async ({ thrown, message, add }) => {
       const graph = createTestRootGraph()
       const executionId = add(graph, thrown)
-      addThrowingNode(graph, 'a later failure')
+      const laterHook = vi.spyOn(
+        addThrowingNode(graph, 'a later failure'),
+        'applyToGraph',
+      )
       showGraphOnCanvas(graph)
 
       await expect(graphToPrompt(graph)).rejects.toBe(thrown)
 
+      expect(laterHook).not.toHaveBeenCalled()
       expect(
         useExecutionErrorStore().nodeErrorsFor(toRootGraphId(graph.id)),
       ).toEqual({
