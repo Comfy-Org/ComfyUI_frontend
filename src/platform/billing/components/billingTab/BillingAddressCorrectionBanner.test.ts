@@ -89,7 +89,10 @@ function renderBanner(port: BillingAddressPort, shownSkippedReloadId?: string) {
   return { readStatus, createProfileSession, unmount }
 }
 
-function serveSkip(id: string | null) {
+function serveSkip(
+  id: string | null,
+  action: 'update_billing_address' | null = 'update_billing_address',
+) {
   vi.mocked(useFeatureFlags().flags).autoTopUpTaxNoticeEnabled = true
   const settingsWith = (skipId: string | null) =>
     loadedAutoTopUp('on', {
@@ -97,7 +100,7 @@ function serveSkip(id: string | null) {
         id: skipId,
         skipped_at: '2027-01-14T08:00:00Z',
         reason: 'billing_address_missing',
-        action: 'update_billing_address',
+        action,
       },
     })
   const state = ref(settingsWith(id))
@@ -267,13 +270,22 @@ describe('BillingAddressCorrectionBanner', () => {
       expect(card.reread).not.toHaveBeenCalled()
     })
 
-    it.for<{ name: string; onScreen: string | null }>([
+    it.for<{
+      name: string
+      onScreen: string | null
+      action?: 'update_billing_address' | null
+    }>([
       { name: 'another skip is on screen', onScreen: 'skip_newer' },
       { name: 'no skip is on screen', onScreen: null },
+      {
+        name: 'billing permits no fix for the skip on screen',
+        onScreen: FIXTURE_SKIPPED_RELOAD_ID,
+        action: null,
+      },
     ])(
       'offers nothing while $name, reading both once more per return',
-      async ({ onScreen }) => {
-        const { card } = serveSkip(onScreen)
+      async ({ onScreen, action }) => {
+        const { card } = serveSkip(onScreen, action)
         const { readStatus } = renderBanner(
           fixtureBillingAddressPort(['ownerSkipOnly']),
           onScreen ?? undefined,
@@ -358,6 +370,43 @@ describe('BillingAddressCorrectionBanner', () => {
     expect(toastTitles()).toContain(UPDATED)
     expect(billingAddressEditorWorkspaceId.value).toBe(FIXTURE_WORKSPACE_ID)
     expect(card.holdReturnRefresh).toHaveBeenLastCalledWith(false)
+  })
+
+  it.for<{ name: string; authorizedBy: BillingAddressStatusFixture }>([
+    { name: 'the skip', authorizedBy: 'ownerSkipOnly' },
+    { name: 'a review', authorizedBy: 'ownerInvalid' },
+  ])(
+    'stops speaking for a newer skip after verifying a correction authorized by $name',
+    async ({ authorizedBy }) => {
+      serveSkip(FIXTURE_SKIPPED_RELOAD_ID)
+      const { rerender } = render(BillingAddressCorrectionBanner, {
+        props: {
+          port: fixtureBillingAddressPort([authorizedBy, 'verifiedAfterEdit']),
+          shownSkippedReloadId: FIXTURE_SKIPPED_RELOAD_ID,
+        },
+        global: { plugins: [i18n] },
+      })
+      await userEvent.click(await screen.findByRole('button', { name: ACTION }))
+      returnToTab()
+      await vi.waitFor(() => expect(toastTitles()).toContain(UPDATED))
+      expect(billingAddressEditorWorkspaceId.value).toBe(FIXTURE_WORKSPACE_ID)
+
+      await rerender({ shownSkippedReloadId: 'skip_newer' })
+
+      expect(billingAddressEditorWorkspaceId.value).toBeNull()
+    },
+  )
+
+  it('offers a review-based correction whatever fix billing permits for the skip', async () => {
+    serveSkip(FIXTURE_SKIPPED_RELOAD_ID, null)
+    renderBanner(
+      fixtureBillingAddressPort(['ownerInvalid']),
+      FIXTURE_SKIPPED_RELOAD_ID,
+    )
+
+    expect(
+      await screen.findByRole('button', { name: ACTION }),
+    ).toBeInTheDocument()
   })
 
   it('reads nothing with billing_address_correction_enabled off', async () => {

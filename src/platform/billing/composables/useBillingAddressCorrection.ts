@@ -27,6 +27,7 @@ import type { BillingTab } from '@/platform/billing/billingTab'
 import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
 import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 const k = 'workspacePanel.billingStatus.billingAddress'
@@ -65,13 +66,27 @@ export function useBillingAddressCorrection(
   let launchGeneration = 0
   let pendingTab: BillingTab | null = null
   let stepSpent = false
+  let verifiedSkipId: string | undefined
+
+  const correctableSkipId = computed(() =>
+    skippedReload.value?.action === 'update_billing_address'
+      ? skippedReload.value.id
+      : undefined,
+  )
+
+  function skipIsCorrectable(skippedReloadId: string): boolean {
+    return pendingServerFact(
+      'BE-30172',
+      skippedReloadId === correctableSkipId.value &&
+        skippedReloadId === toValue(shownSkippedReloadId),
+    )
+  }
 
   const offered = computed(() => {
     const current = state.value
     if (current.kind !== 'required') return null
     const { skippedReloadId } = current
-    return skippedReloadId === undefined ||
-      skippedReloadId === toValue(shownSkippedReloadId)
+    return skippedReloadId === undefined || skipIsCorrectable(skippedReloadId)
       ? current
       : null
   })
@@ -84,15 +99,17 @@ export function useBillingAddressCorrection(
       current.skippedReloadId !== undefined &&
       flags.autoTopUpTaxNoticeEnabled &&
       autoTopUp.isReady.value &&
-      current.skippedReloadId !== skippedReload.value?.id
+      current.skippedReloadId !== correctableSkipId.value
     )
   })
 
   function dispatch(event: BillingAddressCorrectionEvent) {
     const before = state.value
     state.value = reduceBillingAddressCorrection(before, event)
-    if (before.kind !== 'corrected' && state.value.kind === 'corrected')
+    if (before.kind !== 'corrected' && state.value.kind === 'corrected') {
+      verifiedSkipId = toValue(shownSkippedReloadId)
       toast.success(t(`${k}.updated`))
+    }
   }
 
   function abandonPendingWork() {
@@ -221,7 +238,8 @@ export function useBillingAddressCorrection(
   )
   watch(
     () =>
-      state.value.kind === 'corrected'
+      state.value.kind === 'corrected' &&
+      toValue(shownSkippedReloadId) === verifiedSkipId
         ? state.value.workspaceId
         : (offered.value?.workspaceId ?? null),
     setBillingAddressEditorWorkspace,
