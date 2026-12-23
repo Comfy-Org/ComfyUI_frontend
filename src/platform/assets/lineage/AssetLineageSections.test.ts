@@ -7,6 +7,7 @@ import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosResponse } from 'axios'
 import axios from 'axios'
+import { omit } from 'es-toolkit'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -44,7 +45,9 @@ const NO_CAPTURED_WORKFLOW: NonNullable<LineageCapture> = {
 const SAVED_WORKFLOW: NonNullable<LineageCapture> = {
   ...NO_CAPTURED_WORKFLOW,
   cloud_workflow_id: 'wf-1',
+  workflow_name: 'Harbor scene',
   workflow_version_id: 'ver-3',
+  version: 3,
   pin: 'verified',
 }
 
@@ -97,8 +100,6 @@ function lineageRequests() {
 
 beforeEach(() => {
   answers.clear()
-  answers.set('/workflows/wf-1', { name: 'Harbor scene', latest_version: 9 })
-  answers.set('/workflow-versions/ver-3/content', { version: 3 })
   vi.spyOn(ingestApiClient, 'get').mockImplementation(async (url) => {
     const route = [...answers.keys()].find((path) => url.endsWith(path))
     const answer = route && answers.get(route)
@@ -127,14 +128,53 @@ describe('AssetLineageSections', () => {
     expect(section()).not.toBeInTheDocument()
   })
 
-  it('shows when the file ran and the version that ran, not the latest', async () => {
+  it('shows when the file ran and the version that ran, with no further request', async () => {
     answers.set('/assets/a-1/lineage', lineage('a-1'))
     renderSections({ assetId: 'a-1' })
 
     expect(await screen.findByText('v3')).toBeInTheDocument()
     expect(screen.getByText('Harbor scene')).toBeInTheDocument()
     expect(screen.getByText(/Dec 12, 2026/)).toBeInTheDocument()
-    expect(screen.queryByText('v9')).not.toBeInTheDocument()
+    expect(
+      vi.mocked(ingestApiClient.get).mock.calls.map(([url]) => url),
+    ).toEqual([expect.stringMatching(/\/assets\/a-1\/lineage$/)])
+  })
+
+  it.for([
+    {
+      when: 'a named user',
+      runBy: { id: 'u-1', name: 'Ada Park' },
+      shown: 'Ada Park',
+    },
+    { when: 'an empty name', runBy: { id: 'u-1', name: '' }, shown: undefined },
+    { when: 'no user', runBy: null, shown: undefined },
+  ])('names who ran the job for $when', async ({ runBy, shown }) => {
+    const read = lineage('a-1')
+    answers.set('/assets/a-1/lineage', {
+      ...read,
+      job: read.job && { ...read.job, run_by: runBy },
+    })
+    renderSections({ assetId: 'a-1' })
+    await screen.findByText('Ran on')
+
+    expect(screen.queryByText('Run by')?.nextElementSibling?.textContent).toBe(
+      shown,
+    )
+  })
+
+  it('says a version too large to compare was not checked, without the edit help', async () => {
+    answers.set(
+      '/assets/a-1/lineage',
+      lineage('a-1', { capture: { ...SAVED_WORKFLOW, pin: 'none' } }),
+    )
+    renderSections({ assetId: 'a-1' })
+
+    expect(
+      await screen.findByText('Version 3, not checked'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'About edited versions' }),
+    ).not.toBeInTheDocument()
   })
 
   it('explains a workflow edited after its version was saved', async () => {
@@ -160,21 +200,26 @@ describe('AssetLineageSections', () => {
     [
       'a workflow too large to compare',
       { ...SAVED_WORKFLOW, pin: 'none' },
-      ['Harbor scene', 'v3'],
+      ['Harbor scene', 'v3', 'Not checked'],
     ],
     [
       'an unchecked workflow without a version',
-      { ...SAVED_WORKFLOW, workflow_version_id: null, pin: 'none' },
+      {
+        ...SAVED_WORKFLOW,
+        workflow_version_id: null,
+        version: null,
+        pin: 'none',
+      },
       ['Harbor scene', 'Unavailable'],
     ],
     [
       'an unchecked version it cannot read',
-      { ...SAVED_WORKFLOW, workflow_version_id: 'ver-gone', pin: 'none' },
+      { ...SAVED_WORKFLOW, version: null, pin: 'none' },
       ['Harbor scene', 'Unavailable'],
     ],
     [
       'a matching version it cannot read',
-      { ...SAVED_WORKFLOW, workflow_version_id: 'ver-gone' },
+      { ...SAVED_WORKFLOW, version: null },
       ['Harbor scene', 'Unavailable'],
     ],
     [
@@ -202,11 +247,22 @@ describe('AssetLineageSections', () => {
       expect(
         screen
           .queryAllByText(
-            /^(Harbor scene|Unavailable|Unsaved workflow|Edited|v\d+)$/,
+            /^(Harbor scene|Unavailable|Unsaved workflow|Edited|Not checked|v\d+)$/,
           )
           .map((part) => part.textContent.trim()),
       ).toEqual(shown),
     )
+  })
+
+  it('shows the version as unavailable when the response has none', async () => {
+    answers.set('/assets/a-1/lineage', {
+      ...lineage('a-1'),
+      capture: omit(SAVED_WORKFLOW, ['version']),
+    })
+    renderSections({ assetId: 'a-1' })
+
+    expect(await screen.findByText('Unavailable')).toBeInTheDocument()
+    expect(screen.queryByText(/undefined/)).not.toBeInTheDocument()
   })
 
   it('leaves the workflow out when the run recorded no capture', async () => {
@@ -266,6 +322,52 @@ describe('AssetLineageSections', () => {
     await user.click(retry)
     await vi.advanceTimersByTimeAsync(0)
     expect(screen.getByText('v3')).toBeInTheDocument()
+  })
+
+  it.for([
+    ['60', 'Try again in 60 seconds.'],
+    ['61', 'Try again in 2 minutes.'],
+    ['2700', 'Try again in 45 minutes.'],
+  ])('counts a %s second rate limit as "%s"', async ([retryAfter, shown]) => {
+    vi.useFakeTimers()
+    answers.set(
+      '/assets/a-1/lineage',
+      refusal(429, { 'retry-after': retryAfter }),
+    )
+    renderSections({ assetId: 'a-1' })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(screen.getByText(shown)).toBeInTheDocument()
+  })
+
+  it('counts a rate limit given as a date', async () => {
+    vi.useFakeTimers()
+    const retryAfter = new Date(Date.now() + 2_700_000).toUTCString()
+    answers.set(
+      '/assets/a-1/lineage',
+      refusal(429, { 'retry-after': retryAfter }),
+    )
+    renderSections({ assetId: 'a-1' })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(screen.getByText('Try again in 45 minutes.')).toBeInTheDocument()
+  })
+
+  it('switches from minutes to seconds once a minute or less is left', async () => {
+    vi.useFakeTimers()
+    answers.set('/assets/a-1/lineage', refusal(429, { 'retry-after': '121' }))
+    renderSections({ assetId: 'a-1' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(screen.getByText('Try again in 3 minutes.')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(screen.getByText('Try again in 2 minutes.')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(59_000)
+    expect(screen.getByText('Try again in 2 minutes.')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(screen.getByText('Try again in 60 seconds.')).toBeInTheDocument()
   })
 
   it('offers the retry at once after any other failure', async () => {

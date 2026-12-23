@@ -102,6 +102,7 @@ function refusal(status: number, headers: Record<string, string> = {}) {
 
 let opened: AssetLineageResponse
 let sourcePages: (AssetLineageSourcesResponse | Error)[]
+let failedFileReads: number
 
 function pageRequests() {
   return vi
@@ -112,6 +113,7 @@ function pageRequests() {
 
 beforeEach(() => {
   sourcePages = []
+  failedFileReads = 0
   vi.spyOn(ingestApiClient, 'get').mockImplementation(async (url) => {
     if (url.endsWith('/lineage')) return { data: opened }
     if (url.endsWith('/lineage/sources')) {
@@ -121,6 +123,7 @@ beforeEach(() => {
     }
     const id = url.slice(url.lastIndexOf('/') + 1)
     if (id.startsWith('hidden')) throw refusal(404)
+    if (id.startsWith('broken') && failedFileReads-- > 0) throw refusal(500)
     return {
       data: {
         id,
@@ -133,11 +136,11 @@ beforeEach(() => {
   })
 })
 
-function renderSources(response: AssetLineageResponse) {
+function renderSources(response: AssetLineageResponse, isUpload = false) {
   opened = response
   const onOpen = vi.fn()
   render(AssetLineageSections, {
-    props: { assetId: 'opened', isUpload: false, onOpen },
+    props: { assetId: 'opened', isUpload, onOpen },
     global: { plugins: [i18n] },
   })
   return { onOpen }
@@ -412,6 +415,194 @@ describe('Copies', () => {
     expect(
       await screen.findByRole('button', { name: 'Try again' }),
     ).toBeDisabled()
-    expect(screen.getByText(/Try again in \d+ seconds\./)).toBeInTheDocument()
+    expect(screen.getByText('Try again in 59 minutes.')).toBeInTheDocument()
+  })
+})
+
+describe('the opened file', () => {
+  const RUN = lineage([]).job
+  const ORIGINAL = [{ asset_id: 'original', job_id: null }]
+  const UPLOADED =
+    "This file was uploaded, not made in Comfy, so there's no run to show."
+  const IDENTICAL =
+    "These files are identical, but that doesn't mean one was made from the other."
+  const CLAIMED =
+    "The uploader says they edited this in the mask editor, but we can't confirm that."
+  const STRIPPED = 'This file was uploaded without its saved workflow.'
+
+  function panelLines() {
+    return screen
+      .queryAllByText(
+        /^(Same content as|Edited from|These files|The uploader|This file was|Generation details|Ran on)/,
+      )
+      .map((line) => line.textContent.trim())
+  }
+
+  it.for<
+    [
+      string,
+      Partial<AssetLineageResponse['asset']>,
+      boolean,
+      AssetLineageResponse['job'],
+      string[],
+    ]
+  >([
+    [
+      'an upload with the same content as an output',
+      { sources: ORIGINAL },
+      true,
+      null,
+      [
+        'Same content as original.png',
+        IDENTICAL,
+        'Generation details',
+        UPLOADED,
+      ],
+    ],
+    [
+      'an upload claimed as edited',
+      { sources: ORIGINAL, edit: { via: 'edited', claimed: true } },
+      true,
+      null,
+      ['Edited from original.png', CLAIMED, 'Generation details', UPLOADED],
+    ],
+    [
+      'an upload stripped of its workflow',
+      { sources: ORIGINAL, edit: { via: 'stripped', claimed: false } },
+      true,
+      null,
+      ['Edited from original.png', STRIPPED, 'Generation details', UPLOADED],
+    ],
+    [
+      'more matching outputs than are listed',
+      { sources: ORIGINAL, sources_truncated: true },
+      true,
+      null,
+      [
+        'Same content as original.png and more',
+        IDENTICAL,
+        'Generation details',
+        UPLOADED,
+      ],
+    ],
+    [
+      'several matching outputs',
+      { sources: [...ORIGINAL, { asset_id: 'second', job_id: null }] },
+      true,
+      null,
+      [
+        'Same content as original.png and more',
+        IDENTICAL,
+        'Generation details',
+        UPLOADED,
+      ],
+    ],
+    [
+      'a file with no matching output',
+      { sources: [] },
+      true,
+      null,
+      ['Generation details', UPLOADED],
+    ],
+    [
+      'a matching output it cannot read',
+      { sources: [{ asset_id: 'hidden', job_id: null }] },
+      true,
+      null,
+      ['Generation details', UPLOADED],
+    ],
+    [
+      'a run whose output matches an earlier one',
+      { sources: ORIGINAL },
+      false,
+      RUN,
+      [
+        'Same content as original.png',
+        IDENTICAL,
+        'Generation details',
+        'Ran on',
+      ],
+    ],
+    [
+      'a file without a run that is not an upload',
+      { sources: ORIGINAL },
+      false,
+      null,
+      ['Same content as original.png', IDENTICAL],
+    ],
+  ])(
+    'shows where %s came from above its generation details',
+    async ([, asset, isUpload, job, shown]) => {
+      renderSources(
+        lineage([], { asset: { ...lineage([]).asset, ...asset }, job }),
+        isUpload,
+      )
+
+      await vi.waitFor(() => expect(panelLines()).toEqual(shown))
+    },
+  )
+
+  it('opens the file it names', async () => {
+    const user = userEvent.setup()
+    const { onOpen } = renderSources(
+      lineage([], {
+        asset: { ...lineage([]).asset, sources: ORIGINAL },
+        job: null,
+      }),
+      true,
+    )
+
+    await user.click(
+      await screen.findByRole('button', { name: 'original.png' }),
+    )
+
+    expect(onOpen).toHaveBeenCalledWith({
+      kind: 'file',
+      asset: expect.objectContaining({ id: 'original' }),
+    })
+  })
+
+  it('offers a retry when the file it came from fails to load', async () => {
+    const user = userEvent.setup()
+    failedFileReads = 1
+    renderSources(
+      lineage([], {
+        asset: {
+          ...lineage([]).asset,
+          edit: { via: 'edited', claimed: true },
+          sources: [{ asset_id: 'broken', job_id: null }],
+        },
+        job: null,
+      }),
+      true,
+    )
+
+    expect(
+      await screen.findByText("History can't load right now"),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(
+      await screen.findByRole('button', { name: 'broken.png' }),
+    ).toBeInTheDocument()
+    expect(panelLines()).toEqual([
+      'Edited from broken.png',
+      CLAIMED,
+      'Generation details',
+      UPLOADED,
+    ])
+  })
+
+  it('shows nothing for a file without a run, an upload or an origin', async () => {
+    renderSources(lineage([], { job: null }))
+
+    await vi.waitFor(() =>
+      expect(
+        vi
+          .mocked(ingestApiClient.get)
+          .mock.calls.some(([url]) => url.endsWith('/lineage')),
+      ).toBe(true),
+    )
+    await vi.waitFor(() => expect(panelLines()).toEqual([]))
   })
 })

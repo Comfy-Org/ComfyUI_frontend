@@ -386,6 +386,9 @@ describe('attachDocOpMinter', () => {
   let docInteriorInputNames: NonNullable<
     DocOpMinterDeps['docInteriorInputNames']
   >
+  let docFeedsInteriorInputFromIo: NonNullable<
+    DocOpMinterDeps['docFeedsInteriorInputFromIo']
+  >
   let graphAvailable: boolean
   let unbound: boolean
   let refusals: Array<[string, string]>
@@ -398,6 +401,8 @@ describe('attachDocOpMinter', () => {
   let liveBoundGraph: LGraph | null
   let heldByUnboundTab: boolean
   let endedLinkIntents: DeferredLinkInput[]
+  let boundWorkflowIdValue: string | null
+  let droppedWorkflowEdits: string[]
   let boundDoc: ReturnType<NonNullable<DocOpMinterDeps['boundDoc']>>
 
   function registeredDynamicComboScenario() {
@@ -422,6 +427,7 @@ describe('attachDocOpMinter', () => {
     docAddsInterior = () => false
     unechoedInterior = () => false
     docInteriorInputNames = () => null
+    docFeedsInteriorInputFromIo = () => false
     graphAvailable = true
     unbound = false
     refusals = []
@@ -436,6 +442,8 @@ describe('attachDocOpMinter', () => {
     liveBoundGraph = null
     heldByUnboundTab = false
     endedLinkIntents = []
+    boundWorkflowIdValue = 'workflow-bound'
+    droppedWorkflowEdits = []
     boundDoc = null
     minter = attachDocOpMinter({
       isEnabled: () => enabled,
@@ -473,10 +481,15 @@ describe('attachDocOpMinter', () => {
       docAddsInteriorThroughHost: (address) => docAddsInterior(address),
       unechoedInteriorAdd: (address, take) => unechoedInterior(address, take),
       docInteriorInputNames: (address) => docInteriorInputNames(address),
+      docFeedsInteriorInputFromIo: (address, targetSlot) =>
+        docFeedsInteriorInputFromIo(address, targetSlot),
       boundDoc: () => boundDoc,
       onWidgetWriteRefused: (nodeId, widgetName) =>
         refusals.push([nodeId, widgetName]),
       onDeferredLinkIntentEnded: (input) => endedLinkIntents.push(input),
+      boundWorkflowId: () => boundWorkflowIdValue,
+      onWorkflowEditsDropped: (workflowId) =>
+        droppedWorkflowEdits.push(workflowId),
     })
   })
 
@@ -2052,6 +2065,102 @@ describe('attachDocOpMinter', () => {
           errorType: 'agent_crdt_link_slot_workflow_changed',
         }),
       )
+    })
+
+    describe('when a deferred link edit on a grown input is dropped', () => {
+      async function deferDisconnect() {
+        const { source, resize, doc, catalog, match } =
+          registeredDynamicComboScenario()
+        expect(
+          applyMinted(
+            doc,
+            [
+              {
+                op: 'set_widget',
+                node_id: resize.id,
+                widget: 'resize_type',
+                value: 'match size',
+              },
+            ],
+            catalog,
+          ),
+        ).toEqual(['applied'])
+        docInputNames = (nodeId) =>
+          readDocSlotNames(doc, String(nodeId), 'inputs')
+        docWidgetValue = (nodeId, widgetName) =>
+          readDocWidgetValue(doc, String(nodeId), widgetName)
+
+        source.connect(0, resize, match)
+        await afterFlush()
+        const grow = [...minted]
+        expect(grow).toHaveLength(1)
+        minted.length = 0
+
+        resize.disconnectInput(match)
+        await afterFlush()
+        expect(minted).toEqual([])
+        return { doc, grow, catalog }
+      }
+
+      async function dropDeferredDisconnect(rebind: () => void): Promise<void> {
+        const { doc, grow, catalog } = await deferDisconnect()
+        rebind()
+        expect(applyMinted(doc, grow, catalog)).toEqual(['applied'])
+        await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+        await afterFlush()
+        expect(minted).toEqual([])
+      }
+
+      it('marks the same workflow unsynced when a reload re-keys its root graph', async () => {
+        await dropDeferredDisconnect(() => {
+          rootGraphId = toRootGraphId(new LGraph().id)
+        })
+
+        expect(droppedWorkflowEdits).toEqual(['workflow-bound'])
+        expect(reportError).toHaveBeenCalledWith(
+          expect.any(Error),
+          expect.objectContaining({
+            errorType: 'agent_crdt_link_slot_workflow_changed',
+            tags: expect.objectContaining({ same_workflow: 'true' }),
+          }),
+        )
+      })
+
+      it('leaves the workflow it left to its document when another workflow binds', async () => {
+        await dropDeferredDisconnect(() => {
+          rootGraphId = toRootGraphId(new LGraph().id)
+          boundWorkflowIdValue = 'workflow-other'
+        })
+
+        expect(droppedWorkflowEdits).toEqual([])
+        expect(reportError).toHaveBeenCalledWith(
+          expect.any(Error),
+          expect.objectContaining({
+            errorType: 'agent_crdt_link_slot_workflow_changed',
+            tags: expect.objectContaining({ same_workflow: 'false' }),
+          }),
+        )
+      })
+
+      it('marks the workflow unsynced when the grow never reaches the document', async () => {
+        await deferDisconnect()
+        await vi.advanceTimersByTimeAsync(
+          PROMOTED_WRITE_CATCH_UP_DEADLINE_MS + PROMOTED_WRITE_RETRY_MS,
+        )
+        await afterFlush()
+
+        expect(droppedWorkflowEdits).toEqual(['workflow-bound'])
+      })
+
+      it('leaves the workflow to its document when the binding goes away first', async () => {
+        await deferDisconnect()
+        bound = false
+        unbound = true
+        await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+        await afterFlush()
+
+        expect(droppedWorkflowEdits).toEqual([])
+      })
     })
 
     it('cancels an unsent dynamic-combo grow when disconnected in the same tick', async () => {
@@ -4897,6 +5006,46 @@ describe('attachDocOpMinter', () => {
           to_slot: 0,
         }),
       ])
+    })
+
+    it('keeps local a link onto an input the document feeds from the subgraph input', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const source = new TestSource()
+      const sink = new TestSink()
+      withGraphIntentSource('load', () => {
+        subgraph.add(source)
+        subgraph.add(sink)
+      })
+      docRoutesInterior = () => true
+      docInteriorInputNames = () => ['image']
+      docFeedsInteriorInputFromIo = ({ interiorNodeId }, targetSlot) =>
+        interiorNodeId === sink.id && targetSlot === 0
+
+      source.connect(0, sink, 0)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_connect',
+      ])
+    })
+
+    it('keeps local a link onto an in-flight re-add of a node the document still feeds from the subgraph input', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const source = new TestSource()
+      const sink = new TestSink()
+      docAddsInterior = () => true
+      docRoutesInterior = () => true
+      docInteriorInputNames = () => ['image']
+      docFeedsInteriorInputFromIo = ({ interiorNodeId }, targetSlot) =>
+        interiorNodeId === sink.id && targetSlot === 0
+      subgraph.add(source)
+      subgraph.add(sink)
+
+      source.connect(0, sink, 0)
+      await afterFlush()
+
+      expect(minted.filter((op) => op.op === 'connect')).toEqual([])
     })
 
     it('surfaces a link the document does not hold an input for', async () => {

@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+
 import {
   comfyPageFixture as test,
   comfyExpect as expect,
@@ -123,6 +125,72 @@ test.describe(
         expect(
           await comfyPage.nodeOps.getNodeRefsByType('LoadImage'),
         ).toHaveLength(1)
+      })
+    }
+
+    test('loads JPEG XL as an image after a complete scan without Exif', async ({
+      comfyPage,
+    }) => {
+      const fixture = readFileSync(metadataFixturePath('with_metadata.jxl'))
+      const start = fixture.indexOf('Exif') - 4
+      const end = start + fixture.readUInt32BE(start)
+      await comfyPage.workflowUploadInput.setInputFiles({
+        name: 'image-only.jxl',
+        mimeType: 'image/jxl',
+        buffer: Buffer.concat([
+          fixture.subarray(0, start),
+          fixture.subarray(end),
+        ]),
+      })
+      await comfyPage.expectNodeCount(1)
+      expect(
+        await comfyPage.nodeOps.getNodeRefsByType('LoadImage'),
+      ).toHaveLength(1)
+    })
+
+    for (const action of ['open', 'drop'] as const) {
+      test(`stops JPEG XL ${action} without uploading when the scan is incomplete`, async ({
+        comfyPage,
+        page,
+      }, testInfo) => {
+        const fixture = readFileSync(metadataFixturePath('with_metadata.jxl'))
+        const free = Buffer.from([0, 0, 0, 8, 102, 114, 101, 101])
+        const buffer = Buffer.concat([
+          fixture.subarray(0, 12),
+          ...Array.from({ length: 1024 }, () => free),
+          fixture.subarray(12),
+        ])
+        const uploads: string[] = []
+        await page.route('**/upload/image*', async (route) => {
+          uploads.push(route.request().url())
+          await route.abort()
+        })
+        const importFile = {
+          open: () =>
+            comfyPage.workflowUploadInput.setInputFiles({
+              name: 'limited.jxl',
+              mimeType: 'image/jxl',
+              buffer,
+            }),
+          drop: () => {
+            const filePath = testInfo.outputPath('limited.jxl')
+            writeFileSync(filePath, buffer)
+            return comfyPage.dragDrop.dragAndDropExternalResource({
+              filePath,
+              fileType: '',
+            })
+          },
+        }
+        await importFile[action]()
+        await expect(
+          comfyPage.toast.withText('Could not finish checking limited.jxl'),
+        ).toBeVisible()
+        await comfyPage.expectNodeCount(0)
+        await comfyPage.workflowUploadInput.setInputFiles(
+          metadataFixturePath('with_metadata.jxl'),
+        )
+        await comfyPage.expectNodeCount(1)
+        expect(uploads).toEqual([])
       })
     }
 

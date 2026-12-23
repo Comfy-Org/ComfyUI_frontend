@@ -37,7 +37,7 @@ export function readExifText(data: Uint8Array): Record<string, string> {
 
     const end = valueOffset + length
     const value = decoder.decode(
-      data.subarray(valueOffset, data[end - 1] === 0 ? end - 1 : end)
+      data.subarray(valueOffset, data[end - 1] === 0 ? end - 1 : end),
     )
     const separator = value.indexOf(':')
     if (separator > 0) {

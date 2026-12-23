@@ -11,7 +11,9 @@ import {
 import type { TaskId } from '@/platform/tasks/services/taskService'
 import { taskService } from '@/platform/tasks/services/taskService'
 
-type HistoryExport = 'downloaded' | 'failed' | 'canceled'
+type HistoryExport =
+  | { status: 'downloaded' | 'failed' | 'canceled' }
+  | { status: 'limited'; retryAfterSeconds: number }
 
 type FinishedTask =
   | { ok: true; task: TaskResponse }
@@ -28,13 +30,14 @@ function isUnfinished({ status }: TaskResponse) {
 
 async function waitForTask(
   taskId: TaskId,
-  isCanceled: () => boolean,
+  signal: AbortSignal,
 ): Promise<FinishedTask | undefined> {
+  const isCanceled = () => signal.aborted
   let failedPolls = 0
   while (!isCanceled()) {
     await delay(POLL_INTERVAL_MS)
     if (isCanceled()) return undefined
-    const poll = await taskService.getTask(taskId)
+    const poll = await taskService.getTask(taskId, signal)
     if (poll.ok) {
       failedPolls = 0
       if (!isUnfinished(poll.value)) return { ok: true, task: poll.value }
@@ -51,7 +54,7 @@ function reportFailure(error: Error): HistoryExport {
     surface: 'assets',
     errorType: 'error_exporting_asset_history',
   })
-  return 'failed'
+  return { status: 'failed' }
 }
 
 /** Builds the ZIP of one file's history on the server, then downloads it. */
@@ -61,11 +64,12 @@ export async function exportHistory(
 ): Promise<HistoryExport> {
   const isCanceled = () => signal.aborted
   const started = await startHistoryExport(assetId, signal)
-  if (isCanceled()) return 'canceled'
-  if (started.status !== 'ok') return 'failed'
+  if (isCanceled()) return { status: 'canceled' }
+  if (started.status === 'limited') return started
+  if (started.status !== 'ok') return { status: 'failed' }
 
-  const finished = await waitForTask(started.data.task_id, isCanceled)
-  if (!finished || isCanceled()) return 'canceled'
+  const finished = await waitForTask(started.data.task_id, signal)
+  if (!finished || isCanceled()) return { status: 'canceled' }
   if (!finished.ok) return reportFailure(finished.error)
 
   const { status, result, error_message: reason } = finished.task
@@ -77,8 +81,8 @@ export async function exportHistory(
   }
 
   const download = await resolveExportDownload(exported.data.export_name)
-  if (isCanceled()) return 'canceled'
+  if (isCanceled()) return { status: 'canceled' }
   if (!download.ok) return reportFailure(download.error)
   saveAttachmentInBackground(download.url)
-  return 'downloaded'
+  return { status: 'downloaded' }
 }

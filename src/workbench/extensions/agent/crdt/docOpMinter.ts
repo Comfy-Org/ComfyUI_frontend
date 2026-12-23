@@ -165,6 +165,11 @@ export interface DocOpMinterDeps {
   docInteriorInputNames?(
     address: InteriorNodeAddress,
   ): readonly (string | undefined)[] | null
+  /** Whether the bound document feeds that interior input slot from the definition's input node. */
+  docFeedsInteriorInputFromIo?(
+    address: InteriorNodeAddress,
+    targetSlot: number,
+  ): boolean
   /** The bound document's identity and whether its subscribe baseline is integrated, or null when none is subscribed. */
   boundDoc?(): { identity: object; caughtUp: boolean } | null
   onWidgetWriteRefused(nodeId: NodeId, widgetName: string): void
@@ -174,6 +179,13 @@ export interface DocOpMinterDeps {
    * that input must be read again.
    */
   onDeferredLinkIntentEnded?(input: DeferredLinkInput): void
+  /** The bound workflow's id, or null when no workflow is bound. */
+  boundWorkflowId?(): string | null
+  /**
+   * Local edits on `workflowId`'s canvas were dropped before reaching its
+   * document, so the canvas holds edits the document lacks.
+   */
+  onWorkflowEditsDropped?(workflowId: string): void
 }
 
 /** The grown input a deferred link edit addressed. */
@@ -333,6 +345,7 @@ interface PendingGrownSlot {
   since: number
   sent: boolean
   deferred: PendingLinkOp[]
+  workflowId: string | null
 }
 
 interface PendingWidgetValue {
@@ -824,6 +837,11 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       deps.onDeferredLinkIntentEnded?.(deferredLinkInput(state))
   }
 
+  function noteDroppedEdits(state: PendingGrownSlot): void {
+    if (state.deferred.length > 0 && state.workflowId !== null)
+      deps.onWorkflowEditsDropped?.(state.workflowId)
+  }
+
   function pendingSlotKey(state: PendingGrownSlot): string {
     return grownSlotKey(state.rootGraphId, state.nodeId, state.inputName)
   }
@@ -836,6 +854,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const key = pendingSlotKey(state)
     pendingGrownSlots.delete(key)
     endDeferredLinkIntent(state)
+    const sameWorkflow =
+      state.workflowId !== null &&
+      state.workflowId === (deps.boundWorkflowId?.() ?? null)
+    if (sameWorkflow) noteDroppedEdits(state)
     reportOnce(
       `dynamic_slot_workflow_changed:${key}`,
       `Grown input ${state.inputName} of node ${String(state.nodeId)} belongs to graph ${state.rootGraphId}, which is no longer bound; dropping its deferred link operations rather than replaying them into ${boundRootGraphId}`,
@@ -847,6 +869,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         boundRootGraphId,
         operations: state.deferred.map(({ kind }) => kind),
       },
+      reported,
+      {
+        slot_divergence: 'workflow_changed',
+        same_workflow:
+          state.workflowId === null ? 'unknown' : String(sameWorkflow),
+      },
     )
     return true
   }
@@ -857,6 +885,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const key = pendingSlotKey(state)
     pendingGrownSlots.delete(key)
     endDeferredLinkIntent(state)
+    noteDroppedEdits(state)
     // The host applies a grow whose source it lacks as a delete-wins no-op,
     // so the slot never appears; that differs from a grow still in transit.
     const sourceInDocument = deps.docInputNames(state.sourceNodeId) !== null
@@ -1945,6 +1974,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         since: performance.now(),
         sent: false,
         deferred: [],
+        workflowId:
+          deps.boundRootGraphId() === rootGraphId
+            ? (deps.boundWorkflowId?.() ?? null)
+            : null,
       },
     )
     retryGrownSlotsSoon()
@@ -2023,15 +2056,21 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       sourcePending: isPending(source),
       targetPending: isPending(target.node),
     }
-    if (isInFlight(target.node)) return { ...route, toSlot: target.liveSlot }
-    const docNames = deps.docInteriorInputNames?.({
+    const address = {
       hostId: host.id,
       definitionId: graph.id,
       interiorNodeId: target.nodeId,
-    })
-    if (!docNames) return null
-    const toSlot = documentInputIndex(docNames, target.input, target.liveSlot)
-    return toSlot === undefined ? null : { ...route, toSlot }
+    }
+    const docNames = deps.docInteriorInputNames?.(address)
+    const toSlot = isInFlight(target.node)
+      ? target.liveSlot
+      : docNames
+        ? documentInputIndex(docNames, target.input, target.liveSlot)
+        : undefined
+    if (toSlot === undefined) return null
+    if (deps.docFeedsInteriorInputFromIo?.(address, toSlot) !== false)
+      return null
+    return { ...route, toSlot }
   }
 
   function cancelQueuedInteriorConnect(graph: LGraph, link: LLink): boolean {

@@ -1,6 +1,6 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
-import { render, screen, within } from '@testing-library/vue'
+import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -44,6 +44,7 @@ const RECEIVED =
   'We received your certificate. We’ll review it and update its status here.'
 const CONNECTION_FAILED =
   'The upload didn’t finish. Check your connection and try again.'
+const NOT_A_PDF = 'This file isn’t a PDF. Choose a PDF instead.'
 const PDF = new File(['%PDF-1.7'], 'certificate.pdf', {
   type: 'application/pdf',
 })
@@ -245,19 +246,108 @@ describe('TaxExemptionSection', () => {
     })
   })
 
-  it('ignores a file that is not a PDF', async () => {
-    renderSection(fixtureTaxExemptionPort('none'))
+  describe.for<{
+    how: string
+    give: (file: File) => Promise<void>
+    giveNothing: () => Promise<void>
+  }>([
+    {
+      how: 'picked',
+      give: async (file) => {
+        await userEvent.upload(
+          await screen.findByTestId('tax-exemption-file-input'),
+          file,
+          { applyAccept: false },
+        )
+      },
+      giveNothing: async () => {
+        await fireEvent(
+          await screen.findByTestId('tax-exemption-file-input'),
+          new Event('change', { bubbles: true }),
+        )
+      },
+    },
+    {
+      how: 'dropped',
+      give: async (file) => {
+        await fireEvent.drop(
+          await screen.findByTestId('tax-exemption-file-input'),
+          { dataTransfer: { files: [file] } },
+        )
+      },
+      giveNothing: async () => {
+        await fireEvent.drop(
+          await screen.findByTestId('tax-exemption-file-input'),
+          { dataTransfer: { files: [] } },
+        )
+      },
+    },
+  ])('when files are $how', ({ give, giveNothing }) => {
+    const PNG = new File(['png'], 'photo.png', { type: 'image/png' })
+    const SECOND_PDF = new File(['%PDF-1.7 second'], 'second.pdf', {
+      type: 'application/pdf',
+    })
 
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Upload certificate' }),
-    )
-    await userEvent.upload(
-      await screen.findByTestId('tax-exemption-file-input'),
-      new File(['x'], 'photo.png', { type: 'image/png' }),
-      { applyAccept: false },
-    )
+    async function openDialog() {
+      const { upload } = renderSection(fixtureTaxExemptionPort('none'))
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Upload certificate' }),
+      )
+      return upload
+    }
 
-    expect(screen.getByRole('button', { name: SEND })).toBeDisabled()
+    async function expectNotAPdfRefused(upload: TaxExemptionPort['upload']) {
+      expect(screen.getByRole('alert')).toHaveTextContent(NOT_A_PDF)
+      expect(screen.queryByText(PDF.name)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+      const send = screen.getByRole('button', { name: SEND })
+      expect(send).toBeDisabled()
+      await userEvent.click(send)
+      expect(upload).not.toHaveBeenCalled()
+    }
+
+    it('refuses a file that is not a PDF chosen first', async () => {
+      const upload = await openDialog()
+
+      await give(PNG)
+
+      await expectNotAPdfRefused(upload)
+    })
+
+    it('clears the chosen PDF when a file that is not a PDF replaces it', async () => {
+      const upload = await openDialog()
+      await give(PDF)
+
+      await give(PNG)
+
+      await expectNotAPdfRefused(upload)
+    })
+
+    it('sends only the PDF chosen after a refused file, once', async () => {
+      const upload = await openDialog()
+      await give(PDF)
+      await give(PNG)
+
+      await give(SECOND_PDF)
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: SEND }))
+      expect(upload).toHaveBeenCalledExactlyOnceWith(
+        FIXTURE_WORKSPACE_ID,
+        SECOND_PDF,
+      )
+    })
+
+    it('keeps the chosen PDF when no file is given', async () => {
+      const upload = await openDialog()
+      await give(PDF)
+
+      await giveNothing()
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: SEND }))
+      expect(upload).toHaveBeenCalledExactlyOnceWith(FIXTURE_WORKSPACE_ID, PDF)
+    })
   })
 
   it('shows a failed upload and sends the same file again on Try again', async () => {
@@ -589,7 +679,7 @@ describe('TaxExemptionSection', () => {
 
   it.for<[number, string]>([
     [413, 'This file is too large. Choose a PDF under 3 MB.'],
-    [415, 'This file isn’t a PDF. Choose a PDF instead.'],
+    [415, NOT_A_PDF],
     [
       422,
       'We couldn’t read this PDF. It may be damaged or password protected. Try another file.',

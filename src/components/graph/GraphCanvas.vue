@@ -53,6 +53,7 @@
       <TitleEditor />
       <SelectionToolbox v-if="selectionToolboxEnabled" />
       <NodeContextMenu />
+      <NodeOutputDetails v-if="flags.lineagePanelEnabled" />
       <DomWidgets v-if="!shouldRenderVueNodes" />
     </template>
     <slot name="legacy-menu" />
@@ -217,6 +218,7 @@ import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingH
 import { useNodeBadge } from '@/composables/node/useNodeBadge'
 import { useAppMode } from '@/composables/useAppMode'
 import { useCanvasDrop } from '@/composables/useCanvasDrop'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useGlobalLitegraph } from '@/composables/useGlobalLitegraph'
 import { useUrlActionLoaders } from '@/composables/useUrlActionLoaders'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
@@ -227,6 +229,8 @@ import { updateControlWidgetLabel } from '@/core/graph/widgets/valueControlWidge
 import { setSlotMenuSource } from '@/lib/litegraph/src/canvas/slotMenuSource'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { removeShareSnapshot } from '@/platform/cloud/signedOutPreview/shareSnapshot'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { isCloud } from '@/platform/distribution/types'
 import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
@@ -381,6 +385,9 @@ const {
   hidden: isChromeHiddenByStartScreen,
   chromeClass: startScreenChromeClass,
 } = useStartScreenChrome('bottom')
+const NodeOutputDetails = defineAsyncComponent(
+  () => import('@/platform/assets/components/details/NodeOutputDetails.vue'),
+)
 const NewTabStartScreen = defineAsyncComponent(
   () => import('@/renderer/extensions/newTabStart/NewTabStartScreen.vue'),
 )
@@ -442,6 +449,7 @@ const showUI = computed(
 const minimapEnabled = computed(() => settingStore.get('Comfy.Minimap.Visible'))
 
 // Feature flags
+const { flags } = useFeatureFlags()
 const { shouldRenderVueNodes } = useVueFeatureFlags()
 
 // Error-clearing hooks run regardless of rendering mode (Vue or legacy canvas).
@@ -1227,6 +1235,29 @@ async function completeStartupLinks(
   }
 }
 
+async function restoreStartupWorkflow(
+  hasLinkedTemplateNavigation: boolean,
+  deploymentConfirmed: boolean,
+) {
+  if (isSignedOutPreview()) {
+    return {
+      outcome: 'url-intent' as const,
+      template: undefined,
+      activatedWorkflow: undefined,
+    }
+  }
+  const outcome = await workflowPersistence.initializeWorkflow()
+  await workflowPersistence.restoreWorkflowTabsState()
+  const result = await loadStartupTemplate(
+    hasLinkedTemplateNavigation,
+    deploymentConfirmed,
+  )
+  if (!workflowStore.activeWorkflow)
+    await useWorkflowService().loadDefaultWorkflow()
+  await useFirstRunEntry().handleStartupOutcome(outcome)
+  return { ...result, outcome }
+}
+
 onMounted(async () => {
   if (isCloud && !hasPendingDeploymentSwitchProject()) api.prefetchNodeDefs()
   activeStartup = startupOwner
@@ -1235,7 +1266,9 @@ onMounted(async () => {
   workspaceStore.spinner = true
   let startupOutcome: StartupOutcome | undefined
   const hasLinkedTemplateNavigation =
-    !restoringAbandonedTemplate && workspaceRunEntry.hasLinkedTemplateNavigation
+    !isSignedOutPreview() &&
+    !restoringAbandonedTemplate &&
+    workspaceRunEntry.hasLinkedTemplateNavigation
   let urlTemplate: Awaited<ReturnType<typeof loadStartupTemplate>>['template']
   let deploymentConfirmed: boolean
   let startupWorkflow: ReturnType<typeof captureStartupWorkflow>
@@ -1310,23 +1343,18 @@ onMounted(async () => {
 
     const loaded = await bootstrapTracer.settle(
       'bootstrap/workflow-restore',
-      async () => {
-        startupOutcome = await workflowPersistence.initializeWorkflow()
-        await workflowPersistence.restoreWorkflowTabsState()
-        const result = await loadStartupTemplate(
+      () =>
+        restoreStartupWorkflow(
           hasLinkedTemplateNavigation,
           deploymentConfirmed,
-        )
-        if (!workflowStore.activeWorkflow)
-          await useWorkflowService().loadDefaultWorkflow()
-        await useFirstRunEntry().handleStartupOutcome(startupOutcome)
-        return result
-      },
+        ),
     )
+    startupOutcome = loaded.outcome
     urlTemplate = loaded.template
     startupWorkflow = loaded.activatedWorkflow ?? captureStartupWorkflow()
     bootstrapOutcome = 'completed'
   } catch (error) {
+    if (isSignedOutPreview()) removeShareSnapshot()
     startupError = { error }
     throw error
   } finally {
@@ -1344,6 +1372,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  if (isSignedOutPreview()) removeShareSnapshot()
   dismissDeploymentLookupToast()
   if (startupTemplateNavigation === 'pending') abandonOriginalTemplateEntry?.()
   if (ownsWorkspaceRunEntry()) workspaceRunEntry.close()

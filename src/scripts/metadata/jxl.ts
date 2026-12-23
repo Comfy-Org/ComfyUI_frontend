@@ -11,6 +11,12 @@ export class JxlReadError extends Error {
   }
 }
 
+export class JxlScanLimitError extends JxlReadError {
+  constructor() {
+    super(new RangeError('JPEG XL metadata scan limit reached'))
+  }
+}
+
 async function readSlice(file: File, start: number, end: number) {
   try {
     return new DataView(await file.slice(start, end).arrayBuffer())
@@ -42,7 +48,7 @@ async function readBoxHeader(file: File, start: number) {
   return {
     type: header.getUint32(4),
     payload: start + headerSize,
-    end: start + size
+    end: start + size,
   }
 }
 
@@ -50,14 +56,15 @@ async function readTiff(
   file: File,
   payload: number,
   end: number,
-  remaining: number
+  remaining: number,
 ) {
   if (end - payload < 12) return
   const offset = await readSlice(file, payload, payload + 4)
   if (offset instanceof JxlReadError) return offset
   const start = payload + 4 + offset.getUint32(0)
   const length = end - start
-  if (length < 8 || length > remaining) return
+  if (length < 8) return
+  if (length > remaining) return new JxlScanLimitError()
   return readSlice(file, start, end)
 }
 
@@ -81,18 +88,25 @@ export async function getFromJxlFile(file: File) {
   if (!hasJxlSignature(signature)) return
 
   let start = JXL_SIGNATURE.length
+  let skippedExif: JxlScanLimitError | undefined
   let remainingExifBytes = MAX_EXIF_BYTES
   for (let i = 0; i < MAX_BOXES && start + 8 <= file.size; i++) {
     const box = await readBoxHeader(file, start)
-    if (box instanceof JxlReadError || !box) return box
+    if (box instanceof JxlReadError || !box) return box ?? skippedExif
     start = box.end
     if (box.type !== EXIF_BOX_TYPE) continue
 
     const tiff = await readTiff(file, box.payload, box.end, remainingExifBytes)
+    if (tiff instanceof JxlScanLimitError) {
+      skippedExif = tiff
+      continue
+    }
     if (tiff instanceof JxlReadError) return tiff
     if (!tiff) continue
     remainingExifBytes -= tiff.byteLength
     const metadata = extractWorkflow(tiff)
     if (metadata) return metadata
   }
+  if (start + 8 <= file.size) return new JxlScanLimitError()
+  return skippedExif
 }

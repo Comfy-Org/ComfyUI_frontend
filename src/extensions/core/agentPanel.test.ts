@@ -1135,7 +1135,10 @@ describe('AgentPanel extension flag gate', () => {
     expect(agentStore.open).not.toHaveBeenCalled()
     expect(
       useTelemetry()?.trackAgentPanelOpened,
-    ).toHaveBeenCalledExactlyOnceWith({ source: 'restored' })
+    ).toHaveBeenCalledExactlyOnceWith({
+      source: 'restored',
+      auth_state: 'signed_in',
+    })
   })
 
   it.for([

@@ -978,6 +978,28 @@ describe('AssetDetailsModal', () => {
       expect(rows()).toEqual(expectedRows)
     })
 
+    it.for([
+      { assetManagementEnabled: true, lineagePanelEnabled: false, shown: 3 },
+      { assetManagementEnabled: true, lineagePanelEnabled: true, shown: 3 },
+      { assetManagementEnabled: false, lineagePanelEnabled: true, shown: 0 },
+    ])(
+      'shows $shown video rows with asset management $assetManagementEnabled and lineage $lineagePanelEnabled',
+      async ({ shown, ...flags }) => {
+        Object.assign(useFeatureFlags().flags, flags)
+        const metadata = { duration: 63, fps: 24, frame_count: 1510 }
+        const open = asset('clip.mp4', { metadata })
+        await renderModal(open, [open])
+
+        expect(rows()).toHaveLength(shown)
+        expect(
+          info().getByRole('button', { name: 'Open as workflow' }),
+        ).toBeVisible()
+        expect(
+          info().getByRole('button', { name: 'More options' }),
+        ).toBeVisible()
+      },
+    )
+
     it('reads the file type after the last folder of a nested name', async () => {
       const open = asset('renders.v2/final', { size: 0 })
       await renderModal(open, [open])
@@ -1003,6 +1025,37 @@ describe('AssetDetailsModal', () => {
           .spyOn(ingestApiClient, 'get')
           .mockResolvedValue({ data: runWithoutCapture })
       }
+
+      it.for([
+        { lineage: true, tag: 'input', offered: false },
+        { lineage: false, tag: 'input', offered: true },
+        { lineage: true, tag: 'output', offered: true },
+        { lineage: false, tag: 'output', offered: true },
+      ])(
+        'with the lineage flag $lineage, offers to open a PNG tagged $tag as a workflow: $offered',
+        async ({ lineage, tag, offered }) => {
+          Object.assign(useFeatureFlags().flags, {
+            lineagePanelEnabled: lineage,
+          })
+          vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+            data: runWithoutCapture,
+          })
+          const open = asset('a.png', { id, hash, tags: [tag] })
+          await renderModal(open, [open])
+
+          expect(
+            !!info().queryByRole('button', { name: 'Open as workflow' }),
+          ).toBe(offered)
+          await userEvent.click(
+            screen.getByRole('button', { name: 'More options' }),
+          )
+          expect(
+            ['Open as workflow in new tab', 'Export workflow'].map(
+              (name) => !!screen.queryByRole('menuitem', { name }),
+            ),
+          ).toEqual([offered, offered])
+        },
+      )
 
       it('reads no lineage while the flag is off', async () => {
         const get = vi.spyOn(ingestApiClient, 'get')
@@ -1191,6 +1244,41 @@ describe('AssetDetailsModal', () => {
           expect(
             info().queryByRole('navigation', { name: 'Files you opened' }),
           ).not.toBeInTheDocument()
+        })
+
+        it('opens the workflow of a generated source from its job', async () => {
+          const { openWorkflow } = useMediaAssetActions()
+          enableLineagePanel()
+          vi.spyOn(ingestApiClient, 'get').mockImplementation(async (url) => {
+            const at = url.replace(/^.*\/assets\//, '')
+            if (at === `${id}/lineage`)
+              return { data: { ...runWithoutCapture, inputs: [photo] } }
+            if (at.endsWith('/lineage')) return { data: runWithoutCapture }
+            return {
+              data: asset('photo-used.png', {
+                id: at,
+                tags: ['output'],
+                job_id: '3f8fad5b-d9cb-469f-a165-70867728950e',
+              }),
+            }
+          })
+          await renderModal(night, [night, image])
+          const user = userEvent.setup()
+          await user.click(
+            await info().findByRole('button', { name: /photo-used\.png/ }),
+          )
+          await user.click(
+            screen.getByRole('button', { name: 'Open as workflow' }),
+          )
+
+          expect(openWorkflow).toHaveBeenCalledWith(
+            expect.objectContaining({
+              id: photoId,
+              user_metadata: expect.objectContaining({
+                jobId: '3f8fad5b-d9cb-469f-a165-70867728950e',
+              }),
+            }),
+          )
         })
 
         it('returns to the open file when it is picked in the filmstrip', async () => {

@@ -1,27 +1,28 @@
-import * as fc from 'fast-check'
 import fs from 'node:fs'
 import path from 'node:path'
+
+import * as fc from 'fast-check'
 import { expect, it, vi } from 'vitest'
 
 import { EXPECTED_PROMPT, EXPECTED_WORKFLOW } from './__fixtures__/helpers'
-import { JxlReadError, getFromJxlFile } from './jxl'
+import { JxlReadError, JxlScanLimitError, getFromJxlFile } from './jxl'
 import { getWorkflowDataFromFile } from './parser'
 
 const fixture = fs.readFileSync(
-  path.join(__dirname, '__fixtures__', 'with_metadata.jxl')
+  path.join(__dirname, '__fixtures__', 'with_metadata.jxl'),
 )
 const signature = fixture.subarray(0, 12)
 const boxStart = fixture.indexOf('Exif') - 4
 const exif = fixture.subarray(
   boxStart,
-  boxStart + fixture.readUInt32BE(boxStart)
+  boxStart + fixture.readUInt32BE(boxStart),
 )
 const metadata = {
   workflow: JSON.stringify({
     ...EXPECTED_WORKFLOW,
-    extra: { fixture: 'x'.repeat(65_536) }
+    extra: { fixture: 'x'.repeat(65_536) },
   }),
-  prompt: JSON.stringify(EXPECTED_PROMPT)
+  prompt: JSON.stringify(EXPECTED_PROMPT),
 }
 
 function boxHeader(type: string, size: number, encoding: string) {
@@ -51,7 +52,7 @@ it.for([0, 1, 2, 3])(
     expect(result).toBeInstanceOf(JxlReadError)
     expect(result).toHaveProperty('cause', error)
     expect(read).toBe(failedRead + 1)
-  }
+  },
 )
 
 it('limits actual TIFF reads across multiple Exif boxes in the same file', async () => {
@@ -59,16 +60,19 @@ it('limits actual TIFF reads across multiple Exif boxes in the same file', async
   const empty = Buffer.alloc(halfBudget + 12)
   empty.writeUInt32BE(empty.length)
   empty.write('Exif', 4)
+  const complete = new File([signature, empty, empty], 'complete.jxl')
+  expect(await getFromJxlFile(complete)).toBeUndefined()
+
   const file = new File([signature, empty, empty, exif], 'many.jxl')
   const slice = vi.spyOn(file, 'slice')
 
-  expect(await getFromJxlFile(file)).toBeUndefined()
+  expect(await getFromJxlFile(file)).toBeInstanceOf(JxlScanLimitError)
   const tiffReads = slice.mock.calls.filter(
-    ([start = 0, end = 0]) => end - start > 12
+    ([start = 0, end = 0]) => end - start > 12,
   )
   expect(tiffReads).toEqual([
     [24, 24 + halfBudget],
-    [36 + halfBudget, 36 + 2 * halfBudget]
+    [36 + halfBudget, 36 + 2 * halfBudget],
   ])
 })
 
@@ -77,7 +81,7 @@ it('ignores arbitrary non-container bytes without throwing', async () => {
     fc.asyncProperty(fc.uint8Array({ maxLength: 256 }), async (bytes) => {
       const file = new File([bytes], 'arbitrary.jxl')
       expect(await getFromJxlFile(file)).toBeUndefined()
-    })
+    }),
   )
 })
 
@@ -86,7 +90,7 @@ it('does not read beyond an invalid box header or resynchronize inside it', asyn
     encoding: fc.constantFrom('short', 'extended'),
     payload: fc.uint8Array({ maxLength: 64 }),
     sizeDirection: fc.constantFrom('undersize', 'oversize'),
-    distance: fc.integer({ min: 1, max: 1024 })
+    distance: fc.integer({ min: 1, max: 1024 }),
   })
   await fc.assert(
     fc.asyncProperty(
@@ -99,17 +103,17 @@ it('does not read beyond an invalid box header or resynchronize inside it', asyn
             : headerSize + payload.length + exif.length + distance
         const file = new File(
           [signature, boxHeader('Exif', size, encoding), payload, exif],
-          'invalid-box.jxl'
+          'invalid-box.jxl',
         )
         const slice = vi.spyOn(file, 'slice')
         expect(await getFromJxlFile(file)).toBeUndefined()
         expect(
           slice.mock.calls.every(
-            ([, end = 0]) => end <= signature.length + headerSize
-          )
+            ([, end = 0]) => end <= signature.length + headerSize,
+          ),
         ).toBe(true)
-      }
-    )
+      },
+    ),
   )
 })
 
@@ -117,9 +121,9 @@ it('restores the embedded workflow after arbitrary unknown boxes', async () => {
   const boxes = fc.array(
     fc.tuple(
       fc.constantFrom('short', 'extended'),
-      fc.uint8Array({ maxLength: 80 })
+      fc.uint8Array({ maxLength: 80 }),
     ),
-    { maxLength: 12 }
+    { maxLength: 12 },
   )
   await fc.assert(
     fc.asyncProperty(boxes, async (prefixes) => {
@@ -127,13 +131,13 @@ it('restores the embedded workflow after arbitrary unknown boxes', async () => {
         boxHeader(
           'free',
           (encoding === 'extended' ? 16 : 8) + bytes.length,
-          encoding
+          encoding,
         ),
-        bytes
+        bytes,
       ])
       const file = new File([signature, ...parts, exif], 'valid.jxl')
       expect(await getFromJxlFile(file)).toEqual(metadata)
-    })
+    }),
   )
 })
 
@@ -152,10 +156,10 @@ it('skips out-of-box TIFF offsets rather than reading the next box', async () =>
         expect(slice.mock.calls.slice(1, 4)).toEqual([
           [12, 20],
           [20, 24],
-          [32, 40]
+          [32, 40],
         ])
-      }
-    )
+      },
+    ),
   )
 })
 
@@ -163,9 +167,22 @@ it('stops scanning once the box-count limit is reached', async () => {
   const empty = boxHeader('free', 8, 'short')
   const file = new File(
     [signature, ...Array.from({ length: 1024 }, () => empty), exif],
-    'too-many-boxes.jxl'
+    'too-many-boxes.jxl',
   )
   const slice = vi.spyOn(file, 'slice')
-  expect(await getFromJxlFile(file)).toBeUndefined()
+  expect(await getFromJxlFile(file)).toBeInstanceOf(JxlScanLimitError)
   expect(slice).toHaveBeenCalledTimes(1025)
+})
+
+it('finishes a complete scan at exactly 1024 boxes', async () => {
+  const prefix = Array.from({ length: 1023 }, () =>
+    boxHeader('free', 8, 'short'),
+  )
+  const image = new File(
+    [signature, ...prefix, boxHeader('free', 8, 'short')],
+    'image.jxl',
+  )
+  expect(await getFromJxlFile(image)).toBeUndefined()
+  const workflow = new File([signature, ...prefix, exif], 'workflow.jxl')
+  expect(await getFromJxlFile(workflow)).toEqual(metadata)
 })

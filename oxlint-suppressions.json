@@ -2459,11 +2459,6 @@
       "count": 1
     }
   },
-  "src/platform/assets/components/sidebar/AssetsSidebarTab.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
   "src/platform/assets/composables/useAssetBrowser.perf.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -2845,11 +2840,6 @@
       "count": 5
     }
   },
-  "src/platform/billing/composables/useTopupCheckoutBanner.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
   "src/platform/billing/composables/useTopupOperation.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 9
@@ -2893,11 +2883,6 @@
   },
   "src/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/platform/billing/legacy160/platform/billing/composables/useTopupCheckoutBanner.ts": {
-    "comfy/no-new-error-throw": {
       "count": 1
     }
   },

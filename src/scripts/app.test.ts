@@ -125,6 +125,10 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import type { NodeReplacement } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
+import {
+  clearProjectWorkflowMeta,
+  setProjectWorkflowMeta,
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
 import {
@@ -3928,6 +3932,77 @@ describe('ComfyApp', () => {
         }),
       ).resolves.toBe(false)
       expect(post).toHaveBeenCalledOnce()
+    })
+
+    it('sends the ids of the workflow that owns the submitted graph when a before-queue callback switches tabs', async () => {
+      const root = new LGraph()
+      const node = new LGraphNode('KSampler')
+      root.add(node)
+      const queued = prepareEmptyPromptQueue(app, root)
+      const other = new ComfyWorkflow({
+        path: 'workflows/other.json',
+        modified: 0,
+        size: 0,
+      })
+      onTestFinished(clearProjectWorkflowMeta)
+      setProjectWorkflowMeta(queued.instanceId, {
+        id: 'wf-queued',
+        projectId: 'project-1',
+        latestVersion: 1,
+        versionId: 'ver-queued',
+      })
+      setProjectWorkflowMeta(other.instanceId, {
+        id: 'wf-other',
+        projectId: 'project-1',
+        latestVersion: 1,
+        versionId: 'ver-other',
+      })
+      const widget = node.addWidget('number', 'seed', 0, () => {})
+      widget.beforeQueued = () => {
+        useWorkflowStore().activeWorkflow = markLoaded(other)
+      }
+      api.clientId = 'client-1'
+      onTestFinished(() => {
+        api.clientId = undefined
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job-1' })
+
+      await app.queuePrompt(0, 1, {
+        submission: {
+          promptId: 'job-1',
+          prepare: (output) => output,
+          settle: () => {},
+        },
+      })
+
+      expect(post.mock.lastCall?.[2]?.cloudWorkflow).toEqual({
+        workflowId: 'wf-queued',
+        workflowVersionId: 'ver-queued',
+      })
+    })
+
+    it('sends the current path of a saved workflow renamed while its prompt builds', async () => {
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
+      prepareEmptyPromptQueue()
+      const saved = new ComfyWorkflow({
+        path: 'workflows/before.json',
+        modified: 1,
+        size: 10,
+      })
+      useWorkflowStore().activeWorkflow = markLoaded(saved)
+      vi.mocked(app.graphToPrompt).mockImplementationOnce(async () => {
+        saved.updatePath('workflows/after.json')
+        return { output: {}, workflow: createWorkflowGraphData() }
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job-1' })
+
+      await app.queuePrompt(0)
+
+      expect(post.mock.lastCall?.[2]?.workflowPath).toBe('workflows/after.json')
     })
 
     it("applies a shared subgraph definition's before-queue control once per Run", async () => {

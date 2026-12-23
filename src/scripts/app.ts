@@ -73,6 +73,7 @@ import {
   isUriOnlyDrop,
 } from '@/platform/assets/integration/assetDrop'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 import {
   graphsAwaitingNodeTypes,
@@ -172,7 +173,7 @@ import {
 } from '@/scripts/clipspace'
 import type { Clipspace } from '@/scripts/clipspace'
 import { ComponentWidgetImpl, DOMWidgetImpl } from '@/scripts/domWidget'
-import { JxlReadError } from '@/scripts/metadata/jxl'
+import { JxlReadError, JxlScanLimitError } from '@/scripts/metadata/jxl'
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 import {
   registerDomWidgets,
@@ -1157,7 +1158,9 @@ export class ComfyApp implements IComfyApp {
 
     this.canvasElRef.value = canvasEl
 
-    const defaultWorkflowReady = initDefaultWorkflow()
+    const defaultWorkflowReady = isSignedOutPreview()
+      ? undefined
+      : initDefaultWorkflow()
 
     await bootstrapTracer.settle('bootstrap/sync-workflows', () =>
       useWorkspaceStore().workflow.syncWorkflows(),
@@ -2074,6 +2077,12 @@ export class ComfyApp implements IComfyApp {
     workflowData: Awaited<ReturnType<typeof getWorkflowDataFromFile>>,
     fromGraphLoadHook: boolean,
   ) {
+    if (workflowData instanceof JxlScanLimitError) {
+      useToast().warning(
+        t('toastMessages.jxlScanLimit', { fileName: file.name }),
+      )
+      return
+    }
     if (workflowData instanceof JxlReadError) {
       reportError(workflowData, {
         errorType: 'error_reading_jxl_metadata',
