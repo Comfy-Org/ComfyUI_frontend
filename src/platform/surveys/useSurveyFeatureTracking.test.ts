@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const getSurveyConfig = vi.hoisted(() =>
-  vi.fn<(featureId: string) => { enabled: boolean } | undefined>(),
+  vi.fn<
+    (featureId: string) => { enabled?: boolean; expiresAt?: string } | undefined
+  >(),
 )
 
 vi.mock<unknown>(import('./surveyRegistry'), () => ({
@@ -41,8 +43,21 @@ describe('useSurveyFeatureTracking', () => {
     expect(useCount.value).toBe(0)
   })
 
+  it('does not track when the survey has expired', async () => {
+    getSurveyConfig.mockReturnValue({ expiresAt: '2000-01-01T00:00:00Z' })
+
+    const { useSurveyFeatureTracking } =
+      await import('./useSurveyFeatureTracking')
+    const { trackFeatureUsed, useCount } =
+      useSurveyFeatureTracking('expired-feature')
+
+    trackFeatureUsed()
+
+    expect(useCount.value).toBe(0)
+  })
+
   it('tracks usage when config exists without enabled field', async () => {
-    getSurveyConfig.mockReturnValue({} as { enabled: boolean })
+    getSurveyConfig.mockReturnValue({})
 
     const { useSurveyFeatureTracking } =
       await import('./useSurveyFeatureTracking')
