@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -80,17 +81,15 @@ describe('post-slack-coverage-report.sh', () => {
     })
   })
 
-  // A repository variable cannot be set from a PR, so an unset one has to keep
-  // reports flowing to the old channel rather than fail the run.
-  it('falls back to the deprecated channel and says so', () => {
+  it('skips the post and warns when no channel is configured', () => {
     using fixture = slackFixture()
 
     const result = fixture.run({})
 
     expect(result.status).toBe(0)
-    expect(fixture.postedBody()).toMatchObject({ channel: 'C0AP09LKRDZ' })
+    expect(existsSync(fixture.request)).toBe(false)
     expect(result.output).toContain(
-      '::warning::Repository variable COVERAGE_SLACK_CHANNEL_ID is unset',
+      '::warning::Repository variable COVERAGE_SLACK_CHANNEL_ID is unset; skipping',
     )
   })
 

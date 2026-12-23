@@ -6,13 +6,10 @@ set -euo pipefail
 : "${SLACK_PAYLOAD:?SLACK_PAYLOAD is required}"
 : "${SLACK_BOT_TOKEN:?SLACK_BOT_TOKEN is required}"
 
-# A repository variable cannot be set from a pull request, so requiring
-# COVERAGE_SLACK_CHANNEL_ID would ship this broken. Setting it is what retires
-# #p-deprecated-frontend-automated-testing.
 CHANNEL="${SLACK_CHANNEL_ID:-}"
 if [[ -z "$CHANNEL" ]]; then
-  CHANNEL=C0AP09LKRDZ
-  echo '::warning::Repository variable COVERAGE_SLACK_CHANNEL_ID is unset; posting to the deprecated #p-deprecated-frontend-automated-testing channel. Set the variable to move these reports.'
+  echo '::warning::Repository variable COVERAGE_SLACK_CHANNEL_ID is unset; skipping the Slack coverage report. Set it to the channel id that should receive these reports.'
+  exit 0
 fi
 
 BODY=$(jq -c --arg ch "$CHANNEL" '. + {channel: $ch}' <<< "$SLACK_PAYLOAD")
