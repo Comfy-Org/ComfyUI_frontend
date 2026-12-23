@@ -29,7 +29,7 @@ beforeEach(() => {
   mockApi.apiURL = (route: string) => `/api${route}`
   mockApi.fetchApi = vi.fn()
   mockApi.init = vi.fn()
-  fetchMock.mockResolvedValue(new Response('{}', { status: 200 }))
+  fetchMock.mockImplementation(async () => new Response('{}'))
 })
 
 describe('previewShareIdFromQuery', () => {
@@ -81,6 +81,39 @@ describe('admitSignedOutPreview', () => {
     ).toBe(true)
     expect(fetchMock).not.toHaveBeenCalled()
     expect(served.admission).toBeUndefined()
+  })
+
+  it('hands the early response only to the first read of the admitted share', async () => {
+    earlyAnswer(Promise.resolve(new Response('{"share_id":"abc"}')))
+    const preview = await load()
+    await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+
+    const other = await preview.guestFetchApi('/workflows/published/other')
+    expect(await other.json()).toEqual({})
+    const share = await preview.guestFetchApi('/workflows/published/abc')
+    expect(await share.json()).toEqual({ share_id: 'abc' })
+    expect(fetchMock).toHaveBeenCalledOnce()
+
+    await preview.guestFetchApi('/workflows/published/abc')
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/api/signed_out/shares/abc',
+      expect.anything(),
+    )
+  })
+
+  it('retries when the early download was interrupted after the headers arrived', async () => {
+    const response = new Response('{}')
+    vi.spyOn(response, 'arrayBuffer').mockRejectedValue(
+      new TypeError('interrupted'),
+    )
+    earlyAnswer(Promise.resolve(response))
+    const preview = await load()
+    expect(
+      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' }),
+    ).toBe(true)
+    const share = await preview.guestFetchApi('/workflows/published/abc')
+    expect(await share.json()).toEqual({})
+    expect(fetchMock).toHaveBeenCalledOnce()
   })
 
   function earlyAnswer(admission: Promise<Response>) {
@@ -460,6 +493,59 @@ describe('a reload in the same tab', () => {
 })
 
 describe('leaveForSignUp', () => {
+  it('keeps the original campaign after the guest URL is cleared and reloaded', async () => {
+    const campaign = {
+      utm_source: 'twitter',
+      utm_medium: 'inhouse_social',
+      utm_campaign: 'social_signup_test_blockout',
+      utm_content: 'cloud_preview',
+      utm_term: 'a+b & c',
+      pilot_id: 'seedance',
+      pilot_assignment_id: '9c40b0a2-4054-49e4-8cae-83015af32d12',
+      pilot_arm: 'cloud',
+      pilot_device: 'Mobile',
+      pilot_qa: '1',
+    }
+    await (
+      await load()
+    ).admitSignedOutPreview({
+      share: 'abc',
+      preview: '1',
+      hub_signup: '1',
+      previousFullPath: '/unrelated',
+      switchAccount: 'true',
+      ...campaign,
+    })
+    const reloaded = await load()
+    await reloaded.admitSignedOutPreview({})
+    const assign = vi.fn<(url: string) => void>()
+    vi.stubGlobal('location', { assign })
+
+    expect(reloaded.leaveForSignUp()).toBe(true)
+
+    const url = new URL(assign.mock.calls[0][0], 'https://cloud.example')
+    expect(url.pathname).toBe('/cloud/signup')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      ...campaign,
+      previousFullPath: encodeURIComponent('/?share=abc'),
+    })
+  })
+
+  it('does not carry a campaign to another share opened in the tab', async () => {
+    await (
+      await load()
+    ).admitSignedOutPreview({
+      share: 'abc',
+      preview: '1',
+      utm_source: 'twitter',
+    })
+    const next = await load()
+    await next.admitSignedOutPreview({ share: 'other', preview: '1' })
+
+    const url = new URL(next.signUpPath('other'), 'https://cloud.example')
+    expect(url.searchParams.has('utm_source')).toBe(false)
+  })
+
   it('sends a guest to the full-page sign-up for the same share', async () => {
     const assign = vi.fn()
     vi.stubGlobal('location', { assign })

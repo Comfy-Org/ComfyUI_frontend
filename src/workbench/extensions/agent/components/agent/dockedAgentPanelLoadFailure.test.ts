@@ -1,17 +1,18 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { render, screen } from '@testing-library/vue'
-import { createI18n } from 'vue-i18n'
-import { computed } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
+import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useProactiveGreetingAssignment } from '@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
-import { useProactiveGreetingAssignment } from '@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'
 
 import DockedAgentPanel from './DockedAgentPanel.vue'
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(
   import('@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'),
 )

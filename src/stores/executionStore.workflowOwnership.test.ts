@@ -1,12 +1,13 @@
-import { nextTick, toRaw } from 'vue'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, toRaw } from 'vue'
 
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
+import { ChangeTracker } from '@/scripts/changeTracker'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/composables/useAppMode'))
@@ -305,6 +306,23 @@ describe('executionStore workflow ownership', () => {
       store.forgetFinishedJobs(['job-here'])
 
       expect(store.rememberStampAndCheckActiveWorkflow('job-here')).toBe(false)
+    })
+  })
+
+  it('keeps outputs of a job from before a reload on its loaded background tab', () => {
+    ChangeTracker.init()
+    openTabs(uniqueWorkflow)
+    const job = { prompt_id: 'job-at-load', workflow_id: 'unique-graph-id' }
+    store.recordJobIdsAtLoad([job.prompt_id])
+
+    fire('progress_state', {
+      ...job,
+      nodes: { '1': { node_id: '1', state: 'running', value: 0, max: 1 } },
+    })
+    fire('executed', { ...job, node: '1', output: { text: ['done'] } })
+
+    expect(uniqueWorkflow.changeTracker.nodeOutputs).toEqual({
+      '1': { text: ['done'] },
     })
   })
 

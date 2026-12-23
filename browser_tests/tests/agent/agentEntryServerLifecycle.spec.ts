@@ -1,15 +1,23 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import type { ListMembersResponse } from '@comfyorg/ingest-types'
-
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
+import { expect, mergeTests } from '@playwright/test'
+
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { ComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature'
 
-const test = mergeTests(agentTest, webSocketFixture).extend({
-  page: async ({ page }, use) => {
+const test = mergeTests(agentTest, webSocketFixture).extend<{
+  completedTokenMints: string[]
+}>({
+  completedTokenMints: async ({ agentFlagEnabled: _agentFlagEnabled }, use) => {
+    await use([])
+  },
+  page: async ({ page, completedTokenMints }, use) => {
+    page.on('requestfinished', (request) => {
+      if (new URL(request.url()).pathname === '/api/auth/token')
+        completedTokenMints.push(request.url())
+    })
     await page.route('**/api/workspace/members**', (route) =>
       route.fulfill(
         jsonRoute({
@@ -108,7 +116,7 @@ test.describe(
     test(
       'opens the panel for a signed-in user who already agreed, once the agent is ready',
       { tag: '@auth' },
-      async ({ page, agentPanel, getWebSocket }) => {
+      async ({ page, agentPanel, getWebSocket, completedTokenMints }) => {
         const ws = await getWebSocket()
         const publish = (type: string, data: unknown) =>
           ws.send(JSON.stringify({ type, data }))
@@ -132,6 +140,11 @@ test.describe(
         await agentPanel.openButton.click()
         await expect(agentPanel.root).toBeVisible()
         await expect(agentPanel.consentDialog).toHaveCount(0)
+        await expect
+          .poll(() => completedTokenMints.length, {
+            message: 'the workspace token is minted once, not in a loop',
+          })
+          .toBe(1)
       },
     )
   },

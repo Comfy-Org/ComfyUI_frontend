@@ -1,13 +1,8 @@
-import { expect } from '@playwright/test'
-import type { Page, Request } from '@playwright/test'
 import type {
   BillingBalanceResponse,
   CreateTopupCheckoutResponse,
   TopupQuoteResponse,
 } from '@comfyorg/ingest-types'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-
 import { cloudAppFixture as test } from '@e2e/fixtures/cloudAppFixture'
 import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
 import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
@@ -16,6 +11,10 @@ import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { recordOpenedUrl } from '@e2e/fixtures/utils/recordOpenedUrl'
 import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
+import type { Page, Request, Route } from '@playwright/test'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 const BOOT_FEATURES = {
   billing_control_enabled: true,
@@ -124,7 +123,63 @@ async function expectHandOffThenLanding(
   expect(routes.purchaseRequests).toHaveLength(0)
 }
 
+async function holdQuotes(page: Page) {
+  const held: Route[] = []
+  await page.route('**/api/billing/topup/quote', (route) => {
+    held.push(route)
+  })
+  return held
+}
+
+async function openWithHeldQuote(page: Page) {
+  const routes = await setupCheckout(page)
+  await recordOpenedUrl(page)
+  const quotes = await holdQuotes(page)
+  const dialog = new TopUpCreditsDialog(page)
+  await dialog.openFromTopupLink()
+  await expect.poll(() => quotes.length).toBe(1)
+  return { routes, quotes, dialog }
+}
+
 test.describe('Top-up checkout rail (FE-2475)', { tag: '@cloud' }, () => {
+  test('holds Continue until the quote arrives, then opens checkout', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000)
+    const { routes, quotes, dialog } = await openWithHeldQuote(page)
+
+    await expect(dialog.continueButton).toBeDisabled()
+    await dialog.amountInput.press('Enter')
+    expect(routes.checkoutRequests).toHaveLength(0)
+
+    await quotes[0].fulfill(
+      jsonRoute({
+        amount_cents: 5_000,
+        credits: 10_550,
+        expires_at: '2099-01-01T00:00:00Z',
+      } satisfies TopupQuoteResponse),
+    )
+    await expect(dialog.summary).toContainText('10,550 credits')
+    await dialog.continueButton.focus()
+    await page.keyboard.press('Enter')
+
+    await expectHandOffThenLanding(page, routes, dialog)
+    expect(routes.checkoutRequests).toHaveLength(1)
+  })
+
+  test('still opens checkout after the quote fails', async ({ page }) => {
+    test.setTimeout(60_000)
+    const { routes, quotes, dialog } = await openWithHeldQuote(page)
+    await expect(dialog.continueButton).toBeDisabled()
+
+    await quotes[0].fulfill({ status: 500, body: '' })
+    await expect(dialog.summary).toContainText('— credits')
+    await dialog.continueButton.click()
+
+    await expectHandOffThenLanding(page, routes, dialog)
+    expect(routes.checkoutRequests).toHaveLength(1)
+  })
+
   test('issues through the SDK transport while the rail is on', async ({
     page,
   }) => {

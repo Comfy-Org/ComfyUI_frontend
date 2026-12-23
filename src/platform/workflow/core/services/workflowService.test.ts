@@ -1,24 +1,17 @@
+import {
+  UserDataExistsError,
+  UserDataStoreError,
+} from '@comfyorg/api-client/ComfyApi'
+import type { AppMode } from '@comfyorg/graph-model/appMode'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { encodeRgbaAsPng } from '@comfyorg/mask-editor/pngEncodeUtil'
-
-import { downloadBlob } from '@/base/common/downloadUtil'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { getFromPngBuffer } from '@/scripts/metadata/png'
-import { useDialogService } from '@/services/dialogService'
-import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore' // oxlint-disable-line comfy/no-restricted-paths
-import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
-import {
-  clearUnrecoveredDraftPaths,
-  markUnrecoveredDraftPaths,
-} from '@/platform/workspace/projects/projectSwitchState'
-import {
-  deleteProjectWorkflowMeta,
-  setProjectWorkflowMeta,
-} from '@/platform/workspace/projects/projectWorkflowRegistry'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
-import { useDomWidgetStore } from '@/stores/domWidgetStore'
-
+import { useTelemetry } from '@comfyorg/telemetry'
+import { fromAny } from '@total-typescript/shoehorn'
 import {
   afterEach,
   assert,
@@ -30,10 +23,37 @@ import {
   vi,
 } from 'vitest'
 
-import { fromAny } from '@total-typescript/shoehorn'
-
-import { useTelemetry } from '@comfyorg/telemetry'
-
+import { downloadBlob } from '@/base/common/downloadUtil'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useAppMode } from '@/composables/useAppMode'
+import { t } from '@/i18n'
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import { cancelGhostPlacement } from '@/lib/litegraph/src/canvas/ghostPlacement'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import {
+  graphsAwaitingNodeTypes,
+  nodeTypesMayStillArrive,
+} from '@/platform/customNodes/lateLoading/lateNodeTypes'
+import { showPlaceholdersAsWaiting } from '@/platform/customNodes/lateLoading/waitingNodes'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import {
+  bindCanvasTracker,
+  canCaptureCanvas,
+  invalidateCanvasTracker,
+  isCanvasOwner,
+} from '@/platform/workflow/core/canvasTrackerOwnership'
+import {
+  isUnreadableWorkflow,
+  resetWorkflowLoadQueueForTests,
+  useWorkflowService,
+} from '@/platform/workflow/core/services/workflowService'
+import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
 import type {
   LoadedComfyWorkflow,
   PendingWarnings,
@@ -43,62 +63,42 @@ import {
   resetReportedWorkflowStateAnomaliesForTests,
   UnreadableWorkflowError,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { blankGraph, defaultGraph } from '@/scripts/defaultGraph'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import {
-  isUnreadableWorkflow,
-  resetWorkflowLoadQueueForTests,
-  useWorkflowService,
-} from '@/platform/workflow/core/services/workflowService'
-import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
-import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
-  graphsAwaitingNodeTypes,
-  nodeTypesMayStillArrive,
-} from '@/platform/customNodes/lateLoading/lateNodeTypes'
-import { showPlaceholdersAsWaiting } from '@/platform/customNodes/lateLoading/waitingNodes'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import { app } from '@/scripts/app'
+  clearUnrecoveredDraftPaths,
+  markUnrecoveredDraftPaths,
+} from '@/platform/workspace/projects/projectSwitchState'
+import {
+  deleteProjectWorkflowMeta,
+  setProjectWorkflowMeta,
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore' // oxlint-disable-line comfy/no-restricted-paths
 import { api } from '@/scripts/api'
-import { UserDataExistsError } from '@comfyorg/api-client/ComfyApi'
-import { cancelGhostPlacement } from '@/lib/litegraph/src/canvas/ghostPlacement'
+import { app } from '@/scripts/app'
 import { ChangeTracker } from '@/scripts/changeTracker'
-import {
-  bindCanvasTracker,
-  canCaptureCanvas,
-  invalidateCanvasTracker,
-  isCanvasOwner,
-} from '@/platform/workflow/core/canvasTrackerOwnership'
-import { useAppMode } from '@/composables/useAppMode'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import { blankGraph, defaultGraph } from '@/scripts/defaultGraph'
+import { getFromPngBuffer } from '@/scripts/metadata/png'
+import { useDialogService } from '@/services/dialogService'
+import { useDomWidgetStore } from '@/stores/domWidgetStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import {
   createMockCanvasRenderingContext2D,
   createTestCanvas,
 } from '@/utils/__tests__/canvasTestUtils'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
-import type { AppMode } from '@comfyorg/graph-model/appMode'
 import { isValidUuid } from '@/utils/formatUtil'
-import { zeroUuid } from '@comfyorg/graph-model/uuid'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { t } from '@/i18n'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'), { spy: true })
 
@@ -4883,6 +4883,101 @@ describe('useWorkflowService', () => {
       expect(closed).toBe(true)
       expect(saveSpy).toHaveBeenCalledWith(workflow)
       expect(workflowStore.closeWorkflow).toHaveBeenCalledWith(workflow)
+    })
+
+    describe('when Save in the close prompt fails', () => {
+      function modifiedWritableWorkflow(path: string) {
+        const editorProject = listProjectsByRole.editor.projects[1]
+        const projectsStore = useProjectsStore()
+        projectsStore.available = true
+        projectsStore.projects = listProjectsByRole.editor.projects
+
+        const workflow = createModeTestWorkflow({ path })
+        workflow.isModified = true
+        setProjectWorkflowMeta(workflow.instanceId, {
+          id: `wf-${path}`,
+          projectId: editorProject.id,
+          latestVersion: 1,
+        })
+        onTestFinished(() => deleteProjectWorkflowMeta(workflow.instanceId))
+        vi.mocked(useDialogService().confirm).mockResolvedValue(true)
+        return workflow
+      }
+
+      it('keeps the tab open and tells the user the session ended on a 401', async () => {
+        const workflow = modifiedWritableWorkflow(
+          'workflows/session-ended.json',
+        )
+        vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(
+          new UserDataStoreError(
+            "Error storing user data file 'workflows/session-ended.json': 401",
+            401,
+          ),
+        )
+
+        const closed = await service.closeWorkflow(workflow)
+
+        expect(closed).toBe(false)
+        expect(workflowStore.closeWorkflow).not.toHaveBeenCalled()
+        expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
+          description: t('sideToolbar.workflowTab.dirtyCloseSaveSessionEnded'),
+        })
+        expect(reportErrorMock).not.toHaveBeenCalled()
+      })
+
+      it('tells the user the session ended when a project save gets a 401', async () => {
+        const workflow = modifiedWritableWorkflow('workflows/project-401.json')
+        const refused = new WorkspaceApiError('Unauthorized', 401)
+        vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(refused)
+
+        const closed = await service.closeWorkflow(workflow)
+
+        expect(closed).toBe(false)
+        expect(workflowStore.closeWorkflow).not.toHaveBeenCalled()
+        expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
+          description: t('sideToolbar.workflowTab.dirtyCloseSaveSessionEnded'),
+        })
+        expect(reportErrorMock).toHaveBeenCalledWith(
+          refused,
+          expect.objectContaining({ errorType: 'workflow_close_save_failure' }),
+        )
+      })
+
+      it('keeps the tab open and names the workflow on other save failures', async () => {
+        const workflow = modifiedWritableWorkflow('workflows/server-error.json')
+        vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(
+          new UserDataStoreError(
+            "Error storing user data file 'workflows/server-error.json': 500",
+            500,
+          ),
+        )
+
+        const closed = await service.closeWorkflow(workflow)
+
+        expect(closed).toBe(false)
+        expect(workflowStore.closeWorkflow).not.toHaveBeenCalled()
+        expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
+          description: t('sideToolbar.workflowTab.dirtyCloseSaveFailed', {
+            workflow: workflow.path,
+          }),
+        })
+        expect(reportErrorMock).not.toHaveBeenCalled()
+      })
+
+      it('reports a save failure that did not come from storing the file', async () => {
+        const workflow = modifiedWritableWorkflow('workflows/bug.json')
+        const bug = new TypeError('boom')
+        vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(bug)
+
+        const closed = await service.closeWorkflow(workflow)
+
+        expect(closed).toBe(false)
+        expect(workflowStore.closeWorkflow).not.toHaveBeenCalled()
+        expect(reportErrorMock).toHaveBeenCalledWith(
+          bug,
+          expect.objectContaining({ errorType: 'workflow_close_save_failure' }),
+        )
+      })
     })
 
     it('falls back to discardClose if write permission is revoked while dirtyClose is open', async () => {

@@ -68,7 +68,9 @@
       @action="actOnCreditBanner"
       @dismiss="dismissCreditBanner"
     />
-    <BillingAddressCorrectionBanner />
+    <BillingAddressCorrectionBanner
+      :auto-top-up-skipped="addressBannerExplainsSkip"
+    />
     <section class="flex flex-col gap-3" data-testid="billing-plan-section">
       <h2 class="m-0 text-base font-medium text-foreground">
         {{ $t('workspacePanel.billingTab.credits.plan') }}
@@ -208,28 +210,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import Button from '@comfyorg/design-system/button/Button'
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
-import { refreshBilling } from '@/platform/billing/billingRefresh'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { isCloud } from '@/platform/distribution/types'
-import { productLink } from '@/platform/links/productLink'
-import { useExternalLink } from '@/composables/useExternalLink'
-import { useMessageSupport } from '@/platform/billing/subscription/composables/useSubscriptionActions'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
-import WorkspaceHeaderMenu from '@/platform/account/components/dialogs/settings/WorkspaceHeaderMenu.vue'
-import BillingStatusBanner from '@/platform/billing/components/settings/BillingStatusBanner.vue'
-import { usePlanCheckoutBanner } from '@/platform/billing/composables/usePlanCheckoutBanner'
-import BillingPlanLifecycle from '@/platform/billing/components/billingTab/BillingPlanLifecycle.vue'
-import BillingAddressCorrectionBanner from '@/platform/billing/components/billingTab/BillingAddressCorrectionBanner.vue'
-import BillingProjectsOwnerNotice from '@/platform/billing/components/billingTab/BillingProjectsOwnerNotice.vue'
-import TaxExemptionSection from '@/platform/billing/components/billingTab/TaxExemptionSection.vue'
-import PaymentRecoveryActions from '@/platform/billing/components/PaymentRecoveryActions.vue'
 import {
   addCreditsAvailability,
   addCreditsEmphasis,
@@ -251,29 +231,51 @@ import {
   suppressesCreditBanners,
   topupCheckoutBannerView,
 } from '@comfyorg/account-ui/billing'
+import Button from '@comfyorg/design-system/button/Button'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { useExternalLink } from '@/composables/useExternalLink'
+import WorkspaceHeaderMenu from '@/platform/account/components/dialogs/settings/WorkspaceHeaderMenu.vue'
+import { refreshBilling } from '@/platform/billing/billingRefresh'
+import BillingAddressCorrectionBanner from '@/platform/billing/components/billingTab/BillingAddressCorrectionBanner.vue'
 import BillingCreditsSection from '@/platform/billing/components/billingTab/BillingCreditsSection.vue'
+import BillingPlanLifecycle from '@/platform/billing/components/billingTab/BillingPlanLifecycle.vue'
+import BillingProjectsOwnerNotice from '@/platform/billing/components/billingTab/BillingProjectsOwnerNotice.vue'
+import TaxExemptionSection from '@/platform/billing/components/billingTab/TaxExemptionSection.vue'
 import { useBillingCreditsCard } from '@/platform/billing/components/billingTab/useBillingCreditsCard'
 import { useBillingPlanRow } from '@/platform/billing/components/billingTab/useBillingPlanRow'
-import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
-import { usePrefetchAddCreditsAutoTopUpOffer } from '@/platform/billing/composables/useAddCreditsAutoTopUpOffer'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { useRefreshBillingOnReturn } from '@/platform/billing/composables/useRefreshBillingOnReturn'
-import { usePlanRequiredNote } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
-import { usePausedBanner } from '@/platform/billing/composables/usePausedBanner'
-import { useTopupCheckoutBanner } from '@/platform/billing/composables/useTopupCheckoutBanner'
-import { usePlatformPlansLink } from '@/platform/billing/composables/usePlatformHandoff'
+import PaymentRecoveryActions from '@/platform/billing/components/PaymentRecoveryActions.vue'
 import BillingPlatformHandoffCard from '@/platform/billing/components/settings/BillingPlatformHandoffCard.vue'
-import { usePlanRowCopy } from '@/platform/billing/composables/usePlanRowCopy'
-import { useCreditsCardCopy } from '@/platform/billing/composables/useCreditsCardCopy'
-import { useAutoTopUpCardSection } from '@/platform/billing/composables/useAutoTopUpCardSection'
-import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
-import { useAutoTopUpMemberBlockCopy } from '@/platform/billing/composables/useAutoTopUpCopy'
-import { useBillingBannerCopy } from '@/platform/billing/composables/useBillingBannerCopy'
-import { useCreditBanner } from '@/platform/billing/composables/useCreditBanner'
-import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import BillingStatusBanner from '@/platform/billing/components/settings/BillingStatusBanner.vue'
 import SignupPaymentBannerAction from '@/platform/billing/components/SignupPaymentBannerAction.vue'
 import SignupPaymentBannerActions from '@/platform/billing/components/SignupPaymentBannerActions.vue'
+import { usePrefetchAddCreditsAutoTopUpOffer } from '@/platform/billing/composables/useAddCreditsAutoTopUpOffer'
+import { useAutoTopUpCardSection } from '@/platform/billing/composables/useAutoTopUpCardSection'
+import { useAutoTopUpMemberBlockCopy } from '@/platform/billing/composables/useAutoTopUpCopy'
+import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
+import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
+import { useBillingBannerCopy } from '@/platform/billing/composables/useBillingBannerCopy'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useCreditBanner } from '@/platform/billing/composables/useCreditBanner'
+import { useCreditsCardCopy } from '@/platform/billing/composables/useCreditsCardCopy'
+import { usePausedBanner } from '@/platform/billing/composables/usePausedBanner'
+import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import { usePlanCheckoutBanner } from '@/platform/billing/composables/usePlanCheckoutBanner'
+import { usePlanRowCopy } from '@/platform/billing/composables/usePlanRowCopy'
+import { usePlatformPlansLink } from '@/platform/billing/composables/usePlatformHandoff'
+import { useRefreshBillingOnReturn } from '@/platform/billing/composables/useRefreshBillingOnReturn'
 import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
+import { useTopupCheckoutBanner } from '@/platform/billing/composables/useTopupCheckoutBanner'
+import { usePlanRequiredNote } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
+import { useMessageSupport } from '@/platform/billing/subscription/composables/useSubscriptionActions'
+import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
+import { isCloud } from '@/platform/distribution/types'
+import { productLink } from '@/platform/links/productLink'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const billing = useBillingContext()
@@ -371,6 +373,7 @@ const {
   isUpdatingPayment: isUpdatingCreditPayment,
   act: actOnCreditBanner,
   dismiss: dismissCreditBanner,
+  addressBannerExplainsSkip,
 } = useCreditBanner(suppressCreditBanner)
 const { state: planRow } = useBillingPlanRow()
 const planRowCopy = usePlanRowCopy()

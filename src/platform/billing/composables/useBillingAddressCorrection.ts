@@ -1,7 +1,15 @@
 import type { BillingBannerView } from '@comfyorg/account-ui/billing'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { BillingAddressReturnStatus } from '@comfyorg/telemetry/types'
-import { computed, onMounted, onScopeDispose, shallowRef, watch } from 'vue'
+import {
+  computed,
+  onMounted,
+  onScopeDispose,
+  shallowRef,
+  toValue,
+  watch,
+} from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -12,8 +20,8 @@ import type {
   BillingAddressCorrectionEvent,
   BillingAddressStatus,
 } from '@/platform/billing/billingAddress/billingAddressCorrection'
-import type { BillingAddressPort } from '@/platform/billing/billingAddress/billingAddressPort'
 import { setBillingAddressEditorWorkspace } from '@/platform/billing/billingAddress/billingAddressEditor'
+import type { BillingAddressPort } from '@/platform/billing/billingAddress/billingAddressPort'
 import { reserveBillingTab } from '@/platform/billing/billingTab'
 import type { BillingTab } from '@/platform/billing/billingTab'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
@@ -35,7 +43,10 @@ function returnStatus(
 }
 
 /** The owner's Stripe billing address banner for the active workspace: served status, Stripe handoff and re-read on return. */
-export function useBillingAddressCorrection(port: BillingAddressPort) {
+export function useBillingAddressCorrection(
+  port: BillingAddressPort,
+  autoTopUpSkipped: MaybeRefOrGetter<boolean>,
+) {
   const { t } = useI18n()
   const toast = useToast()
   const { flags } = useFeatureFlags()
@@ -175,7 +186,11 @@ export function useBillingAddressCorrection(port: BillingAddressPort) {
       ? {
           kind: 'billingAddress',
           title: t(`${k}.title`),
-          body: t(`${k}.body`),
+          body: t(
+            toValue(autoTopUpSkipped)
+              ? `${k}.autoTopUpSkippedBody`
+              : `${k}.body`,
+          ),
           action: 'updateBillingAddress',
         }
       : null,

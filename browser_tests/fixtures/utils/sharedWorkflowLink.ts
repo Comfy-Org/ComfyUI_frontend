@@ -1,8 +1,7 @@
-import type { Page } from '@playwright/test'
 import type { GetPublishedWorkflowResponses } from '@comfyorg/ingest-types'
-
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import type { Page } from '@playwright/test'
 
 export async function mockPublishedWorkflow(
   page: Page,

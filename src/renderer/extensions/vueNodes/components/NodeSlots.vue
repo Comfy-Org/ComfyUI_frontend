@@ -50,33 +50,33 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onErrorCaptured, ref } from 'vue'
-
-import { useErrorHandling } from '@/composables/useErrorHandling'
-import { st } from '@/i18n'
-import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
-import type { INodeSlot, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import {
-  isAdvancedSocketInput,
-  linkedWidgetedInputs,
-  nonWidgetedInputs,
-} from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
-import type { BodyItem } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
-import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
-import { useApp } from '@/scripts/appInstance'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useLinkStore } from '@/stores/linkStore'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import {
   toOwningGraphId,
   toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import { getNodeByState, locatorIdFromState } from '@/utils/graphTraversalUtil'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, inject, onBeforeUnmount, onErrorCaptured, ref } from 'vue'
+
+import { useErrorHandling } from '@/composables/useErrorHandling'
+import { st } from '@/i18n'
+import type { INodeSlot, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import type { BodyItem } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
+import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
+import {
+  isAdvancedSocketInput,
+  linkedWidgetedInputs,
+  nonWidgetedInputs,
+} from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
+import { useApp } from '@/scripts/appInstance'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useLinkStore } from '@/stores/linkStore'
+import { getNodeByState, locatorIdFromState } from '@/utils/graphTraversalUtil'
 
 import InputSlot from './InputSlot.vue'
 import OutputSlot from './OutputSlot.vue'

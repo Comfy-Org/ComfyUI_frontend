@@ -259,9 +259,17 @@
 </template>
 
 <script setup lang="ts">
+import { isHdrResult } from '@comfyorg/api-client/results/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import Button from '@comfyorg/design-system/button/Button'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import {
   computedAsync,
   useElementSize,
+  useEventListener,
   useObjectUrl,
   useTimeoutFn,
   whenever,
@@ -279,33 +287,26 @@ import { useI18n } from 'vue-i18n'
 
 import { downloadFile } from '@/base/common/downloadUtil'
 import { useToast } from '@/components/ui/toast/toastStore'
-import Button from '@comfyorg/design-system/button/Button'
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
-import { useMaskEditor } from '@/renderer/extensions/maskEditor/composables/useMaskEditor'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagnostics'
-import { openHdrViewer } from '@/services/hdrViewerService'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { getGridThumbnailUrl } from '@/utils/imageUtil'
-import { resolveNode } from '@/utils/litegraphUtil'
-import { isHdrResult } from '@comfyorg/api-client/results/resultItem'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
-import { cn } from '@comfyorg/tailwind-utils'
-
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
+import { useMaskEditor } from '@/renderer/extensions/maskEditor/composables/useMaskEditor'
 import {
   DISPLAY_MAX_EDGE,
   useImagePreviewStore,
 } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
+import { api } from '@/scripts/api'
+import { openHdrViewer } from '@/services/hdrViewerService'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { getGridThumbnailUrl } from '@/utils/imageUtil'
+import { resolveNode } from '@/utils/litegraphUtil'
+import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
+
 import {
   IMAGE_PREVIEW_CONTENT_MIN_HEIGHT,
   imageGridColumns,
 } from './imagePreviewLayout'
-
 import { useVisibleRunImage } from './useVisibleRunImage'
 
 const PRELOAD_MIN_SCALE = 1
@@ -355,6 +356,8 @@ const imageError = ref(false)
 const showLoader = ref(false)
 const imageAspectRatio = ref(1)
 const failedHdrPreviews = ref<boolean[]>([])
+const retryAttempt = ref(0)
+const reportedFailureKeys = new Set<string>()
 
 const { start: startDelayedLoader, stop: stopDelayedLoader } = useTimeoutFn(
   () => {
@@ -410,6 +413,7 @@ const awaitingBudget = computed(
 )
 let lastDisplayImage: Awaited<ReturnType<typeof getDisplayImage>> | undefined
 const displayImage = computedAsync(async () => {
+  void retryAttempt.value
   const source = currentImageUrl.value
   if (viewMode.value !== 'gallery' || !source || isHdr.value) return undefined
   if (!showFullResolution.value) {
@@ -548,6 +552,10 @@ watch(
   { immediate: true },
 )
 
+watch(mainImageSrc, (src, previousSrc) => {
+  if (src && src !== previousSrc) imageError.value = false
+})
+
 watch(
   [showFullResolution, mainImageSrc],
   ([fullRes, src], [previousFullRes, previousSrc]) => {
@@ -625,9 +633,27 @@ async function handleImageError(failedUrl: string) {
   imageError.value = true
   actualDimensions.value = null
 
+  const failureKey = currentImageKey.value
+  if (reportedFailureKeys.has(failureKey)) return
+  reportedFailureKeys.add(failureKey)
   const metadata = await describeImageLoadFailure(failedUrl)
   useTelemetry()?.trackImageLoadFailed(metadata)
 }
+
+/**
+ * A failed preview otherwise stays failed until its URL changes, even after
+ * the file becomes available: a Save Image output fetched while the network
+ * was down, or a Load Image input that was missing until it was uploaded
+ * under the same name (FRONT-4617). Retry when either can have changed.
+ */
+function retryFailedImage() {
+  if (!imageError.value) return
+  imageError.value = false
+  retryAttempt.value++
+  startDelayedLoader()
+}
+useEventListener(window, 'online', retryFailedImage)
+useEventListener(api, 'execution_success', retryFailedImage)
 
 function handleEditMask() {
   if (!nodeId) return

@@ -1,3 +1,9 @@
+import type { NavGroupData } from '@comfyorg/design-system/lib/navigation/types'
+import { getSettingInfo } from '@comfyorg/settings-core/settingStore'
+import type {
+  SettingPanelType,
+  SettingParams,
+} from '@comfyorg/settings-core/types'
 import {
   computed,
   defineAsyncComponent,
@@ -9,22 +15,16 @@ import {
 import type { Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { isCloud, isDesktop } from '@/platform/distribution/types'
-import { getSettingInfo } from '@comfyorg/settings-core/settingStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import type { SettingTreeNode } from '@/platform/settings/composables/useSettingSearch'
-import type {
-  SettingPanelType,
-  SettingParams,
-} from '@comfyorg/settings-core/types'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
 import { usePartnerNodeGovernanceStore } from '@/platform/workspace/stores/partnerNodeGovernanceStore'
-import type { NavGroupData } from '@comfyorg/design-system/lib/navigation/types'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 import { buildTree } from '@/utils/treeUtil'
 

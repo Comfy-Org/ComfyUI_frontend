@@ -2,8 +2,6 @@ import type {
   BillingTelemetryEvent,
   CheckoutJourneyTelemetryEvent,
 } from '@comfyorg/account-core/billing'
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import type {
   AgentConsentResolvedMetadata,
@@ -29,6 +27,7 @@ import type {
   ProactiveGreetingEnrolledMetadata,
   TelemetryProvider,
 } from '@comfyorg/telemetry/types'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 type AgentDispatchMethod = keyof TelemetryProvider & `trackAgent${string}`
 
@@ -432,6 +431,7 @@ describe('TelemetryRegistry', () => {
     } satisfies AgentMessageFeedbackMetadata
     const panelOpenedMetadata = {
       source: 'topbar_button',
+      auth_state: 'signed_out',
     } satisfies AgentPanelOpenedMetadata
     const panelClosedMetadata = {
       source: 'close_button',

@@ -1,15 +1,15 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
+import { SettingsHelper } from '@e2e/fixtures/helpers/SettingsHelper'
+import { TestIds } from '@e2e/fixtures/selectors'
+import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
+import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 /**
  * Vue Node Test Helpers
  */
 import type { Locator, Page } from '@playwright/test'
 
-import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
-import { SettingsHelper } from '@e2e/fixtures/helpers/SettingsHelper'
-import { TestIds } from '@e2e/fixtures/selectors'
-import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 
 const GRAPH_SIZE_GROWTH: [number, number] = [90, 100]
 
@@ -166,20 +166,19 @@ export class VueNodeHelpers {
   }
 
   /**
-   * Select multiple Vue nodes by IDs using Ctrl+click
+   * Select multiple Vue nodes by IDs: the first by click, the rest by
+   * Ctrl+click (Cmd+click on macOS)
    */
   async selectNodes(nodeIds: string[]): Promise<void> {
     if (nodeIds.length === 0) return
 
-    // Select first node normally
     await this.selectNode(nodeIds[0])
 
-    // Add additional nodes with Ctrl+click on header
     for (let i = 1; i < nodeIds.length; i++) {
       await this.page
         .locator(`[data-node-id="${nodeIds[i]}"] .lg-node-header`)
         .click({
-          modifiers: ['Control'],
+          modifiers: ['ControlOrMeta'],
         })
     }
   }

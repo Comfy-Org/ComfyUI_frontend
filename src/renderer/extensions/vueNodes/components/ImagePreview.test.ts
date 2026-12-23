@@ -1,7 +1,11 @@
+import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { useTelemetry } from '@comfyorg/telemetry'
+import userEvent from '@testing-library/user-event'
 /* oxlint-disable testing-library/no-container, testing-library/no-node-access */
 /* oxlint-disable testing-library/prefer-user-event */
 import { render, screen, fireEvent } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
 import {
@@ -16,22 +20,19 @@ import {
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { useTelemetry } from '@comfyorg/telemetry'
-
 import { downloadFile } from '@/base/common/downloadUtil'
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagnostics'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import ImagePreview from '@/renderer/extensions/vueNodes/components/ImagePreview.vue'
 import { useImagePreviewStore } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
+import { api } from '@/scripts/api'
 import { openHdrViewer } from '@/services/hdrViewerService'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { resolveNode } from '@/utils/litegraphUtil'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 
 // Mock downloadFile to avoid DOM errors
 vi.mock(import('@/base/common/downloadUtil'), () => ({
@@ -45,6 +46,10 @@ vi.mock(import('@/services/hdrViewerService'), () => ({
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/utils/litegraphUtil'), { spy: true })
+
+vi.mock(import('@/platform/telemetry/imageFailureDiagnostics'), {
+  spy: true,
+})
 
 function setZoom(scale: number) {
   useTransformState().syncWithCanvas(
@@ -958,6 +963,112 @@ describe('ImagePreview', () => {
         }),
       ),
     )
+  })
+
+  describe('recovering a failed preview (FRONT-4617)', () => {
+    async function failMainImage() {
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('main-image')).toHaveAttribute('src'),
+      )
+      await fireEvent.error(screen.getByTestId('main-image'))
+      await nextTick()
+      expect(screen.getByRole('alert')).toBeInTheDocument()
+    }
+
+    it('retries the image when the network comes back online', async () => {
+      renderImagePreview({ items: [outputItem('saved.png')] })
+      await failMainImage()
+
+      window.dispatchEvent(new Event('online'))
+
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('main-image')).toHaveAttribute(
+          'src',
+          viewUrl('saved.png'),
+        ),
+      )
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('retries the image after a run finishes, e.g. once a missing input was uploaded', async () => {
+      renderImagePreview({
+        items: [outputItem('example.png', { type: 'input' })],
+      })
+      await failMainImage()
+
+      api.dispatchCustomEvent('execution_success', {
+        prompt_id: 'run-1',
+        timestamp: 0,
+      })
+
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('main-image')).toBeInTheDocument(),
+      )
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('reports the failure once when a retry fails again', async () => {
+      renderImagePreview({ items: [outputItem('gone.png')] })
+      await failMainImage()
+      expect(describeImageLoadFailure).toHaveBeenCalledOnce()
+
+      window.dispatchEvent(new Event('online'))
+      await failMainImage()
+
+      expect(describeImageLoadFailure).toHaveBeenCalledOnce()
+    })
+
+    it('reports each distinct image once when switching between failed images', async () => {
+      renderImagePreview({
+        items: [outputItem('first.png'), outputItem('second.png')],
+      })
+      const user = userEvent.setup()
+      await switchToGallery(user)
+      const dots = () => screen.getAllByRole('button', { name: /View image/ })
+
+      await failMainImage()
+      await user.click(dots()[1])
+      await failMainImage()
+      await user.click(dots()[0])
+      await failMainImage()
+
+      expect(describeImageLoadFailure).toHaveBeenCalledTimes(2)
+    })
+
+    it('shows the recovered downscaled copy when the retried original fails first', async () => {
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:recovered-copy')
+      renderImagePreview({ items: [outputItem('late.png')] })
+      await failMainImage()
+
+      type DisplayCopy = { source: string; blob: Blob }
+      let resolve: (copy: DisplayCopy) => void = () => {}
+      const promise = new Promise<DisplayCopy>((settle) => {
+        resolve = settle
+      })
+      vi.mocked(useImagePreviewStore().getDisplayImage).mockReturnValue(promise)
+      window.dispatchEvent(new Event('online'))
+      await failMainImage()
+
+      resolve({ source: viewUrl('late.png'), blob: new Blob(['pixels']) })
+
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('main-image')).toHaveAttribute(
+          'src',
+          'blob:recovered-copy',
+        ),
+      )
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('leaves a loaded image alone when the network comes back', async () => {
+      renderImagePreview({ items: [outputItem('fine.png')] })
+      const image = await screen.findByTestId('main-image')
+
+      window.dispatchEvent(new Event('online'))
+      await nextTick()
+
+      expect(screen.getByTestId('main-image')).toBe(image)
+    })
   })
 
   it('handles download button click', async () => {

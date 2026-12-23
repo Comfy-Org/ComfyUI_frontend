@@ -1,19 +1,26 @@
+import {
+  getAssetDisplayName,
+  getAssetType,
+} from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { Semaphore } from 'es-toolkit'
 import { inject } from 'vue'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { isUnresolvedOutput } from '@/platform/assets/adapters/outputAssetResolver'
+import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
 import {
   reconcileDeletedAssetReferences,
   useAssetEditorActions,
 } from '@/platform/assets/integration/assetEditorActions'
-import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
 import { assetService } from '@/platform/assets/services/assetService'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import type { AssetFileDownload } from '@/platform/assets/types/assetDownload'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import {
   buildAssetDeletionPlan,
   getDeletionNames,
@@ -29,19 +36,13 @@ import {
   expandAssetsForDownload,
   hasGroupedAssetOutputs,
 } from '@/platform/assets/utils/assetExportPlan'
-import {
-  getAssetDisplayName,
-  getAssetType,
-} from '@comfyorg/assets-core/metadata'
 import { getAssetFileUrl } from '@/platform/assets/utils/assetUrlUtil'
 import { getTotalAssetOutputCount } from '@/platform/assets/utils/outputAssetCountUtil'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
 import { useDialogService } from '@/services/dialogService'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 
 import { useAssetDownload } from './useAssetDownload'
-import type { AssetFileDownload } from '@/platform/assets/types/assetDownload'
 import { useAssetZipExport } from './useAssetZipExport'
 
 const EXCLUDED_TAGS = new Set(['models', 'input', 'output'])
@@ -347,6 +348,7 @@ export function useMediaAssetActions() {
 
   async function deleteAssetsWithOutcome(
     input: AssetItem[] | AssetItem,
+    onDeleted?: (deletedIds: ReadonlySet<string>) => void,
   ): Promise<AssetDeleteOutcome> {
     const assets = Array.isArray(input) ? input : [input]
     async function getDeletionPlan(): Promise<DeleteOperation[] | null> {
@@ -358,6 +360,7 @@ export function useMediaAssetActions() {
       let failure: { error: unknown } | undefined
       for (const asset of assets) {
         const metadata = getOutputAssetMetadata(asset.user_metadata)
+        if (metadata && isUnresolvedOutput(asset, metadata)) return null
         if (metadata?.jobId !== asset.id || metadata.assetId) {
           operations.push(
             ...buildAssetDeletionPlan([asset], { assetsEnabled: true }),
@@ -391,9 +394,11 @@ export function useMediaAssetActions() {
 
     const deletedVariants = new Set<string>()
     const invalidatedModelTags = new Set<string>()
+    const deletedIds = new Set<string>()
     let deletedAssetCount = 0
     async function deleteAsset(operation: AssetDeletion) {
       await withSlot(deleteSlots, () => assetService.deleteAsset(operation.id))
+      deletedIds.add(operation.id)
       deletedAssetCount++
       for (const variant of operation.variants) deletedVariants.add(variant)
       for (const tag of operation.tags ?? []) {
@@ -407,7 +412,10 @@ export function useMediaAssetActions() {
       const deleted = await withSlot(deleteSlots, () =>
         api.deleteItem('history', operation.id),
       )
-      if (deleted) deletedJobCount++
+      if (deleted) {
+        deletedIds.add(operation.id)
+        deletedJobCount++
+      }
       return deleted
     }
     async function performDelete(
@@ -488,6 +496,7 @@ export function useMediaAssetActions() {
         : deletedJobCount || deletedAssetCount
           ? 'warning'
           : 'error'
+    if (deletedIds.size) onDeleted?.(deletedIds)
     const resultMessages: string[] = []
     if (plannedAssetCount) {
       resultMessages.push(

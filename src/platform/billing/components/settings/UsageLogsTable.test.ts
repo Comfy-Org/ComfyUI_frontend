@@ -1,24 +1,22 @@
+import type { BillingEventsResponse } from '@comfyorg/billing-core'
+import { useTelemetry } from '@comfyorg/telemetry'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, reactive, ref } from 'vue'
 
-import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor, within } from '@testing-library/vue'
-
-import { testI18n } from '@/utils/__tests__/testI18n'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { billingApi } from '@/platform/billing/api/billingApi'
 import {
   EventType,
   useCustomerEventsService,
 } from '@/platform/billing/api/customerEventsService'
-
-import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { BillingEventsResponse } from '@comfyorg/billing-core'
-import { billingApi } from '@/platform/billing/api/billingApi'
 import type { BillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
+import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import type { WorkspaceIdentityAccess } from '@/platform/workspace/ports/workspaceIdentity'
+import { testI18n } from '@/utils/__tests__/testI18n'
 
 import UsageLogsTable from './UsageLogsTable.vue'
 
@@ -431,6 +429,99 @@ describe('UsageLogsTable', () => {
         )
       },
     )
+
+    it.for([
+      {
+        case: 'a grant that covered earlier usage',
+        split: {
+          uncovered_usage_applied_cents: 1349,
+          made_available_cents: 125,
+        },
+        lines: ['$13.49 covered earlier usage', '$1.25 became available'],
+      },
+      {
+        case: 'a grant used up by earlier usage',
+        split: { uncovered_usage_applied_cents: 1474, made_available_cents: 0 },
+        lines: ['$14.74 covered earlier usage', '$0.00 became available'],
+      },
+      {
+        case: 'a grant with no earlier usage to cover',
+        split: { uncovered_usage_applied_cents: 0, made_available_cents: 1474 },
+        lines: [],
+      },
+      {
+        case: 'a malformed negative split',
+        split: {
+          uncovered_usage_applied_cents: -5,
+          made_available_cents: 1479,
+        },
+        lines: [],
+      },
+      { case: 'a grant served without a split', split: {}, lines: [] },
+    ])('shows where the credits went for $case', async ({ split, lines }) => {
+      vi.mocked(billingApi.getBillingEvents).mockResolvedValue(
+        makeEventsResponse([
+          {
+            event_id: 'event-1',
+            event_type: EventType.CREDIT_ADDED,
+            params: { amount: 1474, ...split },
+            createdAt: '2024-01-01T10:00:00Z',
+          },
+        ]),
+      )
+
+      await renderLoaded()
+
+      expect(screen.getByText('Added $14.74')).toBeInTheDocument()
+      expect(
+        screen
+          .queryAllByText(/covered earlier usage|became available/)
+          .map((line) => line.textContent.trim()),
+      ).toEqual(lines)
+    })
+
+    it.for([
+      {
+        case: 'a fully discounted grant',
+        params: {
+          amount: 0,
+          granted_cents: 1474,
+          uncovered_usage_applied_cents: 1349,
+          made_available_cents: 125,
+        },
+        added: 'Added $14.74',
+      },
+      {
+        case: 'a free grant with no earlier usage to cover',
+        params: {
+          amount: 0,
+          granted_cents: 1474,
+          uncovered_usage_applied_cents: 0,
+          made_available_cents: 1474,
+        },
+        added: 'Added $14.74',
+      },
+      {
+        case: 'a grant served without its granted amount',
+        params: { amount: 1000 },
+        added: 'Added $10.00',
+      },
+    ])('shows the credits granted for $case', async ({ params, added }) => {
+      vi.mocked(billingApi.getBillingEvents).mockResolvedValue(
+        makeEventsResponse([
+          {
+            event_id: 'event-1',
+            event_type: EventType.CREDIT_ADDED,
+            params,
+            createdAt: '2024-01-01T10:00:00Z',
+          },
+        ]),
+      )
+
+      await renderLoaded()
+
+      expect(screen.getByText(added)).toBeInTheDocument()
+    })
 
     it('renders API usage details with api name and model', async () => {
       await renderLoaded()

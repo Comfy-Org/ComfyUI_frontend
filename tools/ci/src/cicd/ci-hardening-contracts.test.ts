@@ -352,13 +352,6 @@ describe('release-version-bump stale PR closer', () => {
         labels: [{ name: 'nightly-bump' }],
       },
       {
-        number: 103,
-        head: { ref: 'version-bump-main-20260403' },
-        base: { ref: 'main' },
-        user: { login: 'comfy-pr-bot' },
-        labels: [{ name: 'weekly-release-cut' }],
-      },
-      {
         number: 107,
         head: { ref: 'version-bump-main-1.63.1' },
         base: { ref: 'main' },
@@ -445,7 +438,6 @@ describe('release-version-bump input preparation', () => {
           RAW_VERSION_TYPE: '',
           RAW_PRE_RELEASE: '',
           RAW_BRANCH: '',
-          SCHEDULE: '',
           GITHUB_OUTPUT: outputFile,
           ...env,
         },
@@ -467,20 +459,11 @@ describe('release-version-bump input preparation', () => {
   it.for([
     {
       label: 'the nightly schedule',
-      env: { EVENT_NAME: 'schedule', SCHEDULE: '0 0 * * *' },
+      env: { EVENT_NAME: 'schedule' },
       expected: {
         version_type: 'patch',
         branch_slug: 'main-nightly',
         labels: 'Release,nightly-bump',
-      },
-    },
-    {
-      label: 'the weekly schedule',
-      env: { EVENT_NAME: 'schedule', SCHEDULE: '0 20 * * 1' },
-      expected: {
-        version_type: 'minor',
-        branch_slug: 'main',
-        labels: 'Release,weekly-release-cut',
       },
     },
     {

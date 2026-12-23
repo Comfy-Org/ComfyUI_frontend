@@ -1,20 +1,20 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-
 import { createMemoryHistory, createRouter, useRouter } from 'vue-router'
+
+import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
+import { forgetPaymentLinkWorkspace } from '@/platform/billing/subscription/utils/paymentLinkWorkspace'
+import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
 import {
   capturePreservedQuery,
   clearPreservedQuery,
   getPreservedQueryParam,
 } from '@/platform/navigation/preservedQueryManager'
-import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
-import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
-import { forgetPaymentLinkWorkspace } from '@/platform/billing/subscription/utils/paymentLinkWorkspace'
+import type { useWorkflowLinkUrlLoader } from '@/platform/workflow/management/composables/useWorkflowLinkUrlLoader'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import { useUrlActionLoaders } from './useUrlActionLoaders'
-import type { useWorkflowLinkUrlLoader } from '@/platform/workflow/management/composables/useWorkflowLinkUrlLoader'
 
 const mockIsCloud = vi.hoisted(() => ({ value: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -55,6 +55,7 @@ const mocks = vi.hoisted(() => ({
   loadTopUp: vi.fn(async () => undefined),
   loadSettings: vi.fn(),
   loadAssets: vi.fn(async () => undefined),
+  loadAssetWorkflow: vi.fn(async () => undefined),
   loadLocalHandoff: vi.fn(async () => undefined),
   useDeployment: vi.fn(),
   useWorkspace: vi.fn(),
@@ -148,6 +149,14 @@ vi.mock(
 vi.mock(import('@/platform/settings/composables/useSettingsUrlLoader'), () => ({
   useSettingsUrlLoader: mocks.useSettings,
 }))
+vi.mock(
+  import('@/platform/assets/composables/useAssetWorkflowUrlLoader'),
+  () => ({
+    useAssetWorkflowUrlLoader: () => ({
+      loadAssetWorkflowFromUrl: mocks.loadAssetWorkflow,
+    }),
+  }),
+)
 vi.mock(import('@/platform/assets/composables/useAssetsUrlLoader'), () => ({
   useAssetsUrlLoader: mocks.useAssets,
 }))
@@ -596,6 +605,7 @@ describe('useUrlActionLoaders', () => {
     expect(mocks.loadTopUp).toHaveBeenCalledOnce()
     expect(mocks.loadSettings).toHaveBeenCalledOnce()
     expect(mocks.loadAssets).toHaveBeenCalledOnce()
+    expect(mocks.loadAssetWorkflow).toHaveBeenCalledOnce()
     expect(mocks.loadLocalHandoff).toHaveBeenCalledOnce()
   })
 
@@ -615,6 +625,31 @@ describe('useUrlActionLoaders', () => {
     expect(mocks.loadWorkspace.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.loadAssets.mock.invocationCallOrder[0],
     )
+    expect(mocks.loadWorkspace.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.loadAssetWorkflow.mock.invocationCallOrder[0],
+    )
+  })
+
+  it('opens a file workflow only after the linked workflow has opened', async () => {
+    let openLinkedWorkflow = (_outcome: 'absent') => {}
+    workflowLinkUrlLoader.openWorkflowLinkFromUrl.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          openLinkedWorkflow = resolve
+        }),
+    )
+    const { runUrlActionLoaders } = useUrlActionLoaders()
+    const run = runUrlActionLoaders()
+
+    await vi.waitFor(() =>
+      expect(workflowLinkUrlLoader.openWorkflowLinkFromUrl).toHaveBeenCalled(),
+    )
+    expect(mocks.loadAssetWorkflow).not.toHaveBeenCalled()
+
+    openLinkedWorkflow('absent')
+    await run
+
+    expect(mocks.loadAssetWorkflow).toHaveBeenCalledOnce()
   })
 
   // With ?deployment the deployment link owns ?workspace too: the workspace

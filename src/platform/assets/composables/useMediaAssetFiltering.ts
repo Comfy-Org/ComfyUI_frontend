@@ -1,25 +1,24 @@
+import { filterMediaAssets, sortMediaAssets } from '@comfyorg/assets-core/media'
+import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { refDebounced } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, ref, toValue } from 'vue'
 import type { MaybeRef, MaybeRefOrGetter, Ref } from 'vue'
 
-import { filterMediaAssets, sortMediaAssets } from '@comfyorg/assets-core/media'
-import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-
-import { createTermSearch } from '@/platform/searchRanking/termSearch'
 import { useMediaAssetFilterStore } from '@/platform/assets/stores/useMediaAssetFilterStore'
+import { createTermSearch } from '@/platform/searchRanking/termSearch'
 
 interface FilteringOptions {
   sortBy?: Ref<MediaAssetSortOption>
-  isSorted?: MaybeRefOrGetter<boolean>
+  isServerQueried?: MaybeRefOrGetter<boolean>
 }
 
 export function useMediaAssetFiltering(
   assets: MaybeRef<readonly AssetItem[]>,
   {
     sortBy = ref<MediaAssetSortOption>('newest'),
-    isSorted = false,
+    isServerQueried = false,
   }: FilteringOptions = {},
 ) {
   const searchQuery = ref('')
@@ -34,11 +33,9 @@ export function useMediaAssetFiltering(
     ]),
   )
   const searchFiltered = computed(() => {
-    if (!debouncedSearchQuery.value.trim()) return toValue(assets)
-    const found = search.value(debouncedSearchQuery.value)
-    if (!toValue(isSorted)) return found
-    const matches = new Set(found)
-    return toValue(assets).filter((asset) => matches.has(asset))
+    if (toValue(isServerQueried) || !debouncedSearchQuery.value.trim())
+      return toValue(assets)
+    return search.value(debouncedSearchQuery.value)
   })
   const filteredAssets = computed(() => {
     const filtered = filterMediaAssets(
@@ -47,7 +44,7 @@ export function useMediaAssetFiltering(
       dateFilter.value,
       Date.now(),
     )
-    return toValue(isSorted)
+    return toValue(isServerQueried)
       ? filtered
       : sortMediaAssets(filtered, sortBy.value)
   })

@@ -12,11 +12,6 @@
  * 3. Check dist/assets/*.js files contain no tracking code
  */
 
-import {
-  AUTH_TELEMETRY_EVENT,
-  SESSION_TELEMETRY_EVENT,
-  SSO_TELEMETRY_EVENT,
-} from '@comfyorg/account-core/telemetry'
 import type {
   BillingCycle,
   BillingTelemetryEvent,
@@ -30,12 +25,12 @@ import type {
   SubscriptionCheckoutType,
 } from '@comfyorg/account-core/billing'
 import { BILLING_TELEMETRY_EVENTS } from '@comfyorg/account-core/billing'
-import type { BillingSource } from '@comfyorg/billing-contract'
-import type {
-  AgentRunMode,
-  SubscriptionTier,
-  WorkspaceWithRole,
-} from '@comfyorg/ingest-types'
+import type { SessionRefreshOutcome } from '@comfyorg/account-core/session'
+import {
+  AUTH_TELEMETRY_EVENT,
+  SESSION_TELEMETRY_EVENT,
+  SSO_TELEMETRY_EVENT,
+} from '@comfyorg/account-core/telemetry'
 import type {
   AuthErrorMetadata,
   AuthFlowAction,
@@ -43,9 +38,13 @@ import type {
   SsoTelemetryEvent,
   WebSessionTelemetryEvent,
 } from '@comfyorg/account-core/telemetry'
-import type { SessionRefreshOutcome } from '@comfyorg/account-core/session'
-
+import type { BillingSource } from '@comfyorg/billing-contract'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
+import type {
+  AgentRunMode,
+  SubscriptionTier,
+  WorkspaceWithRole,
+} from '@comfyorg/ingest-types'
 
 export type { AuthMethod }
 
@@ -730,6 +729,8 @@ export interface SearchQueryMetadata {
  * Node added metadata. `source` indicates how the user initiated the add.
  * `file_drop` / `file_drop_alt`: a dropped media file added as a Load node
  * (`_alt` when Alt was held).
+ * `agent_live_turn`: a node the in-app Agent added to the open canvas during
+ * a live turn.
  * Bulk additions during workflow load are excluded — workflow_imported
  * already covers that.
  */
@@ -741,6 +742,7 @@ export type NodeAddSource =
   | 'file_drop'
   | 'file_drop_alt'
   | 'programmatic'
+  | 'agent_live_turn'
   | 'unknown'
 
 export interface NodeAddedMetadata {
@@ -1026,6 +1028,26 @@ export type ProjectUnsavedDialogChoice =
 
 export type ProjectMutationOutcome = 'succeeded' | 'failed'
 
+export type ProjectFailureKind =
+  | 'limit_reached'
+  | 'not_available'
+  | 'permission_denied'
+  | 'project_frozen'
+  | 'name_taken'
+  | 'invalid_request'
+  | 'not_workspace_member'
+  | 'not_found'
+  | 'unknown'
+
+export type ProjectCreateBlockedReason = 'limit_reached' | 'frozen'
+
+export type ProjectUpgradeSurface =
+  | 'blocked_dialog'
+  | 'limit_notice'
+  | 'frozen_notice'
+
+export type ProjectUpgradeOutcome = 'opened' | 'unavailable'
+
 export type ProjectCopyOpenOutcome =
   | 'opened'
   | 'stayed'
@@ -1078,6 +1100,27 @@ export type ProjectsTelemetryEvent =
         readonly outcome: ProjectMutationOutcome
         readonly name_left_default: boolean
         readonly member_count_bucket: ProjectCountBucket
+        readonly failure_kind?: ProjectFailureKind
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_PROJECT_UPDATED
+      readonly properties: {
+        readonly outcome: ProjectMutationOutcome
+        readonly failure_kind?: ProjectFailureKind
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_CREATE_BLOCKED_SHOWN
+      readonly properties: {
+        readonly reason: ProjectCreateBlockedReason
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.PROJECTS_UPGRADE_CLICKED
+      readonly properties: {
+        readonly surface: ProjectUpgradeSurface
+        readonly outcome: ProjectUpgradeOutcome
       }
     }
   | {
@@ -1211,7 +1254,10 @@ export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
     | 'model_search'
     | 'download_failure'
     | 'new_tab'
+  /** Sign-in state at open; `unknown` while auth is still starting. */
+  auth_state: AgentPanelAuthState
 }
+export type AgentPanelAuthState = 'signed_in' | 'signed_out' | 'unknown'
 export type AgentConsentNotOfferedReason =
   | 'first_run_screen'
   | 'tour_active'
@@ -1743,6 +1789,7 @@ export type AgentGraphProjectionStage =
   | 'applied_deferred'
   | 'discarded'
   | 'reverted'
+  | 'read_back'
 
 /**
  * Projection telemetry for agent and actorless frames and for reverted human
@@ -1773,6 +1820,10 @@ export interface AgentGraphProjectionMetadata extends Record<string, unknown> {
    *   dashboard would read as applied work.
    * - `reverted` — the host rejected a human batch and the document state it
    *   claimed was put back on the canvas. The counts are that revert's.
+   * - `read_back` — the host acknowledged a human widget edit after a later
+   *   remote value for the same widget had been held back, so that value was
+   *   put on the canvas. `op_id` is the batch's first human op id. Counts how
+   *   often the held-edit repair runs; without it the repair is silent.
    */
   stage: AgentGraphProjectionStage
   added_count: number
@@ -3015,6 +3066,9 @@ export const TelemetryEvents = {
   PROJECTS_RUN_TARGET_FALLBACK_APPLIED: 'projects:run_target_fallback_applied',
   PROJECTS_RUN_TARGET_UNAVAILABLE_SHOWN:
     'projects:run_target_unavailable_shown',
+  PROJECTS_PROJECT_UPDATED: 'projects:project_updated',
+  PROJECTS_CREATE_BLOCKED_SHOWN: 'projects:create_blocked_shown',
+  PROJECTS_UPGRADE_CLICKED: 'projects:upgrade_clicked',
 
   WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch',
 } as const

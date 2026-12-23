@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   comfyExpect as expect,
   comfyPageFixture as test,
@@ -6,7 +8,6 @@ import {
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 const LEGACY_TITLE_HEIGHT = 30
 

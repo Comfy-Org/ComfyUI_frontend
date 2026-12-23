@@ -1,6 +1,8 @@
-import { fromPartial } from '@total-typescript/shoehorn'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { TelemetryDispatcher } from '@comfyorg/telemetry/types'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import axios from 'axios'
 import { ConfigProvider } from 'reka-ui'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,15 +12,11 @@ import { createI18n } from 'vue-i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
 import enCommands from '@/locales/en/commands.json' with { type: 'json' }
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { useReleaseStore } from '@/platform/updates/common/releaseStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
-
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
-
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { TelemetryDispatcher } from '@comfyorg/telemetry/types'
 
 import HelpCenterMenuContent from './HelpCenterMenuContent.vue'
 
@@ -54,6 +52,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock<unknown>(
   import('@/workbench/extensions/agent/composables/agent/useAgentConsent'),
   () => ({
@@ -359,6 +358,7 @@ describe('HelpCenterMenuContent ask agent item', () => {
     expect(useAgentPanelStore().isVisible).toBe(true)
     expect(telemetry.trackAgentPanelOpened).toHaveBeenCalledWith({
       source: 'help_center',
+      auth_state: 'signed_out',
     })
     expect(telemetry.trackHelpResourceClicked).toHaveBeenCalledWith({
       resource_type: 'agent',

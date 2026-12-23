@@ -1,10 +1,9 @@
-import type { Response } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import type { WorkflowOverrides } from '@e2e/fixtures/helpers/WorkflowHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+import type { Response } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 /** Dismiss the error overlay (the floating dialog with the dismiss button). */
 export async function dismissErrorOverlay(comfyPage: ComfyPage): Promise<void> {

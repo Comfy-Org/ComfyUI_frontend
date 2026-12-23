@@ -128,3 +128,70 @@ describe('changesForRejectedOps on a refused write two subgraphs deep', () => {
     expect(changes.interiors?.get(INNER)?.get('1')).toEqual(new Set(['text']))
   })
 })
+
+function linkedDoc() {
+  const workflow = {
+    nodes: [{ id: Number(ROOT_HOST), type: OUTER, widgets_values: [] }],
+    links: [],
+    definitions: {
+      subgraphs: [
+        {
+          id: OUTER,
+          nodes: [
+            { id: 1, type: 'PrimitiveInt', widgets_values: [] },
+            { id: 2, type: 'PrimitiveInt', widgets_values: [] },
+            { id: 3, type: 'PrimitiveInt', widgets_values: [] },
+          ],
+          links: [
+            [10, 1, 0, 2, 0, 'INT'],
+            [11, 1, 0, 3, 0, 'INT'],
+            [12, 1, 0, 2, 1, 'INT'],
+          ],
+        },
+      ],
+    },
+  }
+  return mint(workflow, CATALOG)
+}
+
+function routedConnect(linkId: number, toNode: number, toSlot: number): Op {
+  return {
+    op_id: `connect-${linkId}`,
+    actor: 'human:test:tab',
+    base_version: 1,
+    stamp: [1, 'human:test:tab'],
+    op: 'connect',
+    path: [ROOT_HOST],
+    link_id: linkId,
+    from_node: 1,
+    from_slot: 0,
+    to_node: toNode,
+    to_slot: toSlot,
+    link_type: 'INT',
+  }
+}
+
+describe('changesForRejectedOps on refused interior connects', () => {
+  it('replays only the document link into each refused input', () => {
+    const doc = linkedDoc()
+
+    const changes = changesForRejectedOps(doc, [
+      routedConnect(20, 2, 0),
+      routedConnect(21, 3, 0),
+    ])
+
+    expect(changes.interiorLinkDeletes?.get(OUTER)).toEqual(
+      new Set(['20', '21']),
+    )
+    expect(changes.interiorLinkAdds?.get(OUTER)).toEqual(new Set(['10', '11']))
+  })
+
+  it('replays nothing for an input the document has no link into', () => {
+    const doc = linkedDoc()
+
+    const changes = changesForRejectedOps(doc, [routedConnect(22, 3, 1)])
+
+    expect(changes.interiorLinkDeletes?.get(OUTER)).toEqual(new Set(['22']))
+    expect(changes.interiorLinkAdds).toBeUndefined()
+  })
+})

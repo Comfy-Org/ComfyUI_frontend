@@ -1,10 +1,12 @@
+import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import type { Settings } from '@comfyorg/settings-core/types'
+import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { cloneDeep } from 'es-toolkit'
-import userEvent from '@testing-library/user-event'
-import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
-import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
 import { i18n, mergeCustomNodesI18n } from '@/i18n'
 import {
   LGraphNode,
@@ -13,8 +15,6 @@ import {
 } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { Settings } from '@comfyorg/settings-core/types'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import NodeTooltip from './NodeTooltip.vue'
@@ -246,6 +246,21 @@ describe('NodeTooltip', () => {
     expect(screen.getByText(jsonTooltip)).toBeVisible()
     await user.pointer({ keys: '[/TouchA]', target: canvas })
     expect(screen.queryByText(jsonTooltip)).not.toBeInTheDocument()
+  })
+
+  it('shows a touch hint from an element marked as a canvas surface', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    vi.mocked(mockIsOverNodeInput).mockReturnValue(0)
+    vi.mocked(mockCanvas.graph.getNodeOnPos).mockReturnValue(createSam3Node())
+    render(NodeTooltip)
+    const hitArea = document.body.appendChild(document.createElement('div'))
+    hitArea.dataset.canvasSurface = ''
+
+    await user.pointer({ keys: '[TouchA>]', target: hitArea })
+    await vi.advanceTimersByTimeAsync(appTooltipProviderDefaults.delayDuration)
+
+    expect(screen.getByText(jsonTooltip)).toBeVisible()
   })
 
   it('ignores a touch drag before the graph canvas exists', async () => {

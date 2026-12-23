@@ -1,5 +1,5 @@
-import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { DEPLOYMENT_LISTING_CACHE_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
+import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 
 type DeploymentStatus = WorkspaceDeployment['status']
 

@@ -5,6 +5,7 @@ import type {
 } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
+import { getActivePinia } from 'pinia'
 import {
   afterEach,
   assert,
@@ -15,15 +16,12 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
-
-import { getActivePinia } from 'pinia'
 import { createApp, defineComponent, nextTick } from 'vue'
 
-import { i18n } from '@/i18n'
-import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
-import { useDialogStore } from '@/stores/dialogStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { i18n } from '@/i18n'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   currentProjectId,
@@ -44,9 +42,10 @@ import { useWorkflowPersistenceV2 } from '@/platform/workflow/persistence/compos
 import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { checkpointWorkflowRecovery } from '@/platform/workflow/persistence/workflowRecovery'
-import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   clearUnrecoveredDraftPaths,
   isUnrecoveredDraftPath,
@@ -57,17 +56,18 @@ import {
   clearProjectWorkflowMeta,
   getProjectWorkflowMeta,
   projectWorkflowDraftKey,
+  projectWorkflowRunIds,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import {
   formatProjectWorkflowError,
   projectWorkflowsApi,
 } from '@/platform/workspace/projects/projectWorkflowsApi'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { useApp } from '@/scripts/appInstance'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { defaultGraph } from '@/scripts/defaultGraph'
+import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(import('firebase/auth'), { spy: true })
 vi.mock(import('@/scripts/api'))
@@ -1011,6 +1011,237 @@ describe('project workflows panel integration', () => {
       }),
     )
   })
+
+  it('tracks the loaded version id for runs across load, refresh and save', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-1', 'lineage-flow', { latest_version: 2 }),
+    ])
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+    const workflow = store.getWorkflowByPath('workflows/lineage-flow.json')
+    assert.exists(workflow)
+    expect(projectWorkflowRunIds(workflow)).toEqual({
+      workflowId: 'wf-1',
+      workflowVersionId: undefined,
+    })
+
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValueOnce(
+      row('wf-1', 'lineage-flow', { latest_version: 2 }),
+    )
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce({
+      id: 'ver-2',
+      version: 2,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph),
+    })
+    store.activeWorkflow = await workflow.load()
+    expect(projectWorkflowRunIds(workflow)).toEqual({
+      workflowId: 'wf-1',
+      workflowVersionId: 'ver-2',
+    })
+
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+      row('wf-1', 'lineage-flow', {
+        latest_version: 3,
+        updated_at: '2026-01-03T00:00:00Z',
+      }),
+    ])
+    await store.syncWorkflows()
+    expect(projectWorkflowRunIds(workflow)?.workflowVersionId).toBe('ver-2')
+
+    vi.mocked(projectWorkflowsApi.saveVersion).mockResolvedValueOnce({
+      id: 'ver-4',
+      version: 4,
+      latest_version: 4,
+      created_at: '2026-01-04T00:00:00Z',
+      created_by: 'u-alice',
+    })
+    await store.saveWorkflow(workflow)
+    expect(projectWorkflowRunIds(workflow)).toEqual({
+      workflowId: 'wf-1',
+      workflowVersionId: 'ver-4',
+    })
+  })
+
+  it('keeps the reloaded version id when a save finishes after its content was reloaded', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    const stored = row('wf-1', 'reload-flow', { latest_version: 2 })
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([stored])
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+    const workflow = store.getWorkflowByPath('workflows/reload-flow.json')
+    assert.exists(workflow)
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValue(stored)
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
+      id: 'ver-2',
+      version: 2,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph),
+    })
+    store.activeWorkflow = await workflow.load()
+    const pendingSave = deferred<WorkflowVersionResponse>()
+    vi.mocked(projectWorkflowsApi.saveVersion).mockReturnValueOnce(
+      pendingSave.promise,
+    )
+
+    const saving = store.saveWorkflow(workflow)
+    await vi.waitFor(() =>
+      expect(projectWorkflowsApi.saveVersion).toHaveBeenCalledOnce(),
+    )
+    await workflow.load({ force: true })
+    pendingSave.resolve({
+      id: 'ver-3',
+      version: 3,
+      latest_version: 3,
+      created_at: '2026-01-03T00:00:00Z',
+      created_by: 'u-alice',
+    })
+    await saving
+
+    expect(projectWorkflowRunIds(workflow)?.workflowVersionId).toBe('ver-2')
+  })
+
+  it.for([
+    {
+      order: 'the reload finishes before the save commits',
+      steps: ['read', 'apply', 'commit', 'respond'],
+      nextSave: { base: 2, accepted: false, latest: 3 },
+    },
+    {
+      order: 'the reload starts before the save commits and finishes after it',
+      steps: ['read', 'commit', 'respond', 'apply'],
+      nextSave: { base: 2, accepted: false, latest: 3 },
+    },
+    {
+      order: 'the reload reads the committed save before its response arrives',
+      steps: ['commit', 'read', 'apply', 'respond'],
+      nextSave: { base: 3, accepted: true, latest: 4 },
+    },
+  ] as const)(
+    'saves a reopened workflow against the version it shows when $order',
+    async ({ steps: [first, second, third, fourth], nextSave }) => {
+      const graphWithEdit = (edit: string) => ({
+        ...structuredClone(defaultGraph),
+        extra: { edit },
+      })
+      const contentOf = (
+        version: number,
+        edit: string,
+      ): WorkflowVersionContentResponse => ({
+        id: `ver-${version}`,
+        version,
+        created_at: '2026-01-01T00:00:00Z',
+        created_by: 'u-alice',
+        workflow_json: graphWithEdit(edit),
+      })
+      await enableProjectsAndSelect('proj-studio')
+      vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+        row('wf-1', 'reopened', { latest_version: 2 }),
+      ])
+      vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
+        row('wf-1', 'reopened', { latest_version: 2 }),
+      )
+      vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce(
+        contentOf(2, 'original'),
+      )
+      const store = useWorkflowStore()
+      await store.syncWorkflows()
+      const { unmount } = createPersistenceTestHarness(store, {
+        createBlankOnEmpty: true,
+      })
+      onTestFinished(unmount)
+      const service = useWorkflowService()
+      const workflow = store.getWorkflowByPath('workflows/reopened.json')
+      assert.exists(workflow)
+      const edit = (name: string) => {
+        assert.exists(workflow.changeTracker)
+        vi.spyOn(workflow.changeTracker, 'prepareForSave').mockImplementation(
+          () => {},
+        )
+        workflow.changeTracker.activeState = graphWithEdit(name)
+        workflow.isModified = true
+      }
+
+      await store.openWorkflow(workflow)
+      edit('first edit')
+      const saveResponse = deferred<WorkflowVersionResponse>()
+      vi.mocked(projectWorkflowsApi.saveVersion).mockReturnValueOnce(
+        saveResponse.promise,
+      )
+      const pendingSave = service.saveWorkflow(workflow)
+      await service.closeWorkflow(workflow, { warnIfUnsaved: false })
+
+      const reload = deferred<WorkflowVersionContentResponse>()
+      vi.mocked(projectWorkflowsApi.getContent).mockReturnValueOnce(
+        reload.promise,
+      )
+      const reopening = store.openWorkflow(workflow)
+      let latest = contentOf(2, 'original')
+      let read = latest
+      const run = {
+        commit: () => {
+          latest = contentOf(3, 'first edit')
+        },
+        read: () => {
+          read = latest
+        },
+        apply: async () => {
+          reload.resolve(read)
+          await reopening
+        },
+        respond: async () => {
+          saveResponse.resolve({
+            id: 'ver-3',
+            version: 3,
+            latest_version: 3,
+            created_at: '2026-01-02T00:00:00Z',
+            created_by: 'u-alice',
+          })
+          await pendingSave
+        },
+      }
+      await run[first]()
+      await run[second]()
+      await run[third]()
+      await run[fourth]()
+
+      vi.mocked(projectWorkflowsApi.saveVersion).mockImplementationOnce(
+        async (_id, { base_version }) => {
+          if (base_version !== latest.version) {
+            throw new WorkspaceApiError(
+              'version conflict',
+              409,
+              'WORKFLOW_VERSION_CONFLICT',
+            )
+          }
+          return {
+            id: 'ver-4',
+            version: 4,
+            latest_version: 4,
+            created_at: '2026-01-03T00:00:00Z',
+            created_by: 'u-alice',
+          }
+        },
+      )
+      edit('second edit')
+      const accepted = await service.saveWorkflow(workflow).catch(() => false)
+
+      expect(accepted).toBe(nextSave.accepted)
+      expect(projectWorkflowsApi.saveVersion).toHaveBeenLastCalledWith('wf-1', {
+        base_version: nextSave.base,
+        workflow_json: expect.objectContaining({
+          extra: { edit: 'second edit' },
+        }),
+      })
+      expect(getProjectWorkflowMeta(workflow.instanceId)?.latestVersion).toBe(
+        nextSave.latest,
+      )
+      expect(workflow.isModified).toBe(!nextSave.accepted)
+    },
+  )
 
   it('keeps retained modified project workflows observable while userdata sync is pending', async () => {
     await enableProjectsAndSelect('proj-studio')

@@ -68,21 +68,23 @@
 </template>
 
 <script setup lang="ts">
+import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import Button from '@comfyorg/design-system/button/Button'
+import LoadingOverlay from '@comfyorg/design-system/common/LoadingOverlay'
+import VirtualGrid from '@comfyorg/design-system/common/VirtualGrid'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { cn } from '@comfyorg/tailwind-utils'
 import { ref, toValue } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import LoadingOverlay from '@comfyorg/design-system/common/LoadingOverlay'
-import VirtualGrid from '@comfyorg/design-system/common/VirtualGrid'
-import Button from '@comfyorg/design-system/button/Button'
 import AssetsListItem from '@/platform/assets/components/AssetsListItem.vue'
 import type { OutputStackListItem } from '@/platform/assets/composables/useOutputStacks'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
-import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import { resolveMediaSrc } from '@/platform/assets/utils/assetUrlUtil'
 import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import {
   formatDuration,
   formatSize,
@@ -90,10 +92,8 @@ import {
   truncateFilename,
 } from '@/utils/formatUtil'
 import { hdrPreviewAssetUrl } from '@/utils/hdrFormatUtil'
-import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { isPaged, pagedItems } from '@/utils/pagedList'
 import type { MaybePaged } from '@/utils/pagedList'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   assetItems,

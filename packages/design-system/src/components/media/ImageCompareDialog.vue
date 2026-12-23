@@ -1,12 +1,4 @@
 <script setup lang="ts">
-import {
-  DialogDescription,
-  DialogRoot,
-  DialogTitle,
-  VisuallyHidden,
-} from 'reka-ui'
-import { computed, ref, watch } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
 import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
@@ -19,6 +11,14 @@ import {
   imageToViewportPercent,
   viewportToImagePercent,
 } from '@comfyorg/shared-frontend-utils/imageViewport'
+import {
+  DialogDescription,
+  DialogRoot,
+  DialogTitle,
+  VisuallyHidden,
+} from 'reka-ui'
+import { computed, ref, watch } from 'vue'
+
 import CompareImageLayers from './CompareImageLayers.vue'
 
 defineProps<{

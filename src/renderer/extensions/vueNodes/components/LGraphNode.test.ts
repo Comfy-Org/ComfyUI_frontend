@@ -1,48 +1,46 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
-import { getActivePinia } from 'pinia'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-
-import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import { LGraphEventMode, TitleMode } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   createNodeExecutionId,
   createNodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { fireEvent, render, screen } from '@testing-library/vue'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { getActivePinia } from 'pinia'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import type { PropType } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
-import { LGraphEventMode, TitleMode } from '@comfyorg/graph-model/globalEnums'
+import { toSelectableKey } from '@/core/selection/selectionState'
+import { setSelectedIn } from '@/core/selection/selectionStore'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type {
   INodeOutputSlot,
   LGraphNode as LiteGraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
+import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
 import type NodeWidgets from '@/renderer/extensions/vueNodes/components/NodeWidgets.vue'
 import type { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
 import { useMountedNodeSize } from '@/renderer/extensions/vueNodes/composables/useVueNodeResizeTracking'
-import { useNodeLayout } from '@/renderer/extensions/vueNodes/layout/useNodeLayout'
 import type { ResizeCallbackPayload } from '@/renderer/extensions/vueNodes/interactions/resize/useNodeResize'
-import { toSelectableKey } from '@/core/selection/selectionState'
-import { setSelectedIn } from '@/core/selection/selectionStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
-import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { useSettingStore } from '@/platform/settings/settingStore'
+import { useNodeLayout } from '@/renderer/extensions/vueNodes/layout/useNodeLayout'
 import { app } from '@/scripts/app'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 type ResizeCallback = (
@@ -434,7 +432,11 @@ describe('LGraphNode', () => {
         {},
         {
           surfaces: { canvas: 'shown', vueNode: tier, panel: tier },
-          suppression: { byExtension: false, byConnection: false },
+          suppression: {
+            byExtension: false,
+            byConnection: false,
+            byUser: false,
+          },
         },
       )
       seedNodeOutputs([{ filename: 'output.png', type: 'output' }])

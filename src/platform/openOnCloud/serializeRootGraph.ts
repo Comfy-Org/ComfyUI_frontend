@@ -1,4 +1,5 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { useApp } from '@/scripts/appInstance'
 
 export function serializeRootGraph(): unknown {

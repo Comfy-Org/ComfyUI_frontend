@@ -53,15 +53,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import type {
   PlanRowAction,
   PlanRowState,
 } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 import CheckoutButton from '#/billing/checkout/CheckoutButton.vue'
+
 import { planRowText } from './planRowCopy'
 import type { PlanRowCopy } from './planRowCopy'
 

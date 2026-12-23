@@ -1,5 +1,4 @@
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { generateOutputAssets } from '@e2e/fixtures/data/assetFixtures'
 
@@ -9,6 +8,7 @@ const PAGED_ASSETS_NEWEST_FIRST = generateOutputAssets(400).reverse()
 
 export const NEWEST_PAGED_ASSET_ID = PAGED_ASSETS_NEWEST_FIRST[0].id
 export const OLDEST_PAGED_ASSET_ID = PAGED_ASSETS_NEWEST_FIRST.at(-1)!.id
+export const OLDEST_PAGED_ASSET_NAME = PAGED_ASSETS_NEWEST_FIRST.at(-1)!.name
 export const ADDED_PAGED_ASSET_ID = 'gen-output-added'
 
 /** Position of an asset in the source list, by the id its card carries. */
@@ -20,11 +20,15 @@ export function pagedAssetPosition(id: string) {
   return position
 }
 
-function sortedFor(url: URL, newestFirst: Asset[]) {
+function listedFor(url: URL, newestFirst: Asset[]) {
+  const search = url.searchParams.get('name_contains')?.toLowerCase() ?? ''
+  const matching = newestFirst.filter(({ name }) =>
+    name.toLowerCase().includes(search),
+  )
   const descending =
     url.searchParams.get('sort') === 'name'
-      ? newestFirst.toSorted((a, b) => (a.name < b.name ? 1 : -1))
-      : newestFirst
+      ? matching.toSorted((a, b) => (a.name < b.name ? 1 : -1))
+      : matching
   return url.searchParams.get('order') === 'asc'
     ? descending.toReversed()
     : descending
@@ -82,7 +86,7 @@ export const pagedAssetsFixture = comfyPageFixture.extend<{
 
       await page.route(pattern, (route) => {
         const url = new URL(route.request().url())
-        const { response, start } = pageFor(url, sortedFor(url, served))
+        const { response, start } = pageFor(url, listedFor(url, served))
         if (isGeneratedGridQuery(url)) starts.push(start)
         return route.fulfill({
           status: 200,

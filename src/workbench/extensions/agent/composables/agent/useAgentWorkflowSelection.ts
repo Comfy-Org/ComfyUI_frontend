@@ -1,15 +1,10 @@
-import { until } from '@vueuse/core'
-import { storeToRefs } from 'pinia'
-import { computed, nextTick, onScopeDispose, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { z } from 'zod'
-
-import { useToast } from '@/components/ui/toast/toastStore'
 import {
   validateComfyWorkflow,
   zComfyNode,
   zComfyWorkflow,
   zComfyWorkflow1,
+  zDeclaredModelFile,
+  zModelFile,
 } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -17,11 +12,17 @@ import type {
   AgentTargetUnavailableCause,
   AgentWorkflowBindSource,
 } from '@comfyorg/telemetry/types'
+import { until } from '@vueuse/core'
+import { storeToRefs } from 'pinia'
+import { computed, nextTick, onScopeDispose, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { z } from 'zod'
+
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-
 import type { CloudWorkflowRecord } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -30,6 +31,7 @@ import type {
   WorkflowReferenceMetadata,
   WorkflowReferenceOption,
 } from '@/workbench/extensions/agent/types/workflowReference'
+
 import type {
   CloudWorkflowRow,
   useAgentWorkflowResolver,
@@ -119,6 +121,120 @@ const zSparseAgentWorkflow = zComfyWorkflow.extend({
 const zSparseAgentWorkflow1 = zComfyWorkflow1.extend({
   nodes: z.array(zSparseAgentNode),
 })
+
+type DraftRecord = Record<string, unknown>
+
+function isDraftRecord(value: unknown): value is DraftRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function records(value: unknown): DraftRecord[] {
+  return Array.isArray(value) ? value.filter(isDraftRecord) : []
+}
+
+function draftGraphs(graph: unknown): DraftRecord[] {
+  if (!isDraftRecord(graph)) return []
+  const definitions = graph.definitions
+  const subgraphs = isDraftRecord(definitions) ? definitions.subgraphs : []
+  return [graph, ...records(subgraphs).flatMap(draftGraphs)]
+}
+
+function modelHolders(graph: unknown): DraftRecord[] {
+  return draftGraphs(graph).flatMap((g) => [
+    g,
+    ...records(g.nodes).flatMap((node) =>
+      isDraftRecord(node.properties) ? [node.properties] : [],
+    ),
+  ])
+}
+
+const zModelFiles = z.array(zModelFile)
+const zSparseModelFiles = z.array(
+  z.union([
+    zModelFile,
+    zDeclaredModelFile.passthrough().refine((model) => model.url === undefined),
+  ]),
+)
+const SPARSE_NODE_DEFAULTS = {
+  flags: () => ({}),
+  order: () => 0,
+  mode: () => 0,
+  properties: () => ({}),
+} as const
+
+function fillSparseNodes(draft: DraftRecord): void {
+  for (const graph of draftGraphs(draft)) {
+    const nodes = records(graph.nodes)
+    for (const node of nodes)
+      for (const [key, value] of Object.entries(SPARSE_NODE_DEFAULTS))
+        if (node[key] === undefined) node[key] = value()
+    const slots = [graph.inputs, graph.outputs]
+      .concat(
+        [...nodes, ...records(graph.subgraphs)].flatMap((holder) => [
+          holder.inputs,
+          holder.outputs,
+        ]),
+      )
+      .flatMap(records)
+    for (const slot of slots)
+      if (slot.slot_index === null) delete slot.slot_index
+  }
+}
+
+function setAsideDeclaredModels(draft: DraftRecord): Map<number, unknown[]> {
+  const declaredModels = new Map<number, unknown[]>()
+  modelHolders(draft).forEach((holder, index) => {
+    if (zModelFiles.safeParse(holder.models).success) return
+    const declared = zSparseModelFiles.safeParse(holder.models)
+    if (!declared.success) return
+    declaredModels.set(index, declared.data)
+    delete holder.models
+  })
+  return declaredModels
+}
+
+const zSubgraphSlotId = z.guid()
+const SUBGRAPH_SLOT_ID_STAND_IN = '00000000-0000-4000-8000-000000000000'
+
+function subgraphSlots(draft: unknown): DraftRecord[] {
+  return draftGraphs(draft)
+    .flatMap((graph, index) => [
+      ...(index === 0 ? [] : [graph]),
+      ...records(graph.subgraphs),
+    ])
+    .flatMap((holder) => [holder.inputs, holder.outputs].flatMap(records))
+}
+
+function setAsideSubgraphSlotIds(draft: DraftRecord): Map<number, string> {
+  const slotIds = new Map<number, string>()
+  subgraphSlots(draft).forEach((slot, index) => {
+    if (typeof slot.id !== 'string' || slot.id === '') return
+    if (zSubgraphSlotId.safeParse(slot.id).success) return
+    slotIds.set(index, slot.id)
+    slot.id = SUBGRAPH_SLOT_ID_STAND_IN
+  })
+  return slotIds
+}
+
+function parseSparseAgentDraft(content: DraftRecord): ComfyWorkflowJSON | null {
+  const draft = structuredClone(content)
+  fillSparseNodes(draft)
+  const declaredModels = setAsideDeclaredModels(draft)
+  const slotIds = setAsideSubgraphSlotIds(draft)
+  const parsed = (
+    draft.version === 1 ? zSparseAgentWorkflow1 : zSparseAgentWorkflow
+  ).safeParse(draft)
+  if (!parsed.success) return null
+  modelHolders(parsed.data).forEach((holder, index) => {
+    const models = declaredModels.get(index)
+    if (models !== undefined) holder.models = models
+  })
+  subgraphSlots(parsed.data).forEach((slot, index) => {
+    const id = slotIds.get(index)
+    if (id !== undefined) slot.id = id
+  })
+  return parsed.data
+}
 
 export function useAgentWorkflowSelection({
   resolver,
@@ -552,10 +668,8 @@ export function useAgentWorkflowSelection({
       schemaMismatch = detail
     })
     if (strict) return strict
-    const sparse = (
-      content.version === 1 ? zSparseAgentWorkflow1 : zSparseAgentWorkflow
-    ).safeParse(content)
-    if (sparse.success) return sparse.data
+    const sparse = parseSparseAgentDraft(content)
+    if (sparse) return sparse
     reportError(new Error('The server copy of the chat workflow is invalid'), {
       surface: 'agent',
       errorType: 'agent_workflow_rebuild_invalid',

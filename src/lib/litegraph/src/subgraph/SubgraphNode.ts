@@ -1,3 +1,4 @@
+import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
 import type {
   BaseLGraph,
   LGraph,
@@ -8,40 +9,47 @@ import type {
   Subgraph,
   SubgraphInput,
 } from '@comfyorg/graph-model/entityRegistry'
-import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
-import { once, uniqBy } from 'es-toolkit'
-import cloneDeep from 'es-toolkit/compat/cloneDeep'
-
-import type { LGraphButton } from '@/lib/litegraph/src/LGraphButton'
-
-import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { DrawTitleBoxOptions } from '@/lib/litegraph/src/LGraphNode'
-import { LLink } from '@/lib/litegraph/src/LLink'
-
-import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
-import { RecursionError } from '@/lib/litegraph/src/infrastructure/RecursionError'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
-import type {
-  ISubgraphInput,
-  INodeInputSlot,
-} from '@comfyorg/graph-model/slots'
-import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
-import { NodeInputSlot } from '@/lib/litegraph/src/node/NodeInputSlot'
-import { NodeOutputSlot } from '@/lib/litegraph/src/node/NodeOutputSlot'
 import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type {
   ExportedSubgraphInstance,
   ISerialisedNode,
+  SubgraphIO,
 } from '@comfyorg/graph-model/serialisation'
-import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import type {
+  ISubgraphInput,
+  INodeInputSlot,
+  INodeOutputSlot,
+} from '@comfyorg/graph-model/slots'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type {
   IBaseWidget,
   IWidgetLocator,
   TWidgetValue,
 } from '@comfyorg/graph-model/widgets'
 import { isWidgetValue } from '@comfyorg/graph-model/widgets'
+import { once, uniqBy } from 'es-toolkit'
+import cloneDeep from 'es-toolkit/compat/cloneDeep'
+
+import { previewSourceName } from '@/core/graph/subgraph/preview/mediaPreviewName'
+import { resolveConcretePromotedWidget } from '@/core/graph/subgraph/resolveConcretePromotedWidget'
+import { resolveSubgraphInputTarget } from '@/core/graph/subgraph/resolveSubgraphInputTarget'
+import { parsePreviewExposures } from '@/core/schemas/previewExposureSchema'
+import { parseProxyWidgetErrorQuarantine } from '@/core/schemas/proxyWidgetQuarantineSchema'
+import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
+import { RecursionError } from '@/lib/litegraph/src/infrastructure/RecursionError'
+import type { LGraphButton } from '@/lib/litegraph/src/LGraphButton'
+import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { DrawTitleBoxOptions } from '@/lib/litegraph/src/LGraphNode'
+import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
+import { LLink } from '@/lib/litegraph/src/LLink'
+import { NodeInputSlot } from '@/lib/litegraph/src/node/NodeInputSlot'
+import { NodeOutputSlot } from '@/lib/litegraph/src/node/NodeOutputSlot'
 import { isNodeBindable } from '@/lib/litegraph/src/utils/type'
 import {
   deriveWidgetRenderState,
@@ -49,33 +57,31 @@ import {
 } from '@/lib/litegraph/src/utils/widget'
 import { toConcreteWidget } from '@/lib/litegraph/src/widgets/widgetMap'
 import type { WidgetTypeMap } from '@/lib/litegraph/src/widgets/widgetMap'
-import { resolveConcretePromotedWidget } from '@/core/graph/subgraph/resolveConcretePromotedWidget'
-import { resolveSubgraphInputTarget } from '@/core/graph/subgraph/resolveSubgraphInputTarget'
-import { parsePreviewExposures } from '@/core/schemas/previewExposureSchema'
-import { previewSourceName } from '@/core/graph/subgraph/preview/mediaPreviewName'
-import { parseProxyWidgetErrorQuarantine } from '@/core/schemas/proxyWidgetQuarantineSchema'
 import {
   getPreviewExposureHostLocator,
   tryGetPreviewExposureHostLocator,
   usePreviewExposureStore,
 } from '@/stores/previewExposureStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { deriveWidgetVisibility } from '@/types/widgetVisibility'
 
 import { ExecutableNodeDTO } from './ExecutableNodeDTO'
+import type { ExecutableLGraphNode, ExecutionId } from './ExecutableNodeDTO'
+import {
+  HIDDEN_INPUTS_PROPERTY,
+  applyHiddenInputNames,
+  clearInputHidden,
+  hiddenInputNames,
+  parseHiddenInputNames,
+  showInputIfCabled,
+} from './hiddenInputsProperty'
 import { hostInputOf } from './hostInput'
 import {
   followSubgraphInputOrder,
   followSubgraphOutputOrder,
 } from './hostSlotOrder'
-import type { ExecutableLGraphNode, ExecutionId } from './ExecutableNodeDTO'
 import { createPromotedWidgetStoreProjection } from './promotedWidgetStoreProjection'
 import { registerSubgraphNodeLifetime } from './subgraphNodeLifetime'
-
 import { createBitmapCache } from './svgBitmapCache'
 
 const getWorkflowBitmapCache = once((requestRedraw: () => void) => {
@@ -146,6 +152,33 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
    * invalidate.
    */
   invalidatePromotedViews(): void {}
+
+  private _pendingHiddenInputs: ReadonlySet<string> | undefined
+
+  private _stageHiddenInputNames(names: ReadonlySet<string>): void {
+    if (this.id === UNASSIGNED_NODE_ID) {
+      this._pendingHiddenInputs = names
+      return
+    }
+    this._pendingHiddenInputs = undefined
+    applyHiddenInputNames(this, names)
+  }
+
+  override setProperty(name: string, value: TWidgetValue): void {
+    if (name !== HIDDEN_INPUTS_PROPERTY) return super.setProperty(name, value)
+    delete this.properties[HIDDEN_INPUTS_PROPERTY]
+    this._stageHiddenInputNames(parseHiddenInputNames(value))
+  }
+
+  override onConnectionsChange(
+    type: ISlotType,
+    index: number,
+    _isConnected: boolean,
+    _linkInfo: LLink | null | undefined,
+    _inputOrOutput: INodeInputSlot | INodeOutputSlot | SubgraphIO,
+  ): void {
+    if (type === NodeSlotType.INPUT) showInputIfCabled(this, index)
+  }
 
   private _eventAbortController: AbortController
 
@@ -390,6 +423,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         input.shape = this.getSlotShape(subgraphInput, e.detail.input)
         const rewired = input._pendingDemotionToken !== undefined
         input._pendingDemotionToken = undefined
+        if (rewired) clearInputHidden(this, input)
         if (!e.detail.node) return
         if (this.bindDynamicInput(input, e.detail.node, e.detail.input)) return
         if (rewired) this.unbindDynamicInput(input)
@@ -442,6 +476,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     widget: IBaseWidget | undefined,
     id: WidgetId | undefined,
   ): void {
+    clearInputHidden(this, input)
     if (widget) this.ensureWidgetRemoved(widget)
     const store = useWidgetValueStore()
     if (id && !this.inputs.some((i) => i.widgetId === id)) {
@@ -565,6 +600,10 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     )
 
     super.configure(info)
+    delete this.properties[HIDDEN_INPUTS_PROPERTY]
+    this._stageHiddenInputNames(
+      parseHiddenInputNames(info.properties?.[HIDDEN_INPUTS_PROPERTY]),
+    )
     if (!info.widgets_values_named || !LiteGraph.namedValuesRestore)
       this._applyPromotedWidgetValues(info.widgets_values)
   }
@@ -804,11 +843,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     if (inputWidget) Object.setPrototypeOf(input.widget, inputWidget)
 
     if (this.id === UNASSIGNED_NODE_ID) {
-      // Registering now would key the store under a construction-time id
-      // shared by every not-yet-added SubgraphNode (e.g. a clipboard clone
-      // that gets discarded), letting a later unrelated instance inherit
-      // this value. onAdded() performs the deferred registration once a
-      // real id is assigned.
       input.widgetId = undefined
       return
     }
@@ -819,6 +853,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       interiorWidget.visibility ?? deriveWidgetVisibility(interiorWidget),
     )
     visibility.suppression.byConnection = false
+    visibility.suppression.byUser = false
     const registered = store.registerWidget(
       id,
       {
@@ -947,6 +982,8 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       }
       this._projectPromotedWidget(input)
     }
+    if (this._pendingHiddenInputs)
+      this._stageHiddenInputNames(this._pendingHiddenInputs)
   }
 
   /**
@@ -1210,6 +1247,15 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
           return rest
         },
       )
+    }
+
+    const hiddenInputs = this._pendingHiddenInputs
+      ? [...this._pendingHiddenInputs]
+      : hiddenInputNames(this)
+    if (hiddenInputs.length === 0) {
+      delete serializedProperties[HIDDEN_INPUTS_PROPERTY]
+    } else {
+      serializedProperties[HIDDEN_INPUTS_PROPERTY] = hiddenInputs
     }
 
     serialized.properties = serializedProperties

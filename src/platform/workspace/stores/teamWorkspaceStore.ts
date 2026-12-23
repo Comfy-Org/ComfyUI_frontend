@@ -1,41 +1,40 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 
-import { useCurrentUserAccess } from '@/platform/auth/currentUserAccess'
+import {
+  safeLocalStorage,
+  safeSessionStorage,
+} from '@/base/storage/safeStorage'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useCurrentUserAccess } from '@/platform/auth/currentUserAccess'
 import {
   desktopHostUser,
   isDesktopHostSignedIn,
   requestDesktopHostWorkspaceSwitch,
 } from '@/platform/auth/desktopHost/desktopHostSession'
+import { ensureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
 import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
 import { trackSsoWorkspaceLanded } from '@/platform/auth/sso/ssoTelemetry'
-import { ensureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
-import { reloadPreservingSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
-import { isCloud } from '@/platform/distribution/types'
-import {
-  safeLocalStorage,
-  safeSessionStorage,
-} from '@/base/storage/safeStorage'
-import {
-  OpenCloudSsoChoiceRequired,
-  readOpenCloudLaunch,
-} from '@/platform/workspace/openCloudLaunch'
-import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
-import { clearPreservedQuery } from '@/platform/navigation/preservedQueryManager'
-import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import {
-  clearWorkflowRestoreState,
-  prepareWorkflowWorkspaceTransition,
-} from '@/platform/workflow/persistence/base/storageIO'
-import { provideTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStoreAccess'
 import {
   isWorkspaceSelectionDenied,
   WorkspaceAuthError,
 } from '@/platform/auth/workspace/workspaceAuthError'
 import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
-
+import { reloadPreservingSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
+import { isCloud } from '@/platform/distribution/types'
+import { clearPreservedQuery } from '@/platform/navigation/preservedQueryManager'
+import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
+import {
+  NoWorkspaceAccessError,
+  WorkspaceApiError,
+  isAccountScheduledForDeletion,
+} from '@/platform/remote/ingest/ingestApiError'
+import {
+  clearWorkflowRestoreState,
+  prepareWorkflowWorkspaceTransition,
+} from '@/platform/workflow/persistence/base/storageIO'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import type {
   CurrentWorkspaceResponse,
   ListMembersParams,
@@ -44,12 +43,13 @@ import type {
   PendingInvite as ApiPendingInvite,
   WorkspaceWithRole,
 } from '@/platform/workspace/api/workspaceApi'
-import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import {
-  NoWorkspaceAccessError,
-  WorkspaceApiError,
-} from '@/platform/remote/ingest/ingestApiError'
+  OpenCloudSsoChoiceRequired,
+  readOpenCloudLaunch,
+} from '@/platform/workspace/openCloudLaunch'
+import { provideTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStoreAccess'
+import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 
 export interface WorkspaceMember {
   id: string
@@ -259,6 +259,7 @@ function initRetryDelay(
   sessionRevokedRetries: number,
 ): number | null {
   if (attempt >= MAX_INIT_RETRIES) return null
+  if (isAccountScheduledForDeletion(error)) return null
   if (!(error instanceof SessionRevokedError)) {
     return BASE_RETRY_DELAY_MS * Math.pow(2, attempt)
   }

@@ -1,4 +1,5 @@
 import type { BillingPresentation } from '#/core/billing/operationState'
+
 import type { BillingOperationTerminal, BillingStarted } from './stages'
 import type {
   BillingCycle,

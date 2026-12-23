@@ -153,15 +153,31 @@
 </template>
 
 <script setup lang="ts">
+import type { MediaKind } from '@comfyorg/assets-core/media'
+import {
+  getAssetDisplayName,
+  resolveDisplayImageDimensions,
+} from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import IconGroup from '@comfyorg/design-system/button-group/IconGroup'
+import Button from '@comfyorg/design-system/button/Button'
+import LoadingOverlay from '@comfyorg/design-system/common/LoadingOverlay'
+import MediaTitle from '@comfyorg/design-system/media/MediaTitle'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import type { Size2D } from '@comfyorg/shared-frontend-utils/geometry'
-
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, defineAsyncComponent, provide, ref, toRef } from 'vue'
 
-import IconGroup from '@comfyorg/design-system/button-group/IconGroup'
-import LoadingOverlay from '@comfyorg/design-system/common/LoadingOverlay'
-import Button from '@comfyorg/design-system/button/Button'
+import { getAssetType } from '@/platform/assets/adapters/outputAssetMappers'
+import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
+import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
+import {
+  getAssetInlineMediaUrl,
+  getAssetUrl,
+  resolveMediaSrc,
+} from '@/platform/assets/utils/assetUrlUtil'
 import {
   formatDuration,
   formatSize,
@@ -169,24 +185,6 @@ import {
   getMediaTypeFromFilename,
   isPreviewableMediaType,
 } from '@/utils/formatUtil'
-import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
-
-import { getAssetType } from '@/platform/assets/adapters/outputAssetMappers'
-import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
-import {
-  getAssetInlineMediaUrl,
-  getAssetUrl,
-  resolveMediaSrc,
-} from '@/platform/assets/utils/assetUrlUtil'
-import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import {
-  getAssetDisplayName,
-  resolveDisplayImageDimensions,
-} from '@comfyorg/assets-core/metadata'
-import type { MediaKind } from '@comfyorg/assets-core/media'
-import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
-import MediaTitle from '@comfyorg/design-system/media/MediaTitle'
 
 type PreviewKind = ReturnType<typeof getMediaTypeFromFilename>
 
@@ -269,6 +267,12 @@ const fileName = computed(() => {
   return getFilenameDetails(asset ? getAssetDisplayName(asset) : '').filename
 })
 
+// Video, audio and text cards load the file itself when the server sends no
+// preview (Cloud's asset list has none for them), the same URL Inspect uses.
+function loadsOwnFile(kind: MediaKind) {
+  return kind === 'video' || kind === 'audio' || kind === 'text'
+}
+
 // Adapt AssetItem to legacy AssetMeta format for existing components
 const adaptedAsset = computed(() => {
   if (!asset) return undefined
@@ -281,9 +285,7 @@ const adaptedAsset = computed(() => {
       fileKind.value === '3D'
         ? getAssetUrl(asset)
         : resolveMediaSrc(asset.thumbnail_url || asset.preview_url) ||
-          (fileKind.value === 'video' || fileKind.value === 'audio'
-            ? getAssetInlineMediaUrl(asset)
-            : ''),
+          (loadsOwnFile(fileKind.value) ? getAssetInlineMediaUrl(asset) : ''),
     preview_url: asset.preview_url,
     preview_id: asset.preview_id,
     size: asset.size,

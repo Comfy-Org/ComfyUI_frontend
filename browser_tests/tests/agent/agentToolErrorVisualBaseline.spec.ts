@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { expect, mergeTests } from '@playwright/test'
 
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -9,6 +8,7 @@ import {
   agentTest,
   pushAgentEvent,
 } from '@e2e/tests/agent/agentPanelMocks'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(agentTest, webSocketFixture)
 

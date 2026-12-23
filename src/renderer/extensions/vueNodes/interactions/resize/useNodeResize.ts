@@ -1,28 +1,28 @@
-import { tryOnScopeDispose, useEventListener } from '@vueuse/core'
-import { attempt } from 'es-toolkit'
-import { ref } from 'vue'
-
+import { resizeBox } from '@comfyorg/graph-model/arrange/cornerResize'
+import type { ResizeBoxOptions } from '@comfyorg/graph-model/arrange/cornerResize'
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type {
   Bounds,
   CompassCorners,
   Point2D as Point,
   Size2D as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { resizeBox } from '@comfyorg/graph-model/arrange/cornerResize'
-import type { ResizeBoxOptions } from '@comfyorg/graph-model/arrange/cornerResize'
+import { tryOnScopeDispose, useEventListener } from '@vueuse/core'
+import { attempt } from 'es-toolkit'
+import { ref } from 'vue'
+
 import { startResizeSnap } from '@/lib/litegraph/src/canvas/gestureSnap'
 import {
   idleGesture,
   reduceGesture,
 } from '@/lib/litegraph/src/canvas/reduceGesture'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
 import { useNodeSnap } from '@/renderer/extensions/vueNodes/composables/useNodeSnap'
-import { measureNodeMinimum } from '@/renderer/extensions/vueNodes/interactions/resize/nodeMinimumSize'
 import { useShiftKeySync } from '@/renderer/extensions/vueNodes/composables/useShiftKeySync'
-import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
+import { measureNodeMinimum } from '@/renderer/extensions/vueNodes/interactions/resize/nodeMinimumSize'
 
 interface ResizeOrigin {
   element: HTMLElement

@@ -1,49 +1,48 @@
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-
 import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
+import { useSelectionState } from '@/composables/graph/useSelectionState'
+import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 import {
   canHoldOutputName,
   convertOutputsToNamedLinks,
 } from '@/core/graph/namedOutputs/namedOutputs'
 import { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LGraphGroup } from '@/lib/litegraph/src/litegraph'
-import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import {
-  shouldHideLinkedCoreMediaInputActions,
-  shouldHideLinkedCoreMediaInputPreview,
-} from '@/renderer/extensions/vueNodes/utils/linkedCoreMediaUtils'
-import { getExtraOptionsForWidget } from '@/services/litegraphService'
+import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import {
   CLASSIC_NODE_MENU_SECTIONS,
   NODE_MENU_SECTIONS,
   getNodeMenuCallbackId,
 } from '@/renderer/extensions/graphContextMenu/nodeMenu'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import {
+  shouldHideLinkedCoreMediaInputActions,
+  shouldHideLinkedCoreMediaInputPreview,
+} from '@/renderer/extensions/vueNodes/utils/linkedCoreMediaUtils'
 import {
   clipspace,
   copyToClipspace,
   pasteFromClipspace,
 } from '@/scripts/clipspace'
-import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { getExtraOptionsForWidget } from '@/services/litegraphService'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import { isLGraphGroup } from '@/utils/litegraphUtil'
 
 import { buildStructuredMenu } from './contextMenuConverter'
+import type { MenuOption } from './menuOption'
 import { useGroupMenuOptions } from './useGroupMenuOptions'
 import { useImageMenuOptions } from './useImageMenuOptions'
 import { useNodeMenuOptions } from './useNodeMenuOptions'
 import { useSelectionMenuOptions } from './useSelectionMenuOptions'
-import type { MenuOption } from './menuOption'
-import { useSelectionState } from '@/composables/graph/useSelectionState'
-import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 
 // Global singleton for NodeOptions component reference
 let nodeOptionsInstance: null | NodeOptionsInstance = null
@@ -138,8 +137,11 @@ export function useMoreOptionsMenu() {
   const nodeOutputStore = useNodeOutputStore()
   const { can } = useProjectPermissions()
 
-  const { getImageMenuOptions, getPreviewResolutionOption } =
-    useImageMenuOptions()
+  const {
+    getImageMenuOptions,
+    getPreviewResolutionOption,
+    getHowItWasMadeOption,
+  } = useImageMenuOptions()
   const { hasMultipleOutputs } = useNodeOutputsExport()
   const {
     getNodeInfoOption,
@@ -337,6 +339,10 @@ export function useMoreOptionsMenu() {
         ? getPreviewResolutionOption(selectedNodes.value[0])
         : undefined
     if (previewResolutionOption) options.push(previewResolutionOption)
+    const howItWasMadeOption = isSingleNode.value
+      ? getHowItWasMadeOption(selectedNodes.value[0])
+      : undefined
+    if (howItWasMadeOption) options.push(howItWasMadeOption)
     const widgetName = invocationContext.value?.widgetName
     const widget = node?.widgets?.find((w) => w.name === widgetName)
     if (node && widget) {

@@ -1,20 +1,10 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page, Request } from '@playwright/test'
-
-import type {
-  AgentPostMessageRequest,
-  AgentRunMode,
-  UploadImageResponse,
-} from '@comfyorg/ingest-types'
-import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-
+import type { AgentRunMode, UploadImageResponse } from '@comfyorg/ingest-types'
+import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
-import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest,
   bootAgentApp,
@@ -23,9 +13,14 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
+import type { Locator, Page, Request } from '@playwright/test'
+
+import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const CURRENT_WORKFLOW_ID = '4d6f7e8a-1b2c-43d5-96e7-8f9a0b1c2d3e'
 const IMPORTED_WORKFLOW_ID = '8a7b6c5d-4e3f-4210-9a8b-7c6d5e4f3a2b'
@@ -135,7 +130,7 @@ class AgentAttachedWorkflowImportFixture {
   public readonly attachedSourceNode: Locator
   public readonly attachmentName = `${IMPORTED_NAME}.json`
   public readonly expectedRequest: Pick<
-    AgentPostMessageRequest,
+    ParsedAgentPostMessageRequest,
     'workflow_id' | 'attachments'
   > = {
     workflow_id: CURRENT_WORKFLOW_ID,
@@ -147,7 +142,7 @@ class AgentAttachedWorkflowImportFixture {
   public readonly userRequest = USER_REQUEST
 
   private readonly hostSocket: AgentFollowerHostSocket
-  private postedTurnValue: AgentPostMessageRequest | Error | undefined
+  private postedTurnValue: ParsedAgentPostMessageRequest | Error | undefined
   private turnAcceptance: Promise<void> | undefined
 
   constructor(private readonly page: Page) {
@@ -254,7 +249,7 @@ class AgentAttachedWorkflowImportFixture {
     await this.agentPanel.sendMessage(USER_REQUEST)
   }
 
-  async postedTurn(): Promise<AgentPostMessageRequest> {
+  async postedTurn(): Promise<ParsedAgentPostMessageRequest> {
     await expect.poll(() => this.postedTurnValue).toBeDefined()
     if (this.postedTurnValue === undefined)
       throw new Error('The attached-workflow turn was not posted')

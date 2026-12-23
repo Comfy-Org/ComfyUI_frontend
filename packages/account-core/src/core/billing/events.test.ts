@@ -5,8 +5,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { SessionSnapshot } from '#/core/session'
-import { sessionBillingScopeSource } from './billingScope'
-import { createBillingEventsReader } from './events'
+
 import {
   authenticated,
   credential,
@@ -14,6 +13,8 @@ import {
   httpOk,
 } from './__fixtures__/billingTestFixtures'
 import type { SessionFake } from './__fixtures__/billingTestFixtures'
+import { sessionBillingScopeSource } from './billingScope'
+import { createBillingEventsReader } from './events'
 
 function fakeSession(snapshot: SessionSnapshot = authenticated(credential())) {
   const fake: SessionFake = {

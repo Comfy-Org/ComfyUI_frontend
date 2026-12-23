@@ -53,6 +53,7 @@
       <TitleEditor />
       <SelectionToolbox v-if="selectionToolboxEnabled" />
       <NodeContextMenu />
+      <NodeOutputDetails v-if="flags.lineagePanelEnabled" />
       <DomWidgets v-if="!shouldRenderVueNodes" />
     </template>
     <slot name="legacy-menu" />
@@ -69,7 +70,7 @@
             ? 'topbar-workflow-tabs'
             : 'topbar-project-switcher'
         "
-        class="workflow-tabs-container pointer-events-auto relative flex h-(--workflow-tabs-height) w-full items-center border-b border-border/50 bg-background shadow-md"
+        class="workflow-tabs-container pointer-events-auto relative flex h-(--workflow-tabs-height) w-full items-center bg-background"
       >
         <div
           v-if="menuInTopbarCorner"
@@ -94,8 +95,13 @@
         >
           <ComfyMenuButton tooltip-side="bottom" />
         </div>
-        <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
-        <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
+        <div
+          data-testid="topbar-tab-bar-divider"
+          class="flex h-full min-w-0 flex-1 items-center border-b border-border/50 shadow-md"
+        >
+          <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
+          <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
+        </div>
       </div>
     </template>
     <template #side-toolbar>
@@ -159,7 +165,11 @@ let activeStartup: symbol | undefined
 </script>
 
 <script setup lang="ts">
+import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import { cn } from '@comfyorg/tailwind-utils'
 import { until, useEventListener, whenever } from '@vueuse/core'
+import { storeToRefs } from 'pinia'
 import {
   computed,
   defineAsyncComponent,
@@ -181,61 +191,52 @@ import {
   isMiddleButtonHeld,
   isMiddlePointerInput,
 } from '@/base/pointerUtils'
-import { cn } from '@comfyorg/tailwind-utils'
-import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
-import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
-import TopMenuSection from '@/components/TopMenuSection.vue'
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import BottomPanel from '@/components/bottomPanel/BottomPanel.vue'
 import AppBuilder from '@/components/builder/AppBuilder.vue'
 import VueNodeSwitchPopup from '@/components/builder/VueNodeSwitchPopup.vue'
 import ExtensionSlot from '@/components/common/ExtensionSlot.vue'
 import DomWidgets from '@/components/graph/DomWidgets.vue'
-import SubgraphIoPanel from '@/components/graph/subgraph/SubgraphIoPanel.vue'
 import GraphCanvasMenu from '@/components/graph/GraphCanvasMenu.vue'
-import { createNodeProgressCanvasSync } from '@/components/graph/nodeProgressCanvasSync'
 import LinkOverlayCanvas from '@/components/graph/LinkOverlayCanvas.vue'
-import NodeTooltip from '@/components/graph/NodeTooltip.vue'
-import NodeContextMenu from '@/renderer/extensions/graphContextMenu/NodeContextMenu.vue'
 import NodeDragPreview from '@/components/graph/NodeDragPreview.vue'
+import { createNodeProgressCanvasSync } from '@/components/graph/nodeProgressCanvasSync'
 import NodeSelectionModeBanner from '@/components/graph/NodeSelectionModeBanner.vue'
+import NodeTooltip from '@/components/graph/NodeTooltip.vue'
 import SelectionToolbox from '@/components/graph/SelectionToolbox.vue'
+import SubgraphIoPanel from '@/components/graph/subgraph/SubgraphIoPanel.vue'
 import TitleEditor from '@/components/graph/TitleEditor.vue'
-import PropertiesPanel from '@/renderer/extensions/propertiesPanel/PropertiesPanel.vue'
-import PromptPanel from '@/renderer/extensions/textEditor/promptPanel/PromptPanel.vue'
-import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
-import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useAgentDockMount'
+import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
 import NodeSearchboxPopover from '@/components/searchbox/NodeSearchBoxPopover.vue'
 import ComfyMenuButton from '@/components/sidebar/ComfyMenuButton.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
 import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
-import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
-import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { useCanvasContextMenus } from '@/renderer/extensions/graphContextMenu/useCanvasContextMenus'
+import TopMenuSection from '@/components/TopMenuSection.vue'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { getSlotLinkCanvasMenu } from '@/composables/graph/slotLinkMenu'
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { useNodeBadge } from '@/composables/node/useNodeBadge'
-import { useNodeEmphasis } from '@/systems/nodeEmphasisSystem'
-import { useTextPreviewSystem } from '@/systems/textPreviewSystem'
+import { useAppMode } from '@/composables/useAppMode'
 import { useCanvasDrop } from '@/composables/useCanvasDrop'
-import { useContextMenuTranslation } from '@/renderer/extensions/graphContextMenu/useContextMenuTranslation'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useGlobalLitegraph } from '@/composables/useGlobalLitegraph'
-import { useGraphClipboard } from '@/renderer/core/clipboard/useGraphClipboard'
-import { shouldIgnoreCopyPaste } from '@/renderer/core/clipboard/clipboardTarget'
+import { useUrlActionLoaders } from '@/composables/useUrlActionLoaders'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
+import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
+import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
+import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
+import { updateControlWidgetLabel } from '@/core/graph/widgets/valueControlWidgets'
+import { setSlotMenuSource } from '@/lib/litegraph/src/canvas/slotMenuSource'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { removeShareSnapshot } from '@/platform/cloud/signedOutPreview/shareSnapshot'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { isCloud } from '@/platform/distribution/types'
+import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useLitegraphSettings } from '@/platform/settings/composables/useLitegraphSettings'
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { isCloud } from '@/platform/distribution/types'
-import { hasPendingDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
-import { api } from '@/scripts/api'
-import {
-  waitForDeploymentListing,
-  waitForDeploymentPick,
-} from '@/platform/workspace/composables/waitForDeploymentPick'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import {
   isWorkspaceTemplateEntryAbandoned,
@@ -243,64 +244,71 @@ import {
   trackWorkspaceTemplateEntry,
   workspaceRunEntry,
 } from '@/platform/telemetry/workspaceRunEntry'
-import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useToast } from '@/components/ui/toast/toastStore'
+import { useThemeService } from '@/platform/theme/themeService'
+import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import { useWorkflowAutoSave } from '@/platform/workflow/persistence/composables/useWorkflowAutoSave'
 import { useWorkflowPersistenceV2 as useWorkflowPersistence } from '@/platform/workflow/persistence/composables/useWorkflowPersistenceV2'
-import { useNodeDataStore } from '@/stores/nodeDataStore'
+import type { TemplateActivationOptions } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import {
+  waitForDeploymentListing,
+  waitForDeploymentPick,
+} from '@/platform/workspace/composables/waitForDeploymentPick'
+import { hasPendingDeploymentSwitchProject } from '@/platform/workspace/deploymentSwitchProject'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
-import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
-import { getSlotLinkCanvasMenu } from '@/composables/graph/slotLinkMenu'
-import { setSlotMenuSource } from '@/lib/litegraph/src/canvas/slotMenuSource'
-import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
 import { arrangeForLegacyRender } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
+import { useSmartGuides } from '@/renderer/core/canvas/smartGuides/useSmartGuides'
+import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
+import { shouldIgnoreCopyPaste } from '@/renderer/core/clipboard/clipboardTarget'
+import { useGraphClipboard } from '@/renderer/core/clipboard/useGraphClipboard'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
+import { useFirstRunEntry } from '@/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry'
+import NodeContextMenu from '@/renderer/extensions/graphContextMenu/NodeContextMenu.vue'
+import { useCanvasContextMenus } from '@/renderer/extensions/graphContextMenu/useCanvasContextMenus'
+import { useContextMenuTranslation } from '@/renderer/extensions/graphContextMenu/useContextMenuTranslation'
+import MiniMap from '@/renderer/extensions/minimap/MiniMap.vue'
+import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
+import PropertiesPanel from '@/renderer/extensions/propertiesPanel/PropertiesPanel.vue'
+import PromptPanel from '@/renderer/extensions/textEditor/promptPanel/PromptPanel.vue'
+import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
+import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
+import SharedNodeTooltip from '@/renderer/extensions/vueNodes/components/SharedNodeTooltip.vue'
 import { useViewportPreview } from '@/renderer/extensions/vueNodes/preview/useViewportPreview'
 import { restoreGeometryBeforeVueNodes } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
-import SharedNodeTooltip from '@/renderer/extensions/vueNodes/components/SharedNodeTooltip.vue'
-import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
-import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
-import { useFirstRunEntry } from '@/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry'
-import MiniMap from '@/renderer/extensions/minimap/MiniMap.vue'
-import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
-import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
+import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { ChangeTracker } from '@/scripts/changeTracker'
-import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
-import { updateControlWidgetLabel } from '@/core/graph/widgets/valueControlWidgets'
-import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
-import { useThemeService } from '@/platform/theme/themeService'
 import { useNewUserService } from '@/services/useNewUserService'
-import { collapseOutsideSelectionOnPrimaryPointerDown } from '@/workbench/eventHelpers'
-import { storeToRefs } from 'pinia'
-
 import { useBootstrapStore } from '@/stores/bootstrapStore'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useExecutionStore } from '@/stores/executionStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { useExecutionStore } from '@/stores/executionStore'
+import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useThemeStore } from '@/platform/theme/themeStore'
-import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
-import { useAppMode } from '@/composables/useAppMode'
+import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
+import { useNodeEmphasis } from '@/systems/nodeEmphasisSystem'
+import { useTextPreviewSystem } from '@/systems/textPreviewSystem'
 import { forEachNode } from '@/utils/graphTraversalUtil'
 import { isSubgraph } from '@/utils/typeGuardUtil'
+import { collapseOutsideSelectionOnPrimaryPointerDown } from '@/workbench/eventHelpers'
+import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useAgentDockMount'
 
-import SelectionRectangle from './SelectionRectangle.vue'
-import SmartGuidesOverlay from './SmartGuidesOverlay.vue'
 import DistributeGapHandles from './DistributeGapHandles.vue'
+import SelectionRectangle from './SelectionRectangle.vue'
 import SelectionResizeHandles from './selectionResize/SelectionResizeHandles.vue'
-import { useSmartGuides } from '@/renderer/core/canvas/smartGuides/useSmartGuides'
-import type { TemplateActivationOptions } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
-import { useUrlActionLoaders } from '@/composables/useUrlActionLoaders'
+import SmartGuidesOverlay from './SmartGuidesOverlay.vue'
 
 const { t } = useI18n()
 const emit = defineEmits<{
@@ -377,6 +385,9 @@ const {
   hidden: isChromeHiddenByStartScreen,
   chromeClass: startScreenChromeClass,
 } = useStartScreenChrome('bottom')
+const NodeOutputDetails = defineAsyncComponent(
+  () => import('@/platform/assets/components/details/NodeOutputDetails.vue'),
+)
 const NewTabStartScreen = defineAsyncComponent(
   () => import('@/renderer/extensions/newTabStart/NewTabStartScreen.vue'),
 )
@@ -438,6 +449,7 @@ const showUI = computed(
 const minimapEnabled = computed(() => settingStore.get('Comfy.Minimap.Visible'))
 
 // Feature flags
+const { flags } = useFeatureFlags()
 const { shouldRenderVueNodes } = useVueFeatureFlags()
 
 // Error-clearing hooks run regardless of rendering mode (Vue or legacy canvas).
@@ -1223,6 +1235,29 @@ async function completeStartupLinks(
   }
 }
 
+async function restoreStartupWorkflow(
+  hasLinkedTemplateNavigation: boolean,
+  deploymentConfirmed: boolean,
+) {
+  if (isSignedOutPreview()) {
+    return {
+      outcome: 'url-intent' as const,
+      template: undefined,
+      activatedWorkflow: undefined,
+    }
+  }
+  const outcome = await workflowPersistence.initializeWorkflow()
+  await workflowPersistence.restoreWorkflowTabsState()
+  const result = await loadStartupTemplate(
+    hasLinkedTemplateNavigation,
+    deploymentConfirmed,
+  )
+  if (!workflowStore.activeWorkflow)
+    await useWorkflowService().loadDefaultWorkflow()
+  await useFirstRunEntry().handleStartupOutcome(outcome)
+  return { ...result, outcome }
+}
+
 onMounted(async () => {
   if (isCloud && !hasPendingDeploymentSwitchProject()) api.prefetchNodeDefs()
   activeStartup = startupOwner
@@ -1231,7 +1266,9 @@ onMounted(async () => {
   workspaceStore.spinner = true
   let startupOutcome: StartupOutcome | undefined
   const hasLinkedTemplateNavigation =
-    !restoringAbandonedTemplate && workspaceRunEntry.hasLinkedTemplateNavigation
+    !isSignedOutPreview() &&
+    !restoringAbandonedTemplate &&
+    workspaceRunEntry.hasLinkedTemplateNavigation
   let urlTemplate: Awaited<ReturnType<typeof loadStartupTemplate>>['template']
   let deploymentConfirmed: boolean
   let startupWorkflow: ReturnType<typeof captureStartupWorkflow>
@@ -1306,23 +1343,18 @@ onMounted(async () => {
 
     const loaded = await bootstrapTracer.settle(
       'bootstrap/workflow-restore',
-      async () => {
-        startupOutcome = await workflowPersistence.initializeWorkflow()
-        await workflowPersistence.restoreWorkflowTabsState()
-        const result = await loadStartupTemplate(
+      () =>
+        restoreStartupWorkflow(
           hasLinkedTemplateNavigation,
           deploymentConfirmed,
-        )
-        if (!workflowStore.activeWorkflow)
-          await useWorkflowService().loadDefaultWorkflow()
-        await useFirstRunEntry().handleStartupOutcome(startupOutcome)
-        return result
-      },
+        ),
     )
+    startupOutcome = loaded.outcome
     urlTemplate = loaded.template
     startupWorkflow = loaded.activatedWorkflow ?? captureStartupWorkflow()
     bootstrapOutcome = 'completed'
   } catch (error) {
+    if (isSignedOutPreview()) removeShareSnapshot()
     startupError = { error }
     throw error
   } finally {
@@ -1340,6 +1372,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  if (isSignedOutPreview()) removeShareSnapshot()
   dismissDeploymentLookupToast()
   if (startupTemplateNavigation === 'pending') abandonOriginalTemplateEntry?.()
   if (ownsWorkspaceRunEntry()) workspaceRunEntry.close()

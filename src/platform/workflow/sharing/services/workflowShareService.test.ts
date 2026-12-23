@@ -1,9 +1,8 @@
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import type { AssetInfo, HubWorkflowDetail } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
 import { api } from '@/scripts/api'
 
@@ -482,6 +481,37 @@ describe(useWorkflowShareService, () => {
 
     await expect(service.getSharedWorkflow('missing')).rejects.toThrow(
       'Failed to load shared workflow: 404',
+    )
+  })
+
+  it.for([
+    {
+      case: 'an interrupted body read as a network error',
+      failure: new TypeError('network error'),
+      expected: { name: 'SharedWorkflowLoadError', status: null },
+    },
+    {
+      case: 'an aborted body read as a network error',
+      failure: new DOMException('aborted', 'AbortError'),
+      expected: { name: 'SharedWorkflowLoadError', status: null },
+    },
+    {
+      case: 'a non-JSON body as an invalid response',
+      failure: new SyntaxError('Unexpected token <'),
+      expected: {
+        name: 'Error',
+        message: 'Failed to load shared workflow: invalid response',
+      },
+    },
+  ])('classifies $case', async ({ failure, expected }) => {
+    const response = new Response(null, { status: 200 })
+    vi.spyOn(response, 'json').mockRejectedValue(failure)
+    vi.mocked(api.fetchApi).mockResolvedValue(response)
+
+    const service = useWorkflowShareService()
+
+    await expect(service.getSharedWorkflow('share-123')).rejects.toMatchObject(
+      expected,
     )
   })
 

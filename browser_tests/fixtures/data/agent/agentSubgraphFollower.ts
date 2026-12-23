@@ -1,7 +1,5 @@
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
-
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
@@ -211,6 +209,24 @@ export function agentSubgraphReuseFrames(): {
   return { initial, reuse }
 }
 
+export function agentSubgraphHideFrames(): {
+  initial: HostFrame[]
+  hide: HostFrame
+  show: HostFrame
+} {
+  const host = new HostDoc(
+    AGENT_SUBGRAPH_WORKFLOW_ID,
+    subgraphWorkflow,
+    catalog,
+  )
+  const initial = host.initialSync()
+  const hide = host.setDocumentNodeProperties(AGENT_SUBGRAPH_HOST_ID, {
+    hiddenInputs: ['seed'],
+  })
+  const show = host.setDocumentNodeProperties(AGENT_SUBGRAPH_HOST_ID, {})
+  return { initial, hide, show }
+}
+
 export function agentOutOfOrderSubgraphFrames(): HostFrame[] {
   const inner = structuredClone(subgraphWorkflow.definitions.subgraphs[0])
   const innerHost = structuredClone(subgraphWorkflow.nodes[0])
@@ -343,6 +359,37 @@ export function agentSubgraphWidgetDriftFrames(): HostFrame[] {
     workflow,
     catalog,
   ).initialSync()
+}
+
+export const AGENT_SUBGRAPH_DOC_ONLY_TEXT = 'placed by document name'
+export const AGENT_SUBGRAPH_DOC_ONLY_SEED = 77
+
+export function agentSubgraphDocOnlyInputFrames(): {
+  initial: HostFrame[]
+  valuesEdit: HostFrame
+} {
+  const workflow = structuredClone(subgraphWorkflow)
+  const definition = workflow.definitions.subgraphs[0]
+  const seedInput = definition.inputs.find((input) => input.name === 'seed')
+  if (!seedInput) throw new Error('Subgraph definition fixture is missing seed')
+  definition.inputs.splice(1, 0, {
+    ...seedInput,
+    id: 'c3e1d0a4-6f2b-4b8e-9a51-0d6f3b7e2a19',
+    name: 'noise_seed',
+    linkIds: [],
+  })
+  const hostDoc = new HostDoc(
+    AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID,
+    workflow,
+    catalog,
+  )
+  const initial = hostDoc.initialSync()
+  const valuesEdit = hostDoc.replaceOpaqueWidgetValues(AGENT_SUBGRAPH_HOST_ID, [
+    AGENT_SUBGRAPH_DOC_ONLY_TEXT,
+    7,
+    AGENT_SUBGRAPH_DOC_ONLY_SEED,
+  ])
+  return { initial, valuesEdit }
 }
 
 export const AGENT_STALE_ROOT_SOURCE_ID = 40

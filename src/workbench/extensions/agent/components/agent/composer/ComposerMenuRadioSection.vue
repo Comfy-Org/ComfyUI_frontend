@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { DropdownMenuLabel } from 'reka-ui'
-
 import MenuItemContent from '@comfyorg/design-system/menu/MenuItemContent'
 import MenuRadioItem from '@comfyorg/design-system/menu/MenuRadioItem'
 import { cn } from '@comfyorg/tailwind-utils'
+import { DropdownMenuLabel } from 'reka-ui'
 
 export interface ComposerRadioMenuEntry {
   readonly value: string

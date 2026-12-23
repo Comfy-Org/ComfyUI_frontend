@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
-import { getSlotColor, MAX_MULTITYPE_SLICES } from '@/constants/slotColors'
-import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import type { SlotId } from '@comfyorg/graph-model/slotId'
 import { cn } from '@comfyorg/tailwind-utils'
 import type { ClassValue } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
+
+import { getSlotColor, MAX_MULTITYPE_SLICES } from '@/constants/slotColors'
+import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 
 const props = defineProps<{
   slotData?: INodeSlot
@@ -14,41 +14,59 @@ const props = defineProps<{
   hasError?: boolean
   multi?: boolean
   slotKey?: SlotId
+  connected?: boolean
+  shape?: RenderShape
 }>()
 
+const drawnShape = computed(() => props.shape ?? props.slotData?.shape)
+
 const clipPath = computed(() => {
-  switch (props.slotData?.shape) {
-    case 6:
+  switch (drawnShape.value) {
+    case RenderShape.GRID:
       return 'url(#square)'
-    case 7:
+    case RenderShape.HollowCircle:
       return 'url(#hollow)'
     default:
       return undefined
   }
 })
 
-const types = computed(() => {
+const fillColors = computed(() => {
   if (props.hasError) return ['var(--destructive)']
   const fallback = 'var(--slot-fallback-color)'
-  if (!props.slotData) return [getSlotColor(undefined, fallback)]
-  if (props.slotData.type === '*') return ['']
-  return `${props.slotData.type}`
-    .split(',')
-    .map((type) => getSlotColor(type, fallback))
-    .slice(0, MAX_MULTITYPE_SLICES)
+  const { slotData, connected } = props
+  if (!slotData) return [getSlotColor(undefined, fallback)]
+  const typeColors =
+    slotData.type === '*'
+      ? ['']
+      : `${slotData.type}`
+          .split(',')
+          .map((type) => getSlotColor(type, fallback))
+          .slice(0, MAX_MULTITYPE_SLICES)
+  const slotColor = connected ? slotData.color_on : slotData.color_off
+  const shape = drawnShape.value
+  const fillsWhole =
+    typeColors.length === 1 ||
+    shape === RenderShape.BOX ||
+    shape === RenderShape.ARROW ||
+    shape === RenderShape.GRID
+  if (typeof slotColor === 'string' && slotColor && fillsWhole)
+    return [slotColor]
+  return typeColors
 })
 
-const isListShape = computed(() => props.slotData?.shape === RenderShape.GRID)
+const dotClass = 'slot-dot transition-all duration-150'
+const pointerClass = 'size-2 cursor-crosshair group-hover/slot:scale-125'
 
 const slotClass = computed(() =>
   cn(
-    'slot-dot bg-ink-100',
-    isListShape.value ? 'rounded-[1px]' : 'rounded-full',
-    'transition-all duration-150',
+    dotClass,
+    'bg-ink-100',
+    drawnShape.value === RenderShape.GRID ? 'rounded-[1px]' : 'rounded-full',
     'border border-solid border-foreground/10',
     props.multi
       ? 'h-5 w-2'
-      : 'size-2 cursor-crosshair group-hover/slot:scale-125 group-hover/slot:border-foreground/50',
+      : cn(pointerClass, 'group-hover/slot:border-foreground/50'),
   ),
 )
 </script>
@@ -65,12 +83,31 @@ const slotClass = computed(() =>
     "
   >
     <div
-      v-if="types.length === 1 && (slotData?.shape == undefined || isListShape)"
+      v-if="
+        fillColors.length === 1 &&
+        (drawnShape == undefined ||
+          drawnShape === RenderShape.CIRCLE ||
+          drawnShape === RenderShape.GRID)
+      "
       :data-slot-key="slotKey"
-      :style="{ backgroundColor: types.length === 1 ? types[0] : undefined }"
+      :style="{ backgroundColor: fillColors[0] }"
       :class="slotClass"
       data-testid="slot-dot"
     />
+    <svg
+      v-else-if="drawnShape === RenderShape.ARROW"
+      :data-slot-key="slotKey"
+      :class="cn(dotClass, pointerClass)"
+      data-testid="slot-dot"
+      viewBox="0 0 100 100"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <polygon
+        data-testid="slot-arrow"
+        points="0,0 100,50 0,100"
+        :fill="fillColors[0] || 'var(--color-ink-100)'"
+      />
+    </svg>
     <svg
       v-else
       :data-slot-key="slotKey"
@@ -95,16 +132,25 @@ const slotClass = computed(() =>
         </clipPath>
       </defs>
       <circle
-        v-if="types.length === 1"
+        v-if="fillColors.length === 1"
+        data-testid="slot-fill"
         :clip-path
         cx="50"
         cy="50"
         r="50"
-        :fill="types[0]"
+        :fill="fillColors[0]"
       />
-      <g v-else-if="types.length === 2" :clip-path stroke-width="4">
-        <path d="M0 50 A 50 50 0 0 1 100 50" :fill="types[0]" />
-        <path d="M100 50 A 50 50 0 0 1 0 50" :fill="types[1]" />
+      <g v-else-if="fillColors.length === 2" :clip-path stroke-width="4">
+        <path
+          data-testid="slot-slice"
+          d="M0 50 A 50 50 0 0 1 100 50"
+          :fill="fillColors[0]"
+        />
+        <path
+          data-testid="slot-slice"
+          d="M100 50 A 50 50 0 0 1 0 50"
+          :fill="fillColors[1]"
+        />
         <path d="M0 50L100 50" stroke="var(--inner-stroke, black)" />
         <path
           d="M50 2A48 48 0 0 1 50 98A48 48 0 0 1 50 2"
@@ -113,9 +159,21 @@ const slotClass = computed(() =>
         />
       </g>
       <g v-else :clip-path stroke-width="4">
-        <path d="M0 50A50 50 0 0 0 75 93L50 50" :fill="types[0]" />
-        <path d="M75 93A50 50 0 0 0 75 7L50 50" :fill="types[1]" />
-        <path d="M75 7A50 50 0 0 0 0 50L50 50" :fill="types[2]" />
+        <path
+          data-testid="slot-slice"
+          d="M0 50A50 50 0 0 0 75 93L50 50"
+          :fill="fillColors[0]"
+        />
+        <path
+          data-testid="slot-slice"
+          d="M75 93A50 50 0 0 0 75 7L50 50"
+          :fill="fillColors[1]"
+        />
+        <path
+          data-testid="slot-slice"
+          d="M75 7A50 50 0 0 0 0 50L50 50"
+          :fill="fillColors[2]"
+        />
         <path
           d="M50 50L0 50M50 50L75 93M50 50L75 7"
           stroke="var(--inner-stroke, black)"

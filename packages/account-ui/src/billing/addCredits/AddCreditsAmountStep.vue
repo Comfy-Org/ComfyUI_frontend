@@ -108,9 +108,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { RadioGroupItem, RadioGroupRoot } from 'reka-ui'
-
 import type {
   AddCreditsAmountView,
   AddCreditsBounds,
@@ -120,8 +117,11 @@ import type {
 import { ADD_CREDITS_PRESETS_CENTS } from '@comfyorg/account-core/billing'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { RadioGroupItem, RadioGroupRoot } from 'reka-ui'
+import { computed } from 'vue'
 
 import PlanRequiredCallout from '#/billing/PlanRequiredCallout.vue'
+
 import AddCreditsAmountField from './AddCreditsAmountField.vue'
 import AddCreditsAmountFooter from './AddCreditsAmountFooter.vue'
 import AddCreditsNotice from './AddCreditsNotice.vue'

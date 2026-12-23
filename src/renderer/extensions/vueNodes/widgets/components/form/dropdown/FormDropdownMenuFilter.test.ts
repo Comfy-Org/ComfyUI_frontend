@@ -1,12 +1,12 @@
-import { render, screen } from '@testing-library/vue'
+import type { FilterOption } from '@comfyorg/assets-core/filtering'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ref } from 'vue'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useModelUpload } from '@/platform/assets/composables/useModelUpload'
-import type { FilterOption } from '@comfyorg/assets-core/filtering'
 
 vi.mock<unknown>(
   import('@/platform/assets/composables/useModelUpload'),
