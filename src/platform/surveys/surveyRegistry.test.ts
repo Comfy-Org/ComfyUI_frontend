@@ -45,6 +45,13 @@ describe('surveyRegistry', () => {
 
       expect(enabledWithoutForm).toEqual([])
     })
+
+    it('keeps the node search survey disabled', () => {
+      expect(originalEntries['node-search']?.enabled).toBe(false)
+      expect(
+        getFloatingSurveys().map((config) => config.featureId),
+      ).not.toContain('node-search')
+    })
   })
 
   describe('getSurveyConfig', () => {
