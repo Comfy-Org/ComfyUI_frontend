@@ -7,12 +7,12 @@ RuleTester.describe = describe
 RuleTester.it = it
 
 new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 }).run('no-throw-in-expect-poll', noThrowInExpectPoll, {
   valid: [
     {
       name: 'a poll callback that returns a sentinel',
-      code: `await expect.poll(async () => (await read()) ?? null).toBe(1)`
+      code: `await expect.poll(async () => (await read()) ?? null).toBe(1)`,
     },
     {
       name: 'a throw in a nested function, a toPass block, and a later argument',
@@ -23,8 +23,8 @@ await expect.poll(async () => {
 }).toBeDefined()
 await expect(async () => { throw new Error('retried') }).toPass()
 await expect.poll(read, { message: (() => { throw new Error('x') })() })
-`
-    }
+`,
+    },
   ],
   invalid: [
     {
@@ -41,8 +41,8 @@ await cloudAppExpect.poll(function () { throw new Error('cloud') }).toBe(1)
       errors: [
         { messageId: 'throwInPoll' },
         { messageId: 'throwInPoll' },
-        { messageId: 'throwInPoll' }
-      ]
-    }
-  ]
+        { messageId: 'throwInPoll' },
+      ],
+    },
+  ],
 })

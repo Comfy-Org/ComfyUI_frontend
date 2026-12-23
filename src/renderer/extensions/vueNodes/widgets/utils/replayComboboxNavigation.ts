@@ -5,7 +5,7 @@ const NAVIGATION_KEYS = new Set([
   'End',
   'PageDown',
   'PageUp',
-  'Enter'
+  'Enter',
 ])
 
 export function replayComboboxNavigation(event: KeyboardEvent) {
@@ -20,6 +20,6 @@ export function replayComboboxNavigation(event: KeyboardEvent) {
   event.preventDefault()
   event.stopPropagation()
   requestAnimationFrame(() =>
-    target?.dispatchEvent(new KeyboardEvent(event.type, event))
+    target?.dispatchEvent(new KeyboardEvent(event.type, event)),
   )
 }

@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import AudioPreviewPlayer from '@/renderer/extensions/vueNodes/widgets/components/audio/AudioPreviewPlayer.vue'
 import { cn } from '@comfyorg/tailwind-utils'
+
+import AudioPreviewPlayer from '@/renderer/extensions/vueNodes/widgets/components/audio/AudioPreviewPlayer.vue'
 
 const {
   mediaType,
   mediaUrl,
   label,
   iconClass,
-  isHovered = false
+  isHovered = false,
 } = defineProps<{
   mediaType: 'image' | 'video' | 'audio'
   mediaUrl?: string
@@ -23,7 +24,7 @@ const {
         'flex h-full max-w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-[7px] p-3 text-center text-sm/tight transition-colors',
         isHovered &&
           !mediaUrl &&
-          'border border-dashed border-muted-foreground bg-muted'
+          'border border-dashed border-muted-foreground bg-muted',
       )
     "
   >

@@ -4,6 +4,8 @@ import type { MaybeRef } from 'vue'
 export interface PagedList<T> {
   hasMore: Readonly<MaybeRef<boolean>>
   invalidate: (items?: string[]) => Promise<void>
+  /** Whether the last page has loaded. Unlike `hasMore`, stays false after a failed page. */
+  isComplete?: Readonly<MaybeRef<boolean>>
   isLoading: Readonly<MaybeRef<boolean>>
   items: Readonly<MaybeRef<readonly T[]>>
   /** Returns whether pagination advanced. Page-walking callers must stop on false. */
@@ -23,7 +25,7 @@ export class WrappedList<T, U> implements PagedList<U> {
   readonly items: MaybeRef<readonly U[]>
   constructor(
     private readonly childList: PagedList<T>,
-    private readonly transform: (items: readonly T[]) => readonly U[]
+    private readonly transform: (items: readonly T[]) => readonly U[],
   ) {
     this.items = computed(() => this.transform(toValue(this.childList.items)))
   }
@@ -32,6 +34,9 @@ export class WrappedList<T, U> implements PagedList<U> {
   }
   async invalidate(stale?: string[]) {
     await this.childList.invalidate(stale)
+  }
+  get isComplete() {
+    return this.childList.isComplete
   }
   get isLoading() {
     return this.childList.isLoading
@@ -53,7 +58,7 @@ type Cache<TList> = Map<string, CacheEntry<TList>>
 export interface SharedPagedListState<
   TParams,
   TItem,
-  TList extends PagedList<TItem> = PagedList<TItem>
+  TList extends PagedList<TItem> = PagedList<TItem>,
 > {
   readonly cache: Cache<TList>
   readonly factory: (params: TParams) => TList
@@ -63,12 +68,12 @@ export interface SharedPagedListState<
 
 export function getPagedList<TParams, TItem, TList extends PagedList<TItem>>(
   params: TParams,
-  state: SharedPagedListState<TParams, TItem, TList>
+  state: SharedPagedListState<TParams, TItem, TList>,
 ): PagedList<TItem> {
   const key = state.paramKeyFn(params)
   const entry = state.cache.get(key) ?? {
     list: state.factory(params),
-    refCount: 0
+    refCount: 0,
   }
   state.cache.set(key, entry)
   entry.refCount++
@@ -81,7 +86,7 @@ class SharedPagedList<T> implements PagedList<T> {
   constructor(
     private readonly childList: PagedList<T>,
     private readonly cache: Cache<PagedList<T>>,
-    private readonly itemKeyFn: (item: T) => unknown
+    private readonly itemKeyFn: (item: T) => unknown,
   ) {}
   overlapping(): PagedList<T>[] {
     const snapshot = toValue(this.childList.items)
@@ -91,8 +96,8 @@ class SharedPagedList<T> implements PagedList<T> {
     return [...this.cache.values()]
       .filter((e) =>
         toValue(e.list.items).some((item) =>
-          staleKeys.has(this.itemKeyFn(item))
-        )
+          staleKeys.has(this.itemKeyFn(item)),
+        ),
       )
       .map((e) => e.list)
   }
@@ -105,6 +110,9 @@ class SharedPagedList<T> implements PagedList<T> {
       ? [...this.cache.values()].map((l) => l.list)
       : this.overlapping()
     await Promise.all(toInvalidate.map((l) => l.invalidate(stale)))
+  }
+  get isComplete() {
+    return this.childList.isComplete
   }
   get isLoading() {
     return this.childList.isLoading

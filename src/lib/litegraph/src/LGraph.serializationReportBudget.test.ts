@@ -1,8 +1,8 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError as mockReportError } from '@comfyorg/telemetry/reportError'
 import { test } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { reportError as mockReportError } from '@comfyorg/telemetry/reportError'
 
 function exhaustMismatchReportBudget(graph: LGraph) {
   for (let id = 2; id <= 201; id++) {
@@ -15,7 +15,7 @@ function exhaustMismatchReportBudget(graph: LGraph) {
 }
 
 test('returns live nodes after the 200-report budget is exhausted', ({
-  expect
+  expect,
 }) => {
   const graph = new LGraph()
   graph.add(new LGraphNode('Registered'))
@@ -30,6 +30,6 @@ test('returns live nodes after the 200-report budget is exhausted', ({
   expect(mockReportError).toHaveBeenCalledTimes(200)
   expect(serialized.nodes.map(({ title }) => title)).toEqual([
     'Registered',
-    'Over budget'
+    'Over budget',
   ])
 })

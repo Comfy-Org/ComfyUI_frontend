@@ -1,13 +1,12 @@
 import { zExchangeTokenRequest } from '@comfyorg/ingest-types/zod'
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   makeWorkspaceTokenResponse,
-  mockTeamWorkspace
+  mockTeamWorkspace,
 } from '@e2e/fixtures/data/workspaceAuthFixtures'
 import { WorkspaceAuthHelper } from '@e2e/fixtures/helpers/WorkspaceAuthHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
 
 const test = comfyPageFixture.extend<{ workspaceAuth: WorkspaceAuthHelper }>({
   page: async ({ page }, use) => {
@@ -17,13 +16,13 @@ const test = comfyPageFixture.extend<{ workspaceAuth: WorkspaceAuthHelper }>({
   },
   workspaceAuth: async ({ page }, use) => {
     await use(new WorkspaceAuthHelper(page))
-  }
+  },
 })
 
 test.describe('Workspace auth refresh', { tag: '@cloud' }, () => {
   test('transient token refresh failure preserves the active workspace session', async ({
     comfyPage,
-    workspaceAuth
+    workspaceAuth,
   }) => {
     test.slow()
     const page = comfyPage.page
@@ -40,14 +39,14 @@ test.describe('Workspace auth refresh', { tag: '@cloud' }, () => {
             makeWorkspaceTokenResponse(
               mockTeamWorkspace,
               'original-token',
-              expiresInMs
-            )
-          )
+              expiresInMs,
+            ),
+          ),
         )
       }
       return route.fulfill({
         status: 500,
-        json: { message: 'Internal Server Error' }
+        json: { message: 'Internal Server Error' },
       })
     })
     const probeAuthorizations: (string | undefined)[] = []
@@ -58,7 +57,7 @@ test.describe('Workspace auth refresh', { tag: '@cloud' }, () => {
     const failedRefresh = page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname === '/api/auth/token' &&
-        response.status() === 500
+        response.status() === 500,
     )
 
     await comfyPage.toast.closeToasts()
@@ -75,20 +74,20 @@ test.describe('Workspace auth refresh', { tag: '@cloud' }, () => {
 
     await test.step('the team session keeps serving requests', async () => {
       await page.evaluate(() =>
-        window.app!.api.fetchApi('/workspace-auth-probe')
+        window.app!.api.fetchApi('/workspace-auth-probe'),
       )
       expect(probeAuthorizations).toEqual(['Bearer original-token'])
       expect(
         await page.evaluate(() =>
-          sessionStorage.getItem('Comfy.Workspace.Current')
-        )
+          sessionStorage.getItem('Comfy.Workspace.Current'),
+        ),
       ).toContain(mockTeamWorkspace.id)
     })
   })
 
   test('permanent auth failure (ACCESS_DENIED) clears the workspace session', async ({
     comfyPage,
-    workspaceAuth
+    workspaceAuth,
   }) => {
     const page = comfyPage.page
 
@@ -107,15 +106,15 @@ test.describe('Workspace auth refresh', { tag: '@cloud' }, () => {
             makeWorkspaceTokenResponse(
               mockTeamWorkspace,
               'original-token',
-              expiresInMs
-            )
-          )
+              expiresInMs,
+            ),
+          ),
         })
       }
       return route.fulfill({
         status: 403,
         contentType: 'application/json',
-        body: JSON.stringify({ message: 'Access denied' })
+        body: JSON.stringify({ message: 'Access denied' }),
       })
     })
 
@@ -137,13 +136,13 @@ test.describe('Workspace auth refresh', { tag: '@cloud' }, () => {
     await expect(async () => {
       expect(
         await page.evaluate(() =>
-          sessionStorage.getItem('Comfy.Workspace.Token')
-        )
+          sessionStorage.getItem('Comfy.Workspace.Token'),
+        ),
       ).toBeNull()
       expect(
         await page.evaluate(() =>
-          sessionStorage.getItem('Comfy.Workspace.Current')
-        )
+          sessionStorage.getItem('Comfy.Workspace.Current'),
+        ),
       ).toBeNull()
     }).toPass({ timeout: 5000 })
   })

@@ -1,6 +1,6 @@
-import type { GraphOperation } from '@/workbench/extensions/agent/crdt/graphOperations'
-
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
+
+import type { GraphOperation } from '@/workbench/extensions/agent/crdt/graphOperations'
 
 export const NOTE_ID = 9001
 export const MARKDOWN_ID = 9002
@@ -16,7 +16,7 @@ function addVirtualNode(
   id: number,
   type: 'Note' | 'MarkdownNote',
   pos: [number, number],
-  text: string
+  text: string,
 ): Extract<GraphOperation, { op: 'add_node' }> {
   return {
     op: 'add_node',
@@ -34,12 +34,12 @@ function addVirtualNode(
       inputs: [],
       outputs: [],
       properties: {},
-      widgets_values: [text]
-    }
+      widgets_values: [text],
+    },
   }
 }
 
 export const VIRTUAL_NODE_ADDS: RecordedGraphOperation[] = [
   addVirtualNode(NOTE_ID, 'Note', [1400, 100], NOTE_TEXT),
-  addVirtualNode(MARKDOWN_ID, 'MarkdownNote', [1400, 400], MARKDOWN_TEXT)
+  addVirtualNode(MARKDOWN_ID, 'MarkdownNote', [1400, 400], MARKDOWN_TEXT),
 ]

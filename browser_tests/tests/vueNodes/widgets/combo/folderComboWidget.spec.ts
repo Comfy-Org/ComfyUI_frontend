@@ -5,7 +5,7 @@ import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
   test('folder locking scopes search and steppers and is keyboard reversible', async ({
     comfyPage,
-    modelCombo
+    modelCombo,
   }) => {
     await fitToViewInstant(comfyPage)
     const widget = await (
@@ -21,7 +21,7 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
         .getByRole('option', { name: 'Folder: models' })
         .click()
       await expect(modelCombo.folderBack).toHaveAccessibleName(
-        'Back: studio / models'
+        'Back: studio / models',
       )
       await modelCombo.searchInput.press('Tab')
       await modelCombo.folderBack.press('Tab')
@@ -31,7 +31,7 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
       await modelCombo.folderLock.press('Enter')
       await expect(modelCombo.folderLock).toHaveAttribute(
         'aria-pressed',
-        'true'
+        'true',
       )
       await expect.soft(modelCombo.searchInput).toBeFocused()
       await expect
@@ -45,7 +45,7 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
         .soft(modelCombo.options)
         .toHaveText([
           'studio/models/portrait.safetensors',
-          'studio/models/sdxl/portrait.safetensors'
+          'studio/models/sdxl/portrait.safetensors',
         ])
       await modelCombo.searchInput.clear()
       await expect
@@ -68,17 +68,17 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
       expect
         .soft(
           saved.nodes.find((node) => node.id === 4)?.properties
-            .widget_folder_locks
+            .widget_folder_locks,
         )
         .toEqual({
-          ckpt_name: ['studio', 'models']
+          ckpt_name: ['studio', 'models'],
         })
       await comfyPage.workflow.loadGraphData(saved)
       await fitToViewInstant(comfyPage)
       await modelCombo.open()
       await expect(modelCombo.folderLock).toHaveAttribute(
         'aria-pressed',
-        'true'
+        'true',
       )
       await expect
         .soft(modelCombo.options)
@@ -114,11 +114,11 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
       await modelCombo.folderLock.press('Space')
       await expect(modelCombo.folderLock).toHaveAttribute(
         'aria-pressed',
-        'false'
+        'false',
       )
       await expect.soft(modelCombo.searchInput).toBeFocused()
       await expect(modelCombo.options).toHaveText([
-        'archive/portrait.safetensors'
+        'archive/portrait.safetensors',
       ])
       await modelCombo.options.click()
       await expect.soft(modelCombo.menu).toBeHidden()
@@ -132,7 +132,7 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
 
   test('toggling the folder lock keeps the open menu in place on a zoomed canvas', async ({
     comfyPage,
-    modelCombo
+    modelCombo,
   }) => {
     await comfyPage.canvasOps.setScale(2)
     await (await comfyPage.nodeOps.getNodeRefById(4)).centerOnNode()
@@ -152,7 +152,7 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
       await modelCombo.folderLock.click()
       await expect(modelCombo.folderLock).toHaveAttribute(
         'aria-pressed',
-        'true'
+        'true',
       )
       await expect.poll(triggerWidth).toBeGreaterThan(unlockedWidth!)
       await comfyPage.nextFrame()
@@ -163,7 +163,7 @@ test.describe('Vue combo folders', { tag: ['@vue-nodes', '@widget'] }, () => {
       await modelCombo.folderLock.click()
       await expect(modelCombo.folderLock).toHaveAttribute(
         'aria-pressed',
-        'false'
+        'false',
       )
       await expect.poll(triggerWidth).toBe(unlockedWidth)
       await comfyPage.nextFrame()

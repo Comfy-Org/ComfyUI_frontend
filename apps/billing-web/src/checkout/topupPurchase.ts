@@ -1,7 +1,7 @@
 import type {
   BillingRecoverOptions,
   TopupPurchaseResult,
-  TopupPurchaseState
+  TopupPurchaseState,
 } from '@comfyorg/account-core/billing'
 import { matchesServerCode } from '@comfyorg/account-core/billing'
 
@@ -28,7 +28,7 @@ export type PurchaseRecovery =
 
 function purchaseStop(
   { status, billingOpId, purchaseId }: TopupPurchaseState,
-  requiresNewPurchase: boolean
+  requiresNewPurchase: boolean,
 ): Exclude<PurchaseRecovery, { kind: 'follow' }> | undefined {
   switch (status) {
     case 'reconciliation_needed':
@@ -46,14 +46,14 @@ function purchaseStop(
 
 export function purchaseRecovery(
   read: TopupPurchaseResult,
-  requiresNewPurchase = false
+  requiresNewPurchase = false,
 ): PurchaseRecovery {
   if (read.status === 'error')
     return 'serverCode' in read && matchesServerCode(read, 'PURCHASE_NOT_FOUND')
       ? { kind: 'ended', code: 'PURCHASE_NOT_FOUND' }
       : {
           kind: 'unreadable',
-          event: { type: 'recheckFailed', code: read.code }
+          event: { type: 'recheckFailed', code: read.code },
         }
   const stop = purchaseStop(read.value, requiresNewPurchase)
   if (stop) return stop
@@ -64,6 +64,6 @@ export function purchaseRecovery(
     options:
       billingOpId === undefined
         ? {}
-        : { operation: { id: billingOpId, kind: 'topup' } }
+        : { operation: { id: billingOpId, kind: 'topup' } },
   }
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { WebSessionEnd } from '@/platform/auth/session/cloudWebSessionStore'
 import type {
   SsoReentry,
-  SsoReentryAttempt
+  SsoReentryAttempt,
 } from '@/platform/cloud/onboarding/sso/ssoReentry'
 import { decideSsoReentry } from '@/platform/cloud/onboarding/sso/ssoReentry'
 
@@ -27,28 +27,28 @@ const cases: readonly Case[] = [
     sessionEnd: 'lapsed',
     withHint: true,
     attempt: 'recent',
-    expected: ssoOpen
+    expected: ssoOpen,
   },
   { sessionEnd: 'lapsed', attempt: 'recent', expected: login },
   {
     sessionEnd: 'lapsed',
     withHint: true,
     attempt: 'failed',
-    expected: login
+    expected: login,
   },
   { sessionEnd: 'lapsed', attempt: 'failed', expected: login },
   {
     ssoEnabled: false,
     sessionEnd: 'lapsed',
     withHint: true,
-    expected: login
+    expected: login,
   },
   { ssoEnabled: false, sessionEnd: 'lapsed', expected: login },
   { sessionEnd: 'signed_out_here', withHint: true, expected: login },
   { sessionEnd: 'signed_out_here', expected: login },
   { sessionEnd: 'revoked', withHint: true, expected: login },
   { sessionEnd: 'restore_failed', withHint: true, expected: login },
-  { withHint: true, expected: login }
+  { withHint: true, expected: login },
 ]
 
 describe(decideSsoReentry, () => {
@@ -59,16 +59,16 @@ describe(decideSsoReentry, () => {
       sessionEnd,
       withHint = false,
       attempt = 'none',
-      expected
+      expected,
     }) => {
       expect(
         decideSsoReentry({
           ssoEnabled,
           sessionEnd,
           hint: withHint ? hint : null,
-          attempt
-        })
+          attempt,
+        }),
       ).toEqual(expected)
-    }
+    },
   )
 })

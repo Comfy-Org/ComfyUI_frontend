@@ -1,15 +1,15 @@
+import { encodeParams } from '@comfyorg/assets-core/query'
+import { assetResponseSchema } from '@comfyorg/assets-core/schema'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { ListAssetsData } from '@comfyorg/ingest-types'
 import { refAutoReset, until } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { fromZodError } from 'zod-validation-error'
-import type { ListAssetsData } from '@comfyorg/ingest-types'
 
-import { assetResponseSchema } from '@comfyorg/assets-core/schema'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { cappedTotalParams } from '@/platform/assets/utils/cappedTotalParams'
 import { api } from '@/scripts/api'
 import { getPagedList, usePreemptableQueue } from '@/utils/pagedList'
 import type { SharedPagedListState, PagedList } from '@/utils/pagedList'
-import { encodeParams } from '@comfyorg/assets-core/query'
 import { isAbortError } from '@/utils/typeGuardUtil'
 
 interface QueryOptions {
@@ -27,14 +27,14 @@ const BASE_PARAMS = {
   include_total: false,
   limit: 100,
   sort: 'created_at',
-  tags_none: ['missing']
+  tags_none: ['missing'],
 } satisfies ListAssetsData['query']
 
 const BACKOFF_MS = 2000
 
 function assetsQueryInternal(
   params: ListAssetsData['query'] = {},
-  options: QueryOptions = {}
+  options: QueryOptions = {},
 ): AssetsList {
   const onError = options.onError ?? console.error
 
@@ -47,6 +47,7 @@ function assetsQueryInternal(
   const seenCursors = new Set<string | undefined>()
   let loadGeneration = 0
   const morePages = ref(true)
+  const isComplete = ref(false)
   const backingOff = refAutoReset(false, BACKOFF_MS)
   const hasMore = computed(() => morePages.value && !backingOff.value)
   const items = ref<AssetItem[]>([])
@@ -62,9 +63,9 @@ function assetsQueryInternal(
 
     const assetResponse = await doQuery(
       {
-        after: requestedCursor
+        after: requestedCursor,
       },
-      signal
+      signal,
     )
     if (!assetResponse) return
 
@@ -80,6 +81,7 @@ function assetsQueryInternal(
       assetResponse.has_more &&
       nextCursor !== undefined &&
       !seenCursors.has(nextCursor)
+    isComplete.value = !assetResponse.has_more
     items.value.push(...newItems)
     loadGeneration++
   }
@@ -88,7 +90,7 @@ function assetsQueryInternal(
     if (!loadMorePromise) {
       const startingGeneration = loadGeneration
       const operation = enqueue('loadMore', doLoadMore).then(
-        () => loadGeneration > startingGeneration
+        () => loadGeneration > startingGeneration,
       )
       loadMorePromise = operation.finally(() => {
         loadMorePromise = undefined
@@ -140,15 +142,16 @@ function assetsQueryInternal(
     const walkedCursors = new Set<string | undefined>()
     let cursor = params.after
     let reachedEnd = false
+    let hasUnlistedAssets = true
 
     while (!reachedEnd && refreshed.size < loadedCount) {
       const remaining = loadedCount - refreshed.size
       const assetResponse = await doQuery(
         {
           after: cursor,
-          limit: Math.min(MAX_PAGE_SIZE, Math.max(pageSize, remaining))
+          limit: Math.min(MAX_PAGE_SIZE, Math.max(pageSize, remaining)),
         },
-        signal
+        signal,
       )
       if (!assetResponse) {
         morePages.value = hadMorePages
@@ -157,10 +160,9 @@ function assetsQueryInternal(
       for (const asset of assetResponse.assets) refreshed.set(asset.id, asset)
       walkedCursors.add(cursor)
       cursor = assetResponse.next_cursor
+      hasUnlistedAssets = assetResponse.has_more
       reachedEnd =
-        !assetResponse.has_more ||
-        cursor === undefined ||
-        walkedCursors.has(cursor)
+        !hasUnlistedAssets || cursor === undefined || walkedCursors.has(cursor)
     }
 
     items.value = [...refreshed.values()]
@@ -168,6 +170,7 @@ function assetsQueryInternal(
     seenCursors.clear()
     for (const walked of walkedCursors) seenCursors.add(walked)
     morePages.value = !reachedEnd
+    isComplete.value = !hasUnlistedAssets
     return true
   }
 
@@ -178,7 +181,7 @@ function assetsQueryInternal(
     if (isByDate && hadMorePages) return
     const newest = await doQuery(
       { after: undefined, limit: 1, sort: 'created_at', order: 'desc' },
-      signal
+      signal,
     )
     if (!newest) {
       morePages.value = hadMorePages
@@ -203,6 +206,7 @@ function assetsQueryInternal(
     }
     await preempt(async () => {
       morePages.value = true
+      isComplete.value = false
       nextCursor = undefined
       seenCursors.clear()
       items.value = []
@@ -241,13 +245,13 @@ function assetsQueryInternal(
 
   async function doQuery(
     overrideParams: ListAssetsData['query'],
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) {
     const query = encodeParams({
       ...BASE_PARAMS,
       ...params,
       ...overrideParams,
-      ...cappedTotalParams()
+      ...cappedTotalParams(),
     })
     let resp: Response
     try {
@@ -284,11 +288,12 @@ function assetsQueryInternal(
   return {
     hasMore,
     invalidate,
+    isComplete,
     isLoading,
     items,
     loadMore,
     loadNew,
-    refresh
+    refresh,
   }
 }
 
@@ -300,37 +305,38 @@ const sharedState: SharedPagedListState<
   cache: new Map(),
   factory: assetsQueryInternal,
   paramKeyFn: encodeParams,
-  itemKeyFn: (item) => item.id
+  itemKeyFn: (item) => item.id,
 }
 
 export function useAssetsQuery(
-  params: ListAssetsData['query']
+  params: ListAssetsData['query'],
 ): PagedList<AssetItem> {
   const list = getPagedList(params, sharedState)
   return {
     hasMore: list.hasMore,
+    isComplete: list.isComplete,
     isLoading: list.isLoading,
     items: list.items,
     loadMore: () => list.loadMore(),
     invalidate: invalidateAll,
-    loadNew: loadNewAll
+    loadNew: loadNewAll,
   }
 }
 
 export async function invalidateAll(stale?: string[]) {
   await Promise.all(
-    [...sharedState.cache.values()].map((e) => e.list.invalidate(stale))
+    [...sharedState.cache.values()].map((e) => e.list.invalidate(stale)),
   )
 }
 
 export async function loadNewAll() {
   await Promise.all(
-    [...sharedState.cache.values()].map((e) => e.list.loadNew())
+    [...sharedState.cache.values()].map((e) => e.list.loadNew()),
   )
 }
 
 export async function refreshAll() {
   await Promise.all(
-    [...sharedState.cache.values()].map((e) => e.list.refresh())
+    [...sharedState.cache.values()].map((e) => e.list.refresh()),
   )
 }

@@ -92,11 +92,11 @@ import UploadModelUrlInput from '@/platform/assets/components/UploadModelUrlInpu
 import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
 import { useUploadModelFile } from '@/platform/assets/composables/useUploadModelFile'
 import type { UploadDestination } from '@/platform/assets/composables/useUploadModelFile'
+import { useUploadModelWizard } from '@/platform/assets/composables/useUploadModelWizard'
 import type {
   UploadModelDialogContext,
-  UploadModelSuccess
+  UploadModelSuccess,
 } from '@/platform/assets/types/modelImport'
-import { useUploadModelWizard } from '@/platform/assets/composables/useUploadModelWizard'
 import { useDeploymentModelsFrame } from '@/platform/workspace/platformFrame/useDeploymentModelsFrame'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -111,7 +111,7 @@ const fileUpload = useUploadModelFile(initialDestination)
 const {
   state: fileState,
   modelType: fileModelType,
-  destination: fileDestination
+  destination: fileDestination,
 } = fileUpload
 const { modelTypes, fetchModelTypes } = useModelTypes()
 
@@ -120,12 +120,12 @@ const emit = defineEmits<{
 }>()
 
 const isMissingModelResolution = computed(
-  () => uploadContext?.kind === 'missing-model-resolution'
+  () => uploadContext?.kind === 'missing-model-resolution',
 )
 const requiredModelType = computed(() =>
   uploadContext?.kind === 'missing-model-resolution'
     ? uploadContext.requiredModelType
-    : undefined
+    : undefined,
 )
 
 const {
@@ -142,30 +142,31 @@ const {
   fetchMetadata,
   uploadModel,
   goToPreviousStep,
-  resetWizard
+  resetWizard,
 } = useUploadModelWizard(modelTypes, {
-  requiredModelType: requiredModelType.value
+  requiredModelType: requiredModelType.value,
 })
 
 const fileError = computed(() =>
-  fileState.value.status === 'idle' ? fileState.value.error : undefined
+  fileState.value.status === 'idle' ? fileState.value.error : undefined,
 )
 const canUploadFile = computed(
   () =>
     (fileUpload.isAvailable.value || fileUpload.goesToDeployment.value) &&
-    !isMissingModelResolution.value
+    !isMissingModelResolution.value,
 )
 const showDestination = computed(
-  () => fileUpload.canChooseDestination.value && !isMissingModelResolution.value
+  () =>
+    fileUpload.canChooseDestination.value && !isMissingModelResolution.value,
 )
 const showFileDestination = computed(
-  () => showDestination.value && fileUpload.isAvailable.value
+  () => showDestination.value && fileUpload.isAvailable.value,
 )
 const showStartDestination = computed(
   () =>
     showDestination.value &&
     currentStep.value === 1 &&
-    fileState.value.status === 'idle'
+    fileState.value.status === 'idle',
 )
 
 async function handleUploadFile() {

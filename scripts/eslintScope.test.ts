@@ -17,7 +17,7 @@ describe('isEslintFile', () => {
     ['browser_tests/example.spec.ts', false],
     ['tools/devtools/web/comparerWidget.js', false],
     ['eslint.config.ts', false],
-    ['src/styles.css', false]
+    ['src/styles.css', false],
   ] as const)('%s -> %s', ([fileName, expected]) => {
     expect(isEslintFile(fileName)).toBe(expected)
   })

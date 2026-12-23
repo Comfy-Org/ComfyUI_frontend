@@ -1,9 +1,7 @@
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import axios, { AxiosHeaders } from 'axios'
 import type { AxiosResponse } from 'axios'
 import { cloneDeep } from 'es-toolkit'
-import { useLinkStore } from '@/stores/linkStore'
-import { api } from '@/scripts/api'
-
 import {
   afterEach,
   assert,
@@ -11,27 +9,27 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 
-import { i18n } from '@/i18n'
-
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { useLitegraphService } from '@/services/litegraphService'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { useWidgetStore } from '@/stores/widgetStore'
-import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
 import { promotedInputWidget } from '@/core/graph/subgraph/promotedInputWidget'
-import { multiClone } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
+import { i18n } from '@/i18n'
+import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { multiClone } from '@/lib/litegraph/src/subgraph/subgraphUtils'
+import { api } from '@/scripts/api'
+import { useLitegraphService } from '@/services/litegraphService'
+import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import { graphToPrompt } from '@/utils/executionUtil'
+import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
+import { useWidgetStore } from '@/stores/widgetStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { isWidgetVisibleOnSurface } from '@/types/widgetVisibility'
+import { graphToPrompt } from '@/utils/executionUtil'
 import { renameWidget } from '@/utils/widgetUtil'
 
 function setup(min = 0, max = 3, loraNames = ['A', 'B', 'C']) {
@@ -45,7 +43,7 @@ function setup(min = 0, max = 3, loraNames = ['A', 'B', 'C']) {
     name: 'before',
     type: 'STRING',
     default: 'first',
-    isOptional: false
+    isOptional: false,
   })
   addNodeInput(node, {
     name: 'loras',
@@ -57,16 +55,16 @@ function setup(min = 0, max = 3, loraNames = ['A', 'B', 'C']) {
     template: {
       required: {
         lora_name: ['COMBO', { options: loraNames }],
-        strength: ['FLOAT', { default: 1 }]
+        strength: ['FLOAT', { default: 1 }],
       },
-      optional: { enabled: ['BOOLEAN', { default: true }] }
-    }
+      optional: { enabled: ['BOOLEAN', { default: true }] },
+    },
   })
   addNodeInput(node, {
     name: 'after',
     type: 'STRING',
     default: 'last',
-    isOptional: false
+    isOptional: false,
   })
   function widget(name: string) {
     const found = node.widgets?.find((widget) => widget.name === name)
@@ -84,7 +82,7 @@ afterEach(() => {
 describe('DynamicGroup widgets', () => {
   const forcedSibling: NonNullable<ComfyNodeDef['input']>['required'] = {
     forced: ['INT', { forceInput: true }],
-    before: ['STRING', { default: 'before' }]
+    before: ['STRING', { default: 'before' }],
   }
   it.for([
     { name: 'group alone', siblings: {}, count: 1, expected: [1, 0.9, 1] },
@@ -92,14 +90,14 @@ describe('DynamicGroup widgets', () => {
       name: 'empty group with a forced sibling',
       siblings: forcedSibling,
       count: 0,
-      expected: ['before', 0]
+      expected: ['before', 0],
     },
     {
       name: 'one row with a forced sibling',
       siblings: forcedSibling,
       count: 1,
-      expected: ['before', 1, 0.9, 1]
-    }
+      expected: ['before', 1, 0.9, 1],
+    },
   ])('round-trips $name', async ({ siblings, count, expected }) => {
     LiteGraph.namedValuesRestore = false
     const name = 'RegisteredDynamicGroupRestore'
@@ -120,19 +118,20 @@ describe('DynamicGroup widgets', () => {
               template: {
                 required: {
                   weight: ['FLOAT', { default: 0.9 }],
-                  strength: ['FLOAT', { default: 1 }]
-                }
-              }
-            }
-          ]
-        }
-      }
+                  strength: ['FLOAT', { default: 1 }],
+                },
+              },
+            },
+          ],
+        },
+      },
     })
     try {
       const graph = new LGraph()
       const source = LiteGraph.createNode(name)
       const restored = LiteGraph.createNode(name)
-      if (!source || !restored) throw new Error('Node construction failed')
+      assert.exists(source, 'Node construction failed')
+      assert.exists(restored, 'Node construction failed')
       graph.add(source)
       graph.add(restored)
       const controller = source.widgets?.find((w) => w.name === 'rows')
@@ -153,12 +152,12 @@ describe('DynamicGroup widgets', () => {
   it.for([
     {
       name: 'clipboard cloning',
-      clone: (node: LGraphNode) => node.clone()?.serialize()
+      clone: (node: LGraphNode) => node.clone()?.serialize(),
     },
     {
       name: 'subgraph conversion cloning',
-      clone: (node: LGraphNode) => multiClone([node])[0]
-    }
+      clone: (node: LGraphNode) => multiClone([node])[0],
+    },
   ])('clones populated rows through $name', async ({ clone }) => {
     LiteGraph.namedValuesRestore = false
     const name = 'RegisteredDynamicGroupClone'
@@ -178,13 +177,13 @@ describe('DynamicGroup widgets', () => {
               template: {
                 required: {
                   weight: ['FLOAT', { default: 1 }],
-                  strength: ['FLOAT', { default: 1 }]
-                }
-              }
-            }
-          ]
-        }
-      }
+                  strength: ['FLOAT', { default: 1 }],
+                },
+              },
+            },
+          ],
+        },
+      },
     })
     const graph = new LGraph()
     const source = LiteGraph.createNode(name)
@@ -203,22 +202,22 @@ describe('DynamicGroup widgets', () => {
     {
       name: 'a newly appended trailing widget',
       values: ['first', 1, 'B', 0.4, false],
-      expected: ['first', 1, 'B', 0.4, false, 'last']
+      expected: ['first', 1, 'B', 0.4, false, 'last'],
     },
     {
       name: 'a removed template field across two rows',
       values: ['first', 2, 'A', 0.8, true, 'removed', 'B', 0.5, false, 'tail'],
-      expected: ['first', 2, 'A', 0.8, true, 'removed', 'B', 0.5, false]
+      expected: ['first', 2, 'A', 0.8, true, 'removed', 'B', 0.5, false],
     },
     {
       name: 'an appended template field across two rows',
       values: ['first', 2, 'A', 0.8, 'B', 0.5, 'tail'],
-      expected: ['first', 2, 'A', 0.8, 'B', 0.5, 'tail', true, 'last']
+      expected: ['first', 2, 'A', 0.8, 'B', 0.5, 'tail', true, 'last'],
     },
     {
       name: 'reordered template fields',
       values: ['first', 1, 0.8, 'B', false, 'tail'],
-      expected: ['first', 1, 0.8, 'B', false, 'tail']
+      expected: ['first', 1, 0.8, 'B', false, 'tail'],
     },
     {
       name: 'missing values in the remaining rows',
@@ -235,9 +234,9 @@ describe('DynamicGroup widgets', () => {
         'A',
         1,
         true,
-        'last'
-      ]
-    }
+        'last',
+      ],
+    },
   ])('restores positional values with $name', ({ values, expected }) => {
     LiteGraph.namedValuesRestore = false
     const { node } = setup()
@@ -258,14 +257,14 @@ describe('DynamicGroup widgets', () => {
       type: 'COMFY_DYNAMICGROUP_V3',
       isOptional: false,
       template: {
-        required: { seed: ['INT', { control_after_generate: true }] }
-      }
+        required: { seed: ['INT', { control_after_generate: true }] },
+      },
     })
     useLitegraphService().addNodeInput(node, {
       name: 'tail',
       type: 'STRING',
       isOptional: false,
-      default: 'untouched'
+      default: 'untouched',
     })
     const saved = node.serialize()
     saved.widgets_values = ['first', 0, 'last', 1, 12, 'fixed']
@@ -282,8 +281,8 @@ describe('DynamicGroup widgets', () => {
     const { node, graph, widget } = setup()
     useWidgetStore().registerCustomWidgets({
       TEST_DYNAMIC_FIELD: (node, name) => ({
-        widget: node.addWidget('text', name, 'custom', () => {})
-      })
+        widget: node.addWidget('text', name, 'custom', () => {}),
+      }),
     })
     useLitegraphService().addNodeInput(node, {
       name: 'rich',
@@ -295,17 +294,17 @@ describe('DynamicGroup widgets', () => {
           custom: ['TEST_DYNAMIC_FIELD', {}],
           override: [
             'CUSTOM_DATA',
-            { widgetType: 'STRING', default: 'overridden' }
-          ]
-        }
-      }
+            { widgetType: 'STRING', default: 'overridden' },
+          ],
+        },
+      },
     })
     widget('rich').value = 1
     widget('rich.0.color').value = '#123456'
     expect((await graphToPrompt(graph)).output[node.id].inputs).toMatchObject({
       'rich.0.color': '#123456',
       'rich.0.custom': 'custom',
-      'rich.0.override': 'overridden'
+      'rich.0.override': 'overridden',
     })
     const saved = node.serialize()
     widget('rich').value = 0
@@ -323,7 +322,7 @@ describe('DynamicGroup widgets', () => {
         const widget = node.addWidget('text', name, 'transient', () => {})
         widget.serialize = false
         return { widget }
-      }
+      },
     })
     useLitegraphService().addNodeInput(node, {
       name: 'rows',
@@ -331,10 +330,10 @@ describe('DynamicGroup widgets', () => {
       isOptional: false,
       min: 0,
       max: 3,
-      template: { required: { transient: ['TEST_TRANSIENT_FIELD', {}] } }
+      template: { required: { transient: ['TEST_TRANSIENT_FIELD', {}] } },
     })
     const rows = node.widgets?.find((widget) => widget.name === 'rows')
-    if (!rows) throw new Error('Missing DynamicGroup controller')
+    assert.exists(rows, 'Missing DynamicGroup controller')
     rows.value = 4
     const saved = node.serialize()
     rows.value = 0
@@ -352,15 +351,15 @@ describe('DynamicGroup widgets', () => {
         name: 'images',
         type: 'COMFY_DYNAMICGROUP_V3',
         isOptional: false,
-        template: { required: { image: ['IMAGE', {}] } }
-      })
+        template: { required: { image: ['IMAGE', {}] } },
+      }),
     ).toThrow('requires a registered widget')
     expect(node.serialize()).toEqual(before)
   })
 
   it.for([
     { label: 'LoRA #2 strength', expected: 'LoRA #1 strength' },
-    { label: 'My strength', expected: 'My strength' }
+    { label: 'My strength', expected: 'My strength' },
   ])(
     'shows $expected after removing a row before the promoted field $label',
     ({ label, expected }) => {
@@ -373,7 +372,7 @@ describe('DynamicGroup widgets', () => {
       const strength = widget('loras.1.strength')
       expect(strength.label).toBe('LoRA #2 strength')
       expect(promoteValueWidgetViaSubgraphInput(host, node, strength).ok).toBe(
-        true
+        true,
       )
       const input = host.inputs[0]
       expect(promotedInputWidget(input)?.label).toBe('LoRA #2 strength')
@@ -384,7 +383,7 @@ describe('DynamicGroup widgets', () => {
       expect(strength.name).toBe('loras.0.strength')
       expect(strength.label).toBe('LoRA #1 strength')
       expect(promotedInputWidget(input)?.label).toBe(expected)
-    }
+    },
   )
 
   function setupTwiceDeepPromotion() {
@@ -395,19 +394,20 @@ describe('DynamicGroup widgets', () => {
     graph.add(outerHost)
     const innerSubgraph = createTestSubgraph({ rootGraph: graph })
     const innerHost = createTestSubgraphNode(innerSubgraph, {
-      parentGraph: outerSubgraph
+      parentGraph: outerSubgraph,
     })
     outerSubgraph.add(innerHost)
     innerSubgraph.add(node)
     widget('loras').value = 2
     const strength = widget('loras.1.strength')
     expect(
-      promoteValueWidgetViaSubgraphInput(innerHost, node, strength).ok
+      promoteValueWidgetViaSubgraphInput(innerHost, node, strength).ok,
     ).toBe(true)
     const innerPromoted = promotedInputWidget(innerHost.inputs[0])
     if (!innerPromoted) throw new Error('Inner promotion failed')
     expect(
-      promoteValueWidgetViaSubgraphInput(outerHost, innerHost, innerPromoted).ok
+      promoteValueWidgetViaSubgraphInput(outerHost, innerHost, innerPromoted)
+        .ok,
     ).toBe(true)
     const outerInput = outerHost.inputs[0]
     expect(promotedInputWidget(outerInput)?.label).toBe('LoRA #2 strength')
@@ -416,7 +416,7 @@ describe('DynamicGroup widgets', () => {
 
   it.for([
     { label: 'LoRA #2 strength', expected: 'LoRA #1 strength' },
-    { label: 'My strength', expected: 'My strength' }
+    { label: 'My strength', expected: 'My strength' },
   ])(
     'shows $expected through two boundaries after removing a row before the promoted field $label',
     ({ label, expected }) => {
@@ -426,7 +426,7 @@ describe('DynamicGroup widgets', () => {
       widget('loras.0').callback?.(undefined)
 
       expect(promotedInputWidget(outerInput)?.label).toBe(expected)
-    }
+    },
   )
 
   it.for([
@@ -435,15 +435,15 @@ describe('DynamicGroup widgets', () => {
       innerLabel: 'LoRA #2 strength',
       outerLabel: 'LoRA #2 strength',
       expectedInner: 'LoRA #1 strength',
-      expectedOuter: 'LoRA #1 strength'
+      expectedOuter: 'LoRA #1 strength',
     },
     {
       name: 'per-instance custom labels',
       innerLabel: 'Inner strength',
       outerLabel: 'Outer strength',
       expectedInner: 'Inner strength',
-      expectedOuter: 'Outer strength'
-    }
+      expectedOuter: 'Outer strength',
+    },
   ])(
     'preserves $name across multiple instances when rows are renumbered',
     ({ innerLabel, outerLabel, expectedInner, expectedOuter }) => {
@@ -454,7 +454,7 @@ describe('DynamicGroup widgets', () => {
       const otherOuterHost = createTestSubgraphNode(otherOuterSubgraph)
       rootGraph.add(otherOuterHost)
       const otherInnerHost = createTestSubgraphNode(innerHost.subgraph, {
-        parentGraph: otherOuterSubgraph
+        parentGraph: otherOuterSubgraph,
       })
       otherOuterSubgraph.add(otherInnerHost)
       const otherInnerPromoted = promotedInputWidget(otherInnerHost.inputs[0])
@@ -463,12 +463,12 @@ describe('DynamicGroup widgets', () => {
         promoteValueWidgetViaSubgraphInput(
           otherOuterHost,
           otherInnerHost,
-          otherInnerPromoted
-        ).ok
+          otherInnerPromoted,
+        ).ok,
       ).toBe(true)
       const otherOuterInput = otherOuterHost.inputs[0]
       expect(promotedInputWidget(otherOuterInput)?.label).toBe(
-        'LoRA #2 strength'
+        'LoRA #2 strength',
       )
       const innerPromoted = promotedInputWidget(innerHost.inputs[0])
       const outerPromoted = promotedInputWidget(outerInput)
@@ -484,15 +484,15 @@ describe('DynamicGroup widgets', () => {
           innerHost.inputs[0],
           otherInnerHost.inputs[0],
           outerInput,
-          otherOuterInput
-        ].map((input) => promotedInputWidget(input)?.label)
+          otherOuterInput,
+        ].map((input) => promotedInputWidget(input)?.label),
       ).toEqual([
         expectedInner,
         'LoRA #1 strength',
         expectedOuter,
-        'LoRA #1 strength'
+        'LoRA #1 strength',
       ])
-    }
+    },
   )
 
   it('removes a field promoted through two boundaries when its row is removed', async () => {
@@ -513,13 +513,14 @@ describe('DynamicGroup widgets', () => {
       promoteValueWidgetViaSubgraphInput(
         innerHost,
         node,
-        widget('loras.2.strength')
-      ).ok
+        widget('loras.2.strength'),
+      ).ok,
     ).toBe(true)
     const innerPromoted = promotedInputWidget(innerHost.inputs[1])
     assert.exists(innerPromoted)
     expect(
-      promoteValueWidgetViaSubgraphInput(outerHost, innerHost, innerPromoted).ok
+      promoteValueWidgetViaSubgraphInput(outerHost, innerHost, innerPromoted)
+        .ok,
     ).toBe(true)
 
     widget('loras.1').callback?.(undefined)
@@ -528,8 +529,8 @@ describe('DynamicGroup widgets', () => {
     expect(outerHost.subgraph.inputs).toHaveLength(1)
     expect(
       [innerHost.inputs, outerHost.inputs].map((inputs) =>
-        inputs.map((input) => promotedInputWidget(input)?.label)
-      )
+        inputs.map((input) => promotedInputWidget(input)?.label),
+      ),
     ).toEqual([['LoRA #2 strength'], ['LoRA #2 strength']])
   })
 
@@ -537,7 +538,7 @@ describe('DynamicGroup widgets', () => {
     const { node, widget, innerHost } = setupTwiceDeepPromotion()
     const subgraph = innerHost.subgraph
     const linkId = node.inputs.find(
-      (input) => input.name === 'loras.1.strength'
+      (input) => input.name === 'loras.1.strength',
     )?.link
     const link = linkId == null ? undefined : subgraph.links.get(linkId)
     assert.exists(link)
@@ -556,11 +557,11 @@ describe('DynamicGroup widgets', () => {
       promoteValueWidgetViaSubgraphInput(
         innerHost,
         node,
-        widget('loras.1.enabled')
-      ).ok
+        widget('loras.1.enabled'),
+      ).ok,
     ).toBe(true)
     const linkId = node.inputs.find(
-      (input) => input.name === 'loras.1.enabled'
+      (input) => input.name === 'loras.1.enabled',
     )?.link
     const link = linkId == null ? undefined : subgraph.links.get(linkId)
     assert.exists(link)
@@ -594,33 +595,33 @@ describe('DynamicGroup widgets', () => {
       promoteValueWidgetViaSubgraphInput(
         innerHost,
         node,
-        widget('loras.1.enabled')
-      ).ok
+        widget('loras.1.enabled'),
+      ).ok,
     ).toBe(true)
     const enabled = promotedInputWidget(innerHost.inputs[1])
     assert.exists(enabled)
     expect(
-      promoteValueWidgetViaSubgraphInput(outerHost, innerHost, enabled).ok
+      promoteValueWidgetViaSubgraphInput(outerHost, innerHost, enabled).ok,
     ).toBe(true)
     expect(
       promoteValueWidgetViaSubgraphInput(
         innerHost,
         node,
-        widget('loras.2.strength')
-      ).ok
+        widget('loras.2.strength'),
+      ).ok,
     ).toBe(true)
     const strength = promotedInputWidget(innerHost.inputs[2])
     assert.exists(strength)
     expect(
-      promoteValueWidgetViaSubgraphInput(outerHost, innerHost, strength).ok
+      promoteValueWidgetViaSubgraphInput(outerHost, innerHost, strength).ok,
     ).toBe(true)
 
     widget('loras.1').callback?.(undefined)
 
     expect(
       [innerHost.inputs, outerHost.inputs].map((inputs) =>
-        inputs.map((input) => promotedInputWidget(input)?.label)
-      )
+        inputs.map((input) => promotedInputWidget(input)?.label),
+      ),
     ).toEqual([['LoRA #2 strength'], ['LoRA #2 strength']])
   })
 
@@ -635,13 +636,14 @@ describe('DynamicGroup widgets', () => {
       promoteValueWidgetViaSubgraphInput(
         innerHost,
         node,
-        widget('loras.2.strength')
-      ).ok
+        widget('loras.2.strength'),
+      ).ok,
     ).toBe(true)
     const innerPromoted = promotedInputWidget(innerHost.inputs[1])
     assert.exists(innerPromoted)
     expect(
-      promoteValueWidgetViaSubgraphInput(outerHost, innerHost, innerPromoted).ok
+      promoteValueWidgetViaSubgraphInput(outerHost, innerHost, innerPromoted)
+        .ok,
     ).toBe(true)
     const survivingInput = outerHost.inputs[1]
     const otherHost = createTestSubgraphNode(outerHost.subgraph)
@@ -698,7 +700,7 @@ describe('DynamicGroup widgets', () => {
 
   it.for([
     { label: 'LoRA #2 strength', expected: 'LoRA 1행 strength' },
-    { label: 'My strength', expected: 'My strength' }
+    { label: 'My strength', expected: 'My strength' },
   ])(
     'renumbers $label after restoring in another language',
     ({ label, expected }) => {
@@ -714,7 +716,7 @@ describe('DynamicGroup widgets', () => {
         i18n.global.setLocaleMessage('ko', messages)
       })
       i18n.global.mergeLocaleMessage('ko', {
-        dynamicGroup: { row: '{group} {index}행' }
+        dynamicGroup: { row: '{group} {index}행' },
       })
       i18n.global.locale.value = 'ko'
       const restored = setup()
@@ -724,7 +726,7 @@ describe('DynamicGroup widgets', () => {
 
       expect(restored.widget('loras.0.strength').label).toBe(expected)
       expect(restored.widget('loras.0').label).toBe('LoRA 1행')
-    }
+    },
   )
 
   it('keeps group controls off the canvas while preserving Vue editing and saved values', () => {
@@ -739,18 +741,18 @@ describe('DynamicGroup widgets', () => {
     expect(restored.node.getLayoutWidgets().map((w) => w.name)).toEqual([
       'before',
       'loras.$notice',
-      'after'
+      'after',
     ])
     for (const field of restored.node.widgets ?? []) {
       if (!field.name.startsWith('loras.') || field.name === 'loras.$notice')
         continue
       expect(restored.node.isWidgetVisible(field)).toBe(false)
       expect(restored.node.isWidgetRowVisible(field)).toBe(false)
-      if (!field.visibility) throw new Error('Missing widget visibility')
+      assert.exists(field.visibility, 'Missing widget visibility')
       expect(
         isWidgetVisibleOnSurface(field.visibility, 'vueNode', {
-          showAdvanced: false
-        })
+          showAdvanced: false,
+        }),
       ).toBe(true)
     }
     expect(restored.widget('loras.1.lora_name').value).toBe('C')
@@ -768,15 +770,15 @@ describe('DynamicGroup widgets', () => {
     expect(node.getLayoutWidgets().map((w) => w.name)).toEqual([
       'before',
       'loras.$notice',
-      'after'
+      'after',
     ])
     expect(node.isWidgetVisible(notice)).toBe(true)
-    if (!notice.visibility) throw new Error('Missing notice visibility')
+    assert.exists(notice.visibility, 'Missing notice visibility')
     for (const surface of ['vueNode', 'panel'] as const) {
       expect(
         isWidgetVisibleOnSurface(notice.visibility, surface, {
-          showAdvanced: true
-        })
+          showAdvanced: true,
+        }),
       ).toBe(false)
     }
     expect(node.serialize().widgets_values).toHaveLength(3 + count * 3)
@@ -794,7 +796,7 @@ describe('DynamicGroup widgets', () => {
     const previousWidgets = [...(node.widgets ?? [])]
     const update = vi.spyOn(useLinkStore(), 'updateEndpoints').mockReturnValue({
       ok: false,
-      error: { code: 'unowned-topology', message: 'Rejected' }
+      error: { code: 'unowned-topology', message: 'Rejected' },
     })
     update.mockClear()
 
@@ -817,7 +819,7 @@ describe('DynamicGroup widgets', () => {
     const saved = node.serialize()
     vi.spyOn(useLinkStore(), 'updateEndpoints').mockReturnValue({
       ok: false,
-      error: { code: 'unowned-topology', message: 'Rejected' }
+      error: { code: 'unowned-topology', message: 'Rejected' },
     })
 
     widget('loras.0').callback?.(undefined)
@@ -850,16 +852,16 @@ describe('DynamicGroup widgets', () => {
         before: 'first',
         loras: 1e9,
         'loras.999999999.lora_name': 'C',
-        after: 'last'
+        after: 'last',
       }
       const add = vi.spyOn(node, 'addCustomWidget').mockImplementation(() => {
         throw new Error('Unexpected row allocation')
       })
       expect(() => node.configure(saved)).toThrow(
-        'Row count exceeds the allocation bound'
+        'Row count exceeds the allocation bound',
       )
       expect(add).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([false, true])(
@@ -876,7 +878,7 @@ describe('DynamicGroup widgets', () => {
 
       expect(widget('loras').value).toBe(4)
       expect(widget('loras.3.lora_name').value).toBe('C')
-    }
+    },
   )
 
   it('rejects an unsupported saved row count stored as a numeric string', () => {
@@ -889,7 +891,7 @@ describe('DynamicGroup widgets', () => {
     })
 
     expect(() => node.configure(saved)).toThrow(
-      'Row count exceeds the allocation bound'
+      'Row count exceeds the allocation bound',
     )
   })
 
@@ -909,7 +911,7 @@ describe('DynamicGroup widgets', () => {
           isOptional: false,
           min: 0,
           max: 101,
-          template: { required: { name: ['STRING', {}] } }
+          template: { required: { name: ['STRING', {}] } },
         })
       }
     }
@@ -920,7 +922,7 @@ describe('DynamicGroup widgets', () => {
       const placeholder = restored.getNodeById(node.id)
       expect(placeholder?.has_errors).toBe(true)
       expect(placeholder?.serialize().widgets_values).toEqual(
-        saved.nodes[0].widgets_values
+        saved.nodes[0].widgets_values,
       )
     } finally {
       LiteGraph.unregisterNodeType(nodeType)
@@ -933,7 +935,7 @@ describe('DynamicGroup widgets', () => {
       status: 200,
       statusText: 'OK',
       headers: new AxiosHeaders(),
-      config: { headers: new AxiosHeaders() }
+      config: { headers: new AxiosHeaders() },
     }
     vi.spyOn(axios, 'get').mockResolvedValue(response)
     const { graph, node, widget } = setup()
@@ -950,19 +952,19 @@ describe('DynamicGroup widgets', () => {
             {
               remote: {
                 route: '/test/dynamic-group-remote',
-                refresh_button: true
-              }
-            }
-          ]
-        }
-      }
+                refresh_button: true,
+              },
+            },
+          ],
+        },
+      },
     })
     widget('remote').value = 2
     expect(node.getLayoutWidgets().map((w) => w.name)).toEqual([
       'before',
       'loras.$notice',
       'after',
-      'remote.$notice'
+      'remote.$notice',
     ])
     const first = widget('remote.0.model')
     const survivor = widget('remote.1.model')
@@ -981,7 +983,7 @@ describe('DynamicGroup widgets', () => {
     widget('remote.1.model.0').callback?.(true)
     api.dispatchCustomEvent('execution_success', {
       prompt_id: 'test',
-      timestamp: 0
+      timestamp: 0,
     })
     expect(firstRefresh).toHaveBeenCalledTimes(1)
     expect(survivorRefresh).toHaveBeenCalledTimes(1)
@@ -989,7 +991,7 @@ describe('DynamicGroup widgets', () => {
     widget('remote.0').callback?.(undefined)
     api.dispatchCustomEvent('execution_success', {
       prompt_id: 'test',
-      timestamp: 0
+      timestamp: 0,
     })
     expect(firstRefresh).toHaveBeenCalledTimes(1)
     expect(survivorRefresh).toHaveBeenCalledTimes(2)
@@ -997,25 +999,25 @@ describe('DynamicGroup widgets', () => {
     expect(
       node.widgets
         ?.filter((w) => w.name.startsWith('remote.'))
-        .map((w) => w.name)
+        .map((w) => w.name),
     ).toEqual([
       'remote.$notice',
       'remote.0',
       'remote.0.model',
       'remote.0.model.0',
       'remote.0.model.1',
-      'remote.$add'
+      'remote.$add',
     ])
     widget('remote.0').callback?.(undefined)
     expect(
       node.widgets
         ?.filter((w) => w.name.startsWith('remote.'))
-        .map((w) => w.name)
+        .map((w) => w.name),
     ).toEqual(['remote.$notice', 'remote.$add'])
     graph.remove(node)
     api.dispatchCustomEvent('execution_success', {
       prompt_id: 'test',
-      timestamp: 0
+      timestamp: 0,
     })
     expect(survivorRefresh).toHaveBeenCalledTimes(2)
   })
@@ -1030,9 +1032,9 @@ describe('DynamicGroup widgets', () => {
       max: 3,
       template: {
         required: {
-          seed: ['INT', { default: 1, control_after_generate: true }]
-        }
-      }
+          seed: ['INT', { default: 1, control_after_generate: true }],
+        },
+      },
     })
     widget('seeds').value = 2
     widget('seeds.1.seed.0').value = 'fixed'
@@ -1045,7 +1047,7 @@ describe('DynamicGroup widgets', () => {
 
     expect(widget('seeds.0.seed.0').value).toBe('fixed')
     expect(
-      node.widgets?.filter((w) => w.name.startsWith('seeds.'))
+      node.widgets?.filter((w) => w.name.startsWith('seeds.')),
     ).toHaveLength(5)
   })
 
@@ -1065,14 +1067,14 @@ describe('DynamicGroup widgets', () => {
                 {
                   min: 0,
                   max: 3,
-                  template: { required: { text: ['STRING', { default: '' }] } }
-                }
-              ]
-            }
-          }
+                  template: { required: { text: ['STRING', { default: '' }] } },
+                },
+              ],
+            },
+          },
         },
-        { key: 'off', inputs: {} }
-      ]
+        { key: 'off', inputs: {} },
+      ],
     })
     widget('mode.rows').value = 2
     widget('mode.rows.1.text').value = 'saved'
@@ -1107,13 +1109,13 @@ describe('DynamicGroup widgets', () => {
               max: 3,
               template: {
                 required: {
-                  lora_name: ['COMBO', { options: ['A', 'B', 'C', 'D'] }]
-                }
-              }
-            }
-          ]
-        }
-      }
+                  lora_name: ['COMBO', { options: ['A', 'B', 'C', 'D'] }],
+                },
+              },
+            },
+          ],
+        },
+      },
     }
     useNodeDefStore().updateNodeDefs([definition])
     widget('loras.0.lora_name').value = 'C'
@@ -1125,7 +1127,7 @@ describe('DynamicGroup widgets', () => {
       'A',
       'B',
       'C',
-      'D'
+      'D',
     ])
   })
 
@@ -1148,32 +1150,32 @@ describe('DynamicGroup widgets', () => {
       case: 'the next model',
       above: 'sdxl/a.safetensors',
       lock: undefined,
-      added: 'sdxl/b.safetensors'
+      added: 'sdxl/b.safetensors',
     },
     {
       case: 'the first model after the last',
       above: 'zeta/z.safetensors',
       lock: undefined,
-      added: 'other/a.safetensors'
+      added: 'other/a.safetensors',
     },
     {
       case: 'the first model in the lock after the last in it',
       above: 'sdxl/b.safetensors',
       lock: { directory: ['sdxl'] },
-      added: 'sdxl/a.safetensors'
+      added: 'sdxl/a.safetensors',
     },
     {
       case: 'the first model in the lock when the row above is outside it',
       above: 'other/a.safetensors',
       lock: { directory: ['sdxl'] },
-      added: 'sdxl/a.safetensors'
-    }
+      added: 'sdxl/a.safetensors',
+    },
   ])('starts an added row at $case', ({ above, lock, added }) => {
     const { widget } = setup(1, 3, [
       'other/a.safetensors',
       'sdxl/a.safetensors',
       'sdxl/b.safetensors',
-      'zeta/z.safetensors'
+      'zeta/z.safetensors',
     ])
     const first = widget('loras.0.lora_name')
     assert.exists(first.widgetId)
@@ -1217,7 +1219,7 @@ describe('DynamicGroup widgets', () => {
     const { node, graph, widget } = setup()
     expect((await graphToPrompt(graph)).output[node.id].inputs).toEqual({
       before: 'first',
-      after: 'last'
+      after: 'last',
     })
     for (let i = 0; i < 4; i++) widget('loras.$add').callback?.(undefined)
     expect(widget('loras').value).toBe(3)
@@ -1233,7 +1235,7 @@ describe('DynamicGroup widgets', () => {
       'loras.1.enabled': true,
       'loras.2.lora_name': 'C',
       'loras.2.strength': 1,
-      'loras.2.enabled': true
+      'loras.2.enabled': true,
     })
   })
 
@@ -1250,14 +1252,15 @@ describe('DynamicGroup widgets', () => {
     const retained = source.connect(
       0,
       node,
-      node.findInputSlot('loras.2.strength')
+      node.findInputSlot('loras.2.strength'),
     )
     const removed = source.connect(
       0,
       node,
-      node.findInputSlot('loras.1.strength')
+      node.findInputSlot('loras.1.strength'),
     )
-    if (!retained || !removed) throw new Error('Failed to connect group fields')
+    assert.exists(retained, 'Failed to connect group fields')
+    assert.exists(removed, 'Failed to connect group fields')
 
     widget('loras.1').callback?.(undefined)
 
@@ -1265,11 +1268,11 @@ describe('DynamicGroup widgets', () => {
     expect(widget('loras.1.lora_name').value).toBe('C')
     expect(widget('loras.1.strength').value).toBe(0.5)
     expect(node.getInputLink(node.findInputSlot('loras.1.strength'))).toBe(
-      retained
+      retained,
     )
     expect(graph.getLink(removed.id)).toBeUndefined()
     const id = widget('loras.1.lora_name').widgetId
-    if (!id) throw new Error('Widget not registered')
+    assert.exists(id, 'Widget not registered')
     expect(useWidgetValueStore().getWidget(id)?.value).toBe('C')
     expect(node.widgets?.some((w) => w.name.startsWith('loras.2'))).toBe(false)
     const inputs = (await graphToPrompt(graph)).output[node.id].inputs
@@ -1312,7 +1315,7 @@ describe('DynamicGroup widgets', () => {
       expect(restored.widget('loras.$add').options.disabled).toBe(false)
       restored.widget('loras.$add').callback?.(undefined)
       expect(restored.widget('loras').value).toBe(5)
-    }
+    },
   )
 
   it.for([false, true])(
@@ -1337,22 +1340,22 @@ describe('DynamicGroup widgets', () => {
         'B',
         0.6,
         false,
-        'tail'
+        'tail',
       ])
 
       const restored = setup()
       restored.node.configure(saved)
 
       expect(restored.node.serialize().widgets_values).toEqual(
-        saved.widgets_values
+        saved.widgets_values,
       )
       expect(restored.node.inputs.map((input) => input.name)).toEqual(
-        saved.inputs?.map((input) => input.name)
+        saved.inputs?.map((input) => input.name),
       )
       expect(restored.node.size[1]).toBe(600)
       expect(
-        (await graphToPrompt(restored.graph)).output[restored.node.id].inputs
+        (await graphToPrompt(restored.graph)).output[restored.node.id].inputs,
       ).toEqual((await graphToPrompt(graph)).output[node.id].inputs)
-    }
+    },
   )
 })

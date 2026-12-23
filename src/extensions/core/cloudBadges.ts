@@ -1,9 +1,10 @@
 import { effectScope, watch } from 'vue'
+
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useBootDeploymentFullLabel } from '@/platform/workspace/composables/useDeploymentLabels'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { toTitleCase } from '@/utils/textCaseUtil'
 import type { ComfyExtension, TopbarBadge } from '@/types/comfy'
+import { toTitleCase } from '@/utils/textCaseUtil'
 
 function serverHealthBadges(): TopbarBadge[] {
   const result: TopbarBadge[] = []
@@ -15,7 +16,7 @@ function serverHealthBadges(): TopbarBadge[] {
       text: message,
       label: alert.badge,
       variant: alert.severity ?? 'error',
-      tooltip: alert.tooltip
+      tooltip: alert.tooltip,
     })
   }
   return result
@@ -31,7 +32,7 @@ function syncCanvasInfoText() {
     ([canvas, label]) => {
       if (canvas && label !== undefined) canvas.info_text = label
     },
-    { immediate: true }
+    { immediate: true },
   )
 }
 
@@ -42,5 +43,5 @@ export const cloudBadgesExtension: ComfyExtension = {
   },
   init() {
     canvasInfoTextScope.run(syncCanvasInfoText)
-  }
+  },
 }

@@ -1,34 +1,34 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
 
 test.describe('Added LoRA row', { tag: ['@vue-nodes', '@widget'] }, () => {
   test.use({
-    initialSettings: { 'Comfy.ModelLibrary.UseAssetBrowser': false }
+    initialSettings: { 'Comfy.ModelLibrary.UseAssetBrowser': false },
   })
 
   test('starts an added row at the next LoRA in the locked folder through Undo and Redo', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('inputs/native_lora_model')
     const node = comfyPage.vueNodes.getNodeLocator('1')
     const first = new WidgetSelectDefaultFixture(
       node.getByRole('group', { name: 'LoRA #1', exact: true }),
-      'LoRA #1 lora_name'
+      'LoRA #1 lora_name',
     )
     const secondRow = node.getByRole('group', {
       name: 'LoRA #2',
-      exact: true
+      exact: true,
     })
     const second = new WidgetSelectDefaultFixture(
       secondRow,
-      'LoRA #2 lora_name'
+      'LoRA #2 lora_name',
     )
     async function savedLocks() {
       return (await comfyPage.workflow.getExportedWorkflow()).nodes.find(
-        (saved) => String(saved.id) === '1'
+        (saved) => String(saved.id) === '1',
       )?.properties.widget_folder_locks
     }
 
@@ -36,7 +36,7 @@ test.describe('Added LoRA row', { tag: ['@vue-nodes', '@widget'] }, () => {
       await first.open()
       await first.folderLock.click()
       await expect(first.folderLock).toHaveAccessibleName(
-        'Unlock folder: native-lora-e2e'
+        'Unlock folder: native-lora-e2e',
       )
       await first.close()
     })
@@ -51,7 +51,7 @@ test.describe('Added LoRA row', { tag: ['@vue-nodes', '@widget'] }, () => {
       await second.close()
       await expect.soft.poll(savedLocks).toEqual({
         'loras.0.lora_name': ['native-lora-e2e'],
-        'loras.1.lora_name': ['native-lora-e2e']
+        'loras.1.lora_name': ['native-lora-e2e'],
       })
     })
 
@@ -59,7 +59,7 @@ test.describe('Added LoRA row', { tag: ['@vue-nodes', '@widget'] }, () => {
       await comfyPage.command.executeCommand('Comfy.Undo')
       await expect(secondRow).toHaveCount(0)
       await expect.soft.poll(savedLocks).toEqual({
-        'loras.0.lora_name': ['native-lora-e2e']
+        'loras.0.lora_name': ['native-lora-e2e'],
       })
     })
 
@@ -73,7 +73,7 @@ test.describe('Added LoRA row', { tag: ['@vue-nodes', '@widget'] }, () => {
       await second.close()
       await expect.soft.poll(savedLocks).toEqual({
         'loras.0.lora_name': ['native-lora-e2e'],
-        'loras.1.lora_name': ['native-lora-e2e']
+        'loras.1.lora_name': ['native-lora-e2e'],
       })
     })
   })
