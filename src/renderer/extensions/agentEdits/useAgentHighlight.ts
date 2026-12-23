@@ -90,10 +90,12 @@ export function useAgentHighlight() {
   let outOfSight: OutOfSight | null = null
   let outlineScale = 0
   let latestUpdateSeen: AgentEditRun['latestNodes'] | null = null
+  let isSwitchingGraph = false
   const viewSettling = useTimeoutFn(
     () => {
       chrome = null
       refreshIfChanged()
+      isSwitchingGraph = viewSettling.isPending.value
     },
     VIEW_SETTLE_MS,
     { immediate: false },
@@ -131,12 +133,14 @@ export function useAgentHighlight() {
     if (place === 'inView') {
       if (edits.some(isDrawn)) latestUpdateSeen = latestNodes
       bannerStarting.stop()
-      if (outOfSight) startOnce(bannerEnding)
+      if (isSwitchingGraph) clearOutOfSight()
+      else if (outOfSight) startOnce(bannerEnding)
       return
     }
     bannerEnding.stop()
     if (
       !outOfSight &&
+      !isSwitchingGraph &&
       place === 'offScreen' &&
       latestUpdateSeen === latestNodes
     ) {
@@ -144,7 +148,10 @@ export function useAgentHighlight() {
       return
     }
     bannerStarting.stop()
-    if (!viewSettling.isPending.value) outOfSight = place
+    const isPlaceCertain =
+      !viewSettling.isPending.value ||
+      (isSwitchingGraph && place === 'outsideSubgraph')
+    if (isPlaceCertain) outOfSight = place
   }
 
   function layOutOutlinesUnlessZooming(scale: number): void {
@@ -343,7 +350,10 @@ export function useAgentHighlight() {
   )
   watch(
     () => canvasStore.currentGraph,
-    () => viewSettling.start(),
+    () => {
+      isSwitchingGraph = true
+      viewSettling.start()
+    },
     { immediate: true },
   )
   watch(

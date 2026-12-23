@@ -946,21 +946,100 @@ describe('AgentEditsOverlay', () => {
       expectOutlinesOn(canvas, outerHost)
     })
 
-    it('drops the banner a second after the user leaves the subgraph for the edit', async () => {
-      const { root, outer } = nestedWorkflow()
-      addNode(root, 1, [300, 600])
-      const { canvas, edit, settleView } = setup(root)
-      canvas.setGraph(outer)
-      await nextTick()
-      await edit(at(1))
-      await settleView()
+    describe('when the user switches graphs while the agent works', () => {
+      async function setupViewing(
+        pickGraph: (workflow: ReturnType<typeof nestedWorkflow>) => LGraph,
+        editPos: [number, number] = [300, 600],
+      ) {
+        const workflow = nestedWorkflow()
+        addNode(workflow.root, 1, editPos)
+        const context = setup(workflow.root)
+        async function open(graph: LGraph) {
+          context.canvas.setGraph(graph)
+          await nextTick()
+        }
+        await open(pickGraph(workflow))
+        await context.settleView()
+        return { ...workflow, ...context, open }
+      }
 
-      canvas.setGraph(root)
-      await nextTick()
-      await vi.advanceTimersByTimeAsync(900)
-      expect(banner()).toBeInTheDocument()
-      await vi.advanceTimersByTimeAsync(200)
-      expect(banner()).toBeNull()
+      it('drops the banner at once on leaving the subgraph for the edit', async () => {
+        const { root, edit, settleView, open } = await setupViewing(
+          ({ outer }) => outer,
+        )
+        await edit(at(1))
+        await settleView()
+        expect(banner()).toHaveTextContent('outside this subgraph')
+
+        await open(root)
+        expect(banner()).toBeNull()
+        expect(outline()).toBeInTheDocument()
+      })
+
+      it('drops the banner at once on entering the subgraph with the edit', async () => {
+        const { outer, outerHost, edit, settleView, open } = await setupViewing(
+          ({ root }) => root,
+        )
+        place(outerHost, [3000, 300])
+        await edit(at(21, outer))
+        await settleView()
+        expect(banner()).toHaveTextContent('off screen')
+
+        await open(outer)
+        expect(banner()).toBeNull()
+        expect(outline()).toBeInTheDocument()
+      })
+
+      it('changes the wording of the same banner while the edit stays out of view', async () => {
+        const { root, outer, edit, settleView, open } = await setupViewing(
+          ({ root }) => root,
+          [3000, 300],
+        )
+        await edit(at(1))
+        await settleView()
+        const shown = banner()
+        expect(shown).toHaveTextContent('off screen')
+
+        await open(outer)
+        expect(banner()).toBe(shown)
+        expect(shown).toHaveTextContent('outside this subgraph')
+
+        await open(root)
+        expect(banner()).toBe(shown)
+        await settleView()
+        expect(banner()).toBe(shown)
+        expect(shown).toHaveTextContent('off screen')
+      })
+
+      it('drops the banner as soon as the restored view shows the edit', async () => {
+        const { root, canvas, edit, settleView, open } = await setupViewing(
+          ({ outer }) => outer,
+          [3000, 300],
+        )
+        await edit(at(1))
+        await settleView()
+
+        await open(root)
+        await vi.advanceTimersByTimeAsync(50)
+        canvas.ds.offset = [-2700, 0]
+        await settleView()
+        expect(banner()).toBeNull()
+        expect(outline()).toBeInTheDocument()
+      })
+
+      it('says so without the scrolling delay when the edit is off screen in the graph opened', async () => {
+        const { outer, outerNode, edit, settleView, open } = await setupViewing(
+          ({ root }) => root,
+        )
+        place(outerNode, [3000, 300])
+        await edit(at(21, outer))
+        await settleView()
+        expect(banner()).toBeNull()
+
+        await open(outer)
+        await settleView()
+        expect(banner()).toHaveTextContent('off screen')
+      })
     })
 
     it('announces each message once per turn while the user moves between graphs', async () => {
