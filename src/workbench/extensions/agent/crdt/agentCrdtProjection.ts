@@ -352,10 +352,17 @@ export class AgentCrdtProjection {
     const catchUp = target.deferred === 'catch-up'
     const storedBeforeAck = target.deferred === 'stored'
     target.deferred = 'none'
+    const collected = target.collector.take()
     return this.apply(
       workflowId,
       target,
-      target.collector.take(),
+      {
+        ...collected,
+        links: new Set([
+          ...collected.links,
+          ...linksMap(target.follower.doc).keys(),
+        ]),
+      },
       { actor: 'agent-collected', opIds: [], catchUp, storedBeforeAck },
       this.takeApplyMode(workflowId),
     )

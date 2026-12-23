@@ -612,6 +612,11 @@ export function retainedAgentFollowerSessionRef(
   return ownerFor(transport).pageSession
 }
 
+export function reconcileRetainedAgentFollowerGraphs(): void {
+  for (const owner of liveOwners)
+    owner.pageSession.value?.reconcileGraphAfterConfigure()
+}
+
 /** Document ids a follower session is currently held for, across owners. */
 export function heldAgentFollowerDocumentIds(): readonly string[] {
   return [...liveOwners].flatMap((owner) => [
@@ -1686,12 +1691,15 @@ function startAgentCrdtFollower(
   // was created before the binding watcher below, so it would run first and
   // still see no subscribed workflow. Activation therefore applies what was
   // collected at the bind site instead, once the binding actually exists.
-  watch(getGraph, (graph) => {
+  const reconcileGraphAfterConfigure = (): void => {
     const bound = subscribedWorkflowId.value
-    if (graph && bound !== null && isTargetActive.value) {
+    if (getGraph() && bound !== null && isTargetActive.value) {
       applyCollected(bound)
       drainRejectedOps(bound)
     }
+  }
+  watch(getGraph, (graph) => {
+    if (graph) reconcileGraphAfterConfigure()
   })
   const rebindProjection = (next: string | null): void => {
     const current = subscribedWorkflowId.value
@@ -1889,6 +1897,7 @@ function startAgentCrdtFollower(
       if (!isTargetActive.value) return
       lifecycle.refresh()
     },
+    reconcileGraphAfterConfigure,
     enqueueHumanOperations: (operations: GraphOperation[]) => {
       const sentAdds = sentAddsToCurrentDoc()
       for (const operation of operations)

@@ -45,6 +45,7 @@ import {
   useAgentConsent,
 } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import type { ConsentOfferHooks } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
+import { reconcileRetainedAgentFollowerGraphs } from '@/workbench/extensions/agent/crdt/useAgentCrdtFollower'
 import * as automaticPanelOpens from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
 import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent/services/agent/workflowTabActivityTracker'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
@@ -92,6 +93,10 @@ vi.mock(
   import('@/workbench/extensions/agent/composables/agent/useAgentConsent'),
   { spy: true },
 )
+
+vi.mock(import('@/workbench/extensions/agent/crdt/useAgentCrdtFollower'), {
+  spy: true,
+})
 
 const mockedConsent = fromPartial<ReturnType<typeof useAgentConsent>>({
   withConsent: vi.fn(
@@ -272,6 +277,7 @@ describe('AgentPanel extension flag gate', () => {
       instanceId: 'first-workflow-instance',
       path: 'workflows/first.json',
     })
+    vi.mocked(reconcileRetainedAgentFollowerGraphs).mockClear()
   })
 
   describe.for([
@@ -2562,6 +2568,22 @@ describe('AgentPanel extension flag gate', () => {
     await extension!.beforeLoadGraph!({} as never)
 
     expect(canvasStore.isPickingNodes).toBe(false)
+  })
+
+  it('reconciles the retained follower after graph configuration', async () => {
+    const { registerAgentPanelExtension } = await import('./agentPanel')
+    registerAgentPanelExtension()
+    const extension = mocks.capturedExtensions.find(
+      (item) => item.name === 'Comfy.AgentPanel',
+    )
+
+    await extension!.afterConfigureGraph!(
+      [],
+      {} as never,
+      fromPartial({ graph: new LGraph() }),
+    )
+
+    expect(reconcileRetainedAgentFollowerGraphs).toHaveBeenCalledOnce()
   })
 
   it('enables the panel when the flag turns true', async () => {

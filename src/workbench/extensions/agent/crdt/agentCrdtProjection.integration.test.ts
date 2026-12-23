@@ -204,6 +204,25 @@ function bindAndCatchUp(
   return { host, hostEdit, projection, destroy }
 }
 
+describe('AgentCrdtProjection graph reconfiguration', () => {
+  it('reapplies a retained document link after the live graph drops it', () => {
+    const { graph, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const linkId = note.getInputLink(0)?.id
+
+    note.disconnectInput(0)
+    expect(note.getInputLink(0)).toBeNull()
+
+    projection.applyCollected(WORKFLOW_ID)
+
+    expect(note.getInputLink(0)?.id).toBe(linkId)
+  })
+})
+
 beforeEach(() => {
   LiteGraph.registerNodeType('TestSource', TestSource)
   LiteGraph.registerNodeType('TestNote', TestNote)
