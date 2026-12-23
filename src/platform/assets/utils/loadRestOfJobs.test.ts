@@ -129,6 +129,17 @@ describe('loadRestOfJobs', () => {
     expect(await loadLastJob()).toBeUndefined()
   })
 
+  it('gives up on a page whose body never arrives', async () => {
+    const { loadLastJob } = await listSplitJob()
+    fetchApi.mockResolvedValueOnce(new Response(new ReadableStream()))
+    const settled = vi.fn()
+
+    void loadLastJob().then(settled)
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(settled).toHaveBeenCalledExactlyOnceWith(undefined)
+  })
+
   it('finds the whole job again when the list was reset', async () => {
     const { list } = await listSplitJob()
     const staleJob = toValue(list.items).at(-1)!

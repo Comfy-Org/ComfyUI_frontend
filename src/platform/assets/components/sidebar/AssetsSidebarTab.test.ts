@@ -950,12 +950,10 @@ describe('AssetsSidebarTab deleting a job whose files are partly loaded', () => 
   it('asks once when delete is clicked again while the job is loading', async () => {
     const outputAssets = listPages([partOfJob])
     let finishPage = () => {}
-    vi.mocked(outputAssets.loadMore).mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          finishPage = () => resolve(true)
-        }),
-    )
+    const pageLoaded = new Promise<boolean>((resolve) => {
+      finishPage = () => resolve(true)
+    })
+    vi.mocked(outputAssets.loadMore).mockReturnValue(pageLoaded)
     renderTab()
 
     await deleteCard()
@@ -968,7 +966,29 @@ describe('AssetsSidebarTab deleting a job whose files are partly loaded', () => 
         useMediaAssetActions().deleteAssetsWithOutcome,
       ).toHaveBeenCalledExactlyOnceWith([wholeJob], expect.any(Function)),
     )
-    expect(outputAssets.loadMore).toHaveBeenCalledOnce()
+  })
+
+  it('deletes an imported file while a job page never finishes loading', async () => {
+    distribution.isCloud = true
+    enableFlags('asset_deletion_enabled')
+    const outputAssets = listPages([partOfJob])
+    vi.mocked(outputAssets.loadMore).mockReturnValue(new Promise(() => {}))
+    const importedFile = { ...folderAsset, id: 'imported', tags: ['input'] }
+    Object.assign(useAssetsStore(), {
+      inputAssets: mockPagedList<AssetItem>({ items: [importedFile] }),
+    })
+    renderTab()
+
+    await deleteCard()
+    await waitFor(() => expect(outputAssets.loadMore).toHaveBeenCalled())
+    await userEvent.click(screen.getByRole('tab', { name: 'Imported' }))
+    await deleteCard()
+
+    await waitFor(() =>
+      expect(
+        useMediaAssetActions().deleteAssetsWithOutcome,
+      ).toHaveBeenCalledExactlyOnceWith([importedFile], expect.any(Function)),
+    )
   })
 
   it.for([

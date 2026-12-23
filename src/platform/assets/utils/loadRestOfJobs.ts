@@ -1,14 +1,16 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { promiseTimeout } from '@vueuse/core'
 import { toValue } from 'vue'
 
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { PagedList } from '@/utils/pagedList'
 
 const MAX_ATTEMPTS = 20
+const PAGE_TIMEOUT_MS = 30_000
 
 /**
  * Pages `list` until the job cards in `assets` hold all their files. Undefined
- * when a page fails to load, a job is no longer listed, or it takes too many attempts.
+ * when a page fails to load or stalls, a job is no longer listed, or it takes too many attempts.
  */
 export async function loadRestOfJobs(
   list: PagedList<AssetItem>,
@@ -41,7 +43,11 @@ export async function loadRestOfJobs(
   let attempts = 0
   while (!isComplete() && mayContinue()) {
     if (attempts++ === MAX_ATTEMPTS) return undefined
-    const advanced = await list.loadMore()
+    const advanced = await Promise.race([
+      list.loadMore(),
+      promiseTimeout(PAGE_TIMEOUT_MS).then(() => 'stalled' as const),
+    ])
+    if (advanced === 'stalled') return undefined
     if (!advanced && !isComplete() && !wasInterrupted()) return undefined
   }
   if (isAnyUnlisted()) return undefined

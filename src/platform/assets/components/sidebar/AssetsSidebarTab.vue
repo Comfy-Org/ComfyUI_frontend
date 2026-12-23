@@ -676,21 +676,15 @@ const canDeleteOpenAsset = computed(() => {
   return open !== undefined && canDeleteAsset(open)
 })
 
-let isLoadingWholeJobs = false
-let isUnmounted = false
+let wholeJobsRequestId = 0
 
 async function loadWholeJobs(assets: AssetItem[]) {
   if (!flags.assetsEnabled) return assets
-  if (isLoadingWholeJobs) return undefined
-  isLoadingWholeJobs = true
-  try {
-    const loaded = await loadRestOfJobs(currentAssets.value, assets)
-    if (isUnmounted) return undefined
-    if (!loaded) toast.error(t('mediaAsset.assetDelete.error'))
-    return loaded
-  } finally {
-    isLoadingWholeJobs = false
-  }
+  const requestId = ++wholeJobsRequestId
+  const loaded = await loadRestOfJobs(currentAssets.value, assets)
+  if (requestId !== wholeJobsRequestId) return undefined
+  if (!loaded) toast.error(t('mediaAsset.assetDelete.error'))
+  return loaded
 }
 
 function recordFolderDeletions(deletedIds: ReadonlySet<string>) {
@@ -1006,7 +1000,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  isUnmounted = true
+  wholeJobsRequestId++
   openAssetRequestId++
   deactivateSelection()
 })
