@@ -25,6 +25,7 @@ export const NODE_MENU_SECTIONS = {
     'previewHidden',
     'previewAuto',
     'downloadImages',
+    'howItWasMade',
   ],
   selection: ['rename', 'copy', 'duplicate'],
   actions: [

@@ -73,6 +73,7 @@ import {
   isUriOnlyDrop,
 } from '@/platform/assets/integration/assetDrop'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 import {
   graphsAwaitingNodeTypes,
@@ -1157,7 +1158,9 @@ export class ComfyApp implements IComfyApp {
 
     this.canvasElRef.value = canvasEl
 
-    const defaultWorkflowReady = initDefaultWorkflow()
+    const defaultWorkflowReady = isSignedOutPreview()
+      ? undefined
+      : initDefaultWorkflow()
 
     await bootstrapTracer.settle('bootstrap/sync-workflows', () =>
       useWorkspaceStore().workflow.syncWorkflows(),

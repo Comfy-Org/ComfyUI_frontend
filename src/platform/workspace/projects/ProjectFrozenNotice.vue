@@ -12,7 +12,7 @@
         : $t('projects.frozen.message')
     "
     :action-label="$t('projects.frozen.manage')"
-    @action="openPlans"
+    @action="openPlans('frozen_notice')"
   />
 </template>
 

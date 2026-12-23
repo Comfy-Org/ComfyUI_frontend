@@ -85,10 +85,8 @@ import {
 import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
 import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
 import type { RenderLink } from '@/lib/litegraph/src/canvas/RenderLink'
-import {
-  isHiddenAutogrowGroupInput,
-  setSubgraphInputDragType,
-} from '@/lib/litegraph/src/node/autogrowGroupInput'
+import { setSubgraphInputDragType } from '@/lib/litegraph/src/node/autogrowGroupInput'
+import { isHiddenInputSlot } from '@/lib/litegraph/src/node/hiddenInputSlot'
 import {
   applyLogicalCanvasStyle,
   applyViewport,
@@ -2836,7 +2834,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
 
       for (const [i, input] of inputs.entries()) {
-        if (isHiddenAutogrowGroupInput(node, input)) continue
+        if (isHiddenInputSlot(node, input)) continue
         const link_pos = node.getInputPos(i)
         const isInSlot =
           input instanceof NodeInputSlot
@@ -3107,7 +3105,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
 
       for (const [i, input] of inputs.entries()) {
-        if (isHiddenAutogrowGroupInput(node, input)) continue
+        if (isHiddenInputSlot(node, input)) continue
         const link_pos = node.getInputPos(i)
         if (
           isInRectangle(
@@ -7909,15 +7907,14 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       } else {
         const { graph } = node
         const slotMenu = getSlotMenuSource(this)
-        if (graph && slotMenu) {
-          menu_info.push(
-            ...slotMenu(graph, {
-              node,
-              slot: slot.slot,
-              direction: slot.output ? 'output' : 'input',
-            }),
-          )
-        }
+        const appEntries =
+          graph &&
+          slotMenu?.(graph, {
+            node,
+            slot: slot.slot,
+            direction: slot.output ? 'output' : 'input',
+          })
+        if (appEntries) menu_info.push(...appEntries.leading)
 
         const _slot = slot.input || slot.output
         if (!_slot)
@@ -7940,6 +7937,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
         if (node.getExtraSlotMenuOptions) {
           menu_info.push(...node.getExtraSlotMenuOptions(slot))
+        }
+
+        if (appEntries?.trailing.length) {
+          if (menu_info.length) menu_info.push(null)
+          menu_info.push(...appEntries.trailing)
         }
       }
       options.title = String(

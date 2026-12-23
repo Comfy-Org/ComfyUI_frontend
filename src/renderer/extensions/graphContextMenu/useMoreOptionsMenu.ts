@@ -141,6 +141,7 @@ export function useMoreOptionsMenu() {
     getImageMenuOptions,
     getPreviewResolutionOption,
     getPreviewDisplayOptions,
+    getHowItWasMadeOption,
   } = useImageMenuOptions()
   const { hasMultipleOutputs } = useNodeOutputsExport()
   const {
@@ -339,6 +340,10 @@ export function useMoreOptionsMenu() {
         ? getPreviewResolutionOption(selectedNodes.value[0])
         : undefined
     if (previewResolutionOption) options.push(previewResolutionOption)
+    const howItWasMadeOption = isSingleNode.value
+      ? getHowItWasMadeOption(selectedNodes.value[0])
+      : undefined
+    if (howItWasMadeOption) options.push(howItWasMadeOption)
     if (isSingleNode.value && node) {
       const previewDisplayOptions = getPreviewDisplayOptions(node)
       if (previewDisplayOptions.length)

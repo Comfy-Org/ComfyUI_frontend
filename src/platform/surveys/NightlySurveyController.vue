@@ -14,6 +14,7 @@
 import { computed } from 'vue'
 
 import NightlySurveyPopover from './NightlySurveyPopover.vue'
+import { isSurveyActive } from './surveyActivity'
 import { getFloatingSurveys, getSurveyConfig } from './surveyRegistry'
 import { useErrorSurveyPopoverState } from './useErrorSurveyPopoverState'
 import { useErrorSurveyTracking } from './useErrorSurveyTracking'
@@ -25,7 +26,7 @@ const { isPopoverOpen: isErrorPopoverOpen } = useErrorSurveyPopoverState()
 const enabledSurveys = computed(() => getFloatingSurveys())
 const errorPanelConfig = computed(() => {
   const config = getSurveyConfig('error-panel')
-  if (!config || config.enabled === false) return undefined
+  if (!config || !isSurveyActive(config)) return undefined
   if (config.presentation !== 'inline-cta') return undefined
   return config
 })

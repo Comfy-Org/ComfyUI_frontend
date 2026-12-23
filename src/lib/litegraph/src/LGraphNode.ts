@@ -92,6 +92,7 @@ import {
 import { toSelectableKey } from '@/core/selection/selectionState'
 import { isSelectedIn, setSelectedIn } from '@/core/selection/selectionStore'
 import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
+import { isHiddenInputSlot } from '@/lib/litegraph/src/node/hiddenInputSlot'
 import type { LGraphNodeConstructor } from '@/lib/litegraph/src/types/nodeConstructor'
 import { cachedMeasureText } from '@/lib/litegraph/src/utils/textMeasureCache'
 import { isNodeBindable, toClass } from '@/lib/litegraph/src/utils/type'
@@ -121,6 +122,7 @@ import {
   deriveWidgetVisibility,
   isWidgetVisibleOnSurface,
   occupiesCanvasRow,
+  participatesInCanvasLayout,
 } from '@/types/widgetVisibility'
 
 import { canvasClass } from './canvas/canvasClassAccess'
@@ -453,6 +455,18 @@ interface DrawSlotsOptions {
   colorContext: DefaultConnectionColors
   editorAlpha: number
   lowQuality: boolean
+}
+
+function participatesInWidgetLayout(widget: IBaseWidget): boolean {
+  return participatesInCanvasLayout(
+    widget.visibility ?? deriveWidgetVisibility(widget),
+  )
+}
+
+function isRevealedByAdvancedToggle(widget: IBaseWidget): boolean {
+  const { surfaces, suppression } =
+    widget.visibility ?? deriveWidgetVisibility(widget)
+  return surfaces.canvas === 'advanced' && !suppression.byUser
 }
 
 interface DrawWidgetsOptions {
@@ -2800,7 +2814,7 @@ export class LGraphNode
     const { inputs, outputs } = this
 
     for (const [i, input] of inputs.entries()) {
-      if (isHiddenAutogrowGroupInput(this, input)) continue
+      if (isHiddenInputSlot(this, input)) continue
       const pos = this.getInputPos(i)
       if (isInRectangle(x, y, pos[0] - 10, pos[1] - 10, 20, 20)) {
         return { input, slot: i, link_pos: pos }
@@ -4031,13 +4045,7 @@ export class LGraphNode
    * the connected input slot.
    */
   getLayoutWidgets(): IBaseWidget[] {
-    return (
-      this.widgets?.filter((widget) => {
-        const { surfaces, suppression } =
-          widget.visibility ?? deriveWidgetVisibility(widget)
-        return !suppression.byExtension && surfaces.canvas !== 'never'
-      }) ?? []
-    )
+    return this.widgets?.filter(participatesInWidgetLayout) ?? []
   }
 
   /**
@@ -4045,13 +4053,7 @@ export class LGraphNode
    * canvas advanced toggle.
    */
   hasAdvancedWidgets(): boolean {
-    return (
-      this.widgets?.some(
-        (w) =>
-          (w.visibility ?? deriveWidgetVisibility(w)).surfaces.canvas ===
-          'advanced',
-      ) ?? false
-    )
+    return this.widgets?.some(isRevealedByAdvancedToggle) ?? false
   }
 
   /**
@@ -4227,10 +4229,7 @@ export class LGraphNode
   ) {
     for (const slot of [...this._concreteInputs, ...this._concreteOutputs]) {
       if (!slot) continue
-      if (
-        slot instanceof NodeInputSlot &&
-        isHiddenAutogrowGroupInput(this, slot)
-      )
+      if (slot instanceof NodeInputSlot && isHiddenInputSlot(this, slot))
         continue
       const isValidTarget = fromSlot && slot.isValidTarget(fromSlot)
       const isMouseOverSlot = this._isMouseOverSlot(slot)
@@ -4315,7 +4314,7 @@ export class LGraphNode
       // Note: the name-map is ambiguous if two promoted inputs share a label;
       // _widget avoids this since it is a direct reference.
       const widget = slot._widget ?? widgetByName.get(slot.widget.name)
-      if (!widget) continue
+      if (!widget || isHiddenInputSlot(this, slot)) continue
 
       const offset = LiteGraph.NODE_SLOT_HEIGHT * 0.5
       const x = offset

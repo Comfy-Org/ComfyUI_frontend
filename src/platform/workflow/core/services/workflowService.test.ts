@@ -1,4 +1,7 @@
-import { UserDataExistsError } from '@comfyorg/api-client/ComfyApi'
+import {
+  UserDataExistsError,
+  UserDataStoreError,
+} from '@comfyorg/api-client/ComfyApi'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
@@ -37,6 +40,7 @@ import {
 import { showPlaceholdersAsWaiting } from '@/platform/customNodes/lateLoading/waitingNodes'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   bindCanvasTracker,
@@ -4884,6 +4888,101 @@ describe('useWorkflowService', () => {
       expect(closed).toBe(true)
       expect(saveSpy).toHaveBeenCalledWith(workflow)
       expect(workflowStore.closeWorkflow).toHaveBeenCalledWith(workflow)
+    })
+
+    describe('when Save in the close prompt fails', () => {
+      function modifiedWritableWorkflow(path: string) {
+        const editorProject = listProjectsByRole.editor.projects[1]
+        const projectsStore = useProjectsStore()
+        projectsStore.available = true
+        projectsStore.projects = listProjectsByRole.editor.projects
+
+        const workflow = createModeTestWorkflow({ path })
+        workflow.isModified = true
+        setProjectWorkflowMeta(workflow.instanceId, {
+          id: `wf-${path}`,
+          projectId: editorProject.id,
+          latestVersion: 1,
+        })
+        onTestFinished(() => deleteProjectWorkflowMeta(workflow.instanceId))
+        vi.mocked(useDialogService().confirm).mockResolvedValue(true)
+        return workflow
+      }
+
+      it('keeps the tab open and tells the user the session ended on a 401', async () => {
+        const workflow = modifiedWritableWorkflow(
+          'workflows/session-ended.json',
+        )
+        vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(
+          new UserDataStoreError(
+            "Error storing user data file 'workflows/session-ended.json': 401",
+            401,
+          ),
+        )
+
+        const closed = await service.closeWorkflow(workflow)
+
+        expect(closed).toBe(false)
+        expect(workflowStore.closeWorkflow).not.toHaveBeenCalled()
+        expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
+          description: t('sideToolbar.workflowTab.dirtyCloseSaveSessionEnded'),
+        })
+        expect(reportErrorMock).not.toHaveBeenCalled()
+      })
+
+      it('tells the user the session ended when a project save gets a 401', async () => {
+        const workflow = modifiedWritableWorkflow('workflows/project-401.json')
+        const refused = new WorkspaceApiError('Unauthorized', 401)
+        vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(refused)
+
+        const closed = await service.closeWorkflow(workflow)
+
+        expect(closed).toBe(false)
+        expect(workflowStore.closeWorkflow).not.toHaveBeenCalled()
+        expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
+          description: t('sideToolbar.workflowTab.dirtyCloseSaveSessionEnded'),
+        })
+        expect(reportErrorMock).toHaveBeenCalledWith(
+          refused,
+          expect.objectContaining({ errorType: 'workflow_close_save_failure' }),
+        )
+      })
+
+      it('keeps the tab open and names the workflow on other save failures', async () => {
+        const workflow = modifiedWritableWorkflow('workflows/server-error.json')
+        vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(
+          new UserDataStoreError(
+            "Error storing user data file 'workflows/server-error.json': 500",
+            500,
+          ),
+        )
+
+        const closed = await service.closeWorkflow(workflow)
+
+        expect(closed).toBe(false)
+        expect(workflowStore.closeWorkflow).not.toHaveBeenCalled()
+        expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
+          description: t('sideToolbar.workflowTab.dirtyCloseSaveFailed', {
+            workflow: workflow.path,
+          }),
+        })
+        expect(reportErrorMock).not.toHaveBeenCalled()
+      })
+
+      it('reports a save failure that did not come from storing the file', async () => {
+        const workflow = modifiedWritableWorkflow('workflows/bug.json')
+        const bug = new TypeError('boom')
+        vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(bug)
+
+        const closed = await service.closeWorkflow(workflow)
+
+        expect(closed).toBe(false)
+        expect(workflowStore.closeWorkflow).not.toHaveBeenCalled()
+        expect(reportErrorMock).toHaveBeenCalledWith(
+          bug,
+          expect.objectContaining({ errorType: 'workflow_close_save_failure' }),
+        )
+      })
     })
 
     it('falls back to discardClose if write permission is revoked while dirtyClose is open', async () => {
