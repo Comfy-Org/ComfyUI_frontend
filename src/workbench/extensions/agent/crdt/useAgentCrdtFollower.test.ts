@@ -65,6 +65,7 @@ const bridgeState = (() => {
     sendHumanOps = vi.fn()
     reseed = vi.fn(() => true)
     canReseed = vi.fn(() => false)
+    currentLineageSeq: number | null = 1
     subscribedWorkflowId: string | null = 'wf-1'
     lastSequence = 41
     isSubscribeBaselineIntegrated = false
@@ -4094,6 +4095,7 @@ describe('useAgentCrdtFollower', () => {
     >['enqueueHumanOperations']
 
     function mountWriter(initial: string): {
+      user: Ref<string>
       unmount: () => void
       workflowId: Ref<string | null>
       isTargetActive: Ref<boolean>
@@ -4103,6 +4105,7 @@ describe('useAgentCrdtFollower', () => {
       noteUnboundLocalIntent: (target?: string, reason?: 'dropped') => void
       waitingEditWorkflowIds: Readonly<Ref<ReadonlySet<string>>>
     } {
+      const user = ref('first')
       const workflowId = ref<string | null>(initial)
       const isTargetActive = ref(true)
       let enqueue!: Enqueue
@@ -4115,6 +4118,7 @@ describe('useAgentCrdtFollower', () => {
           const follower = useAgentCrdtFollower(workflowId, {
             transport: agentSocket.transport,
             isTargetActive,
+            userId: () => user.value,
           })
           enqueue = follower.enqueueHumanOperations
           holdsWorkflow = follower.holdsWorkflow
@@ -4135,6 +4139,7 @@ describe('useAgentCrdtFollower', () => {
       })
       bridge().subscribedWorkflowId = initial
       return {
+        user,
         unmount,
         workflowId,
         isTargetActive,
@@ -4487,35 +4492,127 @@ describe('useAgentCrdtFollower', () => {
         }
       })
 
-      it.for([undefined, 'dropped'] as const)(
-        'HC-13: shows an unminted edit (%s) until document reset',
-        async (reason) => {
-          vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-          try {
-            const writer = mountWriter('wf-hc-13')
-            await nextTick()
+      it('protects a canvas seed on reload without reporting a dropped edit', () => {
+        vi.useFakeTimers()
+        try {
+          const writer = mountWriter('seed')
+          writer.noteUnboundLocalIntent('seed')
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect(hasUnsyncedHumanOps('seed')).toBe(true)
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          writer.unmount()
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
+      it.for([
+        {
+          state: 'unconfirmed',
+          settle: () => {
+            bridge().subscribedWorkflowId = null
             dispatchFrame('doc_subscribed', {
-              ok: true,
-              workflowId: 'wf-hc-13',
+              ok: false,
+              workflowId: 'unconfirmed',
             })
-            writer.noteUnboundLocalIntent('wf-hc-13', reason)
-            expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
-
+          },
+        },
+        {
+          state: 'unacknowledged',
+          settle: () => vi.advanceTimersByTime(20000),
+        },
+      ])(
+        'keeps $state delivery visible and reload protected',
+        async ({ state, settle }) => {
+          vi.useFakeTimers()
+          try {
+            const writer = mountWriter(state)
+            writer.enqueue([deleteNode('1')])
+            await Promise.resolve()
+            settle()
+            expect(await settledStates()).toEqual([state])
             vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
-            expect([...writer.waitingEditWorkflowIds.value]).toEqual([
-              'wf-hc-13',
-            ])
-
-            dispatchFrame('doc_reset', { workflowId: 'wf-hc-13', seq: 2 })
-            expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
-            vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
-            expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+            expect(writer.waitingEditWorkflowIds.value.has(state)).toBe(true)
+            expect(hasUnsyncedHumanOps(state)).toBe(true)
             writer.unmount()
           } finally {
             vi.useRealTimers()
           }
         },
       )
+
+      it.for([
+        {
+          action: 'identity',
+          discard: (writer: ReturnType<typeof mountWriter>) => {
+            writer.user.value = 'second'
+          },
+        },
+        {
+          action: 'expiry',
+          discard: async (writer: ReturnType<typeof mountWriter>) => {
+            await returnToTab(writer, 'other')
+            vi.advanceTimersByTime(300000)
+          },
+        },
+        {
+          action: 'replacement',
+          discard: async (writer: ReturnType<typeof mountWriter>) => {
+            await returnToTab(writer, 'replacement')
+            dispatchFrame('doc_subscribed', {
+              ok: true,
+              workflowId: 'replacement',
+            })
+            expect(projectionState.replaceOnNextFrame).toHaveBeenCalledWith(
+              'replacement',
+            )
+          },
+        },
+      ])(
+        'does not report deliberate $action as delivery failure',
+        async ({ action, discard }) => {
+          vi.useFakeTimers()
+          try {
+            const writer = await startUnconfirmed(action)
+            bridge().currentLineageSeq = null
+            await followToBlankTab(writer)
+            vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+            expect(writer.waitingEditWorkflowIds.value.has(action)).toBe(true)
+            await discard(writer)
+            vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+            expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+            expect(hasUnsyncedHumanOps(action)).toBe(false)
+            writer.unmount()
+          } finally {
+            vi.useRealTimers()
+          }
+        },
+      )
+
+      it('shows a dropped edit until document reset', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+        try {
+          const writer = mountWriter('wf-hc-13')
+          await nextTick()
+          dispatchFrame('doc_subscribed', {
+            ok: true,
+            workflowId: 'wf-hc-13',
+          })
+          writer.noteUnboundLocalIntent('wf-hc-13', 'dropped')
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual(['wf-hc-13'])
+
+          dispatchFrame('doc_reset', { workflowId: 'wf-hc-13', seq: 2 })
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          writer.unmount()
+        } finally {
+          vi.useRealTimers()
+        }
+      })
 
       it('HC-11: keeps the parked batch through a detach while its tab is inactive, and after another workflow is bound', async () => {
         const writer = mountWriter('wf-hc-11')

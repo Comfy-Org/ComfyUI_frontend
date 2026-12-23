@@ -1012,7 +1012,7 @@ function startAgentCrdtFollower(
   }
 
   const workflowsWithUnsyncedOps = new Set<string>()
-  const workflowsWithDroppedEdits = new Set<string>()
+  const unresolvedEdits = new Map<string, 'dropped' | 'uncertain'>()
   let rebindingWorkflowId: string | null = null
   const waitingEdits = createWaitingEditTracker()
   const recordUnsynced = (): void => {
@@ -1022,7 +1022,7 @@ function startAgentCrdtFollower(
     const waitingWorkflowIds = pendingWorkflowIds.filter(
       (id) => id !== rebindingWorkflowId,
     )
-    waitingEdits.update([...waitingWorkflowIds, ...workflowsWithDroppedEdits])
+    waitingEdits.update([...waitingWorkflowIds, ...unresolvedEdits.keys()])
     recordUnsyncedHumanOps(tabId, workflowsWithUnsyncedOps, pendingWorkflowIds)
   }
   let rebindTimer: ReturnType<typeof setTimeout> | undefined
@@ -1035,16 +1035,25 @@ function startAgentCrdtFollower(
     outcome: BatchOutcome,
     workflowId: string | null,
   ): void => {
-    if (workflowId !== null && outcome.state === 'undeliverable')
-      workflowsWithDroppedEdits.add(workflowId)
-    if (workflowId !== null && outcome.state !== 'acknowledged')
+    if (workflowId === null) return
+    if (outcome.state === 'acknowledged') {
+      if (!unresolvedEdits.has(workflowId))
+        waitingEdits.acknowledged(workflowId)
+    } else {
       workflowsWithUnsyncedOps.add(workflowId)
-    if (workflowId !== null && outcome.state === 'acknowledged')
-      waitingEdits.acknowledged(workflowId)
+      if (outcome.state === 'undeliverable')
+        unresolvedEdits.set(workflowId, 'dropped')
+      else if (!unresolvedEdits.has(workflowId))
+        unresolvedEdits.set(workflowId, 'uncertain')
+    }
     recordUnsynced()
   }
 
-  const settleHumanOps = (outcome: BatchOutcome, workflowId: string | null) => {
+  const settleHumanOps = (
+    outcome: BatchOutcome,
+    workflowId: string | null,
+    disposition?: 'discarded',
+  ) => {
     unechoedInteriorAdds.settle(bridge.follower.doc, outcome)
     if (outcome.state === 'acknowledged') {
       trackAcknowledgedDeletes(outcome)
@@ -1060,7 +1069,8 @@ function startAgentCrdtFollower(
       if (readBack && readBack.failureCount > 0) markProjectionStale(workflowId)
     }
     if (outcome.state === 'acknowledged') compensateAcknowledgedOps(outcome)
-    noteSettledHumanOps(outcome, workflowId)
+    if (disposition === 'discarded') recordUnsynced()
+    else noteSettledHumanOps(outcome, workflowId)
   }
 
   let counterReadFailureReported = false
@@ -1153,8 +1163,12 @@ function startAgentCrdtFollower(
     const unproven = unprovenHeldOps.get(workflowId)
     if (heldSenders.get(workflowId) === null && unproven) {
       pendingRejected.delete(workflowId)
-      if (senders.get(workflowId)?.abortOps(unproven))
+      if (senders.get(workflowId)?.abortOps(unproven)) {
+        unresolvedEdits.delete(workflowId)
+        workflowsWithUnsyncedOps.delete(workflowId)
+        recordUnsynced()
         projection.replaceOnNextFrame(workflowId)
+      }
     }
     drainRejectedOps(workflowId)
     releaseHeldSender(workflowId)
@@ -1186,6 +1200,9 @@ function startAgentCrdtFollower(
       if (previous === null || next === previous) return
       for (const sender of senders.values()) sender.abortForIdentityChange()
       for (const workflowId of heldSenders.keys()) releaseHeldSender(workflowId)
+      unresolvedEdits.clear()
+      workflowsWithUnsyncedOps.clear()
+      finishRebind()
     },
     { flush: 'sync' },
   )
@@ -1569,7 +1586,7 @@ function startAgentCrdtFollower(
     if (heldSenders.has(detail.workflowId))
       heldSenders.set(detail.workflowId, detail.lineageSeq ?? null)
     workflowsWithUnsyncedOps.delete(detail.workflowId)
-    workflowsWithDroppedEdits.delete(detail.workflowId)
+    unresolvedEdits.delete(detail.workflowId)
     recordUnsynced()
     events.onReset?.(detail.workflowId)
     connected.value = false
@@ -1932,7 +1949,7 @@ function startAgentCrdtFollower(
     ) => {
       if (target === null) return
       workflowsWithUnsyncedOps.add(target)
-      if (reason !== 'held') workflowsWithDroppedEdits.add(target)
+      if (reason === 'dropped') unresolvedEdits.set(target, 'dropped')
       recordUnsynced()
     },
     docInputNames: (nodeId: NodeId) =>
