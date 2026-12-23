@@ -1789,6 +1789,7 @@ export type AgentGraphProjectionStage =
   | 'applied_deferred'
   | 'discarded'
   | 'reverted'
+  | 'read_back'
 
 /**
  * Projection telemetry for agent and actorless frames and for reverted human
@@ -1819,6 +1820,10 @@ export interface AgentGraphProjectionMetadata extends Record<string, unknown> {
    *   dashboard would read as applied work.
    * - `reverted` — the host rejected a human batch and the document state it
    *   claimed was put back on the canvas. The counts are that revert's.
+   * - `read_back` — the host acknowledged a human widget edit after a later
+   *   remote value for the same widget had been held back, so that value was
+   *   put on the canvas. `op_id` is the batch's first human op id. Counts how
+   *   often the held-edit repair runs; without it the repair is silent.
    */
   stage: AgentGraphProjectionStage
   added_count: number
