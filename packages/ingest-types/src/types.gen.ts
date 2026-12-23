@@ -5053,6 +5053,31 @@ export type CccAuthoringContext = {
   state: CccCatalogState
 }
 
+/**
+ * An available_surfaces id, the one list in databases/catalog/surfaces.go. Records and lists leave with these ids only; a public record also keeps the old name of each until clients read the new ids.
+ */
+export type CccAvailableSurface =
+  | 'hub'
+  | 'desktop'
+  | 'web'
+  | 'cloud'
+  | 'local'
+  | 'nvidia_performance_tests'
+
+/**
+ * An available_surfaces id, or an old name it replaced (desktop_starters, cloud_templates, local_templates), which the catalog reads as that id.
+ */
+export type CccAvailableSurfaceName =
+  | 'hub'
+  | 'desktop'
+  | 'web'
+  | 'cloud'
+  | 'local'
+  | 'nvidia_performance_tests'
+  | 'desktop_starters'
+  | 'cloud_templates'
+  | 'local_templates'
+
 export type CccCatalogState = {
   draft_generation: number
   draft_rev: number
@@ -5195,7 +5220,7 @@ export type Cccjson = {
    */
   readonly saved_by_uid?: string
   /**
-   * RFC3339 UTC time the record first went live on cloud_templates or local_templates; null before that, including while a scheduled launch is still ahead. Draft item read only.
+   * RFC3339 UTC time the record first went live on cloud or local; null before that, including while a scheduled launch is still ahead. Draft item read only.
    */
   readonly template_first_published_at?: string | null
   /**
@@ -5298,7 +5323,7 @@ export type CccPageRow = {
    */
   is_deleted: boolean
   /**
-   * The Draft head lists desktop_starters in available_surfaces. status does not read it.
+   * The Draft head lists desktop in available_surfaces. status does not read it.
    */
   on_desktop: boolean
   /**
@@ -5375,7 +5400,7 @@ export type CccPageViewCounts = {
   showcases: number
   state: CccPagesState
   /**
-   * Pages whose Draft head lists cloud_templates or local_templates (surface=cloud_templates&surface=local_templates), enabled or not.
+   * Pages whose Draft head lists cloud or local (surface=cloud&surface=local), enabled or not.
    */
   templates: number
 }
@@ -5526,15 +5551,9 @@ export type CccPublicationRule = {
    */
   resolves_to?: string
   /**
-   * Absent means the rule applies to every record of its types. When set, the rule applies only to a record whose available_surfaces lists one of these, and not to a record with enabled false or a visibility other than public. A record value of the wrong shape counts as listed and live, so the rule applies. An editor must read this key before it shows the rule as a requirement. GET /api/v1/catalog/schemas/{type}/{schema_version} lists a rule with this key only when the request sets surface_rules=true. The template rules carry cloud_templates and local_templates.
+   * Absent means the rule applies to every record of its types. When set, the rule applies only to a record whose available_surfaces lists one of these, and not to a record with enabled false or a visibility other than public. A record value of the wrong shape counts as listed and live, so the rule applies. An editor must read this key before it shows the rule as a requirement. GET /api/v1/catalog/schemas/{type}/{schema_version} lists a rule with this key only when the request sets surface_rules=true. The template rules carry cloud and local.
    */
-  surfaces?: Array<
-    | 'hub'
-    | 'cloud_templates'
-    | 'local_templates'
-    | 'desktop_starters'
-    | 'nvidia_performance_tests'
-  >
+  surfaces?: Array<CccAvailableSurface>
   /**
    * Content types the rule applies to; absent means every type.
    */
@@ -5593,7 +5612,7 @@ export type CccStaffApp = {
    */
   hub_page?: string
   /**
-   * The Draft head lists desktop_starters in available_surfaces.
+   * The Draft head lists desktop in available_surfaces.
    */
   on_desktop: boolean
   /**
@@ -5826,12 +5845,7 @@ export type CccSurface = {
    * Which app list the surface is.
    */
   description: string
-  id:
-    | 'hub'
-    | 'cloud_templates'
-    | 'local_templates'
-    | 'desktop_starters'
-    | 'nvidia_performance_tests'
+  id: CccAvailableSurface
   /**
    * Short display name for an editor.
    */
@@ -5854,7 +5868,7 @@ export type CccSurfaceRemoval = {
    * Records the publish takes off it: a delete, a disable, staff-only, a later schedule or leaving the surface.
    */
   removed: number
-  surface: 'cloud_templates' | 'local_templates'
+  surface: 'cloud' | 'local'
 }
 
 export type CccTypeSchema = {
@@ -5866,7 +5880,7 @@ export type CccTypeSchema = {
    */
   publication?: {
     /**
-     * The type's publication rules. A rule with surfaces, such as a template rule on cloud_templates and local_templates, applies only to a record that lists one of those surfaces and is enabled and public; an editor must not show it as a requirement on any other record.
+     * The type's publication rules. A rule with surfaces, such as a template rule on cloud and local, applies only to a record that lists one of those surfaces and is enabled and public; an editor must not show it as a requirement on any other record.
      */
     rules: Array<CccPublicationRule>
   }
@@ -6170,7 +6184,7 @@ export type CatalogTemplate = {
    */
   description: string
   /**
-   * Left out on `cloud_templates`. On `local_templates` it holds only `local`, `desktop`, `mac` or `windows`.
+   * Left out on `cloud`. On `local` it holds only `local`, `desktop`, `mac` or `windows`.
    */
   includeOnDistributions?: Array<string>
   /**
@@ -6210,7 +6224,7 @@ export type CatalogTemplate = {
   size?: number
   tags?: Array<string>
   /**
-   * Paths to the one or two thumbnails in catalog media. On `cloud_templates` it is empty when the record has no thumbnail or each thumbnail is still the imported file, and the client uses the static path. On `local_templates` it always holds the catalog paths. It is positional: the thumbnail, then the comparison image. When the first cannot be delivered, it is empty.
+   * Paths to the one or two thumbnails in catalog media. On `cloud` it is empty when the record has no thumbnail or each thumbnail is still the imported file, and the client uses the static path. On `local` it always holds the catalog paths. It is positional: the thumbnail, then the comparison image. When the first cannot be delivered, it is empty.
    */
   thumbnailUrls: Array<string>
   thumbnailVariant?: string
@@ -6285,7 +6299,7 @@ export type CatalogTemplateFileUrls = {
 }
 
 /**
- * Provider name to logo path in catalog media, for the providers that the listed templates name. On `cloud_templates` it lists only logos that staff replaced, and the client keeps `index_logo.json` for the others. On `local_templates` it lists every such logo.
+ * Provider name to logo path in catalog media, for the providers that the listed templates name. On `cloud` it lists only logos that staff replaced, and the client keeps `index_logo.json` for the others. On `local` it lists every such logo.
  */
 export type CatalogTemplateLogoUrls = {
   [key: string]: string
@@ -6325,7 +6339,7 @@ export type CatalogTemplatesPage = {
    */
   next_cursor?: string
   /**
-   * First page only. Templates in the selected category and `is_app` scope (and `distribution` on `local_templates`) before the search and the filters: the modal's "Showing n of total".
+   * First page only. Templates in the selected category and `is_app` scope (and `distribution` on `local`) before the search and the filters: the modal's "Showing n of total".
    */
   scope_total?: number
   snapshot_id: string
@@ -13446,7 +13460,7 @@ export type CatalogTemplatesComfyuiVersion = string
 export type CatalogTemplatesCursor = string
 
 /**
- * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+ * Query mode, `local` only. The modal's distribution filter. 400 on `cloud`.
  */
 export type CatalogTemplatesDistribution = Array<
   'local' | 'desktop' | 'mac' | 'windows'
@@ -13524,9 +13538,13 @@ export type CatalogTemplatesSort =
   | 'relevance'
 
 /**
- * The template list. `cloud_templates` for Cloud, `local_templates` for local ComfyUI and Desktop. A template is a workflow with a `template_name` and this surface.
+ * The template list. `cloud` for Cloud, `local` for local ComfyUI and Desktop. A template is a workflow with a `template_name` and this surface. The old names `cloud_templates` and `local_templates` are read as `cloud` and `local`.
  */
-export type CatalogTemplatesSurface = 'cloud_templates' | 'local_templates'
+export type CatalogTemplatesSurface =
+  | 'cloud'
+  | 'local'
+  | 'cloud_templates'
+  | 'local_templates'
 
 /**
  * Query mode. Tags (use cases). Values are OR. Parameters are AND.
@@ -27588,7 +27606,7 @@ export type PublishCccDraftErrors = {
    */
   409: CatalogConflictAnswer
   /**
-   * Invalid review, unfinished decisions or reference/dependency validation failed; nothing published. Bounded field_errors include the affected resource_uid when known. code large_removal_unconfirmed means the publish would take more than half, and at least 5, of the Live records off a template surface (cloud_templates or local_templates) and confirm_large_removal was not true: removals lists each such surface with its Live count and the count removed (a delete, a disable, staff-only, a later schedule or leaving the surface). Sending the same selection again with confirm_large_removal true publishes it, and the publish audit row stores the confirmation and the counts; or `code` `IDEMPOTENCY_KEY_REUSED` when this Idempotency-Key was already used for a different request (nothing was changed; use a new key for a new request).
+   * Invalid review, unfinished decisions or reference/dependency validation failed; nothing published. Bounded field_errors include the affected resource_uid when known. code large_removal_unconfirmed means the publish would take more than half, and at least 5, of the Live records off a template surface (cloud or local) and confirm_large_removal was not true: removals lists each such surface with its Live count and the count removed (a delete, a disable, staff-only, a later schedule or leaving the surface). Sending the same selection again with confirm_large_removal true publishes it, and the publish audit row stores the confirmation and the counts; or `code` `IDEMPOTENCY_KEY_REUSED` when this Idempotency-Key was already used for a different request (nothing was changed; use a new key for a new request).
    */
   422: Cccjson
   /**
@@ -27889,12 +27907,7 @@ export type ListContentCatalogItemsData = {
     slug?: string
     kind?: 'MODEL' | 'WORKFLOW' | 'APP'
     type?: 'model' | 'workflow' | 'app' | 'template_set'
-    surface?:
-      | 'hub'
-      | 'cloud_templates'
-      | 'local_templates'
-      | 'desktop_starters'
-      | 'nvidia_performance_tests'
+    surface?: CccAvailableSurfaceName
     tag?: string
     use_case?: string
     sort?: 'sort_order' | 'title'
@@ -28241,7 +28254,7 @@ export type ListCccAdminItemsData = {
      */
     enabled?: boolean
     /**
-     * true keeps pages whose Draft head lists cloud_templates or local_templates, enabled or not; false keeps pages that list neither. It combines with surface, so surface=hub&template=false lists Hub showcases.
+     * true keeps pages whose Draft head lists cloud or local, enabled or not; false keeps pages that list neither. It combines with surface, so surface=hub&template=false lists Hub showcases.
      */
     template?: boolean
     /**
@@ -28254,14 +28267,18 @@ export type ListCccAdminItemsData = {
      */
     state?: Array<'draft' | 'published' | 'changes'>
     /**
-     * An available_surfaces id that the Draft head lists, enabled or not, or none for a page that lists no surface. Repeat for OR; the Templates page sends cloud_templates and local_templates.
+     * An available_surfaces id that the Draft head lists, enabled or not, or none for a page that lists no surface. An old name (desktop_starters, cloud_templates, local_templates) is read as the id it became. Repeat for OR; the Templates page sends cloud and local.
      */
     surface?: Array<
       | 'hub'
+      | 'desktop'
+      | 'web'
+      | 'cloud'
+      | 'local'
+      | 'nvidia_performance_tests'
+      | 'desktop_starters'
       | 'cloud_templates'
       | 'local_templates'
-      | 'desktop_starters'
-      | 'nvidia_performance_tests'
       | 'none'
     >
     /**
@@ -29376,9 +29393,9 @@ export type ListCatalogTemplatesData = {
   path?: never
   query: {
     /**
-     * The template list. `cloud_templates` for Cloud, `local_templates` for local ComfyUI and Desktop. A template is a workflow with a `template_name` and this surface.
+     * The template list. `cloud` for Cloud, `local` for local ComfyUI and Desktop. A template is a workflow with a `template_name` and this surface. The old names `cloud_templates` and `local_templates` are read as `cloud` and `local`.
      */
-    surface: 'cloud_templates' | 'local_templates'
+    surface: 'cloud' | 'local' | 'cloud_templates' | 'local_templates'
     /**
      * The mode. `page` (the default) is query mode. `full` returns the whole list.
      */
@@ -29406,7 +29423,7 @@ export type ListCatalogTemplatesData = {
      */
     comfyui_version?: string
     /**
-     * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+     * Query mode, `local` only. The modal's distribution filter. 400 on `cloud`.
      */
     distribution?: Array<'local' | 'desktop' | 'mac' | 'windows'>
     /**
@@ -29507,9 +29524,9 @@ export type HeadCatalogTemplatesData = {
   path?: never
   query: {
     /**
-     * The template list. `cloud_templates` for Cloud, `local_templates` for local ComfyUI and Desktop. A template is a workflow with a `template_name` and this surface.
+     * The template list. `cloud` for Cloud, `local` for local ComfyUI and Desktop. A template is a workflow with a `template_name` and this surface. The old names `cloud_templates` and `local_templates` are read as `cloud` and `local`.
      */
-    surface: 'cloud_templates' | 'local_templates'
+    surface: 'cloud' | 'local' | 'cloud_templates' | 'local_templates'
     /**
      * The mode. `page` (the default) is query mode. `full` returns the whole list.
      */
@@ -29537,7 +29554,7 @@ export type HeadCatalogTemplatesData = {
      */
     comfyui_version?: string
     /**
-     * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+     * Query mode, `local` only. The modal's distribution filter. 400 on `cloud`.
      */
     distribution?: Array<'local' | 'desktop' | 'mac' | 'windows'>
     /**

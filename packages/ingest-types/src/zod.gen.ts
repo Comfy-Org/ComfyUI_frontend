@@ -2198,6 +2198,33 @@ export const zCccActivityPage = z.object({
   next_cursor: z.string().max(256).optional(),
 })
 
+/**
+ * An available_surfaces id, the one list in databases/catalog/surfaces.go. Records and lists leave with these ids only; a public record also keeps the old name of each until clients read the new ids.
+ */
+export const zCccAvailableSurface = z.enum([
+  'hub',
+  'desktop',
+  'web',
+  'cloud',
+  'local',
+  'nvidia_performance_tests',
+])
+
+/**
+ * An available_surfaces id, or an old name it replaced (desktop_starters, cloud_templates, local_templates), which the catalog reads as that id.
+ */
+export const zCccAvailableSurfaceName = z.enum([
+  'hub',
+  'desktop',
+  'web',
+  'cloud',
+  'local',
+  'nvidia_performance_tests',
+  'desktop_starters',
+  'cloud_templates',
+  'local_templates',
+])
+
 export const zCccCatalogState = z.object({
   draft_generation: z.coerce
     .bigint()
@@ -2578,17 +2605,7 @@ export const zCccPublicationRule = z.object({
   media: zCccMediaConstraint.optional(),
   message: z.string(),
   resolves_to: z.string().optional(),
-  surfaces: z
-    .array(
-      z.enum([
-        'hub',
-        'cloud_templates',
-        'local_templates',
-        'desktop_starters',
-        'nvidia_performance_tests',
-      ]),
-    )
-    .optional(),
+  surfaces: z.array(zCccAvailableSurface).optional(),
   types: z
     .array(z.enum(['model', 'workflow', 'app', 'template_set']))
     .optional(),
@@ -2779,13 +2796,7 @@ export const zCccStagingReview = z.object({
  */
 export const zCccSurface = z.object({
   description: z.string(),
-  id: z.enum([
-    'hub',
-    'cloud_templates',
-    'local_templates',
-    'desktop_starters',
-    'nvidia_performance_tests',
-  ]),
+  id: zCccAvailableSurface,
   label: z.string(),
   template: z.boolean(),
 })
@@ -2796,7 +2807,7 @@ export const zCccSurface = z.object({
 export const zCccSurfaceRemoval = z.object({
   live: z.int().gte(0),
   removed: z.int().gte(0),
-  surface: z.enum(['cloud_templates', 'local_templates']),
+  surface: z.enum(['cloud', 'local']),
 })
 
 export const zCccCheckedReviewReceipt = z.object({
@@ -3083,7 +3094,7 @@ export const zCatalogTemplateCategory = z.object({
 })
 
 /**
- * Provider name to logo path in catalog media, for the providers that the listed templates name. On `cloud_templates` it lists only logos that staff replaced, and the client keeps `index_logo.json` for the others. On `local_templates` it lists every such logo.
+ * Provider name to logo path in catalog media, for the providers that the listed templates name. On `cloud` it lists only logos that staff replaced, and the client keeps `index_logo.json` for the others. On `local` it lists every such logo.
  */
 export const zCatalogTemplateLogoUrls = z.record(z.string(), z.string())
 
@@ -8196,7 +8207,7 @@ export const zCatalogTemplatesComfyuiVersion = z
 export const zCatalogTemplatesCursor = z.string().max(2048)
 
 /**
- * Query mode, `local_templates` only. The modal's distribution filter. 400 on `cloud_templates`.
+ * Query mode, `local` only. The modal's distribution filter. 400 on `cloud`.
  */
 export const zCatalogTemplatesDistribution = z
   .array(z.enum(['local', 'desktop', 'mac', 'windows']))
@@ -8278,9 +8289,11 @@ export const zCatalogTemplatesSort = z.enum([
 ])
 
 /**
- * The template list. `cloud_templates` for Cloud, `local_templates` for local ComfyUI and Desktop. A template is a workflow with a `template_name` and this surface.
+ * The template list. `cloud` for Cloud, `local` for local ComfyUI and Desktop. A template is a workflow with a `template_name` and this surface. The old names `cloud_templates` and `local_templates` are read as `cloud` and `local`.
  */
 export const zCatalogTemplatesSurface = z.enum([
+  'cloud',
+  'local',
   'cloud_templates',
   'local_templates',
 ])
@@ -11005,15 +11018,7 @@ export const zListContentCatalogItemsQuery = z.object({
   slug: z.string().optional(),
   kind: z.enum(['MODEL', 'WORKFLOW', 'APP']).optional(),
   type: z.enum(['model', 'workflow', 'app', 'template_set']).optional(),
-  surface: z
-    .enum([
-      'hub',
-      'cloud_templates',
-      'local_templates',
-      'desktop_starters',
-      'nvidia_performance_tests',
-    ])
-    .optional(),
+  surface: zCccAvailableSurfaceName.optional(),
   tag: z.string().max(200).optional(),
   use_case: z.string().max(200).optional(),
   sort: z.enum(['sort_order', 'title']).optional().default('sort_order'),
@@ -11162,14 +11167,18 @@ export const zListCccAdminItemsQuery = z.object({
     .array(
       z.enum([
         'hub',
+        'desktop',
+        'web',
+        'cloud',
+        'local',
+        'nvidia_performance_tests',
+        'desktop_starters',
         'cloud_templates',
         'local_templates',
-        'desktop_starters',
-        'nvidia_performance_tests',
         'none',
       ]),
     )
-    .max(6)
+    .max(10)
     .optional(),
   audience: z
     .array(z.enum(['public', 'team']))
@@ -11483,7 +11492,7 @@ export const zListCatalogTemplatesHeaders = z.object({
 })
 
 export const zListCatalogTemplatesQuery = z.object({
-  surface: z.enum(['cloud_templates', 'local_templates']),
+  surface: z.enum(['cloud', 'local', 'cloud_templates', 'local_templates']),
   view: z.enum(['page', 'full']).optional().default('page'),
   locale: z
     .enum([
@@ -11550,7 +11559,7 @@ export const zHeadCatalogTemplatesHeaders = z.object({
 })
 
 export const zHeadCatalogTemplatesQuery = z.object({
-  surface: z.enum(['cloud_templates', 'local_templates']),
+  surface: z.enum(['cloud', 'local', 'cloud_templates', 'local_templates']),
   view: z.enum(['page', 'full']).optional().default('page'),
   locale: z
     .enum([
