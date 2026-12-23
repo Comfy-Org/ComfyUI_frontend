@@ -21,6 +21,7 @@ import type { AgentGreetingAssignment } from '@/workbench/extensions/agent/types
 import DockedAgentPanel from './DockedAgentPanel.vue'
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 const billingContext = useBillingContext()
 vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))

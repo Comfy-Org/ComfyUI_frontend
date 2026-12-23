@@ -651,6 +651,31 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it.for(['cloud', 'hub'])(
+      'links the %s signup assignment to the account on auth completion',
+      async (arm) => {
+        const assignment = {
+          pilot_id: 'seedance',
+          pilot_assignment_id: '9c40b0a2-4054-49e4-8cae-83015af32d12',
+          pilot_arm: arm,
+          pilot_device: 'Mobile',
+          pilot_qa: '1',
+        }
+        setLocation(
+          `cloud/signup?${new URLSearchParams(assignment)}&extra=ignored`,
+        )
+        const provider = createProvider()
+        await vi.dynamicImportSettled()
+
+        provider.trackAuth({ method: 'email', user_id: 'new-user' })
+
+        expect(hoisted.mockCapture).toHaveBeenCalledWith(
+          TelemetryEvents.USER_AUTH_COMPLETED,
+          { method: 'email', user_id: 'new-user', ...assignment },
+        )
+      },
+    )
+
     it('captures the agent activation funnel events with metadata', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
@@ -1171,6 +1196,21 @@ describe('PostHogTelemetryProvider', () => {
         2,
         'projects:owner_notice_viewed',
         {},
+      )
+    })
+
+    it('captures lineage events', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackLineageEvent({
+        name: 'lineage:export_created',
+        properties: { outcome: 'downloaded' },
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledExactlyOnceWith(
+        'lineage:export_created',
+        { outcome: 'downloaded' },
       )
     })
 

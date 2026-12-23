@@ -522,6 +522,27 @@ describe('useAgentConsent', () => {
     await request
   })
 
+  it('reports a rate-limited load to Datadog only', async () => {
+    fetchWithUnifiedRemint.mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: 'Too Many Requests' }), {
+        status: 429,
+      }),
+    )
+
+    const request = useAgentConsent().withConsent('button_click', vi.fn())
+    const dialog = await waitForConsentDialog()
+
+    expect(dialog.contentProps.error).toBe('load')
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'agent_consent_setting_load_failure',
+      sentryMode: 'never',
+    })
+
+    dismissConsent(dialog)
+    await request
+  })
+
   it('still reports a load the server refused without a session at error level', async () => {
     fetchWithUnifiedRemint.mockResolvedValueOnce(
       new Response(
@@ -577,6 +598,37 @@ describe('useAgentConsent', () => {
     )
     expect(useToast().toasts).toEqual([])
     expect(onOpen).not.toHaveBeenCalled()
+
+    dismissConsent(dialog)
+    await request
+  })
+
+  it('reports a rate-limited load retry to Datadog only', async () => {
+    fetchWithUnifiedRemint
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'Too Many Requests' }), {
+          status: 429,
+        }),
+      )
+    const request = useAgentConsent().withConsent('button_click', vi.fn())
+    const dialog = await waitForConsentDialog()
+    await renderConsentCard(dialog)
+    vi.mocked(reportError).mockClear()
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: i18n.global.t('agent.consent.tryAgain'),
+      }),
+    )
+    await vi.waitFor(() => {
+      expect(dialog.contentProps.error).toBe('load')
+    })
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'agent_consent_setting_load_failure',
+      sentryMode: 'never',
+    })
 
     dismissConsent(dialog)
     await request

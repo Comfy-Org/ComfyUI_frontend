@@ -4,7 +4,7 @@ beforeEach(() => {
     recentRelease: null as ReleaseNote | null,
   })
   Object.assign(useReleaseStore(), { shouldShowPopup: false })
-  vi.mocked(useReleaseStore().handleWhatsNewSeen).mockResolvedValue(undefined)
+  vi.mocked(useReleaseStore().handleWhatsNewSeen).mockReturnValue(undefined)
   vi.mocked(useReleaseStore().reportSurfaceShown).mockReturnValue(undefined)
   Object.assign(useReleaseStore(), { releases: [] as ReleaseNote[] })
   vi.mocked(useReleaseStore().fetchReleases).mockResolvedValue(undefined)
@@ -252,6 +252,34 @@ describe('WhatsNewPopup', () => {
     })
 
     expect(await screen.findByRole('button', { name: /close/i })).toBeTruthy()
+  })
+
+  it('keeps a note that arrives while the previous close is being saved', async () => {
+    Object.assign(useReleaseStore(), { shouldShowPopup: true })
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 1,
+        version: '1.2.3',
+        document_id: 'doc-general',
+        content: '# General note',
+      } as ReleaseNote,
+    })
+    useReleaseStore().handleWhatsNewSeen = vi.fn(() => {
+      Object.assign(useReleaseStore(), {
+        recentRelease: {
+          id: 2,
+          version: '1.2.3',
+          document_id: 'doc-team',
+          content: '# Team note',
+        } as ReleaseNote,
+      })
+    })
+
+    const user = userEvent.setup()
+    renderComponent()
+    await user.click(screen.getByRole('button', { name: /close/i }))
+
+    expect(await screen.findByText(/Team note/)).toBeInTheDocument()
   })
 
   it('reports a new note of the same version while the popup stays open', async () => {
