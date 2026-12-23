@@ -8022,7 +8022,6 @@
     "title": "AI assistants (MCP)",
     "description": "Run your workflows from assistants like Claude, ChatGPT or Cursor. Cloud runs and partner models use credits.",
     "local": {
-      "notUsedYet": "Not used yet",
       "lastUsed": "Last used {time}",
       "targetsLabel": "Set up for",
       "targets": {
@@ -8040,7 +8039,7 @@
         "installFirst": "First, install Comfy MCP for Local (this computer):",
         "claudePaste": "In Claude, open Settings > Developer > Edit config and paste it.",
         "claudeRestart": "Restart Claude.",
-        "claudeCloud": "For Comfy Cloud, go to Customize > Connectors > Add custom connector in Claude, and paste the address above.",
+        "claudeCloud": "For Comfy Cloud, go to Customize > Connectors > Add custom connector in Claude. Name it \"Comfy\" and paste the address above.",
         "terminalRun": "Run the command in your terminal.",
         "cursorPaste": "Paste it into ~/.cursor/mcp.json.",
         "otherPaste": "Add these servers in your assistant's MCP settings.",
@@ -8062,18 +8061,21 @@
       "copy": "Copy",
       "chooseAssistant": "Choose your assistant",
       "addTo": "Add Comfy to {assistant}",
-      "copyAddress": "Copy server address"
+      "copyAddress": "Copy server address",
+      "comfyIn": "Comfy in {assistant}",
+      "showSteps": "Show setup steps",
+      "hideSteps": "Hide setup steps"
     },
     "assistants": {
       "claude": {
         "name": "Claude",
-        "step1": "In Claude, go to Customize > Connectors > Add custom connector, and paste it.",
+        "step1": "In Claude, go to Customize > Connectors > Add custom connector. Name it \"Comfy\" and paste the address.",
         "step2": "Sign in with your Comfy account. No API key needed.",
         "askName": "Claude"
       },
       "chatgpt": {
         "name": "ChatGPT",
-        "step1": "In ChatGPT's settings, add a custom connector and paste it.",
+        "step1": "In ChatGPT's settings, add a custom connector. Name it \"Comfy\" and paste the address.",
         "step2": "Sign in with your Comfy account. No API key needed.",
         "askName": "ChatGPT"
       },
