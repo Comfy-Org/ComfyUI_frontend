@@ -1,20 +1,18 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import Menu from '@comfyorg/design-system/menu/Menu'
+import { computed, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { SkillPack } from '@/platform/skills/types'
-import { packByteSize } from '@/platform/skills/types'
 
 const {
   pack,
   buttonId,
   busy = false,
   disabled = false,
-  hasDraft = false
+  hasDraft = false,
 } = defineProps<{
   pack: SkillPack
   buttonId: string
@@ -24,6 +22,7 @@ const {
 }>()
 
 const emit = defineEmits<{
+  editWithAgent: []
   edit: []
   delete: []
   discardDraft: []
@@ -32,23 +31,27 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const descriptionId = useId()
 
-const sizeLabel = computed(() =>
-  t('agent.skillSize', { bytes: packByteSize(pack) })
-)
-
 const menuItems = computed<MenuItem[]>(() => [
   {
-    label: t('g.edit'),
+    label: t('agent.editWithAgent'),
+    icon: 'icon-[lucide--astroid]',
+    class: 'cursor-pointer',
+    command: () => emit('editWithAgent'),
+  },
+  {
+    label: t('agent.editManually'),
     icon: 'icon-[lucide--square-pen]',
-    command: () => emit('edit')
+    class: 'cursor-pointer',
+    command: () => emit('edit'),
   },
   ...(hasDraft
     ? [
         {
           label: t('agent.discardDraftChanges'),
           icon: 'icon-[lucide--undo-2]',
-          command: () => emit('discardDraft')
-        }
+          class: 'cursor-pointer',
+          command: () => emit('discardDraft'),
+        },
       ]
     : []),
   { separator: true },
@@ -56,8 +59,9 @@ const menuItems = computed<MenuItem[]>(() => [
     label: t('g.delete'),
     icon: 'icon-[lucide--trash-2]',
     variant: 'destructive',
-    command: () => emit('delete')
-  }
+    class: 'cursor-pointer',
+    command: () => emit('delete'),
+  },
 ])
 </script>
 
@@ -84,11 +88,8 @@ const menuItems = computed<MenuItem[]>(() => [
       >
         {{ pack.description }}
       </span>
-      <span class="flex items-center gap-2 text-xs text-muted-foreground">
-        <span>{{ sizeLabel }}</span>
-        <span v-if="hasDraft" class="font-medium text-foreground">
-          {{ t('agent.skillDraftChanges') }}
-        </span>
+      <span v-if="hasDraft" class="text-xs font-medium text-foreground">
+        {{ t('agent.skillDraftChanges') }}
       </span>
     </Button>
     <i

@@ -1,11 +1,11 @@
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import type { INodeOutputSlot } from '@comfyorg/graph-model/slots'
 import { describe, expect, it } from 'vitest'
 
-import type { INodeOutputSlot } from '@comfyorg/graph-model/slots'
 import type { IWidget } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
 
-import { outputAsSerialisable } from './slotUtils'
+import { outputAsSerializable } from './slotUtils'
 
 type OutputSlotParam = INodeOutputSlot & { widget?: IWidget }
 
@@ -28,55 +28,55 @@ function createConnectedGraph(linkIds: number[]) {
   return { graph, source, targets }
 }
 
-describe('outputAsSerialisable', () => {
+describe('outputAsSerializable', () => {
   it('serialises the links leaving the slot, ascending by id', () => {
     const { source } = createConnectedGraph([10, 2])
 
-    const serialised = outputAsSerialisable(source.outputs[0], source, 0)
+    const serialized = outputAsSerializable(source.outputs[0], source, 0)
 
-    expect(serialised.links).toEqual(
-      [...serialised.links!].sort((a, b) => a - b)
+    expect(serialized.links).toEqual(
+      [...serialized.links!].sort((a, b) => a - b),
     )
-    expect(serialised.links).toEqual([2, 10])
+    expect(serialized.links).toEqual([2, 10])
   })
 
   it('returns a snapshot unaffected by later graph changes', () => {
     const { source } = createConnectedGraph([1, 2])
 
-    const serialised = outputAsSerialisable(source.outputs[0], source, 0)
-    expect(serialised.links).toHaveLength(2)
+    const serialized = outputAsSerializable(source.outputs[0], source, 0)
+    expect(serialized.links).toHaveLength(2)
 
     source.disconnectOutput(0)
-    expect(serialised.links).toHaveLength(2)
+    expect(serialized.links).toHaveLength(2)
   })
 
   it('serialises null when the slot has no links', () => {
     const { source } = createConnectedGraph([])
 
-    const serialised = outputAsSerialisable(source.outputs[0], source, 0)
-    expect(serialised.links).toBeNull()
+    const serialized = outputAsSerializable(source.outputs[0], source, 0)
+    expect(serialized.links).toBeNull()
   })
 
   it('ignores stale ids on a graph-bound plain-object slot', () => {
     const { source } = createConnectedGraph([])
     const output = {
       ...source.outputs[0],
-      links: [toLinkId(404)]
+      links: [toLinkId(404)],
     } as OutputSlotParam
     source.outputs[0] = output
 
-    const serialised = outputAsSerialisable(output, source, 0)
+    const serialized = outputAsSerializable(output, source, 0)
 
-    expect(serialised.links).toBeNull()
+    expect(serialized.links).toBeNull()
   })
 
   it('serialises an empty array after a targeted disconnect', () => {
     const { source, targets } = createConnectedGraph([1])
     source.disconnectOutput(0, targets[0])
 
-    const serialised = outputAsSerialisable(source.outputs[0], source, 0)
+    const serialized = outputAsSerializable(source.outputs[0], source, 0)
 
-    expect(serialised.links).toEqual([])
+    expect(serialized.links).toEqual([])
   })
 
   it('preserves link presence when a targeted disconnect matches no link', () => {
@@ -87,8 +87,8 @@ describe('outputAsSerialisable', () => {
 
     expect(source.disconnectOutput(0, unrelated)).toBe(false)
 
-    const serialised = outputAsSerialisable(source.outputs[0], source, 0)
-    expect(serialised.links).toEqual([1])
+    const serialized = outputAsSerializable(source.outputs[0], source, 0)
+    expect(serialized.links).toEqual([1])
     expect(targets[0].inputs[0].link).toBe(toLinkId(1))
   })
 
@@ -96,8 +96,8 @@ describe('outputAsSerialisable', () => {
     const node = new LGraphNode('Detached')
     node.addOutput('out', 'number')
 
-    const serialised = outputAsSerialisable(node.outputs[0], node, 0)
-    expect(serialised.links).toBeNull()
+    const serialized = outputAsSerializable(node.outputs[0], node, 0)
+    expect(serialized.links).toBeNull()
   })
 
   it('ignores stale ids on a detached plain-object slot', () => {
@@ -105,10 +105,10 @@ describe('outputAsSerialisable', () => {
     const output = {
       name: 'out',
       type: 'number',
-      links: [toLinkId(404)]
+      links: [toLinkId(404)],
     } as OutputSlotParam
     node.outputs = [output]
 
-    expect(outputAsSerialisable(output, node, 0).links).toBeNull()
+    expect(outputAsSerializable(output, node, 0).links).toBeNull()
   })
 })

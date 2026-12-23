@@ -21,8 +21,8 @@ export function readBillingWebUnifiedWebSession(): Promise<boolean> {
     probe: () =>
       resolveWebSessionProbe({
         cloudBaseUrl: CLOUD_BASE_URL,
-        timeoutMs: CONFIG_FETCH_TIMEOUT_MS
-      })
+        timeoutMs: CONFIG_FETCH_TIMEOUT_MS,
+      }),
   })
   return resolution
 }

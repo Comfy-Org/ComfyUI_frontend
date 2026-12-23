@@ -1,8 +1,9 @@
-import type { assetService } from '@/platform/assets/services/assetService'
 import type {
   AssetDownloadWsMessage,
-  AssetExportWsMessage
+  AssetExportWsMessage,
 } from '@comfyorg/api-client/executionTypes'
+
+import type { assetService } from '@/platform/assets/services/assetService'
 
 export const runningDownload: AssetDownloadWsMessage = {
   task_id: '11111111-1111-4111-8111-111111111111',
@@ -11,7 +12,7 @@ export const runningDownload: AssetDownloadWsMessage = {
   bytes_total: 1000,
   bytes_downloaded: 370,
   progress: 0.37,
-  status: 'running'
+  status: 'running',
 }
 
 export const lateDownload: AssetDownloadWsMessage = {
@@ -19,7 +20,7 @@ export const lateDownload: AssetDownloadWsMessage = {
   asset_name: 'late-model.safetensors',
   bytes_downloaded: 1000,
   progress: 1,
-  status: 'completed'
+  status: 'completed',
 }
 
 export const runningExport: AssetExportWsMessage = {
@@ -31,7 +32,7 @@ export const runningExport: AssetExportWsMessage = {
   bytes_total: 1000,
   bytes_processed: 370,
   progress: 0.37,
-  status: 'running'
+  status: 'running',
 }
 
 export const lateExport: AssetExportWsMessage = {
@@ -41,7 +42,7 @@ export const lateExport: AssetExportWsMessage = {
   assets_failed: 0,
   bytes_processed: 1000,
   progress: 1,
-  status: 'completed'
+  status: 'completed',
 }
 
 export const exportDownloadResponse: Awaited<

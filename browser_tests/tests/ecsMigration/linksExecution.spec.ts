@@ -1,15 +1,14 @@
+import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { zComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import {
   expectNoVisibleErrors,
-  trackVisibleErrors
+  trackVisibleErrors,
 } from '@e2e/fixtures/utils/errorSurfaces'
-
-import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import { zComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 
 function getQueuedPrompt(body: unknown): ComfyApiWorkflow {
   if (typeof body !== 'object' || body === null || !('prompt' in body)) {
@@ -26,12 +25,12 @@ test.describe(
       initialSettings: {
         'Comfy.UseNewMenu': 'Disabled',
         'Comfy.Canvas.MouseWheelScroll': 'zoom',
-        'Comfy.Canvas.LeftMouseClickBehavior': 'select'
-      }
+        'Comfy.Canvas.LeftMouseClickBehavior': 'select',
+      },
     })
 
     test('muting a middle node excludes it from the API prompt before queueing', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('default')
       const node = await comfyPage.nodeOps.getNodeRefById(3)
@@ -46,20 +45,20 @@ test.describe(
         execution.run({
           onPromptRequest: (body) => {
             queuedPrompt = getQueuedPrompt(body)
-          }
-        })
+          },
+        }),
       ).resolves.toMatch(/^test-job-/)
 
       expect(queuedPrompt).toBeDefined()
       expect(queuedPrompt).not.toHaveProperty('3')
       expect(queuedPrompt?.['9']).toMatchObject({
         class_type: 'SaveImage',
-        inputs: { images: ['8', 0] }
+        inputs: { images: ['8', 0] },
       })
     })
 
     test('bypassing a middle node preserves downstream API links before queueing', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('default')
       const node = await comfyPage.nodeOps.getNodeRefById(3)
@@ -74,8 +73,8 @@ test.describe(
         execution.run({
           onPromptRequest: (body) => {
             queuedPrompt = getQueuedPrompt(body)
-          }
-        })
+          },
+        }),
       ).resolves.toMatch(/^test-job-/)
 
       expect(queuedPrompt).toBeDefined()
@@ -86,23 +85,23 @@ test.describe(
     })
 
     test('places a node from canvas search at the double-click position', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
       await comfyPage.expectNodeCount(0)
       const clickPosition = { x: 200, y: 200 }
       await comfyPage.searchBoxV2.addNode('KSampler', {
-        position: clickPosition
+        position: clickPosition,
       })
 
       await comfyPage.expectNodeCount(1)
       const placement = await comfyPage.page.evaluate(() => {
         const node = window.app!.graph.nodes.find(
-          ({ type }) => type === 'KSampler'
+          ({ type }) => type === 'KSampler',
         )
         return {
           graphMouse: window.app!.canvas.graph_mouse,
-          position: node?.pos
+          position: node?.pos,
         }
       })
       expect(placement.position?.[0]).toBeCloseTo(placement.graphMouse[0] - 135)
@@ -111,7 +110,7 @@ test.describe(
 
     test('pans, zooms and box-selects the expected nodes', async ({
       comfyPage,
-      comfyMouse
+      comfyMouse,
     }) => {
       await comfyPage.workflow.loadWorkflow('default')
       const checkpoint = await comfyPage.nodeOps.getNodeRefById(4)
@@ -121,7 +120,7 @@ test.describe(
       await comfyMouse.middleDragFromCenter(
         comfyPage.canvas,
         { x: 100, y: 80 },
-        { steps: 10 }
+        { steps: 10 },
       )
       await expect
         .poll(() => comfyPage.canvasOps.getOffset())
@@ -137,11 +136,11 @@ test.describe(
       const position = await checkpoint.getPosition()
       const from = await comfyPage.canvasOps.toAbsolute({
         x: position.x - 20,
-        y: position.y - 20
+        y: position.y - 20,
       })
       const to = await comfyPage.canvasOps.toAbsolute({
         x: position.x + 340,
-        y: position.y + 160
+        y: position.y + 160,
       })
       await comfyPage.canvasOps.dragAndDrop(from, to)
       await expect
@@ -150,7 +149,7 @@ test.describe(
     })
 
     test('shows no error toast after loading, queueing and switching workflows', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await trackVisibleErrors(comfyPage.page)
       await comfyPage.workflow.loadWorkflow('default')
@@ -162,8 +161,8 @@ test.describe(
 
       await expectNoVisibleErrors(
         comfyPage.page,
-        'after loading, queueing and switching workflows'
+        'after loading, queueing and switching workflows',
       )
     })
-  }
+  },
 )

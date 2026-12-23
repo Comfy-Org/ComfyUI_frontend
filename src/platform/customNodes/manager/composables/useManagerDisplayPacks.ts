@@ -3,7 +3,7 @@ import { orderBy } from 'es-toolkit/compat'
 import { computed, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import type { components } from '@/types/comfyRegistryTypes'
+import { getPackUpdateStatus } from '@/platform/customNodes/manager/composables/nodePack/packUpdateStatus'
 import { useInstalledPacks } from '@/platform/customNodes/manager/composables/nodePack/useInstalledPacks'
 import { useWorkflowPacks } from '@/platform/customNodes/manager/composables/nodePack/useWorkflowPacks'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
@@ -11,9 +11,9 @@ import { useConflictDetectionStore } from '@/platform/customNodes/manager/stores
 import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import {
   PACK_SORTABLE_FIELDS,
-  getPackSortValue
+  getPackSortValue,
 } from '@/platform/customNodes/manager/utils/nodePackSort'
-import { getPackUpdateStatus } from '@/platform/customNodes/manager/composables/nodePack/packUpdateStatus'
+import type { components } from '@/types/comfyRegistryTypes'
 
 type NodePack = components['schemas']['Node']
 
@@ -21,7 +21,7 @@ export function useManagerDisplayPacks(
   selectedTabId: MaybeRefOrGetter<string | null>,
   searchResults: MaybeRefOrGetter<NodePack[]>,
   searchQuery: MaybeRefOrGetter<string>,
-  sortField: MaybeRefOrGetter<string>
+  sortField: MaybeRefOrGetter<string>,
 ) {
   const comfyManagerStore = useComfyManagerStore()
   const conflictDetectionStore = useConflictDetectionStore()
@@ -31,7 +31,7 @@ export function useManagerDisplayPacks(
     filterInstalledPack,
     installedPacks,
     isLoading: isLoadingInstalled,
-    isReady: installedPacksReady
+    isReady: installedPacksReady,
   } = useInstalledPacks()
 
   const {
@@ -39,7 +39,7 @@ export function useManagerDisplayPacks(
     filterWorkflowPack,
     workflowPacks,
     isLoading: isLoadingWorkflow,
-    isReady: workflowPacksReady
+    isReady: workflowPacksReady,
   } = useWorkflowPacks()
 
   const tabType = computed(() => toValue(selectedTabId) as ManagerTab | null)
@@ -55,7 +55,7 @@ export function useManagerDisplayPacks(
     return orderBy(
       packs,
       [(pack) => getPackSortValue(pack, field)],
-      [direction]
+      [direction],
     )
   }
 
@@ -68,13 +68,13 @@ export function useManagerDisplayPacks(
       (p) =>
         !!p.id &&
         conflictDetectionStore.conflictedPackages.some(
-          (c) => c.package_id === p.id
-        )
+          (c) => c.package_id === p.id,
+        ),
     )
 
   const filterOutdated = (packs: NodePack[]) =>
     packs.filter(
-      (p) => getPackUpdateStatus(p, comfyManagerStore).isUpdateAvailable
+      (p) => getPackUpdateStatus(p, comfyManagerStore).isUpdateAvailable,
     )
 
   // Data fetching triggers using whenever
@@ -82,14 +82,14 @@ export function useManagerDisplayPacks(
     [
       ManagerTab.AllInstalled,
       ManagerTab.UpdateAvailable,
-      ManagerTab.Conflicting
-    ].includes(tabType.value as ManagerTab)
+      ManagerTab.Conflicting,
+    ].includes(tabType.value as ManagerTab),
   )
 
   const needsWorkflowPacks = computed(() =>
     [ManagerTab.Workflow, ManagerTab.Missing].includes(
-      tabType.value as ManagerTab
-    )
+      tabType.value as ManagerTab,
+    ),
   )
 
   // Sorting only applies to fully-fetched tabs with no active search; paged
@@ -97,7 +97,7 @@ export function useManagerDisplayPacks(
   const isSortable = computed(
     () =>
       isEmptySearch.value &&
-      (needsInstalledPacks.value || needsWorkflowPacks.value)
+      (needsInstalledPacks.value || needsWorkflowPacks.value),
   )
 
   whenever(
@@ -105,7 +105,7 @@ export function useManagerDisplayPacks(
       needsInstalledPacks.value &&
       !installedPacksReady.value &&
       !isLoadingInstalled.value,
-    () => startFetchInstalled()
+    () => startFetchInstalled(),
   )
 
   whenever(
@@ -113,7 +113,7 @@ export function useManagerDisplayPacks(
       needsWorkflowPacks.value &&
       !workflowPacksReady.value &&
       !isLoadingWorkflow.value,
-    () => startFetchWorkflowPacks()
+    () => startFetchWorkflowPacks(),
   )
 
   // For Missing tab, also need installed packs to determine what's missing
@@ -122,7 +122,7 @@ export function useManagerDisplayPacks(
       tabType.value === ManagerTab.Missing &&
       !installedPacksReady.value &&
       !isLoadingInstalled.value,
-    () => startFetchInstalled()
+    () => startFetchInstalled(),
   )
 
   // Single computed for display packs - replaces 7 watches
@@ -178,7 +178,7 @@ export function useManagerDisplayPacks(
       [
         ManagerTab.AllInstalled,
         ManagerTab.UpdateAvailable,
-        ManagerTab.Conflicting
+        ManagerTab.Conflicting,
       ].includes(tab as ManagerTab)
     ) {
       return isLoadingInstalled.value
@@ -190,7 +190,7 @@ export function useManagerDisplayPacks(
   })
 
   const missingNodePacks = computed(() =>
-    filterNotInstalled(workflowPacks.value)
+    filterNotInstalled(workflowPacks.value),
   )
 
   return {
@@ -203,6 +203,6 @@ export function useManagerDisplayPacks(
     workflowPacks,
     filterInstalledPack,
     filterWorkflowPack,
-    missingNodePacks
+    missingNodePacks,
   }
 }

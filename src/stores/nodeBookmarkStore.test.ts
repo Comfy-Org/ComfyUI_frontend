@@ -23,7 +23,7 @@ function nodeDefNamed(name: string) {
     output_is_list: [],
     output_node: false,
     python_module: 'nodes',
-    description: ''
+    description: '',
   })
 }
 
@@ -42,14 +42,14 @@ describe('useNodeBookmarkStore', () => {
       run: (store: ReturnType<typeof useNodeBookmarkStore>) =>
         store.renameBookmarkFolder(
           createDummyFolderNodeDef('Folder/'),
-          'Renamed'
-        )
+          'Renamed',
+        ),
     },
     {
       action: 'delete',
       run: (store: ReturnType<typeof useNodeBookmarkStore>) =>
-        store.deleteBookmarkFolder(createDummyFolderNodeDef('Folder/'))
-    }
+        store.deleteBookmarkFolder(createDummyFolderNodeDef('Folder/')),
+    },
   ])(
     'keeps the folder icon and color when the server refuses to $action the folder',
     async ({ run }) => {
@@ -59,14 +59,14 @@ describe('useNodeBookmarkStore', () => {
       settingStore.settingValues[CUSTOMIZATION] = customization
       vi.spyOn(api, 'storeSetting').mockImplementation(
         async (key) =>
-          new Response(null, { status: key === BOOKMARKS ? 413 : 200 })
+          new Response(null, { status: key === BOOKMARKS ? 413 : 200 }),
       )
 
       await run(useNodeBookmarkStore())
 
       expect(settingStore.get(BOOKMARKS)).toEqual(['Folder/'])
       expect(settingStore.get(CUSTOMIZATION)).toEqual(customization)
-    }
+    },
   )
 
   function holdFirstLongNameSave() {
@@ -76,7 +76,7 @@ describe('useNodeBookmarkStore', () => {
       respondToLongName.length === 0 &&
       JSON.stringify(value).includes('LongName/')
         ? new Promise((resolve) => respondToLongName.push(resolve))
-        : Promise.resolve(new Response(null, { status: 200 }))
+        : Promise.resolve(new Response(null, { status: 200 })),
     )
     return respondToLongName
   }
@@ -87,22 +87,22 @@ describe('useNodeBookmarkStore', () => {
       run: (store: ReturnType<typeof useNodeBookmarkStore>) =>
         store.renameBookmarkFolder(
           createDummyFolderNodeDef('Other/'),
-          'LongName'
-        )
+          'LongName',
+        ),
     },
     {
       action: 'delete the renamed folder',
       run: (store: ReturnType<typeof useNodeBookmarkStore>) =>
-        store.deleteBookmarkFolder(createDummyFolderNodeDef('LongName/'))
+        store.deleteBookmarkFolder(createDummyFolderNodeDef('LongName/')),
     },
     {
       action: 'add a folder inside the renamed folder',
       run: (store: ReturnType<typeof useNodeBookmarkStore>) =>
         store.addNewBookmarkFolder(
           createDummyFolderNodeDef('LongName/'),
-          'Child'
-        )
-    }
+          'Child',
+        ),
+    },
   ])(
     'refuses to $action while a folder rename is still saving',
     async ({ run }) => {
@@ -110,14 +110,14 @@ describe('useNodeBookmarkStore', () => {
       settingStore.settingValues[BOOKMARKS] = ['Folder/', 'Other/', 'KSampler']
       settingStore.settingValues[CUSTOMIZATION] = {
         'Folder/': FOLDER_LOOK,
-        'Other/': FOLDER_LOOK
+        'Other/': FOLDER_LOOK,
       }
       const respondToLongName = holdFirstLongNameSave()
       const store = useNodeBookmarkStore()
 
       const refusedRename = store.renameBookmarkFolder(
         createDummyFolderNodeDef('Folder/'),
-        'LongName'
+        'LongName',
       )
       await vi.waitFor(() => expect(respondToLongName).toHaveLength(1))
       const edit = run(store)
@@ -128,13 +128,13 @@ describe('useNodeBookmarkStore', () => {
       expect(settingStore.get(BOOKMARKS)).toEqual([
         'Folder/',
         'Other/',
-        'KSampler'
+        'KSampler',
       ])
       expect(settingStore.get(CUSTOMIZATION)).toEqual({
         'Folder/': FOLDER_LOOK,
-        'Other/': FOLDER_LOOK
+        'Other/': FOLDER_LOOK,
       })
-    }
+    },
   )
 
   it('removes a bookmark queued behind a refused folder rename and keeps the folder icon and color with its folder', async () => {
@@ -146,7 +146,7 @@ describe('useNodeBookmarkStore', () => {
 
     const refusedRename = store.renameBookmarkFolder(
       createDummyFolderNodeDef('Folder/'),
-      'LongName'
+      'LongName',
     )
     await vi.waitFor(() => expect(respondToLongName).toHaveLength(1))
     const removal = store.toggleBookmark(nodeDefNamed('KSampler'))
@@ -162,13 +162,13 @@ const folder = (nodePath: string) =>
   fromPartial<ComfyNodeDefImpl>({
     category: nodePath.slice(0, -1),
     nodePath,
-    isDummyFolder: true
+    isDummyFolder: true,
   })
 
 const nonFolder = fromPartial<ComfyNodeDefImpl>({
   category: '',
   nodePath: 'KSampler',
-  isDummyFolder: false
+  isDummyFolder: false,
 })
 
 describe('node bookmark folder commands', () => {
@@ -177,7 +177,7 @@ describe('node bookmark folder commands', () => {
     settingStore.settingValues['Comfy.NodeLibrary.Bookmarks.V2'] = [
       'Folder/',
       'Folder/KSampler',
-      'Existing/'
+      'Existing/',
     ]
     settingStore.settingValues['Comfy.NodeLibrary.BookmarksCustomization'] = {}
     vi.spyOn(settingStore, 'set').mockResolvedValue({ status: 'saved' })
@@ -188,7 +188,7 @@ describe('node bookmark folder commands', () => {
       name: 'non-folder node',
       error: 'Cannot rename non-folder node',
       command: () =>
-        useNodeBookmarkStore().renameBookmarkFolder(nonFolder, 'Renamed')
+        useNodeBookmarkStore().renameBookmarkFolder(nonFolder, 'Renamed'),
     },
     {
       name: 'invalid name',
@@ -196,8 +196,8 @@ describe('node bookmark folder commands', () => {
       command: () =>
         useNodeBookmarkStore().renameBookmarkFolder(
           folder('Folder/'),
-          'Invalid/Name'
-        )
+          'Invalid/Name',
+        ),
     },
     {
       name: 'duplicate destination',
@@ -205,36 +205,36 @@ describe('node bookmark folder commands', () => {
       command: () =>
         useNodeBookmarkStore().renameBookmarkFolder(
           folder('Folder/'),
-          'Existing'
-        )
-    }
+          'Existing',
+        ),
+    },
   ])('does not persist a rename with $name', async ({ command, error }) => {
     const settingStore = useSettingStore()
     const originalBookmarks = [
-      ...(settingStore.settingValues['Comfy.NodeLibrary.Bookmarks.V2'] ?? [])
+      ...(settingStore.settingValues['Comfy.NodeLibrary.Bookmarks.V2'] ?? []),
     ]
     await command()
     expect(
-      settingStore.settingValues['Comfy.NodeLibrary.Bookmarks.V2']
+      settingStore.settingValues['Comfy.NodeLibrary.Bookmarks.V2'],
     ).toEqual(originalBookmarks)
     expect(settingStore.set).not.toHaveBeenCalled()
     expect(useToast().toasts).toContainEqual(
-      expect.objectContaining({ kind: 'error', description: error })
+      expect.objectContaining({ kind: 'error', description: error }),
     )
   })
 
   it.fails('does not persist a non-folder deletion', async () => {
     const settingStore = useSettingStore()
     const originalBookmarks = [
-      ...(settingStore.settingValues['Comfy.NodeLibrary.Bookmarks.V2'] ?? [])
+      ...(settingStore.settingValues['Comfy.NodeLibrary.Bookmarks.V2'] ?? []),
     ]
 
     await expect(
-      useNodeBookmarkStore().deleteBookmarkFolder(nonFolder)
+      useNodeBookmarkStore().deleteBookmarkFolder(nonFolder),
     ).resolves.toBe(false)
 
     expect(
-      settingStore.settingValues['Comfy.NodeLibrary.Bookmarks.V2']
+      settingStore.settingValues['Comfy.NodeLibrary.Bookmarks.V2'],
     ).toEqual(originalBookmarks)
     expect(settingStore.set).not.toHaveBeenCalled()
   })
@@ -243,7 +243,7 @@ describe('node bookmark folder commands', () => {
     const settingStore = useSettingStore()
     await useNodeBookmarkStore().renameBookmarkFolder(
       folder('Folder/'),
-      'Folder'
+      'Folder',
     )
     expect(settingStore.set).not.toHaveBeenCalled()
   })
@@ -252,24 +252,24 @@ describe('node bookmark folder commands', () => {
     const settingStore = useSettingStore()
     await useNodeBookmarkStore().renameBookmarkFolder(
       folder('Folder/'),
-      'Renamed'
+      'Renamed',
     )
     expect(settingStore.set).toHaveBeenNthCalledWith(
       1,
       'Comfy.NodeLibrary.Bookmarks.V2',
-      ['Renamed/', 'Renamed/KSampler', 'Existing/']
+      ['Renamed/', 'Renamed/KSampler', 'Existing/'],
     )
   })
 
   it.fails('persists a successful folder deletion', async () => {
     const settingStore = useSettingStore()
     await expect(
-      useNodeBookmarkStore().deleteBookmarkFolder(folder('Folder/'))
+      useNodeBookmarkStore().deleteBookmarkFolder(folder('Folder/')),
     ).resolves.toBe(true)
     expect(settingStore.set).toHaveBeenNthCalledWith(
       1,
       'Comfy.NodeLibrary.Bookmarks.V2',
-      ['Existing/']
+      ['Existing/'],
     )
   })
 })

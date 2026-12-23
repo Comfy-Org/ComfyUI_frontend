@@ -1,5 +1,6 @@
-import { $el } from '@/scripts/ui/utils'
 import { ComfyButtonGroup } from '@/scripts/ui/components/buttonGroup'
+import { $el } from '@/scripts/ui/utils'
+
 import './menu.css'
 
 // Export to make sure following components are shimmed and exported by vite
@@ -26,7 +27,7 @@ export class ComfyAppMenu {
     this.element = $el('div.flex.gap-2.mx-2', [
       this.actionsGroup.element,
       this.settingsGroup.element,
-      this.viewGroup.element
+      this.viewGroup.element,
     ])
   }
 }

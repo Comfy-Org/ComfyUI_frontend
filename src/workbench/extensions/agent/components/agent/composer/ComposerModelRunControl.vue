@@ -1,19 +1,18 @@
 <script setup lang="ts">
-import {
-  DropdownMenuGroup,
-  DropdownMenuRadioGroup,
-  DropdownMenuRoot,
-  DropdownMenuTrigger
-} from 'reka-ui'
-import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import MenuContent from '@comfyorg/design-system/menu/MenuContent'
 import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import {
+  DropdownMenuGroup,
+  DropdownMenuRadioGroup,
+  DropdownMenuRoot,
+  DropdownMenuTrigger,
+} from 'reka-ui'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAgentModelSelectionStore } from '@/workbench/extensions/agent/stores/agent/agentModelSelectionStore'
@@ -24,7 +23,7 @@ import type { ComposerRadioMenuEntry } from './ComposerMenuRadioSection.vue'
 import ComposerMenuRadioSection from './ComposerMenuRadioSection.vue'
 import {
   buildModelMenuSections,
-  localizeModelLabel
+  localizeModelLabel,
 } from './modelSelectionDisplay'
 import RunModePopover from './RunModePopover.vue'
 
@@ -49,7 +48,7 @@ function onOpenChange(next: boolean): void {
 
 function handleSaveModelOutcome(
   outcome: Awaited<ReturnType<typeof modelStore.save>>,
-  openedAs: number
+  openedAs: number,
 ): void {
   switch (outcome.status) {
     case 'saved':
@@ -65,7 +64,7 @@ function handleSaveModelOutcome(
     case 'failed':
       reportError(outcome.cause, {
         surface: 'agent',
-        errorType: 'agent_model_selection_save_failure'
+        errorType: 'agent_model_selection_save_failure',
       })
       toast.error(t('agent.modelSaveFailed'))
       return
@@ -99,13 +98,13 @@ async function onSelectMode(value: unknown): Promise<void> {
     if (previousMode !== match.mode)
       useTelemetry()?.trackAgentRunModeChanged({
         from: previousMode,
-        to: match.mode
+        to: match.mode,
       })
     if (openedAs === openCount) open.value = false
   } catch (error) {
     reportError(error, {
       surface: 'agent',
-      errorType: 'agent_run_mode_save_failure'
+      errorType: 'agent_run_mode_save_failure',
     })
     toast.error(t('agent.runModeSaveFailed'))
   } finally {
@@ -114,10 +113,10 @@ async function onSelectMode(value: unknown): Promise<void> {
 }
 
 const isSwitchingThreadModels = computed(
-  () => !modelStore.hasModels && modelStore.switchingDisplayModel !== null
+  () => !modelStore.hasModels && modelStore.switchingDisplayModel !== null,
 )
 const showModelTrigger = computed(
-  () => modelStore.hasModels || isSwitchingThreadModels.value
+  () => modelStore.hasModels || isSwitchingThreadModels.value,
 )
 
 watch(isSwitchingThreadModels, (switching) => {
@@ -125,26 +124,28 @@ watch(isSwitchingThreadModels, (switching) => {
 })
 
 const displayModel = computed(
-  () => modelStore.selectedModel ?? modelStore.switchingDisplayModel
+  () => modelStore.selectedModel ?? modelStore.switchingDisplayModel,
 )
 const selectedModelLabel = computed(() =>
-  displayModel.value ? localizeModelLabel(displayModel.value, t) : ''
+  displayModel.value ? localizeModelLabel(displayModel.value, t) : '',
 )
 const selectedModelValue = computed(() => modelStore.selectedId ?? '')
 const isSavingMode = computed(() => savingMode.value !== null)
 const isSavingModel = computed(() => savingModelId.value !== null)
 const statusMessage = computed(() =>
-  savingMode.value !== null || savingModelId.value !== null ? t('g.saving') : ''
+  savingMode.value !== null || savingModelId.value !== null
+    ? t('g.saving')
+    : '',
 )
 
 const TRIGGER_LABEL_KEYS: Record<AgentRunModeValue, string> = {
   ask_approval: 'agent.runModeTriggerAsk',
   auto: 'agent.runModeTriggerAuto',
-  auto_limited: 'agent.runModeTriggerAutoLimit'
+  auto_limited: 'agent.runModeTriggerAutoLimit',
 }
 
 const runModeTriggerLabel = computed(() =>
-  t(TRIGGER_LABEL_KEYS[runModeStore.mode])
+  t(TRIGGER_LABEL_KEYS[runModeStore.mode]),
 )
 
 const runModeOptions: {
@@ -157,14 +158,14 @@ const runModeOptions: {
     mode: 'ask_approval',
     icon: 'icon-[lucide--hand]',
     title: 'agent.modelRunModeAsk',
-    description: 'agent.modelRunModeAskDescription'
+    description: 'agent.modelRunModeAskDescription',
   },
   {
     mode: 'auto',
     icon: 'icon-[lucide--zap]',
     title: 'agent.modelRunModeAuto',
-    description: 'agent.modelRunModeAutoDescription'
-  }
+    description: 'agent.modelRunModeAutoDescription',
+  },
 ]
 
 const modelSections = computed(() =>
@@ -186,19 +187,19 @@ const modelSections = computed(() =>
               : undefined,
             checked: isSavingOption
               ? undefined
-              : modelStore.selectedId === entry.id
-          }
+              : modelStore.selectedId === entry.id,
+          },
         }
-      })
-    })
-  )
+      }),
+    }),
+  ),
 )
 
 const groupedModelSections = computed(() =>
-  modelSections.value.length > 1 ? modelSections.value : []
+  modelSections.value.length > 1 ? modelSections.value : [],
 )
 const singleModelSection = computed(() =>
-  modelSections.value.length === 1 ? modelSections.value[0] : null
+  modelSections.value.length === 1 ? modelSections.value[0] : null,
 )
 
 const runModeMenuItems = computed(() =>
@@ -215,10 +216,10 @@ const runModeMenuItems = computed(() =>
         trailingIcon: isSavingOption
           ? 'icon-[lucide--loader-circle] text-muted-foreground motion-safe:animate-spin'
           : undefined,
-        checked: isSavingOption ? undefined : runModeStore.mode === option.mode
-      }
+        checked: isSavingOption ? undefined : runModeStore.mode === option.mode,
+      },
     }
-  })
+  }),
 )
 </script>
 

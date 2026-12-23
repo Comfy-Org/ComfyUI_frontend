@@ -1,10 +1,9 @@
-import type { Locator } from '@playwright/test'
-import { mergeTests } from '@playwright/test'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { exportDownloadResponse } from '@e2e/fixtures/data/staleTasks'
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
+import type { Locator } from '@playwright/test'
+import { mergeTests } from '@playwright/test'
 
 const staleTasksFixture = base.extend<{
   comfyPage: ComfyPage
@@ -34,7 +33,7 @@ const staleTasksFixture = base.extend<{
         await route.fulfill({
           contentType: 'application/zip',
           headers: { 'Content-Disposition': 'attachment; filename="late.zip"' },
-          body: 'export archive'
+          body: 'export archive',
         })
       })
 
@@ -42,15 +41,15 @@ const staleTasksFixture = base.extend<{
         taskRequests,
         downloadRequests,
         downloadToast: comfyPage.toast.panels.filter({
-          hasText: 'Importing Models'
+          hasText: 'Importing Models',
         }),
         exportToast: comfyPage.toast.panels.filter({
-          hasText: 'Exporting Assets'
-        })
+          hasText: 'Exporting Assets',
+        }),
       })
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 export const test = mergeTests(comfyPageFixture, staleTasksFixture)

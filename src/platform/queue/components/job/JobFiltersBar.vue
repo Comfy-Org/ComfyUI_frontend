@@ -3,6 +3,7 @@
     <JobFilterTabs
       :selected-job-tab="selectedJobTab"
       :has-failed-jobs="hasFailedJobs"
+      :has-held-jobs="hasHeldJobs"
       @update:selected-job-tab="$emit('update:selectedJobTab', $event)"
     />
     <JobFilterActions
@@ -21,20 +22,22 @@
 <script setup lang="ts">
 import JobFilterActions from '@/platform/queue/components/job/JobFilterActions.vue'
 import JobFilterTabs from '@/platform/queue/components/job/JobFilterTabs.vue'
-import type { JobSortMode } from '@/platform/queue/presentation/queueDisplay'
 import type { JobTab } from '@/platform/queue/composables/jobTabs'
+import type { JobSortMode } from '@/platform/queue/presentation/queueDisplay'
 
 const {
   selectedJobTab,
   selectedWorkflowFilter,
   selectedSortMode,
   hasFailedJobs,
-  hideShowAssetsAction
+  hasHeldJobs = false,
+  hideShowAssetsAction,
 } = defineProps<{
   selectedJobTab: JobTab
   selectedWorkflowFilter: 'all' | 'current'
   selectedSortMode: JobSortMode
   hasFailedJobs: boolean
+  hasHeldJobs?: boolean
   hideShowAssetsAction?: boolean
 }>()
 

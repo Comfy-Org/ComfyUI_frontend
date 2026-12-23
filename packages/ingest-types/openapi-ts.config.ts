@@ -9,13 +9,13 @@ function definitionQuery(ref: string) {
     artifact: 'zod',
     category: 'schema',
     resource: 'definition',
-    resourceId: ref
+    resourceId: ref,
   }
 }
 
 function lazyReference(
   ctx: ObjectResolverContext,
-  property: IR.SchemaObject
+  property: IR.SchemaObject,
 ): string | undefined {
   return property.$ref !== undefined &&
     !ctx.plugin.isSymbolRegistered(definitionQuery(property.$ref))
@@ -24,7 +24,7 @@ function lazyReference(
 }
 
 function typeLazyReferences(
-  ctx: ObjectResolverContext
+  ctx: ObjectResolverContext,
 ): ReturnType<ZodObjectResolver> {
   const properties: Record<string, IR.SchemaObject> =
     ctx.schema.properties ?? {}
@@ -55,19 +55,19 @@ function typeLazyReferences(
                       ctx.plugin.referenceSymbol({
                         category: 'type',
                         resource: 'definition',
-                        resourceId: ref
-                      })
-                    )
+                        resourceId: ref,
+                      }),
+                    ),
                 )
                 .do(
                   ctx
                     .$(ctx.plugin.referenceSymbol(definitionQuery(ref)))
-                    .return()
-                )
+                    .return(),
+                ),
             )
     shape.prop(
       name,
-      ctx.applyModifiers({ ...result, chain }, { optional }).chain
+      ctx.applyModifiers({ ...result, chain }, { optional }).chain,
     )
   })
   return ctx.$(z).attr('object').call(shape)
@@ -77,7 +77,7 @@ export default defineConfig({
   input: process.env.INGEST_OPENAPI_SOURCE ?? './openapi.yaml',
   output: {
     path: './src',
-    clean: true
+    clean: true,
   },
   parser: {
     filters: {
@@ -86,10 +86,10 @@ export default defineConfig({
           // Webhooks are server-to-server, not called by frontend
           '/\\/api\\/webhooks\\//',
           // Internal analytics endpoint
-          '/\\/api\\/internal\\//'
-        ]
-      }
-    }
+          '/\\/api\\/internal\\//',
+        ],
+      },
+    },
   },
   plugins: [
     '@hey-api/typescript',
@@ -100,8 +100,8 @@ export default defineConfig({
       requests: true,
       responses: true,
       $resolvers: {
-        object: typeLazyReferences
-      }
-    }
-  ]
+        object: typeLazyReferences,
+      },
+    },
+  ],
 })

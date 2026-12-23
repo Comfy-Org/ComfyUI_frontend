@@ -1,20 +1,20 @@
+import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { expect } from '@playwright/test'
 
 import type { ActivePathPointer } from '@/platform/workflow/persistence/base/draftTypes'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
-import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 
 const workflowRequest =
   (method: string, name: string) =>
   (request: { method(): string; url(): string }) =>
     request.method() === method &&
     decodeURIComponent(new URL(request.url()).pathname).endsWith(
-      `/userdata/workflows/${name}`
+      `/userdata/workflows/${name}`,
     )
 
 test.describe('Workflow failure recovery', () => {
   test.use({
-    initialSettings: { 'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar' }
+    initialSettings: { 'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar' },
   })
 
   test.beforeEach(async ({ comfyPage }) => {
@@ -25,12 +25,12 @@ test.describe('Workflow failure recovery', () => {
         {
           method: 'GET',
           suffix: '/userdata/workflows/unavailable.json',
-          response: { status: 503 }
+          response: { status: 503 },
         },
         {
           method: 'GET',
           suffix: '/userdata/workflows/boot-failure.json',
-          response: { status: 503 }
+          response: { status: 503 },
         },
         {
           method: 'GET',
@@ -38,22 +38,22 @@ test.describe('Workflow failure recovery', () => {
           response: {
             status: 200,
             contentType: 'application/json',
-            body: '{invalid'
-          }
+            body: '{invalid',
+          },
         },
         {
           method: 'POST',
           suffix: '/userdata/workflows/rename.json/move/workflows/renamed.json',
-          response: { status: 500 }
+          response: { status: 500 },
         },
         {
           method: 'DELETE',
           suffix: '/userdata/workflows/delete.json',
-          response: { status: 500 }
-        }
+          response: { status: 500 },
+        },
       ].find(
         ({ method, suffix }) =>
-          request.method() === method && path.endsWith(suffix)
+          request.method() === method && path.endsWith(suffix),
       )
 
       if (failure) await route.fulfill(failure.response)
@@ -67,7 +67,7 @@ test.describe('Workflow failure recovery', () => {
       'boot-failure.json': 'default.json',
       'malformed.json': 'default.json',
       'rename.json': 'default.json',
-      'delete.json': 'default.json'
+      'delete.json': 'default.json',
     })
     await comfyPage.menu.workflowsTab.open()
   })
@@ -78,19 +78,19 @@ test.describe('Workflow failure recovery', () => {
       {
         data: {
           tree_structure: {},
-          base_path: `user/${comfyPage.id}/workflows`
-        }
-      }
+          base_path: `user/${comfyPage.id}/workflows`,
+        },
+      },
     )
     expect(response.ok()).toBe(true)
   })
 
   for (const { name, failure } of [
     { name: 'unavailable', failure: 'unavailable response' },
-    { name: 'malformed', failure: 'malformed response' }
+    { name: 'malformed', failure: 'malformed response' },
   ]) {
     test(`keeps the active workflow after an ${failure}`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       const tab = comfyPage.menu.workflowsTab
       await tab.getPersistedItem('stable').click()
@@ -99,7 +99,7 @@ test.describe('Workflow failure recovery', () => {
         .toBe('workflows/stable.json')
       await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(1)
       const request = comfyPage.page.waitForRequest(
-        workflowRequest('GET', `${name}.json`)
+        workflowRequest('GET', `${name}.json`),
       )
 
       await tab.getPersistedItem(name).click()
@@ -107,7 +107,7 @@ test.describe('Workflow failure recovery', () => {
       await comfyPage.workflow.waitForWorkflowIdle()
 
       expect(await comfyPage.workflow.getActiveWorkflowPath()).toBe(
-        'workflows/stable.json'
+        'workflows/stable.json',
       )
       await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(1)
       expect(await tab.getOpenedWorkflowNames()).not.toContain(name)
@@ -115,7 +115,7 @@ test.describe('Workflow failure recovery', () => {
   }
 
   test('restores the active workflow when graph configuration fails', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.workflowsTab
     await tab.getPersistedItem('stable').click()
@@ -138,12 +138,12 @@ test.describe('Workflow failure recovery', () => {
             sessionStorage.setItem('failure-recovery:configure-ran', 'true')
             throw new Error('Configure failed')
           }
-        }
+        },
       })
     })
 
     const request = comfyPage.page.waitForRequest(
-      workflowRequest('GET', 'configure-failure.json')
+      workflowRequest('GET', 'configure-failure.json'),
     )
     await tab.getPersistedItem('configure-failure').click()
     expect((await request).method()).toBe('GET')
@@ -152,18 +152,18 @@ test.describe('Workflow failure recovery', () => {
     await expect
       .poll(() =>
         comfyPage.page.evaluate(() =>
-          sessionStorage.getItem('failure-recovery:configure-ran')
-        )
+          sessionStorage.getItem('failure-recovery:configure-ran'),
+        ),
       )
       .toBe('true')
     expect(await comfyPage.workflow.getActiveWorkflowPath()).toBe(
-      'workflows/stable.json'
+      'workflows/stable.json',
     )
     await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(1)
   })
 
   test('keeps the workflow name when its rename request fails', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.workflowsTab
     await tab.getPersistedItem('rename').click()
@@ -176,17 +176,17 @@ test.describe('Workflow failure recovery', () => {
     test.fail(true, 'A failed workflow rename has no specific error message')
     await expect(comfyPage.toast.toastErrors).toContainText(
       'Failed to rename workflow. Please try again.',
-      { timeout: 1000 }
+      { timeout: 1000 },
     )
   })
 
   test('keeps a workflow in the sidebar when deletion fails', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.workflowsTab
     const workflow = tab.getPersistedItem('delete')
     const request = comfyPage.page.waitForRequest(
-      workflowRequest('DELETE', 'delete.json')
+      workflowRequest('DELETE', 'delete.json'),
     )
     await workflow.click({ button: 'right' })
     await comfyPage.contextMenu.clickMenuItem('Delete')
@@ -194,28 +194,28 @@ test.describe('Workflow failure recovery', () => {
 
     expect((await request).method()).toBe('DELETE')
     await expect(comfyPage.toast.toastErrors).toContainText(
-      "Failed to delete file 'workflows/delete.json'"
+      "Failed to delete file 'workflows/delete.json'",
     )
     await expect(workflow).toBeVisible()
     await expect(
-      comfyPage.toast.toastSuccesses.filter({ hasText: 'Workflow deleted' })
+      comfyPage.toast.toastSuccesses.filter({ hasText: 'Workflow deleted' }),
     ).toHaveCount(0)
   })
 
   test('does not insert a workflow when its source cannot be loaded', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.workflowsTab
     const originalNodeCount = await comfyPage.nodeOps.getNodeCount()
     const request = comfyPage.page.waitForRequest(
-      workflowRequest('GET', 'unavailable.json')
+      workflowRequest('GET', 'unavailable.json'),
     )
 
     await tab.insertWorkflow(tab.getPersistedItem('unavailable'))
 
     expect((await request).method()).toBe('GET')
     await expect(comfyPage.toast.toastErrors).toContainText(
-      'Failed to load file: 503'
+      'Failed to load file: 503',
     )
     await expect
       .poll(() => comfyPage.nodeOps.getNodeCount())
@@ -223,20 +223,20 @@ test.describe('Workflow failure recovery', () => {
   })
 
   test('does not duplicate a workflow when its source cannot be loaded', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.workflowsTab
     const originalNames = await tab.getOpenedWorkflowNames()
     await tab.getPersistedItem('unavailable').click({ button: 'right' })
     const request = comfyPage.page.waitForRequest(
-      workflowRequest('GET', 'unavailable.json')
+      workflowRequest('GET', 'unavailable.json'),
     )
 
     await comfyPage.contextMenu.clickMenuItem('Duplicate')
 
     expect((await request).method()).toBe('GET')
     await expect(comfyPage.toast.toastErrors).toContainText(
-      'Failed to load file: 503'
+      'Failed to load file: 503',
     )
     await expect.poll(() => tab.getOpenedWorkflowNames()).toEqual(originalNames)
   })
@@ -245,8 +245,8 @@ test.describe('Workflow failure recovery', () => {
     test.use({
       initialSettings: {
         'Comfy.Workflow.Persist': true,
-        'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar'
-      }
+        'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar',
+      },
     })
 
     test.beforeEach(async ({ comfyPage }) => {
@@ -257,21 +257,21 @@ test.describe('Workflow failure recovery', () => {
       await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBe(1)
       await comfyPage.page.evaluate(() => {
         window.app!.graph.add(
-          window.LiteGraph!.createNode('Note', undefined, {})
+          window.LiteGraph!.createNode('Note', undefined, {}),
         )
         const workflow = window.app!.extensionManager.workflow.activeWorkflow
         workflow?.changeTracker.captureCanvasState()
       })
       await comfyPage.workflow.waitForDraftPersisted()
       const clientId = await comfyPage.page.evaluate(
-        () => window.app!.api.clientId
+        () => window.app!.api.clientId,
       )
       expect(clientId).toBeTruthy()
       if (!clientId) throw new Error('Missing API client ID')
       await comfyPage.page.evaluate(
         ({ activePathKey, failedPath }) => {
           const storedPointer: unknown = JSON.parse(
-            sessionStorage.getItem(activePathKey) ?? 'null'
+            sessionStorage.getItem(activePathKey) ?? 'null',
           )
           if (
             typeof storedPointer !== 'object' ||
@@ -285,14 +285,14 @@ test.describe('Workflow failure recovery', () => {
           }
           const pointer: ActivePathPointer = {
             workspaceId: storedPointer.workspaceId,
-            path: failedPath
+            path: failedPath,
           }
           sessionStorage.setItem(activePathKey, JSON.stringify(pointer))
         },
         {
           activePathKey: StorageKeys.activePath(clientId),
-          failedPath: 'workflows/boot-failure.json'
-        }
+          failedPath: 'workflows/boot-failure.json',
+        },
       )
     })
 

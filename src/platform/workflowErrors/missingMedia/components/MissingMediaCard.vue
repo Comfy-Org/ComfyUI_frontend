@@ -21,7 +21,7 @@
           :class="
             cn(
               'flex min-w-0 items-center gap-2',
-              selectionEmphasisClass(highlightedNodeIds?.has(item.nodeId))
+              selectionEmphasisClass(highlightedNodeIds?.has(item.nodeId)),
             )
           "
         >
@@ -43,9 +43,9 @@
               t(
                 'rightSidePanel.locateNodeFor',
                 {
-                  item: item.displayItemLabel
+                  item: item.displayItemLabel,
                 },
-                { escapeParameter: false }
+                { escapeParameter: false },
               )
             "
             @click.stop="emit('locateNode', item.nodeId)"
@@ -59,15 +59,15 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { cn } from '@comfyorg/tailwind-utils'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { selectionEmphasisClass } from '@/platform/workflowErrors/panel/selectionEmphasis'
 import { resolveMissingMediaItemLabel } from '@/platform/workflowErrors/errorCatalog/errorMessageResolver'
 import { getMissingMediaReferences } from '@/platform/workflowErrors/missingMedia/missingMediaGrouping'
 import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
+import { selectionEmphasisClass } from '@/platform/workflowErrors/panel/selectionEmphasis'
 import { useApp } from '@/scripts/appInstance'
 import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
@@ -100,8 +100,8 @@ const missingMediaItems = computed(() => {
         displayItemLabel: getDisplayItemLabel(
           nodeId,
           nodeRef.nodeType ?? mediaItem.representative.nodeType,
-          nodeRef.widgetName
-        )
+          nodeRef.widgetName,
+        ),
       }
     })
     .sort(compareMissingMediaItems)
@@ -110,19 +110,19 @@ const missingMediaItems = computed(() => {
 function getDisplayItemLabel(
   nodeId: string,
   nodeType: string,
-  widgetName: string
+  widgetName: string,
 ) {
   const nodeDisplayName = getNodeDisplayLabel(nodeId, '')
   return resolveMissingMediaItemLabel({
     nodeDisplayName,
     nodeType,
-    widgetName
+    widgetName,
   }).displayItemLabel
 }
 
 function compareMissingMediaItems(
   a: MissingMediaItemEntry,
-  b: MissingMediaItemEntry
+  b: MissingMediaItemEntry,
 ) {
   return (
     a.nodeId.localeCompare(b.nodeId, undefined, { numeric: true }) ||
@@ -136,7 +136,7 @@ function getNodeDisplayLabel(nodeId: string, fallback: string): string {
   const node = getNodeByExecutionId(graph, nodeId)
   return resolveNodeDisplayName(node, {
     emptyLabel: fallback,
-    untitledLabel: fallback
+    untitledLabel: fallback,
   })
 }
 </script>

@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { respondToFetch } from '@comfyorg/test-utils/fetch'
 import { render } from '@testing-library/vue'
 import { assert, describe, expect, it, vi } from 'vitest'
@@ -5,27 +6,26 @@ import { defineComponent, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useNodeHelpContent as useNodeHelpContentComposable } from '@/composables/useNodeHelpContent'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { getNodeSource } from '@/types/nodeSource'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { getNodeSource } from '@/types/nodeSource'
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
   messages: {
-    en: { nodeHelpPage: { notFound: 'Help not found' } }
-  }
+    en: { nodeHelpPage: { notFound: 'Help not found' } },
+  },
 })
 
 function useNodeHelpContent(
-  nodeRef: Parameters<typeof useNodeHelpContentComposable>[0]
+  nodeRef: Parameters<typeof useNodeHelpContentComposable>[0],
 ) {
   let result: ReturnType<typeof useNodeHelpContentComposable> | undefined
   const Wrapper = defineComponent({
     setup() {
       result = useNodeHelpContentComposable(nodeRef)
       return () => null
-    }
+    },
   })
   render(Wrapper, { global: { plugins: [i18n] } })
   assert(result)
@@ -41,7 +41,7 @@ function markdownResponse(markdown: string): Response {
 }
 
 function createMockNode(
-  overrides: Partial<ComfyNodeDefImpl>
+  overrides: Partial<ComfyNodeDefImpl>,
 ): ComfyNodeDefImpl {
   const node = {
     name: 'TestNode',
@@ -55,13 +55,13 @@ function createMockNode(
     experimental: false,
     output_node: false,
     api_node: false,
-    ...overrides
+    ...overrides,
   }
   return {
     ...node,
     nodeSource:
       overrides.nodeSource ??
-      getNodeSource(node.python_module, node.essentials_category)
+      getNodeSource(node.python_module, node.essentials_category),
   } as ComfyNodeDefImpl
 }
 
@@ -74,14 +74,14 @@ describe('useNodeHelpContent', () => {
     name: 'TestNode',
     display_name: 'Test Node',
     description: 'A test node',
-    python_module: 'nodes'
+    python_module: 'nodes',
   })
 
   const mockCustomNode = createMockNode({
     name: 'CustomNode',
     display_name: 'Custom Node',
     description: 'A custom node',
-    python_module: 'custom_nodes.test_module.custom@1.0.0'
+    python_module: 'custom_nodes.test_module.custom@1.0.0',
   })
 
   it('should generate correct baseUrl for core nodes', async () => {
@@ -107,7 +107,7 @@ describe('useNodeHelpContent', () => {
   it('should render markdown content correctly', async () => {
     const nodeRef = ref(mockCoreNode)
     vi.mocked(fetch).mockResolvedValueOnce(
-      markdownResponse('# Test Help\nThis is test help content')
+      markdownResponse('# Test Help\nThis is test help content'),
     )
 
     const { renderedHelpHtml } = useNodeHelpContent(nodeRef)
@@ -119,7 +119,7 @@ describe('useNodeHelpContent', () => {
   it.fails('should show the unavailable state when core help is absent', async () => {
     const nodeRef = ref(mockCoreNode)
     vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(null, { status: 404, statusText: 'Not Found' })
+      new Response(null, { status: 404, statusText: 'Not Found' }),
     )
 
     const { error, renderedHelpHtml } = useNodeHelpContent(nodeRef)
@@ -132,7 +132,7 @@ describe('useNodeHelpContent', () => {
   it.fails('should show the unavailable state when custom help is absent', async () => {
     const nodeRef = ref(mockCustomNode)
     vi.mocked(fetch).mockImplementation(
-      async () => new Response(null, { status: 404, statusText: 'Not Found' })
+      async () => new Response(null, { status: 404, statusText: 'Not Found' }),
     )
 
     const { error, renderedHelpHtml } = useNodeHelpContent(nodeRef)
@@ -146,10 +146,10 @@ describe('useNodeHelpContent', () => {
     const node = createMockNode({
       name: 'EssentialsNode',
       essentials_category: 'image',
-      python_module: 'custom_nodes.test_module'
+      python_module: 'custom_nodes.test_module',
     })
     vi.mocked(fetch).mockResolvedValueOnce(
-      markdownResponse('# Essentials help')
+      markdownResponse('# Essentials help'),
     )
 
     const { renderedHelpHtml } = useNodeHelpContent(ref(node))
@@ -163,17 +163,17 @@ describe('useNodeHelpContent', () => {
     const node = createMockNode({
       name: 'EssentialsNode',
       essentials_category: 'image',
-      python_module: 'custom_nodes.ComfyUI-Essentials'
+      python_module: 'custom_nodes.ComfyUI-Essentials',
     })
     vi.mocked(fetch).mockResolvedValueOnce(
-      markdownResponse('![preview](preview.png)')
+      markdownResponse('![preview](preview.png)'),
     )
 
     const { renderedHelpHtml } = useNodeHelpContent(ref(node))
     await flushPromises()
 
     expect(renderedHelpHtml.value).toContain(
-      'src="/docs/EssentialsNode/preview.png"'
+      'src="/docs/EssentialsNode/preview.png"',
     )
   })
 
@@ -181,7 +181,7 @@ describe('useNodeHelpContent', () => {
     const node = createMockNode({
       description: 'Blueprint help',
       essentials_category: 'image',
-      python_module: 'blueprint'
+      python_module: 'blueprint',
     })
 
     const { error, renderedHelpHtml } = useNodeHelpContent(ref(node))
@@ -194,7 +194,7 @@ describe('useNodeHelpContent', () => {
 
   it.fails('should show the unavailable state for a blueprint without a description', async () => {
     const nodeRef = ref(
-      createMockNode({ description: '', python_module: 'blueprint' })
+      createMockNode({ description: '', python_module: 'blueprint' }),
     )
 
     const { error, renderedHelpHtml } = useNodeHelpContent(nodeRef)
@@ -210,8 +210,8 @@ describe('useNodeHelpContent', () => {
       createMockNode({
         name: 'UnknownNode',
         description: 'Unknown node',
-        python_module: 'custom_nodes.'
-      })
+        python_module: 'custom_nodes.',
+      }),
     )
     vi.mocked(fetch).mockResolvedValueOnce(markdownResponse('# Unknown help'))
 
@@ -228,8 +228,8 @@ describe('useNodeHelpContent', () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       new Response('<html>SPA fallback</html>', {
         statusText: 'OK',
-        headers: { 'content-type': 'text/html' }
-      })
+        headers: { 'content-type': 'text/html' },
+      }),
     )
 
     const { error, renderedHelpHtml } = useNodeHelpContent(nodeRef)
@@ -244,8 +244,8 @@ describe('useNodeHelpContent', () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       new Response(null, {
         status: 500,
-        statusText: 'Internal Server Error'
-      })
+        statusText: 'Internal Server Error',
+      }),
     )
 
     const { error, renderedHelpHtml } = useNodeHelpContent(nodeRef)
@@ -253,15 +253,15 @@ describe('useNodeHelpContent', () => {
 
     expect(reportError).toHaveBeenCalledWith(
       new Error(
-        'Failed to fetch node help (500 Internal Server Error) at /docs/TestNode/en.md'
+        'Failed to fetch node help (500 Internal Server Error) at /docs/TestNode/en.md',
       ),
       {
         errorType: 'node_help_fetch_failure',
-        context: { path: '/docs/TestNode/en.md' }
-      }
+        context: { path: '/docs/TestNode/en.md' },
+      },
     )
     expect(error.value).toBe(
-      'Failed to fetch node help (500 Internal Server Error) at /docs/TestNode/en.md'
+      'Failed to fetch node help (500 Internal Server Error) at /docs/TestNode/en.md',
     )
     expect(renderedHelpHtml.value).toContain(mockCoreNode.description)
   })
@@ -269,7 +269,7 @@ describe('useNodeHelpContent', () => {
   it('should include alt attribute for images', async () => {
     const nodeRef = ref(mockCustomNode)
     vi.mocked(fetch).mockResolvedValueOnce(
-      markdownResponse('![image](test.jpg)')
+      markdownResponse('![image](test.jpg)'),
     )
 
     const { renderedHelpHtml } = useNodeHelpContent(nodeRef)
@@ -281,28 +281,28 @@ describe('useNodeHelpContent', () => {
   it('should prefix relative video src in custom nodes', async () => {
     const nodeRef = ref(mockCustomNode)
     vi.mocked(fetch).mockResolvedValueOnce(
-      markdownResponse('<video src="video.mp4"></video>')
+      markdownResponse('<video src="video.mp4"></video>'),
     )
 
     const { renderedHelpHtml } = useNodeHelpContent(nodeRef)
     await flushPromises()
 
     expect(renderedHelpHtml.value).toContain(
-      'src="/extensions/test_module/docs/video.mp4"'
+      'src="/extensions/test_module/docs/video.mp4"',
     )
   })
 
   it('should prefix relative video src for core nodes with node-specific base URL', async () => {
     const nodeRef = ref(mockCoreNode)
     vi.mocked(fetch).mockResolvedValueOnce(
-      markdownResponse('<video src="video.mp4"></video>')
+      markdownResponse('<video src="video.mp4"></video>'),
     )
 
     const { renderedHelpHtml } = useNodeHelpContent(nodeRef)
     await flushPromises()
 
     expect(renderedHelpHtml.value).toContain(
-      `src="/docs/${mockCoreNode.name}/video.mp4"`
+      `src="/docs/${mockCoreNode.name}/video.mp4"`,
     )
   })
 
@@ -320,10 +320,10 @@ describe('useNodeHelpContent', () => {
     const nodeRef = ref(mockCustomNode)
     respondToFetch(
       '/extensions/test_module/docs/CustomNode/en.md',
-      () => new Response(null, { status: 404, statusText: 'Not Found' })
+      () => new Response(null, { status: 404, statusText: 'Not Found' }),
     )
     respondToFetch('/extensions/test_module/docs/CustomNode.md', () =>
-      markdownResponse('# Fallback content')
+      markdownResponse('# Fallback content'),
     )
 
     const { renderedHelpHtml } = useNodeHelpContent(nodeRef)
@@ -331,10 +331,10 @@ describe('useNodeHelpContent', () => {
 
     expect(fetch).toHaveBeenCalledTimes(2)
     expect(fetch).toHaveBeenCalledWith(
-      '/extensions/test_module/docs/CustomNode/en.md'
+      '/extensions/test_module/docs/CustomNode/en.md',
     )
     expect(fetch).toHaveBeenCalledWith(
-      '/extensions/test_module/docs/CustomNode.md'
+      '/extensions/test_module/docs/CustomNode.md',
     )
     expect(renderedHelpHtml.value).toContain('Fallback content')
   })
@@ -355,8 +355,8 @@ describe('useNodeHelpContent', () => {
     expect(reportError).toHaveBeenCalledWith(requestError, {
       errorType: 'node_help_fetch_failure',
       context: {
-        path: '/extensions/test_module/docs/CustomNode/en.md'
-      }
+        path: '/extensions/test_module/docs/CustomNode/en.md',
+      },
     })
   })
 
@@ -364,15 +364,15 @@ describe('useNodeHelpContent', () => {
     const nodeRef = ref(mockCustomNode)
     vi.mocked(fetch).mockResolvedValueOnce(
       markdownResponse(
-        '<video><source src="video.mp4" type="video/mp4" /></video>'
-      )
+        '<video><source src="video.mp4" type="video/mp4" /></video>',
+      ),
     )
 
     const { renderedHelpHtml } = useNodeHelpContent(nodeRef)
     await flushPromises()
 
     expect(renderedHelpHtml.value).toContain(
-      'src="/extensions/test_module/docs/video.mp4"'
+      'src="/extensions/test_module/docs/video.mp4"',
     )
   })
 
@@ -380,29 +380,29 @@ describe('useNodeHelpContent', () => {
     const nodeRef = ref(mockCoreNode)
     vi.mocked(fetch).mockResolvedValueOnce(
       markdownResponse(
-        '<video><source src="video.webm" type="video/webm" /></video>'
-      )
+        '<video><source src="video.webm" type="video/webm" /></video>',
+      ),
     )
 
     const { renderedHelpHtml } = useNodeHelpContent(nodeRef)
     await flushPromises()
 
     expect(renderedHelpHtml.value).toContain(
-      `src="/docs/${mockCoreNode.name}/video.webm"`
+      `src="/docs/${mockCoreNode.name}/video.webm"`,
     )
   })
 
   it('should prefix relative img src in raw HTML for custom nodes', async () => {
     const nodeRef = ref(mockCustomNode)
     vi.mocked(fetch).mockResolvedValueOnce(
-      markdownResponse('# Test\n<img src="image.png" alt="Test image">')
+      markdownResponse('# Test\n<img src="image.png" alt="Test image">'),
     )
 
     const { renderedHelpHtml } = useNodeHelpContent(nodeRef)
     await flushPromises()
 
     expect(renderedHelpHtml.value).toContain(
-      'src="/extensions/test_module/docs/image.png"'
+      'src="/extensions/test_module/docs/image.png"',
     )
     expect(renderedHelpHtml.value).toContain('alt="Test image"')
   })
@@ -410,14 +410,14 @@ describe('useNodeHelpContent', () => {
   it('should prefix relative img src in raw HTML for core nodes', async () => {
     const nodeRef = ref(mockCoreNode)
     vi.mocked(fetch).mockResolvedValueOnce(
-      markdownResponse('# Test\n<img src="image.png" alt="Test image">')
+      markdownResponse('# Test\n<img src="image.png" alt="Test image">'),
     )
 
     const { renderedHelpHtml } = useNodeHelpContent(nodeRef)
     await flushPromises()
 
     expect(renderedHelpHtml.value).toContain(
-      `src="/docs/${mockCoreNode.name}/image.png"`
+      `src="/docs/${mockCoreNode.name}/image.png"`,
     )
     expect(renderedHelpHtml.value).toContain('alt="Test image"')
   })
@@ -425,7 +425,7 @@ describe('useNodeHelpContent', () => {
   it('should not prefix absolute img src in raw HTML', async () => {
     const nodeRef = ref(mockCustomNode)
     vi.mocked(fetch).mockResolvedValueOnce(
-      markdownResponse('<img src="/absolute/image.png" alt="Absolute">')
+      markdownResponse('<img src="/absolute/image.png" alt="Absolute">'),
     )
 
     const { renderedHelpHtml } = useNodeHelpContent(nodeRef)
@@ -439,15 +439,15 @@ describe('useNodeHelpContent', () => {
     const nodeRef = ref(mockCustomNode)
     vi.mocked(fetch).mockResolvedValueOnce(
       markdownResponse(
-        '<img src="https://example.com/image.png" alt="External">'
-      )
+        '<img src="https://example.com/image.png" alt="External">',
+      ),
     )
 
     const { renderedHelpHtml } = useNodeHelpContent(nodeRef)
     await flushPromises()
 
     expect(renderedHelpHtml.value).toContain(
-      'src="https://example.com/image.png"'
+      'src="https://example.com/image.png"',
     )
     expect(renderedHelpHtml.value).toContain('alt="External"')
   })
@@ -469,7 +469,7 @@ Testing quote styles in properly formed HTML:
   <source src='video3.webm' type='video/webm'>
 </video>
 
-The MEDIA_SRC_REGEX handles both single and double quotes in img, video and source tags.`)
+The MEDIA_SRC_REGEX handles both single and double quotes in img, video and source tags.`),
     )
 
     const { renderedHelpHtml } = useNodeHelpContent(nodeRef)
@@ -478,22 +478,22 @@ The MEDIA_SRC_REGEX handles both single and double quotes in img, video and sour
     // All media src attributes should be prefixed correctly
     // Note: marked normalizes quotes to double quotes in output
     expect(renderedHelpHtml.value).toContain(
-      `src="/docs/${mockCoreNode.name}/video1.mp4"`
+      `src="/docs/${mockCoreNode.name}/video1.mp4"`,
     )
     expect(renderedHelpHtml.value).toContain(
-      `src="/docs/${mockCoreNode.name}/video2.mp4"`
+      `src="/docs/${mockCoreNode.name}/video2.mp4"`,
     )
     expect(renderedHelpHtml.value).toContain(
-      `src="/docs/${mockCoreNode.name}/image1.png"`
+      `src="/docs/${mockCoreNode.name}/image1.png"`,
     )
     expect(renderedHelpHtml.value).toContain(
-      `src="/docs/${mockCoreNode.name}/image2.png"`
+      `src="/docs/${mockCoreNode.name}/image2.png"`,
     )
     expect(renderedHelpHtml.value).toContain(
-      `src="/docs/${mockCoreNode.name}/video3.mp4"`
+      `src="/docs/${mockCoreNode.name}/video3.mp4"`,
     )
     expect(renderedHelpHtml.value).toContain(
-      `src="/docs/${mockCoreNode.name}/video3.webm"`
+      `src="/docs/${mockCoreNode.name}/video3.webm"`,
     )
   })
 

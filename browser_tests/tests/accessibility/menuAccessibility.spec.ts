@@ -1,10 +1,9 @@
-import { mergeTests } from '@playwright/test'
-
 import { accessibilityFixture } from '@e2e/fixtures/accessibilityFixture'
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, accessibilityFixture)
 
@@ -18,20 +17,19 @@ test.describe('Menu accessibility', { tag: '@a11y' }, () => {
       'meta-viewport': 1,
       'nested-interactive': 1,
       'page-has-heading-one': 1,
-      region: 1
+      region: 1,
     })
   })
 
   test('canvas context menu', async ({ comfyPage, accessibility }) => {
     await comfyPage.canvasOps.rightClick(200, 200)
-    await expect(comfyPage.contextMenu.litegraphContextMenu).toBeVisible()
+    await expect(comfyPage.contextMenu.ariaMenu).toBeVisible()
 
     await accessibility.expectOnlyKnownViolations({
-      'aria-required-parent': 5,
       'color-contrast': 1,
       'meta-viewport': 1,
       region: 1,
-      tabindex: 1
+      tabindex: 1,
     })
   })
 
@@ -40,7 +38,9 @@ test.describe('Menu accessibility', { tag: '@a11y' }, () => {
     { tag: '@vue-nodes' },
     async ({ comfyPage, accessibility }) => {
       await comfyPage.contextMenu.openForVueNode(
-        comfyPage.vueNodes.getNodeByTitle('KSampler').locator('.lg-node-header')
+        comfyPage.vueNodes
+          .getNodeByTitle('KSampler')
+          .locator('.lg-node-header'),
       )
 
       await accessibility.expectOnlyKnownViolations({
@@ -48,8 +48,8 @@ test.describe('Menu accessibility', { tag: '@a11y' }, () => {
         'label-content-name-mismatch': 4,
         'meta-viewport': 1,
         region: 1,
-        tabindex: 1
+        tabindex: 1,
       })
-    }
+    },
   )
 })

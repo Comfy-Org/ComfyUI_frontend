@@ -1,21 +1,20 @@
-import { mergeTests } from '@playwright/test'
-import type { Locator, WebSocketRoute } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { VideoPreview } from '@e2e/fixtures/components/VideoPreview'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import {
   boxAspectRatio,
   heightOf,
-  requireBoundingBox
+  requireBoundingBox,
 } from '@e2e/fixtures/utils/locatorBox'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
+import type { Locator, WebSocketRoute } from '@playwright/test'
 
 const wstest = mergeTests(test, webSocketFixture)
 
@@ -30,10 +29,10 @@ test.describe(
     })
 
     test('dragging a widget edge resizes only that widget and moves the node bottom with it', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = await comfyPage.vueNodes.getFixtureByTitle(
-        'CLIP Text Encode (SDXL)'
+        'CLIP Text Encode (SDXL)',
       )
       const textG = node.widgetRow('text_g')
       const textL = node.widgetRow('text_l')
@@ -52,10 +51,10 @@ test.describe(
     })
 
     test('undoing a widget edge drag returns the widget and the node to their earlier heights, and redo applies it again', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = await comfyPage.vueNodes.getFixtureByTitle(
-        'CLIP Text Encode (SDXL)'
+        'CLIP Text Encode (SDXL)',
       )
       const textG = node.widgetRow('text_g')
       const getTextGHeight = () => heightOf(textG)
@@ -78,10 +77,10 @@ test.describe(
     })
 
     test('a widget and preview height the user dragged survive saving and reopening the workflow', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const clip = await comfyPage.vueNodes.getFixtureByTitle(
-        'CLIP Text Encode (SDXL)'
+        'CLIP Text Encode (SDXL)',
       )
       const loadImage = await comfyPage.vueNodes.getFixtureByTitle('Load Image')
       await loadImage.waitForImageLoaded('example.png')
@@ -90,7 +89,7 @@ test.describe(
       await clip.dragHandle(
         clip.growableRegionHandle(clip.widgetRow('text_g')),
         0,
-        80
+        80,
       )
       await loadImage.dragHandle(loadImage.growableRegionHandle(), 0, 60)
       await expect
@@ -102,7 +101,7 @@ test.describe(
       await comfyPage.workflow.loadGraphData(workflow)
 
       const reopenedClip = await comfyPage.vueNodes.getFixtureByTitle(
-        'CLIP Text Encode (SDXL)'
+        'CLIP Text Encode (SDXL)',
       )
       const reopenedImage =
         await comfyPage.vueNodes.getFixtureByTitle('Load Image')
@@ -116,10 +115,10 @@ test.describe(
     })
 
     test('a node resize grows only the widgets the user has not sized', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = await comfyPage.vueNodes.getFixtureByTitle(
-        'CLIP Text Encode (SDXL)'
+        'CLIP Text Encode (SDXL)',
       )
       const textG = node.widgetRow('text_g')
       const textL = node.widgetRow('text_l')
@@ -138,7 +137,7 @@ test.describe(
     })
 
     test('a node resize stops a widget at its maximum height and gives the rest to the other widgets', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.evaluate(() => {
         window.app!.registerExtension({
@@ -146,12 +145,12 @@ test.describe(
           nodeCreated(node) {
             const textG = node.widgets?.find(({ name }) => name === 'text_g')
             if (textG) Object.assign(textG.options, { getMaxHeight: () => 120 })
-          }
+          },
         })
       })
       await comfyPage.workflow.loadWorkflow('vueNodes/growable-regions')
       const node = await comfyPage.vueNodes.getFixtureByTitle(
-        'CLIP Text Encode (SDXL)'
+        'CLIP Text Encode (SDXL)',
       )
       const getTextGHeight = () => heightOf(node.widgetRow('text_g'))
       const getTextLHeight = () => heightOf(node.widgetRow('text_l'))
@@ -176,18 +175,18 @@ test.describe(
     })
 
     test('a node resize gives the image preview the height a capped widget cannot take', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.evaluate(() => {
         const loadImage = window.app!.graph.nodes.find(
-          ({ type }) => type === 'LoadImage'
+          ({ type }) => type === 'LoadImage',
         )
         const element = document.createElement('div')
         element.setAttribute('aria-label', 'capped')
         loadImage?.addDOMWidget('capped', 'capped', element, {
           serialize: false,
           getMinHeight: () => 40,
-          getMaxHeight: () => 80
+          getMaxHeight: () => 80,
         })
       })
       const node = await comfyPage.vueNodes.getFixtureByTitle('Load Image')
@@ -211,10 +210,10 @@ test.describe(
     })
 
     test('double-clicking a textarea edge fits it to its text, but no fewer than three lines', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = await comfyPage.vueNodes.getFixtureByTitle(
-        'CLIP Text Encode (SDXL)'
+        'CLIP Text Encode (SDXL)',
       )
       await node
         .widgetRow('text_g')
@@ -237,16 +236,16 @@ test.describe(
     })
 
     test('fitting a long textarea leaves everything past 30 lines scrollable', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = await comfyPage.vueNodes.getFixtureByTitle(
-        'CLIP Text Encode (SDXL)'
+        'CLIP Text Encode (SDXL)',
       )
       const row = node.widgetRow('text_g')
       const textarea = row.getByRole('textbox')
       const text = Array.from(
         { length: 50 },
-        (_, index) => `Line ${index + 1}`
+        (_, index) => `Line ${index + 1}`,
       ).join('\n')
       await textarea.fill(text)
 
@@ -257,17 +256,17 @@ test.describe(
         .toBeLessThanOrEqual(1)
       expect(
         await textarea.evaluate(
-          (element) => element.scrollHeight > element.clientHeight
-        )
+          (element) => element.scrollHeight > element.clientHeight,
+        ),
       ).toBe(true)
       await expect(textarea).toHaveValue(text)
     })
 
     test('double-clicking a resize corner shrinks the node to its content, keeping user-sized widgets', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = await comfyPage.vueNodes.getFixtureByTitle(
-        'CLIP Text Encode (SDXL)'
+        'CLIP Text Encode (SDXL)',
       )
       const textG = node.widgetRow('text_g')
       const getTextGHeight = () => heightOf(textG)
@@ -285,13 +284,63 @@ test.describe(
       await expect.poll(getTextGHeight).toBeCloseTo(initialTextG + 60, 0)
     })
 
+    test('Fit Height in the context menu fits the height of every selected node in one undo step, keeping each width', async ({
+      comfyPage,
+    }) => {
+      const clip = await comfyPage.vueNodes.getFixtureByTitle(
+        'CLIP Text Encode (SDXL)',
+      )
+      const loadImage = await comfyPage.vueNodes.getFixtureByTitle('Load Image')
+      const getSizes = () =>
+        Promise.all(
+          [clip, loadImage].map((node) => requireBoundingBox(node.root)),
+        )
+      await clip.getResizeHandle('SE').dblclick()
+      await loadImage.getResizeHandle('SE').dblclick()
+      await comfyPage.nextFrame()
+      const [fittedClip, fittedImage] = await getSizes()
+      await clip.resizeFromCorner('SE', 0, 120)
+      await loadImage.resizeFromCorner('SE', -250, 120)
+      await expect
+        .poll(() => heightOf(loadImage.root))
+        .toBeGreaterThan(fittedImage.height + 100)
+      await expect
+        .poll(() => heightOf(clip.root))
+        .toBeGreaterThan(fittedClip.height + 100)
+      const [grownClip, grownImage] = await getSizes()
+
+      await comfyPage.vueNodes.selectNodes(['1', '2'])
+      await clip.header.click({ button: 'right' })
+      await comfyPage.contextMenu.clickMenuItemExact('Fit Height')
+
+      await expect
+        .poll(() => heightOf(clip.root))
+        .toBeCloseTo(fittedClip.height, 0)
+      await expect
+        .poll(() => heightOf(loadImage.root))
+        .toBeLessThan(fittedImage.height)
+      expect(await getSizes()).toEqual([
+        expect.objectContaining({ width: grownClip.width }),
+        expect.objectContaining({ width: grownImage.width }),
+      ])
+
+      await comfyPage.keyboard.undo()
+
+      await expect
+        .poll(() => heightOf(clip.root))
+        .toBeCloseTo(grownClip.height, 0)
+      await expect
+        .poll(() => heightOf(loadImage.root))
+        .toBeCloseTo(grownImage.height, 0)
+    })
+
     test('a node whose only widget grows keeps that widget filling the node, and every corner fits the widget', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
       await comfyPage.searchBoxV2.addNode('CLIP Text Encode (Prompt)')
       const node = await comfyPage.vueNodes.getFixtureByTitle(
-        'CLIP Text Encode (Prompt)'
+        'CLIP Text Encode (Prompt)',
       )
       const text = node.widgetRow('text')
       const getDeadSpace = async () =>
@@ -321,7 +370,7 @@ test.describe(
     })
 
     test('dragging the image preview edge grows the preview and the node by the same amount', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = await comfyPage.vueNodes.getFixtureByTitle('Load Image')
       await node.waitForImageLoaded('example.png')
@@ -337,13 +386,13 @@ test.describe(
     })
 
     test('double-clicking the image preview edge fits the preview to the image aspect ratio', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = await comfyPage.vueNodes.getFixtureByTitle('Load Image')
       await node.waitForImageLoaded('example.png')
       const image = node.imagePreview.getByTestId('main-image')
       const naturalAspectRatio = await image.evaluate(
-        (img: HTMLImageElement) => img.naturalWidth / img.naturalHeight
+        (img: HTMLImageElement) => img.naturalWidth / img.naturalHeight,
       )
       const getAspectRatio = async () => {
         const box = await image.boundingBox()
@@ -359,11 +408,11 @@ test.describe(
     })
 
     test('dragging the text preview edge grows the preview and the node by the same amount', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = await comfyPage.vueNodes.getFixtureByTitle('Preview as Text')
       const preview = node.root.getByTestId('node-widget').filter({
-        has: comfyPage.page.getByTestId('growable-region-handle')
+        has: comfyPage.page.getByTestId('growable-region-handle'),
       })
       const getPreviewHeight = () => heightOf(preview)
       const getHeight = () => heightOf(node.root)
@@ -375,7 +424,7 @@ test.describe(
       await expect.poll(getPreviewHeight).toBeCloseTo(initialPreview + 80, 0)
       await expect.poll(getHeight).toBeCloseTo(initialHeight + 80, 0)
     })
-  }
+  },
 )
 
 test(
@@ -384,10 +433,10 @@ test(
   async ({ comfyPage }) => {
     const text = Array.from(
       { length: 50 },
-      (_, index) => `Line ${index + 1}`
+      (_, index) => `Line ${index + 1}`,
     ).join('  \n')
     await comfyPage.workflow.loadWorkflow('nodes/note_nodes', {
-      nodes: { 2: { widgets_values: [text] } }
+      nodes: { 2: { widgets_values: [text] } },
     })
     const node = await comfyPage.vueNodes.getFixtureByTitle('Markdown Note')
     const markdown = node.root.getByRole('region', { name: 'text' })
@@ -399,20 +448,20 @@ test(
       .poll(() =>
         markdown.evaluate((element) => {
           const lineHeight = Number.parseFloat(
-            getComputedStyle(element).lineHeight
+            getComputedStyle(element).lineHeight,
           )
           return element.clientHeight / lineHeight
-        })
+        }),
       )
       .toBeCloseTo(30, 0)
     await expect
       .poll(() =>
         markdown.evaluate(
-          (element) => element.scrollHeight > element.clientHeight
-        )
+          (element) => element.scrollHeight > element.clientHeight,
+        ),
       )
       .toBe(true)
-  }
+  },
 )
 
 test(
@@ -422,7 +471,7 @@ test(
     await comfyPage.workflow.loadWorkflow('default')
     await comfyPage.page.evaluate(() => {
       const checkpoint = window.app!.graph.nodes.find(
-        ({ type }) => type === 'CheckpointLoaderSimple'
+        ({ type }) => type === 'CheckpointLoaderSimple',
       )
       checkpoint?.addCustomWidget({
         name: 'legacy',
@@ -430,7 +479,7 @@ test(
         value: 0,
         y: 0,
         options: {},
-        draw: () => {}
+        draw: () => {},
       })
     })
     const node = await comfyPage.vueNodes.getFixtureByTitle('Load Checkpoint')
@@ -444,7 +493,7 @@ test(
     await node.getResizeHandle('SE').dblclick()
 
     await expect.poll(getHeight).toBeLessThan(initialHeight + 20)
-  }
+  },
 )
 
 test.describe(
@@ -457,12 +506,12 @@ test.describe(
       await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
       await comfyPage.searchBoxV2.addNode('Load Video')
       const preview = new VideoPreview(
-        comfyPage.vueNodes.getNodeByTitle('Load Video')
+        comfyPage.vueNodes.getNodeByTitle('Load Video'),
       )
       await preview.uploadAndLoad(assetPath(`video/${filename}`))
       return {
         node: await comfyPage.vueNodes.getFixtureByTitle('Load Video'),
-        video: preview.video
+        video: preview.video,
       }
     }
 
@@ -474,7 +523,7 @@ test.describe(
           (url) =>
             url.pathname.endsWith('/api/view') &&
             url.searchParams.get('filename') === filename,
-          (route) => route.fulfill({ path: assetPath(`video/${filename}`) })
+          (route) => route.fulfill({ path: assetPath(`video/${filename}`) }),
         )
         const execution = new ExecutionHelper(comfyPage, await getWebSocket())
         await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
@@ -483,12 +532,12 @@ test.describe(
         const jobId = await execution.run()
         execution.executed(jobId, '1', {
           images: [{ filename, subfolder: '', type: 'output' }],
-          animated: [true]
+          animated: [true],
         })
         const video = new VideoPreview(node.root).video
         await expect
           .poll(() =>
-            video.evaluate((element: HTMLVideoElement) => element.videoWidth)
+            video.evaluate((element: HTMLVideoElement) => element.videoWidth),
           )
           .toBeGreaterThan(0)
         const before = await requireBoundingBox(node.root)
@@ -500,7 +549,7 @@ test.describe(
         const after = await requireBoundingBox(node.root)
         expect(after.width).toBeGreaterThan(before.width + 100)
         expect(after.height).toBeCloseTo(before.height, 0)
-      }
+      },
     )
 
     wstest(
@@ -512,7 +561,7 @@ test.describe(
         const node = await comfyPage.vueNodes.getFixtureByTitle('Save Image')
         const jobId = await execution.run()
         execution.executed(jobId, '1', {
-          images: [{ filename: 'example.png', type: 'input' }]
+          images: [{ filename: 'example.png', type: 'input' }],
         })
         await node.waitForImageLoaded('example.png')
         const image = node.imagePreview.getByTestId('main-image')
@@ -539,19 +588,19 @@ test.describe(
             const preview = await requireBoundingBox(node.imagePreview)
             const handle = await requireBoundingBox(edge)
             return Math.abs(
-              handle.y + handle.height / 2 - preview.y - preview.height
+              handle.y + handle.height / 2 - preview.y - preview.height,
             )
           })
           .toBeLessThan(8)
 
         await edge.dblclick()
         await expect.poll(() => boxAspectRatio(image)).toBeCloseTo(1, 2)
-      }
+      },
     )
 
     test('double-clicking the edge of a portrait video preview grows the node taller until the video fits', async ({
       comfyPage,
-      comfyFiles
+      comfyFiles,
     }) => {
       const filename = 'video-preview-portrait.webm'
       comfyFiles.deleteAfterTest({ filename, type: 'input' })
@@ -568,15 +617,15 @@ test.describe(
     })
 
     test('a subgraph node shares a resize between its promoted preview and promoted textarea', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-promoted-preview-and-textarea'
+        'subgraphs/subgraph-with-promoted-preview-and-textarea',
       )
       await comfyPage.command.executeCommand('Comfy.QueuePrompt')
       const host = new VueNodeFixture(comfyPage.vueNodes.getNodeLocator('8'))
       await expect(host.imagePreview.locator('img')).toHaveCount(1, {
-        timeout: 30_000
+        timeout: 30_000,
       })
       await expect(host.widgetRow('value')).toBeVisible()
       const getPreviewHeight = () => heightOf(host.imagePreview)
@@ -593,19 +642,59 @@ test.describe(
       await expect.poll(getTextHeight).toBeGreaterThan(initialText + 50)
     })
 
-    test('each preview promoted to a subgraph node resizes on its own', async ({
-      comfyPage
+    test('double-clicking a resize corner fits both the promoted textarea to its text and the promoted preview to its image', async ({
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-multiple-promoted-previews'
+        'subgraphs/subgraph-with-promoted-preview-and-textarea',
+      )
+      await comfyPage.command.executeCommand('Comfy.QueuePrompt')
+      const host = new VueNodeFixture(comfyPage.vueNodes.getNodeLocator('8'))
+      const image = host.imagePreview.getByRole('img')
+      await expect(image).toHaveCount(1, { timeout: 30_000 })
+      await expect
+        .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0)
+      const naturalAspectRatio = await image.evaluate(
+        (img: HTMLImageElement) => img.naturalWidth / img.naturalHeight,
+      )
+      const getAspectRatio = () => boxAspectRatio(image)
+      await host
+        .widgetRow('value')
+        .getByRole('textbox')
+        .fill(
+          Array.from({ length: 8 }, (_, index) => `line ${index + 1}`).join(
+            '\n',
+          ),
+        )
+
+      await host.resizeFromCorner('SE', 0, 150)
+      await expect
+        .poll(() => host.textareaLineFitError('value', 8))
+        .toBeGreaterThan(20)
+      await expect.poll(getAspectRatio).toBeLessThan(naturalAspectRatio - 0.1)
+
+      await host.getResizeHandle('NE').dblclick()
+
+      await expect
+        .poll(() => host.textareaLineFitError('value', 8))
+        .toBeLessThanOrEqual(1)
+      await expect.poll(getAspectRatio).toBeCloseTo(naturalAspectRatio, 1)
+    })
+
+    test('each preview promoted to a subgraph node resizes on its own', async ({
+      comfyPage,
+    }) => {
+      await comfyPage.workflow.loadWorkflow(
+        'subgraphs/subgraph-with-multiple-promoted-previews',
       )
       await comfyPage.command.executeCommand('Comfy.QueuePrompt')
       const host = new VueNodeFixture(comfyPage.vueNodes.getNodeLocator('7'))
       const [first, second] = [0, 1].map((index) =>
-        host.imagePreview.nth(index)
+        host.imagePreview.nth(index),
       )
       await expect(host.imagePreview.locator('img')).toHaveCount(2, {
-        timeout: 30_000
+        timeout: 30_000,
       })
       const firstHeight = await heightOf(first)
       const secondHeight = await heightOf(second)
@@ -613,7 +702,7 @@ test.describe(
       await host.dragHandle(
         host.root.getByRole('separator', { name: 'Resize preview 1 height' }),
         0,
-        80
+        80,
       )
 
       await expect.poll(() => heightOf(first)).toBeGreaterThan(firstHeight + 40)
@@ -626,9 +715,9 @@ test.describe(
             (elements) =>
               elements.filter(
                 (element) =>
-                  element instanceof HTMLImageElement && element.naturalWidth
-              ).length
-          )
+                  element instanceof HTMLImageElement && element.naturalWidth,
+              ).length,
+          ),
         )
         .toBe(2)
       const corner = host.getResizeHandle('NE')
@@ -650,7 +739,7 @@ test.describe(
     async function showImageGrid(
       comfyPage: ComfyPage,
       getWebSocket: () => Promise<WebSocketRoute>,
-      { count, missing = [] }: { count: number; missing?: number[] }
+      { count, missing = [] }: { count: number; missing?: number[] },
     ) {
       await comfyPage.page.route(
         (url) =>
@@ -660,8 +749,8 @@ test.describe(
           route.fulfill(
             route.request().url().includes('portrait-missing')
               ? { status: 404 }
-              : { path: assetPath('workflowInMedia/workflow.webp') }
-          )
+              : { path: assetPath('workflowInMedia/workflow.webp') },
+          ),
       )
       const execution = new ExecutionHelper(comfyPage, await getWebSocket())
       await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
@@ -674,8 +763,8 @@ test.describe(
             ? `portrait-missing-${index}.webp`
             : `portrait-${index}.webp`,
           subfolder: '',
-          type: 'output'
-        }))
+          type: 'output',
+        })),
       })
       const slots = node.imageGrid.getByRole('button', { name: /^View image/ })
       await expect(slots).toHaveCount(count)
@@ -687,9 +776,9 @@ test.describe(
               (images) =>
                 images.filter(
                   (image) =>
-                    image instanceof HTMLImageElement && image.naturalWidth
-                ).length
-            )
+                    image instanceof HTMLImageElement && image.naturalWidth,
+                ).length,
+            ),
         )
         .toBe(count - missing.length)
       return { node, slots }
@@ -700,12 +789,12 @@ test.describe(
         elements.map((element) => {
           const { left, width, height } = element.getBoundingClientRect()
           return { left: Math.round(left), aspectRatio: width / height }
-        })
+        }),
       )
       return {
         slots: boxes.length,
         columns: new Set(boxes.map(({ left }) => left)).size,
-        aspectRatios: boxes.map(({ aspectRatio }) => aspectRatio)
+        aspectRatios: boxes.map(({ aspectRatio }) => aspectRatio),
       }
     }
 
@@ -716,7 +805,7 @@ test.describe(
       async ({ comfyPage, getWebSocket }) => {
         const { node, slots } = await showImageGrid(comfyPage, getWebSocket, {
           count: 5,
-          missing: [3]
+          missing: [3],
         })
         await node.resizeFromCorner('SE', 120, 170)
         await comfyPage.nextFrame()
@@ -733,7 +822,7 @@ test.describe(
         expect(layout.slots).toBe(5)
         expect(layout.columns).toBe(columns)
         expect(layout.aspectRatios).toEqual(
-          Array(layout.slots).fill(expect.closeTo(PORTRAIT_ASPECT_RATIO, 1))
+          Array(layout.slots).fill(expect.closeTo(PORTRAIT_ASPECT_RATIO, 1)),
         )
 
         await node.getResizeHandle('SE').dblclick()
@@ -756,14 +845,14 @@ test.describe(
         await expect
           .poll(getGridHeight)
           .toBeCloseTo(releasedGridHeight + 100, 0)
-      }
+      },
     )
 
     wstest(
       'fitting a large image batch stops the grid at twice its width and packs more columns',
       async ({ comfyPage, getWebSocket }) => {
         const { node, slots } = await showImageGrid(comfyPage, getWebSocket, {
-          count: 40
+          count: 40,
         })
         await node.resizeFromCorner('SE', 0, 200)
         await comfyPage.nextFrame()
@@ -778,7 +867,7 @@ test.describe(
         const grid = await requireBoundingBox(node.imageGrid)
         expect((await requireBoundingBox(node.root)).width).toBeCloseTo(
           resized.width,
-          0
+          0,
         )
         expect(grid.height / grid.width).toBeLessThanOrEqual(2)
         expect(grid.height / grid.width).toBeGreaterThan(1.9)
@@ -786,9 +875,9 @@ test.describe(
         expect(layout.slots).toBe(40)
         expect(layout.columns).toBeGreaterThan(columns)
         expect(layout.aspectRatios).toEqual(
-          Array(layout.slots).fill(expect.closeTo(PORTRAIT_ASPECT_RATIO, 1))
+          Array(layout.slots).fill(expect.closeTo(PORTRAIT_ASPECT_RATIO, 1)),
         )
-      }
+      },
     )
-  }
+  },
 )

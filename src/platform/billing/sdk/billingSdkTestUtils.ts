@@ -7,12 +7,11 @@ import type {
   BillingPresentationState,
   BillingServerCode,
   FailedBillingOperation,
-  PendingBillingOperation
+  PendingBillingOperation,
 } from '@comfyorg/account-core/billing'
 import { readBillingErrorCode } from '@comfyorg/account-core/billing'
-import { vi } from 'vitest'
-
 import type { BillingSdk } from '@comfyorg/billing-core/sdk'
+import { vi } from 'vitest'
 
 /** A server code minted the one sanctioned way, so a test cannot invent one. */
 export function serverCode(code: string): BillingServerCode | undefined {
@@ -24,13 +23,13 @@ const IDENTITY_CORE = {
   kind: 'topup',
   scope: { userId: 'uid-1', workspaceId: 'ws-1', role: 'owner' },
   observedAt: 0,
-  attemptStartedAt: 0
+  attemptStartedAt: 0,
 } as const
 
 const IDENTITY = {
   ...IDENTITY_CORE,
   presentation: 'hosted',
-  hostedDestination: 'stripe'
+  hostedDestination: 'stripe',
 } as const satisfies BillingOperationIdentity
 
 /** The presentation stays a variant, so a hosted override carries a destination. */
@@ -40,7 +39,7 @@ type PendingOverrides = Partial<
   Partial<BillingPresentationState>
 
 export function pendingTopup(
-  overrides: PendingOverrides = {}
+  overrides: PendingOverrides = {},
 ): PendingBillingOperation {
   const { presentation, hostedDestination, ...rest } = overrides
   const identity: BillingOperationIdentity =
@@ -49,53 +48,53 @@ export function pendingTopup(
       : {
           ...IDENTITY_CORE,
           presentation: 'hosted',
-          hostedDestination: hostedDestination ?? IDENTITY.hostedDestination
+          hostedDestination: hostedDestination ?? IDENTITY.hostedDestination,
         }
   return {
     ...identity,
     phase: 'pending',
     customerActionSeen: false,
-    ...rest
+    ...rest,
   }
 }
 
 /** A subscribe the lifecycle is still driving, for the store's own effects. */
 export function pendingSubscription(
-  overrides: PendingOverrides = {}
+  overrides: PendingOverrides = {},
 ): PendingBillingOperation {
   return pendingTopup({ kind: 'subscription', ...overrides })
 }
 
 export function failedTopup(
-  declineReason: BillingDeclineReason = 'card_declined'
+  declineReason: BillingDeclineReason = 'card_declined',
 ): FailedBillingOperation {
   return { ...IDENTITY, phase: 'failed', declineReason, retryable: true }
 }
 
 /** A settled subscription-rail operation, for a command result's `operation`. */
 export function settledOperation<
-  P extends 'succeeded' | 'timed_out' | 'reconciliation_needed'
+  P extends 'succeeded' | 'timed_out' | 'reconciliation_needed',
 >(
   phase: P,
-  kind: BillingOperationKind = 'cancel'
+  kind: BillingOperationKind = 'cancel',
 ): BillingOperationIdentity & { readonly phase: P } {
   return { ...IDENTITY, kind, phase }
 }
 
 export function failedOperation(
-  kind: BillingOperationKind = 'cancel'
+  kind: BillingOperationKind = 'cancel',
 ): FailedBillingOperation {
   return {
     ...IDENTITY,
     kind,
     phase: 'failed',
     declineReason: 'generic',
-    retryable: false
+    retryable: false,
   }
 }
 
 export function settledTopup<
-  P extends 'succeeded' | 'timed_out' | 'reconciliation_needed' | 'superseded'
+  P extends 'succeeded' | 'timed_out' | 'reconciliation_needed' | 'superseded',
 >(phase: P): BillingOperationIdentity & { readonly phase: P } {
   return { ...IDENTITY, phase }
 }
@@ -105,7 +104,7 @@ function fakeReader() {
     read: vi.fn(),
     getSnapshot: vi.fn(),
     invalidate: vi.fn(),
-    dispose: vi.fn()
+    dispose: vi.fn(),
   }
 }
 
@@ -129,7 +128,7 @@ export function fakeBillingSdk() {
       return () => listeners.delete(listener)
     },
     settled: vi.fn(),
-    dispose: vi.fn()
+    dispose: vi.fn(),
   }
 
   const sdk: BillingSdk = {
@@ -146,7 +145,7 @@ export function fakeBillingSdk() {
       createInteractiveTopup: vi.fn(),
       createHostedTopupCheckout: vi.fn(),
       createTopupPurchase: vi.fn(),
-      readTopupPurchase: vi.fn()
+      readTopupPurchase: vi.fn(),
     },
     commands: {
       subscribe: vi.fn(),
@@ -154,9 +153,9 @@ export function fakeBillingSdk() {
       resubscribe: vi.fn(),
       cancelSubscription: vi.fn(),
       cancelOperation: vi.fn(),
-      openPaymentPortal: vi.fn()
+      openPaymentPortal: vi.fn(),
     },
-    dispose: vi.fn()
+    dispose: vi.fn(),
   }
 
   return {
@@ -164,9 +163,9 @@ export function fakeBillingSdk() {
     publish(state: BillingOperationState) {
       snapshot = [
         ...snapshot.filter((current) => current.id !== state.id),
-        state
+        state,
       ]
       for (const listener of Array.from(listeners)) listener(state)
-    }
+    },
   }
 }

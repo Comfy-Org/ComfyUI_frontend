@@ -3,7 +3,7 @@ import { connect } from 'extendable-media-recorder-wav-encoder'
 
 import { uploadTempFile } from '@/services/uploadTempFile'
 
-export interface AudioRecordingError {
+interface AudioRecordingError {
   type: 'permission' | 'not_supported' | 'encoder' | 'recording' | 'unknown'
   message: string
   originalError?: unknown
@@ -15,7 +15,7 @@ export const useAudioService = () => {
   const handleError = (
     type: AudioRecordingError['type'],
     message: string,
-    originalError?: unknown
+    originalError?: unknown,
   ) => {
     console.error(`Audio Service Error (${type}):`, message, originalError)
   }
@@ -64,6 +64,6 @@ export const useAudioService = () => {
     // Methods
     convertBlobToFileAndSubmit,
     registerWavEncoder,
-    stopAllTracks
+    stopAllTracks,
   }
 }

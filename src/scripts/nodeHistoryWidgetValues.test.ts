@@ -1,10 +1,14 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import {
   assert,
   beforeEach,
   describe,
   expect,
   it,
-  onTestFinished
+  onTestFinished,
 } from 'vitest'
 
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -13,19 +17,15 @@ import {
   createTestRootGraph,
   createTestSubgraphData,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { parseFlattenableSubgraphDefinitions } from '@/platform/workflow/core/utils/workflowFlattening'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { useBoundingBoxWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useBoundingBoxWidget'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import {
   collectNodeHistoryWidgets,
   nodeHistoryValuesChanged,
-  withNodeHistoryValuesFrom
+  withNodeHistoryValuesFrom,
 } from './nodeHistoryWidgetValues'
 
 const regionA = { x: 0, y: 0, width: 64, height: 64 }
@@ -80,14 +80,14 @@ describe('node-history widget values', () => {
     expect(collectNodeHistoryWidgets(rootGraph)).toEqual(
       new Map([
         [widgetId(rootGraph.id, toNodeId(1), 'bboxes'), 1],
-        [widgetId(subgraph.id, toNodeId(2), 'bboxes'), 1]
-      ])
+        [widgetId(subgraph.id, toNodeId(2), 'bboxes'), 1],
+      ]),
     )
   })
 
   it.for([
     { mode: 'Vue nodes', vueNodesMode: true, includesFields: true },
-    { mode: 'the classic canvas', vueNodesMode: false, includesFields: false }
+    { mode: 'the classic canvas', vueNodesMode: false, includesFields: false },
   ])(
     'collects the fields mirrored by a crop widget in $mode: $includesFields',
     ({ vueNodesMode, includesFields }) => {
@@ -102,23 +102,23 @@ describe('node-history widget values', () => {
       useBoundingBoxWidget()(node, {
         type: 'BOUNDING_BOX',
         name: 'crop_region',
-        component: 'ImageCrop'
+        component: 'ImageCrop',
       })
 
       const collected = collectNodeHistoryWidgets(rootGraph)
 
       expect(
-        collected.get(widgetId(rootGraph.id, toNodeId(3), 'crop_region'))
+        collected.get(widgetId(rootGraph.id, toNodeId(3), 'crop_region')),
       ).toBe(0)
       expect(collected.has(widgetId(rootGraph.id, toNodeId(3), 'x'))).toBe(
-        includesFields
+        includesFields,
       )
-    }
+    },
   )
 
   it.for([
     { case: 'only the boxes changed', width: 512, expected: [512, [regionA]] },
-    { case: 'the node width changed too', width: 1024, expected: [512, []] }
+    { case: 'the node width changed too', width: 1024, expected: [512, []] },
   ])(
     'carries a subgraph interior value when $case',
     async ({ width, expected }) => {
@@ -131,12 +131,12 @@ describe('node-history widget values', () => {
         target,
         source,
         collectNodeHistoryWidgets(rootGraph),
-        rootGraph.id
+        rootGraph.id,
       )
 
       expect(interiorValues(result, subgraph)).toEqual(expected)
       expect(interiorValues(target, subgraph)).toEqual([512, []])
-    }
+    },
   )
 
   it('carries every node-history widget of a node with several', async () => {
@@ -150,13 +150,13 @@ describe('node-history widget values', () => {
       target,
       source,
       collectNodeHistoryWidgets(rootGraph),
-      rootGraph.id
+      rootGraph.id,
     )
 
     expect(result.nodes.find((node) => node.id === 1)?.widgets_values).toEqual([
       512,
       [regionA],
-      [regionA, regionA]
+      [regionA, regionA],
     ])
   })
 
@@ -175,12 +175,12 @@ describe('node-history widget values', () => {
       target,
       source,
       collectNodeHistoryWidgets(rootGraph),
-      rootGraph.id
+      rootGraph.id,
     )
 
     expect(result.nodes.find((n) => n.id === 3)?.widgets_values).toEqual([
       512,
-      [regionA]
+      [regionA],
     ])
   })
 
@@ -197,8 +197,8 @@ describe('node-history widget values', () => {
         target,
         source,
         collectNodeHistoryWidgets(rootGraph),
-        rootGraph.id
-      )
+        rootGraph.id,
+      ),
     ).toEqual(target)
   })
 
@@ -207,14 +207,14 @@ describe('node-history widget values', () => {
       case: 'a node-history value changed',
       widget: 'bboxes',
       value: [regionA],
-      changed: true
+      changed: true,
     },
     {
       case: 'only another widget changed',
       widget: 'width',
       value: 1024,
-      changed: false
-    }
+      changed: false,
+    },
   ])('reports $changed when $case', async ({ widget, value, changed }) => {
     const previous = await snapshot(rootGraph)
     widgetOf(interiorNode, widget).value = value
@@ -225,8 +225,8 @@ describe('node-history widget values', () => {
         previous,
         current,
         collectNodeHistoryWidgets(rootGraph),
-        rootGraph.id
-      )
+        rootGraph.id,
+      ),
     ).toBe(changed)
   })
 
@@ -238,7 +238,7 @@ describe('node-history widget values', () => {
     const source = await snapshot(rootGraph)
 
     expect(
-      withNodeHistoryValuesFrom(target, source, widgets, rootGraph.id)
+      withNodeHistoryValuesFrom(target, source, widgets, rootGraph.id),
     ).toEqual(target)
   })
 })

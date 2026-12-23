@@ -1,245 +1,41 @@
-import type { Locator } from '@playwright/test'
-import { mergeTests } from '@playwright/test'
-
-import type { AlgoliaNodePack } from '@/types/algoliaTypes'
 import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
 import type {
   components as RegistryComponents,
-  operations as RegistryOperations
+  operations as RegistryOperations,
 } from '@comfyorg/registry-types'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
+import { ManagerDialog } from '@e2e/fixtures/components/ManagerDialog'
+import {
+  MOCK_ALGOLIA_EMPTY,
+  MOCK_ALGOLIA_PACK_B_ONLY,
+  MOCK_ALGOLIA_RESPONSE,
+  MOCK_HIT_UNSAFE_LINK,
+  MOCK_INSTALLED_PACKS,
+  MOCK_PACK_A,
+  MOCK_PACK_B,
+  MOCK_PACK_C,
+  MOCK_PACK_UNSAFE_LINK,
+  SIZING_HITS,
+  SIZING_PACKS,
+  UNSAFE_PACK_ID,
+  UNSAFE_PACK_NAME,
+  registryListResponse,
+} from '@e2e/fixtures/data/managerDialog'
 import { mockSystemStats } from '@e2e/fixtures/data/systemStats'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import type { Locator } from '@playwright/test'
+import { mergeTests } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 
-type InstalledPacksResponse =
-  ManagerComponents['schemas']['InstalledPacksResponse']
 type RegistryNodePack = RegistryComponents['schemas']['Node']
-
-interface AlgoliaSearchResult {
-  hits: Partial<AlgoliaNodePack>[]
-  nbHits: number
-  page: number
-  nbPages: number
-  hitsPerPage: number
-}
-
-interface AlgoliaSearchResponse {
-  results: AlgoliaSearchResult[]
-}
-
-const MOCK_PACK_A: RegistryNodePack = {
-  id: 'test-pack-a',
-  name: 'Test Pack A',
-  description: 'A test custom node pack',
-  downloads: 5000,
-  status: 'NodeStatusActive',
-  publisher: { id: 'test-publisher', name: 'Test Publisher' },
-  latest_version: { version: '1.0.0', status: 'NodeVersionStatusActive' },
-  repository: 'https://github.com/test/pack-a',
-  tags: ['image', 'processing']
-}
-
-const MOCK_PACK_B: RegistryNodePack = {
-  id: 'test-pack-b',
-  name: 'Test Pack B',
-  description: 'Another test custom node pack for testing search',
-  downloads: 3000,
-  status: 'NodeStatusActive',
-  publisher: { id: 'another-publisher', name: 'Another Publisher' },
-  latest_version: { version: '2.1.0', status: 'NodeVersionStatusFlagged' },
-  repository: 'https://github.com/test/pack-b',
-  tags: ['video', 'generation']
-}
-
-const MOCK_PACK_C: RegistryNodePack = {
-  id: 'test-pack-c',
-  name: 'Test Pack C',
-  description: 'Third test pack',
-  downloads: 100,
-  status: 'NodeStatusActive',
-  publisher: { id: 'test-publisher', name: 'Test Publisher' },
-  latest_version: { version: '0.5.0', status: 'NodeVersionStatusActive' },
-  repository: 'https://github.com/test/pack-c'
-}
-
-const UNSAFE_DESCRIPTION =
-  'Install from [click me](javascript:alert(1)) or read the [docs](https://docs.comfy.org/).'
-
-const UNSAFE_PACK_ID = 'test-pack-unsafe-link'
-const UNSAFE_PACK_NAME = 'Test Pack Unsafe Link'
-
-const MOCK_PACK_UNSAFE_LINK: RegistryNodePack = {
-  id: UNSAFE_PACK_ID,
-  name: UNSAFE_PACK_NAME,
-  description: UNSAFE_DESCRIPTION,
-  downloads: 7,
-  status: 'NodeStatusActive',
-  publisher: { id: 'test-publisher', name: 'Test Publisher' },
-  latest_version: { version: '1.0.0', status: 'NodeVersionStatusActive' },
-  repository: 'https://github.com/test/pack-unsafe-link'
-}
-
-const MOCK_HIT_UNSAFE_LINK: Partial<AlgoliaNodePack> = {
-  objectID: UNSAFE_PACK_ID,
-  id: UNSAFE_PACK_ID,
-  name: UNSAFE_PACK_NAME,
-  description: UNSAFE_DESCRIPTION,
-  total_install: MOCK_PACK_UNSAFE_LINK.downloads,
-  status: 'NodeStatusActive',
-  publisher_id: 'test-publisher',
-  latest_version: '1.0.0',
-  latest_version_status: 'NodeVersionStatusActive',
-  repository_url: MOCK_PACK_UNSAFE_LINK.repository,
-  comfy_nodes: ['TestNodeUnsafe1'],
-  create_time: '2024-01-01T00:00:00Z',
-  update_time: '2024-06-01T00:00:00Z',
-  license: 'MIT'
-}
-
-const MOCK_INSTALLED_PACKS: InstalledPacksResponse = {
-  'test-pack-a': {
-    ver: '1.0.0',
-    cnr_id: 'test-pack-a',
-    enabled: true
-  },
-  'test-pack-c': {
-    ver: '0.5.0',
-    cnr_id: 'test-pack-c',
-    enabled: false
-  }
-}
-
-const MOCK_HIT_A: Partial<AlgoliaNodePack> = {
-  objectID: 'test-pack-a',
-  id: 'test-pack-a',
-  name: 'Test Pack A',
-  description: 'A test custom node pack',
-  total_install: 5000,
-  status: 'NodeStatusActive',
-  publisher_id: 'test-publisher',
-  latest_version: '1.0.0',
-  latest_version_status: 'NodeVersionStatusActive',
-  repository_url: 'https://github.com/test/pack-a',
-  comfy_nodes: ['TestNodeA1', 'TestNodeA2'],
-  create_time: '2024-01-01T00:00:00Z',
-  update_time: '2024-06-01T00:00:00Z',
-  license: 'MIT',
-  tags: ['image', 'processing']
-}
-
-const MOCK_HIT_B: Partial<AlgoliaNodePack> = {
-  objectID: 'test-pack-b',
-  id: 'test-pack-b',
-  name: 'Test Pack B',
-  description: 'Another test custom node pack for testing search',
-  total_install: 3000,
-  status: 'NodeStatusActive',
-  publisher_id: 'another-publisher',
-  latest_version: '2.1.0',
-  latest_version_status: 'NodeVersionStatusFlagged',
-  repository_url: 'https://github.com/test/pack-b',
-  comfy_nodes: ['TestNodeB1'],
-  create_time: '2024-02-01T00:00:00Z',
-  update_time: '2024-07-01T00:00:00Z',
-  license: 'Apache-2.0',
-  tags: ['video', 'generation']
-}
-
-const MOCK_HIT_C: Partial<AlgoliaNodePack> = {
-  objectID: 'test-pack-c',
-  id: 'test-pack-c',
-  name: 'Test Pack C',
-  description: 'Third test pack',
-  total_install: 100,
-  status: 'NodeStatusActive',
-  publisher_id: 'test-publisher',
-  latest_version: '0.5.0',
-  latest_version_status: 'NodeVersionStatusActive',
-  repository_url: 'https://github.com/test/pack-c',
-  comfy_nodes: ['TestNodeC1'],
-  create_time: '2024-03-01T00:00:00Z',
-  update_time: '2024-05-01T00:00:00Z',
-  license: 'MIT'
-}
-
-const MOCK_ALGOLIA_RESPONSE: AlgoliaSearchResponse = {
-  results: [
-    {
-      hits: [MOCK_HIT_A, MOCK_HIT_B, MOCK_HIT_C],
-      nbHits: 3,
-      page: 0,
-      nbPages: 1,
-      hitsPerPage: 20
-    }
-  ]
-}
-
-const MOCK_ALGOLIA_PACK_B_ONLY: AlgoliaSearchResponse = {
-  results: [
-    {
-      hits: [MOCK_HIT_B],
-      nbHits: 1,
-      page: 0,
-      nbPages: 1,
-      hitsPerPage: 20
-    }
-  ]
-}
-
-const MOCK_ALGOLIA_EMPTY: AlgoliaSearchResponse = {
-  results: [
-    {
-      hits: [],
-      nbHits: 0,
-      page: 0,
-      nbPages: 0,
-      hitsPerPage: 20
-    }
-  ]
-}
-
-// Must exceed the widest column count under test, or the right-hand edge of
-// the grid is empty and the overflow assertions pass vacuously.
-const SIZING_PACKS: RegistryNodePack[] = Array.from(
-  { length: 24 },
-  (_, index) => ({
-    id: `sizing-pack-${index}`,
-    name: `Sizing Pack ${index}`,
-    description: 'Pack used to fill the results grid',
-    downloads: 1000 - index,
-    status: 'NodeStatusActive',
-    publisher: { id: 'sizing-publisher', name: 'Sizing Publisher' },
-    latest_version: { version: '1.0.0', status: 'NodeVersionStatusActive' },
-    repository: `https://github.com/test/sizing-pack-${index}`
-  })
-)
-
-const SIZING_HITS: Partial<AlgoliaNodePack>[] = SIZING_PACKS.map(
-  (pack, index) => ({
-    objectID: pack.id,
-    id: pack.id,
-    name: pack.name,
-    description: pack.description,
-    total_install: pack.downloads,
-    status: pack.status,
-    publisher_id: 'sizing-publisher',
-    latest_version: '1.0.0',
-    latest_version_status: 'NodeVersionStatusActive',
-    repository_url: pack.repository,
-    comfy_nodes: [`SizingNode${index}`],
-    create_time: '2024-01-01T00:00:00Z',
-    update_time: '2024-06-01T00:00:00Z',
-    license: 'MIT'
-  })
-)
 
 function measureGridOverflow(panelElement: HTMLElement) {
   const panel = panelElement.getBoundingClientRect()
@@ -250,13 +46,71 @@ function measureGridOverflow(panelElement: HTMLElement) {
     Math.max(0, Math.round(element.getBoundingClientRect().right - clipEdge))
   const grid = panelElement.querySelector('#results-grid')
   const cards = Array.from(
-    panelElement.querySelectorAll('[data-virtual-grid-item]')
+    panelElement.querySelectorAll('[data-virtual-grid-item]'),
   )
 
   return {
     gridOverflowPx: grid ? overflowPx(grid) : -1,
-    clippedCards: cards.filter((card) => overflowPx(card) > 0).length
+    clippedCards: cards.filter((card) => overflowPx(card) > 0).length,
   }
+}
+
+async function queueFlaggedInstall(comfyPage: ComfyPage) {
+  const managerDialog = new ManagerDialog(comfyPage)
+  await managerDialog.open()
+  const manager = managerDialog.root
+  const info = await managerDialog.showPackInfo('Test Pack B')
+  const versionBadge = info.getByRole('button', { name: /^2\.1\.0/ })
+  await versionBadge.scrollIntoViewIfNeeded()
+  await expect
+    .poll(() =>
+      manager.evaluate(
+        (element) => element.getAnimations({ subtree: true }).length,
+      ),
+    )
+    .toBe(0)
+  await versionBadge.click()
+
+  const versions = comfyPage.page.getByRole('dialog').filter({
+    has: comfyPage.page.getByRole('listbox'),
+  })
+  const latest = versions.getByRole('option', {
+    name: `${enMessages.manager.status.verified} Latest stable (2.0.0)`,
+    exact: true,
+  })
+  const flagged = versions.getByRole('option', {
+    name: 'Latest (2.1.0)',
+    exact: true,
+  })
+  await expect(latest).toHaveAttribute('aria-selected', 'true')
+  await expect(flagged.getByRole('img')).toHaveCount(0)
+  await flagged.click()
+
+  const taskRequestPromise = comfyPage.page.waitForRequest(
+    (request) =>
+      request.url().endsWith('/v2/manager/queue/task') &&
+      request.method() === 'POST',
+  )
+  const queueStartPromise = comfyPage.page.waitForRequest(
+    (request) =>
+      request.url().endsWith('/v2/manager/queue/start') &&
+      request.method() === 'POST',
+  )
+  await versions.getByRole('button', { name: 'Install', exact: true }).click()
+  const request = await taskRequestPromise
+  const task: ManagerComponents['schemas']['QueueTaskItem'] =
+    request.postDataJSON()
+  expect(task).toMatchObject({
+    kind: 'install',
+    params: {
+      id: 'test-pack-b',
+      version: '2.1.0',
+      selected_version: '2.1.0',
+    },
+  })
+  await queueStartPromise
+  await expect(info.getByRole('button', { name: 'Installing' })).toBeDisabled()
+  return { task, info, manager }
 }
 
 test.describe('ManagerDialog', { tag: '@ui' }, () => {
@@ -265,8 +119,8 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       ...mockSystemStats,
       system: {
         ...mockSystemStats.system,
-        argv: ['main.py', '--enable-manager']
-      }
+        argv: ['main.py', '--enable-manager'],
+      },
     }
     await page.route('**/system_stats**', async (route) => {
       await route.fulfill({ json: statsWithManager })
@@ -283,8 +137,8 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
           done_count: 0,
           in_progress_count: 0,
           pending_count: 0,
-          is_processing: false
-        } satisfies ManagerComponents['schemas']['QueueStatus']
+          is_processing: false,
+        } satisfies ManagerComponents['schemas']['QueueStatus'],
       })
     })
 
@@ -300,15 +154,6 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       await route.fulfill({ json: MOCK_ALGOLIA_RESPONSE })
     })
 
-    // Mock Comfy Registry API (fallback when Algolia credentials are unavailable)
-    const registryListResponse = {
-      total: 3,
-      nodes: [MOCK_PACK_A, MOCK_PACK_B, MOCK_PACK_C],
-      page: 1,
-      limit: 64,
-      totalPages: 1
-    }
-
     await page.route('**/api.comfy.org/nodes/search**', async (route) => {
       await route.fulfill({ json: registryListResponse })
     })
@@ -317,15 +162,36 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       (url) => url.hostname === 'api.comfy.org' && url.pathname === '/nodes',
       async (route) => {
         await route.fulfill({ json: registryListResponse })
-      }
+      },
     )
+
+    await page.route('**/api.comfy.org/nodes/*/versions/*', (route) => {
+      const [, , nodeId, , version] = new URL(
+        route.request().url(),
+      ).pathname.split('/')
+      const latest = [
+        MOCK_PACK_A,
+        MOCK_PACK_B,
+        MOCK_PACK_C,
+        MOCK_PACK_UNSAFE_LINK,
+        ...SIZING_PACKS,
+      ].find((pack) => pack.id === nodeId)?.latest_version
+      return latest?.version === version
+        ? route.fulfill({
+            json: {
+              ...latest,
+              node_id: nodeId,
+            } satisfies RegistryComponents['schemas']['NodeVersion'],
+          })
+        : route.fulfill({ status: 404, json: { message: 'Not found' } })
+    })
 
     await page.route('https://api.comfy.org/bulk/nodes/versions', (route) =>
       route.fulfill({
         json: {
-          node_versions: []
-        } satisfies RegistryComponents['schemas']['BulkNodeVersionsResponse']
-      })
+          node_versions: [],
+        } satisfies RegistryComponents['schemas']['BulkNodeVersionsResponse'],
+      }),
     )
     await page.route(
       'https://api.comfy.org/nodes/test-pack-a/versions/1.0.0/comfy-nodes**',
@@ -333,9 +199,9 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
         route.fulfill({
           json: {
             comfy_nodes: [],
-            totalNumberOfPages: 0
-          } satisfies RegistryOperations['ListComfyNodes']['responses'][200]['content']['application/json']
-        })
+            totalNumberOfPages: 0,
+          } satisfies RegistryOperations['ListComfyNodes']['responses'][200]['content']['application/json'],
+        }),
     )
 
     await page.route('**/v2/customnode/getmappings**', async (route) => {
@@ -350,15 +216,11 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       extension: {
         manager: {
           supports_v4: true,
-          supports_csrf_post: true
-        }
-      }
+          supports_csrf_post: true,
+        },
+      },
     })
   })
-
-  async function openManagerDialog(comfyPage: ComfyPage) {
-    await comfyPage.command.executeCommand('Comfy.OpenManagerDialog')
-  }
 
   test.describe('Flagged version installation', () => {
     test.beforeEach(async ({ comfyPage }) => {
@@ -369,16 +231,16 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
             total_count: queued ? 1 : 0,
             done_count: 0,
             in_progress_count: 0,
-            is_processing: queued
-          } satisfies ManagerComponents['schemas']['QueueStatus']
-        })
+            is_processing: queued,
+          } satisfies ManagerComponents['schemas']['QueueStatus'],
+        }),
       )
       await comfyPage.page.route(
         '**/api.comfy.org/nodes/test-pack-b',
         (route) =>
           route.fulfill({
-            json: MOCK_PACK_B
-          })
+            json: MOCK_PACK_B,
+          }),
       )
       await comfyPage.page.route(
         '**/api.comfy.org/nodes/test-pack-b/versions',
@@ -386,9 +248,9 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
           route.fulfill({
             json: [
               { version: '2.1.0', status: 'NodeVersionStatusFlagged' },
-              { version: '2.0.0', status: 'NodeVersionStatusActive' }
-            ] satisfies RegistryComponents['schemas']['NodeVersion'][]
-          })
+              { version: '2.0.0', status: 'NodeVersionStatusActive' },
+            ] satisfies RegistryComponents['schemas']['NodeVersion'][],
+          }),
       )
       await comfyPage.page.route(
         '**/api.comfy.org/nodes/test-pack-b/versions/2.1.0/comfy-nodes**',
@@ -396,84 +258,24 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
           route.fulfill({
             json: {
               comfy_nodes: [],
-              totalNumberOfPages: 0
-            } satisfies RegistryOperations['ListComfyNodes']['responses'][200]['content']['application/json']
-          })
+              totalNumberOfPages: 0,
+            } satisfies RegistryOperations['ListComfyNodes']['responses'][200]['content']['application/json'],
+          }),
       )
       await comfyPage.page.route('**/v2/manager/queue/task', (route) => {
         queued = true
         return route.fulfill({ status: 200, body: '' })
       })
       await comfyPage.page.route('**/v2/manager/queue/start', (route) =>
-        route.fulfill({ status: 200, body: '' })
+        route.fulfill({ status: 200, body: '' }),
       )
     })
 
     test('restores Install and reports a refused Flagged version without offering Apply Changes', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
-      await openManagerDialog(comfyPage)
-      const manager = comfyPage.page.getByRole('dialog').filter({
-        has: comfyPage.page.getByRole('heading', { name: 'Nodes Manager' })
-      })
-      await manager.getByText('Test Pack B', { exact: true }).click()
-      const info = manager.getByRole('complementary')
-      const versionBadge = info.getByRole('button', { name: /^2\.1\.0/ })
-      await versionBadge.scrollIntoViewIfNeeded()
-      await expect
-        .poll(() =>
-          manager.evaluate(
-            (element) => element.getAnimations({ subtree: true }).length
-          )
-        )
-        .toBe(0)
-      await versionBadge.click()
-
-      const versions = comfyPage.page.getByRole('dialog').filter({
-        has: comfyPage.page.getByRole('listbox')
-      })
-      const latest = versions.getByRole('option', {
-        name: 'Latest stable (2.0.0)',
-        exact: true
-      })
-      const flagged = versions.getByRole('option', {
-        name: 'Latest (2.1.0)',
-        exact: true
-      })
-      await expect(latest).toHaveAttribute('aria-selected', 'true')
-      await expect(latest.getByText('Flagged')).toHaveCount(0)
-      await expect(flagged.getByText('Flagged')).toBeVisible()
-      await flagged.click()
-
-      const taskRequestPromise = comfyPage.page.waitForRequest(
-        (request) =>
-          request.url().endsWith('/v2/manager/queue/task') &&
-          request.method() === 'POST'
-      )
-      const queueStartPromise = comfyPage.page.waitForRequest(
-        (request) =>
-          request.url().endsWith('/v2/manager/queue/start') &&
-          request.method() === 'POST'
-      )
-      await versions
-        .getByRole('button', { name: 'Install', exact: true })
-        .click()
-      const request = await taskRequestPromise
-      const task: ManagerComponents['schemas']['QueueTaskItem'] =
-        request.postDataJSON()
-      expect(task).toMatchObject({
-        kind: 'install',
-        params: {
-          id: 'test-pack-b',
-          version: '2.1.0',
-          selected_version: '2.1.0'
-        }
-      })
-      await queueStartPromise
-      await expect(
-        info.getByRole('button', { name: 'Installing' })
-      ).toBeDisabled()
+      const { task, info, manager } = await queueFlaggedInstall(comfyPage)
 
       const socket = await getWebSocket()
       const result: ManagerComponents['schemas']['TaskHistoryItem'] = {
@@ -483,7 +285,7 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
         timestamp: new Date().toISOString(),
         result:
           'This action is not allowed by the current security configuration. See the terminal for details.',
-        status: { status_str: 'error', completed: true, messages: [] }
+        status: { status_str: 'error', completed: true, messages: [] },
       }
       socket.send(
         JSON.stringify({
@@ -494,42 +296,100 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
               history: { [task.ui_id]: result },
               running_queue: [],
               pending_queue: [],
-              installed_packs: MOCK_INSTALLED_PACKS
-            }
-          } satisfies ManagerComponents['schemas']['MessageTaskDone']
-        })
+              installed_packs: MOCK_INSTALLED_PACKS,
+            },
+          } satisfies ManagerComponents['schemas']['MessageTaskDone'],
+        }),
       )
 
       await expect(
-        comfyPage.toast.toastErrors.filter({ hasText: result.result })
+        comfyPage.toast.toastErrors.filter({ hasText: result.result }),
       ).toBeVisible()
       await expect(
-        comfyPage.toast.panels.getByText('Failed', { exact: true })
+        comfyPage.toast.panels.getByText('Failed', { exact: true }),
       ).toBeVisible()
       await expect(
-        info.getByRole('button', { name: 'Install', exact: true })
+        info.getByRole('button', { name: 'Install', exact: true }),
       ).toBeEnabled()
       await expect(
-        manager.getByRole('button', { name: 'Installing' })
+        manager.getByRole('button', { name: 'Installing' }),
       ).toHaveCount(0)
       await expect(
-        comfyPage.page.getByRole('button', { name: 'Apply Changes' })
+        comfyPage.page.getByRole('button', { name: 'Apply Changes' }),
       ).toHaveCount(0)
       await expect(
-        comfyPage.page.getByText('To apply changes, please restart ComfyUI')
+        comfyPage.page.getByText('To apply changes, please restart ComfyUI'),
       ).toHaveCount(0)
+    })
+
+    test('reports the failed task next to Apply Changes when another task succeeded', async ({
+      comfyPage,
+      getWebSocket,
+    }) => {
+      const { task, manager } = await queueFlaggedInstall(comfyPage)
+      const timestamp = new Date().toISOString()
+      const failed: ManagerComponents['schemas']['TaskHistoryItem'] = {
+        ui_id: task.ui_id,
+        client_id: task.client_id,
+        kind: task.kind,
+        timestamp,
+        result: 'Install denied',
+        status: { status_str: 'error', completed: true, messages: [] },
+      }
+      const succeeded: ManagerComponents['schemas']['TaskHistoryItem'] = {
+        ui_id: `${task.ui_id}-other`,
+        client_id: task.client_id,
+        kind: 'install',
+        timestamp,
+        result: 'Installed',
+        status: { status_str: 'success', completed: true, messages: [] },
+      }
+      const socket = await getWebSocket()
+      socket.send(
+        JSON.stringify({
+          type: 'cm-task-completed',
+          data: {
+            ...succeeded,
+            state: {
+              history: {
+                [failed.ui_id]: failed,
+                [succeeded.ui_id]: succeeded,
+              },
+              running_queue: [],
+              pending_queue: [],
+              installed_packs: MOCK_INSTALLED_PACKS,
+            },
+          } satisfies ManagerComponents['schemas']['MessageTaskDone'],
+        }),
+      )
+
+      await expect(
+        comfyPage.toast.panels.getByText(
+          enMessages.manager.restartToApplyChanges,
+        ),
+      ).toBeVisible()
+      await expect(
+        comfyPage.toast.panels.getByText('1 task failed', { exact: true }),
+      ).toBeVisible()
+      await expect(async () => {
+        await comfyPage.page.keyboard.press('Escape')
+        await expect(manager).toBeHidden({ timeout: 1000 })
+      }).toPass({ timeout: 5000 })
+      await expect(
+        comfyPage.page.getByRole('button', { name: 'Apply Changes' }),
+      ).toBeVisible()
     })
   })
 
   test('Opens the manager dialog via command', async ({ comfyPage }) => {
-    await openManagerDialog(comfyPage)
+    await new ManagerDialog(comfyPage).open()
 
     const dialog = comfyPage.page.getByRole('dialog')
     await expect(dialog).toBeVisible()
   })
 
   test('Displays pack cards from search results', async ({ comfyPage }) => {
-    await openManagerDialog(comfyPage)
+    await new ManagerDialog(comfyPage).open()
 
     const dialog = comfyPage.page.getByRole('dialog')
     await expect(dialog).toBeVisible()
@@ -555,22 +415,19 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
             nodes: [MOCK_PACK_B],
             page: 1,
             limit: 64,
-            totalPages: 1
-          }
+            totalPages: 1,
+          },
         })
-      }
+      },
     )
 
-    await openManagerDialog(comfyPage)
-
-    const dialog = comfyPage.page.getByRole('dialog')
-    await expect(dialog).toBeVisible()
-
-    const searchInput = dialog.getByPlaceholder(/search/i)
+    const manager = new ManagerDialog(comfyPage)
+    await manager.open()
+    const searchInput = manager.root.getByPlaceholder(/search/i)
     await searchInput.fill('Test Pack B')
 
-    await expect(dialog.getByText('Test Pack B')).toBeVisible()
-    await expect(dialog.getByText('Test Pack A')).toBeHidden()
+    await expect(manager.root.getByText('Test Pack B')).toBeVisible()
+    await expect(manager.root.getByText('Test Pack A')).toBeHidden()
   })
 
   test('Clicking a pack card opens the info panel', async ({ comfyPage }) => {
@@ -578,35 +435,31 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       '**/api.comfy.org/nodes/test-pack-a',
       async (route) => {
         await route.fulfill({ json: MOCK_PACK_A })
-      }
+      },
     )
 
-    await openManagerDialog(comfyPage)
-
-    const dialog = comfyPage.page.getByRole('dialog')
-    await expect(dialog).toBeVisible()
-
-    await dialog.getByText('Test Pack A').first().click()
-
-    await expect(dialog.getByText('Test Publisher').first()).toBeVisible()
+    const manager = new ManagerDialog(comfyPage)
+    await manager.open()
+    const info = await manager.showPackInfo('Test Pack A')
+    await expect(info.getByText('Test Publisher').first()).toBeVisible()
   })
 
   test.describe('Unsafe link in a pack description', () => {
     test.beforeEach(async ({ comfyPage }) => {
-      const algoliaResponse: AlgoliaSearchResponse = {
+      const algoliaResponse = {
         results: [
           {
             hits: [MOCK_HIT_UNSAFE_LINK],
             nbHits: 1,
             page: 0,
             nbPages: 1,
-            hitsPerPage: 20
-          }
-        ]
+            hitsPerPage: 20,
+          },
+        ],
       }
       for (const pattern of ['**/*.algolia.net/**', '**/*.algolianet.com/**']) {
         await comfyPage.page.route(pattern, (route) =>
-          route.fulfill({ json: algoliaResponse })
+          route.fulfill({ json: algoliaResponse }),
         )
       }
       const registryResponse = {
@@ -614,17 +467,17 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
         nodes: [MOCK_PACK_UNSAFE_LINK],
         page: 1,
         limit: 64,
-        totalPages: 1
+        totalPages: 1,
       } satisfies RegistryOperations['listAllNodes']['responses'][200]['content']['application/json']
       await comfyPage.page.route(
         (url) =>
           url.hostname === 'api.comfy.org' &&
           (url.pathname === '/nodes' || url.pathname === '/nodes/search'),
-        (route) => route.fulfill({ json: registryResponse })
+        (route) => route.fulfill({ json: registryResponse }),
       )
       await comfyPage.page.route(
         `**/api.comfy.org/nodes/${UNSAFE_PACK_ID}`,
-        (route) => route.fulfill({ json: MOCK_PACK_UNSAFE_LINK })
+        (route) => route.fulfill({ json: MOCK_PACK_UNSAFE_LINK }),
       )
       await comfyPage.page.route(
         `**/api.comfy.org/nodes/${UNSAFE_PACK_ID}/versions/1.0.0/comfy-nodes**`,
@@ -632,36 +485,31 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
           route.fulfill({
             json: {
               comfy_nodes: [],
-              totalNumberOfPages: 0
-            } satisfies RegistryOperations['ListComfyNodes']['responses'][200]['content']['application/json']
-          })
+              totalNumberOfPages: 0,
+            } satisfies RegistryOperations['ListComfyNodes']['responses'][200]['content']['application/json'],
+          }),
       )
     })
 
     test('renders a javascript: markdown link as plain text, not a clickable anchor', async ({
-      comfyPage
+      comfyPage,
     }) => {
-      await openManagerDialog(comfyPage)
-
-      const manager = comfyPage.page.getByRole('dialog').filter({
-        has: comfyPage.page.getByRole('heading', { name: 'Nodes Manager' })
-      })
-      await manager.getByText(UNSAFE_PACK_NAME, { exact: true }).first().click()
-
-      const info = manager.getByRole('complementary')
+      const manager = new ManagerDialog(comfyPage)
+      await manager.open()
+      const info = await manager.showPackInfo(UNSAFE_PACK_NAME)
 
       await test.step('the description reached the panel, and its https link is still clickable', async () => {
         const safeLink = info.getByRole('link', { name: 'docs' })
         await safeLink.scrollIntoViewIfNeeded()
         await expect(safeLink).toHaveAttribute(
           'href',
-          'https://docs.comfy.org/'
+          'https://docs.comfy.org/',
         )
       })
 
       await test.step('the javascript: link is not a link, but its text still renders', async () => {
         await expect(info.getByRole('link', { name: 'click me' })).toHaveCount(
-          0
+          0,
         )
         await expect(info.getByText('click me')).toBeVisible()
       })
@@ -671,8 +519,10 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
           .locator('a[href]')
           .evaluateAll((anchors) =>
             anchors
-              .map((anchor) => (anchor as HTMLAnchorElement).href)
-              .filter((href) => !/^https?:/i.test(href))
+              .map((anchor) =>
+                anchor instanceof HTMLAnchorElement ? anchor.href : '',
+              )
+              .filter((href) => !/^https?:/i.test(href)),
           )
         expect(unsafeHrefs).toEqual([])
       })
@@ -680,7 +530,7 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
   })
 
   test('Left side panel navigation tabs exist', async ({ comfyPage }) => {
-    await openManagerDialog(comfyPage)
+    await new ManagerDialog(comfyPage).open()
 
     const dialog = comfyPage.page.getByRole('dialog')
     await expect(dialog).toBeVisible()
@@ -693,7 +543,7 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
   })
 
   test('Switching tabs changes the content view', async ({ comfyPage }) => {
-    await openManagerDialog(comfyPage)
+    await new ManagerDialog(comfyPage).open()
 
     const dialog = comfyPage.page.getByRole('dialog')
     await expect(dialog).toBeVisible()
@@ -705,7 +555,7 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
   })
 
   test('Closes via Escape key', async ({ comfyPage }) => {
-    await openManagerDialog(comfyPage)
+    await new ManagerDialog(comfyPage).open()
 
     const dialog = comfyPage.page.getByRole('dialog')
     await expect(dialog).toBeVisible()
@@ -730,30 +580,28 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
             nodes: [],
             page: 1,
             limit: 64,
-            totalPages: 0
-          }
+            totalPages: 0,
+          },
         })
-      }
+      },
     )
 
-    await openManagerDialog(comfyPage)
-
-    const dialog = comfyPage.page.getByRole('dialog')
-    await expect(dialog).toBeVisible()
-
+    const manager = new ManagerDialog(comfyPage)
+    await manager.open()
+    const dialog = manager.root
     const searchInput = dialog.getByPlaceholder(/search/i)
     await searchInput.fill('nonexistent-pack-xyz-999')
 
     await expect(
-      dialog.getByText(/no results found|try a different search/i).first()
+      dialog.getByText(/no results found|try a different search/i).first(),
     ).toBeVisible()
   })
 
   test('Shift+Home and Shift+End select the search query', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const query = 'Test Pack'
-    await openManagerDialog(comfyPage)
+    await new ManagerDialog(comfyPage).open()
     const dialog = comfyPage.page.getByRole('dialog')
     const searchInput = dialog.getByRole('combobox', { name: 'Search' })
     await searchInput.fill(query)
@@ -762,7 +610,7 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
     const selection = () =>
       searchInput.evaluate((input: HTMLInputElement) => [
         input.selectionStart,
-        input.selectionEnd
+        input.selectionEnd,
       ])
 
     await test.step('Shift+Home selects back to the start', async () => {
@@ -782,20 +630,20 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
 
   test.describe('Grid sizing', () => {
     test.beforeEach(async ({ comfyPage }) => {
-      const algoliaResponse: AlgoliaSearchResponse = {
+      const algoliaResponse = {
         results: [
           {
             hits: SIZING_HITS,
             nbHits: SIZING_HITS.length,
             page: 0,
             nbPages: 1,
-            hitsPerPage: 64
-          }
-        ]
+            hitsPerPage: 64,
+          },
+        ],
       }
       for (const pattern of ['**/*.algolia.net/**', '**/*.algolianet.com/**']) {
         await comfyPage.page.route(pattern, (route) =>
-          route.fulfill({ json: algoliaResponse })
+          route.fulfill({ json: algoliaResponse }),
         )
       }
       const registryResponse = {
@@ -803,46 +651,39 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
         nodes: SIZING_PACKS,
         page: 1,
         limit: 64,
-        totalPages: 1
+        totalPages: 1,
       }
       await comfyPage.page.route('**/api.comfy.org/nodes/search**', (route) =>
-        route.fulfill({ json: registryResponse })
+        route.fulfill({ json: registryResponse }),
       )
       await comfyPage.page.route(
         (url) => url.hostname === 'api.comfy.org' && url.pathname === '/nodes',
-        (route) => route.fulfill({ json: registryResponse })
+        (route) => route.fulfill({ json: registryResponse }),
       )
     })
-
-    const managerPanel = (comfyPage: ComfyPage): Locator =>
-      comfyPage.page.getByRole('dialog').filter({
-        has: comfyPage.page.getByRole('heading', { name: 'Nodes Manager' })
-      })
 
     // 3440 is the reported regression; 2560 sits below the 3000px breakpoint
     // and guards the widths that already laid out correctly.
     for (const width of [2560, 3440]) {
       test(`Results grid stays inside the dialog panel at ${width}px`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.page.setViewportSize({ width, height: 1440 })
-        await openManagerDialog(comfyPage)
-
-        const panel = managerPanel(comfyPage)
+        const manager = new ManagerDialog(comfyPage)
+        await manager.open()
+        const panel = manager.root
         await expect(panel).toBeVisible()
         await expect(
-          panel.getByText('Sizing Pack 0', { exact: true })
+          panel.getByText('Sizing Pack 0', { exact: true }),
         ).toBeVisible()
         await expect
           .poll(() => panel.locator('[data-virtual-grid-item]').count())
           .toBeGreaterThan(14)
-        // Cards have replaced the skeletons, so the only animation left to
-        // outlast is the dialog's zoom-in, which skews getBoundingClientRect().
         await expect
           .poll(() =>
             panel.evaluate(
-              (element) => element.getAnimations({ subtree: true }).length
-            )
+              (element) => element.getAnimations({ subtree: true }).length,
+            ),
           )
           .toBe(0)
 
@@ -853,11 +694,11 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
     }
 
     test('Dialog panel widens at the 3000px breakpoint', async ({
-      comfyPage
+      comfyPage,
     }) => {
-      await openManagerDialog(comfyPage)
-
-      const panel = managerPanel(comfyPage)
+      const manager = new ManagerDialog(comfyPage)
+      await manager.open()
+      const panel = manager.root
       await expect(panel).toBeVisible()
 
       const panelWidth = () =>
@@ -869,8 +710,6 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
 
       await comfyPage.page.setViewportSize({ width: 3000, height: 1440 })
       await comfyPage.page.waitForFunction(() => window.innerWidth === 3000)
-      // Relational, not the exact 2200px: this pins that the step applies at
-      // all, and retuning the cap is a design change, not a regression.
       await expect.poll(panelWidth).toBeGreaterThan(widthBelowBreakpoint)
     })
   })
@@ -886,8 +725,8 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
         status: 'NodeStatusActive',
         publisher: { id: 'paged-publisher', name: 'Paged Publisher' },
         latest_version: { version: '1.0.0', status: 'NodeVersionStatusActive' },
-        repository: `https://github.com/test/paged-pack-${index}`
-      })
+        repository: `https://github.com/test/paged-pack-${index}`,
+      }),
     )
     const PAGE_SIZE = 64
     const LAST_FIRST_PAGE_PACK = `Paged Pack ${PAGE_SIZE - 1}`
@@ -903,7 +742,7 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       const respondWithPage = async (
         route: Parameters<Parameters<ComfyPage['page']['route']>[1]>[0],
         pageNumber: number,
-        body: () => object
+        body: () => object,
       ) => {
         if (pageNumber === 1 && secondPageRequests++ === 0) {
           await route.fulfill({ status: 503, json: {} })
@@ -931,14 +770,14 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
                       publisher_id: 'paged-publisher',
                       latest_version: '1.0.0',
                       latest_version_status: 'NodeVersionStatusActive',
-                      repository_url: pack.repository
+                      repository_url: pack.repository,
                     }))
                   : [],
               nbHits: PAGED_PACKS.length,
               page: pageNumber,
               nbPages: 2,
-              hitsPerPage: PAGE_SIZE
-            }))
+              hitsPerPage: PAGE_SIZE,
+            })),
           }))
         })
       }
@@ -948,16 +787,16 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
           (url.pathname === '/nodes' || url.pathname === '/nodes/search'),
         (route) => {
           const registryPage = Number(
-            new URL(route.request().url()).searchParams.get('page') ?? '1'
+            new URL(route.request().url()).searchParams.get('page') ?? '1',
           )
           return respondWithPage(route, registryPage - 1, () => ({
             total: PAGED_PACKS.length,
             nodes: packsOnPage(registryPage - 1),
             page: registryPage,
             limit: PAGE_SIZE,
-            totalPages: 2
+            totalPages: 2,
           }))
-        }
+        },
       )
       await comfyPage.page.route(
         (url) =>
@@ -969,15 +808,15 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
             return route.fulfill({
               json: {
                 comfy_nodes: [],
-                totalNumberOfPages: 0
-              } satisfies RegistryOperations['ListComfyNodes']['responses'][200]['content']['application/json']
+                totalNumberOfPages: 0,
+              } satisfies RegistryOperations['ListComfyNodes']['responses'][200]['content']['application/json'],
             })
           }
           const id = pathname.split('/')[2]
           return route.fulfill({
-            json: PAGED_PACKS.find((pack) => pack.id === id)
+            json: PAGED_PACKS.find((pack) => pack.id === id),
           })
-        }
+        },
       )
     })
 
@@ -987,62 +826,60 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       })
 
     test('keeps the loaded packs, scroll and selection and loads the page again on retry', async ({
-      comfyPage
+      comfyPage,
     }) => {
-      await openManagerDialog(comfyPage)
-      const dialog = comfyPage.page.getByRole('dialog')
+      const manager = new ManagerDialog(comfyPage)
+      await manager.open()
+      const dialog = manager.root
       const grid = dialog.locator('#results-grid')
       await expect(
-        dialog.getByText('Paged Pack 0', { exact: true })
+        dialog.getByText('Paged Pack 0', { exact: true }),
       ).toBeVisible()
 
       await test.step('scroll to the end of the first page', async () => {
         await scrollToEnd(grid)
         await expect(
-          dialog.getByText(LAST_FIRST_PAGE_PACK, { exact: true })
+          dialog.getByText(LAST_FIRST_PAGE_PACK, { exact: true }),
         ).toBeVisible()
       })
 
       const failureNotice = dialog.getByRole('alert').filter({
-        hasText: "Couldn't load more results."
+        hasText: "Couldn't load more results.",
       })
       await expect(failureNotice).toBeVisible()
       await expect(
-        dialog.getByText('Error connecting to the Comfy Node Registry.')
+        dialog.getByText('Error connecting to the Comfy Node Registry.'),
       ).toBeHidden()
 
-      await dialog.getByText(LAST_FIRST_PAGE_PACK, { exact: true }).click()
-      const infoPanel = dialog.getByRole('complementary')
+      const infoPanel = await manager.showPackInfo(LAST_FIRST_PAGE_PACK)
+      const lastLoadedPack = grid.getByText(LAST_FIRST_PAGE_PACK, {
+        exact: true,
+      })
       await expect(
-        infoPanel.getByText(LAST_FIRST_PAGE_PACK, { exact: true })
-      ).toBeVisible()
-      const scrollTopBeforeRetry = await grid.evaluate(
-        (element) => element.scrollTop
-      )
-      expect(scrollTopBeforeRetry).toBeGreaterThan(0)
+        lastLoadedPack,
+        'Opening the info panel narrows the grid without losing the pack',
+      ).toBeInViewport()
 
       await failureNotice.getByRole('button', { name: 'Retry' }).click()
 
       await expect(failureNotice).toBeHidden()
       await expect(
-        infoPanel.getByText(LAST_FIRST_PAGE_PACK, { exact: true })
+        infoPanel.getByText(LAST_FIRST_PAGE_PACK, { exact: true }),
       ).toBeVisible()
-      expect(
-        await grid.evaluate((element) => element.scrollTop)
-      ).toBeGreaterThanOrEqual(scrollTopBeforeRetry)
+      await expect(lastLoadedPack).toBeInViewport()
       await expect.poll(() => secondPageRequests).toBe(2)
 
       await scrollToEnd(grid)
       await expect(
-        dialog.getByText(SECOND_PAGE_PACK, { exact: true })
+        dialog.getByText(SECOND_PAGE_PACK, { exact: true }),
       ).toBeVisible()
     })
   })
 
   test('Search mode can be switched between packs and nodes', async ({
-    comfyPage
+    comfyPage,
   }) => {
-    await openManagerDialog(comfyPage)
+    await new ManagerDialog(comfyPage).open()
 
     const dialog = comfyPage.page.getByRole('dialog')
     await expect(dialog).toBeVisible()

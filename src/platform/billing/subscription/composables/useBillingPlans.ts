@@ -1,26 +1,31 @@
-import { computed, effectScope, ref, watch } from 'vue'
-
 import type {
   BillingPlansResponse,
   Plan,
-  TeamCreditStops
+  TeamCreditStops,
 } from '@comfyorg/billing-core'
-import type { SubscriptionPaymentRecovery } from '@comfyorg/ingest-types'
+import type {
+  PlanProjectChange,
+  SubscriptionPaymentRecovery,
+} from '@comfyorg/ingest-types'
 import { zSubscriptionPaymentRecovery } from '@comfyorg/ingest-types/zod'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { computed, effectScope, readonly, ref, watch } from 'vue'
+
+import { t } from '@/i18n'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { readOnRail } from '@/platform/billing/composables/readOnRail'
 import { sessionEndedReporting } from '@/platform/billing/composables/sessionEndedReporting'
 import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import { t } from '@/i18n'
 
 const plans = ref<Plan[]>([])
 const currentPlanSlug = ref<string | null>(null)
 const teamCreditStops = ref<TeamCreditStops | null>(null)
+const cancelProjectChange = ref<PlanProjectChange | undefined>()
+const catalogRevision = ref(0)
 const subscriptionPaymentRecovery = ref<SubscriptionPaymentRecovery | null>(
-  null
+  null,
 )
 const isLoading = ref(false)
 const error = ref<string | null>(null)
@@ -41,6 +46,7 @@ function clearCatalog(): void {
   plans.value = []
   currentPlanSlug.value = null
   teamCreditStops.value = null
+  cancelProjectChange.value = undefined
   subscriptionPaymentRecovery.value = null
   adoptedScopeKey = null
   error.value = null
@@ -66,10 +72,10 @@ function reportCatalogFallback(err: unknown, hasCachedPlans: boolean): void {
       has_cached_plans: hasCachedPlans,
       has_team_credit_stops: hasTeamCreditStops,
       operation: 'load',
-      outcome: hasCachedPlans ? 'recovered' : 'failed'
+      outcome: hasCachedPlans ? 'recovered' : 'failed',
     },
     level: 'warning',
-    ...sessionEndedReporting(err)
+    ...sessionEndedReporting(err),
   })
 }
 
@@ -84,32 +90,37 @@ function ensureScopeWatcher(): void {
         error.value = null
         errorScopeKey = null
       }
-    })
+    }),
   )
 }
 
 export function useBillingPlans() {
   ensureScopeWatcher()
-  function adopt(response: BillingPlansResponse, scopeKey: string): void {
+  function adopt(
+    response: BillingPlansResponse,
+    scopeKey: string,
+  ): TypeError | undefined {
     if (!Array.isArray(response.plans)) {
-      throw new TypeError('Billing plans response did not contain a plan list')
+      return new TypeError('Billing plans response did not contain a plan list')
     }
     if (
       response.team_credit_stops != null &&
       !Array.isArray(response.team_credit_stops.stops)
     ) {
-      throw new TypeError(
-        'Billing plans response did not contain a team credit stop list'
+      return new TypeError(
+        'Billing plans response did not contain a team credit stop list',
       )
     }
     plans.value = response.plans
     currentPlanSlug.value = response.current_plan_slug ?? null
     teamCreditStops.value = response.team_credit_stops ?? null
+    cancelProjectChange.value = response.cancel_project_change
     const recovery = zSubscriptionPaymentRecovery.safeParse(
-      response.subscription_payment_recovery
+      response.subscription_payment_recovery,
     )
     subscriptionPaymentRecovery.value = recovery.success ? recovery.data : null
     adoptedScopeKey = scopeKey
+    catalogRevision.value++
   }
 
   function fetchPlans(reissueCount = 0): Promise<void> {
@@ -122,10 +133,6 @@ export function useBillingPlans() {
       errorScopeKey = null
     }
     const rail = useBillingReadRail()
-    // A superseded read publishes nothing, so whatever the last read left
-    // behind has to survive this one: the catalog stays, and so does the
-    // error, or a failed read followed by a superseded one would leave an
-    // empty catalog with nothing on screen to explain it.
     const priorError = error.value
     isLoading.value = true
     error.value = null
@@ -137,7 +144,7 @@ export function useBillingPlans() {
       if (currentScope === scopeKey) return
       if (reissueCount >= MAX_SCOPE_REISSUES) {
         const exhaustion = new Error(t('subscription.plansLoadFailed'), {
-          cause: { reissueCount, scopeKey: currentScope }
+          cause: { reissueCount, scopeKey: currentScope },
         })
         error.value ??= t('subscription.plansLoadFailed')
         errorScopeKey = currentScope
@@ -151,6 +158,12 @@ export function useBillingPlans() {
       return fetchPlans(reissueCount + 1)
     }
 
+    const recordCatalogFailure = (err: unknown): void => {
+      error.value = err instanceof Error ? err.message : 'Failed to fetch plans'
+      errorScopeKey = scopeKey
+      reportCatalogFallback(err, hasCatalogForScope(scopeKey))
+    }
+
     const request: Promise<void> = (
       rail
         ? readOnRail(rail.readPlans, 'getBillingPlans')
@@ -158,21 +171,17 @@ export function useBillingPlans() {
     )
       .then((response) => {
         if (fetchPromise !== request) return fetchPromise ?? undefined
-        // Undefined is a read the scope moved on under; the catalog it would
-        // have published belongs to an actor this host has left.
-        if (response === undefined) return reissueForCurrentScope()
-        else if (billingScopeKey() === scopeKey) adopt(response, scopeKey)
-        else return reissueForCurrentScope()
+        if (response === undefined || billingScopeKey() !== scopeKey)
+          return reissueForCurrentScope()
+        const rejection = adopt(response, scopeKey)
+        if (rejection) recordCatalogFailure(rejection)
       })
       .catch((err: unknown) => {
         if (fetchPromise !== request) return fetchPromise ?? undefined
         if (billingScopeKey() !== scopeKey) {
           return reissueForCurrentScope()
         }
-        error.value =
-          err instanceof Error ? err.message : 'Failed to fetch plans'
-        errorScopeKey = scopeKey
-        reportCatalogFallback(err, hasCatalogForScope(scopeKey))
+        recordCatalogFailure(err)
       })
       .finally(() => {
         if (fetchPromise !== request) return
@@ -187,11 +196,11 @@ export function useBillingPlans() {
   }
 
   const monthlyPlans = computed(() =>
-    plans.value.filter((p) => p.duration === 'MONTHLY')
+    plans.value.filter((p) => p.duration === 'MONTHLY'),
   )
 
   const annualPlans = computed(() =>
-    plans.value.filter((p) => p.duration === 'ANNUAL')
+    plans.value.filter((p) => p.duration === 'ANNUAL'),
   )
 
   function getPlanBySlug(slug: string) {
@@ -208,6 +217,8 @@ export function useBillingPlans() {
     plans,
     currentPlanSlug,
     teamCreditStops,
+    cancelProjectChange,
+    catalogRevision: readonly(catalogRevision),
     subscriptionPaymentRecovery,
     isLoading,
     error,
@@ -216,6 +227,6 @@ export function useBillingPlans() {
     fetchPlans,
     getPlanBySlug,
     getPlansForTier,
-    isCurrentPlan
+    isCurrentPlan,
   }
 }

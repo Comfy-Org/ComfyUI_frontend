@@ -1,6 +1,6 @@
 import type {
   CompactRect,
-  CompactRect as CanvasRect
+  CompactRect as CanvasRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { Locator, Page } from '@playwright/test'
 
@@ -13,7 +13,7 @@ interface MeasureResult {
 
 export async function measureSelectionBounds(
   page: Page,
-  nodeIds: string[]
+  nodeIds: string[],
 ): Promise<MeasureResult> {
   return page.evaluate(
     ({ ids, padding }) => {
@@ -38,7 +38,7 @@ export async function measureSelectionBounds(
               x: minX - padding,
               y: minY - padding,
               w: maxX - minX + 2 * padding,
-              h: maxY - minY + 2 * padding
+              h: maxY - minY + 2 * padding,
             }
           : null
 
@@ -47,14 +47,14 @@ export async function measureSelectionBounds(
       const nodeVisualBounds: Record<string, CompactRect> = {}
 
       for (const id of ids) {
-        const nodeEl = document.querySelector(
-          `[data-node-id="${id}"]`
-        ) as HTMLElement | null
+        const nodeEl = document.querySelector<HTMLElement>(
+          `[data-node-id="${id}"]`,
+        )
         const isLegacyCanvasNodeWithoutVueDom = !nodeEl
 
         if (isLegacyCanvasNodeWithoutVueDom) {
           const node = window.app!.graph._nodes.find(
-            (n: { id: number | string }) => String(n.id) === id
+            (n: { id: number | string }) => String(n.id) === id,
           )
           if (!node) {
             throw new Error(`Node ${id} not found in graph`)
@@ -64,14 +64,14 @@ export async function measureSelectionBounds(
             x: rect[0],
             y: rect[1],
             w: rect[2],
-            h: rect[3]
+            h: rect[3],
           }
           continue
         }
 
         const domRect = nodeEl.getBoundingClientRect()
         const footerEls = nodeEl.querySelectorAll(
-          '[data-testid="subgraph-enter-button"], [data-testid="node-footer"]'
+          '[data-testid="subgraph-enter-button"], [data-testid="node-footer"]',
         )
         let bottom = domRect.bottom
         for (const footerEl of footerEls) {
@@ -82,13 +82,13 @@ export async function measureSelectionBounds(
           x: (domRect.left - canvasRect.left) / ds.scale - ds.offset[0],
           y: (domRect.top - canvasRect.top) / ds.scale - ds.offset[1],
           w: domRect.width / ds.scale,
-          h: (bottom - domRect.top) / ds.scale
+          h: (bottom - domRect.top) / ds.scale,
         }
       }
 
       return { selectionBounds, nodeVisualBounds }
     },
-    { ids: nodeIds, padding: SELECTION_BOUNDS_PADDING }
+    { ids: nodeIds, padding: SELECTION_BOUNDS_PADDING },
   )
 }
 

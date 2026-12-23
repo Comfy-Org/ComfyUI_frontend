@@ -1,21 +1,22 @@
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
-
-import { writeImageWidgetValue } from '@/renderer/extensions/maskEditor/composables/imageWidgetAdapter'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useMaskEditorDataStore } from '@/renderer/extensions/maskEditor/stores/maskEditorDataStore'
+import { createImageOutput } from '@comfyorg/mask-editor/imageOutput'
 import { useMaskEditorStore } from '@comfyorg/mask-editor/maskEditorStore'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { writeImageWidgetValue } from '@/renderer/extensions/maskEditor/composables/imageWidgetAdapter'
+import { useMaskEditorDataStore } from '@/renderer/extensions/maskEditor/stores/maskEditorDataStore'
 import type {
   EditorOutputData,
   EditorOutputLayer,
-  ImageRef
+  ImageRef,
 } from '@/renderer/extensions/maskEditor/stores/maskEditorDataStore'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
-import { createImageOutput } from '@comfyorg/mask-editor/imageOutput'
-import { imageLayerFilenamesByTimestamp } from './layerFilenames'
-import { isResultItemType } from '@/utils/typeGuardUtil'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
+import { isResultItemType } from '@/utils/typeGuardUtil'
+
+import { imageLayerFilenamesByTimestamp } from './layerFilenames'
 
 const CLIPSPACE_SUBFOLDER = 'clipspace'
 
@@ -29,6 +30,7 @@ export function useMaskEditorSaver() {
     if (!sourceNode || !dataStore.inputData) {
       throw new Error('No source node or input data')
     }
+    const { sourceRef } = dataStore.inputData
 
     try {
       const outputData = await prepareOutputData()
@@ -36,7 +38,7 @@ export function useMaskEditorSaver() {
 
       await updateNodePreview(sourceNode, outputData)
 
-      await uploadAllLayers(outputData)
+      await uploadAllLayers(outputData, sourceRef)
 
       updateNodeWithServerReferences(sourceNode, outputData)
 
@@ -62,32 +64,36 @@ export function useMaskEditorSaver() {
     const layers = await createImageOutput({
       imgCanvas,
       maskCanvas,
-      paintCanvas
+      paintCanvas,
     })
 
     return {
       maskedImage: {
         ...layers.maskedImage,
-        ref: createFileRef(filenames.maskedImage)
+        ref: createFileRef(filenames.maskedImage),
       },
       paintLayer: { ...layers.paintLayer, ref: createFileRef(filenames.paint) },
       paintedImage: {
         ...layers.paintedImage,
-        ref: createFileRef(filenames.paintedImage)
+        ref: createFileRef(filenames.paintedImage),
       },
       paintedMaskedImage: {
         ...layers.paintedMaskedImage,
-        ref: createFileRef(filenames.paintedMaskedImage)
-      }
+        ref: createFileRef(filenames.paintedMaskedImage),
+      },
     }
   }
 
-  async function uploadAllLayers(outputData: EditorOutputData): Promise<void> {
+  async function uploadAllLayers(
+    outputData: EditorOutputData,
+    sourceRef: ImageRef,
+  ): Promise<void> {
     const actualMaskedRef = await uploadLayer(outputData.maskedImage)
     const actualPaintRef = await uploadLayer(outputData.paintLayer)
     const actualPaintedRef = await uploadLayer(outputData.paintedImage)
     const actualPaintedMaskedRef = await uploadLayer(
-      outputData.paintedMaskedImage
+      outputData.paintedMaskedImage,
+      sourceRef,
     )
 
     outputData.maskedImage.ref = actualMaskedRef
@@ -96,21 +102,27 @@ export function useMaskEditorSaver() {
     outputData.paintedMaskedImage.ref = actualPaintedMaskedRef
   }
 
-  async function uploadLayer(layer: EditorOutputLayer): Promise<ImageRef> {
+  async function uploadLayer(
+    layer: EditorOutputLayer,
+    originalRef?: ImageRef,
+  ): Promise<ImageRef> {
     const formData = new FormData()
     formData.append('image', layer.blob, layer.ref.filename)
     formData.append('type', 'input')
     formData.append('subfolder', CLIPSPACE_SUBFOLDER)
+    if (originalRef) {
+      formData.append('original_ref', JSON.stringify(originalRef))
+    }
 
     const response = await api.fetchApi('/upload/image', {
       method: 'POST',
-      body: formData
+      body: formData,
     })
 
     if (!response.ok) {
       const body = await response.text().catch(() => '')
       throw new Error(
-        `Failed to upload ${layer.ref.filename} (${response.status}${body ? `: ${body}` : ''})`
+        `Failed to upload ${layer.ref.filename} (${response.status}${body ? `: ${body}` : ''})`,
       )
     }
 
@@ -122,26 +134,26 @@ export function useMaskEditorSaver() {
         `Invalid upload response for ${layer.ref.filename}: ${
           error instanceof Error ? error.message : String(error)
         }`,
-        { cause: error }
+        { cause: error },
       )
     }
 
     if (!data.name) {
       throw new Error(
-        `Upload response missing 'name' for ${layer.ref.filename}`
+        `Upload response missing 'name' for ${layer.ref.filename}`,
       )
     }
 
     return {
       filename: data.name,
       subfolder: data.subfolder || '',
-      type: data.type || 'input'
+      type: data.type || 'input',
     }
   }
 
   async function updateNodePreview(
     node: LGraphNode,
-    outputData: EditorOutputData
+    outputData: EditorOutputData,
   ): Promise<void> {
     const canvas = outputData.paintedMaskedImage.canvas
     const dataUrl = canvas.toDataURL('image/png')
@@ -154,7 +166,7 @@ export function useMaskEditorSaver() {
 
   function updateNodeWithServerReferences(
     node: LGraphNode,
-    outputData: EditorOutputData
+    outputData: EditorOutputData,
   ): void {
     if (!node.graph) return
 
@@ -162,7 +174,7 @@ export function useMaskEditorSaver() {
     const savedImage = {
       filename: mainRef.filename,
       subfolder: mainRef.subfolder,
-      type: isResultItemType(mainRef.type) ? mainRef.type : 'input'
+      type: isResultItemType(mainRef.type) ? mainRef.type : 'input',
     }
 
     writeImageWidgetValue(node, createAnnotatedPath(savedImage))
@@ -191,11 +203,11 @@ export function useMaskEditorSaver() {
     return {
       filename,
       subfolder: CLIPSPACE_SUBFOLDER,
-      type: 'input'
+      type: 'input',
     }
   }
 
   return {
-    save
+    save,
   }
 }

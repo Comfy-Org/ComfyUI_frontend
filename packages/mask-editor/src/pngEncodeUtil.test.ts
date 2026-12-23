@@ -7,7 +7,7 @@ import { encodeRgbaAsPng, insertPngTextChunk } from './pngEncodeUtil'
 async function encodeAndDecode(
   data: Uint8ClampedArray,
   width: number,
-  height: number
+  height: number,
 ): Promise<DecodedPng> {
   const blob = await encodeRgbaAsPng({ data, width, height })
   expect(blob.type).toBe('image/png')
@@ -34,7 +34,7 @@ describe('encodeRgbaAsPng', () => {
     const decoded = await encodeAndDecode(data, 2, 1)
 
     expect(Array.from(decoded.pixels)).toEqual([
-      200, 100, 50, 0, 10, 20, 30, 255
+      200, 100, 50, 0, 10, 20, 30, 255,
     ])
   })
 
@@ -90,13 +90,13 @@ describe('insertPngTextChunk', () => {
     expect(bytes.subarray(0, ihdrEnd)).toEqual(original.subarray(0, ihdrEnd))
     expect(bytes.subarray(chunkEnd)).toEqual(original.subarray(ihdrEnd))
     expect(
-      new TextDecoder().decode(bytes.subarray(ihdrEnd + 4, ihdrEnd + 8))
+      new TextDecoder().decode(bytes.subarray(ihdrEnd + 4, ihdrEnd + 8)),
     ).toBe('iTXt')
     expect(
-      new TextDecoder().decode(bytes.subarray(ihdrEnd + 8, chunkEnd - 4))
+      new TextDecoder().decode(bytes.subarray(ihdrEnd + 8, chunkEnd - 4)),
     ).toBe(`workflow\0\0\0\0\0${text}`)
     expect(readU32be(bytes, chunkEnd - 4)).toBe(
-      crc32Reference(bytes.subarray(ihdrEnd + 4, chunkEnd - 4))
+      crc32Reference(bytes.subarray(ihdrEnd + 4, chunkEnd - 4)),
     )
     expect(decodePng(bytes).pixels).toEqual(new Uint8Array(data))
   })

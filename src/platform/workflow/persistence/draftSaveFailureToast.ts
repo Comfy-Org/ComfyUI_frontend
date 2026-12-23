@@ -11,6 +11,6 @@ export function showDraftSaveFailedToast(): void {
     memoryOnlyFailureShown = true
   }
   useToast().error(t('g.error'), {
-    description: t('toastMessages.failedToSaveDraft')
+    description: t('toastMessages.failedToSaveDraft'),
   })
 }

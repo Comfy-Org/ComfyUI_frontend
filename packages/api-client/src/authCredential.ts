@@ -2,12 +2,12 @@ import type {
   ApiKeyAuthHeader,
   AuthCredential,
   AuthHeader,
-  LoggedInAuthHeader
+  LoggedInAuthHeader,
 } from './authTypes'
 
 const HEADER_CREDENTIAL = {
   Authorization: 'bearer',
-  'X-API-KEY': 'api-key'
+  'X-API-KEY': 'api-key',
 } as const satisfies Record<
   keyof LoggedInAuthHeader | keyof ApiKeyAuthHeader,
   AuthCredential
@@ -28,7 +28,7 @@ export function authCredentialOf(header: AuthHeader | null): AuthCredential {
  */
 export function notifyAuthCredential(
   callback: ((credential: AuthCredential) => void) | undefined,
-  credential: AuthCredential
+  credential: AuthCredential,
 ): void {
   try {
     callback?.(credential)
