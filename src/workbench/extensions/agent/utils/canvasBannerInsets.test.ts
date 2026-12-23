@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+
+import { canvasBannerInsets } from './canvasBannerInsets'
+
+const PANEL = new DOMRect(100, 0, 1000, 800)
+const MINIMAP = new DOMRect(850, 500, 250, 200)
+const HIDDEN = new DOMRect(0, 0, 0, 0)
+
+describe('canvasBannerInsets', () => {
+  it.for([
+    {
+      name: 'keeps the default insets when nothing else sits on the canvas bottom',
+      obstacles: {},
+      expected: { left: 8, right: 8, bottom: 32 },
+    },
+    {
+      name: 'reserves the minimap column on both sides so the banner stays centered',
+      obstacles: { minimap: MINIMAP },
+      expected: { left: 258, right: 258, bottom: 32 },
+    },
+    {
+      name: 'ignores a minimap that is not rendered',
+      obstacles: { minimap: HIDDEN },
+      expected: { left: 8, right: 8, bottom: 32 },
+    },
+    {
+      name: 'sits above a visible bottom toast',
+      obstacles: { toastStack: new DOMRect(0, 680, 1400, 96) },
+      expected: { left: 8, right: 8, bottom: 128 },
+    },
+    {
+      name: 'ignores an empty toast stack',
+      obstacles: { toastStack: new DOMRect(0, 776, 1400, 0) },
+      expected: { left: 8, right: 8, bottom: 32 },
+    },
+    {
+      name: 'clears both the minimap and a bottom toast',
+      obstacles: {
+        minimap: MINIMAP,
+        toastStack: new DOMRect(0, 680, 1400, 96),
+      },
+      expected: { left: 258, right: 258, bottom: 128 },
+    },
+  ])('$name', ({ obstacles, expected }) => {
+    expect(canvasBannerInsets({ panel: PANEL, ...obstacles })).toEqual(expected)
+  })
+
+  it('gives up centering on a narrow canvas but still clears the minimap', () => {
+    const panel = new DOMRect(100, 0, 700, 800)
+    const minimap = new DOMRect(550, 500, 250, 200)
+
+    expect(canvasBannerInsets({ panel, minimap })).toEqual({
+      left: 8,
+      right: 258,
+      bottom: 32,
+    })
+  })
+})

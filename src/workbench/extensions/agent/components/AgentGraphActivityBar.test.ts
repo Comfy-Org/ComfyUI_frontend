@@ -2,7 +2,7 @@ import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { markRaw, nextTick } from 'vue'
 
 import { i18n } from '@/i18n'
@@ -207,7 +207,6 @@ describe('AgentGraphActivityBar', () => {
     await settle()
     expect(canvas.animateToBounds).toHaveBeenCalledTimes(1)
 
-    activity.finishTurn()
     activity.startTurn(toTurnId('turn-2'))
     activity.recordMaterialized(
       TARGET,
@@ -229,7 +228,6 @@ describe('AgentGraphActivityBar', () => {
     expect(canvas.animateToBounds).not.toHaveBeenCalled()
     expect(activity.currentTurnFramed).toBe(false)
 
-    activity.finishTurn()
     dragAndScale.offset = [-2000, -2000]
     await vi.advanceTimersByTimeAsync(1_000 + BATCH_SETTLED_MS)
 
@@ -356,6 +354,32 @@ describe('AgentGraphActivityBar', () => {
     await settle()
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    view.unmount()
+  })
+
+  it('keeps the report clear of the minimap and a bottom toast', async () => {
+    setPanelRect(new DOMRect(100, 0, 1000, 800))
+    const minimap = document.createElement('div')
+    minimap.className = 'minimap-main-container'
+    minimap.getBoundingClientRect = () => new DOMRect(850, 500, 250, 200)
+    graphCanvasPanel.appendChild(minimap)
+    const toastStack = document.createElement('div')
+    toastStack.setAttribute('data-toast-stack', '')
+    toastStack.getBoundingClientRect = () => new DOMRect(0, 680, 1400, 96)
+    document.body.appendChild(toastStack)
+    onTestFinished(() => toastStack.remove())
+
+    const view = mount()
+    const activity = useAgentGraphActivityStore()
+    activity.startTurn()
+    activity.recordMaterialized(TARGET, [toNodeId(1)])
+    await settle()
+
+    expect(screen.getByTestId('agent-graph-banner-slot')).toHaveStyle({
+      left: '258px',
+      right: '258px',
+      bottom: '128px',
+    })
     view.unmount()
   })
 })
