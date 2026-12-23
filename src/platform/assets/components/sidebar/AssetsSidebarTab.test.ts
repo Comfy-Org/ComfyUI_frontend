@@ -971,6 +971,35 @@ describe('AssetsSidebarTab deleting a job whose files are partly loaded', () => 
     expect(outputAssets.loadMore).toHaveBeenCalledOnce()
   })
 
+  it.for([
+    { result: 'loads', pageLoads: true, items: [wholeJob] },
+    { result: 'fails', pageLoads: false, items: [partOfJob] },
+  ])(
+    'stays silent when the page $result after the tab closed',
+    async ({ pageLoads, items }) => {
+      const outputAssets = listPages([partOfJob])
+      let finishPage = () => {}
+      vi.mocked(outputAssets.loadMore).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finishPage = () => resolve(pageLoads)
+          }),
+      )
+      const { unmount } = renderTab()
+
+      await deleteCard()
+      unmount()
+      Object.assign(outputAssets, { hasMore: !pageLoads, items })
+      finishPage()
+      await new Promise((resolve) => setTimeout(resolve))
+
+      expect(
+        useMediaAssetActions().deleteAssetsWithOutcome,
+      ).not.toHaveBeenCalled()
+      expect(useToast().error).not.toHaveBeenCalled()
+    },
+  )
+
   it('loads no further page for a job followed by another one', async () => {
     const { loadMore } = listPages([wholeJob, otherJob])
     renderTab()

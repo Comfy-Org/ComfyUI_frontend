@@ -677,6 +677,7 @@ const canDeleteOpenAsset = computed(() => {
 })
 
 let isLoadingWholeJobs = false
+let isUnmounted = false
 
 async function loadWholeJobs(assets: AssetItem[]) {
   if (!flags.assetsEnabled) return assets
@@ -684,6 +685,7 @@ async function loadWholeJobs(assets: AssetItem[]) {
   isLoadingWholeJobs = true
   try {
     const loaded = await loadRestOfJobs(currentAssets.value, assets)
+    if (isUnmounted) return undefined
     if (!loaded) toast.error(t('mediaAsset.assetDelete.error'))
     return loaded
   } finally {
@@ -1004,6 +1006,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  isUnmounted = true
   openAssetRequestId++
   deactivateSelection()
 })

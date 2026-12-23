@@ -113,6 +113,22 @@ describe('loadRestOfJobs', () => {
     expect(fileIds(await loading)).toEqual([['first', 'second']])
   })
 
+  it('gives up when every page it asks for is interrupted', async () => {
+    const { list, loadLastJob } = await listSplitJob()
+    let interruptionsLeft = 50
+    fetchApi.mockImplementation((_, options) => {
+      if (interruptionsLeft-- === 0) return Promise.resolve(secondPage())
+      void list.invalidate([newerJob.id])
+      return new Promise((_, reject) =>
+        options?.signal?.addEventListener('abort', () =>
+          reject(new DOMException('aborted', 'AbortError')),
+        ),
+      )
+    })
+
+    expect(await loadLastJob()).toBeUndefined()
+  })
+
   it('finds the whole job again when the list was reset', async () => {
     const { list } = await listSplitJob()
     const staleJob = toValue(list.items).at(-1)!

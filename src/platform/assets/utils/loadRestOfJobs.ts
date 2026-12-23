@@ -4,11 +4,11 @@ import { toValue } from 'vue'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { PagedList } from '@/utils/pagedList'
 
-const MAX_PAGES = 20
+const MAX_ATTEMPTS = 20
 
 /**
  * Pages `list` until the job cards in `assets` hold all their files. Undefined
- * when a page fails to load, a job is no longer listed, or it takes too many pages.
+ * when a page fails to load, a job is no longer listed, or it takes too many attempts.
  */
 export async function loadRestOfJobs(
   list: PagedList<AssetItem>,
@@ -38,11 +38,11 @@ export async function loadRestOfJobs(
   const wasInterrupted = () =>
     toValue(list.isComplete) !== undefined && toValue(list.hasMore)
 
-  let pagesLoaded = 0
+  let attempts = 0
   while (!isComplete() && mayContinue()) {
-    if (pagesLoaded === MAX_PAGES) return undefined
-    if (await list.loadMore()) pagesLoaded++
-    else if (!isComplete() && !wasInterrupted()) return undefined
+    if (attempts++ === MAX_ATTEMPTS) return undefined
+    const advanced = await list.loadMore()
+    if (!advanced && !isComplete() && !wasInterrupted()) return undefined
   }
   if (isAnyUnlisted()) return undefined
 
