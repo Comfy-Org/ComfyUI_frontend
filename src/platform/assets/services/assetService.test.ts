@@ -1659,7 +1659,7 @@ describe(assetService.getAssetsPageForNodeType, () => {
       expect(params.get('include_public')).toBe('true')
     })
 
-    it('leaves the local request unchanged', async () => {
+    it('sends include_total=false without capped_total on local', async () => {
       mockDistributionState.isCloud = false
       vi.mocked(api.fetchApi).mockResolvedValueOnce(buildAssetListResponse([]))
 
@@ -1670,6 +1670,7 @@ describe(assetService.getAssetsPageForNodeType, () => {
         limit: '500',
         exclude_tags: MISSING_TAG,
         include_public: 'true',
+        include_total: 'false',
       })
     })
 

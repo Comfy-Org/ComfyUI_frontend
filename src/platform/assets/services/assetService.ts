@@ -354,7 +354,7 @@ function createAssetService() {
     if (workspaceLibrary) {
       queryParams.set(WORKSPACE_LIBRARY_PARAM, 'true')
     }
-    if (skipTotal && isCloud) {
+    if (skipTotal) {
       queryParams.set('include_total', 'false')
     }
 
