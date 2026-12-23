@@ -1,12 +1,12 @@
 const DEFAULT_NUMBER_FORMAT: Intl.NumberFormatOptions = {
   minimumFractionDigits: 2,
-  maximumFractionDigits: 2
+  maximumFractionDigits: 2,
 }
 
 const formatNumber = ({
   value,
   locale,
-  options
+  options,
 }: {
   value: number
   locale?: string
@@ -14,7 +14,7 @@ const formatNumber = ({
 }): string => {
   const merged: Intl.NumberFormatOptions = {
     ...DEFAULT_NUMBER_FORMAT,
-    ...options
+    ...options,
   }
 
   if (
@@ -76,52 +76,52 @@ export type FormatFromUsdOptions = {
 export const formatCredits = ({
   value,
   locale,
-  numberOptions
+  numberOptions,
 }: FormatOptions): string =>
   formatNumber({ value, locale, options: numberOptions })
 
 export const formatCreditsFromCents = ({
   cents,
   locale,
-  numberOptions
+  numberOptions,
 }: FormatFromCentsOptions): string =>
   formatCredits({
     value: centsToCredits(cents),
     locale,
-    numberOptions
+    numberOptions,
   })
 
 export const formatCreditsFromUsd = ({
   usd,
   locale,
-  numberOptions
+  numberOptions,
 }: FormatFromUsdOptions): string =>
   formatCredits({
     value: usdToCredits(usd),
     locale,
-    numberOptions
+    numberOptions,
   })
 
 export const formatUsd = ({
   value,
   locale,
-  numberOptions
+  numberOptions,
 }: FormatOptions): string =>
   formatNumber({
     value,
     locale,
-    options: numberOptions
+    options: numberOptions,
   })
 
 export const formatUsdFromCents = ({
   cents,
   locale,
-  numberOptions
+  numberOptions,
 }: FormatFromCentsOptions): string =>
   formatUsd({
     value: cents / 100,
     locale,
-    numberOptions
+    numberOptions,
   })
 
 /**

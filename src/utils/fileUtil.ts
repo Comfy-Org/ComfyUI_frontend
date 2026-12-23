@@ -9,7 +9,7 @@
  */
 export function readFileAsArrayBuffer(
   file: File,
-  maxBytes?: number
+  maxBytes?: number,
 ): Promise<ArrayBuffer | null> {
   return new Promise<ArrayBuffer | null>((resolve) => {
     const reader = new FileReader()

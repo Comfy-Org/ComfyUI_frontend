@@ -1,8 +1,8 @@
-import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { render, screen } from '@testing-library/vue'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 
 import OutputHistoryActiveQueueItem from './OutputHistoryActiveQueueItem.vue'
 
@@ -13,7 +13,7 @@ vi.mock(import('@/platform/assets/adapters/outputAssetMappers'), { spy: true })
 function renderComponent(queueCount: number) {
   return render(OutputHistoryActiveQueueItem, {
     props: { queueCount },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 

@@ -1,6 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
-
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
+import type { Locator, Page } from '@playwright/test'
 
 class UserSelectPage {
   public readonly selectionUrl: string
@@ -11,7 +10,7 @@ class UserSelectPage {
 
   constructor(
     public readonly url: string,
-    public readonly page: Page
+    public readonly page: Page,
   ) {
     this.selectionUrl = url + '/user-select'
     this.container = page.locator('#comfy-user-selection')
@@ -26,12 +25,12 @@ export const userSelectPageFixture = base.extend<{
 }>({
   userSelectPage: async ({ page }, use) => {
     await page.route('https://{api,stagingapi}.comfy.org/releases**', (route) =>
-      route.fulfill({ json: [] })
+      route.fulfill({ json: [] }),
     )
     const userSelectPage = new UserSelectPage(
       process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188',
-      page
+      page,
     )
     await use(userSelectPage)
-  }
+  },
 })

@@ -1,37 +1,37 @@
 import type {
   LGraph,
   LGraphNode,
-  Reroute
+  Reroute,
 } from '@comfyorg/graph-model/entityRegistry'
 import {
   LGraphEventMode,
-  NodeSlotType
+  NodeSlotType,
 } from '@comfyorg/graph-model/globalEnums'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { SUBGRAPH_INPUT_ID, SUBGRAPH_OUTPUT_ID } from './constants'
 import { idMintModeFor } from './docBoundGraphs'
 import { linkIdReservations, mintLinkId } from './idAllocation'
 import { NullGraphError } from './infrastructure/NullGraphError'
-import { LLink, replaceLinkTopology, slotFloatingLinks } from './LLink'
 import { LiteGraph } from './litegraphInstance'
+import { LLink, replaceLinkTopology, slotFloatingLinks } from './LLink'
 import { NodeOutputSlot } from './node/NodeOutputSlot'
 import {
   finalizeInputLinkRemoval,
   inputLink,
   inputLinkId,
   outputHasLinks,
-  outputLinks
+  outputLinks,
 } from './node/slotLinks'
 import { anchorRerouteChain } from './Reroute'
 import { isSubgraph } from './subgraph/subgraphTypeGuards'
@@ -60,14 +60,14 @@ export function connect(
   target_node: LGraphNode | NodeId | number | null,
   target_slot: number | string,
   afterRerouteId?: RerouteId,
-  options?: { requestedId: LinkId }
+  options?: { requestedId: LinkId },
 ): LLink | null {
   let targetIndex: number | null
 
   const { graph, outputs } = node
   if (!graph) {
     console.error(
-      "Connect: Error, node doesn't belong to any graph. Nodes must be added first to a graph before connecting them."
+      "Connect: Error, node doesn't belong to any graph. Nodes must be added first to a graph before connecting them.",
     )
     return null
   }
@@ -99,13 +99,13 @@ export function connect(
       new Error(
         targetId === null
           ? 'Connect: target node is null'
-          : `Connect: no node with id ${targetId} in this graph`
+          : `Connect: no node with id ${targetId} in this graph`,
       ),
       {
         errorType: 'error_connecting_node',
         surface: 'graph',
-        context: { sourceNodeId: node.id, targetNodeId: targetId }
-      }
+        context: { sourceNodeId: node.id, targetNodeId: targetId },
+      },
     )
     return null
   }
@@ -135,7 +135,7 @@ export function connect(
   if (targetNode.onBeforeConnectInput) {
     const requestedIndex = targetNode.onBeforeConnectInput(
       targetIndex,
-      target_slot
+      target_slot,
     )
     targetIndex = typeof requestedIndex === 'number' ? requestedIndex : null
   }
@@ -162,7 +162,7 @@ export function connect(
           graph.beforeChange()
           node.disconnectOutput(outputIndex)
         }
-      : undefined
+      : undefined,
   })
   return link ?? null
 }
@@ -171,7 +171,7 @@ export function connectFloatingReroute(
   node: LGraphNode,
   pos: Point,
   slot: INodeInputSlot | INodeOutputSlot,
-  afterRerouteId?: RerouteId
+  afterRerouteId?: RerouteId,
 ): Reroute | undefined {
   const { graph, id } = node
   if (!graph) throw new NullGraphError()
@@ -189,7 +189,7 @@ export function connectFloatingReroute(
     pos,
     parentId: afterRerouteId,
     linkIds: [],
-    floating: { slotType }
+    floating: { slotType },
   })
   if (!reroute) return
 
@@ -203,7 +203,7 @@ export function connectFloatingReroute(
       outputIndex === -1 ? -1 : id,
       outputIndex,
       inputIndex === -1 ? -1 : id,
-      inputIndex
+      inputIndex,
     )
     link.parentId = reroute.id
     graph.addFloatingLink(link)
@@ -225,7 +225,7 @@ export function connectSlots(
   inputNode: LGraphNode,
   input: INodeInputSlot,
   afterRerouteId: RerouteId | undefined,
-  options?: ConnectSlotsOptions
+  options?: ConnectSlotsOptions,
 ): LLink | null | undefined {
   const outputIndex = outputNode.outputs.indexOf(output)
   if (outputIndex === -1) {
@@ -249,7 +249,7 @@ export function connectSlots(
       output.type,
       output,
       outputNode,
-      outputIndex
+      outputIndex,
     ) === false
   )
     return null
@@ -259,7 +259,7 @@ export function connectSlots(
       input.type,
       input,
       inputNode,
-      inputIndex
+      inputIndex,
     ) === false
   )
     return null
@@ -312,7 +312,7 @@ export function connectSlots(
     outputIndex,
     inputNode.id,
     inputIndex,
-    afterRerouteId
+    afterRerouteId,
   )
 
   if (!replaceLinkTopology(graph, replacingLink, link)) {
@@ -324,7 +324,7 @@ export function connectSlots(
   if (replacingLink) {
     finalizeInputLinkRemoval(inputNode, input, inputIndex, replacingLink, {
       keepReroutes: true,
-      keepFloatingReroute: afterRerouteId
+      keepFloatingReroute: afterRerouteId,
     })
     if (graph.getLink(link.id) !== link) {
       graph.afterChange()
@@ -340,7 +340,7 @@ export function connectSlots(
     outputIndex,
     true,
     link,
-    output
+    output,
   )
   if (graph.getLink(link.id) !== link) {
     graph.afterChange()
@@ -352,7 +352,7 @@ export function connectSlots(
     inputIndex,
     true,
     link,
-    input
+    input,
   )
   if (graph.getLink(link.id) !== link) {
     graph.afterChange()
@@ -368,7 +368,7 @@ export function connectSlots(
 export function disconnectOutput(
   node: LGraphNode,
   slot: string | number,
-  target_node?: LGraphNode
+  target_node?: LGraphNode,
 ): boolean {
   if (typeof slot === 'string') {
     slot = node.findOutputSlot(slot)
@@ -414,7 +414,7 @@ export function disconnectOutput(
     if (link_info.target_id === SUBGRAPH_OUTPUT_ID && isSubgraph(graph)) {
       const targetSlot = legacyArrayItem(
         graph.outputNode.slots,
-        link_info.target_slot
+        link_info.target_slot,
       )
       if (targetSlot) {
         targetSlot.linkIds.length = 0
@@ -435,7 +435,7 @@ export function disconnectOutput(
         link_info.target_slot,
         false,
         link_info,
-        input
+        input,
       )
     }
     node.onConnectionsChange?.(
@@ -443,7 +443,7 @@ export function disconnectOutput(
       slot,
       false,
       link_info,
-      output
+      output,
     )
 
     if (onlyTarget) break
@@ -460,8 +460,8 @@ export function disconnectInput(
   slot: number | string,
   {
     keepReroutes,
-    keepFloatingReroute
-  }: { keepReroutes?: boolean; keepFloatingReroute?: RerouteId }
+    keepFloatingReroute,
+  }: { keepReroutes?: boolean; keepFloatingReroute?: RerouteId },
 ): boolean {
   if (typeof slot === 'string') {
     slot = node.findInputSlot(slot)
@@ -508,7 +508,7 @@ export function disconnectInput(
       if (!target_node) {
         console.error(
           'disconnectInput: output not found',
-          link_info.origin_slot
+          link_info.origin_slot,
         )
         return false
       }
@@ -526,14 +526,14 @@ export function disconnectInput(
         slot,
         false,
         link_info,
-        input
+        input,
       )
       target_node.onConnectionsChange?.(
         NodeSlotType.OUTPUT,
         link_info.origin_slot,
         false,
         link_info,
-        output
+        output,
       )
     }
   }

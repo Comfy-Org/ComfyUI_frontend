@@ -1,31 +1,30 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import userEvent from '@testing-library/user-event'
 import { useTelemetry } from '@comfyorg/telemetry'
+import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 
 import { downloadBlob } from '@/base/common/downloadUtil'
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
+import { useToast } from '@/components/ui/toast/toastStore'
 import type { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import DeploySetupAgentMenu from '@/platform/openOnCloud/components/DeploySetupAgentMenu.vue'
 import { openDeploySetupDialog } from '@/platform/openOnCloud/openRunOnCloudDialog'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { openAgentApp } from '@/platform/workflow/deploy/utils/agentApps'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { useToast } from '@/components/ui/toast/toastStore'
+import { testI18n } from '@/utils/__tests__/testI18n'
 import type { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
-import DeploySetupAgentMenu from '@/platform/openOnCloud/components/DeploySetupAgentMenu.vue'
-import { testI18n } from '@/utils/__tests__/testI18n'
-
 const withConsent = vi.hoisted(() =>
   vi.fn<ReturnType<typeof useAgentConsent>['withConsent']>(
-    async (_trigger, onAccept) => onAccept()
-  )
+    async (_trigger, onAccept) => onAccept(),
+  ),
 )
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -35,13 +34,13 @@ vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
 vi.mock(import('@/base/common/downloadUtil'), () => ({
-  downloadBlob: vi.fn()
+  downloadBlob: vi.fn(),
 }))
 vi.mock(import('@/platform/workflow/deploy/utils/agentApps'), () => ({
-  openAgentApp: vi.fn()
+  openAgentApp: vi.fn(),
 }))
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
-  useCopyToClipboard: () => ({ copyToClipboard })
+  useCopyToClipboard: () => ({ copyToClipboard }),
 }))
 vi.mock(
   import('@/workbench/extensions/agent/composables/agent/useAgentConsent'),
@@ -50,9 +49,9 @@ vi.mock(
       accepted: computed(() => true),
       isChecking: computed(() => false),
       withConsent,
-      resumeAcceptAfterReload: vi.fn(async () => {})
-    })
-  })
+      resumeAcceptAfterReload: vi.fn(async () => {}),
+    }),
+  }),
 )
 
 const copyToClipboard = vi.fn<
@@ -66,7 +65,7 @@ function renderMenu() {
     path: 'workflows/portraits/upscale.json',
     isPersisted: true,
     isModified: false,
-    changeTracker: { prepareForSave: vi.fn() }
+    changeTracker: { prepareForSave: vi.fn() },
   })
   render(DeploySetupAgentMenu, { global: { plugins: [testI18n] } })
   return userEvent.setup({ pointerEventsCheck: 0 })
@@ -81,12 +80,12 @@ describe('DeploySetupAgentMenu', () => {
   it.for([
     { flag: false, enabled: true, visible: false },
     { flag: true, enabled: false, visible: false },
-    { flag: true, enabled: true, visible: true }
+    { flag: true, enabled: true, visible: true },
   ])(
     'shows the local agent option when flag=$flag and available=$enabled: $visible',
     async ({ flag, enabled, visible }) => {
       Object.assign(useFeatureFlags().flags, {
-        openOnCloudUseLocalAgentEnabled: flag
+        openOnCloudUseLocalAgentEnabled: flag,
       })
       useAgentPanelStore().enabled = enabled
       render(GlobalDialog, { global: { plugins: [testI18n] } })
@@ -96,22 +95,22 @@ describe('DeploySetupAgentMenu', () => {
       await user.click(await screen.findByTestId('deploy-setup-agent'))
 
       expect(
-        screen.queryByRole('menuitem', { name: 'Use local agent' }) !== null
+        screen.queryByRole('menuitem', { name: 'Use local agent' }) !== null,
       ).toBe(visible)
-    }
+    },
   )
 
   it.for([false, true])(
     'prefills the local agent and dismisses the dialog without downloading when already open: %s',
     async (alreadyOpen) => {
       Object.assign(useFeatureFlags().flags, {
-        openOnCloudUseLocalAgentEnabled: true
+        openOnCloudUseLocalAgentEnabled: true,
       })
       useWorkflowStore().activeWorkflow = fromPartial({
         path: 'workflows/portraits/upscale.json',
         isPersisted: true,
         isModified: false,
-        changeTracker: { prepareForSave: vi.fn() }
+        changeTracker: { prepareForSave: vi.fn() },
       })
       const panel = useAgentPanelStore()
       panel.enabled = true
@@ -119,7 +118,7 @@ describe('DeploySetupAgentMenu', () => {
       panel.view = {
         screen: 'history',
         previousThreadId: null,
-        selection: { status: 'idle' }
+        selection: { status: 'idle' },
       }
       render(GlobalDialog, { global: { plugins: [testI18n] } })
       await openDeploySetupDialog()
@@ -129,43 +128,43 @@ describe('DeploySetupAgentMenu', () => {
 
       await waitFor(() => expect(panel.isVisible).toBe(true))
       expect(
-        vi.mocked(useTelemetry()?.trackUiButtonClicked)?.mock.calls
+        vi.mocked(useTelemetry()?.trackUiButtonClicked)?.mock.calls,
       ).toEqual([
         [
           {
             button_id: 'run_on_cloud_agent_menu_opened',
-            element_group: 'run_on_cloud'
-          }
+            element_group: 'run_on_cloud',
+          },
         ],
         [
           {
             button_id: 'run_on_cloud_use_local_agent_clicked',
-            element_group: 'run_on_cloud'
-          }
-        ]
+            element_group: 'run_on_cloud',
+          },
+        ],
       ])
       expect(panel.view).toEqual({ screen: 'chat' })
       expect(panel.pendingCloudHandoff).toContain(
-        'Workflow: "workflows/portraits/upscale.json"'
+        'Workflow: "workflows/portraits/upscale.json"',
       )
       expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
-        false
+        false,
       )
       expect(downloadBlob).not.toHaveBeenCalled()
       expect(openAgentApp).not.toHaveBeenCalled()
       expect(copyToClipboard).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('keeps the deployment dialog when local agent consent is declined', async () => {
     Object.assign(useFeatureFlags().flags, {
-      openOnCloudUseLocalAgentEnabled: true
+      openOnCloudUseLocalAgentEnabled: true,
     })
     useWorkflowStore().activeWorkflow = fromPartial({
       path: 'workflows/portraits/upscale.json',
       isPersisted: true,
       isModified: false,
-      changeTracker: { prepareForSave: vi.fn() }
+      changeTracker: { prepareForSave: vi.fn() },
     })
     const panel = useAgentPanelStore()
     panel.enabled = true
@@ -180,7 +179,7 @@ describe('DeploySetupAgentMenu', () => {
     expect(panel.pendingCloudHandoff).toBeNull()
     expect(panel.isVisible).toBe(false)
     expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
-      true
+      true,
     )
     expect(downloadBlob).not.toHaveBeenCalled()
   })
@@ -192,31 +191,31 @@ describe('DeploySetupAgentMenu', () => {
         useAgentPanelStore().enabled = false
       },
       opens: false,
-      handoff: null
+      handoff: null,
     },
     {
       change: 'rollout flag is disabled',
       applyChange: () => {
         Object.assign(useFeatureFlags().flags, {
-          openOnCloudUseLocalAgentEnabled: false
+          openOnCloudUseLocalAgentEnabled: false,
         })
       },
       opens: true,
       handoff: expect.stringContaining(
-        'Workflow: "workflows/portraits/upscale.json"'
-      )
-    }
+        'Workflow: "workflows/portraits/upscale.json"',
+      ),
+    },
   ])(
     'opens=$opens when $change during consent',
     async ({ applyChange, opens, handoff }) => {
       Object.assign(useFeatureFlags().flags, {
-        openOnCloudUseLocalAgentEnabled: true
+        openOnCloudUseLocalAgentEnabled: true,
       })
       useWorkflowStore().activeWorkflow = fromPartial({
         path: 'workflows/portraits/upscale.json',
         isPersisted: true,
         isModified: false,
-        changeTracker: { prepareForSave: vi.fn() }
+        changeTracker: { prepareForSave: vi.fn() },
       })
       const panel = useAgentPanelStore()
       panel.enabled = true
@@ -233,18 +232,18 @@ describe('DeploySetupAgentMenu', () => {
       expect(panel.isOpen).toBe(opens)
       expect(panel.pendingCloudHandoff).toEqual(handoff)
       expect(downloadBlob).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('cancels pending local agent consent when the deployment dialog closes', async () => {
     Object.assign(useFeatureFlags().flags, {
-      openOnCloudUseLocalAgentEnabled: true
+      openOnCloudUseLocalAgentEnabled: true,
     })
     useWorkflowStore().activeWorkflow = fromPartial({
       path: 'workflows/portraits/upscale.json',
       isPersisted: true,
       isModified: false,
-      changeTracker: { prepareForSave: vi.fn() }
+      changeTracker: { prepareForSave: vi.fn() },
     })
     const panel = useAgentPanelStore()
     panel.enabled = true
@@ -279,18 +278,18 @@ describe('DeploySetupAgentMenu', () => {
 
     expect(
       (await screen.findAllByRole('menuitem')).map((row) =>
-        row.textContent.trim()
-      )
+        row.textContent.trim(),
+      ),
     ).toEqual(['Open in Claude desktop', 'Open in Codex', 'Copy prompt'])
   })
 
   it.for([
     {
       row: 'Open in Claude desktop',
-      buttonId: 'run_on_cloud_open_in_claude_clicked'
+      buttonId: 'run_on_cloud_open_in_claude_clicked',
     },
     { row: 'Open in Codex', buttonId: 'run_on_cloud_open_in_codex_clicked' },
-    { row: 'Copy prompt', buttonId: 'run_on_cloud_copy_prompt_clicked' }
+    { row: 'Copy prompt', buttonId: 'run_on_cloud_copy_prompt_clicked' },
   ])('reports $row after the menu opens', async ({ row, buttonId }) => {
     const user = renderMenu()
 
@@ -301,17 +300,17 @@ describe('DeploySetupAgentMenu', () => {
         [
           {
             button_id: 'run_on_cloud_agent_menu_opened',
-            element_group: 'run_on_cloud'
-          }
+            element_group: 'run_on_cloud',
+          },
         ],
-        [{ button_id: buttonId, element_group: 'run_on_cloud' }]
-      ]
+        [{ button_id: buttonId, element_group: 'run_on_cloud' }],
+      ],
     )
   })
 
   it.for([
     { row: 'Open in Claude desktop', app: 'claude' },
-    { row: 'Open in Codex', app: 'codex' }
+    { row: 'Open in Codex', app: 'codex' },
   ])('$row opens the brief in that app', async ({ row, app }) => {
     const user = renderMenu()
 
@@ -319,7 +318,7 @@ describe('DeploySetupAgentMenu', () => {
 
     expect(openAgentApp).toHaveBeenCalledExactlyOnceWith(
       app,
-      expect.stringContaining('Workflow: "workflows/portraits/upscale.json"')
+      expect.stringContaining('Workflow: "workflows/portraits/upscale.json"'),
     )
     expect(downloadBlob).not.toHaveBeenCalled()
   })
@@ -332,7 +331,7 @@ describe('DeploySetupAgentMenu', () => {
     expect(button).toHaveTextContent(/^Copied/)
     expect(copyToClipboard).toHaveBeenCalledWith(
       expect.stringContaining('Workflow: "workflows/portraits/upscale.json"'),
-      { toastOnSuccess: false }
+      { toastOnSuccess: false },
     )
     expect(downloadBlob).not.toHaveBeenCalled()
 
@@ -342,30 +341,30 @@ describe('DeploySetupAgentMenu', () => {
 
   it.for([
     { gesture: 'click', keys: '[MouseLeft]', closes: true },
-    { gesture: 'middle-click', keys: '[MouseMiddle]', closes: false }
+    { gesture: 'middle-click', keys: '[MouseMiddle]', closes: false },
   ])('reports Deploy on Platform on $gesture', async ({ keys, closes }) => {
     render(GlobalDialog, { global: { plugins: [testI18n] } })
     await openDeploySetupDialog()
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     const link = await screen.findByRole('link', {
-      name: 'Deploy on Platform'
+      name: 'Deploy on Platform',
     })
     link.addEventListener('click', (event) => event.preventDefault())
     const correlationId = new URL(link.getAttribute('href')!).searchParams.get(
-      'correlation_id'
+      'correlation_id',
     )
 
     await user.pointer({ keys, target: link })
 
     expect(
-      useTelemetry()?.trackUiButtonClicked
+      useTelemetry()?.trackUiButtonClicked,
     ).toHaveBeenCalledExactlyOnceWith({
       button_id: 'run_on_cloud_platform_clicked',
       element_group: 'run_on_cloud',
-      correlation_id: correlationId
+      correlation_id: correlationId,
     })
     expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
-      !closes
+      !closes,
     )
   })
 
@@ -385,7 +384,7 @@ describe('DeploySetupAgentMenu', () => {
     const workflow = fromPartial<LoadedComfyWorkflow>({
       path: 'workflows/Unsaved Workflow.json',
       isPersisted: false,
-      isModified: true
+      isModified: true,
     })
     useWorkflowStore().activeWorkflow = workflow
     const platformTab = mockPlatformTab()
@@ -393,7 +392,7 @@ describe('DeploySetupAgentMenu', () => {
     await openDeploySetupDialog()
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     const link = await screen.findByRole('link', {
-      name: 'Deploy on Platform'
+      name: 'Deploy on Platform',
     })
     const navigated = vi.fn<(prevented: boolean) => void>()
     link.addEventListener('click', (event) => {
@@ -409,7 +408,7 @@ describe('DeploySetupAgentMenu', () => {
       async (saved) => {
         Object.assign(saved, { isPersisted: true, isModified: false })
         return true
-      }
+      },
     )
 
     const { workflow, tab, open, destination, link, navigated } =
@@ -417,20 +416,20 @@ describe('DeploySetupAgentMenu', () => {
 
     expect(navigated).toHaveBeenCalledExactlyOnceWith(true)
     expect(useWorkflowService().saveWorkflow).toHaveBeenCalledExactlyOnceWith(
-      workflow
+      workflow,
     )
     await waitFor(() =>
-      expect(open).toHaveBeenCalledExactlyOnceWith('', '_blank')
+      expect(open).toHaveBeenCalledExactlyOnceWith('', '_blank'),
     )
     expect(tab.opener).toBeNull()
     expect(destination).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         href: link.getAttribute('href'),
-        rel: link.getAttribute('rel')
-      })
+        rel: link.getAttribute('rel'),
+      }),
     )
     expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
-      false
+      false,
     )
   })
 
@@ -442,12 +441,12 @@ describe('DeploySetupAgentMenu', () => {
     expect(navigated).toHaveBeenCalledExactlyOnceWith(true)
     await waitFor(() =>
       expect(useWorkflowService().saveWorkflow).toHaveBeenCalledExactlyOnceWith(
-        workflow
-      )
+        workflow,
+      ),
     )
     expect(open).not.toHaveBeenCalled()
     expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
-      true
+      true,
     )
   })
 
@@ -457,7 +456,7 @@ describe('DeploySetupAgentMenu', () => {
       async (workflow) => {
         Object.assign(workflow, { isPersisted: true, isModified: false })
         return true
-      }
+      },
     )
 
     const { open, link } = await clickPlatformForNewWorkflow()
@@ -466,11 +465,11 @@ describe('DeploySetupAgentMenu', () => {
       expect(open).toHaveBeenCalledExactlyOnceWith(
         link.getAttribute('href'),
         '_blank',
-        'noopener,noreferrer'
-      )
+        'noopener,noreferrer',
+      ),
     )
     expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
-      false
+      false,
     )
   })
 
@@ -478,13 +477,13 @@ describe('DeploySetupAgentMenu', () => {
     useWorkflowStore().activeWorkflow = fromPartial({
       path: 'workflows/portraits/upscale.json',
       isPersisted: true,
-      isModified: true
+      isModified: true,
     })
     vi.mocked(useWorkflowService().saveWorkflow).mockImplementation(
       async (saved) => {
         Object.assign(saved, { isModified: false })
         return true
-      }
+      },
     )
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
     render(GlobalDialog, { global: { plugins: [testI18n] } })
@@ -492,18 +491,18 @@ describe('DeploySetupAgentMenu', () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 })
 
     await user.click(
-      await screen.findByRole('link', { name: 'Deploy on Platform' })
+      await screen.findByRole('link', { name: 'Deploy on Platform' }),
     )
 
     await waitFor(() => expect(open).toHaveBeenCalledOnce())
     expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
-      true
+      true,
     )
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'info',
-        title: 'Workflow saved. Click Deploy on Platform again to continue.'
-      })
+        title: 'Workflow saved. Click Deploy on Platform again to continue.',
+      }),
     ])
   })
 
@@ -511,13 +510,13 @@ describe('DeploySetupAgentMenu', () => {
     useWorkflowStore().activeWorkflow = fromPartial({
       path: 'workflows/portraits/upscale.json',
       isPersisted: true,
-      isModified: true
+      isModified: true,
     })
     vi.mocked(useWorkflowService().saveWorkflow).mockImplementation(
       async (saved) => {
         Object.assign(saved, { isModified: false })
         return true
-      }
+      },
     )
     const { open } = mockPlatformTab()
     render(GlobalDialog, { global: { plugins: [testI18n] } })
@@ -526,13 +525,13 @@ describe('DeploySetupAgentMenu', () => {
 
     await user.pointer({
       keys: '[MouseMiddle]',
-      target: await screen.findByRole('link', { name: 'Deploy on Platform' })
+      target: await screen.findByRole('link', { name: 'Deploy on Platform' }),
     })
 
     await waitFor(() => expect(open).toHaveBeenCalledOnce())
     expect(useWorkflowService().saveWorkflow).toHaveBeenCalledOnce()
     expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
-      true
+      true,
     )
   })
 
@@ -541,14 +540,14 @@ describe('DeploySetupAgentMenu', () => {
       path: 'workflows/portraits/upscale.json',
       isPersisted: true,
       isModified: true,
-      changeTracker: { prepareForSave: vi.fn() }
+      changeTracker: { prepareForSave: vi.fn() },
     })
     useWorkflowStore().activeWorkflow = workflow
     vi.mocked(useWorkflowService().saveWorkflow).mockImplementation(
       async (saved) => {
         Object.assign(saved, { isModified: false })
         return true
-      }
+      },
     )
     render(DeploySetupAgentMenu, { global: { plugins: [testI18n] } })
     const user = userEvent.setup({ pointerEventsCheck: 0 })
@@ -558,11 +557,11 @@ describe('DeploySetupAgentMenu', () => {
     await waitFor(() =>
       expect(openAgentApp).toHaveBeenCalledExactlyOnceWith(
         'codex',
-        expect.stringContaining('Workflow: "workflows/portraits/upscale.json"')
-      )
+        expect.stringContaining('Workflow: "workflows/portraits/upscale.json"'),
+      ),
     )
     expect(useWorkflowService().saveWorkflow).toHaveBeenCalledExactlyOnceWith(
-      workflow
+      workflow,
     )
   })
 
@@ -573,7 +572,7 @@ describe('DeploySetupAgentMenu', () => {
     await pickRow(user, 'Copy prompt')
 
     expect(screen.getByTestId('deploy-setup-agent')).toHaveTextContent(
-      'Deploy with your agent'
+      'Deploy with your agent',
     )
   })
 })

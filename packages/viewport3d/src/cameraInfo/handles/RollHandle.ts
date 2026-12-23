@@ -24,8 +24,8 @@ function makeHandle(): THREE.Mesh {
       emissive: ROLL_COLOR,
       emissiveIntensity: 0.7,
       roughness: 0.3,
-      metalness: 0.2
-    })
+      metalness: 0.2,
+    }),
   )
   mesh.userData.handleType = 'roll'
   return mesh
@@ -48,8 +48,8 @@ export class RollHandle {
       new THREE.MeshBasicMaterial({
         color: ROLL_COLOR,
         transparent: true,
-        opacity: 0.55
-      })
+        opacity: 0.55,
+      }),
     )
     this.root.add(this.ring)
 
@@ -61,8 +61,8 @@ export class RollHandle {
         transparent: true,
         opacity: BASE_GLOW_OPACITY,
         depthWrite: false,
-        blending: THREE.AdditiveBlending
-      })
+        blending: THREE.AdditiveBlending,
+      }),
     )
     this.handle.add(this.handleGlow)
     this.root.add(this.handle)
@@ -89,7 +89,7 @@ export class RollHandle {
       this.handle.geometry,
       this.handle.material as THREE.Material,
       this.handleGlow.geometry,
-      this.handleGlow.material as THREE.Material
+      this.handleGlow.material as THREE.Material,
     ]
     for (const d of disposables) d.dispose()
   }
@@ -118,7 +118,7 @@ export class RollHandle {
 
     this.root.position.set(state.target.x, state.target.y, state.target.z)
     const orient = new THREE.Quaternion().setFromRotationMatrix(
-      new THREE.Matrix4().makeBasis(right, up, backward)
+      new THREE.Matrix4().makeBasis(right, up, backward),
     )
     this.root.quaternion.copy(orient)
 
@@ -126,7 +126,7 @@ export class RollHandle {
     this.handle.position.set(
       RING_RADIUS * Math.sin(theta),
       RING_RADIUS * Math.cos(theta),
-      0
+      0,
     )
   }
 
@@ -147,7 +147,7 @@ export class RollHandle {
     const tgt = new THREE.Vector3(
       state.target.x,
       state.target.y,
-      state.target.z
+      state.target.z,
     )
     return new THREE.Plane().setFromNormalAndCoplanarPoint(backward, tgt)
   }

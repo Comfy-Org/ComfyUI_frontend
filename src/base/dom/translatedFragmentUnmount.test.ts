@@ -8,7 +8,7 @@ import {
   nextTick,
   ref,
   setTransitionHooks,
-  Teleport
+  Teleport,
 } from 'vue'
 import type { TransitionHooks } from 'vue'
 
@@ -18,7 +18,7 @@ const installedSymbol = Symbol.for('comfy.translationSafeDomOps')
 const nativeInsertBefore = Node.prototype.insertBefore
 const installedDescriptor = Object.getOwnPropertyDescriptor(
   Node.prototype,
-  installedSymbol
+  installedSymbol,
 )
 
 function renderWithErrors(component: object) {
@@ -28,23 +28,23 @@ function renderWithErrors(component: object) {
       config: {
         errorHandler: (err) => {
           vueErrors.push(err)
-        }
-      }
-    }
+        },
+      },
+    },
   })
   return vueErrors
 }
 
 function emptyTextNodes(root: Node): Text[] {
   return [...root.childNodes].filter(
-    (n): n is Text => n instanceof Text && n.data === ''
+    (n): n is Text => n instanceof Text && n.data === '',
   )
 }
 
 function translateAnchorsAway(
   removed: 'start' | 'end' | 'both',
   start: Text,
-  end: Text
+  end: Text,
 ) {
   if (removed !== 'end') start.remove()
   if (removed !== 'start') end.remove()
@@ -56,7 +56,7 @@ function translateAllAnchorsAway(root: Node) {
 
 const Label = defineComponent({
   props: { text: { type: String, required: true } },
-  setup: (props) => () => h('em', props.text)
+  setup: (props) => () => h('em', props.text),
 })
 
 describe('unmounting a fragment after a translator removed an anchor', () => {
@@ -66,7 +66,7 @@ describe('unmounting a fragment after a translator removed an anchor', () => {
       Object.defineProperty(
         Node.prototype,
         installedSymbol,
-        installedDescriptor
+        installedDescriptor,
       )
     } else {
       Reflect.deleteProperty(Node.prototype, installedSymbol)
@@ -78,7 +78,7 @@ describe('unmounting a fragment after a translator removed an anchor', () => {
     { removed: 'end', child: 'element' },
     { removed: 'both', child: 'element' },
     { removed: 'start', child: 'component' },
-    { removed: 'both', child: 'component' }
+    { removed: 'both', child: 'component' },
   ] as const)(
     'removes the fragment content when the $removed anchor is gone ($child children)',
     async ({ removed, child }) => {
@@ -90,7 +90,7 @@ describe('unmounting a fragment after a translator removed an anchor', () => {
       const vueErrors = renderWithErrors({
         components: { Label },
         setup: () => ({ show }),
-        template: `<div data-testid="host"><template v-if="show">${inner}</template><b>tail</b></div>`
+        template: `<div data-testid="host"><template v-if="show">${inner}</template><b>tail</b></div>`,
       })
       const host = screen.getByTestId('host')
       const [start, end] = emptyTextNodes(host)
@@ -103,7 +103,7 @@ describe('unmounting a fragment after a translator removed an anchor', () => {
 
       expect(vueErrors).toEqual([])
       expect(host.textContent).toBe('tail')
-    }
+    },
   )
 
   it('lets a teleported child finish leaving after an anchor is gone', async () => {
@@ -116,7 +116,7 @@ describe('unmounting a fragment after a translator removed an anchor', () => {
       beforeEnter: () => {},
       enter: () => {},
       leave: () => {},
-      clone: () => holdLeave
+      clone: () => holdLeave,
     }
     const leaving = () => {
       const vnode = h('em', 'Leaving')
@@ -126,7 +126,7 @@ describe('unmounting a fragment after a translator removed an anchor', () => {
     const app = createApp(() =>
       show.value
         ? h(Fragment, [h(Teleport, { to: target }, [leaving()])])
-        : null
+        : null,
     )
     app.mount(host)
     const [fragmentStart] = emptyTextNodes(host)
@@ -143,7 +143,7 @@ describe('unmounting a fragment after a translator removed an anchor', () => {
     const items = ref(['Load', 'Save', 'Run'])
     const vueErrors = renderWithErrors({
       setup: () => ({ items }),
-      template: `<ul data-testid="host"><template v-for="item in items" :key="item"><li>{{ item }}</li><li>!</li></template><li>tail</li></ul>`
+      template: `<ul data-testid="host"><template v-for="item in items" :key="item"><li>{{ item }}</li><li>!</li></template><li>tail</li></ul>`,
     })
     const host = screen.getByTestId('host')
     const [, , , saveStartAnchor] = emptyTextNodes(host)
@@ -163,7 +163,7 @@ describe('unmounting a fragment after a translator removed an anchor', () => {
     const items = ref(['Load', 'Save'])
     const vueErrors = renderWithErrors({
       setup: () => ({ items }),
-      template: `<div><ul data-testid="list"><li v-for="item in items" :key="item">{{ item }}</li></ul></div>`
+      template: `<div><ul data-testid="list"><li v-for="item in items" :key="item">{{ item }}</li></ul></div>`,
     })
     const list = screen.getByTestId('list')
     translateAllAnchorsAway(list)
@@ -179,7 +179,7 @@ describe('unmounting a fragment after a translator removed an anchor', () => {
     const show = ref(true)
     const vueErrors = renderWithErrors({
       setup: () => ({ show }),
-      template: `<div data-testid="host"><template v-if="show"><span>Load</span><span>Image</span></template><b>tail</b></div>`
+      template: `<div data-testid="host"><template v-if="show"><span>Load</span><span>Image</span></template><b>tail</b></div>`,
     })
     const host = screen.getByTestId('host')
 

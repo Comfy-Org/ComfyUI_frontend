@@ -1,27 +1,26 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { LinkConnectorEventMap } from '@comfyorg/graph-model/LinkConnectorEventMap'
+import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import { assert, describe, expect, it, onTestFinished } from 'vitest'
 
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
-
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
+import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
+import { MovingOutputLink } from '@/lib/litegraph/src/canvas/MovingOutputLink'
 import { ToInputFromIoNodeLink } from '@/lib/litegraph/src/canvas/ToInputFromIoNodeLink'
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
-import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
-import { MovingOutputLink } from '@/lib/litegraph/src/canvas/MovingOutputLink'
-import { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
-import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
-import type { LinkConnectorEventMap } from '@comfyorg/graph-model/LinkConnectorEventMap'
 import type { Positionable } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
-  enableSubgraphNodeCreation
+  enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { createMockCanvasPointerEvent } from '@/utils/__tests__/canvasTestUtils'
 
 describe('link presentation transfer across recreation flows', () => {
@@ -34,24 +33,24 @@ describe('link presentation transfer across recreation flows', () => {
     assert.exists(link, 'Failed to connect interior test link')
     useLinkPresentationStore().patch(graphScopeOf(rootGraph), link.id, {
       hidden: true,
-      label: 'Interior'
+      label: 'Interior',
     })
 
     const { subgraph, node: subgraphNode } = rootGraph.convertToSubgraph(
-      new Set<Positionable>([origin, target])
+      new Set<Positionable>([origin, target]),
     )
 
     const interior = [...subgraph.links.values()].find(
       (candidate) =>
         candidate.origin_id !== SUBGRAPH_INPUT_ID &&
-        candidate.target_id !== SUBGRAPH_OUTPUT_ID
+        candidate.target_id !== SUBGRAPH_OUTPUT_ID,
     )
     assert.exists(interior, 'Expected transferred link')
     expect(
       useLinkPresentationStore().getPresentation(
         graphScopeOf(subgraph),
-        interior.id
-      )
+        interior.id,
+      ),
     ).toEqual({ hidden: true, label: 'Interior' })
 
     rootGraph.unpackSubgraph(subgraphNode)
@@ -60,8 +59,8 @@ describe('link presentation transfer across recreation flows', () => {
     expect(
       useLinkPresentationStore().getPresentation(
         graphScopeOf(rootGraph),
-        unpacked.id
-      )
+        unpacked.id,
+      ),
     ).toEqual({ hidden: true, label: 'Interior' })
   })
 
@@ -76,35 +75,35 @@ describe('link presentation transfer across recreation flows', () => {
     origin.connect(0, target, 0)
     useLinkPresentationStore().patch(graphScopeOf(rootGraph), boundary.id, {
       hidden: true,
-      label: 'Boundary'
+      label: 'Boundary',
     })
 
     const { node: subgraphNode } = rootGraph.convertToSubgraph(
-      new Set<Positionable>([origin, target])
+      new Set<Positionable>([origin, target]),
     )
 
     const parentBoundary = [...rootGraph.links.values()].find(
-      (candidate) => candidate.origin_id === exterior.id
+      (candidate) => candidate.origin_id === exterior.id,
     )
     assert.exists(parentBoundary, 'Expected transferred link')
     expect(
       useLinkPresentationStore().getPresentation(
         graphScopeOf(rootGraph),
-        parentBoundary.id
-      )
+        parentBoundary.id,
+      ),
     ).toEqual({ hidden: true, label: 'Boundary' })
 
     rootGraph.unpackSubgraph(subgraphNode)
 
     const merged = [...rootGraph.links.values()].find(
-      (candidate) => candidate.origin_id === exterior.id
+      (candidate) => candidate.origin_id === exterior.id,
     )
     assert.exists(merged, 'Expected transferred link')
     expect(
       useLinkPresentationStore().getPresentation(
         graphScopeOf(rootGraph),
-        merged.id
-      )
+        merged.id,
+      ),
     ).toEqual({ hidden: true, label: 'Boundary' })
   })
 
@@ -117,35 +116,35 @@ describe('link presentation transfer across recreation flows', () => {
     {
       name: 'hidden inner and visible outer segments',
       inner: { hidden: true, label: 'Shared' },
-      outer: { label: 'Shared' }
+      outer: { label: 'Shared' },
     },
     {
       name: 'visible inner and hidden outer segments',
       inner: { label: 'Shared' },
-      outer: { hidden: true, label: 'Shared' }
+      outer: { hidden: true, label: 'Shared' },
     },
     {
       name: 'different inner and outer labels',
       inner: { hidden: true, label: 'Inner' },
-      outer: { hidden: true, label: 'Outer' }
+      outer: { hidden: true, label: 'Outer' },
     },
     {
       name: 'matching hidden segments',
       inner: { hidden: true, label: 'Shared' },
       outer: { hidden: true, label: 'Shared' },
-      expected: { hidden: true, label: 'Shared' }
+      expected: { hidden: true, label: 'Shared' },
     },
     {
       name: 'matching empty labels',
       inner: { label: '' },
       outer: { label: '' },
-      expected: { label: '' }
+      expected: { label: '' },
     },
     {
       name: 'matching default segments',
       inner: { hidden: false },
-      outer: {}
-    }
+      outer: {},
+    },
   ])(
     'unpacks boundary presentation with $name',
     ({ inner, outer, expected }) => {
@@ -159,7 +158,7 @@ describe('link presentation transfer across recreation flows', () => {
       interior.connect(0, firstTarget, 0)
       interior.connect(0, secondTarget, 0)
       const { subgraph, node: host } = rootGraph.convertToSubgraph(
-        new Set<Positionable>([interior])
+        new Set<Positionable>([interior]),
       )
       const store = useLinkPresentationStore()
       const scope = graphScopeOf(rootGraph)
@@ -176,7 +175,7 @@ describe('link presentation transfer across recreation flows', () => {
       for (const link of rootGraph.links.values()) {
         expect(store.getPresentation(scope, link.id)).toEqual(expected)
       }
-    }
+    },
   )
 
   it('keeps presentation when a subgraph-input boundary link is retargeted', () => {
@@ -189,15 +188,15 @@ describe('link presentation transfer across recreation flows', () => {
     origin.connect(0, target, 0)
 
     const { subgraph } = rootGraph.convertToSubgraph(
-      new Set<Positionable>([origin, target])
+      new Set<Positionable>([origin, target]),
     )
     const boundary = [...subgraph.links.values()].find(
-      (candidate) => candidate.origin_id === SUBGRAPH_INPUT_ID
+      (candidate) => candidate.origin_id === SUBGRAPH_INPUT_ID,
     )
     assert.exists(boundary, 'Interior boundary link was not found')
     useLinkPresentationStore().patch(graphScopeOf(subgraph), boundary.id, {
       hidden: true,
-      label: 'Boundary'
+      label: 'Boundary',
     })
     const other = createTestNode(subgraph, ['number'])
 
@@ -207,7 +206,7 @@ describe('link presentation transfer across recreation flows', () => {
       subgraph.inputs[0],
       undefined,
       undefined,
-      boundary
+      boundary,
     )
     const events = new CustomEventTarget<LinkConnectorEventMap>()
     moving.connectToInput(other, other.inputs[0], events)
@@ -215,14 +214,14 @@ describe('link presentation transfer across recreation flows', () => {
     const retargeted = [...subgraph.links.values()].find(
       (candidate) =>
         candidate.origin_id === SUBGRAPH_INPUT_ID &&
-        candidate.target_id === other.id
+        candidate.target_id === other.id,
     )
     assert.exists(retargeted, 'Expected transferred link')
     expect(
       useLinkPresentationStore().getPresentation(
         graphScopeOf(subgraph),
-        retargeted.id
-      )
+        retargeted.id,
+      ),
     ).toEqual({ hidden: true, label: 'Boundary' })
   })
 
@@ -236,20 +235,20 @@ describe('link presentation transfer across recreation flows', () => {
     assert.exists(hiddenLink, 'Failed to connect fan-out test link')
     exterior.connect(0, second, 0)
     useLinkPresentationStore().patch(graphScopeOf(rootGraph), hiddenLink.id, {
-      hidden: true
+      hidden: true,
     })
 
     rootGraph.convertToSubgraph(new Set<Positionable>([first, second]))
 
     const boundary = [...rootGraph.links.values()].find(
-      (candidate) => candidate.origin_id === exterior.id
+      (candidate) => candidate.origin_id === exterior.id,
     )
     assert.exists(boundary, 'Expected merged boundary link')
     expect(
       useLinkPresentationStore().getPresentation(
         graphScopeOf(rootGraph),
-        boundary.id
-      )
+        boundary.id,
+      ),
     ).toBeUndefined()
   })
 
@@ -265,26 +264,26 @@ describe('link presentation transfer across recreation flows', () => {
     assert.exists(secondLink, 'Failed to connect fan-out test links')
     useLinkPresentationStore().patch(graphScopeOf(rootGraph), firstLink.id, {
       hidden: true,
-      label: 'Shared'
+      label: 'Shared',
     })
     useLinkPresentationStore().patch(graphScopeOf(rootGraph), secondLink.id, {
       hidden: true,
-      label: 'Shared'
+      label: 'Shared',
     })
 
     const { node: host } = rootGraph.convertToSubgraph(
-      new Set<Positionable>([first, second])
+      new Set<Positionable>([first, second]),
     )
 
     const boundary = [...rootGraph.links.values()].find(
-      (candidate) => candidate.origin_id === exterior.id
+      (candidate) => candidate.origin_id === exterior.id,
     )
     assert.exists(boundary, 'Expected transferred link')
     expect(
       useLinkPresentationStore().getPresentation(
         graphScopeOf(rootGraph),
-        boundary.id
-      )
+        boundary.id,
+      ),
     ).toEqual({ hidden: true, label: 'Shared' })
 
     rootGraph.unpackSubgraph(host)
@@ -294,8 +293,8 @@ describe('link presentation transfer across recreation flows', () => {
       expect(
         useLinkPresentationStore().getPresentation(
           graphScopeOf(rootGraph),
-          link.id
-        )
+          link.id,
+        ),
       ).toEqual({ hidden: true, label: 'Shared' })
     }
   })
@@ -309,19 +308,19 @@ describe('link presentation transfer across recreation flows', () => {
     {
       name: 'different visibility',
       first: { hidden: true, label: 'Shared' },
-      second: { label: 'Shared' }
+      second: { label: 'Shared' },
     },
     {
       name: 'different labels',
       first: { hidden: true, label: 'First' },
-      second: { hidden: true, label: 'Second' }
+      second: { hidden: true, label: 'Second' },
     },
     {
       name: 'matching presentation',
       first: { hidden: true, label: 'Shared' },
       second: { hidden: true, label: 'Shared' },
-      expected: { hidden: true, label: 'Shared' }
-    }
+      expected: { hidden: true, label: 'Shared' },
+    },
   ])(
     'merges output fan-out presentation with $name',
     ({ first, second, expected }) => {
@@ -344,24 +343,24 @@ describe('link presentation transfer across recreation flows', () => {
       const boundaryLinks = subgraph.outputs[0].getLinks()
       expect(boundaryLinks).toHaveLength(1)
       expect(
-        store.getPresentation(graphScopeOf(subgraph), boundaryLinks[0].id)
+        store.getPresentation(graphScopeOf(subgraph), boundaryLinks[0].id),
       ).toEqual(expected)
       for (const [target, presentation] of [
         [firstTarget, first],
-        [secondTarget, second]
+        [secondTarget, second],
       ] as const) {
         const link = target.getInputLink(0)
         assert.exists(link, 'Expected external link')
         expect(store.getPresentation(scope, link.id)).toEqual(presentation)
       }
-    }
+    },
   )
 
   it.for(['node', 'onto reroute', 'from reroute', 'new link'] as const)(
     'transfers output boundary presentation for $0',
     (path) => {
       const subgraph = createTestSubgraph({
-        outputs: [{ name: 'result', type: 'number' }]
+        outputs: [{ name: 'result', type: 'number' }],
       })
       const source = createTestNode(subgraph, [], ['number'])
       const replacement = createTestNode(subgraph, [], ['number'])
@@ -380,7 +379,7 @@ describe('link presentation transfer across recreation flows', () => {
         const reroute = subgraph.setReroute({
           id: toRerouteId(1),
           pos: [100, 100],
-          linkIds: [boundary.id]
+          linkIds: [boundary.id],
         })
         assert.exists(reroute, 'Expected source reroute')
         boundary.parentId = reroute.id
@@ -389,7 +388,7 @@ describe('link presentation transfer across recreation flows', () => {
         connector.dragNewFromSubgraphOutput(
           subgraph,
           subgraph.outputNode,
-          output
+          output,
         )
       } else {
         connector.moveOutputLink(subgraph, source, source.outputs[0])
@@ -402,7 +401,7 @@ describe('link presentation transfer across recreation flows', () => {
         const reroute = subgraph.setReroute({
           id: toRerouteId(1),
           pos: [100, 100],
-          linkIds: [link.id]
+          linkIds: [link.id],
         })
         assert.exists(reroute, 'Expected target reroute')
         link.parentId = reroute.id
@@ -415,10 +414,10 @@ describe('link presentation transfer across recreation flows', () => {
       expect(moved.origin_id).toBe(replacement.id)
       expect(moved.id).not.toBe(boundary.id)
       expect(store.getPresentation(scope, moved.id)).toEqual(
-        path === 'new link' ? undefined : presentation
+        path === 'new link' ? undefined : presentation,
       )
       expect(store.getPresentation(scope, boundary.id)).toBeUndefined()
-    }
+    },
   )
 
   it('preserves a subgraph input presentation across a nested conversion', () => {
@@ -430,10 +429,10 @@ describe('link presentation transfer across recreation flows', () => {
     exterior.connect(0, first, 0)
     first.connect(0, second, 0)
     const { subgraph } = root.convertToSubgraph(
-      new Set<Positionable>([first, second])
+      new Set<Positionable>([first, second]),
     )
     const boundary = [...subgraph.links.values()].find(
-      (link) => link.origin_id === SUBGRAPH_INPUT_ID
+      (link) => link.origin_id === SUBGRAPH_INPUT_ID,
     )
     assert.exists(boundary, 'Expected subgraph input link')
     const store = useLinkPresentationStore()
@@ -444,12 +443,12 @@ describe('link presentation transfer across recreation flows', () => {
 
     const replacement = [...subgraph.links.values()].find(
       (link) =>
-        link.origin_id === SUBGRAPH_INPUT_ID && link.target_id === host.id
+        link.origin_id === SUBGRAPH_INPUT_ID && link.target_id === host.id,
     )
     assert.exists(replacement, 'Expected nested boundary link')
     expect(store.getPresentation(scope, replacement.id)).toEqual({
       hidden: true,
-      label: 'Nested'
+      label: 'Nested',
     })
   })
 
@@ -462,7 +461,7 @@ describe('link presentation transfer across recreation flows', () => {
     assert.exists(link, 'Failed to connect moving test link')
     useLinkPresentationStore().patch(graphScopeOf(rootGraph), link.id, {
       hidden: true,
-      label: 'Moved'
+      label: 'Moved',
     })
 
     const moving = new MovingInputLink(rootGraph, link)
@@ -473,8 +472,8 @@ describe('link presentation transfer across recreation flows', () => {
     expect(
       useLinkPresentationStore().getPresentation(
         graphScopeOf(rootGraph),
-        newLink.id
-      )
+        newLink.id,
+      ),
     ).toEqual({ hidden: true, label: 'Moved' })
   })
 
@@ -494,7 +493,7 @@ describe('link presentation transfer across recreation flows', () => {
     const reroute = graph.setReroute({
       id: toRerouteId(1),
       pos: [100, 100],
-      linkIds: [firstLink.id, secondLink.id]
+      linkIds: [firstLink.id, secondLink.id],
     })
     assert.exists(reroute, 'Expected test reroute')
     firstLink.parentId = reroute.id
@@ -514,7 +513,7 @@ describe('link presentation transfer across recreation flows', () => {
       expect(link.origin_id).toBe(origin.id)
       expect(store.getPresentation(scope, link.id)).toEqual({
         hidden: true,
-        label: 'Fan out'
+        label: 'Fan out',
       })
     }
     expect(store.getPresentation(scope, original.id)).toBeUndefined()
@@ -535,7 +534,7 @@ describe('link presentation transfer across recreation flows', () => {
     const reroute = graph.setReroute({
       id: toRerouteId(1),
       pos: [100, 100],
-      linkIds: [firstLink.id, secondLink.id]
+      linkIds: [firstLink.id, secondLink.id],
     })
     assert.exists(reroute, 'Expected reroute')
     firstLink.parentId = reroute.id
@@ -550,7 +549,7 @@ describe('link presentation transfer across recreation flows', () => {
 
     for (const [target, oldLink, presentation] of [
       [first, firstLink, { hidden: true, label: 'First' }],
-      [second, secondLink, { label: 'Second' }]
+      [second, secondLink, { label: 'Second' }],
     ] as const) {
       const moved = target.getInputLink(0)
       assert.exists(moved, 'Expected moved link')
@@ -570,7 +569,7 @@ describe('link presentation transfer across recreation flows', () => {
     assert.exists(link, 'Failed to connect moving test link')
     useLinkPresentationStore().patch(graphScopeOf(rootGraph), link.id, {
       hidden: true,
-      label: 'Rehomed'
+      label: 'Rehomed',
     })
 
     const moving = new MovingOutputLink(rootGraph, link)
@@ -581,8 +580,8 @@ describe('link presentation transfer across recreation flows', () => {
     expect(
       useLinkPresentationStore().getPresentation(
         graphScopeOf(rootGraph),
-        newLink.id
-      )
+        newLink.id,
+      ),
     ).toEqual({ hidden: true, label: 'Rehomed' })
   })
 })

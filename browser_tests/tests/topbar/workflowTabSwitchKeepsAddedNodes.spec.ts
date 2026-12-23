@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 // A viewport spot on the empty canvas, clear of the side toolbar.
@@ -12,10 +12,10 @@ test.describe('Workflow tab switch keeps nodes added on the canvas', () => {
   for (const { name, query } of [
     { name: 'a node added the ordinary way', query: 'KSampler' },
     { name: 'a frontend-only node', query: 'Note' },
-    { name: 'a subgraph blueprint', query: 'test blueprint' }
+    { name: 'a subgraph blueprint', query: 'test blueprint' },
   ]) {
     test(`keeps ${name} after switching to another tab and back`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       const nodeId =
         await test.step('set up a blank workflow and add the node', async () => {
@@ -24,10 +24,10 @@ test.describe('Workflow tab switch keeps nodes added on the canvas', () => {
           await comfyPage.workflow.newBlankWorkflow()
           const addedNodeId = await comfyPage.searchBoxV2.addNodeAndGetId(
             query,
-            { position: ADD_POSITION }
+            { position: ADD_POSITION },
           )
           await comfyPage.attachScreenshot(`${query}-before-tab-switch.png`, {
-            runInCI: true
+            runInCI: true,
           })
           return addedNodeId
         })
@@ -35,7 +35,7 @@ test.describe('Workflow tab switch keeps nodes added on the canvas', () => {
       await test.step('switch to another tab and back', async () => {
         await comfyPage.workflow.openNewTabThenReturn()
         await comfyPage.attachScreenshot(`${query}-after-tab-switch.png`, {
-          runInCI: true
+          runInCI: true,
         })
         await expect
           .poll(() => comfyPage.workflow.getGraphNodeIds())

@@ -10,7 +10,7 @@ const DEFAULT_ADDRESS_HOSTS = new Set(['127.0.0.1:8188', 'localhost:8188'])
 
 /** `COMFY_LOCAL_URL` value for a ComfyUI off comfy-cli's default address. */
 export function getLocalMcpAddress(
-  location: Pick<Location, 'protocol' | 'host'>
+  location: Pick<Location, 'protocol' | 'host'>,
 ): string | undefined {
   if (location.protocol !== 'http:') return undefined
   if (DEFAULT_ADDRESS_HOSTS.has(location.host)) return undefined
@@ -48,11 +48,11 @@ function shellQuote(value: string, windows: boolean): string {
  */
 export function getLocalMcpClients(
   address?: string,
-  tools?: LocalMcpTools
+  tools?: LocalMcpTools,
 ): readonly LocalMcpClientConfig[] {
   const env: Record<string, string> = {
     ...(tools && { COMFY_BIN: tools.comfy }),
-    ...(address && { COMFY_LOCAL_URL: address })
+    ...(address && { COMFY_LOCAL_URL: address }),
   }
   const hasEnv = Object.keys(env).length > 0
   const command = tools?.comfyMcp ?? 'comfy-mcp'
@@ -68,21 +68,21 @@ export function getLocalMcpClients(
       id: 'claude_code',
       labelKey: 'localMcp.clients.claudeCode',
       configFormat: 'shell',
-      config: `claude mcp add comfy-mcp${envFlags} -- ${shellCommand}`
+      config: `claude mcp add comfy-mcp${envFlags} -- ${shellCommand}`,
     },
     {
       id: 'claude_desktop',
       labelKey: 'localMcp.clients.claudeDesktop',
       configFormat: 'json',
       config: json,
-      locationKey: 'localMcp.locations.claudeDesktop'
+      locationKey: 'localMcp.locations.claudeDesktop',
     },
     {
       id: 'cursor',
       labelKey: 'localMcp.clients.cursor',
       configFormat: 'json',
       config: json,
-      locationKey: 'localMcp.locations.cursor'
-    }
+      locationKey: 'localMcp.locations.cursor',
+    },
   ]
 }

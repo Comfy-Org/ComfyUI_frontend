@@ -13,7 +13,7 @@ import {
   trackDeploymentSwitchClicked,
   trackDeploymentDialogOpened,
   trackDeploymentLinkClicked,
-  trackDeploymentLinkOpened
+  trackDeploymentLinkOpened,
 } from './customDeploymentTelemetry'
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -32,7 +32,7 @@ const BUILD: FollowedBuild = {
   previousVersion: null,
   stage: 'building',
   progress: null,
-  startedAt: 0
+  startedAt: 0,
 }
 
 function sent() {
@@ -43,7 +43,7 @@ function sent() {
 
 function flagOn(on: boolean) {
   Object.assign(useFeatureFlags().flags, {
-    customDeploymentsEditorEnabled: on
+    customDeploymentsEditorEnabled: on,
   })
 }
 
@@ -57,7 +57,7 @@ describe('custom deployment funnel events', () => {
     trackDeploymentDialogOpened(
       'set_up',
       { step: 'new', handsOverWorkflow: true },
-      'ws-1'
+      'ws-1',
     )
 
     expect(sent()).toEqual([
@@ -67,9 +67,9 @@ describe('custom deployment funnel events', () => {
           entry: 'set_up',
           step: 'new',
           workspace_id: 'ws-1',
-          deployment_id: null
-        }
-      }
+          deployment_id: null,
+        },
+      },
     ])
   })
 
@@ -77,7 +77,7 @@ describe('custom deployment funnel events', () => {
     trackDeploymentDialogOpened(
       'extensions',
       { step: 'follow', releaseId: 'r-1', version: 1 },
-      'ws-1'
+      'ws-1',
     )
 
     expect(sent()).toEqual([])
@@ -95,9 +95,9 @@ describe('custom deployment funnel events', () => {
           deployment_id: 'dep-1',
           release_id: 'r-1',
           build_id: 'b-1',
-          version: 1
-        }
-      }
+          version: 1,
+        },
+      },
     ])
   })
 
@@ -109,10 +109,10 @@ describe('custom deployment funnel events', () => {
       expect(sent()).toEqual([
         {
           name: 'platform:deployment_link_clicked',
-          properties: { kind, workspace_id: 'ws-1' }
-        }
+          properties: { kind, workspace_id: 'ws-1' },
+        },
       ])
-    }
+    },
   )
 
   it('sends a link click once its default action went ahead', async () => {
@@ -129,8 +129,8 @@ describe('custom deployment funnel events', () => {
     expect(sent()).toEqual([
       {
         name: 'platform:deployment_link_clicked',
-        properties: { kind: 'manage_deployments', workspace_id: 'ws-1' }
-      }
+        properties: { kind: 'manage_deployments', workspace_id: 'ws-1' },
+      },
     ])
   })
 
@@ -157,7 +157,7 @@ describe('custom deployment funnel events', () => {
     trackBuildOfferShown({
       surface: 'dialog',
       offer: 'create',
-      basis: 'check'
+      basis: 'check',
     })
     trackDeploymentSwitchClicked('run_on', null)
 
@@ -168,7 +168,7 @@ describe('custom deployment funnel events', () => {
     const offer = {
       surface: 'issues_toast',
       offer: 'create',
-      basis: 'editor_missing_list'
+      basis: 'editor_missing_list',
     } as const
 
     trackBuildOfferShown(offer)
@@ -177,12 +177,12 @@ describe('custom deployment funnel events', () => {
     expect(sent()).toEqual([
       {
         name: 'platform:editor_build_offer_shown',
-        properties: { ...offer, workspace_id: 'ws-1' }
+        properties: { ...offer, workspace_id: 'ws-1' },
       },
       {
         name: 'platform:editor_build_offer_clicked',
-        properties: { ...offer, workspace_id: 'ws-1' }
-      }
+        properties: { ...offer, workspace_id: 'ws-1' },
+      },
     ])
   })
 
@@ -197,8 +197,8 @@ describe('custom deployment funnel events', () => {
           via: 'build_offer',
           to: 'deployment',
           deployment_id: 'dep-1',
-          workspace_id: 'ws-1'
-        }
+          workspace_id: 'ws-1',
+        },
       },
       {
         name: 'platform:editor_deployment_switch_clicked',
@@ -206,9 +206,9 @@ describe('custom deployment funnel events', () => {
           via: 'run_on',
           to: 'comfy_cloud',
           deployment_id: null,
-          workspace_id: 'ws-1'
-        }
-      }
+          workspace_id: 'ws-1',
+        },
+      },
     ])
   })
 
@@ -216,7 +216,7 @@ describe('custom deployment funnel events', () => {
     const sentNew = trackBuildFailed({ ...BUILD, deploymentId: '' }, 'build')
     const sentUpdate = trackBuildFailed(
       { ...BUILD, kind: 'update', releaseId: 'r-2', version: 2 },
-      'deploy'
+      'deploy',
     )
 
     expect([sentNew, sentUpdate]).toEqual([true, true])
@@ -230,8 +230,8 @@ describe('custom deployment funnel events', () => {
           deployment_id: null,
           release_id: 'r-1',
           build_id: 'b-1',
-          version: 1
-        }
+          version: 1,
+        },
       },
       {
         name: 'platform:editor_build_failed',
@@ -242,9 +242,9 @@ describe('custom deployment funnel events', () => {
           deployment_id: 'dep-1',
           release_id: 'r-2',
           build_id: 'b-1',
-          version: 2
-        }
-      }
+          version: 2,
+        },
+      },
     ])
   })
 

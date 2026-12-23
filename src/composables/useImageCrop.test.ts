@@ -1,27 +1,27 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { useResizeObserver } from '@vueuse/core'
-import { createApp, defineComponent, nextTick, ref, computed } from 'vue'
-import { createI18n } from 'vue-i18n'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-
-import WidgetImageCrop from '@/components/imagecrop/WidgetImageCrop.vue'
-import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
-import {
-  createTestRootGraph,
-  createTestSubgraph,
-  createTestSubgraphNode
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { app } from '@/scripts/app'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { useResizeObserver } from '@vueuse/core'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp, defineComponent, nextTick, ref, computed } from 'vue'
+import { createI18n } from 'vue-i18n'
+
+import WidgetImageCrop from '@/components/imagecrop/WidgetImageCrop.vue'
+import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
+import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
+import { app } from '@/scripts/app'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 import { imageCropLoadingAfterUrlChange, useImageCrop } from './useImageCrop'
 
@@ -35,7 +35,7 @@ const mockCanvasNode = vi.fn<() => LGraphNode | undefined>()
 vi.mock(import('@/scripts/app'))
 
 const liveGraphNodes = vi.hoisted(() => ({
-  reloads: new Set<() => void>()
+  reloads: new Set<() => void>(),
 }))
 
 vi.mock(import('@/composables/useLiveGraphNode'), async () => {
@@ -47,7 +47,7 @@ vi.mock(import('@/composables/useLiveGraphNode'), async () => {
       liveGraphNodes.reloads.add(reload)
       onScopeDispose(() => liveGraphNodes.reloads.delete(reload))
       return computed(() => node.value)
-    }
+    },
   }
 })
 
@@ -66,7 +66,7 @@ function addImageSource(graph: LGraph, type = 'IMAGE') {
 
 function addCropNode(
   graph: LGraph,
-  inputs = [{ name: 'image', type: 'IMAGE' }]
+  inputs = [{ name: 'image', type: 'IMAGE' }],
 ) {
   const crop = new LGraphNode('ImageCropV2')
   for (const { name, type } of inputs) crop.addInput(name, type)
@@ -82,10 +82,10 @@ beforeEach(() => {
   const canvasGraph = app.canvas.graph
   if (!canvasGraph) throw new Error('Expected a canvas graph')
   vi.spyOn(canvasGraph, 'getNodeById').mockImplementation(
-    () => mockCanvasNode() ?? null
+    () => mockCanvasNode() ?? null,
   )
   useCanvasStore().canvas = fromPartial<LGraphCanvas>({
-    graph: { rootGraph: { id: 'test-graph' } }
+    graph: { rootGraph: { id: 'test-graph' } },
   })
 })
 
@@ -93,7 +93,7 @@ function imageCropHarness(widgetId: WidgetId) {
   return defineComponent({
     name: 'ImageCropHarness',
     props: {
-      nodeId: { type: Number, default: 2 }
+      nodeId: { type: Number, default: 2 },
     },
     setup(props) {
       const modelValue = ref({ x: 40, y: 40, width: 160, height: 120 })
@@ -108,8 +108,8 @@ function imageCropHarness(widgetId: WidgetId) {
           imageEl,
           containerEl,
           modelValue,
-          onEditEnd
-        })
+          onEditEnd,
+        }),
       }
     },
     template: `
@@ -119,7 +119,7 @@ function imageCropHarness(widgetId: WidgetId) {
     >
       <img v-if="imageUrl" ref="imageEl" :src="imageUrl" alt="" />
     </div>
-  `
+  `,
   })
 }
 
@@ -133,15 +133,15 @@ function mountContainerLayout(
   el: HTMLElement,
   width: number,
   height: number,
-  rectWidth = width
+  rectWidth = width,
 ) {
   Object.defineProperty(el, 'clientWidth', {
     configurable: true,
-    value: width
+    value: width,
   })
   Object.defineProperty(el, 'clientHeight', {
     configurable: true,
-    value: height
+    value: height,
   })
   el.getBoundingClientRect = () => ({
     width: rectWidth,
@@ -152,7 +152,7 @@ function mountContainerLayout(
     bottom: height,
     x: 0,
     y: 0,
-    toJSON: () => ({})
+    toJSON: () => ({}),
   })
 }
 
@@ -160,19 +160,19 @@ function makePointerEvent(
   type: 'pointerdown' | 'pointermove' | 'pointerup',
   target: HTMLElement,
   clientX: number,
-  clientY: number
+  clientY: number,
 ) {
   const ev = new PointerEvent(type, {
     bubbles: true,
     cancelable: true,
     pointerId: 1,
     clientX,
-    clientY
+    clientY,
   })
   Object.defineProperty(ev, 'target', {
     configurable: true,
     enumerable: true,
-    value: target
+    value: target,
   })
   return ev
 }
@@ -192,11 +192,11 @@ function setupImageLayout(vm: CropVm, nw: number, nh: number) {
   if (img) {
     Object.defineProperty(img, 'naturalWidth', {
       configurable: true,
-      value: nw
+      value: nw,
     })
     Object.defineProperty(img, 'naturalHeight', {
       configurable: true,
-      value: nh
+      value: nh,
     })
   }
   ;(vm.handleImageLoad as () => void)()
@@ -214,10 +214,10 @@ async function mountHarness(nodeId: NodeId = toNodeId(2), widgetId?: WidgetId) {
         registerTestWidget({
           name: 'crop_region',
           nodeId: CROP_NODE_ID,
-          value: null
-        })
+          value: null,
+        }),
     ),
-    { nodeId: Number(nodeId) }
+    { nodeId: Number(nodeId) },
   )
   const vm = harness.mount(el) as unknown as CropVm
   await nextTick()
@@ -272,7 +272,7 @@ describe('useImageCrop', () => {
     sourceNode.connect(0, cropNode, 0)
     mockCanvasNode.mockReturnValue(cropNode)
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockImplementation((n) =>
-      n === sourceNode ? ['https://example.com/a.png'] : undefined
+      n === sourceNode ? ['https://example.com/a.png'] : undefined,
     )
   })
 
@@ -285,7 +285,7 @@ describe('useImageCrop', () => {
    */
   function useSourcePreviews() {
     vi.mocked(outputStore.getNodeImageUrls).mockImplementation((n) =>
-      n === sourceNode ? outputStore.nodePreviewImages[SOURCE_LOCATOR] : void 0
+      n === sourceNode ? outputStore.nodePreviewImages[SOURCE_LOCATOR] : void 0,
     )
   }
 
@@ -297,15 +297,15 @@ describe('useImageCrop', () => {
     vi.mocked(outputStore.getNodeImageUrls).mockImplementation((n) =>
       n === sourceNode
         ? outputStore.nodeOutputs[SOURCE_LOCATOR]?.images?.flatMap((image) =>
-            image.filename ? [image.filename] : []
+            image.filename ? [image.filename] : [],
           )
-        : undefined
+        : undefined,
     )
   }
 
   function setSourceOutput(url: string) {
     outputStore.nodeOutputs[SOURCE_LOCATOR] = fromPartial({
-      images: [{ filename: url }]
+      images: [{ filename: url }],
     })
   }
 
@@ -344,7 +344,7 @@ describe('useImageCrop', () => {
   function cropFedBySubgraph() {
     const subgraph = createTestSubgraph({
       rootGraph: graph,
-      outputs: [{ name: 'image', type: 'IMAGE' }]
+      outputs: [{ name: 'image', type: 'IMAGE' }],
     })
     const host = createTestSubgraphNode(subgraph)
     graph.add(host)
@@ -364,7 +364,7 @@ describe('useImageCrop', () => {
     const innerSource = addImageSource(subgraph)
     subgraph.outputNode.slots[0].connect(innerSource.outputs[0], innerSource)
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockImplementation((n) =>
-      n === innerSource ? ['https://subgraph.png'] : undefined
+      n === innerSource ? ['https://subgraph.png'] : undefined,
     )
 
     const vm = await mountHarness()
@@ -376,7 +376,7 @@ describe('useImageCrop', () => {
     vi.mocked(rootGraph.getNodeById).mockRestore()
     const subgraph = createTestSubgraph({
       rootGraph,
-      inputs: [{ name: 'image', type: 'IMAGE' }]
+      inputs: [{ name: 'image', type: 'IMAGE' }],
     })
     rootGraph.subgraphs.set(subgraph.id, subgraph)
     const host = createTestSubgraphNode(subgraph)
@@ -392,15 +392,15 @@ describe('useImageCrop', () => {
     cropInput.widget = { name: cropWidget.name }
     subgraph.add(crop)
     expect(promoteValueWidgetViaSubgraphInput(host, crop, cropWidget).ok).toBe(
-      true
+      true,
     )
     const promotedId = host.inputs.find(
-      (input) => input.name === 'crop_region'
+      (input) => input.name === 'crop_region',
     )?.widgetId
     assert.exists(promotedId)
     subgraph.inputNode.slots[0].connect(imageInput, crop)
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockImplementation((n) =>
-      n === source ? ['https://outer.png'] : undefined
+      n === source ? ['https://outer.png'] : undefined,
     )
 
     const vm = await mountHarness(host.id, promotedId)
@@ -440,7 +440,7 @@ describe('useImageCrop', () => {
     reloadedSource.connect(0, reloadedCrop, 0)
     mockCanvasNode.mockReturnValue(reloadedCrop)
     vi.mocked(outputStore.getNodeImageUrls).mockImplementation((n) =>
-      n === reloadedSource ? ['https://example.com/b.png'] : undefined
+      n === reloadedSource ? ['https://example.com/b.png'] : undefined,
     )
 
     reloadGraph()
@@ -475,7 +475,7 @@ describe('useImageCrop', () => {
       { name: 'model', type: 'COMFY_DYNAMICCOMBO_V3' },
       { name: 'model.images.image_1', type: 'IMAGE' },
       { name: 'model.images.image_2', type: 'IMAGE' },
-      { name: 'model.region', type: 'BOUNDING_BOX' }
+      { name: 'model.region', type: 'BOUNDING_BOX' },
     ])
     connectImageInput(1)
 
@@ -487,7 +487,7 @@ describe('useImageCrop', () => {
   it('shows the image from a union input before a later IMAGE input', async () => {
     useLinkedCropNode([
       { name: 'image', type: 'IMAGE,MASK' },
-      { name: 'reference', type: 'IMAGE' }
+      { name: 'reference', type: 'IMAGE' },
     ])
     connectImageInput(0)
 
@@ -500,9 +500,9 @@ describe('useImageCrop', () => {
     const subgraph = createTestSubgraph({
       inputs: [
         { name: 'prompt', type: 'STRING' },
-        { name: 'image', type: 'IMAGE' }
+        { name: 'image', type: 'IMAGE' },
       ],
-      outputs: [{ name: 'out', type: 'IMAGE' }]
+      outputs: [{ name: 'out', type: 'IMAGE' }],
     })
     const host = createTestSubgraphNode(subgraph, { id: 2 })
     mockCanvasNode.mockReturnValue(host)
@@ -562,7 +562,7 @@ describe('useImageCrop', () => {
     Object.defineProperty(img, 'naturalWidth', { configurable: true, value: 0 })
     Object.defineProperty(img, 'naturalHeight', {
       configurable: true,
-      value: 0
+      value: 0,
     })
     ;(vm.handleImageLoad as () => void)()
     vm.modelValue = { x: 0, y: 0, width: 100, height: 80 }
@@ -620,7 +620,7 @@ describe('useImageCrop', () => {
     const el = document.createElement('div')
     el.setPointerCapture = vi.fn()
     ;(vm.handleDragStart as (e: PointerEvent) => void)(
-      makePointerEvent('pointerdown', el, 10, 10)
+      makePointerEvent('pointerdown', el, 10, 10),
     )
     expect(vm.cropX as number).toBe(xBefore)
   })
@@ -652,14 +652,14 @@ describe('useImageCrop', () => {
       gesture: 'a drag',
       start: 'handleDragStart',
       move: 'handleDragMove',
-      end: 'handleDragEnd'
+      end: 'handleDragEnd',
     },
     {
       gesture: 'a resize',
       start: 'handleResizeStart',
       move: 'handleResizeMove',
-      end: 'handleResizeEnd'
-    }
+      end: 'handleResizeEnd',
+    },
   ])(
     'reports the end of an edit once $gesture ends',
     async ({ start, move, end }) => {
@@ -677,12 +677,12 @@ describe('useImageCrop', () => {
 
       call(end, makePointerEvent('pointerup', captureEl, 230, 160))
       expect(onEditEnd).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it.for([
     { ratio: '1:1', calls: 1 },
-    { ratio: 'custom', calls: 0 }
+    { ratio: 'custom', calls: 0 },
   ])(
     'reports $calls edit(s) when choosing the $ratio ratio',
     async ({ ratio, calls }) => {
@@ -692,7 +692,7 @@ describe('useImageCrop', () => {
       vm.selectedRatio = ratio
 
       expect(onEditEnd).toHaveBeenCalledTimes(calls)
-    }
+    },
   )
 
   it('resizes from the right edge without moving origin', async () => {
@@ -706,7 +706,7 @@ describe('useImageCrop', () => {
 
     const resizeStart = vm.handleResizeStart as (
       e: PointerEvent,
-      dir: string
+      dir: string,
     ) => void
     const resizeMove = vm.handleResizeMove as (e: PointerEvent) => void
     const resizeEnd = vm.handleResizeEnd as (e: PointerEvent) => void
@@ -730,7 +730,7 @@ describe('useImageCrop', () => {
 
     const resizeStart = vm.handleResizeStart as (
       e: PointerEvent,
-      dir: string
+      dir: string,
     ) => void
     const resizeMove = vm.handleResizeMove as (e: PointerEvent) => void
     const resizeEnd = vm.handleResizeEnd as (e: PointerEvent) => void
@@ -783,7 +783,7 @@ describe('useImageCrop', () => {
 
     const resizeStart = vm.handleResizeStart as (
       e: PointerEvent,
-      dir: string
+      dir: string,
     ) => void
     const resizeMove = vm.handleResizeMove as (e: PointerEvent) => void
     const resizeEnd = vm.handleResizeEnd as (e: PointerEvent) => void
@@ -808,7 +808,7 @@ describe('useImageCrop', () => {
 
     const resizeStart = vm.handleResizeStart as (
       e: PointerEvent,
-      dir: string
+      dir: string,
     ) => void
     const resizeMove = vm.handleResizeMove as (e: PointerEvent) => void
     const resizeEnd = vm.handleResizeEnd as (e: PointerEvent) => void
@@ -829,7 +829,7 @@ describe('useImageCrop', () => {
 
     const resizeStart = vm.handleResizeStart as (
       e: PointerEvent,
-      dir: string
+      dir: string,
     ) => void
     const resizeMove = vm.handleResizeMove as (e: PointerEvent) => void
     const resizeEnd = vm.handleResizeEnd as (e: PointerEvent) => void
@@ -854,11 +854,11 @@ describe('WidgetImageCrop', () => {
           ratio: 'Ratio',
           lockRatio: 'Lock aspect ratio',
           unlockRatio: 'Unlock aspect ratio',
-          custom: 'Custom'
+          custom: 'Custom',
         },
-        widgetHistory: { undo: 'Undo', redo: 'Redo' }
-      }
-    }
+        widgetHistory: { undo: 'Undo', redo: 'Redo' },
+      },
+    },
   })
 
   beforeEach(() => {
@@ -869,7 +869,7 @@ describe('WidgetImageCrop', () => {
     source.connect(0, crop, 0)
     mockCanvasNode.mockReturnValue(crop)
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockImplementation((n) =>
-      n === source ? ['https://example.com/a.png'] : undefined
+      n === source ? ['https://example.com/a.png'] : undefined,
     )
   })
 
@@ -878,7 +878,7 @@ describe('WidgetImageCrop', () => {
     const widgetId = registerTestWidget({
       name: 'crop_region',
       type: 'imagecrop',
-      value: { x: 0, y: 0, width: 100, height: 100 }
+      value: { x: 0, y: 0, width: 100, height: 100 },
     })
     const attach = document.createElement('div')
     document.body.appendChild(attach)
@@ -887,17 +887,17 @@ describe('WidgetImageCrop', () => {
       props: {
         widgetId,
         nodeId: toNodeId(2),
-        modelValue: { x: 0, y: 0, width: 100, height: 100 }
+        modelValue: { x: 0, y: 0, width: 100, height: 100 },
       },
       global: {
         plugins: [i18n],
         stubs: {
           WidgetBoundingBox: {
             name: 'WidgetBoundingBox',
-            template: '<div data-testid="bbox-stub" />'
-          }
-        }
-      }
+            template: '<div data-testid="bbox-stub" />',
+          },
+        },
+      },
     })
     await flushTicks()
     expect(screen.getByText('No input image connected')).toBeTruthy()
@@ -909,7 +909,7 @@ describe('WidgetImageCrop', () => {
     const widgetId = registerTestWidget({
       name: 'crop_region',
       type: 'imagecrop',
-      value: { x: 0, y: 0, width: 100, height: 100 }
+      value: { x: 0, y: 0, width: 100, height: 100 },
     })
     const attach = document.createElement('div')
     attach.style.width = '420px'
@@ -920,27 +920,27 @@ describe('WidgetImageCrop', () => {
       props: {
         widgetId,
         nodeId: toNodeId(2),
-        modelValue: { x: 0, y: 0, width: 200, height: 200 }
+        modelValue: { x: 0, y: 0, width: 200, height: 200 },
       },
       global: {
         plugins: [i18n],
         stubs: {
           WidgetBoundingBox: {
             name: 'WidgetBoundingBox',
-            template: '<div data-testid="bbox-stub" />'
-          }
-        }
-      }
+            template: '<div data-testid="bbox-stub" />',
+          },
+        },
+      },
     })
     await flushTicks()
     const img = screen.getByAltText('Crop preview')
     Object.defineProperty(img, 'naturalWidth', {
       configurable: true,
-      value: 400
+      value: 400,
     })
     Object.defineProperty(img, 'naturalHeight', {
       configurable: true,
-      value: 400
+      value: 400,
     })
     img.dispatchEvent(new Event('load'))
     await flushTicks()
@@ -954,7 +954,7 @@ describe('WidgetImageCrop', () => {
     const widgetId = registerTestWidget({
       name: 'crop_region',
       type: 'imagecrop',
-      value: { x: 0, y: 0, width: 100, height: 100 }
+      value: { x: 0, y: 0, width: 100, height: 100 },
     })
     const attach = document.createElement('div')
     attach.style.width = '420px'
@@ -965,27 +965,27 @@ describe('WidgetImageCrop', () => {
       props: {
         widgetId,
         nodeId: toNodeId(2),
-        modelValue: { x: 0, y: 0, width: 200, height: 200 }
+        modelValue: { x: 0, y: 0, width: 200, height: 200 },
       },
       global: {
         plugins: [i18n],
         stubs: {
           WidgetBoundingBox: {
             name: 'WidgetBoundingBox',
-            template: '<div data-testid="bbox-stub" />'
-          }
-        }
-      }
+            template: '<div data-testid="bbox-stub" />',
+          },
+        },
+      },
     })
     await flushTicks()
     const img = screen.getByAltText('Crop preview')
     Object.defineProperty(img, 'naturalWidth', {
       configurable: true,
-      value: 400
+      value: 400,
     })
     Object.defineProperty(img, 'naturalHeight', {
       configurable: true,
-      value: 400
+      value: 400,
     })
     img.dispatchEvent(new Event('load'))
     await flushTicks()
@@ -993,7 +993,7 @@ describe('WidgetImageCrop', () => {
     await user.click(screen.getByRole('button', { name: 'Lock aspect ratio' }))
     await flushTicks()
     expect(
-      screen.getByRole('button', { name: 'Unlock aspect ratio' })
+      screen.getByRole('button', { name: 'Unlock aspect ratio' }),
     ).toBeTruthy()
     unmount()
     attach.remove()
@@ -1003,7 +1003,7 @@ describe('WidgetImageCrop', () => {
     const widgetId = registerTestWidget({
       name: 'crop_region',
       type: 'imagecrop',
-      value: { x: 0, y: 0, width: 100, height: 100 }
+      value: { x: 0, y: 0, width: 100, height: 100 },
     })
     const attach = document.createElement('div')
     document.body.appendChild(attach)
@@ -1012,17 +1012,17 @@ describe('WidgetImageCrop', () => {
       props: {
         widgetId,
         nodeId: toNodeId(2),
-        modelValue: { x: 0, y: 0, width: 100, height: 100 }
+        modelValue: { x: 0, y: 0, width: 100, height: 100 },
       },
       global: {
         plugins: [i18n],
         stubs: {
           WidgetBoundingBox: {
             name: 'WidgetBoundingBox',
-            template: '<div data-testid="bbox-stub" />'
-          }
-        }
-      }
+            template: '<div data-testid="bbox-stub" />',
+          },
+        },
+      },
     })
     await flushTicks()
     expect(screen.getByText('Ratio')).toBeTruthy()

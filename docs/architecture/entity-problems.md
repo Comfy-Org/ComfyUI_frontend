@@ -107,7 +107,7 @@ type SerializedLLinkArray = [
   origin_slot,
   target_id,
   target_slot,
-  type
+  type,
 ]
 ```
 

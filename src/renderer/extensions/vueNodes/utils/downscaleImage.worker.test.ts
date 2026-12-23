@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   DownscaleRequest,
-  DownscaleResponse
+  DownscaleResponse,
 } from './downscaleImageMessages'
 
 async function createWorker(width: number, height: number, bytes = 'image') {
@@ -18,18 +18,18 @@ async function createWorker(width: number, height: number, bytes = 'image') {
   } = { onmessage: null, postMessage: complete }
   vi.stubGlobal('self', scope)
   vi.mocked(fetch).mockImplementation(
-    async () => new Response(new Blob([bytes]))
+    async () => new Response(new Blob([bytes])),
   )
   vi.stubGlobal(
     'createImageBitmap',
-    vi.fn(async () => bitmap)
+    vi.fn(async () => bitmap),
   )
   vi.stubGlobal(
     'OffscreenCanvas',
     class {
       constructor(
         public width: number,
-        public height: number
+        public height: number,
       ) {
         canvases.push({ width, height })
       }
@@ -39,14 +39,14 @@ async function createWorker(width: number, height: number, bytes = 'image') {
       convertToBlob() {
         return encode()
       }
-    }
+    },
   )
   await import('./downscaleImage.worker')
   const send = (id: number) =>
     scope.onmessage?.(
       new MessageEvent('message', {
-        data: { id, source: `/view?${id}.png`, maxEdge: 1024 }
-      })
+        data: { id, source: `/view?${id}.png`, maxEdge: 1024 },
+      }),
     )
   return { bitmap, canvases, encoded, encode, drawImage, send, complete }
 }
@@ -63,7 +63,7 @@ describe('image downscale worker', () => {
       height: 2048,
       bytes: 'image',
       mime: 'image/webp',
-      sizes: [{ width: 1024, height: 512 }]
+      sizes: [{ width: 1024, height: 512 }],
     },
     {
       name: 'a portrait still',
@@ -71,7 +71,7 @@ describe('image downscale worker', () => {
       height: 4096,
       bytes: 'image',
       mime: 'image/webp',
-      sizes: [{ width: 512, height: 1024 }]
+      sizes: [{ width: 512, height: 1024 }],
     },
     {
       name: 'a small still',
@@ -79,7 +79,7 @@ describe('image downscale worker', () => {
       height: 128,
       bytes: 'image',
       mime: undefined,
-      sizes: []
+      sizes: [],
     },
     {
       name: 'an animation',
@@ -87,8 +87,8 @@ describe('image downscale worker', () => {
       height: 2048,
       bytes: 'GIF89a',
       mime: undefined,
-      sizes: []
-    }
+      sizes: [],
+    },
   ])(
     'preserves dimensions and animation for $name',
     async ({ width, height, bytes, sizes, mime }) => {
@@ -101,16 +101,16 @@ describe('image downscale worker', () => {
       expect(message).toMatchObject({
         id: 1,
         result: {
-          originalSize: { width, height }
-        }
+          originalSize: { width, height },
+        },
       })
       expect(message.result?.blob?.type).toBe(mime)
       expect(worker.canvases).toEqual(sizes)
       expect(worker.drawImage.mock.calls).toEqual(
-        sizes.map(({ width, height }) => [worker.bitmap, 0, 0, width, height])
+        sizes.map(({ width, height }) => [worker.bitmap, 0, 0, width, height]),
       )
       expect(worker.bitmap.close).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it('finishes the active encode before decoding the next image', async () => {

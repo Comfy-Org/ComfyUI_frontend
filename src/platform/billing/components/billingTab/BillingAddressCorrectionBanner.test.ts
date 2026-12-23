@@ -1,6 +1,6 @@
 import { useTelemetry } from '@comfyorg/telemetry'
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
 import { nextTick } from 'vue'
@@ -12,14 +12,14 @@ import enMessages from '@/locales/en/main.json'
 import {
   FIXTURE_PROFILE_SESSION_URL,
   FIXTURE_WORKSPACE_ID,
-  fixtureBillingAddressPort
+  fixtureBillingAddressPort,
 } from '@/platform/billing/billingAddress/__fixtures__/billingAddressFixtures'
 import type { BillingAddressStatusFixture } from '@/platform/billing/billingAddress/__fixtures__/billingAddressFixtures'
 import type { BillingAddressStatus } from '@/platform/billing/billingAddress/billingAddressCorrection'
 import { billingAddressEditorWorkspaceId } from '@/platform/billing/billingAddress/billingAddressEditor'
 import type {
   BillingAddressPort,
-  ProfileSession
+  ProfileSession,
 } from '@/platform/billing/billingAddress/billingAddressPort'
 import type * as BillingTabModule from '@/platform/billing/billingTab'
 import type { BillingTab } from '@/platform/billing/billingTab'
@@ -30,7 +30,7 @@ import BillingAddressCorrectionBanner from './BillingAddressCorrectionBanner.vue
 const tab = vi.hoisted(() => ({
   reserve: vi.fn<() => BillingTab | null>(),
   navigate: vi.fn<(url: string) => void>(),
-  close: vi.fn<() => void>()
+  close: vi.fn<() => void>(),
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -39,8 +39,8 @@ vi.mock(
   import('@/platform/billing/billingTab'),
   (): typeof BillingTabModule => ({
     reserveBillingTab: tab.reserve,
-    openBillingUrl: vi.fn<(url: string) => boolean>()
-  })
+    openBillingUrl: vi.fn<(url: string) => boolean>(),
+  }),
 )
 
 function setFlag(enabled: boolean) {
@@ -50,7 +50,7 @@ function setFlag(enabled: boolean) {
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 const TITLE = 'Update your billing address'
@@ -58,11 +58,11 @@ const ACTION = 'Update billing address'
 const UPDATED = 'Your billing address is updated.'
 const OPENED: ProfileSession = {
   kind: 'opened',
-  url: FIXTURE_PROFILE_SESSION_URL
+  url: FIXTURE_PROFILE_SESSION_URL,
 }
 const SERVER_ERROR: ProfileSession = {
   kind: 'refused',
-  reason: 'server_error'
+  reason: 'server_error',
 }
 
 function setActiveWorkspace(id: string) {
@@ -72,12 +72,12 @@ function setActiveWorkspace(id: string) {
   store.activeWorkspaceId = id
 }
 
-function renderBanner(port: BillingAddressPort) {
+function renderBanner(port: BillingAddressPort, autoTopUpSkipped = false) {
   const readStatus = vi.spyOn(port, 'readStatus')
   const createProfileSession = vi.spyOn(port, 'createProfileSession')
   const { unmount } = render(BillingAddressCorrectionBanner, {
-    props: { port },
-    global: { plugins: [i18n] }
+    props: { port, autoTopUpSkipped },
+    global: { plugins: [i18n] },
   })
   return { readStatus, createProfileSession, unmount }
 }
@@ -124,12 +124,47 @@ describe('BillingAddressCorrectionBanner', () => {
     expect(readStatus).toHaveBeenCalledWith(FIXTURE_WORKSPACE_ID)
   })
 
+  it.for([
+    {
+      name: 'only asks for the address',
+      autoTopUpSkipped: false,
+      body: 'We need a valid billing address to calculate tax on your next invoice.',
+    },
+    {
+      name: 'also explains a skipped auto top-up',
+      autoTopUpSkipped: true,
+      body: 'We need a valid billing address to calculate tax. We skipped your auto top-up, so you weren’t charged.',
+    },
+  ])(
+    '$name and opens the same Stripe session',
+    async ({ autoTopUpSkipped, body }) => {
+      const { createProfileSession } = renderBanner(
+        fixtureBillingAddressPort(['ownerInvalid']),
+        autoTopUpSkipped,
+      )
+      const fix = await screen.findByRole('button', { name: ACTION })
+
+      expect(screen.getByText(TITLE)).toBeInTheDocument()
+      expect(screen.getByText(body)).toBeInTheDocument()
+
+      await userEvent.click(fix)
+
+      expect(createProfileSession).toHaveBeenCalledExactlyOnceWith(
+        FIXTURE_WORKSPACE_ID,
+        `${window.location.origin}/?settings=plan-credits&workspace=${FIXTURE_WORKSPACE_ID}`,
+      )
+      expect(
+        useTelemetry()?.trackBillingAddressCorrectionClicked,
+      ).toHaveBeenCalledExactlyOnceWith({ workspace_id: FIXTURE_WORKSPACE_ID })
+    },
+  )
+
   it.for<BillingAddressStatusFixture>([
     'member',
     'valid',
     'unconfirmed',
     'unavailable',
-    'wrongWorkspace'
+    'wrongWorkspace',
   ])('stays hidden for the %s fixture', async (fixture) => {
     const { readStatus } = fixtures(fixture)
 
@@ -155,7 +190,7 @@ describe('BillingAddressCorrectionBanner', () => {
 
         await settled(readStatus, 1)
         expect(billingAddressEditorWorkspaceId.value).toBeNull()
-      }
+      },
     )
 
     it('withdraws the editor when the flag turns off or the workspace switches', async () => {
@@ -168,7 +203,9 @@ describe('BillingAddressCorrectionBanner', () => {
 
       setFlag(true)
       await vi.waitFor(() =>
-        expect(billingAddressEditorWorkspaceId.value).toBe(FIXTURE_WORKSPACE_ID)
+        expect(billingAddressEditorWorkspaceId.value).toBe(
+          FIXTURE_WORKSPACE_ID,
+        ),
       )
       setActiveWorkspace('ws-next')
       await nextTick()
@@ -193,7 +230,7 @@ describe('BillingAddressCorrectionBanner', () => {
     setActiveWorkspace('ws-next')
 
     await vi.waitFor(() =>
-      expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
+      expect(screen.queryByText(TITLE)).not.toBeInTheDocument(),
     )
   })
 
@@ -201,7 +238,7 @@ describe('BillingAddressCorrectionBanner', () => {
     const answers: Array<(status: BillingAddressStatus) => void> = []
     const port: BillingAddressPort = {
       readStatus: () => new Promise((resolve) => answers.push(resolve)),
-      createProfileSession: async () => SERVER_ERROR
+      createProfileSession: async () => SERVER_ERROR,
     }
     const { readStatus } = renderBanner(port)
     await vi.waitFor(() => expect(readStatus).toHaveBeenCalledTimes(1))
@@ -219,13 +256,13 @@ describe('BillingAddressCorrectionBanner', () => {
   it('opens a fresh Stripe session for this workspace and shows success only once the server verifies the correction on return', async () => {
     const { createProfileSession, readStatus } = fixtures(
       'ownerInvalid',
-      'verifiedAfterEdit'
+      'verifiedAfterEdit',
     )
     await userEvent.click(await screen.findByRole('button', { name: ACTION }))
 
     expect(createProfileSession).toHaveBeenCalledWith(
       FIXTURE_WORKSPACE_ID,
-      `${window.location.origin}/?settings=plan-credits&workspace=${FIXTURE_WORKSPACE_ID}`
+      `${window.location.origin}/?settings=plan-credits&workspace=${FIXTURE_WORKSPACE_ID}`,
     )
     expect(tab.navigate).toHaveBeenCalledWith(FIXTURE_PROFILE_SESSION_URL)
     expect(screen.getByText(TITLE)).toBeInTheDocument()
@@ -241,7 +278,7 @@ describe('BillingAddressCorrectionBanner', () => {
     { name: 'a canceled, failed or unchanged edit', onReturn: 'ownerInvalid' },
     { name: 'an unconfirmed check', onReturn: 'unconfirmed' },
     { name: 'an unavailable check', onReturn: 'unavailable' },
-    { name: 'an answer about another workspace', onReturn: 'wrongWorkspace' }
+    { name: 'an answer about another workspace', onReturn: 'wrongWorkspace' },
   ])(
     'keeps the banner and shows no success after $name',
     async ({ onReturn }) => {
@@ -253,15 +290,15 @@ describe('BillingAddressCorrectionBanner', () => {
       await settled(readStatus, 2)
       expect(screen.getByText(TITLE)).toBeInTheDocument()
       expect(toastTitles()).not.toContain(UPDATED)
-    }
+    },
   )
 
   it('closes the reserved tab, reports the failure and lets the owner retry when no session comes back', async () => {
     const { createProfileSession } = renderBanner(
       fixtureBillingAddressPort(['ownerInvalid'], {
         status: 200,
-        body: { error: 'expired' }
-      })
+        body: { error: 'expired' },
+      }),
     )
     await userEvent.click(await screen.findByRole('button', { name: ACTION }))
 
@@ -288,37 +325,37 @@ describe('BillingAddressCorrectionBanner', () => {
       status: 403,
       reason: 'forbidden',
       afterRefusal: 'member',
-      bannerShown: false
+      bannerShown: false,
     },
     {
       refusal: '409 workspace mismatch or no longer eligible',
       status: 409,
       reason: 'conflict',
       afterRefusal: 'valid',
-      bannerShown: false
+      bannerShown: false,
     },
     {
       refusal: '409 while the correction is still required',
       status: 409,
       reason: 'conflict',
       afterRefusal: 'ownerInvalid',
-      bannerShown: true
+      bannerShown: true,
     },
     {
       refusal: '503 server failure',
       status: 503,
       reason: 'server_error',
       afterRefusal: 'ownerInvalid',
-      bannerShown: true
-    }
+      bannerShown: true,
+    },
   ])(
     'reports a $refusal session refusal and re-reads the address status',
     async ({ status, reason, afterRefusal, bannerShown }) => {
       const { readStatus } = renderBanner(
         fixtureBillingAddressPort(['ownerInvalid', afterRefusal], {
           status,
-          body: { error: 'refused' }
-        })
+          body: { error: 'refused' },
+        }),
       )
       await userEvent.click(await screen.findByRole('button', { name: ACTION }))
 
@@ -329,12 +366,12 @@ describe('BillingAddressCorrectionBanner', () => {
       expect(toastTitles()).not.toContain(UPDATED)
       expect(screen.queryByText(TITLE) !== null).toBe(bannerShown)
       expect(
-        useTelemetry()?.trackBillingAddressCorrectionSessionFailed
+        useTelemetry()?.trackBillingAddressCorrectionSessionFailed,
       ).toHaveBeenCalledExactlyOnceWith({
         workspace_id: FIXTURE_WORKSPACE_ID,
-        reason
+        reason,
       })
-    }
+    },
   )
 
   describe('telemetry', () => {
@@ -345,16 +382,16 @@ describe('BillingAddressCorrectionBanner', () => {
       await settled(readStatus, 2)
 
       expect(
-        useTelemetry()?.trackBillingAddressCorrectionShown
+        useTelemetry()?.trackBillingAddressCorrectionShown,
       ).toHaveBeenCalledExactlyOnceWith({ workspace_id: FIXTURE_WORKSPACE_ID })
 
       await userEvent.click(screen.getByRole('button', { name: ACTION }))
 
       expect(
-        useTelemetry()?.trackBillingAddressCorrectionClicked
+        useTelemetry()?.trackBillingAddressCorrectionClicked,
       ).toHaveBeenCalledExactlyOnceWith({ workspace_id: FIXTURE_WORKSPACE_ID })
       expect(
-        useTelemetry()?.trackBillingAddressCorrectionSessionFailed
+        useTelemetry()?.trackBillingAddressCorrectionSessionFailed,
       ).not.toHaveBeenCalled()
     })
 
@@ -363,7 +400,7 @@ describe('BillingAddressCorrectionBanner', () => {
       await settled(readStatus, 1)
 
       expect(
-        useTelemetry()?.trackBillingAddressCorrectionShown
+        useTelemetry()?.trackBillingAddressCorrectionShown,
       ).not.toHaveBeenCalled()
     })
 
@@ -371,24 +408,24 @@ describe('BillingAddressCorrectionBanner', () => {
       { after: 'verifiedAfterEdit', status: 'verified' },
       { after: 'ownerInvalid', status: 'correction_required' },
       { after: 'unconfirmed', status: 'unconfirmed' },
-      { after: 'unavailable', status: 'unconfirmed' }
+      { after: 'unavailable', status: 'unconfirmed' },
     ])(
       'reports $status when the return read answers $after',
       async ({ after, status }) => {
         const { readStatus } = fixtures('ownerInvalid', after)
         await userEvent.click(
-          await screen.findByRole('button', { name: ACTION })
+          await screen.findByRole('button', { name: ACTION }),
         )
         returnToTab()
         await settled(readStatus, 2)
 
         expect(
-          useTelemetry()?.trackBillingAddressCorrectionReturned
+          useTelemetry()?.trackBillingAddressCorrectionReturned,
         ).toHaveBeenCalledExactlyOnceWith({
           workspace_id: FIXTURE_WORKSPACE_ID,
-          status
+          status,
         })
-      }
+      },
     )
 
     it('reports no return for a status read before the editor opened', async () => {
@@ -398,7 +435,7 @@ describe('BillingAddressCorrectionBanner', () => {
       await settled(readStatus, 2)
 
       expect(
-        useTelemetry()?.trackBillingAddressCorrectionReturned
+        useTelemetry()?.trackBillingAddressCorrectionReturned,
       ).not.toHaveBeenCalled()
     })
   })
@@ -420,7 +457,7 @@ describe('BillingAddressCorrectionBanner', () => {
       expect(createProfileSession).toHaveBeenCalledOnce()
       expect(createProfileSession).toHaveBeenCalledWith(
         FIXTURE_WORKSPACE_ID,
-        `${window.location.origin}/?settings=plan-credits&workspace=${FIXTURE_WORKSPACE_ID}`
+        `${window.location.origin}/?settings=plan-credits&workspace=${FIXTURE_WORKSPACE_ID}`,
       )
     })
   })
@@ -439,7 +476,7 @@ describe('BillingAddressCorrectionBanner', () => {
     const port = fixtureBillingAddressPort(['ownerInvalid'])
     const { createProfileSession } = renderBanner(port)
     createProfileSession.mockReturnValueOnce(
-      new Promise((resolve) => (resolveSession = resolve))
+      new Promise((resolve) => (resolveSession = resolve)),
     )
     await userEvent.click(await screen.findByRole('button', { name: ACTION }))
 

@@ -1,9 +1,8 @@
-import { useDialogService } from '@/services/dialogService'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { pick } from 'es-toolkit'
 import {
   assert,
@@ -12,51 +11,50 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
-import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
-import { CANVAS_CLIPBOARD_KEY } from '@/core/graph/clipboard/clipboardStorage'
-import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 
-import { i18n } from '@/i18n'
-import { useTelemetry } from '@comfyorg/telemetry'
-
-import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useCoreCommands } from '@/composables/useCoreCommands'
 import { useExternalLink } from '@/composables/useExternalLink'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { CANVAS_CLIPBOARD_KEY } from '@/core/graph/clipboard/clipboardStorage'
+import { i18n } from '@/i18n'
+import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import { LGraph } from '@/lib/litegraph/src/LGraph'
 import { LGraphNode, LGraphGroup } from '@/lib/litegraph/src/litegraph'
-
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { useSettingStore } from '@/platform/settings/settingStore'
+import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { resetOnboardingState } from '@/platform/onboarding/onboardingReset'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
+import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import * as projectPermissions from '@/platform/workspace/projects/useProjectPermissions'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
-import { LGraph } from '@/lib/litegraph/src/LGraph'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import { app } from '@/scripts/app'
+import { useDialogService } from '@/services/dialogService'
+import { useLitegraphService } from '@/services/litegraphService'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { app } from '@/scripts/app'
 import { useModelStore } from '@/stores/modelStore'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { resetOnboardingState } from '@/platform/onboarding/onboardingReset'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { useLitegraphService } from '@/services/litegraphService'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
-import { fromPartial } from '@total-typescript/shoehorn'
 
 vi.mock(import('@/core/graph/subgraph/promotionUtils'), { spy: true })
 
 vi.mock<unknown>(
   import('@/components/sidebar/tabs/ModelLibrarySidebarTab.vue'),
-  () => ({ default: {} })
+  () => ({ default: {} }),
 )
 
 vi.mock<unknown>(import('@/scripts/app'), () => {
@@ -67,7 +65,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
       HTMLCanvasElement,
       'width' | 'height'
     >,
-    changeScale: vi.fn()
+    changeScale: vi.fn(),
   }
   const mockCanvas = {
     subgraph: undefined,
@@ -79,16 +77,16 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
     state: { selectionChanged: false },
     graph: {
       add: vi.fn(),
-      convertToSubgraph: vi.fn(() => ({ node: {} }))
+      convertToSubgraph: vi.fn(() => ({ node: {} })),
     },
     canvas: {
       dispatchEvent: vi.fn(),
       addEventListener: vi.fn(),
-      removeEventListener: vi.fn()
+      removeEventListener: vi.fn(),
     },
     read_only: false,
     ds: mockDs,
-    setDirty: vi.fn()
+    setDirty: vi.fn(),
   }
 
   return {
@@ -101,9 +99,9 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
       refreshComboInNodes: vi.fn().mockResolvedValue(undefined),
       canvas: mockCanvas,
       rootGraph: {
-        clear: mockGraphClear
-      }
-    }
+        clear: mockGraphClear,
+      },
+    },
   }
 })
 
@@ -118,7 +116,7 @@ const mockDistributionState = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockDistributionState.isCloud
-  }
+  },
 }))
 
 vi.mock(import('firebase/auth'))
@@ -137,32 +135,32 @@ vi.mock(import('@/platform/settings/composables/useSettingsDialog'))
 
 vi.mock(import('@/composables/useFeatureFlags'))
 const mockAssetBrowse = vi.hoisted(() =>
-  vi.fn<(options: { onAssetSelected?: (asset: AssetItem) => void }) => void>()
+  vi.fn<(options: { onAssetSelected?: (asset: AssetItem) => void }) => void>(),
 )
 vi.mock<unknown>(
   import('@/platform/assets/composables/useAssetBrowserDialog'),
   () => ({
-    useAssetBrowserDialog: vi.fn(() => ({ browse: mockAssetBrowse }))
-  })
+    useAssetBrowserDialog: vi.fn(() => ({ browse: mockAssetBrowse })),
+  }),
 )
 
 const mockStartModelNodeDrag = vi.hoisted(() => vi.fn())
 vi.mock(
   import('@/platform/assets/integration/startModelNodeDragFromAsset'),
   () => ({
-    startModelNodeDragFromAsset: mockStartModelNodeDrag
-  })
+    startModelNodeDragFromAsset: mockStartModelNodeDrag,
+  }),
 )
 
 const mockChangeTracker = vi.hoisted(() => ({
   captureCanvasState: vi.fn(),
   undo: vi.fn(),
-  redo: vi.fn()
+  redo: vi.fn(),
 }))
 
 const mockUnpackSubgraph = vi.hoisted(() => vi.fn())
 vi.mock<unknown>(import('@/composables/graph/useSubgraphOperations'), () => ({
-  useSubgraphOperations: () => ({ unpackSubgraph: mockUnpackSubgraph })
+  useSubgraphOperations: () => ({ unpackSubgraph: mockUnpackSubgraph }),
 }))
 
 let mockWorkflowStore: ReturnType<typeof useWorkflowStore>
@@ -178,7 +176,7 @@ const mockBillingState = vi.hoisted(() => ({
   subscriptionState: null as string | null,
   initialized: true,
   routing: 'workspace' as 'workspace' | 'unknown',
-  onInitialize: null as (() => void) | null
+  onInitialize: null as (() => void) | null,
 }))
 vi.mock<unknown>(
   import('@/platform/billing/composables/useBillingContext'),
@@ -187,7 +185,7 @@ vi.mock<unknown>(
       isInitialized: {
         get value() {
           return mockBillingState.initialized
-        }
+        },
       },
       initialize: vi.fn(async () => {
         mockBillingState.onInitialize?.()
@@ -195,17 +193,17 @@ vi.mock<unknown>(
       type: {
         get value() {
           return mockBillingState.routing
-        }
+        },
       },
       canAccessSubscriptionFeatures: {
         get value() {
           return mockBillingState.canAccessSubscriptionFeatures
-        }
+        },
       },
       subscriptionState: {
         get value() {
           return mockBillingState.subscriptionState
-        }
+        },
       },
       subscription: {
         get value() {
@@ -213,13 +211,13 @@ vi.mock<unknown>(
             ? {
                 tier: mockBillingState.subscriptionTier,
                 isActive: false,
-                hasFunds: mockBillingState.hasFunds
+                hasFunds: mockBillingState.hasFunds,
               }
             : null
-        }
-      }
-    }))
-  })
+        },
+      },
+    })),
+  }),
 )
 
 vi.mock(import('@/platform/billing/composables/useSubscriptionPaywall'))
@@ -230,8 +228,8 @@ describe('useCoreCommands', () => {
     return Object.assign(baseNode, {
       constructor: {
         ...baseNode.constructor,
-        comfyClass
-      }
+        comfyClass,
+      },
     })
   }
 
@@ -240,7 +238,7 @@ describe('useCoreCommands', () => {
       createMockNode(1, 'SubgraphInputNode'),
       createMockNode(2, 'SubgraphOutputNode'),
       createMockNode(3, 'SomeUserNode'),
-      createMockNode(4, 'AnotherUserNode')
+      createMockNode(4, 'AnotherUserNode'),
     ]
 
     return {
@@ -250,7 +248,7 @@ describe('useCoreCommands', () => {
         dispatch: vi.fn(),
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn()
+        dispatchEvent: vi.fn(),
       },
       name: 'test-subgraph',
       inputNode: undefined,
@@ -269,7 +267,7 @@ describe('useCoreCommands', () => {
       getNodeById: vi.fn(),
       setDirtyCanvas: vi.fn(),
       sendActionToCanvas: vi.fn(),
-      extra: {}
+      extra: {},
     } as Partial<typeof app.canvas.subgraph> as typeof app.canvas.subgraph
   }
 
@@ -292,7 +290,7 @@ describe('useCoreCommands', () => {
     vi.mocked(app.refreshComboInNodes).mockResolvedValue(true)
     vi.mocked(useModelStore().refresh).mockResolvedValue(true)
     vi.mocked(useMissingModelStore().refreshMissingModels).mockResolvedValue(
-      undefined
+      undefined,
     )
 
     app.canvas.subgraph = undefined
@@ -306,7 +304,7 @@ describe('useCoreCommands', () => {
     it('should clear main graph when not in subgraph', async () => {
       const commands = useCoreCommands()
       const clearCommand = commands.find(
-        (cmd) => cmd.id === 'Comfy.ClearWorkflow'
+        (cmd) => cmd.id === 'Comfy.ClearWorkflow',
       )!
 
       await clearCommand.function()
@@ -321,7 +319,7 @@ describe('useCoreCommands', () => {
 
       const commands = useCoreCommands()
       const clearCommand = commands.find(
-        (cmd) => cmd.id === 'Comfy.ClearWorkflow'
+        (cmd) => cmd.id === 'Comfy.ClearWorkflow',
       )!
 
       await clearCommand.function()
@@ -346,7 +344,7 @@ describe('useCoreCommands', () => {
 
       const commands = useCoreCommands()
       const clearCommand = commands.find(
-        (cmd) => cmd.id === 'Comfy.ClearWorkflow'
+        (cmd) => cmd.id === 'Comfy.ClearWorkflow',
       )!
 
       await clearCommand.function()
@@ -366,7 +364,7 @@ describe('useCoreCommands', () => {
       const key = 'Paste with Connect'
       const messages =
         i18n.global.getLocaleMessage<Record<string, Record<string, string>>>(
-          'en'
+          'en',
         )
       const original = messages[menuLabels][key]
       const previousLocale = i18n.global.locale.value
@@ -374,11 +372,11 @@ describe('useCoreCommands', () => {
       try {
         i18n.global.locale.value = 'en'
         i18n.global.mergeLocaleMessage('en', {
-          [menuLabels]: { [key]: 'Sentinel paste label' }
+          [menuLabels]: { [key]: 'Sentinel paste label' },
         })
 
         const command = useCoreCommands().find(
-          (cmd) => cmd.id === 'Comfy.Canvas.PasteFromClipboardWithConnect'
+          (cmd) => cmd.id === 'Comfy.Canvas.PasteFromClipboardWithConnect',
         )!
 
         const label =
@@ -387,7 +385,7 @@ describe('useCoreCommands', () => {
         expect(label).toBe('Sentinel paste label')
       } finally {
         i18n.global.mergeLocaleMessage('en', {
-          [menuLabels]: { [key]: original }
+          [menuLabels]: { [key]: original },
         })
         i18n.global.locale.value = previousLocale
       }
@@ -397,7 +395,7 @@ describe('useCoreCommands', () => {
   describe('Replay Onboarding command', () => {
     function findCommand() {
       const command = useCoreCommands().find(
-        (cmd) => cmd.id === 'Comfy.Onboarding.Replay'
+        (cmd) => cmd.id === 'Comfy.Onboarding.Replay',
       )
       if (!command) throw new Error('Missing Comfy.Onboarding.Replay command')
       return command
@@ -431,7 +429,7 @@ describe('useCoreCommands', () => {
     it('reports reset failures without navigating', async () => {
       vi.mocked(resetOnboardingState).mockResolvedValue({
         status: 'failed',
-        cause: 'failed'
+        cause: 'failed',
       })
 
       await findCommand().function()
@@ -462,14 +460,14 @@ describe('useCoreCommands', () => {
       vi.mocked(resetOnboardingState).mockReturnValue(
         new Promise((resolve) => {
           finishReset = () => resolve({ status: 'ready' })
-        })
+        }),
       )
       const command = findCommand()
 
       const first = command.function()
       const second = command.function()
       await vi.waitFor(() =>
-        expect(resetOnboardingState).toHaveBeenCalledOnce()
+        expect(resetOnboardingState).toHaveBeenCalledOnce(),
       )
       finishReset?.()
       await Promise.all([first, second])
@@ -495,7 +493,7 @@ describe('useCoreCommands', () => {
 
   it.for([
     { readOnly: true, titles: ['Source', 'Set', 'Get', 'Target'] },
-    { readOnly: false, titles: ['Source', 'Target'] }
+    { readOnly: false, titles: ['Source', 'Target'] },
   ])(
     'Set/Get conversion with readOnly=$readOnly leaves $titles',
     async ({ readOnly, titles }) => {
@@ -525,7 +523,7 @@ describe('useCoreCommands', () => {
       await commands.execute('Comfy.Canvas.ConvertSetGetNodesToNamedLinks')
 
       expect(graph.nodes.map(({ title }) => title)).toEqual(titles)
-    }
+    },
   )
 
   describe('Canvas clipboard commands', () => {
@@ -561,10 +559,10 @@ describe('useCoreCommands', () => {
       await findCommand('Comfy.Canvas.CopySelected').function()
 
       const payload = zClipboardItems.parse(
-        JSON.parse(localStorage.getItem(CANVAS_CLIPBOARD_KEY) ?? 'null')
+        JSON.parse(localStorage.getItem(CANVAS_CLIPBOARD_KEY) ?? 'null'),
       )
       expect(payload.nodes).toEqual([
-        expect.objectContaining({ title: 'Copied node', type: node.type })
+        expect.objectContaining({ title: 'Copied node', type: node.type }),
       ])
     })
 
@@ -583,8 +581,8 @@ describe('useCoreCommands', () => {
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({
           kind: 'error',
-          description: 'Failed to copy to clipboard'
-        })
+          description: 'Failed to copy to clipboard',
+        }),
       )
     })
 
@@ -595,7 +593,7 @@ describe('useCoreCommands', () => {
       await findCommand('Comfy.Canvas.CopySelected').function()
 
       expect(localStorage.getItem(CANVAS_CLIPBOARD_KEY)).toBe(
-        'previous clipboard'
+        'previous clipboard',
       )
     })
 
@@ -604,14 +602,14 @@ describe('useCoreCommands', () => {
       const node = createTestNode(graph, [], [], 'Pasted node')
       localStorage.setItem(
         CANVAS_CLIPBOARD_KEY,
-        JSON.stringify({ nodes: [node.serialize()] })
+        JSON.stringify({ nodes: [node.serialize()] }),
       )
       graph.remove(node)
 
       await findCommand('Comfy.Canvas.PasteFromClipboard').function()
 
       expect(graph.nodes).toEqual([
-        expect.objectContaining({ title: 'Pasted node', type: node.type })
+        expect.objectContaining({ title: 'Pasted node', type: node.type }),
       ])
       expect([...app.canvas.selectedItems]).toEqual(graph.nodes)
     })
@@ -627,14 +625,14 @@ describe('useCoreCommands', () => {
       await findCommand('Comfy.Canvas.PasteFromClipboardWithConnect').function()
 
       const pasted = graph.nodes.find(
-        (node) => node !== source && node !== target
+        (node) => node !== source && node !== target,
       )
       assert.exists(pasted)
       const link = pasted.inputs[0].link
       assert.exists(link)
       expect(graph.links.get(link)).toMatchObject({
         origin_id: source.id,
-        target_id: pasted.id
+        target_id: pasted.id,
       })
     })
 
@@ -646,7 +644,7 @@ describe('useCoreCommands', () => {
 
     it('should delete selected items outside selection-only mode', async () => {
       app.canvas.selectedItems = new Set([
-        {}
+        {},
       ]) as typeof app.canvas.selectedItems
 
       await findCommand('Comfy.Canvas.DeleteSelectedItems').function()
@@ -666,12 +664,12 @@ describe('useCoreCommands', () => {
         graph,
         selectedItems: new Set(),
         emitBeforeChange: vi.fn(),
-        emitAfterChange: vi.fn()
+        emitAfterChange: vi.fn(),
       })
       useLinkSelectionStore().select({
         links: [link],
         marquee: { x: 0, y: 0, width: 10, height: 10 },
-        anchorX: 0
+        anchorX: 0,
       })
 
       try {
@@ -687,7 +685,7 @@ describe('useCoreCommands', () => {
     it('should preserve selected items in selection-only mode', async () => {
       const selectedItem = {}
       app.canvas.selectedItems = new Set([
-        selectedItem
+        selectedItem,
       ]) as typeof app.canvas.selectedItems
       useCommandStore().setInteractionMode({ isSelectOnly: () => true })
       useCommandStore().registerCommands(useCoreCommands())
@@ -715,13 +713,13 @@ describe('useCoreCommands', () => {
         'graph',
         'selectedItems',
         'emitBeforeChange',
-        'emitAfterChange'
+        'emitAfterChange',
       ])
       Object.assign(app.canvas, {
         graph,
         selectedItems: new Set([group]),
         emitBeforeChange: vi.fn(),
-        emitAfterChange: vi.fn()
+        emitAfterChange: vi.fn(),
       })
 
       try {
@@ -732,8 +730,8 @@ describe('useCoreCommands', () => {
         expect(
           useLinkPresentationStore().getPresentation(
             graphScopeOf(graph),
-            link.id
-          )?.hidden
+            link.id,
+          )?.hidden,
         ).toBe(true)
       } finally {
         Object.assign(app.canvas, previousCanvas)
@@ -752,7 +750,7 @@ describe('useCoreCommands', () => {
 
         const commands = useCoreCommands()
         const setDescCommand = commands.find(
-          (cmd) => cmd.id === 'Comfy.Subgraph.SetDescription'
+          (cmd) => cmd.id === 'Comfy.Subgraph.SetDescription',
         )!
 
         await setDescCommand.function()
@@ -763,12 +761,12 @@ describe('useCoreCommands', () => {
       it('should set description on subgraph.extra', async () => {
         app.canvas.subgraph = mockSubgraph
         vi.mocked(useDialogService().prompt).mockResolvedValue(
-          'Test description'
+          'Test description',
         )
 
         const commands = useCoreCommands()
         const setDescCommand = commands.find(
-          (cmd) => cmd.id === 'Comfy.Subgraph.SetDescription'
+          (cmd) => cmd.id === 'Comfy.Subgraph.SetDescription',
         )!
 
         await setDescCommand.function()
@@ -784,7 +782,7 @@ describe('useCoreCommands', () => {
 
         const commands = useCoreCommands()
         const setDescCommand = commands.find(
-          (cmd) => cmd.id === 'Comfy.Subgraph.SetDescription'
+          (cmd) => cmd.id === 'Comfy.Subgraph.SetDescription',
         )!
 
         await setDescCommand.function()
@@ -800,7 +798,7 @@ describe('useCoreCommands', () => {
 
         const commands = useCoreCommands()
         const setAliasesCommand = commands.find(
-          (cmd) => cmd.id === 'Comfy.Subgraph.SetSearchAliases'
+          (cmd) => cmd.id === 'Comfy.Subgraph.SetSearchAliases',
         )!
 
         await setAliasesCommand.function()
@@ -811,12 +809,12 @@ describe('useCoreCommands', () => {
       it('should set search aliases on subgraph.extra', async () => {
         app.canvas.subgraph = mockSubgraph
         vi.mocked(useDialogService().prompt).mockResolvedValue(
-          'alias1, alias2, alias3'
+          'alias1, alias2, alias3',
         )
 
         const commands = useCoreCommands()
         const setAliasesCommand = commands.find(
-          (cmd) => cmd.id === 'Comfy.Subgraph.SetSearchAliases'
+          (cmd) => cmd.id === 'Comfy.Subgraph.SetSearchAliases',
         )!
 
         await setAliasesCommand.function()
@@ -825,7 +823,7 @@ describe('useCoreCommands', () => {
         expect(mockSubgraph.extra.BlueprintSearchAliases).toEqual([
           'alias1',
           'alias2',
-          'alias3'
+          'alias3',
         ])
         expect(mockChangeTracker.captureCanvasState).toHaveBeenCalled()
       })
@@ -833,19 +831,19 @@ describe('useCoreCommands', () => {
       it('should trim whitespace and filter empty strings', async () => {
         app.canvas.subgraph = mockSubgraph
         vi.mocked(useDialogService().prompt).mockResolvedValue(
-          '  alias1  ,  , alias2 ,  '
+          '  alias1  ,  , alias2 ,  ',
         )
 
         const commands = useCoreCommands()
         const setAliasesCommand = commands.find(
-          (cmd) => cmd.id === 'Comfy.Subgraph.SetSearchAliases'
+          (cmd) => cmd.id === 'Comfy.Subgraph.SetSearchAliases',
         )!
 
         await setAliasesCommand.function()
 
         expect(mockSubgraph.extra.BlueprintSearchAliases).toEqual([
           'alias1',
-          'alias2'
+          'alias2',
         ])
       })
 
@@ -855,7 +853,7 @@ describe('useCoreCommands', () => {
 
         const commands = useCoreCommands()
         const setAliasesCommand = commands.find(
-          (cmd) => cmd.id === 'Comfy.Subgraph.SetSearchAliases'
+          (cmd) => cmd.id === 'Comfy.Subgraph.SetSearchAliases',
         )!
 
         await setAliasesCommand.function()
@@ -869,7 +867,7 @@ describe('useCoreCommands', () => {
 
         const commands = useCoreCommands()
         const setAliasesCommand = commands.find(
-          (cmd) => cmd.id === 'Comfy.Subgraph.SetSearchAliases'
+          (cmd) => cmd.id === 'Comfy.Subgraph.SetSearchAliases',
         )!
 
         await setAliasesCommand.function()
@@ -896,7 +894,7 @@ describe('useCoreCommands', () => {
 
       expect(app.canvas.ds.changeScale).toHaveBeenCalledWith(
         1.1,
-        expect.any(Array)
+        expect.any(Array),
       )
       expect(app.canvas.setDirty).toHaveBeenCalledWith(true, true)
     })
@@ -907,7 +905,7 @@ describe('useCoreCommands', () => {
 
       expect(app.canvas.ds.changeScale).toHaveBeenCalledWith(
         1 / 1.1,
-        expect.any(Array)
+        expect.any(Array),
       )
       expect(app.canvas.setDirty).toHaveBeenCalledWith(true, true)
     })
@@ -916,7 +914,7 @@ describe('useCoreCommands', () => {
       { id: 'Comfy.Canvas.Lock', from: false, to: true },
       { id: 'Comfy.Canvas.Unlock', from: true, to: false },
       { id: 'Comfy.Canvas.ToggleLock', from: false, to: true },
-      { id: 'Comfy.Canvas.ToggleLock', from: true, to: false }
+      { id: 'Comfy.Canvas.ToggleLock', from: true, to: false },
     ] as const)(
       '$id changes read-only state from $from to $to',
       async ({ id, from, to }) => {
@@ -925,7 +923,7 @@ describe('useCoreCommands', () => {
         await findCmd(id).function()
 
         expect(app.canvas.read_only).toBe(to)
-      }
+      },
     )
   })
 
@@ -945,17 +943,17 @@ describe('useCoreCommands', () => {
       await findCmd('Comfy.NewBlankWorkflow').function()
 
       expect(useWorkflowService().loadBlankWorkflow).toHaveBeenCalledWith({
-        initiator: 'user'
+        initiator: 'user',
       })
     })
 
     it('Comfy.NewBlankWorkflow opens the new tab on the start screen', async () => {
       Object.assign(app.rootGraph, { _nodes: [] })
       const tab = fromPartial<LoadedComfyWorkflow>({
-        path: 'workflows/Unsaved Workflow.json'
+        path: 'workflows/Unsaved Workflow.json',
       })
       vi.mocked(useWorkflowService().loadBlankWorkflow).mockResolvedValueOnce(
-        tab
+        tab,
       )
 
       await findCmd('Comfy.NewBlankWorkflow').function()
@@ -968,7 +966,7 @@ describe('useCoreCommands', () => {
       { metadata: { embedWorkflow: false }, embedWorkflow: false },
       { metadata: { embedWorkflow: null }, embedWorkflow: true },
       { metadata: { embedWorkflow: 0 }, embedWorkflow: true },
-      { metadata: { embedWorkflow: '' }, embedWorkflow: true }
+      { metadata: { embedWorkflow: '' }, embedWorkflow: true },
     ])(
       'Comfy.ExportWorkflowImage passes embedWorkflow=$embedWorkflow for metadata $metadata',
       async ({ metadata, embedWorkflow }) => {
@@ -977,9 +975,9 @@ describe('useCoreCommands', () => {
         expect(useWorkflowService().exportWorkflowImage).toHaveBeenCalledWith({
           filename: 'workflow',
           renderImage: expect.any(Function),
-          embedWorkflow
+          embedWorkflow,
         })
-      }
+      },
     )
 
     it('Comfy.LoadDefaultWorkflow loads the default tab as a user activation', async () => {
@@ -988,13 +986,13 @@ describe('useCoreCommands', () => {
       await findCmd('Comfy.LoadDefaultWorkflow').function()
 
       expect(useWorkflowService().loadDefaultWorkflow).toHaveBeenCalledWith({
-        initiator: 'user'
+        initiator: 'user',
       })
     })
 
     it('Comfy.DuplicateWorkflow duplicates the active tab as a user activation', async () => {
       const active = fromPartial<LoadedComfyWorkflow>({
-        path: 'workflows/active.json'
+        path: 'workflows/active.json',
       })
       mockWorkflowStore.activeWorkflow = active
 
@@ -1002,7 +1000,7 @@ describe('useCoreCommands', () => {
 
       expect(useWorkflowService().duplicateWorkflow).toHaveBeenCalledWith(
         active,
-        { initiator: 'user' }
+        { initiator: 'user' },
       )
     })
 
@@ -1024,7 +1022,7 @@ describe('useCoreCommands', () => {
       vi.mocked(useMissingModelStore().refreshMissingModels).mockImplementation(
         async () => {
           order.push('missing')
-        }
+        },
       )
 
       const commandPromise = findCmd('Comfy.RefreshNodeDefinitions').function()
@@ -1036,10 +1034,10 @@ describe('useCoreCommands', () => {
       expect(app.refreshComboInNodes).toHaveBeenCalled()
       expect(useModelStore().refresh).toHaveBeenCalled()
       expect(useMissingModelStore().refreshMissingModels).toHaveBeenCalledWith({
-        reloadDefs: false
+        reloadDefs: false,
       })
       expect(order.indexOf('missing')).toBeGreaterThan(
-        order.indexOf('combo:end')
+        order.indexOf('combo:end'),
       )
     })
 
@@ -1047,7 +1045,7 @@ describe('useCoreCommands', () => {
       vi.mocked(app.refreshComboInNodes).mockRejectedValue(new Error('boom'))
 
       await expect(
-        findCmd('Comfy.RefreshNodeDefinitions').function()
+        findCmd('Comfy.RefreshNodeDefinitions').function(),
       ).rejects.toThrow('boom')
       expect(useMissingModelStore().refreshMissingModels).not.toHaveBeenCalled()
     })
@@ -1074,7 +1072,7 @@ describe('useCoreCommands', () => {
 
       expect(useToast().info).toHaveBeenCalledTimes(cleared ? 1 : 0)
       expect(useToast().error).toHaveBeenCalledTimes(cleared ? 0 : 1)
-    }
+    },
   )
 
   describe('Queue commands deployment gate', () => {
@@ -1082,13 +1080,13 @@ describe('useCoreCommands', () => {
       useCoreCommands().find((cmd) => cmd.id === id)!
 
     async function pickDeploymentWithStatus(
-      status: WorkspaceDeployment['status']
+      status: WorkspaceDeployment['status'],
     ) {
       mockDistributionState.isCloud = true
       Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
       vi.spyOn(workspaceApi, 'getReleaseUnsupportedPacks').mockResolvedValue({
         release_id: 'r-1',
-        packs: []
+        packs: [],
       })
       vi.spyOn(workspaceApi, 'listDeployments').mockResolvedValue({
         builds_visible: true,
@@ -1100,9 +1098,9 @@ describe('useCoreCommands', () => {
             release_id: 'r-1',
             status,
             can_start: status !== 'ready',
-            created_at: '2026-10-01T00:00:00Z'
-          }
-        ]
+            created_at: '2026-10-01T00:00:00Z',
+          },
+        ],
       })
       await useDeploymentPickStore().load()
       useDeploymentPickStore().switcherMounts = 1
@@ -1111,7 +1109,7 @@ describe('useCoreCommands', () => {
     it.for([
       'Comfy.QueuePrompt',
       'Comfy.QueuePromptFront',
-      'Comfy.QueueSelectedOutputNodes'
+      'Comfy.QueueSelectedOutputNodes',
     ])(
       '%s asks for the Run on menu instead of queueing when the picked deployment is stopped',
       async (id) => {
@@ -1123,7 +1121,7 @@ describe('useCoreCommands', () => {
         expect(useDeploymentPickStore().switcherOpenAsks).toBe(asksBefore + 1)
         expect(app.queuePrompt).not.toHaveBeenCalled()
         expect(useToast().error).not.toHaveBeenCalled()
-      }
+      },
     )
 
     function listingAnswersOnRequest(status: WorkspaceDeployment['status']) {
@@ -1143,9 +1141,9 @@ describe('useCoreCommands', () => {
               release_id: 'r-1',
               status,
               can_start: status !== 'ready',
-              created_at: '2026-10-01T00:00:00Z'
-            }
-          ]
+              created_at: '2026-10-01T00:00:00Z',
+            },
+          ],
         }
       })
       return () => resolve()
@@ -1162,13 +1160,13 @@ describe('useCoreCommands', () => {
       expect(app.queuePrompt).toHaveBeenCalledExactlyOnceWith(
         0,
         1,
-        expect.anything()
+        expect.anything(),
       )
     })
 
     const freshStatuses = [
       { status: 'ready' },
-      { status: 'stopped' }
+      { status: 'stopped' },
     ] satisfies { status: WorkspaceDeployment['status'] }[]
 
     it.for(freshStatuses)(
@@ -1187,7 +1185,7 @@ describe('useCoreCommands', () => {
 
         expect(app.queuePrompt).not.toHaveBeenCalled()
         expect(useDeploymentPickStore().switcherOpenAsks).toBe(asksBefore)
-      }
+      },
     )
 
     it.for(freshStatuses)(
@@ -1209,7 +1207,7 @@ describe('useCoreCommands', () => {
         expect(app.queuePrompt).not.toHaveBeenCalled()
         expect(useToast().error).not.toHaveBeenCalled()
         expect(useDeploymentPickStore().switcherOpenAsks).toBe(asksBefore)
-      }
+      },
     )
 
     it.for(freshStatuses)(
@@ -1226,7 +1224,7 @@ describe('useCoreCommands', () => {
 
         expect(app.queuePrompt).not.toHaveBeenCalled()
         expect(useDeploymentPickStore().switcherOpenAsks).toBe(asksBefore)
-      }
+      },
     )
 
     it.for(freshStatuses)(
@@ -1245,7 +1243,7 @@ describe('useCoreCommands', () => {
 
         expect(app.queuePrompt).toHaveBeenCalledOnce()
         expect(useDeploymentPickStore().switcherOpenAsks).toBe(asksBefore)
-      }
+      },
     )
 
     it('Comfy.QueuePrompt queues while node picking hides the Run on menu', async () => {
@@ -1276,7 +1274,7 @@ describe('useCoreCommands', () => {
 
     it.for([
       ['Comfy.QueuePrompt', 0],
-      ['Comfy.QueuePromptFront', -1]
+      ['Comfy.QueuePromptFront', -1],
     ] as const)(
       '%s preserves batch count and trigger attribution through the central command registry',
       async ([id, number]) => {
@@ -1286,15 +1284,15 @@ describe('useCoreCommands', () => {
         await findCmd(id).function(metadata)
 
         expect(app.queuePrompt).toHaveBeenCalledExactlyOnceWith(number, 3, {
-          intent: metadata
+          intent: metadata,
         })
         expect(useTelemetry()?.trackWorkflowExecution).toHaveBeenCalledOnce()
-      }
+      },
     )
 
     it.for([
       ['Comfy.QueuePrompt', 0],
-      ['Comfy.QueuePromptFront', -1]
+      ['Comfy.QueuePromptFront', -1],
     ] as const)(
       '%s queues on Local without subscription features',
       async ([id, num]) => {
@@ -1304,9 +1302,9 @@ describe('useCoreCommands', () => {
 
         expect(app.queuePrompt).toHaveBeenCalledWith(num, 1, expect.anything())
         expect(
-          useSubscriptionPaywall().showSubscriptionDialog
+          useSubscriptionPaywall().showSubscriptionDialog,
         ).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('Comfy.QueueSelectedOutputNodes passes the gate on Local without subscription features', async () => {
@@ -1315,7 +1313,7 @@ describe('useCoreCommands', () => {
       await findCmd('Comfy.QueueSelectedOutputNodes').function()
 
       expect(
-        useSubscriptionPaywall().showSubscriptionDialog
+        useSubscriptionPaywall().showSubscriptionDialog,
       ).not.toHaveBeenCalled()
       expect(useToast().error).toHaveBeenCalled()
     })
@@ -1323,7 +1321,7 @@ describe('useCoreCommands', () => {
     it.for([
       'Comfy.QueuePrompt',
       'Comfy.QueuePromptFront',
-      'Comfy.QueueSelectedOutputNodes'
+      'Comfy.QueueSelectedOutputNodes',
     ] as const)(
       '%s shows the subscription dialog on Cloud without an active subscription',
       async (id) => {
@@ -1334,11 +1332,11 @@ describe('useCoreCommands', () => {
 
         expect(app.queuePrompt).not.toHaveBeenCalled()
         expect(
-          useSubscriptionPaywall().showSubscriptionDialog
+          useSubscriptionPaywall().showSubscriptionDialog,
         ).toHaveBeenCalledWith({
-          reason: 'subscribe_to_run'
+          reason: 'subscribe_to_run',
         })
-      }
+      },
     )
 
     it('explains locked credits when an inactive Cloud account holds funds', async () => {
@@ -1351,10 +1349,10 @@ describe('useCoreCommands', () => {
 
       expect(app.queuePrompt).not.toHaveBeenCalled()
       expect(
-        useSubscriptionPaywall().showSubscriptionDialog
+        useSubscriptionPaywall().showSubscriptionDialog,
       ).toHaveBeenCalledWith({
         reason: 'subscribe_to_run',
-        creditsLocked: true
+        creditsLocked: true,
       })
     })
 
@@ -1369,15 +1367,15 @@ describe('useCoreCommands', () => {
 
         expect(app.queuePrompt).not.toHaveBeenCalled()
         expect(
-          useSubscriptionPaywall().showSubscriptionDialog
+          useSubscriptionPaywall().showSubscriptionDialog,
         ).not.toHaveBeenCalled()
         expect(useToast().warning).toHaveBeenCalled()
-      }
+      },
     )
 
     it.for([
       ['Comfy.QueuePrompt', 0],
-      ['Comfy.QueuePromptFront', -1]
+      ['Comfy.QueuePromptFront', -1],
     ] as const)(
       '%s preserves the button click time through billing initialization',
       async ([id, number]) => {
@@ -1398,9 +1396,9 @@ describe('useCoreCommands', () => {
 
         expect(app.queuePrompt).toHaveBeenCalledExactlyOnceWith(number, 1, {
           intent: metadata,
-          runImageClickedAt: 25
+          runImageClickedAt: 25,
         })
-      }
+      },
     )
 
     it.for(['Comfy.QueuePrompt', 'Comfy.QueuePromptFront'])(
@@ -1410,7 +1408,7 @@ describe('useCoreCommands', () => {
         const can = vi.fn().mockReturnValue(false)
         vi.spyOn(projectPermissions, 'useProjectPermissions').mockReturnValue({
           ...permissions,
-          can
+          can,
         })
 
         await findCmd(id).function({ trigger_source: 'button' })
@@ -1418,7 +1416,7 @@ describe('useCoreCommands', () => {
         expect(can).toHaveBeenCalledWith('project.queue', 'write_own')
         expect(app.queuePrompt).not.toHaveBeenCalled()
         expect(useTelemetry()?.trackWorkflowExecution).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('Comfy.QueuePrompt waits for billing to load on Cloud instead of denying a subscribed user', async () => {
@@ -1436,7 +1434,7 @@ describe('useCoreCommands', () => {
 
       expect(app.queuePrompt).toHaveBeenCalledWith(0, 1, expect.anything())
       expect(
-        useSubscriptionPaywall().showSubscriptionDialog
+        useSubscriptionPaywall().showSubscriptionDialog,
       ).not.toHaveBeenCalled()
     })
 
@@ -1450,7 +1448,7 @@ describe('useCoreCommands', () => {
 
       expect(app.queuePrompt).not.toHaveBeenCalled()
       expect(
-        useSubscriptionPaywall().showSubscriptionDialog
+        useSubscriptionPaywall().showSubscriptionDialog,
       ).not.toHaveBeenCalled()
     })
 
@@ -1480,8 +1478,8 @@ describe('useCoreCommands', () => {
         expect.objectContaining({
           resource_type: 'github',
           is_external: true,
-          source: 'menu'
-        })
+          source: 'menu',
+        }),
       )
       expect(openSpy).toHaveBeenCalledWith(staticUrls.githubIssues, '_blank')
     })
@@ -1491,8 +1489,8 @@ describe('useCoreCommands', () => {
 
       expect(useTelemetry()?.trackHelpResourceClicked).toHaveBeenCalledWith(
         expect.objectContaining({
-          resource_type: 'discord'
-        })
+          resource_type: 'discord',
+        }),
       )
       expect(openSpy).toHaveBeenCalledWith(staticUrls.discord, '_blank')
     })
@@ -1532,7 +1530,7 @@ describe('useCoreCommands', () => {
 
       expect(mockStartModelNodeDrag).toHaveBeenCalledWith(
         asset,
-        'asset_browser'
+        'asset_browser',
       )
       expect(useToast().toasts).toEqual([])
     })
@@ -1541,7 +1539,7 @@ describe('useCoreCommands', () => {
       mockStartModelNodeDrag.mockReturnValue({
         code: 'INVALID_ASSET',
         message: 'Asset has no tags defined',
-        assetId: 'asset-1'
+        assetId: 'asset-1',
       })
 
       await selectAssetFromBrowser()
@@ -1553,7 +1551,7 @@ describe('useCoreCommands', () => {
       mockStartModelNodeDrag.mockReturnValue({
         code: 'NO_PROVIDER',
         message: 'No node provider registered',
-        assetId: 'asset-1'
+        assetId: 'asset-1',
       })
 
       await selectAssetFromBrowser()

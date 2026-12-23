@@ -7,7 +7,7 @@ RuleTester.describe = describe
 RuleTester.it = it
 
 new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 }).run('no-positional-boolean-params', noPositionalBooleanParams, {
   valid: [
     {
@@ -19,20 +19,21 @@ export function select(node: Node, options: { append?: boolean } = {}) {}
 export function deselect(node: Node, options?: boolean | DeselectOptions) {}
 export function legacy(node: Node, append: boolean): void
 export function legacy(node: Node, options?: unknown) {}
-`
+`,
     },
     {
       name: 'callbacks whose signature the caller owns, accessors, and constructors',
       code: `
 watch(source, (value: string, immediate: boolean) => {})
 items.forEach(function (item: Item, last: boolean) {})
+const onToggle = debounce((id: string, on: boolean) => {}) as Handler
 export const helpers = { toggle(id: string, on: boolean) {} }
 class Canvas {
   set flag(value: boolean) {}
   constructor(id: string, visible: boolean) {}
 }
-`
-    }
+`,
+    },
   ],
   invalid: [
     {
@@ -45,8 +46,8 @@ export default function (name: string, strict: boolean | undefined) {}
       errors: [
         { messageId: 'positionalBoolean' },
         { messageId: 'positionalBoolean' },
-        { messageId: 'positionalBoolean' }
-      ]
+        { messageId: 'positionalBoolean' },
+      ],
     },
     {
       name: 'module-private and nested functions with a flag beside other parameters',
@@ -56,12 +57,18 @@ const toggle = function (id: string, on: boolean) {}
 function outer() {
   const inner = (node: Node, append = true) => {}
 }
+const cast = ((id: string, on: boolean) => {}) as Toggle
+const checked = ((id: string, on: boolean) => {}) satisfies Toggle
+const asserted = (((id: string, on: boolean) => {}) as Toggle | null)!
 `,
       errors: [
         { messageId: 'positionalBoolean' },
         { messageId: 'positionalBoolean' },
-        { messageId: 'positionalBoolean' }
-      ]
+        { messageId: 'positionalBoolean' },
+        { messageId: 'positionalBoolean' },
+        { messageId: 'positionalBoolean' },
+        { messageId: 'positionalBoolean' },
+      ],
     },
     {
       name: 'methods of any visibility report each flag',
@@ -80,8 +87,8 @@ export class Canvas {
         { messageId: 'positionalBoolean' },
         { messageId: 'positionalBoolean' },
         { messageId: 'positionalBoolean' },
-        { messageId: 'positionalBoolean' }
-      ]
-    }
-  ]
+        { messageId: 'positionalBoolean' },
+      ],
+    },
+  ],
 })

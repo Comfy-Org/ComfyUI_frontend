@@ -1,7 +1,6 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { InjectionKey, MaybeRefOrGetter } from 'vue'
 import { computed, onScopeDispose, reactive, toValue, watch } from 'vue'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { isCloud } from '@/platform/distribution/types'
 import { useWorkspaceSession } from '@/platform/workspace/ports/workspaceSession'
@@ -10,7 +9,7 @@ import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair
 import {
   bindComparePair,
   classifyBeforeFreshness,
-  compareFileViewQuery
+  compareFileViewQuery,
 } from '@/workbench/extensions/agent/utils/comparePairBinding'
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 
@@ -30,16 +29,16 @@ let freshnessFailureReports = 0
 
 async function readBefore(
   pair: ComparePair,
-  key: string
+  key: string,
 ): Promise<Blob | null> {
   try {
     const response = await api.fetchApi(compareFileViewQuery(pair.before), {
-      cache: 'no-store'
+      cache: 'no-store',
     })
     if (!response.ok) return null
     const freshness = classifyBeforeFreshness({
       lastModified: response.headers.get('Last-Modified'),
-      jobStartedAt: pair.job_started_at
+      jobStartedAt: pair.job_started_at,
     })
     if (freshness === 'stale') staleInputs.add(key)
     if (freshness !== 'fresh') return null
@@ -51,7 +50,7 @@ async function readBefore(
       reportError(error, {
         surface: 'agent',
         errorType: 'failure_checking_agent_compare_input_freshness',
-        level: 'warning'
+        level: 'warning',
       })
     }
     return null
@@ -80,7 +79,7 @@ export function resetCompareFreshnessCache(): void {
 
 export function useBoundComparePairs(
   assets: MaybeRefOrGetter<readonly ReplyAsset[]>,
-  pairs: MaybeRefOrGetter<readonly ComparePair[]>
+  pairs: MaybeRefOrGetter<readonly ComparePair[]>,
 ) {
   const dismissedUrls = reactive(new Set<string>())
   const candidates = computed(() => {
@@ -89,7 +88,7 @@ export function useBoundComparePairs(
     if (!turnPairs.length) return out
     const workspaceId = new URL(
       api.apiURL('/view'),
-      window.location.origin
+      window.location.origin,
     ).searchParams.get('workspace_id')
     const currentWorkspace = workspaceId
       ? useWorkspaceSession().currentWorkspace
@@ -120,7 +119,7 @@ export function useBoundComparePairs(
     (current) => {
       if (isCloud) return
       const active = new Map(
-        [...current.values()].map((pair) => [freshnessKey(pair), pair])
+        [...current.values()].map((pair) => [freshnessKey(pair), pair]),
       )
       for (const [key, url] of beforeUrls) {
         if (active.has(key)) continue
@@ -134,13 +133,13 @@ export function useBoundComparePairs(
         void fetchBefore(pair, key).then((image) => {
           if (disposed || !image || beforeUrls.has(key)) return
           const stillActive = [...candidates.value.values()].some(
-            (candidate) => freshnessKey(candidate) === key
+            (candidate) => freshnessKey(candidate) === key,
           )
           if (stillActive) beforeUrls.set(key, URL.createObjectURL(image))
         })
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const bound = computed(() => {
@@ -159,6 +158,6 @@ export function useBoundComparePairs(
       bound.value.get(asset.url) ?? null,
     dismissCompareFor: (asset: ReplyAsset): void => {
       dismissedUrls.add(asset.url)
-    }
+    },
   }
 }

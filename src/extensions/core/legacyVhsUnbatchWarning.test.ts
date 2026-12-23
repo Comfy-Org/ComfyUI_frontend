@@ -1,11 +1,11 @@
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ComfyApp } from '@/scripts/app'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { legacyVhsUnbatchWarningExtension as extension } from './legacyVhsUnbatchWarning'
 
@@ -18,7 +18,7 @@ function register(nodeData: Partial<ComfyNodeDef>) {
   return extension.beforeRegisterNodeDef?.(
     fromPartial<typeof LGraphNode>({}),
     fromPartial<ComfyNodeDef>(nodeData),
-    fromPartial<ComfyApp>({})
+    fromPartial<ComfyApp>({}),
   )
 }
 
@@ -44,8 +44,8 @@ it('warns once, only for the pre-MatchType VHS Unbatch definition', async () => 
     {
       kind: 'warning',
       title: 'Update ComfyUI-VideoHelperSuite',
-      description: expect.stringContaining('Update it from the Manager')
-    }
+      description: expect.stringContaining('Update it from the Manager'),
+    },
   ])
   expect(reportError).toHaveBeenCalledOnce()
   expect(reportError).toHaveBeenCalledWith(
@@ -54,7 +54,7 @@ it('warns once, only for the pre-MatchType VHS Unbatch definition', async () => 
       errorType: 'deprecated_extension_graph_patch',
       level: 'warning',
       sentryMode: 'never',
-      tags: { extension: 'VideoHelperSuite' }
-    })
+      tags: { extension: 'VideoHelperSuite' },
+    }),
   )
 })

@@ -1,16 +1,15 @@
 <script setup lang="ts">
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useIntersectionObserver, useResizeObserver } from '@vueuse/core'
 import { computed, inject, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
-import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
-import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import {
   findServerPreviewUrl,
-  isAssetPreviewSupported
+  isAssetPreviewSupported,
 } from '@/platform/assets/utils/assetPreviewUtil'
 
 import { AssetKindKey } from './types'
@@ -73,7 +72,7 @@ useResizeObserver(nameElement, measureNameClamp)
 
 watch(
   () => props.label ?? props.name,
-  () => void nextTick(measureNameClamp)
+  () => void nextTick(measureNameClamp),
 )
 
 watch(
@@ -81,13 +80,13 @@ watch(
   () => {
     meshPreviewAttempted.value = false
     resolvedMeshPreview.value = null
-  }
+  },
 )
 
 const displayedPreviewUrl = computed(() =>
   isMesh.value
     ? props.previewUrl || resolvedMeshPreview.value
-    : props.previewUrl
+    : props.previewUrl,
 )
 
 function handleClick() {
@@ -126,9 +125,9 @@ function handleVideoLoad(event: Event) {
           'flex-row rounded-lg text-left hover:bg-muted':
             layout === 'list-small',
           // selection
-          'ring-2 ring-muted-foreground': layout === 'list' && selected
+          'ring-2 ring-muted-foreground': layout === 'list' && selected,
         },
-        candidate && !selected && layout !== 'grid' && 'bg-muted'
+        candidate && !selected && layout !== 'grid' && 'bg-muted',
       )
     "
     @click="handleClick"
@@ -146,8 +145,8 @@ function handleVideoLoad(event: Event) {
             'rounded-sm group-hover/item:z-10 group-hover/item:scale-108 group-active/item:scale-95':
               layout === 'grid',
             'ring-2 ring-muted-foreground':
-              layout === 'grid' && (selected || candidate)
-          }
+              layout === 'grid' && (selected || candidate),
+          },
         )
       "
     >
@@ -209,7 +208,7 @@ function handleVideoLoad(event: Event) {
           'flex-col': layout === 'grid',
           'w-full min-w-0 flex-col justify-center px-4 py-1': layout === 'list',
           'w-full flex-row items-center justify-between p-2':
-            layout === 'list-small'
+            layout === 'list-small',
         })
       "
     >
@@ -222,7 +221,7 @@ function handleVideoLoad(event: Event) {
                 'line-clamp-2 text-xs wrap-break-word',
                 'transition-colors duration-150',
                 layout === 'grid' && 'min-h-[2lh]',
-                !!selected && 'text-foreground'
+                !!selected && 'text-foreground',
               )
             "
           >

@@ -1,43 +1,43 @@
-import type { MaybeRefOrGetter, Ref } from 'vue'
-import { computed, onMounted, onUnmounted, ref, toValue, watch } from 'vue'
-import { useElementSize } from '@vueuse/core'
-
-import {
-  getEffectiveBrushSize,
-  getEffectiveHardness
-} from '@comfyorg/mask-editor/brushUtils'
-import { StrokeProcessor } from '@comfyorg/mask-editor/StrokeProcessor'
-import { locateWidgetNode } from '@/composables/widgetHistoryScope'
-import {
-  isWidgetInputConnected,
-  useWidgetInputImageUrl
-} from '@/composables/widgetInputSource'
-import {
-  captureCanvasRegion,
-  clampCanvasRect,
-  usePainterHistory
-} from '@/renderer/extensions/painter/composables/usePainterHistory'
-import type { CanvasRect } from '@/renderer/extensions/painter/composables/usePainterHistory'
-import { setNodeWidgetValue } from '@/core/graph/widgets/nodeWidgetValues'
-import { hexToRgb } from '@comfyorg/shared-frontend-utils/colorUtil'
-import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
-import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
-import { api } from '@/scripts/api'
-import { usePainterDraftStore } from '@/renderer/extensions/painter/painterDraftStore'
-import type { PainterDraft } from '@/renderer/extensions/painter/painterDraftStore'
-import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
-import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import {
+  getEffectiveBrushSize,
+  getEffectiveHardness,
+} from '@comfyorg/mask-editor/brushUtils'
+import { StrokeProcessor } from '@comfyorg/mask-editor/StrokeProcessor'
+import { hexToRgb } from '@comfyorg/shared-frontend-utils/colorUtil'
+import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import { useElementSize } from '@vueuse/core'
+import type { MaybeRefOrGetter, Ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, toValue, watch } from 'vue'
+
+import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
+import { locateWidgetNode } from '@/composables/widgetHistoryScope'
+import {
+  isWidgetInputConnected,
+  useWidgetInputImageUrl,
+} from '@/composables/widgetInputSource'
+import { setNodeWidgetValue } from '@/core/graph/widgets/nodeWidgetValues'
+import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
+import {
+  captureCanvasRegion,
+  clampCanvasRect,
+  usePainterHistory,
+} from '@/renderer/extensions/painter/composables/usePainterHistory'
+import type { CanvasRect } from '@/renderer/extensions/painter/composables/usePainterHistory'
+import { usePainterDraftStore } from '@/renderer/extensions/painter/painterDraftStore'
+import type { PainterDraft } from '@/renderer/extensions/painter/painterDraftStore'
+import { api } from '@/scripts/api'
+import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
+import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 type PainterTool = 'brush' | 'eraser'
 
 export const PAINTER_TOOLS: Record<string, PainterTool> = {
   BRUSH: 'brush',
-  ERASER: 'eraser'
+  ERASER: 'eraser',
 } as const
 
 interface UsePainterOptions {
@@ -72,7 +72,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     canvasEl,
     cursorEl,
     modelValue,
-    historyScope = () => null
+    historyScope = () => null,
   } = options
   let canvasMask = ''
   let isMounted = false
@@ -144,7 +144,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
         const v = storedWidgetValue(name)
         return typeof v === 'number' && v > 0 ? v : fallback
       },
-      set: (v) => writeWidgetValue(name, v)
+      set: (v) => writeWidgetValue(name, v),
     })
   }
 
@@ -155,7 +155,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
       const v = storedWidgetValue('bg_color')
       return typeof v === 'string' ? v : '#000000'
     },
-    set: (v) => writeWidgetValue('bg_color', v)
+    set: (v) => writeWidgetValue('bg_color', v),
   })
 
   const tool = ref<PainterTool>(PAINTER_TOOLS.BRUSH)
@@ -192,7 +192,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
   }
 
   const imageInputSlot = computed(
-    () => litegraphNode.value?.findInputSlot('image') ?? -1
+    () => litegraphNode.value?.findInputSlot('image') ?? -1,
   )
 
   const isImageInputConnected = computed(() => {
@@ -222,7 +222,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     scope: historyScope,
     context: getCtx,
     canRestore: () => !isDrawing,
-    onRestore: saveDrawing
+    onRestore: saveDrawing,
   })
 
   const widgetPreviewStore = useWidgetPreviewStore()
@@ -239,7 +239,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     if (!widgetValueStore.getWidget(target)) return
     widgetPreviewStore.setImageUrl(
       target,
-      blob ? URL.createObjectURL(blob) : undefined
+      blob ? URL.createObjectURL(blob) : undefined,
     )
   }
 
@@ -252,7 +252,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
       el.toBlob((blob) => {
         if (current === publication) showDrawing(target, blob)
         resolve(blob)
-      }, 'image/png')
+      }, 'image/png'),
     )
     return { target, image }
   }
@@ -263,7 +263,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
       painterDrafts.saveDraft(
         published.target,
         modelValue.value,
-        published.image
+        published.image,
       )
   }
 
@@ -311,7 +311,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     const rect = cachedRect ?? el.getBoundingClientRect()
     return {
       x: ((e.clientX - rect.left) / rect.width) * el.width,
-      y: ((e.clientY - rect.top) / rect.height) * el.height
+      y: ((e.clientY - rect.top) / rect.height) * el.height,
     }
   }
 
@@ -327,7 +327,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
       x: left,
       y: top,
       width: Math.max(bounds.x + bounds.width, x1) - left,
-      height: Math.max(bounds.y + bounds.height, y1) - top
+      height: Math.max(bounds.y + bounds.height, y1) - top,
     }
   }
 
@@ -361,10 +361,10 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
       effectiveHardness: getEffectiveHardness(
         radius,
         hardness,
-        effectiveRadius
+        effectiveRadius,
       ),
       hardness,
-      ...hexToRgb(brushColor.value)
+      ...hexToRgb(brushColor.value),
     }
   }
 
@@ -383,12 +383,12 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
         0,
         point.x,
         point.y,
-        b.effectiveRadius
+        b.effectiveRadius,
       )
       gradient.addColorStop(0, `rgba(${b.r}, ${b.g}, ${b.b}, 1)`)
       gradient.addColorStop(
         b.effectiveHardness,
-        `rgba(${b.r}, ${b.g}, ${b.b}, 1)`
+        `rgba(${b.r}, ${b.g}, ${b.b}, 1)`,
       )
       gradient.addColorStop(1, `rgba(${b.r}, ${b.g}, ${b.b}, 0)`)
       ctx.fillStyle = gradient
@@ -643,7 +643,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     if (!el || !ctx) return
     const rect = clampCanvasRect(
       { x: 0, y: 0, width: el.width, height: el.height },
-      el
+      el,
     )
     if (rect) history.record(() => captureCanvasRegion(el, rect))
     ctx.clearRect(0, 0, el.width, el.height)
@@ -667,7 +667,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
   function updateCursorPos(e: PointerEvent) {
     const size = displayBrushSize.value
     setCursorTransform(
-      `translate(${e.offsetX - size / 2}px, ${e.offsetY - size / 2}px)`
+      `translate(${e.offsetX - size / 2}px, ${e.offsetY - size / 2}px)`,
     )
   }
 
@@ -870,7 +870,7 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
 
   watch(
     [tool, brushSize, brushColor, brushOpacity, brushHardness],
-    saveSettingsToProperties
+    saveSettingsToProperties,
   )
 
   function initialize() {
@@ -924,6 +924,6 @@ export function usePainter(nodeId: NodeId, options: UsePainterOptions) {
     canUndo: history.canUndo,
     canRedo: history.canRedo,
     undo: history.undo,
-    redo: history.redo
+    redo: history.redo,
   }
 }

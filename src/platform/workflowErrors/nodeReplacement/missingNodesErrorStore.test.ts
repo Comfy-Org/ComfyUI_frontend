@@ -1,3 +1,4 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,12 +8,11 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@/i18n'))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: false
+  isCloud: false,
 }))
 
 import { useMissingNodesErrorStore } from './missingNodesErrorStore'
@@ -30,7 +30,7 @@ describe('missingNodesErrorStore', () => {
     it('sets missingNodesError with provided types', () => {
       const store = useMissingNodesErrorStore()
       const types: MissingNodeType[] = [
-        { type: 'NodeA', nodeId: '1', isReplaceable: false }
+        { type: 'NodeA', nodeId: '1', isReplaceable: false },
       ]
       store.setMissingNodeTypes(ROOT, types)
 
@@ -42,7 +42,7 @@ describe('missingNodesErrorStore', () => {
     it('keeps the error but hides it while the missing nodes warning is off', () => {
       const store = useMissingNodesErrorStore()
       const types: MissingNodeType[] = [
-        { type: 'NodeA', nodeId: '1', isReplaceable: false }
+        { type: 'NodeA', nodeId: '1', isReplaceable: false },
       ]
       expect(store.surfaceMissingNodes(ROOT, types)).toBe(true)
 
@@ -64,7 +64,7 @@ describe('missingNodesErrorStore', () => {
     it('clears missingNodesError when given empty array', () => {
       const store = useMissingNodesErrorStore()
       store.setMissingNodeTypes(ROOT, [
-        { type: 'NodeA', nodeId: '1', isReplaceable: false }
+        { type: 'NodeA', nodeId: '1', isReplaceable: false },
       ])
       expect(store.missingNodesErrorFor(ROOT)).not.toBeNull()
 
@@ -78,7 +78,7 @@ describe('missingNodesErrorStore', () => {
       store.setMissingNodeTypes(ROOT, [
         'NodeA',
         'NodeA',
-        'NodeB'
+        'NodeB',
       ] as MissingNodeType[])
 
       expect(store.missingNodesErrorFor(ROOT)?.nodeTypes).toHaveLength(2)
@@ -89,7 +89,7 @@ describe('missingNodesErrorStore', () => {
       store.setMissingNodeTypes(ROOT, [
         { type: 'NodeA', nodeId: '1', isReplaceable: false },
         { type: 'NodeA', nodeId: '1', isReplaceable: false },
-        { type: 'NodeA', nodeId: '2', isReplaceable: false }
+        { type: 'NodeA', nodeId: '2', isReplaceable: false },
       ])
 
       expect(store.missingNodesErrorFor(ROOT)?.nodeTypes).toHaveLength(2)
@@ -99,7 +99,7 @@ describe('missingNodesErrorStore', () => {
       const store = useMissingNodesErrorStore()
       store.setMissingNodeTypes(ROOT, [
         { type: 'NodeA', isReplaceable: false },
-        { type: 'NodeA', isReplaceable: true }
+        { type: 'NodeA', isReplaceable: true },
       ] as MissingNodeType[])
 
       expect(store.missingNodesErrorFor(ROOT)?.nodeTypes).toHaveLength(1)
@@ -110,7 +110,7 @@ describe('missingNodesErrorStore', () => {
       store.setMissingNodeTypes(ROOT, [
         { type: 'NodeA', nodeId: '1', isReplaceable: false },
         { type: 'NodeA', nodeId: '2', isReplaceable: false },
-        { type: 'NodeA', nodeId: '3', isReplaceable: false }
+        { type: 'NodeA', nodeId: '3', isReplaceable: false },
       ])
 
       expect(store.missingNodesErrorFor(ROOT)?.nodeTypes).toHaveLength(3)
@@ -125,7 +125,7 @@ describe('missingNodesErrorStore', () => {
         { type: 'NodeA', nodeId: '1', isReplaceable: false },
         { type: 'NodeA', nodeId: '2', isReplaceable: false },
         { type: 'NodeB', isReplaceable: false },
-        { type: 'NodeB', isReplaceable: false }
+        { type: 'NodeB', isReplaceable: false },
       ])
 
       expect(store.missingNodesErrorFor(ROOT)?.nodeTypes).toHaveLength(4)
@@ -141,7 +141,7 @@ describe('missingNodesErrorStore', () => {
     it('stores missing node types and returns false when setting disabled', () => {
       const store = useMissingNodesErrorStore()
       const types: MissingNodeType[] = [
-        { type: 'NodeA', nodeId: '1', isReplaceable: false }
+        { type: 'NodeA', nodeId: '1', isReplaceable: false },
       ]
       const shouldShowOverlay = store.surfaceMissingNodes(ROOT, types)
 
@@ -156,7 +156,7 @@ describe('missingNodesErrorStore', () => {
         true
       const store = useMissingNodesErrorStore()
       const shouldShowOverlay = store.surfaceMissingNodes(ROOT, [
-        { type: 'NodeA', nodeId: '1', isReplaceable: false }
+        { type: 'NodeA', nodeId: '1', isReplaceable: false },
       ])
 
       expect(shouldShowOverlay).toBe(true)
@@ -167,7 +167,7 @@ describe('missingNodesErrorStore', () => {
         false
       const store = useMissingNodesErrorStore()
       const shouldShowOverlay = store.surfaceMissingNodes(ROOT, [
-        { type: 'NodeA', nodeId: '1', isReplaceable: false }
+        { type: 'NodeA', nodeId: '1', isReplaceable: false },
       ])
 
       expect(shouldShowOverlay).toBe(false)
@@ -187,7 +187,7 @@ describe('missingNodesErrorStore', () => {
       store.surfaceMissingNodes(ROOT, [
         { type: 'NodeA', nodeId: '1', isReplaceable: false },
         { type: 'NodeA', nodeId: '1', isReplaceable: false },
-        { type: 'NodeB', nodeId: '2', isReplaceable: false }
+        { type: 'NodeB', nodeId: '2', isReplaceable: false },
       ])
 
       expect(store.missingNodesErrorFor(ROOT)?.nodeTypes).toHaveLength(2)
@@ -200,7 +200,7 @@ describe('missingNodesErrorStore', () => {
       store.setMissingNodeTypes(ROOT, [
         { type: 'NodeA', nodeId: '1', isReplaceable: false },
         { type: 'NodeB', nodeId: '2', isReplaceable: false },
-        { type: 'NodeC', nodeId: '3', isReplaceable: false }
+        { type: 'NodeC', nodeId: '3', isReplaceable: false },
       ])
 
       store.removeMissingNodesByType(ROOT, ['NodeA', 'NodeC'])
@@ -213,7 +213,7 @@ describe('missingNodesErrorStore', () => {
     it('clears missingNodesError when all types are removed', () => {
       const store = useMissingNodesErrorStore()
       store.setMissingNodeTypes(ROOT, [
-        { type: 'NodeA', nodeId: '1', isReplaceable: false }
+        { type: 'NodeA', nodeId: '1', isReplaceable: false },
       ])
 
       store.removeMissingNodesByType(ROOT, ['NodeA'])
@@ -233,7 +233,7 @@ describe('missingNodesErrorStore', () => {
     it('does nothing when removing non-existent types', () => {
       const store = useMissingNodesErrorStore()
       store.setMissingNodeTypes(ROOT, [
-        { type: 'NodeA', nodeId: '1', isReplaceable: false }
+        { type: 'NodeA', nodeId: '1', isReplaceable: false },
       ])
 
       store.removeMissingNodesByType(ROOT, ['NonExistent'])
@@ -245,7 +245,7 @@ describe('missingNodesErrorStore', () => {
       const store = useMissingNodesErrorStore()
       store.setMissingNodeTypes(ROOT, [
         'StringNodeA',
-        'StringNodeB'
+        'StringNodeB',
       ] as MissingNodeType[])
 
       store.removeMissingNodesByType(ROOT, ['StringNodeA'])
@@ -259,7 +259,7 @@ describe('missingNodesErrorStore', () => {
       const store = useMissingNodesErrorStore()
       store.setMissingNodeTypes(ROOT, [
         { type: 'NodeA', nodeId: '1', isReplaceable: false },
-        { type: 'NodeB', nodeId: '2', isReplaceable: false }
+        { type: 'NodeB', nodeId: '2', isReplaceable: false },
       ])
 
       store.removeMissingNodesByNodeId(ROOT, '1')
@@ -273,7 +273,7 @@ describe('missingNodesErrorStore', () => {
       const store = useMissingNodesErrorStore()
       store.setMissingNodeTypes(ROOT, [
         'StringNode',
-        { type: 'NodeA', nodeId: '1', isReplaceable: false }
+        { type: 'NodeA', nodeId: '1', isReplaceable: false },
       ] as MissingNodeType[])
 
       store.removeMissingNodesByNodeId(ROOT, '1')
@@ -286,13 +286,13 @@ describe('missingNodesErrorStore', () => {
       const store = useMissingNodesErrorStore()
       store.setMissingNodeTypes(ROOT, [
         { type: 'NodeA', nodeId: 1, isReplaceable: false },
-        { type: 'NodeB', nodeId: 2, isReplaceable: false }
+        { type: 'NodeB', nodeId: 2, isReplaceable: false },
       ])
 
       store.removeMissingNodesByNodeId(ROOT, '1')
 
       expect(store.missingNodesErrorFor(ROOT)?.nodeTypes).toStrictEqual([
-        { type: 'NodeB', nodeId: 2, isReplaceable: false }
+        { type: 'NodeB', nodeId: 2, isReplaceable: false },
       ])
     })
 
@@ -301,7 +301,7 @@ describe('missingNodesErrorStore', () => {
       store.setMissingNodeTypes(ROOT, [
         { type: 'NodeA', nodeId: '1', isReplaceable: false },
         { type: 'NodeB', nodeId: '2', isReplaceable: false },
-        { type: 'NodeC', nodeId: '3', isReplaceable: false }
+        { type: 'NodeC', nodeId: '3', isReplaceable: false },
       ])
 
       store.removeMissingNodesByNodeId(ROOT, '2')
@@ -312,7 +312,7 @@ describe('missingNodesErrorStore', () => {
     it('clears missingNodesError when all object entries are removed', () => {
       const store = useMissingNodesErrorStore()
       store.setMissingNodeTypes(ROOT, [
-        { type: 'NodeA', nodeId: '1', isReplaceable: false }
+        { type: 'NodeA', nodeId: '1', isReplaceable: false },
       ])
 
       store.removeMissingNodesByNodeId(ROOT, '1')
@@ -332,19 +332,19 @@ describe('missingNodesErrorStore', () => {
     {
       scenario: 'direct and nested children',
       nodeIds: ['65:70:63', '65:70:80:5', '65:80:5'],
-      remaining: ['65:80:5']
+      remaining: ['65:80:5'],
     },
     {
       scenario: 'a sibling sharing a numeric prefix and the container itself',
       nodeIds: ['65:70:1', '65:705:1', '65:70'],
-      remaining: ['65:705:1', '65:70']
+      remaining: ['65:705:1', '65:70'],
     },
     {
       scenario: 'every entry inside the container',
       nodeIds: ['65:70:63', '65:70:64'],
-      remaining: null
+      remaining: null,
     },
-    { scenario: 'no recorded error', nodeIds: [], remaining: null }
+    { scenario: 'no recorded error', nodeIds: [], remaining: null },
   ])(
     'removeMissingNodesInContainer removes $scenario',
     ({ nodeIds, remaining }) => {
@@ -354,8 +354,8 @@ describe('missingNodesErrorStore', () => {
         nodeIds.map((nodeId) => ({
           type: nodeId,
           nodeId,
-          isReplaceable: false
-        }))
+          isReplaceable: false,
+        })),
       )
 
       store.removeMissingNodesInContainer(ROOT, '65:70')
@@ -363,16 +363,17 @@ describe('missingNodesErrorStore', () => {
       expect(
         store
           .missingNodesErrorFor(ROOT)
-          ?.nodeTypes.map((n) => (typeof n === 'string' ? n : n.nodeId)) ?? null
+          ?.nodeTypes.map((n) => (typeof n === 'string' ? n : n.nodeId)) ??
+          null,
       ).toEqual(remaining)
-    }
+    },
   )
 
   it('removeMissingNodesInContainer keeps string entries, which have no node id', () => {
     const store = useMissingNodesErrorStore()
     store.setMissingNodeTypes(ROOT, [
       'StringNode',
-      { type: 'A', nodeId: '65:70:1', isReplaceable: false }
+      { type: 'A', nodeId: '65:70:1', isReplaceable: false },
     ])
 
     store.removeMissingNodesInContainer(ROOT, '65:70')
@@ -383,17 +384,17 @@ describe('missingNodesErrorStore', () => {
   it('keeps each root graph missing nodes separate', () => {
     const store = useMissingNodesErrorStore()
     store.setMissingNodeTypes(ROOT, [
-      { type: 'NodeA', nodeId: '1', isReplaceable: false }
+      { type: 'NodeA', nodeId: '1', isReplaceable: false },
     ])
     store.setMissingNodeTypes(OTHER_ROOT, [
-      { type: 'NodeB', nodeId: '1', isReplaceable: false }
+      { type: 'NodeB', nodeId: '1', isReplaceable: false },
     ])
 
     store.removeMissingNodesByNodeId(ROOT, '1')
 
     expect(store.missingNodesErrorFor(ROOT)).toBeNull()
     expect(store.missingNodesErrorFor(OTHER_ROOT)?.nodeTypes).toEqual([
-      { type: 'NodeB', nodeId: '1', isReplaceable: false }
+      { type: 'NodeB', nodeId: '1', isReplaceable: false },
     ])
     expect(store.hasMissingNodes(OTHER_ROOT)).toBe(true)
   })
@@ -402,8 +403,8 @@ describe('missingNodesErrorStore', () => {
     { loading: false, pending: [] },
     {
       loading: true,
-      pending: [{ type: 'NodeA', nodeId: '1', isReplaceable: false }]
-    }
+      pending: [{ type: 'NodeA', nodeId: '1', isReplaceable: false }],
+    },
   ])(
     'prunes the owning workflow pending warnings only when its graph is not loading: loading=$loading',
     ({ loading, pending }) => {
@@ -412,9 +413,9 @@ describe('missingNodesErrorStore', () => {
         graph,
         pendingWarnings: {
           missingNodeTypes: [
-            { type: 'NodeA', nodeId: '1', isReplaceable: false }
-          ]
-        }
+            { type: 'NodeA', nodeId: '1', isReplaceable: false },
+          ],
+        },
       })
       Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
       if (loading) beginGraphLoad(graph)
@@ -422,7 +423,7 @@ describe('missingNodesErrorStore', () => {
       useMissingNodesErrorStore().removeMissingNodesByNodeId(ROOT, '1')
 
       expect(workflow.pendingWarnings?.missingNodeTypes ?? []).toEqual(pending)
-    }
+    },
   )
 
   it('counts an appearance for each root graph that gains missing nodes', () => {

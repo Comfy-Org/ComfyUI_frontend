@@ -1,8 +1,8 @@
-import { expect } from '@playwright/test'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { SidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
 
 /**
  * The `?assets=1` deep link opens the Assets sidebar panel on app load, so
@@ -19,13 +19,13 @@ test.describe('Assets deep link', { tag: '@cloud' }, () => {
     await page.goto(`${APP_URL}/?assets=1`)
 
     await expect(assetsTab.selectedTabButton).toBeVisible({
-      timeout: 45_000
+      timeout: 45_000,
     })
     await expect(page).not.toHaveURL(/[?&]assets=/)
   })
 
   test('strips an unrecognised value without opening the panel', async ({
-    page
+    page,
   }) => {
     test.slow()
     await setupCloudApp(page, { workspace: workspace('personal', 'owner') })
@@ -34,13 +34,13 @@ test.describe('Assets deep link', { tag: '@cloud' }, () => {
     await page.goto(`${APP_URL}/?assets=garbage`)
 
     await page.waitForURL((url) => !url.searchParams.has('assets'), {
-      timeout: 45_000
+      timeout: 45_000,
     })
     await expect(assetsTab.selectedTabButton).toBeHidden()
   })
 
   test('strips both params when two deep links arrive together', async ({
-    page
+    page,
   }) => {
     test.slow()
     await setupCloudApp(page, { workspace: workspace('personal', 'owner') })
@@ -49,7 +49,7 @@ test.describe('Assets deep link', { tag: '@cloud' }, () => {
     await page.goto(`${APP_URL}/?settings=plan-credits&assets=1`)
 
     await expect(assetsTab.selectedTabButton).toBeVisible({
-      timeout: 45_000
+      timeout: 45_000,
     })
     // Each loader waits for its own strip to land. Without that, the assets
     // loader reads a query the settings loader has not cleaned yet and writes

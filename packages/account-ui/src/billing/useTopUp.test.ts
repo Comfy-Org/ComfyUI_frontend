@@ -1,10 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import {
   OPERATION_POLL_TIMING,
   TOPUP_ROUTE,
-  operationRoute
+  operationRoute,
 } from '@comfyorg/account-core/billing'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   CAPABILITIES,
@@ -13,7 +12,7 @@ import {
   httpOk,
   opStatus,
   postedBodies,
-  settle
+  settle,
 } from './__fixtures__/billingHarness'
 import { useTopUp } from './useTopUp'
 
@@ -24,7 +23,7 @@ function secondTopup() {
     amount_cents: 1000,
     billing_op_id: 'op-2',
     status: 'pending',
-    topup_id: 'topup-2'
+    topup_id: 'topup-2',
   })
 }
 
@@ -38,14 +37,14 @@ describe('useTopUp', () => {
     const { client, routes } = createBillingHarness({
       capabilities: {
         capabilities: { ...CAPABILITIES, can_top_up: false },
-        denied_reasons: { can_top_up: 'tier_not_self_serve' }
-      }
+        denied_reasons: { can_top_up: 'tier_not_self_serve' },
+      },
     })
 
     const topUp = useTopUp({ client, openUrl: vi.fn() })
     expect(
       topUp.canTopUp.value,
-      'unknown until the server has answered; never derived locally'
+      'unknown until the server has answered; never derived locally',
     ).toBeUndefined()
     await vi.advanceTimersByTimeAsync(0)
     expect(topUp.canTopUp.value).toBe(false)
@@ -54,7 +53,7 @@ describe('useTopUp', () => {
     await expect(settle(topUp.submit())).resolves.toEqual({
       status: 'error',
       code: 'ACCESS_DENIED',
-      denial: 'tier_not_self_serve'
+      denial: 'tier_not_self_serve',
     })
     expect(routes().filter((route) => route.startsWith('POST'))).toEqual([])
     expect(topUp.projection.value.step).toBe('select')
@@ -69,7 +68,7 @@ describe('useTopUp', () => {
       presetsCents: [2000, 4000],
       minAmountCents: 2000,
       maxAmountCents: 8000,
-      creditsPerDollar: 211
+      creditsPerDollar: 211,
     })
     expect(topUp.presetsCents).toEqual([2000, 4000])
     expect(topUp.amountCents.value).toBe(2000)
@@ -78,23 +77,23 @@ describe('useTopUp', () => {
     topUp.amountCents.value = 1000
     expect(
       topUp.amountValid.value,
-      'above the contract floor of 500 cents, below the host floor'
+      'above the contract floor of 500 cents, below the host floor',
     ).toBe(false)
     await expect(topUp.submit()).resolves.toEqual({
       status: 'error',
-      code: 'INVALID_AMOUNT'
+      code: 'INVALID_AMOUNT',
     })
     expect(routes()).not.toContain(`POST ${TOPUP_ROUTE}`)
 
     topUp.amountCents.value = 4000
     await expect(settle(topUp.submit())).resolves.toMatchObject({
-      status: 'ok'
+      status: 'ok',
     })
     expect(postedBodies(calls)).toEqual([
       {
         route: TOPUP_ROUTE,
-        body: { amount_cents: 4000, idempotency_key: 'key-1' }
-      }
+        body: { amount_cents: 4000, idempotency_key: 'key-1' },
+      },
     ])
   })
 
@@ -104,7 +103,7 @@ describe('useTopUp', () => {
       'GET',
       operationRoute('op-1'),
       httpOk(opStatus({ action_url: HOSTED_PAGE })),
-      httpOk(opStatus({ status: 'succeeded' }))
+      httpOk(opStatus({ status: 'succeeded' })),
     )
     const openUrl = vi.fn()
 
@@ -116,7 +115,7 @@ describe('useTopUp', () => {
     expect(topUp.submitting.value).toBe(true)
     expect(topUp.projection.value).toMatchObject({
       step: 'verifying',
-      operationId: 'op-1'
+      operationId: 'op-1',
     })
     expect(openUrl).toHaveBeenCalledTimes(1)
     expect(openUrl).toHaveBeenCalledWith(HOSTED_PAGE, 'preopened')
@@ -127,7 +126,7 @@ describe('useTopUp', () => {
     await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
     await expect(result).resolves.toMatchObject({
       status: 'ok',
-      creditsReconciled: true
+      creditsReconciled: true,
     })
     expect(topUp.projection.value.step).toBe('success')
     expect(topUp.submitting.value).toBe(false)
@@ -141,20 +140,20 @@ describe('useTopUp', () => {
       httpOk(
         opStatus({
           authentication_state: 'requires_action',
-          payment_intent_client_secret: 'pi_secret'
-        })
+          payment_intent_client_secret: 'pi_secret',
+        }),
       ),
-      httpOk(opStatus({ status: 'succeeded' }))
+      httpOk(opStatus({ status: 'succeeded' })),
     )
     const handleNextAction = vi.fn(async () => ({
-      paymentIntent: { status: 'processing' }
+      paymentIntent: { status: 'processing' },
     }))
     const openUrl = vi.fn()
 
     const topUp = useTopUp({
       client,
       openUrl,
-      challengePort: { handleNextAction }
+      challengePort: { handleNextAction },
     })
     await vi.advanceTimersByTimeAsync(0)
     const capabilityReads = () =>
@@ -170,7 +169,7 @@ describe('useTopUp', () => {
     expect(topUp.projection.value.step).toBe('success')
     expect(
       capabilityReads(),
-      'the core invalidated its snapshot; the verdict on screen follows the server'
+      'the core invalidated its snapshot; the verdict on screen follows the server',
     ).toBe(2)
   })
 
@@ -185,42 +184,42 @@ describe('useTopUp', () => {
           decline_reason: 'card_declined',
           recovery_action: 'replace_payment_method',
           retryable: true,
-          error_message: 'Your card was declined by Stripe.'
-        })
-      )
+          error_message: 'Your card was declined by Stripe.',
+        }),
+      ),
     )
 
     const topUp = useTopUp({ client, openUrl: vi.fn() })
     await expect(settle(topUp.submit())).resolves.toMatchObject({
-      status: 'declined'
+      status: 'declined',
     })
     expect(topUp.projection.value).toEqual({
       step: 'declined',
       reasonKey: 'card_declined',
       recoveryAction: 'replace_payment_method',
       operationId: 'op-1',
-      noChargeConfirmed: false
+      noChargeConfirmed: false,
     })
     expect(
       JSON.stringify({
         result: topUp.result.value,
         projection: topUp.projection.value,
-        operation: topUp.operation.value
-      })
+        operation: topUp.operation.value,
+      }),
     ).not.toContain('Stripe')
 
     answer('POST', TOPUP_ROUTE, secondTopup())
     answer(
       'GET',
       operationRoute('op-2'),
-      httpOk(opStatus({ id: 'op-2', status: 'succeeded' }))
+      httpOk(opStatus({ id: 'op-2', status: 'succeeded' })),
     )
     await expect(settle(topUp.retry())).resolves.toMatchObject({
-      status: 'ok'
+      status: 'ok',
     })
     expect(topUp.projection.value).toMatchObject({
       step: 'success',
-      operationId: 'op-2'
+      operationId: 'op-2',
     })
   })
 
@@ -230,7 +229,7 @@ describe('useTopUp', () => {
       'GET',
       operationRoute('op-1'),
       httpOk(opStatus({ action_url: HOSTED_PAGE })),
-      httpOk(opStatus({ status: 'succeeded' }))
+      httpOk(opStatus({ status: 'succeeded' })),
     )
 
     const topUp = useTopUp({ client, openUrl: vi.fn() })
@@ -241,13 +240,13 @@ describe('useTopUp', () => {
     topUp.cancel()
     expect(topUp.projection.value).toMatchObject({
       step: 'canceled',
-      operationId: 'op-1'
+      operationId: 'op-1',
     })
 
     topUp.reset()
     expect(
       topUp.projection.value.step,
-      'a live operation is never dropped from view; the server may still settle it'
+      'a live operation is never dropped from view; the server may still settle it',
     ).toBe('verifying')
 
     await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
@@ -257,7 +256,7 @@ describe('useTopUp', () => {
     topUp.reset()
     expect(topUp.projection.value).toEqual({
       step: 'select',
-      noChargeConfirmed: false
+      noChargeConfirmed: false,
     })
   })
 })

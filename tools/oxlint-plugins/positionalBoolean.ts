@@ -25,7 +25,7 @@ function isBooleanType(type: TypeNode | undefined): boolean {
   if (isBooleanMember(type)) return true
   if (type.type !== 'TSUnionType') return false
   const meaningful = type.types.filter(
-    (member) => !NULLISH_TYPES.has(member.type)
+    (member) => !NULLISH_TYPES.has(member.type),
   )
   return meaningful.length > 0 && meaningful.every(isBooleanMember)
 }
@@ -46,12 +46,19 @@ function isThisParameter(parameter: Parameter): boolean {
   return parameter.type === 'Identifier' && parameter.name === 'this'
 }
 
+const TYPE_WRAPPERS = new Set([
+  'TSAsExpression',
+  'TSSatisfiesExpression',
+  'TSNonNullExpression',
+])
+
 function isNamedFunction(fn: FunctionNode): boolean {
-  const { parent } = fn
+  let parent: FunctionNode['parent'] | null = fn.parent
+  while (parent && TYPE_WRAPPERS.has(parent.type)) parent = parent.parent
   return (
     fn.type === 'FunctionDeclaration' ||
-    parent.type === 'ExportDefaultDeclaration' ||
-    parent.type === 'VariableDeclarator'
+    parent?.type === 'ExportDefaultDeclaration' ||
+    parent?.type === 'VariableDeclarator'
   )
 }
 
@@ -65,19 +72,19 @@ export const noPositionalBooleanParams: Rule = {
     type: 'suggestion',
     docs: {
       description:
-        'Pass flags to named functions and methods through an options object'
+        'Pass flags to named functions and methods through an options object',
     },
     schema: [],
     messages: {
       positionalBoolean:
-        'A positional boolean makes call sites like fn(x, true) unreadable. Take an options object with a named flag instead.'
-    }
+        'A positional boolean makes call sites like fn(x, true) unreadable. Take an options object with a named flag instead.',
+    },
   },
   create(context) {
     function check(fn: FunctionNode) {
       if (!fn.body || (!isNamedFunction(fn) && !isMethod(fn))) return
       const parameters = fn.params.filter(
-        (parameter) => !isThisParameter(parameter)
+        (parameter) => !isThisParameter(parameter),
       )
       if (parameters.length < 2) return
       for (const parameter of parameters) {
@@ -89,7 +96,7 @@ export const noPositionalBooleanParams: Rule = {
     return {
       ArrowFunctionExpression: check,
       FunctionDeclaration: check,
-      FunctionExpression: check
+      FunctionExpression: check,
     }
-  }
+  },
 }
