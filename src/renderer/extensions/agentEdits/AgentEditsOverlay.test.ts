@@ -816,6 +816,49 @@ describe('AgentEditsOverlay', () => {
       expect(banner()).toBeNull()
     })
 
+    describe('when the user moves the edits out of view', () => {
+      async function setupPannedAway() {
+        const context = setup()
+        addNode(context.graph, 1, [300, 300])
+        addNode(context.graph, 2, [-3000, 300])
+        await context.edit(at(1))
+        await context.settleView()
+        context.canvas.ds.offset = [-3000, 0]
+        await context.frame()
+        return context
+      }
+
+      it('waits half a second before saying so', async () => {
+        const { frame } = await setupPannedAway()
+
+        await vi.advanceTimersByTimeAsync(450)
+        await frame()
+        expect(banner()).toBeNull()
+
+        await vi.advanceTimersByTimeAsync(100)
+        expect(banner()).toHaveTextContent('Comfy Agent is editing off screen')
+      })
+
+      it('says nothing when they are back by then', async () => {
+        const { canvas, frame } = await setupPannedAway()
+        await vi.advanceTimersByTimeAsync(400)
+        canvas.ds.offset = [0, 0]
+        await frame()
+
+        await vi.advanceTimersByTimeAsync(2000)
+        await frame()
+        expect(banner()).toBeNull()
+      })
+
+      it('says so at once when a new edit lands out of view meanwhile', async () => {
+        const { edit, settleView } = await setupPannedAway()
+
+        await edit(at(2))
+        await settleView()
+        expect(banner()).toHaveTextContent('Comfy Agent is editing off screen')
+      })
+    })
+
     it('views the latest node while working, then all of them, at 100% at most', async () => {
       const { graph, canvas, edit, settleView, finishTurn } = setup()
       vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)

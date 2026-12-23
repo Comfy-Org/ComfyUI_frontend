@@ -32,6 +32,8 @@ import { editedNode, editedNodesInGraph } from './editedNodeInGraph'
 const VIEW_SETTLE_MS = 150
 const CHROME_MAX_AGE_MS = 250
 const BANNER_LINGER_MS = 1000
+/** How long edits the user moved out of view stay unmentioned. */
+const BANNER_DELAY_MS = 500
 /** How much a zoom may stretch the outlines, border included, before they are laid out again. */
 const MAX_OUTLINE_STRETCH = 1.25
 
@@ -105,6 +107,8 @@ export function useAgentHighlight() {
   let lastCamera = ''
   let outOfSight: OutOfSight | null = null
   let outlineScale = 0
+  /** The latest update that has been in view. */
+  let seenUpdate: AgentEditRun['latestNodes'] | null = null
   const cursor = createAgentCursor()
   const viewSettling = useTimeoutFn(
     () => {
@@ -124,18 +128,42 @@ export function useAgentHighlight() {
     { immediate: false },
   )
 
+  const bannerStarting = useTimeoutFn(
+    () => {
+      outOfSight = 'offScreen'
+      refresh()
+    },
+    BANNER_DELAY_MS,
+    { immediate: false },
+  )
+
   function clearOutOfSight(): void {
+    bannerStarting.stop()
     bannerEnding.stop()
     outOfSight = null
   }
 
-  /** Notes that the edits are out of sight once the view is still, and forgets it a while after they are back. */
-  function trackOutOfSight(place: EditPlace): void {
+  /**
+   * Notes that the edits are out of sight and forgets it a while after they are back. An update that lands out of
+   * sight counts once the view is still. One the user moved out of view gets a moment to come back first.
+   */
+  function trackOutOfSight(
+    edits: LocatedEdit[],
+    { latestNodes }: AgentEditRun,
+  ): void {
+    const place = overallPlace(edits)
     if (place === 'inView') {
-      if (outOfSight && !bannerEnding.isPending.value) bannerEnding.start()
+      if (edits.some(isDrawn)) seenUpdate = latestNodes
+      bannerStarting.stop()
+      if (outOfSight) startOnce(bannerEnding)
       return
     }
     bannerEnding.stop()
+    if (!outOfSight && place === 'offScreen' && seenUpdate === latestNodes) {
+      startOnce(bannerStarting)
+      return
+    }
+    bannerStarting.stop()
     if (!viewSettling.isPending.value) outOfSight = place
   }
 
@@ -207,7 +235,7 @@ export function useAgentHighlight() {
     run: AgentEditRun,
   ): HighlightView {
     const edits = locateLatest(canvas, graph, run)
-    trackOutOfSight(overallPlace(edits))
+    trackOutOfSight(edits, run)
     return {
       highlight: workingHighlight(canvas, graph, run, edits),
       banner: outOfSight && {
@@ -419,6 +447,10 @@ function isDrawn(edit: LocatedEdit): edit is DrawnEdit {
 
 function isWaitingForDraw(edit: LocatedEdit): boolean {
   return edit.place === 'inView' && !isDrawn(edit)
+}
+
+function startOnce({ isPending, start }: ReturnType<typeof useTimeoutFn>) {
+  if (!isPending.value) start()
 }
 
 function overallPlace(edits: LocatedEdit[]): EditPlace {
