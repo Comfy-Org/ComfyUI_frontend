@@ -1,4 +1,4 @@
-# ADR-GRAPH-MIGRATION-0067: Convert legacy groups before construction
+# ADR-GRAPH-MIGRATION-convert-legacy-groups-before-construction: Convert legacy groups before construction
 
 Date: 2026-12-02
 
@@ -6,10 +6,10 @@ Date: 2026-12-02
 
 Proposed
 
-Amends the legacy-import compatibility boundary in
-[ADR-GRAPH-CLIPBOARD-0059](GRAPH-CLIPBOARD-0059-storage-independent-graph-transfer.md).
-
 ## Context
+
+Amends the legacy-import compatibility boundary in
+[ADR-GRAPH-CLIPBOARD-storage-independent-graph-transfer](GRAPH-CLIPBOARD-storage-independent-graph-transfer.md).
 
 Deprecated group migration constructs temporary nodes, expands them into a live
 graph, and converts those nodes into subgraphs. Extension callbacks can observe

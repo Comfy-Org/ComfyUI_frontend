@@ -331,10 +331,10 @@ Runtime-only custom widget layouts can cause conversion to be refused. There
 is no live-migration fallback.
 
 This follows the saved-data compatibility boundary in
-[ADR-GRAPH-MIGRATION-0067](../adr/GRAPH-MIGRATION-0067-convert-legacy-groups-before-construction.md#decision).
+[ADR-GRAPH-MIGRATION-convert-legacy-groups-before-construction](../adr/GRAPH-MIGRATION-convert-legacy-groups-before-construction.md#decision).
 For the distinction between entity data and behavior, see
-[ADR-ECS-0008: Decision](../adr/ECS-0008-entity-component-system.md#decision).
-Its [relationship to graph commands](../adr/ECS-0008-entity-component-system.md#relationship-to-adr-crdt-layout-0003-command-pattern--crdt)
+[ADR-ECS-entity-component-system: Decision](../adr/ECS-entity-component-system.md#decision).
+Its [relationship to graph commands](../adr/ECS-entity-component-system.md#relationship-to-adr-crdt-layout-crdt-layout-intent-and-local-measurement-command-pattern--crdt)
 describes the existing imperative entity callbacks and the absence of a
 workflow-wide transaction. This migration changes the callback sequence only
 for deprecated groups; it does not replace the general entity lifecycle.
