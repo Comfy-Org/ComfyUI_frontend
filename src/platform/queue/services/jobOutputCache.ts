@@ -11,6 +11,7 @@ import type { TaskOutput } from '@comfyorg/api-client/executionTypes'
 import {
   extractApiPrompt,
   extractWorkflow,
+  fetchActiveJobWorkflow,
 } from '@comfyorg/api-client/jobs/fetchJobs'
 import type {
   JobDetail,
@@ -111,6 +112,10 @@ export function getPreviewableOutputsFromJobDetail(
 
 // ===== Job Detail Caching =====
 
+function isActiveJob({ status }: JobDetail): boolean {
+  return status === 'pending' || status === 'in_progress'
+}
+
 export async function getJobDetail(
   jobId: string,
 ): Promise<JobDetail | undefined> {
@@ -123,7 +128,7 @@ export async function getJobDetail(
   const request = api
     .getJobDetail(jobId)
     .then((detail) => {
-      if (detail) jobDetailCache.set(jobId, detail)
+      if (detail && !isActiveJob(detail)) jobDetailCache.set(jobId, detail)
       return detail
     })
     .catch((error) => {
@@ -161,11 +166,23 @@ export async function getJobAssets(jobId: string): Promise<JobOutputAsset[]> {
   return request
 }
 
+export async function resolveJobWorkflow(
+  detail: JobDetail | undefined,
+): Promise<ComfyWorkflowJSON | undefined> {
+  if (!detail || detail.workflow || !isActiveJob(detail))
+    return await extractWorkflow(detail)
+
+  const workflow = await fetchActiveJobWorkflow(
+    api.fetchApi.bind(api),
+    detail.id,
+  )
+  return await extractWorkflow({ ...detail, workflow })
+}
+
 export async function getJobWorkflow(
   jobId: string,
 ): Promise<ComfyWorkflowJSON | undefined> {
-  const detail = await getJobDetail(jobId)
-  return await extractWorkflow(detail)
+  return await resolveJobWorkflow(await getJobDetail(jobId))
 }
 
 /**
