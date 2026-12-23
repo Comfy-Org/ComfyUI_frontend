@@ -414,7 +414,10 @@ describe('the scope fence every billing reader inherits', () => {
 
       host.moveToTeam()
 
-      expect(reader.getSnapshot()).toBeUndefined()
+      expect(
+        reader.getSnapshot(),
+        "one workspace's billing state must never show under another's name",
+      ).toBeUndefined()
     },
   )
 

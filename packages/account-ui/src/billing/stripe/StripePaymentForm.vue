@@ -522,6 +522,8 @@ async function submit() {
   }
 }
 
+const TRANSPARENT_BORDER_RESERVING_SELECTED_OUTLINE = '1px solid transparent'
+
 function resolveAppearance(themeRoot: HTMLElement): Appearance {
   const resolveThemeColor = (variable: string) =>
     resolveColorIn(themeRoot, variable)
@@ -540,7 +542,7 @@ function resolveAppearance(themeRoot: HTMLElement): Appearance {
     rules: {
       '.AccordionItem': {
         backgroundColor: resolveThemeColor('--background'),
-        border: '1px solid transparent',
+        border: TRANSPARENT_BORDER_RESERVING_SELECTED_OUTLINE,
         boxShadow: 'none',
       },
       '.AccordionItem--selected': {

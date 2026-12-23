@@ -80,13 +80,22 @@ const zGraphState = z
   })
   .passthrough()
 
+const zComfyLinkSlots = {
+  linkId: z.number(),
+  sourceNodeId: zNodeId,
+  sourceOutputSlot: zSlotIndex,
+  targetNodeId: zNodeId,
+  targetInputSlot: zSlotIndex,
+  dataType: zDataType,
+}
+
 export const zComfyLink = z.tuple([
-  z.number(),
-  zNodeId,
-  zSlotIndex,
-  zNodeId,
-  zSlotIndex,
-  zDataType,
+  zComfyLinkSlots.linkId,
+  zComfyLinkSlots.sourceNodeId,
+  zComfyLinkSlots.sourceOutputSlot,
+  zComfyLinkSlots.targetNodeId,
+  zComfyLinkSlots.targetInputSlot,
+  zComfyLinkSlots.dataType,
 ])
 
 const zComfyLinkExtension = z
@@ -752,7 +761,9 @@ export async function validateComfyWorkflow(
   return null
 }
 
-const zNodeInputValue = z.union([z.any(), z.tuple([zNodeId, zSlotIndex])])
+const zWidgetInputValue = z.any()
+const zLinkedInputSource = z.tuple([zNodeId, zSlotIndex])
+const zNodeInputValue = z.union([zWidgetInputValue, zLinkedInputSource])
 
 export const zNodePackMetadata = zProperties
   .pick({ cnr_id: true, aux_id: true, ver: true })

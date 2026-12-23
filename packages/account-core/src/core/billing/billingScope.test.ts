@@ -73,7 +73,7 @@ function fakeSession(initial: SessionSnapshot) {
   }
 }
 
-function fakeScopeSource(initial: BillingScope | undefined) {
+function fakeSessionlessHostScopeSource(initial: BillingScope | undefined) {
   let scope = initial
   const listeners = new Set<() => void>()
   const source: BillingScopeSource = {
@@ -145,7 +145,7 @@ describe('sessionBillingScopeSource', () => {
 
 describe('createBillingScopeTracker', () => {
   it('captures the scope the source reports', () => {
-    const { source } = fakeScopeSource(PERSONAL_SCOPE)
+    const { source } = fakeSessionlessHostScopeSource(PERSONAL_SCOPE)
     const tracker = createBillingScopeTracker(source, vi.fn())
 
     expect(tracker.capture()).toEqual({
@@ -155,14 +155,14 @@ describe('createBillingScopeTracker', () => {
   })
 
   it('captures nothing while the source reports no scope', () => {
-    const { source } = fakeScopeSource(undefined)
+    const { source } = fakeSessionlessHostScopeSource(undefined)
     const tracker = createBillingScopeTracker(source, vi.fn())
 
     expect(tracker.capture()).toBeUndefined()
   })
 
   it('keeps a capture current when the source republishes the same scope', () => {
-    const { source, moveTo } = fakeScopeSource(PERSONAL_SCOPE)
+    const { source, moveTo } = fakeSessionlessHostScopeSource(PERSONAL_SCOPE)
     const onChange = vi.fn()
     const tracker = createBillingScopeTracker(source, onChange)
     const captured = tracker.capture()
@@ -181,7 +181,7 @@ describe('createBillingScopeTracker', () => {
   ] as const)(
     'supersedes a capture when the %s changes',
     ([, next]: readonly [string, BillingScope | undefined]) => {
-      const { source, moveTo } = fakeScopeSource(PERSONAL_SCOPE)
+      const { source, moveTo } = fakeSessionlessHostScopeSource(PERSONAL_SCOPE)
       const onChange = vi.fn()
       const tracker = createBillingScopeTracker(source, onChange)
       const captured = tracker.capture()
@@ -194,7 +194,7 @@ describe('createBillingScopeTracker', () => {
   )
 
   it('stops watching the source once disposed', () => {
-    const { source, moveTo } = fakeScopeSource(PERSONAL_SCOPE)
+    const { source, moveTo } = fakeSessionlessHostScopeSource(PERSONAL_SCOPE)
     const onChange = vi.fn()
     const tracker = createBillingScopeTracker(source, onChange)
 

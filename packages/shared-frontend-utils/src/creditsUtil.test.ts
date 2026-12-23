@@ -21,7 +21,7 @@ import {
 describe('comfyCredits helpers', () => {
   test('exposes the fixed conversion rate', () => {
     expect(CREDITS_PER_USD).toBe(211)
-    expect(COMFY_CREDIT_RATE_CENTS).toBeCloseTo(2.11)
+    expect(COMFY_CREDIT_RATE_CENTS, 'credits per cent').toBeCloseTo(2.11)
   })
 
   test('converts between USD and cents', () => {

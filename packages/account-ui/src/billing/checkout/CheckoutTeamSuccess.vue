@@ -123,7 +123,7 @@ const emit = defineEmits<{
 
 const emails = ref<string[]>([])
 const invitedEmails = ref<string[]>([])
-const sentEmails: string[] = []
+const sentEmailsAcrossAttempts: string[] = []
 const pendingInvites = ref<readonly WorkspaceInvite[]>([])
 const sending = ref(false)
 const invitedMessage = ref<HTMLElement>()
@@ -205,7 +205,7 @@ async function sendInvites() {
     const retryable = batch.filter(
       (email) => !sent.includes(email) && !conflicting.includes(email),
     )
-    sentEmails.push(...sent)
+    sentEmailsAcrossAttempts.push(...sent)
     if (sent.length > 0) emit('invited', sent)
     if (conflicting.length > 0) {
       emit(
@@ -219,11 +219,11 @@ async function sendInvites() {
     if (retryable.length > 0) {
       emit('invitesFailed', inviteCopy.failedCount(retryable.length))
     }
-    if (retryable.length > 0 || sentEmails.length === 0) {
+    if (retryable.length > 0 || sentEmailsAcrossAttempts.length === 0) {
       emails.value = retryable
       return
     }
-    invitedEmails.value = [...sentEmails]
+    invitedEmails.value = [...sentEmailsAcrossAttempts]
     await nextTick()
     invitedMessage.value?.focus()
   } finally {

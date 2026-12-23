@@ -408,7 +408,8 @@ export class SceneManager implements SceneManagerInterface {
     }
 
     try {
-      this.renderer.setPixelRatio(1)
+      const exactRequestedPixelsIgnoringZoom = 1
+      this.renderer.setPixelRatio(exactRequestedPixelsIgnoringZoom)
       this.renderer.setSize(width, height)
 
       if (activeCamera instanceof THREE.PerspectiveCamera) {
