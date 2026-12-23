@@ -1176,6 +1176,38 @@ export type ProjectsTelemetryEvent =
       }
     }
 
+export type LineagePin = 'verified' | 'mismatch' | 'none' | 'unavailable'
+
+export type LineageExportOutcome = 'downloaded' | 'limited' | 'failed'
+
+export type LineageTelemetryEvent =
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_PANEL_OPENED
+      readonly properties: { readonly is_upload: boolean }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_INPUTS_VIEWED
+      readonly properties: {
+        readonly recorded: boolean
+        readonly ok_count: number
+        readonly ambiguous_count: number
+        readonly deleted_count: number
+        readonly external_count: number
+        readonly unavailable_count: number
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_PIN_VIEWED
+      readonly properties: {
+        readonly pin: LineagePin
+        readonly has_version: boolean
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_EXPORT_CREATED
+      readonly properties: { readonly outcome: LineageExportOutcome }
+    }
+
 /**
  * In-App Agent message rating metadata (PM-98). `vote` is null when the user retracts a
  * prior thumb, which the eval pipeline records as a retraction rather than dropping.
@@ -2695,6 +2727,8 @@ export interface TelemetryProvider {
 
   trackProjectsEvent?(event: ProjectsTelemetryEvent): void
 
+  trackLineageEvent?(event: LineageTelemetryEvent): void
+
   // In-App Agent message rating (PM-98)
   trackAgentMessageFeedback?(metadata: AgentMessageFeedbackMetadata): void
   trackAgentCompareShown?(metadata: AgentCompareMetadata): void
@@ -3070,6 +3104,11 @@ export const TelemetryEvents = {
   PROJECTS_CREATE_BLOCKED_SHOWN: 'projects:create_blocked_shown',
   PROJECTS_UPGRADE_CLICKED: 'projects:upgrade_clicked',
 
+  LINEAGE_PANEL_OPENED: 'lineage:panel_opened',
+  LINEAGE_INPUTS_VIEWED: 'lineage:inputs_viewed',
+  LINEAGE_PIN_VIEWED: 'lineage:pin_viewed',
+  LINEAGE_EXPORT_CREATED: 'lineage:export_created',
+
   WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch',
 } as const
 
@@ -3159,6 +3198,7 @@ export type TelemetryEventProperties =
   | LocalMcpTelemetryEvent['properties']
   | CustomDeploymentTelemetryEvent['properties']
   | Exclude<ProjectsTelemetryEvent['properties'], undefined>
+  | LineageTelemetryEvent['properties']
   | WidgetFavoriteToggledMetadata
   | PromptEditorExposureMetadata
   | PromptEditorOpenedMetadata
