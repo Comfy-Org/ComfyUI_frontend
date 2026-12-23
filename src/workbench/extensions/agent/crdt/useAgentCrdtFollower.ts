@@ -708,6 +708,8 @@ export function useAgentCrdtFollower(
         lastSeq: null,
         schemaError: null,
       }),
+    appliedDocSequence: (target: string): number | null =>
+      follower.value?.appliedDocSequence(target) ?? null,
     enqueueHumanOperations: (operations: GraphOperation[]) =>
       follower.value?.enqueueHumanOperations(operations),
     noteUnboundLocalIntent: (target?: string) =>
@@ -1885,6 +1887,21 @@ function startAgentCrdtFollower(
     status: readonly(status),
     waitingEditWorkflowIds: waitingEdits.waiting,
     debugSnapshot,
+    /**
+     * The document sequence the canvas of `target` reflects, or null when this
+     * session cannot vouch for one: not following `target`, its subscribe
+     * baseline not yet integrated, or the canvas may be stale. The ack's
+     * sequence alone never counts; a canvas older than the ack would be
+     * paired with a newer number and defeat the server's stale-draft guard.
+     */
+    appliedDocSequence: (target: string): number | null =>
+      connected.value &&
+      !canvasMayBeStale.value &&
+      bridge.subscribedWorkflowId === target &&
+      bridge.isSubscribeBaselineIntegrated &&
+      bridge.lastSequence >= 1
+        ? bridge.lastSequence
+        : null,
     retrySubscription: () => {
       if (!lifecycle.retry()) return
       credentialReconnectSpent = false

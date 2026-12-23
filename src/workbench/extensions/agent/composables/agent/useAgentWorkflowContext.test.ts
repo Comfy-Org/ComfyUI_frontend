@@ -55,6 +55,7 @@ function setup({
   bound = null,
   status = { canvasMayBeStale: false, canvasStaleCause: null, terminal: null },
   canRestore = false,
+  appliedDocSequence = () => null,
 }: {
   open: ComfyWorkflow[]
   selected: ComfyWorkflow | null
@@ -65,6 +66,7 @@ function setup({
   bound?: string | null
   status?: Status
   canRestore?: boolean
+  appliedDocSequence?: (documentId: string) => number | null
 }) {
   const workflowStore = useWorkflowStore()
   const byPath = (path: string) =>
@@ -100,6 +102,7 @@ function setup({
     },
     boundWorkflowId: () => bound,
     crdtStatus: () => status,
+    appliedDocSequence,
   })
 }
 
@@ -324,6 +327,34 @@ describe('useAgentWorkflowContext', () => {
 
       expect(context.draft()).toEqual({ content: tab.activeState })
       expect(context.canvasStaleCauseFor('cloud-a')).toBeNull()
+    })
+
+    it('pairs the draft with the document sequence its canvas reflects', () => {
+      const tab = workflow('workflows/a.json', 'tab-a')
+      const appliedDocSequence = vi.fn(() => 7)
+      const context = setup({
+        open: [tab],
+        selected: tab,
+        cloudIds: { [tab.path]: 'cloud-a' },
+        bound: 'cloud-a',
+        appliedDocSequence,
+      })
+
+      expect(context.draft()).toEqual({ content: tab.activeState, doc_seq: 7 })
+      expect(appliedDocSequence).toHaveBeenCalledWith('cloud-a')
+    })
+
+    it('omits the sequence when none is known for the draft document', () => {
+      const tab = workflow('workflows/a.json', 'tab-a')
+      const context = setup({
+        open: [tab],
+        selected: tab,
+        cloudIds: { [tab.path]: 'cloud-a' },
+        bound: 'cloud-a',
+        appliedDocSequence: () => null,
+      })
+
+      expect(context.draft()).toEqual({ content: tab.activeState })
     })
 
     it('keeps the draft of an unbound workflow while the bound canvas is stale', () => {

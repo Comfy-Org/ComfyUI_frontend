@@ -36,6 +36,12 @@ interface AgentWorkflowContextOptions {
   resolver: WorkflowContextResolver
   boundWorkflowId: () => string | null
   crdtStatus: () => WorkflowContextCrdtStatus
+  /**
+   * The document sequence the live canvas of `documentId` reflects, or null
+   * when the follower cannot vouch for one (not bound to it, baseline not yet
+   * integrated, or the canvas may be stale).
+   */
+  appliedDocSequence: (documentId: string) => number | null
 }
 
 /** Workflows whose live graph `graphId`, or a subgraph under it, holds `nodeId`. */
@@ -57,6 +63,7 @@ export function useAgentWorkflowContext({
   resolver,
   boundWorkflowId,
   crdtStatus,
+  appliedDocSequence,
 }: AgentWorkflowContextOptions) {
   const agentPanelStore = useAgentPanelStore()
   const workflowStore = useWorkflowStore()
@@ -162,7 +169,11 @@ export function useAgentWorkflowContext({
     }
     const content = serializedCanvas(target)
     if (!content) return undefined
-    return { content }
+    // Read in the same synchronous step as the serialization, so the number
+    // describes this canvas and not a newer one.
+    const docSeq =
+      documentId === undefined ? null : appliedDocSequence(documentId)
+    return docSeq === null ? { content } : { content, doc_seq: docSeq }
   }
 
   function canvasFor(workflowId: string): Record<string, unknown> | null {

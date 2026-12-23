@@ -251,25 +251,32 @@ function mountFollower(
   status: () => AgentCrdtStatus
   enqueue: (operations: GraphOperation[]) => void
   retry: () => void
+  appliedDocSequence: (target: string) => number | null
 } {
   const workflowId = ref<string | null>(initial)
   const isTargetActive = ref(initiallyActive)
   let exposedStatus!: () => AgentCrdtStatus
   let enqueue!: (operations: GraphOperation[]) => void
   let retry!: () => void
+  let appliedDocSequence!: (target: string) => number | null
   const host = defineComponent({
     setup() {
-      const { status, enqueueHumanOperations, retrySubscription } =
-        useAgentCrdtFollower(workflowId, {
-          transport,
-          isTargetActive,
-          getGraph,
-          events,
-          canvasFor,
-        })
+      const {
+        status,
+        enqueueHumanOperations,
+        retrySubscription,
+        appliedDocSequence: sequenceFor,
+      } = useAgentCrdtFollower(workflowId, {
+        transport,
+        isTargetActive,
+        getGraph,
+        events,
+        canvasFor,
+      })
       exposedStatus = () => status.value as AgentCrdtStatus
       enqueue = enqueueHumanOperations
       retry = retrySubscription
+      appliedDocSequence = sequenceFor
       return () => null
     },
   })
@@ -281,6 +288,7 @@ function mountFollower(
     status: exposedStatus,
     enqueue,
     retry,
+    appliedDocSequence: (target) => appliedDocSequence(target),
   }
 }
 
@@ -467,6 +475,19 @@ describe('useAgentCrdtFollower', () => {
     expect(bridge().subscribe).toHaveBeenCalledWith('wf-1')
     expect(status().workflowId).toBe('wf-1')
     expect(status().enabled).toBe(true)
+    unmount()
+  })
+
+  it('BE-29908: reports an applied sequence only once the baseline is integrated', () => {
+    const { unmount, appliedDocSequence } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+
+    // Acked at 41, catch-up not integrated: the canvas may be older than 41.
+    expect(appliedDocSequence('wf-1')).toBeNull()
+
+    bridge().isSubscribeBaselineIntegrated = true
+    expect(appliedDocSequence('wf-1')).toBe(41)
+    expect(appliedDocSequence('wf-other')).toBeNull()
     unmount()
   })
 
