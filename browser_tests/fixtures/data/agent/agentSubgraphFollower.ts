@@ -301,6 +301,29 @@ export function agentSubgraphInteriorFrames(): {
   return { initial, stepsEdit, textEdit }
 }
 
+export function agentSubgraphReorderedInteriorFrames(): {
+  initial: HostFrame[]
+  stepsEdit: HostFrame
+} {
+  const workflow = structuredClone(subgraphWorkflow)
+  for (const definition of workflow.definitions.subgraphs)
+    definition.nodes.reverse()
+  const host = new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, workflow, catalog)
+  host.apply(initialOps)
+  const initial = host.initialSync()
+  const stepsEdit = host.apply([
+    {
+      op: 'set_widget',
+      node_id: 11,
+      widget: 'steps',
+      value: AGENT_SUBGRAPH_INTERIOR_EDITED_STEPS,
+      path: [String(AGENT_SUBGRAPH_HOST_ID), '11'],
+      inner_widget: 'steps'
+    }
+  ])
+  return { initial, stepsEdit }
+}
+
 export function agentSubgraphWidgetDriftFrames(): HostFrame[] {
   const workflow = structuredClone(subgraphWorkflow)
   const host = workflow.nodes.find((node) => node.id === AGENT_SUBGRAPH_HOST_ID)
