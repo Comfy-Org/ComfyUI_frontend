@@ -2881,7 +2881,10 @@ export class LiveGraphApplier {
         ...identity,
         ...(docNamedRefusal === null
           ? {}
-          : { docNamedRefusal, ...this.hostWidgetPairingShape(node) }),
+          : {
+              docNamedRefusal,
+              ...this.hostWidgetPairingShape(node, pairingWidgets),
+            }),
       }),
     )
   }
@@ -3028,7 +3031,10 @@ export class LiveGraphApplier {
     return { entries }
   }
 
-  private hostWidgetPairingShape(node: LGraphNode): Record<string, unknown> {
+  private hostWidgetPairingShape(
+    node: LGraphNode,
+    widgets: DocNode['widgets'] | null,
+  ): Record<string, unknown> {
     if (!node.isSubgraphNode()) return {}
     const doc = this.frameDocs.at(-1)
     const onRootGraph = node.graph?.isRootGraph === true
@@ -3039,6 +3045,9 @@ export class LiveGraphApplier {
       onRootGraph,
       docTypeMatches:
         docNode instanceof Y.Map && docNode.get('type') === node.type,
+      docValueKinds: Array.isArray(widgets) ? widgets.map(hostValueKind) : null,
+      docProxyWidgetCount:
+        docNode instanceof Y.Map ? legacyProxyWidgetCount(docNode) : null,
       ...hostNameCounts(
         doc && onRootGraph
           ? readDocPromotedWidgets(doc, String(node.id))
@@ -3772,6 +3781,31 @@ function docNamesState(shape: DocPromotedWidgets | null): string {
   if (shape === null) return 'no_doc_node'
   if (shape.promotedNames === undefined) return 'no_definition'
   return shape.promotedNames === null ? 'unreadable' : 'read'
+}
+
+/** The shape of one opaque host value, never the value itself. */
+function hostValueKind(value: unknown): string {
+  if (value === null) return 'null'
+  if (Array.isArray(value)) return 'array'
+  if (typeof value === 'string')
+    return isValueControlMode(value) ? 'control' : 'string'
+  return typeof value
+}
+
+/** Legacy `properties.proxyWidgets` entries the document still carries; null when absent or unreadable. */
+function legacyProxyWidgetCount(docNode: Y.Map<unknown>): number | null {
+  const properties = plain(docNode.get('properties'))
+  if (typeof properties !== 'object' || properties === null) return null
+  let proxyWidgets: unknown = (properties as Record<string, unknown>)
+    .proxyWidgets
+  if (typeof proxyWidgets === 'string') {
+    try {
+      proxyWidgets = JSON.parse(proxyWidgets)
+    } catch {
+      return null
+    }
+  }
+  return Array.isArray(proxyWidgets) ? proxyWidgets.length : null
 }
 
 function hostNameCounts(
