@@ -8052,10 +8052,10 @@
         "inClaudeCode": "In Claude Code (Comfy Cloud)",
         "pluginRun": "In Claude Code, run the plugin commands, then /mcp and choose comfy-cloud.",
         "desktopInstalled": "Desktop installs Comfy MCP for you.",
-        "cursorKey": "Create a Comfy Cloud API key and set COMFY_API_KEY in Cursor's environment.",
-        "createKey": "Create an API key",
+        "cursorKey": "Create a {link} and set COMFY_API_KEY in Cursor's environment.",
         "cloudAddressLabel": "Comfy Cloud server address",
-        "signIn": "Sign in with your Comfy account, or add a Comfy Cloud API key if your app asks."
+        "signIn": "Sign in with your Comfy account, or add a Comfy Cloud API key if your app asks.",
+        "apiKeyLink": "Comfy Cloud API key"
       }
     },
     "cloud": {
@@ -8080,8 +8080,7 @@
       "cursor": {
         "name": "Cursor",
         "step1": "Paste it into ~/.cursor/mcp.json.",
-        "step2": "Create a Comfy Cloud API key and set COMFY_API_KEY in Cursor's environment.",
-        "step3": "Restart Cursor.",
+        "step2": "Restart Cursor.",
         "askName": "Cursor"
       },
       "claudeCode": {

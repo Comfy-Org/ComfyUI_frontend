@@ -42,35 +42,23 @@
       class="flex flex-col gap-4 p-4"
       data-testid="mcp-assistant-detail"
     >
-      <div class="flex items-start justify-between gap-3">
-        <div class="flex min-w-0 flex-col gap-1">
-          <h4 class="m-0 text-sm font-semibold">
-            {{
-              $t('mcpSettings.cloud.addTo', {
-                assistant: $t(`mcpSettings.assistants.${selectedId}.askName`),
-              })
-            }}
-          </h4>
-          <p v-if="plan.noteKey" class="m-0 text-sm text-muted-foreground">
-            {{ $t(plan.noteKey) }}
-          </p>
-          <p
-            v-if="targets !== 'cloud' && !needsInstall && plan.blocks.length"
-            class="m-0 text-sm text-muted-foreground"
-          >
-            {{ $t('mcpSettings.local.steps.desktopInstalled') }}
-          </p>
-        </div>
-        <Button
-          v-if="plan.action"
-          variant="primary"
-          class="-my-1.5 shrink-0"
-          data-testid="mcp-assistant-action"
-          @click="copy(plan.action.text, plan.action.event)"
+      <div class="flex min-w-0 flex-col gap-1">
+        <h4 class="m-0 text-sm font-semibold">
+          {{
+            $t('mcpSettings.cloud.addTo', {
+              assistant: $t(`mcpSettings.assistants.${selectedId}.askName`),
+            })
+          }}
+        </h4>
+        <p v-if="plan.noteKey" class="m-0 text-sm text-muted-foreground">
+          {{ $t(plan.noteKey) }}
+        </p>
+        <p
+          v-if="targets !== 'cloud' && !needsInstall && plan.blocks.length"
+          class="m-0 text-sm text-muted-foreground"
         >
-          <i class="icon-[lucide--copy]" aria-hidden="true" />
-          {{ $t(plan.action.labelKey) }}
-        </Button>
+          {{ $t('mcpSettings.local.steps.desktopInstalled') }}
+        </p>
       </div>
 
       <div
@@ -86,30 +74,30 @@
       </div>
 
       <div
-        v-for="block in plan.blocks"
+        v-for="(block, index) in plan.blocks"
         :key="block.code"
         class="flex flex-col gap-2"
         data-testid="mcp-setup-code"
       >
+        <span v-if="block.labelKey" class="text-sm text-muted-foreground">
+          {{ $t(block.labelKey) }}
+        </span>
         <div
-          v-if="block.labelKey"
-          class="flex items-center justify-between gap-3"
+          class="flex min-w-0 items-start gap-2 rounded-md bg-background p-2"
         >
-          <span class="text-sm text-muted-foreground">
-            {{ $t(block.labelKey) }}
-          </span>
+          <pre
+            class="m-0 max-h-48 min-w-0 flex-1 overflow-auto py-1.5 pl-1 font-mono text-xs"
+            >{{ block.code }}</pre>
           <Button
-            variant="muted-textonly"
-            size="sm"
-            @click="copy(block.code, 'copy_commands')"
+            :variant="index === 0 ? 'inverted' : 'secondary'"
+            class="shrink-0"
+            data-testid="mcp-copy-code"
+            @click="copy(block.code, block.event)"
           >
             <i class="icon-[lucide--copy]" aria-hidden="true" />
-            {{ $t('mcpSettings.cloud.copy') }}
+            {{ $t(block.copyLabelKey) }}
           </Button>
         </div>
-        <pre
-          class="m-0 max-h-48 overflow-auto rounded-md bg-background p-3 font-mono text-xs"
-          >{{ block.code }}</pre>
       </div>
 
       <div v-if="plan.address" class="flex flex-col gap-2">
@@ -119,25 +107,26 @@
         >
           {{ $t(plan.address.labelKey) }}
         </p>
-        <div
-          class="flex min-h-8 min-w-0 items-center gap-2 rounded-md border border-border/60 py-1 pr-1 pl-3"
-          data-testid="mcp-cloud-address"
-        >
-          <code
-            class="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
+        <div class="flex min-w-0 items-center gap-2">
+          <div
+            class="flex h-8 min-w-0 flex-1 items-center rounded-md border border-border/60 px-3"
+            data-testid="mcp-cloud-address"
           >
-            {{ CLOUD_MCP_URL }}
-          </code>
+            <code
+              class="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
+            >
+              {{ CLOUD_MCP_URL }}
+            </code>
+          </div>
           <Button
-            v-if="plan.action?.event !== 'copy_address'"
-            variant="muted-textonly"
-            size="icon-sm"
-            :tooltip="$t('mcpSettings.cloud.copyAddress')"
+            :variant="plan.blocks.length ? 'secondary' : 'inverted'"
+            class="shrink-0"
             :aria-label="$t('mcpSettings.cloud.copyAddress')"
             data-testid="mcp-copy-address"
             @click="copy(CLOUD_MCP_URL, 'copy_address')"
           >
-            <i class="icon-[lucide--copy] size-3.5" aria-hidden="true" />
+            <i class="icon-[lucide--copy]" aria-hidden="true" />
+            {{ $t('mcpSettings.cloud.copy') }}
           </Button>
         </div>
       </div>
@@ -146,8 +135,21 @@
         v-if="plan.steps.length"
         class="m-0 flex list-decimal flex-col gap-1 pl-5 text-sm text-muted-foreground"
       >
-        <li v-for="step in plan.steps" :key="step">
-          {{ $t(step) }}
+        <li v-for="step in plan.steps" :key="stepKey(step)">
+          <template v-if="typeof step === 'string'">{{ $t(step) }}</template>
+          <i18n-t v-else :keypath="step.key" tag="span">
+            <template #link>
+              <a
+                :href="step.link.href"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-foreground underline underline-offset-2"
+                data-testid="mcp-step-link"
+                @click="track(step.link.event)"
+                >{{ $t(step.link.labelKey) }}</a
+              >
+            </template>
+          </i18n-t>
         </li>
         <li data-testid="mcp-test-step">
           {{
@@ -158,22 +160,6 @@
           }}
         </li>
       </ol>
-
-      <Button
-        v-if="plan.link"
-        as="a"
-        variant="link"
-        size="unset"
-        class="self-start font-normal underline underline-offset-2"
-        :href="plan.link.href"
-        target="_blank"
-        rel="noopener noreferrer"
-        data-testid="mcp-assistant-link"
-        @click="track(plan.link.event)"
-      >
-        {{ $t(plan.link.labelKey) }}
-        <i class="icon-[lucide--external-link]" aria-hidden="true" />
-      </Button>
     </Card>
   </section>
 </template>
@@ -201,7 +187,7 @@ import {
 } from '@/platform/mcpSettings/mcpAssistants'
 import type { McpAssistantId } from '@/platform/mcpSettings/mcpAssistants'
 import { getMcpSetupPlan } from '@/platform/mcpSettings/mcpSetupPlans'
-import type { McpTargets } from '@/platform/mcpSettings/mcpSetupPlans'
+import type { McpStep, McpTargets } from '@/platform/mcpSettings/mcpSetupPlans'
 
 const {
   targets,
@@ -219,6 +205,10 @@ const selectedId = ref<McpAssistantId>('claude')
 const plan = computed(() =>
   getMcpSetupPlan(selectedId.value, targets, { address, tools }),
 )
+
+function stepKey(step: McpStep): string {
+  return typeof step === 'string' ? step : step.key
+}
 
 const testPromptTarget = computed<McpTargets>(() =>
   selectedId.value === 'chatgpt' ? 'cloud' : targets,

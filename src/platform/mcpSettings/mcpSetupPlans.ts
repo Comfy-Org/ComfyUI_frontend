@@ -17,29 +17,30 @@ export const MCP_TARGETS: readonly McpTargets[] = ['both', 'local', 'cloud']
 const LOCAL_SERVER = 'comfy-mcp'
 const CLOUD_SERVER = 'comfy-cloud'
 
-export type McpSetupAction = {
-  readonly text: string
+/** A link shown inside a step, in place of `{link}` in the step's text. */
+export interface McpStepLink {
+  readonly href: string
   readonly labelKey: string
   readonly event: McpSettingsAction
 }
 
+export type McpStep =
+  | string
+  | { readonly key: string; readonly link: McpStepLink }
+
 export interface McpCodeBlock {
   readonly code: string
   readonly labelKey?: string
+  readonly copyLabelKey: string
+  readonly event: McpSettingsAction
 }
 
 /** One assistant's setup for the chosen targets. Every `*Key` is an i18n key. */
 export interface McpSetupPlan {
-  readonly action?: McpSetupAction
   readonly blocks: readonly McpCodeBlock[]
   /** Shows the Comfy Cloud server address after the code blocks. */
   readonly address?: { readonly labelKey?: string }
-  readonly steps: readonly string[]
-  readonly link?: {
-    readonly href: string
-    readonly labelKey: string
-    readonly event: McpSettingsAction
-  }
+  readonly steps: readonly McpStep[]
   readonly noteKey?: string
 }
 
@@ -51,44 +52,51 @@ interface LocalContext {
 const CLOUD = 'mcpSettings.assistants'
 const LOCAL = 'mcpSettings.local.steps'
 
-const COPY_ADDRESS: McpSetupAction = {
-  text: CLOUD_MCP_URL,
-  labelKey: 'mcpSettings.cloud.copyAddress',
-  event: 'copy_address',
-}
+type AddressAssistantId = Exclude<McpAssistantId, 'cursor'>
 
-const CLOUD_STEP_COUNT: Record<McpAssistantId, number> = {
+const CLOUD_STEP_COUNT: Record<AddressAssistantId, number> = {
   claude: 2,
   chatgpt: 2,
-  cursor: 3,
   claudeCode: 3,
   other: 3,
 }
 
-function cloudSteps(id: McpAssistantId) {
+function cloudSteps(id: AddressAssistantId): McpStep[] {
   return Array.from(
     { length: CLOUD_STEP_COUNT[id] },
     (_, i) => `${CLOUD}.${id}.step${i + 1}`,
   )
 }
 
-const CREATE_KEY_LINK = {
+const CREATE_KEY_LINK: McpStepLink = {
   href: COMFY_API_KEYS_URL,
-  labelKey: `${LOCAL}.createKey`,
+  labelKey: `${LOCAL}.apiKeyLink`,
   event: 'create_api_key',
-} as const
+}
+
+const CURSOR_KEY_STEP: McpStep = {
+  key: `${LOCAL}.cursorKey`,
+  link: CREATE_KEY_LINK,
+}
+
+function configBlock(code: string): McpCodeBlock {
+  return { code, copyLabelKey: `${LOCAL}.copyConfig`, event: 'copy_config' }
+}
+
+function commandBlock(
+  code: string,
+  copyLabelKey: string,
+  labelKey?: string,
+): McpCodeBlock {
+  return { code, labelKey, copyLabelKey, event: 'copy_commands' }
+}
 
 function cloudPlan(id: McpAssistantId): McpSetupPlan {
   switch (id) {
     case 'claude':
     case 'chatgpt':
     case 'other':
-      return {
-        action: COPY_ADDRESS,
-        blocks: [],
-        address: {},
-        steps: cloudSteps(id),
-      }
+      return { blocks: [], address: {}, steps: cloudSteps(id) }
     case 'cursor': {
       const json = JSON.stringify(
         { mcpServers: { [CLOUD_SERVER]: CURSOR_CLOUD_SERVER } },
@@ -96,20 +104,22 @@ function cloudPlan(id: McpAssistantId): McpSetupPlan {
         2,
       )
       return {
-        action: copyConfig(json),
-        blocks: [{ code: json }],
-        steps: cloudSteps(id),
-        link: CREATE_KEY_LINK,
+        blocks: [configBlock(json)],
+        steps: [
+          `${CLOUD}.cursor.step1`,
+          CURSOR_KEY_STEP,
+          `${CLOUD}.cursor.step2`,
+        ],
       }
     }
     case 'claudeCode':
       return {
-        action: {
-          text: CLAUDE_CODE_PLUGIN_COMMANDS,
-          labelKey: `${CLOUD}.claudeCode.action`,
-          event: 'copy_commands',
-        },
-        blocks: [{ code: CLAUDE_CODE_PLUGIN_COMMANDS }],
+        blocks: [
+          commandBlock(
+            CLAUDE_CODE_PLUGIN_COMMANDS,
+            `${CLOUD}.claudeCode.action`,
+          ),
+        ],
         steps: cloudSteps(id),
       }
   }
@@ -131,31 +141,22 @@ function serversJson(local: LocalContext, cloudServer?: object): string {
   return JSON.stringify({ mcpServers }, null, 2)
 }
 
-function copyConfig(text: string): McpSetupAction {
-  return {
-    text,
-    labelKey: `${LOCAL}.copyConfig`,
-    event: 'copy_config',
-  }
-}
-
 function claudeCodePlan(local: LocalContext, withCloud: boolean): McpSetupPlan {
   const { shell } = localConfigs(local)
   if (!withCloud) {
     return {
-      action: {
-        text: shell,
-        labelKey: `${LOCAL}.copyCommand`,
-        event: 'copy_commands',
-      },
-      blocks: [{ code: shell }],
+      blocks: [commandBlock(shell, `${LOCAL}.copyCommand`)],
       steps: [`${LOCAL}.terminalRun`],
     }
   }
   return {
     blocks: [
-      { code: shell, labelKey: `${LOCAL}.inTerminal` },
-      { code: CLAUDE_CODE_PLUGIN_COMMANDS, labelKey: `${LOCAL}.inClaudeCode` },
+      commandBlock(shell, `${LOCAL}.copyCommand`, `${LOCAL}.inTerminal`),
+      commandBlock(
+        CLAUDE_CODE_PLUGIN_COMMANDS,
+        `${CLOUD}.claudeCode.action`,
+        `${LOCAL}.inClaudeCode`,
+      ),
     ],
     steps: [
       `${LOCAL}.terminalRun`,
@@ -186,8 +187,7 @@ export function getMcpSetupPlan(
     case 'claude': {
       const { json } = localConfigs(local)
       return {
-        action: copyConfig(json),
-        blocks: [{ code: json }],
+        blocks: [configBlock(json)],
         address: withCloud
           ? { labelKey: `${LOCAL}.cloudAddressLabel` }
           : undefined,
@@ -208,14 +208,12 @@ export function getMcpSetupPlan(
         withCloud ? CURSOR_CLOUD_SERVER : undefined,
       )
       return {
-        action: copyConfig(json),
-        blocks: [{ code: json }],
+        blocks: [configBlock(json)],
         steps: [
           `${LOCAL}.cursorPaste`,
-          ...(withCloud ? [`${LOCAL}.cursorKey`] : []),
+          ...(withCloud ? [CURSOR_KEY_STEP] : []),
           `${LOCAL}.restart`,
         ],
-        link: withCloud ? CREATE_KEY_LINK : undefined,
       }
     }
     case 'other': {
@@ -224,8 +222,7 @@ export function getMcpSetupPlan(
         withCloud ? { url: CLOUD_MCP_URL } : undefined,
       )
       return {
-        action: copyConfig(json),
-        blocks: [{ code: json }],
+        blocks: [configBlock(json)],
         steps: [
           `${LOCAL}.otherPaste`,
           `${LOCAL}.restart`,
