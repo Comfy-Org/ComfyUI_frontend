@@ -67,6 +67,22 @@ function shouldLoadFullOutputs(
   )
 }
 
+function unresolvedOutputId(jobId: string, outputKey: string) {
+  return `${jobId}-${outputKey}`
+}
+
+export function isUnresolvedOutput(
+  asset: AssetItem,
+  metadata: OutputAssetMetadata,
+) {
+  const key = getOutputKey({
+    nodeId: metadata.nodeId,
+    subfolder: metadata.subfolder,
+    filename: asset.name,
+  })
+  return key !== null && asset.id === unresolvedOutputId(metadata.jobId, key)
+}
+
 /**
  * Maps a job's outputs to AssetItems with ids derived from the composite
  * `[nodeId, subfolder, filename]` key. Records sharing a composite key are
@@ -102,7 +118,7 @@ function mapOutputsToAssetItems({
     seenOutputKeys.add(outputKey)
 
     const item: AssetItem = {
-      id: output.assetId || `${jobId}-${outputKey}`,
+      id: output.assetId || unresolvedOutputId(jobId, outputKey),
       name: output.filename,
       display_name: output.display_name,
       size: 0,
