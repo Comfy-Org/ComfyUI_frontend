@@ -40,11 +40,6 @@ test.describe(
             } satisfies JobAssetsResponse),
           ),
       )
-      await page.route(/\/api\/assets\/[^/?#]+$/, (route) =>
-        route.request().method() === 'DELETE'
-          ? route.fulfill({ status: 204, body: '' })
-          : route.fallback(),
-      )
       await page.route(/\/api\/(view|assets\/[^/?#]+\/content)/, (route) =>
         route.fulfill({ path: assetPath('test_upload_image.png') }),
       )
@@ -65,16 +60,21 @@ test.describe(
       await jobAssetsResponse
       await expect(tab.backToAssetsButton).toBeVisible()
 
-      const deleteRequest = comfyPage.page.waitForRequest(
-        (request) => request.method() === 'DELETE',
-      )
+      const deletedPaths: string[] = []
+      await comfyPage.page.route(/\/api\/assets\/[^/?#]+$/, (route) => {
+        const request = route.request()
+        if (request.method() !== 'DELETE') return route.fallback()
+        deletedPaths.push(new URL(request.url()).pathname)
+        return route.fulfill({ status: 204, body: '' })
+      })
       await tab.rightClickAsset(SAME_NAME_FILENAME.replace(/\.[^.]+$/, ''))
       await tab.contextMenuItem('Delete').click()
       await comfyPage.confirmDialog.click('delete')
 
-      expect(new URL((await deleteRequest).url()).pathname).toBe(
-        `/api/assets/${SAME_NAME_PREVIEW.id}`,
+      await expect(comfyPage.toast.toastSuccesses).toContainText(
+        'Deletion successful',
       )
+      expect(deletedPaths).toEqual([`/api/assets/${SAME_NAME_PREVIEW.id}`])
     })
   },
 )
