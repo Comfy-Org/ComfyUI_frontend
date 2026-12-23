@@ -98,6 +98,16 @@ function progressFills(
   }
 }
 
+/** Running, then waiting, both in start order like the card, then the rest. */
+function activeRunsFirst(items: JobListItem[]): JobListItem[] {
+  const active = items.filter(({ state }) => isActiveJobState(state)).reverse()
+  return [
+    ...active.filter(({ state }) => state !== 'pending'),
+    ...active.filter(({ state }) => state === 'pending'),
+    ...items.filter(({ state }) => !isActiveJobState(state)),
+  ]
+}
+
 /**
  * Builds the reactive job list, filters, and grouped view for the queue overlay.
  */
@@ -449,6 +459,10 @@ export function useJobList() {
 
       groups.forEach((group) => {
         group.items.sort(sortByExecutionTimeDesc)
+      })
+    } else {
+      groups.forEach((group) => {
+        group.items = activeRunsFirst(group.items)
       })
     }
 
