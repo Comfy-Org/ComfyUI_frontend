@@ -5,11 +5,6 @@ interface SurveySwitch {
 
 const UTC_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/
 
-/**
- * Reads a UTC expiry such as `2027-03-31T00:00:00Z`. Returns NaN for any other
- * shape, and for impossible dates that `Date.parse` would roll over
- * (`2027-02-30` would otherwise become March 2).
- */
 function parseExpiry(expiresAt: string): number {
   if (!UTC_DATE_TIME.test(expiresAt)) return Number.NaN
   const time = Date.parse(expiresAt)

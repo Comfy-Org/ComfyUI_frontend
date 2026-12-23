@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import type { FeatureSurveyConfig } from './useSurveyEligibility'
+
 const FEATURE_USAGE_KEY = 'Comfy.FeatureUsage'
 
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
@@ -54,7 +56,7 @@ describe('NightlySurveyPopover', () => {
   })
 
   async function renderComponent(
-    config = defaultConfig,
+    config: FeatureSurveyConfig = defaultConfig,
     eventHandlers: Record<string, ReturnType<typeof vi.fn>> = {},
   ) {
     const slot = await import('@/platform/messaging/onboardingTourSlot')
@@ -120,6 +122,26 @@ describe('NightlySurveyPopover', () => {
       expect(
         screen.queryByTestId('nightly-survey-popover'),
       ).not.toBeInTheDocument()
+    })
+
+    it('does not show or spend the allowance when the survey expires during the delay', async () => {
+      vi.setSystemTime(new Date('2027-01-01T00:00:00.000Z'))
+      setFeatureUsage('test-feature', 5)
+      const onShown = vi.fn()
+
+      await renderComponent(
+        { ...defaultConfig, expiresAt: '2027-01-01T00:00:00.050Z' },
+        { onShown },
+      )
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(1000)
+      await nextTick()
+
+      expect(
+        screen.queryByTestId('nightly-survey-popover'),
+      ).not.toBeInTheDocument()
+      expect(onShown).not.toHaveBeenCalled()
+      expect(localStorage.getItem('Comfy.Messaging.DailyBudget')).toBeNull()
     })
 
     it('does not show when a survey already used the tester allowance today', async () => {

@@ -110,11 +110,9 @@ describe('surveyRegistry', () => {
       expect(getEnabledSurveys()).toContainEqual(liveConfig)
     })
 
-    it('gives every shipped expiry a readable date', () => {
+    it('gives every shipped expiry a date that is still active at the epoch', () => {
       const unreadable = Object.values(originalEntries)
         .filter((config) => config.expiresAt !== undefined)
-        // A readable expiry is still active at the epoch; a malformed one
-        // never is.
         .filter((config) => !isSurveyActive({ expiresAt: config.expiresAt }, 0))
         .map((config) => config.featureId)
 

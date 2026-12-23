@@ -60,6 +60,7 @@ import {
   gateSurveyDelivery,
 } from '@/platform/messaging/surveyDelivery'
 
+import { isSurveyActive } from './surveyActivity'
 import TypeformEmbed from './TypeformEmbed.vue'
 import type { FeatureSurveyConfig } from './useSurveyEligibility'
 import { useSurveyEligibility } from './useSurveyEligibility'
@@ -125,6 +126,7 @@ watch(
     showTimeout = setTimeout(() => {
       showTimeout = null
       if (!isTypeformIdValid(config.typeformId)) return
+      if (!isSurveyActive(config)) return
       if (openModel.value) return
       wantedFeature.value = config.featureId
     }, delayMs.value)
@@ -139,6 +141,10 @@ watch(delivery.allowed, async (allowed) => {
     return
   }
   if (allowed !== wantedFeature.value || openModel.value) return
+  if (!isSurveyActive(config)) {
+    endDelivery()
+    return
+  }
   openModel.value = true
   await nextTick()
   delivery.confirmShown()

@@ -30,8 +30,6 @@ export function useSurveyFeatureTracking(featureId: string) {
   const { trackUsage, useCount } = useFeatureUsageTracker(featureId)
 
   return {
-    // Re-checked per call: a long-lived feature site set up before the expiry
-    // must stop counting once the survey ends.
     trackFeatureUsed: () => {
       if (isSurveyActive(config)) trackUsage()
     },
