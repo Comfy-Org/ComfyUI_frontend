@@ -46,6 +46,23 @@ export const agentSubgraphNodeDefs: Record<string, ComfyNodeDef> = {
     output_is_list: [],
     output_name: [],
   },
+  AgentLatentSaver: {
+    name: 'AgentLatentSaver',
+    display_name: 'Agent Latent Saver',
+    description: '',
+    category: 'testing',
+    python_module: 'testing',
+    output_node: true,
+    input: {
+      required: {
+        samples: ['LATENT', { forceInput: true }],
+        filename_prefix: ['STRING', { default: 'saved' }],
+      },
+    },
+    output: [],
+    output_is_list: [],
+    output_name: [],
+  },
   CLIPTextEncode: {
     name: 'CLIPTextEncode',
     display_name: 'CLIP Text Encode',
@@ -442,8 +459,38 @@ export function agentSubgraphWidgetlessSinksWorkflow(): typeof subgraphWorkflow 
 
 export function agentSubgraphHostDocFor(
   workflow: typeof subgraphWorkflow,
+  widgetCatalog: WidgetCatalog = catalog,
 ): HostDoc {
-  return new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, workflow, catalog)
+  return new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, workflow, widgetCatalog)
+}
+
+/**
+ * No catalog entries, so the document keeps every node's widget values as an
+ * opaque positional array, as for an uncatalogued custom node.
+ */
+export const AGENT_EMPTY_WIDGET_CATALOG: WidgetCatalog = { types: {} }
+
+export const AGENT_SUBGRAPH_SAVER_PREFIXES = ['upper prefix', 'lower prefix']
+
+/**
+ * The widgetless-sinks asset with each sink replaced by a saver that has one
+ * saved control, `filename_prefix`, stored only as positional
+ * `widgets_values` (no `widgets_values_named`).
+ */
+export function agentSubgraphPositionalSaversWorkflow(): typeof subgraphWorkflow {
+  const workflow = agentSubgraphWidgetlessSinksWorkflow()
+  const definition = workflow.definitions.subgraphs[0]
+  for (const [index, id] of AGENT_SUBGRAPH_SINK_IDS.entries()) {
+    const node = definition.nodes.find((n) => n.id === id)
+    if (!node) throw new Error(`Missing interior ${id}`)
+    Object.assign(node, {
+      type: 'AgentLatentSaver',
+      widgets_values: [AGENT_SUBGRAPH_SAVER_PREFIXES[index]],
+    })
+  }
+  for (const node of [...workflow.nodes, ...definition.nodes])
+    if ('widgets_values_named' in node) delete node.widgets_values_named
+  return workflow
 }
 
 export function agentSubgraphWidgetDriftFrames(): HostFrame[] {
