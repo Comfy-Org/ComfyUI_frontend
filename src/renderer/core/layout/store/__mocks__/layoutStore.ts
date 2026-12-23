@@ -19,7 +19,6 @@ export const layoutStore = fromPartial<typeof RealLayoutStore>({
   getNodeLayout: vi.fn(() => null),
   getNodeLayoutRef: vi.fn(() => ({ value: null })),
   getRerouteLayout: vi.fn(() => null),
-  getSlotOffset: vi.fn(() => null),
   getVersion: vi.fn(() => ({ value: 0 })),
   onChange: vi.fn(() => () => {}),
   onGeometryChange: vi.fn(() => () => {}),
@@ -28,6 +27,10 @@ export const layoutStore = fromPartial<typeof RealLayoutStore>({
   queryLinkSegmentAtPoint: vi.fn(() => null),
   queryRerouteAtPoint: vi.fn(() => null),
   readNodeRect: vi.fn(() => false),
+  readReroutePosition: vi.fn(() => undefined),
   contentSizeOf: vi.fn(() => undefined),
-  updateNodeSlotOffsets: vi.fn()
+  derivedSlotAnchorOf: vi.fn(() => undefined),
+  setDerivedSlotAnchors: vi.fn(),
+  transact: vi.fn((fn) => fn()),
+  updateNodeSlotOffsets: vi.fn(),
 })

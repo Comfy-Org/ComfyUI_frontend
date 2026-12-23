@@ -2,17 +2,14 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
 import { FREE_USE_VARIANTS } from '@/workbench/extensions/agent/experiments/freeUsePlacement'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import type { HistoryGroups } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
+import {
+  buildHistoryGroups,
+  EMPTY_HISTORY_GROUPS,
+} from '@/workbench/extensions/agent/utils/chatHistoryGroups'
+
 import '@/workbench/extensions/agent/agentPanel.css'
 
 import AgentPanel from './AgentPanel.vue'
-
-const emptyHistory: HistoryGroups = {
-  current: [],
-  today: [],
-  yesterday: [],
-  earlier: []
-}
 
 const meta: Meta<typeof AgentPanel> = {
   title: 'Agent/AgentPanel',
@@ -21,52 +18,57 @@ const meta: Meta<typeof AgentPanel> = {
   parameters: { layout: 'fullscreen' },
   args: {
     entries: [],
-    historyGroups: emptyHistory,
+    historyGroups: EMPTY_HISTORY_GROUPS,
     userName: 'Comfy user',
-    activeTab: { path: 'workflows/portrait.json', name: 'portrait' }
+    activeTab: { path: 'workflows/portrait.json', name: 'portrait' },
   },
   argTypes: {
-    freeUsePlacement: { control: 'select', options: FREE_USE_VARIANTS }
+    freeUsePlacement: { control: 'select', options: FREE_USE_VARIANTS },
   },
   decorators: [
     () => ({
       template:
-        '<div class="agent-scope bg-secondary h-screen w-100"><story /></div>'
-    })
-  ]
+        '<div class="agent-scope bg-secondary h-screen w-100"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
 type Story = StoryObj<typeof meta>
 
 export const PanelSpacing: Story = {
-  name: 'T-26 / PM-670 / FE-1324 Panel spacing'
+  name: 'T-26 / PM-670 / FE-1324 Panel spacing',
 }
 
 export const WithHistory: Story = {
   args: {
     sessionId: 'portrait',
-    historyGroups: {
-      current: [
+    historyGroups: buildHistoryGroups({
+      sessions: [
         {
           id: 'portrait',
           title: 'Portrait lighting',
-          updatedAt: 0,
-          titleSource: 'server'
-        }
-      ],
-      today: [
+          updatedAt: Date.now() - 4 * 60_000,
+          titleSource: 'server',
+          workflowId: 'wf-portrait',
+        },
         {
           id: 'upscale',
           title: 'Upscale a product photo',
-          updatedAt: 0,
-          titleSource: 'server'
-        }
+          updatedAt: Date.now() - 38 * 60_000,
+          titleSource: 'server',
+          workflowId: 'wf-product',
+        },
       ],
-      yesterday: [],
-      earlier: []
-    }
-  }
+      activeSessionId: 'portrait',
+      currentWorkflowId: 'wf-portrait',
+      workflowsById: new Map([
+        ['wf-portrait', { name: 'Portrait retouch', isOpen: true }],
+        ['wf-product', { name: 'Product shots', isOpen: false }],
+      ]),
+      fallbackWorkflowName: 'Untitled workflow',
+    }),
+  },
 }
 
 export const ChipStates: Story = {
@@ -74,8 +76,8 @@ export const ChipStates: Story = {
     selectionTags: [
       {
         id: '12',
-        title: 'A selected node with a long descriptive title'
-      }
+        title: 'A selected node with a long descriptive title',
+      },
     ],
     entries: [
       {
@@ -87,18 +89,18 @@ export const ChipStates: Story = {
           {
             id: 'available-workflow',
             name: 'Available portrait workflow with a long name',
-            textOffset: 8
+            textOffset: 8,
           },
           {
             id: 'missing-workflow',
             name: 'Unavailable workflow',
             unavailable: true,
-            textOffset: 14
-          }
-        ]
-      }
-    ]
-  }
+            textOffset: 14,
+          },
+        ],
+      },
+    ],
+  },
 }
 
 export const FreeUseNoticeStates: Story = {
@@ -117,7 +119,7 @@ export const FreeUseNoticeStates: Story = {
           </div>
         </div>
       </div>
-    `
+    `,
   }),
-  decorators: [() => ({ template: '<story />' })]
+  decorators: [() => ({ template: '<story />' })],
 }

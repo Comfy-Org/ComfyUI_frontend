@@ -1,16 +1,16 @@
 <script setup lang="ts">
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { useRafFn, useResizeObserver } from '@vueuse/core'
 import { ref, useTemplateRef, watch } from 'vue'
 
+import { useThemeStore } from '@/platform/theme/themeStore'
 import { drawNodeBoxes } from '@/renderer/core/canvas/nodeBoxRenderer'
 import type {
   NodeBox,
-  NodeBoxStyle
+  NodeBoxStyle,
 } from '@/renderer/core/canvas/nodeBoxRenderer'
-import { useThemeStore } from '@/platform/theme/themeStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
-import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 
 const { getBoxes, contentVersion = 0 } = defineProps<{
   getBoxes: (viewport: Bounds) => Iterable<NodeBox>
@@ -25,7 +25,7 @@ let boxStyle: NodeBoxStyle = {
   defaultColor: '#353535',
   defaultTitleColor: '#333',
   defaultSlotColor: '#778',
-  widgetColor: '#222'
+  widgetColor: '#222',
 }
 let elementWidth = 0
 let elementHeight = 0
@@ -41,7 +41,7 @@ function measureElement(el: HTMLCanvasElement): void {
     defaultColor: token('--node-box-color', '#353535'),
     defaultTitleColor: token('--node-box-title-color', '#333'),
     defaultSlotColor: token('--node-box-slot-color', '#778'),
-    widgetColor: token('--node-box-widget-color', '#222')
+    widgetColor: token('--node-box-widget-color', '#222'),
   }
   elementWidth = el.clientWidth
   elementHeight = el.clientHeight
@@ -56,7 +56,7 @@ watch(
   () => themeStore.activeTheme,
   () => {
     if (canvasRef.value) measureElement(canvasRef.value)
-  }
+  },
 )
 
 function viewportBounds(width: number, height: number): Bounds {
@@ -65,7 +65,7 @@ function viewportBounds(width: number, height: number): Bounds {
     x: -camera.x,
     y: -camera.y,
     width: width / scale,
-    height: height / scale
+    height: height / scale,
   }
 }
 

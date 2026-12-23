@@ -1,21 +1,23 @@
-import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import type { JobOutputAsset } from '@comfyorg/api-client/jobs/jobTypes'
+import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { isCloud } from '@/platform/distribution/types'
-import type { JobOutputAsset } from '@comfyorg/api-client/jobTypes'
+
+import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
+import { isCloud } from '@/platform/distribution/types'
 import {
   getJobAssets,
   getJobDetail,
-  getPreviewableOutputsFromJobDetail
-} from '@/services/jobOutputCache'
-import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+  getPreviewableOutputsFromJobDetail,
+} from '@/platform/queue/services/jobOutputCache'
 import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 
 const storedOutputIdentityKey = Symbol('storedOutputIdentity')
 
 type StoredOutputIdentity = {
   type: ResultItemType
+  assetId?: string
   hash?: string
 }
 
@@ -25,16 +27,16 @@ type WithStoredOutputIdentity = {
 
 function withStoredOutputIdentity(
   item: AssetItem,
-  { type, hash }: AugmentedResultItem
+  { type, assetId, hash }: AugmentedResultItem,
 ): AssetItem {
   if (!type) return item
-  const identity: StoredOutputIdentity = { type, hash }
+  const identity: StoredOutputIdentity = { type, assetId, hash }
   return Object.assign(item, { [storedOutputIdentityKey]: identity })
 }
 
-/** Root and stored hash of the grouped output an expanded stack item was built from. */
+/** Root, asset ID and stored hash of the grouped output an expanded stack item was built from. */
 export function getStoredOutputIdentity(
-  asset: AssetItem & WithStoredOutputIdentity
+  asset: AssetItem & WithStoredOutputIdentity,
 ): StoredOutputIdentity | undefined {
   return asset[storedOutputIdentityKey]
 }
@@ -45,24 +47,42 @@ type OutputAssetMapOptions = {
   createdAt?: string
   executionTimeInSeconds?: number
   workflow?: OutputAssetMetadata['workflow']
+  excludeAssetId?: string
   excludeOutputKey?: string
 }
 
 type ResolveOutputAssetItemsOptions = {
   createdAt?: string
+  excludeAssetId?: string
   excludeOutputKey?: string
   fallbackItems?: AssetItem[]
 }
 
 function shouldLoadFullOutputs(
   outputCount: OutputAssetMetadata['outputCount'],
-  outputsLength: number
+  outputsLength: number,
 ): boolean {
   return (
     typeof outputCount === 'number' &&
     outputCount > 1 &&
     outputsLength < outputCount
   )
+}
+
+function unresolvedOutputId(jobId: string, outputKey: string) {
+  return `${jobId}-${outputKey}`
+}
+
+export function isUnresolvedOutput(
+  asset: AssetItem,
+  metadata: OutputAssetMetadata,
+) {
+  const key = getOutputKey({
+    nodeId: metadata.nodeId,
+    subfolder: metadata.subfolder,
+    filename: asset.name,
+  })
+  return key !== null && asset.id === unresolvedOutputId(metadata.jobId, key)
 }
 
 /**
@@ -84,7 +104,8 @@ function mapOutputsToAssetItems({
   createdAt,
   executionTimeInSeconds,
   workflow,
-  excludeOutputKey
+  excludeAssetId,
+  excludeOutputKey,
 }: OutputAssetMapOptions): AssetItem[] {
   const createdAtValue = createdAt ?? new Date().toISOString()
   const seenOutputKeys = new Set<string>()
@@ -94,13 +115,16 @@ function mapOutputsToAssetItems({
     if (!output.filename || !outputKey || outputKey === excludeOutputKey) {
       return items
     }
+    if (output.assetId && output.assetId === excludeAssetId) {
+      return items
+    }
     if (seenOutputKeys.has(outputKey)) {
       return items
     }
     seenOutputKeys.add(outputKey)
 
     const item: AssetItem = {
-      id: output.assetId || `${jobId}-${outputKey}`,
+      id: output.assetId || unresolvedOutputId(jobId, outputKey),
       name: output.filename,
       display_name: output.display_name,
       size: 0,
@@ -114,8 +138,8 @@ function mapOutputsToAssetItems({
         nodeId: output.nodeId,
         subfolder: output.subfolder,
         executionTimeInSeconds,
-        workflow
-      }
+        workflow,
+      },
     }
     items.push(withStoredOutputIdentity(item, output))
 
@@ -143,7 +167,7 @@ function overlayJobAsset(item: AssetItem, asset: JobOutputAsset): AssetItem {
     size: asset.size ?? item.size,
     mime_type: asset.mime_type ?? item.mime_type,
     preview_url: asset.preview_url ?? item.preview_url,
-    thumbnail_url: item.thumbnail_url ?? asset.preview_url ?? undefined
+    thumbnail_url: item.thumbnail_url ?? asset.preview_url ?? undefined,
   }
 }
 
@@ -167,7 +191,7 @@ function createUniquePairing(
   items: readonly AssetItem[],
   jobAssets: readonly JobOutputAsset[],
   keyOfItem: (item: AssetItem) => string | null,
-  keyOfAsset: (asset: JobOutputAsset) => string | null
+  keyOfAsset: (asset: JobOutputAsset) => string | null,
 ): (key: string | null) => JobOutputAsset | null {
   const assetsByKey = new Map<string, JobOutputAsset[]>()
   for (const asset of jobAssets) {
@@ -203,6 +227,8 @@ function createUniquePairing(
  * across the history and asset id spaces). Cloud-only; degrades to the
  * unresolved items when the endpoint returns nothing (e.g. not yet deployed).
  *
+ * An output that already carries an asset ID is matched only on that ID.
+ *
  * A filename duplicated on either side — among the outputs or among the
  * returned assets — falls back to `(filename, node_id)`, which separates the
  * common collision of one filename written by two different nodes. An output
@@ -213,7 +239,7 @@ function createUniquePairing(
  */
 async function enrichWithJobAssets(
   jobId: string,
-  items: AssetItem[]
+  items: AssetItem[],
 ): Promise<AssetItem[]> {
   if (!items.length) return items
 
@@ -230,20 +256,25 @@ async function enrichWithJobAssets(
     items,
     jobAssets,
     (item) => item.name,
-    (asset) => asset.name
+    (asset) => asset.name,
   )
   const matchByNodeScopedName = createUniquePairing(
     items,
     jobAssets,
     (item) => nodeScopedName(item.name, item.user_metadata?.nodeId),
-    (asset) => nodeScopedName(asset.name, asset.node_id)
+    (asset) => nodeScopedName(asset.name, asset.node_id),
   )
 
   return items.map((item) => {
+    const knownAssetId = getStoredOutputIdentity(item)?.assetId
+    if (knownAssetId) {
+      const ownAsset = jobAssets.find(({ id }) => id === knownAssetId)
+      return ownAsset ? overlayJobAsset(item, ownAsset) : item
+    }
     const match =
       matchByName(item.name) ??
       matchByNodeScopedName(
-        nodeScopedName(item.name, item.user_metadata?.nodeId)
+        nodeScopedName(item.name, item.user_metadata?.nodeId),
       )
     return match ? overlayJobAsset(item, match) : item
   })
@@ -253,9 +284,10 @@ export async function resolveOutputAssetItems(
   metadata: OutputAssetMetadata,
   {
     createdAt,
+    excludeAssetId,
     excludeOutputKey,
-    fallbackItems
-  }: ResolveOutputAssetItemsOptions = {}
+    fallbackItems,
+  }: ResolveOutputAssetItemsOptions = {},
 ): Promise<AssetItem[]> {
   let outputsToDisplay = metadata.allOutputs ?? []
   if (shouldLoadFullOutputs(metadata.outputCount, outputsToDisplay.length)) {
@@ -273,7 +305,8 @@ export async function resolveOutputAssetItems(
     createdAt,
     executionTimeInSeconds: metadata.executionTimeInSeconds,
     workflow: metadata.workflow,
-    excludeOutputKey
+    excludeAssetId,
+    excludeOutputKey,
   })
 
   return isCloud ? enrichWithJobAssets(metadata.jobId, items) : items

@@ -1,3 +1,4 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
@@ -6,9 +7,8 @@ import { findLodPinnedNodeIds } from '@/renderer/extensions/vueNodes/utils/findL
 import {
   createMockLGraphNode,
   createMockLinkNetwork,
-  createMockNodeOutputSlot
+  createMockNodeOutputSlot,
 } from '@/utils/__tests__/litegraphTestUtils'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 function mountNodes(nodes: Record<string, string>): HTMLElement {
   const root = document.createElement('div')
@@ -20,19 +20,13 @@ function mountNodes(nodes: Record<string, string>): HTMLElement {
 
 describe('findLodPinnedNodeIds', () => {
   it.for([
-    { name: 'an iframe', contents: '<iframe></iframe>', pinned: true },
-    { name: 'idle media', contents: '<video></video>', pinned: false },
-    {
-      name: 'ordinary widgets',
-      contents: '<textarea></textarea>',
-      pinned: false
-    }
-  ])('pins a node holding $name: $pinned', ({ contents, pinned }) => {
+    { name: 'an iframe', contents: '<iframe></iframe>', pinned: ['live'] },
+    { name: 'idle media', contents: '<video></video>', pinned: [] },
+    { name: 'ordinary widgets', contents: '<textarea></textarea>', pinned: [] },
+  ])('pins only nodes holding live DOM: $name', ({ contents, pinned }) => {
     const root = mountNodes({ live: contents, plain: '' })
 
-    expect(findLodPinnedNodeIds(root, null)).toEqual(
-      new Set(pinned ? ['live'] : [])
-    )
+    expect(findLodPinnedNodeIds(root, null)).toEqual(new Set(pinned))
   })
 
   it('pins a node while its media plays', () => {
@@ -65,15 +59,15 @@ describe('findLodPinnedNodeIds', () => {
     const source = createMockLGraphNode({
       id: toNodeId('link-source'),
       outputs: [output],
-      getOutputPos: vi.fn(() => [0, 0])
+      getOutputPos: vi.fn(() => [0, 0]),
     })
     connector.renderLinks.push(
-      new ToInputRenderLink(createMockLinkNetwork(), source, output)
+      new ToInputRenderLink(createMockLinkNetwork(), source, output),
     )
     connector.state.connectingTo = 'input'
 
     expect(findLodPinnedNodeIds(mountNodes({}), connector)).toEqual(
-      new Set(['link-source'])
+      new Set(['link-source']),
     )
   })
 })

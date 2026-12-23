@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRafFn, useResizeObserver } from '@vueuse/core'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, reactive, ref } from 'vue'
 
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
@@ -27,7 +27,7 @@ const originalDpr = window.devicePixelRatio
 function setDpr(value: number): void {
   Object.defineProperty(window, 'devicePixelRatio', {
     configurable: true,
-    value
+    value,
   })
 }
 
@@ -49,14 +49,14 @@ describe('NodeBoxOverlay', () => {
       save: vi.fn(),
       scale: vi.fn(),
       setTransform: vi.fn(),
-      translate: vi.fn()
+      translate: vi.fn(),
     }
     const { rerender } = render(NodeBoxOverlay, { props: { getBoxes } })
     const canvas = screen.getByTestId<HTMLCanvasElement>('node-box-overlay')
     Object.defineProperties(canvas, {
       clientHeight: { configurable: true, value: 200 },
       clientWidth: { configurable: true, value: 400 },
-      getContext: { configurable: true, value: () => context }
+      getContext: { configurable: true, value: () => context },
     })
 
     callbacks.resize()
@@ -70,7 +70,7 @@ describe('NodeBoxOverlay', () => {
       x: 100,
       y: 50,
       width: 200,
-      height: 100
+      height: 100,
     })
 
     callbacks.frame()

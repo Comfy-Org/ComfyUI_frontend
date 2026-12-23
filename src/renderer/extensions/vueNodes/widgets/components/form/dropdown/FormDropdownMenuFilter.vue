@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import type { FilterOption } from '@comfyorg/assets-core/filtering'
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useModelUpload } from '@/platform/assets/composables/useModelUpload'
-import type { FilterOption } from '@comfyorg/assets-core/filtering'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { filterOptions } = defineProps<{
   filterOptions: FilterOption[]
@@ -25,7 +25,7 @@ const uploadButtonStyle =
 </script>
 
 <template>
-  <div class="mb-4 flex gap-1 px-4 text-muted-foreground">
+  <div class="mb-4 flex flex-wrap gap-1 px-4 text-muted-foreground">
     <button
       v-for="option in filterOptions"
       :key="option.value"
@@ -38,7 +38,7 @@ const uploadButtonStyle =
             'cursor-pointer transition-all duration-150 hover:text-foreground active:scale-95',
           !singleFilterOption && filterSelected === option.value
             ? 'bg-muted'
-            : 'bg-transparent hover:bg-accent'
+            : 'bg-transparent hover:bg-accent',
         )
       "
       @click="filterSelected = option.value"

@@ -1,10 +1,10 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { describe, expect, it, onTestFinished } from 'vitest'
 
 import {
   isNodeExcludedFromCulling,
-  registerNodeCullingOptOut
+  registerNodeCullingOptOut,
 } from '@/services/vueNodeCullingService'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 describe('vueNodeCullingService', () => {
   it('excludes a node while at least one registration holds', () => {

@@ -14,7 +14,7 @@ import { resolveBillingWebIdentity } from '@/config/firebase'
 import { readBillingWebSsoEnabled } from '@/config/ssoEnabled'
 import {
   reportSsoContinueClicked,
-  reportSsoRequiredShown
+  reportSsoRequiredShown,
 } from '@/telemetry/ssoTelemetry'
 
 interface SsoRequiredRefusal {
@@ -45,12 +45,12 @@ export function useSsoRequiredRefusal(refusal: SsoRequiredRefusal) {
       if (code !== 'SSO_REQUIRED') return
       const [flag, identity] = await Promise.all([
         readBillingWebSsoEnabled(),
-        resolveBillingWebIdentity()
+        resolveBillingWebIdentity(),
       ])
       enabled.value = flag
       email.value = identity?.currentUser()?.email ?? undefined
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const destination = computed(() => {
@@ -58,7 +58,7 @@ export function useSsoRequiredRefusal(refusal: SsoRequiredRefusal) {
     const back = {
       returnTo: refusal.returnTo.value,
       origin: CLOUD_BASE_URL,
-      appOrigin: window.location.origin
+      appOrigin: window.location.origin,
     }
     const organizationId = refusal.organizationId.value
     if (organizationId)
@@ -95,6 +95,6 @@ export function useSsoRequiredRefusal(refusal: SsoRequiredRefusal) {
     email,
     leaving,
     signOutFailed,
-    continueWithSso
+    continueWithSso,
   }
 }

@@ -66,28 +66,31 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import MenuContent from '@comfyorg/design-system/menu/MenuContent'
+import MenuItem from '@comfyorg/design-system/menu/MenuItem'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { RunOnCloudTelemetryEvent } from '@comfyorg/telemetry/types'
 import { storeToRefs } from 'pinia'
 import { DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui'
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import MenuContent from '@comfyorg/design-system/menu/MenuContent'
-import MenuItem from '@comfyorg/design-system/menu/MenuItem'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { RunOnCloudTelemetryEvent } from '@comfyorg/telemetry/types'
+import type {
+  CloudCheckFailureReason,
+  CloudWorkflowBlocker,
+} from '@/platform/openOnCloud/cloudWorkflowCheck'
 import ProgressRing from '@/platform/openOnCloud/components/ProgressRing.vue'
-import type { CloudWorkflowBlocker } from '@/platform/openOnCloud/cloudWorkflowCheck'
 import {
   closeRunOnCloudDialog,
-  openRunOnCloudDialog
+  openRunOnCloudDialog,
 } from '@/platform/openOnCloud/openRunOnCloudDialog'
 import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
 import {
   modelKey,
-  useLocalModelUploadStore
+  useLocalModelUploadStore,
 } from '@/platform/openOnCloud/stores/localModelUploadStore'
 import type { MissingModel } from '@/platform/openOnCloud/stores/localModelUploadStore'
 
@@ -103,7 +106,7 @@ const {
   activeModels,
   owner,
   retryBatches,
-  percent: uploadPercent
+  percent: uploadPercent,
 } = storeToRefs(uploads)
 
 function canRecoverBatch(models: MissingModel[]): boolean {
@@ -111,7 +114,7 @@ function canRecoverBatch(models: MissingModel[]): boolean {
 }
 
 const recoverableBatches = computed(() =>
-  retryBatches.value.filter(canRecoverBatch)
+  retryBatches.value.filter(canRecoverBatch),
 )
 const recoverableModels = computed(() => {
   if (isUploading.value) return undefined
@@ -129,7 +132,7 @@ onBeforeUnmount(() => {
 const buttonLabel = computed(() => {
   if (isUploading.value)
     return t('openOnCloud.cloudButton.uploading', {
-      percent: uploadPercent.value
+      percent: uploadPercent.value,
     })
   return isChecking.value
     ? t('openOnCloud.cloudButton.checking')
@@ -141,30 +144,51 @@ type CheckFailureProperties = Extract<
   { name: 'app:run_on_cloud_check_failed' }
 >['properties']
 
+const failureReasons = {
+  unreachable: 'unreachable',
+  busy: 'busy',
+  workspace: 'workspace',
+  tooBig: 'too_big',
+  outdated: 'outdated',
+  unreadable: 'unreadable',
+  switchedOff: 'switched_off',
+} as const satisfies Record<
+  CloudCheckFailureReason,
+  CheckFailureProperties['reason']
+>
+
 function checkFailure(blocker: CloudWorkflowBlocker | null): {
-  message: string
+  message?: string
   properties: CheckFailureProperties
 } {
   switch (blocker?.kind) {
     case 'emptyWorkflow':
       return {
         message: t('openOnCloud.emptyWorkflow'),
-        properties: { reason: 'empty_workflow' }
+        properties: { reason: 'empty_workflow' },
       }
     case 'unreadableModelLoader':
       return {
         message: t('openOnCloud.missingLocalModelLoader', {
-          nodeType: blocker.nodeType
+          nodeType: blocker.nodeType,
         }),
         properties: {
           reason: 'unreadable_model_loader',
-          node_type: blocker.nodeType
-        }
+          node_type: blocker.nodeType,
+        },
+      }
+    case 'checkFailed':
+      return {
+        message:
+          blocker.reason === 'switchedOff'
+            ? undefined
+            : t(`openOnCloud.checkFailure.${blocker.reason}`),
+        properties: { reason: failureReasons[blocker.reason] },
       }
     case undefined:
       return {
-        message: t('openOnCloud.checkFailed'),
-        properties: { reason: 'no_verdict' }
+        message: t('openOnCloud.checkFailure.unreachable'),
+        properties: { reason: 'no_verdict' },
       }
   }
 }
@@ -173,7 +197,7 @@ function openModal() {
   if (!showCloudAction && !isUploading.value) return
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'run_bar_cloud_clicked',
-    element_group: 'top_menu'
+    element_group: 'top_menu',
   })
   if (isUploading.value) {
     openUploadBatch(activeModels.value)
@@ -182,7 +206,7 @@ function openModal() {
   if (isChecking.value) return
   void openRunOnCloudDialog(
     () => isMounted && showCloudAction && !isUploading.value,
-    { requestCheck }
+    { requestCheck },
   )
 }
 
@@ -193,7 +217,7 @@ function requestCheck(signal: AbortSignal): boolean {
     refreshUploadGrant:
       !flags.openOnCloudModelUploadEnabled && retryBatches.value.length > 0,
     canRequest: () => isMounted && showCloudAction && !isUploading.value,
-    signal
+    signal,
   })
   return true
 }
@@ -207,7 +231,7 @@ function openUploadBatch(models: MissingModel[] | undefined) {
       (isUploading.value || canRecoverBatch(models)) &&
       owner.value === uploadBatch.owner &&
       (activeModels.value === models || retryBatches.value.includes(models)),
-    { uploadBatch }
+    { uploadBatch },
   )
 }
 
@@ -224,9 +248,9 @@ watch([check, isUploading], ([current, uploading]) => {
     const { message, properties } = checkFailure(current.blocker)
     useTelemetry()?.trackRunOnCloudEvent({
       name: 'app:run_on_cloud_check_failed',
-      properties
+      properties,
     })
-    toast.error(message)
+    if (message) toast.error(message)
   }
 })
 </script>

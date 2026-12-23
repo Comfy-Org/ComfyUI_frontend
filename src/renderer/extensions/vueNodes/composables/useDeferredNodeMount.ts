@@ -1,7 +1,6 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { shallowReactive, watch } from 'vue'
 import type { Ref } from 'vue'
-
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 interface DeferredNodeMountOptions {
   graphKey: Ref<string | undefined>
@@ -19,7 +18,7 @@ export function useDeferredNodeMount({
   isLowQuality,
   keptNodeIds,
   isNodeInView,
-  viewVersion
+  viewVersion,
 }: DeferredNodeMountOptions) {
   const deferredNodeIds = shallowReactive(new Set<NodeId>())
   let everMountedNodeIds = new Set<NodeId>()
@@ -36,7 +35,7 @@ export function useDeferredNodeMount({
       everMountedNodeIds = new Set()
       deferredNodeIds.clear()
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 
   watch(
@@ -50,7 +49,7 @@ export function useDeferredNodeMount({
         }
       }
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 
   watch(viewVersion, () => {
@@ -67,10 +66,10 @@ export function useDeferredNodeMount({
         if (!present.has(id)) deferredNodeIds.delete(id)
       }
       everMountedNodeIds = new Set(
-        ids.filter((id) => everMountedNodeIds.has(id) || isNodeMounted(id))
+        ids.filter((id) => everMountedNodeIds.has(id) || isNodeMounted(id)),
       )
     },
-    { immediate: true, flush: 'post' }
+    { immediate: true, flush: 'post' },
   )
 
   return { isNodeMounted }

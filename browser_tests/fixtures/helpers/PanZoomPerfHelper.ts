@@ -1,6 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Locator } from '@playwright/test'
-
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
@@ -11,9 +8,11 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import { nodeGraphPosition } from '@e2e/fixtures/utils/nodeGraphPosition'
 import {
   logMeasurement,
-  recordMeasurement
+  recordMeasurement,
 } from '@e2e/fixtures/utils/perfReporter'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import { expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
 const PAN_STEPS = 60
 const ZOOM_STEPS = 40
@@ -36,7 +35,7 @@ const FIELDS = [
   'styleRecalcDurationMs',
   'layouts',
   'layoutDurationMs',
-  'durationMs'
+  'durationMs',
 ] as const satisfies readonly (keyof PerfMeasurement)[]
 
 async function trimGraphTo(comfyPage: ComfyPage, nodeCount: number) {
@@ -79,17 +78,17 @@ export async function centerOnGraph(comfyPage: ComfyPage, scale = VIEW_SCALE) {
 async function waitForMeasuredVueNodes(
   comfyPage: ComfyPage,
   nodeCount: number,
-  timeout?: number
+  timeout?: number,
 ) {
   await expect(
-    comfyPage.page.locator('[data-node-id][data-measured]')
+    comfyPage.page.locator('[data-node-id][data-measured]'),
   ).toHaveCount(nodeCount, { timeout })
 }
 
 export async function loadCenteredGraph(
   comfyPage: ComfyPage,
   renderer: Renderer,
-  nodeCount: number
+  nodeCount: number,
 ) {
   await comfyPage.workflow.loadWorkflowData('large-graph-workflow')
   if (nodeCount < LARGE_GRAPH_NODE_COUNT)
@@ -102,7 +101,7 @@ export async function measureLoad(
   comfyPage: ComfyPage,
   name: string,
   workflow: ComfyWorkflowJSON,
-  renderer: Renderer
+  renderer: Renderer,
 ) {
   await comfyPage.perf.startMeasuring()
   await comfyPage.page.evaluate((wf) => window.app!.loadGraphData(wf), workflow)
@@ -111,7 +110,7 @@ export async function measureLoad(
       .locator('[data-node-id][data-measured]')
       .nth(workflow.nodes.length - 1)
     await expect(
-      comfyPage.page.getByTestId('node-box-overlay').or(allNodesMeasured)
+      comfyPage.page.getByTestId('node-box-overlay').or(allNodesMeasured),
     ).toBeVisible({ timeout: LOAD_TIMEOUT_MS })
   }
   await comfyPage.nextFrame()
@@ -122,7 +121,7 @@ export async function measureIdle(comfyPage: ComfyPage, name: string) {
   await comfyPage.perf.startMeasuring()
   await comfyPage.page.evaluate(
     (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)),
-    IDLE_MS
+    IDLE_MS,
   )
   return comfyPage.perf.stopMeasuring(name)
 }
@@ -163,7 +162,7 @@ export async function findCenterNodeGrip(comfyPage: ComfyPage) {
     const grips = window.app!.graph.nodes.map((node) => {
       const [x, y] = canvas.ds.convertOffsetToCanvas([
         node.pos[0] + node.size[0] / 2,
-        node.pos[1] - titleHeight / 2
+        node.pos[1] - titleHeight / 2,
       ])
       return { id: node.id, x: rect.left + x, y: rect.top + y }
     })
@@ -204,7 +203,7 @@ export async function measureSelectAll(comfyPage: ComfyPage, name: string) {
   await comfyPage.canvas.press('Control+a')
   await expect
     .poll(() =>
-      comfyPage.page.evaluate(() => window.app!.canvas.selectedItems.size)
+      comfyPage.page.evaluate(() => window.app!.canvas.selectedItems.size),
     )
     .toBe(nodeCount)
   await settle(comfyPage)
@@ -232,10 +231,10 @@ async function expectFilled(fills: Locator, count: number, fraction: number) {
                 (element.getBoundingClientRect().right - track.left) /
                 track.width
               return Math.abs(filled - fraction)
-            })
+            }),
           ),
-        fraction
-      )
+        fraction,
+      ),
     )
     .toBeLessThan(FILL_TOLERANCE)
 }
@@ -252,11 +251,11 @@ export async function measureProgress(
   renderer: Renderer,
   {
     cadence,
-    queueFill
+    queueFill,
   }: {
     cadence?: CadenceOptions
     queueFill?: Locator
-  } = {}
+  } = {},
 ) {
   const { nodeIds, nodesRenderAsDom } = await comfyPage.page.evaluate(
     ({ count, vueRenderer }) => {
@@ -267,19 +266,19 @@ export async function measureProgress(
         .filter(
           (nodeId) =>
             !nodesRenderAsDom ||
-            document.querySelector(`[data-node-id="${nodeId}"]`) !== null
+            document.querySelector(`[data-node-id="${nodeId}"]`) !== null,
         )
         .slice(0, count)
       return { nodeIds, nodesRenderAsDom }
     },
-    { count: PROGRESS_NODES, vueRenderer: renderer === 'vue' }
+    { count: PROGRESS_NODES, vueRenderer: renderer === 'vue' },
   )
   expect(nodeIds).toHaveLength(PROGRESS_NODES)
   const jobId = await new ExecutionHelper(comfyPage).run({ start: false })
   await comfyPage.page.evaluate((jobId) => {
     window.app!.api.dispatchCustomEvent('execution_start', {
       prompt_id: jobId,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     })
   }, jobId)
   try {
@@ -300,30 +299,30 @@ export async function measureProgress(
                   state: 'running' as const,
                   node_id: nodeId,
                   display_node_id: nodeId,
-                  prompt_id: jobId
-                }
-              ])
+                  prompt_id: jobId,
+                },
+              ]),
             )
             window.app!.api.dispatchCustomEvent('progress_state', {
               prompt_id: jobId,
-              nodes
+              nodes,
             })
           },
           {
             nodeIds,
             value: update * step,
             max: PROGRESS_MAX,
-            jobId
-          }
+            jobId,
+          },
         ),
-      { ...cadence, updates }
+      { ...cadence, updates },
     )
     const shown = ((updates - 1) * step) / PROGRESS_MAX
     if (nodesRenderAsDom) {
       await expectFilled(
         comfyPage.page.getByTestId(TestIds.node.progressFill),
         nodeIds.length,
-        shown
+        shown,
       )
     }
     if (queueFill) await expectFilled(queueFill, 1, shown)

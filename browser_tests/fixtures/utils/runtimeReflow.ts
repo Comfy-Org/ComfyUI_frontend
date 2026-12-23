@@ -1,10 +1,9 @@
-import type { Locator } from '@playwright/test'
-
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 import type { TestGraphAccess } from '@e2e/types/globals'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { Locator } from '@playwright/test'
 
 /** Minimum height gain (px) a reflow must produce to count as a grow. */
 export const REFLOW_GROWTH_THRESHOLD = 40
@@ -30,7 +29,7 @@ async function centerOnNode(comfyPage: ComfyPage, nodeId: string) {
       const node = graph._nodes_by_id[id]
       if (!node) {
         throw new Error(
-          `runtimeReflow: node ${id} not found in the graph; cannot center on it`
+          `runtimeReflow: node ${id} not found in the graph; cannot center on it`,
         )
       }
 
@@ -50,14 +49,14 @@ async function centerOnNode(comfyPage: ComfyPage, nodeId: string) {
         -(node.pos[1] + node.size[1] / 2) + element.clientHeight / 2 / zoom
       canvas.setDirty(true, true)
     },
-    [nodeId, MEASUREMENT_ZOOM_FLOOR] as const
+    [nodeId, MEASUREMENT_ZOOM_FLOOR] as const,
   )
   await comfyPage.nextFrame()
 }
 
 /** Adds a reflow node, centers it above the LOD threshold, and captures its starting height. */
 export async function addReflowNodeAndMeasure(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<ReflowNodeUnderTest> {
   const nodeId = await addRuntimeReflowNode(comfyPage)
   await fitToViewInstant(comfyPage)

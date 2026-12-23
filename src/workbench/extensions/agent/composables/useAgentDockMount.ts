@@ -2,6 +2,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import type { Component, ComputedRef } from 'vue'
 import { computed, defineAsyncComponent, watch } from 'vue'
 
+import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentPanelRenderStore } from '@/workbench/extensions/agent/stores/agent/agentPanelRenderStore'
@@ -14,53 +15,97 @@ interface AgentDockMount {
   DockedAgentPanel: Component
 }
 
+const ACCEPTANCE_FUNDS_RECHECK_TIMEOUT_MS = 31_000
+
 export function useAgentDockMount(): AgentDockMount {
   const agentPanelStore = useAgentPanelStore()
   useAgentPanelRenderStore()
   const { subscription, fetchStatus, fetchStatusFresh, type } =
     useBillingContext()
 
-  // This composable is owned by the persistent graph/linear hosts, unlike the
-  // dock component, which is unmounted whenever the panel closes. Keep the
-  // exhaustion episode synchronized here so funds recovery while closed can
-  // re-arm the next impression.
   watch(
     () => subscription.value?.agentHasFunds,
     (hasFunds) => {
       if (hasFunds === true) agentPanelStore.reportedExhaustionIdentity = null
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const consentStore = useAgentConsentStore()
-  watch(
-    () => consentStore.confirmedAcceptances,
-    (count) => {
-      if (!count || count <= agentPanelStore.billingRefreshedAcceptances) return
-      agentPanelStore.billingRefreshedAcceptances = count
-      void fetchStatus({ fresh: true }).catch((error: unknown) => {
-        reportError(error, {
-          surface: 'agent',
-          errorType: 'error_refreshing_agent_billing_status'
-        })
-      })
-    },
-    { immediate: true, flush: 'sync' }
-  )
-
   const billingIdentity = useBillingIdentity()
 
   function reportBillingRefreshError(error: unknown): void {
     reportError(error, {
       errorType: 'error_refreshing_agent_billing_status',
-      surface: 'agent'
+      surface: 'agent',
+      ...transientReadReporting(error),
     })
   }
+
+  function acceptanceRefreshKey(
+    billingType: string,
+    identity: string,
+    acceptances: number,
+  ): string {
+    return `${billingType}:${identity}:acceptance:${acceptances}`
+  }
+
+  const readBillingFresh = async (): Promise<boolean> => {
+    return fetchStatusFresh?.({ fresh: true }) ?? false
+  }
+
+  watch(
+    () => consentStore.confirmedAcceptances,
+    (count) => {
+      if (!count || count <= agentPanelStore.billingRefreshedAcceptances) return
+      agentPanelStore.billingRefreshedAcceptances = count
+      const identity = billingIdentity.value
+      if (type.value === 'unknown') {
+        void fetchStatus({ fresh: true }).catch(reportBillingRefreshError)
+        return
+      }
+      const recheck = agentPanelStore.beginFundsRecheck(
+        identity,
+        undefined,
+        ACCEPTANCE_FUNDS_RECHECK_TIMEOUT_MS,
+      )
+      const settle = () => agentPanelStore.finishFundsRecheck(recheck)
+      if (fetchStatusFresh === undefined) {
+        void fetchStatus({ fresh: true })
+          .catch(reportBillingRefreshError)
+          .finally(settle)
+        return
+      }
+      const read = agentPanelStore.refreshBillingStatus(
+        acceptanceRefreshKey(type.value, identity, count),
+        readBillingFresh,
+        false,
+        reportBillingRefreshError,
+        settle,
+      )
+      agentPanelStore.recordAcceptanceBillingRefresh(
+        type.value,
+        identity,
+        read,
+        settle,
+      )
+      void read.then(
+        (adopted) => {
+          if (adopted) settle()
+        },
+        (error: unknown) => {
+          reportBillingRefreshError(error)
+          settle()
+        },
+      )
+    },
+    { immediate: true, flush: 'sync' },
+  )
 
   function adoptTransitionBaseline(
     billingType: string,
     identity: string,
-    epoch: number
+    epoch: number,
   ): void {
     if (billingIdentity.value !== identity || type.value !== billingType) return
     if (!agentPanelStore.completeCreditTransitionRefresh(identity, epoch))
@@ -78,7 +123,7 @@ export function useAgentDockMount(): AgentDockMount {
         fetchStatusFresh,
         false,
         reportBillingRefreshError,
-        () => adoptTransitionBaseline(billingType, identity, epoch)
+        () => adoptTransitionBaseline(billingType, identity, epoch),
       )
       .then((adopted) => {
         if (adopted) adoptTransitionBaseline(billingType, identity, epoch)
@@ -92,12 +137,13 @@ export function useAgentDockMount(): AgentDockMount {
   })
 
   function observeFreshScopedFunds(
-    expectedIdentity = billingIdentity.value
+    expectedIdentity = billingIdentity.value,
   ): void {
     if (billingIdentity.value !== expectedIdentity) return
     const identity = expectedIdentity
     const scopedHasFunds = subscription.value?.agentScopedHasFunds
     if (scopedHasFunds === undefined) return
+    if (subscription.value?.agentScopedHasFundsAuthoritative !== true) return
     const refresh = agentPanelStore.creditTransitionRefresh
     if (refresh?.identity !== identity) {
       agentPanelStore.observeAgentScopedFunds(identity, scopedHasFunds)
@@ -114,10 +160,11 @@ export function useAgentDockMount(): AgentDockMount {
     [
       billingIdentity,
       () => subscription.value?.agentScopedHasFunds,
-      () => agentPanelStore.creditTransitionRefresh
+      () => subscription.value?.agentScopedHasFundsAuthoritative,
+      () => agentPanelStore.creditTransitionRefresh,
     ],
     () => observeFreshScopedFunds(),
-    { immediate: true }
+    { immediate: true },
   )
 
   watch(type, (billingType, previousType) => {
@@ -127,6 +174,26 @@ export function useAgentDockMount(): AgentDockMount {
       refreshTransitionBaseline(refresh.identity, refresh.epoch)
     }
   })
+
+  function refreshOnOpen(
+    identity: string,
+    epoch: number,
+    readStatus?: () => Promise<boolean>,
+    afterCurrent = true,
+  ): Promise<boolean> | undefined {
+    const statusReader = readStatus ?? fetchStatusFresh
+    if (statusReader === undefined) return
+    if (!agentPanelStore.isOpen || agentPanelStore.panelOpenEpoch !== epoch)
+      return
+    const read = agentPanelStore.refreshBillingStatus(
+      `${type.value}:${identity}:reopen:${epoch}`,
+      statusReader,
+      afterCurrent,
+      reportBillingRefreshError,
+    )
+    void read.catch(reportBillingRefreshError)
+    return read
+  }
 
   watch(
     () => agentPanelStore.isOpen,
@@ -138,23 +205,41 @@ export function useAgentDockMount(): AgentDockMount {
         refreshTransitionBaseline(identity, refresh.epoch)
         return
       }
-      if (fetchStatusFresh === undefined) return
-      void agentPanelStore
-        .refreshBillingStatus(
-          `${type.value}:${identity}:reopen:${agentPanelStore.panelOpenEpoch}`,
-          fetchStatusFresh,
-          true,
-          reportBillingRefreshError
+      const epoch = agentPanelStore.panelOpenEpoch
+      const accepted = agentPanelStore.acceptanceBillingRefreshForOpen(
+        type.value,
+        identity,
+      )
+      if (accepted) {
+        void accepted.read.then(
+          (adopted) => {
+            if (adopted) return
+            const retry = refreshOnOpen(
+              identity,
+              epoch,
+              readBillingFresh,
+              false,
+            )
+            if (!retry) return
+            void retry.then((retryAdopted) => {
+              if (retryAdopted) accepted.settle()
+            }, accepted.settle)
+          },
+          () => {
+            void refreshOnOpen(identity, epoch, readBillingFresh, false)
+          },
         )
-        .catch(reportBillingRefreshError)
-    }
+        return
+      }
+      void refreshOnOpen(identity, epoch)
+    },
   )
 
   return {
     docked: computed(() => agentPanelStore.isVisible),
     DockedAgentPanel: defineAsyncComponent(
       () =>
-        import('@/workbench/extensions/agent/components/agent/DockedAgentPanel.vue')
-    )
+        import('@/workbench/extensions/agent/components/agent/DockedAgentPanel.vue'),
+    ),
   }
 }

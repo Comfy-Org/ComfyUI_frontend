@@ -8,7 +8,7 @@ import {
   measureZoom,
   queueProgressFill,
   reportPerf,
-  SLOW_PROGRESS_CADENCE
+  SLOW_PROGRESS_CADENCE,
 } from '@e2e/fixtures/helpers/PanZoomPerfHelper'
 
 const NODE_COUNTS = [60, 245] as const
@@ -17,7 +17,7 @@ const QUEUE_PANEL_SETTING = 'Comfy.Queue.QPOV2'
 const NO_LOD_SETTINGS = { 'LiteGraph.Canvas.MinFontSizeForLOD': 0 }
 const QUEUE_LAYOUTS = [
   { name: 'floating-queue', docked: false },
-  { name: 'docked-queue', docked: true }
+  { name: 'docked-queue', docked: true },
 ] as const
 
 function definePanZoomTests(renderer: Renderer) {
@@ -29,22 +29,22 @@ function definePanZoomTests(renderer: Renderer) {
       const prefix = `${renderer}-${nodeCount}`
       reportPerf(
         `${prefix} idle`,
-        await measureIdle(comfyPage, `${prefix}-idle`)
+        await measureIdle(comfyPage, `${prefix}-idle`),
       )
       reportPerf(`${prefix} pan`, await measurePan(comfyPage, `${prefix}-pan`))
       reportPerf(
         `${prefix} zoom`,
-        await measureZoom(comfyPage, `${prefix}-zoom`)
+        await measureZoom(comfyPage, `${prefix}-zoom`),
       )
       reportPerf(
         `${prefix} progress`,
-        await measureProgress(comfyPage, `${prefix}-progress`, renderer)
+        await measureProgress(comfyPage, `${prefix}-progress`, renderer),
       )
       reportPerf(
         `${prefix} progress slow`,
         await measureProgress(comfyPage, `${prefix}-progress-slow`, renderer, {
-          cadence: SLOW_PROGRESS_CADENCE
-        })
+          cadence: SLOW_PROGRESS_CADENCE,
+        }),
       )
     })
   }
@@ -52,12 +52,12 @@ function definePanZoomTests(renderer: Renderer) {
   for (const { name, docked } of QUEUE_LAYOUTS) {
     test.describe(name, () => {
       test.use({
-        initialSettings: { ...NO_LOD_SETTINGS, [QUEUE_PANEL_SETTING]: docked }
+        initialSettings: { ...NO_LOD_SETTINGS, [QUEUE_PANEL_SETTING]: docked },
       })
 
       for (const nodeCount of NODE_COUNTS) {
         test(`${renderer} ${nodeCount} nodes current node progress`, async ({
-          comfyPage
+          comfyPage,
         }) => {
           await loadCenteredGraph(comfyPage, renderer, nodeCount)
           await comfyPage.expectNodeCount(nodeCount)
@@ -69,8 +69,8 @@ function definePanZoomTests(renderer: Renderer) {
               comfyPage,
               `${prefix}-progress-${name}`,
               renderer,
-              { queueFill: queueProgressFill(comfyPage, docked) }
-            )
+              { queueFill: queueProgressFill(comfyPage, docked) },
+            ),
           )
         })
       }
@@ -81,7 +81,7 @@ function definePanZoomTests(renderer: Renderer) {
 test.use({
   trace: 'off',
   video: 'off',
-  initialSettings: NO_LOD_SETTINGS
+  initialSettings: NO_LOD_SETTINGS,
 })
 
 test.describe('Vue nodes pan/zoom', { tag: ['@perf', '@vue-nodes'] }, () => {

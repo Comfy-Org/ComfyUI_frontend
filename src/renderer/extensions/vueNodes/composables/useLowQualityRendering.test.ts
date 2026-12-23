@@ -6,25 +6,25 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { effectScope, nextTick, reactive, shallowRef } from 'vue'
 
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import {
   getLowQualityThreshold,
-  useLowQualityRendering
+  useLowQualityRendering,
 } from '@/renderer/extensions/vueNodes/composables/useLowQualityRendering'
-import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 
 const originalDpr = window.devicePixelRatio
 
 function setDpr(value: number) {
   Object.defineProperty(window, 'devicePixelRatio', {
     value,
-    configurable: true
+    configurable: true,
   })
 }
 
@@ -64,7 +64,7 @@ describe('useLowQualityRendering', () => {
     const scope = effectScope()
     onTestFinished(() => scope.stop())
     const { isLowQuality } = scope.run(() =>
-      useLowQualityRendering(shallowRef<LGraphCanvas | undefined>(canvasMock))
+      useLowQualityRendering(shallowRef<LGraphCanvas | undefined>(canvasMock)),
     )!
     return { camera, canvasMock, isLowQuality, scope }
   }

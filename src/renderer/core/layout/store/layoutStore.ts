@@ -1,20 +1,32 @@
+import { toGroupId } from '@comfyorg/graph-model/groupId'
+import type { GroupId } from '@comfyorg/graph-model/groupId'
+import type {
+  GroupLayout,
+  NodeBoundsUpdate,
+  NodeLayout,
+  RerouteLayout,
+  SlotOffset,
+} from '@comfyorg/graph-model/layout'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import type { SlotDirection, SlotIndex } from '@comfyorg/graph-model/slotId'
+import type {
+  Bounds,
+  Point2D as Point,
+  Size2D as Size,
+  RectTuple as StoredRect,
+} from '@comfyorg/shared-frontend-utils/geometry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import log from 'loglevel'
 import { computed, ref, shallowReactive } from 'vue'
 import type { ComputedRef } from 'vue'
 import * as Y from 'yjs'
 
-import { toGroupId } from '@comfyorg/graph-model/groupId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { GroupId } from '@comfyorg/graph-model/groupId'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
-import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { readBrowserDpr } from '@/renderer/core/canvas/canvasViewport'
-import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
-import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
-import type { UUID } from '@/utils/uuid'
-
 import { ACTOR_CONFIG } from '@/renderer/core/layout/constants'
+import type { DerivedSlotAnchors } from '@/renderer/core/layout/slots/derivedSlotAnchors'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import type {
   BatchUpdateBoundsOperation,
@@ -31,30 +43,15 @@ import type {
   NodeId,
   ResizeNodeOperation,
   SetGroupBoundsOperation,
-  SetNodeZIndexOperation
+  SetNodeZIndexOperation,
 } from '@/renderer/core/layout/types'
-import type {
-  GroupLayout,
-  NodeBoundsUpdate,
-  NodeLayout,
-  RerouteLayout,
-  SlotOffset,
-  SlotOffsetMode
-} from '@comfyorg/graph-model/layout'
-import type {
-  Bounds,
-  Point2D as Point,
-  Size2D as Size,
-  RectTuple as StoredRect
-} from '@comfyorg/shared-frontend-utils/geometry'
-import type { SlotDirection, SlotIndex } from '@comfyorg/graph-model/slotId'
 import {
   isBoundsEqual,
-  isPointEqual
+  isPointEqual,
 } from '@/renderer/core/layout/utils/geometry'
 import {
   REROUTE_RADIUS,
-  pointInBounds
+  pointInBounds,
 } from '@/renderer/core/layout/utils/layoutMath'
 import { makeLinkSegmentKey } from '@/renderer/core/layout/utils/layoutUtils'
 import {
@@ -62,17 +59,19 @@ import {
   setYGroupRect,
   layoutToYNode,
   yGroupToLayout,
-  yNodeToLayout
+  yNodeToLayout,
 } from '@/renderer/core/layout/utils/mappers'
 import type {
   GroupLayoutMap,
-  NodeLayoutMap
+  NodeLayoutMap,
 } from '@/renderer/core/layout/utils/mappers'
+import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
 import { SpatialIndexManager } from '@/renderer/core/spatial/SpatialIndex'
+import type { UUID } from '@/utils/uuid'
 
 /** Top-level map keys touched by a batch of deep Yjs events. */
 function collectEventKeys(
-  events: readonly Y.YEvent<Y.AbstractType<unknown>>[]
+  events: readonly Y.YEvent<Y.AbstractType<unknown>>[],
 ): Set<string> {
   const keys = new Set<string>()
   for (const event of events) {
@@ -92,7 +91,7 @@ function createLayoutChange(operation: LayoutOperation): LayoutChange {
     sizeChangedNodeIds: [],
     timestamp: operation.timestamp,
     source: operation.source,
-    operation
+    operation,
   }
 }
 
@@ -115,7 +114,7 @@ function toScopedLayoutKey(key: string): ScopedLayoutKey {
 
 function makeScopedLayoutKey(
   graphId: UUID,
-  localId: number | string
+  localId: number | string,
 ): ScopedLayoutKey {
   return toScopedLayoutKey(graphId + ':' + localId)
 }
@@ -125,7 +124,7 @@ function parseLayoutKey(key: string): { graphId: UUID; localId: string } {
   const separatorIndex = key.indexOf(':')
   return {
     graphId: key.slice(0, separatorIndex),
-    localId: key.slice(separatorIndex + 1)
+    localId: key.slice(separatorIndex + 1),
   }
 }
 
@@ -145,20 +144,15 @@ interface BatchUpdateBoundsOptions {
   source: LayoutSource
 }
 
-interface SlotOffsetSnapshot {
-  mode: SlotOffsetMode
-  byDirection: Record<SlotDirection, Map<SlotIndex, Bounds>>
-}
+type SlotOffsetSnapshot = Record<SlotDirection, Map<SlotIndex, Bounds>>
 
 function isSlotOffsetSnapshotEqual(
   current: SlotOffsetSnapshot,
-  next: SlotOffsetSnapshot
+  next: SlotOffsetSnapshot,
 ): boolean {
-  if (current.mode !== next.mode) return false
-
   for (const direction of ['input', 'output'] as const) {
-    const currentOffsets = current.byDirection[direction]
-    const nextOffsets = next.byDirection[direction]
+    const currentOffsets = current[direction]
+    const nextOffsets = next[direction]
     if (currentOffsets.size !== nextOffsets.size) return false
     for (const [index, bounds] of nextOffsets) {
       const currentBounds = currentOffsets.get(index)
@@ -176,7 +170,7 @@ type LayoutListener =
 class LayoutStoreImpl {
   private static readonly REROUTE_DEFAULTS: RerouteData = {
     id: toRerouteId(0),
-    position: { x: 0, y: 0 }
+    position: { x: 0, y: 0 },
   }
 
   // Yjs document and shared data structures
@@ -188,7 +182,6 @@ class LayoutStoreImpl {
   // Vue reactivity layer
   private version = ref(0)
   private _nodeGeometryVersion = 0
-  private _slotOffsetVersion = ref(0)
   private currentActor = `${ACTOR_CONFIG.USER_PREFIX}${Math.random()
     .toString(36)
     .substring(2, 2 + ACTOR_CONFIG.ID_LENGTH)}`
@@ -213,13 +206,14 @@ class LayoutStoreImpl {
   > = {
     geometry: new WeakSet(),
     global: new WeakSet(),
-    node: new WeakSet()
+    node: new WeakSet(),
   }
 
   // New data structures for hit testing
   private linkLayouts = new Map<LinkId, LinkLayout>()
   private linkSegmentLayouts = new Map<string, LinkSegmentLayout>() // Internal string key: ${linkId}:${rerouteId ?? 'final'}
   private slotOffsets = new Map<ScopedLayoutKey, SlotOffsetSnapshot>()
+  private derivedSlotAnchors = new Map<UUID, Map<NodeId, DerivedSlotAnchors>>()
   private contentSizes = new Map<ScopedLayoutKey, Size>()
   private rerouteLayouts = new Map<ScopedLayoutKey, RerouteLayout>()
 
@@ -235,7 +229,7 @@ class LayoutStoreImpl {
   public isResizingVueNodes = ref(false)
 
   /**
-   * Number of tracked nodes, without materialising their layouts.
+   * Number of tracked nodes, without materializing their layouts.
    * Callers that only need a count or emptiness check should prefer this over
    * `getAllNodes()`, which rebuilds the full layout map on every access.
    */
@@ -278,15 +272,6 @@ class LayoutStoreImpl {
     return this._nodeGeometryVersion
   }
 
-  /**
-   * Reactive counter bumped when measured slot offsets are dropped in bulk.
-   * A Vue node that stays mounted through a graph reload has nothing else to
-   * tell it that its measurements are gone, so it re-measures on this.
-   */
-  get slotOffsetVersion(): number {
-    return this._slotOffsetVersion.value
-  }
-
   constructor() {
     // Initialize Yjs data structures
     this.ynodes = this.ydoc.getMap('nodes')
@@ -304,7 +289,7 @@ class LayoutStoreImpl {
         events.some(
           (event) =>
             (event.target === this.ynodes && event.changes.keys.size > 0) ||
-            event.changes.keys.has('rect')
+            event.changes.keys.has('rect'),
         )
       ) {
         this._nodeGeometryVersion++
@@ -348,7 +333,7 @@ class LayoutStoreImpl {
   private getRerouteField<K extends keyof RerouteData>(
     yreroute: Y.Map<unknown>,
     field: K,
-    defaultValue: RerouteData[K] = LayoutStoreImpl.REROUTE_DEFAULTS[field]
+    defaultValue: RerouteData[K] = LayoutStoreImpl.REROUTE_DEFAULTS[field],
   ): RerouteData[K] {
     const typedReroute = yreroute as TypedYMap<RerouteData>
     const value = typedReroute.get(field)
@@ -371,7 +356,7 @@ class LayoutStoreImpl {
 
   getNodeLayoutRef(
     rootGraphId: UUID,
-    nodeId: NodeId
+    nodeId: NodeId,
   ): ComputedRef<NodeLayout | null> {
     const nodeKey = makeScopedLayoutKey(rootGraphId, nodeId)
     return computed(() => {
@@ -384,7 +369,7 @@ class LayoutStoreImpl {
    * Get all groups as a reactive map
    */
   getAllGroups(
-    rootGraphId: UUID
+    rootGraphId: UUID,
   ): ComputedRef<ReadonlyMap<GroupId, GroupLayout>> {
     return computed(() => {
       void this.version.value
@@ -407,6 +392,17 @@ class LayoutStoreImpl {
 
   get geometryVersion(): number {
     return this.version.value
+  }
+
+  /** Reads a reroute's position from the document, including writes in an open transaction. */
+  readReroutePosition(
+    rootGraphId: UUID,
+    rerouteId: RerouteId,
+  ): RerouteLayout['position'] | undefined {
+    const yreroute = this.yreroutes.get(
+      makeScopedLayoutKey(rootGraphId, rerouteId),
+    )
+    return yreroute && this.getRerouteField(yreroute, 'position')
   }
 
   readNodeRect(rootGraphId: UUID, nodeId: NodeId, out: Float64Array): boolean {
@@ -474,7 +470,7 @@ class LayoutStoreImpl {
   updateRerouteLayout(
     rootGraphId: UUID,
     rerouteId: RerouteId,
-    layout: RerouteLayout
+    layout: RerouteLayout,
   ): void {
     const rerouteKey = makeScopedLayoutKey(rootGraphId, rerouteId)
     const existing = this.rerouteLayouts.get(rerouteKey)
@@ -483,7 +479,7 @@ class LayoutStoreImpl {
       logger.debug('Adding reroute layout:', {
         rerouteId,
         position: layout.position,
-        bounds: layout.bounds
+        bounds: layout.bounds,
       })
     }
 
@@ -509,22 +505,17 @@ class LayoutStoreImpl {
     graphId: UUID,
     nodeId: NodeId,
     offsets: readonly SlotOffset[],
-    mode: SlotOffsetMode
   ): void {
     const key = makeScopedLayoutKey(graphId, nodeId)
-    const byDirection: Record<SlotDirection, Map<SlotIndex, Bounds>> = {
-      input: new Map(),
-      output: new Map()
-    }
+    const next: SlotOffsetSnapshot = { input: new Map(), output: new Map() }
     for (const offset of offsets) {
-      byDirection[offset.type].set(offset.index, offset.bounds)
+      next[offset.type].set(offset.index, offset.bounds)
     }
-    const next = { mode, byDirection }
     const current = this.slotOffsets.get(key)
     if (current && isSlotOffsetSnapshotEqual(current, next)) return
 
     this.slotOffsets.set(key, next)
-    if (current?.mode === mode || offsets.length > 0) {
+    if (current || offsets.length > 0) {
       this.queueGeometryChange(new Set([graphId]))
     }
   }
@@ -534,26 +525,42 @@ class LayoutStoreImpl {
     nodeId: NodeId,
     index: SlotIndex,
     type: SlotDirection,
-    mode: SlotOffsetMode
   ): Bounds | null {
-    const offsets = this.slotOffsets.get(makeScopedLayoutKey(graphId, nodeId))
-    return offsets?.mode === mode
-      ? (offsets.byDirection[type].get(index) ?? null)
-      : null
+    return (
+      this.slotOffsets
+        .get(makeScopedLayoutKey(graphId, nodeId))
+        ?.[type].get(index) ?? null
+    )
   }
 
-  /** The link anchor of a slot: the centre of its measured bounds. */
-  getSlotOffset(
-    graphId: UUID,
+  /** Publishes a node's derived slot anchors for link endpoints, or forgets them when `anchors` is undefined. The rendering node owns them, so graph clears leave them alone. */
+  setDerivedSlotAnchors(
+    rootGraphId: UUID,
+    nodeId: NodeId,
+    anchors: DerivedSlotAnchors | undefined,
+  ): void {
+    const graphAnchors = this.derivedSlotAnchors.get(rootGraphId)
+    if (anchors) {
+      if (graphAnchors) graphAnchors.set(nodeId, anchors)
+      else
+        this.derivedSlotAnchors.set(rootGraphId, new Map([[nodeId, anchors]]))
+      return
+    }
+    graphAnchors?.delete(nodeId)
+    if (graphAnchors?.size === 0) this.derivedSlotAnchors.delete(rootGraphId)
+  }
+
+  /** An expanded slot's anchor relative to `node.pos`, from the node's derived body layout. */
+  derivedSlotAnchorOf(
+    rootGraphId: UUID,
     nodeId: NodeId,
     index: SlotIndex,
-    type: SlotDirection,
-    mode: SlotOffsetMode
-  ): Point | null {
-    const bounds = this.getSlotBounds(graphId, nodeId, index, type, mode)
-    return bounds
-      ? { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
-      : null
+    direction: SlotDirection,
+  ): Point | undefined {
+    return this.derivedSlotAnchors
+      .get(rootGraphId)
+      ?.get(nodeId)
+      ?.[direction].get(index)
   }
 
   /** Forgets everything the DOM measured for an entity. */
@@ -569,7 +576,7 @@ class LayoutStoreImpl {
    */
   getRerouteLayout(
     rootGraphId: UUID,
-    rerouteId: RerouteId
+    rerouteId: RerouteId,
   ): RerouteLayout | null {
     return (
       this.rerouteLayouts.get(makeScopedLayoutKey(rootGraphId, rerouteId)) ??
@@ -583,7 +590,7 @@ class LayoutStoreImpl {
   updateLinkSegmentLayout(
     linkId: LinkId,
     rerouteId: RerouteId | null,
-    layout: Omit<LinkSegmentLayout, 'linkId' | 'rerouteId'>
+    layout: Omit<LinkSegmentLayout, 'linkId' | 'rerouteId'>,
   ): void {
     const key = makeLinkSegmentKey(linkId, rerouteId)
     const existing = this.linkSegmentLayouts.get(key)
@@ -600,7 +607,7 @@ class LayoutStoreImpl {
     const fullLayout: LinkSegmentLayout = {
       ...layout,
       linkId,
-      rerouteId
+      rerouteId,
     }
 
     if (!existing) {
@@ -608,7 +615,7 @@ class LayoutStoreImpl {
         linkId,
         rerouteId,
         bounds: layout.bounds,
-        hasPath: !!layout.path
+        hasPath: !!layout.path,
       })
     }
 
@@ -643,7 +650,7 @@ class LayoutStoreImpl {
   queryLinkSegmentAtPoint(
     point: Point,
     ctx?: CanvasRenderingContext2D,
-    dpr = readBrowserDpr()
+    dpr = readBrowserDpr(),
   ): { linkId: LinkId; rerouteId: RerouteId | null } | null {
     // Determine tolerance from current canvas state (if available)
     // - Use the caller-provided ctx.lineWidth (LGraphCanvas sets this to connections_width + padding)
@@ -656,7 +663,7 @@ class LayoutStoreImpl {
       x: point.x - halfSize,
       y: point.y - halfSize,
       width: halfSize * 2,
-      height: halfSize * 2
+      height: halfSize * 2,
     }
     const candidateKeys = this.linkSegmentSpatialIndex.query(searchArea)
 
@@ -664,7 +671,7 @@ class LayoutStoreImpl {
       logger.debug('Checking link segments at point:', {
         point,
         candidateCount: candidateKeys.length,
-        tolerance: hitWidth
+        tolerance: hitWidth,
       })
     }
 
@@ -677,25 +684,25 @@ class LayoutStoreImpl {
         const hit = ctx.isPointInStroke(
           segmentLayout.path,
           point.x * dpr,
-          point.y * dpr
+          point.y * dpr,
         )
 
         if (hit) {
           logger.debug('Link segment hit:', {
             linkId: segmentLayout.linkId,
             rerouteId: segmentLayout.rerouteId,
-            point
+            point,
           })
           return {
             linkId: segmentLayout.linkId,
-            rerouteId: segmentLayout.rerouteId
+            rerouteId: segmentLayout.rerouteId,
           }
         }
       } else if (pointInBounds(point, segmentLayout.bounds)) {
         // Fallback to bounding box test
         return {
           linkId: segmentLayout.linkId,
-          rerouteId: segmentLayout.rerouteId
+          rerouteId: segmentLayout.rerouteId,
         }
       }
     }
@@ -709,7 +716,7 @@ class LayoutStoreImpl {
   queryLinkAtPoint(
     point: Point,
     ctx?: CanvasRenderingContext2D,
-    dpr?: number
+    dpr?: number,
   ): LinkId | null {
     // Invoke segment query and return just the linkId
     const segment = this.queryLinkSegmentAtPoint(point, ctx, dpr)
@@ -726,14 +733,14 @@ class LayoutStoreImpl {
       x: point.x - maxRadius,
       y: point.y - maxRadius,
       width: maxRadius * 2,
-      height: maxRadius * 2
+      height: maxRadius * 2,
     }
     const candidateRerouteKeys = this.rerouteSpatialIndex.query(searchArea)
 
     if (candidateRerouteKeys.length > 0) {
       logger.debug('Checking reroutes at point:', {
         point,
-        candidateCount: candidateRerouteKeys.length
+        candidateCount: candidateRerouteKeys.length,
       })
     }
 
@@ -751,7 +758,7 @@ class LayoutStoreImpl {
           logger.debug('Reroute hit:', {
             rerouteId: rerouteLayout.id,
             position: rerouteLayout.position,
-            distance
+            distance,
           })
           return rerouteLayout
         }
@@ -793,6 +800,11 @@ class LayoutStoreImpl {
     for (const change of appliedChanges) this.finalizeOperation(change)
   }
 
+  /** Runs `fn` in one Yjs transaction, so layout observers fire once after it returns. */
+  transact<T>(fn: () => T): T {
+    return this.ydoc.transact(fn, this.currentActor)
+  }
+
   /** Stamps this session's actor on operations that carry none. */
   private stampActor(operation: LayoutOperation): LayoutOperation {
     return operation.actor === undefined
@@ -823,7 +835,7 @@ class LayoutStoreImpl {
    */
   private applyOperationInTransaction(
     operation: LayoutOperation,
-    change: LayoutChange
+    change: LayoutChange,
   ): boolean {
     switch (operation.type) {
       case 'moveNode':
@@ -847,7 +859,7 @@ class LayoutStoreImpl {
       case 'createGroup': {
         const groupKey = makeScopedLayoutKey(
           operation.graphId,
-          operation.groupId
+          operation.groupId,
         )
         if (this.ygroups.has(groupKey)) return false
         this.ygroups.set(groupKey, layoutToYGroup(operation.layout))
@@ -859,7 +871,7 @@ class LayoutStoreImpl {
       case 'deleteGroup': {
         const groupKey = makeScopedLayoutKey(
           operation.graphId,
-          operation.groupId
+          operation.groupId,
         )
         if (!this.ygroups.has(groupKey)) return false
         this.ygroups.delete(groupKey)
@@ -885,13 +897,10 @@ class LayoutStoreImpl {
       if (!key.startsWith(prefix)) continue
       this.contentSizes.delete(key)
     }
-    let slotOffsetsDropped = false
     for (const key of this.slotOffsets.keys()) {
       if (!key.startsWith(prefix)) continue
       this.slotOffsets.delete(key)
-      slotOffsetsDropped = true
     }
-    if (slotOffsetsDropped) this._slotOffsetVersion.value++
     for (const key of Array.from(this.ygroups.keys())) {
       if (!key.startsWith(prefix)) continue
       this.ygroups.delete(key)
@@ -931,7 +940,7 @@ class LayoutStoreImpl {
    * reroute-only edits).
    */
   onGeometryChange(
-    callback: (graphIds: ReadonlySet<UUID>) => void
+    callback: (graphIds: ReadonlySet<UUID>) => void,
   ): () => void {
     this.geometryListeners.add(callback)
     return () => this.geometryListeners.delete(callback)
@@ -940,7 +949,7 @@ class LayoutStoreImpl {
   onNodeChange(
     rootGraphId: UUID,
     nodeId: NodeId,
-    callback: (change: LayoutChange) => void
+    callback: (change: LayoutChange) => void,
   ): () => void {
     const nodeKey = makeScopedLayoutKey(rootGraphId, nodeId)
     const listenersForNode = this.nodeChangeListeners.get(nodeKey) ?? new Set()
@@ -973,7 +982,7 @@ class LayoutStoreImpl {
       type: 'clearGraph',
       graphId: rootGraphId,
       timestamp: Date.now(),
-      source: LayoutSource.Canvas
+      source: LayoutSource.Canvas,
     })
   }
 
@@ -991,6 +1000,7 @@ class LayoutStoreImpl {
       this.rerouteLayouts.clear()
       this.rerouteSpatialIndex.clear()
       this.slotOffsets.clear()
+      this.derivedSlotAnchors.clear()
     }, 'initialization')
     this.clearViewGeometry()
   }
@@ -1006,10 +1016,7 @@ class LayoutStoreImpl {
       this.linkLayouts.clear()
       this.linkSegmentLayouts.clear()
       this.contentSizes.clear()
-      if (this.slotOffsets.size > 0) {
-        this.slotOffsets.clear()
-        this._slotOffsetVersion.value++
-      }
+      this.slotOffsets.clear()
       // Reroute layouts outlive active-graph switches.
       this.pendingGlobalChanges = []
       this.isGlobalDispatchQueued = false
@@ -1021,11 +1028,11 @@ class LayoutStoreImpl {
   // Operation handlers
   private handleMoveNode(
     operation: MoveNodeOperation,
-    change: LayoutChange
+    change: LayoutChange,
   ): boolean {
     const { nodeId } = operation
     const ynode = this.ynodes.get(
-      makeScopedLayoutKey(operation.graphId, nodeId)
+      makeScopedLayoutKey(operation.graphId, nodeId),
     )
     if (!ynode) return false
 
@@ -1035,7 +1042,7 @@ class LayoutStoreImpl {
       operation.position.x,
       operation.position.y,
       size.width,
-      size.height
+      size.height,
     ])
 
     change.nodeIds.push(nodeId)
@@ -1044,11 +1051,11 @@ class LayoutStoreImpl {
 
   private handleResizeNode(
     operation: ResizeNodeOperation,
-    change: LayoutChange
+    change: LayoutChange,
   ): boolean {
     const { nodeId } = operation
     const ynode = this.ynodes.get(
-      makeScopedLayoutKey(operation.graphId, nodeId)
+      makeScopedLayoutKey(operation.graphId, nodeId),
     )
     if (!ynode) return false
 
@@ -1062,7 +1069,7 @@ class LayoutStoreImpl {
       rect[0],
       rect[1],
       operation.size.width,
-      operation.size.height
+      operation.size.height,
     ])
 
     change.nodeIds.push(nodeId)
@@ -1071,7 +1078,7 @@ class LayoutStoreImpl {
 
   private handleSetGroupBounds(operation: SetGroupBoundsOperation): boolean {
     const ygroup = this.ygroups.get(
-      makeScopedLayoutKey(operation.graphId, operation.groupId)
+      makeScopedLayoutKey(operation.graphId, operation.groupId),
     )
     if (!ygroup) return false
 
@@ -1081,11 +1088,11 @@ class LayoutStoreImpl {
 
   private handleSetNodeZIndex(
     operation: SetNodeZIndexOperation,
-    change: LayoutChange
+    change: LayoutChange,
   ): boolean {
     const { nodeId } = operation
     const ynode = this.ynodes.get(
-      makeScopedLayoutKey(operation.graphId, nodeId)
+      makeScopedLayoutKey(operation.graphId, nodeId),
     )
     if (!ynode) return false
 
@@ -1097,7 +1104,7 @@ class LayoutStoreImpl {
 
   private handleCreateNode(
     operation: CreateNodeOperation,
-    change: LayoutChange
+    change: LayoutChange,
   ): boolean {
     const { nodeId } = operation
     const nodeKey = makeScopedLayoutKey(operation.graphId, nodeId)
@@ -1113,7 +1120,7 @@ class LayoutStoreImpl {
 
   private handleDeleteNode(
     operation: DeleteNodeOperation,
-    change: LayoutChange
+    change: LayoutChange,
   ): boolean {
     const { nodeId } = operation
     const nodeKey = makeScopedLayoutKey(operation.graphId, nodeId)
@@ -1131,12 +1138,12 @@ class LayoutStoreImpl {
 
   private handleBatchUpdateBounds(
     operation: BatchUpdateBoundsOperation,
-    change: LayoutChange
+    change: LayoutChange,
   ): boolean {
     for (const nodeId of operation.nodeIds) {
       const bounds = operation.bounds[nodeId]
       const ynode = this.ynodes.get(
-        makeScopedLayoutKey(operation.graphId, nodeId)
+        makeScopedLayoutKey(operation.graphId, nodeId),
       )
       if (!ynode) continue
 
@@ -1160,11 +1167,11 @@ class LayoutStoreImpl {
 
   private handleCreateReroute(
     operation: CreateRerouteOperation,
-    change: LayoutChange
+    change: LayoutChange,
   ): boolean {
     const rerouteKey = makeScopedLayoutKey(
       operation.graphId,
-      operation.rerouteId
+      operation.rerouteId,
     )
     if (this.yreroutes.has(rerouteKey)) return false
 
@@ -1179,11 +1186,11 @@ class LayoutStoreImpl {
 
   private handleDeleteReroute(
     operation: DeleteRerouteOperation,
-    change: LayoutChange
+    change: LayoutChange,
   ): boolean {
     const rerouteKey = makeScopedLayoutKey(
       operation.graphId,
-      operation.rerouteId
+      operation.rerouteId,
     )
     if (!this.yreroutes.has(rerouteKey)) return false
 
@@ -1196,11 +1203,11 @@ class LayoutStoreImpl {
 
   private handleMoveReroute(
     operation: MoveRerouteOperation,
-    change: LayoutChange
+    change: LayoutChange,
   ): boolean {
     const rerouteKey = makeScopedLayoutKey(
       operation.graphId,
-      operation.rerouteId
+      operation.rerouteId,
     )
     const yreroute = this.yreroutes.get(rerouteKey)
     if (!yreroute) return false
@@ -1247,7 +1254,7 @@ class LayoutStoreImpl {
     this.updateRerouteLayout(
       parsed.graphId,
       rerouteId,
-      this.createRerouteLayout(rerouteId, position)
+      this.createRerouteLayout(rerouteId, position),
     )
   }
 
@@ -1256,7 +1263,7 @@ class LayoutStoreImpl {
    */
   private createRerouteLayout(
     rerouteId: RerouteId,
-    position: Point
+    position: Point,
   ): RerouteLayout {
     return {
       id: rerouteId,
@@ -1266,8 +1273,8 @@ class LayoutStoreImpl {
         x: position.x - REROUTE_RADIUS,
         y: position.y - REROUTE_RADIUS,
         width: REROUTE_RADIUS * 2,
-        height: REROUTE_RADIUS * 2
-      }
+        height: REROUTE_RADIUS * 2,
+      },
     }
   }
 
@@ -1276,7 +1283,7 @@ class LayoutStoreImpl {
   private queueChange(change: LayoutChange): void {
     const { graphId } = change.operation
     const hasNodeListener = change.nodeIds.some((nodeId) =>
-      this.nodeChangeListeners.has(makeScopedLayoutKey(graphId, nodeId))
+      this.nodeChangeListeners.has(makeScopedLayoutKey(graphId, nodeId)),
     )
     if (this.changeListeners.size === 0 && !hasNodeListener) return
 
@@ -1336,7 +1343,7 @@ class LayoutStoreImpl {
   private reportListenerFailure(
     error: unknown,
     scope: LayoutListenerScope,
-    listener: LayoutListener
+    listener: LayoutListener,
   ): void {
     const reportedFailures = this.reportedListenerFailures[scope]
     if (reportedFailures.has(listener)) return
@@ -1350,9 +1357,9 @@ class LayoutStoreImpl {
         feature_area: 'canvas',
         operation: 'sync',
         outcome: 'failed',
-        listener_scope: scope
+        listener_scope: scope,
       },
-      level: 'error'
+      level: 'error',
     })
   }
 
@@ -1370,7 +1377,7 @@ class LayoutStoreImpl {
     const { graphId } = change.operation
     for (const nodeId of new Set(change.nodeIds)) {
       const listeners = this.nodeChangeListeners.get(
-        makeScopedLayoutKey(graphId, nodeId)
+        makeScopedLayoutKey(graphId, nodeId),
       )
       if (!listeners) continue
 
@@ -1390,7 +1397,7 @@ class LayoutStoreImpl {
   batchUpdateNodeBounds(
     rootGraphId: UUID,
     updates: NodeBoundsUpdate[],
-    options: BatchUpdateBoundsOptions
+    options: BatchUpdateBoundsOptions,
   ): void {
     if (updates.length === 0) return
 
@@ -1416,7 +1423,7 @@ class LayoutStoreImpl {
       bounds: boundsRecord,
       timestamp: Date.now(),
       source,
-      actor: this.currentActor
+      actor: this.currentActor,
     })
   }
 }

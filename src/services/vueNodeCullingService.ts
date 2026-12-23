@@ -1,6 +1,5 @@
-import { shallowReactive } from 'vue'
-
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { shallowReactive } from 'vue'
 
 const excludedNodeCounts = shallowReactive(new Map<NodeId, number>())
 

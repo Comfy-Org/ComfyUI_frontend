@@ -1,10 +1,11 @@
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { DefaultConnectionColors } from '@comfyorg/graph-model/interfaces'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type {
   NodeBox,
   NodeBoxSlot,
-  NodeBoxWidget
+  NodeBoxWidget,
 } from '@/renderer/core/canvas/nodeBoxRenderer'
 
 const WIDGET_MARGIN = 15
@@ -15,7 +16,7 @@ export interface NodeBoxColors {
 }
 
 export interface CreateNodeBoxOptions {
-  colourGetter?: DefaultConnectionColors
+  connectionColors?: DefaultConnectionColors
   getSlotPosition: (node: LGraphNode, index: number, isInput: boolean) => Point
   isSlotColorRenderable: (color: string) => boolean
   widgetHeight: number
@@ -25,11 +26,11 @@ export function createNodeBox(
   node: LGraphNode,
   colors: NodeBoxColors | undefined,
   {
-    colourGetter,
+    connectionColors,
     getSlotPosition,
     isSlotColorRenderable,
-    widgetHeight
-  }: CreateNodeBoxOptions
+    widgetHeight,
+  }: CreateNodeBoxOptions,
 ): NodeBox {
   const [x, y, width, height] = node.boundingRect
   const bounds = { x, y, width, height }
@@ -40,7 +41,7 @@ export function createNodeBox(
       bounds,
       color: colors?.body,
       titleColor: colors?.title,
-      titleHeight
+      titleHeight,
     }
   }
 
@@ -48,7 +49,7 @@ export function createNodeBox(
   const addSlot = (
     slot: { type?: unknown },
     index: number,
-    isInput: boolean
+    isInput: boolean,
   ) => {
     const [slotX, slotY] = getSlotPosition(node, index, isInput)
     const type = String(slot.type ?? '')
@@ -56,15 +57,15 @@ export function createNodeBox(
       ? node.isInputConnected(index)
       : node.isOutputConnected(index)
     const slotColor = connected
-      ? colourGetter?.getConnectedColor(type)
-      : colourGetter?.getDisconnectedColor(type)
+      ? connectionColors?.getConnectedColor(type)
+      : connectionColors?.getDisconnectedColor(type)
     slots.push({
       x: slotX,
       y: slotY,
       color:
         typeof slotColor === 'string' && isSlotColorRenderable(slotColor)
           ? slotColor
-          : undefined
+          : undefined,
     })
   }
   node.inputs.forEach((slot, index) => addSlot(slot, index, true))
@@ -77,7 +78,7 @@ export function createNodeBox(
       x: node.pos[0] + WIDGET_MARGIN,
       y: node.pos[1] + widget.y,
       width: node.size[0] - WIDGET_MARGIN * 2,
-      height: widgetHeight
+      height: widgetHeight,
     })
   }
 
@@ -87,6 +88,6 @@ export function createNodeBox(
     titleColor: colors?.title,
     titleHeight,
     slots,
-    widgets
+    widgets,
   }
 }

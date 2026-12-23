@@ -10,7 +10,7 @@ const meta: Meta<typeof TagEditor> = {
   args: {
     disabled: false,
     alwaysEditing: false,
-    placeholder: 'Add tag'
+    placeholder: 'Add tag',
   },
   render: (args) => ({
     components: { TagEditor },
@@ -18,8 +18,8 @@ const meta: Meta<typeof TagEditor> = {
       const tags = ref(['Vue', 'TypeScript'])
       return { args, tags }
     },
-    template: '<TagEditor v-bind="args" v-model="tags" class="w-80" />'
-  })
+    template: '<TagEditor v-bind="args" v-model="tags" class="w-80" />',
+  }),
 }
 
 export default meta

@@ -1,39 +1,50 @@
-import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, ref } from 'vue'
 
-import NodeSearchContent from '@/components/searchbox/v2/NodeSearchContent.vue'
+import { useCanInstallNodePacks } from '@/components/searchbox/nodeSearchAgentContext'
 import {
   createMockNodeDef,
-  setViewport
+  setViewport,
 } from '@/components/searchbox/v2/__test__/testUtils'
-import { testI18n } from '@/utils/__tests__/testI18n'
-
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
+import NodeSearchContent from '@/components/searchbox/v2/NodeSearchContent.vue'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import type { OptionFilterWithValue } from '@/platform/searchRanking/rankedSearch'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
+import { useNodeBookmarkStore } from '@/stores/nodeBookmarkStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { NodeSourceType } from '@/types/nodeSource'
-import type { FuseFilterWithValue } from '@/utils/fuseUtil'
+import { testI18n } from '@/utils/__tests__/testI18n'
+
+vi.mock(import('@/components/searchbox/nodeSearchAgentContext'), {
+  spy: true,
+})
 
 const DESKTOP_VIEWPORT = { width: 1280, height: 800 }
 const MOBILE_VIEWPORT = { width: 360, height: 800 }
 
 describe('NodeSearchContent', () => {
   beforeEach(() => {
+    vi.mocked(useCanInstallNodePacks).mockReturnValue(computed(() => true))
     vi.useRealTimers()
     setViewport(DESKTOP_VIEWPORT)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(
+      DESKTOP_VIEWPORT.height,
+    )
     const settings = useSettingStore()
     settings.settingValues['Comfy.NodeLibrary.Bookmarks.V2'] = []
     settings.settingValues['Comfy.NodeLibrary.BookmarksCustomization'] = {}
   })
 
-  function renderComponent(props = {}) {
+  function renderComponent(props = {}, canAskAgent = false) {
     const user = userEvent.setup()
+    const onAskAgent = vi.fn()
     const onAddNode = vi.fn()
     const onHoverNode = vi.fn()
     const onRemoveFilter =
-      vi.fn<(f: FuseFilterWithValue<ComfyNodeDefImpl>) => void>()
+      vi.fn<(f: OptionFilterWithValue<ComfyNodeDefImpl>) => void>()
     const onAddFilter = vi.fn()
     render(NodeSearchContent, {
       props: {
@@ -42,10 +53,17 @@ describe('NodeSearchContent', () => {
         onHoverNode,
         onRemoveFilter,
         onAddFilter,
-        ...props
+        onAskAgent,
+        ...props,
       },
       global: {
         plugins: [testI18n],
+        provide: {
+          [AskAgentPortKey]: {
+            canAskAgent: ref(canAskAgent),
+            askAgentAboutIssues: vi.fn(),
+          },
+        },
         stubs: {
           NodeSearchListItem: {
             template:
@@ -55,18 +73,25 @@ describe('NodeSearchContent', () => {
               'currentQuery',
               'showDescription',
               'showSourceBadge',
-              'hideBookmarkIcon'
-            ]
-          }
-        }
-      }
+              'hideBookmarkIcon',
+            ],
+          },
+        },
+      },
     })
-    return { user, onAddNode, onHoverNode, onRemoveFilter, onAddFilter }
+    return {
+      user,
+      onAddNode,
+      onHoverNode,
+      onRemoveFilter,
+      onAddFilter,
+      onAskAgent,
+    }
   }
 
   function mockBookmarks(
     isBookmarked: boolean | ((node: ComfyNodeDefImpl) => boolean) = true,
-    bookmarkList: string[] = []
+    bookmarkList: string[] = [],
   ) {
     const bookmarkStore = useNodeBookmarkStore()
     if (typeof isBookmarked === 'function') {
@@ -79,7 +104,7 @@ describe('NodeSearchContent', () => {
 
   function clickFilterBarButton(
     user: ReturnType<typeof userEvent.setup>,
-    text: string
+    text: string,
   ) {
     const btn = screen
       .getAllByRole('button')
@@ -89,7 +114,7 @@ describe('NodeSearchContent', () => {
   }
 
   async function setupFavorites(
-    nodes: Parameters<typeof createMockNodeDef>[0][]
+    nodes: Parameters<typeof createMockNodeDef>[0][],
   ) {
     useNodeDefStore().updateNodeDefs(nodes.map(createMockNodeDef))
     mockBookmarks(true, ['placeholder'])
@@ -103,13 +128,13 @@ describe('NodeSearchContent', () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({
           name: 'FrequentNode',
-          display_name: 'Frequent Node'
+          display_name: 'Frequent Node',
         }),
-        createMockNodeDef({ name: 'RareNode', display_name: 'Rare Node' })
+        createMockNodeDef({ name: 'RareNode', display_name: 'Rare Node' }),
       ])
 
       vi.spyOn(useNodeDefStore(), 'topNodeDefs', 'get').mockReturnValue([
-        useNodeDefStore().nodeDefsByName['FrequentNode']
+        useNodeDefStore().nodeDefsByName['FrequentNode'],
       ])
 
       renderComponent()
@@ -125,16 +150,16 @@ describe('NodeSearchContent', () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({
           name: 'BookmarkedNode',
-          display_name: 'Bookmarked Node'
+          display_name: 'Bookmarked Node',
         }),
         createMockNodeDef({
           name: 'RegularNode',
-          display_name: 'Regular Node'
-        })
+          display_name: 'Regular Node',
+        }),
       ])
       mockBookmarks(
         (node: ComfyNodeDefImpl) => node.name === 'BookmarkedNode',
-        ['BookmarkedNode']
+        ['BookmarkedNode'],
       )
 
       const { user } = renderComponent()
@@ -149,7 +174,7 @@ describe('NodeSearchContent', () => {
 
     it('should show empty state when no bookmarks exist', async () => {
       useNodeDefStore().updateNodeDefs([
-        createMockNodeDef({ name: 'Node1', display_name: 'Node One' })
+        createMockNodeDef({ name: 'Node1', display_name: 'Node One' }),
       ])
       mockBookmarks(false, ['placeholder'])
 
@@ -164,20 +189,20 @@ describe('NodeSearchContent', () => {
         createMockNodeDef({
           name: 'CoreNode',
           display_name: 'Core Node',
-          python_module: 'nodes'
+          python_module: 'nodes',
         }),
         createMockNodeDef({
           name: 'CustomNode',
           display_name: 'Custom Node',
-          python_module: 'custom_nodes.my_extension'
-        })
+          python_module: 'custom_nodes.my_extension',
+        }),
       ])
 
       expect(useNodeDefStore().nodeDefsByName['CoreNode'].nodeSource.type).toBe(
-        NodeSourceType.Core
+        NodeSourceType.Core,
       )
       expect(
-        useNodeDefStore().nodeDefsByName['CustomNode'].nodeSource.type
+        useNodeDefStore().nodeDefsByName['CustomNode'].nodeSource.type,
       ).toBe(NodeSourceType.CustomNodes)
 
       const { user } = renderComponent()
@@ -194,8 +219,8 @@ describe('NodeSearchContent', () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({
           name: 'RegularNode',
-          display_name: 'Regular Node'
-        })
+          display_name: 'Regular Node',
+        }),
       ])
 
       renderComponent()
@@ -209,12 +234,12 @@ describe('NodeSearchContent', () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({
           name: 'LoadImage',
-          display_name: 'Load Image'
+          display_name: 'Load Image',
         }),
         createMockNodeDef({
           name: 'RegularNode',
-          display_name: 'Regular Node'
-        })
+          display_name: 'Regular Node',
+        }),
       ])
 
       const { user } = renderComponent()
@@ -231,12 +256,12 @@ describe('NodeSearchContent', () => {
         createMockNodeDef({
           name: 'ApiNode',
           display_name: 'API Node',
-          api_node: true
+          api_node: true,
         }),
         createMockNodeDef({
           name: 'RegularNode',
-          display_name: 'Regular Node'
-        })
+          display_name: 'Regular Node',
+        }),
       ])
 
       const { user } = renderComponent()
@@ -254,18 +279,18 @@ describe('NodeSearchContent', () => {
         createMockNodeDef({
           name: 'CoreNode',
           display_name: 'Core Node',
-          python_module: 'nodes'
+          python_module: 'nodes',
         }),
         createMockNodeDef({
           name: 'CustomNode',
           display_name: 'Custom Node',
-          python_module: 'custom_nodes.my_extension'
-        })
+          python_module: 'custom_nodes.my_extension',
+        }),
       ])
 
       vi.spyOn(useNodeDefStore(), 'topNodeDefs', 'get').mockReturnValue([
         useNodeDefStore().nodeDefsByName['CoreNode'],
-        useNodeDefStore().nodeDefsByName['CustomNode']
+        useNodeDefStore().nodeDefsByName['CustomNode'],
       ])
 
       const { user } = renderComponent()
@@ -286,18 +311,18 @@ describe('NodeSearchContent', () => {
         createMockNodeDef({
           name: 'KSampler',
           display_name: 'KSampler',
-          category: 'sampling'
+          category: 'sampling',
         }),
         createMockNodeDef({
           name: 'LoadCheckpoint',
           display_name: 'Load Checkpoint',
-          category: 'loaders'
+          category: 'loaders',
         }),
         createMockNodeDef({
           name: 'KSamplerAdvanced',
           display_name: 'KSampler Advanced',
-          category: 'sampling/advanced'
-        })
+          category: 'sampling/advanced',
+        }),
       ])
 
       const { user } = renderComponent()
@@ -318,13 +343,13 @@ describe('NodeSearchContent', () => {
         createMockNodeDef({
           name: 'KSampler',
           display_name: 'KSampler',
-          category: 'sampling'
+          category: 'sampling',
         }),
         createMockNodeDef({
           name: 'LoadCheckpoint',
           display_name: 'Load Checkpoint',
-          category: 'loaders'
-        })
+          category: 'loaders',
+        }),
       ])
 
       const { user } = renderComponent()
@@ -347,7 +372,7 @@ describe('NodeSearchContent', () => {
 
     it('should preserve search query when category changes', async () => {
       useNodeDefStore().updateNodeDefs([
-        createMockNodeDef({ name: 'TestNode', display_name: 'Test Node' })
+        createMockNodeDef({ name: 'TestNode', display_name: 'Test Node' }),
       ])
       mockBookmarks(true, ['placeholder'])
 
@@ -364,7 +389,7 @@ describe('NodeSearchContent', () => {
     it('should reset selected index when search query changes', async () => {
       const { user } = await setupFavorites([
         { name: 'Node1', display_name: 'Node One' },
-        { name: 'Node2', display_name: 'Node Two' }
+        { name: 'Node2', display_name: 'Node Two' },
       ])
 
       const input = screen.getByRole('combobox')
@@ -373,7 +398,7 @@ describe('NodeSearchContent', () => {
       await waitFor(() => {
         expect(screen.getAllByTestId('result-item')[1]).toHaveAttribute(
           'aria-selected',
-          'true'
+          'true',
         )
       })
 
@@ -381,7 +406,7 @@ describe('NodeSearchContent', () => {
       await waitFor(() => {
         expect(screen.getAllByTestId('result-item')[0]).toHaveAttribute(
           'aria-selected',
-          'true'
+          'true',
         )
       })
     })
@@ -389,7 +414,7 @@ describe('NodeSearchContent', () => {
     it('should reset selected index when category changes', async () => {
       const { user } = await setupFavorites([
         { name: 'Node1', display_name: 'Node One' },
-        { name: 'Node2', display_name: 'Node Two' }
+        { name: 'Node2', display_name: 'Node Two' },
       ])
 
       await user.click(screen.getByRole('combobox'))
@@ -401,7 +426,7 @@ describe('NodeSearchContent', () => {
       await waitFor(() => {
         expect(screen.getAllByTestId('result-item')[0]).toHaveAttribute(
           'aria-selected',
-          'true'
+          'true',
         )
       })
     })
@@ -412,7 +437,7 @@ describe('NodeSearchContent', () => {
       const { user } = await setupFavorites([
         { name: 'Node1', display_name: 'Node One' },
         { name: 'Node2', display_name: 'Node Two' },
-        { name: 'Node3', display_name: 'Node Three' }
+        { name: 'Node3', display_name: 'Node Three' },
       ])
 
       await user.click(screen.getByRole('combobox'))
@@ -442,21 +467,21 @@ describe('NodeSearchContent', () => {
 
     it('should select current result with Enter key', async () => {
       const { user, onAddNode } = await setupFavorites([
-        { name: 'TestNode', display_name: 'Test Node' }
+        { name: 'TestNode', display_name: 'Test Node' },
       ])
 
       await user.click(screen.getByRole('combobox'))
       await user.keyboard('{Enter}')
 
       expect(onAddNode).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'TestNode' })
+        expect.objectContaining({ name: 'TestNode' }),
       )
     })
 
     it('should select item on hover', async () => {
       const { user } = await setupFavorites([
         { name: 'Node1', display_name: 'Node One' },
-        { name: 'Node2', display_name: 'Node Two' }
+        { name: 'Node2', display_name: 'Node Two' },
       ])
 
       const results = screen.getAllByTestId('result-item')
@@ -469,14 +494,14 @@ describe('NodeSearchContent', () => {
 
     it('should add node on click', async () => {
       const { user, onAddNode } = await setupFavorites([
-        { name: 'TestNode', display_name: 'Test Node' }
+        { name: 'TestNode', display_name: 'Test Node' },
       ])
 
       await user.click(screen.getAllByTestId('result-item')[0])
 
       expect(onAddNode).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'TestNode' }),
-        expect.any(PointerEvent)
+        expect.any(PointerEvent),
       )
     })
 
@@ -484,7 +509,7 @@ describe('NodeSearchContent', () => {
       const { user } = await setupFavorites([
         { name: 'Node1', display_name: 'Node One' },
         { name: 'Node2', display_name: 'Node Two' },
-        { name: 'Node3', display_name: 'Node Three' }
+        { name: 'Node3', display_name: 'Node Three' },
       ])
 
       const results = screen.getAllByTestId('result-item')
@@ -494,7 +519,7 @@ describe('NodeSearchContent', () => {
       await waitFor(() => {
         expect(screen.getAllByTestId('result-item')[1]).toHaveAttribute(
           'aria-selected',
-          'true'
+          'true',
         )
       })
 
@@ -504,21 +529,21 @@ describe('NodeSearchContent', () => {
       await waitFor(() => {
         expect(screen.getAllByTestId('result-item')[2]).toHaveAttribute(
           'aria-selected',
-          'true'
+          'true',
         )
       })
     })
 
     it('should select node with Enter from a focused result item', async () => {
       const { user, onAddNode } = await setupFavorites([
-        { name: 'TestNode', display_name: 'Test Node' }
+        { name: 'TestNode', display_name: 'Test Node' },
       ])
 
       screen.getAllByTestId('result-item')[0].focus()
       await user.keyboard('{Enter}')
 
       expect(onAddNode).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'TestNode' })
+        expect.objectContaining({ name: 'TestNode' }),
       )
     })
   })
@@ -526,7 +551,7 @@ describe('NodeSearchContent', () => {
   describe('hoverNode emission', () => {
     it('should emit hoverNode with the currently selected node', async () => {
       const { onHoverNode } = await setupFavorites([
-        { name: 'HoverNode', display_name: 'Hover Node' }
+        { name: 'HoverNode', display_name: 'Hover Node' },
       ])
 
       await waitFor(() => {
@@ -548,22 +573,117 @@ describe('NodeSearchContent', () => {
     })
   })
 
+  describe('asking the agent', () => {
+    const agentOption = () =>
+      screen.getByRole('option', { name: /Ask agent to find and install it/ })
+
+    it('offers the agent, selected, when nothing matches', async () => {
+      useNodeDefStore().updateNodeDefs([
+        createMockNodeDef({ name: 'VAEEncode', display_name: 'VAE Encode' }),
+      ])
+      const { user, onAskAgent } = renderComponent({}, true)
+
+      await user.type(screen.getByRole('combobox'), 'ipadapter')
+
+      await waitFor(() =>
+        expect(screen.getByText('No nodes match “ipadapter”')).toBeVisible(),
+      )
+      expect(agentOption()).toHaveAttribute('aria-selected', 'true')
+      await user.keyboard('{Enter}')
+      expect(onAskAgent).toHaveBeenCalledWith('ipadapter')
+    })
+
+    it('offers the agent last, not selected, after the results', async () => {
+      useNodeDefStore().updateNodeDefs([
+        createMockNodeDef({ name: 'VAEEncode', display_name: 'VAE Encode' }),
+      ])
+      const { user, onAskAgent, onAddNode } = renderComponent({}, true)
+
+      await user.type(screen.getByRole('combobox'), 'VAE')
+
+      await waitFor(() =>
+        expect(screen.getAllByTestId('result-item')).toHaveLength(1),
+      )
+      const options = screen.getAllByRole('option')
+      expect(options.at(-1)).toBe(agentOption())
+      expect(agentOption()).toHaveAttribute('aria-selected', 'false')
+
+      await user.keyboard('{ArrowDown}')
+      await waitFor(() =>
+        expect(agentOption()).toHaveAttribute('aria-selected', 'true'),
+      )
+      await user.keyboard('{Enter}')
+      expect(onAskAgent).toHaveBeenCalledWith('VAE')
+      expect(onAddNode).not.toHaveBeenCalled()
+    })
+
+    it('moves the selection back to the first result when the query changes', async () => {
+      useNodeDefStore().updateNodeDefs([
+        createMockNodeDef({ name: 'VAEEncode', display_name: 'VAE Encode' }),
+        createMockNodeDef({ name: 'VAEDecode', display_name: 'VAE Decode' }),
+      ])
+      const { user, onAskAgent, onAddNode } = renderComponent({}, true)
+
+      await user.type(screen.getByRole('combobox'), 'VAE')
+      await waitFor(() =>
+        expect(screen.getAllByTestId('result-item')).toHaveLength(2),
+      )
+      await user.keyboard('{ArrowDown}{ArrowDown}')
+      await waitFor(() =>
+        expect(agentOption()).toHaveAttribute('aria-selected', 'true'),
+      )
+
+      await user.type(screen.getByRole('combobox'), ' Enc')
+      await waitFor(() =>
+        expect(screen.getAllByTestId('result-item')).toHaveLength(1),
+      )
+      expect(screen.getAllByRole('option')[0]).toHaveAttribute(
+        'aria-selected',
+        'true',
+      )
+      await user.keyboard('{Enter}')
+
+      expect(onAskAgent).not.toHaveBeenCalled()
+      expect(onAddNode).toHaveBeenCalledOnce()
+    })
+
+    it('asks the agent on click', async () => {
+      const { user, onAskAgent } = renderComponent({}, true)
+
+      await user.type(screen.getByRole('combobox'), 'ipadapter')
+      await user.click(agentOption())
+
+      expect(onAskAgent).toHaveBeenCalledWith('ipadapter')
+    })
+
+    it('keeps the plain empty state when the agent is off', async () => {
+      const { user } = renderComponent({}, false)
+
+      await user.type(screen.getByRole('combobox'), 'ipadapter')
+
+      await waitFor(() =>
+        expect(screen.getByTestId('no-results')).toBeVisible(),
+      )
+      expect(screen.queryByRole('option', { name: /Ask agent/ })).toBeNull()
+    })
+  })
+
   describe('filter integration', () => {
     it('renders one chip per active filter with the filter value', () => {
       useNodeDefStore().updateNodeDefs([
         createMockNodeDef({
           name: 'ImageNode',
           display_name: 'Image Node',
-          input: { required: { image: ['IMAGE', {}] } }
-        })
+          input: { required: { image: ['IMAGE', {}] } },
+        }),
       ])
 
       const inputFilter = useNodeDefStore().nodeSearchService.inputTypeFilter
       renderComponent({
         filters: [
           { filterDef: inputFilter, value: 'IMAGE' },
-          { filterDef: inputFilter, value: 'LATENT' }
-        ]
+          { filterDef: inputFilter, value: 'LATENT' },
+        ],
       })
 
       const chipTexts = screen
@@ -584,14 +704,14 @@ describe('NodeSearchContent', () => {
             name: `${type}Node`,
             display_name: `${type} Node`,
             input: {
-              required: { [type.toLowerCase()]: [type, {}] }
-            }
-          })
-        )
+              required: { [type.toLowerCase()]: [type, {}] },
+            },
+          }),
+        ),
       )
       return types.slice(0, count).map((type) => ({
         filterDef: useNodeDefStore().nodeSearchService.inputTypeFilter,
-        value: type
+        value: type,
       }))
     }
 
@@ -605,7 +725,7 @@ describe('NodeSearchContent', () => {
 
       expect(onRemoveFilter).toHaveBeenCalledTimes(1)
       expect(onRemoveFilter).toHaveBeenCalledWith(
-        expect.objectContaining({ value: 'IMAGE' })
+        expect.objectContaining({ value: 'IMAGE' }),
       )
     })
 
@@ -626,7 +746,7 @@ describe('NodeSearchContent', () => {
 
       expect(onRemoveFilter).toHaveBeenCalledTimes(1)
       expect(onRemoveFilter).toHaveBeenCalledWith(
-        expect.objectContaining({ value: 'IMAGE' })
+        expect.objectContaining({ value: 'IMAGE' }),
       )
     })
 
@@ -635,18 +755,18 @@ describe('NodeSearchContent', () => {
         createMockNodeDef({
           name: 'ImageNode',
           display_name: 'Image Node',
-          input: { required: { image: ['IMAGE', {}] } }
+          input: { required: { image: ['IMAGE', {}] } },
         }),
         createMockNodeDef({
           name: 'LatentNode',
           display_name: 'Latent Node',
-          input: { required: { latent: ['LATENT', {}] } }
-        })
+          input: { required: { latent: ['LATENT', {}] } },
+        }),
       ])
       const inputFilter = useNodeDefStore().nodeSearchService.inputTypeFilter
       const filters = [
         { filterDef: inputFilter, value: 'IMAGE' },
-        { filterDef: inputFilter, value: 'LATENT' }
+        { filterDef: inputFilter, value: 'LATENT' },
       ]
 
       const { user, onRemoveFilter } = renderComponent({ filters })
@@ -671,8 +791,8 @@ describe('NodeSearchContent', () => {
         createMockNodeDef({
           name: 'KSampler',
           display_name: 'KSampler',
-          category: 'sampling'
-        })
+          category: 'sampling',
+        }),
       ])
 
       const { user } = renderComponent()
@@ -702,8 +822,8 @@ describe('NodeSearchContent', () => {
         createMockNodeDef({
           name: 'KSampler',
           display_name: 'KSampler',
-          category: 'sampling'
-        })
+          category: 'sampling',
+        }),
       ])
 
       const { user } = renderComponent()
@@ -726,8 +846,8 @@ describe('NodeSearchContent', () => {
         createMockNodeDef({
           name: 'KSampler',
           display_name: 'KSampler',
-          category: 'sampling'
-        })
+          category: 'sampling',
+        }),
       ])
 
       const { user } = renderComponent()
@@ -761,20 +881,20 @@ describe('NodeSearchContent', () => {
           name: 'CustomSampler',
           display_name: 'Custom Sampler',
           category: 'sampling',
-          python_module: 'custom_nodes.my_extension'
+          python_module: 'custom_nodes.my_extension',
         }),
         createMockNodeDef({
           name: 'CustomLoader',
           display_name: 'Custom Loader',
           category: 'loaders',
-          python_module: 'custom_nodes.my_extension'
+          python_module: 'custom_nodes.my_extension',
         }),
         createMockNodeDef({
           name: 'CoreSampler',
           display_name: 'Core Sampler',
           category: 'sampling',
-          python_module: 'nodes'
-        })
+          python_module: 'nodes',
+        }),
       ])
 
       const { user } = renderComponent()

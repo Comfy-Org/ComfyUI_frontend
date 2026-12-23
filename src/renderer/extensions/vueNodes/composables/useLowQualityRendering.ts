@@ -12,7 +12,7 @@ const HYSTERESIS = 0.15
 /** Zoom below which node text stops being legible. */
 export function getLowQualityThreshold(
   minFontSize: number,
-  devicePixelRatio = window.devicePixelRatio || 1
+  devicePixelRatio = window.devicePixelRatio || 1,
 ): number {
   if (minFontSize <= 0) return 0
 
@@ -34,8 +34,8 @@ export function useLowQualityRendering(canvas: Ref<LGraphCanvas | undefined>) {
   const threshold = computed(() =>
     getLowQualityThreshold(
       settingStore.get('LiteGraph.Canvas.MinFontSizeForLOD'),
-      devicePixelRatio.value
-    )
+      devicePixelRatio.value,
+    ),
   )
 
   const isLowQuality = ref(false)
@@ -64,7 +64,7 @@ export function useLowQualityRendering(canvas: Ref<LGraphCanvas | undefined>) {
     () => {
       canvas.value?.setDirty(true, true)
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return { isLowQuality }

@@ -1,21 +1,29 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 
+import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import type { CanvasPointerEvent } from '@/lib/litegraph/src/litegraph'
-
 import {
   LGraph,
   LGraphCanvas,
   LGraphNode,
   LiteGraph,
-  ToInputRenderLink
+  ToInputRenderLink,
 } from '@/lib/litegraph/src/litegraph'
 import { getSlotLayoutAtPoint } from '@/renderer/core/canvas/litegraph/slotCalculations'
 
 vi.mock(import('@/renderer/core/layout/store/layoutStore'))
 vi.mock(
   import('@/renderer/core/canvas/litegraph/slotCalculations'), // oxlint-disable-line comfy/no-restricted-paths
-  { spy: true }
+  { spy: true },
 )
 
 describe('LGraphCanvas slot hit detection', () => {
@@ -59,7 +67,7 @@ describe('LGraphCanvas slot hit detection', () => {
       lineWidth: 1,
       globalAlpha: 1,
       textAlign: 'left' as CanvasTextAlign,
-      textBaseline: 'alphabetic' as CanvasTextBaseline
+      textBaseline: 'alphabetic' as CanvasTextBaseline,
     } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
 
     canvasElement.getContext = vi.fn().mockReturnValue(ctx)
@@ -67,12 +75,12 @@ describe('LGraphCanvas slot hit detection', () => {
       left: 0,
       top: 0,
       width: 800,
-      height: 600
+      height: 600,
     })
 
     graph = new LGraph()
     canvas = new LGraphCanvas(canvasElement, graph, {
-      skip_render: true
+      skip_render: true,
     })
 
     // Create a test node with an output slot
@@ -103,7 +111,7 @@ describe('LGraphCanvas slot hit detection', () => {
     graph.add(source)
     canvas.linkConnector.state.connectingTo = 'input'
     canvas.linkConnector.renderLinks.push(
-      new ToInputRenderLink(graph, source, source.outputs[0])
+      new ToInputRenderLink(graph, source, source.outputs[0]),
     )
 
     const [clientX, clientY] = node.getInputPos(1)
@@ -111,8 +119,8 @@ describe('LGraphCanvas slot hit detection', () => {
       new PointerEvent('pointermove', {
         clientX,
         clientY,
-        isPrimary: true
-      })
+        isPrimary: true,
+      }),
     )
 
     expect(canvas._highlight_input).toBe(node.inputs[0])
@@ -137,21 +145,21 @@ describe('LGraphCanvas slot hit detection', () => {
         index: 0,
         type: 'output',
         position: { x: 252, y: 120 },
-        bounds: { x: 246, y: 110, width: 20, height: 20 }
+        bounds: { x: 246, y: 110, width: 20, height: 20 },
       })
 
       canvas.processMouseDown(
         new MouseEvent('pointerdown', {
           button: 2,
           clientX: clickX,
-          clientY: clickY
-        })
+          clientY: clickY,
+        }),
       )
 
       expect(node.selected).toBe(true)
       expect(getSlotLayoutAtPoint).toHaveBeenCalledWith(graph, {
         x: clickX,
-        y: clickY
+        y: clickY,
       })
     })
 
@@ -174,8 +182,8 @@ describe('LGraphCanvas slot hit detection', () => {
         new MouseEvent('pointerdown', {
           button: 2,
           clientX: clickX,
-          clientY: clickY
-        })
+          clientY: clickY,
+        }),
       )
 
       expect(node.selected).toBe(true)
@@ -192,8 +200,8 @@ describe('LGraphCanvas slot hit detection', () => {
         new MouseEvent('pointerdown', {
           button: 2,
           clientX: clickX,
-          clientY: clickY
-        })
+          clientY: clickY,
+        }),
       )
 
       expect(node.selected).not.toBe(true)
@@ -215,21 +223,21 @@ describe('LGraphCanvas slot hit detection', () => {
         index: 0,
         type: 'input',
         position: { x: 98, y: 140 },
-        bounds: { x: 88, y: 130, width: 20, height: 20 }
+        bounds: { x: 88, y: 130, width: 20, height: 20 },
       })
 
       canvas.processMouseDown(
         new MouseEvent('pointerdown', {
           button: 2,
           clientX: clickX,
-          clientY: clickY
-        })
+          clientY: clickY,
+        }),
       )
 
       expect(node.selected).toBe(true)
       expect(getSlotLayoutAtPoint).toHaveBeenCalledWith(graph, {
         x: clickX,
-        y: clickY
+        y: clickY,
       })
     })
 
@@ -240,15 +248,15 @@ describe('LGraphCanvas slot hit detection', () => {
       const [clickX, clickY] = node.getOutputPos(0)
       const dragNewFromOutput = vi.spyOn(
         canvas.linkConnector,
-        'dragNewFromOutput'
+        'dragNewFromOutput',
       )
 
       canvas.processMouseDown(
         new MouseEvent('pointerdown', {
           button: 0,
           clientX: clickX,
-          clientY: clickY
-        })
+          clientY: clickY,
+        }),
       )
 
       expect(dragNewFromOutput).not.toHaveBeenCalled()
@@ -266,8 +274,8 @@ describe('LGraphCanvas slot hit detection', () => {
         new MouseEvent('pointerdown', {
           button: 0,
           clientX: node.pos[0] + 50,
-          clientY: node.pos[1] + 50
-        })
+          clientY: node.pos[1] + 50,
+        }),
       )
 
       expect(processWidgetClick).not.toHaveBeenCalled()
@@ -276,23 +284,25 @@ describe('LGraphCanvas slot hit detection', () => {
     it('offers the node menu, not a slot menu, on a right-click over an invisible slot while suspended', () => {
       LiteGraph.vueNodesSuspended = true
       const [canvasX, canvasY] = node.getOutputPos(0)
-      const menu = vi
+      const event = fromPartial<CanvasPointerEvent>({ canvasX, canvasY })
+      const openNodeMenu = vi.fn()
+      graphMenuHooks.openNodeMenu = openNodeMenu
+      onTestFinished(() => {
+        delete graphMenuHooks.openNodeMenu
+      })
+      const slotMenu = vi
         .spyOn(LiteGraph, 'ContextMenu')
         .mockImplementation(fromPartial<typeof LiteGraph.ContextMenu>(class {}))
 
-      canvas.processContextMenu(
-        node,
-        fromPartial<CanvasPointerEvent>({ canvasX, canvasY })
-      )
+      canvas.processContextMenu(node, event)
 
-      expect(menu.mock.calls[0][0]).not.toContainEqual(
-        expect.objectContaining({ slot: expect.anything() })
-      )
+      expect(openNodeMenu).toHaveBeenCalledExactlyOnceWith(canvas, node, event)
+      expect(slotMenu).not.toHaveBeenCalled()
     })
 
     it.for([
       { area: 'title', offsetY: -10, dblClicks: 1 },
-      { area: 'body', offsetY: 50, dblClicks: 0 }
+      { area: 'body', offsetY: 50, dblClicks: 0 },
     ])(
       'runs node double-click handling $dblClicks times for the $area while suspended',
       ({ offsetY, dblClicks }) => {
@@ -305,17 +315,17 @@ describe('LGraphCanvas slot hit detection', () => {
         const clientY = node.pos[1] + offsetY
 
         canvas.processMouseDown(
-          new MouseEvent('pointerdown', { button: 0, clientX, clientY })
+          new MouseEvent('pointerdown', { button: 0, clientX, clientY }),
         )
         canvas.pointer.onDoubleClick?.(
           fromPartial<CanvasPointerEvent>({
             canvasX: clientX,
-            canvasY: clientY
-          })
+            canvasY: clientY,
+          }),
         )
 
         expect(onDblClick).toHaveBeenCalledTimes(dblClicks)
-      }
+      },
     )
 
     it('measures cold collapsed nodes at their collapsed size while suspended', () => {
@@ -333,7 +343,7 @@ describe('LGraphCanvas slot hit detection', () => {
       try {
         Object.defineProperty(window, 'devicePixelRatio', {
           value: 1,
-          configurable: true
+          configurable: true,
         })
         canvas.ds.scale = 0.5
         canvas.min_font_size_for_lod = 7
@@ -342,13 +352,13 @@ describe('LGraphCanvas slot hit detection', () => {
 
         Object.defineProperty(window, 'devicePixelRatio', {
           value: 4,
-          configurable: true
+          configurable: true,
         })
         expect(canvas.low_quality).toBe(false)
       } finally {
         Object.defineProperty(window, 'devicePixelRatio', {
           value: originalDpr,
-          configurable: true
+          configurable: true,
         })
       }
     })

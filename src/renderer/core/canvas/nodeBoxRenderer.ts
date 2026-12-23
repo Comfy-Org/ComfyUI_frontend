@@ -1,4 +1,5 @@
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+
 import { boundsIntersect } from '@/renderer/core/layout/utils/layoutMath'
 
 export interface NodeBoxSlot {
@@ -42,12 +43,12 @@ const SEPARATOR_COLOR = 'rgba(0,0,0,0.2)'
 
 export function includeNodeTitleInBounds(
   bounds: Bounds,
-  titleHeight: number
+  titleHeight: number,
 ): Bounds {
   return {
     ...bounds,
     y: bounds.y - titleHeight,
-    height: bounds.height + titleHeight
+    height: bounds.height + titleHeight,
   }
 }
 
@@ -62,7 +63,7 @@ export function drawNodeBoxes(
   boxes: Iterable<NodeBox>,
   camera: NodeBoxCamera,
   viewport: Bounds,
-  style: NodeBoxStyle
+  style: NodeBoxStyle,
 ): number {
   const scale = camera.z || 1
 
@@ -107,7 +108,7 @@ export function drawNodeBoxes(
         slot.x - SLOT_SIZE / 2,
         slot.y - SLOT_SIZE / 2,
         SLOT_SIZE,
-        SLOT_SIZE
+        SLOT_SIZE,
       )
     }
   }

@@ -15,7 +15,7 @@ const MAX_ATTEMPTS = 8
  */
 const MAX_REPORTED_FAILURES = MAX_ATTEMPTS
 
-interface AgentIdentityDeps {
+export interface AgentIdentityDeps {
   getIdentity(): Promise<{ userId: string }>
   onSocketOpen(listener: () => void): () => void
   isRetryable(error: unknown): boolean
@@ -31,14 +31,16 @@ export type AgentIdentityState =
   | { status: 'resolved'; userId: string }
   | { status: 'rejected' }
 
-interface ResolvedAgentIdentity {
-  reset(): void
+export interface ResolvedAgentIdentity {
+  /** `lookup: false` forgets the user without asking who the next one is. */
+  reset(options?: { lookup: boolean | (() => boolean) }): void
   state: Readonly<Ref<AgentIdentityState>>
   stop(): void
 }
 
 export function resolveAgentIdentity(
-  deps: AgentIdentityDeps
+  deps: AgentIdentityDeps,
+  { lookupInitially = true } = {},
 ): ResolvedAgentIdentity {
   const state = ref<AgentIdentityState>({ status: 'pending' })
   let inFlight = false
@@ -93,8 +95,8 @@ export function resolveAgentIdentity(
       deps.onFailure(
         new Error(
           `Agent identity lookup still failing after ${totalFailures} attempts; further failure reports suppressed`,
-          { cause: error }
-        )
+          { cause: error },
+        ),
       )
     }
     if (failures >= MAX_ATTEMPTS) {
@@ -131,11 +133,11 @@ export function resolveAgentIdentity(
   }
 
   const stopListening = deps.onSocketOpen(retryNow)
-  void attempt()
+  if (lookupInitially) void attempt()
 
   return {
     state: readonly(state),
-    reset() {
+    reset({ lookup } = { lookup: true }) {
       generation += 1
       state.value = { status: 'pending' }
       failures = 0
@@ -145,13 +147,18 @@ export function resolveAgentIdentity(
       exhausted = false
       inFlight = false
       cancelRetry()
-      void attempt()
+      if (typeof lookup === 'function') {
+        const resetGeneration = generation
+        queueMicrotask(() => {
+          if (resetGeneration === generation && lookup()) void attempt()
+        })
+      } else if (lookup) void attempt()
     },
     stop() {
       stopped = true
       generation += 1
       stopListening()
       cancelRetry()
-    }
+    },
   }
 }

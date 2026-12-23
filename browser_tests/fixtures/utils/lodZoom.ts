@@ -1,9 +1,9 @@
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 
 const LOD_CLEARANCE = 1.2
 
 /** Raises the canvas zoom when Vue nodes are rendered as boxes. */
-export async function ensureNodesAddressable(comfyPage: ComfyPage) {
+export async function ensureNodesAddressable(comfyPage: ComfyPageCore) {
   await comfyPage.page.evaluate(async (clearance) => {
     const app = window.app
     const liteGraph = window.LiteGraph
@@ -11,7 +11,7 @@ export async function ensureNodesAddressable(comfyPage: ComfyPage) {
     const canvas = app.canvas
 
     const vueNodesEnabled = await app.extensionManager.setting.get(
-      'Comfy.VueNodes.Enabled'
+      'Comfy.VueNodes.Enabled',
     )
     if (!vueNodesEnabled) return
 

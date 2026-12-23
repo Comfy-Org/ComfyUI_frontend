@@ -50,13 +50,21 @@
               </TooltipTrigger>
               <TooltipContent>{{ option.conflictMessage }}</TooltipContent>
             </Tooltip>
-            <VerifiedIcon v-else :size="20" class="relative right-0.5" />
+            <Tooltip v-else-if="option.isVerified">
+              <TooltipTrigger as-child>
+                <VerifiedIcon
+                  :size="20"
+                  class="relative right-0.5"
+                  role="img"
+                  :aria-label="$t('manager.status.verified')"
+                />
+              </TooltipTrigger>
+              <TooltipContent>{{
+                $t('manager.status.verifiedTooltip')
+              }}</TooltipContent>
+            </Tooltip>
+            <div v-else class="w-4"></div>
             <span>{{ option.label }}</span>
-            <PackStatusMessage
-              v-if="option.isFlagged"
-              status-type="NodeVersionStatusFlagged"
-              class="shrink-0"
-            />
           </div>
           <ListboxItemIndicator as-child>
             <i class="icon-[lucide--check] text-primary" />
@@ -90,36 +98,36 @@
 </template>
 
 <script setup lang="ts">
+import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
+import Button from '@comfyorg/design-system/button/Button'
+import ContentDivider from '@comfyorg/design-system/common/ContentDivider'
+import NoResultsPlaceholder from '@comfyorg/design-system/common/NoResultsPlaceholder'
+import VerifiedIcon from '@comfyorg/design-system/icon/VerifiedIcon'
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { whenever } from '@vueuse/core'
 import {
   ListboxContent,
   ListboxItem,
   ListboxItemIndicator,
-  ListboxRoot
+  ListboxRoot,
 } from 'reka-ui'
 import { valid as validSemver } from 'semver'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import ContentDivider from '@comfyorg/design-system/common/ContentDivider'
-import NoResultsPlaceholder from '@comfyorg/design-system/common/NoResultsPlaceholder'
-import VerifiedIcon from '@comfyorg/design-system/icon/VerifiedIcon'
-import Button from '@comfyorg/design-system/button/Button'
 import AppSpinner from '@/components/common/AppSpinner.vue'
-import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
-import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
-import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import { useComfyRegistryService } from '@/services/comfyRegistryService'
-import type { components } from '@/types/comfyRegistryTypes'
-import PackStatusMessage from '@/platform/customNodes/manager/components/manager/PackStatusMessage.vue'
 import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
-import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
 import { getJoinedConflictMessages } from '@/platform/customNodes/manager/utils/conflictMessageUtil'
 import {
   getLatestVersion,
-  versionStatusFilters
+  versionStatusFilters,
 } from '@/platform/customNodes/manager/utils/nodePackVersionUtil'
+import { isVerifiedVersion } from '@/platform/customNodes/manager/utils/packStatusPresentation'
+import { useComfyRegistryService } from '@/services/comfyRegistryService'
+import type { components } from '@/types/comfyRegistryTypes'
 
 type ManagerChannel = ManagerComponents['schemas']['ManagerChannel']
 type ManagerDatabaseSource =
@@ -133,18 +141,18 @@ type VersionOption = {
 // Enum values for runtime use
 const SelectedVersionValues = {
   LATEST: 'latest' as SelectedVersion,
-  NIGHTLY: 'nightly' as SelectedVersion
+  NIGHTLY: 'nightly' as SelectedVersion,
 }
 
 const ManagerChannelValues: Record<string, ManagerChannel> = {
   DEFAULT: 'default',
-  DEV: 'dev'
+  DEV: 'dev',
 }
 
 const ManagerDatabaseSourceValues: Record<string, ManagerDatabaseSource> = {
   CACHE: 'cache',
   REMOTE: 'remote',
-  LOCAL: 'local'
+  LOCAL: 'local',
 }
 
 const { nodePack } = defineProps<{
@@ -159,7 +167,8 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const registryService = useComfyRegistryService()
 const managerStore = useComfyManagerStore()
-const { checkNodeCompatibility } = useConflictDetection()
+const { checkNodeCompatibility, collectSystemEnvironment, systemEnvironment } =
+  useConflictDetection()
 
 const isQueueing = ref(false)
 const isLoadingVersions = ref(false)
@@ -173,13 +182,13 @@ const isInstallDisabled = computed(
     (selectedVersion.value === SelectedVersionValues.LATEST &&
       !latestActiveVersion.value) ||
     managerStore.isPackInstalling(nodePack.id) ||
-    isVersionInstalled(selectedVersion.value)
+    isVersionInstalled(selectedVersion.value),
 )
 onMounted(() => {
+  void collectSystemEnvironment()
   const initialVersion =
     getInitialSelectedVersion() ?? SelectedVersionValues.LATEST
   selectedVersion.value =
-    // Use NIGHTLY when version is a Git hash
     validSemver(initialVersion) ||
     initialVersion === SelectedVersionValues.LATEST
       ? initialVersion
@@ -205,10 +214,10 @@ const getInitialSelectedVersion = () => {
 
 const fetchedVersions = ref<components['schemas']['NodeVersion'][]>([])
 const latestActiveVersion = computed(() =>
-  getLatestVersion(fetchedVersions.value, versionStatusFilters.active)
+  getLatestVersion(fetchedVersions.value, versionStatusFilters.active),
 )
 const latestInstallableVersion = computed(() =>
-  getLatestVersion(fetchedVersions.value, versionStatusFilters.installable)
+  getLatestVersion(fetchedVersions.value, versionStatusFilters.installable),
 )
 
 const latestUnavailableMessage = computed(() => {
@@ -216,7 +225,7 @@ const latestUnavailableMessage = computed(() => {
   if (registryService.error.value) return t('manager.versionLoadFailed')
   return fetchedVersions.value.some(
     (version) =>
-      version.version && version.status === 'NodeVersionStatusFlagged'
+      version.version && version.status === 'NodeVersionStatusFlagged',
   )
     ? t('manager.noActiveVersionsFlagged')
     : t('manager.noActiveVersions')
@@ -249,13 +258,13 @@ const versionOptions = computed(() => {
   const availableVersionOptions = fetchedVersions.value
     .map((version) => ({
       value: version.version ?? '',
-      label: version.version ?? ''
+      label: version.version ?? '',
     }))
     .filter(
       (option) =>
         option.value &&
         option.value !== latestVersionNumber &&
-        option.value !== latestInstallableNumber
+        option.value !== latestInstallableNumber,
     )
 
   const activeLabel = hasSeparateLatest
@@ -268,21 +277,21 @@ const versionOptions = computed(() => {
   const defaultVersions: VersionOption[] = [
     {
       value: SelectedVersionValues.LATEST,
-      label: latestLabel
-    }
+      label: latestLabel,
+    },
   ]
 
   if (hasSeparateLatest) {
     defaultVersions.unshift({
       value: latestInstallableNumber,
-      label: `${t('manager.latestVersion')} (${latestInstallableNumber})`
+      label: `${t('manager.latestVersion')} (${latestInstallableNumber})`,
     })
   }
 
   if (nodePack.repository) {
     defaultVersions.push({
       value: SelectedVersionValues.NIGHTLY,
-      label: t('manager.nightlyVersion')
+      label: t('manager.nightlyVersion'),
     })
   }
 
@@ -296,7 +305,7 @@ whenever(
       void onNodePackChange()
     }
   },
-  { deep: true, immediate: true }
+  { deep: true, immediate: true },
 )
 
 const handleSubmit = async () => {
@@ -315,7 +324,7 @@ const handleSubmit = async () => {
     channel: ManagerChannelValues.DEFAULT,
     mode: ManagerDatabaseSourceValues.CACHE,
     version: actualVersion,
-    selected_version: actualVersion
+    selected_version: actualVersion,
   })
 
   isQueueing.value = false
@@ -330,18 +339,6 @@ const getVersionData = (version: string) => {
     ? (nodePack.latest_version ?? nodePack)
     : nodePack
 }
-// Main function to get version compatibility info
-const getVersionCompatibility = (version: string) => {
-  const versionData = getVersionData(version)
-  const compatibility = checkNodeCompatibility(versionData)
-  const conflictMessage = compatibility.hasConflict
-    ? getJoinedConflictMessages(compatibility.conflicts, t)
-    : ''
-  return {
-    hasConflict: compatibility.hasConflict,
-    conflictMessage
-  }
-}
 const isVersionInstalled = (version: string) => {
   const installed = nodePack.id
     ? managerStore.getInstalledPackVersion(nodePack.id)
@@ -354,19 +351,25 @@ const isVersionInstalled = (version: string) => {
 
 const processedVersionOptions = computed(() => {
   return versionOptions.value.map((option) => {
-    const compatibility = getVersionCompatibility(option.value)
+    const versionData = getVersionData(option.value)
+    const compatibility = checkNodeCompatibility(versionData)
     return {
       ...option,
-      isFlagged:
-        option.value !== 'latest' &&
-        option.value !== 'nightly' &&
-        getVersionData(option.value).status === 'NodeVersionStatusFlagged',
+      isVerified:
+        !!systemEnvironment.value?.comfyui_version &&
+        isVerifiedVersion({
+          packStatus: nodePack.status,
+          versionStatus: versionData.status,
+          hasConflict: compatibility.hasConflict,
+        }),
       hasConflict: compatibility.hasConflict,
-      conflictMessage: compatibility.conflictMessage,
+      conflictMessage: compatibility.hasConflict
+        ? getJoinedConflictMessages(compatibility.conflicts, t)
+        : '',
       isDisabled:
         isVersionInstalled(option.value) ||
         (option.value === SelectedVersionValues.LATEST &&
-          !latestActiveVersion.value)
+          !latestActiveVersion.value),
     }
   })
 })

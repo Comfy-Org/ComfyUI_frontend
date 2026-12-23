@@ -2,7 +2,7 @@ import { uniqBy } from 'es-toolkit'
 
 import type {
   ComfyWorkflow,
-  PendingWarnings
+  PendingWarnings,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 
@@ -16,59 +16,59 @@ function getMissingNodeKey(node: MissingNodeType): string {
 }
 
 export function dedupeMissingNodeTypes(
-  types: readonly MissingNodeType[]
+  types: readonly MissingNodeType[],
 ): MissingNodeType[] {
   return uniqBy(types, getMissingNodeKey)
 }
 
 export function removePendingMissingNodeTypesByType(
   currentTypes: readonly MissingNodeType[] | undefined,
-  typesToRemove: readonly string[]
+  typesToRemove: readonly string[],
 ): MissingNodeType[] {
   const removeSet = new Set(typesToRemove)
   return dedupeMissingNodeTypes(
     (currentTypes ?? []).filter((node) => {
       const nodeType = typeof node === 'string' ? node : node.type
       return !removeSet.has(nodeType)
-    })
+    }),
   )
 }
 
 export function removePendingMissingNodeTypesByNodeId(
   currentTypes: readonly MissingNodeType[] | undefined,
-  nodeId: string
+  nodeId: string,
 ): MissingNodeType[] {
   return dedupeMissingNodeTypes(
     (currentTypes ?? []).filter(
       (node) =>
         typeof node === 'string' ||
         node.nodeId == null ||
-        String(node.nodeId) !== nodeId
-    )
+        String(node.nodeId) !== nodeId,
+    ),
   )
 }
 
 export function removePendingMissingNodeTypesByExecutionIdPrefix(
   currentTypes: readonly MissingNodeType[] | undefined,
-  prefix: string
+  prefix: string,
 ): MissingNodeType[] {
   return dedupeMissingNodeTypes(
     (currentTypes ?? []).filter((node) => {
       if (typeof node === 'string' || node.nodeId == null) return true
       return !String(node.nodeId).startsWith(prefix)
-    })
+    }),
   )
 }
 
 export function normalizePendingWarnings(
-  warnings: PendingWarnings | null | undefined
+  warnings: PendingWarnings | null | undefined,
 ): PendingWarnings | null {
   if (!warnings) return null
 
   const normalized: PendingWarnings = {
     missingNodeTypes: emptyToUndefined(warnings.missingNodeTypes),
     missingModelCandidates: emptyToUndefined(warnings.missingModelCandidates),
-    missingMediaCandidates: emptyToUndefined(warnings.missingMediaCandidates)
+    missingMediaCandidates: emptyToUndefined(warnings.missingMediaCandidates),
   }
 
   return Object.values(normalized).some(Boolean) ? normalized : null
@@ -76,12 +76,12 @@ export function normalizePendingWarnings(
 
 export function updatePendingWarnings(
   workflow: Pick<ComfyWorkflow, 'pendingWarnings'> | null | undefined,
-  updates: Partial<PendingWarnings>
+  updates: Partial<PendingWarnings>,
 ) {
   if (!workflow) return
 
   workflow.pendingWarnings = normalizePendingWarnings({
     ...workflow.pendingWarnings,
-    ...updates
+    ...updates,
   })
 }

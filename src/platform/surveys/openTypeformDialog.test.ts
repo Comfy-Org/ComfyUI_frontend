@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { useDialogStore } from '@/stores/dialogStore'
 
-import TypeformDialogContent from './TypeformDialogContent.vue'
 import { openTypeformDialog } from './openTypeformDialog'
+import TypeformDialogContent from './TypeformDialogContent.vue'
 
 describe('openTypeformDialog', () => {
   it('opens the form embed in a dialog with the given id and hidden fields', () => {
@@ -12,7 +12,7 @@ describe('openTypeformDialog', () => {
     openTypeformDialog({
       typeformId: 'abc123',
       title: 'A Form',
-      hiddenFields: 'foo=bar'
+      hiddenFields: 'foo=bar',
     })
 
     expect(showDialog).toHaveBeenCalledWith(
@@ -20,8 +20,8 @@ describe('openTypeformDialog', () => {
         key: 'typeform-abc123',
         title: 'A Form',
         component: TypeformDialogContent,
-        props: { typeformId: 'abc123', hiddenFields: 'foo=bar' }
-      })
+        props: { typeformId: 'abc123', hiddenFields: 'foo=bar' },
+      }),
     )
   })
 
@@ -31,7 +31,7 @@ describe('openTypeformDialog', () => {
     openTypeformDialog({ typeformId: 'abc123', title: 'A Form', key: 'custom' })
 
     expect(showDialog).toHaveBeenCalledWith(
-      expect.objectContaining({ key: 'custom' })
+      expect.objectContaining({ key: 'custom' }),
     )
   })
 })

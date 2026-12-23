@@ -1,15 +1,15 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 
 import { useDeferredNodeMount } from '@/renderer/extensions/vueNodes/composables/useDeferredNodeMount'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 const ids = (...values: string[]) => values.map(toNodeId)
 
 function setup({
   lowQuality,
-  inView
+  inView,
 }: {
   lowQuality: boolean
   inView: NodeId[]
@@ -27,8 +27,8 @@ function setup({
       isLowQuality,
       keptNodeIds: ref(new Set(ids('c'))),
       isNodeInView: (id) => view.value.includes(id),
-      viewVersion: () => view.value
-    })
+      viewVersion: () => view.value,
+    }),
   )!
   const mounted = () => nodeIds.value.filter(isNodeMounted)
   return { graphKey, nodeIds, isLowQuality, view, mounted }
@@ -44,7 +44,7 @@ describe('useDeferredNodeMount', () => {
   it('mounts only visible and kept nodes on the first zoom-in, then the rest as they scroll into view', async () => {
     const { isLowQuality, view, mounted } = setup({
       lowQuality: true,
-      inView: ids('a')
+      inView: ids('a'),
     })
     expect(mounted()).toEqual(ids('c'))
 
@@ -59,7 +59,7 @@ describe('useDeferredNodeMount', () => {
   it('restores every previously mounted node on later zoom-ins', async () => {
     const { isLowQuality, view, mounted } = setup({
       lowQuality: true,
-      inView: ids('a')
+      inView: ids('a'),
     })
     isLowQuality.value = false
     await nextTick()
@@ -74,7 +74,7 @@ describe('useDeferredNodeMount', () => {
   it('does not carry mount history into another graph that reuses node ids', async () => {
     const { graphKey, isLowQuality, view, mounted } = setup({
       lowQuality: false,
-      inView: []
+      inView: [],
     })
     isLowQuality.value = true
     await nextTick()
@@ -92,7 +92,7 @@ describe('useDeferredNodeMount', () => {
   it('mounts every node of a graph switched to above the threshold', async () => {
     const { graphKey, isLowQuality, mounted } = setup({
       lowQuality: true,
-      inView: []
+      inView: [],
     })
     isLowQuality.value = false
     expect(mounted()).toEqual(ids('c'))

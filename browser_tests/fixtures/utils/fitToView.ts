@@ -1,5 +1,5 @@
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import { ensureNodesAddressable } from '@e2e/fixtures/utils/lodZoom'
 
 interface FitToViewOptions {
@@ -14,8 +14,8 @@ interface FitToViewOptions {
  * Lives outside the shared fixture to keep the default ComfyPage interactions user-oriented.
  */
 export async function fitToViewInstant(
-  comfyPage: ComfyPage,
-  options: FitToViewOptions = {}
+  comfyPage: ComfyPageCore,
+  options: FitToViewOptions = {},
 ) {
   const { selectionOnly = false, zoom = 0.75, padding = 10 } = options
 
@@ -56,7 +56,7 @@ export async function fitToViewInstant(
 
       return rects.length ? rects : null
     },
-    { selectionOnly }
+    { selectionOnly },
   )
 
   if (!rectangles || rectangles.length === 0) return
@@ -85,7 +85,7 @@ export async function fitToViewInstant(
     minX - padding,
     minY - padding,
     maxX - minX + 2 * padding,
-    maxY - minY + 2 * padding
+    maxY - minY + 2 * padding,
   ]
 
   await comfyPage.page.evaluate(
@@ -97,7 +97,7 @@ export async function fitToViewInstant(
       canvas.ds.fitToBounds(bounds, { zoom })
       canvas.setDirty(true, true)
     },
-    { bounds, zoom }
+    { bounds, zoom },
   )
 
   await ensureNodesAddressable(comfyPage)

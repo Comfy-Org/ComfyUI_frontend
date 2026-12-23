@@ -1,16 +1,17 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import axios from 'axios'
+import { DialogPortal } from 'reka-ui'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { DialogPortal } from 'reka-ui'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { OptionFilter } from '@/platform/searchRanking/rankedSearch'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
-import { FuseFilter } from '@/utils/fuseUtil'
+
 import NodeSearchBox from './NodeSearchBox.vue'
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -24,10 +25,10 @@ const i18n = createI18n({
         searchPlaceholder: 'Search {subject}',
         nodes: 'nodes',
         addNodeFilterCondition: 'Add node filter condition',
-        close: 'Close'
-      }
-    }
-  }
+        close: 'Close',
+      },
+    },
+  },
 })
 
 function renderComponent() {
@@ -43,8 +44,8 @@ function renderComponent() {
       output: [],
       output_is_list: [],
       output_name: [],
-      output_node: false
-    })
+      output_node: false,
+    }),
   }
   return render(NodeSearchBox, {
     props: { filters: [], filterVisible: false },
@@ -55,9 +56,9 @@ function renderComponent() {
         Dialog: true,
         NodePreview: true,
         NodeSearchItem: true,
-        NodeSearchFilter: true
-      }
-    }
+        NodeSearchFilter: true,
+      },
+    },
   })
 }
 
@@ -74,16 +75,16 @@ describe('NodeSearchBox', () => {
       output: [],
       output_is_list: [],
       output_name: [],
-      output_node: false
+      output_node: false,
     })
     vi.spyOn(useNodeDefStore(), 'topNodeDefs', 'get').mockReturnValue([
-      frequent
+      frequent,
     ])
-    const filter = new FuseFilter<ComfyNodeDefImpl>([], {
+    const filter = new OptionFilter<ComfyNodeDefImpl>([], {
       id: 'category',
       name: 'Category',
       invokeSequence: 'c',
-      getItemOptions: (node) => [node.category]
+      getItemOptions: (node) => [node.category],
     })
     const Parent = defineComponent({
       components: { NodeSearchBox },
@@ -98,7 +99,7 @@ describe('NodeSearchBox', () => {
           @remove-filter="filters = filters.filter((item) => item !== $event)"
         />
       `,
-      data: () => ({ filterVisible: false })
+      data: () => ({ filterVisible: false }),
     })
     render(Parent, { global: { plugins: [i18n] } })
     expect(screen.getByRole('combobox', { name: 'Search nodes' })).toBeVisible()
@@ -122,10 +123,10 @@ describe('NodeSearchBox', () => {
 
     expect(useTelemetry()?.trackNodeSearchResultSelected).toHaveBeenCalledWith({
       node_type: 'KSampler',
-      last_query: 'ksampler'
+      last_query: 'ksampler',
     })
     expect(useTelemetry()?.trackNodeSearch).toHaveBeenCalledExactlyOnceWith({
-      query: 'ksampler'
+      query: 'ksampler',
     })
   })
 
@@ -136,7 +137,7 @@ describe('NodeSearchBox', () => {
     await fireEvent.update(screen.getByRole('combobox'), 'dragon')
     await vi.advanceTimersByTimeAsync(100)
     expect(screen.queryByRole('option', { name: 'Dragon Blueprint' })).toBe(
-      null
+      null,
     )
 
     useNodeDefStore().registerBlueprintNodeDef(
@@ -150,14 +151,14 @@ describe('NodeSearchBox', () => {
         output: [],
         output_is_list: [],
         output_name: [],
-        output_node: false
-      })
+        output_node: false,
+      }),
     )
 
     await nextTick()
 
     expect(
-      screen.getByRole('option', { name: 'Dragon Blueprint' })
+      screen.getByRole('option', { name: 'Dragon Blueprint' }),
     ).toBeVisible()
   })
 
@@ -187,13 +188,13 @@ describe('NodeSearchBox', () => {
       await vi.advanceTimersByTimeAsync(600)
 
       expect(useTelemetry()?.trackNodeSearch).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('opens its filter dialog above search opened over another dialog', async () => {
     render({
       template:
-        '<section class="fixed z-overlay" data-testid="existing-overlay" />'
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
     })
     const manager = screen.getByTestId('existing-overlay')
     const Harness = defineComponent({
@@ -203,7 +204,7 @@ describe('NodeSearchBox', () => {
         <DialogPortal><div data-testid="search-content">
           <NodeSearchBox v-model:filter-visible="filterVisible" :filters="[]" />
         </div></DialogPortal>
-      `
+      `,
     })
     render(Harness, {
       global: {
@@ -214,25 +215,25 @@ describe('NodeSearchBox', () => {
           NodeSearchItem: true,
           SearchAutocomplete: {
             template: '<input />',
-            methods: { focus: vi.fn(), open: vi.fn() }
-          }
-        }
-      }
+            methods: { focus: vi.fn(), open: vi.fn() },
+          },
+        },
+      },
     })
     const searchContent = await screen.findByTestId('search-content')
 
     expect(manager.compareDocumentPosition(searchContent)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_FOLLOWING,
     )
 
     const user = userEvent.setup()
     await user.click(
-      screen.getByRole('button', { name: 'Add node filter condition' })
+      screen.getByRole('button', { name: 'Add node filter condition' }),
     )
     const filterContent = await screen.findByRole('dialog')
 
     expect(searchContent.compareDocumentPosition(filterContent)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_FOLLOWING,
     )
   })
 })

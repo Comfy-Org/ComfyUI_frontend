@@ -12,7 +12,7 @@ export interface ShapeClassVariants {
  */
 export function shapeVariantClass(
   shape: RenderShape | undefined,
-  variants: ShapeClassVariants
+  variants: ShapeClassVariants,
 ): string {
   switch (shape) {
     case RenderShape.BOX:
@@ -24,7 +24,7 @@ export function shapeVariantClass(
   }
 }
 
-/** Whether a canvas `fillStyle` would accept the colour. */
+/** Whether a canvas `fillStyle` would accept the color. */
 export function isRenderableColor(color: string | undefined): color is string {
   if (!color) return false
   if (typeof CSS === 'undefined' || typeof CSS.supports !== 'function') {

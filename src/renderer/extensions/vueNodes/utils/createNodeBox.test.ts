@@ -1,23 +1,23 @@
+import type { DefaultConnectionColors } from '@comfyorg/graph-model/interfaces'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DefaultConnectionColors } from '@comfyorg/graph-model/interfaces'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { createNodeBox } from './createNodeBox'
 
-const colourGetter: DefaultConnectionColors = {
+const connectionColors: DefaultConnectionColors = {
   getConnectedColor: () => '#123456',
-  getDisconnectedColor: () => 'invalid-colour'
+  getDisconnectedColor: () => 'invalid-color',
 }
 const options = {
-  colourGetter,
+  connectionColors,
   getSlotPosition: (
     _node: LGraphNode,
     index: number,
-    isInput: boolean
+    isInput: boolean,
   ): [number, number] => [index + (isInput ? 10 : 20), index + 30],
   isSlotColorRenderable: (color: string) => color.startsWith('#'),
-  widgetHeight: 20
+  widgetHeight: 20,
 }
 
 function createExpandedNode(): LGraphNode {
@@ -29,11 +29,11 @@ function createExpandedNode(): LGraphNode {
   vi.spyOn(node, 'isInputConnected').mockImplementation((index) => index === 0)
 
   const visibleWidget = node.addWidget('text', 'prompt', '', null, {
-    callback: () => {}
+    callback: () => {},
   })
   visibleWidget.y = 60
   const hiddenWidget = node.addWidget('text', 'hidden', '', null, {
-    callback: () => {}
+    callback: () => {},
   })
   hiddenWidget.hidden = true
   node.updateArea()
@@ -47,7 +47,7 @@ describe('createNodeBox', () => {
     const box = createNodeBox(
       node,
       { body: '#101010', title: '#202020' },
-      options
+      options,
     )
 
     const [x, y, width, height] = node.boundingRect
@@ -55,7 +55,7 @@ describe('createNodeBox', () => {
       bounds: { x, y, width, height },
       color: '#101010',
       titleColor: '#202020',
-      titleHeight: node.pos[1] - y
+      titleHeight: node.pos[1] - y,
     })
     expect(box.slots).toHaveLength(2)
     expect(box.slots?.map(({ color }) => color)).toEqual(['#123456', undefined])
@@ -64,8 +64,8 @@ describe('createNodeBox', () => {
         x: 115,
         y: 260,
         width: 270,
-        height: 20
-      }
+        height: 20,
+      },
     ])
   })
 
@@ -81,7 +81,7 @@ describe('createNodeBox', () => {
       bounds: { x, y, width, height },
       color: undefined,
       titleColor: undefined,
-      titleHeight: node.pos[1] - y
+      titleHeight: node.pos[1] - y,
     })
   })
 })

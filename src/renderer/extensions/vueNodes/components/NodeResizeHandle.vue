@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
 import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useI18n } from 'vue-i18n'
+
 import type { ResizeHandle } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
 
 const { handle } = defineProps<{ handle: ResizeHandle }>()
@@ -22,7 +22,7 @@ const { t } = useI18n()
       cn(
         'pointer-events-auto absolute z-30 size-5 touch-none opacity-0 group-hover/node:opacity-100 focus-visible:outline-2 focus-visible:outline-white/40',
         handle.positionClasses,
-        handle.cursorClass
+        handle.cursorClass,
       )
     "
     @pointerdown.stop="emit('resize', $event, handle.corner)"

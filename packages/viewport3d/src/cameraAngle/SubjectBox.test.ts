@@ -6,7 +6,7 @@ import {
   MAX_LENS_ZOOM,
   SUBJECT_CENTER,
   SUBJECT_DISTANCE,
-  SUBJECT_HEIGHT
+  SUBJECT_HEIGHT,
 } from './types'
 
 function fakeTexture(width: number, height: number): THREE.Texture {
@@ -46,7 +46,7 @@ describe('SubjectBox', () => {
     expect(camera.position.z).toBeCloseTo(SUBJECT_DISTANCE)
 
     const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(
-      camera.quaternion
+      camera.quaternion,
     )
     expect(forward.z).toBeCloseTo(-1)
   })
@@ -69,7 +69,7 @@ describe('SubjectBox', () => {
     expect(camera.position.z).toBeCloseTo(SUBJECT_DISTANCE)
     expect(camera.zoom).toBe(MAX_LENS_ZOOM)
     expect(camera.projectionMatrix.elements[5]).toBeCloseTo(
-      wideScale * MAX_LENS_ZOOM
+      wideScale * MAX_LENS_ZOOM,
     )
   })
 
@@ -88,7 +88,7 @@ describe('SubjectBox', () => {
     expect(boxSize(scene).toArray()).toEqual([
       SUBJECT_HEIGHT,
       SUBJECT_HEIGHT,
-      SUBJECT_HEIGHT
+      SUBJECT_HEIGHT,
     ])
     const wide = frontTexture(scene)!
     expect(wide.repeat.toArray()).toEqual([0.25, 1])
@@ -132,7 +132,7 @@ describe('SubjectBox', () => {
 
   it('ignores a failed image load', async () => {
     const box = new SubjectBox(undefined, {
-      loadTexture: () => Promise.reject(new Error('network'))
+      loadTexture: () => Promise.reject(new Error('network')),
     })
     await expect(box.setImage('broken')).resolves.toBe(false)
     expect(box.hasImage()).toBe(false)
@@ -140,7 +140,7 @@ describe('SubjectBox', () => {
 
   it('detaches from the scene and releases every GPU resource on dispose', async () => {
     const box = new SubjectBox(undefined, {
-      loadTexture: async () => fakeTexture(64, 64)
+      loadTexture: async () => fakeTexture(64, 64),
     })
     const scene = new THREE.Scene()
     box.attach(scene)
@@ -152,7 +152,7 @@ describe('SubjectBox', () => {
       mesh.geometry,
       edges.geometry,
       ...new Set(mesh.material as THREE.Material[]),
-      frontTexture(scene)!
+      frontTexture(scene)!,
     ]
     const disposed = owned.map((resource) => {
       const listener = vi.fn()

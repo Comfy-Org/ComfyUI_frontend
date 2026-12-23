@@ -1,6 +1,7 @@
-import type { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+
+import type { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
 
 function isLiveMedia(element: Element): boolean {
   return (
@@ -17,12 +18,12 @@ function owningNodeId(element: Element): NodeId | undefined {
 /** Nodes whose live DOM state would be lost if they were unmounted now. */
 export function findLodPinnedNodeIds(
   root: HTMLElement | null,
-  linkConnector: LinkConnector | null | undefined
+  linkConnector: LinkConnector | null | undefined,
 ): Set<NodeId> {
   const elements: Element[] = []
   if (root) {
     elements.push(
-      ...[...root.querySelectorAll('iframe, video, audio')].filter(isLiveMedia)
+      ...[...root.querySelectorAll('iframe, video, audio')].filter(isLiveMedia),
     )
     const focused = document.activeElement
     if (focused && root.contains(focused)) elements.push(focused)

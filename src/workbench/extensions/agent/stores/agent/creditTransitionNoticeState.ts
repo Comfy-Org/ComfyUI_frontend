@@ -24,7 +24,7 @@ export type CreditTransitionNoticeEvent =
 function reduceScopedRead(
   state: CreditTransitionNoticeState | null,
   identity: string,
-  scopedHasFunds: boolean
+  scopedHasFunds: boolean,
 ): CreditTransitionNoticeState {
   if (state === null || state.identity !== identity || scopedHasFunds)
     return { identity, scopedHasFunds, phase: 'idle' }
@@ -40,7 +40,7 @@ function reduceScopedRead(
 
 export function reduceCreditTransitionNotice(
   state: CreditTransitionNoticeState | null,
-  event: CreditTransitionNoticeEvent
+  event: CreditTransitionNoticeEvent,
 ): CreditTransitionNoticeState | null {
   if (event.type === 'scopedRead')
     return reduceScopedRead(state, event.identity, event.scopedHasFunds)
@@ -60,8 +60,24 @@ export function reduceCreditTransitionNotice(
 
 export function isCreditTransitionNoticeShown(
   state: CreditTransitionNoticeState | null,
-  identity: string
+  identity: string,
 ): boolean {
   if (state === null || state.identity !== identity) return false
   return state.phase === 'armed' || state.phase === 'shown'
+}
+
+/**
+ * True when `identity`'s first observed scoped-funds read was `false`: a
+ * grant never held, not one that transitioned from held to exhausted.
+ */
+export function isInitialNoGrant(
+  state: CreditTransitionNoticeState | null,
+  identity: string,
+): boolean {
+  return (
+    state !== null &&
+    state.identity === identity &&
+    state.phase === 'idle' &&
+    !state.scopedHasFunds
+  )
 }

@@ -16,7 +16,7 @@ import { useAgentTabSignals } from './useAgentTabSignals'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { g: { agentInputNeededShort: 'Input needed' } } }
+  messages: { en: { g: { agentInputNeededShort: 'Input needed' } } },
 })
 
 const tabA = 'workflows/a.json'
@@ -28,14 +28,14 @@ function openTab(path: string) {
     instanceId: path,
     path,
     isTemporary: false,
-    unload: vi.fn()
+    unload: vi.fn(),
   })
   workflowStore.attachWorkflow(tab, workflowStore.openWorkflows.length)
   return tab
 }
 
 function mountSignals(
-  onIdentityChange: (listener: () => void) => () => void = () => () => {}
+  onIdentityChange: (listener: () => void) => () => void = () => () => {},
 ) {
   let signals!: ReturnType<typeof useAgentTabSignals>
   const view = render(
@@ -43,9 +43,9 @@ function mountSignals(
       setup() {
         signals = useAgentTabSignals({ onIdentityChange })
         return () => null
-      }
+      },
     },
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   return { ...view, signals }
 }
@@ -64,7 +64,7 @@ describe('useAgentTabSignals', () => {
     const conversation = useAgentConversationStore()
     conversation.setTurnTabResolver(() => ({
       status: 'known',
-      workflowInstanceId: a.instanceId
+      workflowInstanceId: a.instanceId,
     }))
     mountSignals()
 
@@ -72,7 +72,7 @@ describe('useAgentTabSignals', () => {
     conversation.startTurn(toTurnId('m-1'))
     conversation.ingest({
       type: 'agent_message_done',
-      data: { thread_id: 'th-a', message_id: 'm-1', usage: null }
+      data: { thread_id: 'th-a', message_id: 'm-1', usage: null },
     })
     await nextTick()
     expect(activity.unseenModifiedPaths.has(tabA)).toBe(false)
@@ -81,10 +81,10 @@ describe('useAgentTabSignals', () => {
     workflowStore.activeWorkflow = b
     conversation.ingest({
       type: 'agent_message_done',
-      data: { thread_id: 'th-a', message_id: 'm-2', usage: null }
+      data: { thread_id: 'th-a', message_id: 'm-2', usage: null },
     })
     await vi.waitFor(() =>
-      expect(activity.unseenModifiedPaths.has(tabA)).toBe(true)
+      expect(activity.unseenModifiedPaths.has(tabA)).toBe(true),
     )
   })
 
@@ -105,8 +105,8 @@ describe('useAgentTabSignals', () => {
         options: [{ id: 'run', label: 'Run' }],
         min_selections: 1,
         max_selections: 1,
-        allow_other: false
-      }
+        allow_other: false,
+      },
     })
     let identityListener: (() => void) | undefined
     const unsubscribe = vi.fn()
@@ -123,5 +123,66 @@ describe('useAgentTabSignals', () => {
     identityListener?.()
     expect(useBrowserTabTitleStore().prefix).toBe('')
     expect(unsubscribe).toHaveBeenCalledOnce()
+  })
+
+  describe('ask title hold deadline', () => {
+    function startAsk(expiresAt?: string) {
+      const a = openTab(tabA)
+      useWorkflowStore().activeWorkflow = a
+      const conversation = useAgentConversationStore()
+      conversation.setThreadId('th-a')
+      conversation.startTurn(toTurnId('m-1'))
+      conversation.ingest({
+        type: 'agent_ask',
+        data: {
+          thread_id: 'th-a',
+          message_id: 'm-1',
+          ask_id: 'ask-1',
+          kind: 'run_approval',
+          prompt: 'Run?',
+          options: [{ id: 'run', label: 'Run' }],
+          min_selections: 1,
+          max_selections: 1,
+          allow_other: false,
+          ...(expiresAt === undefined ? {} : { expires_at: expiresAt }),
+        },
+      })
+    }
+
+    it('holds the title until the server deadline when the ask carries expires_at', () => {
+      vi.useFakeTimers({ now: Date.parse('2026-12-01T10:00:00Z') })
+      startAsk('2026-12-01T10:30:00Z')
+      const { signals } = mountSignals()
+
+      signals.clearTurnSignals()
+      vi.advanceTimersByTime(20 * 60_000)
+      expect(useBrowserTabTitleStore().prefix).toBe('[Input needed] ')
+
+      vi.advanceTimersByTime(10 * 60_000)
+      expect(useBrowserTabTitleStore().prefix).toBe('')
+    })
+
+    it('clears early when the server deadline is sooner than the fallback', () => {
+      vi.useFakeTimers({ now: Date.parse('2026-12-01T10:00:00Z') })
+      startAsk('2026-12-01T10:05:00Z')
+      const { signals } = mountSignals()
+
+      signals.clearTurnSignals()
+      vi.advanceTimersByTime(5 * 60_000)
+      expect(useBrowserTabTitleStore().prefix).toBe('')
+    })
+
+    it('falls back to a 15-minute hold when the ask has no expires_at', () => {
+      vi.useFakeTimers({ now: Date.parse('2026-12-01T10:00:00Z') })
+      startAsk()
+      const { signals } = mountSignals()
+
+      signals.clearTurnSignals()
+      vi.advanceTimersByTime(15 * 60_000 - 1)
+      expect(useBrowserTabTitleStore().prefix).toBe('[Input needed] ')
+
+      vi.advanceTimersByTime(1)
+      expect(useBrowserTabTitleStore().prefix).toBe('')
+    })
   })
 })

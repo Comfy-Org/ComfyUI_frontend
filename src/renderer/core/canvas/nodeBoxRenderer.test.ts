@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   drawNodeBoxes,
-  includeNodeTitleInBounds
+  includeNodeTitleInBounds,
 } from '@/renderer/core/canvas/nodeBoxRenderer'
 import type { NodeBox } from '@/renderer/core/canvas/nodeBoxRenderer'
 
@@ -28,9 +28,9 @@ function fakeContext(rejectedColor?: string) {
           scale * x + offsetX,
           scale * y + offsetY,
           scale * width,
-          scale * height
+          scale * height,
         ],
-        color: String(fillStyle)
+        color: String(fillStyle),
       })
     },
     get fillStyle() {
@@ -38,14 +38,14 @@ function fakeContext(rejectedColor?: string) {
     },
     set fillStyle(value) {
       if (value !== rejectedColor) fillStyle = value
-    }
+    },
   }
   return { ctx, fills }
 }
 
 const box = (x: number, y = 0, color?: string): NodeBox => ({
   bounds: { x, y, width: 100, height: 50 },
-  color
+  color,
 })
 
 const VIEWPORT = { x: 0, y: 0, width: 1000, height: 1000 }
@@ -54,13 +54,13 @@ const STYLE = {
   defaultColor: '#333',
   defaultTitleColor: '#444',
   defaultSlotColor: '#778',
-  widgetColor: '#222'
+  widgetColor: '#222',
 }
 
 describe('includeNodeTitleInBounds', () => {
   it('expands a body-only layout rect upward exactly once', () => {
     expect(
-      includeNodeTitleInBounds({ x: 100, y: 200, width: 300, height: 120 }, 30)
+      includeNodeTitleInBounds({ x: 100, y: 200, width: 300, height: 120 }, 30),
     ).toEqual({ x: 100, y: 170, width: 300, height: 150 })
   })
 })
@@ -74,7 +74,7 @@ describe('drawNodeBoxes', () => {
       [box(0), box(500), box(50_000)],
       CAMERA,
       VIEWPORT,
-      STYLE
+      STYLE,
     )
 
     expect(drawn).toBe(2)
@@ -89,7 +89,7 @@ describe('drawNodeBoxes', () => {
       [box(0, 0), box(0, 500), box(0, 50_000), box(0, -50_000)],
       CAMERA,
       VIEWPORT,
-      STYLE
+      STYLE,
     )
 
     expect(drawn).toBe(2)
@@ -101,7 +101,7 @@ describe('drawNodeBoxes', () => {
     const offset = { x: 500, y: 10, width: 200, height: 40 }
 
     const inside: NodeBox = {
-      bounds: { x: 520, y: 20, width: 100, height: 20 }
+      bounds: { x: 520, y: 20, width: 100, height: 20 },
     }
 
     expect(drawNodeBoxes(ctx, [inside], CAMERA, offset, STYLE)).toBe(1)
@@ -115,7 +115,7 @@ describe('drawNodeBoxes', () => {
     expect(drawNodeBoxes(ctx, straddling, CAMERA, VIEWPORT, STYLE)).toBe(4)
   })
 
-  it('uses each node colour, falling back to the default', () => {
+  it('uses each node color, falling back to the default', () => {
     const { ctx, fills } = fakeContext()
 
     drawNodeBoxes(
@@ -123,13 +123,13 @@ describe('drawNodeBoxes', () => {
       [box(0, 0, '#abcdef'), box(200)],
       CAMERA,
       VIEWPORT,
-      STYLE
+      STYLE,
     )
 
     expect(fills.map((f) => f.color)).toEqual(['#abcdef', '#333'])
   })
 
-  it('falls back when the canvas rejects a node colour', () => {
+  it('falls back when the canvas rejects a node color', () => {
     const { ctx, fills } = fakeContext('not-a-color')
 
     drawNodeBoxes(
@@ -137,7 +137,7 @@ describe('drawNodeBoxes', () => {
       [box(0, 0, '#abcdef'), box(200, 0, 'not-a-color')],
       CAMERA,
       VIEWPORT,
-      STYLE
+      STYLE,
     )
 
     expect(fills.map((fill) => fill.color)).toEqual(['#abcdef', '#333'])
@@ -155,7 +155,7 @@ describe('drawNodeBoxes', () => {
     const { ctx, fills } = fakeContext()
     const rear: NodeBox = {
       ...box(0, 0, '#101010'),
-      widgets: [{ x: 15, y: 10, width: 70, height: 20 }]
+      widgets: [{ x: 15, y: 10, width: 70, height: 20 }],
     }
     const front = box(50, 0, '#303030')
 
@@ -164,7 +164,7 @@ describe('drawNodeBoxes', () => {
     expect(fills.map((fill) => fill.color)).toEqual([
       '#101010',
       '#222',
-      '#303030'
+      '#303030',
     ])
   })
 
@@ -180,12 +180,12 @@ describe('drawNodeBoxes', () => {
           titleColor: '#202020',
           titleHeight: 30,
           widgets: [{ x: 15, y: 40, width: 70, height: 20 }],
-          slots: [{ x: 0, y: 45, color: '#ff0000' }]
-        }
+          slots: [{ x: 0, y: 45, color: '#ff0000' }],
+        },
       ],
       CAMERA,
       VIEWPORT,
-      STYLE
+      STYLE,
     )
 
     const body = fills.find((f) => f.color === '#101010')
