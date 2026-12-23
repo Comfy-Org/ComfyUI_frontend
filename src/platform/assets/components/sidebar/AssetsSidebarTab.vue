@@ -367,7 +367,6 @@ const marqueePanelRef = computed(() => {
 
 const {
   downloadAssets,
-  deleteAssets,
   deleteAssetsWithOutcome,
   addWorkflow,
   openWorkflow,
@@ -413,7 +412,7 @@ const skeletonCount = computed(() =>
 )
 
 const {
-  state: folderAssets,
+  state: loadedFolderAssets,
   isLoading: folderLoading,
   error: folderError,
   execute: loadFolderAssets,
@@ -423,6 +422,16 @@ const {
   [] as AssetItem[],
   { immediate: false, resetOnExecute: true },
 )
+
+// A folder load can finish after deletion and still contain the old children.
+const deletedFolderIds = ref(new Set<string>())
+const folderAssets = computed(() => {
+  if (!deletedFolderIds.value.size) return loadedFolderAssets.value
+  return loadedFolderAssets.value.filter((item) => {
+    const metadata = getOutputAssetMetadata(item.user_metadata)
+    return !deletedFolderIds.value.has(metadata?.assetId ?? item.id)
+  })
+})
 
 const currentFolderCanModify = computed(() => {
   if (!folderParentAssetId.value) return undefined
@@ -682,9 +691,23 @@ async function loadWholeJobs(assets: AssetItem[]) {
   }
 }
 
+function recordFolderDeletions(deletedIds: ReadonlySet<string>) {
+  if (!isInFolderView.value) return
+  if (!flags.assetsEnabled) {
+    if (folderJobId.value && deletedIds.has(folderJobId.value)) exitFolderView()
+    return
+  }
+  for (const id of deletedIds) deletedFolderIds.value.add(id)
+}
+
+async function deleteShownAssets(assets: AssetItem[]) {
+  const outcome = await deleteAssetsWithOutcome(assets, recordFolderDeletions)
+  return outcome !== 'cancelled'
+}
+
 async function deleteCard(asset: AssetItem) {
   const [whole] = (await loadWholeJobs([asset])) ?? []
-  if (whole && (await deleteAssets(whole))) await refreshAssets()
+  if (whole && (await deleteShownAssets([whole]))) await refreshAssets()
 }
 
 const deletingFromDetails = new Set<string>()
@@ -695,17 +718,12 @@ async function deleteFromDetails(asset: AssetItem) {
   try {
     const [whole] = (await loadWholeJobs([asset])) ?? []
     if (!whole) return
-    const outcome = await deleteAssetsWithOutcome(whole)
+    const outcome = await deleteAssetsWithOutcome(whole, recordFolderDeletions)
     if (outcome === 'warning') await refreshAssets()
     if (outcome !== 'success') return
     assetDetails.leave(asset)
     await currentAssets.value.invalidate([])
-    if (isInFolderView.value) {
-      folderAssets.value = folderAssets.value.filter(
-        (item) => item.id !== asset.id,
-      )
-      return
-    }
+    if (isInFolderView.value) return
     const stillListed = detailsAssets.value.some((item) => item.id === asset.id)
     if (stillListed) await refreshAssets()
   } finally {
@@ -854,7 +872,7 @@ const handleBulkDownload = (assets: AssetItem[]) => {
 
 const handleBulkDelete = async (assets: AssetItem[]) => {
   const whole = await loadWholeJobs(assets)
-  if (whole && (await deleteAssets(whole))) {
+  if (whole && (await deleteShownAssets(whole))) {
     clearSelection()
   }
 }
@@ -952,6 +970,7 @@ const enterFolderView = async (asset: AssetItem) => {
     return
   }
 
+  deletedFolderIds.value.clear()
   folderJobId.value = jobId
   folderParentAssetId.value = asset.id
   folderParentCanModify.value = asset.can_modify
@@ -976,7 +995,7 @@ const exitFolderView = () => {
   folderParentCanDelete.value = undefined
   folderExecutionTime.value = undefined
   expectedFolderCount.value = 0
-  folderAssets.value = []
+  loadedFolderAssets.value = []
   searchQuery.value = ''
 }
 

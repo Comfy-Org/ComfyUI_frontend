@@ -6,6 +6,7 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getAssetUrl } from '@/platform/assets/utils/assetUrlUtil'
 import { isCloud } from '@/platform/distribution/types'
@@ -44,7 +45,8 @@ export async function extractWorkflowFromAsset(asset: AssetItem): Promise<{
   const metadata = getOutputAssetMetadata(asset.user_metadata)
   if (metadata?.jobId) {
     const workflow = await getJobWorkflow(metadata.jobId)
-    return { workflow: workflow ?? null, filename: baseFilename }
+    if (workflow || !useFeatureFlags().flags.lineagePanelEnabled)
+      return { workflow: workflow ?? null, filename: baseFilename }
   }
 
   try {
