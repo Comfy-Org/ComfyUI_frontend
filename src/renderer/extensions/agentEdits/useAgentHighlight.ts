@@ -27,8 +27,10 @@ import { editedNode, editedNodesInGraph } from './editedNodeInGraph'
 
 const VIEW_SETTLE_MS = 150
 const CHROME_MAX_AGE_MS = 250
+const BANNER_LINGER_MS = 1000
 
-type EditPlace = 'inView' | 'offScreen' | 'outsideSubgraph'
+type OutOfSight = 'offScreen' | 'outsideSubgraph'
+type EditPlace = 'inView' | OutOfSight
 
 interface LocatedEdit {
   nodeId: NodeId | null
@@ -41,6 +43,12 @@ interface DrawnEdit extends LocatedEdit {
   rect: ScreenRect
 }
 
+export interface EditsBanner {
+  agent: AgentEditRun['agent']
+  status: OutOfSight | 'finished'
+  count: number
+}
+
 interface HighlightView {
   highlight: {
     agent: AgentEditRun['agent']
@@ -50,12 +58,7 @@ interface HighlightView {
     /** The parts of the canvas where the cursor is not covered. */
     openAreas: ScreenRect[]
   } | null
-  banner: {
-    agent: AgentEditRun['agent']
-    phase: AgentEditRun['phase']
-    place: EditPlace
-    count: number
-  } | null
+  banner: EditsBanner | null
 }
 
 const NOTHING_SHOWN: HighlightView = { highlight: null, banner: null }
@@ -81,6 +84,7 @@ export function useAgentHighlight() {
     openAreas: ScreenRect[]
   } | null = null
   let lastCamera = ''
+  let outOfSight: OutOfSight | null = null
   const cursor = createAgentCursor()
   const viewSettling = useTimeoutFn(
     () => {
@@ -90,6 +94,30 @@ export function useAgentHighlight() {
     VIEW_SETTLE_MS,
     { immediate: false },
   )
+
+  const bannerEnding = useTimeoutFn(
+    () => {
+      outOfSight = null
+      refresh()
+    },
+    BANNER_LINGER_MS,
+    { immediate: false },
+  )
+
+  function clearOutOfSight(): void {
+    bannerEnding.stop()
+    outOfSight = null
+  }
+
+  /** Notes that the edits are out of sight once the view is still, and forgets it a while after they are back. */
+  function trackOutOfSight(place: EditPlace): void {
+    if (place === 'inView') {
+      if (outOfSight && !bannerEnding.isPending.value) bannerEnding.start()
+      return
+    }
+    bannerEnding.stop()
+    if (!viewSettling.isPending.value) outOfSight = place
+  }
 
   function measureChrome(canvas: LGraphCanvas) {
     const now = performance.now()
@@ -120,23 +148,25 @@ export function useAgentHighlight() {
     const run = shownRun.value
     if (!canvas || !graph || !run || canvas.graph !== graph) {
       cursor.clear()
+      clearOutOfSight()
       view.value = NOTHING_SHOWN
       return
     }
     trackCamera(canvas)
-    view.value =
-      run.phase === 'finished'
-        ? { highlight: null, banner: finishedBanner(graph, run) }
-        : workingView(canvas, graph, run)
+    if (run.phase === 'finished') {
+      clearOutOfSight()
+      view.value = { highlight: null, banner: finishedBanner(graph, run) }
+      return
+    }
+    view.value = workingView(canvas, graph, run)
   }
 
   function finishedBanner(
     graph: LGraph,
-    run: AgentEditRun,
-  ): HighlightView['banner'] {
-    const count = editedNodes(graph, run.nodes).length
-    const { agent, phase } = run
-    return count > 0 ? { agent, phase, place: 'inView', count } : null
+    { agent, nodes }: AgentEditRun,
+  ): EditsBanner | null {
+    const count = editedNodes(graph, nodes).length
+    return count > 0 ? { agent, status: 'finished', count } : null
   }
 
   function workingView(
@@ -145,15 +175,15 @@ export function useAgentHighlight() {
     run: AgentEditRun,
   ): HighlightView {
     const edits = locateLatest(canvas, graph, run)
-    const place = overallPlace(edits)
-    if (place !== 'inView' && !viewSettling.isPending.value) store.showBanner()
-
-    const { agent, phase } = run
+    trackOutOfSight(overallPlace(edits))
+    const count = editedNodes(graph, run.nodes).length
     return {
       highlight: workingHighlight(canvas, graph, run, edits),
-      banner: store.run?.showsBanner
-        ? { agent, phase, place, count: editedNodes(graph, run.nodes).length }
-        : null,
+      banner: outOfSight && {
+        agent: run.agent,
+        status: outOfSight,
+        count,
+      },
     }
   }
 
@@ -271,7 +301,13 @@ export function useAgentHighlight() {
     { immediate: true },
   )
 
-  return { view, animates, goToEdits, dismiss: store.dismiss }
+  return {
+    view,
+    hasRun: computed(() => shownRun.value !== null),
+    animates,
+    goToEdits,
+    dismiss: store.dismiss,
+  }
 }
 
 /** The visible viewport without the parts under the icon sidebar or the bottom panel. */

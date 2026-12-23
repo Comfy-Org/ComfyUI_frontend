@@ -27,7 +27,6 @@ export interface AgentEditRun extends AgentEdits {
   /** Nodes edited together in the latest update. */
   latestNodes: readonly NodeLocatorId[]
   phase: 'working' | 'finished'
-  showsBanner: boolean
 }
 
 export const useAgentHighlightStore = defineStore('agentHighlight', () => {
@@ -37,8 +36,7 @@ export const useAgentHighlightStore = defineStore('agentHighlight', () => {
   let currentTurnId: string | null = null
   const ending = useTimeoutFn(
     () => {
-      if (run.value)
-        run.value = { ...run.value, phase: 'finished', showsBanner: true }
+      if (run.value) run.value = { ...run.value, phase: 'finished' }
     },
     endDelay,
     { immediate: false },
@@ -71,18 +69,12 @@ export const useAgentHighlightStore = defineStore('agentHighlight', () => {
       nodes: [...(earlier ?? []), ...nodes],
       latestNodes: nodes,
       phase: 'working',
-      showsBanner: previous?.showsBanner ?? false,
     }
     if (agent.holdMs !== undefined) endAfter(agent.holdMs)
   }
 
   function finishTurn(): void {
     if (run.value?.phase === 'working') endAfter(TURN_SETTLE_MS)
-  }
-
-  function showBanner(): void {
-    if (run.value && !run.value.showsBanner)
-      run.value = { ...run.value, showsBanner: true }
   }
 
   function dismiss(): void {
@@ -100,7 +92,6 @@ export const useAgentHighlightStore = defineStore('agentHighlight', () => {
     startTurn,
     recordEdits,
     finishTurn,
-    showBanner,
     dismiss,
     resetWorkflow,
   }

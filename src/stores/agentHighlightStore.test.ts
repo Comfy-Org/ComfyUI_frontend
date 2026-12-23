@@ -34,7 +34,7 @@ describe(useAgentHighlightStore, () => {
     })
     store.finishTurn()
     vi.advanceTimersByTime(1000)
-    expect(store.run).toMatchObject({ phase: 'finished', showsBanner: true })
+    expect(store.run).toMatchObject({ phase: 'finished' })
   })
 
   it('treats a brief idle dip as the same turn', () => {
@@ -58,7 +58,7 @@ describe(useAgentHighlightStore, () => {
     expect(store.run).toBeNull()
 
     store.recordEdits({ agent, rootGraphId, nodes: [second] })
-    expect(store.run).toMatchObject({ nodes: [second], showsBanner: false })
+    expect(store.run).toMatchObject({ nodes: [second], phase: 'working' })
   })
 
   it('ends on its own after the hold of an agent that reports no turn end', () => {

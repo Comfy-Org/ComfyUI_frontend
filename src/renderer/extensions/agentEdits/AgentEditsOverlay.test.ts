@@ -162,6 +162,7 @@ function cursorTip() {
 }
 
 const banner = () => screen.queryByTestId('agent-edits-banner')
+const announcement = () => screen.getByTestId('agent-edits-announcement')
 const outline = () => screen.queryByTestId('agent-highlight-outline')
 const outlineCount = () =>
   screen.queryAllByTestId('agent-highlight-outline').length
@@ -470,10 +471,13 @@ describe('AgentEditsOverlay', () => {
       await settleView()
 
       expect(canvas.ds.scale).toBeLessThan(0.3)
-      expect(banner()).not.toHaveTextContent('off screen')
+      expect(outlineCount()).toBe(2)
+      await settleView()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(banner()).toBeNull()
     })
 
-    it('says so without moving the view, and stays until the turn ends', async () => {
+    it('says so without moving the view, until the edits are back in view', async () => {
       const { graph, canvas, edit, settleView, finishTurn } = setup()
       addNode(graph, 1, [3000, 300])
       const near = addNode(graph, 2, [300, 300])
@@ -486,11 +490,118 @@ describe('AgentEditsOverlay', () => {
       await edit(at(2))
       await settleView()
       expectOutlinesOn(canvas, near)
-      expect(banner()).toBeInTheDocument()
-      expect(banner()).not.toHaveTextContent('off screen')
+      expect(banner()).toHaveTextContent('Comfy Agent is editing off screen')
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(banner()).toBeNull()
 
       await finishTurn()
       expect(banner()).toHaveTextContent('Comfy Agent edited 2 nodes')
+    })
+
+    async function setupOffScreen() {
+      const context = setup()
+      addNode(context.graph, 1, [3000, 300])
+      addNode(context.graph, 2, [300, 300])
+      await context.edit(at(1))
+      await context.settleView()
+      expect(banner()).toHaveTextContent('off screen')
+      return context
+    }
+
+    it('keeps the banner for a second after the edits are back in view', async () => {
+      const { canvas, frame } = await setupOffScreen()
+
+      canvas.ds.offset = [-2700, 0]
+      await frame()
+      await vi.advanceTimersByTimeAsync(950)
+      expect(banner()).toHaveTextContent('Comfy Agent is editing off screen')
+
+      await vi.advanceTimersByTimeAsync(100)
+      expect(banner()).toBeNull()
+      expect(outline()).toBeInTheDocument()
+    })
+
+    it('keeps the same banner up when the edits leave again within that second', async () => {
+      const { edit, frame, settleView } = await setupOffScreen()
+      const shown = banner()
+
+      await edit(at(2))
+      await vi.advanceTimersByTimeAsync(700)
+      await edit(at(1))
+      await settleView()
+      await vi.advanceTimersByTimeAsync(5000)
+      await frame()
+      expect(banner()).toBe(shown)
+
+      await edit(at(2))
+      await vi.advanceTimersByTimeAsync(900)
+      expect(banner()).toBe(shown)
+      await vi.advanceTimersByTimeAsync(200)
+      expect(banner()).toBeNull()
+    })
+
+    it('shows the banner again for a later edit off screen in the same turn', async () => {
+      const { edit, settleView } = await setupOffScreen()
+      await edit(at(2))
+      await vi.advanceTimersByTimeAsync(1100)
+      expect(banner()).toBeNull()
+
+      await edit(at(1))
+      await settleView()
+      expect(banner()).toHaveTextContent('off screen')
+    })
+
+    it.for([
+      { name: 'while the edits are off screen', offsetX: 0 },
+      { name: 'just after they are back in view', offsetX: -2700 },
+    ])('turns the banner into the summary $name', async ({ offsetX }) => {
+      const { canvas, store, frame } = await setupOffScreen()
+      const shown = banner()
+      canvas.ds.offset = [offsetX, 0]
+      await frame()
+      store.recordEdits({ ...store.run!, agent: { ...agent, holdMs: 500 } })
+
+      await vi.advanceTimersByTimeAsync(499)
+      expect(banner()).toHaveTextContent('off screen')
+      await vi.advanceTimersByTimeAsync(1)
+      expect(banner()).toBe(shown)
+      expect(banner()).toHaveTextContent('Comfy Agent edited 1 node')
+
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(banner()).toBeInTheDocument()
+    })
+
+    it('does not bring back a dismissed summary', async () => {
+      const { finishTurn, settleView } = await setupOffScreen()
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await finishTurn()
+      await user.click(screen.getByRole('button', { name: 'Close' }))
+
+      await settleView()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(banner()).toBeNull()
+    })
+
+    it('announces a repeated message once, then the summary', async () => {
+      const { edit, settleView, finishTurn } = await setupOffScreen()
+      const changes = vi.fn()
+      new MutationObserver(changes).observe(announcement(), {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      })
+      expect(announcement()).toHaveTextContent('off screen')
+
+      await edit(at(2))
+      await vi.advanceTimersByTimeAsync(1100)
+      await edit(at(1))
+      await settleView()
+      expect(banner()).toBeInTheDocument()
+      expect(changes).not.toHaveBeenCalled()
+
+      await finishTurn()
+      expect(changes).toHaveBeenCalledOnce()
+      expect(announcement()).toHaveTextContent('Comfy Agent edited 2 nodes')
     })
 
     it('ignores a node the view only passes over', async () => {
@@ -784,6 +895,23 @@ describe('AgentEditsOverlay', () => {
       canvas.setGraph(root)
       await nextTick()
       expectOutlinesOn(canvas, outerHost)
+    })
+
+    it('drops the banner a second after the user leaves the subgraph for the edit', async () => {
+      const { root, outer } = nestedWorkflow()
+      addNode(root, 1, [300, 600])
+      const { canvas, edit, settleView } = setup(root)
+      canvas.setGraph(outer)
+      await nextTick()
+      await edit(at(1))
+      await settleView()
+
+      canvas.setGraph(root)
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(900)
+      expect(banner()).toBeInTheDocument()
+      await vi.advanceTimersByTimeAsync(200)
+      expect(banner()).toBeNull()
     })
 
     it('says the edit is outside the subgraph being viewed, and sums up there too', async () => {

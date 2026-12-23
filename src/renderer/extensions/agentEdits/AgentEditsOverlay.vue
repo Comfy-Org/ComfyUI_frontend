@@ -26,80 +26,56 @@
     </div>
   </Transition>
 
-  <Teleport v-if="view.banner" to=".graph-canvas-panel">
-    <div
-      class="pointer-events-none absolute inset-x-2 bottom-8 flex justify-center"
+  <Teleport v-if="hasRun" to=".graph-canvas-panel">
+    <p class="sr-only" role="status" data-testid="agent-edits-announcement">
+      {{ announcement }}
+    </p>
+    <Transition
+      :css="animates()"
+      leave-active-class="transition-opacity duration-200 ease-out"
+      leave-to-class="opacity-0"
     >
-      <CanvasBanner
-        data-testid="agent-edits-banner"
-        role="status"
-        size="sm"
-        class="max-w-full"
-      >
-        <template #icon>
-          <i
-            :class="
-              isFinished
-                ? 'icon-[lucide--check] text-success'
-                : 'icon-[lucide--loader-circle] text-muted-foreground motion-safe:animate-spin'
-            "
-            aria-hidden="true"
-          />
-        </template>
-        <template #title>{{ title }}</template>
-        <template #actions>
-          <div class="flex shrink-0 items-center gap-1.5">
-            <Button
-              v-if="view.banner.count > 0"
-              variant="secondary"
-              size="sm"
-              @click="goToEdits"
-            >
-              {{ t('agentEdits.view') }}
-            </Button>
-            <Button
-              v-if="isFinished"
-              variant="muted-textonly"
-              size="icon-sm"
-              class="size-6 rounded-sm"
-              :aria-label="t('g.close')"
-              @click="dismiss"
-            >
-              <i class="icon-[lucide--x]" aria-hidden="true" />
-            </Button>
-          </div>
-        </template>
-      </CanvasBanner>
-    </div>
+      <AgentEditsBanner
+        v-if="view.banner"
+        :title
+        :banner="view.banner"
+        @view="goToEdits"
+        @dismiss="dismiss"
+      />
+    </Transition>
   </Teleport>
 </template>
 
 <script setup lang="ts">
-import Button from '@comfyorg/design-system/button/Button'
-import CanvasBanner from '@comfyorg/design-system/common/CanvasBanner'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AgentCursor from './AgentCursor.vue'
+import AgentEditsBanner from './AgentEditsBanner.vue'
 import AgentNodeOutline from './AgentNodeOutline.vue'
 import { useAgentHighlight } from './useAgentHighlight'
 
 const { t } = useI18n()
-const { view, animates, goToEdits, dismiss } = useAgentHighlight()
+const { view, hasRun, animates, goToEdits, dismiss } = useAgentHighlight()
 
-const isFinished = computed(() => view.value.banner?.phase === 'finished')
+const isFinished = computed(() => view.value.banner?.status === 'finished')
 const title = computed(() => {
   const { banner } = view.value
   if (!banner) return ''
+  const { status, count } = banner
   const agent = banner.agent.name
-  if (isFinished.value)
-    return t('agentEdits.edited', { agent, count: banner.count }, banner.count)
   return {
-    inView: t('agentEdits.editing', { agent }),
     offScreen: t('agentEdits.editingOffScreen', { agent }),
     outsideSubgraph: t('agentEdits.editingOutsideSubgraph', { agent }),
-  }[banner.place]
+    finished: t('agentEdits.edited', { agent, count }, count),
+  }[status]
+})
+
+/** Keeps its text while the banner is away, so a banner that returns with the same message is not read out again. */
+const announcement = ref('')
+watch([title, hasRun], ([title, hasRun]) => {
+  if (title || !hasRun) announcement.value = title
 })
 
 function glowIdOf(nodeId: NodeId): number | undefined {

@@ -303,7 +303,8 @@ test.describe(
       await expect
         .poll(async () => (await cameraOf(page)).scale)
         .toBeLessThanOrEqual(1)
-      await expect(banner).toBeVisible()
+      await expect(banner).toBeHidden()
+      await expectOutlineOn(page, SOURCE_ID)
     })
 
     test('the cursor leaves past the edge toward an edit off screen, then comes back', async ({
@@ -324,6 +325,7 @@ test.describe(
 
       socket.send(editInteriorText(host, 'a lighthouse at dusk'))
       await expect(cursor).toBeVisible()
+      await expect(page.getByTestId('agent-edits-banner')).toBeHidden()
     })
 
     test('View leaves the subgraph for an edit made outside it', async ({
@@ -384,7 +386,7 @@ conversationTest.describe(
         const added = agentConversation.addedNodeIds()
         await agentConversation.runTurns()
 
-        const banner = page.getByRole('status').filter({ hasText: 'edited' })
+        const banner = page.getByTestId('agent-edits-banner')
         await expect(banner).toContainText('Comfy Agent edited 3 nodes')
         await expect(page.getByTestId('agent-highlight-outline')).toBeHidden()
         await expect(page.getByTestId('agent-graph-added-toast')).toBeHidden()
