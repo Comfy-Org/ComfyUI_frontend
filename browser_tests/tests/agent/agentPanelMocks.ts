@@ -39,7 +39,10 @@ import { zAgentAdmissionError } from '@/workbench/extensions/agent/schemas/agent
 
 const THREAD_ID = 'd4c016c4-3b8c-44cf-97de-1ae27e43e718'
 const TURN_ID = '3818ba00-d772-4a3f-98c1-9312725b577d'
-const AGENT_COACH_SEEN_KEY = StorageKeys.agentOnboarded(agentStorageScope())
+const AGENT_COACH_SEEN_KEYS = [
+  StorageKeys.agentOnboarded(agentStorageScope()),
+  StorageKeys.agentOnboarded('personal'),
+]
 /** The cloud workflow id a turn ack binds the posting tab to. */
 export const WORKFLOW_ID = 'a81718a4-02ae-41e6-ae85-c33b7bb880f6'
 
@@ -411,19 +414,20 @@ async function mockAgentBoot(
   const csrfToken = 'csrf-e2e'
 
   await page.addInitScript(
-    ({ initiallyOpen, onboardingKey, onboardingCompleted, debugEnabled }) => {
+    ({ initiallyOpen, onboardingKeys, onboardingCompleted, debugEnabled }) => {
       if (localStorage.getItem('Comfy.AgentPanel.open') === null) {
         localStorage.setItem('Comfy.AgentPanel.open', String(initiallyOpen))
       }
-      if (localStorage.getItem(onboardingKey) === null)
-        localStorage.setItem(onboardingKey, String(onboardingCompleted))
+      for (const key of onboardingKeys)
+        if (localStorage.getItem(key) === null)
+          localStorage.setItem(key, String(onboardingCompleted))
       if (debugEnabled) {
         localStorage.setItem('Comfy.Agent.CrdtDevPanel.open', 'true')
       }
     },
     {
       initiallyOpen: agentPanelInitiallyOpen,
-      onboardingKey: AGENT_COACH_SEEN_KEY,
+      onboardingKeys: AGENT_COACH_SEEN_KEYS,
       onboardingCompleted: agentOnboardingCompleted,
       debugEnabled: crdtDebugEnabled,
     },
