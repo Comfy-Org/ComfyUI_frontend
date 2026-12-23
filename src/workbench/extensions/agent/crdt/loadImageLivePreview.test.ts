@@ -117,7 +117,7 @@ beforeEach(() => {
   )
 })
 
-describe('agent-driven Load Image preview stays live', () => {
+describe('agent-driven Load Image preview stays live without a tab switch or reload', () => {
   it('refreshes the rendered preview when the agent updates an existing node (real-world: Zhixiong Lin)', () => {
     const graph = new LGraph()
     const node = new TestLoadImageNode()

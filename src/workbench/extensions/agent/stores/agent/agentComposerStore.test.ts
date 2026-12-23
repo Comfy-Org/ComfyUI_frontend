@@ -334,7 +334,10 @@ describe('composer draft reset (PM-1331)', () => {
     const store = useAgentComposerStore()
     store.setNodeScope('workflow-A')
     store.setNodes([{ id: '1', title: 'KSampler' }])
-    expect(store.draft).toBe(' ')
+    expect(
+      store.draft,
+      'insertComposerReference pads an empty text with a space on first insert',
+    ).toBe(' ')
 
     store.setNodes([])
 
@@ -1693,7 +1696,7 @@ describe('composer prompt origin (PM-1474 F11)', () => {
     })
 
     store.setText('find me an upscaler, but for hands')
-    expect(store.starterPrompt).toEqual({
+    expect(store.starterPrompt, 'a reword is still that chip message').toEqual({
       id: 'slot_3',
       clickId: 'click-1',
     })

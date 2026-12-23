@@ -52,7 +52,9 @@ const { assets } = defineProps<{ assets: ReplyAsset[] }>()
 
 const { t } = useI18n()
 
-const COLLAPSED_COUNT = 12
+const GRID_COLUMNS = 4
+const COLLAPSED_ROWS = 3
+const COLLAPSED_COUNT = GRID_COLUMNS * COLLAPSED_ROWS
 
 const visual = computed(() => assets.filter(isReplyVisualAsset))
 const audio = computed(() => assets.filter(isReplyAudioAsset))

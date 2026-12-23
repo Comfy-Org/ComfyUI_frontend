@@ -153,7 +153,10 @@ function mountFollower(
     const framesBefore = send.mock.calls.length
     follower.enqueueHumanOperations(operations)
     await vi.waitFor(() =>
-      expect(send.mock.calls.length).toBeGreaterThan(framesBefore),
+      expect(
+        send.mock.calls.length,
+        'the coalescer delivers at the end of the tick',
+      ).toBeGreaterThan(framesBefore),
     )
     const frames = docOpsFrames(
       send.mock.calls.slice(framesBefore).map(([frame]) => frame),
@@ -409,7 +412,7 @@ describe('a human edit the doc host rejects', () => {
     ])
   })
 
-  it('does not blame a widget when the rejected op added a node', async () => {
+  it('does not blame a widget when the applier raises uncatalogued_widget_write for an add_node', async () => {
     const { submit } = mountFollower()
 
     answerWithOpsResult(

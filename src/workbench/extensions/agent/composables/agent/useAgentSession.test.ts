@@ -277,6 +277,8 @@ const askResolved = (
     },
   })
 const PAST_ANSWER_RETRY_BACKOFF_MS = 5_000
+const PAST_HYDRATION_HANDOFF_MS = 30_001
+const PAST_HYDRATION_MAILBOX_TTL_MS = 5 * 60_000 + 1
 function deleteApproval(id: string, askId = 'turn-1:call-1') {
   return wire({
     type: 'agent_ask',
@@ -396,7 +398,7 @@ async function armStoppedCapMailboxes(
     conversation.setThreadId(thread)
     session.start()
     await vi.waitFor(() => expect(rest.getMessages).toHaveBeenCalledOnce())
-    await vi.advanceTimersByTimeAsync(30_001)
+    await vi.advanceTimersByTimeAsync(PAST_HYDRATION_HANDOFF_MS)
     emit(doneIn(thread, capMessage(index)))
     session.stop()
     assert(resolveHistory !== undefined)
@@ -1852,7 +1854,7 @@ describe('useAgentSession (v1 composition root)', () => {
       session.start()
       await vi.waitFor(() => expect(rest.getMessages).toHaveBeenCalledOnce())
 
-      await vi.advanceTimersByTimeAsync(30_001)
+      await vi.advanceTimersByTimeAsync(PAST_HYDRATION_HANDOFF_MS)
       emit(done('msg-1'))
       assert(deliverHistory !== undefined)
       deliverHistory([
@@ -1890,8 +1892,8 @@ describe('useAgentSession (v1 composition root)', () => {
       session.start()
       await vi.waitFor(() => expect(rest.getMessages).toHaveBeenCalledOnce())
 
-      await vi.advanceTimersByTimeAsync(30_001)
-      await vi.advanceTimersByTimeAsync(5 * 60_000 + 1)
+      await vi.advanceTimersByTimeAsync(PAST_HYDRATION_HANDOFF_MS)
+      await vi.advanceTimersByTimeAsync(PAST_HYDRATION_MAILBOX_TTL_MS)
       emit(done('msg-1'))
       assert(deliverHistory !== undefined)
       deliverHistory([
@@ -1929,12 +1931,15 @@ describe('useAgentSession (v1 composition root)', () => {
       session.start()
       await vi.waitFor(() => expect(rest.getMessages).toHaveBeenCalledOnce())
 
-      const filler = useAgentSession({ rest, events: fakeEvents().source })
+      const fillerOnItsOwnLoadGeneration = useAgentSession({
+        rest,
+        events: fakeEvents().source,
+      })
       const loads = Array.from({ length: 33 }, (_, i) =>
-        filler.loadThread(`filler-${i}`),
+        fillerOnItsOwnLoadGeneration.loadThread(`filler-${i}`),
       )
       await vi.advanceTimersByTimeAsync(0)
-      await vi.advanceTimersByTimeAsync(30_001)
+      await vi.advanceTimersByTimeAsync(PAST_HYDRATION_HANDOFF_MS)
       for (const [threadId, resolve] of deliver)
         if (threadId !== 'th-1') resolve([])
       await Promise.all(loads)
@@ -1978,9 +1983,9 @@ describe('useAgentSession (v1 composition root)', () => {
       stopping.start()
       await vi.waitFor(() => expect(first.getMessages).toHaveBeenCalledOnce())
 
-      await vi.advanceTimersByTimeAsync(30_001)
+      await vi.advanceTimersByTimeAsync(PAST_HYDRATION_HANDOFF_MS)
       emit(done('msg-1'))
-      await vi.advanceTimersByTimeAsync(5 * 60_000 + 1)
+      await vi.advanceTimersByTimeAsync(PAST_HYDRATION_MAILBOX_TTL_MS)
       stopping.stop()
       assert(deliverFirst !== undefined)
       deliverFirst([])
@@ -2006,7 +2011,10 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.advanceTimersByTimeAsync(0)
 
       await vi.waitFor(() => expect(conversation.activeTurnId).toBeNull())
-      expect(successor.isStreaming.value).toBe(false)
+      expect(
+        successor.isStreaming.value,
+        'the successor restores the same turn as streaming, so the captured done is owed to it',
+      ).toBe(false)
     } finally {
       vi.useRealTimers()
     }
@@ -2031,13 +2039,13 @@ describe('useAgentSession (v1 composition root)', () => {
       stopping.start()
       await vi.waitFor(() => expect(first.getMessages).toHaveBeenCalledOnce())
 
-      await vi.advanceTimersByTimeAsync(30_001)
+      await vi.advanceTimersByTimeAsync(PAST_HYDRATION_HANDOFF_MS)
       emit(done('msg-1'))
-      await vi.advanceTimersByTimeAsync(5 * 60_000 + 1)
+      await vi.advanceTimersByTimeAsync(PAST_HYDRATION_MAILBOX_TTL_MS)
       stopping.stop()
       assert(deliverFirst !== undefined)
       deliverFirst([])
-      await vi.advanceTimersByTimeAsync(5 * 60_000 + 1)
+      await vi.advanceTimersByTimeAsync(PAST_HYDRATION_MAILBOX_TTL_MS)
 
       const second = fakeRest({
         getMessages: vi.fn(async (): Promise<AgentMessages> => [
@@ -2125,7 +2133,7 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.waitFor(() => expect(conversation.activeTurnId).toBe('msg-b'))
 
       emit(doneIn('thread-a', 'msg-a'))
-      await vi.advanceTimersByTimeAsync(30_001)
+      await vi.advanceTimersByTimeAsync(PAST_HYDRATION_HANDOFF_MS)
       await reopened.loadThread('thread-a')
 
       expect(conversation.activeTurnId).toBeNull()
@@ -4172,7 +4180,12 @@ describe('useAgentSession (v1 composition root)', () => {
       emit(askResolved('msg-1'))
       expect(cardOnScreen()).toBe(false)
 
-      reject?.(new AgentApiError('bad request', 400, undefined))
+      const neitherTerminalNorRetryable = new AgentApiError(
+        'bad request',
+        400,
+        undefined,
+      )
+      reject?.(neitherTerminalNorRetryable)
 
       expect(await answered).toBe(false)
       expect(reportError).not.toHaveBeenCalled()
@@ -8006,7 +8019,10 @@ describe('useAgentSession (v1 composition root)', () => {
 
       await vi.advanceTimersByTimeAsync(0)
 
-      expect(approvalParts(session)).toHaveLength(1)
+      expect(
+        approvalParts(session),
+        'hydrate and its first recovery poll share the 0ms head of the schedule, so the restore lands in the same tick',
+      ).toHaveLength(1)
       expect(reportError).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(2_001)
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
@@ -9420,7 +9436,10 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(selectionWorkflowId).not.toHaveBeenCalled()
     activePath = 'tab-b'
     await Promise.resolve()
-    expect(selectionWorkflowId).not.toHaveBeenCalled()
+    expect(
+      selectionWorkflowId,
+      'a resolver queued before prepare() settles would fire here with prepared still false',
+    ).not.toHaveBeenCalled()
     releasePrepare()
     await sendPromise
 
@@ -9459,7 +9478,10 @@ describe('useAgentSession (v1 composition root)', () => {
     session.bindWorkflow('wf-x')
     await sendPromise
 
-    expect(adopted).not.toHaveBeenCalled()
+    expect(
+      adopted,
+      'an echo of the current binding is not a mint, so nothing is re-adopted',
+    ).not.toHaveBeenCalled()
     expect(session.boundWorkflowId.value).toBe('wf-x')
   })
 
@@ -11878,7 +11900,10 @@ describe('app:agent_error telemetry (TEL-8)', () => {
     emit({ type: 'agent_message_delta', data: { thread_id: 'th-1' } })
     emit({ type: 'agent_message_done', data: { thread_id: 'th-1' } })
 
-    expect(telemetry.trackAgentError).toHaveBeenCalledTimes(2)
+    expect(
+      telemetry.trackAgentError,
+      'the aborted turn, then the idle session the later frames arrived into',
+    ).toHaveBeenCalledTimes(2)
     expect(telemetry.trackAgentError).toHaveBeenLastCalledWith({
       error_class: 'malformed_stream_event',
       failure_stage: 'post_acceptance',

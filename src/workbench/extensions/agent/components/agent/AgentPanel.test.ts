@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { defineComponent, nextTick, ref } from 'vue'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.hoisted(() => {
+vi.hoisted(function stubResizeObserverBeforeNodePreviewImportsConstructIt() {
   globalThis.ResizeObserver = class {
     observe() {}
     unobserve() {}

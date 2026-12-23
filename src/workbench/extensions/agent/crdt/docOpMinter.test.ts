@@ -3728,7 +3728,10 @@ describe('attachDocOpMinter', () => {
     source.widgets![0].value = 42
     await afterFlush()
 
-    expect(minted).toEqual([
+    expect(
+      minted,
+      'only the serializable steps edit is minted; the ephemeral preview write is dropped',
+    ).toEqual([
       {
         op: 'set_widget',
         node_id: source.id,

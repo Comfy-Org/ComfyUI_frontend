@@ -23,7 +23,7 @@ class TestSource extends LGraphNode {
   }
 }
 
-class TestNote extends LGraphNode {
+class FrontendOnlyNoteAbsentFromCatalog extends LGraphNode {
   static override title = 'Note'
   constructor() {
     super('Note')
@@ -172,7 +172,7 @@ function addNodeOp(node: LGraphNode, widgetsValues: unknown[]): Op {
 
 beforeEach(() => {
   LiteGraph.registerNodeType('TestSource', TestSource)
-  LiteGraph.registerNodeType('TestNote', TestNote)
+  LiteGraph.registerNodeType('TestNote', FrontendOnlyNoteAbsentFromCatalog)
 })
 
 describe('AgentCrdtProjection after a tab return', () => {
