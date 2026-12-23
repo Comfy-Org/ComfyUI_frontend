@@ -334,7 +334,13 @@ function dynamicComboWidget(
     sync() {
       const hasChildren =
         node.inputs.some(isInGroup) || !!node.widgets?.some(isInGroup)
-      if (ownsChildren() === hasChildren) return
+      const spec = activeOption ? options[activeOption] : undefined
+      const expectsChildren =
+        ownsChildren() &&
+        [spec?.required, spec?.optional].some(
+          (inputs) => Object.keys(inputs ?? {}).length > 0,
+        )
+      if (expectsChildren === hasChildren) return
       updateWidgets(activeOption)
       refitHeight(node)
     },

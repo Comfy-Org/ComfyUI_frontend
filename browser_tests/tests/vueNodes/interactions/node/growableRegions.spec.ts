@@ -596,6 +596,7 @@ test.describe(
           await comfyPage.page.mouse.move(900, 450)
           await comfyPage.clipboard.paste()
           await comfyPage.expectNodeCount(2)
+          await comfyPage.keyboard.selectAll()
           await comfyPage.command.executeCommand('Comfy.Canvas.FitView')
           await comfyPage.nextFrame()
 
