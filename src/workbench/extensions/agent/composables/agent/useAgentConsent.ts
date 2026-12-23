@@ -150,6 +150,7 @@ export function useAgentConsent() {
           surface: 'agent',
           errorType: CARD_ERROR_TYPE[kind],
           ...agentConsentFailureReport(error, CARD_ERROR_TYPE[kind]),
+          ...(kind === 'load' && rateLimitedReadReporting(error)),
         })
         dialogStore.updateDialog({
           key: CONSENT_DIALOG_KEY,
