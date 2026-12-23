@@ -31,8 +31,22 @@ export function useCanvasInteractions() {
     const { target } = event
     if (isCanvasGestureWheel(event) || !(target instanceof Element)) return true
 
-    const scrollable = target.closest('[data-capture-wheel="scrollable"]')
-    if (scrollable) return scrollable.scrollHeight <= scrollable.clientHeight
+    const scrollableSelector = '[data-capture-wheel="scrollable"]'
+    const scrollable =
+      target.closest(scrollableSelector) ??
+      target
+        .closest('[data-capture-wheel="scrollable-container"]')
+        ?.querySelector(scrollableSelector)
+    if (scrollable) {
+      const isShiftWheelPan =
+        event.shiftKey &&
+        event.deltaX === 0 &&
+        event.deltaY !== 0 &&
+        settingStore.get('Comfy.Canvas.MouseWheelScroll') === 'panning'
+      return (
+        isShiftWheelPan || scrollable.scrollHeight <= scrollable.clientHeight
+      )
+    }
 
     const captureElement = target.closest('[data-capture-wheel="true"]')
     return !captureElement?.contains(document.activeElement)
