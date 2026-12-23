@@ -1751,7 +1751,7 @@
   },
   "src/core/graph/widgets/dynamicWidgets.ts": {
     "comfy/no-new-error-throw": {
-      "count": 7
+      "count": 5
     }
   },
   "src/core/graph/widgets/revealDynamicInputSlot.test.ts": {
@@ -2845,11 +2845,6 @@
       "count": 5
     }
   },
-  "src/platform/billing/composables/useTopupCheckoutBanner.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
   "src/platform/billing/composables/useTopupOperation.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 9
@@ -2893,11 +2888,6 @@
   },
   "src/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/platform/billing/legacy160/platform/billing/composables/useTopupCheckoutBanner.ts": {
-    "comfy/no-new-error-throw": {
       "count": 1
     }
   },

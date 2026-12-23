@@ -1,4 +1,5 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { AssetLineageResponse, LineageInput } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -12,8 +13,58 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
+import {
+  ingestApiClient,
+  setIngestApiAuth,
+} from '@/platform/remote/ingest/ingestApi'
 
 vi.mock(import('@/composables/useFeatureFlags'))
+
+setIngestApiAuth({
+  getWorkspaceAuthHeader: async () => ({ Authorization: 'Bearer token' }),
+  getFirebaseAuthHeader: async () => ({ Authorization: 'Bearer firebase' }),
+  attachRetryInterceptor: () => {},
+})
+
+const runWithoutCapture: AssetLineageResponse = {
+  asset: {
+    id: 'asset',
+    hash: null,
+    edit: null,
+    sources: null,
+    sources_truncated: false,
+  },
+  job: {
+    id: 'job',
+    status: 'completed',
+    create_time: '2026-12-12T15:41:00Z',
+    run_by: null,
+  },
+  capture: null,
+  inputs: [],
+  inputs_recorded: true,
+  inputs_complete: true,
+  stored_graph: 'intact',
+}
+
+function lineageInput(fields: Partial<LineageInput>): LineageInput {
+  return {
+    asset_id: null,
+    digest: null,
+    groups: [],
+    item_index: 0,
+    match: null,
+    node_id: '1',
+    reason: null,
+    slot: 'image',
+    slot_ref: null,
+    state: 'ok',
+    truncated: false,
+    via: null,
+    ...fields,
+  }
+}
+
 vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
@@ -927,6 +978,28 @@ describe('AssetDetailsModal', () => {
       expect(rows()).toEqual(expectedRows)
     })
 
+    it.for([
+      { assetManagementEnabled: true, lineagePanelEnabled: false, shown: 3 },
+      { assetManagementEnabled: true, lineagePanelEnabled: true, shown: 3 },
+      { assetManagementEnabled: false, lineagePanelEnabled: true, shown: 0 },
+    ])(
+      'shows $shown video rows with asset management $assetManagementEnabled and lineage $lineagePanelEnabled',
+      async ({ shown, ...flags }) => {
+        Object.assign(useFeatureFlags().flags, flags)
+        const metadata = { duration: 63, fps: 24, frame_count: 1510 }
+        const open = asset('clip.mp4', { metadata })
+        await renderModal(open, [open])
+
+        expect(rows()).toHaveLength(shown)
+        expect(
+          info().getByRole('button', { name: 'Open as workflow' }),
+        ).toBeVisible()
+        expect(
+          info().getByRole('button', { name: 'More options' }),
+        ).toBeVisible()
+      },
+    )
+
     it('reads the file type after the last folder of a nested name', async () => {
       const open = asset('renders.v2/final', { size: 0 })
       await renderModal(open, [open])
@@ -948,7 +1021,243 @@ describe('AssetDetailsModal', () => {
 
       function enableLineagePanel() {
         Object.assign(useFeatureFlags().flags, { lineagePanelEnabled: true })
+        return vi
+          .spyOn(ingestApiClient, 'get')
+          .mockResolvedValue({ data: runWithoutCapture })
       }
+
+      it.for([
+        { lineage: true, tag: 'input', offered: false },
+        { lineage: false, tag: 'input', offered: true },
+        { lineage: true, tag: 'output', offered: true },
+        { lineage: false, tag: 'output', offered: true },
+      ])(
+        'with the lineage flag $lineage, offers to open a PNG tagged $tag as a workflow: $offered',
+        async ({ lineage, tag, offered }) => {
+          Object.assign(useFeatureFlags().flags, {
+            lineagePanelEnabled: lineage,
+          })
+          vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+            data: runWithoutCapture,
+          })
+          const open = asset('a.png', { id, hash, tags: [tag] })
+          await renderModal(open, [open])
+
+          expect(
+            !!info().queryByRole('button', { name: 'Open as workflow' }),
+          ).toBe(offered)
+          await userEvent.click(
+            screen.getByRole('button', { name: 'More options' }),
+          )
+          expect(
+            ['Open as workflow in new tab', 'Export workflow'].map(
+              (name) => !!screen.queryByRole('menuitem', { name }),
+            ),
+          ).toEqual([offered, offered])
+        },
+      )
+
+      it('reads no lineage while the flag is off', async () => {
+        const get = vi.spyOn(ingestApiClient, 'get')
+        const post = vi.spyOn(ingestApiClient, 'post')
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+        await new Promise((resolve) => setTimeout(resolve))
+
+        expect(get).not.toHaveBeenCalled()
+        expect(post).not.toHaveBeenCalled()
+        expect(
+          info().queryByRole('region', { name: 'Generation details' }),
+        ).not.toBeInTheDocument()
+        expect(
+          info().queryByRole('button', { name: 'Export history' }),
+        ).not.toBeInTheDocument()
+      })
+
+      it.for([
+        {
+          file: 'a.png',
+          tag: 'output',
+          buttons: ['Export history', 'Open as workflow'],
+        },
+        { file: 'a.txt', tag: 'input', buttons: ['Export history'] },
+      ])(
+        'offers $buttons for a file tagged $tag while the flag is on',
+        async ({ file, tag, buttons }) => {
+          enableLineagePanel()
+          const open = asset(file, { id, hash, tags: [tag] })
+          await renderModal(open, [open])
+
+          expect(
+            info()
+              .getAllByRole('button', { name: /^(Export|Open as) / })
+              .map((button) => button.textContent.trim()),
+          ).toEqual(buttons)
+        },
+      )
+
+      it('shows how the open asset was made while the flag is on', async () => {
+        const get = enableLineagePanel()
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+
+        expect(
+          await info().findByRole('region', { name: 'Generation details' }),
+        ).toBeInTheDocument()
+        expect(get.mock.calls.map(([url]) => url)).toEqual([
+          expect.stringContaining(`/assets/${id}/lineage`),
+        ])
+      })
+
+      it.for([
+        { tag: 'input', explained: true },
+        { tag: 'temp', explained: false },
+        { tag: 'output', explained: false },
+      ])(
+        'without a readable run, calls a file tagged $tag an upload: $explained',
+        async ({ tag, explained }) => {
+          const get = enableLineagePanel().mockResolvedValue({
+            data: { ...runWithoutCapture, job: null },
+          })
+          const open = asset('a.png', { id, hash, tags: [tag] })
+          await renderModal(open, [open])
+          await vi.waitFor(() => expect(get).toHaveBeenCalled())
+          await vi.waitFor(() =>
+            expect(
+              info().queryByRole('region', {
+                name: 'Generation details',
+                busy: true,
+              }),
+            ).not.toBeInTheDocument(),
+          )
+
+          expect(!!info().queryByText(/This file was uploaded/)).toBe(explained)
+        },
+      )
+
+      it('leaves the focus on the dialog when the lineage arrives', async () => {
+        enableLineagePanel()
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+        await info().findByText('Ran on')
+
+        expect(screen.getByRole('dialog')).toHaveFocus()
+      })
+
+      describe('opening a source', () => {
+        const photoId = '1f8fad5b-d9cb-469f-a165-70867728950e'
+        const copyId = '2f8fad5b-d9cb-469f-a165-70867728950e'
+        const names = new Map([
+          [photoId, 'photo-used.png'],
+          [copyId, 'copy.png'],
+        ])
+        const photo = lineageInput({ asset_id: photoId })
+        const copies = lineageInput({
+          state: 'ambiguous',
+          slot: 'mask',
+          groups: [
+            {
+              asset_ids: [copyId, photoId],
+              count: 2,
+              edit: null,
+              sources: [],
+              sources_truncated: false,
+            },
+          ],
+        })
+        const night = asset('night.png', { id, hash })
+        const viewer = () => screen.getByTestId('asset-details-image')
+        const filmstrip = () =>
+          within(screen.getByRole('list', { name: 'Assets in this list' }))
+
+        async function openNight() {
+          enableLineagePanel()
+          vi.spyOn(ingestApiClient, 'get').mockImplementation(async (url) => {
+            const at = url.replace(/^.*\/assets\//, '')
+            if (at === `${id}/lineage`)
+              return { data: { ...runWithoutCapture, inputs: [photo, copies] } }
+            if (at.endsWith('/lineage')) return { data: runWithoutCapture }
+            return {
+              data: asset(names.get(at) ?? at, { id: at, tags: ['input'] }),
+            }
+          })
+          const props = await renderModal(night, [night, image])
+          await info().findByRole('button', { name: /photo-used\.png/ })
+          return { ...props, user: userEvent.setup() }
+        }
+
+        it('shows the source and comes back to the file it made', async () => {
+          const { user } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /photo-used\.png/ }),
+          )
+
+          expect(
+            screen.getByRole('dialog', { name: 'photo-used.png' }),
+          ).toHaveFocus()
+          expect(viewer()).toHaveAttribute('alt', 'photo-used.png')
+          expect(
+            await info().findByText('Made without any files'),
+          ).toBeVisible()
+
+          await user.click(info().getByRole('button', { name: 'night.png' }))
+
+          expect(
+            screen.getByRole('dialog', { name: 'night.png' }),
+          ).toHaveFocus()
+          expect(viewer()).toHaveAttribute('alt', 'night.png')
+          expect(
+            info().queryByRole('navigation', { name: 'Files you opened' }),
+          ).not.toBeInTheDocument()
+        })
+
+        it('lists the copies beside the same file, then opens one', async () => {
+          const { user } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /Same content as 2 files/ }),
+          )
+
+          expect(screen.getByRole('dialog')).toHaveFocus()
+          expect(viewer()).toHaveAttribute('alt', 'night.png')
+          expect(
+            info().queryByRole('region', { name: 'Sources' }),
+          ).not.toBeInTheDocument()
+
+          await user.click(await info().findByRole('button', { name: /^copy/ }))
+          expect(viewer()).toHaveAttribute('alt', 'copy.png')
+
+          await user.click(info().getByRole('button', { name: 'Back' }))
+          expect(viewer()).toHaveAttribute('alt', 'night.png')
+          expect(
+            info().getByRole('region', { name: 'Same content as 2 files' }),
+          ).toBeVisible()
+        })
+
+        it('starts over when the dialog moves to another file', async () => {
+          const { user, rerender } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /photo-used\.png/ }),
+          )
+          await rerender({ asset: image, index: 1 })
+
+          expect(viewer()).toHaveAttribute('alt', 'photo.png')
+          expect(
+            info().queryByRole('navigation', { name: 'Files you opened' }),
+          ).not.toBeInTheDocument()
+        })
+
+        it('returns to the open file when it is picked in the filmstrip', async () => {
+          const { user } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /photo-used\.png/ }),
+          )
+          await user.click(
+            filmstrip().getByRole('button', { name: 'night.png' }),
+          )
+
+          expect(viewer()).toHaveAttribute('alt', 'night.png')
+        })
+      })
 
       it('shows neither the id nor the hash while the flag is off', async () => {
         const open = asset('a.png', { id, hash })

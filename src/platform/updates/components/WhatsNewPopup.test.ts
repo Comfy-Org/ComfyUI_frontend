@@ -4,7 +4,7 @@ beforeEach(() => {
     recentRelease: null as ReleaseNote | null,
   })
   Object.assign(useReleaseStore(), { shouldShowPopup: false })
-  vi.mocked(useReleaseStore().handleWhatsNewSeen).mockResolvedValue(undefined)
+  vi.mocked(useReleaseStore().handleWhatsNewSeen).mockReturnValue(undefined)
   vi.mocked(useReleaseStore().reportSurfaceShown).mockReturnValue(undefined)
   Object.assign(useReleaseStore(), { releases: [] as ReleaseNote[] })
   vi.mocked(useReleaseStore().fetchReleases).mockResolvedValue(undefined)

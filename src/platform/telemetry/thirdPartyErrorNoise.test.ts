@@ -242,3 +242,70 @@ describe('third-party error noise', () => {
     )
   })
 })
+
+describe('wallet extension request rejections', () => {
+  const rejectionEvent = (value: string) =>
+    ({
+      type: undefined,
+      exception: {
+        values: [
+          {
+            type: 'UnhandledRejection',
+            value: `Non-Error promise rejection captured with value: ${value}`,
+            mechanism: {
+              type: 'auto.browser.global_handlers.onunhandledrejection',
+              handled: false,
+            },
+          },
+        ],
+      },
+    }) satisfies ErrorEvent
+
+  it.for([
+    { case: 'the bare wallet string', reason: 'user rejected the request' },
+    {
+      case: 'an EIP-1193 4001 error object',
+      reason: { code: 4001, message: 'User rejected the request.' },
+    },
+  ])('drops a frameless rejection with $case', ({ reason }) => {
+    expect(
+      sentryThirdPartyErrorFilter(rejectionEvent('user rejected the request'), {
+        originalException: reason,
+      }),
+    ).toBeNull()
+  })
+
+  it('keeps the rejection when an app frame is on the stack', () => {
+    const event = rejectionEvent('user rejected the request')
+    Reflect.set(event.exception.values[0], 'stacktrace', {
+      frames: [{ abs_path: 'https://cloud.comfy.org/assets/index-abc123.js' }],
+    })
+
+    expect(
+      sentryThirdPartyErrorFilter(event, {
+        originalException: 'user rejected the request',
+      }),
+    ).toBe(event)
+  })
+
+  it.for([
+    {
+      case: 'an Error instance with the same message',
+      reason: new Error('user rejected the request'),
+    },
+    {
+      case: 'an Error instance carrying the wallet code',
+      reason: Object.assign(new Error('user rejected the request'), {
+        code: 4001,
+      }),
+    },
+    { case: 'another string reason', reason: 'request failed' },
+    { case: 'another error code', reason: { code: 4100, message: 'nope' } },
+  ])('keeps $case', ({ reason }) => {
+    const event = rejectionEvent(String(reason))
+
+    expect(
+      sentryThirdPartyErrorFilter(event, { originalException: reason }),
+    ).toBe(event)
+  })
+})

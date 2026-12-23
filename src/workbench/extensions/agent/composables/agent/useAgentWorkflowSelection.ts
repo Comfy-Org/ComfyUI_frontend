@@ -193,10 +193,34 @@ function setAsideDeclaredModels(draft: DraftRecord): Map<number, unknown[]> {
   return declaredModels
 }
 
+const zSubgraphSlotId = z.guid()
+const SUBGRAPH_SLOT_ID_STAND_IN = '00000000-0000-4000-8000-000000000000'
+
+function subgraphSlots(draft: unknown): DraftRecord[] {
+  return draftGraphs(draft)
+    .flatMap((graph, index) => [
+      ...(index === 0 ? [] : [graph]),
+      ...records(graph.subgraphs),
+    ])
+    .flatMap((holder) => [holder.inputs, holder.outputs].flatMap(records))
+}
+
+function setAsideSubgraphSlotIds(draft: DraftRecord): Map<number, string> {
+  const slotIds = new Map<number, string>()
+  subgraphSlots(draft).forEach((slot, index) => {
+    if (typeof slot.id !== 'string' || slot.id === '') return
+    if (zSubgraphSlotId.safeParse(slot.id).success) return
+    slotIds.set(index, slot.id)
+    slot.id = SUBGRAPH_SLOT_ID_STAND_IN
+  })
+  return slotIds
+}
+
 function parseSparseAgentDraft(content: DraftRecord): ComfyWorkflowJSON | null {
   const draft = structuredClone(content)
   fillSparseNodes(draft)
   const declaredModels = setAsideDeclaredModels(draft)
+  const slotIds = setAsideSubgraphSlotIds(draft)
   const parsed = (
     draft.version === 1 ? zSparseAgentWorkflow1 : zSparseAgentWorkflow
   ).safeParse(draft)
@@ -204,6 +228,10 @@ function parseSparseAgentDraft(content: DraftRecord): ComfyWorkflowJSON | null {
   modelHolders(parsed.data).forEach((holder, index) => {
     const models = declaredModels.get(index)
     if (models !== undefined) holder.models = models
+  })
+  subgraphSlots(parsed.data).forEach((slot, index) => {
+    const id = slotIds.get(index)
+    if (id !== undefined) slot.id = id
   })
   return parsed.data
 }

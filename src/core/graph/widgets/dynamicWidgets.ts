@@ -497,20 +497,25 @@ function withComfyMatchType(node: LGraphNode): asserts node is MatchTypeNode {
         const { output, subgraphInput } = link.resolve(graph)
         return (output ?? subgraphInput)?.type ?? '*'
       })
-      groupInputs.forEach((input, idx) => {
-        const otherConnected = [
+      const inputTypes = groupInputs.map((input, idx) =>
+        commonType(
           ...connectedTypes.slice(0, idx),
           ...connectedTypes.slice(idx + 1),
-        ]
-        const combinedType = commonType(
-          ...otherConnected,
           matchGroup[input.name],
-        )
-        if (!combinedType) throw new Error('invalid connection')
-        input.type = combinedType
-      })
+        ),
+      )
       const outputType = commonType(...connectedTypes)
-      if (!outputType) throw new Error('invalid connection')
+      if (!outputType || inputTypes.some((type) => !type)) {
+        console.warn(
+          `[matchType] group "${matchKey}" on node ${this.id} links incompatible types; leaving its types unchanged.`,
+          connectedTypes,
+        )
+        return
+      }
+      groupInputs.forEach((input, idx) => {
+        const type = inputTypes[idx]
+        if (type) input.type = type
+      })
       this.outputs.forEach((_output, idx) => {
         if (!(outputGroups?.[idx] == matchKey)) return
         changeOutputType(this, idx, outputType)

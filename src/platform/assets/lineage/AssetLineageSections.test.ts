@@ -1,0 +1,363 @@
+import type {
+  AssetLineageResponse,
+  LineageCapture,
+} from '@comfyorg/ingest-types'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import type { AxiosResponse } from 'axios'
+import axios from 'axios'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { createI18n } from 'vue-i18n'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import AssetLineageSections from '@/platform/assets/lineage/AssetLineageSections.vue'
+import {
+  ingestApiClient,
+  setIngestApiAuth,
+} from '@/platform/remote/ingest/ingestApi'
+
+setIngestApiAuth({
+  getWorkspaceAuthHeader: async () => ({ Authorization: 'Bearer token' }),
+  getFirebaseAuthHeader: async () => ({ Authorization: 'Bearer firebase' }),
+  attachRetryInterceptor: () => {},
+})
+
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  escapeParameter: true,
+  messages: { en: enMessages },
+})
+
+const NO_CAPTURED_WORKFLOW: NonNullable<LineageCapture> = {
+  cloud_workflow_id: null,
+  workflow_version_id: null,
+  forked_from_version_id: null,
+  forked_from_workflow_id: null,
+  pin: null,
+  version: null,
+  workflow_name: null,
+}
+
+const SAVED_WORKFLOW: NonNullable<LineageCapture> = {
+  ...NO_CAPTURED_WORKFLOW,
+  cloud_workflow_id: 'wf-1',
+  workflow_version_id: 'ver-3',
+  pin: 'verified',
+}
+
+function lineage(
+  id: string,
+  fields: Partial<AssetLineageResponse> = {},
+): AssetLineageResponse {
+  return {
+    asset: {
+      id,
+      hash: null,
+      edit: null,
+      sources: null,
+      sources_truncated: false,
+    },
+    job: {
+      id: 'job-1',
+      status: 'completed',
+      create_time: '2026-12-12T15:41:00Z',
+      run_by: null,
+    },
+    capture: SAVED_WORKFLOW,
+    inputs: [],
+    inputs_recorded: true,
+    inputs_complete: true,
+    stored_graph: null,
+    ...fields,
+  }
+}
+
+function refusal(status: number, headers: Record<string, string> = {}) {
+  return new axios.AxiosError(
+    'refused',
+    String(status),
+    undefined,
+    undefined,
+    fromPartial<AxiosResponse>({ status, data: {}, headers }),
+  )
+}
+
+type Answer = unknown | (() => Promise<unknown>)
+
+const answers = new Map<string, Answer>()
+
+function lineageRequests() {
+  return vi
+    .mocked(ingestApiClient.get)
+    .mock.calls.filter(([url]) => url.endsWith('/lineage'))
+}
+
+beforeEach(() => {
+  answers.clear()
+  answers.set('/workflows/wf-1', { name: 'Harbor scene', latest_version: 9 })
+  answers.set('/workflow-versions/ver-3/content', { version: 3 })
+  vi.spyOn(ingestApiClient, 'get').mockImplementation(async (url) => {
+    const route = [...answers.keys()].find((path) => url.endsWith(path))
+    const answer = route && answers.get(route)
+    if (answer === undefined) throw refusal(404)
+    if (answer instanceof Error) throw answer
+    return { data: typeof answer === 'function' ? await answer() : answer }
+  })
+})
+
+function renderSections(props: { assetId?: string; isUpload?: boolean }) {
+  return render(AssetLineageSections, {
+    props: { isUpload: false, ...props },
+    global: { plugins: [i18n] },
+  })
+}
+
+const section = () =>
+  screen.queryByRole('region', { name: 'Generation details' })
+
+describe('AssetLineageSections', () => {
+  it('requests and shows nothing without a cloud asset id', async () => {
+    renderSections({})
+    await nextTick()
+
+    expect(ingestApiClient.get).not.toHaveBeenCalled()
+    expect(section()).not.toBeInTheDocument()
+  })
+
+  it('shows when the file ran and the version that ran, not the latest', async () => {
+    answers.set('/assets/a-1/lineage', lineage('a-1'))
+    renderSections({ assetId: 'a-1' })
+
+    expect(await screen.findByText('v3')).toBeInTheDocument()
+    expect(screen.getByText('Harbor scene')).toBeInTheDocument()
+    expect(screen.getByText(/Dec 12, 2026/)).toBeInTheDocument()
+    expect(screen.queryByText('v9')).not.toBeInTheDocument()
+  })
+
+  it('says a version too large to compare was not checked, without the edit help', async () => {
+    answers.set(
+      '/assets/a-1/lineage',
+      lineage('a-1', { capture: { ...SAVED_WORKFLOW, pin: 'none' } }),
+    )
+    renderSections({ assetId: 'a-1' })
+
+    expect(
+      await screen.findByText('Version 3, not checked'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'About edited versions' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('explains a workflow edited after its version was saved', async () => {
+    answers.set(
+      '/assets/a-1/lineage',
+      lineage('a-1', { capture: { ...SAVED_WORKFLOW, pin: 'mismatch' } }),
+    )
+    renderSections({ assetId: 'a-1' })
+
+    expect(await screen.findByText('Version 3, edited')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'About edited versions' }),
+    ).toBeInTheDocument()
+  })
+
+  it.for<[string, NonNullable<LineageCapture>, string[]]>([
+    ['a matching version', SAVED_WORKFLOW, ['Harbor scene', 'v3']],
+    [
+      'a workflow edited after saving',
+      { ...SAVED_WORKFLOW, pin: 'mismatch' },
+      ['Harbor scene', 'v3', 'Edited'],
+    ],
+    [
+      'a workflow too large to compare',
+      { ...SAVED_WORKFLOW, pin: 'none' },
+      ['Harbor scene', 'v3', 'Not checked'],
+    ],
+    [
+      'an unchecked workflow without a version',
+      { ...SAVED_WORKFLOW, workflow_version_id: null, pin: 'none' },
+      ['Harbor scene', 'Unavailable'],
+    ],
+    [
+      'an unchecked version it cannot read',
+      { ...SAVED_WORKFLOW, workflow_version_id: 'ver-gone', pin: 'none' },
+      ['Harbor scene', 'Unavailable'],
+    ],
+    [
+      'a matching version it cannot read',
+      { ...SAVED_WORKFLOW, workflow_version_id: 'ver-gone' },
+      ['Harbor scene', 'Unavailable'],
+    ],
+    [
+      'an unsaved workflow',
+      { ...NO_CAPTURED_WORKFLOW, pin: 'none' },
+      ['Unsaved workflow'],
+    ],
+    ['nothing readable', NO_CAPTURED_WORKFLOW, ['Unavailable']],
+    [
+      'an unknown pin',
+      { ...SAVED_WORKFLOW, pin: 'later' },
+      ['Harbor scene', 'Unavailable'],
+    ],
+    [
+      'an unknown pin without a workflow',
+      { ...NO_CAPTURED_WORKFLOW, pin: 'later' },
+      ['Unavailable'],
+    ],
+  ])('names the workflow and version for %s', async ([, capture, shown]) => {
+    answers.set('/assets/a-1/lineage', lineage('a-1', { capture }))
+    renderSections({ assetId: 'a-1' })
+    await screen.findByText('Workflow')
+
+    await vi.waitFor(() =>
+      expect(
+        screen
+          .queryAllByText(
+            /^(Harbor scene|Unavailable|Unsaved workflow|Edited|Not checked|v\d+)$/,
+          )
+          .map((part) => part.textContent.trim()),
+      ).toEqual(shown),
+    )
+  })
+
+  it('leaves the workflow out when the run recorded no capture', async () => {
+    answers.set('/assets/a-1/lineage', lineage('a-1', { capture: null }))
+    renderSections({ assetId: 'a-1' })
+
+    expect(await screen.findByText('Ran on')).toBeInTheDocument()
+    expect(screen.queryByText('Workflow')).not.toBeInTheDocument()
+  })
+
+  it.for([
+    { isUpload: true, shown: true },
+    { isUpload: false, shown: false },
+  ])(
+    'without a run, an upload ($isUpload) explains itself ($shown)',
+    async ({ isUpload, shown }) => {
+      answers.set(
+        '/assets/a-1/lineage',
+        lineage('a-1', { job: null, capture: null }),
+      )
+      renderSections({ assetId: 'a-1', isUpload })
+
+      await vi.waitFor(() =>
+        expect(!!screen.queryByText(/This file was uploaded/)).toBe(shown),
+      )
+      await vi.waitFor(() => expect(!!section()).toBe(shown))
+    },
+  )
+
+  it('shows no trace when the server hides lineage', async () => {
+    renderSections({ assetId: 'a-1' })
+
+    await vi.waitFor(() => expect(lineageRequests()).toHaveLength(1))
+    await vi.waitFor(() => expect(section()).not.toBeInTheDocument())
+  })
+
+  it('holds the retry until the rate limit ends and never retries by itself', async () => {
+    vi.useFakeTimers()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    answers.set('/assets/a-1/lineage', refusal(429, { 'retry-after': '2' }))
+    renderSections({ assetId: 'a-1' })
+    await vi.advanceTimersByTimeAsync(0)
+
+    const retry = screen.getByRole('button', { name: 'Try again' })
+    expect(screen.getByText("History can't load right now")).toBeInTheDocument()
+    expect(screen.getByText('Try again in 2 seconds.')).toBeInTheDocument()
+    expect(retry).toBeDisabled()
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(screen.getByText('Try again in 1 second.')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(retry).toBeEnabled()
+    expect(lineageRequests()).toHaveLength(1)
+
+    answers.set('/assets/a-1/lineage', lineage('a-1'))
+    await user.click(retry)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(screen.getByText('v3')).toBeInTheDocument()
+  })
+
+  it.for([
+    ['60', 'Try again in 60 seconds.'],
+    ['61', 'Try again in 2 minutes.'],
+    ['2700', 'Try again in 45 minutes.'],
+  ])('counts a %s second rate limit as "%s"', async ([retryAfter, shown]) => {
+    vi.useFakeTimers()
+    answers.set(
+      '/assets/a-1/lineage',
+      refusal(429, { 'retry-after': retryAfter }),
+    )
+    renderSections({ assetId: 'a-1' })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(screen.getByText(shown)).toBeInTheDocument()
+  })
+
+  it('counts a rate limit given as a date', async () => {
+    vi.useFakeTimers()
+    const retryAfter = new Date(Date.now() + 2_700_000).toUTCString()
+    answers.set(
+      '/assets/a-1/lineage',
+      refusal(429, { 'retry-after': retryAfter }),
+    )
+    renderSections({ assetId: 'a-1' })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(screen.getByText('Try again in 45 minutes.')).toBeInTheDocument()
+  })
+
+  it('switches from minutes to seconds once a minute or less is left', async () => {
+    vi.useFakeTimers()
+    answers.set('/assets/a-1/lineage', refusal(429, { 'retry-after': '121' }))
+    renderSections({ assetId: 'a-1' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(screen.getByText('Try again in 3 minutes.')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(screen.getByText('Try again in 2 minutes.')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(59_000)
+    expect(screen.getByText('Try again in 2 minutes.')).toBeInTheDocument()
+
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(screen.getByText('Try again in 60 seconds.')).toBeInTheDocument()
+  })
+
+  it('offers the retry at once after any other failure', async () => {
+    answers.set('/assets/a-1/lineage', refusal(500))
+    renderSections({ assetId: 'a-1' })
+
+    expect(
+      await screen.findByRole('button', { name: 'Try again' }),
+    ).toBeEnabled()
+  })
+
+  it('ignores an answer that arrives after another asset is opened', async () => {
+    let answerLate = (_: AssetLineageResponse) => {}
+    const late = new Promise<AssetLineageResponse>((resolve) => {
+      answerLate = resolve
+    })
+    answers.set('/assets/a-1/lineage', () => late)
+    answers.set(
+      '/assets/a-2/lineage',
+      lineage('a-2', { job: null, capture: null }),
+    )
+    const { rerender } = renderSections({ assetId: 'a-1', isUpload: true })
+    await vi.waitFor(() => expect(lineageRequests()).toHaveLength(1))
+
+    await rerender({ assetId: 'a-2', isUpload: true })
+    await screen.findByText(/This file was uploaded/)
+    answerLate(lineage('a-1'))
+    await late
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(screen.getByText(/This file was uploaded/)).toBeInTheDocument()
+    expect(screen.queryByText('Ran on')).not.toBeInTheDocument()
+  })
+})

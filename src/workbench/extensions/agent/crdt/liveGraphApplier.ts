@@ -77,8 +77,12 @@ import { topologicalSortSubgraphs } from '@/lib/litegraph/src/subgraph/subgraphD
 import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
 import { loadSerializedNode } from '@/platform/extensions/services/loadSerialisedNode'
 import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
+import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 
-import { withLiveAgentTurnWrites } from './agentRemoteProvenance'
+import {
+  isLiveAgentTurnWrite,
+  withLiveAgentTurnWrites,
+} from './agentRemoteProvenance'
 import {
   allSubgraphDefinitions,
   declaredInputNames,
@@ -91,6 +95,7 @@ import {
   readSubgraphInteriorWidgets,
 } from './agentSubgraphDefinitions'
 import type {
+  DocPromotedWidgets,
   InteriorLink,
   InteriorSlotNames,
 } from './agentSubgraphDefinitions'
@@ -1537,7 +1542,7 @@ export class LiveGraphApplier {
     key: string,
     message: string,
     errorType: string,
-    context: Record<string, unknown>,
+    context: Record<string, unknown> | (() => Record<string, unknown>),
     cause?: unknown,
   ): void {
     this.incrementFailureCount(errorType)
@@ -1549,7 +1554,9 @@ export class LiveGraphApplier {
         surface: 'agent',
         errorType,
         tags: { ...AGENT_APPLY_TAGS, outcome: 'degraded' },
-        context: boundedContext(context),
+        context: boundedContext(
+          typeof context === 'function' ? context() : context,
+        ),
       },
     )
   }
@@ -1917,12 +1924,16 @@ export class LiveGraphApplier {
       : [info.pos[0], info.pos[1]]
     info.pos = resolvedPos
     if (layout) info.size = [layout.size[0], layout.size[1]]
-    const node = loadSerializedNode(graph, info, {
-      construct: () =>
-        placeAt(built ?? this.createNodeOrPlaceholder(graph, docNode), info),
-      configure: (node, info) =>
-        this.configureFromDocument(node, info, docNode, mode),
-    })
+    const load = () =>
+      loadSerializedNode(graph, info, {
+        construct: () =>
+          placeAt(built ?? this.createNodeOrPlaceholder(graph, docNode), info),
+        configure: (node, info) =>
+          this.configureFromDocument(node, info, docNode, mode),
+      })
+    const node = isLiveAgentTurnWrite()
+      ? withNodeAddSource('agent_live_turn', load)
+      : load()
     if (node.id !== toNodeId(docNode.id)) {
       this.reportRemintedNode(graph, docNode, node, mode, context)
     }
@@ -2287,6 +2298,11 @@ export class LiveGraphApplier {
   ): NodeId | undefined {
     const mapping = this.interiorIds.get(definitionId)
     if (!mapping) return toNodeId(nodeId)
+    // A document id with no mapping is, by the single-namespace contract, the
+    // echo of a node this tab added itself (document id === live id). Ids a
+    // mapping already claims are refused, so a renumbered node is never hit.
+    // A peer reusing an unclaimed live id for a different node would break the
+    // contract; edits still type-check against the live node.
     return mapping.get(nodeId) ?? unclaimedLiveId(mapping, nodeId)
   }
 
@@ -2816,14 +2832,19 @@ export class LiveGraphApplier {
     mode: ApplyMode,
   ): void {
     const afterConfigurePromotedKeys = promotedInputKeys(node)
+    const identityKept = isEqual(
+      beforeConfigurePromotedKeys,
+      afterConfigurePromotedKeys,
+    )
     if (
       Array.isArray(widgets) &&
-      (!isEqual(beforeConfigurePromotedKeys, afterConfigurePromotedKeys) ||
+      (!identityKept ||
         (widgets.length !== afterConfigurePromotedKeys.length &&
           !this.docNamedHostEntries(node, widgets)))
     ) {
       this.reportHostWidgetDrift(
         node,
+        identityKept ? widgets : null,
         widgets.length,
         afterConfigurePromotedKeys.length,
         mode,
@@ -2839,6 +2860,7 @@ export class LiveGraphApplier {
 
   private reportHostWidgetDrift(
     node: LGraphNode,
+    pairingWidgets: DocNode['widgets'] | null,
     actual: number,
     expected: number,
     mode: ApplyMode,
@@ -2847,11 +2869,25 @@ export class LiveGraphApplier {
       afterConfigurePromotedIds: readonly string[]
     },
   ): void {
+    const docNamedRefusal =
+      pairingWidgets === null
+        ? null
+        : this.docNamedRefusal(node, pairingWidgets)
     this.reportOnce(
-      `host-widgets:${mode}:${String(node.id)}`,
+      `host-widgets:${mode}:${String(node.id)}${docNamedRefusal === null ? '' : `:${docNamedRefusal}`}`,
       `Subgraph host ${String(node.id)} (${node.type}) carries ${actual} opaque widget values for ${expected} promoted widgets`,
       'agent_graph_host_widgets_mismatch',
-      { nodeId: node.id, type: node.type, expected, actual, mode, ...identity },
+      () => ({
+        nodeId: node.id,
+        type: node.type,
+        expected,
+        actual,
+        mode,
+        ...identity,
+        ...(docNamedRefusal === null
+          ? {}
+          : { docNamedRefusal, ...this.hostWidgetPairingShape(node) }),
+      }),
     )
   }
 
@@ -2905,7 +2941,7 @@ export class LiveGraphApplier {
       : hostWidgetEntries(promoted, widgets)
     if (!entries) {
       const count = Array.isArray(widgets) ? widgets.length : 0
-      this.reportHostWidgetDrift(node, count, promoted.length, mode)
+      this.reportHostWidgetDrift(node, widgets, count, promoted.length, mode)
       return
     }
     const keysAtEntry = promotedInputKeys(node)
@@ -2963,27 +2999,68 @@ export class LiveGraphApplier {
     node: LGraphNode,
     widgets: readonly unknown[],
   ): [string, unknown][] | null {
-    if (!node.isSubgraphNode()) return null
+    const pairing = this.docNamedHostPairing(node, widgets)
+    return 'entries' in pairing ? pairing.entries : null
+  }
+
+  private docNamedHostPairing(
+    node: LGraphNode,
+    widgets: readonly unknown[],
+  ): { entries: [string, unknown][] } | { refusal: string } {
+    if (!node.isSubgraphNode()) return { refusal: 'not_subgraph_host' }
     const live = promotedInputs(node)
     const names = this.docPromotedNames(node)
-    if (!names || names.length !== widgets.length) return null
-    if (names.length <= live.length) return null
+    if (!names) return { refusal: 'no_doc_promoted_names' }
+    if (names.length !== widgets.length)
+      return { refusal: 'doc_names_length_differs' }
+    if (names.length <= live.length) return { refusal: 'doc_names_not_longer' }
     const liveNames = live.map((input) => input.name)
-    if (new Set(liveNames).size !== liveNames.length) return null
+    if (new Set(liveNames).size !== liveNames.length)
+      return { refusal: 'duplicate_live_names' }
     const declaredLive = new Set(
       node.subgraph.inputs.map((input) => input.name),
     )
     const promotedLive = new Set(liveNames)
     if (names.some((name) => !promotedLive.has(name) && declaredLive.has(name)))
-      return null
+      return { refusal: 'extra_name_declared_live' }
     const indexByName = new Map(names.map((name, index) => [name, index]))
     const entries: [string, unknown][] = []
     for (const name of liveNames) {
       const index = indexByName.get(name)
-      if (index === undefined) return null
+      if (index === undefined) return { refusal: 'live_name_not_in_doc' }
       entries.push([name, widgets[index]])
     }
-    return entries
+    return { entries }
+  }
+
+  private hostWidgetPairingShape(node: LGraphNode): Record<string, unknown> {
+    if (!node.isSubgraphNode()) return {}
+    const doc = this.frameDocs.at(-1)
+    const onRootGraph = node.graph?.isRootGraph === true
+    const docNode =
+      doc && onRootGraph ? nodesMap(doc).get(String(node.id)) : undefined
+    return {
+      hasFrameDoc: doc !== undefined,
+      onRootGraph,
+      docTypeMatches:
+        docNode instanceof Y.Map && docNode.get('type') === node.type,
+      ...hostNameCounts(
+        doc && onRootGraph
+          ? readDocPromotedWidgets(doc, String(node.id))
+          : null,
+        promotedInputs(node).map((input) => input.name),
+        node.subgraph.inputs.map((input) => input.name),
+      ),
+    }
+  }
+
+  private docNamedRefusal(
+    node: LGraphNode,
+    widgets: DocNode['widgets'],
+  ): string {
+    if (!Array.isArray(widgets)) return 'not_array'
+    const pairing = this.docNamedHostPairing(node, widgets)
+    return 'refusal' in pairing ? pairing.refusal : 'paired'
   }
 
   private docOrderedPromotedInputs(
@@ -3011,6 +3088,7 @@ export class LiveGraphApplier {
     if (!pairedKeys) return false
     this.reportHostWidgetDrift(
       node,
+      null,
       keysAtEntry.length,
       keysAtEntry.length,
       mode,
@@ -3210,15 +3288,19 @@ export class LiveGraphApplier {
     keys: readonly string[],
     context: RemoteApplyContext,
   ): void {
-    const retry: DocLink[] = []
+    const present: DocLink[] = []
     for (const key of keys) {
       const link = readDocLink(doc, key)
-      if (!link) {
-        const id = parseLinkId(key)
-        if (id !== undefined)
-          this.try(context, () => graph.removeLink(toLinkId(id)))
+      if (link) {
+        present.push(link)
         continue
       }
+      const id = parseLinkId(key)
+      if (id !== undefined)
+        this.try(context, () => graph.removeLink(toLinkId(id)))
+    }
+    const retry: DocLink[] = []
+    for (const link of present) {
       this.try(context, () => {
         if (this.connectLink(graph, doc, link) === 'unresolved')
           retry.push(link)
@@ -3689,6 +3771,42 @@ function interiorSyncTargets(
     }
   }
   return targets
+}
+
+function docNamesState(shape: DocPromotedWidgets | null): string {
+  if (shape === null) return 'no_doc_node'
+  if (shape.promotedNames === undefined) return 'no_definition'
+  return shape.promotedNames === null ? 'unreadable' : 'read'
+}
+
+function hostNameCounts(
+  shape: DocPromotedWidgets | null,
+  livePromotedNames: readonly string[],
+  liveDeclaredNames: readonly string[],
+): Record<string, unknown> {
+  const counts = {
+    docNames: docNamesState(shape),
+    docDeclaredCount: shape?.declaredNames.length ?? null,
+    livePromotedCount: livePromotedNames.length,
+    liveDeclaredCount: liveDeclaredNames.length,
+  }
+  const docNames = shape?.promotedNames
+  if (!docNames) return counts
+  const livePromoted = new Set(livePromotedNames)
+  const liveDeclared = new Set(liveDeclaredNames)
+  const docOnly = docNames.filter((name) => !livePromoted.has(name))
+  const docNameSet = new Set(docNames)
+  return {
+    ...counts,
+    docPromotedCount: docNames.length,
+    docDistinctPromotedCount: docNameSet.size,
+    docOnlyCount: docOnly.length,
+    docOnlyDeclaredLiveCount: docOnly.filter((name) => liveDeclared.has(name))
+      .length,
+    liveMissingFromDocCount: livePromotedNames.filter(
+      (name) => !docNameSet.has(name),
+    ).length,
+  }
 }
 
 function promotedInputs(node: LGraphNode): INodeInputSlot[] {

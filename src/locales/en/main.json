@@ -759,6 +759,7 @@
     "alpha": "Alpha"
   },
   "contextMenu": {
+    "How it was made": "How it was made",
     "Inputs": "Inputs",
     "Outputs": "Outputs",
     "Properties": "Properties",
@@ -4271,6 +4272,7 @@
       "billingAddress": {
         "title": "Update your billing address",
         "body": "We need a valid billing address to calculate tax on your next invoice.",
+        "autoTopUpSkippedBody": "We need a valid billing address to calculate tax. We skipped your auto top-up, so you weren’t charged.",
         "action": "Update billing address",
         "updated": "Your billing address is updated.",
         "openFailed": "Couldn't open your billing profile. Try again."
@@ -5677,6 +5679,62 @@
     "savedIn": "Saved in",
     "zoom": "Zoom",
     "zoomLevel": "Zoom: {level}"
+  },
+  "assetLineage": {
+    "aboutEditedVersions": "About edited versions",
+    "andMore": "and more",
+    "back": "Back",
+    "cannotLoad": "History can't load right now",
+    "cannotLoadMore": "Couldn't load more files.",
+    "cantMatch": "Can't match",
+    "deleted": "Deleted",
+    "edited": "Edited",
+    "editedFrom": "Edited from {file}",
+    "editedVersionsHelp": "If the workflow was edited after this version was saved, use 'Open as workflow' at the bottom to see the exact version that ran.",
+    "export": {
+      "description": "Download this file's history as a ZIP to keep or share.",
+      "downloaded": "History downloaded",
+      "failed": "Couldn't export the history. Try again.",
+      "limited": "You've reached the hourly export limit.",
+      "files": "File names and content hashes",
+      "included": "What's included",
+      "noPrompts": "Prompts aren't included.",
+      "steps": "Every step and when it happened",
+      "title": "Export history",
+      "workflows": "Workflow names and versions"
+    },
+    "filesCount": "{count} file | {count} files",
+    "generationDetails": "Generation details",
+    "help": {
+      "copies": "Several files have this exact content. Any of them could be the one used here.",
+      "deleted": "A project member deleted this file in the last 30 days.",
+      "editClaimed": "The uploader says they edited this in the mask editor, but we can't confirm that.",
+      "editStripped": "This file was uploaded without its saved workflow.",
+      "notCaptured": "Comfy didn't record which files made this one, so these are our best guess from the workflow.",
+      "partial": "Some files used to make this one might be missing from this list.",
+      "tooMany": "This file was made from more files than we can check at once. Any we couldn't check show as Unavailable.",
+      "workflowGone": "This run used the files below, but its workflow is gone, so we can't tell which of them made this file."
+    },
+    "noInputs": "Made without any files",
+    "notCaptured": "Not captured",
+    "notChecked": "Not checked",
+    "openedFiles": "Files you opened",
+    "ranOn": "Ran on",
+    "sameContentAs": "Same content as {file}",
+    "sameContentAsFiles": "Same content as {count} files",
+    "showing": "Showing {shown} of {total}",
+    "showMore": "Show more",
+    "sources": "Sources",
+    "tryAgain": "Try again",
+    "tryAgainIn": "Try again in {seconds} second. | Try again in {seconds} seconds.",
+    "tryAgainInMinutes": "Try again in {minutes} minute. | Try again in {minutes} minutes.",
+    "unavailable": "Unavailable",
+    "unsavedWorkflow": "Unsaved workflow",
+    "uploaded": "This file was uploaded, not made in Comfy, so there's no run to show.",
+    "version": "v{version}",
+    "versionEdited": "Version {version}, edited",
+    "versionNotChecked": "Version {version}, not checked",
+    "workflow": "Workflow"
   },
   "nodeOutputsExport": {
     "title": "Download Assets",
