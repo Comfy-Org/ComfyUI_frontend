@@ -1011,6 +1011,145 @@ describe('project workflows panel integration', () => {
     )
   })
 
+  it.for([
+    {
+      order: 'the reload finishes before the save commits',
+      steps: ['read', 'apply', 'commit', 'respond'],
+      nextSave: { base: 2, accepted: false, latest: 3 },
+    },
+    {
+      order: 'the reload starts before the save commits and finishes after it',
+      steps: ['read', 'commit', 'respond', 'apply'],
+      nextSave: { base: 2, accepted: false, latest: 3 },
+    },
+    {
+      order: 'the reload reads the committed save before its response arrives',
+      steps: ['commit', 'read', 'apply', 'respond'],
+      nextSave: { base: 3, accepted: true, latest: 4 },
+    },
+  ] as const)(
+    'saves a reopened workflow against the version it shows when $order',
+    async ({ steps: [first, second, third, fourth], nextSave }) => {
+      const graphWithEdit = (edit: string) => ({
+        ...structuredClone(defaultGraph),
+        extra: { edit },
+      })
+      const contentOf = (
+        version: number,
+        edit: string,
+      ): WorkflowVersionContentResponse => ({
+        id: `ver-${version}`,
+        version,
+        created_at: '2026-01-01T00:00:00Z',
+        created_by: 'u-alice',
+        workflow_json: graphWithEdit(edit),
+      })
+      await enableProjectsAndSelect('proj-studio')
+      vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
+        row('wf-1', 'reopened', { latest_version: 2 }),
+      ])
+      vi.mocked(projectWorkflowsApi.get).mockResolvedValue(
+        row('wf-1', 'reopened', { latest_version: 2 }),
+      )
+      vi.mocked(projectWorkflowsApi.getContent).mockResolvedValueOnce(
+        contentOf(2, 'original'),
+      )
+      const store = useWorkflowStore()
+      await store.syncWorkflows()
+      const { unmount } = createPersistenceTestHarness(store, {
+        createBlankOnEmpty: true,
+      })
+      onTestFinished(unmount)
+      const service = useWorkflowService()
+      const workflow = store.getWorkflowByPath('workflows/reopened.json')
+      assert.exists(workflow)
+      const edit = (name: string) => {
+        assert.exists(workflow.changeTracker)
+        vi.spyOn(workflow.changeTracker, 'prepareForSave').mockImplementation(
+          () => {},
+        )
+        workflow.changeTracker.activeState = graphWithEdit(name)
+        workflow.isModified = true
+      }
+
+      await store.openWorkflow(workflow)
+      edit('first edit')
+      const saveResponse = deferred<WorkflowVersionResponse>()
+      vi.mocked(projectWorkflowsApi.saveVersion).mockReturnValueOnce(
+        saveResponse.promise,
+      )
+      const pendingSave = service.saveWorkflow(workflow)
+      await service.closeWorkflow(workflow, { warnIfUnsaved: false })
+
+      const reload = deferred<WorkflowVersionContentResponse>()
+      vi.mocked(projectWorkflowsApi.getContent).mockReturnValueOnce(
+        reload.promise,
+      )
+      const reopening = store.openWorkflow(workflow)
+      let latest = contentOf(2, 'original')
+      let read = latest
+      const run = {
+        commit: () => {
+          latest = contentOf(3, 'first edit')
+        },
+        read: () => {
+          read = latest
+        },
+        apply: async () => {
+          reload.resolve(read)
+          await reopening
+        },
+        respond: async () => {
+          saveResponse.resolve({
+            id: 'ver-3',
+            version: 3,
+            latest_version: 3,
+            created_at: '2026-01-02T00:00:00Z',
+            created_by: 'u-alice',
+          })
+          await pendingSave
+        },
+      }
+      await run[first]()
+      await run[second]()
+      await run[third]()
+      await run[fourth]()
+
+      vi.mocked(projectWorkflowsApi.saveVersion).mockImplementationOnce(
+        async (_id, { base_version }) => {
+          if (base_version !== latest.version) {
+            throw new WorkspaceApiError(
+              'version conflict',
+              409,
+              'WORKFLOW_VERSION_CONFLICT',
+            )
+          }
+          return {
+            id: 'ver-4',
+            version: 4,
+            latest_version: 4,
+            created_at: '2026-01-03T00:00:00Z',
+            created_by: 'u-alice',
+          }
+        },
+      )
+      edit('second edit')
+      const accepted = await service.saveWorkflow(workflow).catch(() => false)
+
+      expect(accepted).toBe(nextSave.accepted)
+      expect(projectWorkflowsApi.saveVersion).toHaveBeenLastCalledWith('wf-1', {
+        base_version: nextSave.base,
+        workflow_json: expect.objectContaining({
+          extra: { edit: 'second edit' },
+        }),
+      })
+      expect(getProjectWorkflowMeta(workflow.instanceId)?.latestVersion).toBe(
+        nextSave.latest,
+      )
+      expect(workflow.isModified).toBe(!nextSave.accepted)
+    },
+  )
+
   it('keeps retained modified project workflows observable while userdata sync is pending', async () => {
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([
