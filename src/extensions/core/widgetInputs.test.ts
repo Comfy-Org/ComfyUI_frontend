@@ -254,7 +254,7 @@ describe('PrimitiveNode', () => {
     target.addInput('ckpt', 'COMBO')
     target.inputs[0].widget = {
       name: 'ckpt',
-      [GET_CONFIG]: () => [values, {}]
+      [GET_CONFIG]: () => [values, {}],
     }
     target.addWidget('combo', 'ckpt', 'moss_a', () => {}, { values })
     const primitive = new PrimitiveNode('Primitive')

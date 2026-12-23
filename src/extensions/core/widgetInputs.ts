@@ -346,7 +346,7 @@ export class PrimitiveNode extends LGraphNode {
           widget,
           'fixed',
           undefined,
-          inputData
+          inputData,
         )
       }
       for (const [index, control] of this.widgets?.slice(1).entries() ?? [])
