@@ -230,12 +230,12 @@ test.describe('Node library sidebar', () => {
         {
           name: 'slash',
           newName: 'bad/name',
-          error: 'Folder name cannot contain "/"',
+          error: 'Folder names cannot contain "/".',
         },
         {
           name: 'duplicate',
           newName: 'bar',
-          error: 'Folder name "bar/" already exists',
+          error: 'A folder named "bar" already exists.',
         },
       ]
 
