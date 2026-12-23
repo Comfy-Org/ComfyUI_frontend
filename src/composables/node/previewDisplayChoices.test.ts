@@ -4,20 +4,20 @@ import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { app } from '@/scripts/app'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import {
   previewFitsMedia,
   setPreviewDisplay,
-  setPreviewFitsMedia
+  setPreviewFitsMedia,
 } from '@/systems/nodePreviewSystem'
 import type { PreviewDisplay } from '@/systems/nodePreviewSystem'
 
 import {
   previewDisplayChoices,
-  previewFitChoice
+  previewFitChoice,
 } from './previewDisplayChoices'
 
 vi.mock(import('@/scripts/app'))
@@ -25,7 +25,7 @@ vi.mock(import('@/scripts/app'))
 describe(previewDisplayChoices, () => {
   it.for<{ chosen: PreviewDisplay; choices: string[] }>([
     { chosen: 'auto', choices: [] },
-    { chosen: 'shown', choices: ['previewHidden', 'previewAuto'] }
+    { chosen: 'shown', choices: ['previewHidden', 'previewAuto'] },
   ])(
     'offers $choices on a node without previews whose saved display is $chosen',
     ({ chosen, choices }) => {
@@ -36,7 +36,7 @@ describe(previewDisplayChoices, () => {
       setPreviewDisplay(node, chosen)
 
       expect(previewDisplayChoices(node).map(({ id }) => id)).toEqual(choices)
-    }
+    },
   )
 
   it('offers to reserve or hide the preview of a SaveVideo node before it runs', () => {
@@ -48,7 +48,7 @@ describe(previewDisplayChoices, () => {
 
     expect(previewDisplayChoices(node).map(({ id }) => id)).toEqual([
       'previewShown',
-      'previewHidden'
+      'previewHidden',
     ])
   })
 })
@@ -66,7 +66,7 @@ describe(previewFitChoice, () => {
     { display: 'auto', fits: false, fitsAfterChoosing: true },
     { display: 'shown', fits: true, fitsAfterChoosing: false },
     { display: 'hidden', fits: false },
-    { display: 'hidden', fits: true, fitsAfterChoosing: false }
+    { display: 'hidden', fits: true, fitsAfterChoosing: false },
   ])(
     'on a SaveVideo node showing $display with fit $fits, the fit choice leaves fit $fitsAfterChoosing',
     ({ display, fits, fitsAfterChoosing }) => {
@@ -84,7 +84,7 @@ describe(previewFitChoice, () => {
       choice?.choose()
 
       expect(previewFitsMedia(node)).toBe(fitsAfterChoosing ?? fits)
-    }
+    },
   )
 
   it('is not offered on a SaveVideo node outside Vue node mode', () => {
@@ -108,7 +108,7 @@ describe(previewFitChoice, () => {
       setPreviewDisplay(host, display)
 
       expect(previewFitChoice(host)).toBeUndefined()
-    }
+    },
   )
 })
 
@@ -123,6 +123,6 @@ function addSaveVideoDef() {
     output: ['VIDEO'],
     output_is_list: [false],
     output_name: ['video'],
-    output_node: true
+    output_node: true,
   })
 }

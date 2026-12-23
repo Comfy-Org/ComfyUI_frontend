@@ -1,10 +1,9 @@
-import { describe, expect, it } from 'vitest'
-
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   createNodeExecutionId,
-  createNodeLocatorId
+  createNodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { describe, expect, it } from 'vitest'
 
 import {
   layerValues,
@@ -13,7 +12,7 @@ import {
   removeLocator,
   restoreLayersInto,
   writeFromExecution,
-  writeFromNode
+  writeFromNode,
 } from './nodeOutputLayers'
 import type { NodeOutputLayers } from './nodeOutputUtil'
 
@@ -31,17 +30,17 @@ function layers(prefix: string): NodeOutputLayers<string> {
     instances: {
       [interior]: {
         [firstRun]: `${prefix}first`,
-        [secondRun]: `${prefix}second`
-      }
-    }
+        [secondRun]: `${prefix}second`,
+      },
+    },
   }
 }
 
 const stash: NodeOutputLayers<string> = {
   shared: { [interior]: 'stashed-shared', [otherInterior]: 'stashed-other' },
   instances: {
-    [interior]: { [firstRun]: 'stashed-first', [thirdRun]: 'stashed-third' }
-  }
+    [interior]: { [firstRun]: 'stashed-first', [thirdRun]: 'stashed-third' },
+  },
 }
 
 describe('nodeOutputLayers mutations', () => {
@@ -54,40 +53,41 @@ describe('nodeOutputLayers mutations', () => {
       name: 'writeFromExecution on an interior locator',
       added: ['x', 'y'],
       mutate: (live) =>
-        writeFromExecution(live, interior, firstRun, 'x', () => 'y')
+        writeFromExecution(live, interior, firstRun, 'x', () => 'y'),
     },
     {
       name: 'writeFromExecution on a root locator',
       added: ['x'],
-      mutate: (live) => writeFromExecution(live, root, firstRun, 'x', () => 'y')
+      mutate: (live) =>
+        writeFromExecution(live, root, firstRun, 'x', () => 'y'),
     },
     {
       name: 'writeFromNode',
       added: ['x'],
-      mutate: (live) => writeFromNode(live, interior, 'x')
+      mutate: (live) => writeFromNode(live, interior, 'x'),
     },
     {
       name: 'removeLocator',
       added: [],
-      mutate: (live) => removeLocator(live, interior)
+      mutate: (live) => removeLocator(live, interior),
     },
     {
       name: 'pruneInstances',
       added: [],
       mutate: (live) =>
-        pruneInstances(live, (id) => (id === firstRun ? interior : undefined))
+        pruneInstances(live, (id) => (id === firstRun ? interior : undefined)),
     },
     {
       name: 'moveLayersInto',
       added: layerValues(layers('moved-')),
-      mutate: (live) => moveLayersInto(live, layers('moved-'))
+      mutate: (live) => moveLayersInto(live, layers('moved-')),
     },
     {
       name: 'restoreLayersInto',
       added: layerValues(stash),
       mutate: (live) =>
-        restoreLayersInto(live, structuredClone(stash), () => true)
-    }
+        restoreLayersInto(live, structuredClone(stash), () => true),
+    },
   ]
 
   it.for(cases)(
@@ -102,6 +102,6 @@ describe('nodeOutputLayers mutations', () => {
       const expected = [...held, ...added]
       expect(accounted).toEqual(expect.arrayContaining(expected))
       expect(accounted).toHaveLength(expected.length)
-    }
+    },
   )
 })

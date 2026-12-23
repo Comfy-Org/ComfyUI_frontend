@@ -6,8 +6,8 @@ export function finishFiniteAnimations(scope: Element | Document) {
       .filter(
         ({ effect, playState }) =>
           playState === 'running' &&
-          effect?.getComputedTiming().endTime !== Infinity
+          effect?.getComputedTiming().endTime !== Infinity,
       )
-      .map(({ finished }) => finished)
+      .map(({ finished }) => finished),
   )
 }

@@ -1,23 +1,23 @@
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type {
+  IWidgetVideoConcatOptions,
+  VideoConcatValue,
+} from '@comfyorg/graph-model/widgets'
 import { render } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type {
-  IWidgetVideoConcatOptions,
-  VideoConcatValue
-} from '@comfyorg/graph-model/widgets'
-import { api } from '@/scripts/api'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import {
   clipTiles,
   placeClipTiles,
-  pressClipTile
+  pressClipTile,
 } from './__fixtures__/clipTiles'
 import WidgetVideoConcat from './WidgetVideoConcat.vue'
 
@@ -33,8 +33,8 @@ vi.mock<unknown>(import('@/composables/video/useVideoFilmstrip'), async () => {
       duration: createRef(0),
       width: createRef(0),
       height: createRef(0),
-      loading: createRef(true)
-    })
+      loading: createRef(true),
+    }),
   }
 })
 
@@ -43,7 +43,7 @@ const i18n = createI18n({
   locale: 'en',
   missingWarn: false,
   fallbackWarn: false,
-  messages: { en: {} }
+  messages: { en: {} },
 })
 
 const concatOptions: IWidgetVideoConcatOptions = { source: 'videos' }
@@ -62,8 +62,8 @@ function buildConcat(files: string[]) {
     useNodeOutputStore().setOutputsByLocatorId(
       createNodeLocatorId(null, loader.id),
       {
-        images: [{ filename, type: 'input' }]
-      }
+        images: [{ filename, type: 'input' }],
+      },
     )
     loader.connect(0, concat, slot)
   }
@@ -75,9 +75,9 @@ function renderWidget(concat: LGraphNode, modelValue: VideoConcatValue) {
     props: {
       widgetId: widgetId(app.rootGraph.id, concat.id, 'order'),
       nodeId: concat.id,
-      modelValue
+      modelValue,
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -112,7 +112,7 @@ describe('WidgetVideoConcat', () => {
     window.dispatchEvent(new PointerEvent('pointerup', { clientX: 20 }))
 
     expect(emitted('update:modelValue')).toEqual([
-      [{ order: ['video2', 'video0', 'video1'] }]
+      [{ order: ['video2', 'video0', 'video1'] }],
     ])
   })
 })

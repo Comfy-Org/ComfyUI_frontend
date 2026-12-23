@@ -1,19 +1,19 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { createI18n } from 'vue-i18n'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, ref } from 'vue'
-
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import type {
   PreviewSubscribeResponse,
   SubscriptionDuration,
-  SubscriptionTier
+  SubscriptionTier,
 } from '@comfyorg/billing-core'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, ref } from 'vue'
+import { createI18n } from 'vue-i18n'
+
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 
 import SubscriptionTransitionPreviewWorkspace from './SubscriptionTransitionPreviewWorkspace.vue'
 
-// Not cancelled: keeps the reactivation banner out of these baseline scenarios.
+// Not canceled: keeps the reactivation banner out of these baseline scenarios.
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
 beforeEach(() => {
@@ -28,7 +28,7 @@ beforeEach(() => {
     endDate: null,
     isCancelled: false,
     hasFunds: true,
-    agentHasFunds: true
+    agentHasFunds: true,
   }))
   billingContext.isInitialized = ref(true)
   vi.mocked(useBillingContext).mockReturnValue(billingContext)
@@ -44,24 +44,24 @@ const i18n = createI18n({
       subscription: {
         preview: {
           renewsAt: 'Renews at {amount} on {date}. Cancel anytime.',
-          renewsAtAmount: 'Renews at {amount}. Cancel anytime.'
-        }
-      }
-    }
-  }
+          renewsAtAmount: 'Renews at {amount}. Cancel anytime.',
+        },
+      },
+    },
+  },
 })
 
 const globalOptions = {
   plugins: [i18n],
   stubs: {
-    CheckoutTermsNote: { template: '<div />' }
-  }
+    CheckoutTermsNote: { template: '<div />' },
+  },
 }
 
 function plan(
   tier: SubscriptionTier,
   duration: SubscriptionDuration,
-  priceCents: number
+  priceCents: number,
 ) {
   return {
     slug: `${tier.toLowerCase()}-${duration.toLowerCase()}`,
@@ -72,14 +72,14 @@ function plan(
     seat_summary: {
       seat_count: 1,
       total_cost_cents: priceCents,
-      total_credits_cents: 0
+      total_credits_cents: 0,
     },
-    period_end: '2027-06-28T00:00:00Z'
+    period_end: '2027-06-28T00:00:00Z',
   }
 }
 
 function preview(
-  overrides: Partial<PreviewSubscribeResponse>
+  overrides: Partial<PreviewSubscribeResponse>,
 ): PreviewSubscribeResponse {
   const newPlan = overrides.new_plan ?? plan('CREATOR', 'MONTHLY', 3500)
   return {
@@ -98,12 +98,12 @@ function preview(
     currency: 'usd',
     renewal_amount_cents: newPlan.price_cents,
     renewal_at: '2027-06-28T00:00:00Z',
-    ...overrides
+    ...overrides,
   }
 }
 
 function legacyPreview(
-  overrides: Partial<PreviewSubscribeResponse>
+  overrides: Partial<PreviewSubscribeResponse>,
 ): PreviewSubscribeResponse {
   const {
     amount_due_cents,
@@ -126,24 +126,24 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
           is_immediate: true,
           cost_today_cents: 31_850,
           current_plan: plan('CREATOR', 'MONTHLY', 3500),
-          new_plan: plan('CREATOR', 'ANNUAL', 33_600)
-        })
+          new_plan: plan('CREATOR', 'ANNUAL', 33_600),
+        }),
       },
-      global: globalOptions
+      global: globalOptions,
     })
     expect(
-      screen.getByText('subscription.preview.confirmUpgradeTitle')
+      screen.getByText('subscription.preview.confirmUpgradeTitle'),
     ).toBeTruthy()
     expect(screen.getByText('$28')).toBeTruthy()
     expect(screen.getByText('subscription.billedYearly')).toBeTruthy()
     expect(screen.getByText('subscription.preview.switchesToday')).toBeTruthy()
     expect(
-      screen.getByText('subscription.preview.creditsYoullGetToday')
+      screen.getByText('subscription.preview.creditsYoullGetToday'),
     ).toBeTruthy()
     expect(screen.getByText('88,800')).toBeTruthy()
     expect(screen.getByText('$318.50')).toBeTruthy()
     expect(
-      screen.getByText('subscription.preview.confirmUpgradeCta')
+      screen.getByText('subscription.preview.confirmUpgradeCta'),
     ).toBeTruthy()
     expect(screen.queryByText('subscription.preview.startsOn')).toBeNull()
   })
@@ -156,15 +156,15 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
           is_immediate: true,
           cost_today_cents: 8250,
           current_plan: plan('CREATOR', 'MONTHLY', 3500),
-          new_plan: plan('PRO', 'MONTHLY', 10_000)
-        })
+          new_plan: plan('PRO', 'MONTHLY', 10_000),
+        }),
       },
-      global: globalOptions
+      global: globalOptions,
     })
     expect(screen.getByText('$100')).toBeTruthy()
     expect(screen.getByText('subscription.billedMonthly')).toBeTruthy()
     expect(
-      screen.getByText('subscription.preview.eachMonthCreditsRefill')
+      screen.getByText('subscription.preview.eachMonthCreditsRefill'),
     ).toBeTruthy()
     expect(screen.getByText('21,100')).toBeTruthy()
     expect(screen.getByText('$82.50')).toBeTruthy()
@@ -176,22 +176,22 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
     const { container } = render(SubscriptionTransitionPreviewWorkspace, {
       props: {
         previewData: preview({}),
-        actionUrl
+        actionUrl,
       },
-      global: globalOptions
+      global: globalOptions,
     })
 
     expect(open).not.toHaveBeenCalled()
     expect(container.innerHTML).not.toContain(actionUrl)
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'subscription.preview.completeVerification'
-      })
+        name: 'subscription.preview.completeVerification',
+      }),
     )
     expect(open).toHaveBeenCalledWith(
       actionUrl,
       '_blank',
-      'noopener,noreferrer'
+      'noopener,noreferrer',
     )
   })
 
@@ -199,18 +199,18 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
     render(SubscriptionTransitionPreviewWorkspace, {
       props: {
         previewData: preview({}),
-        actionUrl: 'https://verify.example/sensitive-token'
+        actionUrl: 'https://verify.example/sensitive-token',
       },
-      global: globalOptions
+      global: globalOptions,
     })
 
     expect(
-      screen.getByText('subscription.preview.pendingVerificationDetail')
+      screen.getByText('subscription.preview.pendingVerificationDetail'),
     ).toBeTruthy()
     expect(
       screen.getByRole('button', {
-        name: 'subscription.preview.confirmUpgradeCta'
-      })
+        name: 'subscription.preview.confirmUpgradeCta',
+      }),
     ).toBeDisabled()
   })
 
@@ -219,15 +219,15 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
       props: {
         previewData: preview({}),
         authenticationState: 'failed_retryable',
-        actionUrl: 'https://verify.example/sensitive-token'
+        actionUrl: 'https://verify.example/sensitive-token',
       },
-      global: globalOptions
+      global: globalOptions,
     })
 
     expect(
       screen.queryByRole('button', {
-        name: 'subscription.preview.completeVerification'
-      })
+        name: 'subscription.preview.completeVerification',
+      }),
     ).toBeNull()
   })
 
@@ -240,25 +240,25 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
           cost_today_cents: 0,
           effective_at: '2027-06-28T00:00:00Z',
           current_plan: plan('PRO', 'MONTHLY', 10_000),
-          new_plan: plan('CREATOR', 'MONTHLY', 3500)
-        })
+          new_plan: plan('CREATOR', 'MONTHLY', 3500),
+        }),
       },
-      global: globalOptions
+      global: globalOptions,
     })
     expect(
-      screen.getAllByText('subscription.preview.confirmChange').length
+      screen.getAllByText('subscription.preview.confirmChange').length,
     ).toBeGreaterThan(0)
     expect(screen.getByText('$35')).toBeTruthy()
     expect(screen.getByText('subscription.preview.startsOn')).toBeTruthy()
     expect(screen.getByText('$0.00')).toBeTruthy()
     expect(screen.getByText('subscription.preview.afterThat')).toBeTruthy()
     expect(
-      screen.getByText('subscription.preview.creditsRefillMonthlyTo')
+      screen.getByText('subscription.preview.creditsRefillMonthlyTo'),
     ).toBeTruthy()
     expect(screen.getByText('7,400')).toBeTruthy()
     expect(screen.queryByText('subscription.preview.switchesToday')).toBeNull()
     expect(
-      screen.queryByText('subscription.preview.yearlySubscription')
+      screen.queryByText('subscription.preview.yearlySubscription'),
     ).toBeNull()
   })
 
@@ -271,23 +271,23 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
           cost_today_cents: 0,
           effective_at: '2026-08-30T00:00:00Z',
           current_plan: plan('CREATOR', 'MONTHLY', 3500),
-          new_plan: plan('STANDARD', 'ANNUAL', 19_200)
-        })
+          new_plan: plan('STANDARD', 'ANNUAL', 19_200),
+        }),
       },
-      global: globalOptions
+      global: globalOptions,
     })
 
     expect(screen.getByText('$16')).toBeTruthy()
     expect(
-      screen.getByText('subscription.preview.eachYearCreditsRefill')
+      screen.getByText('subscription.preview.eachYearCreditsRefill'),
     ).toBeTruthy()
     expect(screen.getByText('50,400')).toBeTruthy()
     expect(screen.getByText('subscription.billedYearly')).toBeTruthy()
     expect(
-      screen.queryByText('subscription.preview.creditsRefillMonthlyTo')
+      screen.queryByText('subscription.preview.creditsRefillMonthlyTo'),
     ).toBeNull()
     expect(
-      screen.queryByText('subscription.preview.billedEachMonth')
+      screen.queryByText('subscription.preview.billedEachMonth'),
     ).toBeNull()
   })
 
@@ -299,16 +299,16 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
           is_immediate: true,
           cost_today_cents: 105_000,
           current_plan: plan('PRO', 'MONTHLY', 70_000),
-          new_plan: plan('PRO', 'MONTHLY', 140_000)
+          new_plan: plan('PRO', 'MONTHLY', 140_000),
         }),
         teamPlan: {
           id: 'team_1400',
           usd: 1400,
           credits: 295_400,
-          discountedUsd: 1295
-        }
+          discountedUsd: 1295,
+        },
       },
-      global: globalOptions
+      global: globalOptions,
     })
     // Plan name and refill credits come from the team stop, not the personal
     // tier table (which would yield 0 credits for a team plan).
@@ -316,7 +316,7 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
     expect(screen.getByText('295,400')).toBeTruthy()
     expect(screen.getByText('$1,050.00')).toBeTruthy()
     expect(
-      screen.getByText('subscription.preview.confirmUpgradeCta')
+      screen.getByText('subscription.preview.confirmUpgradeCta'),
     ).toBeTruthy()
   })
 
@@ -328,25 +328,25 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
           is_immediate: true,
           cost_today_cents: 1_260_000,
           current_plan: plan('PRO', 'MONTHLY', 70_000),
-          new_plan: plan('PRO', 'ANNUAL', 1_680_000)
+          new_plan: plan('PRO', 'ANNUAL', 1_680_000),
         }),
         teamPlan: {
           id: 'team_1400',
           usd: 1400,
           credits: 295_400,
-          discountedUsd: 1295
-        }
+          discountedUsd: 1295,
+        },
       },
-      global: globalOptions
+      global: globalOptions,
     })
     // Yearly grants 12 months of the stop's monthly credits up front.
     expect(screen.getByText('subscription.teamPlan.name')).toBeTruthy()
     expect(screen.getByText('3,544,800')).toBeTruthy()
     expect(
-      screen.getByText('subscription.preview.creditsYoullGetToday')
+      screen.getByText('subscription.preview.creditsYoullGetToday'),
     ).toBeTruthy()
     expect(
-      screen.getByText('subscription.preview.refillReplacesNote')
+      screen.getByText('subscription.preview.refillReplacesNote'),
     ).toBeTruthy()
     expect(screen.getByText('$12,600.00')).toBeTruthy()
   })
@@ -359,10 +359,10 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
           is_immediate: true,
           cost_today_cents: 1000,
           current_plan: plan('STANDARD', 'MONTHLY', 2000),
-          new_plan: plan('FOUNDERS_EDITION', 'MONTHLY', 10_000)
-        })
+          new_plan: plan('FOUNDERS_EDITION', 'MONTHLY', 10_000),
+        }),
       },
-      global: globalOptions
+      global: globalOptions,
     })
     expect(screen.getByText(/Founders Edition/)).toBeTruthy()
   })
@@ -378,11 +378,11 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
           new_plan: plan(
             'SOME_FUTURE_TIER' as SubscriptionTier,
             'MONTHLY',
-            20_000
-          )
-        })
+            20_000,
+          ),
+        }),
       },
-      global: globalOptions
+      global: globalOptions,
     })
     expect(screen.getByText(/Some Future Tier/)).toBeTruthy()
   })
@@ -393,18 +393,18 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
         previewData: legacyPreview({
           cost_today_cents: 31_850,
           cost_next_period_cents: 33_600,
-          new_plan: plan('CREATOR', 'ANNUAL', 33_600)
-        })
+          new_plan: plan('CREATOR', 'ANNUAL', 33_600),
+        }),
       },
-      global: globalOptions
+      global: globalOptions,
     })
 
     expect(screen.getByText('$318.50')).toBeTruthy()
     expect(
-      screen.getByText('Renews at $336.00 on Jun 28, 2027. Cancel anytime.')
+      screen.getByText('Renews at $336.00 on Jun 28, 2027. Cancel anytime.'),
     ).toBeTruthy()
     expect(
-      screen.queryByText('subscription.preview.quoteUnavailable')
+      screen.queryByText('subscription.preview.quoteUnavailable'),
     ).toBeNull()
   })
 
@@ -412,22 +412,22 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
     const { period_end, ...planWithoutPeriodEnd } = plan(
       'CREATOR',
       'ANNUAL',
-      33_600
+      33_600,
     )
     render(SubscriptionTransitionPreviewWorkspace, {
       props: {
         previewData: legacyPreview({
           cost_today_cents: 31_850,
           cost_next_period_cents: 33_600,
-          new_plan: planWithoutPeriodEnd
-        })
+          new_plan: planWithoutPeriodEnd,
+        }),
       },
-      global: globalOptions
+      global: globalOptions,
     })
 
     expect(screen.getByText('Renews at $336.00. Cancel anytime.')).toBeTruthy()
     expect(
-      screen.queryByText('subscription.preview.quoteUnavailable')
+      screen.queryByText('subscription.preview.quoteUnavailable'),
     ).toBeNull()
   })
 
@@ -437,30 +437,30 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
         previewData: preview({
           cost_today_cents: 31_850,
           new_plan: plan('CREATOR', 'ANNUAL', 33_600),
-          currency: undefined
-        })
+          currency: undefined,
+        }),
       },
-      global: globalOptions
+      global: globalOptions,
     })
 
     expect(
-      screen.getAllByText('subscription.preview.quoteUnavailable')
+      screen.getAllByText('subscription.preview.quoteUnavailable'),
     ).toHaveLength(2)
   })
 
   describe('project change notice', () => {
     function renderWith(
-      project_change?: PreviewSubscribeResponse['project_change']
+      project_change?: PreviewSubscribeResponse['project_change'],
     ) {
       render(SubscriptionTransitionPreviewWorkspace, {
         props: {
           previewData: preview({
             transition_type: 'downgrade',
             is_immediate: false,
-            project_change
-          })
+            project_change,
+          }),
         },
-        global: globalOptions
+        global: globalOptions,
       })
     }
 
@@ -468,24 +468,24 @@ describe('SubscriptionTransitionPreviewWorkspace', () => {
       renderWith({
         freezes_projects: [
           { id: 'p1', name: 'Marketing' },
-          { id: 'p2', name: 'Experiments' }
+          { id: 'p2', name: 'Experiments' },
         ],
-        over_project_limit: false
+        over_project_limit: false,
       })
       expect(screen.getByText('Marketing')).toBeTruthy()
       expect(screen.getByText('Experiments')).toBeTruthy()
       expect(
-        screen.getByText('subscription.projectChange.freezesOutro')
+        screen.getByText('subscription.projectChange.freezesOutro'),
       ).toBeTruthy()
     })
 
     it('says only new projects are blocked when nothing freezes', () => {
       renderWith({ freezes_projects: [], over_project_limit: true })
       expect(
-        screen.getByText('subscription.projectChange.limitIntro')
+        screen.getByText('subscription.projectChange.limitIntro'),
       ).toBeTruthy()
       expect(
-        screen.getByText('subscription.projectChange.limitBlocked')
+        screen.getByText('subscription.projectChange.limitBlocked'),
       ).toBeTruthy()
     })
 

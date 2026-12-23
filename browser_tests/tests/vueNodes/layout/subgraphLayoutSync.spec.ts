@@ -9,27 +9,27 @@ test(
     const [rootNodeId] = await comfyPage.vueNodes.getNodeIds()
     await comfyPage.vueNodes.expectGraphSizeGrowth(
       rootNodeId,
-      'at the root graph'
+      'at the root graph',
     )
 
     await comfyPage.vueNodes.enterSubgraph('2')
     const [interiorNodeId] = await comfyPage.vueNodes.getNodeIds()
     await comfyPage.vueNodes.expectGraphSizeGrowth(
       interiorNodeId,
-      'inside the subgraph'
+      'inside the subgraph',
     )
 
     await comfyPage.subgraph.exitViaBreadcrumb()
     await comfyPage.vueNodes.expectGraphSizeGrowth(
       rootNodeId,
-      'back at the root graph after leaving the subgraph'
+      'back at the root graph after leaving the subgraph',
     )
 
     await comfyPage.workflow.loadWorkflow('default')
     const [reloadedNodeId] = await comfyPage.vueNodes.getNodeIds()
     await comfyPage.vueNodes.expectGraphSizeGrowth(
       reloadedNodeId,
-      'after loading a second workflow'
+      'after loading a second workflow',
     )
-  }
+  },
 )

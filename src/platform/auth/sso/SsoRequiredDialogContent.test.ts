@@ -1,5 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/vue'
+import { ssoFlowStore } from '@comfyorg/account-core/telemetry'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import type { Mock } from 'vitest'
@@ -7,11 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { ssoFlowStore } from '@comfyorg/account-core/telemetry'
-
 import SsoRequiredDialogContent from '@/platform/auth/sso/SsoRequiredDialogContent.vue'
 import { trackSsoRequiredShown } from '@/platform/auth/sso/ssoTelemetry'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 vi.mock(import('firebase/auth'))
@@ -23,7 +22,7 @@ async function renderDialog(
     returnTo?: string
     organizationId?: string
   },
-  at = '/workflows?id=7'
+  at = '/workflows?id=7',
 ) {
   const router = createRouter({
     history: createMemoryHistory(),
@@ -33,16 +32,16 @@ async function renderDialog(
       {
         path: '/cloud/login',
         name: 'cloud-login',
-        component: { template: '<div />' }
-      }
-    ]
+        component: { template: '<div />' },
+      },
+    ],
   })
   await router.push(at)
   return render(SsoRequiredDialogContent, {
     props,
     global: {
-      plugins: [router, createI18n({ legacy: false, locale: 'en' })]
-    }
+      plugins: [router, createI18n({ legacy: false, locale: 'en' })],
+    },
   })
 }
 
@@ -67,7 +66,7 @@ describe('SsoRequiredDialogContent', () => {
 
     expect(screen.getByText('auth.sso.required.title')).toBeInTheDocument()
     await userEvent.click(
-      screen.getByRole('button', { name: 'auth.sso.continueWithSso' })
+      screen.getByRole('button', { name: 'auth.sso.continueWithSso' }),
     )
 
     await waitFor(() => expect(assign).toHaveBeenCalledOnce())
@@ -84,27 +83,27 @@ describe('SsoRequiredDialogContent', () => {
     await renderDialog({ email: 'ada@acme.com' })
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'auth.sso.continueWithSso' })
+      screen.getByRole('button', { name: 'auth.sso.continueWithSso' }),
     )
 
     const [[shown], [continued]] = vi.mocked(useTelemetry()!.trackSsoEvent).mock
       .calls
     expect(continued).toEqual({
       name: 'app:sso_continue_clicked',
-      properties: { surface: 'cloud_app', flow_id: shown.properties.flow_id }
+      properties: { surface: 'cloud_app', flow_id: shown.properties.flow_id },
     })
   })
 
   it.for<{ name: string; email?: string }>([
     { name: 'with the email as a hint', email: 'alice@comfy.org' },
-    { name: 'when no email is known' }
+    { name: 'when no email is known' },
   ])(
     "starts the named organization's SSO, not the email domain's, $name",
     async ({ email }) => {
       await renderDialog({ email, organizationId: 'org_meta', returnTo: '/x' })
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'auth.sso.continueWithSso' })
+        screen.getByRole('button', { name: 'auth.sso.continueWithSso' }),
       )
 
       await waitFor(() => expect(assign).toHaveBeenCalledOnce())
@@ -113,7 +112,7 @@ describe('SsoRequiredDialogContent', () => {
       expect(target.searchParams.get('organization')).toBe('org_meta')
       expect(target.searchParams.get('email')).toBe(email ?? null)
       expect(target.searchParams.get('return_to')).toBe('/x')
-    }
+    },
   )
 
   it('signs a still signed-in account out and returns to the current page', async () => {
@@ -121,29 +120,29 @@ describe('SsoRequiredDialogContent', () => {
     await renderDialog({})
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'auth.sso.continueWithSso' })
+      screen.getByRole('button', { name: 'auth.sso.continueWithSso' }),
     )
 
     await waitFor(() => expect(assign).toHaveBeenCalledOnce())
     expect(useAuthStore().logout).toHaveBeenCalledOnce()
     expect(assigned(assign).searchParams.get('return_to')).toBe(
-      '/workflows?id=7'
+      '/workflows?id=7',
     )
   })
 
   it('returns from the consent page to the consent path the server serves', async () => {
     await renderDialog(
       { email: 'ada@acme.com' },
-      '/oauth/consent?oauth_request_id=req-1'
+      '/oauth/consent?oauth_request_id=req-1',
     )
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'auth.sso.continueWithSso' })
+      screen.getByRole('button', { name: 'auth.sso.continueWithSso' }),
     )
 
     await waitFor(() => expect(assign).toHaveBeenCalledOnce())
     expect(assigned(assign).searchParams.get('return_to')).toBe(
-      '/cloud/oauth/consent?oauth_request_id=req-1'
+      '/cloud/oauth/consent?oauth_request_id=req-1',
     )
   })
 
@@ -153,7 +152,7 @@ describe('SsoRequiredDialogContent', () => {
     vi.mocked(useAuthStore().logout).mockRejectedValueOnce(new Error('network'))
     await renderDialog({ email: 'ada@acme.com' })
     const continueButton = screen.getByRole('button', {
-      name: 'auth.sso.continueWithSso'
+      name: 'auth.sso.continueWithSso',
     })
 
     await userEvent.click(continueButton)
@@ -170,7 +169,7 @@ describe('SsoRequiredDialogContent', () => {
       .mockResolvedValueOnce()
     await renderDialog({})
     const continueButton = screen.getByRole('button', {
-      name: 'auth.sso.continueWithSso'
+      name: 'auth.sso.continueWithSso',
     })
 
     await userEvent.click(continueButton)
@@ -186,7 +185,7 @@ describe('SsoRequiredDialogContent', () => {
     await renderDialog({})
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'auth.sso.continueWithSso' })
+      screen.getByRole('button', { name: 'auth.sso.continueWithSso' }),
     )
 
     await waitFor(() => expect(assign).toHaveBeenCalledOnce())
@@ -200,7 +199,7 @@ describe('SsoRequiredDialogContent', () => {
     await renderDialog({})
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'auth.sso.continueWithSso' })
+      screen.getByRole('button', { name: 'auth.sso.continueWithSso' }),
     )
 
     await waitFor(() => expect(assign).toHaveBeenCalledOnce())

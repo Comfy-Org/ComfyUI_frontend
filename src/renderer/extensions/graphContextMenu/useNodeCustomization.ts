@@ -1,16 +1,15 @@
-import { useI18n } from 'vue-i18n'
-
 import {
   nodeColorChoiceName,
-  nodeColorChoices
+  nodeColorChoices,
 } from '@comfyorg/graph-model/nodeColorChoices'
+import { useI18n } from 'vue-i18n'
 
 import {
   LGraphCanvas,
   LGraphNode,
   LiteGraph,
   RenderShape,
-  isColorable
+  isColorable,
 } from '@/lib/litegraph/src/litegraph'
 import type { ColorOption as CanvasColorOption } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -36,30 +35,30 @@ export function useNodeCustomization() {
   const canvasRefresh = useCanvasRefresh()
 
   const colorOptions: ColorOption[] = nodeColorChoices(
-    LGraphCanvas.node_colors
+    LGraphCanvas.node_colors,
   ).map(({ name, option }) => ({
     name,
     localizedName: t(`color.${name}`),
     value: option?.bgcolor ?? LiteGraph.NODE_DEFAULT_BGCOLOR,
-    option
+    option,
   }))
 
   const shapeOptions: ShapeOption[] = [
     {
       name: 'default',
       localizedName: t('shape.default'),
-      value: RenderShape.ROUND
+      value: RenderShape.ROUND,
     },
     {
       name: 'box',
       localizedName: t('shape.box'),
-      value: RenderShape.BOX
+      value: RenderShape.BOX,
     },
     {
       name: 'card',
       localizedName: t('shape.CARD'),
-      value: RenderShape.CARD
-    }
+      value: RenderShape.CARD,
+    },
   ]
 
   const applyColor = (colorOption: ColorOption | null) => {
@@ -72,7 +71,7 @@ export function useNodeCustomization() {
 
   const applyShape = (shapeOption: ShapeOption) => {
     const selectedNodes = Array.from(canvasStore.selectedItems).filter(
-      (item): item is LGraphNode => item instanceof LGraphNode
+      (item): item is LGraphNode => item instanceof LGraphNode,
     )
 
     if (selectedNodes.length === 0) {
@@ -95,14 +94,14 @@ export function useNodeCustomization() {
 
     const name = nodeColorChoiceName(
       LGraphCanvas.node_colors,
-      firstColorableItem.getColorOption()
+      firstColorableItem.getColorOption(),
     )
     return colorOptions.find((option) => option.name === name) ?? null
   }
 
   const getCurrentShape = (): ShapeOption | null => {
     const selectedNodes = Array.from(canvasStore.selectedItems).filter(
-      (item): item is LGraphNode => item instanceof LGraphNode
+      (item): item is LGraphNode => item instanceof LGraphNode,
     )
 
     if (selectedNodes.length === 0) return null
@@ -122,6 +121,6 @@ export function useNodeCustomization() {
     applyColor,
     applyShape,
     getCurrentColor,
-    getCurrentShape
+    getCurrentShape,
   }
 }

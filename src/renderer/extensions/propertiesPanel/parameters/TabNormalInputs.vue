@@ -1,17 +1,21 @@
 <script setup lang="ts">
+import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { deriveWidgetVisibility } from '@/types/widgetVisibility'
+import {
+  deriveWidgetVisibility,
+  isWidgetVisibleOnSurface,
+} from '@/types/widgetVisibility'
 
-import { computedSectionDataList } from './widgetSections'
-import type { NodeWidgetsListList } from './widgetSections'
-import { searchWidgetsAndNodes } from './widgetSearch'
 import PanelSearchHeader from './PanelSearchHeader.vue'
 import SectionWidgets from './SectionWidgets.vue'
+import { searchWidgetsAndNodes } from './widgetSearch'
+import { computedSectionDataList } from './widgetSections'
+import type { NodeWidgetsListList } from './widgetSections'
 
 const { nodes, mustShowNodeTitle } = defineProps<{
   mustShowNodeTitle?: boolean
@@ -19,10 +23,18 @@ const { nodes, mustShowNodeTitle } = defineProps<{
 }>()
 
 const { t } = useI18n()
+
+function isAdvancedPanelWidget(widget: IBaseWidget): boolean {
+  const visibility = widget.visibility ?? deriveWidgetVisibility(widget)
+  return (
+    visibility.surfaces.panel === 'advanced' &&
+    isWidgetVisibleOnSurface(visibility, 'panel', { showAdvanced: true })
+  )
+}
 const searchQuery = ref('')
 
 const { widgetsSectionDataList, includesAdvanced } = computedSectionDataList(
-  () => nodes
+  () => nodes,
 )
 
 const advancedWidgetsSectionDataList = computed((): NodeWidgetsListList => {
@@ -33,14 +45,7 @@ const advancedWidgetsSectionDataList = computed((): NodeWidgetsListList => {
     .map((node) => {
       const { widgets = [] } = node
       const advancedWidgets = widgets
-        .filter((w) => {
-          const visibility = w.visibility ?? deriveWidgetVisibility(w)
-          return (
-            !visibility.suppression.byExtension &&
-            !visibility.suppression.byConnection &&
-            visibility.surfaces.panel === 'advanced'
-          )
-        })
+        .filter(isAdvancedPanelWidget)
         .map((widget) => ({ node, widget }))
       return { widgets: advancedWidgets, node }
     })
@@ -48,11 +53,11 @@ const advancedWidgetsSectionDataList = computed((): NodeWidgetsListList => {
 })
 
 const isMultipleNodesSelected = computed(
-  () => widgetsSectionDataList.value.length > 1
+  () => widgetsSectionDataList.value.length > 1,
 )
 
 const searchedWidgetsSectionDataList = shallowRef<NodeWidgetsListList>(
-  widgetsSectionDataList.value
+  widgetsSectionDataList.value,
 )
 const isSearching = ref(false)
 
@@ -71,7 +76,7 @@ function setSectionCollapsed(nodeId: NodeId, collapsed: boolean) {
 const isAllCollapsed = computed({
   get() {
     const normalAllCollapsed = searchedWidgetsSectionDataList.value.every(
-      ({ node }) => isSectionCollapsed(node.id)
+      ({ node }) => isSectionCollapsed(node.id),
     )
     const hasAdvanced = advancedWidgetsSectionDataList.value.length > 0
     return hasAdvanced
@@ -83,7 +88,7 @@ const isAllCollapsed = computed({
       setSectionCollapsed(node.id, collapse)
     }
     advancedCollapsed.value = collapse
-  }
+  },
 })
 
 async function searcher(query: string) {

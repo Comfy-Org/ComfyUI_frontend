@@ -14,7 +14,7 @@ export interface ProjectDeploymentPickDialogOptions {
 }
 
 export function showProjectDeploymentPickDialog(
-  options: ProjectDeploymentPickDialogOptions
+  options: ProjectDeploymentPickDialogOptions,
 ): Promise<string | null | undefined> {
   return enqueuePrompt<string | null | undefined>(
     PICK_DIALOG_KEY,
@@ -28,19 +28,19 @@ export function showProjectDeploymentPickDialog(
           onResult: (deploymentId: string | null | undefined) => {
             resolve(deploymentId)
             dialogStore.closeDialog({ key: PICK_DIALOG_KEY })
-          }
+          },
         },
         dialogComponentProps: {
           headless: true,
-          onRemoved: () => resolve(undefined)
-        }
+          onRemoved: () => resolve(undefined),
+        },
       })
-    }
+    },
   )
 }
 
 export function showProjectDeploymentUnavailableDialog(
-  projectName: string
+  projectName: string,
 ): Promise<void> {
   return enqueuePrompt<void>(UNAVAILABLE_DIALOG_KEY, (resolve) => {
     const dialogStore = useDialogStore()
@@ -52,12 +52,12 @@ export function showProjectDeploymentUnavailableDialog(
         onClose: () => {
           resolve()
           dialogStore.closeDialog({ key: UNAVAILABLE_DIALOG_KEY })
-        }
+        },
       },
       dialogComponentProps: {
         headless: true,
-        onRemoved: () => resolve()
-      }
+        onRemoved: () => resolve(),
+      },
     })
   })
 }

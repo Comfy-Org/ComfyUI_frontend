@@ -26,7 +26,7 @@ function i18n() {
           background: 'Background',
           backgroundColor: 'Background color',
           dimensions: 'Dimensions',
-          fill: 'Fill'
+          fill: 'Fill',
         },
         color: {
           hex: 'Hex',
@@ -36,18 +36,18 @@ function i18n() {
           red: 'Red',
           green: 'Green',
           blue: 'Blue',
-          saturationBrightness: 'Saturation and brightness'
+          saturationBrightness: 'Saturation and brightness',
         },
-        g: { color: 'Color' }
-      }
-    }
+        g: { color: 'Color' },
+      },
+    },
   })
 }
 
 it.for([
   { available: true, exporting: false, requests: [[]] },
   { available: false, exporting: false, requests: undefined },
-  { available: true, exporting: true, requests: undefined }
+  { available: true, exporting: true, requests: undefined },
 ])(
   'requests host export only when available=$available and exporting=$exporting',
   async ({ available, exporting, requests }) => {
@@ -56,7 +56,7 @@ it.for([
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     const { emitted, unmount } = render(LayerEditorToolbar, {
       props: { session, exporting },
-      global: { plugins: [i18n()] }
+      global: { plugins: [i18n()] },
     })
     onTestFinished(() => {
       unmount()
@@ -66,7 +66,7 @@ it.for([
     await user.click(screen.getByRole('button', { name: 'Export PSD' }))
 
     expect(emitted('export-psd')).toEqual(requests)
-  }
+  },
 )
 
 it('edits background color and alpha through the translated picker', async () => {
@@ -76,7 +76,7 @@ it('edits background color and alpha through the translated picker', async () =>
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   const { unmount } = render(LayerPropertiesPanel, {
     props: { session },
-    global: { plugins: [i18n()] }
+    global: { plugins: [i18n()] },
   })
   onTestFinished(() => {
     unmount()
@@ -94,7 +94,7 @@ it('edits background color and alpha through the translated picker', async () =>
 
   expect(session.backgroundLayer.value?.fill).toEqual({
     type: 'solid',
-    color: '#ff0000'
+    color: '#ff0000',
   })
   expect(session.backgroundLayer.value?.opacity).toBeCloseTo(128 / 255)
 })

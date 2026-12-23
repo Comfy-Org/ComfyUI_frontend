@@ -1,3 +1,6 @@
+import type { CurveData } from '@comfyorg/graph-model/curve'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,10 +11,7 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
 import { app } from '@/scripts/app'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
-import type { CurveData } from '@comfyorg/graph-model/curve'
 import WidgetCurve from './WidgetCurve.vue'
 
 const i18n = createI18n({
@@ -22,17 +22,17 @@ const i18n = createI18n({
       curveWidget: {
         linear: 'Linear',
         monotone_cubic: 'Smooth',
-        step: 'Step'
+        step: 'Step',
       },
-      widgetHistory: { undo: 'Undo', redo: 'Redo' }
-    }
-  }
+      widgetHistory: { undo: 'Undo', redo: 'Redo' },
+    },
+  },
 })
 
 vi.mock(import('@/scripts/app'))
 
 const upstreamHolder = vi.hoisted(() => ({
-  ref: null as { value: unknown } | null
+  ref: null as { value: unknown } | null,
 }))
 
 vi.mock<unknown>(import('@/composables/useUpstreamValue'), async () => {
@@ -42,7 +42,7 @@ vi.mock<unknown>(import('@/composables/useUpstreamValue'), async () => {
       const upstream = (upstreamHolder.ref ??= ref<unknown>(undefined))
       return computed(() => (getLinkedUpstream() ? upstream.value : undefined))
     },
-    singleValueExtractor: () => () => undefined
+    singleValueExtractor: () => () => undefined,
   }
 })
 
@@ -52,7 +52,7 @@ const CurveEditorStub = defineComponent({
     modelValue: { type: Array, default: () => [] },
     disabled: { type: Boolean, default: false },
     interpolation: { type: String, default: '' },
-    histogram: { type: Object, default: null }
+    histogram: { type: Object, default: null },
   },
   emits: ['update:modelValue', 'editEnd'],
   template: `
@@ -63,7 +63,7 @@ const CurveEditorStub = defineComponent({
       :data-points="JSON.stringify(modelValue)"
       @click="$emit('update:modelValue', [[0,0],[0.5,1],[1,0]]); $emit('editEnd')"
     />
-  `
+  `,
 })
 
 function makeWidget({ disabled = false } = {}): WidgetId {
@@ -73,11 +73,11 @@ function makeWidget({ disabled = false } = {}): WidgetId {
     value: {
       points: [
         [0, 0],
-        [1, 1]
+        [1, 1],
       ],
-      interpolation: 'monotone_cubic'
+      interpolation: 'monotone_cubic',
     },
-    options: { disabled }
+    options: { disabled },
   })
 }
 
@@ -96,16 +96,16 @@ function makeLinkableWidget() {
     value: {
       points: [
         [0, 0],
-        [1, 1]
+        [1, 1],
       ],
-      interpolation: 'monotone_cubic'
+      interpolation: 'monotone_cubic',
     },
-    options: {}
+    options: {},
   })
   return {
     widgetId: id,
     link: () => source.connect(0, target, 0),
-    unlink: () => target.disconnectInput(0)
+    unlink: () => target.disconnectInput(0),
   }
 }
 
@@ -119,24 +119,24 @@ function renderWidget(
   initialModel: CurveData = {
     points: [
       [0, 0],
-      [1, 1]
+      [1, 1],
     ],
-    interpolation: 'monotone_cubic'
-  }
+    interpolation: 'monotone_cubic',
+  },
 ) {
   const value = ref<CurveData>(initialModel)
   const Harness = defineComponent({
     components: { WidgetCurve },
     setup: () => ({ value, widgetId }),
-    template: '<WidgetCurve v-model="value" :widget-id="widgetId" />'
+    template: '<WidgetCurve v-model="value" :widget-id="widgetId" />',
   })
   const utils = render(Harness, {
     global: {
       plugins: [i18n],
       stubs: {
-        CurveEditor: CurveEditorStub
-      }
-    }
+        CurveEditor: CurveEditorStub,
+      },
+    },
   })
   return { ...utils, value, widgetId }
 }
@@ -152,17 +152,17 @@ describe('WidgetCurve', () => {
         points: [
           [0, 0],
           [0.5, 0.2],
-          [1, 1]
+          [1, 1],
         ],
-        interpolation: 'monotone_cubic'
+        interpolation: 'monotone_cubic',
       })
       const parsed = JSON.parse(
-        screen.getByTestId('curve-editor').dataset.points!
+        screen.getByTestId('curve-editor').dataset.points!,
       )
       expect(parsed).toEqual([
         [0, 0],
         [0.5, 0.2],
-        [1, 1]
+        [1, 1],
       ])
     })
 
@@ -173,7 +173,7 @@ describe('WidgetCurve', () => {
       expect(value.value.points).toEqual([
         [0, 0],
         [0.5, 1],
-        [1, 0]
+        [1, 0],
       ])
     })
 
@@ -181,9 +181,9 @@ describe('WidgetCurve', () => {
       const { value } = renderWidget(makeWidget(), {
         points: [
           [0, 0],
-          [1, 1]
+          [1, 1],
         ],
-        interpolation: 'linear'
+        interpolation: 'linear',
       })
       const user = userEvent.setup()
       await user.click(screen.getByTestId('curve-editor'))
@@ -215,9 +215,9 @@ describe('WidgetCurve', () => {
         points: [
           [0, 0],
           [0.3, 0.8],
-          [1, 1]
+          [1, 1],
         ],
-        interpolation: 'monotone_cubic'
+        interpolation: 'monotone_cubic',
       }
       const { value } = renderWidget(makeWidget(), original)
       const user = userEvent.setup()
@@ -231,9 +231,9 @@ describe('WidgetCurve', () => {
     const original: CurveData = {
       points: [
         [0, 0],
-        [1, 1]
+        [1, 1],
       ],
-      interpolation: 'monotone_cubic'
+      interpolation: 'monotone_cubic',
     }
 
     it('undoes and redoes a point edit', async () => {
@@ -263,9 +263,9 @@ describe('WidgetCurve', () => {
       const upstream: CurveData = {
         points: [
           [0, 0.5],
-          [1, 0.5]
+          [1, 0.5],
         ],
-        interpolation: 'linear'
+        interpolation: 'linear',
       }
       const linkable = makeLinkableWidget()
       const { value } = renderWidget(linkable.widgetId, original)
@@ -292,16 +292,16 @@ describe('WidgetCurve', () => {
         points: [
           [0, 0],
           [0.5, 0.5],
-          [1, 1]
+          [1, 1],
         ],
-        interpolation: 'linear'
+        interpolation: 'linear',
       }
       setUpstream(upstream)
       const linkable = makeLinkableWidget()
       linkable.link()
       renderWidget(linkable.widgetId)
       const parsed = JSON.parse(
-        screen.getByTestId('curve-editor').dataset.points!
+        screen.getByTestId('curve-editor').dataset.points!,
       )
       expect(parsed).toEqual(upstream.points)
     })

@@ -1,14 +1,16 @@
 import type { PromptWorkflowMetadata } from '@comfyorg/comfyui-api-types'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { zNodeId } from '@comfyorg/graph-model/workflowSchema'
 import type {
   BillingStatusResponse,
   ExecutionError,
-  PromptInfo
+  PromptInfo,
 } from '@comfyorg/ingest-types'
 import { zPromptOutputsSkippedNodeError } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
-import { zNodeId } from '@comfyorg/graph-model/workflowSchema'
-import type { TaskStatus } from './taskSchema'
+
 import { resultItemType } from './resultItemTypeSchema'
+import type { TaskStatus } from './taskSchema'
 
 export type JobId = string
 
@@ -34,18 +36,18 @@ export const zResultItem = z.object({
   type: resultItemType.optional(),
   display_name: z.string().optional(),
   id: z.string().optional(),
-  preview_id: z.string().optional()
+  preview_id: z.string().optional(),
 })
 export type ResultItem = z.infer<typeof zResultItem>
 // Uses .passthrough() because custom nodes can output arbitrary keys.
-// See docs/adr/NODE-OUTPUTS-0007-output-passthrough-for-extensible-nodes.md
+// See docs/adr/NODE-OUTPUTS-output-passthrough-for-extensible-nodes.md
 const zOutputs = z
   .object({
     audio: z.array(zResultItem).optional(),
     images: z.array(zResultItem).optional(),
     video: z.array(zResultItem).optional(),
     animated: z.array(z.boolean()).optional(),
-    text: z.union([z.string(), z.array(z.string())]).optional()
+    text: z.union([z.string(), z.array(z.string())]).optional(),
   })
   .passthrough()
 
@@ -128,7 +130,7 @@ const zRelayedValidationErrors = z
     errors.flatMap((error) => {
       const item = zRelayedValidationError.safeParse(error)
       return item.success ? [item.data] : []
-    })
+    }),
   )
 
 const zRelayedNodeError = z
@@ -136,16 +138,21 @@ const zRelayedNodeError = z
     class_type: zPromptOutputsSkippedNodeError.shape.class_type.catch(''),
     dependent_outputs:
       zPromptOutputsSkippedNodeError.shape.dependent_outputs.catch([]),
-    errors: zRelayedValidationErrors
+    errors: zRelayedValidationErrors,
   })
   .catch({ class_type: '', dependent_outputs: [], errors: [] })
 
 /** Relayed `node_errors` with every node kept and each part outside the contract emptied. */
 export const zRelayedNodeErrors = z.record(
   z.string(),
-  zRelayedNodeError
+  zRelayedNodeError,
 ) satisfies z.ZodType<NonNullable<ExecutionError['node_errors']>>
 
+export interface ExecutionWarningWsMessage extends StampedWorkflowId {
+  node: NodeExecutionId
+  text: string
+  prompt_id: JobId
+}
 export interface ProgressTextWsMessage {
   nodeId: NodeId
   text: string

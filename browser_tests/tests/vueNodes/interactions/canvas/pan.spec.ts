@@ -1,6 +1,8 @@
+import assert from 'node:assert/strict'
+
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
@@ -15,19 +17,19 @@ test.describe('Vue Nodes Canvas Pan', { tag: '@vue-nodes' }, () => {
       await comfyMouse.middleDragFromCenter(
         node,
         { x: 140, y: 90 },
-        { steps: 10 }
+        { steps: 10 },
       )
 
       await expect
         .poll(() => comfyPage.canvasOps.getOffset())
         .not.toEqual(offsetBefore)
-    }
+    },
   )
 
   test('spacebar panning', async ({ comfyPage, comfyMouse }) => {
     await comfyPage.settings.setSetting(
       'Comfy.Canvas.NavigationMode',
-      'standard'
+      'standard',
     )
     await comfyPage.workflow.loadWorkflow('vueNodes/simple-triple')
     const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
@@ -64,17 +66,17 @@ test.describe('Vue Nodes Canvas Pan', { tag: '@vue-nodes' }, () => {
         await spaceRelease.disposeAsync()
         const offsetAfterPan = await comfyPage.canvasOps.getOffset()
         const positionBeforeResume = [
-          ...(await nodeRef.getProperty<[number, number]>('pos'))
+          ...(await nodeRef.getProperty<[number, number]>('pos')),
         ]
         await comfyPage.page.mouse.move(500, 500, { steps: 5 })
         await comfyPage.nextFrame()
 
         softExpect(await comfyPage.canvasOps.getOffset()).toEqual(
-          offsetAfterPan
+          offsetAfterPan,
         )
         await softExpect
           .poll(async () => [
-            ...(await nodeRef.getProperty<[number, number]>('pos'))
+            ...(await nodeRef.getProperty<[number, number]>('pos')),
           ])
           .not.toEqual(positionBeforeResume)
         await mouseRelease.disposeAsync()
@@ -97,10 +99,10 @@ test.describe('Vue Nodes Canvas Pan', { tag: '@vue-nodes' }, () => {
       await expect
         .poll(async () => [
           await input.inputValue(),
-          await comfyPage.canvasOps.isReadOnly()
+          await comfyPage.canvasOps.isReadOnly(),
         ])
         .toEqual([' ', false])
-    }
+    },
   )
 
   test(
@@ -111,7 +113,7 @@ test.describe('Vue Nodes Canvas Pan', { tag: '@vue-nodes' }, () => {
       const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
       const nodeRef = await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
       const positionBeforeDrag = [
-        ...(await nodeRef.getProperty<[number, number]>('pos'))
+        ...(await nodeRef.getProperty<[number, number]>('pos')),
       ]
       await node.root.evaluate((element) => {
         const select = document.createElement('select')
@@ -120,7 +122,7 @@ test.describe('Vue Nodes Canvas Pan', { tag: '@vue-nodes' }, () => {
         element.append(select)
       })
       const select = node.root.getByRole('combobox', {
-        name: 'Native select'
+        name: 'Native select',
       })
 
       await test.step('Hold and drag the node', async () => {
@@ -129,7 +131,7 @@ test.describe('Vue Nodes Canvas Pan', { tag: '@vue-nodes' }, () => {
         await comfyPage.page.mouse.move(500, 500, { steps: 5 })
         await expect
           .poll(async () => [
-            ...(await nodeRef.getProperty<[number, number]>('pos'))
+            ...(await nodeRef.getProperty<[number, number]>('pos')),
           ])
           .not.toEqual(positionBeforeDrag)
 
@@ -144,7 +146,7 @@ test.describe('Vue Nodes Canvas Pan', { tag: '@vue-nodes' }, () => {
 
         await mouseRelease.disposeAsync()
       })
-    }
+    },
   )
 
   test(
@@ -155,10 +157,10 @@ test.describe('Vue Nodes Canvas Pan', { tag: '@vue-nodes' }, () => {
       const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
       const nodeRef = await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
       const headerBox = await node.header.boundingBox()
-      if (!headerBox) throw new Error('KSampler is not rendered')
+      assert(headerBox, 'KSampler is not rendered')
       const start = {
         x: headerBox.x + headerBox.width / 2,
-        y: headerBox.y + headerBox.height / 2
+        y: headerBox.y + headerBox.height / 2,
       }
 
       const positionAfterRelease =
@@ -166,11 +168,11 @@ test.describe('Vue Nodes Canvas Pan', { tag: '@vue-nodes' }, () => {
           await comfyPage.page.mouse.move(start.x, start.y)
           await using mouseRelease = await comfyMouse.hold()
           await comfyPage.page.mouse.move(start.x + 40, start.y + 40, {
-            steps: 5
+            steps: 5,
           })
           await using spaceRelease = await comfyPage.keyboard.hold('Space')
           await comfyPage.page.mouse.move(start.x + 80, start.y + 80, {
-            steps: 5
+            steps: 5,
           })
           await mouseRelease.disposeAsync()
           await spaceRelease.disposeAsync()
@@ -180,20 +182,20 @@ test.describe('Vue Nodes Canvas Pan', { tag: '@vue-nodes' }, () => {
 
       await test.step('Further pointer movement leaves the node in place', async () => {
         const headerAfterRelease = await node.header.boundingBox()
-        if (!headerAfterRelease) throw new Error('KSampler is not rendered')
+        assert(headerAfterRelease, 'KSampler is not rendered')
         await comfyPage.page.mouse.move(
           headerAfterRelease.x + 5,
-          headerAfterRelease.y + 5
+          headerAfterRelease.y + 5,
         )
         await comfyPage.nextFrame()
 
         await expect
           .poll(async () => [
-            ...(await nodeRef.getProperty<[number, number]>('pos'))
+            ...(await nodeRef.getProperty<[number, number]>('pos')),
           ])
           .toEqual(positionAfterRelease)
       })
-    }
+    },
   )
 
   test(
@@ -204,7 +206,7 @@ test.describe('Vue Nodes Canvas Pan', { tag: '@vue-nodes' }, () => {
 
       await comfyPage.canvasOps.panWithTouch(
         { x: 64, y: 64 },
-        { x: 256, y: 256 }
+        { x: 256, y: 256 },
       )
 
       await expect
@@ -214,8 +216,8 @@ test.describe('Vue Nodes Canvas Pan', { tag: '@vue-nodes' }, () => {
       await expectElementScreenshot(
         comfyPage.canvas,
         'vue-nodes-paned-with-touch.png',
-        { maxDiffPixels: 100 }
+        { maxDiffPixels: 100 },
       )
-    }
+    },
   )
 })

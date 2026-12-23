@@ -4,7 +4,7 @@ import type { SummaryLedger } from '@/checkout/summaryLedger'
 import {
   buildSummaryLedger,
   formatHeadlineMoney,
-  planPurchaseOf
+  planPurchaseOf,
 } from '@/checkout/summaryLedger'
 import { createBillingI18n } from '@/i18n'
 import { previewOf } from '@/test/fakeBillingClient'
@@ -17,7 +17,7 @@ function planOf(
   tier: Plan['tier'],
   duration: Plan['duration'],
   totalCostCents: number,
-  extra: Partial<Plan> = {}
+  extra: Partial<Plan> = {},
 ): Plan {
   return {
     slug: `${tier.toLowerCase()}_${duration.toLowerCase()}`,
@@ -28,21 +28,21 @@ function planOf(
     seat_summary: {
       seat_count: 1,
       total_cost_cents: totalCostCents,
-      total_credits_cents: 0
+      total_credits_cents: 0,
     },
-    ...extra
+    ...extra,
   }
 }
 
 function ledgerOf(
   quote: Partial<SubscriptionPreview>,
-  workspace: string | null = 'Comfy Studios'
+  workspace: string | null = 'Comfy Studios',
 ): SummaryLedger {
   return buildSummaryLedger(previewOf({ currency: 'usd', ...quote }), {
     workspace: workspace ?? undefined,
     tierName: (tier) => t(`hosted.tier.${tier}`),
     t,
-    locale: 'en'
+    locale: 'en',
   })
 }
 
@@ -51,6 +51,154 @@ const JUNE_28_2027 = '2027-06-28T00:00:00.000Z'
 const PRICED_AT = '2026-07-10T09:30:00.000Z'
 
 describe('buildSummaryLedger', () => {
+  it('withholds a zero charge and the previous renewal while a new address is pending', () => {
+    const quote = previewOf({
+      transition_type: 'new_subscription',
+      automatic_tax: true,
+      tax_cents: 0,
+      amount_due_cents: 0,
+      renewal_amount_cents: 2173,
+      renewal_at: JULY_28,
+    })
+    const pending = buildSummaryLedger(
+      quote,
+      { workspace: undefined, tierName: (tier) => tier, t, locale: 'en' },
+      false,
+    )
+    expect(pending.total).toBe('Pending tax calculation')
+    expect(pending.tax).toBe('Pending tax calculation')
+    expect(pending.headline).toEqual({
+      amount: '$28',
+      currency: 'USD',
+      rate: '/ mo',
+    })
+    expect(pending.trailing).toEqual([])
+    expect(ledgerOf(quote).trailing).toContainEqual(
+      expect.stringContaining("You won't be charged today."),
+    )
+  })
+
+  it.for([
+    {
+      plan: planOf('CREATOR', 'ANNUAL', 33_600, {
+        list_price_cents: 42_000,
+        monthly_price_cents: 2_800,
+        monthly_list_price_cents: 3_500,
+      }),
+      planDiscount: 8_400,
+      tax: 2_400,
+      due: 30_400,
+      item: '$420.00',
+      monthly: '$28',
+      deduction: '−$84.00',
+      headline: '$336',
+      taxAmount: '$24.00',
+      total: '$304.00',
+    },
+    {
+      plan: planOf('TEAM', 'ANNUAL', 756_000, {
+        slug: 'team_per_credit_annual',
+        list_price_cents: 840_000,
+        monthly_price_cents: 63_000,
+        monthly_list_price_cents: 70_000,
+      }),
+      planDiscount: 84_000,
+      tax: 60_192,
+      due: 810_592,
+      item: '$8,400.00',
+      monthly: '$630',
+      deduction: '−$840.00',
+      headline: '$7,560',
+      taxAmount: '$601.92',
+      total: '$8,105.92',
+    },
+  ])(
+    'deducts the plan coupon once from the taxable $plan.tier invoice subtotal',
+    (example) => {
+      const summary = ledgerOf({
+        new_plan: example.plan,
+        automatic_tax: true,
+        subtotal_cents: example.plan.list_price_cents,
+        discounts: [
+          {
+            kind: 'plan',
+            code: 'annual',
+            amount_off_cents: example.planDiscount,
+          },
+          { kind: 'promotion', code: 'WELCOME', amount_off_cents: 3_600 },
+        ],
+        promotion_code: 'WELCOME',
+        balance_applied_cents: 2_000,
+        tax_cents: example.tax,
+        amount_due_cents: example.due,
+        cost_today_cents: example.due,
+      })
+      expect(summary.items).toMatchObject([
+        { amount: example.item, comparedRate: { amount: example.monthly } },
+      ])
+      expect(summary.headline).toEqual({
+        amount: example.headline,
+        currency: 'USD',
+        rate: '/ yr',
+      })
+      expect(summary.subtotal).toBe(example.item)
+      expect(summary.discounts.map((row) => row.amount)).toEqual([
+        example.deduction,
+        '−$36.00',
+      ])
+      expect(summary.balance?.amount).toBe('−$20.00')
+      expect(summary.tax).toBe(example.taxAmount)
+      expect(summary.total).toBe(example.total)
+    },
+  )
+
+  it('shows the plan price for all seats before tax, promo and account credit', () => {
+    const summary = ledgerOf({
+      new_plan: planOf('TEAM', 'MONTHLY', 3500, {
+        seat_summary: {
+          seat_count: 2,
+          total_cost_cents: 7000,
+          total_credits_cents: 14000,
+        },
+      }),
+      automatic_tax: true,
+      subtotal_cents: 7000,
+      discounts: [{ kind: 'promotion', code: 'SAVE', amount_off_cents: 1000 }],
+      tax_cents: 518,
+      balance_applied_cents: 2000,
+      amount_due_cents: 4518,
+      renewal_amount_cents: 7604,
+    })
+    expect(summary.headline).toEqual({
+      amount: '$70',
+      currency: 'USD',
+      rate: '/ mo',
+    })
+    expect(summary.tax).toBe('$5.18')
+    expect(summary.total).toBe('$45.18')
+  })
+
+  it('keeps an unnamed plan discount separate from promotional credit and zero tax', () => {
+    const summary = ledgerOf({
+      transition_type: 'new_subscription',
+      automatic_tax: true,
+      tax_cents: 0,
+      subtotal_cents: 2000,
+      amount_due_cents: 1400,
+      discounts: [
+        { kind: 'plan', code: 'annual', amount_off_cents: 400 },
+        { kind: 'promotion', code: 'SALE', amount_off_cents: 200 },
+      ],
+    })
+    expect(summary.discounts.map((discount) => discount.label)).toEqual([
+      'Plan discount',
+      'Promo code',
+    ])
+    expect(summary.subtotal).toBe('$20.00')
+    expect(summary.tax).toBe('$0.00')
+    expect(summary.total).toBe('$14.00')
+  })
+
   it.for<{
     name: string
     quote: Partial<SubscriptionPreview>
@@ -68,7 +216,7 @@ describe('buildSummaryLedger', () => {
         credits_next_period_cents: 70_000,
         credits_today: 147_700,
         credits_next_period: 147_700,
-        new_plan: planOf('TEAM', 'MONTHLY', 70_000)
+        new_plan: planOf('TEAM', 'MONTHLY', 70_000),
       },
       ledger: {
         family: 'charge_now',
@@ -79,15 +227,15 @@ describe('buildSummaryLedger', () => {
           {
             label: 'Team Plan',
             amount: '$700.00',
-            sublines: ['$700 /mo, billed monthly']
-          }
+            sublines: ['$700 /mo, billed monthly'],
+          },
         ],
         discounts: [],
         chips: [],
         acceptsPromo: true,
         total: '$700.00',
-        trailing: ['Renews at $700.00 on July\u00A028,\u00A02026']
-      }
+        trailing: ['Renews at $700.00 on July\u00A028,\u00A02026'],
+      },
     },
     {
       name: 'new subscription, yearly: a yearly allowance and a yearly renewal',
@@ -101,7 +249,7 @@ describe('buildSummaryLedger', () => {
         credits_next_period_cents: 840_000,
         credits_today: 1_772_400,
         credits_next_period: 1_772_400,
-        new_plan: planOf('TEAM', 'ANNUAL', 756_000)
+        new_plan: planOf('TEAM', 'ANNUAL', 756_000),
       },
       ledger: {
         family: 'charge_now',
@@ -112,15 +260,15 @@ describe('buildSummaryLedger', () => {
           {
             label: 'Team Plan',
             amount: '$7,560.00',
-            sublines: ['Billed yearly']
-          }
+            sublines: ['Billed yearly'],
+          },
         ],
         discounts: [],
         chips: [],
         acceptsPromo: true,
         total: '$7,560.00',
-        trailing: ['Renews at $7,560.00 on June\u00A028,\u00A02027']
-      }
+        trailing: ['Renews at $7,560.00 on June\u00A028,\u00A02027'],
+      },
     },
     {
       name: '$0 due new subscription: no row contradicts the total, and the trailing line says why the card is collected',
@@ -134,7 +282,7 @@ describe('buildSummaryLedger', () => {
         credits_next_period_cents: 840_000,
         credits_today: 1_772_400,
         credits_next_period: 1_772_400,
-        new_plan: planOf('TEAM', 'ANNUAL', 756_000)
+        new_plan: planOf('TEAM', 'ANNUAL', 756_000),
       },
       ledger: {
         family: 'charge_now',
@@ -148,9 +296,9 @@ describe('buildSummaryLedger', () => {
         total: '$0.00',
         trailing: [
           'Renews at $7,560.00 on June\u00A028,\u00A02027',
-          "You won't be charged today. Your payment method renews the plan at $7,560.00 on June\u00A028,\u00A02027."
-        ]
-      }
+          "You won't be charged today. Your payment method renews the plan at $7,560.00 on June\u00A028,\u00A02027.",
+        ],
+      },
     },
     {
       name: 'tier upgrade priced at a proration instant: the prorated charge, a credits delta with its verb and expiry',
@@ -166,7 +314,7 @@ describe('buildSummaryLedger', () => {
         credits_today: 6858,
         credits_next_period: 21_100,
         current_plan: planOf('CREATOR', 'MONTHLY', 3500),
-        new_plan: planOf('PRO', 'MONTHLY', 10_000)
+        new_plan: planOf('PRO', 'MONTHLY', 10_000),
       },
       ledger: {
         family: 'prorated_change',
@@ -174,7 +322,7 @@ describe('buildSummaryLedger', () => {
         headline: { amount: '$32.50', currency: 'USD' },
         credits: {
           count: '6,858',
-          qualifier: 'credits added today (expire July\u00A028)'
+          qualifier: 'credits added today (expire July\u00A028)',
         },
         items: [
           {
@@ -182,9 +330,9 @@ describe('buildSummaryLedger', () => {
             amount: '$32.50',
             sublines: [
               'Remaining time for Pro plan, less unused time from Creator plan',
-              'Credits refill to 21,100 each month'
-            ]
-          }
+              'Credits refill to 21,100 each month',
+            ],
+          },
         ],
         discounts: [],
         chips: [],
@@ -192,9 +340,9 @@ describe('buildSummaryLedger', () => {
         total: '$32.50',
         trailing: [
           'Existing credits are kept',
-          'Renews at $100.00 on July\u00A028,\u00A02026'
-        ]
-      }
+          'Renews at $100.00 on July\u00A028,\u00A02026',
+        ],
+      },
     },
     {
       name: "tier upgrade without a proration instant: today's charge and grant, never labelled prorated",
@@ -209,7 +357,7 @@ describe('buildSummaryLedger', () => {
         credits_today: 6858,
         credits_next_period: 21_100,
         current_plan: planOf('CREATOR', 'MONTHLY', 3500),
-        new_plan: planOf('PRO', 'MONTHLY', 10_000)
+        new_plan: planOf('PRO', 'MONTHLY', 10_000),
       },
       ledger: {
         family: 'charge_now',
@@ -217,7 +365,7 @@ describe('buildSummaryLedger', () => {
         headline: { amount: '$32.50', currency: 'USD' },
         credits: {
           count: '6,858',
-          qualifier: 'credits added today (expire July\u00A028)'
+          qualifier: 'credits added today (expire July\u00A028)',
         },
         items: [
           {
@@ -225,16 +373,16 @@ describe('buildSummaryLedger', () => {
             amount: '$32.50',
             sublines: [
               '$100 /mo, billed monthly',
-              'Credits refill to 21,100 each month'
-            ]
-          }
+              'Credits refill to 21,100 each month',
+            ],
+          },
         ],
         discounts: [],
         chips: [],
         acceptsPromo: true,
         total: '$32.50',
-        trailing: ['Renews at $100.00 on July\u00A028,\u00A02026']
-      }
+        trailing: ['Renews at $100.00 on July\u00A028,\u00A02026'],
+      },
     },
     {
       name: 'monthly to yearly priced at a proration instant: not prorated, a bare grant and the overlap note',
@@ -250,9 +398,9 @@ describe('buildSummaryLedger', () => {
         credits_today: 88_620,
         credits_next_period: 88_620,
         current_plan: planOf('CREATOR', 'MONTHLY', 3500, {
-          period_end: JULY_28
+          period_end: JULY_28,
         }),
-        new_plan: planOf('CREATOR', 'ANNUAL', 33_600)
+        new_plan: planOf('CREATOR', 'ANNUAL', 33_600),
       },
       ledger: {
         family: 'charge_now',
@@ -263,8 +411,8 @@ describe('buildSummaryLedger', () => {
           {
             label: 'Creator Yearly',
             amount: '$336.00',
-            sublines: ['Billed yearly', 'Credits refill to 88,620 each year']
-          }
+            sublines: ['Billed yearly', 'Credits refill to 88,620 each year'],
+          },
         ],
         discounts: [],
         chips: [],
@@ -272,9 +420,9 @@ describe('buildSummaryLedger', () => {
         total: '$336.00',
         trailing: [
           'Renews at $336.00 on June\u00A028,\u00A02027',
-          "This month's credits stay valid until July\u00A028,\u00A02026"
-        ]
-      }
+          "This month's credits stay valid until July\u00A028,\u00A02026",
+        ],
+      },
     },
     {
       name: 'tier upgrade onto yearly: a full charge, never labelled prorated',
@@ -289,9 +437,9 @@ describe('buildSummaryLedger', () => {
         credits_today: 253_200,
         credits_next_period: 253_200,
         current_plan: planOf('CREATOR', 'MONTHLY', 3500, {
-          period_end: JULY_28
+          period_end: JULY_28,
         }),
-        new_plan: planOf('PRO', 'ANNUAL', 96_000)
+        new_plan: planOf('PRO', 'ANNUAL', 96_000),
       },
       ledger: {
         family: 'charge_now',
@@ -302,8 +450,8 @@ describe('buildSummaryLedger', () => {
           {
             label: 'Pro Yearly',
             amount: '$960.00',
-            sublines: ['Billed yearly', 'Credits refill to 253,200 each year']
-          }
+            sublines: ['Billed yearly', 'Credits refill to 253,200 each year'],
+          },
         ],
         discounts: [],
         chips: [],
@@ -311,9 +459,9 @@ describe('buildSummaryLedger', () => {
         total: '$960.00',
         trailing: [
           'Renews at $960.00 on June\u00A028,\u00A02027',
-          "This month's credits stay valid until July\u00A028,\u00A02026"
-        ]
-      }
+          "This month's credits stay valid until July\u00A028,\u00A02026",
+        ],
+      },
     },
     {
       name: 'tier downgrade priced at a proration instant: scheduled, the future rate as headline, $0 today',
@@ -330,7 +478,7 @@ describe('buildSummaryLedger', () => {
         credits_today: 0,
         credits_next_period: 7400,
         current_plan: planOf('PRO', 'MONTHLY', 10_000),
-        new_plan: planOf('CREATOR', 'MONTHLY', 3500)
+        new_plan: planOf('CREATOR', 'MONTHLY', 3500),
       },
       ledger: {
         family: 'scheduled',
@@ -338,21 +486,21 @@ describe('buildSummaryLedger', () => {
         headline: { amount: '$35', currency: 'USD', rate: '/ mo' },
         credits: {
           count: '7,400',
-          qualifier: 'credits refill monthly after July\u00A028,\u00A02026'
+          qualifier: 'credits refill monthly after July\u00A028,\u00A02026',
         },
         items: [
           {
             label: 'Creator Plan',
             amount: '$35.00 /mo',
-            sublines: ['Starts July\u00A028,\u00A02026, billed monthly']
-          }
+            sublines: ['Starts July\u00A028,\u00A02026, billed monthly'],
+          },
         ],
         discounts: [],
         chips: [],
         acceptsPromo: false,
         total: '$0.00',
-        trailing: ["You'll keep Pro until July\u00A028,\u00A02026"]
-      }
+        trailing: ["You'll keep Pro until July\u00A028,\u00A02026"],
+      },
     },
     {
       name: 'yearly to monthly: a period-end change that names both cadences',
@@ -368,7 +516,7 @@ describe('buildSummaryLedger', () => {
         credits_today: 0,
         credits_next_period: 7400,
         current_plan: planOf('CREATOR', 'ANNUAL', 33_600),
-        new_plan: planOf('CREATOR', 'MONTHLY', 3500)
+        new_plan: planOf('CREATOR', 'MONTHLY', 3500),
       },
       ledger: {
         family: 'scheduled',
@@ -376,21 +524,21 @@ describe('buildSummaryLedger', () => {
         headline: { amount: '$35', currency: 'USD', rate: '/ mo' },
         credits: {
           count: '7,400',
-          qualifier: 'credits refill monthly after June\u00A028,\u00A02027'
+          qualifier: 'credits refill monthly after June\u00A028,\u00A02027',
         },
         items: [
           {
             label: 'Creator Monthly',
             amount: '$35.00 /mo',
-            sublines: ['Starts June\u00A028,\u00A02027, billed monthly']
-          }
+            sublines: ['Starts June\u00A028,\u00A02027, billed monthly'],
+          },
         ],
         discounts: [],
         chips: [],
         acceptsPromo: false,
         total: '$0.00',
-        trailing: ["You'll keep Creator Yearly until June\u00A028,\u00A02027"]
-      }
+        trailing: ["You'll keep Creator Yearly until June\u00A028,\u00A02027"],
+      },
     },
     {
       name: 'lowered team commitment: the kept commitment is named by its rate',
@@ -406,7 +554,7 @@ describe('buildSummaryLedger', () => {
         credits_today: 0,
         credits_next_period: 147_700,
         current_plan: planOf('TEAM', 'MONTHLY', 140_000),
-        new_plan: planOf('TEAM', 'MONTHLY', 70_000)
+        new_plan: planOf('TEAM', 'MONTHLY', 70_000),
       },
       ledger: {
         family: 'scheduled',
@@ -414,23 +562,23 @@ describe('buildSummaryLedger', () => {
         headline: { amount: '$700', currency: 'USD', rate: '/ mo' },
         credits: {
           count: '147,700',
-          qualifier: 'credits refill monthly after July\u00A028,\u00A02026'
+          qualifier: 'credits refill monthly after July\u00A028,\u00A02026',
         },
         items: [
           {
             label: 'Team Plan',
             amount: '$700.00 /mo',
-            sublines: ['Starts July\u00A028,\u00A02026, billed monthly']
-          }
+            sublines: ['Starts July\u00A028,\u00A02026, billed monthly'],
+          },
         ],
         discounts: [],
         chips: [],
         acceptsPromo: false,
         total: '$0.00',
         trailing: [
-          "You'll keep Team at $1,400.00 /mo until July\u00A028,\u00A02026"
-        ]
-      }
+          "You'll keep Team at $1,400.00 /mo until July\u00A028,\u00A02026",
+        ],
+      },
     },
     {
       name: 'raised team commitment itemizing its proration: the tier-upgrade summary, each side named by its rate',
@@ -448,7 +596,7 @@ describe('buildSummaryLedger', () => {
         credits_today: 40_090,
         credits_next_period: 84_400,
         current_plan: planOf('TEAM', 'MONTHLY', 20_000),
-        new_plan: planOf('TEAM', 'MONTHLY', 40_000)
+        new_plan: planOf('TEAM', 'MONTHLY', 40_000),
       },
       ledger: {
         family: 'prorated_change',
@@ -456,20 +604,20 @@ describe('buildSummaryLedger', () => {
         headline: { amount: '$190', currency: 'USD' },
         credits: {
           count: '40,090',
-          qualifier: 'credits added today (expire July\u00A028)'
+          qualifier: 'credits added today (expire July\u00A028)',
         },
         items: [
           {
             label: 'Remaining time on Team $400 /mo',
             amount: '$380.00',
-            sublines: ['Credits refill to 84,400 each month']
+            sublines: ['Credits refill to 84,400 each month'],
           },
           {
             label: 'Unused time on Team $200 /mo',
             amount: '−$190.00',
             sublines: [],
-            credit: true
-          }
+            credit: true,
+          },
         ],
         discounts: [],
         chips: [],
@@ -477,9 +625,9 @@ describe('buildSummaryLedger', () => {
         total: '$190.00',
         trailing: [
           'Existing credits are kept',
-          'Renews at $400.00 on July\u00A028,\u00A02026'
-        ]
-      }
+          'Renews at $400.00 on July\u00A028,\u00A02026',
+        ],
+      },
     },
     {
       name: 'raised team commitment without itemized proration: one prorated row, each side named by its rate',
@@ -495,7 +643,7 @@ describe('buildSummaryLedger', () => {
         credits_today: 40_090,
         credits_next_period: 84_400,
         current_plan: planOf('TEAM', 'MONTHLY', 20_000),
-        new_plan: planOf('TEAM', 'MONTHLY', 40_000)
+        new_plan: planOf('TEAM', 'MONTHLY', 40_000),
       },
       ledger: {
         family: 'prorated_change',
@@ -503,7 +651,7 @@ describe('buildSummaryLedger', () => {
         headline: { amount: '$190', currency: 'USD' },
         credits: {
           count: '40,090',
-          qualifier: 'credits added today (expire July\u00A028)'
+          qualifier: 'credits added today (expire July\u00A028)',
         },
         items: [
           {
@@ -511,9 +659,9 @@ describe('buildSummaryLedger', () => {
             amount: '$190.00',
             sublines: [
               'Remaining time for Team $400 /mo, less unused time from Team $200 /mo',
-              'Credits refill to 84,400 each month'
-            ]
-          }
+              'Credits refill to 84,400 each month',
+            ],
+          },
         ],
         discounts: [],
         chips: [],
@@ -521,10 +669,10 @@ describe('buildSummaryLedger', () => {
         total: '$190.00',
         trailing: [
           'Existing credits are kept',
-          'Renews at $400.00 on July\u00A028,\u00A02026'
-        ]
-      }
-    }
+          'Renews at $400.00 on July\u00A028,\u00A02026',
+        ],
+      },
+    },
   ])('$name', ({ quote, ledger }) => {
     expect(ledgerOf(quote)).toEqual(ledger)
   })
@@ -545,10 +693,12 @@ describe('buildSummaryLedger', () => {
         current_plan: planOf('CREATOR', 'MONTHLY', 2800),
         new_plan: planOf('PRO', 'MONTHLY', 5000),
         promotion_code: 'FREE',
-        discounts: [{ kind: 'promotion', code: 'FREE', amount_off_cents: 5000 }]
+        discounts: [
+          { kind: 'promotion', code: 'FREE', amount_off_cents: 5000 },
+        ],
       },
       zeroDue:
-        "You won't be charged today. Your payment method renews the plan at $50.00 on July\u00A028,\u00A02026."
+        "You won't be charged today. Your payment method renews the plan at $50.00 on July\u00A028,\u00A02026.",
     },
     {
       name: 'a prorated upgrade a code takes to $0',
@@ -562,10 +712,12 @@ describe('buildSummaryLedger', () => {
         current_plan: planOf('CREATOR', 'MONTHLY', 2800),
         new_plan: planOf('PRO', 'MONTHLY', 5000),
         promotion_code: 'FREE',
-        discounts: [{ kind: 'promotion', code: 'FREE', amount_off_cents: 2200 }]
+        discounts: [
+          { kind: 'promotion', code: 'FREE', amount_off_cents: 2200 },
+        ],
       },
       zeroDue:
-        "You won't be charged today. Your payment method renews the plan at $50.00 on July\u00A028,\u00A02026."
+        "You won't be charged today. Your payment method renews the plan at $50.00 on July\u00A028,\u00A02026.",
     },
     {
       name: 'a $0 new subscription the quote gives no renewal date',
@@ -573,10 +725,10 @@ describe('buildSummaryLedger', () => {
         transition_type: 'new_subscription',
         amount_due_cents: 0,
         cost_today_cents: 0,
-        renewal_amount_cents: 2800
+        renewal_amount_cents: 2800,
       },
       zeroDue:
-        "You won't be charged today. Your payment method renews the plan at $28.00."
+        "You won't be charged today. Your payment method renews the plan at $28.00.",
     },
     {
       name: 'a scheduled change, which charges nothing today by design',
@@ -587,16 +739,16 @@ describe('buildSummaryLedger', () => {
         amount_due_cents: 0,
         cost_today_cents: 0,
         current_plan: planOf('PRO', 'MONTHLY', 10_000),
-        new_plan: planOf('CREATOR', 'MONTHLY', 3500)
-      }
+        new_plan: planOf('CREATOR', 'MONTHLY', 3500),
+      },
     },
     {
       name: 'a charge above $0',
-      quote: { amount_due_cents: 2800, renewal_at: JULY_28 }
-    }
+      quote: { amount_due_cents: 2800, renewal_at: JULY_28 },
+    },
   ])('explains a zero total: $name', ({ quote, zeroDue }) => {
     const explained = ledgerOf(quote).trailing.filter((line) =>
-      line.startsWith("You won't be charged today.")
+      line.startsWith("You won't be charged today."),
     )
     expect(explained).toEqual(zeroDue === undefined ? [] : [zeroDue])
   })
@@ -609,11 +761,11 @@ describe('buildSummaryLedger', () => {
       amount_due_cents: 0,
       cost_today_cents: 0,
       current_plan: planOf('PRO', 'ANNUAL', 50_000),
-      new_plan: planOf('CREATOR', 'ANNUAL', 28_000)
+      new_plan: planOf('CREATOR', 'ANNUAL', 28_000),
     })
 
     expect(trailing).toEqual([
-      "You'll keep Pro Yearly until June\u00A028,\u00A02027"
+      "You'll keep Pro Yearly until June\u00A028,\u00A02027",
     ])
   })
 
@@ -629,8 +781,8 @@ describe('buildSummaryLedger', () => {
         amount_due_cents: 0,
         cost_today_cents: 3250,
         current_plan: planOf('CREATOR', 'MONTHLY', 3500),
-        new_plan: planOf('PRO', 'MONTHLY', 10_000)
-      }).items
+        new_plan: planOf('PRO', 'MONTHLY', 10_000),
+      }).items,
     ).toEqual([])
   })
 })
@@ -641,29 +793,29 @@ const ANNUAL_RATE: Discount = {
   kind: 'plan',
   code: 'annual_plan_discount_20',
   name: 'Annual plan discount',
-  amount_off_cents: 189_000
+  amount_off_cents: 189_000,
 }
 const EDUCATION: Discount = {
   kind: 'promotion',
   code: 'COMFY-EDU',
   name: 'Education discount',
-  amount_off_cents: 151_200
+  amount_off_cents: 151_200,
 }
 const entered = (
   code: string,
   amountOff?: number,
-  name?: string
+  name?: string,
 ): Discount => ({
   kind: 'promotion',
   code,
   ...(amountOff === undefined ? {} : { amount_off_cents: amountOff }),
-  ...(name === undefined ? {} : { name })
+  ...(name === undefined ? {} : { name }),
 })
 
 function discountSlotsOf(
   discounts: Discount[],
   promotionCode?: string,
-  amountDueCents = 0
+  amountDueCents = 0,
 ) {
   const ledger = ledgerOf({
     transition_type: 'new_subscription',
@@ -671,7 +823,7 @@ function discountSlotsOf(
     cost_today_cents: 756_000,
     new_plan: planOf('TEAM', 'ANNUAL', 756_000),
     discounts,
-    ...(promotionCode === undefined ? {} : { promotion_code: promotionCode })
+    ...(promotionCode === undefined ? {} : { promotion_code: promotionCode }),
   })
   return { discounts: ledger.discounts, chips: ledger.chips }
 }
@@ -688,7 +840,7 @@ describe('buildSummaryLedger discounts', () => {
       name: 'a catalog coupon folds into the price: no row, no chip',
       discounts: [ANNUAL_RATE],
       amountDueCents: 756_000,
-      slots: { discounts: [], chips: [] }
+      slots: { discounts: [], chips: [] },
     },
     {
       name: 'an unnamed entered code reads "Promo code"; the code sits only on its removable chip',
@@ -696,8 +848,8 @@ describe('buildSummaryLedger discounts', () => {
       promotionCode: 'COMFYFREE',
       slots: {
         discounts: [{ label: 'Promo code', amount: '−$7,560.00' }],
-        chips: [{ code: 'COMFYFREE', removable: true }]
-      }
+        chips: [{ code: 'COMFYFREE', removable: true }],
+      },
     },
     {
       name: 'a named entered code reads its coupon name',
@@ -706,8 +858,8 @@ describe('buildSummaryLedger discounts', () => {
       amountDueCents: 604_800,
       slots: {
         discounts: [{ label: 'Launch week', amount: '−$1,512.00' }],
-        chips: [{ code: 'LAUNCH20', removable: true }]
-      }
+        chips: [{ code: 'LAUNCH20', removable: true }],
+      },
     },
     {
       name: 'the entered code matches the quote whatever its case',
@@ -716,8 +868,8 @@ describe('buildSummaryLedger discounts', () => {
       amountDueCents: 604_800,
       slots: {
         discounts: [{ label: 'Promo code', amount: '−$1,512.00' }],
-        chips: [{ code: 'LAUNCH20', removable: true }]
-      }
+        chips: [{ code: 'LAUNCH20', removable: true }],
+      },
     },
     {
       name: 'a held discount is a row whose chip has no remove',
@@ -725,8 +877,8 @@ describe('buildSummaryLedger discounts', () => {
       amountDueCents: 604_800,
       slots: {
         discounts: [{ label: 'Education discount', amount: '−$1,512.00' }],
-        chips: [{ code: 'COMFY-EDU', removable: false }]
-      }
+        chips: [{ code: 'COMFY-EDU', removable: false }],
+      },
     },
     {
       name: 'a held discount the server lists first renders first',
@@ -736,13 +888,13 @@ describe('buildSummaryLedger discounts', () => {
       slots: {
         discounts: [
           { label: 'Education discount', amount: '−$1,512.00' },
-          { label: 'Promo code', amount: '−$3,024.00' }
+          { label: 'Promo code', amount: '−$3,024.00' },
         ],
         chips: [
           { code: 'COMFY-EDU', removable: false },
-          { code: 'COMFY50', removable: true }
-        ]
-      }
+          { code: 'COMFY50', removable: true },
+        ],
+      },
     },
     {
       name: 'an entered code the server lists first renders first',
@@ -752,13 +904,13 @@ describe('buildSummaryLedger discounts', () => {
       slots: {
         discounts: [
           { label: 'Promo code', amount: '−$3,024.00' },
-          { label: 'Education discount', amount: '−$1,512.00' }
+          { label: 'Education discount', amount: '−$1,512.00' },
         ],
         chips: [
           { code: 'COMFY-EDU', removable: false },
-          { code: 'COMFY50', removable: true }
-        ]
-      }
+          { code: 'COMFY50', removable: true },
+        ],
+      },
     },
     {
       name: 'an entered code with no reported amount keeps its row, amount left out',
@@ -768,17 +920,17 @@ describe('buildSummaryLedger discounts', () => {
       slots: {
         discounts: [
           { label: 'Education discount', amount: '−$1,512.00' },
-          { label: 'Promo code' }
+          { label: 'Promo code' },
         ],
         chips: [
           { code: 'COMFY-EDU', removable: false },
-          { code: 'COMFY50', removable: true }
-        ]
-      }
-    }
+          { code: 'COMFY50', removable: true },
+        ],
+      },
+    },
   ])('$name', ({ discounts, promotionCode, amountDueCents, slots }) => {
     expect(discountSlotsOf(discounts, promotionCode, amountDueCents)).toEqual(
-      slots
+      slots,
     )
   })
 
@@ -790,11 +942,11 @@ describe('buildSummaryLedger discounts', () => {
       subtotal_cents: 756_000,
       new_plan: planOf('TEAM', 'ANNUAL', 756_000),
       discounts: [entered('COMFYFREE', 756_000)],
-      promotion_code: 'COMFYFREE'
+      promotion_code: 'COMFYFREE',
     })
 
     expect(items).toEqual([
-      { label: 'Team Plan', amount: '$7,560.00', sublines: ['Billed yearly'] }
+      { label: 'Team Plan', amount: '$7,560.00', sublines: ['Billed yearly'] },
     ])
   })
   it('prices the plan row before the code, so the row, the discount and the total add up', () => {
@@ -811,25 +963,25 @@ describe('buildSummaryLedger discounts', () => {
         {
           ...entered('EMBED_QA_20PCT_ONCE', 400, 'Embedded QA 20% once'),
           term: 'first_month',
-          duration: 'once'
-        }
-      ]
+          duration: 'once',
+        },
+      ],
     })
 
     expect({
       items: ledger.items.map(({ label, amount }) => [label, amount]),
       discounts: ledger.discounts,
-      total: ledger.total
+      total: ledger.total,
     }).toEqual({
       items: [['Standard Plan', '$20.00']],
       discounts: [
         {
           label: 'Embedded QA 20% once',
           amount: '−$4.00',
-          subline: 'First month'
-        }
+          subline: 'First month',
+        },
       ],
-      total: '$16.00'
+      total: '$16.00',
     })
   })
 })
@@ -838,7 +990,7 @@ describe('buildSummaryLedger server-reported fields', () => {
   const discountRowsOf = (
     discount: Partial<Discount>,
     transition: SubscriptionPreview['transition_type'] = 'new_subscription',
-    duration: Plan['duration'] = 'MONTHLY'
+    duration: Plan['duration'] = 'MONTHLY',
   ) =>
     ledgerOf({
       transition_type: transition,
@@ -846,7 +998,7 @@ describe('buildSummaryLedger server-reported fields', () => {
       cost_today_cents: 756_000,
       new_plan: planOf('TEAM', duration, 756_000),
       promotion_code: 'COMFY20',
-      discounts: [{ ...entered('COMFY20', 151_200), ...discount }]
+      discounts: [{ ...entered('COMFY20', 151_200), ...discount }],
     }).discounts
 
   it.for<{
@@ -857,48 +1009,48 @@ describe('buildSummaryLedger server-reported fields', () => {
     {
       name: 'this payment only',
       discount: { term: 'this_payment', duration: 'once' },
-      subline: 'This payment only'
+      subline: 'This payment only',
     },
     {
       name: 'the first month',
       discount: { term: 'first_month', duration: 'once' },
-      subline: 'First month'
+      subline: 'First month',
     },
     {
       name: 'the first year',
       discount: { term: 'first_year', duration: 'once' },
-      subline: 'First year'
+      subline: 'First year',
     },
     {
       name: 'a number of months',
       discount: {
         term: 'months',
         duration: 'repeating',
-        duration_in_months: 3
+        duration_in_months: 3,
       },
-      subline: 'For 3 months'
+      subline: 'For 3 months',
     },
     {
       name: 'a single month',
       discount: {
         term: 'months',
         duration: 'repeating',
-        duration_in_months: 1
+        duration_in_months: 1,
       },
-      subline: 'For 1 month'
+      subline: 'For 1 month',
     },
     {
       name: 'months the quote does not count',
-      discount: { term: 'months', duration: 'repeating' }
+      discount: { term: 'months', duration: 'repeating' },
     },
     {
       name: 'an ongoing discount',
-      discount: { term: 'ongoing', duration: 'forever' }
+      discount: { term: 'ongoing', duration: 'forever' },
     },
     {
       name: 'no term from the server',
-      discount: { duration: 'once' }
-    }
+      discount: { duration: 'once' },
+    },
   ])(
     'bounds a discount row by the server-reported term: $name',
     ({ discount, subline }) => {
@@ -906,10 +1058,10 @@ describe('buildSummaryLedger server-reported fields', () => {
         {
           label: 'Promo code',
           amount: '−$1,512.00',
-          ...(subline === undefined ? {} : { subline })
-        }
+          ...(subline === undefined ? {} : { subline }),
+        },
       ])
-    }
+    },
   )
 
   it.for<{
@@ -919,7 +1071,7 @@ describe('buildSummaryLedger server-reported fields', () => {
     { transition: 'new_subscription', duration: 'MONTHLY' },
     { transition: 'upgrade', duration: 'MONTHLY' },
     { transition: 'downgrade', duration: 'MONTHLY' },
-    { transition: 'duration_change', duration: 'ANNUAL' }
+    { transition: 'duration_change', duration: 'ANNUAL' },
   ])(
     'words the term the same on a $transition to a $duration plan',
     ({ transition, duration }) => {
@@ -930,9 +1082,9 @@ describe('buildSummaryLedger server-reported fields', () => {
       expect([
         sublineOf('this_payment'),
         sublineOf('first_month'),
-        sublineOf('first_year')
+        sublineOf('first_year'),
       ]).toEqual(['This payment only', 'First month', 'First year'])
-    }
+    },
   )
 
   it.for<{
@@ -946,8 +1098,8 @@ describe('buildSummaryLedger server-reported fields', () => {
       rate: {
         keypath: 'checkout.fullPage.summary.item.comparedYearly',
         amount: '$7,560',
-        listAmount: '$8,400'
-      }
+        listAmount: '$8,400',
+      },
     },
     {
       name: 'monthly',
@@ -955,9 +1107,9 @@ describe('buildSummaryLedger server-reported fields', () => {
       rate: {
         keypath: 'checkout.fullPage.summary.item.comparedMonthly',
         amount: '$7,560',
-        listAmount: '$8,400'
-      }
-    }
+        listAmount: '$8,400',
+      },
+    },
   ])(
     'strikes through the list price a discounted $name rate replaces',
     ({ duration, rate }) => {
@@ -970,17 +1122,17 @@ describe('buildSummaryLedger server-reported fields', () => {
         credits_today: 0,
         credits_next_period: 0,
         new_plan: planOf('TEAM', duration, 756_000, {
-          list_price_cents: 840_000
-        })
+          list_price_cents: 840_000,
+        }),
       }).items
 
       expect(item).toEqual({
         label: 'Team Plan',
         amount: '$7,560.00',
         comparedRate: rate,
-        sublines: []
+        sublines: [],
       })
-    }
+    },
   )
 
   it.for<{
@@ -993,21 +1145,21 @@ describe('buildSummaryLedger server-reported fields', () => {
       extra: {
         list_price_cents: 840_000,
         monthly_price_cents: 63_000,
-        monthly_list_price_cents: 70_000
+        monthly_list_price_cents: 70_000,
       },
       rate: {
         comparedRate: {
           keypath: 'checkout.fullPage.summary.item.comparedYearlyMonthly',
           amount: '$630',
-          listAmount: '$700'
+          listAmount: '$700',
         },
-        sublines: []
-      }
+        sublines: [],
+      },
     },
     {
       name: 'states a yearly monthly rate plainly when no list price came with it',
       extra: { monthly_price_cents: 63_000 },
-      rate: { sublines: ['$630 /mo × 12 months, billed yearly'] }
+      rate: { sublines: ['$630 /mo × 12 months, billed yearly'] },
     },
     {
       name: 'strikes through any list price the server sent, even one at the price',
@@ -1016,11 +1168,11 @@ describe('buildSummaryLedger server-reported fields', () => {
         comparedRate: {
           keypath: 'checkout.fullPage.summary.item.comparedYearly',
           amount: '$7,560',
-          listAmount: '$7,560'
+          listAmount: '$7,560',
         },
-        sublines: []
-      }
-    }
+        sublines: [],
+      },
+    },
   ])('$name', ({ extra, rate }) => {
     const [item] = ledgerOf({
       transition_type: 'new_subscription',
@@ -1030,7 +1182,7 @@ describe('buildSummaryLedger server-reported fields', () => {
       credits_next_period_cents: 0,
       credits_today: 0,
       credits_next_period: 0,
-      new_plan: planOf('TEAM', 'ANNUAL', 756_000, extra)
+      new_plan: planOf('TEAM', 'ANNUAL', 756_000, extra),
     }).items
 
     expect(item).toEqual({ label: 'Team Plan', amount: '$7,560.00', ...rate })
@@ -1045,19 +1197,19 @@ describe('buildSummaryLedger server-reported fields', () => {
     subtotal_cents: 3250,
     renewal_at: JULY_28,
     current_plan: planOf('CREATOR', 'MONTHLY', 3500),
-    new_plan: planOf('PRO', 'MONTHLY', 10_000)
+    new_plan: planOf('PRO', 'MONTHLY', 10_000),
   }
 
   it('lists the account balance the server applied, and keeps the row it explains', () => {
     const ledger = ledgerOf(PRORATED_OVER_BALANCE)
 
     expect(ledger.items.map(({ label, amount }) => [label, amount])).toEqual([
-      ['Pro Plan - Prorated', '$32.50']
+      ['Pro Plan - Prorated', '$32.50'],
     ])
     expect(ledger.balance).toEqual({
       label: 'Account balance',
       amount: '−$5.00',
-      subline: 'Credit already on your account'
+      subline: 'Credit already on your account',
     })
     expect(ledger.total).toBe('$27.50')
   })
@@ -1072,7 +1224,7 @@ describe('buildSummaryLedger server-reported fields', () => {
       balance_applied_cents: undefined,
       amount_due_cents: 2250,
       promotion_code: 'COMFY10',
-      discounts: [entered('COMFY10', 1000)]
+      discounts: [entered('COMFY10', 1000)],
     })
 
     expect(ledger.discounts).toHaveLength(1)
@@ -1092,18 +1244,18 @@ describe('buildSummaryLedger itemized proration', () => {
     credits_next_period_cents: 10_000,
     credits_next_period: 21_100,
     current_plan: planOf('CREATOR', 'MONTHLY', 3500),
-    new_plan: planOf('PRO', 'MONTHLY', 10_000)
+    new_plan: planOf('PRO', 'MONTHLY', 10_000),
   }
   const REMAINING = {
     label: 'Remaining time on Pro Plan',
     amount: '$50.00',
-    sublines: ['Credits refill to 21,100 each month']
+    sublines: ['Credits refill to 21,100 each month'],
   }
   const UNUSED = {
     label: 'Unused time on Creator Plan',
     amount: '−$17.50',
     sublines: [],
-    credit: true
+    credit: true,
   }
   type Rows = Pick<
     SummaryLedger,
@@ -1114,7 +1266,7 @@ describe('buildSummaryLedger itemized proration', () => {
     {
       name: 'both amounts reported: a remaining-time charge and an unused-time credit that add up to the total',
       quote: {},
-      rows: { items: [REMAINING, UNUSED], discounts: [], total: '$32.50' }
+      rows: { items: [REMAINING, UNUSED], discounts: [], total: '$32.50' },
     },
     {
       name: 'a code on top: the Subtotal the server reported, then the discount',
@@ -1122,21 +1274,21 @@ describe('buildSummaryLedger itemized proration', () => {
         amount_due_cents: 2250,
         subtotal_cents: 3250,
         promotion_code: 'COMFY10',
-        discounts: [entered('COMFY10', 1000)]
+        discounts: [entered('COMFY10', 1000)],
       },
       rows: {
         items: [REMAINING, UNUSED],
         subtotal: '$32.50',
         discounts: [{ label: 'Promo code', amount: '−$10.00' }],
-        total: '$22.50'
-      }
+        total: '$22.50',
+      },
     },
     {
       name: 'an account balance on top: the balance row, no Subtotal',
       quote: {
         amount_due_cents: 2750,
         subtotal_cents: 3250,
-        balance_applied_cents: 500
+        balance_applied_cents: 500,
       },
       rows: {
         items: [REMAINING, UNUSED],
@@ -1144,15 +1296,15 @@ describe('buildSummaryLedger itemized proration', () => {
         balance: {
           label: 'Account balance',
           amount: '−$5.00',
-          subline: 'Credit already on your account'
+          subline: 'Credit already on your account',
         },
-        total: '$27.50'
-      }
+        total: '$27.50',
+      },
     },
     {
       name: 'a gap to the total nothing explains: neither row',
       quote: { amount_due_cents: 0 },
-      rows: { items: [], discounts: [], total: '$0.00' }
+      rows: { items: [], discounts: [], total: '$0.00' },
     },
     {
       name: 'only the remaining amount reported: the single net row',
@@ -1164,18 +1316,18 @@ describe('buildSummaryLedger itemized proration', () => {
             amount: '$32.50',
             sublines: [
               'Remaining time for Pro plan, less unused time from Creator plan',
-              'Credits refill to 21,100 each month'
-            ]
-          }
+              'Credits refill to 21,100 each month',
+            ],
+          },
         ],
         discounts: [],
-        total: '$32.50'
-      }
-    }
+        total: '$32.50',
+      },
+    },
   ])('$name', ({ quote, rows }) => {
     const { items, subtotal, discounts, balance, total } = ledgerOf({
       ...ITEMIZED_UPGRADE,
-      ...quote
+      ...quote,
     })
 
     expect({ items, subtotal, discounts, balance, total }).toEqual(rows)
@@ -1184,12 +1336,12 @@ describe('buildSummaryLedger itemized proration', () => {
   it('names the cadence of both plans when the change crosses cadences', () => {
     const { items } = ledgerOf({
       ...ITEMIZED_UPGRADE,
-      new_plan: planOf('PRO', 'ANNUAL', 100_000)
+      new_plan: planOf('PRO', 'ANNUAL', 100_000),
     })
 
     expect(items.map(({ label }) => label)).toEqual([
       'Remaining time on Pro Yearly',
-      'Unused time on Creator Monthly'
+      'Unused time on Creator Monthly',
     ])
   })
 })
@@ -1202,7 +1354,7 @@ describe('buildSummaryLedger credit counts', () => {
   const NEXT_PERIOD_COUNT_ONLY = { credits_next_period: 4200 }
   const UNEQUAL_GRANT_SAME_CENTS = {
     credits_today: 4201,
-    credits_next_period: 4200
+    credits_next_period: 4200,
   }
 
   it.for<{
@@ -1219,12 +1371,12 @@ describe('buildSummaryLedger credit counts', () => {
         credits_today_cents: 1991,
         credits_next_period_cents: 1991,
         new_plan: planOf('STANDARD', 'MONTHLY', 2000),
-        ...STANDARD_GRANT
+        ...STANDARD_GRANT,
       },
       expected: {
         credits: { count: '4,200', qualifier: 'credits per month' },
-        sublines: ['$20 /mo, billed monthly']
-      }
+        sublines: ['$20 /mo, billed monthly'],
+      },
     },
     {
       name: 'a scheduled change counts the grant its first period will add',
@@ -1236,15 +1388,15 @@ describe('buildSummaryLedger credit counts', () => {
         credits_next_period_cents: 8010,
         current_plan: planOf('PRO', 'MONTHLY', 10_000),
         new_plan: planOf('TEAM', 'MONTHLY', 8009),
-        ...TEAM_STOP_GRANT
+        ...TEAM_STOP_GRANT,
       },
       expected: {
         credits: {
           count: '16,899',
-          qualifier: 'credits refill monthly after July\u00A028,\u00A02026'
+          qualifier: 'credits refill monthly after July\u00A028,\u00A02026',
         },
-        sublines: ['Starts July\u00A028,\u00A02026, billed monthly']
-      }
+        sublines: ['Starts July\u00A028,\u00A02026, billed monthly'],
+      },
     },
     {
       name: 'a prorated upgrade counts today and the refill as granted',
@@ -1258,18 +1410,18 @@ describe('buildSummaryLedger credit counts', () => {
         credits_next_period_cents: 8010,
         current_plan: planOf('STANDARD', 'MONTHLY', 2000),
         new_plan: planOf('PRO', 'MONTHLY', 8009),
-        ...PRORATED_GRANT
+        ...PRORATED_GRANT,
       },
       expected: {
         credits: {
           count: '2,531',
-          qualifier: 'credits added today (expire July\u00A028)'
+          qualifier: 'credits added today (expire July\u00A028)',
         },
         sublines: [
           'Remaining time for Pro plan, less unused time from Standard plan',
-          'Credits refill to 16,899 each month'
-        ]
-      }
+          'Credits refill to 16,899 each month',
+        ],
+      },
     },
     {
       name: 'a grant unequal to the allowance stays dated even when both round to the same cents',
@@ -1278,15 +1430,15 @@ describe('buildSummaryLedger credit counts', () => {
         credits_today_cents: 1991,
         credits_next_period_cents: 1991,
         new_plan: planOf('STANDARD', 'MONTHLY', 2000),
-        ...UNEQUAL_GRANT_SAME_CENTS
+        ...UNEQUAL_GRANT_SAME_CENTS,
       },
       expected: {
         credits: { count: '4,201', qualifier: 'credits added today' },
         sublines: [
           '$20 /mo, billed monthly',
-          'Credits refill to 4,200 each month'
-        ]
-      }
+          'Credits refill to 4,200 each month',
+        ],
+      },
     },
     {
       name: "only today's count: it stays dated, with no refill line",
@@ -1295,12 +1447,12 @@ describe('buildSummaryLedger credit counts', () => {
         credits_today_cents: 1991,
         credits_next_period_cents: 1991,
         new_plan: planOf('STANDARD', 'MONTHLY', 2000),
-        ...TODAY_COUNT_ONLY
+        ...TODAY_COUNT_ONLY,
       },
       expected: {
         credits: { count: '4,200', qualifier: 'credits added today' },
-        sublines: ['$20 /mo, billed monthly']
-      }
+        sublines: ['$20 /mo, billed monthly'],
+      },
     },
     {
       name: "only the refill's count: no credits line for today, the refill still reads",
@@ -1309,15 +1461,15 @@ describe('buildSummaryLedger credit counts', () => {
         credits_today_cents: 1991,
         credits_next_period_cents: 1991,
         new_plan: planOf('STANDARD', 'MONTHLY', 2000),
-        ...NEXT_PERIOD_COUNT_ONLY
+        ...NEXT_PERIOD_COUNT_ONLY,
       },
       expected: {
         credits: undefined,
         sublines: [
           '$20 /mo, billed monthly',
-          'Credits refill to 4,200 each month'
-        ]
-      }
+          'Credits refill to 4,200 each month',
+        ],
+      },
     },
     {
       name: 'no counts: the rounded cents are never converted, so no credit line renders',
@@ -1325,12 +1477,12 @@ describe('buildSummaryLedger credit counts', () => {
         transition_type: 'new_subscription',
         credits_today_cents: 1991,
         credits_next_period_cents: 1991,
-        new_plan: planOf('STANDARD', 'MONTHLY', 2000)
+        new_plan: planOf('STANDARD', 'MONTHLY', 2000),
       },
       expected: {
         credits: undefined,
-        sublines: ['$20 /mo, billed monthly']
-      }
+        sublines: ['$20 /mo, billed monthly'],
+      },
     },
     {
       name: 'no counts on a prorated upgrade: neither the grant nor the refill renders',
@@ -1343,14 +1495,14 @@ describe('buildSummaryLedger credit counts', () => {
         credits_today_cents: 1200,
         credits_next_period_cents: 8010,
         current_plan: planOf('STANDARD', 'MONTHLY', 2000),
-        new_plan: planOf('PRO', 'MONTHLY', 8009)
+        new_plan: planOf('PRO', 'MONTHLY', 8009),
       },
       expected: {
         credits: undefined,
         sublines: [
-          'Remaining time for Pro plan, less unused time from Standard plan'
-        ]
-      }
+          'Remaining time for Pro plan, less unused time from Standard plan',
+        ],
+      },
     },
     {
       name: 'no counts on a scheduled change: no refill line',
@@ -1361,13 +1513,13 @@ describe('buildSummaryLedger credit counts', () => {
         credits_today_cents: 0,
         credits_next_period_cents: 8010,
         current_plan: planOf('PRO', 'MONTHLY', 10_000),
-        new_plan: planOf('TEAM', 'MONTHLY', 8009)
+        new_plan: planOf('TEAM', 'MONTHLY', 8009),
       },
       expected: {
         credits: undefined,
-        sublines: ['Starts July\u00A028,\u00A02026, billed monthly']
-      }
-    }
+        sublines: ['Starts July\u00A028,\u00A02026, billed monthly'],
+      },
+    },
   ])('$name', ({ quote, expected }) => {
     const { credits, items } = ledgerOf(quote)
 
@@ -1388,10 +1540,10 @@ describe('the eyebrow and the Pay button name the same purchase', () => {
         transition_type: 'upgrade',
         proration_at: PRICED_AT,
         current_plan: planOf('CREATOR', 'MONTHLY', 3500),
-        new_plan: planOf('PRO', 'MONTHLY', 10_000)
+        new_plan: planOf('PRO', 'MONTHLY', 10_000),
       },
       eyebrow: 'Upgrade to Pro Plan',
-      purchase: 'upgrade'
+      purchase: 'upgrade',
     },
     {
       name: 'a raised team commitment',
@@ -1399,10 +1551,10 @@ describe('the eyebrow and the Pay button name the same purchase', () => {
         transition_type: 'upgrade',
         proration_at: PRICED_AT,
         current_plan: planOf('TEAM', 'MONTHLY', 20_000),
-        new_plan: planOf('TEAM', 'MONTHLY', 40_000)
+        new_plan: planOf('TEAM', 'MONTHLY', 40_000),
       },
       eyebrow: 'Upgrade to Team Plan',
-      purchase: 'upgrade'
+      purchase: 'upgrade',
     },
     {
       name: 'a lowered team commitment',
@@ -1411,15 +1563,15 @@ describe('the eyebrow and the Pay button name the same purchase', () => {
         is_immediate: false,
         effective_at: JULY_28,
         current_plan: planOf('TEAM', 'MONTHLY', 40_000),
-        new_plan: planOf('TEAM', 'MONTHLY', 20_000)
+        new_plan: planOf('TEAM', 'MONTHLY', 20_000),
       },
       eyebrow: 'Switch to Team Plan',
-      purchase: 'change'
-    }
+      purchase: 'change',
+    },
   ])('$name', ({ quote, eyebrow, purchase }) => {
     expect({
       eyebrow: ledgerOf(quote, null).eyebrow,
-      purchase: planPurchaseOf(previewOf({ currency: 'usd', ...quote }))
+      purchase: planPurchaseOf(previewOf({ currency: 'usd', ...quote })),
     }).toEqual({ eyebrow, purchase })
   })
 })
@@ -1430,7 +1582,7 @@ describe('formatHeadlineMoney', () => {
     { cents: 756_000, text: '$7,560' },
     { cents: 3250, text: '$32.50' },
     { cents: 5, text: '$0.05' },
-    { cents: 0, text: '$0' }
+    { cents: 0, text: '$0' },
   ])('$cents cents reads $text', ({ cents, text }) => {
     expect(formatHeadlineMoney(cents, 'usd', 'en')).toBe(text)
   })

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+
 import { describe, expect } from 'vitest'
 
 import { GIT_ENV, it, write } from './adrGitTestFixture'
@@ -9,7 +10,7 @@ const SCRIPT = path.join(import.meta.dirname, 'check-adr-evil-merge.sh')
 
 function commitAll(
   git: (...args: string[]) => string,
-  message: string
+  message: string,
 ): string {
   git('add', '.')
   git('commit', '-m', message)
@@ -20,14 +21,14 @@ function runScript(dir: string, base: string, head = 'HEAD') {
   return spawnSync('bash', [SCRIPT, base, head], {
     cwd: dir,
     encoding: 'utf8',
-    env: { ...process.env, ...GIT_ENV }
+    env: { ...process.env, ...GIT_ENV },
   })
 }
 
 function removeRootTree(
   dir: string,
   git: (...args: string[]) => string,
-  rev: string
+  rev: string,
 ): void {
   const tree = git('rev-parse', `${rev}^{tree}`).trim()
   fs.rmSync(path.join(dir, '.git/objects', tree.slice(0, 2), tree.slice(2)))
@@ -37,7 +38,7 @@ describe('check-adr-evil-merge', () => {
   function expectSilentPass(result: ReturnType<typeof runScript>): void {
     expect({ status: result.status, stderr: result.stderr }).toEqual({
       status: 0,
-      stderr: ''
+      stderr: '',
     })
     expect(result.stdout).toBe('')
   }
@@ -63,11 +64,11 @@ describe('check-adr-evil-merge', () => {
       git('merge', '--no-ff', '--no-edit', 'feature')
 
       expectSilentPass(runScript(dir, base))
-    }
+    },
   )
 
   it('accepts an ADR inherited from the third parent', ({
-    repo: { dir, git }
+    repo: { dir, git },
   }) => {
     write(dir, 'src/index.ts', 'export {}\n')
     const base = commitAll(git, 'base')
@@ -84,7 +85,7 @@ describe('check-adr-evil-merge', () => {
   })
 
   it('fails when a merge commit introduces a docs/adr file present in neither parent', ({
-    repo: { dir, git }
+    repo: { dir, git },
   }) => {
     write(dir, 'src/index.ts', 'export {}\n')
     commitAll(git, 'base')
@@ -110,7 +111,7 @@ describe('check-adr-evil-merge', () => {
   })
 
   it('refuses to report a pass when a parent tree cannot be read', ({
-    repo: { dir, git }
+    repo: { dir, git },
   }) => {
     write(dir, 'src/index.ts', 'export {}\n')
     const base = commitAll(git, 'base')
@@ -129,7 +130,7 @@ describe('check-adr-evil-merge', () => {
   })
 
   it('refuses to report a pass when the diff cannot be inspected', ({
-    repo: { dir, git }
+    repo: { dir, git },
   }) => {
     write(dir, 'src/index.ts', 'export {}\n')
     const base = commitAll(git, 'base')
@@ -148,7 +149,7 @@ describe('check-adr-evil-merge', () => {
   })
 
   it('does not flag a merge that only resolves conflicts in files both parents already have', ({
-    repo: { dir, git }
+    repo: { dir, git },
   }) => {
     write(dir, 'docs/adr/TOPIC-0004.md', '# adr\n')
     commitAll(git, 'base')
@@ -167,7 +168,7 @@ describe('check-adr-evil-merge', () => {
   })
 
   it('is a no-op when the base is the all-zero new-branch sentinel', ({
-    repo: { dir, git }
+    repo: { dir, git },
   }) => {
     write(dir, 'docs/adr/TOPIC-0005.md', '# adr\n')
     commitAll(git, 'base')
@@ -192,11 +193,11 @@ describe('check-adr-evil-merge', () => {
       git('commit', '-m', 'merge main and add an asset')
 
       expectSilentPass(runScript(dir, mainDrift))
-    }
+    },
   )
 
   it('refuses to report a pass when the range cannot be resolved', ({
-    repo: { dir, git }
+    repo: { dir, git },
   }) => {
     write(dir, 'docs/adr/TOPIC-0006.md', '# adr\n')
     commitAll(git, 'base')

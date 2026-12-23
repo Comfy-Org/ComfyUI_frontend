@@ -1,27 +1,26 @@
-import { expect } from '@playwright/test'
-
 import {
   assetDownloadRedirectTest as test,
-  downloadStableOutput
+  downloadStableOutput,
 } from '@e2e/fixtures/assetDownloadRedirectFixture'
 import { STABLE_OUTPUT } from '@e2e/fixtures/data/assetFixtures'
 import { WEB_SESSION_COOKIE } from '@e2e/fixtures/data/webSession'
 import { MOCK_WORKSPACE_TOKEN } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
 
 test.use({
   firebaseLogin: false,
-  serverFeatures: { assets: true }
+  serverFeatures: { assets: true },
 })
 
 for (const workspace of ['ws-personal', 'ws-team']) {
   test.describe(`Asset download in ${workspace}`, { tag: '@cloud' }, () => {
     test.use({
-      initialLocalStorage: { 'Comfy.Workspace.LastWorkspaceId': workspace }
+      initialLocalStorage: { 'Comfy.Workspace.LastWorkspaceId': workspace },
     })
 
     test('downloads through a storage redirect without credentialed CORS', async ({
       comfyPage,
-      assetRedirect
+      assetRedirect,
     }, testInfo) => {
       await assetRedirect.assertStorageRejectsCredentials()
 
@@ -32,10 +31,10 @@ for (const workspace of ['ws-personal', 'ws-team']) {
       expect(assetRedirect.requestHeaders).toEqual([
         expect.objectContaining({
           cookie: expect.stringContaining(
-            `${WEB_SESSION_COOKIE.name}=${WEB_SESSION_COOKIE.value}`
+            `${WEB_SESSION_COOKIE.name}=${WEB_SESSION_COOKIE.value}`,
           ),
-          'x-comfy-workspace-id': workspace
-        })
+          'x-comfy-workspace-id': workspace,
+        }),
       ])
     })
   })
@@ -45,12 +44,12 @@ test.describe('Asset download on the token rail', { tag: '@cloud' }, () => {
   test.use({
     rail: 'token',
     firebaseLogin: true,
-    serverFeatures: { assets: true }
+    serverFeatures: { assets: true },
   })
 
   test('downloads through a storage redirect on a bearer token', async ({
     comfyPage,
-    assetRedirect
+    assetRedirect,
   }, testInfo) => {
     await assetRedirect.assertStorageRejectsCredentials()
 

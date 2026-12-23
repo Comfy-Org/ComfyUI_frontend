@@ -1,16 +1,17 @@
 import type {
   NodeExecutionOutput,
-  ResultItem
+  ResultItem,
 } from '@comfyorg/api-client/executionTypes'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   parseNodeLocatorId,
-  tryNormalizeNodeExecutionId
+  tryNormalizeNodeExecutionId,
 } from '@comfyorg/graph-model/nodeIdentification'
 import type {
   NodeExecutionId,
-  NodeLocatorId
+  NodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
+
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { executionIdToNodeLocatorId } from '@/utils/graphTraversalUtil'
 import { isInputPreviewOutput, mergeNodeOutput } from '@/utils/nodeOutputUtil'
 import type { NodeOutputLayers } from '@/utils/nodeOutputUtil'
@@ -29,7 +30,7 @@ interface ResolvedExecution {
 /** Resolves a raw execution ID to the locator of the node it runs in `rootGraph`. */
 export function resolveExecutionLocator(
   rootGraph: LGraph | undefined,
-  id: string | number
+  id: string | number,
 ): ResolvedExecution | undefined {
   const executionId = tryNormalizeNodeExecutionId(id)
   const locatorId =
@@ -49,7 +50,7 @@ function isInteriorLocator(nodeLocatorId: string): boolean {
 export function readLayer<T>(
   layers: NodeOutputLayers<T>,
   nodeLocatorId: string,
-  executionId?: string
+  executionId?: string,
 ): T | undefined {
   const group = layers.instances[nodeLocatorId]
   return group && executionId !== undefined
@@ -63,7 +64,7 @@ export function writeFromExecution<T>(
   nodeLocatorId: NodeLocatorId,
   executionId: NodeExecutionId,
   value: T,
-  instanceValue: (previous: T | undefined) => T
+  instanceValue: (previous: T | undefined) => T,
 ): T[] {
   const shared = layers.shared[nodeLocatorId]
   layers.shared[nodeLocatorId] = value
@@ -79,7 +80,7 @@ export function writeFromExecution<T>(
 export function writeFromNode<T>(
   layers: NodeOutputLayers<T>,
   nodeLocatorId: string,
-  value: T
+  value: T,
 ): T[] {
   const displaced = locatorValues(layers, nodeLocatorId)
   layers.shared[nodeLocatorId] = value
@@ -90,7 +91,7 @@ export function writeFromNode<T>(
 /** Removes a locator's shared entry and instance group. Returns the removed values. */
 export function removeLocator<T>(
   layers: NodeOutputLayers<T>,
-  nodeLocatorId: string
+  nodeLocatorId: string,
 ): T[] {
   const removed = locatorValues(layers, nodeLocatorId)
   delete layers.shared[nodeLocatorId]
@@ -100,18 +101,18 @@ export function removeLocator<T>(
 
 function locatorValues<T>(
   layers: NodeOutputLayers<T>,
-  nodeLocatorId: string
+  nodeLocatorId: string,
 ): T[] {
   return [
     layers.shared[nodeLocatorId],
-    ...Object.values(layers.instances[nodeLocatorId] ?? {})
+    ...Object.values(layers.instances[nodeLocatorId] ?? {}),
   ].filter(isDefined)
 }
 
 /** Removes instance entries whose execution ID no longer resolves to their locator, keeping the groups. Returns the removed values. */
 export function pruneInstances<T>(
   layers: NodeOutputLayers<T>,
-  resolve: (executionId: string) => string | undefined
+  resolve: (executionId: string) => string | undefined,
 ): T[] {
   const removed: T[] = []
   for (const [nodeLocatorId, group = {}] of Object.entries(layers.instances)) {
@@ -129,8 +130,8 @@ export function layerValues<T>(layers: NodeOutputLayers<T>): T[] {
   return [
     ...Object.values(layers.shared),
     ...Object.values(layers.instances).flatMap((group = {}) =>
-      Object.values(group)
-    )
+      Object.values(group),
+    ),
   ].filter(isDefined)
 }
 
@@ -147,7 +148,7 @@ function moveEntries<T>(target: Entries<T>, source: Entries<T>): T[] {
 
 function writtenFromNode<T>(
   layers: NodeOutputLayers<T>,
-  nodeLocatorId: string
+  nodeLocatorId: string,
 ): boolean {
   return (
     layers.shared[nodeLocatorId] !== undefined &&
@@ -161,7 +162,7 @@ function writtenFromNode<T>(
  */
 export function moveLayersInto<T>(
   target: NodeOutputLayers<T>,
-  source: NodeOutputLayers<T>
+  source: NodeOutputLayers<T>,
 ): T[] {
   const superseded = Object.keys(source.shared)
     .filter((nodeLocatorId) => writtenFromNode(source, nodeLocatorId))
@@ -182,7 +183,7 @@ export function moveLayersInto<T>(
 function restoreEntries<T>(
   live: Entries<T>,
   stashed: Entries<T>,
-  locates: (key: string) => boolean
+  locates: (key: string) => boolean,
 ): T[] {
   const dropped: T[] = []
   for (const [key, value] of Object.entries(stashed)) {
@@ -200,7 +201,7 @@ function restoreEntries<T>(
 export function restoreLayersInto<T>(
   live: NodeOutputLayers<T>,
   stashed: NodeOutputLayers<T>,
-  locates: (nodeLocatorId: string) => boolean
+  locates: (nodeLocatorId: string) => boolean,
 ): T[] {
   const dropped: T[] = []
   for (const [nodeLocatorId, group = {}] of Object.entries(stashed.instances)) {
@@ -210,7 +211,7 @@ export function restoreLayersInto<T>(
     }
     const liveGroup = { ...live.instances[nodeLocatorId] }
     dropped.push(
-      ...restoreEntries(liveGroup, group, () => locates(nodeLocatorId))
+      ...restoreEntries(liveGroup, group, () => locates(nodeLocatorId)),
     )
     live.instances[nodeLocatorId] = liveGroup
   }
@@ -220,7 +221,7 @@ export function restoreLayersInto<T>(
 
 function preserveInputPreviewImages(
   existingOutput: NodeExecutionOutput | undefined,
-  outputs: NodeExecutionOutput | ResultItem
+  outputs: NodeExecutionOutput | ResultItem,
 ): NodeExecutionOutput {
   const incomingImages = 'images' in outputs ? outputs.images : undefined
   if (Array.isArray(incomingImages) && incomingImages.length > 0) return outputs
@@ -230,7 +231,7 @@ function preserveInputPreviewImages(
 }
 
 function inputPreviewOf(
-  output: NodeExecutionOutput | undefined
+  output: NodeExecutionOutput | undefined,
 ): NodeExecutionOutput | undefined {
   return isInputPreviewOutput(output) ? { images: output.images } : undefined
 }
@@ -239,7 +240,7 @@ function inputPreviewOf(
 export function mergeOutput(
   existingOutput: NodeExecutionOutput | undefined,
   outputs: NodeExecutionOutput | ResultItem,
-  { merge }: SetOutputOptions
+  { merge }: SetOutputOptions,
 ): NodeExecutionOutput {
   const merged =
     merge && existingOutput ? mergeNodeOutput(existingOutput, outputs) : outputs
@@ -250,7 +251,7 @@ export function mergeOutput(
 export function readExecutedOutput(
   layers: NodeOutputLayers,
   nodeLocatorId: string,
-  executionId?: string
+  executionId?: string,
 ): NodeExecutionOutput | undefined {
   return (
     readLayer(layers, nodeLocatorId, executionId) ??
@@ -268,13 +269,13 @@ export function writeExecutedOutput(
   executionId: NodeExecutionId,
   outputs: NodeExecutionOutput | ResultItem,
   options: SetOutputOptions,
-  instancesOf: () => readonly NodeExecutionId[]
+  instancesOf: () => readonly NodeExecutionId[],
 ): NodeExecutionOutput {
   const shared = layers.shared[nodeLocatorId]
   const inputPreview = inputPreviewOf(shared)
   const merged = mergeOutput(shared, outputs, options)
   writeFromExecution(layers, nodeLocatorId, executionId, merged, (previous) =>
-    mergeOutput(previous ?? inputPreview, outputs, options)
+    mergeOutput(previous ?? inputPreview, outputs, options),
   )
   const group = layers.instances[nodeLocatorId]
   if (group && inputPreview && !isInputPreviewOutput(merged))
@@ -286,7 +287,7 @@ export function writeExecutedOutput(
 export function executedWrite(
   comfyClass: string | undefined,
   outputs: NodeExecutionOutput | ResultItem | null | undefined,
-  options: SetOutputOptions
+  options: SetOutputOptions,
 ):
   | { outputs: NodeExecutionOutput | ResultItem; options: SetOutputOptions }
   | undefined {

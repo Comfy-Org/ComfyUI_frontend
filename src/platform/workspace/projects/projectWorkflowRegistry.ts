@@ -7,6 +7,7 @@ export interface ProjectWorkflowMeta {
   delete_restorable?: boolean
   latestVersion: number
   loadedVersion?: number
+  versionId?: string
 }
 
 const WORKFLOWS_BASE_PATH = 'workflows/'
@@ -15,16 +16,24 @@ const metaByInstanceId = shallowReactive(new Map<string, ProjectWorkflowMeta>())
 const deleteRestorableRevisionByInstanceId = new Map<string, number>()
 
 export function getProjectWorkflowMeta(
-  instanceId: string
+  instanceId: string,
 ): ProjectWorkflowMeta | undefined {
   return metaByInstanceId.get(instanceId)
 }
 
 export function setProjectWorkflowMeta(
   instanceId: string,
-  meta: ProjectWorkflowMeta
+  meta: ProjectWorkflowMeta,
 ): void {
   metaByInstanceId.set(instanceId, meta)
+}
+
+/** The cloud workflow and loaded version ids a run of this workflow is queued from. */
+export function projectWorkflowRunIds(
+  workflow: { instanceId: string } | null,
+): { workflowId: string; workflowVersionId?: string } | undefined {
+  const meta = workflow ? metaByInstanceId.get(workflow.instanceId) : undefined
+  return meta && { workflowId: meta.id, workflowVersionId: meta.versionId }
 }
 
 export function getDeleteRestorableRevision(instanceId: string): number {
@@ -34,7 +43,7 @@ export function getDeleteRestorableRevision(instanceId: string): number {
 export function bumpDeleteRestorableRevision(instanceId: string): void {
   deleteRestorableRevisionByInstanceId.set(
     instanceId,
-    getDeleteRestorableRevision(instanceId) + 1
+    getDeleteRestorableRevision(instanceId) + 1,
   )
 }
 
@@ -62,7 +71,7 @@ export function parseWorkflowTimestamp(iso: string): number {
 }
 
 export function projectWorkflowPath(
-  row: Pick<WorkflowResponse, 'id' | 'name' | 'default_view'>
+  row: Pick<WorkflowResponse, 'id' | 'name' | 'default_view'>,
 ): string {
   const rawName = (row.name?.trim() || row.id).replace(/^\/+/, '')
   if (rawName.endsWith('.json')) {

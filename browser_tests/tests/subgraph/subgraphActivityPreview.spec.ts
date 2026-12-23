@@ -1,16 +1,15 @@
-import { mergeTests } from '@playwright/test'
-
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import {
   BLUE_PIXEL_PNG,
-  ExecutionHelper
+  ExecutionHelper,
 } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 
@@ -21,7 +20,7 @@ const INTERIOR_ENCODER = '2:3'
 function hostLayoutSize(comfyPage: ComfyPage) {
   return comfyPage.page.evaluate(
     (id) => [...window.app!.graph.getNodeById(id)!.size],
-    toNodeId(HOST_ID)
+    toNodeId(HOST_ID),
   )
 }
 
@@ -62,9 +61,9 @@ test.describe(
           nodes: {
             [HOST_ID]: {
               properties: { previewExposures: [] },
-              size: [320, 300]
-            }
-          }
+              size: [320, 300],
+            },
+          },
         })
       })
 
@@ -74,7 +73,7 @@ test.describe(
         async ({ comfyPage, getWebSocket }) => {
           const host = comfyPage.vueNodes.getNodeLocator(HOST_ID)
           const liveFrame = host.getByRole('img', {
-            name: 'Live sampling preview'
+            name: 'Live sampling preview',
           })
           const execution = new ExecutionHelper(comfyPage, await getWebSocket())
           const layoutBefore = await hostLayoutSize(comfyPage)
@@ -97,7 +96,7 @@ test.describe(
             expect(await host.boundingBox()).toEqual(boxBefore)
             expect(await hostLayoutSize(comfyPage)).toEqual(layoutBefore)
           })
-        }
+        },
       )
 
       test(
@@ -106,7 +105,7 @@ test.describe(
         async ({ comfyPage, getWebSocket }) => {
           const host = comfyPage.vueNodes.getNodeLocator(HOST_ID)
           const liveFrames = host.getByRole('img', {
-            name: 'Live sampling preview'
+            name: 'Live sampling preview',
           })
           const execution = new ExecutionHelper(comfyPage, await getWebSocket())
           const boxBefore = await host.boundingBox()
@@ -117,12 +116,12 @@ test.describe(
 
           await expect(liveFrames).toHaveCount(2)
           expect(await host.boundingBox()).toEqual(boxBefore)
-        }
+        },
       )
 
       test('While a subgraph runs, its canvas node draws what is running inside, and the node keeps its size as the preview comes and goes', async ({
         comfyPage,
-        getWebSocket
+        getWebSocket,
       }) => {
         const execution = new ExecutionHelper(comfyPage, await getWebSocket())
         const layoutBefore = await hostLayoutSize(comfyPage)
@@ -153,7 +152,7 @@ test.describe(
 
       test('Two nodes previewing in parallel inside one subgraph are both drawn on the canvas node, without it resizing', async ({
         comfyPage,
-        getWebSocket
+        getWebSocket,
       }) => {
         const execution = new ExecutionHelper(comfyPage, await getWebSocket())
         const layoutBefore = await hostLayoutSize(comfyPage)
@@ -172,7 +171,7 @@ test.describe(
       { tag: ['@vue-nodes'] },
       async ({ comfyPage, getWebSocket }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/shared-definition-two-hosts-save-image'
+          'subgraphs/shared-definition-two-hosts-save-image',
         )
         const execution = new ExecutionHelper(comfyPage, await getWebSocket())
         const liveFrame = { name: 'Live sampling preview' }
@@ -189,7 +188,7 @@ test.describe(
         await expect(exposedLiveFramesIn('5')).toHaveCount(1)
         await expect(liveFramesIn('5')).toHaveCount(1)
         await expect(liveFramesIn('6')).toHaveCount(0)
-      }
+      },
     )
-  }
+  },
 )

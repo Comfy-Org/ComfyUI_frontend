@@ -4,14 +4,14 @@ import type { MaybeRefOrGetter } from 'vue'
 
 import {
   safeLocalStorage,
-  safeSessionStorage
+  safeSessionStorage,
 } from '@/base/storage/safeStorage'
 
 /** VueUse `useStorage` bound to `safeLocalStorage`; never throws when storage is blocked. */
 export function useSafeLocalStorage<T>(
   key: MaybeRefOrGetter<string>,
   defaults: MaybeRefOrGetter<T>,
-  options?: UseStorageOptions<T>
+  options?: UseStorageOptions<T>,
 ): RemovableRef<T> {
   return useStorage(key, defaults, safeLocalStorage.asStorage(), options)
 }
@@ -19,7 +19,7 @@ export function useSafeLocalStorage<T>(
 export function useSafeSessionStorage<T>(
   key: MaybeRefOrGetter<string>,
   defaults: MaybeRefOrGetter<T>,
-  options?: UseStorageOptions<T>
+  options?: UseStorageOptions<T>,
 ): RemovableRef<T> {
   return useStorage(key, defaults, safeSessionStorage.asStorage(), options)
 }
@@ -30,7 +30,7 @@ export function useSafeSessionStorage<T>(
  */
 export function lenientJsonSerializer<T>(
   fallback: T,
-  isValid: (value: unknown) => boolean = () => true
+  isValid: (value: unknown) => boolean = () => true,
 ): Serializer<T> {
   return {
     read: (raw) => {
@@ -41,6 +41,6 @@ export function lenientJsonSerializer<T>(
         return fallback
       }
     },
-    write: (value) => JSON.stringify(value)
+    write: (value) => JSON.stringify(value),
   }
 }

@@ -1,15 +1,15 @@
 import { t } from '@/i18n'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { NodeMenuItemId } from '@/renderer/extensions/graphContextMenu/nodeMenu'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { NodeMenuItemId } from '@/renderer/extensions/graphContextMenu/nodeMenu'
 import {
   canHavePreview,
   chosenPreviewDisplay,
   previewFitsMedia,
   requestPreviewMediaFit,
   setPreviewDisplay,
-  setPreviewFitsMedia
+  setPreviewFitsMedia,
 } from '@/systems/nodePreviewSystem'
 import type { PreviewDisplay } from '@/systems/nodePreviewSystem'
 
@@ -20,20 +20,20 @@ const CHOICES = [
     id: 'previewShown',
     display: 'shown',
     label: 'contextMenu.Show Preview Zone',
-    icon: 'icon-[lucide--square-dashed]'
+    icon: 'icon-[lucide--square-dashed]',
   },
   {
     id: 'previewHidden',
     display: 'hidden',
     label: 'contextMenu.Hide Preview',
-    icon: 'icon-[lucide--eye-off]'
+    icon: 'icon-[lucide--eye-off]',
   },
   {
     id: 'previewAuto',
     display: 'auto',
     label: 'contextMenu.Show Preview Automatically',
-    icon: 'icon-[lucide--eye]'
-  }
+    icon: 'icon-[lucide--eye]',
+  },
 ] as const satisfies ReadonlyArray<{
   id: NodeMenuItemId
   display: PreviewDisplay
@@ -63,8 +63,8 @@ export function previewDisplayChoices(node: LGraphNode): Array<{
       id,
       label: t(label),
       icon,
-      choose: () => choosePreviewDisplay(node, display)
-    })
+      choose: () => choosePreviewDisplay(node, display),
+    }),
   )
 }
 
@@ -86,7 +86,7 @@ export function previewFitChoice(node: LGraphNode):
       choose: () => {
         setPreviewFitsMedia(node, { fits: false })
         useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
-      }
+      },
     }
   if (node.isSubgraphNode()) return undefined
   const display = chosenPreviewDisplay(node)
@@ -99,6 +99,6 @@ export function previewFitChoice(node: LGraphNode):
     choose: () => {
       setPreviewFitsMedia(node, { fits: true })
       requestPreviewMediaFit(node)
-    }
+    },
   }
 }

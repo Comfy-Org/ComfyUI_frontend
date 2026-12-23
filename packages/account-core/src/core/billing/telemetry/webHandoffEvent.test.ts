@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   getBillingTelemetryEventPayload,
-  getCloudAppBillingTelemetryEventPayload
+  getCloudAppBillingTelemetryEventPayload,
 } from './payload'
 
 describe('the web handoff event payload', () => {
@@ -11,14 +11,14 @@ describe('the web handoff event payload', () => {
       name: 'an opened tab with a click-time source',
       result: 'opened',
       source: 'agent_paywall',
-      reported: { payment_intent_source: 'agent_paywall' }
+      reported: { payment_intent_source: 'agent_paywall' },
     },
     {
       name: 'a blocked tab with no source',
       result: 'blocked',
       source: undefined,
-      reported: {}
-    }
+      reported: {},
+    },
   ] as const)(
     "keeps the handoff's intent, result, journey and source for $name",
     ({ result, source, reported }) => {
@@ -30,8 +30,8 @@ describe('the web handoff event payload', () => {
           intent: 'checkout',
           result,
           payment_intent_source: source,
-          correlation_id: 'journey-1'
-        })
+          correlation_id: 'journey-1',
+        }),
       ).toStrictEqual({
         operation: 'web_handoff',
         stage: 'opened',
@@ -39,9 +39,9 @@ describe('the web handoff event payload', () => {
         intent: 'checkout',
         result,
         correlation_id: 'journey-1',
-        ...reported
+        ...reported,
       })
-    }
+    },
   )
 
   it('is reported from the cloud app, claiming no billing client', () => {
@@ -52,8 +52,8 @@ describe('the web handoff event payload', () => {
         outcome: 'pending',
         intent: 'checkout',
         result: 'opened',
-        correlation_id: 'journey-1'
-      })
+        correlation_id: 'journey-1',
+      }),
     ).toStrictEqual({
       operation: 'web_handoff',
       stage: 'opened',
@@ -61,7 +61,7 @@ describe('the web handoff event payload', () => {
       intent: 'checkout',
       result: 'opened',
       correlation_id: 'journey-1',
-      billing_surface: 'cloud_app'
+      billing_surface: 'cloud_app',
     })
   })
 })

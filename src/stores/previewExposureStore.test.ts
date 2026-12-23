@@ -1,20 +1,20 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { UUID } from '@/utils/uuid'
 
 import {
   getPreviewExposureHostLocator,
-  usePreviewExposureStore
+  usePreviewExposureStore,
 } from './previewExposureStore'
 
 describe(getPreviewExposureHostLocator, () => {
   it('encodes a delimiter-bearing host ID', () => {
     const host = fromAny<SubgraphNode, unknown>({
       graph: null,
-      id: toNodeId('invalid:id')
+      id: toNodeId('invalid:id'),
     })
 
     expect(getPreviewExposureHostLocator(host)).toBe('~root:invalid%3Aid')
@@ -43,13 +43,13 @@ describe(usePreviewExposureStore, () => {
     it('appends a new exposure and returns it with name = sourcePreviewName when no collision', () => {
       const entry = store.addExposure(rootGraphA, hostA, {
         sourceNodeId: '42',
-        sourcePreviewName: '$$canvas-image-preview'
+        sourcePreviewName: '$$canvas-image-preview',
       })
 
       expect(entry).toEqual({
         name: '$$canvas-image-preview',
         sourceNodeId: '42',
-        sourcePreviewName: '$$canvas-image-preview'
+        sourcePreviewName: '$$canvas-image-preview',
       })
       expect(store.getExposures(rootGraphA, hostA)).toEqual([entry])
     })
@@ -57,15 +57,15 @@ describe(usePreviewExposureStore, () => {
     it('disambiguates name collisions via nextUniqueName', () => {
       const first = store.addExposure(rootGraphA, hostA, {
         sourceNodeId: '42',
-        sourcePreviewName: 'preview'
+        sourcePreviewName: 'preview',
       })
       const second = store.addExposure(rootGraphA, hostA, {
         sourceNodeId: '43',
-        sourcePreviewName: 'preview'
+        sourcePreviewName: 'preview',
       })
       const third = store.addExposure(rootGraphA, hostA, {
         sourceNodeId: '44',
-        sourcePreviewName: 'preview'
+        sourcePreviewName: 'preview',
       })
 
       expect(first.name).toBe('preview')
@@ -74,14 +74,14 @@ describe(usePreviewExposureStore, () => {
       expect(store.getExposures(rootGraphA, hostA).map((e) => e.name)).toEqual([
         'preview',
         'preview_1',
-        'preview_2'
+        'preview_2',
       ])
     })
 
     it('never names an exposure after the host preview region', () => {
       const entry = store.addExposure(rootGraphA, hostA, {
         sourceNodeId: '42',
-        sourcePreviewName: '$$subgraph-host-preview'
+        sourcePreviewName: '$$subgraph-host-preview',
       })
 
       expect(entry.name).toBe('$$subgraph-host-preview_1')
@@ -92,15 +92,15 @@ describe(usePreviewExposureStore, () => {
     it('replaces the array for the host', () => {
       store.addExposure(rootGraphA, hostA, {
         sourceNodeId: '42',
-        sourcePreviewName: 'preview'
+        sourcePreviewName: 'preview',
       })
 
       const next = [
         {
           name: 'replaced',
           sourceNodeId: '99',
-          sourcePreviewName: 'other'
-        }
+          sourcePreviewName: 'other',
+        },
       ]
       store.setExposures(rootGraphA, hostA, next)
 
@@ -112,7 +112,7 @@ describe(usePreviewExposureStore, () => {
     it('clears the host bucket when given an empty array', () => {
       store.addExposure(rootGraphA, hostA, {
         sourceNodeId: '42',
-        sourcePreviewName: 'preview'
+        sourcePreviewName: 'preview',
       })
 
       store.setExposures(rootGraphA, hostA, [])
@@ -125,11 +125,11 @@ describe(usePreviewExposureStore, () => {
     beforeEach(() => {
       store.addExposure(rootGraphA, hostA, {
         sourceNodeId: '42',
-        sourcePreviewName: 'preview'
+        sourcePreviewName: 'preview',
       })
       store.addExposure(rootGraphA, hostA, {
         sourceNodeId: '43',
-        sourcePreviewName: 'preview'
+        sourcePreviewName: 'preview',
       })
     })
 
@@ -137,7 +137,7 @@ describe(usePreviewExposureStore, () => {
       store.removeExposure(rootGraphA, hostA, 'preview_1')
 
       expect(store.getExposures(rootGraphA, hostA).map((e) => e.name)).toEqual([
-        'preview'
+        'preview',
       ])
     })
 
@@ -152,16 +152,16 @@ describe(usePreviewExposureStore, () => {
     it('removes all hosts under the rootGraphId without affecting others', () => {
       store.addExposure(rootGraphA, hostA, {
         sourceNodeId: '1',
-        sourcePreviewName: 'p'
+        sourcePreviewName: 'p',
       })
       store.addExposure(rootGraphA, hostB, {
         sourceNodeId: '2',
-        sourcePreviewName: 'p'
+        sourcePreviewName: 'p',
       })
       const hostInB = '7'
       store.addExposure(rootGraphB, hostInB, {
         sourceNodeId: '3',
-        sourcePreviewName: 'p'
+        sourcePreviewName: 'p',
       })
 
       store.clearGraph(rootGraphA)
@@ -176,11 +176,11 @@ describe(usePreviewExposureStore, () => {
     it('removes only the target host', () => {
       store.addExposure(rootGraphA, hostA, {
         sourceNodeId: '1',
-        sourcePreviewName: 'p'
+        sourcePreviewName: 'p',
       })
       store.addExposure(rootGraphA, hostB, {
         sourceNodeId: '2',
-        sourcePreviewName: 'p'
+        sourcePreviewName: 'p',
       })
 
       store.clearHost(rootGraphA, hostA)
@@ -194,16 +194,16 @@ describe(usePreviewExposureStore, () => {
     it('keeps separate buckets per host and per root graph', () => {
       store.addExposure(rootGraphA, hostA, {
         sourceNodeId: '1',
-        sourcePreviewName: 'p'
+        sourcePreviewName: 'p',
       })
       store.addExposure(rootGraphA, hostB, {
         sourceNodeId: '2',
-        sourcePreviewName: 'p'
+        sourcePreviewName: 'p',
       })
       const hostInB = '7'
       store.addExposure(rootGraphB, hostInB, {
         sourceNodeId: '3',
-        sourcePreviewName: 'p'
+        sourcePreviewName: 'p',
       })
 
       expect(store.getExposures(rootGraphA, hostA)).toHaveLength(1)
@@ -219,7 +219,7 @@ describe(usePreviewExposureStore, () => {
     it('returns a single-step chain for an existing exposure when no resolver is provided', () => {
       const entry = store.addExposure(rootGraphA, hostA, {
         sourceNodeId: '42',
-        sourcePreviewName: 'preview'
+        sourcePreviewName: 'preview',
       })
 
       const result = store.resolveChain(rootGraphA, hostA, entry.name)
@@ -231,13 +231,13 @@ describe(usePreviewExposureStore, () => {
         exposure: {
           name: 'preview',
           sourceNodeId: '42',
-          sourcePreviewName: 'preview'
-        }
+          sourcePreviewName: 'preview',
+        },
       })
       expect(result?.leaf).toEqual({
         rootGraphId: rootGraphA,
         sourceNodeId: '42',
-        sourcePreviewName: 'preview'
+        sourcePreviewName: 'preview',
       })
     })
 
@@ -249,11 +249,11 @@ describe(usePreviewExposureStore, () => {
       const innerHost = '99'
       store.addExposure(rootGraphA, innerHost, {
         sourceNodeId: 'inner-leaf',
-        sourcePreviewName: 'inner-preview'
+        sourcePreviewName: 'inner-preview',
       })
       const outer = store.addExposure(rootGraphA, hostA, {
         sourceNodeId: '99',
-        sourcePreviewName: 'inner-preview'
+        sourcePreviewName: 'inner-preview',
       })
 
       const resolved = store.resolveChain(
@@ -265,7 +265,7 @@ describe(usePreviewExposureStore, () => {
             return { rootGraphId, hostNodeLocator: innerHost }
           }
           return undefined
-        }
+        },
       )
 
       expect(resolved?.steps).toHaveLength(2)
@@ -274,7 +274,7 @@ describe(usePreviewExposureStore, () => {
       expect(resolved?.leaf).toEqual({
         rootGraphId: rootGraphA,
         sourceNodeId: 'inner-leaf',
-        sourcePreviewName: 'inner-preview'
+        sourcePreviewName: 'inner-preview',
       })
     })
 
@@ -283,15 +283,15 @@ describe(usePreviewExposureStore, () => {
       const innermost = '60'
       store.addExposure(rootGraphA, innermost, {
         sourceNodeId: 'leaf',
-        sourcePreviewName: '$$canvas-image-preview'
+        sourcePreviewName: '$$canvas-image-preview',
       })
       store.addExposure(rootGraphA, inner, {
         sourceNodeId: '60',
-        sourcePreviewName: '$$canvas-image-preview'
+        sourcePreviewName: '$$canvas-image-preview',
       })
       const outer = store.addExposure(rootGraphA, hostA, {
         sourceNodeId: '50',
-        sourcePreviewName: '$$canvas-image-preview'
+        sourcePreviewName: '$$canvas-image-preview',
       })
 
       const resolved = store.resolveChain(
@@ -304,19 +304,19 @@ describe(usePreviewExposureStore, () => {
           if (hostLocator === inner && sourceNodeId === '60')
             return { rootGraphId, hostNodeLocator: innermost }
           return undefined
-        }
+        },
       )
 
       expect(resolved?.steps).toHaveLength(3)
       expect(resolved?.steps.map((s) => s.hostNodeLocator)).toEqual([
         hostA,
         inner,
-        innermost
+        innermost,
       ])
       expect(resolved?.leaf).toEqual({
         rootGraphId: rootGraphA,
         sourceNodeId: 'leaf',
-        sourcePreviewName: '$$canvas-image-preview'
+        sourcePreviewName: '$$canvas-image-preview',
       })
     })
   })

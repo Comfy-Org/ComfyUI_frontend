@@ -1,38 +1,37 @@
-import { FirebaseError } from 'firebase/app'
-import { ref } from 'vue'
-
 import {
   authErrorMessage,
   classifyAuthError,
-  severityForAuthError
+  severityForAuthError,
 } from '@comfyorg/account-core/firebaseAuthError'
 import type {
   AuthErrorClassification,
-  AuthErrorCopy
+  AuthErrorCopy,
 } from '@comfyorg/account-core/firebaseAuthError'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { AuthFlowAction } from '@comfyorg/telemetry/types'
+import { FirebaseError } from 'firebase/app'
+import { ref } from 'vue'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { st, t } from '@/i18n'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { cancelWorkspaceSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
 import {
-  reloadPreservingSafeExtensionBoot,
-  withSafeExtensionBootPath
-} from '@/platform/customNodes/safeExtensionBoot'
-import { isCloud } from '@/platform/distribution/types'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { AuthFlowAction } from '@comfyorg/telemetry/types'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { clearAllWorkspaceStorage } from '@/platform/workflow/persistence/base/storageIO'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useDialogService } from '@/services/dialogService'
-import {
   SsoRequiredAuthError,
-  useAuthStore
+  useAuthStore,
 } from '@/platform/auth/stores/authStore'
 import type { SocialSignInOptions } from '@/platform/auth/stores/authStore'
+import {
+  reloadPreservingSafeExtensionBoot,
+  withSafeExtensionBootPath,
+} from '@/platform/customNodes/safeExtensionBoot'
+import { isCloud } from '@/platform/distribution/types'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { clearAllWorkspaceStorage } from '@/platform/workflow/persistence/base/storageIO'
+import { useDialogService } from '@/services/dialogService'
 
 /**
  * The app's own auth.errors table, read through vue-i18n at resolution time.
@@ -43,15 +42,15 @@ export const localizedAuthErrorCopy = (): AuthErrorCopy => ({
   ...Object.fromEntries(
     Object.keys(enMessages.auth.errors).map((key) => [
       key,
-      st(`auth.errors.${key}`, t('auth.errors.generic'))
-    ])
+      st(`auth.errors.${key}`, t('auth.errors.generic')),
+    ]),
   ),
   generic: t('auth.errors.generic'),
-  signupBlocked: st('auth.errors.signupBlocked', t('auth.errors.generic'))
+  signupBlocked: st('auth.errors.signupBlocked', t('auth.errors.generic')),
 })
 
 const isPopupTakenOverByDesktop = (
-  classification: AuthErrorClassification
+  classification: AuthErrorClassification,
 ): boolean =>
   !!window.__comfyDesktop2 &&
   classification.kind === 'popup-dismissed' &&
@@ -73,7 +72,7 @@ export const useAuthActions = () => {
     (authAction: AuthFlowAction) => (error: unknown) => {
       useTelemetry()?.trackAuthFailed({
         error_code: error instanceof FirebaseError ? error.code : 'unknown',
-        auth_action: authAction
+        auth_action: authAction,
       })
       reportError(error)
     }
@@ -82,7 +81,7 @@ export const useAuthActions = () => {
   const presentSsoRefusal = (error: SsoRequiredAuthError): boolean => {
     const presented = presentSsoRequired('customer_create', {
       email: authStore.userEmail ?? undefined,
-      organizationId: error.organizationId
+      organizationId: error.organizationId,
     })
     if (presented) void authStore.logout().catch(toastErrorHandler)
     return presented
@@ -106,8 +105,8 @@ export const useAuthActions = () => {
       notify(
         t('toastMessages.unauthorizedDomain', {
           domain: window.location.hostname,
-          email: 'support@comfy.org'
-        })
+          email: 'support@comfy.org',
+        }),
       )
     } else if (classification.kind !== 'unknown') {
       notify(authErrorMessage(classification, localizedAuthErrorCopy()))
@@ -115,7 +114,7 @@ export const useAuthActions = () => {
       // classifyAuthError only knows auth/ codes; an app/ or installations/
       // FirebaseError still gets the localized copy, never the raw SDK text.
       toast.error(t('g.error'), {
-        description: st(`auth.errors.${error.code}`, t('auth.errors.generic'))
+        description: st(`auth.errors.${error.code}`, t('auth.errors.generic')),
       })
     } else {
       toastErrorHandler(error)
@@ -135,7 +134,7 @@ export const useAuthActions = () => {
     async ({
       beforeSignOut,
       signInPath = '/cloud/login',
-      continueToSignInOnError = false
+      continueToSignInOnError = false,
     }: {
       beforeSignOut?: () => Promise<boolean>
       signInPath?: string
@@ -150,7 +149,7 @@ export const useAuthActions = () => {
             title: t('auth.signOut.unsavedChangesTitle'),
             message: t('auth.signOut.unsavedChangesMessage'),
             type: 'dirtyClose',
-            denyLabel: t('auth.signOut.signOutAnyway')
+            denyLabel: t('auth.signOut.signOutAnyway'),
           })
           if (confirmed === null) return false
 
@@ -163,8 +162,8 @@ export const useAuthActions = () => {
               } catch {
                 reportError(
                   new Error(
-                    t('auth.signOut.saveFailed', { workflow: workflow.path })
-                  )
+                    t('auth.signOut.saveFailed', { workflow: workflow.path }),
+                  ),
                 )
                 return
               }
@@ -184,17 +183,27 @@ export const useAuthActions = () => {
         }
         return
       }
-      if (isCloud) clearAllWorkspaceStorage()
+      if (isCloud && !(await clearAllWorkspaceStorage())) {
+        toast.warning(t('g.warning'), {
+          description: t('auth.signOut.cleanupFailed'),
+          closable: false,
+          action: {
+            label: t('auth.signOut.continueToSignIn'),
+            onClick: () => navigateToCloudSignIn(signInPath),
+          },
+        })
+        return false
+      }
 
       toast.success(t('auth.signOut.success'), {
         description: t('auth.signOut.successDetail'),
-        duration: 5000
+        duration: 5000,
       })
 
       if (isCloud) navigateToCloudSignIn(signInPath)
       return true
     },
-    reportError
+    reportError,
   )
 
   const sendPasswordReset = wrapWithErrorHandlingAsync(
@@ -202,17 +211,17 @@ export const useAuthActions = () => {
       await authStore.sendPasswordReset(email)
       toast.success(t('auth.login.passwordResetSent'), {
         description: t('auth.login.passwordResetSentDetail'),
-        duration: 5000
+        duration: 5000,
       })
       return true
     },
-    reportAuthFlowError('password_reset')
+    reportAuthFlowError('password_reset'),
   )
 
   async function signInAfterHandoff<T>(signIn: () => Promise<T>) {
     if ((await cancelWorkspaceSignInHandoff()) !== false) return signIn()
     toast.warning(t('g.warning'), {
-      description: t('workspaceSignIn.reloadDetail')
+      description: t('workspaceSignIn.reloadDetail'),
     })
   }
 
@@ -220,32 +229,32 @@ export const useAuthActions = () => {
     await wrapWithErrorHandlingAsync(
       () => signInAfterHandoff(() => authStore.loginWithGoogle(options)),
       reportAuthFlowError(
-        options?.isNewUser ? 'google_sign_up' : 'google_sign_in'
-      )
+        options?.isNewUser ? 'google_sign_up' : 'google_sign_in',
+      ),
     )()
 
   const signInWithGithub = async (options?: SocialSignInOptions) =>
     await wrapWithErrorHandlingAsync(
       () => signInAfterHandoff(() => authStore.loginWithGithub(options)),
       reportAuthFlowError(
-        options?.isNewUser ? 'github_sign_up' : 'github_sign_in'
-      )
+        options?.isNewUser ? 'github_sign_up' : 'github_sign_in',
+      ),
     )()
 
   const signInWithEmail = wrapWithErrorHandlingAsync(
     async (email: string, password: string) => {
       return signInAfterHandoff(() => authStore.login(email, password))
     },
-    reportAuthFlowError('email_sign_in')
+    reportAuthFlowError('email_sign_in'),
   )
 
   const signUpWithEmail = wrapWithErrorHandlingAsync(
     async (email: string, password: string, turnstileToken?: string) => {
       return signInAfterHandoff(() =>
-        authStore.register(email, password, turnstileToken)
+        authStore.register(email, password, turnstileToken),
       )
     },
-    reportAuthFlowError('email_sign_up')
+    reportAuthFlowError('email_sign_up'),
   )
 
   return {
@@ -256,6 +265,6 @@ export const useAuthActions = () => {
     signInWithEmail,
     signUpWithEmail,
     accessError,
-    reportError
+    reportError,
   }
 }
