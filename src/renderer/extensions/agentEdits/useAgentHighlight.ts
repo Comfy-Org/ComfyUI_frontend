@@ -342,9 +342,14 @@ export function useAgentHighlight() {
     { immediate: true },
   )
   watch(
+    () => canvasStore.currentGraph,
+    () => viewSettling.start(),
+    { immediate: true },
+  )
+  watch(
     [shownRun, () => canvasStore.currentGraph],
     () => {
-      viewSettling.start()
+      startOnce(viewSettling)
       refreshIfChanged()
     },
     { immediate: true },
@@ -353,6 +358,7 @@ export function useAgentHighlight() {
   return {
     view,
     hasRun: computed(() => shownRun.value !== null),
+    turnKey: computed(() => store.openTurnKey),
     workingAgent: computed(() => {
       const run = shownRun.value
       return run?.phase === 'working' && run.latestNodes.length > 0

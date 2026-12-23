@@ -706,6 +706,21 @@ describe('AgentEditsOverlay', () => {
       expect(banner()).toBeNull()
     })
 
+    it('shows the banner while updates keep arriving off screen', async () => {
+      const { graph, edit, settleView } = setup()
+      addNode(graph, 1, [300, 300])
+      addNode(graph, 2, [3000, 300])
+      await edit(at(1))
+      await settleView()
+
+      await edit(at(2))
+      await vi.advanceTimersByTimeAsync(100)
+      await edit(at(2))
+      await vi.advanceTimersByTimeAsync(100)
+      await edit(at(2))
+      expect(banner()).toHaveTextContent('Comfy Agent is editing off screen')
+    })
+
     it('announces a repeated message once, then the summary', async () => {
       const { edit, settleView, finishTurn } = await setupOffScreen()
       const changes = vi.fn()
@@ -946,6 +961,44 @@ describe('AgentEditsOverlay', () => {
       expect(banner()).toBeInTheDocument()
       await vi.advanceTimersByTimeAsync(200)
       expect(banner()).toBeNull()
+    })
+
+    it('announces each message once per turn while the user moves between graphs', async () => {
+      const { root, outer } = nestedWorkflow()
+      addNode(root, 1, [3000, 300])
+      const { canvas, store, edit, settleView, finishTurn } = setup(root)
+      async function open(graph: LGraph) {
+        canvas.setGraph(graph)
+        await nextTick()
+        await settleView()
+      }
+      const readNothing = () => null
+      store.startTurn('chat-1', 'turn-1', readNothing)
+      await edit(at(1))
+      await settleView()
+      expect(announcement()).toHaveTextContent('off screen')
+      await open(outer)
+      expect(announcement()).toHaveTextContent('outside this subgraph')
+
+      const changes = vi.fn()
+      new MutationObserver(changes).observe(announcement(), {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      })
+      await open(root)
+      expect(banner()).toHaveTextContent('off screen')
+      await open(outer)
+      expect(banner()).toHaveTextContent('outside this subgraph')
+      expect(changes).not.toHaveBeenCalled()
+
+      await finishTurn()
+      expect(announcement()).toHaveTextContent('Comfy Agent edited 1 node')
+
+      store.startTurn('chat-1', 'turn-2', readNothing)
+      await edit(at(1))
+      await settleView()
+      expect(announcement()).toHaveTextContent('outside this subgraph')
     })
 
     it('says the edit is outside the subgraph being viewed, and sums up there too', async () => {
