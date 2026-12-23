@@ -4,7 +4,7 @@ import type { Settings } from '@comfyorg/settings-core/types'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
 import { i18n } from '@/i18n'
@@ -214,5 +214,27 @@ describe('InputSlot', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
       'Input: Localized Count',
     )
+  })
+
+  it('fills the dot with color_on when connected, as the canvas does', () => {
+    const pinia = getActivePinia()
+    assert.exists(pinia)
+    render(InputSlot, {
+      props: {
+        slotData: {
+          name: 'raw_seed',
+          type: 'INT',
+          color_on: '#f00',
+          boundingRect: [0, 0, 0, 0],
+        },
+        index: 0,
+        connected: true,
+      },
+      global: { plugins: [i18n, pinia] },
+    })
+
+    expect(screen.getByTestId('slot-dot')).toHaveStyle({
+      backgroundColor: '#f00',
+    })
   })
 })

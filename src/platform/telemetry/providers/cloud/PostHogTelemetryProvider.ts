@@ -153,6 +153,7 @@ import type { WatchStopHandle } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { pilotSignupAttribution } from '@/platform/cloud/signedOutPreview/pilotAttribution'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import { whenStoresReady } from '@/platform/telemetry/storeReadiness'
@@ -553,7 +554,10 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     if (metadata.is_new_user && metadata.user_id) {
       this.setFirstAuthAt(metadata.user_id)
     }
-    this.trackEvent(TelemetryEvents.USER_AUTH_COMPLETED, metadata)
+    this.trackEvent(TelemetryEvents.USER_AUTH_COMPLETED, {
+      ...metadata,
+      ...pilotSignupAttribution(window.location),
+    })
   }
 
   trackAuthFailed(metadata: AuthErrorMetadata): void {

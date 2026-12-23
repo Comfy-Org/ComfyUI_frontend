@@ -2267,6 +2267,28 @@ describe('useWorkspaceAuthStore', () => {
       },
     )
 
+    it('refuses quietly, without a toast or a report, when the account is scheduled for deletion', async () => {
+      vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
+        'firebase-token-xyz',
+      )
+      respondToFetch(TOKEN_URL, () =>
+        Response.json(
+          {
+            code: 'FORBIDDEN',
+            message: 'Account has been scheduled for deletion',
+          },
+          { status: 403 },
+        ),
+      )
+
+      const store = useWorkspaceAuthStore()
+
+      await expect(store.mintAtLogin()).resolves.toBe(false)
+      expect(store.accountScheduledForDeletion).toBe(true)
+      expect(reportError).not.toHaveBeenCalled()
+      expect(useToast().toasts).toEqual([])
+    })
+
     it('retires a saved legacy token when a unified mint enters the rail', async () => {
       const futureExpiry = Date.now() + 3600 * 1000
       sessionStorage.setItem(
@@ -2672,6 +2694,75 @@ describe('useWorkspaceAuthStore', () => {
         sessionStorage.getItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE),
       ).toBeNull()
       expect(prepareWorkflowWorkspaceTransition).toHaveBeenCalledOnce()
+      expect(mockReload).toHaveBeenCalledOnce()
+    })
+
+    it('remintUnifiedOnce ends the session quietly when the account is scheduled for deletion', async () => {
+      vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
+        'firebase-token-xyz',
+      )
+      respondToFetch(TOKEN_URL, () =>
+        Response.json(
+          {
+            code: 'FORBIDDEN',
+            message: 'Account has been scheduled for deletion',
+          },
+          { status: 403 },
+        ),
+      )
+      vi.mocked(fetch).mockResolvedValueOnce(
+        Response.json(personalTokenResponse),
+      )
+
+      vi.mocked(
+        useTeamWorkspaceStore().forgetRevokedActiveWorkspace,
+      ).mockReturnValue(true)
+      const store = useWorkspaceAuthStore()
+      const { unifiedToken } = storeToRefs(store)
+      await store.mintAtLogin()
+
+      const result = await store.remintUnifiedOnce('unified-token-1')
+
+      expect(result).toBeNull()
+      expect(useToast().error).not.toHaveBeenCalled()
+      expect(reportError).not.toHaveBeenCalled()
+      expect(unifiedToken.value).toBeNull()
+      expect(mockReload).toHaveBeenCalledOnce()
+    })
+
+    it('ends the session quietly when a scheduled refresh finds the account scheduled for deletion', async () => {
+      vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
+        'firebase-token-xyz',
+      )
+      const expiresInMs = 3600 * 1000
+      respondToFetch(TOKEN_URL, () =>
+        Response.json(
+          {
+            code: 'FORBIDDEN',
+            message: 'Account has been scheduled for deletion',
+          },
+          { status: 403 },
+        ),
+      )
+      vi.mocked(fetch).mockResolvedValueOnce(
+        Response.json({
+          ...personalTokenResponse,
+          expires_at: new Date(Date.now() + expiresInMs).toISOString(),
+        }),
+      )
+
+      vi.mocked(
+        useTeamWorkspaceStore().forgetRevokedActiveWorkspace,
+      ).mockReturnValue(true)
+      const store = useWorkspaceAuthStore()
+      const { unifiedToken } = storeToRefs(store)
+      await store.mintAtLogin()
+
+      await vi.advanceTimersByTimeAsync(expiresInMs - 5 * 60 * 1000)
+
+      expect(useToast().error).not.toHaveBeenCalled()
+      expect(reportError).not.toHaveBeenCalled()
+      expect(unifiedToken.value).toBeNull()
       expect(mockReload).toHaveBeenCalledOnce()
     })
 

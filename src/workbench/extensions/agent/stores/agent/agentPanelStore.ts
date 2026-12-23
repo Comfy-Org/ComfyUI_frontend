@@ -1,5 +1,6 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
+  AgentPanelAuthState,
   AgentPanelCloseSource,
   AgentPanelOpenedMetadata,
   AgentTargetUnavailableMetadata,
@@ -13,6 +14,7 @@ import {
   SIDEBAR_MIN_WIDTH,
   SIDE_TOOLBAR_WIDTH,
 } from '@/constants/splitterConstants'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { isCloud } from '@/platform/distribution/types'
 import { readComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
@@ -293,6 +295,12 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     reportedCreditUsageExposure.value = false
   }
 
+  function currentAuthState(): AgentPanelAuthState {
+    const { isAuthInitialized, isLoggedIn } = useCurrentUser()
+    if (isLoggedIn.value) return 'signed_in'
+    return isAuthInitialized.value ? 'signed_out' : 'unknown'
+  }
+
   const restoredOpenHeld = ref(false)
   const isVisible = computed(
     () => enabled.value && isOpen.value && !restoredOpenHeld.value,
@@ -306,7 +314,10 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     hasEverOpened.value = true
     if (openedAt !== null) return
     startOpenEpoch()
-    useTelemetry()?.trackAgentPanelOpened({ source: 'restored' })
+    useTelemetry()?.trackAgentPanelOpened({
+      source: 'restored',
+      auth_state: currentAuthState(),
+    })
   })
 
   const { width: windowWidth } = useWindowSize()
@@ -343,7 +354,10 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     if (isOpen.value && !wasHeld) return
     isOpen.value = true
     startOpenEpoch()
-    useTelemetry()?.trackAgentPanelOpened({ source })
+    useTelemetry()?.trackAgentPanelOpened({
+      source,
+      auth_state: currentAuthState(),
+    })
   }
 
   function close(source: AgentPanelCloseSource): void {

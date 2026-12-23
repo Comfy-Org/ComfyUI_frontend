@@ -530,6 +530,10 @@ export class ComfyWorkflow extends UserFile {
     return this.changeTracker?.initialState ?? null
   }
 
+  get insertionState(): ComfyWorkflowJSON | null {
+    return this.initialState
+  }
+
   override get isLoaded(): boolean {
     return this.changeTracker !== null
   }
@@ -692,5 +696,6 @@ export interface LoadedComfyWorkflow extends ComfyWorkflow {
   content: string
   changeTracker: WorkflowChangeTracker
   initialState: ComfyWorkflowJSON
+  insertionState: ComfyWorkflowJSON
   activeState: ComfyWorkflowJSON
 }
