@@ -73,7 +73,7 @@ export const DIST_CHECKS: readonly DistCheck[] = [
       /posthog\.init/i,
       /posthog\.capture/i,
       /PostHogTelemetryProvider/,
-      /ph\.comfy\.org/,
+      /(?<![\w.-])t\.comfy\.org/,
       /posthog-js/,
     ],
     failureTitle: 'PostHog references found in dist assets!',
