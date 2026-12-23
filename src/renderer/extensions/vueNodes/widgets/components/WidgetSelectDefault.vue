@@ -495,7 +495,7 @@ async function browseDirectory(path: string[]) {
   focusSearchInput()
   const folderRow = browseOptions.value.find(
     (option) =>
-      option.kind === 'folder' && isEqual(option.directory, departedFolder)
+      option.kind === 'folder' && isEqual(option.directory, departedFolder),
   )
   if (folderRow) combobox.value?.highlightItem?.(folderRow)
   else combobox.value?.highlightFirstItem?.()

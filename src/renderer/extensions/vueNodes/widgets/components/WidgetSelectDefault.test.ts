@@ -590,7 +590,7 @@ describe('WidgetSelectDefault', () => {
     'archive/old.png',
     'studio/drafts/sketch.png',
     'studio/models/portrait.safetensors',
-    'studio/cover.png'
+    'studio/cover.png',
   ]
 
   it('opens the highlighted folder with ArrowRight and returns to it with ArrowLeft', async () => {
@@ -614,7 +614,7 @@ describe('WidgetSelectDefault', () => {
   it('keeps ArrowRight on a file row from opening or selecting anything', async () => {
     const { user, onUpdate } = renderComponent(
       createWidget(studioFolders),
-      'studio/cover.png'
+      'studio/cover.png',
     )
     await openDropdown(user)
     await user.keyboard('{End}')
@@ -628,13 +628,13 @@ describe('WidgetSelectDefault', () => {
     { scenario: 'while searching', query: 'cov', modifiers: {} },
     { scenario: 'with Shift', query: ' ', modifiers: { shiftKey: true } },
     { scenario: 'with Alt', query: '{Home}', modifiers: { altKey: true } },
-    { scenario: 'with Ctrl', query: '{Home}', modifiers: { ctrlKey: true } }
+    { scenario: 'with Ctrl', query: '{Home}', modifiers: { ctrlKey: true } },
   ])(
     'leaves arrow keys to the search input $scenario',
     async ({ query, modifiers }) => {
       const { user } = renderComponent(
         createWidget(studioFolders),
-        'studio/cover.png'
+        'studio/cover.png',
       )
       await openDropdown(user)
       const search = screen.getByRole('combobox', { name: 'Search' })
@@ -644,23 +644,23 @@ describe('WidgetSelectDefault', () => {
         key: 'ArrowLeft',
         bubbles: true,
         cancelable: true,
-        ...modifiers
+        ...modifiers,
       })
       const right = new KeyboardEvent('keydown', {
         key: 'ArrowRight',
         bubbles: true,
         cancelable: true,
-        ...modifiers
+        ...modifiers,
       })
       search.dispatchEvent(left)
       search.dispatchEvent(right)
       await nextTick()
       expect([left.defaultPrevented, right.defaultPrevented]).toEqual([
         false,
-        false
+        false,
       ])
       expect(optionLabels()).toEqual(labels)
-    }
+    },
   )
 
   it('opens the folder highlighted now after the options change while open', async () => {
@@ -670,7 +670,7 @@ describe('WidgetSelectDefault', () => {
     await user.keyboard('{Home}')
     await expectHighlightedOption('Folder: alpha')
     useWidgetValueStore().setOptions(widgetId, {
-      values: ['gamma/z.png', 'beta/y.png']
+      values: ['gamma/z.png', 'beta/y.png'],
     })
     await expectHighlightedOption('Folder: gamma')
     await user.keyboard('{ArrowRight}')
@@ -680,16 +680,16 @@ describe('WidgetSelectDefault', () => {
   it.for([
     {
       control: 'Back button',
-      name: 'Back: studio / models'
+      name: 'Back: studio / models',
     },
     {
       control: 'breadcrumb',
-      name: 'Go to folder: studio'
-    }
+      name: 'Go to folder: studio',
+    },
   ])('highlights the folder just left after the $control', async ({ name }) => {
     const { user } = renderComponent(
       createWidget(studioFolders),
-      'studio/models/portrait.safetensors'
+      'studio/models/portrait.safetensors',
     )
     await openDropdown(user)
     await user.click(screen.getByRole('button', { name }))
