@@ -206,8 +206,8 @@ describe('FRONT-3582 stage 1b: the document owns the follower session', () => {
   it('reconciles only an integrated configured graph that belongs to the bound workflow', async () => {
     const boundGraph = {} as never
     const otherGraph = {} as never
-    const isTargetActive = ref(false)
-    const matchesBoundGraph = vi.fn((graph) => graph === boundGraph)
+    const isTargetActive = ref(true)
+    const matchesBoundGraph = vi.fn(() => true)
     const page = openPage(DOC_A, undefined, {
       getGraph: () => boundGraph,
       isTargetActive,
@@ -236,6 +236,16 @@ describe('FRONT-3582 stage 1b: the document owns the follower session', () => {
     expect(projectionState.reconcileLinks).not.toHaveBeenCalled()
 
     bridge.isSubscribeBaselineIntegrated = true
+    matchesBoundGraph.mockReturnValue(false)
+    reconcileRetainedAgentFollowerGraphs({
+      graph: boundGraph,
+      restoreHistory: false,
+    })
+    expect(projectionState.reconcileLinks).not.toHaveBeenCalled()
+
+    matchesBoundGraph.mockReturnValue(true)
+    isTargetActive.value = false
+    await nextTick()
     reconcileRetainedAgentFollowerGraphs({
       graph: boundGraph,
       restoreHistory: false,

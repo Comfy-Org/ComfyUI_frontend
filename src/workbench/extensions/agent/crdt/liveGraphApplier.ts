@@ -42,6 +42,7 @@ import { z } from 'zod'
 import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
 import {
+  liveInputSlot,
   liveOutputSlot,
   resolveLiveInputSlot,
 } from '@/core/graph/widgets/documentSlots'
@@ -1351,7 +1352,7 @@ export class LiveGraphApplier {
     const origin = graph.getNodeById(toNodeId(link.origin))
     const target = graph.getNodeById(toNodeId(link.target))
     if (!origin || !target) return false
-    const { slot: targetSlot } = liveTargetInput(
+    const targetSlot = liveInputSlot(
       target,
       readDocSlotNames(doc, link.target, 'inputs'),
       link.targetSlot,
