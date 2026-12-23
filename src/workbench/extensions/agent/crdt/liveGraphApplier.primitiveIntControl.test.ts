@@ -91,7 +91,7 @@ describe('PrimitiveInt control_after_generate projection through the named widge
     const { graph, applyCollected, docWidgets } = setup()
     expect(Object.fromEntries(docWidgets().entries())).toEqual({
       value: 5,
-      control_after_generate: CONTROL_OTHER_THAN_CONSTRUCTOR_DEFAULT,
+      control_after_generate: 'increment',
     })
 
     applyCollected()
@@ -101,7 +101,7 @@ describe('PrimitiveInt control_after_generate projection through the named widge
     expect(
       widgets.control_after_generate,
       'keyed by a mismatched live widget name, the constructor default would stay with no telemetry',
-    ).toBe(CONTROL_OTHER_THAN_CONSTRUCTOR_DEFAULT)
+    ).toBe('increment')
     expect(reportError).not.toHaveBeenCalled()
   })
 

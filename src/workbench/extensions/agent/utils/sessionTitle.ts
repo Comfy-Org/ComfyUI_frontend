@@ -6,7 +6,7 @@ import type {
 } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
-const MAX_DERIVED_TITLE_GRAPHEMES = 60
+const MAX_DERIVED_TITLE_SEGMENTS = 60
 
 const graphemeSegmenter = once(() => {
   // oxlint-disable-next-line no-restricted-properties
@@ -23,7 +23,7 @@ function truncatedTitle(text: string): string {
   for (const item of segmenter ? segmenter.segment(text) : text) {
     const segment = typeof item === 'string' ? item : item.segment
     title.push(segment)
-    if (title.length === MAX_DERIVED_TITLE_GRAPHEMES) break
+    if (title.length === MAX_DERIVED_TITLE_SEGMENTS) break
   }
 
   return title.join('').trimEnd()

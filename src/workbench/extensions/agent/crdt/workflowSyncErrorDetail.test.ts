@@ -80,7 +80,7 @@ describe('formatWorkflowSyncErrorDetail', () => {
     expect(result.startsWith('Your canvas is unchanged. (')).toBe(true)
     expect(
       result.length,
-      'the 200-character clamp plus the ellipsis stays well under the raw 5000',
+      'the clamp is 200 characters including the ellipsis, well under the raw 5000',
     ).toBeLessThan(250)
   })
 })

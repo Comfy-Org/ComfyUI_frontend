@@ -497,11 +497,11 @@ describe('useAgentCrdtFollower composable-owned behaviour, with bridge and clien
 
     dispatchFrame('doc_subscribed', { ok: false })
     dispatchFrame('doc_subscribed', { ok: true })
-    vi.advanceTimersByTime(499)
+    vi.advanceTimersByTime(500)
 
     expect(
       bridge().resubscribe,
-      'below the backoff delay, a resubscribe would be the FE-1901 retry, not the PM-1405 probe',
+      'at the backoff delay, a resubscribe would be the cancelled FE-1901 retry, not the PM-1405 probe',
     ).not.toHaveBeenCalled()
     expect(status().connected).toBe(true)
     unmount()

@@ -3730,7 +3730,7 @@ describe('attachDocOpMinter', () => {
 
     expect(
       minted,
-      "the minter enqueues one tick's intents together, and opSender sends them as one batch",
+      'only the serializable steps edit is minted; the ephemeral preview write is dropped',
     ).toEqual([
       {
         op: 'set_widget',

@@ -376,7 +376,7 @@ describe('insert_workflow materializes varied link topologies', () => {
     const origins = sinks.map((sink) => readInputOrigins(sink)[0]?.origin)
     expect(
       new Set(origins).size,
-      "only op_id disambiguates the colliding ids, so each sink's origin stays within its own op",
+      'each sink links to a distinct source, so the colliding ids did not wire both sinks to one source',
     ).toBe(2)
   })
 
