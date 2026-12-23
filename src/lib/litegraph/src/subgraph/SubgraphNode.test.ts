@@ -826,7 +826,7 @@ describe('SubgraphNode Lifecycle', () => {
     expect(subgraphNode.outputs).toHaveLength(2)
   })
 
-  it('keeps its inputs after onRemoved, which does not detach it from the graph', () => {
+  it('keeps an inputs array after onRemoved', () => {
     const subgraph = createTestSubgraph()
     const subgraphNode = createTestSubgraphNode(subgraph)
     const parentGraph = new LGraph()

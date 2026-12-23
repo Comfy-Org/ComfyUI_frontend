@@ -47,7 +47,7 @@ describe('SubgraphEdgeCases - Recursion Detection', () => {
     }).not.toThrow()
   })
 
-  it('should define MAX_NESTED_SUBGRAPHS, which nesting does not yet enforce', () => {
+  it('defines MAX_NESTED_SUBGRAPHS as a positive number', () => {
     expect(Subgraph.MAX_NESTED_SUBGRAPHS).toBeDefined()
     expect(typeof Subgraph.MAX_NESTED_SUBGRAPHS).toBe('number')
     expect(Subgraph.MAX_NESTED_SUBGRAPHS).toBeGreaterThan(0)
