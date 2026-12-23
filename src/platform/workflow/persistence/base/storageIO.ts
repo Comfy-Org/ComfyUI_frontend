@@ -134,6 +134,7 @@ function isStorageReadable(): boolean {
 export function resetStorageAvailable(): void {
   workflowStorageState = { status: 'ready', availability: 'available' }
   authStateFence = undefined
+  allowNextSignOutDraftCleanup()
 }
 
 function isDraftWritten(outcome: StorageWriteOutcome): boolean {
@@ -696,6 +697,7 @@ export function prepareWorkflowWorkspaceTransition(): WorkflowStorageFence {
 }
 
 export function prepareWorkflowLogoutTransition(): WorkflowStorageFence {
+  allowNextSignOutDraftCleanup()
   const fence = acquireWorkflowStorageFence('identity')
   runPendingWorkflowPersistence('cancel')
   return fence
@@ -847,10 +849,39 @@ export function clearUnscopedAgentStorage(): void {
   }
 }
 
-export function clearAllWorkflowStorage(): Promise<boolean> {
+let signOutDraftCleanup: Promise<boolean> | undefined
+
+/** Lets the next sign-out clear drafts again instead of joining the last one. */
+export function allowNextSignOutDraftCleanup(): void {
+  signOutDraftCleanup = undefined
+}
+
+function clearDraftsOncePerSignOut(): Promise<boolean> {
+  if (signOutDraftCleanup) return signOutDraftCleanup
+  const cleanup = clearDrafts().then((cleared) => {
+    if (!cleared && signOutDraftCleanup === cleanup)
+      allowNextSignOutDraftCleanup()
+    return cleared
+  })
+  signOutDraftCleanup = cleanup
+  return cleanup
+}
+
+function clearDrafts(): Promise<boolean> {
+  const indexesCleared = removeStorageKeys(
+    safeLocalStorage,
+    [],
+    [StorageKeys.prefixes.draftIndex, StorageKeys.prefixes.draftIndexV3],
+  )
+  return clearMirroredPayloads().then(
+    (payloadsCleared) => indexesCleared && payloadsCleared,
+  )
+}
+
+export function clearAllWorkflowStorage(
+  clearStoredDrafts: () => Promise<boolean> = clearDrafts,
+): Promise<boolean> {
   const localPrefixes = [
-    StorageKeys.prefixes.draftIndex,
-    StorageKeys.prefixes.draftIndexV3,
     StorageKeys.prefixes.lastActivePath,
     StorageKeys.prefixes.lastOpenPaths,
     'Comfy.Workflow.Drafts:',
@@ -867,13 +898,13 @@ export function clearAllWorkflowStorage(): Promise<boolean> {
     sessionRestoreKeys,
     sessionRestorePrefixes,
   )
-  return clearMirroredPayloads().then(
-    (payloadsCleared) => localCleared && sessionCleared && payloadsCleared,
+  return clearStoredDrafts().then(
+    (draftsCleared) => localCleared && sessionCleared && draftsCleared,
   )
 }
 
 export function clearAllWorkspaceStorage(): Promise<boolean> {
-  const cleared = clearAllWorkflowStorage()
+  const cleared = clearAllWorkflowStorage(clearDraftsOncePerSignOut)
   clearLegacyAgentStorage()
   removeStorageKeys(safeSessionStorage, [KEPT_BUILD_KEY])
   removeStorageKeys(
