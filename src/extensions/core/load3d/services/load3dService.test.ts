@@ -1,35 +1,35 @@
+import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
+import { QuadWireframeOverlay } from '@comfyorg/viewport3d/load3d/quadWireframe/QuadWireframeManager'
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as THREE from 'three'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import {
   copyLoad3dState,
   getNodeByLoad3d,
   handleViewportRefresh,
-  removeLoad3d
+  removeLoad3d,
 } from '@/extensions/core/load3d/load3dInstances'
-import { QuadWireframeOverlay } from '@comfyorg/viewport3d/load3d/quadWireframe/QuadWireframeManager'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 const { nodeMap, useLoad3dViewerMock, skeletonCloneMock } = vi.hoisted(() => ({
   nodeMap: new Map<LGraphNode, Load3d>(),
   useLoad3dViewerMock: vi.fn(),
-  skeletonCloneMock: vi.fn()
+  skeletonCloneMock: vi.fn(),
 }))
 
 vi.mock(import('@/extensions/core/load3d/composables/useLoad3d'), () => ({
-  nodeToLoad3dMap: nodeMap
+  nodeToLoad3dMap: nodeMap,
 }))
 
 vi.mock(import('@/extensions/core/load3d/composables/useLoad3dViewer'), () => ({
-  useLoad3dViewer: useLoad3dViewerMock
+  useLoad3dViewer: useLoad3dViewerMock,
 }))
 
 vi.mock(import('three/examples/jsm/utils/SkeletonUtils'), () => ({
-  clone: skeletonCloneMock
+  clone: skeletonCloneMock,
 }))
 
 // Track every node a test creates so the load3dService singleton's
@@ -45,7 +45,7 @@ function makeNode(id: number | string): LGraphNode {
 
 function makeLoad3d(): Load3d {
   return fromPartial<Load3d>({
-    remove: vi.fn()
+    remove: vi.fn(),
   })
 }
 
@@ -54,7 +54,7 @@ function makeViewer(overrides: Record<string, unknown> = {}) {
     needApplyChanges: { value: false },
     applyChanges: vi.fn().mockResolvedValue(true),
     cleanup: vi.fn(),
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -114,7 +114,7 @@ describe('load3dService', () => {
     it('returns null for an unregistered node', async () => {
       const svc = useLoad3dService()
       await expect(
-        svc.getLoad3dAsync(makeNode('async-missing'))
+        svc.getLoad3dAsync(makeNode('async-missing')),
       ).resolves.toBeNull()
     })
   })
@@ -251,7 +251,7 @@ describe('load3dService', () => {
       const svc = useLoad3dService()
       const syncLoad3dConfig = vi.fn()
       const node = Object.assign(makeNode('close-dirty'), {
-        syncLoad3dConfig
+        syncLoad3dConfig,
       }) as LGraphNode
       const viewer = makeViewer({ needApplyChanges: { value: true } })
       useLoad3dViewerMock.mockReturnValue(viewer)
@@ -288,7 +288,7 @@ describe('load3dService', () => {
         handleResize: vi.fn(),
         getCurrentCameraType: vi.fn().mockReturnValue('perspective'),
         toggleCamera: vi.fn(),
-        getControlsManager: vi.fn().mockReturnValue({ controls })
+        getControlsManager: vi.fn().mockReturnValue({ controls }),
       })
 
       handleViewportRefresh(load3d)
@@ -305,7 +305,7 @@ describe('load3dService', () => {
         handleResize: vi.fn(),
         getCurrentCameraType: vi.fn().mockReturnValue('orthographic'),
         toggleCamera: vi.fn(),
-        getControlsManager: vi.fn().mockReturnValue({ controls })
+        getControlsManager: vi.fn().mockReturnValue({ controls }),
       })
 
       handleViewportRefresh(load3d)
@@ -326,9 +326,10 @@ describe('load3dService', () => {
       appliedTexture: unknown
       gizmoEnabled: boolean
       hasAnimations: boolean
+      appliedAnimation: { clip: number; time: number } | null
       cameraType: 'perspective' | 'orthographic'
       backgroundInfo: { type: 'image' | 'color' }
-      lightsIntensity: number | undefined
+      lightIntensity: number
       fov: number
       originalMaterials: WeakMap<THREE.Mesh, THREE.Material | THREE.Material[]>
     }>
@@ -345,13 +346,14 @@ describe('load3dService', () => {
         appliedTexture = null,
         gizmoEnabled = false,
         hasAnimations = false,
+        appliedAnimation = null,
         cameraType = 'perspective',
         backgroundInfo = { type: 'color' },
-        lightsIntensity = 0.8,
-        fov = 35
+        lightIntensity = 3,
+        fov = 35,
       } = overrides
-      const ambient = { intensity: 0.5 }
-      const main = { intensity: lightsIntensity }
+      const ambient = { intensity: lightIntensity * 0.5 }
+      const main = { intensity: lightIntensity * 0.8 }
       return fromPartial<Load3d>({
         modelManager: { currentModel, originalURL },
         getGizmoManager: () => ({
@@ -359,8 +361,8 @@ describe('load3dService', () => {
           getInitialTransform: () => ({
             position: { x: 1, y: 2, z: 3 },
             rotation: { x: 0.1, y: 0.2, z: 0.3 },
-            scale: { x: 4, y: 5, z: 6 }
-          })
+            scale: { x: 4, y: 5, z: 6 },
+          }),
         }),
         isSplatModel: () => isSplat,
         getModelManager: () => ({
@@ -368,24 +370,28 @@ describe('load3dService', () => {
           materialMode,
           currentUpDirection,
           appliedTexture,
-          originalMaterials
+          originalMaterials,
         }),
         getGizmoTransform: () => ({
           position: { x: 7, y: 8, z: 9 },
           rotation: { x: 0.4, y: 0.5, z: 0.6 },
-          scale: { x: 10, y: 11, z: 12 }
+          scale: { x: 10, y: 11, z: 12 },
         }),
         hasAnimations: () => hasAnimations,
+        getAppliedAnimation: () => appliedAnimation,
         getCurrentCameraType: () => cameraType,
         getCameraState: () => ({ snapshot: true }),
         getSceneManager: () => ({
           scene: new THREE.Scene(),
           currentBackgroundColor: '#abcdef',
           gridHelper: { visible: true },
-          getCurrentBackgroundInfo: () => backgroundInfo
+          getCurrentBackgroundInfo: () => backgroundInfo,
         }),
-        getLightingManager: () => ({ lights: [ambient, main] }),
-        getCameraManager: () => ({ perspectiveCamera: { fov } })
+        getLightingManager: () => ({
+          currentIntensity: lightIntensity,
+          lights: [ambient, main],
+        }),
+        getCameraManager: () => ({ perspectiveCamera: { fov } }),
       })
     }
 
@@ -421,12 +427,12 @@ describe('load3dService', () => {
         gizmoEnabled?: boolean
         existingModel?: THREE.Object3D | null
         showSkeleton?: boolean
-      } = {}
+      } = {},
     ) {
       const {
         gizmoEnabled = false,
         existingModel = null,
-        showSkeleton = false
+        showSkeleton = false,
       } = opts
       const scene = new THREE.Scene()
       const sceneRemoved: THREE.Object3D[] = []
@@ -447,7 +453,7 @@ describe('load3dService', () => {
         setupModelMaterials: ReturnType<typeof vi.fn>
         borrowAppliedTexture: (
           texture: THREE.Texture,
-          takeOwnership: boolean
+          takeOwnership: boolean,
         ) => void
       } = {
         currentModel: existingModel,
@@ -468,7 +474,7 @@ describe('load3dService', () => {
         },
         originalMaterials,
         clearQuadWireframe: vi.fn(),
-        disposeCurrentModel: vi.fn()
+        disposeCurrentModel: vi.fn(),
       }
       modelManager.disposeCurrentModel.mockImplementation(() => {
         if (!modelManager.currentModel) return
@@ -476,14 +482,14 @@ describe('load3dService', () => {
         modelManager.currentModel = null
       })
       const animationManager = {
-        setupModelAnimations: vi.fn()
+        setupModelAnimations: vi.fn(),
       }
       // Memoize the gizmo manager so production code's repeated
       // `target.getGizmoManager()` calls reach the same vi.fn instances.
       const gizmoManager = {
         isEnabled: () => gizmoEnabled,
         detach: vi.fn(),
-        setupForModel: vi.fn()
+        setupForModel: vi.fn(),
       }
       const target = fromPartial<Load3d>({
         getGizmoManager: () => gizmoManager,
@@ -491,8 +497,8 @@ describe('load3dService', () => {
         getSceneManager: () => ({
           scene: fromPartial<THREE.Scene>({
             add: sceneAdd,
-            remove: sceneRemove
-          })
+            remove: sceneRemove,
+          }),
         }),
         loadModel: vi.fn<Load3d['loadModel']>().mockResolvedValue('loaded'),
         setMaterialMode: vi.fn((mode: string) => {
@@ -504,6 +510,8 @@ describe('load3dService', () => {
         }),
         applyGizmoTransform: vi.fn(),
         setGizmoEnabled: vi.fn(),
+        updateSelectedAnimation: vi.fn(),
+        setAnimationTime: vi.fn(),
         animationManager,
         toggleCamera: vi.fn(),
         setCameraState: vi.fn(),
@@ -511,14 +519,14 @@ describe('load3dService', () => {
         toggleGrid: vi.fn(),
         setBackgroundImage: vi.fn().mockResolvedValue(undefined),
         setLightIntensity: vi.fn(),
-        setFOV: vi.fn()
+        setFOV: vi.fn(),
       })
       const state: TargetState = {
         modelManager,
         gizmoManager,
         animationManager,
         sceneRemoved,
-        sceneAdded
+        sceneAdded,
       }
       return { target, state }
     }
@@ -536,7 +544,7 @@ describe('load3dService', () => {
     }
 
     it('copies camera/scene/lighting/FOV even when there is no source model', async () => {
-      const source = makeSource({ currentModel: null, lightsIntensity: 2 })
+      const source = makeSource({ currentModel: null, lightIntensity: 2 })
       const { target } = makeTarget()
       skeletonCloneMock.mockReturnValue(makeModel())
 
@@ -556,14 +564,14 @@ describe('load3dService', () => {
       const source = makeSource({
         currentModel: makeModel(),
         isSplat: true,
-        originalURL: 'http://example.com/scan.splat'
+        originalURL: 'http://example.com/scan.splat',
       })
       const { target } = makeTarget()
 
       await copyLoad3dState(source, target)
 
       expect(target.loadModel).toHaveBeenCalledWith(
-        'http://example.com/scan.splat'
+        'http://example.com/scan.splat',
       )
       expect(skeletonCloneMock).not.toHaveBeenCalled()
     })
@@ -572,7 +580,7 @@ describe('load3dService', () => {
       const source = makeSource({
         currentModel: makeModel(),
         isSplat: true,
-        originalURL: 'http://example.com/scan.splat'
+        originalURL: 'http://example.com/scan.splat',
       })
       const { target } = makeTarget()
       vi.mocked(target.loadModel).mockResolvedValue('cancelled')
@@ -592,7 +600,7 @@ describe('load3dService', () => {
       const source = makeSource({
         currentModel: makeModel(),
         isSplat: true,
-        originalURL: null
+        originalURL: null,
       })
       const { target } = makeTarget()
 
@@ -632,7 +640,7 @@ describe('load3dService', () => {
       const original = new THREE.MeshStandardMaterial()
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(),
-        new THREE.MeshBasicMaterial({ visible: false })
+        new THREE.MeshBasicMaterial({ visible: false }),
       )
       const overlay = new QuadWireframeOverlay(new THREE.BufferGeometry())
       mesh.add(overlay)
@@ -642,7 +650,7 @@ describe('load3dService', () => {
       const source = makeSource({
         currentModel: sourceModel,
         materialMode: 'wireframe',
-        originalMaterials
+        originalMaterials,
       })
       const { target, state } = makeTarget()
       const clone = sourceModel.clone(true)
@@ -654,7 +662,7 @@ describe('load3dService', () => {
       expect(cloneMesh.material).not.toBe(original)
       expect(cloneMesh.children).toHaveLength(0)
       expect(state.modelManager.originalMaterials.get(cloneMesh)).toBe(
-        cloneMesh.material
+        cloneMesh.material,
       )
       expect(state.modelManager.materialMode).toBe('wireframe')
       expect(target.setMaterialMode).toHaveBeenCalledWith('wireframe')
@@ -662,11 +670,11 @@ describe('load3dService', () => {
 
     it('re-applies wireframe on a target that was already in wireframe', async () => {
       const sourceModel = new THREE.Group().add(
-        new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
+        new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()),
       )
       const source = makeSource({
         currentModel: sourceModel,
-        materialMode: 'wireframe'
+        materialMode: 'wireframe',
       })
       const { target, state } = makeTarget()
       state.modelManager.materialMode = 'wireframe'
@@ -705,7 +713,7 @@ describe('load3dService', () => {
       const normalMap = new THREE.Texture()
       const materials = [
         new THREE.MeshStandardMaterial({ map }),
-        new THREE.MeshStandardMaterial({ normalMap })
+        new THREE.MeshStandardMaterial({ normalMap }),
       ]
       const sourceModel = new THREE.Group()
       const firstClone = new THREE.Group()
@@ -758,9 +766,11 @@ describe('load3dService', () => {
       await copyLoad3dState(source, target)
 
       const line = clone.children[0]
-      if (!(line instanceof THREE.LineSegments)) {
-        throw new Error('Expected the copied child to be line segments')
-      }
+      assert.instanceOf(
+        line,
+        THREE.LineSegments,
+        'Expected the copied child to be line segments',
+      )
       expect(line.geometry).toBe(geometry)
       expect(line.material).not.toBe(material)
     })
@@ -773,7 +783,7 @@ describe('load3dService', () => {
         originalModel: sourceOriginal,
         materialMode: 'wireframe',
         currentUpDirection: '+y',
-        appliedTexture: texture
+        appliedTexture: texture,
       })
       const { target, state } = makeTarget()
       skeletonCloneMock.mockReturnValue(makeModel())
@@ -811,14 +821,14 @@ describe('load3dService', () => {
       expect(target.applyGizmoTransform).toHaveBeenCalledWith(
         { x: 7, y: 8, z: 9 },
         { x: 0.4, y: 0.5, z: 0.6 },
-        { x: 10, y: 11, z: 12 }
+        { x: 10, y: 11, z: 12 },
       )
     })
 
     it('enables the gizmo on target when the source had it enabled', async () => {
       const source = makeSource({
         currentModel: makeModel(),
-        gizmoEnabled: true
+        gizmoEnabled: true,
       })
       const { target } = makeTarget({ gizmoEnabled: false })
       skeletonCloneMock.mockReturnValue(makeModel())
@@ -831,7 +841,7 @@ describe('load3dService', () => {
     it('enables the gizmo on target when the target previously had it enabled, even if source did not', async () => {
       const source = makeSource({
         currentModel: makeModel(),
-        gizmoEnabled: false
+        gizmoEnabled: false,
       })
       const { target } = makeTarget({ gizmoEnabled: true })
       skeletonCloneMock.mockReturnValue(makeModel())
@@ -844,7 +854,7 @@ describe('load3dService', () => {
     it('does not enable the gizmo when neither side had it', async () => {
       const source = makeSource({
         currentModel: makeModel(),
-        gizmoEnabled: false
+        gizmoEnabled: false,
       })
       const { target } = makeTarget({ gizmoEnabled: false })
       skeletonCloneMock.mockReturnValue(makeModel())
@@ -860,7 +870,7 @@ describe('load3dService', () => {
       const source = makeSource({
         currentModel: makeModel(),
         originalModel: sourceOriginal,
-        hasAnimations: true
+        hasAnimations: true,
       })
       const { target, state } = makeTarget()
       skeletonCloneMock.mockReturnValue(clone)
@@ -869,14 +879,41 @@ describe('load3dService', () => {
 
       expect(state.animationManager.setupModelAnimations).toHaveBeenCalledWith(
         clone,
-        sourceOriginal
+        sourceOriginal,
       )
     })
+
+    it.for([
+      {
+        appliedAnimation: { clip: 2, time: 0.75 },
+        selected: [[2]],
+        times: [[0.75]],
+      },
+      { appliedAnimation: null, selected: [], times: [] },
+    ])(
+      'carries the applied animation frame over: $appliedAnimation',
+      async ({ appliedAnimation, selected, times }) => {
+        const source = makeSource({
+          currentModel: makeModel(),
+          hasAnimations: true,
+          appliedAnimation,
+        })
+        const { target } = makeTarget()
+        skeletonCloneMock.mockReturnValue(makeModel())
+
+        await copyLoad3dState(source, target)
+
+        expect(vi.mocked(target.updateSelectedAnimation).mock.calls).toEqual(
+          selected,
+        )
+        expect(vi.mocked(target.setAnimationTime).mock.calls).toEqual(times)
+      },
+    )
 
     it('does not forward animation setup when the source has none', async () => {
       const source = makeSource({
         currentModel: makeModel(),
-        hasAnimations: false
+        hasAnimations: false,
       })
       const { target, state } = makeTarget()
       skeletonCloneMock.mockReturnValue(makeModel())
@@ -889,7 +926,7 @@ describe('load3dService', () => {
     it('forwards an image background to setBackgroundImage when the source node has a configured path', async () => {
       const node = createMockLGraphNode({
         id: 'bg-source',
-        properties: { 'Scene Config': { backgroundImage: '3d/bg.png' } }
+        properties: { 'Scene Config': { backgroundImage: '3d/bg.png' } },
       })
       createdNodes.add(node)
       const source = makeSource({ backgroundInfo: { type: 'image' } })
@@ -912,13 +949,13 @@ describe('load3dService', () => {
       expect(target.setBackgroundImage).toHaveBeenCalledWith('')
     })
 
-    it('falls back to setLightIntensity(1) when the second light intensity is falsy', async () => {
-      const source = makeSource({ lightsIntensity: 0 })
+    it('copies the light intensity setting instead of a scaled light value', async () => {
+      const source = makeSource({ lightIntensity: 3 })
       const { target } = makeTarget()
 
       await copyLoad3dState(source, target)
 
-      expect(target.setLightIntensity).toHaveBeenCalledWith(1)
+      expect(target.setLightIntensity).toHaveBeenCalledWith(3)
     })
 
     it('skips setFOV when the source camera is orthographic', async () => {

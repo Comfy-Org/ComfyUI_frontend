@@ -1,11 +1,11 @@
-import { useToast } from '@/components/ui/toast/toastStore'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { ref, shallowRef } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref, shallowRef } from 'vue'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
 
@@ -38,8 +38,8 @@ const { ViewportMock, instances } = vi.hoisted(() => {
       viewport: {
         updateStatusMouseOnScene: vi.fn(),
         updateStatusMouseOnNode: vi.fn(),
-        refreshViewport: vi.fn()
-      }
+        refreshViewport: vi.fn(),
+      },
     }
     instances.push(instance)
     return instance
@@ -50,8 +50,8 @@ const { ViewportMock, instances } = vi.hoisted(() => {
 vi.mock<unknown>(
   import('@comfyorg/viewport3d/cameraInfo/CameraInfoViewport'),
   () => ({
-    CameraInfoViewport: ViewportMock
-  })
+    CameraInfoViewport: ViewportMock,
+  }),
 )
 
 import { useCameraInfo } from './useCameraInfo'
@@ -65,7 +65,7 @@ class TestNode extends LGraphNode {
 function makeNode(values: Record<string, IBaseWidget['value']>): TestNode {
   const node = new TestNode('Camera Info')
   node.widgets = Object.entries(values).map(([name, value]) =>
-    fromPartial<IBaseWidget>({ name, value })
+    fromPartial<IBaseWidget>({ name, value }),
   )
   return node
 }
@@ -96,7 +96,7 @@ describe('useCameraInfo', () => {
     expect(ViewportMock).toHaveBeenCalledOnce()
     const [ctorContainer, initialState] = instances[0].ctorArgs as [
       HTMLElement,
-      { mode: string; orbit: { distance: number } }
+      { mode: string; orbit: { distance: number } },
     ]
     expect(ctorContainer).toBe(container)
     expect(initialState.mode).toBe('look_at')
@@ -122,8 +122,8 @@ describe('useCameraInfo', () => {
       expect.objectContaining({
         kind: 'warning',
         title:
-          'Failed to initialize Camera Info viewer. Try reloading the page.'
-      })
+          'Failed to initialize Camera Info viewer. Try reloading the page.',
+      }),
     ])
   })
 
@@ -137,7 +137,7 @@ describe('useCameraInfo', () => {
 
     expect(instances[0].setGizmosVisible).toHaveBeenCalledWith(false)
     expect(instances[0].setTransformGizmoMode).toHaveBeenCalledWith(
-      'camera-rotate'
+      'camera-rotate',
     )
     expect(instances[0].setLookThrough).toHaveBeenCalledWith(true)
   })
@@ -182,13 +182,13 @@ describe('useCameraInfo', () => {
     node.onMouseEnter?.()
 
     expect(instances[0].viewport.updateStatusMouseOnScene).toHaveBeenCalledWith(
-      true
+      true,
     )
     expect(instances[0].viewport.updateStatusMouseOnScene).toHaveBeenCalledWith(
-      false
+      false,
     )
     expect(instances[0].viewport.updateStatusMouseOnNode).toHaveBeenCalledWith(
-      true
+      true,
     )
   })
 
@@ -245,7 +245,7 @@ describe('useCameraInfo', () => {
 
     expect(instances[0].showSubjectModel).toHaveBeenCalledWith(
       expect.anything(),
-      { rootFolder: 'output', subfolder: '3d', filename: 'frog.obj' }
+      { rootFolder: 'output', subfolder: '3d', filename: 'frog.obj' },
     )
   })
 
@@ -257,7 +257,7 @@ describe('useCameraInfo', () => {
 
     expect(instances[0].showSubjectModel).toHaveBeenCalledWith(
       expect.anything(),
-      null
+      null,
     )
   })
 
@@ -271,10 +271,13 @@ describe('useCameraInfo', () => {
 
     expect(reportError).toHaveBeenCalledExactlyOnceWith(cause, {
       errorType: 'error_loading_camera_info_model',
-      surface: 'graph'
+      surface: 'graph',
     })
     expect(useToast().toasts).toEqual([
-      expect.objectContaining({ kind: 'warning', title: 'Error loading model' })
+      expect.objectContaining({
+        kind: 'warning',
+        title: 'Error loading model',
+      }),
     ])
   })
 
@@ -284,7 +287,7 @@ describe('useCameraInfo', () => {
     'cancelled',
     'unsupported',
     'empty',
-    'not-found'
+    'not-found',
   ])('stays quiet when the outcome is %s', async (status) => {
     const camera = useCameraInfo(nodeRef(makeNode({ mode: 'orbit' })))
     camera.initialize(document.createElement('div'))

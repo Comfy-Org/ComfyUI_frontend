@@ -1,31 +1,32 @@
+import type { ISlotType } from '@comfyorg/graph-model/interfaces'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type {
+  ComfyNode,
+  ComfyWorkflowJSON,
+} from '@comfyorg/graph-model/workflowSchema'
+import type {
+  ComfyNodeDef,
+  ComfyOutputTypesSpec,
+  InputSpec,
+} from '@comfyorg/object-info-parser'
+
 import { PREFIX, SEPARATOR } from '@/constants/groupNodeConstants'
 import { t } from '@/i18n'
-import type { ISlotType } from '@comfyorg/graph-model/interfaces'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import type {
   LGraph,
   LGraphNodeConstructor,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import type {
-  ComfyNode,
-  ComfyWorkflowJSON
-} from '@comfyorg/graph-model/workflowSchema'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import type {
-  ComfyNodeDef,
-  ComfyOutputTypesSpec,
-  InputSpec
-} from '@comfyorg/object-info-parser'
+import { useApp } from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import type { ComfyExtension } from '@/types/comfy'
 
-import { useApp } from '@/scripts/appInstance'
 import { completeGroupMigration, expandLegacyGroup } from './groupNodeLifecycle'
 import { mergeIfValid } from './widgetInputs'
 
@@ -61,7 +62,7 @@ export type GroupNodeLink = [
   targetNodeIndex: number,
   targetSlot: number,
   sourceNodeId: SerializedNodeId,
-  type?: unknown
+  type?: unknown,
 ]
 type SlotLinks = Partial<Record<number, GroupNodeLink>>
 type LinksFromMap = Partial<
@@ -102,13 +103,13 @@ export interface GroupNodeWorkflowData {
 }
 
 function isOutputTypeSpec(
-  value: unknown
+  value: unknown,
 ): value is ComfyOutputTypesSpec[number] {
   return (
     typeof value === 'string' ||
     (Array.isArray(value) &&
       value.every(
-        (option) => typeof option === 'string' || typeof option === 'number'
+        (option) => typeof option === 'string' || typeof option === 'number',
       ))
   )
 }
@@ -178,7 +179,7 @@ export class GroupNodeConfig {
       description: `Group node combining ${this.nodeData.nodes
         .map((n) => n.type)
         .join(', ')}`,
-      python_module: 'custom_nodes.' + this.name
+      python_module: 'custom_nodes.' + this.name,
     }
 
     this.inputs = []
@@ -229,7 +230,7 @@ export class GroupNodeConfig {
   processNode(
     node: GroupNodeData,
     seenInputs: Record<string, number>,
-    seenOutputs: Record<string, number>
+    seenOutputs: Record<string, number>,
   ) {
     const def = this.getNodeDef(node)
     if (!def) return
@@ -241,7 +242,7 @@ export class GroupNodeConfig {
   }
 
   getNodeDef(
-    node: GroupNodeData
+    node: GroupNodeData,
   ): GroupNodeDef | ComfyNodeDef | null | undefined {
     if (node.type) {
       const def = globalDefs[node.type]
@@ -289,12 +290,12 @@ export class GroupNodeConfig {
       const def = (this.primitiveDefs[nodeIndex] = {
         input: {
           required: {
-            value: [type, {}]
-          }
+            value: [type, {}],
+          },
         },
         output: [type],
         output_name: [],
-        output_is_list: []
+        output_is_list: [],
       })
       return def
     } else if (node.type === 'Reroute') {
@@ -329,7 +330,7 @@ export class GroupNodeConfig {
                 targetWidget,
                 false,
                 undefined,
-                widgetSpec
+                widgetSpec,
               )
               config = res.customConfig ?? config
             }
@@ -363,12 +364,12 @@ export class GroupNodeConfig {
       return {
         input: {
           required: {
-            [rerouteTypeKey]: [rerouteTypeKey, config]
-          }
+            [rerouteTypeKey]: [rerouteTypeKey, config],
+          },
         },
         output: [rerouteTypeKey],
         output_name: [],
-        output_is_list: []
+        output_is_list: [],
       }
     }
 
@@ -376,7 +377,7 @@ export class GroupNodeConfig {
       'Skipping virtual node ' +
         node.type +
         ' when building group node ' +
-        this.name
+        this.name,
     )
   }
 
@@ -385,7 +386,7 @@ export class GroupNodeConfig {
     inputName: string,
     seenInputs: Record<string, number>,
     config: InputSpec,
-    extra?: Record<string, unknown>
+    extra?: Record<string, unknown>,
   ) {
     const nodeConfig = this.nodeData.config?.[node.index ?? -1]
     const customConfig = nodeConfig?.input?.[inputName]
@@ -431,7 +432,7 @@ export class GroupNodeConfig {
     inputs: Record<string, unknown>,
     node: GroupNodeData,
     inputNames: string[],
-    seenInputs: Record<string, number>
+    seenInputs: Record<string, number>,
   ) {
     const slots: string[] = []
     const converted = new Map<number, string>()
@@ -468,7 +469,7 @@ export class GroupNodeConfig {
       ) {
         const convertedIndex =
           node.inputs?.findIndex(
-            (inp) => inp.name === inputName && inp.widget?.name === inputName
+            (inp) => inp.name === inputName && inp.widget?.name === inputName,
           ) ?? -1
         if (convertedIndex > -1) {
           // This widget has been converted to a widget
@@ -481,7 +482,7 @@ export class GroupNodeConfig {
             node,
             inputName,
             seenInputs,
-            inputSpec as InputSpec
+            inputSpec as InputSpec,
           )
           if (this.nodeDef?.input?.required) {
             this.nodeDef.input.required[name] = config
@@ -500,7 +501,7 @@ export class GroupNodeConfig {
   checkPrimitiveConnection(
     link: GroupNodeLink,
     inputName: string,
-    inputs: Record<string, InputSpec>
+    inputs: Record<string, InputSpec>,
   ) {
     const [sourceNodeIndex, , targetNodeIndex] = link
     if (sourceNodeIndex == null) return
@@ -512,14 +513,14 @@ export class GroupNodeConfig {
       const targetWidget = inputs[inputName]
       const primitiveConfig = primitiveDef.input.required.value as [
         unknown,
-        Record<string, unknown>
+        Record<string, unknown>,
       ]
       const config = mergeIfValid(
         {},
         targetWidget,
         false,
         undefined,
-        primitiveConfig as InputSpec
+        primitiveConfig as InputSpec,
       )
       const inputConfig = inputs[inputName]?.[1]
       primitiveConfig[1] =
@@ -546,7 +547,7 @@ export class GroupNodeConfig {
 
       ;(this.primitiveToWidget[sourceNodeIndex] ??= []).push({
         nodeId: targetNodeIndex,
-        inputName
+        inputName,
       })
     }
   }
@@ -557,7 +558,7 @@ export class GroupNodeConfig {
     slots: string[],
     linksTo: SlotLinks,
     inputMap: Record<string, number>,
-    seenInputs: Record<string, number>
+    seenInputs: Record<string, number>,
   ) {
     const nodeIdx = node.index ?? -1
     const nodeInputs: Record<string, string> = (this.nodeInputs[nodeIdx] = {})
@@ -573,7 +574,7 @@ export class GroupNodeConfig {
       // slot name is always ''), so fall back to the old positional index
       // when the name lookup misses.
       const namedSlotIndex = node.inputs?.findIndex(
-        (inp) => inp.name === inputName
+        (inp) => inp.name === inputName,
       )
       const slotIndex =
         namedSlotIndex != null && namedSlotIndex >= 0 ? namedSlotIndex : i
@@ -588,7 +589,7 @@ export class GroupNodeConfig {
         node,
         inputName,
         seenInputs,
-        inputs[inputName]
+        inputs[inputName],
       )
 
       nodeInputs[inputName] = name
@@ -607,7 +608,7 @@ export class GroupNodeConfig {
     converted: Map<number, string>,
     linksTo: SlotLinks,
     inputMap: Record<string, number>,
-    seenInputs: Record<string, number>
+    seenInputs: Record<string, number>,
   ) {
     // Process converted widgets sorted into their index order (ordered as
     // they were converted) so link ids match up. `converted`'s keys are
@@ -631,8 +632,8 @@ export class GroupNodeConfig {
         seenInputs,
         inputs[inputName],
         {
-          defaultInput: true
-        }
+          defaultInput: true,
+        },
       )
 
       if (this.nodeDef?.input?.required) {
@@ -651,7 +652,7 @@ export class GroupNodeConfig {
   processNodeInputs(
     node: GroupNodeData,
     seenInputs: Record<string, number>,
-    inputs: Record<string, unknown>
+    inputs: Record<string, unknown>,
   ) {
     const inputMapping: unknown[] = []
 
@@ -662,7 +663,7 @@ export class GroupNodeConfig {
       inputs,
       node,
       inputNames,
-      seenInputs
+      seenInputs,
     )
     const nodeIndex = node.index ?? -1
     const linksTo = this.linksTo[nodeIndex] ?? {}
@@ -674,7 +675,7 @@ export class GroupNodeConfig {
       slots,
       linksTo,
       inputMap,
-      seenInputs
+      seenInputs,
     )
 
     // Converted inputs have to be processed after all other nodes as they'll be at the end of the list
@@ -685,8 +686,8 @@ export class GroupNodeConfig {
         converted,
         linksTo,
         inputMap,
-        seenInputs
-      )
+        seenInputs,
+      ),
     )
 
     return inputMapping
@@ -695,7 +696,7 @@ export class GroupNodeConfig {
   processNodeOutputs(
     node: GroupNodeData,
     seenOutputs: Record<string, number>,
-    def: GroupNodeDef | ComfyNodeDef
+    def: GroupNodeDef | ComfyNodeDef,
   ) {
     const nodeIndex = node.index ?? -1
     const oldToNew: Record<number, number> = (this.oldToNewOutputMap[
@@ -724,11 +725,11 @@ export class GroupNodeConfig {
         oldToNew[outputId] = this.nodeDef.output.length
         this.newToOldOutputMap[this.nodeDef.output.length] = {
           node,
-          slot: outputId
+          slot: outputId,
         }
         this.nodeDef.output.push(output)
         this.nodeDef.output_is_list?.push(
-          def.output_is_list?.[outputId] ?? false
+          def.output_is_list?.[outputId] ?? false,
         )
       }
 
@@ -769,7 +770,7 @@ export class GroupNodeConfig {
           action?: unknown
         }
     )[],
-    instanceIdsByGroup?: Map<string, (string | number)[]>
+    instanceIdsByGroup?: Map<string, (string | number)[]>,
   ) {
     for (const g in groupNodes) {
       const groupData = groupNodes[g]
@@ -778,10 +779,10 @@ export class GroupNodeConfig {
         ...new Set(
           groupData.nodes
             .filter(
-              (n) => !n.type || !(n.type in LiteGraph.registered_node_types)
+              (n) => !n.type || !(n.type in LiteGraph.registered_node_types),
             )
-            .map((n) => n.type ?? 'unknown')
-        )
+            .map((n) => n.type ?? 'unknown'),
+        ),
       ]
 
       if (missingInnerTypes.length) {
@@ -802,7 +803,7 @@ export class GroupNodeConfig {
             target.textContent = 'Removed'
             target.style.pointerEvents = 'none'
             target.style.opacity = '0.7'
-          }
+          },
         }
         if (instanceIdsByGroup) {
           // One report per canvas instance so every entry is backed by a
@@ -814,16 +815,16 @@ export class GroupNodeConfig {
               type: groupType,
               nodeId: String(id),
               hint: t('g.missingNodeTypesInGroup', {
-                types: missingInnerTypes.join(', ')
+                types: missingInnerTypes.join(', '),
               }),
-              action: removeAction
+              action: removeAction,
             })
           }
         } else {
           for (const missingType of missingInnerTypes) {
             missingNodeTypes.push({
               type: missingType,
-              hint: ` (In group node '${groupType}')`
+              hint: ` (In group node '${groupType}')`,
             })
           }
           missingNodeTypes.push({ type: groupType, action: removeAction })
@@ -856,7 +857,7 @@ export class GroupNodeConfig {
 export function findUnconsumedWidgetIndex(
   widgets: { name?: string }[] | undefined,
   name: string,
-  consumed: Set<number>
+  consumed: Set<number>,
 ): number {
   if (!widgets) return -1
   for (let i = 0; i < widgets.length; i++) {
@@ -895,8 +896,8 @@ export class GroupNodeHandler {
     const data = JSON.parse(
       JSON.stringify({
         ...nodeData,
-        nodes: nodeData.nodes.map((member) => ({ ...member, id: undefined }))
-      })
+        nodes: nodeData.nodes.map((member) => ({ ...member, id: undefined })),
+      }),
     )
     let origin: readonly [number, number] | undefined
 
@@ -907,11 +908,11 @@ export class GroupNodeHandler {
       configure(member, index) {
         origin ??= [
           Math.min(
-            ...data.nodes.map((info: { pos?: number[] }) => info.pos?.[0] ?? 0)
+            ...data.nodes.map((info: { pos?: number[] }) => info.pos?.[0] ?? 0),
           ),
           Math.min(
-            ...data.nodes.map((info: { pos?: number[] }) => info.pos?.[1] ?? 0)
-          )
+            ...data.nodes.map((info: { pos?: number[] }) => info.pos?.[1] ?? 0),
+          ),
         ]
         member.configure(data.nodes[index])
         member.pos = [member.pos[0] - origin[0], member.pos[1] - origin[1]]
@@ -939,7 +940,7 @@ export class GroupNodeHandler {
               const widgetIndex = findUnconsumedWidgetIndex(
                 node.widgets,
                 newName,
-                consumedOuterWidgetIndices
+                consumedOuterWidgetIndices,
               )
               if (widgetIndex === -1) continue
 
@@ -953,7 +954,7 @@ export class GroupNodeHandler {
               } else {
                 const outerWidget = node.widgets?.[widgetIndex]
                 const newWidget = newNode.widgets.find(
-                  (w) => w.name === oldName
+                  (w) => w.name === oldName,
                 )
                 if (!newWidget || !outerWidget) continue
 
@@ -973,14 +974,14 @@ export class GroupNodeHandler {
           for (const newNode of createdNodes) {
             newNode.pos = [
               newNode.pos[0] - ((left ?? 0) - x),
-              newNode.pos[1] - ((top ?? 0) - y)
+              newNode.pos[1] - ((top ?? 0) - y),
             ]
           }
         }
 
         const reconnectInputs = () => {
           for (const [innerNodeIndex, map] of Object.entries(
-            oldToNewInputMap
+            oldToNewInputMap,
           )) {
             const newNode = createdNodes.at(Number(innerNodeIndex))
             if (!newNode || !map) continue
@@ -1000,7 +1001,7 @@ export class GroupNodeHandler {
           sourceIndex,
           sourceSlot,
           targetIndex,
-          targetSlot
+          targetSlot,
         ] of nodeData.links) {
           const source =
             sourceIndex == null ? undefined : createdNodes.at(sourceIndex)
@@ -1008,7 +1009,7 @@ export class GroupNodeHandler {
           if (source && target) {
             yield {
               phase: 'links',
-              apply: () => source.connect(sourceSlot, target, targetSlot)
+              apply: () => source.connect(sourceSlot, target, targetSlot),
             }
           }
         }
@@ -1048,11 +1049,11 @@ export class GroupNodeHandler {
                 if (graph.getNodeById(targetNode.id) !== targetNode) return
                 if (targetNode.getInputLink(link.target_slot)) return
                 node.connect(groupOutputId, targetNode, link.target_slot)
-              }
+              },
             }
           }
         }
-      }
+      },
     })
   }
 
@@ -1093,15 +1094,15 @@ function convertLoadedGroupNodes(graph: LGraph): {
   const retained = new Map<LGraphNode, string | undefined>()
   for (;;) {
     const node = graph.nodes.find(
-      (n) => GroupNodeHandler.isGroupNode(n) && !failed.has(n)
+      (n) => GroupNodeHandler.isGroupNode(n) && !failed.has(n),
     )
     if (!node)
       return {
         converted,
         retained: [...retained].map(([node, memberType]) => ({
           node,
-          memberType
-        }))
+          memberType,
+        })),
       }
     try {
       const handler = GroupNodeHandler.getHandler(node)
@@ -1117,12 +1118,12 @@ function convertLoadedGroupNodes(graph: LGraph): {
         if (graph.getNodeById(node.id) === node)
           retained.set(
             node,
-            'interference' in result ? undefined : result.memberType
+            'interference' in result ? undefined : result.memberType,
           )
         if (!('interference' in result))
           console.warn(
             'Leaving group node unconverted: a member type could not be created in this graph',
-            result.memberType
+            result.memberType,
           )
         continue
       }
@@ -1138,7 +1139,7 @@ function convertLoadedGroupNodes(graph: LGraph): {
 
 function retainedGroupDefinitionNames(
   retained: readonly LGraphNode[],
-  definitions: Readonly<Partial<Record<string, GroupNodeWorkflowData>>>
+  definitions: Readonly<Partial<Record<string, GroupNodeWorkflowData>>>,
 ): Set<string> {
   const prefixes = [`${PREFIX}${SEPARATOR}`, `${PREFIX}/`]
   const needed = new Set<string>()
@@ -1157,7 +1158,7 @@ function retainedGroupDefinitionNames(
     pending.push(
       ...definition.nodes
         .map((node) => node.type)
-        .filter((type): type is string => typeof type === 'string')
+        .filter((type): type is string => typeof type === 'string'),
     )
   }
 
@@ -1184,7 +1185,7 @@ export const groupNodeExtension: ComfyExtension = {
   },
   async beforeConfigureGraph(
     graphData: ComfyWorkflowJSON,
-    missingNodeTypes: MissingNodeType[]
+    missingNodeTypes: MissingNodeType[],
   ) {
     const nodes = graphData.extra?.groupNodes as
       | Record<string, GroupNodeWorkflowData>
@@ -1204,7 +1205,7 @@ export const groupNodeExtension: ComfyExtension = {
       await GroupNodeConfig.registerFromWorkflow(
         nodes,
         groupNodeReports,
-        instanceIndicesByGroup
+        instanceIndicesByGroup,
       )
       for (const report of groupNodeReports) {
         if (typeof report === 'string' || report.nodeId == null) continue
@@ -1242,12 +1243,12 @@ export const groupNodeExtension: ComfyExtension = {
         | undefined
       const neededGroups = retainedGroupDefinitionNames(
         retained.map(({ node }) => node),
-        definitions ?? {}
+        definitions ?? {},
       )
       const kept = Object.fromEntries(
         Object.entries(definitions ?? {}).filter(([name]) =>
-          neededGroups.has(name)
-        )
+          neededGroups.has(name),
+        ),
       )
       if (Object.keys(kept).length > 0) graph.extra.groupNodes = kept
       else delete graph.extra.groupNodes
@@ -1266,7 +1267,7 @@ export const groupNodeExtension: ComfyExtension = {
               if (!('interference' in result))
                 console.warn(
                   'Leaving group node unconverted: a member type could not be created in this graph',
-                  result.memberType
+                  result.memberType,
                 )
               return
             }
@@ -1274,11 +1275,11 @@ export const groupNodeExtension: ComfyExtension = {
           } catch (error) {
             console.error(
               'Failed to convert stray group node to subgraph',
-              error
+              error,
             )
           }
         }
       })
     }
-  }
+  },
 }

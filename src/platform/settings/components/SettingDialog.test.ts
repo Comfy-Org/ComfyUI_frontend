@@ -1,3 +1,6 @@
+import type { NavGroupData } from '@comfyorg/design-system/lib/navigation/types'
+import type { SettingDialogProps } from '@comfyorg/settings-core/types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -5,10 +8,7 @@ import { nextTick, ref } from 'vue'
 
 import { i18n } from '@/i18n'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import type { NavGroupData } from '@comfyorg/design-system/lib/navigation/types'
-import type { SettingDialogProps } from '@comfyorg/settings-core/types'
 
 import SettingDialog from './SettingDialog.vue'
 
@@ -20,7 +20,7 @@ const unifiedBillingSettingsEnabled = ref(false)
 const defaultCategory = ref({
   key: 'workspace-allowlist',
   label: 'Allowlist',
-  children: []
+  children: [],
 })
 const searchMocks = await vi.hoisted(async () => {
   const { ref } = await import('vue')
@@ -29,7 +29,7 @@ const searchMocks = await vi.hoisted(async () => {
     matchedNavItemKeys: ref(new Set<string>()),
     searchQuery: ref(''),
     searchResultsCategories: ref(new Set<string>()),
-    handleSearch: vi.fn()
+    handleSearch: vi.fn(),
   }
 })
 
@@ -52,12 +52,12 @@ vi.mock<unknown>(
         return item
           ? {
               node: { key: item.id, label: item.label, children: [] },
-              component: { template: `<div>${key} panel</div>` }
+              component: { template: `<div>${key} panel</div>` },
             }
           : null
-      }
-    })
-  })
+      },
+    }),
+  }),
 )
 
 vi.mock<unknown>(
@@ -69,9 +69,9 @@ vi.mock<unknown>(
       searchResultsCategories: searchMocks.searchResultsCategories,
       matchedNavItemKeys: searchMocks.matchedNavItemKeys,
       handleSearch: searchMocks.handleSearch,
-      getSearchResults: () => []
-    })
-  })
+      getSearchResults: () => [],
+    }),
+  }),
 )
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -79,8 +79,8 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(
   import('@/platform/telemetry/searchQuery/useSearchQueryTracking'),
   () => ({
-    useSearchQueryTracking: vi.fn()
-  })
+    useSearchQueryTracking: vi.fn(),
+  }),
 )
 
 beforeEach(() => {
@@ -100,14 +100,14 @@ beforeEach(() => {
         members: [],
         pendingInvites: [],
         membersLoaded: true,
-        pendingInvitesLoaded: true
-      }
-    ]
+        pendingInvitesLoaded: true,
+      },
+    ],
   })
   defaultCategory.value = {
     key: 'workspace-allowlist',
     label: 'Allowlist',
-    children: []
+    children: [],
   }
   settingUiMocks.navGroups = ref([
     {
@@ -116,15 +116,15 @@ beforeEach(() => {
         {
           id: 'workspace',
           label: 'Workspace',
-          icon: 'icon-[lucide--building-2]'
+          icon: 'icon-[lucide--building-2]',
         },
         {
           id: 'workspace-allowlist',
           label: 'Allowlist',
-          icon: 'icon-[lucide--list-checks]'
-        }
-      ]
-    }
+          icon: 'icon-[lucide--list-checks]',
+        },
+      ],
+    },
   ])
   unifiedBillingSettingsEnabled.value = false
   searchMocks.inSearch = ref(false)
@@ -136,7 +136,7 @@ beforeEach(() => {
 
 function renderDialog({
   modal = false,
-  props = {}
+  props = {},
 }: { modal?: boolean; props?: Partial<SettingDialogProps> } = {}) {
   return render(SettingDialog, {
     props: { onClose: vi.fn(), ...props },
@@ -154,15 +154,15 @@ function renderDialog({
               <div data-testid="panel-scroller">
                 <slot name="content" />
               </div>
-            </div>`
-              }
+            </div>`,
+              },
             }),
         NavItem: { template: '<button><slot /></button>' },
         NavTitle: true,
         SearchInput: true,
-        WorkspaceProfilePic: { template: '<div data-testid="ws-pic" />' }
-      }
-    }
+        WorkspaceProfilePic: { template: '<div data-testid="ws-pic" />' },
+      },
+    },
   })
 }
 
@@ -186,14 +186,14 @@ it.for([
     state: 'off',
     enabled: false,
     variantClass: 'bg-secondary',
-    iconClass: 'icon-[lucide--x]'
+    iconClass: 'icon-[lucide--x]',
   },
   {
     state: 'on',
     enabled: true,
     variantClass: 'bg-transparent',
-    iconClass: 'icon-[lucide--x]'
-  }
+    iconClass: 'icon-[lucide--x]',
+  },
 ])(
   'passes the $state close control through the settings modal',
   async ({ enabled, variantClass, iconClass }) => {
@@ -203,13 +203,13 @@ it.for([
     const close = screen.getByRole('button', { name: 'Close dialog' })
     expect(close).toHaveClass(variantClass)
     expect(close).toContainHTML(iconClass)
-  }
+  },
 )
 
 it('falls back when the active navigation item becomes unavailable', async () => {
   renderDialog()
   expect(
-    await screen.findByText('workspace-allowlist panel')
+    await screen.findByText('workspace-allowlist panel'),
   ).toBeInTheDocument()
 
   settingUiMocks.navGroups.value = [
@@ -219,16 +219,16 @@ it('falls back when the active navigation item becomes unavailable', async () =>
         {
           id: 'workspace',
           label: 'Workspace',
-          icon: 'icon-[lucide--building-2]'
-        }
-      ]
-    }
+          icon: 'icon-[lucide--building-2]',
+        },
+      ],
+    },
   ]
   await nextTick()
 
   expect(await screen.findByText('workspace panel')).toBeInTheDocument()
   expect(
-    screen.queryByText('workspace-allowlist panel')
+    screen.queryByText('workspace-allowlist panel'),
   ).not.toBeInTheDocument()
 })
 
@@ -238,18 +238,18 @@ it('navigates to a panel requested while the dialog is already open', async () =
   searchMocks.searchQuery.value = 'allow'
   const onClose = vi.fn()
   const { rerender } = renderDialog({
-    props: { onClose, defaultPanel: 'workspace', navigationRequestId: 1 }
+    props: { onClose, defaultPanel: 'workspace', navigationRequestId: 1 },
   })
   expect(await screen.findByText('workspace panel')).toBeInTheDocument()
 
   await rerender({
     onClose,
     defaultPanel: 'workspace-allowlist',
-    navigationRequestId: 2
+    navigationRequestId: 2,
   })
 
   expect(
-    await screen.findByText('workspace-allowlist panel')
+    await screen.findByText('workspace-allowlist panel'),
   ).toBeInTheDocument()
   expect(screen.queryByText('workspace panel')).not.toBeInTheDocument()
   expect(searchMocks.searchQuery.value).toBe('')
@@ -261,20 +261,20 @@ it('navigates to a repeated panel request made after moving away in-dialog', asy
   const user = userEvent.setup()
   const onClose = vi.fn()
   const { rerender } = renderDialog({
-    props: { onClose, defaultPanel: 'workspace', navigationRequestId: 1 }
+    props: { onClose, defaultPanel: 'workspace', navigationRequestId: 1 },
   })
   expect(await screen.findByText('workspace panel')).toBeInTheDocument()
 
   await user.click(screen.getByRole('button', { name: 'Allowlist' }))
   expect(
-    await screen.findByText('workspace-allowlist panel')
+    await screen.findByText('workspace-allowlist panel'),
   ).toBeInTheDocument()
 
   await rerender({ onClose, defaultPanel: 'workspace', navigationRequestId: 2 })
 
   expect(await screen.findByText('workspace panel')).toBeInTheDocument()
   expect(
-    screen.queryByText('workspace-allowlist panel')
+    screen.queryByText('workspace-allowlist panel'),
   ).not.toBeInTheDocument()
 })
 
@@ -284,17 +284,17 @@ it('ignores a requested panel that the current navigation does not offer', async
     props: {
       onClose,
       defaultPanel: 'workspace-allowlist',
-      navigationRequestId: 1
-    }
+      navigationRequestId: 1,
+    },
   })
   expect(
-    await screen.findByText('workspace-allowlist panel')
+    await screen.findByText('workspace-allowlist panel'),
   ).toBeInTheDocument()
 
   await rerender({ onClose, defaultPanel: 'secrets', navigationRequestId: 2 })
 
   expect(
-    await screen.findByText('workspace-allowlist panel')
+    await screen.findByText('workspace-allowlist panel'),
   ).toBeInTheDocument()
 })
 
@@ -303,7 +303,7 @@ it('shows the workspace identity in the dialog header on workspace sections', as
 
   expect(await screen.findByRole('heading', { name: 'Acme Team' })).toHaveClass(
     'text-base',
-    'font-bold'
+    'font-bold',
   )
   expect(screen.getByTestId('ws-pic')).toBeInTheDocument()
 })
@@ -312,13 +312,13 @@ it('leaves the dialog header empty outside workspace sections', async () => {
   defaultCategory.value = {
     key: 'comfy',
     label: 'Comfy',
-    children: []
+    children: [],
   }
   settingUiMocks.navGroups.value = [
     {
       title: 'Comfy',
-      items: [{ id: 'comfy', label: 'Comfy', icon: 'icon-[lucide--cog]' }]
-    }
+      items: [{ id: 'comfy', label: 'Comfy', icon: 'icon-[lucide--cog]' }],
+    },
   ]
 
   renderDialog()
@@ -326,19 +326,19 @@ it('leaves the dialog header empty outside workspace sections', async () => {
   await nextTick()
   expect(screen.queryByTestId('ws-pic')).not.toBeInTheDocument()
   expect(
-    screen.queryByRole('heading', { name: 'Acme Team' })
+    screen.queryByRole('heading', { name: 'Acme Team' }),
   ).not.toBeInTheDocument()
 })
 
 it('collapses the header once the panel scrolls and restores it only at top', async () => {
   renderDialog()
   expect(
-    await screen.findByRole('heading', { name: 'Acme Team' })
+    await screen.findByRole('heading', { name: 'Acme Team' }),
   ).toBeInTheDocument()
 
   await scrollPanelTo(40)
   expect(
-    screen.queryByRole('heading', { name: 'Acme Team' })
+    screen.queryByRole('heading', { name: 'Acme Team' }),
   ).not.toBeInTheDocument()
   expect(screen.queryByTestId('ws-pic')).not.toBeInTheDocument()
 
@@ -346,12 +346,12 @@ it('collapses the header once the panel scrolls and restores it only at top', as
   // marginally-scrollable panel cannot flip-flop it.
   await scrollPanelTo(10)
   expect(
-    screen.queryByRole('heading', { name: 'Acme Team' })
+    screen.queryByRole('heading', { name: 'Acme Team' }),
   ).not.toBeInTheDocument()
 
   await scrollPanelTo(0)
   expect(
-    await screen.findByRole('heading', { name: 'Acme Team' })
+    await screen.findByRole('heading', { name: 'Acme Team' }),
   ).toBeInTheDocument()
   expect(screen.getByTestId('ws-pic')).toBeInTheDocument()
 })
@@ -359,19 +359,19 @@ it('collapses the header once the panel scrolls and restores it only at top', as
 it('restores the collapsed header when switching sections', async () => {
   renderDialog()
   expect(
-    await screen.findByRole('heading', { name: 'Acme Team' })
+    await screen.findByRole('heading', { name: 'Acme Team' }),
   ).toBeInTheDocument()
 
   await scrollPanelTo(40)
   expect(
-    screen.queryByRole('heading', { name: 'Acme Team' })
+    screen.queryByRole('heading', { name: 'Acme Team' }),
   ).not.toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: 'Workspace' }))
 
   expect(await screen.findByText('workspace panel')).toBeInTheDocument()
   expect(
-    await screen.findByRole('heading', { name: 'Acme Team' })
+    await screen.findByRole('heading', { name: 'Acme Team' }),
   ).toBeInTheDocument()
 })
 
@@ -387,11 +387,11 @@ it('reports a failed balance read from the Credits section once instead of leavi
         {
           id: 'workspace-allowlist',
           label: 'Allowlist',
-          icon: 'icon-[lucide--list-checks]'
+          icon: 'icon-[lucide--list-checks]',
         },
-        { id: 'credits', label: 'Credits', icon: 'icon-[lucide--coins]' }
-      ]
-    }
+        { id: 'credits', label: 'Credits', icon: 'icon-[lucide--coins]' },
+      ],
+    },
   ]
   renderDialog()
 
@@ -401,8 +401,8 @@ it('reports a failed balance read from the Credits section once instead of leavi
     expect(reportError).toHaveBeenCalledWith(failure, {
       surface: 'billing',
       errorType: 'error_refreshing_balance',
-      level: 'warning'
-    })
+      level: 'warning',
+    }),
   )
   expect(reportError).toHaveBeenCalledOnce()
 })

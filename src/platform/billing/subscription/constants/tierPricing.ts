@@ -1,8 +1,8 @@
-import { productLink } from '@/platform/links/productLink'
 import type { BillingTierKey } from '@comfyorg/account-core/billing'
 import { TIER_CATALOG } from '@comfyorg/account-ui/billing/catalog'
 import type { SubscriptionTier as IngestSubscriptionTier } from '@comfyorg/ingest-types'
 
+import { productLink } from '@/platform/links/productLink'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import type { components } from '@/types/comfyRegistryTypes'
 
@@ -22,7 +22,7 @@ const TIER_TO_KEY: Record<CatalogTier, TierKey> = {
   STANDARD: 'standard',
   CREATOR: 'creator',
   PRO: 'pro',
-  FOUNDERS_EDITION: 'founder'
+  FOUNDERS_EDITION: 'founder',
 }
 
 export const KEY_TO_TIER: Record<TierKey, RegistrySubscriptionTier> = {
@@ -30,7 +30,7 @@ export const KEY_TO_TIER: Record<TierKey, RegistrySubscriptionTier> = {
   standard: 'STANDARD',
   creator: 'CREATOR',
   pro: 'PRO',
-  founder: 'FOUNDERS_EDITION'
+  founder: 'FOUNDERS_EDITION',
 }
 
 export interface TierPricing {
@@ -46,7 +46,7 @@ export const TIER_PRICING: Record<
 > = {
   standard: { ...TIER_CATALOG.standard, videoEstimate: 380 },
   creator: { ...TIER_CATALOG.creator, videoEstimate: 670 },
-  pro: { ...TIER_CATALOG.pro, videoEstimate: 1915 }
+  pro: { ...TIER_CATALOG.pro, videoEstimate: 1915 },
 }
 
 const MONTHS_PER_YEAR = 12
@@ -55,7 +55,7 @@ const MONTHS_PER_YEAR = 12
 // is 12x the monthly grant), so a yearly cycle shows the year's total.
 export function amountForBillingCycle(
   monthlyAmount: number,
-  isYearly: boolean
+  isYearly: boolean,
 ): number {
   return isYearly ? monthlyAmount * MONTHS_PER_YEAR : monthlyAmount
 }
@@ -70,7 +70,7 @@ const TIER_FEATURES: Record<TierKey, TierFeatures> = {
   standard: { customLoRAs: false, maxMembers: 1 },
   creator: { customLoRAs: true, maxMembers: 5 },
   pro: { customLoRAs: true, maxMembers: 20 },
-  founder: { customLoRAs: false, maxMembers: 1 }
+  founder: { customLoRAs: false, maxMembers: 1 },
 }
 
 export const DEFAULT_TIER_KEY: TierKey = 'standard'
@@ -117,7 +117,7 @@ export function isUnknownTier(tier: unknown): boolean {
 // (billing-api hideLifecycleCapabilities); this helper only drives rendering.
 export const ENTERPRISE_URL = productLink(
   'https://comfy.org/cloud/enterprise/',
-  'contact_sales'
+  'contact_sales',
 )
 
 export function isSalesManagedTier(tier: unknown): boolean {
@@ -126,7 +126,7 @@ export function isSalesManagedTier(tier: unknown): boolean {
 
 export function hasEndingNoticeStarted(
   startsAt: string | null | undefined,
-  now: number = Date.now()
+  now: number = Date.now(),
 ): boolean {
   if (!startsAt) return false
   const start = Date.parse(startsAt)
@@ -135,7 +135,7 @@ export function hasEndingNoticeStarted(
 
 export function isWithinEnterpriseEndingNotice(
   endDate: string | null | undefined,
-  now: number = Date.now()
+  now: number = Date.now(),
 ): boolean {
   if (!endDate) return false
   const end = Date.parse(endDate)
@@ -145,7 +145,7 @@ export function isWithinEnterpriseEndingNotice(
 // Includes the workspace-level TEAM, which toTierKey maps to null: a catalog
 // key is not a usable test for "is on a paid plan".
 export function hasActivePaidPlan(
-  tier: IngestSubscriptionTier | null | undefined
+  tier: IngestSubscriptionTier | null | undefined,
 ): boolean {
   return tier != null && tier !== 'FREE'
 }

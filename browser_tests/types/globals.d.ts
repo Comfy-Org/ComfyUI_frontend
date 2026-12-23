@@ -1,12 +1,13 @@
 import '@/types'
+import type { RawPromptEvent } from '@e2e/fixtures/customNode/promptEventScope'
+import type { App } from 'vue'
 
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LiteGraphGlobal } from '@/lib/litegraph/src/LiteGraphGlobal'
 import type { ComfyApp } from '@/scripts/app'
 import type { useWorkspaceStore } from '@/stores/workspaceStore'
-import type { RawPromptEvent } from '@e2e/fixtures/customNode/promptEventScope'
-import type { App } from 'vue'
+import type { ExtensionManager } from '@/types/extensionTypes'
 
 /**
  * Helper type for accessing nodes by ID in browser tests.
@@ -175,4 +176,5 @@ declare global {
  * })
  * ```
  */
-export type WorkspaceStore = ReturnType<typeof useWorkspaceStore>
+export type WorkspaceStore = ReturnType<typeof useWorkspaceStore> &
+  ExtensionManager

@@ -9,14 +9,14 @@ import {
   linearEndpoints,
   normalizeFillSpec,
   paintFillInto,
-  renderFillBitmap
+  renderFillBitmap,
 } from './fill'
 
 function gradientCtx() {
   const calls: string[] = []
   const gradient = fromPartial<CanvasGradient>({
     addColorStop: (offset: number, color: string) =>
-      calls.push(`stop:${offset}:${color}`)
+      calls.push(`stop:${offset}:${color}`),
   })
   const ctx = {
     fillStyle: '' as string | CanvasGradient,
@@ -28,12 +28,12 @@ function gradientCtx() {
     createRadialGradient: (...args: number[]) => {
       calls.push(`radial:${args.map((v) => Math.round(v)).join(',')}`)
       return gradient
-    }
+    },
   }
   return {
     ctx: fromPartial<CanvasRenderingContext2D>(ctx),
     calls,
-    gradient
+    gradient,
   }
 }
 
@@ -42,14 +42,14 @@ describe('normalizeFillSpec', () => {
     expect(normalizeFillSpec(null)).toEqual({ type: 'solid', color: '#808080' })
     expect(normalizeFillSpec({ type: 'weird' })).toEqual({
       type: 'solid',
-      color: '#808080'
+      color: '#808080',
     })
   })
 
   it('keeps solid color', () => {
     expect(normalizeFillSpec({ type: 'solid', color: '#123456' })).toEqual({
       type: 'solid',
-      color: '#123456'
+      color: '#123456',
     })
   })
 
@@ -59,21 +59,21 @@ describe('normalizeFillSpec', () => {
       angle: 45,
       stops: [
         { offset: 2, color: '#ffffff' },
-        { offset: -1, color: '#000000' }
-      ]
+        { offset: -1, color: '#000000' },
+      ],
     })
     expect(spec).toEqual({
       type: 'linear',
       angle: 45,
       stops: [
         { offset: 0, color: '#000000', alpha: undefined },
-        { offset: 1, color: '#ffffff', alpha: undefined }
-      ]
+        { offset: 1, color: '#ffffff', alpha: undefined },
+      ],
     })
     const bad = normalizeFillSpec({
       type: 'linear',
       angle: 0,
-      stops: [{ offset: 0, color: '#fff' }]
+      stops: [{ offset: 0, color: '#fff' }],
     })
     expect(bad.type === 'linear' && bad.stops).toEqual(defaultGradientStops())
   })
@@ -84,7 +84,7 @@ describe('normalizeFillSpec', () => {
       cx: 2,
       cy: -1,
       radius: 99,
-      stops: defaultGradientStops()
+      stops: defaultGradientStops(),
     })
     expect(spec).toMatchObject({ type: 'radial', cx: 1, cy: 0, radius: 4 })
   })
@@ -116,7 +116,7 @@ describe('cloneFillSpec / stamp', () => {
     const spec = normalizeFillSpec({
       type: 'linear',
       angle: 0,
-      stops: defaultGradientStops()
+      stops: defaultGradientStops(),
     })
     const copy = cloneFillSpec(spec)
     if (copy.type === 'linear') copy.stops[0].color = '#ff0000'
@@ -144,13 +144,13 @@ describe('paintFillInto', () => {
       ctx,
       { type: 'linear', angle: 0, stops: defaultGradientStops() },
       100,
-      50
+      50,
     )
     expect(calls).toEqual([
       'linear:0,25,100,25',
       'stop:0:#000000',
       'stop:1:#ffffff',
-      'fillRect:0,0,100,50'
+      'fillRect:0,0,100,50',
     ])
     expect(ctx.fillStyle).toBe(gradient)
   })
@@ -164,10 +164,10 @@ describe('paintFillInto', () => {
         cx: 0.5,
         cy: 0.5,
         radius: 1,
-        stops: defaultGradientStops()
+        stops: defaultGradientStops(),
       },
       60,
-      80
+      80,
     )
     expect(calls[0]).toBe('radial:30,40,0,30,40,50')
   })
@@ -181,11 +181,11 @@ describe('paintFillInto', () => {
         angle: 0,
         stops: [
           { offset: 0, color: '#fff', alpha: 0.5 },
-          { offset: 1, color: '#000000', alpha: 1 }
-        ]
+          { offset: 1, color: '#000000', alpha: 1 },
+        ],
       },
       10,
-      10
+      10,
     )
     expect(calls).toContain('stop:0:rgba(255,255,255,0.5)')
     expect(calls).toContain('stop:1:#000000')

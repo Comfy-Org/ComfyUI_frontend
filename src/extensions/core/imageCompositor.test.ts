@@ -1,16 +1,16 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   clearCompositorLayers,
   getCompositorBBoxes,
   getCompositorCanvas,
   getCompositorInputsFingerprint,
-  getCompositorLayers
+  getCompositorLayers,
 } from '@/renderer/extensions/layerEditor/compositor/useCompositorLayers'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ComfyApp } from '@/scripts/app'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { imageCompositorExtension } from './imageCompositor'
 
@@ -32,7 +32,7 @@ function makeNode() {
     'compositor',
     'compositor',
     savedValue,
-    () => undefined
+    () => undefined,
   )
   const priorOnExecuted = vi.fn()
   const priorOnRemoved = vi.fn()
@@ -60,14 +60,14 @@ describe('ImageCompositor extension', () => {
     node.onExecuted?.({
       compositor_layers: [
         { filename: 'a.png', subfolder: 'sub', type: 'temp' },
-        { filename: 'b.png' }
+        { filename: 'b.png' },
       ],
-      compositor_inputs: ['hash-a', 'hash-b']
+      compositor_inputs: ['hash-a', 'hash-b'],
     })
 
     expect(getCompositorLayers(node)).toEqual([
       { filename: 'a.png', subfolder: 'sub', type: 'temp' },
-      { filename: 'b.png', subfolder: '', type: 'temp' }
+      { filename: 'b.png', subfolder: '', type: 'temp' },
     ])
     expect(getCompositorInputsFingerprint(node)).toEqual(['hash-a', 'hash-b'])
   })
@@ -80,13 +80,13 @@ describe('ImageCompositor extension', () => {
       compositor_inputs: ['hash-a', 'hash-b'],
       compositor_bboxes: [
         { x: 10, y: 20, width: 30, height: 40, name: 'Subject' },
-        null
-      ]
+        null,
+      ],
     })
 
     expect(getCompositorBBoxes(node)).toEqual([
       { x: 10, y: 20, width: 30, height: 40, name: 'Subject' },
-      null
+      null,
     ])
   })
 
@@ -95,7 +95,7 @@ describe('ImageCompositor extension', () => {
 
     node.onExecuted?.({
       compositor_layers: [{ filename: 'a.png' }],
-      compositor_inputs: ['hash-a']
+      compositor_inputs: ['hash-a'],
     })
 
     expect(getCompositorBBoxes(node)).toBeUndefined()
@@ -107,7 +107,7 @@ describe('ImageCompositor extension', () => {
     node.onExecuted?.({
       compositor_layers: [{ filename: 'a.png' }],
       compositor_inputs: ['hash-a'],
-      compositor_canvas: [{ w: 1280, h: 1280 }]
+      compositor_canvas: [{ w: 1280, h: 1280 }],
     })
 
     expect(getCompositorCanvas(node)).toEqual({ w: 1280, h: 1280 })
@@ -118,7 +118,7 @@ describe('ImageCompositor extension', () => {
 
     node.onExecuted?.({
       compositor_layers: [{ filename: 'a.png' }],
-      compositor_inputs: ['hash-a']
+      compositor_inputs: ['hash-a'],
     })
 
     expect(getCompositorCanvas(node)).toBeUndefined()
@@ -130,7 +130,7 @@ describe('ImageCompositor extension', () => {
     node.onExecuted?.({
       compositor_layers: [{ filename: 'a.png' }],
       compositor_inputs: ['hash-a'],
-      compositor_state_stale: [true]
+      compositor_state_stale: [true],
     })
 
     expect(compositorWidget.value).toEqual({})
@@ -142,7 +142,7 @@ describe('ImageCompositor extension', () => {
 
     node.onExecuted?.({
       compositor_layers: [{ filename: 'a.png' }],
-      compositor_inputs: ['hash-a']
+      compositor_inputs: ['hash-a'],
     })
 
     expect(compositorWidget.value).toEqual({ layers: [] })
@@ -152,7 +152,7 @@ describe('ImageCompositor extension', () => {
     const { node } = createdNode()
     node.onExecuted?.({
       compositor_layers: [{ filename: 'a.png' }],
-      compositor_inputs: ['hash-a']
+      compositor_inputs: ['hash-a'],
     })
 
     node.onRemoved?.()
@@ -180,14 +180,14 @@ describe('ImageCompositor extension', () => {
       compositor_bboxes: [
         { x: 0, y: 0, width: 10, height: 10, name: 'a' },
         { x: 5, y: 5, width: 10, height: 10, name: 'dropped' },
-        { x: 9, y: 9, width: 10, height: 10, name: 'c' }
-      ]
+        { x: 9, y: 9, width: 10, height: 10, name: 'c' },
+      ],
     })
 
     expect(getCompositorLayers(node)).toHaveLength(2)
     expect(getCompositorBBoxes(node)?.map((bbox) => bbox?.name)).toEqual([
       'a',
-      'c'
+      'c',
     ])
   })
 })

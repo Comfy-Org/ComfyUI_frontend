@@ -1,10 +1,10 @@
+import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
 import { fromPartial } from '@total-typescript/shoehorn'
 
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
 
 export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
   id: 'e49902fa-ee3e-40e6-a59e-c8931888ad0e',
@@ -24,14 +24,14 @@ export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
         {
           name: 'source',
           type: '*',
-          link: 21
-        }
+          link: 21,
+        },
       ],
       outputs: [],
       properties: {
-        'Node name for S&R': 'PreviewAny'
+        'Node name for S&R': 'PreviewAny',
       },
-      widgets_values: [null, null, null]
+      widgets_values: [null, null, null],
     },
     {
       id: 13,
@@ -45,14 +45,14 @@ export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
         {
           name: 'source',
           type: '*',
-          link: 19
-        }
+          link: 19,
+        },
       ],
       outputs: [],
       properties: {
-        'Node name for S&R': 'PreviewAny'
+        'Node name for S&R': 'PreviewAny',
       },
-      widgets_values: [null, null, null]
+      widgets_values: [null, null, null],
     },
     {
       id: 14,
@@ -66,14 +66,14 @@ export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
         {
           name: 'source',
           type: '*',
-          link: 20
-        }
+          link: 20,
+        },
       ],
       outputs: [],
       properties: {
-        'Node name for S&R': 'PreviewAny'
+        'Node name for S&R': 'PreviewAny',
       },
-      widgets_values: [null, null, null]
+      widgets_values: [null, null, null],
     },
     {
       id: 21,
@@ -88,33 +88,33 @@ export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
         {
           name: 'STRING',
           type: 'STRING',
-          links: [19]
+          links: [19],
         },
         {
           name: 'STRING_1',
           type: 'STRING',
-          links: [20]
+          links: [20],
         },
         {
           name: 'STRING_2',
           type: 'STRING',
-          links: [21]
-        }
+          links: [21],
+        },
       ],
       properties: {
         proxyWidgets: [
           ['20', 'string_a'],
           ['19', 'string_a'],
-          ['18', 'string_a']
-        ]
+          ['18', 'string_a'],
+        ],
       },
-      widgets_values: []
-    }
+      widgets_values: [],
+    },
   ],
   links: [
     [19, 21, 0, 13, 0, 'STRING'],
     [20, 21, 1, 14, 0, 'STRING'],
-    [21, 21, 2, 12, 0, 'STRING']
+    [21, 21, 2, 12, 0, 'STRING'],
   ],
   groups: [],
   definitions: {
@@ -126,18 +126,18 @@ export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
           lastGroupId: 0,
           lastNodeId: 21,
           lastLinkId: 23,
-          lastRerouteId: 0
+          lastRerouteId: 0,
         },
         revision: 0,
         config: {},
         name: 'New Subgraph',
         inputNode: {
           id: SUBGRAPH_INPUT_ID,
-          bounding: [596.9206067268835, 805.5404332481304, 120, 60]
+          bounding: [596.9206067268835, 805.5404332481304, 120, 60],
         },
         outputNode: {
           id: SUBGRAPH_OUTPUT_ID,
-          bounding: [1376.7286067268833, 769.5404332481304, 120, 100]
+          bounding: [1376.7286067268833, 769.5404332481304, 120, 100],
         },
         inputs: [
           {
@@ -145,8 +145,8 @@ export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
             name: 'string_a',
             type: 'STRING',
             linkIds: [22, 23],
-            pos: [696.9206067268835, 825.5404332481304]
-          }
+            pos: [696.9206067268835, 825.5404332481304],
+          },
         ],
         outputs: [
           {
@@ -155,7 +155,7 @@ export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
             type: 'STRING',
             linkIds: [16],
             localized_name: 'STRING',
-            pos: [1396.7286067268833, 789.5404332481304]
+            pos: [1396.7286067268833, 789.5404332481304],
           },
           {
             id: '8eee6fe3-dc2f-491a-9e01-04ef83309dad',
@@ -163,7 +163,7 @@ export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
             type: 'STRING',
             linkIds: [17],
             localized_name: 'STRING_1',
-            pos: [1396.7286067268833, 809.5404332481304]
+            pos: [1396.7286067268833, 809.5404332481304],
           },
           {
             id: 'a446d5b9-6042-434d-848a-5d3af5e8e0d4',
@@ -171,8 +171,8 @@ export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
             type: 'STRING',
             linkIds: [18],
             localized_name: 'STRING_2',
-            pos: [1396.7286067268833, 829.5404332481304]
-          }
+            pos: [1396.7286067268833, 829.5404332481304],
+          },
         ],
         widgets: [],
         nodes: [
@@ -190,24 +190,24 @@ export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
                 name: 'string_a',
                 type: 'STRING',
                 widget: {
-                  name: 'string_a'
+                  name: 'string_a',
                 },
-                link: 23
-              }
+                link: 23,
+              },
             ],
             outputs: [
               {
                 localized_name: 'STRING',
                 name: 'STRING',
                 type: 'STRING',
-                links: [16]
-              }
+                links: [16],
+              },
             ],
             title: 'InnerCatB',
             properties: {
-              'Node name for S&R': 'StringConcatenate'
+              'Node name for S&R': 'StringConcatenate',
             },
-            widgets_values: ['Poop', '_B', '']
+            widgets_values: ['Poop', '_B', ''],
           },
           {
             id: 19,
@@ -223,14 +223,14 @@ export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
                 localized_name: 'STRING',
                 name: 'STRING',
                 type: 'STRING',
-                links: [17]
-              }
+                links: [17],
+              },
             ],
             title: 'InnerCatC',
             properties: {
-              'Node name for S&R': 'StringConcatenate'
+              'Node name for S&R': 'StringConcatenate',
             },
-            widgets_values: ['', '_C', '']
+            widgets_values: ['', '_C', ''],
           },
           {
             id: 20,
@@ -246,25 +246,25 @@ export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
                 name: 'string_a',
                 type: 'STRING',
                 widget: {
-                  name: 'string_a'
+                  name: 'string_a',
                 },
-                link: 22
-              }
+                link: 22,
+              },
             ],
             outputs: [
               {
                 localized_name: 'STRING',
                 name: 'STRING',
                 type: 'STRING',
-                links: [18]
-              }
+                links: [18],
+              },
             ],
             title: 'InnerCatA',
             properties: {
-              'Node name for S&R': 'StringConcatenate'
+              'Node name for S&R': 'StringConcatenate',
             },
-            widgets_values: ['Poop', '_A', '']
-          }
+            widgets_values: ['Poop', '_A', ''],
+          },
         ],
         groups: [],
         links: [
@@ -274,7 +274,7 @@ export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
             origin_slot: 0,
             target_id: SUBGRAPH_OUTPUT_ID,
             target_slot: 0,
-            type: 'STRING'
+            type: 'STRING',
           },
           {
             id: 17,
@@ -282,7 +282,7 @@ export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
             origin_slot: 0,
             target_id: SUBGRAPH_OUTPUT_ID,
             target_slot: 1,
-            type: 'STRING'
+            type: 'STRING',
           },
           {
             id: 18,
@@ -290,7 +290,7 @@ export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
             origin_slot: 0,
             target_id: SUBGRAPH_OUTPUT_ID,
             target_slot: 2,
-            type: 'STRING'
+            type: 'STRING',
           },
           {
             id: 22,
@@ -298,7 +298,7 @@ export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
             origin_slot: 0,
             target_id: 20,
             target_slot: 0,
-            type: 'STRING'
+            type: 'STRING',
           },
           {
             id: 23,
@@ -306,23 +306,23 @@ export const subgraphComplexPromotion1 = fromPartial<ISerialisedGraph>({
             origin_slot: 0,
             target_id: 18,
             target_slot: 0,
-            type: 'STRING'
-          }
+            type: 'STRING',
+          },
         ],
         extra: {
-          workflowRendererVersion: 'Vue'
-        }
-      }
-    ]
+          workflowRendererVersion: 'Vue',
+        },
+      },
+    ],
   },
   config: {},
   extra: {
     ds: {
       scale: 0.6638894832438259,
-      offset: [-408.2009703049473, -183.8039508449224]
+      offset: [-408.2009703049473, -183.8039508449224],
     },
     workflowRendererVersion: 'Vue',
-    frontendVersion: '1.42.3'
+    frontendVersion: '1.42.3',
   },
-  version: 0.4
+  version: 0.4,
 } as const)

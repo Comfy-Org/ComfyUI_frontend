@@ -2,13 +2,14 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { Compositor, CompositeInput, FBOHandle } from '#/compositor'
-import { registerBuiltinKinds } from '#/kinds/index'
 import { groupKind } from '#/kinds/group'
+import { registerBuiltinKinds } from '#/kinds/index'
 import { rasterKind } from '#/kinds/raster'
 import type { RasterData } from '#/node'
 import { defaultControl, registerTool } from '#/tool'
 import type { ToolContext } from '#/tool'
 import { registerBuiltinTools } from '#/tools/index'
+
 import { createEditor } from './editor'
 import type { Editor } from './editor'
 import { OverlayList } from './overlayList'
@@ -41,7 +42,7 @@ class FakeCompositor implements Compositor {
     return fromPartial<ImageData>({
       width: w,
       height: h,
-      data: new Uint8ClampedArray(w * h * 4)
+      data: new Uint8ClampedArray(w * h * 4),
     })
   }
   async toBlob(): Promise<Blob> {
@@ -67,9 +68,9 @@ function probeToolContext(editor: Editor): ToolContext {
         onButtonRelease: () => {},
         onHover: () => {},
         cursorFor: () => 'default',
-        drawOverlay: () => {}
+        drawOverlay: () => {},
       }
-    }
+    },
   })
   editor.setTool('probe')
   return captured!
@@ -81,7 +82,7 @@ function stub2d(): () => void {
   const orig = HTMLCanvasElement.prototype.getContext
   HTMLCanvasElement.prototype.getContext = function (
     this: HTMLCanvasElement,
-    kind: string
+    kind: string,
   ) {
     if (kind !== '2d') return null
     return fromPartial<CanvasRenderingContext2D>({
@@ -103,14 +104,14 @@ function stub2d(): () => void {
         fromPartial<ImageData>({
           width: w,
           height: h,
-          data: new Uint8ClampedArray(w * h * 4)
+          data: new Uint8ClampedArray(w * h * 4),
         }),
       createImageData: (w: number, h: number) =>
         fromPartial<ImageData>({
           width: w,
           height: h,
-          data: new Uint8ClampedArray(w * h * 4)
-        })
+          data: new Uint8ClampedArray(w * h * 4),
+        }),
     })
   } as typeof HTMLCanvasElement.prototype.getContext
   return () => {
@@ -154,7 +155,7 @@ describe('createEditor — end-to-end orchestration', () => {
   it('routes pointer events through the select tool to move + undo a layer', () => {
     const editor = setup()
     const r = rasterKind.create({
-      transform: { x: 0, y: 0, w: 100, h: 100, rotation: 0 }
+      transform: { x: 0, y: 0, w: 100, h: 100, rotation: 0 },
     })
     editor.addNode(r)
     editor.setTool('select')
@@ -196,10 +197,10 @@ describe('createEditor — end-to-end orchestration', () => {
   it('select tool drags every selected layer and undoes as one step', () => {
     const editor = setup()
     const a = rasterKind.create({
-      transform: { x: 0, y: 0, w: 100, h: 100, rotation: 0 }
+      transform: { x: 0, y: 0, w: 100, h: 100, rotation: 0 },
     })
     const b = rasterKind.create({
-      transform: { x: 200, y: 0, w: 100, h: 100, rotation: 0 }
+      transform: { x: 200, y: 0, w: 100, h: 100, rotation: 0 },
     })
     editor.addNode(a)
     editor.addNode(b)
@@ -229,7 +230,7 @@ describe('createEditor — end-to-end orchestration', () => {
         contentId: cid,
         naturalWidth: 1000,
         naturalHeight: 1000,
-        transform: { x: 0, y: 0, w: 1000, h: 1000, rotation: 0 }
+        transform: { x: 0, y: 0, w: 1000, h: 1000, rotation: 0 },
       })
       editor.addNode(r)
       editor.setTool('transform')
@@ -270,7 +271,7 @@ describe('createEditor — end-to-end orchestration', () => {
         x: 0,
         y: 0,
         w: width,
-        h: height
+        h: height,
       })
       editor.selectNone()
       expect(editor.selectionBounds()).toBeNull()
@@ -297,7 +298,7 @@ describe('createEditor — end-to-end orchestration', () => {
       y: 90,
       w: 40,
       h: 20,
-      rotation: 0
+      rotation: 0,
     })
     expect(editor.document().root.children).toHaveLength(0)
 
@@ -320,7 +321,7 @@ describe('createEditor — end-to-end orchestration', () => {
     const orig = HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext = function (
       this: HTMLCanvasElement,
-      kind: string
+      kind: string,
     ) {
       if (kind !== '2d') return null
       return fromPartial<CanvasRenderingContext2D>({
@@ -332,7 +333,7 @@ describe('createEditor — end-to-end orchestration', () => {
         translate: () => {},
         rotate: () => {},
         drawImage: () => {},
-        clearRect: () => {}
+        clearRect: () => {},
       })
     } as typeof HTMLCanvasElement.prototype.getContext
     try {
@@ -349,7 +350,7 @@ describe('createEditor — end-to-end orchestration', () => {
         contentId: baseId,
         naturalWidth: 100,
         naturalHeight: 100,
-        transform: { x: 0, y: 0, w: 100, h: 100, rotation: 0 }
+        transform: { x: 0, y: 0, w: 100, h: 100, rotation: 0 },
       })
       editor.addNode(layer)
 
@@ -373,7 +374,7 @@ describe('createEditor — end-to-end orchestration', () => {
         y: 0,
         w: 160,
         h: 160,
-        rotation: 0
+        rotation: 0,
       })
 
       editor.undo()
@@ -513,7 +514,7 @@ describe('createEditor — floating pointer interaction', () => {
       x: 80,
       y: 90,
       w: 60,
-      h: 30
+      h: 30,
     })
   })
 
@@ -521,7 +522,7 @@ describe('createEditor — floating pointer interaction', () => {
     const { editor } = floatingSetup()
     const shiftEv = fromPartial<PointerEvent>({
       pressure: 0.5,
-      shiftKey: true
+      shiftKey: true,
     })
     editor.pointerDown(shiftEv, { x: 100, y: 66 })
     editor.pointerMove(shiftEv, { x: 137, y: 100 })
@@ -534,7 +535,7 @@ describe('createEditor — floating pointer interaction', () => {
     expect(editor.floating()).toBeNull()
     expect(editor.document().root.children).toHaveLength(1)
     expect((editor.document().root.children[0] as RasterData).contentId).toBe(
-      cid
+      cid,
     )
   })
 
@@ -546,7 +547,7 @@ describe('createEditor — floating pointer interaction', () => {
   it('cursorAt delegates to the active tool when not floating', () => {
     const { editor } = makeEditor()
     const r = rasterKind.create({
-      transform: { x: 0, y: 0, w: 100, h: 100, rotation: 0 }
+      transform: { x: 0, y: 0, w: 100, h: 100, rotation: 0 },
     })
     editor.addNode(r)
     expect(editor.cursorAt({ x: 50, y: 50 })).toBe('move')
@@ -597,7 +598,7 @@ describe('createEditor — floating pointer interaction', () => {
         naturalWidth: 100,
         naturalHeight: 100,
         transform: { x: 0, y: 0, w: 100, h: 100, rotation: 0 },
-        mask: { id: 'm', role: 'mask', contentId: maskId, enabled: true }
+        mask: { id: 'm', role: 'mask', contentId: maskId, enabled: true },
       })
       editor.addNode(layer)
       const img = document.createElement('canvas')

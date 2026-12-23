@@ -1,6 +1,5 @@
-import type { Page } from '@playwright/test'
-
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
+import type { Page } from '@playwright/test'
 
 interface ProbeState {
   entersAtPage: string[]
@@ -27,14 +26,14 @@ export class PageShortcutProbe {
         const chord = [
           event.ctrlKey && 'Control',
           event.shiftKey && 'Shift',
-          'Enter'
+          'Enter',
         ]
           .filter(Boolean)
           .join('+')
         const onCanvas =
           event.target instanceof Element && event.target.id === 'graph-canvas'
         state.entersAtPage.push(
-          `${chord} ${onCanvas ? 'on canvas' : 'elsewhere'}`
+          `${chord} ${onCanvas ? 'on canvas' : 'elsewhere'}`,
         )
       })
       window.app!.api.addEventListener('promptQueueing', () => {
@@ -64,5 +63,5 @@ export const agentPageShortcutProbeFixture = base.extend<{
 }>({
   pageShortcuts: async ({ page }, use) => {
     await use(new PageShortcutProbe(page))
-  }
+  },
 })

@@ -1,12 +1,12 @@
+import type { PositionConfig } from '@comfyorg/shared-frontend-utils/geometry'
+import { fromPartial } from '@total-typescript/shoehorn'
 /**
  * Stores all DOM widgets that are used in the canvas.
  */
 import { defineStore } from 'pinia'
 import { computed, markRaw, ref } from 'vue'
 import type { Raw } from 'vue'
-import { fromPartial } from '@total-typescript/shoehorn'
 
-import type { PositionConfig } from '@comfyorg/shared-frontend-utils/geometry'
 import type { BaseDOMWidget } from '@/types/domWidget'
 
 export interface DomWidgetState extends PositionConfig {
@@ -23,10 +23,10 @@ export const useDomWidgetStore = defineStore('domWidget', () => {
   const widgetStates = ref<Map<string, DomWidgetState>>(new Map())
 
   const activeWidgetStates = computed(() =>
-    [...widgetStates.value.values()].filter((state) => state.active)
+    [...widgetStates.value.values()].filter((state) => state.active),
   )
   const inactiveWidgetStates = computed(() =>
-    [...widgetStates.value.values()].filter((state) => !state.active)
+    [...widgetStates.value.values()].filter((state) => !state.active),
   )
 
   function registerWidget<V extends object | string>(widget: BaseDOMWidget<V>) {
@@ -37,7 +37,7 @@ export const useDomWidgetStore = defineStore('domWidget', () => {
       zIndex: 0,
       pos: [0, 0],
       size: [0, 0],
-      active: true
+      active: true,
     })
   }
 
@@ -75,6 +75,6 @@ export const useDomWidgetStore = defineStore('domWidget', () => {
     activateWidget,
     deactivateWidget,
     setWidget,
-    clear
+    clear,
   }
 })

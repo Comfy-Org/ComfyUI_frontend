@@ -1,12 +1,14 @@
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { ref, shallowRef } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { shallowRef, effectScope, nextTick } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-
 interface ViewportInstance {
   ctorArgs: unknown[]
   applyState: ReturnType<typeof vi.fn>
@@ -34,8 +36,8 @@ const { ViewportMock, instances } = vi.hoisted(() => {
       viewport: {
         updateStatusMouseOnScene: vi.fn(),
         updateStatusMouseOnNode: vi.fn(),
-        refreshViewport: vi.fn()
-      }
+        refreshViewport: vi.fn(),
+      },
     }
     instances.push(instance)
     return instance
@@ -43,44 +45,41 @@ const { ViewportMock, instances } = vi.hoisted(() => {
   return { ViewportMock, instances }
 })
 
+vi.mock(import('@/scripts/app'))
+
 vi.mock<unknown>(
   import('@comfyorg/viewport3d/cameraAngle/CameraAngleViewport'),
   () => ({
-    CameraAngleViewport: ViewportMock
-  })
+    CameraAngleViewport: ViewportMock,
+  }),
 )
 
 import { useCameraAngle } from './useCameraAngle'
-
-class TestNode extends LGraphNode {
-  declare widgets: IBaseWidget[]
-  imageSource: TestNode | null = null
-  override onMouseEnter?: () => void
-  override onMouseLeave?: () => void
-  override onConnectionsChange?: () => void
-
-  override getInputNode(): LGraphNode | null {
-    return this.imageSource
-  }
-}
-
-function makeNode(values: Record<string, IBaseWidget['value']>): TestNode {
-  const node = new TestNode('Camera Angle')
-  node.addInput('image', 'IMAGE')
-  node.widgets = Object.entries(values).map(([name, value]) =>
-    fromPartial<IBaseWidget>({ name, value })
-  )
+function makeNode(values: Record<string, number | string>): LGraphNode {
+  const node = new LGraphNode('CameraAngle')
+  for (const [name, value] of Object.entries(values))
+    node.addWidget(
+      typeof value === 'number' ? 'number' : 'text',
+      name,
+      value,
+      null,
+      {},
+    )
   return node
 }
 
-function widget(node: TestNode, name: string): IBaseWidget {
-  const found = node.widgets.find((w) => w.name === name)
+function widget(node: LGraphNode, name: string): IBaseWidget {
+  const found = node.widgets?.find((w) => w.name === name)
   if (!found) throw new Error(`missing widget ${name}`)
   return found
 }
 
-function nodeRef(node: TestNode) {
-  return shallowRef<LGraphNode | undefined>(node)
+let scope = effectScope()
+
+function cameraAngle(node: LGraphNode | undefined) {
+  const camera = scope.run(() => useCameraAngle(shallowRef(node)))
+  if (!camera) throw new Error('Expected the camera angle composable')
+  return camera
 }
 
 function ctorState(instance: ViewportInstance) {
@@ -105,19 +104,21 @@ const DEFAULT_WIDGETS = {
   horizontal_angle: 30,
   vertical_angle: 10,
   zoom: 2,
-  view: 'object'
+  view: 'object',
 }
 
 beforeEach(() => {
   instances.length = 0
   ViewportMock.mockClear()
+  scope = effectScope()
+  return () => scope.stop()
 })
 
 describe('useCameraAngle', () => {
   it('constructs the viewport from widget values and restores the stored view mode', () => {
     const node = makeNode(DEFAULT_WIDGETS)
     const container = document.createElement('div')
-    const camera = useCameraAngle(nodeRef(node))
+    const camera = cameraAngle(node)
 
     camera.initialize(container)
 
@@ -126,18 +127,18 @@ describe('useCameraAngle', () => {
     expect(ctorState(instances[0])).toEqual({
       horizontal: 30,
       vertical: 10,
-      zoom: 2
+      zoom: 2,
     })
     expect(instances[0].setViewMode).toHaveBeenCalledWith('object')
     expect(instances[0].setPreviewVisible).toHaveBeenCalledWith(false)
     expect(camera.viewMode.value).toBe('object')
     expect(camera.prompt.value).toBe(
-      'front-right quarter view eye-level shot medium shot'
+      'front-right quarter view eye-level shot medium shot',
     )
   })
 
   it('does nothing when the node is null', () => {
-    const camera = useCameraAngle(ref())
+    const camera = cameraAngle(undefined)
     camera.initialize(document.createElement('div'))
 
     expect(ViewportMock).not.toHaveBeenCalled()
@@ -147,27 +148,27 @@ describe('useCameraAngle', () => {
     ViewportMock.mockImplementationOnce(() => {
       throw new Error('webgl unavailable')
     })
-    const camera = useCameraAngle(nodeRef(makeNode(DEFAULT_WIDGETS)))
+    const camera = cameraAngle(makeNode(DEFAULT_WIDGETS))
 
     expect(() => camera.initialize(document.createElement('div'))).not.toThrow()
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
         kind: 'warning',
         title:
-          'Failed to initialize Camera Angle viewer. Try reloading the page.'
-      })
+          'Failed to initialize Camera Angle viewer. Try reloading the page.',
+      }),
     )
   })
 
   it('writes viewport interaction results back into the widgets', () => {
     const node = makeNode(DEFAULT_WIDGETS)
-    const camera = useCameraAngle(nodeRef(node))
+    const camera = cameraAngle(node)
     camera.initialize(document.createElement('div'))
 
     ctorOptions(instances[0]).onStateChange({
       horizontal: 180,
       vertical: 50,
-      zoom: 9
+      zoom: 9,
     })
 
     expect(widget(node, 'horizontal_angle').value).toBe(180)
@@ -180,7 +181,7 @@ describe('useCameraAngle', () => {
     const node = makeNode(DEFAULT_WIDGETS)
     const original = vi.fn()
     widget(node, 'zoom').callback = original
-    const camera = useCameraAngle(nodeRef(node))
+    const camera = cameraAngle(node)
     camera.initialize(document.createElement('div'))
 
     const zoom = widget(node, 'zoom')
@@ -191,14 +192,14 @@ describe('useCameraAngle', () => {
     expect(instances[0].applyState).toHaveBeenLastCalledWith({
       horizontal: 30,
       vertical: 10,
-      zoom: 8
+      zoom: 8,
     })
     expect(camera.state.value.zoom).toBe(8)
   })
 
   it('applies a preset field with clamping and mirrors it to the widgets', () => {
     const node = makeNode(DEFAULT_WIDGETS)
-    const camera = useCameraAngle(nodeRef(node))
+    const camera = cameraAngle(node)
     camera.initialize(document.createElement('div'))
 
     camera.setField('vertical', 99)
@@ -207,12 +208,12 @@ describe('useCameraAngle', () => {
     expect(instances[0].applyState).toHaveBeenLastCalledWith({
       horizontal: 30,
       vertical: 60,
-      zoom: 2
+      zoom: 2,
     })
   })
 
   it('toggles the shot preview inset', () => {
-    const camera = useCameraAngle(nodeRef(makeNode(DEFAULT_WIDGETS)))
+    const camera = cameraAngle(makeNode(DEFAULT_WIDGETS))
     camera.initialize(document.createElement('div'))
 
     camera.setPreviewVisible(true)
@@ -223,7 +224,7 @@ describe('useCameraAngle', () => {
 
   it('persists the view mode into the view widget and forwards it', () => {
     const node = makeNode(DEFAULT_WIDGETS)
-    const camera = useCameraAngle(nodeRef(node))
+    const camera = cameraAngle(node)
     camera.initialize(document.createElement('div'))
 
     camera.setViewMode('camera')
@@ -232,44 +233,75 @@ describe('useCameraAngle', () => {
     expect(instances[0].setViewMode).toHaveBeenLastCalledWith('camera')
   })
 
-  it('shows the upstream image and clears it when the link is removed', () => {
-    const node = makeNode(DEFAULT_WIDGETS)
-    const source = makeNode({})
-    node.imageSource = source
-    const getNodeImageUrls = vi
-      .spyOn(useNodeOutputStore(), 'getNodeImageUrls')
-      .mockReturnValue(['http://example/upstream.png'])
-    const camera = useCameraAngle(nodeRef(node))
+  it('shows the upstream image and clears it when the link is removed', async () => {
+    const graph = createTestRootGraph()
+    const source = new LGraphNode('LoadImage')
+    source.addOutput('IMAGE', 'IMAGE')
+    graph.add(source)
+    const target = new LGraphNode('CameraAngle')
+    target.addInput('image', 'IMAGE')
+    graph.add(target)
+    source.connect(0, target, 0)
+    vi.spyOn(useNodeOutputStore(), 'getNodeImageUrls').mockImplementation(
+      (node) => (node === source ? ['http://example/upstream.png'] : undefined),
+    )
+    const camera = cameraAngle(target)
     camera.initialize(document.createElement('div'))
 
-    expect(getNodeImageUrls).toHaveBeenCalledWith(source)
     expect(instances[0].setImage).toHaveBeenCalledWith(
-      'http://example/upstream.png'
+      'http://example/upstream.png',
     )
 
-    node.imageSource = null
-    node.onConnectionsChange?.()
+    target.disconnectInput(0)
+    await nextTick()
 
     expect(instances[0].setImage).toHaveBeenLastCalledWith(null)
   })
 
+  it('shows the image behind a bypassed node', () => {
+    const graph = createTestRootGraph()
+    const source = new LGraphNode('LoadImage')
+    source.addOutput('IMAGE', 'IMAGE')
+    graph.add(source)
+    const bypassed = new LGraphNode('ImageScale')
+    bypassed.addInput('image', 'IMAGE')
+    bypassed.addOutput('IMAGE', 'IMAGE')
+    bypassed.mode = LGraphEventMode.BYPASS
+    graph.add(bypassed)
+    const target = new LGraphNode('CameraAngle')
+    target.addInput('image', 'IMAGE')
+    graph.add(target)
+    source.connect(0, bypassed, 0)
+    bypassed.connect(0, target, 0)
+    vi.spyOn(useNodeOutputStore(), 'getNodeImageUrls').mockImplementation(
+      (node) => (node === source ? ['http://example/upstream.png'] : undefined),
+    )
+    const camera = cameraAngle(target)
+
+    camera.initialize(document.createElement('div'))
+
+    expect(instances[0].setImage).toHaveBeenCalledWith(
+      'http://example/upstream.png',
+    )
+  })
+
   it('routes node hover into the viewport status flags', () => {
     const node = makeNode(DEFAULT_WIDGETS)
-    const camera = useCameraAngle(nodeRef(node))
+    const camera = cameraAngle(node)
     camera.initialize(document.createElement('div'))
 
     camera.handleMouseEnter()
     camera.handleMouseLeave()
-    node.onMouseEnter?.()
+    node.onMouseEnter?.(fromPartial<CanvasPointerEvent>({}))
 
     expect(instances[0].viewport.updateStatusMouseOnScene).toHaveBeenCalledWith(
-      true
+      true,
     )
     expect(instances[0].viewport.updateStatusMouseOnScene).toHaveBeenCalledWith(
-      false
+      false,
     )
     expect(instances[0].viewport.updateStatusMouseOnNode).toHaveBeenCalledWith(
-      true
+      true,
     )
   })
 
@@ -281,7 +313,7 @@ describe('useCameraAngle', () => {
     widget(node, 'zoom').callback = original
     node.onMouseEnter = originalEnter
     node.onConnectionsChange = originalConnections
-    const camera = useCameraAngle(nodeRef(node))
+    const camera = cameraAngle(node)
     camera.initialize(document.createElement('div'))
     expect(node.onMouseEnter).not.toBe(originalEnter)
 

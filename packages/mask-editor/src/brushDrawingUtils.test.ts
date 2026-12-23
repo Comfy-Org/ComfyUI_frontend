@@ -1,17 +1,15 @@
+import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { BrushShape } from './types'
-import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
 
 import {
   drawMaskShape,
   drawRgbShape,
   premultiplyData,
   resetDirtyRect,
-  updateDirtyRect
+  updateDirtyRect,
 } from './brushDrawingUtils'
-
+import { BrushShape } from './types'
 function makeMockCtx() {
   const gradient = { addColorStop: vi.fn() }
   return fromPartial<CanvasRenderingContext2D>({
@@ -21,7 +19,7 @@ function makeMockCtx() {
     arc: vi.fn(),
     fillStyle: '',
     drawImage: vi.fn(),
-    createRadialGradient: vi.fn(() => gradient)
+    createRadialGradient: vi.fn(() => gradient),
   })
 }
 
@@ -33,7 +31,7 @@ function makeMockCanvas(nullCtx = false) {
   return fromPartial<HTMLCanvasElement>({
     width: 0,
     height: 0,
-    getContext: vi.fn(() => ctx2d)
+    getContext: vi.fn(() => ctx2d),
   })
 }
 
@@ -128,7 +126,7 @@ describe('drawRgbShape', () => {
       spyOnCreateElement(true)
       const ctx = makeMockCtx()
       expect(() =>
-        drawRgbShape(ctx, point, BrushShape.Rect, 10, 0.5, 0.8, '#aabbcc')
+        drawRgbShape(ctx, point, BrushShape.Rect, 10, 0.5, 0.8, '#aabbcc'),
       ).toThrow('Unable to create 2D canvas context for brush texture')
     })
   })
@@ -163,7 +161,7 @@ describe('drawMaskShape', () => {
       drawMaskShape(ctx, point, BrushShape.Rect, 10, 0.5, 0.8, false, {
         r: 0,
         g: 255,
-        b: 0
+        b: 0,
       })
       expect(ctx.drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0)
       expect(ctx.createRadialGradient).not.toHaveBeenCalled()
@@ -182,12 +180,12 @@ describe('drawMaskShape', () => {
       drawMaskShape(paintCtx, point, BrushShape.Rect, 10, 0.5, 0.8, false, {
         r: 0,
         g: 0,
-        b: 255
+        b: 255,
       })
       drawMaskShape(eraseCtx, point, BrushShape.Rect, 10, 0.5, 0.8, true, {
         r: 0,
         g: 0,
-        b: 255
+        b: 255,
       })
       const paintTexture = vi.mocked(paintCtx.drawImage).mock.calls[0][0]
       const eraseTexture = vi.mocked(eraseCtx.drawImage).mock.calls[0][0]

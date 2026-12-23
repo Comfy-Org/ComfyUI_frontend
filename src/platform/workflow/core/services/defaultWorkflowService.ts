@@ -2,8 +2,14 @@ import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
-import { defaultGraph } from '@/scripts/defaultGraph'
+import {
+  blankGraph,
+  defaultGraph,
+  stableDiffusion15Graph,
+  zImageTurboGraph,
+} from '@/scripts/defaultGraph'
 
 const DEFAULT_WORKFLOW_ROUTE = '/default_workflow'
 const PREFETCH_TIMEOUT_MS = 10_000
@@ -27,7 +33,7 @@ function asTemplate({
 }
 
 async function readDefaultWorkflow(
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<ComfyWorkflowJSON | null> {
   try {
     const res = await api.fetchApi(DEFAULT_WORKFLOW_ROUTE, { signal })
@@ -35,7 +41,7 @@ async function readDefaultWorkflow(
       if (res.status !== 404) {
         reportFallback(
           new Error(`${DEFAULT_WORKFLOW_ROUTE} responded ${res.status}`),
-          'default_workflow_route_unavailable'
+          'default_workflow_route_unavailable',
         )
       }
       return null
@@ -59,9 +65,9 @@ async function fetchDefaultWorkflow(): Promise<ComfyWorkflowJSON | null> {
     timer = setTimeout(() => {
       reportFallback(
         new Error(
-          `${DEFAULT_WORKFLOW_ROUTE} did not settle within ${PREFETCH_TIMEOUT_MS}ms`
+          `${DEFAULT_WORKFLOW_ROUTE} did not settle within ${PREFETCH_TIMEOUT_MS}ms`,
         ),
-        'default_workflow_timed_out'
+        'default_workflow_timed_out',
       )
       controller.abort()
       resolve(null)
@@ -89,10 +95,23 @@ export function initDefaultWorkflow(): Promise<void> {
 }
 
 /**
- * The backend's default workflow when one loaded, otherwise the bundled graph.
+ * The graph selected by `Comfy.Workflow.DefaultGraph`.
  * Always free of a document identity, so each caller mints its own.
  */
 export function getDefaultWorkflow(): ComfyWorkflowJSON {
+  const graphOption = useSettingStore().get('Comfy.Workflow.DefaultGraph')
+  switch (graphOption) {
+    case 'Empty':
+      return asTemplate(blankGraph)
+    case 'Stable Diffusion 1.5':
+      return asTemplate(stableDiffusion15Graph)
+    case 'Z-Image Turbo':
+      return asTemplate(zImageTurboGraph)
+    case 'Default':
+      break
+    default:
+      graphOption satisfies never
+  }
   return asTemplate(remoteDefaultWorkflow ?? defaultGraph)
 }
 

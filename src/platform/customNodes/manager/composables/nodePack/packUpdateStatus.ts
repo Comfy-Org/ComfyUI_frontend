@@ -31,7 +31,7 @@ export function isNightlyVersion(version: string | undefined): boolean {
  */
 export function getPackUpdateStatus(
   pack: NodePack | undefined,
-  managerStore: PackVersionStore
+  managerStore: PackVersionStore,
 ): PackUpdateStatus {
   const isInstalled = managerStore.isPackInstalled(pack?.id)
   const installedVersion = managerStore.getInstalledPackVersion(pack?.id ?? '')
@@ -51,6 +51,6 @@ export function getPackUpdateStatus(
     installedVersion,
     latestVersion,
     isNightly,
-    isUpdateAvailable
+    isUpdateAvailable,
   }
 }

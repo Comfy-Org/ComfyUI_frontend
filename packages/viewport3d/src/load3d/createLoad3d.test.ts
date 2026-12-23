@@ -1,15 +1,14 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { DEFAULT_MODEL_CAPABILITIES } from './ModelAdapter'
-import type { ModelAdapter, ModelAdapterCapabilities } from './ModelAdapter'
 import { createLoad3d } from './createLoad3d'
 import type { Load3dHost } from './interfaces'
-
+import { DEFAULT_MODEL_CAPABILITIES } from './ModelAdapter'
+import type { ModelAdapter, ModelAdapterCapabilities } from './ModelAdapter'
 const { rendererCtor, instances } = vi.hoisted(() => ({
   rendererCtor: vi.fn(),
-  instances: [] as FakeLoad3d[]
+  instances: [] as FakeLoad3d[],
 }))
 
 vi.mock(import('three'), { spy: true })
@@ -30,7 +29,7 @@ beforeEach(() => {
         return target
       },
       forceContextLoss() {},
-      dispose() {}
+      dispose() {},
     }
   }
   vi.spyOn(THREE, 'WebGLRenderer').mockImplementation(MockWebGLRenderer)
@@ -39,7 +38,7 @@ beforeEach(() => {
 vi.mock<unknown>(import('./SceneManager'), () => ({
   SceneManager: class {
     scene = { __scene: true }
-  }
+  },
 }))
 
 vi.mock<unknown>(import('./CameraManager'), () => ({
@@ -47,25 +46,25 @@ vi.mock<unknown>(import('./CameraManager'), () => ({
     activeCamera = { __camera: true }
     setControls = vi.fn()
     setupForModel = vi.fn()
-  }
+  },
 }))
 
 vi.mock<unknown>(import('./ControlsManager'), () => ({
   ControlsManager: class {
     controls = { __controls: true }
-  }
+  },
 }))
 
 vi.mock<unknown>(import('./LightingManager'), () => ({
-  LightingManager: class {}
+  LightingManager: class {},
 }))
 
 vi.mock<unknown>(import('./HDRIManager'), () => ({
-  HDRIManager: class {}
+  HDRIManager: class {},
 }))
 
 vi.mock<unknown>(import('./ViewHelperManager'), () => ({
-  ViewHelperManager: class {}
+  ViewHelperManager: class {},
 }))
 
 vi.mock<unknown>(import('./SceneModelManager'), () => ({
@@ -84,14 +83,14 @@ vi.mock<unknown>(import('./SceneModelManager'), () => ({
       getCurrentCapabilities: () => unknown,
       getBoundsFromAdapter: (model: unknown) => unknown,
       disposeModelViaAdapter: (model: unknown) => unknown,
-      getDefaultCameraPose: () => unknown
+      getDefaultCameraPose: () => unknown,
     ) {
       this.getCurrentCapabilities = getCurrentCapabilities
       this.getBoundsFromAdapter = getBoundsFromAdapter
       this.disposeModelViaAdapter = disposeModelViaAdapter
       this.getDefaultCameraPose = getDefaultCameraPose
     }
-  }
+  },
 }))
 
 vi.mock<unknown>(import('./LoaderManager'), () => ({
@@ -102,19 +101,19 @@ vi.mock<unknown>(import('./LoaderManager'), () => ({
       _eventManager: unknown,
       _host: unknown,
       _adapters: unknown,
-      adapterRef: unknown
+      adapterRef: unknown,
     ) {
       this.adapterRefArg = adapterRef
     }
-  }
+  },
 }))
 
 vi.mock<unknown>(import('./RecordingManager'), () => ({
-  RecordingManager: class {}
+  RecordingManager: class {},
 }))
 
 vi.mock<unknown>(import('./AnimationManager'), () => ({
-  AnimationManager: class {}
+  AnimationManager: class {},
 }))
 
 vi.mock<unknown>(import('./GizmoManager'), () => ({
@@ -123,7 +122,7 @@ vi.mock<unknown>(import('./GizmoManager'), () => ({
     getTransform = vi.fn(() => ({}))
     isEnabled = vi.fn(() => false)
     getMode = vi.fn(() => 'translate')
-  }
+  },
 }))
 
 vi.mock<unknown>(import('./Load3d'), () => ({
@@ -133,13 +132,13 @@ vi.mock<unknown>(import('./Load3d'), () => ({
     constructor(
       _container: unknown,
       deps: FakeLoad3d['deps'],
-      options: unknown
+      options: unknown,
     ) {
       this.deps = deps
       this.options = options
       instances.push(this)
     }
-  }
+  },
 }))
 
 type FakeAdapterRef = {
@@ -175,22 +174,22 @@ function makeAdapter(overrides: Partial<ModelAdapter> = {}): ModelAdapter {
     extensions: [],
     capabilities: DEFAULT_MODEL_CAPABILITIES,
     load: vi.fn().mockResolvedValue(null),
-    ...overrides
+    ...overrides,
   } satisfies ModelAdapter
 }
 
 const host: Load3dHost = {
   fetchApi: vi.fn(),
   getPLYEngine: () => 'threejs',
-  resolveImageURL: (uploadPath) => uploadPath
+  resolveImageURL: (uploadPath) => uploadPath,
 }
 
 describe('createLoad3d', () => {
   beforeEach(() => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
       fromPartial<CanvasRenderingContext2D>({
-        drawImage: vi.fn()
-      })
+        drawImage: vi.fn(),
+      }),
     )
   })
 
@@ -232,7 +231,7 @@ describe('createLoad3d', () => {
       const instance = instances.at(-1)!
 
       expect(instance.deps.modelManager.getCurrentCapabilities()).toEqual(
-        DEFAULT_MODEL_CAPABILITIES
+        DEFAULT_MODEL_CAPABILITIES,
       )
     })
 
@@ -246,7 +245,7 @@ describe('createLoad3d', () => {
       createLoad3d(createContainer(), host)
       const instance = instances.at(-1)!
       expect(() =>
-        instance.deps.modelManager.disposeModelViaAdapter({})
+        instance.deps.modelManager.disposeModelViaAdapter({}),
       ).not.toThrow()
     })
 
@@ -270,7 +269,7 @@ describe('createLoad3d', () => {
       const caps: ModelAdapterCapabilities = {
         ...DEFAULT_MODEL_CAPABILITIES,
         gizmoTransform: false,
-        materialModes: []
+        materialModes: [],
       }
       const instance = withAdapter(makeAdapter({ capabilities: caps }))
 

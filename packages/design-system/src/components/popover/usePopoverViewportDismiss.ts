@@ -4,14 +4,14 @@ import { toValue } from 'vue'
 
 export function usePopoverViewportDismiss(
   open: Ref<boolean>,
-  anchor: MaybeRefOrGetter<Element | null | undefined>
+  anchor: MaybeRefOrGetter<Element | null | undefined>,
 ) {
   useEventListener(
     () => (open.value ? window : undefined),
     'resize',
     () => {
       open.value = false
-    }
+    },
   )
   useEventListener(
     () => (open.value ? window : undefined),
@@ -25,6 +25,6 @@ export function usePopoverViewportDismiss(
       )
         open.value = false
     },
-    { capture: true }
+    { capture: true },
   )
 }

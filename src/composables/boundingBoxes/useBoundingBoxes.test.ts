@@ -1,5 +1,8 @@
-import { fromPartial } from '@total-typescript/shoehorn'
+import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { render } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ref, ShallowRef } from 'vue'
 import {
@@ -9,21 +12,20 @@ import {
   nextTick,
   reactive,
   ref,
-  shallowRef
+  shallowRef,
 } from 'vue'
 
-import { useBoundingBoxes } from './useBoundingBoxes'
-import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
+
+import { isBoundingBox } from './boundingBoxesUtil'
+import { useBoundingBoxes } from './useBoundingBoxes'
 
 const appState = vi.hoisted(() => ({
   node: null as MockNode | null,
   graphId: 'graph-0',
   canvasGraphId: 'graph-0',
   canvasNode: null as MockNode | null,
-  rootGraphEvents: new EventTarget()
+  rootGraphEvents: new EventTarget(),
 }))
 const incomingBoxes = shallowRef<BoundingBox[] | undefined>()
 const backgroundUrl = shallowRef<string | undefined>()
@@ -38,18 +40,18 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
       return {
         id: appState.graphId,
         subgraphs: new Map(),
-        getNodeById: () => appState.node
+        getNodeById: () => appState.node,
       }
     },
     canvas: {
       get graph() {
         return {
           id: appState.canvasGraphId,
-          getNodeById: () => appState.canvasNode ?? appState.node
+          getNodeById: () => appState.canvasNode ?? appState.node,
         }
-      }
-    }
-  }
+      },
+    },
+  },
 }))
 
 vi.mock(
@@ -58,9 +60,9 @@ vi.mock(
     useBoundingBoxesSources: () => ({
       incomingBoxes: computed(() => incomingBoxes.value),
       backgroundUrl: computed(() => backgroundUrl.value),
-      backgroundConnected: computed(() => backgroundConnected.value)
-    })
-  })
+      backgroundConnected: computed(() => backgroundConnected.value),
+    }),
+  }),
 )
 
 const ctx = fromPartial<CanvasRenderingContext2D>({
@@ -82,7 +84,7 @@ const ctx = fromPartial<CanvasRenderingContext2D>({
   font: '',
   fillStyle: '',
   strokeStyle: '',
-  lineWidth: 0
+  lineWidth: 0,
 })
 
 function makeCanvas(): HTMLCanvasElement {
@@ -99,7 +101,7 @@ function makeCanvas(): HTMLCanvasElement {
     height: 100,
     x: 0,
     y: 0,
-    toJSON: () => ({})
+    toJSON: () => ({}),
   })
   el.focus = () => {}
   el.setPointerCapture = () => {}
@@ -117,8 +119,8 @@ function makeNode(): MockNode {
       { name: 'width', value: 512 },
       { name: 'height', value: 512 },
       { name: 'bboxes', type: 'boundingboxes', value: [] },
-      { name: 'last_incoming', value: [] }
-    ]
+      { name: 'last_incoming', value: [] },
+    ],
   }
 }
 
@@ -136,7 +138,7 @@ const pe = (clientX: number, clientY: number, over: PointerEventInit = {}) =>
     clientY,
     altKey: false,
     pointerId: 1,
-    ...over
+    ...over,
   })
 
 const flush = async () => {
@@ -147,19 +149,24 @@ const flush = async () => {
 type Api = ReturnType<typeof useBoundingBoxes>
 interface Captured extends Api {
   canvasEl: ShallowRef<HTMLCanvasElement | null>
-  modelValue: Ref<BoundingBox[]>
+  modelValue: Ref<unknown>
 }
 
-const modelBoxes = (c: Captured) => c.modelValue.value
+function modelBoxes(c: Captured): BoundingBox[] {
+  const value = c.modelValue.value
+  if (!Array.isArray(value) || !value.every(isBoundingBox))
+    throw new Error(`not a box list: ${JSON.stringify(value)}`)
+  return value as BoundingBox[]
+}
 
 function bboxesWidget(name: string): WidgetId {
   return registerTestWidget({ name, nodeId: toNodeId('1'), value: [] })
 }
 
 function setup(
-  initial: BoundingBox[] = [],
+  initial: unknown = [],
   widgetId: WidgetId = bboxesWidget('bboxes'),
-  maxBoxes?: number
+  maxBoxes?: number,
 ) {
   let captured: Captured | undefined
   const Harness = defineComponent({
@@ -172,11 +179,11 @@ function setup(
         inlineEditorEl,
         modelValue,
         widgetId,
-        maxBoxes
+        maxBoxes,
       })
       captured = { canvasEl, modelValue, ...api }
       return () => h('div')
-    }
+    },
   })
   render(Harness)
   captured!.canvasEl.value = makeCanvas()
@@ -189,7 +196,7 @@ const box = (over: Partial<BoundingBox> = {}): BoundingBox => ({
   width: 256,
   height: 256,
   metadata: { type: 'obj', text: '', desc: '', palette: ['#ff0000'] },
-  ...over
+  ...over,
 })
 
 let graphCounter = 0
@@ -229,8 +236,17 @@ describe('useBoundingBoxes initialization', () => {
     const c = setup()
     expect(c.containedCanvasStyle.value).toEqual({
       aspectRatio: '1024 / 512',
-      width: 'min(100cqw, 100cqh * 1024 / 512)'
+      width: 'min(100cqw, 100cqh * 1024 / 512)',
     })
+  })
+
+  it.for([
+    ['an object', { x: 0, y: 0, width: 10, height: 10 }],
+    ['a string', '[{"x":0}]'],
+  ])('opens empty and keeps a saved value that is %s', ([, saved]) => {
+    const c = setup(saved)
+    expect(c.hasRegions.value).toBe(false)
+    expect(c.modelValue.value).toEqual(saved)
   })
 
   it('starts with no active region when empty', () => {
@@ -282,6 +298,24 @@ describe('useBoundingBoxes after the graph is reloaded', () => {
 
     expect(modelBoxes(c)).toEqual(restored)
     expect(c.regions.value[0]).toMatchObject({ x: 0.5, w: 0.5 })
+  })
+
+  it('keeps a saved value that is not a list when the size changes', async () => {
+    const saved = '[{"x":0}]'
+    const c = setup(saved)
+    reloadGraphWithWidth(1024)
+    await flush()
+
+    expect(c.canvasStyle.value).toEqual({ aspectRatio: '1024 / 512' })
+    expect(c.modelValue.value).toBe(saved)
+  })
+
+  it('rewrites a saved list in pixels of the new size', async () => {
+    const c = setup([box({ x: 256, y: 0, width: 256, height: 256 })])
+    reloadGraphWithWidth(1024)
+    await flush()
+
+    expect(modelBoxes(c)[0]).toMatchObject({ x: 512, width: 512 })
   })
 })
 
@@ -396,7 +430,7 @@ describe('useBoundingBoxes node history', () => {
     expect(modelBoxes(c)[0]).toMatchObject({
       x: 102,
       width: 512,
-      metadata: { type: 'obj' }
+      metadata: { type: 'obj' },
     })
   })
 
@@ -534,7 +568,7 @@ describe('useBoundingBoxes inline editor', () => {
       expect(() => c.onDoubleClick(pe(90, 90))).not.toThrow()
       await flush()
       expect(c.inlineEditor.value).toBeNull()
-    }
+    },
   )
 
   it('closes the inline editor on Escape', async () => {
@@ -834,18 +868,18 @@ describe('useBoundingBoxes max boxes', () => {
   it.for([
     { existing: 1, maxBoxes: 2, expected: 2 },
     { existing: 1, maxBoxes: 1, expected: 1 },
-    { existing: 2, maxBoxes: 1, expected: 1 }
+    { existing: 2, maxBoxes: 1, expected: 1 },
   ])(
     'leaves $expected boxes after drawing with $existing of $maxBoxes',
     async ({ existing, maxBoxes, expected }) => {
       const c = setup(
         Array.from({ length: existing }, () => box()),
         bboxesWidget('bboxes'),
-        maxBoxes
+        maxBoxes,
       )
       await drawInEmptyArea(c)
       expect(modelBoxes(c)).toHaveLength(expected)
-    }
+    },
   )
 
   it('still moves an existing box at the limit', async () => {
@@ -861,7 +895,7 @@ describe('useBoundingBoxes max boxes', () => {
   it.for([
     { maxBoxes: 1, x: 80, cursor: 'not-allowed' },
     { maxBoxes: 1, x: 30, cursor: 'crosshair' },
-    { maxBoxes: 2, x: 80, cursor: 'crosshair' }
+    { maxBoxes: 2, x: 80, cursor: 'crosshair' },
   ])(
     'shows a $cursor cursor at x=$x with a limit of $maxBoxes',
     async ({ maxBoxes, x, cursor }) => {
@@ -869,7 +903,7 @@ describe('useBoundingBoxes max boxes', () => {
       c.onCanvasPointerMove(pe(x, x))
       await flush()
       expect(c.canvasCursor.value).toBe(cursor)
-    }
+    },
   )
 
   function numbered(count: number) {

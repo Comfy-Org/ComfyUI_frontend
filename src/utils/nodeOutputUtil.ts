@@ -1,6 +1,6 @@
 import type {
   NodeExecutionOutput,
-  ResultItem
+  ResultItem,
 } from '@comfyorg/api-client/executionTypes'
 
 type InputPreviewOutput = Pick<NodeExecutionOutput, 'images'> & {
@@ -8,7 +8,7 @@ type InputPreviewOutput = Pick<NodeExecutionOutput, 'images'> & {
 }
 
 export function isInputPreviewOutput(
-  output: unknown
+  output: unknown,
 ): output is InputPreviewOutput {
   if (typeof output !== 'object' || output === null || !('images' in output)) {
     return false
@@ -23,7 +23,7 @@ export function isInputPreviewOutput(
         typeof image === 'object' &&
         image !== null &&
         'type' in image &&
-        image.type === 'input'
+        image.type === 'input',
     )
   )
 }
@@ -31,7 +31,7 @@ export function isInputPreviewOutput(
 /** Merges an incremental `executed` output into a prior one, concatenating fields that are arrays on both sides. */
 export function mergeNodeOutput(
   existing: NodeExecutionOutput,
-  incoming: NodeExecutionOutput
+  incoming: NodeExecutionOutput,
 ): NodeExecutionOutput {
   const merged = { ...existing }
   for (const [key, value] of Object.entries(incoming)) {

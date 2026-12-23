@@ -1,17 +1,17 @@
 import {
   clampState,
-  roundState
+  roundState,
 } from '@comfyorg/viewport3d/cameraAngle/cameraAngleMath'
 import {
   CAMERA_ANGLE_VIEW_MODES,
   CAMERA_ANGLE_VIEW_WIDGET_NAME,
   CAMERA_ANGLE_WIDGET_NAMES,
-  DEFAULT_CAMERA_ANGLE_STATE
+  DEFAULT_CAMERA_ANGLE_STATE,
 } from '@comfyorg/viewport3d/cameraAngle/types'
 import type {
   CameraAngleField,
   CameraAngleState,
-  CameraAngleViewMode
+  CameraAngleViewMode,
 } from '@comfyorg/viewport3d/cameraAngle/types'
 
 export interface WidgetLike {
@@ -27,7 +27,7 @@ const FIELDS = Object.keys(CAMERA_ANGLE_WIDGET_NAMES) as CameraAngleField[]
 
 function widgetByName(
   node: NodeWithWidgets,
-  name: string
+  name: string,
 ): WidgetLike | undefined {
   return node.widgets?.find((w) => w.name === name)
 }
@@ -41,7 +41,7 @@ export function readStateFromWidgets(node: NodeWithWidgets): CameraAngleState {
   for (const field of FIELDS) {
     state[field] = numberOr(
       widgetByName(node, CAMERA_ANGLE_WIDGET_NAMES[field])?.value,
-      DEFAULT_CAMERA_ANGLE_STATE[field]
+      DEFAULT_CAMERA_ANGLE_STATE[field],
     )
   }
   return clampState(state)
@@ -49,7 +49,7 @@ export function readStateFromWidgets(node: NodeWithWidgets): CameraAngleState {
 
 export function writeStateToWidgets(
   node: NodeWithWidgets,
-  state: CameraAngleState
+  state: CameraAngleState,
 ): void {
   const rounded = roundState(state)
   for (const field of FIELDS) {
@@ -73,7 +73,7 @@ export function readViewMode(node: NodeWithWidgets): CameraAngleViewMode {
 
 export function writeViewMode(
   node: NodeWithWidgets,
-  mode: CameraAngleViewMode
+  mode: CameraAngleViewMode,
 ): void {
   const widget = widgetByName(node, CAMERA_ANGLE_VIEW_WIDGET_NAME)
   if (widget && widget.value !== mode) widget.value = mode

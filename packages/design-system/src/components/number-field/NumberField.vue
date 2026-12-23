@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { NumberFieldRootProps } from 'reka-ui'
 import { NumberFieldRoot, useForwardProps } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   class: className,
@@ -34,7 +33,7 @@ function updateModelValue(value: number | undefined) {
     :class="
       cn(
         'flex h-10 w-full items-center rounded-lg bg-secondary text-foreground focus-within:ring-1 focus-within:ring-ring hover:bg-accent data-disabled:pointer-events-none data-disabled:opacity-50',
-        className
+        className,
       )
     "
     @update:model-value="updateModelValue"

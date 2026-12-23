@@ -1,31 +1,31 @@
-import { fromAny } from '@total-typescript/shoehorn'
 import type {
   FirebaseIdentity,
-  ResolveFirebaseIdentityOptions
+  ResolveFirebaseIdentityOptions,
 } from '@comfyorg/account-core/firebase'
 import { createTestIdentity } from '@comfyorg/account-core/testing'
+import { fromAny } from '@total-typescript/shoehorn'
 
 const h = vi.hoisted(() => ({
   resolveFirebaseIdentity:
     vi.fn<
       (
-        options: ResolveFirebaseIdentityOptions
+        options: ResolveFirebaseIdentityOptions,
       ) => Promise<FirebaseIdentity | undefined>
-    >()
+    >(),
 }))
 
 vi.mock(import('@comfyorg/account-core/firebase'), () => ({
-  resolveFirebaseIdentity: h.resolveFirebaseIdentity
+  resolveFirebaseIdentity: h.resolveFirebaseIdentity,
 }))
 
 vi.mock(import('@/config/env'), () => ({
-  CLOUD_BASE_URL: 'https://testcloud.comfy.org'
+  CLOUD_BASE_URL: 'https://testcloud.comfy.org',
 }))
 
 const testIdentity = fromAny<FirebaseIdentity, unknown>(
   createTestIdentity({
-    onUserChanged: () => () => undefined
-  })
+    onUserChanged: () => () => undefined,
+  }),
 )
 
 async function freshFirebase() {
@@ -43,7 +43,7 @@ describe('resolveBillingWebIdentity', () => {
     expect(h.resolveFirebaseIdentity).toHaveBeenCalledWith({
       cloudBaseUrl: 'https://testcloud.comfy.org',
       appName: 'billing-web',
-      timeoutMs: 4000
+      timeoutMs: 4000,
     })
   })
 

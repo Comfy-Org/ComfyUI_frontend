@@ -1,16 +1,23 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
+import { isWidgetValue } from '@comfyorg/graph-model/widgets'
 import { isEqual } from 'es-toolkit/compat'
 
+import { PRIMITIVE_NODE_TYPE } from '@/constants/primitiveNodeConstants'
 import {
   isMediaPreviewWidgetName,
-  previewSourceName
+  previewSourceName,
 } from '@/core/graph/subgraph/preview/mediaPreviewName'
-import { PRIMITIVE_NODE_TYPE } from '@/constants/primitiveNodeConstants'
 import { promotedInputWidget } from '@/core/graph/subgraph/promotedInputWidget'
 import type { PromotedWidgetSource } from '@/core/graph/subgraph/promotedWidgetTypes'
 import {
   findHostInputForPromotion,
   getPromotableWidgets,
-  isPreviewPseudoWidget
+  isPreviewPseudoWidget,
 } from '@/core/graph/subgraph/promotionUtils'
 import { resolveConcretePromotedWidget } from '@/core/graph/subgraph/resolveConcretePromotedWidget'
 import { resolveSubgraphInputTarget } from '@/core/graph/subgraph/resolveSubgraphInputTarget'
@@ -18,27 +25,20 @@ import type { SerializedProxyWidgetTuple } from '@/core/schemas/promotionSchema'
 import { parseProxyWidgets } from '@/core/schemas/promotionSchema'
 import type {
   ProxyWidgetErrorQuarantineEntry,
-  ProxyWidgetQuarantineReason
+  ProxyWidgetQuarantineReason,
 } from '@/core/schemas/proxyWidgetQuarantineSchema'
 import { parseProxyWidgetErrorQuarantine } from '@/core/schemas/proxyWidgetQuarantineSchema'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { nextUniqueName } from '@/lib/litegraph/src/strings'
 import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
 import type { SubgraphInput } from '@/lib/litegraph/src/subgraph/SubgraphInput'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
-import { isWidgetValue } from '@comfyorg/graph-model/widgets'
 import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import {
   getPreviewExposureHostLocator,
-  usePreviewExposureStore
+  usePreviewExposureStore,
 } from '@/stores/previewExposureStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 
 interface LegacyProxyEntrySource extends PromotedWidgetSource {
   disambiguatingSourceNodeId?: NodeId
@@ -65,7 +65,7 @@ function stripLegacyPrefixes(sourceWidgetName: string): StrippedPrefix {
 function canResolveLegacyProxy(
   hostNode: SubgraphNode,
   sourceNodeId: SerializedNodeId,
-  widgetName: string
+  widgetName: string,
 ): boolean {
   return (
     resolveConcretePromotedWidget(hostNode, sourceNodeId, widgetName).status ===
@@ -77,7 +77,7 @@ export function normalizeLegacyProxyWidgetEntry(
   hostNode: SubgraphNode,
   sourceNodeId: SerializedNodeId,
   sourceWidgetName: string,
-  disambiguatingSourceNodeId?: SerializedNodeId
+  disambiguatingSourceNodeId?: SerializedNodeId,
 ): LegacyProxyEntrySource {
   const normalizedSourceNodeId = toNodeId(sourceNodeId)
   const normalizedDisambiguatingSourceNodeId =
@@ -90,8 +90,8 @@ export function normalizeLegacyProxyWidgetEntry(
       sourceNodeId: normalizedSourceNodeId,
       sourceWidgetName,
       ...(normalizedDisambiguatingSourceNodeId && {
-        disambiguatingSourceNodeId: normalizedDisambiguatingSourceNodeId
-      })
+        disambiguatingSourceNodeId: normalizedDisambiguatingSourceNodeId,
+      }),
     }
   }
 
@@ -103,15 +103,15 @@ export function normalizeLegacyProxyWidgetEntry(
     sourceNodeId: normalizedSourceNodeId,
     sourceWidgetName: stripped.sourceWidgetName,
     ...(patchDisambiguatingSourceNodeId && {
-      disambiguatingSourceNodeId: patchDisambiguatingSourceNodeId
-    })
+      disambiguatingSourceNodeId: patchDisambiguatingSourceNodeId,
+    }),
   }
 }
 
 function resolveSourceWidget(
   sourceNode: LGraphNode,
   sourceWidgetName: string,
-  disambiguatingSourceNodeId?: string
+  disambiguatingSourceNodeId?: string,
 ): IBaseWidget | undefined {
   if (sourceNode.isSubgraphNode()) {
     const input = sourceNode.inputs.find((input) => {
@@ -185,8 +185,8 @@ export function flushProxyWidgetMigration(args: FlushArgs): void {
         hostNode,
         sourceNodeId,
         sourceWidgetName,
-        disambiguator
-      )
+        disambiguator,
+      ),
     }
   })
   const cohort = normalizedEntries.map((entry) => entry.normalized)
@@ -197,7 +197,7 @@ export function flushProxyWidgetMigration(args: FlushArgs): void {
       ...entry,
       hostValue: value,
       isHole,
-      plan: classify(hostNode, entry.normalized, cohort)
+      plan: classify(hostNode, entry.normalized, cohort),
     }
   })
 
@@ -217,7 +217,7 @@ export function flushProxyWidgetMigration(args: FlushArgs): void {
         const r = repairAlreadyLinked(
           hostNode,
           entry,
-          entry.plan.subgraphInputName
+          entry.plan.subgraphInputName,
         )
         if (!r.ok) quarantineToAppend.push(quarantineFor(entry, r.reason))
         break
@@ -226,7 +226,7 @@ export function flushProxyWidgetMigration(args: FlushArgs): void {
         const r = repairCreateSubgraphInput(
           hostNode,
           entry,
-          entry.plan.sourceWidgetName
+          entry.plan.sourceWidgetName,
         )
         if (!r.ok) quarantineToAppend.push(quarantineFor(entry, r.reason))
         break
@@ -257,7 +257,7 @@ export function flushProxyWidgetMigration(args: FlushArgs): void {
 
 function pickHostValue(
   hostWidgetValues: readonly unknown[] | undefined,
-  index: number
+  index: number,
 ): { value: TWidgetValue | undefined; isHole: boolean } {
   if (
     hostWidgetValues === undefined ||
@@ -278,14 +278,14 @@ function primitiveOutputTopologies(primitiveNode: LGraphNode): LinkTopology[] {
     ...useLinkStore().getOutputSlotLinks(
       graphScopeOf(primitiveNode.graph),
       primitiveNode.id,
-      0
-    )
+      0,
+    ),
   ]
 }
 
 function collectTargetsStrict(
   hostNode: SubgraphNode,
-  primitiveNode: LGraphNode
+  primitiveNode: LGraphNode,
 ): PrimitiveBypassTargetRef[] | undefined {
   const subgraph = hostNode.subgraph
   const targets: PrimitiveBypassTargetRef[] = []
@@ -293,7 +293,7 @@ function collectTargetsStrict(
     if (!subgraph.links.get(topology.id)) return undefined
     targets.push({
       targetNodeId: topology.targetNodeId,
-      targetSlot: topology.targetSlot
+      targetSlot: topology.targetSlot,
     })
   }
   return targets
@@ -301,20 +301,20 @@ function collectTargetsStrict(
 
 function collectTargetsSkippingDangling(
   hostNode: SubgraphNode,
-  primitiveNode: LGraphNode
+  primitiveNode: LGraphNode,
 ): PrimitiveBypassTargetRef[] {
   const subgraph = hostNode.subgraph
   return primitiveOutputTopologies(primitiveNode)
     .filter((topology) => subgraph.links.get(topology.id))
     .map((topology) => ({
       targetNodeId: topology.targetNodeId,
-      targetSlot: topology.targetSlot
+      targetSlot: topology.targetSlot,
     }))
 }
 
 function cohortDuplicatesPrimitive(
   cohort: readonly LegacyProxyEntrySource[],
-  primitiveNodeId: NodeId
+  primitiveNodeId: NodeId,
 ): boolean {
   return (
     cohort.filter((entry) => entry.sourceNodeId === primitiveNodeId).length >= 2
@@ -324,12 +324,12 @@ function cohortDuplicatesPrimitive(
 function classify(
   hostNode: SubgraphNode,
   normalized: LegacyProxyEntrySource,
-  cohort: readonly LegacyProxyEntrySource[]
+  cohort: readonly LegacyProxyEntrySource[],
 ): Plan {
   const linkedInput = findHostInputForPromotion(
     hostNode,
     normalized.sourceNodeId,
-    normalized.sourceWidgetName
+    normalized.sourceWidgetName,
   )
   if (linkedInput) {
     return { kind: 'alreadyLinked', subgraphInputName: linkedInput.name }
@@ -344,7 +344,7 @@ function classify(
     const bypassedTo = sourceNode.properties[PROXY_BYPASS_MARKER_PROPERTY]
     if (typeof bypassedTo === 'string') {
       const existingInput = hostNode.inputs.find(
-        (input) => input.name === bypassedTo
+        (input) => input.name === bypassedTo,
       )
       if (existingInput) {
         return { kind: 'alreadyLinked', subgraphInputName: existingInput.name }
@@ -354,14 +354,14 @@ function classify(
     const targets = collectTargetsSkippingDangling(hostNode, sourceNode)
     const cohortDuplicated = cohortDuplicatesPrimitive(
       cohort,
-      normalized.sourceNodeId
+      normalized.sourceNodeId,
     )
     if (targets.length >= 1 || cohortDuplicated) {
       return {
         kind: 'primitiveBypass',
         primitiveNodeId: sourceNode.id,
         sourceWidgetName: normalized.sourceWidgetName,
-        targets
+        targets,
       }
     }
     return { kind: 'quarantine', reason: 'unlinkedSourceWidget' }
@@ -370,14 +370,14 @@ function classify(
   if (isMediaPreviewWidgetName(normalized.sourceWidgetName)) {
     return {
       kind: 'previewExposure',
-      sourcePreviewName: normalized.sourceWidgetName
+      sourcePreviewName: normalized.sourceWidgetName,
     }
   }
 
   const sourceWidget = resolveSourceWidget(
     sourceNode,
     normalized.sourceWidgetName,
-    normalized.disambiguatingSourceNodeId
+    normalized.disambiguatingSourceNodeId,
   )
   if (!sourceWidget) {
     return { kind: 'quarantine', reason: 'missingSourceWidget' }
@@ -389,19 +389,19 @@ function classify(
   ) {
     return {
       kind: 'previewExposure',
-      sourcePreviewName: normalized.sourceWidgetName
+      sourcePreviewName: normalized.sourceWidgetName,
     }
   }
 
   return {
     kind: 'createSubgraphInput',
-    sourceWidgetName: normalized.sourceWidgetName
+    sourceWidgetName: normalized.sourceWidgetName,
   }
 }
 
 function applyHostValueToInput(
   input: INodeInputSlot,
-  entry: PendingEntry
+  entry: PendingEntry,
 ): boolean {
   if (!input.widgetId || entry.isHole) return Boolean(input.widgetId)
   return useWidgetValueStore().restoreValue(input.widgetId, entry.hostValue)
@@ -409,7 +409,7 @@ function applyHostValueToInput(
 
 function applyHostLabelToInput(
   input: INodeInputSlot,
-  label: string | undefined
+  label: string | undefined,
 ): void {
   if (label === undefined) return
   input.label = label
@@ -421,7 +421,7 @@ function applyHostLabelToInput(
 function addUniqueSubgraphInput(
   subgraph: Subgraph,
   baseName: string,
-  type: string
+  type: string,
 ): SubgraphInput {
   const existingNames = subgraph.inputs.map((input) => input.name)
   const uniqueName = nextUniqueName(baseName, existingNames)
@@ -437,13 +437,13 @@ type RepairValueResult = Outcome<{ subgraphInputName: string }>
 function repairAlreadyLinked(
   hostNode: SubgraphNode,
   entry: PendingEntry,
-  subgraphInputName: string
+  subgraphInputName: string,
 ): RepairValueResult {
   // Resolve by name directly: source-id matching would miss for primitive
   // bypasses, where the view's `sourceNodeId` is the consumer, not the
   // primitive.
   const matches = hostNode.inputs.filter(
-    (input) => input.name === subgraphInputName
+    (input) => input.name === subgraphInputName,
   )
   if (matches.length === 0) {
     return { ok: false, reason: 'missingSubgraphInput' }
@@ -461,11 +461,11 @@ function repairAlreadyLinked(
 function repairCreateSubgraphInput(
   hostNode: SubgraphNode,
   entry: PendingEntry,
-  sourceWidgetName: string
+  sourceWidgetName: string,
 ): RepairValueResult {
   const subgraph = hostNode.subgraph
   const sourceNode: LGraphNode | null = subgraph.getNodeById(
-    entry.normalized.sourceNodeId
+    entry.normalized.sourceNodeId,
   )
   if (!sourceNode) {
     return { ok: false, reason: 'missingSourceNode' }
@@ -474,7 +474,7 @@ function repairCreateSubgraphInput(
   const sourceWidget = resolveSourceWidget(
     sourceNode,
     sourceWidgetName,
-    entry.normalized.disambiguatingSourceNodeId
+    entry.normalized.disambiguatingSourceNodeId,
   )
   if (!sourceWidget) {
     return { ok: false, reason: 'missingSourceWidget' }
@@ -487,8 +487,8 @@ function repairCreateSubgraphInput(
       '[proxyWidgetMigration] source widget has no backing input slot; quarantining',
       {
         sourceNodeId: entry.normalized.sourceNodeId,
-        sourceWidgetName
-      }
+        sourceWidgetName,
+      },
     )
     return { ok: false, reason: 'missingSubgraphInput' }
   }
@@ -498,7 +498,7 @@ function repairCreateSubgraphInput(
   const newSubgraphInput = addUniqueSubgraphInput(
     subgraph,
     sourceWidgetName,
-    slotType
+    slotType,
   )
   if (slot.label !== undefined) newSubgraphInput.label = slot.label
   const link = newSubgraphInput.connect(slot, sourceNode)
@@ -508,7 +508,7 @@ function repairCreateSubgraphInput(
   }
 
   const hostInput = hostNode.inputs.find(
-    (input) => input.name === newSubgraphInput.name
+    (input) => input.name === newSubgraphInput.name,
   )
   if (hostInput) {
     applyHostLabelToInput(hostInput, slot.label)
@@ -524,7 +524,7 @@ type RepairPrimitiveResult = Outcome<
 
 const PRIMITIVE_FAILED: RepairPrimitiveResult = {
   ok: false,
-  reason: 'primitiveBypassFailed'
+  reason: 'primitiveBypassFailed',
 }
 
 interface SnapshotLink extends PrimitiveBypassTargetRef {
@@ -549,7 +549,7 @@ function userRenamedTitle(primitiveNode: LGraphNode): string | undefined {
 }
 
 function validateCohort(
-  cohort: readonly PendingEntry[]
+  cohort: readonly PendingEntry[],
 ): CohortValidationOk | { ok: false } {
   const first = cohort.at(0)
   if (!first || first.plan.kind !== 'primitiveBypass') return { ok: false }
@@ -576,7 +576,7 @@ function rollback(
   hostNode: SubgraphNode,
   primitiveNode: LGraphNode,
   newSubgraphInput: SubgraphInput | undefined,
-  snapshot: readonly SnapshotLink[]
+  snapshot: readonly SnapshotLink[],
 ): void {
   if (newSubgraphInput) {
     try {
@@ -594,7 +594,7 @@ function rollback(
 
 function repairPrimitive(
   hostNode: SubgraphNode,
-  cohort: readonly PendingEntry[]
+  cohort: readonly PendingEntry[],
 ): RepairPrimitiveResult {
   const validated = validateCohort(cohort)
   if (!validated.ok)
@@ -631,7 +631,7 @@ function repairPrimitive(
       return failPrimitive('target slot type incompatible', {
         target,
         targetType,
-        primitiveOutputType
+        primitiveOutputType,
       })
     }
   }
@@ -641,8 +641,8 @@ function repairPrimitive(
     (topology) => ({
       primitiveSlot: topology.originSlot,
       targetNodeId: topology.targetNodeId,
-      targetSlot: topology.targetSlot
-    })
+      targetSlot: topology.targetSlot,
+    }),
   )
 
   let newSubgraphInput: SubgraphInput | undefined
@@ -650,14 +650,14 @@ function repairPrimitive(
     newSubgraphInput = addUniqueSubgraphInput(
       subgraph,
       baseName,
-      primitiveOutputType
+      primitiveOutputType,
     )
 
     for (const snap of snapshot) {
       const targetNode = subgraph.getNodeById(snap.targetNodeId)
       if (!targetNode)
         throw new Error(
-          `target node ${snap.targetNodeId} disappeared mid-mutation`
+          `target node ${snap.targetNodeId} disappeared mid-mutation`,
         )
       targetNode.disconnectInput(snap.targetSlot, false)
     }
@@ -680,7 +680,7 @@ function repairPrimitive(
   }
 
   const hostInput = hostNode.inputs.find(
-    (input) => input.name === newSubgraphInput.name
+    (input) => input.name === newSubgraphInput.name,
   )
   if (hostInput) {
     const valueEntry = validated.uniqueEntries.find((e) => !e.isHole)
@@ -688,13 +688,13 @@ function repairPrimitive(
       applyHostValueToInput(hostInput, valueEntry)
     } else {
       const primitiveValue = primitiveNode.widgets?.find(
-        (w) => w.name === validated.sourceWidgetName
+        (w) => w.name === validated.sourceWidgetName,
       )?.value
       if (primitiveValue !== undefined) {
         applyHostValueToInput(hostInput, {
           ...validated.uniqueEntries[0],
           hostValue: primitiveValue,
-          isHole: false
+          isHole: false,
         })
       }
     }
@@ -705,7 +705,7 @@ function repairPrimitive(
   return {
     ok: true,
     subgraphInputName: newSubgraphInput.name,
-    reconnectCount: targets.length
+    reconnectCount: targets.length,
   }
 }
 
@@ -718,10 +718,10 @@ function migratePreview(
   hostNode: SubgraphNode,
   entry: PendingEntry,
   store: ReturnType<typeof usePreviewExposureStore>,
-  plan: { kind: 'previewExposure'; sourcePreviewName: string }
+  plan: { kind: 'previewExposure'; sourcePreviewName: string },
 ): MigratePreviewResult {
   const sourceNode = hostNode.subgraph.getNodeById(
-    entry.normalized.sourceNodeId
+    entry.normalized.sourceNodeId,
   )
   if (!sourceNode) {
     return { ok: false, reason: 'missingSourceNode' }
@@ -729,11 +729,11 @@ function migratePreview(
 
   const sourcePreviewName = previewSourceName(
     sourceNode,
-    plan.sourcePreviewName
+    plan.sourcePreviewName,
   )
   if (!sourcePreviewName.startsWith('$$')) {
     const widget = sourceNode.widgets?.find(
-      (w) => w.name === plan.sourcePreviewName
+      (w) => w.name === plan.sourcePreviewName,
     )
     if (!widget) {
       return { ok: false, reason: 'missingSourceWidget' }
@@ -747,13 +747,13 @@ function migratePreview(
     .find(
       (exposure) =>
         exposure.sourceNodeId === entry.normalized.sourceNodeId &&
-        exposure.sourcePreviewName === sourcePreviewName
+        exposure.sourcePreviewName === sourcePreviewName,
     )
   if (existing) return { ok: true, previewName: existing.name }
 
   const added = store.addExposure(hostNode.rootGraph.id, hostNodeLocator, {
     sourceNodeId: entry.normalized.sourceNodeId,
-    sourcePreviewName
+    sourcePreviewName,
   })
 
   return { ok: true, previewName: added.name }
@@ -761,24 +761,24 @@ function migratePreview(
 
 function quarantineFor(
   entry: PendingEntry,
-  reason: ProxyWidgetQuarantineReason
+  reason: ProxyWidgetQuarantineReason,
 ): ProxyWidgetErrorQuarantineEntry {
   return makeQuarantineEntry({
     originalEntry: entry.originalEntry,
     reason,
-    hostValue: entry.isHole ? undefined : entry.hostValue
+    hostValue: entry.isHole ? undefined : entry.hostValue,
   })
 }
 
 export function appendQuarantine(
   hostNode: SubgraphNode,
-  entries: readonly ProxyWidgetErrorQuarantineEntry[]
+  entries: readonly ProxyWidgetErrorQuarantineEntry[],
 ): void {
   if (entries.length === 0) return
 
   for (const {
     originalEntry: [sourceNodeId, inputName],
-    hostValue
+    hostValue,
   } of entries) {
     if (sourceNodeId !== '-1' || hostValue === undefined) continue
 
@@ -788,7 +788,7 @@ export function appendQuarantine(
   }
 
   const existing = parseProxyWidgetErrorQuarantine(
-    hostNode.properties[QUARANTINE_PROPERTY]
+    hostNode.properties[QUARANTINE_PROPERTY],
   )
   const merged = [...existing]
   for (const candidate of entries) {
@@ -803,10 +803,10 @@ export function appendQuarantine(
 }
 
 export function readHostQuarantine(
-  hostNode: SubgraphNode
+  hostNode: SubgraphNode,
 ): ProxyWidgetErrorQuarantineEntry[] {
   return parseProxyWidgetErrorQuarantine(
-    hostNode.properties[QUARANTINE_PROPERTY]
+    hostNode.properties[QUARANTINE_PROPERTY],
   )
 }
 
@@ -818,7 +818,7 @@ export function makeQuarantineEntry(args: {
   const entry: ProxyWidgetErrorQuarantineEntry = {
     originalEntry: args.originalEntry,
     reason: args.reason,
-    attemptedAtVersion: QUARANTINE_VERSION
+    attemptedAtVersion: QUARANTINE_VERSION,
   }
   if (args.hostValue !== undefined) {
     entry.hostValue = args.hostValue

@@ -7,7 +7,7 @@ import type { ComfyApiPorts } from './ComfyApi'
 const ports: ComfyApiPorts = {
   isCloud: false,
   featureFlagOverride: () => undefined,
-  onFreeMemory: () => {}
+  onFreeMemory: () => {},
 }
 
 describe('ComfyApi event listener error isolation', () => {
@@ -28,7 +28,7 @@ describe('ComfyApi event listener error isolation', () => {
     expect(calls).toEqual(['a', 'b'])
     expect(console.warn).toHaveBeenCalledOnce()
     expect(String(vi.mocked(console.warn).mock.calls[0][0])).toContain(
-      'reconnected'
+      'reconnected',
     )
     // The thrown error itself is logged (second arg) for debugging.
     expect(vi.mocked(console.warn).mock.calls[0][1]).toBeInstanceOf(Error)
@@ -62,7 +62,7 @@ describe('ComfyApi event listener error isolation', () => {
       then(_onFulfilled: unknown, onRejected: (e: unknown) => void) {
         onRejected(err)
         return this
-      }
+      },
     }))
     expect(() => api.dispatchCustomEvent('reconnected')).not.toThrow()
 
@@ -77,8 +77,8 @@ describe('ComfyApi event listener error isolation', () => {
     api.addEventListener(
       'reconnected',
       fromPartial<() => void>({
-        handleEvent
-      })
+        handleEvent,
+      }),
     )
     api.dispatchCustomEvent('reconnected')
 
@@ -108,5 +108,36 @@ describe('ComfyApi event listener error isolation', () => {
     api.dispatchCustomEvent('reconnected')
     // Not called a second time — the wrapper was matched and removed.
     expect(handler).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ComfyApi b_preview deprecation', () => {
+  it('does not warn for b_preview_with_metadata listeners', () => {
+    const api = new ComfyApi(ports)
+    api.addEventListener('b_preview_with_metadata', () => {})
+    expect(console.warn).not.toHaveBeenCalled()
+  })
+
+  it('warns once per session for b_preview listeners and still delivers the event', () => {
+    const api = new ComfyApi(ports)
+    const first = vi.fn()
+    const second = vi.fn()
+
+    api.addEventListener('b_preview', first)
+    expect(console.warn).toHaveBeenCalledOnce()
+
+    api.addEventListener('b_preview', second)
+    new ComfyApi(ports).addEventListener('b_preview', () => {})
+    expect(console.warn).toHaveBeenCalledOnce()
+    const warning = String(vi.mocked(console.warn).mock.calls[0][0])
+    expect(warning).toContain('b_preview_with_metadata')
+    expect(warning).toContain("Keep 'b_preview' for legacy-only producers")
+    expect(warning).toContain('deduplicate by Blob identity')
+
+    const blob = new Blob(['x'], { type: 'image/png' })
+    api.dispatchCustomEvent('b_preview', blob)
+    expect(first).toHaveBeenCalledOnce()
+    expect(first.mock.calls[0][0].detail).toBe(blob)
+    expect(second).toHaveBeenCalledOnce()
   })
 })

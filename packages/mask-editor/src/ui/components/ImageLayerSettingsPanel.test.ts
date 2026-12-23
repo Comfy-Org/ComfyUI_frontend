@@ -1,16 +1,16 @@
-import { fromPartial } from '@total-typescript/shoehorn'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { screen, within } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { renderWithTooltipProvider } from '#/testing/renderWithTooltipProvider'
-import ImageLayerSettingsPanel from './ImageLayerSettingsPanel.vue'
-import type { useToolManager } from '#/useToolManager'
-import { MaskBlendMode } from '#/types'
 import { useMaskEditorStore } from '#/maskEditorStore'
+import { renderWithTooltipProvider } from '#/testing/renderWithTooltipProvider'
+import { MaskBlendMode } from '#/types'
+import type { useToolManager } from '#/useToolManager'
+
+import ImageLayerSettingsPanel from './ImageLayerSettingsPanel.vue'
 
 type ToolManager = Pick<ReturnType<typeof useToolManager>, 'setActiveLayer'>
 
@@ -24,11 +24,11 @@ const mockReportError = vi.hoisted(() => vi.fn())
 const mockSetActiveLayer = vi.fn()
 
 vi.mock<unknown>(import('#/useCanvasManager'), () => ({
-  useCanvasManager: () => ({ updateMaskColor: mockUpdateMaskColor })
+  useCanvasManager: () => ({ updateMaskColor: mockUpdateMaskColor }),
 }))
 
 vi.mock<unknown>(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 
 vi.mock<unknown>(import('@comfyorg/design-system/slider/Slider'), () => ({
@@ -36,8 +36,8 @@ vi.mock<unknown>(import('@comfyorg/design-system/slider/Slider'), () => ({
     name: 'SliderStub',
     props: ['modelValue', 'disabled', 'ariaLabelledby'],
     emits: ['update:modelValue'],
-    template: `<button data-slider="true" :disabled="disabled" :aria-labelledby="ariaLabelledby" @click="$emit('update:modelValue', [30])">{{ modelValue?.[0] }}</button>`
-  }
+    template: `<button data-slider="true" :disabled="disabled" :aria-labelledby="ariaLabelledby" @click="$emit('update:modelValue', [30])">{{ modelValue?.[0] }}</button>`,
+  },
 }))
 
 const i18n = createI18n({
@@ -55,16 +55,16 @@ const i18n = createI18n({
         maskLayer: 'Mask Layer',
         paintLayer: 'Paint Layer',
         baseImageLayer: 'Base Image Layer',
-        baseLayerPreview: 'Base layer preview'
-      }
-    }
-  }
+        baseLayerPreview: 'Base layer preview',
+      },
+    },
+  },
 })
 
 const renderPanel = (props?: Record<string, unknown>) =>
   renderWithTooltipProvider(ImageLayerSettingsPanel, {
     global: { plugins: [i18n] },
-    props
+    props,
   })
 
 const makeCanvas = (): HTMLCanvasElement => document.createElement('canvas')
@@ -84,7 +84,7 @@ describe('ImageLayerSettingsPanel', () => {
       mockStore.maskCanvas = canvas
       renderPanel()
       const input = screen.getByRole<HTMLInputElement>('spinbutton', {
-        name: 'Mask Opacity'
+        name: 'Mask Opacity',
       })
 
       input.value = '30'
@@ -97,7 +97,7 @@ describe('ImageLayerSettingsPanel', () => {
     it('should leave the canvas alone when no maskCanvas is set', () => {
       renderPanel()
       const input = screen.getByRole<HTMLInputElement>('spinbutton', {
-        name: 'Mask Opacity'
+        name: 'Mask Opacity',
       })
 
       input.value = '30'
@@ -113,7 +113,7 @@ describe('ImageLayerSettingsPanel', () => {
       mockStore.maskBlendMode = MaskBlendMode.Negative
       renderPanel()
       const input = screen.getByRole<HTMLInputElement>('spinbutton', {
-        name: 'Mask Opacity'
+        name: 'Mask Opacity',
       })
 
       input.value = '30'
@@ -128,7 +128,7 @@ describe('ImageLayerSettingsPanel', () => {
       renderPanel()
 
       expect(
-        screen.getByRole('button', { name: 'Mask Opacity' })
+        screen.getByRole('button', { name: 'Mask Opacity' }),
       ).toBeDisabled()
     })
   })
@@ -137,14 +137,14 @@ describe('ImageLayerSettingsPanel', () => {
     it.for([
       ['Black', MaskBlendMode.Black],
       ['White', MaskBlendMode.White],
-      ['Negative', MaskBlendMode.Negative]
+      ['Negative', MaskBlendMode.Negative],
     ] as const)('should select %s', async ([label, expected]) => {
       const user = userEvent.setup()
       mockStore.maskBlendMode = MaskBlendMode.White
       renderPanel()
 
       await user.click(
-        screen.getByRole('button', { name: 'Mask blending White' })
+        screen.getByRole('button', { name: 'Mask blending White' }),
       )
       await user.click(screen.getByRole('menuitemcheckbox', { name: label }))
 
@@ -162,15 +162,15 @@ describe('ImageLayerSettingsPanel', () => {
       renderPanel()
 
       await user.click(
-        screen.getByRole('button', { name: 'Mask blending White' })
+        screen.getByRole('button', { name: 'Mask blending White' }),
       )
       await user.click(
-        screen.getByRole('menuitemcheckbox', { name: 'Negative' })
+        screen.getByRole('menuitemcheckbox', { name: 'Negative' }),
       )
 
       expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
         errorType: 'error_updating_mask_color',
-        surface: 'graph'
+        surface: 'graph',
       })
       expect(canvas.style.opacity).toBe('1')
     })
@@ -185,7 +185,7 @@ describe('ImageLayerSettingsPanel', () => {
       mockStore.activeLayer = 'rgb'
 
       renderPanel({
-        toolManager: { setActiveLayer: mockSetActiveLayer }
+        toolManager: { setActiveLayer: mockSetActiveLayer },
       })
 
       await user.click(screen.getByRole('checkbox', { name: 'Mask Layer' }))
@@ -203,7 +203,7 @@ describe('ImageLayerSettingsPanel', () => {
       mockStore.maskBlendMode = MaskBlendMode.Negative
 
       renderPanel({
-        toolManager: { setActiveLayer: mockSetActiveLayer }
+        toolManager: { setActiveLayer: mockSetActiveLayer },
       })
 
       await user.click(screen.getByRole('checkbox', { name: 'Mask Layer' }))
@@ -233,7 +233,7 @@ describe('ImageLayerSettingsPanel', () => {
       renderPanel()
 
       await user.click(
-        screen.getByRole('checkbox', { name: 'Base Image Layer' })
+        screen.getByRole('checkbox', { name: 'Base Image Layer' }),
       )
 
       expect(canvas.style.opacity).toBe('0')
@@ -248,7 +248,7 @@ describe('ImageLayerSettingsPanel', () => {
         await user.click(screen.getByRole('checkbox', { name }))
 
         expect(screen.getByRole('checkbox', { name })).not.toBeChecked()
-      }
+      },
     )
   })
 
@@ -259,17 +259,17 @@ describe('ImageLayerSettingsPanel', () => {
 
       expect(rowButton('mask-layer-row')).toHaveAttribute(
         'aria-pressed',
-        'true'
+        'true',
       )
       expect(rowButton('paint-layer-row')).toHaveAttribute(
         'aria-pressed',
-        'false'
+        'false',
       )
     })
 
     it.for([
       { row: 'mask-layer-row', activeLayer: 'rgb', expected: 'mask' },
-      { row: 'paint-layer-row', activeLayer: 'mask', expected: 'rgb' }
+      { row: 'paint-layer-row', activeLayer: 'mask', expected: 'rgb' },
     ] as const)(
       'activates the $expected layer from the $row button',
       async ({ row, activeLayer, expected }) => {
@@ -277,21 +277,21 @@ describe('ImageLayerSettingsPanel', () => {
         mockStore.activeLayer = activeLayer
         renderPanel({
           toolManager: fromPartial<ToolManager>({
-            setActiveLayer: mockSetActiveLayer
-          })
+            setActiveLayer: mockSetActiveLayer,
+          }),
         })
 
         await user.click(rowButton(row))
 
         expect(mockSetActiveLayer).toHaveBeenCalledWith(expected)
-      }
+      },
     )
 
     it('activates the mask layer with Enter', async () => {
       const user = userEvent.setup()
       mockStore.activeLayer = 'rgb'
       renderPanel({
-        toolManager: { setActiveLayer: mockSetActiveLayer }
+        toolManager: { setActiveLayer: mockSetActiveLayer },
       })
 
       rowButton('mask-layer-row').focus()
@@ -305,7 +305,7 @@ describe('ImageLayerSettingsPanel', () => {
       renderPanel()
 
       await expect(
-        user.click(rowButton('mask-layer-row'))
+        user.click(rowButton('mask-layer-row')),
       ).resolves.not.toThrow()
     })
   })
@@ -318,7 +318,7 @@ describe('ImageLayerSettingsPanel', () => {
 
       expect(screen.getByAltText('Base layer preview')).toHaveAttribute(
         'src',
-        'https://example.com/img.png'
+        'https://example.com/img.png',
       )
     })
 
@@ -327,7 +327,7 @@ describe('ImageLayerSettingsPanel', () => {
       renderPanel()
 
       expect(
-        screen.getByAltText('Base layer preview').getAttribute('src')
+        screen.getByAltText('Base layer preview').getAttribute('src'),
       ).toBe('')
     })
   })

@@ -1,11 +1,10 @@
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 test.use({
   deviceScaleFactor: 1.5,
-  initialSettings: { 'Comfy.Canvas.LeftMouseClickBehavior': 'select' }
+  initialSettings: { 'Comfy.Canvas.LeftMouseClickBehavior': 'select' },
 })
 
 test.describe('Marquee selection at emulated display scaling', () => {
@@ -15,7 +14,7 @@ test.describe('Marquee selection at emulated display scaling', () => {
     async ({ comfyPage }) => {
       test.slow()
       await expectExactMarqueeSelection(comfyPage)
-    }
+    },
   )
 
   test(
@@ -24,7 +23,7 @@ test.describe('Marquee selection at emulated display scaling', () => {
     async ({ comfyPage }) => {
       test.slow()
       await expectExactMarqueeSelection(comfyPage)
-    }
+    },
   )
 })
 
@@ -34,18 +33,18 @@ async function expectExactMarqueeSelection(comfyPage: ComfyPage) {
 
   const bounds = await comfyPage.page.evaluate(() => {
     const nodes = window.app!.graph.nodes.filter((node) =>
-      ['6', '7'].includes(String(node.id))
+      ['6', '7'].includes(String(node.id)),
     )
     const positions = nodes.map((node) => node.pos)
     return {
       start: window.app!.canvasPosToClientPos([
         Math.min(...positions.map(([x]) => x)) - 64,
-        Math.min(...positions.map(([, y]) => y)) - 64
+        Math.min(...positions.map(([, y]) => y)) - 64,
       ]),
       end: window.app!.canvasPosToClientPos([
         Math.max(...positions.map(([x]) => x)) + 64,
-        Math.max(...positions.map(([, y]) => y)) + 64
-      ])
+        Math.max(...positions.map(([, y]) => y)) + 64,
+      ]),
     }
   })
   const clientPosition = ([x, y]: number[]) => ({ x, y })
@@ -62,11 +61,11 @@ async function expectExactMarqueeSelection(comfyPage: ComfyPage) {
       if (!rectangle) return null
       const start = window.app!.canvasPosToClientPos([
         rectangle[0],
-        rectangle[1]
+        rectangle[1],
       ])
       const end = window.app!.canvasPosToClientPos([
         rectangle[0] + rectangle[2],
-        rectangle[1] + rectangle[3]
+        rectangle[1] + rectangle[3],
       ])
       return { start, end }
     })
@@ -74,14 +73,14 @@ async function expectExactMarqueeSelection(comfyPage: ComfyPage) {
     await comfyPage.page.mouse.up()
     expect(rectangle).toEqual({
       start: [expect.closeTo(start.x, 0), expect.closeTo(start.y, 0)],
-      end: [expect.closeTo(end.x, 0), expect.closeTo(end.y, 0)]
+      end: [expect.closeTo(end.x, 0), expect.closeTo(end.y, 0)],
     })
   })
 
   await test.step('select exactly the intersected nodes', async () => {
     await expect
       .poll(async () =>
-        (await comfyPage.nodeOps.getSelectedNodeIds()).map(String).sort()
+        (await comfyPage.nodeOps.getSelectedNodeIds()).map(String).sort(),
       )
       .toEqual(['6', '7'])
   })

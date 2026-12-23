@@ -1,6 +1,6 @@
 import { fromAny } from '@total-typescript/shoehorn'
-import { describe, expect, it } from 'vitest'
 import { Window } from 'happy-dom'
+import { describe, expect, it } from 'vitest'
 
 import { parseAgentReplayBundle } from './agentReplayBundle'
 import { renderAgentReplayDocument } from './renderAgentReplayDocument'
@@ -24,23 +24,23 @@ function transcriptBundle() {
         event: {
           type: 'agent_message',
           role: 'user',
-          content: { text: '<script>unsafe()</script>' }
-        }
+          content: { text: '<script>unsafe()</script>' },
+        },
       },
       {
         kind: 'tool_outcome',
         at_ms: 2500,
         tool_call_id: 'call-1',
         tool_name: 'edit_workflow',
-        status: 'succeeded'
-      }
+        status: 'succeeded',
+      },
     ],
     final_graph_digests: {},
     fidelity: {
       complete: false,
       level: 'degraded',
-      reasons: ['historical_workflow_baseline_unavailable']
-    }
+      reasons: ['historical_workflow_baseline_unavailable'],
+    },
   }
 }
 
@@ -65,7 +65,7 @@ describe('renderAgentReplayDocument', () => {
     expect(replayScript).not.toBeNull()
     window.eval(replayScript?.textContent ?? '')
     const entries = [...window.document.querySelectorAll('[data-at-ms]')].map(
-      (entry) => fromAny<{ hidden: boolean }, unknown>(entry)
+      (entry) => fromAny<{ hidden: boolean }, unknown>(entry),
     )
     const setReplayTime = fromAny<
       { setReplayTime: (milliseconds: number) => void },
@@ -87,9 +87,9 @@ describe('renderAgentReplayDocument', () => {
         {
           workflow_id: 'workflow-1',
           workflow: {},
-          initial_doc_seq: 0
-        }
-      ]
+          initial_doc_seq: 0,
+        },
+      ],
     }
     const parsed = parseAgentReplayBundle(degraded)
     expect(parsed.ok).toBe(true)
@@ -104,17 +104,17 @@ describe('renderAgentReplayDocument', () => {
         {
           workflow_id: 'workflow-1',
           workflow: {},
-          initial_doc_seq: 0
-        }
+          initial_doc_seq: 0,
+        },
       ],
       final_graph_digests: {
-        'workflow-1': '0'.repeat(64)
+        'workflow-1': '0'.repeat(64),
       },
       fidelity: {
         complete: true,
         level: 'full',
-        reasons: []
-      }
+        reasons: [],
+      },
     }
     const parsed = parseAgentReplayBundle(full)
     expect(parsed.ok).toBe(true)

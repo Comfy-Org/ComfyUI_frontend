@@ -1,34 +1,37 @@
-import { render, screen } from '@testing-library/vue'
+import Dialog from '@comfyorg/design-system/dialog/Dialog'
+import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
+import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import Dialog from '@comfyorg/design-system/dialog/Dialog'
-import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
-import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
-import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
-import enMessages from '@/locales/en/main.json'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import enMessages from '@/locales/en/main.json'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
-import { useAuthStore } from '@/stores/authStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
-import PlatformFrameHost from './PlatformFrameHost.vue'
 import { keepBuild } from './platformFrameBuild'
 import type { FollowedBuild } from './platformFrameBuild'
+import PlatformFrameHost from './PlatformFrameHost.vue'
 import {
   PLATFORM_FRAME_SANDBOX,
   PLATFORM_FRAME_UNANSWERED_MS,
-  usePlatformFrameStore
+  usePlatformFrameStore,
 } from './platformFrameStore'
 
 vi.mock(import('@/composables/useFeatureFlags'))
-vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  isCloud: true,
+  isDesktop: false,
+}))
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org'
+  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org',
 }))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
@@ -39,7 +42,7 @@ vi.mock(import('@/platform/workspace/platformWorkflowHandoff'), { spy: true })
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 const KEPT: FollowedBuild = {
@@ -55,7 +58,7 @@ const KEPT: FollowedBuild = {
   previousVersion: 1,
   stage: 'building',
   progress: null,
-  startedAt: Date.now()
+  startedAt: Date.now(),
 }
 
 function renderHost() {
@@ -68,7 +71,7 @@ beforeEach(() => {
   sessionStorage.clear()
   vi.useFakeTimers()
   Object.assign(useFeatureFlags().flags, {
-    customDeploymentsEditorEnabled: true
+    customDeploymentsEditorEnabled: true,
   })
   Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
   useAuthStore().currentUser = fromPartial<User>({ uid: 'uid-ana' })
@@ -89,14 +92,14 @@ describe('PlatformFrameHost', () => {
     renderHost()
     usePlatformFrameStore().open(
       { step: 'new', startAtNodes: true },
-      'extensions'
+      'extensions',
     )
     await nextTick()
 
     const frame = screen.getByTestId('platform-frame')
     expect(frame).toHaveAttribute('sandbox', PLATFORM_FRAME_SANDBOX)
     expect(frame.getAttribute('src')).toMatch(
-      /^https:\/\/platform\.comfy\.org\/embed\/custom-deployment\?step=new&start=nodes&/
+      /^https:\/\/platform\.comfy\.org\/embed\/custom-deployment\?step=new&start=nodes&/,
     )
     expect(screen.getByTestId('platform-frame-unanswered')).not.toBeVisible()
   })
@@ -111,7 +114,7 @@ describe('PlatformFrameHost', () => {
 
     expect(screen.getByTestId('platform-frame-unanswered')).toBeVisible()
     expect(
-      screen.getByRole('link', { name: 'Open on Platform' })
+      screen.getByRole('link', { name: 'Open on Platform' }),
     ).toHaveAttribute('target', '_blank')
   })
 
@@ -119,13 +122,13 @@ describe('PlatformFrameHost', () => {
     {
       label: 'a new deployment',
       request: { step: 'new' as const },
-      path: '/profile/builds'
+      path: '/profile/builds',
     },
     {
       label: 'a deployment',
       request: { step: 'nodes' as const, deploymentId: 'dep-1' },
-      path: '/profile/deployments/dep-1'
-    }
+      path: '/profile/deployments/dep-1',
+    },
   ])(
     'points Open on Platform at the page for $label',
     async ({ request, path }) => {
@@ -140,33 +143,33 @@ describe('PlatformFrameHost', () => {
         .getByRole('link', { name: 'Open on Platform' })
         .getAttribute('href')
       expect(new URL(href ?? '').pathname).toBe(path)
-    }
+    },
   )
 
   it.for([
     {
       label: 'a new Custom Build',
       request: { step: 'new' as const, handsOverWorkflow: true },
-      handsOver: true
+      handsOver: true,
     },
     {
       label: 'an existing Custom Build',
       request: {
         step: 'update' as const,
         deploymentId: 'dep-1',
-        handsOverWorkflow: true
+        handsOverWorkflow: true,
       },
-      handsOver: false
+      handsOver: false,
     },
     {
       label: 'a Custom Build being pre-installed',
       request: {
         step: 'preinstall' as const,
         deploymentId: 'dep-1',
-        handsOverWorkflow: true
+        handsOverWorkflow: true,
       },
-      handsOver: false
-    }
+      handsOver: false,
+    },
   ])(
     'hands the workflow to a new build from Open on Platform only for $label',
     async ({ request, handsOver }) => {
@@ -183,16 +186,16 @@ describe('PlatformFrameHost', () => {
       window.removeEventListener('click', stayOnPage)
 
       expect(vi.mocked(handOverWorkflowOnClick).mock.calls.length).toBe(
-        handsOver ? 1 : 0
+        handsOver ? 1 : 0,
       )
-    }
+    },
   )
 
   it("keeps Open on Platform on the Custom Build's page for an existing Custom Build", async () => {
     renderHost()
     usePlatformFrameStore().open(
       { step: 'update', deploymentId: 'dep-1', handsOverWorkflow: true },
-      'errors_panel'
+      'errors_panel',
     )
     await nextTick()
     await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_UNANSWERED_MS)
@@ -200,14 +203,14 @@ describe('PlatformFrameHost', () => {
 
     const link = screen.getByRole('link', { name: 'Open on Platform' })
     expect(new URL(link.getAttribute('href') ?? '').pathname).toBe(
-      '/profile/deployments/dep-1'
+      '/profile/deployments/dep-1',
     )
     expect(link).toHaveAttribute('target', '_blank')
   })
 
   it.for([
     { way: 'the close button', close: 'button' },
-    { way: 'Escape', close: 'escape' }
+    { way: 'Escape', close: 'escape' },
   ])('closes on $way', async ({ close }) => {
     const user = renderHost()
     usePlatformFrameStore().open({ step: 'new' }, 'extensions')
@@ -226,17 +229,17 @@ describe('PlatformFrameHost', () => {
     renderHost()
     usePlatformFrameStore().open(
       { step: 'preinstall', deploymentId: 'dep-1' },
-      'preinstall'
+      'preinstall',
     )
     await nextTick()
 
     expect(
       screen.getByRole('dialog', {
-        name: 'Install models to run this workflow'
-      })
+        name: 'Install models to run this workflow',
+      }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('platform-frame').getAttribute('src')).toMatch(
-      /^https:\/\/platform\.comfy\.org\/embed\/custom-deployment\?step=preinstall&.*deployment=dep-1/
+      /^https:\/\/platform\.comfy\.org\/embed\/custom-deployment\?step=preinstall&.*deployment=dep-1/,
     )
   })
 
@@ -247,8 +250,8 @@ describe('PlatformFrameHost', () => {
     await nextTick()
     expect(
       screen.getByRole('dialog', {
-        name: 'Install models to run this workflow'
-      })
+        name: 'Install models to run this workflow',
+      }),
     ).toBeInTheDocument()
 
     const platformPage = fromPartial<Window>({ postMessage: vi.fn() })
@@ -257,13 +260,13 @@ describe('PlatformFrameHost', () => {
       new MessageEvent('message', {
         data: { type: 'step-shown', step: 'models' },
         origin: 'https://platform.comfy.org',
-        source: platformPage
-      })
+        source: platformPage,
+      }),
     )
     await nextTick()
 
     expect(
-      screen.getByRole('dialog', { name: 'Custom Build' })
+      screen.getByRole('dialog', { name: 'Custom Build' }),
     ).toBeInTheDocument()
   })
 
@@ -316,8 +319,8 @@ describe('PlatformFrameHost', () => {
       new MessageEvent('message', {
         data: { type: 'ready', signedIn: false },
         origin: 'https://platform.comfy.org',
-        source: platformPage
-      })
+        source: platformPage,
+      }),
     )
     await nextTick()
 
@@ -334,7 +337,7 @@ describe('PlatformFrameHost', () => {
     expect(screen.getByTestId('platform-frame-host').style.height).toBe('786px')
   })
 
-  it('keeps the full frame while it follows a build from the update step', async () => {
+  it('fits the frame to the progress Platform shows once a build starts from the update step', async () => {
     renderHost()
     const store = usePlatformFrameStore()
     store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
@@ -349,17 +352,23 @@ describe('PlatformFrameHost', () => {
           releaseId: 'r-2',
           version: 2,
           deploymentId: 'dep-1',
-          deploymentName: 'portrait-upscale'
+          deploymentName: 'portrait-upscale',
         },
         origin: 'https://platform.comfy.org',
-        source: platformPage
-      })
+        source: platformPage,
+      }),
     )
-    store.reveal()
-    store.contentHeight = 786
     await nextTick()
 
-    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+    const host = screen.getByTestId('platform-frame-host')
+    expect(host.style.height).toBe('12rem')
+    expect(host.className).toContain('max-w-180')
+    expect(host.className).toContain('max-h-[min(64rem,calc(100dvh-3rem))]')
+
+    store.contentHeight = 540
+    await nextTick()
+
+    expect(host.style.height).toBe('540px')
   })
 
   it('keeps the full frame for steps that do not fit their content', async () => {
@@ -398,8 +407,8 @@ describe('PlatformFrameHost', () => {
       new MessageEvent('message', {
         data: { type: 'step-shown', step: 'models' },
         origin: 'https://platform.comfy.org',
-        source: platformPage
-      })
+        source: platformPage,
+      }),
     )
     store.contentHeight = 304
     await nextTick()
@@ -422,14 +431,14 @@ describe('PlatformFrameHost', () => {
     await nextTick()
 
     expect(screen.getByTestId('platform-frame').getAttribute('src')).toMatch(
-      /\?step=follow&workspace=ws-1&release=r-2&version=2&parent=/
+      /\?step=follow&workspace=ws-1&release=r-2&version=2&locale=en&parent=/,
     )
     expect(screen.getByTestId('platform-frame-host')).not.toBeVisible()
   })
 
   it.for([
     { way: 'the close button', close: 'button' },
-    { way: 'Escape', close: 'escape' }
+    { way: 'Escape', close: 'escape' },
   ])(
     'hides the frame on $way while a build runs, keeping it mounted',
     async ({ close }) => {
@@ -440,7 +449,7 @@ describe('PlatformFrameHost', () => {
       const frame = screen.getByTestId('platform-frame')
       store.reveal()
       await vi.waitFor(() =>
-        expect(screen.getByTestId('platform-frame-host')).toBeVisible()
+        expect(screen.getByTestId('platform-frame-host')).toBeVisible(),
       )
 
       if (close === 'button')
@@ -452,7 +461,7 @@ describe('PlatformFrameHost', () => {
       expect(store.isHidden).toBe(true)
       expect(screen.getByTestId('platform-frame')).toBe(frame)
       expect(screen.getByTestId('platform-frame-host')).not.toBeVisible()
-    }
+    },
   )
 
   it('shows the same page again when a hidden build is revealed', async () => {
@@ -466,7 +475,7 @@ describe('PlatformFrameHost', () => {
 
     expect(screen.getByTestId('platform-frame')).toBe(frame)
     await vi.waitFor(() =>
-      expect(screen.getByTestId('platform-frame-host')).toBeVisible()
+      expect(screen.getByTestId('platform-frame-host')).toBeVisible(),
     )
     await vi.waitFor(() => expect(frame).toHaveFocus())
   })
@@ -477,9 +486,9 @@ describe('PlatformFrameHost', () => {
     render(
       {
         components: { PlatformFrameHost },
-        template: '<button>Run on</button><PlatformFrameHost />'
+        template: '<button>Run on</button><PlatformFrameHost />',
       },
-      { global: { plugins: [i18n] } }
+      { global: { plugins: [i18n] } },
     )
     await nextTick()
     const frame = screen.getByTestId('platform-frame')
@@ -488,7 +497,7 @@ describe('PlatformFrameHost', () => {
 
     usePlatformFrameStore().open(
       { step: 'update', deploymentId: KEPT.deploymentId },
-      'pencil'
+      'pencil',
     )
     await vi.waitFor(() => expect(frame).toHaveFocus())
     await user.keyboard('{Escape}')
@@ -509,17 +518,17 @@ describe('PlatformFrameHost', () => {
           DialogContent,
           DialogPortal,
           DialogTitle,
-          PlatformFrameHost
+          PlatformFrameHost,
         },
         setup: () => ({
           cardOpen,
           create: () => {
             usePlatformFrameStore().open(
               { step: 'update', deploymentId: KEPT.deploymentId },
-              'pencil'
+              'pencil',
             )
             cardOpen.value = false
-          }
+          },
         }),
         template: `
           <PlatformFrameHost />
@@ -531,9 +540,9 @@ describe('PlatformFrameHost', () => {
               </DialogContent>
             </DialogPortal>
           </Dialog>
-        `
+        `,
       },
-      { global: { plugins: [i18n] } }
+      { global: { plugins: [i18n] } },
     )
     await nextTick()
     const frame = screen.getByTestId('platform-frame')
@@ -590,13 +599,13 @@ describe('PlatformFrameHost', () => {
     await nextTick()
 
     expect(screen.getByTestId('platform-frame').getAttribute('src')).toMatch(
-      /\?step=follow&workspace=ws-1&release=r-2&version=2&parent=/
+      /\?step=follow&workspace=ws-1&release=r-2&version=2&locale=en&parent=/,
     )
   })
 
   it('follows nothing kept while the flag is off', async () => {
     Object.assign(useFeatureFlags().flags, {
-      customDeploymentsEditorEnabled: false
+      customDeploymentsEditorEnabled: false,
     })
     keepBuild({ ...KEPT, startedAt: Date.now() })
     renderHost()
@@ -623,9 +632,9 @@ describe('PlatformFrameHost', () => {
     render(
       {
         components: { PlatformFrameHost },
-        template: '<button>Run on</button><PlatformFrameHost />'
+        template: '<button>Run on</button><PlatformFrameHost />',
       },
-      { global: { plugins: [i18n] } }
+      { global: { plugins: [i18n] } },
     )
     const runOn = screen.getByRole('button', { name: 'Run on' })
     runOn.focus()

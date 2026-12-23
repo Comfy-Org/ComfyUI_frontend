@@ -1,6 +1,6 @@
-import { fromAny } from '@total-typescript/shoehorn'
 import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
 import type { AccountUser } from '@comfyorg/account-core/session'
+import { fromAny } from '@total-typescript/shoehorn'
 import type { Ref } from 'vue'
 
 import { useSignInController } from '@/auth/useSignInController'
@@ -9,11 +9,11 @@ import { bindEntryWorkspace } from '@/entry/workspaceBinding'
 const h = vi.hoisted(() => ({
   resolveIdentity: vi.fn<() => Promise<unknown>>(),
   ensureFresh: vi.fn(async () => ({ status: 'ok' as const })),
-  user: undefined as Ref<AccountUser | null> | undefined
+  user: undefined as Ref<AccountUser | null> | undefined,
 }))
 
 vi.mock<unknown>(import('@/config/firebase'), () => ({
-  resolveBillingWebIdentity: h.resolveIdentity
+  resolveBillingWebIdentity: h.resolveIdentity,
 }))
 
 vi.mock<unknown>(import('@/session/billingWebSession'), async () => {
@@ -23,17 +23,17 @@ vi.mock<unknown>(import('@/session/billingWebSession'), async () => {
     useBillingWebSession: () => ({
       user: h.user,
       phase: computed(() => 'pending'),
-      session: computed(() => undefined)
+      session: computed(() => undefined),
     }),
-    billingWebSessionClient: () => ({ ensureFresh: h.ensureFresh })
+    billingWebSessionClient: () => ({ ensureFresh: h.ensureFresh }),
   }
 })
 
 function makeIdentity(): FirebaseIdentity {
   return fromAny<FirebaseIdentity, unknown>({
     signInWithGoogle: vi.fn(async () => ({
-      user: { uid: 'uid-1' }
-    }))
+      user: { uid: 'uid-1' },
+    })),
   })
 }
 
@@ -54,7 +54,7 @@ describe('useSignInController identity availability', () => {
     h.resolveIdentity.mockReturnValue(
       new Promise((settle) => {
         resolve = settle
-      })
+      }),
     )
 
     const controller = useSignInController(() => undefined)
@@ -62,7 +62,7 @@ describe('useSignInController identity availability', () => {
 
     resolve(undefined)
     await vi.waitFor(() =>
-      expect(controller.identityStatus.value).toBe('unavailable')
+      expect(controller.identityStatus.value).toBe('unavailable'),
     )
   })
 
@@ -74,7 +74,7 @@ describe('useSignInController identity availability', () => {
 
     const controller = useSignInController(() => undefined)
     await vi.waitFor(() =>
-      expect(controller.identityStatus.value).toBe('unavailable')
+      expect(controller.identityStatus.value).toBe('unavailable'),
     )
 
     await controller.retryAvailability()
@@ -89,7 +89,7 @@ describe('useSignInController identity availability', () => {
 
     const controller = useSignInController(() => undefined)
     await vi.waitFor(() =>
-      expect(controller.identityStatus.value).toBe('unavailable')
+      expect(controller.identityStatus.value).toBe('unavailable'),
     )
 
     expect(h.resolveIdentity).toHaveBeenCalledOnce()
@@ -110,7 +110,7 @@ describe('mint workspace targeting', () => {
 
     await vi.waitFor(() => expect(controller.state.value.step).toBe('signedIn'))
     expect(h.ensureFresh).toHaveBeenCalledWith(undefined, {
-      workspaceId: 'ws-b'
+      workspaceId: 'ws-b',
     })
   })
 })

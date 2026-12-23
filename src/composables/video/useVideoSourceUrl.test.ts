@@ -1,15 +1,15 @@
-import { fromAny } from '@total-typescript/shoehorn'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { render } from '@testing-library/vue'
+import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, watch } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import { api } from '@/scripts/api'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { api } from '@/scripts/api'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import { useVideoSourceUrl } from './useVideoSourceUrl'
 
@@ -20,7 +20,7 @@ vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
 
 vi.mock(import('@/platform/distribution/cloudPreviewUtil'), () => ({
-  appendCloudResParam: vi.fn()
+  appendCloudResParam: vi.fn(),
 }))
 
 function fakeNode(overrides: Record<string, unknown> = {}): LGraphNode {
@@ -31,7 +31,7 @@ function fakeNode(overrides: Record<string, unknown> = {}): LGraphNode {
     widgets: [],
     isSubgraphNode: () => false,
     getInputLink: () => null,
-    ...overrides
+    ...overrides,
   })
 }
 
@@ -41,8 +41,8 @@ function givenFileWidget(nodeId: string, value: string) {
     {
       type: 'combo',
       value,
-      options: {}
-    }
+      options: {},
+    },
   )
 }
 
@@ -53,8 +53,8 @@ function mountSource(node: LGraphNode) {
       setup() {
         source = useVideoSourceUrl(computed(() => node))
         return () => h('div')
-      }
-    })
+      },
+    }),
   )
   return { ...source, unmount: view.unmount }
 }
@@ -76,7 +76,7 @@ describe('useVideoSourceUrl', () => {
     const node = fakeNode({
       inputs: [{ name: 'video' }],
       getInputNode: () => null,
-      onConnectionsChange: original
+      onConnectionsChange: original,
     })
 
     const { unmount } = mountSource(node)
@@ -89,13 +89,13 @@ describe('useVideoSourceUrl', () => {
 
   it('recovers when the input link appears after mount', async () => {
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue([
-      '/api/view?filename=out.mp4&type=temp&rand=0.5'
+      '/api/view?filename=out.mp4&type=temp&rand=0.5',
     ])
     const upstream = fakeNode({ id: 'upstream' })
     let connected = false
     const node = fakeNode({
       inputs: [{ name: 'video' }],
-      getInputNode: () => (connected ? upstream : null)
+      getInputNode: () => (connected ? upstream : null),
     })
 
     const { videoUrl } = mountSource(node)
@@ -108,7 +108,7 @@ describe('useVideoSourceUrl', () => {
       0,
       true,
       null,
-      node.inputs[0]
+      node.inputs[0],
     )
     await nextTick()
 
@@ -122,14 +122,14 @@ describe('useVideoSourceUrl', () => {
     const upstream = fakeNode({ id: 'up' })
     const node = fakeNode({
       inputs: [{ name: 'video' }],
-      getInputNode: () => upstream
+      getInputNode: () => upstream,
     })
 
     const { videoUrl } = mountSource(node)
     expect(videoUrl.value).toContain('filename=clip.mp4')
 
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue([
-      '/api/view?filename=out.mp4&type=temp'
+      '/api/view?filename=out.mp4&type=temp',
     ])
     outputStore.nodeOutputs['up'] = { images: [{ filename: 'out.mp4' }] }
     await nextTick()
@@ -139,13 +139,13 @@ describe('useVideoSourceUrl', () => {
 
   it('prefers upstream outputs and strips the rand cache-buster', () => {
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue([
-      '/api/view?filename=out.mp4&type=temp&rand=0.123'
+      '/api/view?filename=out.mp4&type=temp&rand=0.123',
     ])
 
     const upstream = fakeNode({ id: 'up' })
     const node = fakeNode({
       inputs: [{ name: 'video' }],
-      getInputNode: () => upstream
+      getInputNode: () => upstream,
     })
 
     const { videoUrl } = mountSource(node)
@@ -155,13 +155,13 @@ describe('useVideoSourceUrl', () => {
 
   it('re-emits the resolved url after a load error', async () => {
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue([
-      '/api/view?filename=out.mp4&type=temp&rand=0.123'
+      '/api/view?filename=out.mp4&type=temp&rand=0.123',
     ])
 
     const upstream = fakeNode({ id: 'up' })
     const node = fakeNode({
       inputs: [{ name: 'video' }],
-      getInputNode: () => upstream
+      getInputNode: () => upstream,
     })
 
     const { videoUrl, status, onError } = mountSource(node)
@@ -173,7 +173,7 @@ describe('useVideoSourceUrl', () => {
 
     expect(history.slice(-2)).toEqual([
       undefined,
-      '/api/view?filename=out.mp4&type=temp'
+      '/api/view?filename=out.mp4&type=temp',
     ])
     expect(status.value).toBe('loading')
   })
@@ -181,13 +181,13 @@ describe('useVideoSourceUrl', () => {
   it('resets the retry budget when the source node re-executes with a new filename', async () => {
     outputStore.nodeOutputs['up'] = { images: [{ filename: 'out.mp4' }] }
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue([
-      '/api/view?filename=out.mp4&type=temp&rand=0.123'
+      '/api/view?filename=out.mp4&type=temp&rand=0.123',
     ])
 
     const upstream = fakeNode({ id: 'up' })
     const node = fakeNode({
       inputs: [{ name: 'video' }],
-      getInputNode: () => upstream
+      getInputNode: () => upstream,
     })
 
     const { videoUrl, status, onError } = mountSource(node)
@@ -196,7 +196,7 @@ describe('useVideoSourceUrl', () => {
     expect(status.value).toBe('retrying')
 
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue([
-      '/api/view?filename=new.mp4&type=temp&rand=0.456'
+      '/api/view?filename=new.mp4&type=temp&rand=0.456',
     ])
     outputStore.nodeOutputs['up'] = { images: [{ filename: 'new.mp4' }] }
     await nextTick()
@@ -209,13 +209,13 @@ describe('useVideoSourceUrl', () => {
     const url = '/api/view?filename=out.mp4&type=temp'
     outputStore.nodeOutputs['up'] = { images: [{ filename: 'out.mp4' }] }
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue([
-      `${url}&rand=0.123`
+      `${url}&rand=0.123`,
     ])
 
     const upstream = fakeNode({ id: 'up' })
     const node = fakeNode({
       inputs: [{ name: 'video' }],
-      getInputNode: () => upstream
+      getInputNode: () => upstream,
     })
 
     const { videoUrl, status, onError } = mountSource(node)
@@ -227,7 +227,7 @@ describe('useVideoSourceUrl', () => {
     watch(videoUrl, (value) => history.push(value), { flush: 'sync' })
 
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue([
-      `${url}&rand=0.456`
+      `${url}&rand=0.456`,
     ])
     outputStore.nodeOutputs['up'] = { images: [{ filename: 'out.mp4' }] }
     await nextTick()
@@ -247,13 +247,13 @@ describe('useVideoSourceUrl', () => {
     const url = '/api/view?filename=out.mp4&type=temp'
     outputStore.nodeOutputs['up'] = { images: [{ filename: 'out.mp4' }] }
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue([
-      `${url}&rand=0.123`
+      `${url}&rand=0.123`,
     ])
 
     const upstream = fakeNode({ id: 'up' })
     const node = fakeNode({
       inputs: [{ name: 'video' }],
-      getInputNode: () => upstream
+      getInputNode: () => upstream,
     })
 
     const { videoUrl, status } = mountSource(node)
@@ -276,7 +276,7 @@ describe('useVideoSourceUrl', () => {
     const upstream = fakeNode({ id: 'up' })
     const node = fakeNode({
       inputs: [{ name: 'video' }],
-      getInputNode: () => upstream
+      getInputNode: () => upstream,
     })
 
     const { videoUrl } = mountSource(node)
@@ -287,7 +287,7 @@ describe('useVideoSourceUrl', () => {
 
   it('uses the node itself as source when there is no video input', () => {
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue([
-      '/api/view?filename=already-trimmed.mp4&type=temp'
+      '/api/view?filename=already-trimmed.mp4&type=temp',
     ])
     givenFileWidget('node', 'raw.mp4')
 
@@ -303,7 +303,7 @@ describe('useVideoSourceUrl', () => {
 
     const node = fakeNode({
       inputs: [{ name: 'video' }],
-      getInputNode: () => null
+      getInputNode: () => null,
     })
 
     const { videoUrl } = mountSource(node)
@@ -319,12 +319,12 @@ describe('useVideoSourceUrl', () => {
     const subgraphNode = fakeNode({
       id: 'sub',
       isSubgraphNode: () => true,
-      resolveSubgraphOutputLink: () => ({ outputNode: innerNode })
+      resolveSubgraphOutputLink: () => ({ outputNode: innerNode }),
     })
     const node = fakeNode({
       inputs: [{ name: 'video' }],
       getInputNode: () => subgraphNode,
-      getInputLink: () => ({ origin_slot: 0 })
+      getInputLink: () => ({ origin_slot: 0 }),
     })
 
     const { videoUrl } = mountSource(node)
@@ -342,21 +342,21 @@ describe('useVideoSourceUrl', () => {
       isSubgraphNode: () => true,
       resolveSubgraphOutputLink: () => ({
         outputNode: innerNode,
-        link: { origin_slot: 0 }
-      })
+        link: { origin_slot: 0 },
+      }),
     })
     const outerSubgraphNode = fakeNode({
       id: 'outer-sub',
       isSubgraphNode: () => true,
       resolveSubgraphOutputLink: () => ({
         outputNode: innerSubgraphNode,
-        link: { origin_slot: 1 }
-      })
+        link: { origin_slot: 1 },
+      }),
     })
     const node = fakeNode({
       inputs: [{ name: 'video' }],
       getInputNode: () => outerSubgraphNode,
-      getInputLink: () => ({ origin_slot: 0 })
+      getInputLink: () => ({ origin_slot: 0 }),
     })
 
     const { videoUrl } = mountSource(node)
@@ -370,18 +370,18 @@ describe('useVideoSourceUrl', () => {
 
     const loopingSubgraphNode = fakeNode({
       id: 'loop-sub',
-      isSubgraphNode: () => true
+      isSubgraphNode: () => true,
     })
     Object.assign(loopingSubgraphNode, {
       resolveSubgraphOutputLink: () => ({
         outputNode: loopingSubgraphNode,
-        link: { origin_slot: 0 }
-      })
+        link: { origin_slot: 0 },
+      }),
     })
     const node = fakeNode({
       inputs: [{ name: 'video' }],
       getInputNode: () => loopingSubgraphNode,
-      getInputLink: () => ({ origin_slot: 0 })
+      getInputLink: () => ({ origin_slot: 0 }),
     })
 
     const { videoUrl } = mountSource(node)
@@ -395,12 +395,12 @@ describe('useVideoSourceUrl', () => {
 
     const subgraphNode = fakeNode({
       id: 'sub',
-      isSubgraphNode: () => true
+      isSubgraphNode: () => true,
     })
     const node = fakeNode({
       inputs: [{ name: 'video' }],
       getInputNode: () => subgraphNode,
-      getInputLink: () => null
+      getInputLink: () => null,
     })
 
     const { videoUrl } = mountSource(node)

@@ -1,8 +1,8 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { describe, expect, it, vi } from 'vitest'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { beginGraphLoad } from '@/core/graph/graphLoadState'
-import { useTelemetry } from '@comfyorg/telemetry'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { installNodeAddedTelemetry } from './installNodeAddedTelemetry'
 import { withNodeAddSource } from './nodeAddSource'
@@ -15,7 +15,7 @@ function fakeGraph(): LGraph {
 
 function addNode(graph: LGraph, type: string) {
   graph.events.dispatch('node:added', {
-    node: new LGraphNode(type, type)
+    node: new LGraphNode(type, type),
   })
 }
 
@@ -30,7 +30,7 @@ describe('installNodeAddedTelemetry', () => {
 
     expect(useTelemetry()?.trackNodeAdded).toHaveBeenCalledExactlyOnceWith({
       node_type: 'KSampler',
-      source: 'sidebar_drag'
+      source: 'sidebar_drag',
     })
   })
 
@@ -42,7 +42,7 @@ describe('installNodeAddedTelemetry', () => {
 
     expect(useTelemetry()?.trackNodeAdded).toHaveBeenCalledWith({
       node_type: 'CheckpointLoader',
-      source: 'unknown'
+      source: 'unknown',
     })
   })
 

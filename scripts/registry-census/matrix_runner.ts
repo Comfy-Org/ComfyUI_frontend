@@ -1,29 +1,34 @@
-import { createTestingPinia } from '@pinia/testing'
-import { fromAny } from '@total-typescript/shoehorn'
-import { setActivePinia } from 'pinia'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import { createTestingPinia } from '@pinia/testing'
+import { fromAny } from '@total-typescript/shoehorn'
+import { isEqual } from 'es-toolkit'
+import { setActivePinia } from 'pinia'
 import { vi } from 'vitest'
 
-import defaultWorkflow from '../../browser_tests/assets/default.json'
 import type {
+  ISerialisedGraph,
   ISerialisedNode,
   LGraph,
   LGraphCanvas,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { WidgetFormProof } from '@/lib/litegraph/src/widgets/widgetFormProof'
 import {
   needsFormButHasNone,
-  proveWidgetForm
+  proveWidgetForm,
 } from '@/lib/litegraph/src/widgets/widgetFormProof'
-import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import type { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type * as WidgetValuesForm from '@/workbench/extensions/agent/crdt/widgetValuesForm'
+
+import defaultWorkflow from '../../browser_tests/assets/default.json'
 
 const S = (v: unknown) => JSON.stringify(v)
 const errMsg = (e: unknown) =>
@@ -87,6 +92,61 @@ interface OpRecord {
   note: string
 }
 
+type ReloadWidgetPair = [name: string, named: unknown, positional: unknown]
+
+interface ReloadComparisonNode {
+  id: ISerialisedNode['id']
+  widgets: ReloadWidgetPair[]
+  positionalOnly?: unknown[]
+}
+
+interface ReloadComparisonGraph {
+  nodes: ReloadComparisonNode[]
+}
+
+const normalizeReloadGraph = (
+  serialized: ISerialisedGraph,
+  isMangled: (nodeId: ISerialisedNode['id'], widgetName: string) => boolean,
+): ReloadComparisonGraph => ({
+  nodes: serialized.nodes.map((node): ReloadComparisonNode => {
+    const positional = node.widgets_values ?? []
+    if (!node.widgets_values_named)
+      return { id: node.id, widgets: [], positionalOnly: positional }
+    return {
+      id: node.id,
+      widgets: Object.entries(node.widgets_values_named ?? {}).flatMap(
+        ([name, value], index): ReloadWidgetPair[] =>
+          isMangled(node.id, name) ? [] : [[name, value, positional[index]]],
+      ),
+    }
+  }),
+})
+
+const reloadGraph = (
+  serialized: ISerialisedGraph,
+  isMangled: (nodeId: ISerialisedNode['id'], widgetName: string) => boolean,
+  pinia: ReturnType<typeof createTestingPinia>,
+  LGraphClass: typeof LGraph,
+): string => {
+  setActivePinia(createTestingPinia({ stubActions: false }))
+  try {
+    const graph = new LGraphClass()
+    graph.configure(structuredClone(serialized))
+    const reloaded = graph.serialize()
+    if (
+      !isEqual(
+        normalizeReloadGraph(serialized, isMangled),
+        normalizeReloadGraph(reloaded, isMangled),
+      )
+    ) {
+      throw new Error('serialized graph changed after reload')
+    }
+    return S(reloaded)
+  } finally {
+    setActivePinia(pinia)
+  }
+}
+
 type WidgetFormRefusal = NonNullable<WidgetFormProof['refusal']>
 
 type FormVerdict =
@@ -106,12 +166,12 @@ const NOT_CAPTURED = Symbol('widgets_values not captured')
 const HARNESS_VERDICT = {
   threw: '!serialize_threw',
   uncreatable: '!createNode_null',
-  removed: '!removed_by_hook'
+  removed: '!removed_by_hook',
 } as const
 
 function coreIsLastWriter(
   node: LGraphNode,
-  pristine: PristineSerialization
+  pristine: PristineSerialization,
 ): boolean {
   return (
     node.serializeFromStoreState === pristine.serializeFromStoreState &&
@@ -132,12 +192,12 @@ function captureSerialization(node: LGraphNode): Capture | null {
   let before: unknown[] | null = null
   let named: Record<string, unknown> = {}
   let orderBefore: string[] = []
-  function capture(this: LGraphNode, serialised: ISerialisedNode) {
-    produced = serialised.widgets_values
+  function capture(this: LGraphNode, serialized: ISerialisedNode) {
+    produced = serialized.widgets_values
     before = Array.isArray(produced) ? [...produced] : null
-    named = { ...serialised.widgets_values_named }
+    named = { ...serialized.widgets_values_named }
     orderBefore = serializingNames(node.widgets ?? [])
-    inherited?.call(this, serialised)
+    inherited?.call(this, serialized)
   }
   try {
     const captureDescriptor =
@@ -148,19 +208,19 @@ function captureSerialization(node: LGraphNode): Capture | null {
         ? { ...descriptor, value: capture }
         : { value: capture, writable: true, configurable: true }
     Object.defineProperty(node, 'onSerialize', captureDescriptor)
-    const serialised = node.serialize()
+    const serialized = node.serialize()
     const reordered =
       produced !== NOT_CAPTURED &&
       !emittedValuesMatch(named, before, node.widgets ?? [], orderBefore)
     return {
-      serialised,
+      serialised: serialized,
       produced:
         reordered || rewrittenInPlace(produced, before)
           ? before
           : produced === NOT_CAPTURED
             ? undefined
             : produced,
-      captured: produced !== NOT_CAPTURED
+      captured: produced !== NOT_CAPTURED,
     }
   } catch {
     return null
@@ -178,7 +238,7 @@ export function emittedValuesMatch(
   named: Record<string, unknown>,
   positional: readonly unknown[] | null,
   widgets: readonly { name: string; serialize?: boolean }[],
-  orderBefore?: readonly string[]
+  orderBefore?: readonly string[],
 ): boolean {
   const serializing = serializingNames(widgets)
   if (serializing.length !== Object.keys(named).length) return false
@@ -187,12 +247,12 @@ export function emittedValuesMatch(
   return serializing.every(
     (name, index) =>
       Object.hasOwn(named, name) &&
-      (positional === null || sameEmittedValue(named[name], positional[index]))
+      (positional === null || sameEmittedValue(named[name], positional[index])),
   )
 }
 
 function serializingNames(
-  widgets: readonly { name: string; serialize?: boolean }[]
+  widgets: readonly { name: string; serialize?: boolean }[],
 ): string[] {
   return widgets
     .filter((widget) => widget.serialize !== false)
@@ -211,7 +271,7 @@ function sameEmittedValue(a: unknown, b: unknown): boolean {
 
 function rewrittenInPlace(
   produced: unknown,
-  before: unknown[] | null
+  before: unknown[] | null,
 ): boolean {
   if (!before || !Array.isArray(produced)) return false
   return (
@@ -222,28 +282,28 @@ function rewrittenInPlace(
 
 function verdictOf(
   widgets: readonly IBaseWidget[] | undefined,
-  serialised: { widgets_values?: unknown },
+  serialized: { widgets_values?: unknown },
   producedValues: unknown,
   options: {
     serializeWidgets?: boolean
     replayed: boolean
     lastWriter: boolean
-  }
+  },
 ): { verdict: FormVerdict; order: string[] | null } {
-  const proof = proveWidgetForm(widgets, serialised, producedValues, {
+  const proof = proveWidgetForm(widgets, serialized, producedValues, {
     serializeWidgets: options.serializeWidgets,
     replayed: options.replayed,
-    coreIsLastWriter: options.lastWriter
+    coreIsLastWriter: options.lastWriter,
   })
   return {
     verdict: proof.provable ? 'provable' : proof.refusal,
-    order: proof.order
+    order: proof.order,
   }
 }
 
 function proveNodeForm(
   node: LGraphNode,
-  pristine: PristineSerialization
+  pristine: PristineSerialization,
 ): { verdict: FormVerdict; needsForm: boolean } {
   const capture = captureSerialization(node)
   if (!capture) return { verdict: HARNESS_VERDICT.threw, needsForm: false }
@@ -254,8 +314,8 @@ function proveNodeForm(
     {
       serializeWidgets: node.serialize_widgets,
       replayed: !capture.captured && !!node.last_serialization,
-      lastWriter: coreIsLastWriter(node, pristine)
-    }
+      lastWriter: coreIsLastWriter(node, pristine),
+    },
   )
   return { verdict, needsForm: needsFormButHasNone(capture.serialised) }
 }
@@ -264,7 +324,7 @@ function proveFreshNode(
   graph: LGraph,
   type: string,
   createNode: (type: string) => LGraphNode | null,
-  pristine: PristineSerialization
+  pristine: PristineSerialization,
 ): { verdict: FormVerdict; needsForm: boolean } {
   try {
     const node = createNode(type)
@@ -285,7 +345,7 @@ export function measureFormProof(
   graph: LGraph,
   packTypes: string[],
   createNode: (type: string) => LGraphNode | null,
-  pristine: PristineSerialization
+  pristine: PristineSerialization,
 ): FormProof {
   const agreement: FormProof = { graph: {}, driven: {}, needsForm: [] }
   try {
@@ -304,7 +364,7 @@ export function measureFormProof(
         graph,
         type,
         createNode,
-        pristine
+        pristine,
       )
       agreement.driven[type] = verdict
       if (needsForm) agreement.needsForm.push(type)
@@ -320,25 +380,25 @@ const DEFS: Record<string, Partial<ComfyNodeDef>> = {
   CheckpointLoaderSimple: {
     input: { required: { ckpt_name: COMBO(['v1-5-pruned.ckpt']) } },
     output: ['MODEL', 'CLIP', 'VAE'],
-    output_name: ['MODEL', 'CLIP', 'VAE']
+    output_name: ['MODEL', 'CLIP', 'VAE'],
   },
   CLIPTextEncode: {
     input: {
-      required: { text: ['STRING', { multiline: true }], clip: ['CLIP', {}] }
+      required: { text: ['STRING', { multiline: true }], clip: ['CLIP', {}] },
     },
     output: ['CONDITIONING'],
-    output_name: ['CONDITIONING']
+    output_name: ['CONDITIONING'],
   },
   EmptyLatentImage: {
     input: {
       required: {
         width: ['INT', { default: 512 }],
         height: ['INT', { default: 512 }],
-        batch_size: ['INT', { default: 1 }]
-      }
+        batch_size: ['INT', { default: 1 }],
+      },
     },
     output: ['LATENT'],
-    output_name: ['LATENT']
+    output_name: ['LATENT'],
   },
   KSampler: {
     input: {
@@ -352,27 +412,27 @@ const DEFS: Record<string, Partial<ComfyNodeDef>> = {
         positive: ['CONDITIONING', {}],
         negative: ['CONDITIONING', {}],
         latent_image: ['LATENT', {}],
-        denoise: ['FLOAT', { default: 1 }]
-      }
+        denoise: ['FLOAT', { default: 1 }],
+      },
     },
     output: ['LATENT'],
-    output_name: ['LATENT']
+    output_name: ['LATENT'],
   },
   VAEDecode: {
     input: { required: { samples: ['LATENT', {}], vae: ['VAE', {}] } },
     output: ['IMAGE'],
-    output_name: ['IMAGE']
+    output_name: ['IMAGE'],
   },
   SaveImage: {
     input: {
       required: {
         images: ['IMAGE', {}],
-        filename_prefix: ['STRING', { default: 'ComfyUI' }]
-      }
+        filename_prefix: ['STRING', { default: 'ComfyUI' }],
+      },
     },
     output: [],
-    output_name: []
-  }
+    output_name: [],
+  },
 }
 
 type ShapeDef = Partial<ComfyNodeDef> & { python_module?: string }
@@ -392,7 +452,7 @@ export function loadShapeDefs(): Record<string, ShapeDef> {
   } catch (e) {
     throw new Error(
       `object_info shape projection unreadable at ${file}: ${errMsg(e)}`,
-      { cause: e }
+      { cause: e },
     )
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -409,11 +469,11 @@ interface PristineSerialization {
 }
 
 export function captureSerializationEntryPoints(
-  base: typeof LGraphNode
+  base: typeof LGraphNode,
 ): PristineSerialization {
   return {
     serialize: base.prototype.serialize,
-    serializeFromStoreState: base.prototype.serializeFromStoreState
+    serializeFromStoreState: base.prototype.serializeFromStoreState,
   }
 }
 
@@ -447,7 +507,7 @@ export interface RegistryFormCensus {
 }
 
 async function registerShapeDefs(
-  defs: Record<string, ShapeDef>
+  defs: Record<string, ShapeDef>,
 ): Promise<{ registered: number; errors: string[] }> {
   const { useLitegraphService } = await import('@/services/litegraphService')
   const svc = useLitegraphService()
@@ -463,7 +523,7 @@ async function registerShapeDefs(
         description: '',
         output_is_list: def.output_is_list ?? [],
         output_node: def.output_node ?? false,
-        ...def
+        ...def,
       })
       registered++
     } catch (e) {
@@ -475,7 +535,7 @@ async function registerShapeDefs(
 
 async function buildSubgraphHost(
   lg: { LGraph: typeof LGraph },
-  createNode: (type: string) => LGraphNode | null
+  createNode: (type: string) => LGraphNode | null,
 ): Promise<LGraphNode> {
   const graph = new lg.LGraph()
   const { useSubgraphService } = await import('@/services/subgraphService')
@@ -501,7 +561,7 @@ async function probeSubgraphForm(
   createNode: (type: string) => LGraphNode | null,
   pristine: PristineSerialization,
   scenario: string,
-  dress: (host: LGraphNode) => void
+  dress: (host: LGraphNode) => void,
 ): Promise<SubgraphFormProbe> {
   try {
     const host = await buildSubgraphHost(lg, createNode)
@@ -510,22 +570,22 @@ async function probeSubgraphForm(
     if (!capture) return { scenario, err: 'host serialize threw' }
     const shared = {
       serializeWidgets: host.serialize_widgets,
-      replayed: !capture.captured && !!host.last_serialization
+      replayed: !capture.captured && !!host.last_serialization,
     }
     const produced = capture.captured ? capture.produced : undefined
     const actual = verdictOf(host.widgets, capture.serialised, produced, {
       ...shared,
-      lastWriter: coreIsLastWriter(host, pristine)
+      lastWriter: coreIsLastWriter(host, pristine),
     })
     const atReturn = verdictOf(host.widgets, capture.serialised, produced, {
       ...shared,
-      lastWriter: true
+      lastWriter: true,
     })
     const atHook = verdictOf(
       host.widgets,
       { widgets_values: produced },
       produced,
-      { ...shared, lastWriter: true }
+      { ...shared, lastWriter: true },
     )
     return {
       scenario,
@@ -536,7 +596,7 @@ async function probeSubgraphForm(
       ifAssumedFinal: atReturn.verdict,
       ifAssumedFinalAtHookSite: atHook.verdict,
       wrongOrder: atHook.order,
-      finalValues: capture.serialised.widgets_values
+      finalValues: capture.serialised.widgets_values,
     }
   } catch (e) {
     return { scenario, err: errMsg(e) }
@@ -557,10 +617,10 @@ const SUBGRAPH_SCENARIOS: {
         value: 1,
         options: {},
         y: 0,
-        computeSize: () => [100, 20]
+        computeSize: () => [100, 20],
       })
-    }
-  }
+    },
+  },
 ]
 
 function emptyCensus(source: string, classes: number): RegistryFormCensus {
@@ -576,7 +636,7 @@ function emptyCensus(source: string, classes: number): RegistryFormCensus {
     digest: '',
     subgraph: [],
     prototypePatched: { serialize: false, serializeFromStoreState: false },
-    hookErrors: []
+    hookErrors: [],
   }
 }
 
@@ -585,7 +645,7 @@ function recordVerdict(
   name: string,
   module: string,
   verdict: FormVerdict,
-  needsForm: boolean
+  needsForm: boolean,
 ): void {
   census.histogram[verdict] = (census.histogram[verdict] ?? 0) + 1
   if (verdict !== 'provable') census.refusals[name] = verdict
@@ -620,14 +680,14 @@ export async function censusRegistryForms(options: {
         graph,
         name,
         createNode,
-        pristine
+        pristine,
       )
       recordVerdict(
         census,
         name,
         defs[name].python_module ?? 'unknown',
         verdict,
-        needsForm
+        needsForm,
       )
       verdicts.push(`${name}=${verdict}`)
     }
@@ -637,14 +697,14 @@ export async function censusRegistryForms(options: {
       .digest('hex')
     for (const { scenario, dress } of SUBGRAPH_SCENARIOS) {
       census.subgraph.push(
-        await probeSubgraphForm(lg, createNode, pristine, scenario, dress)
+        await probeSubgraphForm(lg, createNode, pristine, scenario, dress),
       )
     }
     census.prototypePatched = {
       serialize: lg.LGraphNode.prototype.serialize !== pristine.serialize,
       serializeFromStoreState:
         lg.LGraphNode.prototype.serializeFromStoreState !==
-        pristine.serializeFromStoreState
+        pristine.serializeFromStoreState,
     }
     census.hookErrors = [...new Set(drainHookErrors())].slice(0, 20)
   } catch (e) {
@@ -670,7 +730,7 @@ async function installGlobals() {
         .split('\n')
         .find((l) => l.includes('__ecs_matrix__/packs'))
       DEPR.push(m.slice(0, 30) + (frame ? ' @pack' : ' @core'))
-    }
+    },
   ]
   const globals = {
     comfyAPI: {
@@ -679,7 +739,7 @@ async function installGlobals() {
       ui: uiMod,
       widgets: widgetsMod,
       utils: utilsMod,
-      domWidget: domWidgetMod
+      domWidget: domWidgetMod,
     },
     app: appMod.app,
     api: apiMod.api,
@@ -687,7 +747,7 @@ async function installGlobals() {
     LGraphNode: lg.LGraphNode,
     LGraph: lg.LGraph,
     LGraphCanvas: lg.LGraphCanvas,
-    LLink: lg.LLink
+    LLink: lg.LLink,
   }
   Object.assign(globalThis, globals)
   if (typeof window !== 'undefined') Object.assign(window, globals)
@@ -699,7 +759,7 @@ type Op = (
   name: string,
   fn: () => unknown,
   dispatching?: boolean,
-  measured?: LGraph
+  measured?: LGraph,
 ) => Promise<void>
 
 const LIFECYCLE_HOOK_TIMEOUT_MS = 10_000
@@ -711,10 +771,10 @@ function settleWithin<T>(work: Promise<T>, method: string): Promise<T> {
       () =>
         reject(
           new Error(
-            `${method} did not settle within ${LIFECYCLE_HOOK_TIMEOUT_MS} ms`
-          )
+            `${method} did not settle within ${LIFECYCLE_HOOK_TIMEOUT_MS} ms`,
+          ),
         ),
-      LIFECYCLE_HOOK_TIMEOUT_MS
+      LIFECYCLE_HOOK_TIMEOUT_MS,
     )
   })
   return Promise.race([work, expiry]).finally(() => clearTimeout(timer))
@@ -751,7 +811,7 @@ async function createLifecycle(app: MatrixApp, GraphClass: new () => LGraph) {
       } catch (e) {
         record[method] = errMsg(e)
       }
-    }
+    },
   }
 }
 
@@ -759,7 +819,7 @@ type Lifecycle = Awaited<ReturnType<typeof createLifecycle>>
 
 function defaultGraphData() {
   return fromAny<Parameters<LGraph['configure']>[0], unknown>(
-    structuredClone(defaultWorkflow)
+    structuredClone(defaultWorkflow),
   )
 }
 
@@ -767,13 +827,13 @@ async function loadWithHooks(
   lifecycle: Lifecycle,
   op: Op,
   target: LGraph,
-  phase: string
+  phase: string,
 ) {
   const { invoke, configureArgs, service } = lifecycle
   await op(`${phase}:beforeLoadGraph`, () => invoke('beforeLoadGraph'))
   const data = defaultGraphData()
   await op(`${phase}:beforeConfigureGraph`, () =>
-    invoke('beforeConfigureGraph', data, [], ...configureArgs(target))
+    invoke('beforeConfigureGraph', data, [], ...configureArgs(target)),
   )
   await op(phase, () => target.configure(data))
   await op(`${phase}:loadedGraphNode`, () => {
@@ -781,7 +841,7 @@ async function loadWithHooks(
       service.invokeExtensions('loadedGraphNode', node)
   })
   await op(`${phase}:afterConfigureGraph`, () =>
-    invoke('afterConfigureGraph', [], ...configureArgs(target))
+    invoke('afterConfigureGraph', [], ...configureArgs(target)),
   )
   await op(`${phase}:afterLoadGraph`, () => invoke('afterLoadGraph'))
 }
@@ -798,7 +858,7 @@ async function snapshotLoad(app: MatrixApp, target: LGraph) {
   }
   return {
     serialised: await capture(() => ({ ...target.serialize(), id: undefined })),
-    prompt: await capture(async () => (await app.graphToPrompt(target)).output)
+    prompt: await capture(async () => (await app.graphToPrompt(target)).output),
   }
 }
 
@@ -809,20 +869,20 @@ function readsMatch(first: SnapshotRead, second: SnapshotRead) {
 }
 
 function compareLoads(first: LoadSnapshot, second: LoadSnapshot) {
-  const serialisationMatches = readsMatch(first.serialised, second.serialised)
+  const serializationMatches = readsMatch(first.serialised, second.serialised)
   const promptMatches = readsMatch(first.prompt, second.prompt)
   return {
-    serialisationMatches,
+    serialisationMatches: serializationMatches,
     promptMatches,
-    ...(serialisationMatches
+    ...(serializationMatches
       ? {}
       : {
           firstSerialised: first.serialised.text,
-          secondSerialised: second.serialised.text
+          secondSerialised: second.serialised.text,
         }),
     ...(promptMatches
       ? {}
-      : { firstPrompt: first.prompt.text, secondPrompt: second.prompt.text })
+      : { firstPrompt: first.prompt.text, secondPrompt: second.prompt.text }),
   }
 }
 
@@ -832,7 +892,7 @@ async function loadSecondWorkflow(
   app: MatrixApp,
   firstRoot: LGraph,
   firstLoad: LoadSnapshot,
-  createNode: (type: string) => LGraphNode | null
+  createNode: (type: string) => LGraphNode | null,
 ) {
   const secondRoot = lifecycle.perWorkflowRoots
     ? lifecycle.newRootGraph()
@@ -849,11 +909,11 @@ async function loadSecondWorkflow(
   })
   if (lifecycle.perWorkflowRoots) {
     await op('switchBack:beforeLoadGraph', () =>
-      lifecycle.invoke('beforeLoadGraph')
+      lifecycle.invoke('beforeLoadGraph'),
     )
     Reflect.set(app, 'rootGraphInternal', firstRoot)
     await op('switchBack:afterLoadGraph', () =>
-      lifecycle.invoke('afterLoadGraph')
+      lifecycle.invoke('afterLoadGraph'),
     )
   }
   return compareLoads(firstLoad, secondLoad)
@@ -880,10 +940,10 @@ function sameOrder(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((name, i) => name === b[i])
 }
 
-function agreementVerdict(a: number | string, serialisable: number): string {
+function agreementVerdict(a: number | string, serializable: number): string {
   if (a === 'dict') return 'emitAgree:dictValues'
   if (a === 'absent') return 'emitAgree:noPositional'
-  return a === serialisable ? 'emitAgree' : 'emitAgree:positionalSkew'
+  return a === serializable ? 'emitAgree' : 'emitAgree:positionalSkew'
 }
 
 function declineVerdict(reason: string): string {
@@ -894,20 +954,20 @@ function emittedFormVerdict(
   order: readonly string[],
   keyOrder: string[],
   a: number | string,
-  serialisable: number
+  serializable: number,
 ): string {
   const canonicalOrder = Object.keys(
-    Object.fromEntries(order.map((n) => [n, true]))
+    Object.fromEntries(order.map((n) => [n, true])),
   )
   if (!sameOrder(keyOrder, canonicalOrder)) return 'emitDisagree:keyOrder'
-  return agreementVerdict(a, serialisable)
+  return agreementVerdict(a, serializable)
 }
 
 function classifyFormNode(
   node: LGraphNode,
   sn: ISerialisedNode | undefined,
   producer: FormProducer,
-  src: string
+  src: string,
 ): FormRow {
   const live = node.widgets ?? []
   const positional: unknown = sn?.widgets_values
@@ -919,7 +979,7 @@ function classifyFormNode(
     k,
     w: live.length,
     a,
-    src
+    src,
   })
 
   if (!sn) return at('noSerialisedNode')
@@ -935,11 +995,11 @@ function classifyFormNode(
     return at(declineVerdict(verdict.reason), 0, keyOrder.length)
 
   const { order } = verdict.form
-  const serialisable = live.filter((w) => w.serialize !== false).length
+  const serializable = live.filter((w) => w.serialize !== false).length
   return at(
-    emittedFormVerdict(order, keyOrder, a, serialisable),
+    emittedFormVerdict(order, keyOrder, a, serializable),
     order.length,
-    keyOrder.length
+    keyOrder.length,
   )
 }
 
@@ -947,27 +1007,27 @@ function measureFormAgreement(
   nodes: LGraphNode[],
   byId: Map<string, ISerialisedNode>,
   producer: FormProducer,
-  src: string
+  src: string,
 ): FormRow[] {
   return nodes.map((node) =>
-    classifyFormNode(node, byId.get(String(node.id)), producer, src)
+    classifyFormNode(node, byId.get(String(node.id)), producer, src),
   )
 }
 
 function recordFormAgreement(
   row: Record<string, unknown>,
   nodes: LGraphNode[],
-  serialised: { nodes: ISerialisedNode[] },
+  serialized: { nodes: ISerialisedNode[] },
   producer: FormProducer,
   driven: FormRow[],
-  measurementErrors: string[]
+  measurementErrors: string[],
 ): void {
   try {
     const byId = new Map<string, ISerialisedNode>()
-    for (const sn of serialised.nodes) byId.set(String(sn.id), sn)
+    for (const sn of serialized.nodes) byId.set(String(sn.id), sn)
     const formNodes = [
       ...measureFormAgreement(nodes, byId, producer, 'battery'),
-      ...driven
+      ...driven,
     ]
     row.formNodes = formNodes
     const counts: Record<string, number> = {}
@@ -977,7 +1037,7 @@ function recordFormAgreement(
       : counts
   } catch (e) {
     row.formAgreement = {
-      harnessError: [...measurementErrors, errMsg(e)].join(' | ')
+      harnessError: [...measurementErrors, errMsg(e)].join(' | '),
     }
     row.formNodes = driven
   }
@@ -1023,7 +1083,7 @@ function signature(graph: LGraph, store: WidgetValueStore | undefined) {
           } catch {
             return 'e'
           }
-        })
+        }),
       }
     })
   return S({ n: graph._nodes.length, l: graph.links.size, nodes })
@@ -1033,7 +1093,7 @@ export async function runPack(
   pack: string,
   loaders: Partial<Record<string, () => Promise<unknown>>>,
   entries: string[],
-  safe: string
+  safe: string,
 ) {
   const dir = process.env.MATRIX_OUT ?? '/tmp/matrix'
   fs.mkdirSync(dir, { recursive: true })
@@ -1050,7 +1110,8 @@ export async function runPack(
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'info').mockImplementation(() => {})
-  setActivePinia(createTestingPinia({ stubActions: false }))
+  const pinia = createTestingPinia({ stubActions: false })
+  setActivePinia(pinia)
 
   const row: Record<string, unknown> = { pack, safe }
   const ops: Record<string, OpRecord> = {}
@@ -1095,7 +1156,7 @@ export async function runPack(
     description: '',
     output_is_list: [],
     output_node: name === 'SaveImage',
-    ...d
+    ...d,
   }))
   const defsByName: Record<string, (typeof batteryDefs)[number]> =
     Object.fromEntries(batteryDefs.map((d) => [d.name, d]))
@@ -1151,7 +1212,7 @@ export async function runPack(
 
   const canvas: LGraphCanvas = Object.assign(
     Object.create(lg.LGraphCanvas.prototype) as LGraphCanvas,
-    { graph_mouse: [0, 0] as Point, graph }
+    { graph_mouse: [0, 0] as Point, graph },
   )
   const pointerEvent: CanvasPointerEvent = Object.assign(
     new PointerEvent('pointerdown'),
@@ -1161,14 +1222,14 @@ export async function runPack(
       deltaX: 0,
       deltaY: 0,
       safeOffsetX: 0,
-      safeOffsetY: 0
-    }
+      safeOffsetY: 0,
+    },
   )
 
   const editWidgetValue = (
     node: LGraphNode | undefined,
     name: string,
-    value: number | string
+    value: number | string,
   ) => {
     const widget = node?.widgets?.find((w) => w.name === name)
     if (!node || !widget) {
@@ -1197,7 +1258,7 @@ export async function runPack(
     name: string,
     fn: () => unknown,
     dispatching = true,
-    measured: LGraph = graph
+    measured: LGraph = graph,
   ) {
     DEPR = []
     NOTE = ''
@@ -1226,7 +1287,7 @@ export async function runPack(
             .split(',')
             .filter(
               (e) =>
-                e && !isMangled(measured.getNodeById(n.id), e.split('=')[0])
+                e && !isMangled(measured.getNodeById(n.id), e.split('=')[0]),
             )
         const live = rows(n.wn).sort()
         const stored = rows(n.st).sort()
@@ -1249,7 +1310,7 @@ export async function runPack(
       depr: [...new Set(DEPR)].sort().join('|'),
       desync,
       dispatching: DISPATCHED,
-      note: NOTE
+      note: NOTE,
     }
   }
 
@@ -1273,7 +1334,7 @@ export async function runPack(
       const n = byType('SaveImage')
       if (n) n.mode = 2
     },
-    false
+    false,
   )
   await op(
     'bypass',
@@ -1281,7 +1342,7 @@ export async function runPack(
       const n = byType('VAEDecode')
       if (n) n.mode = 4
     },
-    false
+    false,
   )
   await op('collapse', () => {
     byType('EmptyLatentImage')?.collapse()
@@ -1309,22 +1370,27 @@ export async function runPack(
       const removed = k?.widgets?.splice(0, 1)[0]
       if (k && removed) markMangled(k, removed.name)
     },
-    false
+    false,
   )
   await op(
     'wReorder',
     () => {
-      const w = byType('KSampler')?.widgets
-      if (w && w.length > 1) w.splice(0, 0, w.splice(w.length - 1, 1)[0])
+      const k = byType('KSampler')
+      const w = k?.widgets
+      if (k && w && w.length > 1) {
+        const moved = w.splice(w.length - 1, 1)[0]
+        w.splice(0, 0, moved)
+        markMangled(k, moved.name)
+      }
     },
-    false
+    false,
   )
   await op(
     'wConvert',
     () => {
       const k = byType('KSampler')
       const w: ConvertibleWidget | undefined = k?.widgets?.find(
-        (x) => x.name === 'steps'
+        (x) => x.name === 'steps',
       )
       if (k && w) {
         w.origType = w.type
@@ -1334,7 +1400,7 @@ export async function runPack(
         markMangled(k, w.name)
       }
     },
-    false
+    false,
   )
   await op(
     'wPushPojo',
@@ -1346,11 +1412,11 @@ export async function runPack(
         value: 1,
         options: {},
         y: 0,
-        computeSize: () => [100, 20]
+        computeSize: () => [100, 20],
       })
       if (k) markMangled(k, 'XPOJO')
     },
-    false
+    false,
   )
   await op('wPushForeignClass', () => {
     class ForeignWidget {
@@ -1384,11 +1450,11 @@ export async function runPack(
 
     const widget = k.widgets?.find((item) => item.name === 'XFOREIGN')
     const prototypeMethods = widgetMethods.filter(
-      (method) => widget?.[method] !== expectedWidget[method]
+      (method) => widget?.[method] !== expectedWidget[method],
     )
     if (prototypeMethods.length)
       throw new Error(
-        `foreign widget prototype methods lost: ${prototypeMethods.join(',')}`
+        `foreign widget prototype methods lost: ${prototypeMethods.join(',')}`,
       )
   })
   await op('addNode', () => {
@@ -1427,7 +1493,7 @@ export async function runPack(
           k: 0,
           w: 0,
           a: 'absent',
-          src: 'driven'
+          src: 'driven',
         })
         continue
       }
@@ -1437,12 +1503,12 @@ export async function runPack(
       const [inputCount, outputCount, widgetCount] = [
         extensionNode.inputs,
         extensionNode.outputs,
-        extensionNode.widgets
+        extensionNode.widgets,
       ].map((slots) => slots?.length ?? 0)
       const parts = [
         `in=${inputCount}`,
         `out=${outputCount}`,
-        `w=${widgetCount}`
+        `w=${widgetCount}`,
       ]
       if (inputCount) {
         const ck = byType('CheckpointLoaderSimple')
@@ -1462,8 +1528,8 @@ export async function runPack(
             [n],
             new Map([[String(n.id), sn]]),
             formProducer,
-            'driven'
-          )
+            'driven',
+          ),
         )
       } catch (e) {
         const message = errMsg(e)
@@ -1480,29 +1546,31 @@ export async function runPack(
   }
   row.driveTypes = driven
 
+  let serialized: ISerialisedGraph | undefined
   await op('serialize', () => {
-    const serialised = graph.serialize()
-    row.serialized = S(serialised)
+    serialized = graph.serialize()
+    row.serialized = S(serialized)
     recordFormAgreement(
       row,
       graph._nodes,
-      serialised,
+      serialized,
       formProducer,
       formDriven,
-      formMeasurementErrors
+      formMeasurementErrors,
     )
   })
   row.formAgreement ??= {
-    harnessError: 'serialize threw before the form could be measured'
+    harnessError: 'serialize threw before the form could be measured',
   }
   await op('reload', () => {
-    const g2 = new LGraph()
-    g2.configure(
-      structuredClone(JSON.parse(String(row.serialized ?? '{}'))) as Parameters<
-        typeof g2.configure
-      >[0]
+    if (!serialized) throw new Error('serialize threw before reload')
+    row.reloadedSerialized = reloadGraph(
+      serialized,
+      (nodeId, widgetName) =>
+        isMangled(graph.getNodeById(toNodeId(nodeId)), widgetName),
+      pinia,
+      LGraph,
     )
-    row.reloadedNodes = g2._nodes.length
   })
   await op('graphToPrompt', async () => {
     const p = await app.graphToPrompt(graph)
@@ -1516,7 +1584,7 @@ export async function runPack(
     app,
     graph,
     firstRootLoad,
-    (type) => LiteGraph.createNode(type)
+    (type) => LiteGraph.createNode(type),
   )
   row.lifecycle = lifecycle.record
 
@@ -1530,7 +1598,7 @@ export async function runPack(
     graph,
     selectedTypes,
     (t) => LiteGraph.createNode(t),
-    pristine
+    pristine,
   )
   fs.writeFileSync(rowPath, JSON.stringify(row))
   if (process.env.MATRIX_REGISTRY_FORMS === '1') {
@@ -1539,7 +1607,7 @@ export async function runPack(
       createNode: (t) => LiteGraph.createNode(t),
       seedRootGraph: (g) => Reflect.set(app, 'rootGraphInternal', g),
       pristine,
-      drainHookErrors: () => hookErrors.splice(0, hookErrors.length)
+      drainHookErrors: () => hookErrors.splice(0, hookErrors.length),
     })
   }
 
@@ -1565,7 +1633,7 @@ export async function runRegistryCensus(outPath: string): Promise<void> {
     createNode: (t) => lg.LiteGraph.createNode(t),
     seedRootGraph: (g) => Reflect.set(app, 'rootGraphInternal', g),
     pristine,
-    drainHookErrors: () => hookErrors.splice(0, hookErrors.length)
+    drainHookErrors: () => hookErrors.splice(0, hookErrors.length),
   })
   fs.mkdirSync(path.dirname(outPath), { recursive: true })
   fs.writeFileSync(
@@ -1573,8 +1641,8 @@ export async function runRegistryCensus(outPath: string): Promise<void> {
     JSON.stringify(
       { pack: BASELINE_PACK, safe: BASELINE_PACK, registryForms: census },
       null,
-      1
-    )
+      1,
+    ),
   )
 }
 

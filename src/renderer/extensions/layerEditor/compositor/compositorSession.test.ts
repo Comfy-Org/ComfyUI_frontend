@@ -1,11 +1,11 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { LayerEditorSession } from '@comfyorg/layer-editor/vue'
 import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { LayerEditorSession } from '@comfyorg/layer-editor/vue'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { loadCompositorSession } from './compositorSession'
 
@@ -13,12 +13,12 @@ const {
   applyLayerState,
   getCompositorCanvas,
   getCompositorLayers,
-  resolveInitialLayerState
+  resolveInitialLayerState,
 } = vi.hoisted(() => ({
   applyLayerState: vi.fn(),
   getCompositorCanvas: vi.fn<() => unknown>(() => undefined),
   getCompositorLayers: vi.fn<() => unknown>(() => []),
-  resolveInitialLayerState: vi.fn<() => unknown>(() => null)
+  resolveInitialLayerState: vi.fn<() => unknown>(() => null),
 }))
 
 vi.mock<unknown>(
@@ -26,8 +26,8 @@ vi.mock<unknown>(
   () => ({
     applyLayerState,
     parseLayerState: () => null,
-    resolveInitialLayerState
-  })
+    resolveInitialLayerState,
+  }),
 )
 vi.mock<unknown>(
   import('@/renderer/extensions/layerEditor/compositor/useCompositorLayers'),
@@ -35,14 +35,14 @@ vi.mock<unknown>(
     getCompositorBBoxes: () => undefined,
     getCompositorCanvas,
     getCompositorInputsFingerprint: () => undefined,
-    getCompositorLayers
-  })
+    getCompositorLayers,
+  }),
 )
 vi.mock(
   import('@/renderer/extensions/layerEditor/compositor/compositorWidgets'),
   () => ({
-    getCompositorWidgetValue: () => ({})
-  })
+    getCompositorWidgetValue: () => ({}),
+  }),
 )
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
@@ -53,7 +53,7 @@ function makeSession() {
     imageLayers: { value: [{ id: 'a', visible: true }] },
     editor: { history: { clear: vi.fn() } },
     fitView: vi.fn(),
-    setCanvasSize: vi.fn()
+    setCanvasSize: vi.fn(),
   }
 }
 
@@ -72,22 +72,22 @@ describe('loadCompositorSession', () => {
   it('loads cached layer refs as view URLs with filename-derived names', async () => {
     getCompositorLayers.mockReturnValue([
       { filename: 'first.png', subfolder: 'sub', type: 'temp' },
-      { filename: '', subfolder: '', type: 'temp' }
+      { filename: '', subfolder: '', type: 'temp' },
     ])
     const session = makeSession()
 
     await loadCompositorSession(
       fromAny<LayerEditorSession, unknown>(session),
       node,
-      fallbackName
+      fallbackName,
     )
 
     expect(session.loadImages).toHaveBeenCalledWith(
       [
         'http://host/api/view?filename=first.png&subfolder=sub&type=temp&rand=0.5',
-        'http://host/api/view?filename=&type=temp&rand=0.5'
+        'http://host/api/view?filename=&type=temp&rand=0.5',
       ],
-      ['first', 'Layer 2']
+      ['first', 'Layer 2'],
     )
   })
 
@@ -99,13 +99,13 @@ describe('loadCompositorSession', () => {
     await loadCompositorSession(
       fromAny<LayerEditorSession, unknown>(session),
       node,
-      fallbackName
+      fallbackName,
     )
 
     expect(applyLayerState).toHaveBeenCalledWith(
       state,
       session.imageLayers.value,
-      session
+      session,
     )
     expect(session.editor.history.clear).toHaveBeenCalled()
     expect(session.fitView).toHaveBeenCalled()
@@ -117,7 +117,7 @@ describe('loadCompositorSession', () => {
     await loadCompositorSession(
       fromAny<LayerEditorSession, unknown>(session),
       node,
-      fallbackName
+      fallbackName,
     )
 
     expect(applyLayerState).not.toHaveBeenCalled()
@@ -132,7 +132,7 @@ describe('loadCompositorSession', () => {
     await loadCompositorSession(
       fromAny<LayerEditorSession, unknown>(session),
       node,
-      fallbackName
+      fallbackName,
     )
 
     expect(applyLayerState).not.toHaveBeenCalled()
@@ -149,7 +149,7 @@ describe('loadCompositorSession', () => {
     await loadCompositorSession(
       fromAny<LayerEditorSession, unknown>(session),
       node,
-      fallbackName
+      fallbackName,
     )
 
     expect(applyLayerState).toHaveBeenCalled()

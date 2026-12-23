@@ -7,11 +7,11 @@ const DOUBLE_ASSERTION_MESSAGE =
 const DOM_METHOD_MESSAGES = new Map([
   [
     'getBoundingClientRect',
-    'Do not measure the DOM inside a computed - every recompute becomes a layout read. Derive from a store instead. See docs/guidance/state-and-effects.md.'
+    'Do not measure the DOM inside a computed - every recompute becomes a layout read. Derive from a store instead. See docs/guidance/state-and-effects.md.',
   ],
   ['getComputedStyle', DOM_INSPECTION_MESSAGE],
   ['querySelector', DOM_INSPECTION_MESSAGE],
-  ['querySelectorAll', DOM_INSPECTION_MESSAGE]
+  ['querySelectorAll', DOM_INSPECTION_MESSAGE],
 ])
 const PRIMEVUE_MODULE =
   /^(?:primevue(?:\/|$)|@primevue(?:\/|$)|@primeuix(?:\/|$))/
@@ -21,14 +21,14 @@ const ES2023_ARRAY_METHODS = new Set([
   'toReversed',
   'toSorted',
   'toSpliced',
-  'with'
+  'with',
 ])
 const ES2023_ARRAY_MESSAGE =
   'ES2023 array method is not polyfilled for build target es2022; use an ES2022-safe equivalent (frontend src can import findLast/findLastIndex from @/utils/arrayUtil; packages need a package-local equivalent).'
 const VITEST_MOCK_METHOD_NAMES = new Set([
   'mockClear',
   'mockReset',
-  'mockRestore'
+  'mockRestore',
 ])
 const MEMBER_DECLARATION_TYPES = [
   'AccessorProperty',
@@ -37,13 +37,13 @@ const MEMBER_DECLARATION_TYPES = [
   'TSAbstractMethodDefinition',
   'TSAbstractPropertyDefinition',
   'TSMethodSignature',
-  'TSPropertySignature'
+  'TSPropertySignature',
 ]
 const TRANSFORM_STYLE_PROPERTIES = new Set([
   'transform',
   'translate',
   'scale',
-  'rotate'
+  'rotate',
 ])
 const TRANSFORM_WRITE_MESSAGE =
   'Do not write a transform straight to element.style on the graph canvas - Chrome recomposites the whole page on every change. Use useCompositedTransform from @/renderer/core/layout/transform/useCompositedTransform.'
@@ -51,7 +51,7 @@ const TEST_APIS = new Set(['describe', 'it', 'suite', 'test'])
 const HOISTED_VITEST_METHODS = new Set(['hoisted', 'mock'])
 const DISABLING_CONDITION = new Map([
   ['skipIf', true],
-  ['runIf', false]
+  ['runIf', false],
 ])
 
 interface Node {
@@ -221,13 +221,13 @@ function identifierName(node: Node): string | undefined {
 
 function importedLocalName(
   node: ImportDeclaration,
-  importedName: string
+  importedName: string,
 ): string | undefined {
   const specifier = node.specifiers.find(
     (specifier) =>
       isImportSpecifier(specifier) &&
       specifier.importKind !== 'type' &&
-      specifier.imported.name === importedName
+      specifier.imported.name === importedName,
   )
   return specifier && isImportSpecifier(specifier)
     ? specifier.local.name
@@ -237,7 +237,7 @@ function importedLocalName(
 function resolvesToImport(
   context: RuleContext,
   node: Node,
-  name: string
+  name: string,
 ): boolean {
   for (
     let scope: Scope | null = context.sourceCode.getScope(node);
@@ -268,13 +268,13 @@ function isHoistedVitestCall(node: Node): node is CallExpression {
 
 function runsInHoistedVitestCallback(
   context: RuleContext,
-  node: Node
+  node: Node,
 ): boolean {
   const lineage = [...context.sourceCode.getAncestors(node), node]
   return lineage.some(
     (ancestor, index) =>
       isHoistedVitestCall(ancestor) &&
-      ancestor.arguments.includes(lineage[index + 1])
+      ancestor.arguments.includes(lineage[index + 1]),
   )
 }
 
@@ -313,7 +313,7 @@ function rootIdentifierName(node: Node): string | undefined {
 const SELECTION_PROJECTIONS = new Set([
   'selected',
   'selectedItems',
-  'selected_nodes'
+  'selected_nodes',
 ])
 
 function selectionProjection(node: Node): string | undefined {
@@ -339,27 +339,27 @@ function reportsSelectionStoreWrite(node: MemberExpression): boolean {
 
 function restrictImports(
   isRestricted: (source: string) => boolean,
-  message: string
+  message: string,
 ) {
   return {
     create(context: RuleContext) {
       return {
         ImportDeclaration(node: ImportDeclaration) {
           if (isRestricted(node.source.value)) context.report({ node, message })
-        }
+        },
       }
-    }
+    },
   }
 }
 
 function restrictModules(
   isRestricted: (source: string) => boolean,
-  message: string
+  message: string,
 ) {
   function reportRestrictedModule(
     context: RuleContext,
     node: Node,
-    source: string | undefined
+    source: string | undefined,
   ) {
     if (source !== undefined && isRestricted(source)) {
       context.report({ node, message })
@@ -380,9 +380,9 @@ function restrictModules(
         },
         ExportAllDeclaration(node: ExportDeclaration) {
           reportRestrictedModule(context, node, node.source?.value)
-        }
+        },
       }
-    }
+    },
   }
 }
 
@@ -392,9 +392,9 @@ function reportProgram(message: string) {
       return {
         Program(node: Node) {
           context.report({ node, message })
-        }
+        },
       }
-    }
+    },
   }
 }
 
@@ -408,15 +408,15 @@ export const noUnsafeErrorAssertion = {
             .getAncestors(node)
             .some(
               ({ type }) =>
-                type === 'TSAsExpression' || type === 'TSTypeAssertion'
+                type === 'TSAsExpression' || type === 'TSTypeAssertion',
             )
         ) {
           return
         }
         context.report({ node, message: ERROR_ASSERTION_MESSAGE })
-      }
+      },
     }
-  }
+  },
 }
 
 export const noUnknownDoubleAssertion = {
@@ -434,7 +434,7 @@ export const noUnknownDoubleAssertion = {
     const replacement = (
       node: TypeAssertion,
       inner: TypeAssertion,
-      helper: string
+      helper: string,
     ) => {
       return `${helper}<${context.sourceCode.getText(node.typeAnnotation)}, unknown>(${context.sourceCode.getText(inner.expression)})`
     }
@@ -453,13 +453,13 @@ export const noUnknownDoubleAssertion = {
           (canInsertHelper ? availableHelperName(usedNames) : undefined)
         if (!helper) {
           assertions.forEach(({ node }) =>
-            context.report({ node, message: DOUBLE_ASSERTION_MESSAGE })
+            context.report({ node, message: DOUBLE_ASSERTION_MESSAGE }),
           )
           return
         }
 
         const fixable = assertions.filter(({ node }) =>
-          canCallHelper(node, helper)
+          canCallHelper(node, helper),
         )
         const rewrite = (fixer: RuleFixer, { node, inner }: PendingAssertion) =>
           fixer.replaceText(node, replacement(node, inner, helper))
@@ -470,9 +470,9 @@ export const noUnknownDoubleAssertion = {
           return (fixer: RuleFixer) => [
             fixer.insertTextBefore(
               program,
-              `import { fromAny${helper === 'fromAny' ? '' : ` as ${helper}`} } from '@total-typescript/shoehorn'\n`
+              `import { fromAny${helper === 'fromAny' ? '' : ` as ${helper}`} } from '@total-typescript/shoehorn'\n`,
             ),
-            ...fixable.map((pending) => rewrite(fixer, pending))
+            ...fixable.map((pending) => rewrite(fixer, pending)),
           ]
         }
 
@@ -480,8 +480,8 @@ export const noUnknownDoubleAssertion = {
           context.report({
             node: assertion.node,
             message: DOUBLE_ASSERTION_MESSAGE,
-            fix: fixFor(assertion)
-          })
+            fix: fixFor(assertion),
+          }),
         )
       },
       Identifier(node: Identifier) {
@@ -497,9 +497,9 @@ export const noUnknownDoubleAssertion = {
         const inner = node.expression
         if (inner.typeAnnotation.type !== 'TSUnknownKeyword') return
         assertions.push({ node, inner })
-      }
+      },
     }
-  }
+  },
 }
 
 function isStyleObject(node: Node): boolean {
@@ -511,7 +511,7 @@ function isStyleObject(node: Node): boolean {
 
 function setsTransformProperty(
   callee: MemberExpression,
-  args: readonly Node[]
+  args: readonly Node[],
 ): boolean {
   const name = args.at(0)
   const property = name && staticString(name)
@@ -539,7 +539,7 @@ function propertyKeyName(key: Node): string | undefined {
 
 function assignsTransformToStyle(
   callee: MemberExpression,
-  args: readonly Node[]
+  args: readonly Node[],
 ): boolean {
   const target = args.at(0)
   return (
@@ -579,9 +579,9 @@ export const noDirectTransformWrite = {
         ) {
           report(node)
         }
-      }
+      },
     }
-  }
+  },
 }
 
 export const noDomInComputed = {
@@ -590,7 +590,7 @@ export const noDomInComputed = {
       CallExpression(node: CallExpression) {
         if (node.callee.type !== 'MemberExpression') return
         const method = identifierName(
-          (node.callee as MemberExpression).property
+          (node.callee as MemberExpression).property,
         )
         const message = method && DOM_METHOD_MESSAGES.get(method)
         if (
@@ -604,9 +604,9 @@ export const noDomInComputed = {
         ) {
           context.report({ node, message })
         }
-      }
+      },
     }
-  }
+  },
 }
 
 export const noDirectSelectionWrite = {
@@ -615,7 +615,7 @@ export const noDirectSelectionWrite = {
       context.report({
         node,
         message:
-          'Route canvas selection changes through LGraphCanvas selection APIs.'
+          'Route canvas selection changes through LGraphCanvas selection APIs.',
       })
     }
 
@@ -638,9 +638,9 @@ export const noDirectSelectionWrite = {
         ) {
           report(node)
         }
-      }
+      },
     }
-  }
+  },
 }
 
 export const noJsPrivateClassMembers = {
@@ -655,12 +655,12 @@ export const noJsPrivateClassMembers = {
           context.report({
             node,
             message:
-              'Do not use JavaScript hard-private class members. Use TypeScript private members instead.'
+              'Do not use JavaScript hard-private class members. Use TypeScript private members instead.',
           })
         }
-      }
+      },
     }
-  }
+  },
 }
 
 interface MemberDeclaration extends Node {
@@ -674,7 +674,7 @@ interface ObjectExpression extends Node {
 
 function declaredMemberName({
   key,
-  computed
+  computed,
 }: MemberDeclaration): string | undefined {
   if (!computed && key.type === 'Identifier') return (key as Identifier).name
   if (key.type === 'Literal' && typeof (key as Literal).value === 'string') {
@@ -689,53 +689,53 @@ export const noVitestMockMethodNames = {
       if (!name || !VITEST_MOCK_METHOD_NAMES.has(name)) return
       context.report({
         node: member.key,
-        message: `Do not declare a member named ${name}. Vitest mocks own this name, and comfy/no-redundant-vitest-cleanup treats every ${name}() call in a hook as mock cleanup.`
+        message: `Do not declare a member named ${name}. Vitest mocks own this name, and comfy/no-redundant-vitest-cleanup treats every ${name}() call in a hook as mock cleanup.`,
       })
     }
     return {
       ...Object.fromEntries(
-        MEMBER_DECLARATION_TYPES.map((type) => [type, check])
+        MEMBER_DECLARATION_TYPES.map((type) => [type, check]),
       ),
       ObjectExpression({ properties }: ObjectExpression) {
         for (const property of properties) {
           if (property.type === 'Property') check(property as MemberDeclaration)
         }
-      }
+      },
     }
-  }
+  },
 }
 
 export const noNewZodForRemoteApiTypes = restrictImports(
   (source) => source === 'zod',
-  'Do not hand-write new Zod schemas for remote API types. Use generated types from packages/ingest-types (@comfyorg/ingest-types) instead. See browser_tests/README.md "Sources of truth for mock types".'
+  'Do not hand-write new Zod schemas for remote API types. Use generated types from packages/ingest-types (@comfyorg/ingest-types) instead. See docs/guidance/playwright.md "Typed API mocks".',
 )
 
 export const noMisplacedSpecFiles = reportProgram(
-  '.spec.ts files are only allowed under browser_tests/tests/ or apps/*/e2e/'
+  '.spec.ts files are only allowed under browser_tests/tests/ or apps/*/e2e/',
 )
 
 export const noPlaywrightImportsInFixtureData = restrictImports(
   (source) => source.startsWith('@playwright'),
-  'fixtures/data/ must contain only static data. No Playwright imports allowed.'
+  'fixtures/data/ must contain only static data. No Playwright imports allowed.',
 )
 
 export const noUnitTestFilesInBrowserTests = reportProgram(
-  '.test.ts files are not allowed in browser_tests/tests/; use .spec.ts instead'
+  '.test.ts files are not allowed in browser_tests/tests/; use .spec.ts instead',
 )
 
 export const noDeprecatedApiSchema = restrictModules(
   (source) => source === '@/schemas/apiSchema',
-  'This module was removed. Use a generated or domain-owned contract as documented in browser_tests/README.md.'
+  'This module was removed. Use a generated or domain-owned contract as documented in docs/guidance/playwright.md.',
 )
 
 export const noNewZodServerResponseSchema = restrictModules(
   (source) => source === 'zod',
-  'Avoid introducing new hand-written zod schemas under src/schemas/ for server responses. Use generated types from @comfyorg/ingest-types instead. Only keep a hand-written schema if the ComfyUI webserver clearly diverges from the cloud ingest spec.'
+  'Avoid introducing new hand-written zod schemas under src/schemas/ for server responses. Use generated types from @comfyorg/ingest-types instead. Only keep a hand-written schema if the ComfyUI webserver clearly diverges from the cloud ingest spec.',
 )
 
 export const noPrimeVueImports = restrictModules(
   (source) => PRIMEVUE_MODULE.test(source),
-  'PrimeVue usage is banned. Use the project design-system components instead.'
+  'PrimeVue usage is banned. Use the project design-system components instead.',
 )
 
 export const noEs2023ArrayMethod = {
@@ -747,9 +747,9 @@ export const noEs2023ArrayMethod = {
         if (method !== undefined && ES2023_ARRAY_METHODS.has(method)) {
           context.report({ node, message: ES2023_ARRAY_MESSAGE })
         }
-      }
+      },
     }
-  }
+  },
 }
 
 export const noStaticallyDisabledTest = {
@@ -764,7 +764,7 @@ export const noStaticallyDisabledTest = {
           return
         const member = node.callee as MemberExpression
         const disablingValue = DISABLING_CONDITION.get(
-          staticPropertyName(member) ?? ''
+          staticPropertyName(member) ?? '',
         )
         if (
           disablingValue === Boolean((condition as Literal).value) &&
@@ -773,10 +773,10 @@ export const noStaticallyDisabledTest = {
           context.report({
             node,
             message:
-              'A literal condition permanently disables this test. Fix or delete the test.'
+              'A literal condition permanently disables this test. Fix or delete the test.',
           })
         }
-      }
+      },
     }
-  }
+  },
 }

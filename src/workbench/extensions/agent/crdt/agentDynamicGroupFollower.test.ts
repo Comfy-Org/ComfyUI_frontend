@@ -1,9 +1,11 @@
+import type { ComfyApi } from '@comfyorg/api-client/ComfyApi'
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -12,7 +14,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { ref } from 'vue'
 import * as Y from 'yjs'
@@ -21,17 +23,15 @@ import {
   LGraph,
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  enableSubgraphNodeCreation
+  enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { ComfyApi } from '@comfyorg/api-client/ComfyApi'
 import type { ComfyApp } from '@/scripts/app'
 import { useLitegraphService } from '@/services/litegraphService'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { toWorkflowJson } from './__fixtures__/workflowJson'
 import { AgentCrdtProjection } from './agentCrdtProjection'
@@ -45,15 +45,15 @@ vi.mock(import('@/scripts/app'), () => ({
     nodePreviewImages: {},
     isGraphReady: true,
     canvas: { ds: { scale: 1, offset: [0, 0] } },
-    ui: { autoQueueEnabled: false, autoQueueMode: 'instant' }
-  })
+    ui: { autoQueueEnabled: false, autoQueueMode: 'instant' },
+  }),
 }))
 vi.mock(import('@/scripts/api'), () => ({
   api: fromPartial<ComfyApi>({
     dispatchCustomEvent: vi.fn(),
     addEventListener: vi.fn(),
-    removeEventListener: vi.fn()
-  })
+    removeEventListener: vi.fn(),
+  }),
 }))
 
 class DynamicGroupTest extends LGraphNode {
@@ -68,7 +68,7 @@ class DynamicGroupTest extends LGraphNode {
       isOptional: false,
       min: 0,
       max: 3,
-      template: { required: { strength: ['FLOAT', { default: 1 }] } }
+      template: { required: { strength: ['FLOAT', { default: 1 }] } },
     })
     this.addWidget('text', 'after', 'tail', () => {})
   }
@@ -83,10 +83,10 @@ const CATALOG: WidgetCatalog = {
         'rows.0.strength',
         'rows.1.strength',
         'rows.2.strength',
-        'after'
-      ]
-    }
-  }
+        'after',
+      ],
+    },
+  },
 }
 
 const INTERIOR_ID = 7
@@ -102,18 +102,18 @@ function interiorWrite(seq: number, widget: string, value: unknown): Op {
     widget,
     path: ['1', String(INTERIOR_ID)],
     inner_widget: widget,
-    value
+    value,
   } satisfies GraphOperation & Op
 }
 
 function dynamicGroupDefinitionWorkflow(
   instances: number,
-  promoteFirstRow = false
+  promoteFirstRow = false,
 ): WorkflowJSON {
   const graph = new LGraph()
   const subgraph = createTestSubgraph({
     rootGraph: graph,
-    inputs: promoteFirstRow ? [{ name: 'strength', type: 'FLOAT' }] : []
+    inputs: promoteFirstRow ? [{ name: 'strength', type: 'FLOAT' }] : [],
   })
   graph.subgraphs.set(subgraph.id, subgraph)
   const interior = LiteGraph.createNode('DynamicGroupTest')
@@ -124,13 +124,13 @@ function dynamicGroupDefinitionWorkflow(
   assert.exists(count)
   count.value = 1
   const strength = interior.widgets?.find(
-    (widget) => widget.name === 'rows.0.strength'
+    (widget) => widget.name === 'rows.0.strength',
   )
   assert.exists(strength)
   strength.value = 0.5
   if (promoteFirstRow) {
     const input = interior.inputs.find(
-      (slot) => slot.name === 'rows.0.strength'
+      (slot) => slot.name === 'rows.0.strength',
     )
     assert.exists(input)
     subgraph.inputNode.slots[0].connect(input, interior)
@@ -140,12 +140,16 @@ function dynamicGroupDefinitionWorkflow(
   return toWorkflowJson(graph.serialize())
 }
 
-function startFollower(instances: number, promoteFirstRow = false) {
+function startFollower(
+  instances: number,
+  promoteFirstRow = false,
+  catalog: WidgetCatalog = CATALOG,
+) {
   const graph = new LGraph()
   onTestFinished(enableSubgraphNodeCreation(graph))
   const hostDoc = mint(
     dynamicGroupDefinitionWorkflow(instances, promoteFirstRow),
-    CATALOG
+    catalog,
   )
   const follower = new FollowerDoc()
   const adapter = new AgentCrdtProjection(() => graph)
@@ -153,7 +157,7 @@ function startFollower(instances: number, promoteFirstRow = false) {
   const update = Y.encodeStateAsUpdate(hostDoc)
   follower.applyRemoteUpdate(update)
   expect(
-    adapter.applyFrame({ workflowId: 'workflow', seq: 1, update })
+    adapter.applyFrame({ workflowId: 'workflow', seq: 1, update }),
   ).toMatchObject({ applied: true })
   return { graph, hostDoc, follower, adapter }
 }
@@ -162,7 +166,7 @@ function deliver(state: ReturnType<typeof startFollower>, ops: Op[], seq = 2) {
   const vector = Y.encodeStateVector(state.hostDoc)
   const result = applyOps(state.hostDoc, ops, CATALOG)
   expect(result.outcomes.map(({ outcome }) => outcome)).toEqual(
-    ops.map(() => 'applied')
+    ops.map(() => 'applied'),
   )
   const update = Y.encodeStateAsUpdate(state.hostDoc, vector)
   state.follower.applyRemoteUpdate(update)
@@ -172,8 +176,8 @@ function deliver(state: ReturnType<typeof startFollower>, ops: Op[], seq = 2) {
       seq,
       update,
       actor: 'agent:test',
-      opIds: ops.map(({ op_id }) => op_id)
-    })
+      opIds: ops.map(({ op_id }) => op_id),
+    }),
   ).toMatchObject({ applied: true })
 }
 
@@ -216,9 +220,9 @@ describe('agent CRDT follower on a DynamicGroup inside a subgraph', () => {
         promoted: {
           instance_path: [1],
           value_index: 0,
-          host_widgets_values: [0.5]
-        }
-      }
+          host_widgets_values: [0.5],
+        },
+      },
     ])
 
     expect(host.widgets.map((widget) => widget.value)).toEqual([0.9])
@@ -238,7 +242,7 @@ describe('agent CRDT follower on a DynamicGroup inside a subgraph', () => {
       2,
       0.5,
       0.7,
-      'tail'
+      'tail',
     ])
   })
 
@@ -260,7 +264,7 @@ describe('agent CRDT follower on a DynamicGroup inside a subgraph', () => {
     interior.onWidgetChanged = undefined
 
     expect(state.adapter.retryFailed('workflow')).toMatchObject({
-      failureCount: 0
+      failureCount: 0,
     })
     expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
     expect(interiorValues(state.graph, 1)).toEqual([
@@ -268,7 +272,7 @@ describe('agent CRDT follower on a DynamicGroup inside a subgraph', () => {
       2,
       0.5,
       0.7,
-      'tail'
+      'tail',
     ])
   })
 
@@ -279,15 +283,38 @@ describe('agent CRDT follower on a DynamicGroup inside a subgraph', () => {
     const result = applyOps(
       state.hostDoc,
       [interiorWrite(2, 'rows', 2)],
-      CATALOG
+      CATALOG,
     )
 
     expect(result.outcomes).toEqual([
       expect.objectContaining({
         outcome: 'rejected',
-        reason: expect.objectContaining({ code: 'shared_definition_unforked' })
-      })
+        reason: expect.objectContaining({ code: 'shared_definition_unforked' }),
+      }),
     ])
     expect(Y.encodeStateAsUpdate(state.hostDoc)).toEqual(before)
+  })
+  it('restores a refused widget past a pending row insertion of a positional interior node', () => {
+    const { graph, adapter } = startFollower(1, false, { types: {} })
+    const instance = graph.getNodeById(toNodeId(1))
+    assert.instanceOf(instance, SubgraphNode)
+    const interior = instance.subgraph.getNodeById(toNodeId(INTERIOR_ID))
+    assert.exists(interior)
+    const widget = (name: string) =>
+      interior.widgets?.find((candidate) => candidate.name === name)
+    widget('after')!.value = 'refused'
+    widget('rows')!.value = 2
+    const write = (name: string, value: unknown) =>
+      ({
+        ...interiorWrite(2, name, value),
+        path: ['1', String(INTERIOR_ID)],
+      }) as Op
+
+    adapter.revertRejected('workflow', [write('after', 'refused')], undefined, [
+      write('rows', 2),
+    ])
+
+    expect(widget('after')?.value).toBe('tail')
+    expect(widget('rows')?.value).toBe(2)
   })
 })

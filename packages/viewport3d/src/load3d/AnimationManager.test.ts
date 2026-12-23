@@ -9,7 +9,7 @@ function makeMockEventManager() {
   return {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
-    emitEvent: vi.fn()
+    emitEvent: vi.fn(),
   } satisfies EventManagerInterface
 }
 
@@ -18,7 +18,7 @@ function makeClip(name: string, duration: number): THREE.AnimationClip {
 }
 
 function makeAnimatedModel(
-  clips: THREE.AnimationClip[] = []
+  clips: THREE.AnimationClip[] = [],
 ): THREE.Object3D & { animations: THREE.AnimationClip[] } {
   const obj = new THREE.Object3D() as THREE.Object3D & {
     animations: THREE.AnimationClip[]
@@ -53,7 +53,7 @@ describe('AnimationManager', () => {
       const clips = [makeClip('idle', 1.5)]
       const model = makeAnimatedModel([])
       const originalModel = fromPartial<THREE.Object3D>({
-        animations: clips
+        animations: clips,
       })
 
       manager.setupModelAnimations(model, originalModel)
@@ -70,7 +70,7 @@ describe('AnimationManager', () => {
 
       expect(events.emitEvent).toHaveBeenCalledWith('animationListChange', [
         { name: 'Animation 1', index: 0 },
-        { name: 'named', index: 1 }
+        { name: 'named', index: 1 },
       ])
     })
 
@@ -83,7 +83,7 @@ describe('AnimationManager', () => {
       expect(manager.animationActions).toEqual([])
       expect(events.emitEvent).toHaveBeenLastCalledWith(
         'animationListChange',
-        []
+        [],
       )
     })
 
@@ -102,6 +102,20 @@ describe('AnimationManager', () => {
   })
 
   describe('updateSelectedAnimation', () => {
+    it('announces the selected clip', () => {
+      manager.setupModelAnimations(
+        makeAnimatedModel([makeClip('walk', 2), makeClip('run', 3)]),
+        null,
+      )
+
+      manager.updateSelectedAnimation(1)
+
+      expect(events.emitEvent).toHaveBeenCalledWith(
+        'animationSelectionChange',
+        1,
+      )
+    })
+
     it('warns and does nothing when called before any setup', () => {
       manager.updateSelectedAnimation(0)
 
@@ -112,7 +126,7 @@ describe('AnimationManager', () => {
     it('warns when the index is out of bounds', () => {
       manager.setupModelAnimations(
         makeAnimatedModel([makeClip('only', 1)]),
-        null
+        null,
       )
 
       manager.updateSelectedAnimation(5)
@@ -132,7 +146,7 @@ describe('AnimationManager', () => {
       expect(events.emitEvent).toHaveBeenCalledWith('animationProgressChange', {
         progress: 0,
         currentTime: 0,
-        duration: 4
+        duration: 4,
       })
     })
 
@@ -198,6 +212,27 @@ describe('AnimationManager', () => {
   })
 
   describe('setAnimationTime', () => {
+    it.for([1, 2])(
+      'seeks the clip time and pose at playback speed %s',
+      (speed) => {
+        const track = new THREE.NumberKeyframeTrack(
+          '.position[x]',
+          [0, 4],
+          [0, 4],
+        )
+        const model = makeAnimatedModel([
+          new THREE.AnimationClip('slide', 4, [track]),
+        ])
+        manager.setupModelAnimations(model, null)
+        manager.setAnimationSpeed(speed)
+
+        manager.setAnimationTime(0.75)
+
+        expect(manager.getAnimationTime()).toBe(0.75)
+        expect(model.position.x).toBeCloseTo(0.75)
+      },
+    )
+
     it('clamps the requested time to [0, duration]', () => {
       manager.setupModelAnimations(makeAnimatedModel([makeClip('a', 4)]), null)
       events.emitEvent.mockClear()
@@ -205,13 +240,13 @@ describe('AnimationManager', () => {
       manager.setAnimationTime(-5)
       expect(events.emitEvent).toHaveBeenLastCalledWith(
         'animationProgressChange',
-        { progress: 0, currentTime: 0, duration: 4 }
+        { progress: 0, currentTime: 0, duration: 4 },
       )
 
       manager.setAnimationTime(99)
       expect(events.emitEvent).toHaveBeenLastCalledWith(
         'animationProgressChange',
-        { progress: 100, currentTime: 4, duration: 4 }
+        { progress: 100, currentTime: 4, duration: 4 },
       )
     })
 
@@ -235,7 +270,7 @@ describe('AnimationManager', () => {
       expect(events.emitEvent).toHaveBeenCalledWith('animationProgressChange', {
         progress: 25,
         currentTime: 1,
-        duration: 4
+        duration: 4,
       })
     })
 
@@ -243,7 +278,7 @@ describe('AnimationManager', () => {
       expect(() => manager.setAnimationTime(1)).not.toThrow()
       expect(events.emitEvent).not.toHaveBeenCalledWith(
         'animationProgressChange',
-        expect.anything()
+        expect.anything(),
       )
     })
   })
@@ -269,7 +304,7 @@ describe('AnimationManager', () => {
       expect(updateSpy).toHaveBeenCalledWith(0.25)
       expect(events.emitEvent).toHaveBeenCalledWith(
         'animationProgressChange',
-        expect.objectContaining({ duration: 4 })
+        expect.objectContaining({ duration: 4 }),
       )
     })
   })
@@ -289,17 +324,70 @@ describe('AnimationManager', () => {
     })
   })
 
+  describe('getAppliedAnimation', () => {
+    function setupTwoClips() {
+      manager.setupModelAnimations(
+        makeAnimatedModel([makeClip('a', 4), makeClip('b', 4)]),
+        null,
+      )
+    }
+
+    it('is null while the model still shows its bind pose', () => {
+      setupTwoClips()
+
+      expect(manager.getAppliedAnimation()).toBeNull()
+    })
+
+    it('reports the clip and time after a seek', () => {
+      setupTwoClips()
+      manager.updateSelectedAnimation(1)
+
+      manager.setAnimationTime(1.5)
+
+      expect(manager.getAppliedAnimation()).toEqual({ clip: 1, time: 1.5 })
+    })
+
+    it('reports the frame reached by playback', () => {
+      setupTwoClips()
+      manager.toggleAnimation(true)
+
+      manager.update(0.5)
+
+      expect(manager.getAppliedAnimation()).toEqual({ clip: 0, time: 0.5 })
+    })
+
+    it.for([
+      {
+        reset: 'selecting another clip',
+        act: (m: AnimationManager) => m.updateSelectedAnimation(1),
+      },
+      {
+        reset: 'loading another model',
+        act: (m: AnimationManager) =>
+          m.setupModelAnimations(makeAnimatedModel([makeClip('c', 2)]), null),
+      },
+      { reset: 'disposing', act: (m: AnimationManager) => m.dispose() },
+    ])('returns to the bind pose after $reset', ({ act }) => {
+      setupTwoClips()
+      manager.setAnimationTime(2)
+
+      act(manager)
+
+      expect(manager.getAppliedAnimation()).toBeNull()
+    })
+  })
+
   describe('dispose', () => {
     it('stops all actions, clears state, and emits an empty list', () => {
       manager.setupModelAnimations(
         makeAnimatedModel([makeClip('a', 1), makeClip('b', 1)]),
-        null
+        null,
       )
       manager.toggleAnimation(true)
       manager.setAnimationSpeed(2)
       manager.selectedAnimationIndex = 1
       const stopSpies = manager.animationActions.map((action) =>
-        vi.spyOn(action, 'stop')
+        vi.spyOn(action, 'stop'),
       )
       events.emitEvent.mockClear()
 

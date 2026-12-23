@@ -19,7 +19,7 @@ describe('ComfyApp graph-readiness reactivity', () => {
     scope.run(() => {
       watch(
         () => app.isGraphReady,
-        (value) => seen.push(value)
+        (value) => seen.push(value),
       )
     })
 
@@ -38,7 +38,7 @@ describe('ComfyApp graph-readiness reactivity', () => {
       watch(
         () => (app.isGraphReady ? app.rootGraph.events : undefined),
         (target) => resolved.push(target),
-        { immediate: true }
+        { immediate: true },
       )
     })
 

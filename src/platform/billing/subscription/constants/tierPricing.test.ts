@@ -7,7 +7,7 @@ import {
   isUnknownTier,
   hasEndingNoticeStarted,
   isWithinEnterpriseEndingNotice,
-  toTierKey
+  toTierKey,
 } from './tierPricing'
 
 describe('toTierKey', () => {
@@ -38,7 +38,7 @@ describe('toTierKey', () => {
     'returns null for the inherited property %s',
     (key) => {
       expect(toTierKey(key)).toBeNull()
-    }
+    },
   )
 
   // tier is unvalidated backend JSON, so a non-string is reachable. These must
@@ -47,7 +47,7 @@ describe('toTierKey', () => {
     'returns null for the non-string value %s',
     ([value]) => {
       expect(toTierKey(value)).toBeNull()
-    }
+    },
   )
 })
 
@@ -110,12 +110,12 @@ describe('hasEndingNoticeStarted', () => {
     { startsAt: '2026-08-01T00:00:00Z', started: true },
     { startsAt: null, started: false },
     { startsAt: undefined, started: false },
-    { startsAt: 'not-a-date', started: false }
+    { startsAt: 'not-a-date', started: false },
   ])(
     'reads a served start of $startsAt as started $started',
     ({ startsAt, started }) => {
       expect(hasEndingNoticeStarted(startsAt, NOW)).toBe(started)
-    }
+    },
   )
 })
 
@@ -128,7 +128,7 @@ describe('isWithinEnterpriseEndingNotice', () => {
     { endDate: '2026-09-01T12:00:00Z', within: true },
     { endDate: null, within: false },
     { endDate: undefined, within: false },
-    { endDate: 'not-a-date', within: false }
+    { endDate: 'not-a-date', within: false },
   ])('keeps the legacy 14-day window for $endDate', ({ endDate, within }) => {
     expect(isWithinEnterpriseEndingNotice(endDate, NOW)).toBe(within)
   })

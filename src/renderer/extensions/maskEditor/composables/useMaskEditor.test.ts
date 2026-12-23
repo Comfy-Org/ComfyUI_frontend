@@ -1,22 +1,22 @@
-import { useDialogStore } from '@/stores/dialogStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useDialogStore } from '@/stores/dialogStore'
 
 let mockDialogStore: ReturnType<typeof useDialogStore>
 
 vi.mock<unknown>(
   import('@/renderer/extensions/maskEditor/components/dialog/TopBarHeader.vue'),
   () => ({
-    default: { name: 'TopBarHeaderStub' }
-  })
+    default: { name: 'TopBarHeaderStub' },
+  }),
 )
 
 vi.mock<unknown>(
   import('@/renderer/extensions/maskEditor/components/MaskEditorContent.vue'),
   () => ({
-    default: { name: 'MaskEditorContentStub' }
-  })
+    default: { name: 'MaskEditorContentStub' },
+  }),
 )
 
 import { useMaskEditor } from '@/renderer/extensions/maskEditor/composables/useMaskEditor'
@@ -45,8 +45,8 @@ describe('useMaskEditor', () => {
       expect(mockDialogStore.showDialog).toHaveBeenCalledWith(
         expect.objectContaining({
           key: 'global-mask-editor',
-          props: { node }
-        })
+          props: { node },
+        }),
       )
     })
 
@@ -56,8 +56,8 @@ describe('useMaskEditor', () => {
       expect(mockDialogStore.showDialog).toHaveBeenCalledWith(
         expect.objectContaining({
           headerComponent: expect.anything(),
-          component: expect.anything()
-        })
+          component: expect.anything(),
+        }),
       )
     })
 
@@ -69,16 +69,16 @@ describe('useMaskEditor', () => {
           dialogComponentProps: expect.objectContaining({
             maximizable: true,
             closable: true,
-            dismissOnPointerDownOutside: false
-          })
-        })
+            dismissOnPointerDownOutside: false,
+          }),
+        }),
       )
     })
 
     it('should accept a node whose previewMediaType is "image" without imgs', () => {
       const node = nodeWithImage({
         imgs: undefined,
-        previewMediaType: 'image'
+        previewMediaType: 'image',
       })
 
       useMaskEditor().openMaskEditor(node)
@@ -90,7 +90,7 @@ describe('useMaskEditor', () => {
       useMaskEditor().openMaskEditor(null)
 
       expect(console.error).toHaveBeenCalledWith(
-        '[MaskEditor] No node provided'
+        '[MaskEditor] No node provided',
       )
       expect(mockDialogStore.showDialog).not.toHaveBeenCalled()
     })
@@ -101,7 +101,7 @@ describe('useMaskEditor', () => {
       useMaskEditor().openMaskEditor(node)
 
       expect(console.error).toHaveBeenCalledWith(
-        '[MaskEditor] Node has no images'
+        '[MaskEditor] Node has no images',
       )
       expect(mockDialogStore.showDialog).not.toHaveBeenCalled()
     })

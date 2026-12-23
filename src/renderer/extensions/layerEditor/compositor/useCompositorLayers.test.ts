@@ -1,7 +1,7 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import {
   clearCompositorLayers,
@@ -12,7 +12,7 @@ import {
   getCompositorPreviewOverride,
   hasCompositorLayers,
   setCompositorLayers,
-  setCompositorPreviewOverride
+  setCompositorPreviewOverride,
 } from './useCompositorLayers'
 
 const layerRef = { filename: 'a.png', subfolder: '', type: 'temp' }

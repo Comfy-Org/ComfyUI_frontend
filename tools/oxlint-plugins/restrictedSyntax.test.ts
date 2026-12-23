@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+
 import { afterAll, assert, beforeAll, describe, expect, it } from 'vitest'
 
 import { noUnknownDoubleAssertion } from './restrictedSyntax'
@@ -24,9 +25,11 @@ const probeDirs = {
   transform: path.resolve('src/renderer/core/__restricted_syntax_probes__'),
   schemas: path.resolve('src/schemas/__restricted_syntax_probes__'),
   fixtureData: path.resolve(
-    'browser_tests/fixtures/data/__restricted_syntax_probes__'
+    'browser_tests/fixtures/data/__restricted_syntax_probes__',
   ),
-  browserTests: path.resolve('browser_tests/tests/__restricted_syntax_probes__')
+  browserTests: path.resolve(
+    'browser_tests/tests/__restricted_syntax_probes__',
+  ),
 }
 
 const removedModuleFiles = [
@@ -37,7 +40,7 @@ const removedModuleFiles = [
   path.join(probeDirs.app, 'deprecated.tsx'),
   path.join(probeDirs.schemas, 'deprecated.ts'),
   path.join(probeDirs.fixtureData, 'deprecated.ts'),
-  path.join(probeDirs.browserTests, 'deprecated.spec.ts')
+  path.join(probeDirs.browserTests, 'deprecated.spec.ts'),
 ]
 
 const selectionWriteProbes = [
@@ -48,7 +51,7 @@ const selectionWriteProbes = [
   ['selected-nodes-assignment.ts', 'canvas.selected_nodes[group.id] = group'],
   ['selected-nodes-delete.ts', 'delete canvas.selected_nodes[group.id]'],
   ['selection-store-apply.ts', 'useSelectionStore().apply(scope, command)'],
-  ['computed-selected-assignment.ts', "canvas['selected'] = true"]
+  ['computed-selected-assignment.ts', "canvas['selected'] = true"],
 ] as const
 
 const transformWriteProbes = [
@@ -59,25 +62,25 @@ const transformWriteProbes = [
   ['style-object-assign.ts', 'Object.assign(element.style, nextStyle)'],
   [
     'style-literal-assign.ts',
-    "Object.assign(element.style, { width: '4px', 'transform': 'none' })"
+    "Object.assign(element.style, { width: '4px', 'transform': 'none' })",
   ],
   [
     'style-spread-assign.ts',
-    "Object.assign(element.style, { width: '4px', ...nextStyle })"
+    "Object.assign(element.style, { width: '4px', ...nextStyle })",
   ],
   [
     'script-setup.vue',
     `<script setup lang="ts">
 element.style.scale = '2'
-</script>`
-  ]
+</script>`,
+  ],
 ] as const
 
 const probes = [
   {
     file: path.join(probeDirs.source, 'assertion.tsx'),
     source:
-      'const asserted = value as Error & { code: string }\nvoid asserted\n'
+      'const asserted = value as Error & { code: string }\nvoid asserted\n',
   },
   {
     file: path.join(probeDirs.app, 'assertion.vue'),
@@ -85,13 +88,13 @@ const probes = [
 const asserted = value as Error
 void asserted
 </script>
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'ignored.test.ts'),
     source: `const asserted = value as Error
 void asserted
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'doubleAssertion.test.ts'),
@@ -105,14 +108,14 @@ void fixture
 void unresolved
 void text
 void single
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'aliasedDoubleAssertion.test.ts'),
     source: `import { fromAny as coerce } from '@total-typescript/shoehorn'
 const fixture = value as unknown as Fixture
 void fixture
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'typeOnlyDoubleAssertion.test.ts'),
@@ -120,7 +123,7 @@ void fixture
 export type Coercion = typeof fromAny
 const fixture = value as unknown as Fixture
 void fixture
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'missingHelper.test.ts'),
@@ -128,7 +131,7 @@ void fixture
 const other = anotherValue as unknown as OtherFixture
 void fixture
 void other
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'collidingHelpers.test.ts'),
@@ -138,14 +141,14 @@ const fixture = value as unknown as Fixture
 void fromAny
 void fromAnyRuntime
 void fixture
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'helperImportedLater.test.ts'),
     source: `const fixture = value as unknown as Fixture
 import { fromAny } from '@total-typescript/shoehorn'
 void fixture
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'shadowedHelper.test.ts'),
@@ -153,7 +156,7 @@ void fixture
 export function build(fromAny: string) {
   return value as unknown as Fixture
 }
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'hoistedDoubleAssertion.test.ts'),
@@ -162,13 +165,13 @@ vi.mock('./module', () => ({ mocked: value as unknown as MockedFixture }))
 const fixture = other as unknown as OtherFixture
 void mocks
 void fixture
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'doubleAssertion.ts'),
     source: `const fixture = value as unknown as Fixture
 void fixture
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'computed.ts'),
@@ -188,7 +191,7 @@ void nested
 void outside
 void dynamic
 void unrelated
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'privateMembers.ts'),
@@ -197,7 +200,7 @@ void unrelated
   ${privateSigil}read() { return this.${privateSigil}value }
 }
 void Example
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'mockMethodNames.ts'),
@@ -217,26 +220,27 @@ void (fake as Cache & Store)
 void Fake
 void renamed
 void allowed
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'vitest.config.ts'),
-    source: 'export default { test: { mockReset: true, restoreMocks: true } }\n'
+    source:
+      'export default { test: { mockReset: true, restoreMocks: true } }\n',
   },
   {
     file: path.join(probeDirs.source, 'computed.vue'),
     source: `<script setup lang="ts">
 computed(() => element.getBoundingClientRect())
 </script>
-`
+`,
   },
   ...selectionWriteProbes.map(([file, source]) => ({
     file: path.join(probeDirs.selection, file),
-    source: `${source}\n`
+    source: `${source}\n`,
   })),
   ...transformWriteProbes.map(([file, source]) => ({
     file: path.join(probeDirs.transform, file),
-    source: `${source}\n`
+    source: `${source}\n`,
   })),
   {
     file: path.join(probeDirs.transform, 'allowed-style-writes.ts'),
@@ -246,11 +250,11 @@ void element.style.transform
 Object.assign(target, element.style)
 Object.assign(element.style, { opacity: '0', 'width': '4px' })
 setTransform('scale(2)')
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'transform-outside-canvas.ts'),
-    source: "element.style.transform = 'scale(2)'\n"
+    source: "element.style.transform = 'scale(2)'\n",
   },
   {
     file: path.join(probeDirs.selection, 'allowed-selection-access.ts'),
@@ -258,7 +262,7 @@ setTransform('scale(2)')
 void canvas.selectedItems.has(group)
 void canvas.selected_nodes[group.id]
 canvas[selected] = value
-`
+`,
   },
   ...removedModuleFiles.map((file) => {
     const source = `import type { JobId } from '@/schemas/apiSchema'
@@ -269,17 +273,17 @@ export * from '@/schemas/apiSchema'
       file,
       source: file.endsWith('.vue')
         ? `<script lang="ts">\n${source}</script>\n`
-        : source
+        : source,
     }
   }),
   {
     file: path.join(probeDirs.source, 'generated.ts'),
     source: `export type { GetI18nResponse } from '@comfyorg/ingest-types'
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'misplaced.spec.ts'),
-    source: "test('misplaced', () => {})\n"
+    source: "test('misplaced', () => {})\n",
   },
   {
     file: path.join(probeDirs.source, 'primevue.ts'),
@@ -292,7 +296,7 @@ export * from '@primevue/forms'
 const lazy = () => import('primevue/skeleton')
 const templated = () => import(\`primevue/dialog\`)
 void [Button, useToast, definePreset, prime, lazy, templated]
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'primevue.vue'),
@@ -300,7 +304,7 @@ void [Button, useToast, definePreset, prime, lazy, templated]
 import Skeleton from 'primevue/skeleton'
 void Skeleton
 </script>
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'arrayCopy.ts'),
@@ -320,15 +324,15 @@ items.sort()
 void fn
 items.findLast((item) => item > 1)
 items.findLastIndex((item) => item > 1)
-`
+`,
   },
   ...['arrayPackage.ts', 'arrayPackage.tsx', 'arrayPackage.test.ts'].map(
     (name) => ({
       file: path.join(probeDirs.package, 'src', name),
       source: `const items = [1, 2]
 items.findLastIndex((item) => item > 1)
-`
-    })
+`,
+    }),
   ),
   {
     file: path.join(probeDirs.source, 'arrayCopy.vue'),
@@ -336,7 +340,7 @@ items.findLastIndex((item) => item > 1)
 const items = [1, 2].toSorted()
 void items
 </script>
-`
+`,
   },
   {
     file: path.join(probeDirs.source, 'arrayCopy.test.ts'),
@@ -344,7 +348,7 @@ void items
 items.toReversed()
 items['toSorted']()
 items.findLastIndex((item) => item > 1)
-`
+`,
   },
   {
     file: path.join(probeDirs.remote, 'remote.ts'),
@@ -352,11 +356,11 @@ items.findLastIndex((item) => item > 1)
 const asserted = <Error>value
 void z
 void asserted
-`
+`,
   },
   {
     file: path.join(probeDirs.remote, 'ignored.test.ts'),
-    source: "import { z } from 'zod'\nvoid z\n"
+    source: "import { z } from 'zod'\nvoid z\n",
   },
   {
     file: path.join(probeDirs.schemas, 'responseSchema.ts'),
@@ -364,30 +368,30 @@ void asserted
 export { ZodError } from 'zod'
 export * from 'zod'
 void z
-`
+`,
   },
   {
     file: path.join(probeDirs.schemas, 'ignored.test.ts'),
-    source: "import { z } from 'zod'\nvoid z\n"
+    source: "import { z } from 'zod'\nvoid z\n",
   },
   {
     file: path.join(probeDirs.fixtureData, 'playwright.ts'),
-    source: "import { expect } from '@playwright/test'\nvoid expect\n"
+    source: "import { expect } from '@playwright/test'\nvoid expect\n",
   },
   {
     file: path.join(probeDirs.browserTests, 'misplaced.test.ts'),
-    source: "test('misplaced', () => {})\n"
+    source: "test('misplaced', () => {})\n",
   },
   {
     file: path.join(probeDirs.browserTests, 'allowed.spec.ts'),
     source: `const fixture = value as unknown as Fixture
 void fixture
 test('allowed', () => {})
-`
+`,
   },
   {
     file: path.join(probeDirs.browserTests, 'anotherAllowed.spec.ts'),
-    source: "test('allowed', () => {})\n"
+    source: "test('allowed', () => {})\n",
   },
   {
     file: path.join(probeDirs.source, 'disabled.test.ts'),
@@ -399,8 +403,8 @@ it.skipIf(false)('e', () => {})
 it.runIf(true)('f', () => {})
 it.skipIf(runtime)('g', () => {})
 other.skipIf(true)('h', () => {})
-`
-  }
+`,
+  },
 ]
 
 function hasStringProperty(value: object, property: keyof Diagnostic): boolean {
@@ -412,7 +416,7 @@ function isDiagnostic(value: unknown): value is Diagnostic {
   if (typeof value !== 'object' || value === null) return false
   if (!('labels' in value) || !Array.isArray(value.labels)) return false
   return (['code', 'filename', 'message', 'severity'] as const).every(
-    (property) => hasStringProperty(value, property)
+    (property) => hasStringProperty(value, property),
   )
 }
 
@@ -420,10 +424,10 @@ function locations(diagnostics: readonly Diagnostic[]) {
   return diagnostics
     .map(({ filename, labels }) => [
       path.basename(filename),
-      labels[0]?.span.line
+      labels[0]?.span.line,
     ])
     .toSorted(([fileA, lineA], [fileB, lineB]) =>
-      fileA === fileB ? Number(lineA) - Number(lineB) : fileA < fileB ? -1 : 1
+      fileA === fileB ? Number(lineA) - Number(lineB) : fileA < fileB ? -1 : 1,
     )
 }
 
@@ -457,9 +461,9 @@ function fixProbe(file: string): number | null {
       '--fix',
       '--config',
       path.resolve('.oxlintrc.json'),
-      file
+      file,
     ],
-    { encoding: 'utf8', windowsHide: true }
+    { encoding: 'utf8', windowsHide: true },
   )
   if (result.error) throw result.error
   return result.status
@@ -481,14 +485,14 @@ describe('restricted syntax rules', () => {
         '--format=json',
         '--config',
         path.resolve('.oxlintrc.json'),
-        ...Object.values(probeDirs)
+        ...Object.values(probeDirs),
       ],
-      { encoding: 'utf8', windowsHide: true }
+      { encoding: 'utf8', windowsHide: true },
     )
     if (result.error) throw result.error
     if (!result.stdout.trim()) {
       throw new Error(
-        `Oxlint produced no JSON report (status ${result.status}): ${result.stderr}`
+        `Oxlint produced no JSON report (status ${result.status}): ${result.stderr}`,
       )
     }
     findings = parseDiagnostics(result.stdout)
@@ -508,20 +512,20 @@ describe('restricted syntax rules', () => {
     const assertionFindings = findingsFor('no-unsafe-error-assertion')
     expect(assertionFindings).toHaveLength(3)
     expect(
-      assertionFindings.every(({ severity }) => severity === 'error')
+      assertionFindings.every(({ severity }) => severity === 'error'),
     ).toBe(true)
     expect(
       assertionFindings.some(({ filename }) =>
-        filename.replaceAll('\\', '/').includes('apps/')
-      )
+        filename.replaceAll('\\', '/').includes('apps/'),
+      ),
     ).toBe(true)
     expect(
-      assertionFindings.some(({ filename }) => filename.endsWith('.test.ts'))
+      assertionFindings.some(({ filename }) => filename.endsWith('.test.ts')),
     ).toBe(false)
     expect(new Set(assertionFindings.map(({ message }) => message))).toEqual(
       new Set([
-        'Do not use Error type assertions. Use `instanceof Error` narrowing or `toError()` from @/utils/errorUtil instead. See issue #11429.'
-      ])
+        'Do not use Error type assertions. Use `instanceof Error` narrowing or `toError()` from @/utils/errorUtil instead. See issue #11429.',
+      ]),
     )
   })
 
@@ -529,17 +533,17 @@ describe('restricted syntax rules', () => {
     const doubleAssertionFindings = findingsFor('no-unknown-double-assertion')
     expect(doubleAssertionFindings).toHaveLength(14)
     expect(
-      doubleAssertionFindings.every(({ severity }) => severity === 'error')
+      doubleAssertionFindings.every(({ severity }) => severity === 'error'),
     ).toBe(true)
     expect(
       doubleAssertionFindings.some(({ filename }) =>
-        filename.endsWith('doubleAssertion.ts')
-      )
+        filename.endsWith('doubleAssertion.ts'),
+      ),
     ).toBe(true)
     expect(
       doubleAssertionFindings.some(({ filename }) =>
-        filename.endsWith('allowed.spec.ts')
-      )
+        filename.endsWith('allowed.spec.ts'),
+      ),
     ).toBe(true)
   })
 
@@ -549,13 +553,13 @@ describe('restricted syntax rules', () => {
       status: 0,
       expectedLines: [
         "const fixture = fromAny<Fixture, unknown>({ value: 'ok' })",
-        'const unresolved = fromAny<Fixture, unknown>(value)'
-      ]
+        'const unresolved = fromAny<Fixture, unknown>(value)',
+      ],
     },
     {
       filename: 'aliasedDoubleAssertion.test.ts',
       status: 0,
-      expectedLines: ['const fixture = coerce<Fixture, unknown>(value)']
+      expectedLines: ['const fixture = coerce<Fixture, unknown>(value)'],
     },
     {
       filename: 'missingHelper.test.ts',
@@ -563,34 +567,34 @@ describe('restricted syntax rules', () => {
       expectedLines: [
         "import { fromAny } from '@total-typescript/shoehorn'",
         'const fixture = fromAny<Fixture, unknown>(value)',
-        'const other = fromAny<OtherFixture, unknown>(anotherValue)'
-      ]
+        'const other = fromAny<OtherFixture, unknown>(anotherValue)',
+      ],
     },
     {
       filename: 'typeOnlyDoubleAssertion.test.ts',
       status: 0,
       expectedLines: [
         "import { fromAny as fromAnyRuntime } from '@total-typescript/shoehorn'",
-        'const fixture = fromAnyRuntime<Fixture, unknown>(value)'
-      ]
+        'const fixture = fromAnyRuntime<Fixture, unknown>(value)',
+      ],
     },
     {
       filename: 'collidingHelpers.test.ts',
       status: 0,
       expectedLines: [
         "import { fromAny as fromAnyRuntime2 } from '@total-typescript/shoehorn'",
-        'const fixture = fromAnyRuntime2<Fixture, unknown>(value)'
-      ]
+        'const fixture = fromAnyRuntime2<Fixture, unknown>(value)',
+      ],
     },
     {
       filename: 'helperImportedLater.test.ts',
       status: 0,
-      expectedLines: ['const fixture = fromAny<Fixture, unknown>(value)']
+      expectedLines: ['const fixture = fromAny<Fixture, unknown>(value)'],
     },
     {
       filename: 'shadowedHelper.test.ts',
       status: 1,
-      expectedLines: ['return value as unknown as Fixture']
+      expectedLines: ['return value as unknown as Fixture'],
     },
     {
       filename: 'hoistedDoubleAssertion.test.ts',
@@ -599,9 +603,9 @@ describe('restricted syntax rules', () => {
         "import { fromAny } from '@total-typescript/shoehorn'",
         'hoisted: value as unknown as Fixture',
         'mocked: value as unknown as MockedFixture',
-        'const fixture = fromAny<OtherFixture, unknown>(other)'
-      ]
-    }
+        'const fixture = fromAny<OtherFixture, unknown>(other)',
+      ],
+    },
   ])(
     'fixes double assertions in $filename',
     ({ filename, status, expectedLines }) => {
@@ -613,10 +617,10 @@ describe('restricted syntax rules', () => {
       expect(fixProbe(file)).toBe(status)
       expect(readFileSync(file, 'utf8').split('\n')).toEqual(
         expect.arrayContaining(
-          expectedLines.map((line) => expect.stringContaining(line))
-        )
+          expectedLines.map((line) => expect.stringContaining(line)),
+        ),
       )
-    }
+    },
   )
 
   it('does not autofix browser tests with Windows path separators', () => {
@@ -627,23 +631,23 @@ describe('restricted syntax rules', () => {
       sourceCode: {
         getAncestors: () => [],
         getScope: () => ({ set: new Map(), upper: null }),
-        getText: () => 'value'
+        getText: () => 'value',
       },
       report: ({ fix }) => {
         reports++
         if (fix) fixes++
-      }
+      },
     })
     const inner = Object.freeze({
       type: 'TSAsExpression',
       expression: { type: 'Identifier' },
-      typeAnnotation: { type: 'TSUnknownKeyword' }
+      typeAnnotation: { type: 'TSUnknownKeyword' },
     })
     visitors.Program({ type: 'Program' })
     visitors.TSAsExpression({
       type: 'TSAsExpression',
       expression: inner,
-      typeAnnotation: { type: 'TSTypeReference' }
+      typeAnnotation: { type: 'TSTypeReference' },
     })
     visitors['Program:exit']()
 
@@ -654,18 +658,18 @@ describe('restricted syntax rules', () => {
     const computedFindings = findingsFor('no-dom-in-computed')
     expect(computedFindings).toHaveLength(6)
     expect(
-      computedFindings.every(({ severity }) => severity === 'warning')
+      computedFindings.every(({ severity }) => severity === 'warning'),
     ).toBe(true)
     expect(
       computedFindings.filter(({ message }) =>
-        message.startsWith('Do not measure the DOM')
-      )
+        message.startsWith('Do not measure the DOM'),
+      ),
     ).toHaveLength(3)
     expect(new Set(computedFindings.map(({ message }) => message))).toEqual(
       new Set([
         'Do not measure the DOM inside a computed - every recompute becomes a layout read. Derive from a store instead. See docs/guidance/state-and-effects.md.',
-        'Do not inspect the DOM inside a computed. Derive from a store instead. See docs/guidance/state-and-effects.md.'
-      ])
+        'Do not inspect the DOM inside a computed. Derive from a store instead. See docs/guidance/state-and-effects.md.',
+      ]),
     )
   })
 
@@ -673,14 +677,14 @@ describe('restricted syntax rules', () => {
     const privateMemberFindings = findingsFor('no-js-private-class-members')
     expect(privateMemberFindings).toHaveLength(2)
     expect(
-      privateMemberFindings.every(({ severity }) => severity === 'error')
+      privateMemberFindings.every(({ severity }) => severity === 'error'),
     ).toBe(true)
     expect(
-      new Set(privateMemberFindings.map(({ message }) => message))
+      new Set(privateMemberFindings.map(({ message }) => message)),
     ).toEqual(
       new Set([
-        'Do not use JavaScript hard-private class members. Use TypeScript private members instead.'
-      ])
+        'Do not use JavaScript hard-private class members. Use TypeScript private members instead.',
+      ]),
     )
   })
 
@@ -689,8 +693,8 @@ describe('restricted syntax rules', () => {
     expect(
       mockNameFindings.map(({ filename, labels }) => [
         path.basename(filename),
-        labels[0].span.line
-      ])
+        labels[0].span.line,
+      ]),
     ).toEqual([
       ['mockMethodNames.ts', 2],
       ['mockMethodNames.ts', 3],
@@ -699,25 +703,25 @@ describe('restricted syntax rules', () => {
       ['mockMethodNames.ts', 8],
       ['mockMethodNames.ts', 10],
       ['mockMethodNames.ts', 10],
-      ['mockMethodNames.ts', 10]
+      ['mockMethodNames.ts', 10],
     ])
     expect(mockNameFindings.every(({ severity }) => severity === 'error')).toBe(
-      true
+      true,
     )
   })
 
   it('rejects direct canvas selection writes', () => {
     const selectionFindings = findingsFor('no-direct-selection-write')
     expect(
-      selectionFindings.map(({ filename }) => path.basename(filename)).sort()
+      selectionFindings.map(({ filename }) => path.basename(filename)).sort(),
     ).toEqual(selectionWriteProbes.map(([file]) => file).sort())
     expect(
-      selectionFindings.every(({ severity }) => severity === 'error')
+      selectionFindings.every(({ severity }) => severity === 'error'),
     ).toBe(true)
     expect(new Set(selectionFindings.map(({ message }) => message))).toEqual(
       new Set([
-        'Route canvas selection changes through LGraphCanvas selection APIs.'
-      ])
+        'Route canvas selection changes through LGraphCanvas selection APIs.',
+      ]),
     )
   })
 
@@ -725,17 +729,17 @@ describe('restricted syntax rules', () => {
     const transformFindings = findingsFor('no-direct-transform-write')
     expect(transformFindings).toHaveLength(transformWriteProbes.length)
     expect(
-      transformFindings.map(({ filename }) => path.basename(filename))
+      transformFindings.map(({ filename }) => path.basename(filename)),
     ).toEqual(
-      expect.arrayContaining(transformWriteProbes.map(([file]) => file))
+      expect.arrayContaining(transformWriteProbes.map(([file]) => file)),
     )
     expect(
-      transformFindings.every(({ severity }) => severity === 'error')
+      transformFindings.every(({ severity }) => severity === 'error'),
     ).toBe(true)
     expect(new Set(transformFindings.map(({ message }) => message))).toEqual(
       new Set([
-        'Do not write a transform straight to element.style on the graph canvas - Chrome recomposites the whole page on every change. Use useCompositedTransform from @/renderer/core/layout/transform/useCompositedTransform.'
-      ])
+        'Do not write a transform straight to element.style on the graph canvas - Chrome recomposites the whole page on every change. Use useCompositedTransform from @/renderer/core/layout/transform/useCompositedTransform.',
+      ]),
     )
   })
 
@@ -743,30 +747,30 @@ describe('restricted syntax rules', () => {
     expect(findingsFor('no-new-zod-for-remote-api-types')).toEqual([
       expect.objectContaining({
         message:
-          'Do not hand-write new Zod schemas for remote API types. Use generated types from packages/ingest-types (@comfyorg/ingest-types) instead. See browser_tests/README.md "Sources of truth for mock types".',
-        severity: 'error'
-      })
+          'Do not hand-write new Zod schemas for remote API types. Use generated types from packages/ingest-types (@comfyorg/ingest-types) instead. See docs/guidance/playwright.md "Typed API mocks".',
+        severity: 'error',
+      }),
     ])
     expect(findingsFor('no-playwright-imports-in-fixture-data')).toEqual([
       expect.objectContaining({
         message:
           'fixtures/data/ must contain only static data. No Playwright imports allowed.',
-        severity: 'error'
-      })
+        severity: 'error',
+      }),
     ])
     expect(findingsFor('no-unit-test-files-in-browser-tests')).toEqual([
       expect.objectContaining({
         message:
           '.test.ts files are not allowed in browser_tests/tests/; use .spec.ts instead',
-        severity: 'error'
-      })
+        severity: 'error',
+      }),
     ])
     expect(findingsFor('no-misplaced-spec-files')).toEqual([
       expect.objectContaining({
         message:
           '.spec.ts files are only allowed under browser_tests/tests/ or apps/*/e2e/',
-        severity: 'error'
-      })
+        severity: 'error',
+      }),
     ])
   })
 
@@ -774,14 +778,14 @@ describe('restricted syntax rules', () => {
     'rejects removed-module imports and re-exports in %s',
     (file) => {
       const diagnostics = findingsFor('no-deprecated-api-schema').filter(
-        ({ filename }) => path.resolve(filename) === file
+        ({ filename }) => path.resolve(filename) === file,
       )
       expect(diagnostics.map(({ severity }) => severity)).toEqual([
         'error',
         'error',
-        'error'
+        'error',
       ])
-    }
+    },
   )
 
   it('rejects static PrimeVue imports, re-exports, and dynamic imports', () => {
@@ -794,10 +798,10 @@ describe('restricted syntax rules', () => {
       ['primevue.ts', 6],
       ['primevue.ts', 7],
       ['primevue.ts', 8],
-      ['primevue.vue', 2]
+      ['primevue.vue', 2],
     ])
     expect(primeVueFindings.every(({ severity }) => severity === 'error')).toBe(
-      true
+      true,
     )
   })
 
@@ -816,10 +820,10 @@ describe('restricted syntax rules', () => {
       ['arrayCopy.ts', 16],
       ['arrayCopy.vue', 2],
       ['arrayPackage.ts', 2],
-      ['arrayPackage.tsx', 2]
+      ['arrayPackage.tsx', 2],
     ])
     expect(arrayFindings.every(({ severity }) => severity === 'error')).toBe(
-      true
+      true,
     )
   })
 
@@ -829,16 +833,16 @@ describe('restricted syntax rules', () => {
       ['disabled.test.ts', 1],
       ['disabled.test.ts', 2],
       ['disabled.test.ts', 3],
-      ['disabled.test.ts', 4]
+      ['disabled.test.ts', 4],
     ])
     expect(disabledFindings.every(({ severity }) => severity === 'error')).toBe(
-      true
+      true,
     )
   })
 
   it('allows generated contracts', () => {
     expect(
-      findings.filter(({ filename }) => filename.endsWith('generated.ts'))
+      findings.filter(({ filename }) => filename.endsWith('generated.ts')),
     ).toEqual([])
   })
 
@@ -846,12 +850,12 @@ describe('restricted syntax rules', () => {
     const zodSchemaFindings = findingsFor('no-new-zod-server-response-schema')
     expect(zodSchemaFindings).toHaveLength(3)
     expect(
-      zodSchemaFindings.every(({ severity }) => severity === 'warning')
+      zodSchemaFindings.every(({ severity }) => severity === 'warning'),
     ).toBe(true)
     expect(new Set(zodSchemaFindings.map(({ message }) => message))).toEqual(
       new Set([
-        'Avoid introducing new hand-written zod schemas under src/schemas/ for server responses. Use generated types from @comfyorg/ingest-types instead. Only keep a hand-written schema if the ComfyUI webserver clearly diverges from the cloud ingest spec.'
-      ])
+        'Avoid introducing new hand-written zod schemas under src/schemas/ for server responses. Use generated types from @comfyorg/ingest-types instead. Only keep a hand-written schema if the ComfyUI webserver clearly diverges from the cloud ingest spec.',
+      ]),
     )
   })
 })

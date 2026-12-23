@@ -1,26 +1,26 @@
 import { describe, expect, it } from 'vitest'
 
-import type { components } from '@/types/comfyRegistryTypes'
 import {
   getPackUpdateStatus,
-  isNightlyVersion
+  isNightlyVersion,
 } from '@/platform/customNodes/manager/composables/nodePack/packUpdateStatus'
+import type { components } from '@/types/comfyRegistryTypes'
 
 type NodePack = components['schemas']['Node']
 
 const createPack = (
   id: string | undefined,
-  latestVersion?: string
+  latestVersion?: string,
 ): NodePack => ({
   id,
   name: `Pack ${id}`,
-  latest_version: latestVersion ? { version: latestVersion } : undefined
+  latest_version: latestVersion ? { version: latestVersion } : undefined,
 })
 
 const createStore = (installed: Record<string, string | undefined>) => ({
   isPackInstalled: (id: string | undefined) =>
     id !== undefined && id in installed,
-  getInstalledPackVersion: (id: string) => installed[id]
+  getInstalledPackVersion: (id: string) => installed[id],
 })
 
 describe('isNightlyVersion', () => {
@@ -48,7 +48,7 @@ describe('getPackUpdateStatus', () => {
       installedVersion: '1.0.0',
       latestVersion: '2.0.0',
       isNightly: false,
-      isUpdateAvailable: true
+      isUpdateAvailable: true,
     })
   })
 

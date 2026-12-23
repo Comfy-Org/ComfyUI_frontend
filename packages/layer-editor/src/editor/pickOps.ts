@@ -1,6 +1,7 @@
+import type { Point2D as Vec2 } from '@comfyorg/shared-frontend-utils/geometry'
+
 import type { ContentStore } from '#/content'
 import type { RasterData, SceneNode } from '#/node'
-import type { Point2D as Vec2 } from '@comfyorg/shared-frontend-utils/geometry'
 import { toLocalFrame } from '#/tools/transformMath'
 
 export const PICK_OPACITY_THRESHOLD = 0.25
@@ -9,13 +10,13 @@ type ContentLookup = Pick<ContentStore, 'get'>
 export type AlphaSampler = (
   canvas: HTMLCanvasElement,
   x: number,
-  y: number
+  y: number,
 ) => number
 
 function defaultAlphaSampler(
   canvas: HTMLCanvasElement,
   x: number,
-  y: number
+  y: number,
 ): number {
   let ctx: CanvasRenderingContext2D | null
   try {
@@ -38,7 +39,7 @@ function rasterAlphaAt(
   node: RasterData,
   pt: Vec2,
   content: ContentLookup,
-  sample: AlphaSampler
+  sample: AlphaSampler,
 ): number {
   const t = node.transform
   if (t.w <= 0 || t.h <= 0) return 0
@@ -62,7 +63,7 @@ export function layerOpacityAt(
   node: SceneNode,
   pt: Vec2,
   content: ContentLookup,
-  sample: AlphaSampler = defaultAlphaSampler
+  sample: AlphaSampler = defaultAlphaSampler,
 ): number {
   if (!node.visible || node.opacity <= 0) return 0
   switch (node.kind) {
@@ -85,7 +86,7 @@ export function pickLayerAt(
   layers: readonly SceneNode[],
   pt: Vec2,
   content: ContentLookup,
-  sample: AlphaSampler = defaultAlphaSampler
+  sample: AlphaSampler = defaultAlphaSampler,
 ): SceneNode | null {
   for (let i = layers.length - 1; i >= 0; i--) {
     const node = layers[i]

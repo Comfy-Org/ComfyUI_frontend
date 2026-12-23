@@ -16,7 +16,7 @@ function createCanvas() {
     graph: null,
     subgraph: undefined,
     setGraph: vi.fn(),
-    animateToBounds: vi.fn()
+    animateToBounds: vi.fn(),
   })
   vi.mocked(canvas.setGraph).mockImplementation((graph) => {
     canvas.graph = graph
@@ -28,7 +28,7 @@ let navigationStore: ReturnType<typeof useSubgraphNavigationStore>
 const animationFrame = vi.hoisted(() => vi.fn())
 
 vi.mock(import('@/composables/canvas/visibleCanvasViewport'), () => ({
-  visibleCanvasViewport: () => viewport
+  visibleCanvasViewport: () => viewport,
 }))
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => routeHash }))
@@ -38,8 +38,8 @@ vi.mock<unknown>(import('vue-router'), () => ({
   useRouter: () => ({
     push: vi.fn(),
     replace: vi.fn(),
-    options: { history: { state: {} } }
-  })
+    options: { history: { state: {} } },
+  }),
 }))
 
 import { useFocusNode } from './useFocusNode'
@@ -67,7 +67,7 @@ describe('useFocusNode', () => {
       async (graph: LGraph) => {
         canvasStore.canvas!.graph = graph
         return true
-      }
+      },
     )
     animationFrame.mockReset()
     animationFrame.mockImplementation((callback: FrameRequestCallback) => {
@@ -94,7 +94,7 @@ describe('useFocusNode', () => {
     expect(canvasStore.canvas!.setGraph).not.toHaveBeenCalled()
     expect(canvasStore.canvas!.animateToBounds).toHaveBeenCalledWith(
       node.boundingRect,
-      { viewport }
+      { viewport },
     )
   })
 
@@ -113,7 +113,7 @@ describe('useFocusNode', () => {
     expect(staleCanvas.animateToBounds).not.toHaveBeenCalled()
     expect(replacementCanvas.animateToBounds).toHaveBeenCalledWith(
       node.boundingRect,
-      { viewport }
+      { viewport },
     )
   })
 
@@ -152,7 +152,7 @@ describe('useFocusNode', () => {
     expect(canvasStore.canvas!.setGraph).not.toHaveBeenCalled()
     expect(canvasStore.canvas!.animateToBounds).toHaveBeenCalledWith(
       node.boundingRect,
-      { viewport }
+      { viewport },
     )
   })
 

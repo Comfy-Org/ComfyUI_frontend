@@ -1,8 +1,6 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { assertExecutionTier } from '@e2e/fixtures/customNode/allNodesExecutionTier'
 import { assertMountTier } from '@e2e/fixtures/customNode/allNodesMountTier'
@@ -14,7 +12,7 @@ import {
   allNodesTierTimeout,
   entriesForAllNodesTier,
   packNodeKeysFromDefs,
-  unmanifestedPackNames
+  unmanifestedPackNames,
 } from '@e2e/fixtures/customNode/allNodesTier'
 import { failureSummary } from '@e2e/fixtures/customNode/failureReport'
 import type { RawNodeDef } from '@e2e/fixtures/customNode/typePairing'
@@ -24,8 +22,9 @@ import {
   drainBackendToIdle,
   runWithCollectedCleanup,
   submittedPromptCount,
-  trackSubmittedPrompts
+  trackSubmittedPrompts,
 } from '@e2e/fixtures/utils/customNodeSuite'
+import { fromPartial } from '@total-typescript/shoehorn'
 
 test.use({ initialSettings: customNodeSuiteSettings })
 
@@ -36,21 +35,21 @@ test.beforeEach(async ({ comfyPage }) => {
 test.afterEach(async ({ comfyPage }) => {
   expect(
     await drainBackendToIdle(comfyPage.page, 10_000),
-    'test-owned backend work did not reach idle during cleanup'
+    'test-owned backend work did not reach idle during cleanup',
   ).toBe(0)
 })
 
 test.describe('manifest covers every registered pack @custom-nodes', () => {
   test('no pack registers on the backend without a manifest row', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const defs = fromPartial<Record<string, RawNodeDef>>(
-      await comfyPage.page.evaluate(() => window.app!.api.getNodeDefs())
+      await comfyPage.page.evaluate(() => window.app!.api.getNodeDefs()),
     )
     const uncovered = unmanifestedPackNames(defs, ALL_NODES_MANIFEST_ENTRIES)
     expect(
       uncovered,
-      `backend registers pack(s) with no manifest row: ${uncovered.join(', ')} - they have ZERO coverage; add the manifest row`
+      `backend registers pack(s) with no manifest row: ${uncovered.join(', ')} - they have ZERO coverage; add the manifest row`,
     ).toEqual([])
   })
 })
@@ -67,7 +66,7 @@ test.describe('all nodes by tier @custom-nodes', () => {
         test.setTimeout(allNodesTierTimeout(tierEntries, tier))
         await comfyPage.page.evaluate((activeTier) => {
           Object.assign(globalThis, {
-            __COMFY_CUSTOM_NODE_DETECTION_PROOF_TIER__: activeTier
+            __COMFY_CUSTOM_NODE_DETECTION_PROOF_TIER__: activeTier,
           })
         }, tier)
         const pageId = await comfyPage.page.evaluate(() => {
@@ -79,11 +78,11 @@ test.describe('all nodes by tier @custom-nodes', () => {
           return created
         })
         console.warn(
-          `[tier-session] pid=${process.pid} tier=${tier} pageId=${pageId}`
+          `[tier-session] pid=${process.pid} tier=${tier} pageId=${pageId}`,
         )
 
         const defs = fromPartial<Record<string, RawNodeDef>>(
-          await comfyPage.page.evaluate(() => window.app!.api.getNodeDefs())
+          await comfyPage.page.evaluate(() => window.app!.api.getNodeDefs()),
         )
         const failures: string[] = []
         for (const entry of tierEntries) {
@@ -92,7 +91,7 @@ test.describe('all nodes by tier @custom-nodes', () => {
             const registeredKeys = packNodeKeysFromDefs(defs, entry.pack)
             expect(
               registeredKeys.length,
-              `${entry.pack} not installed on this backend`
+              `${entry.pack} not installed on this backend`,
             ).toBeGreaterThan(0)
             await runWithCollectedCleanup(async () => {
               if (tier === 'S1' || tier === 'S2')
@@ -102,7 +101,7 @@ test.describe('all nodes by tier @custom-nodes', () => {
                   defs,
                   registeredKeys,
                   installedManifestPacks: INSTALLED_MANIFEST_PACKS,
-                  tier
+                  tier,
                 })
               else if (tier === 'S3')
                 await assertRoundtripTier({
@@ -110,23 +109,23 @@ test.describe('all nodes by tier @custom-nodes', () => {
                   entry,
                   defs,
                   registeredKeys,
-                  installedManifestPacks: INSTALLED_MANIFEST_PACKS
+                  installedManifestPacks: INSTALLED_MANIFEST_PACKS,
                 })
               else
                 await assertExecutionTier({
                   comfyPage,
                   entry,
                   defs,
-                  registeredKeys
+                  registeredKeys,
                 })
             }, [
               () => comfyPage.nodeOps.clearGraph(),
               async () => {
                 expect(
                   await drainBackendToIdle(comfyPage.page, 10_000),
-                  `${entry.pack} left test-owned backend work running`
+                  `${entry.pack} left test-owned backend work running`,
                 ).toBe(0)
-              }
+              },
             ])
           } catch (error) {
             result = 'fail'
@@ -135,28 +134,28 @@ test.describe('all nodes by tier @custom-nodes', () => {
             failures.push(
               `[${entry.pack}] ${errors
                 .map((item) =>
-                  item instanceof Error ? item.message : String(item)
+                  item instanceof Error ? item.message : String(item),
                 )
-                .join('\n')}`
+                .join('\n')}`,
             )
           }
           console.log(
-            `[tier-pack] tier=${tier} pack=${entry.pack} result=${result}`
+            `[tier-pack] tier=${tier} pack=${entry.pack} result=${result}`,
           )
         }
         if (tier !== 'S9')
           expect(
             await submittedPromptCount(comfyPage.page),
-            `${tier} is a non-execution tier but submitted a prompt`
+            `${tier} is a non-execution tier but submitted a prompt`,
           ).toBe(0)
         const attachment = `${tier.toLowerCase()}-failures.json`
         if (failures.length > 0)
           await attachPageDiagnosticEvidence(test.info(), attachment, failures)
         expect(
           failures.length === 0,
-          failureSummary(`${tier} pack failures`, failures, attachment)
+          failureSummary(`${tier} pack failures`, failures, attachment),
         ).toBe(true)
-      }
+      },
     )
   }
 })

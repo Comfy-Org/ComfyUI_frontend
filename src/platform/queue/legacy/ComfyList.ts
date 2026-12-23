@@ -17,7 +17,7 @@ export class ComfyList {
     private readonly host: LegacyQueueHost,
     text: string,
     type?: string,
-    reverse?: boolean
+    reverse?: boolean,
   ) {
     this._text = text
     this._type = type || text.toLowerCase()
@@ -29,7 +29,7 @@ export class ComfyList {
       '[ComfyUI] The legacy queue/history menu is deprecated. ' +
         'Core functionality in this menu may break at any time. ' +
         'Issues and feature requests related to the legacy menu will not be addressed. ' +
-        'To switch to the new menu: Settings → search "Use new menu" → change from "Disabled" to "Top".'
+        'To switch to the new menu: Settings → search "Use new menu" → change from "Disabled" to "Top".',
     )
   }
 
@@ -43,12 +43,12 @@ export class ComfyList {
         ? { history: await api.getHistory() }
         : await api.getQueue().then(({ Running, Pending }) => ({
             Running,
-            Pending
+            Pending,
           }))
     this.element.replaceChildren(
       ...Object.entries(items).flatMap(([section, sectionItems]) => [
         $el('h4', {
-          textContent: section
+          textContent: section,
         }),
         $el(
           'div.comfy-list-items',
@@ -58,11 +58,11 @@ export class ComfyList {
                 section === 'Running'
                   ? {
                       name: 'Cancel',
-                      cb: () => api.interrupt(item.id)
+                      cb: () => api.interrupt(item.id),
                     }
                   : {
                       name: 'Delete',
-                      cb: () => api.deleteItem(this._type, item.id)
+                      cb: () => api.deleteItem(this._type, item.id),
                     }
               return $el('div', { textContent: item.priority + ': ' }, [
                 $el('button', {
@@ -76,25 +76,25 @@ export class ComfyList {
                       true,
                       false,
                       null,
-                      { initiator: 'user' }
+                      { initiator: 'user' },
                     )
                     if (loaded === false) return
                     if ('outputs' in job && job.outputs) {
                       this.host.restoreOutputs(job.outputs)
                     }
-                  }
+                  },
                 }),
                 $el('button', {
                   textContent: removeAction.name,
                   onclick: async () => {
                     await removeAction.cb()
                     await this.update()
-                  }
-                })
+                  },
+                }),
               ])
-            }
-          )
-        )
+            },
+          ),
+        ),
       ]),
       $el('div.comfy-list-actions', [
         $el('button', {
@@ -102,10 +102,10 @@ export class ComfyList {
           onclick: async () => {
             await api.clearItems(this._type)
             await this.load()
-          }
+          },
         }),
-        $el('button', { textContent: 'Refresh', onclick: () => this.load() })
-      ])
+        $el('button', { textContent: 'Refresh', onclick: () => this.load() }),
+      ]),
     )
   }
 

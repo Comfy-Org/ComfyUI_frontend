@@ -10,7 +10,7 @@ const TURNSTILE_SRC =
 const fakeApi = (): TurnstileApi => ({
   render: vi.fn(() => 'widget-id'),
   reset: vi.fn(),
-  remove: vi.fn()
+  remove: vi.fn(),
 })
 
 /**
@@ -66,12 +66,12 @@ describe('loadTurnstile', () => {
     vi.spyOn(document, 'createElement').mockImplementation((tag: string) =>
       tag === 'script'
         ? fromPartial<HTMLElement>(new FakeScript())
-        : realCreateElement(tag)
+        : realCreateElement(tag),
     )
     vi.spyOn(document, 'querySelector').mockImplementation((sel: string) =>
       typeof sel === 'string' && sel.includes('challenges.cloudflare.com')
         ? fromPartial<Element | null>(scriptEl())
-        : null
+        : null,
     )
     vi.spyOn(document.head, 'appendChild').mockImplementation((node: Node) => {
       inserted.push(fromPartial<FakeScript>(node))

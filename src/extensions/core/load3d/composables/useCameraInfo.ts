@@ -1,25 +1,25 @@
-import { computed, ref, toRaw, unref } from 'vue'
-import type { MaybeRef } from 'vue'
-
-import {
-  createSceneHoverHandlers,
-  useViewportNodeWiring
-} from '@/extensions/core/load3d/composables/useViewportNodeWiring'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { CameraInfoViewport } from '@comfyorg/viewport3d/cameraInfo/CameraInfoViewport'
 import type { TransformGizmoMode } from '@comfyorg/viewport3d/cameraInfo/CameraInfoViewport'
 import { DEFAULT_CAMERA_INFO_STATE } from '@comfyorg/viewport3d/cameraInfo/types'
 import type { CameraInfoState } from '@comfyorg/viewport3d/cameraInfo/types'
+import { computed, ref, toRaw, unref } from 'vue'
+import type { MaybeRef } from 'vue'
+
+import { useToast } from '@/components/ui/toast/toastStore'
 import { toSubjectModelSource } from '@/extensions/core/load3d/cameraInfo/subjectModelFile'
 import {
   readStateFromWidgets,
-  writeWidgetValue
+  writeWidgetValue,
 } from '@/extensions/core/load3d/cameraInfo/widgetBridge'
+import {
+  createSceneHoverHandlers,
+  useViewportNodeWiring,
+} from '@/extensions/core/load3d/composables/useViewportNodeWiring'
 import { load3dHost } from '@/extensions/core/load3d/load3dHost'
 import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { useToast } from '@/components/ui/toast/toastStore'
 
 const WIDGET_NAMES = [
   'mode',
@@ -39,7 +39,7 @@ const WIDGET_NAMES = [
   'mode.quat_x',
   'mode.quat_y',
   'mode.quat_z',
-  'mode.quat_w'
+  'mode.quat_w',
 ] as const
 
 export function useCameraInfo(nodeRef: MaybeRef<LGraphNode | undefined>) {
@@ -60,7 +60,7 @@ export function useCameraInfo(nodeRef: MaybeRef<LGraphNode | undefined>) {
       viewport = new CameraInfoViewport(container, initialState, {
         onHandleDrag: (fieldName, value) => {
           writeWidgetValue(raw, fieldName, value)
-        }
+        },
       })
       wireWidgetsToOverlay(raw)
       wiring.wireNode(raw, { viewport: () => viewport?.viewport })
@@ -78,7 +78,7 @@ export function useCameraInfo(nodeRef: MaybeRef<LGraphNode | undefined>) {
   }
 
   const { handleMouseEnter, handleMouseLeave } = createSceneHoverHandlers(
-    () => viewport?.viewport
+    () => viewport?.viewport,
   )
 
   const setGizmosVisible = (on: boolean): void => {
@@ -94,16 +94,16 @@ export function useCameraInfo(nodeRef: MaybeRef<LGraphNode | undefined>) {
   }
 
   const showSubjectModel = async (
-    modelFile: string | undefined
+    modelFile: string | undefined,
   ): Promise<void> => {
     const outcome = await viewport?.showSubjectModel(
       load3dHost,
-      modelFile ? toSubjectModelSource(modelFile) : null
+      modelFile ? toSubjectModelSource(modelFile) : null,
     )
     if (outcome?.status !== 'failed') return
     reportError(outcome.cause, {
       errorType: 'error_loading_camera_info_model',
-      surface: 'graph'
+      surface: 'graph',
     })
     reportLoadModelOutcome('failed')
   }
@@ -127,6 +127,6 @@ export function useCameraInfo(nodeRef: MaybeRef<LGraphNode | undefined>) {
     setTransformGizmoMode,
     setLookThrough,
     showSubjectModel,
-    mode
+    mode,
   }
 }

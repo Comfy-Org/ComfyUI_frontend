@@ -1,8 +1,9 @@
-import { useMaskEditorStore } from './maskEditorStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import type { EffectScope } from 'vue'
+
+import { useMaskEditorStore } from './maskEditorStore'
 import { BrushShape, Tools } from './types'
 
 let saveStateSpy: ReturnType<typeof vi.spyOn>
@@ -17,7 +18,7 @@ vi.mock(import('./useGPUResources'), () => {
     minX: Infinity,
     minY: Infinity,
     maxX: -Infinity,
-    maxY: -Infinity
+    maxY: -Infinity,
   })
   const hasRenderer = ref(false)
   const previewCanvas = ref<HTMLCanvasElement | null>(null)
@@ -42,39 +43,39 @@ vi.mock(import('./useGPUResources'), () => {
       clearGPU: vi.fn(),
       destroy: vi.fn(),
       initGPUResources: vi.fn().mockResolvedValue(undefined),
-      initPreviewCanvas: vi.fn()
-    })
+      initPreviewCanvas: vi.fn(),
+    }),
   }
 })
 
 vi.mock<unknown>(import('./useCoordinateTransform'), () => ({
   useCoordinateTransform: () => ({
-    screenToCanvas: vi.fn(({ x, y }: { x: number; y: number }) => ({ x, y }))
-  })
+    screenToCanvas: vi.fn(({ x, y }: { x: number; y: number }) => ({ x, y })),
+  }),
 }))
 
 vi.mock(import('./useBrushAdjustment'), () => ({
   useBrushAdjustment: () => ({
     startBrushAdjustment: vi.fn(),
-    handleBrushAdjustment: vi.fn()
-  })
+    handleBrushAdjustment: vi.fn(),
+  }),
 }))
 
-import { useGPUResources } from './useGPUResources'
 import { useBrushDrawing } from './useBrushDrawing'
+import { useGPUResources } from './useGPUResources'
 
 function makePointerEvent(
   x: number,
   y: number,
-  opts: { buttons?: number; shiftKey?: boolean } = {}
+  opts: { buttons?: number; shiftKey?: boolean } = {},
 ): PointerEvent {
   const event = new PointerEvent('pointerdown', {
     buttons: opts.buttons ?? 1,
-    shiftKey: opts.shiftKey ?? false
+    shiftKey: opts.shiftKey ?? false,
   })
   Object.defineProperties(event, {
     offsetX: { value: x },
-    offsetY: { value: y }
+    offsetY: { value: y },
   })
   return event
 }
@@ -89,7 +90,7 @@ function makeMockCtx(): CanvasRenderingContext2D {
     fillStyle: '',
     drawImage: vi.fn(),
     createRadialGradient: vi.fn(() => gradient),
-    globalCompositeOperation: 'source-over'
+    globalCompositeOperation: 'source-over',
   })
 }
 
@@ -115,7 +116,7 @@ beforeEach(() => {
     hardness: 0.9,
     opacity: 1,
     stepSize: 5,
-    type: BrushShape.Arc
+    type: BrushShape.Arc,
   }
   saveStateSpy = vi
     .spyOn(mockStoreDef.canvasHistory, 'saveState')
@@ -138,7 +139,7 @@ beforeEach(() => {
     minX: Infinity,
     minY: Infinity,
     maxX: -Infinity,
-    maxY: -Infinity
+    maxY: -Infinity,
   }
 })
 
@@ -159,7 +160,7 @@ describe('startDrawing', () => {
     const { startDrawing } = setup()
     await startDrawing(makePointerEvent(50, 50))
     expect(mockStoreDef.maskCtx!.globalCompositeOperation).toBe(
-      'destination-out'
+      'destination-out',
     )
   })
 
@@ -173,7 +174,7 @@ describe('startDrawing', () => {
     const { startDrawing } = setup()
     await startDrawing(makePointerEvent(50, 50, { buttons: 2 }))
     expect(mockStoreDef.maskCtx!.globalCompositeOperation).toBe(
-      'destination-out'
+      'destination-out',
     )
   })
 })
@@ -185,7 +186,7 @@ describe('startDrawing error handling', () => {
     await startDrawing(makePointerEvent(50, 50))
     expect(console.error).toHaveBeenCalledWith(
       '[useBrushDrawing] Failed to start drawing:',
-      expect.any(Error)
+      expect.any(Error),
     )
     expect(mockStoreDef.maskCtx).toBeNull()
   })
@@ -225,7 +226,7 @@ describe('handleDrawing', () => {
     await startDrawing(makePointerEvent(50, 50))
     await handleDrawing(makePointerEvent(55, 55))
     expect(mockStoreDef.maskCtx!.globalCompositeOperation).toBe(
-      'destination-out'
+      'destination-out',
     )
     vi.restoreAllMocks()
   })
@@ -239,7 +240,7 @@ describe('handleDrawing', () => {
     await startDrawing(makePointerEvent(50, 50))
     await handleDrawing(makePointerEvent(55, 55, { buttons: 2 }))
     expect(mockStoreDef.maskCtx!.globalCompositeOperation).toBe(
-      'destination-out'
+      'destination-out',
     )
     vi.restoreAllMocks()
   })

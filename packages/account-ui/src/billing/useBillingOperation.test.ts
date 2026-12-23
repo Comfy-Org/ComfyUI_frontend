@@ -1,16 +1,15 @@
+import type { BillingOperationState } from '@comfyorg/account-core/billing'
+import { TOPUP_ROUTE, operationRoute } from '@comfyorg/account-core/billing'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import type { Ref } from 'vue'
-
-import type { BillingOperationState } from '@comfyorg/account-core/billing'
-import { TOPUP_ROUTE, operationRoute } from '@comfyorg/account-core/billing'
 
 import {
   NOW,
   createBillingHarness,
   httpOk,
   opStatus,
-  settle
+  settle,
 } from './__fixtures__/billingHarness'
 import { useBillingOperation } from './useBillingOperation'
 
@@ -26,7 +25,7 @@ describe('useBillingOperation', () => {
       'GET',
       operationRoute('op-1'),
       httpOk(opStatus()),
-      httpOk(opStatus({ status: 'succeeded' }))
+      httpOk(opStatus({ status: 'succeeded' })),
     )
     const scope = effectScope()
     let operation!: Readonly<Ref<BillingOperationState | undefined>>
@@ -43,7 +42,7 @@ describe('useBillingOperation', () => {
     await expect(settle(result)).resolves.toMatchObject({ status: 'ok' })
     expect(
       operation.value?.phase,
-      'a stopped scope must not keep receiving states'
+      'a stopped scope must not keep receiving states',
     ).toBe('pending')
   })
 
@@ -61,13 +60,13 @@ describe('useBillingOperation', () => {
         amount_cents: 1000,
         billing_op_id: 'op-2',
         status: 'pending',
-        topup_id: 'topup-2'
-      })
+        topup_id: 'topup-2',
+      }),
     )
     answer(
       'GET',
       operationRoute('op-2'),
-      httpOk(opStatus({ id: 'op-2', status: 'succeeded' }))
+      httpOk(opStatus({ id: 'op-2', status: 'succeeded' })),
     )
     await settle(client.topup.createTopupCheckout({ amountCents: 1000 }))
 

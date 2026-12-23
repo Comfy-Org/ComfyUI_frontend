@@ -2,6 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { Transform } from '#/node'
+
 import type { OutsideCanvasPreviewLayer } from './outsideCanvasPreview'
 import { drawOutsideCanvasPreview } from './outsideCanvasPreview'
 
@@ -12,7 +13,7 @@ function layer(transform: Transform, opacity = 1): OutsideCanvasPreviewLayer {
   return {
     bitmap,
     opacity,
-    transform
+    transform,
   }
 }
 
@@ -41,7 +42,7 @@ function context(drawImageError?: Error) {
       drawImage(...args)
       if (drawImageError) throw drawImageError
     },
-    clearRect
+    clearRect,
   })
   return { ctx, drawImage, clearRect, alphaAtDraw }
 }
@@ -53,7 +54,7 @@ describe('drawOutsideCanvasPreview', () => {
     const { ctx, drawImage, clearRect } = context()
 
     drawOutsideCanvasPreview(ctx, canvas, [
-      layer({ x: 10, y: 10, w: 20, h: 20, rotation: 0 })
+      layer({ x: 10, y: 10, w: 20, h: 20, rotation: 0 }),
     ])
 
     expect(drawImage).not.toHaveBeenCalled()
@@ -64,7 +65,7 @@ describe('drawOutsideCanvasPreview', () => {
     const { ctx, drawImage, clearRect } = context()
 
     drawOutsideCanvasPreview(ctx, canvas, [
-      layer({ x: 90, y: 10, w: 20, h: 20, rotation: 0 }, 0)
+      layer({ x: 90, y: 10, w: 20, h: 20, rotation: 0 }, 0),
     ])
 
     expect(drawImage).not.toHaveBeenCalled()
@@ -75,7 +76,7 @@ describe('drawOutsideCanvasPreview', () => {
     const { ctx, drawImage, clearRect, alphaAtDraw } = context()
 
     drawOutsideCanvasPreview(ctx, canvas, [
-      layer({ x: 90, y: 10, w: 20, h: 20, rotation: 0 }, 0.5)
+      layer({ x: 90, y: 10, w: 20, h: 20, rotation: 0 }, 0.5),
     ])
 
     expect(drawImage).toHaveBeenCalledOnce()
@@ -90,8 +91,8 @@ describe('drawOutsideCanvasPreview', () => {
 
     expect(() =>
       drawOutsideCanvasPreview(ctx, canvas, [
-        layer({ x: 90, y: 10, w: 20, h: 20, rotation: 0 })
-      ])
+        layer({ x: 90, y: 10, w: 20, h: 20, rotation: 0 }),
+      ]),
     ).toThrow(drawError)
     expect(ctx.globalAlpha).toBe(1)
     expect(clearRect).toHaveBeenCalledWith(0, 0, 100, 80)

@@ -1,5 +1,5 @@
-import { useToast } from '@/components/ui/toast/toastStore'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { createToastId } from '@/types/toastId'
 
@@ -32,7 +32,7 @@ export function showAltDropHint() {
   recordCount(count + 1)
   useToast().info(t('toastMessages.altDropHint'), {
     id: HINT_TOAST_ID,
-    duration: HINT_DURATION_MS
+    duration: HINT_DURATION_MS,
   })
 }
 

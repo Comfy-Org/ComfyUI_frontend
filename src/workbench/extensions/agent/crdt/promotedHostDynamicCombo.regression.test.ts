@@ -1,3 +1,10 @@
+import { mint } from '@comfyorg/comfy-multi-player'
+import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromAny } from '@total-typescript/shoehorn'
 import {
   afterEach,
@@ -7,33 +14,24 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
+import * as Y from 'yjs'
 
 import { promoteWidget } from '@/core/graph/subgraph/promotionUtils'
 import {
   bindPromotedDynamicInput,
-  unbindPromotedDynamicInput
+  unbindPromotedDynamicInput,
 } from '@/core/graph/widgets/dynamicWidgets'
 import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
 import {
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, Positionable } from '@/lib/litegraph/src/litegraph'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useLitegraphService } from '@/services/litegraphService'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import * as Y from 'yjs'
-
-import { mint } from '@comfyorg/comfy-multi-player'
-import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
 
 import { readDocPromotedWidgets } from './agentSubgraphDefinitions'
 import type { DocPromotedWidgets } from './agentSubgraphDefinitions'
@@ -61,37 +59,37 @@ const comboDef: ComfyNodeDefV1 = {
           options: [
             {
               key: 'depth',
-              inputs: { required: { normalization: ['INT', { default: 2 }] } }
+              inputs: { required: { normalization: ['INT', { default: 2 }] } },
             },
             {
               key: 'depth pro',
-              inputs: { required: { normalization: ['INT', { default: 3 }] } }
+              inputs: { required: { normalization: ['INT', { default: 3 }] } },
             },
             {
               key: 'spectral',
-              inputs: { required: { bandwidth: ['INT', { default: 11 }] } }
+              inputs: { required: { bandwidth: ['INT', { default: 11 }] } },
             },
             {
               key: 'two speakers',
               inputs: {
-                required: { mask_1: ['MASK', {}], mask_2: ['MASK', {}] }
-              }
-            }
-          ]
-        }
-      ]
-    }
+                required: { mask_1: ['MASK', {}], mask_2: ['MASK', {}] },
+              },
+            },
+          ],
+        },
+      ],
+    },
   },
   output: ['MODEL'],
   output_name: ['MODEL'],
-  output_node: false
+  output_node: false,
 }
 
 const intDef: ComfyNodeDefV1 = {
   ...comboDef,
   name: INT_TYPE,
   display_name: 'Talk Int',
-  input: { required: { value: ['INT', { default: 4 }] } }
+  input: { required: { value: ['INT', { default: 4 }] } },
 }
 
 function newGraph(): LGraph {
@@ -109,19 +107,19 @@ function newGraph(): LGraph {
           outputs: [],
           flags: {},
           mode: 0,
-          order: 0
+          order: 0,
         })
       }
       protected override bindDynamicInput(
         input: INodeInputSlot,
         interiorNode: LGraphNode,
-        interiorInput: INodeInputSlot
+        interiorInput: INodeInputSlot,
       ) {
         return bindPromotedDynamicInput(
           this,
           input,
           interiorNode,
-          interiorInput
+          interiorInput,
         )
       }
       protected override unbindDynamicInput(input: INodeInputSlot) {
@@ -135,7 +133,7 @@ function newGraph(): LGraph {
   }
   graph.events.addEventListener('subgraph-created', listener)
   onTestFinished(() =>
-    graph.events.removeEventListener('subgraph-created', listener)
+    graph.events.removeEventListener('subgraph-created', listener),
   )
   return graph
 }
@@ -151,8 +149,8 @@ function toWorkflow({ nodes, ...serialized }: ISerialisedGraph): WorkflowJSON {
     ...serialized,
     nodes: nodes.map(({ flags, ...node }) => ({
       ...node,
-      flags: { ...flags }
-    }))
+      flags: { ...flags },
+    })),
   }
 }
 
@@ -214,7 +212,7 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
       docPromotedWidgets: () => doc,
       mayWritePromotedHost: () => true,
       docHasSubgraphDefinition: () => true,
-      onWidgetWriteRefused: () => {}
+      onWidgetWriteRefused: () => {},
     })
   }
 
@@ -226,7 +224,7 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
     return minted.flatMap((operation) =>
       operation.op === 'set_widget' && 'promoted' in operation
         ? [operation]
-        : []
+        : [],
     )
   }
 
@@ -245,7 +243,7 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
       .mock.calls.filter(
         ([, meta]) =>
           meta.errorType === 'agent_crdt_promoted_widget_order_drift' ||
-          meta.errorType === 'agent_crdt_promoted_widget_not_promoted'
+          meta.errorType === 'agent_crdt_promoted_widget_not_promoted',
       )
   }
 
@@ -256,10 +254,10 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
     expect(promoted.map(({ input }) => input.name)).toEqual([
       'mode',
       'value',
-      'value_1'
+      'value_1',
     ])
     expect(promoted.map(({ readValue }) => readValue())).toEqual(
-      host.serialize().widgets_values
+      host.serialize().widgets_values,
     )
   })
 
@@ -286,7 +284,7 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
     const promoted = promotedHostInputs(host)
 
     expect(promoted.map(({ readValue }) => readValue())).toEqual(
-      host.serialize().widgets_values
+      host.serialize().widgets_values,
     )
   })
 
@@ -297,10 +295,10 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
     expect(promoted.map(({ input }) => input.name)).toEqual([
       'mode',
       'mode.normalization',
-      'value'
+      'value',
     ])
     expect(promoted.map(({ readValue }) => readValue())).toEqual(
-      host.serialize().widgets_values
+      host.serialize().widgets_values,
     )
   })
 
@@ -311,8 +309,8 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
       const catalog: WidgetCatalog = {
         types: {
           [COMBO_TYPE]: { widget_order: ['mode'] },
-          [INT_TYPE]: { widget_order: ['value'] }
-        }
+          [INT_TYPE]: { widget_order: ['value'] },
+        },
       }
       const minted = mint(toWorkflow(built.serialize()), catalog)
       onTestFinished(() => minted.destroy())
@@ -320,9 +318,9 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
 
       expect(readDocPromotedWidgets(minted, String(host.id))).toMatchObject({
         valueCount: live.length,
-        promotedNames: live
+        promotedNames: live,
       })
-    }
+    },
   )
 
   it('mints a write on host 188 whose document promotes mode first (3Q7)', async () => {
@@ -340,7 +338,7 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
       'value_8',
       'value_9',
       'value_10',
-      'value_11'
+      'value_11',
     ]
     doc = {
       valueCount: 13,
@@ -348,9 +346,9 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
         'start_image',
         'mode.mask_1',
         'mode.mask_2',
-        ...expectedNames
+        ...expectedNames,
       ],
-      promotedNames: expectedNames
+      promotedNames: expectedNames,
     }
     attach(built)
 
@@ -367,7 +365,7 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
   const HOST_14_DOC: DocPromotedWidgets = {
     valueCount: 4,
     declaredNames: ['video', 'mode', 'mode.normalization', 'value', 'value_1'],
-    promotedNames: ['mode', 'mode.normalization', 'value', 'value_1']
+    promotedNames: ['mode', 'mode.normalization', 'value', 'value_1'],
   }
 
   it('mints a write to the combo itself on host 14 (3NC)', async () => {
@@ -383,7 +381,7 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
     expect(write.promoted.value_index).toBe(0)
     expect(write.value).toBe('depth pro')
     expect(promotedHostInputs(host).map(({ input }) => input.name)).toEqual(
-      HOST_14_DOC.promotedNames
+      HOST_14_DOC.promotedNames,
     )
     expect(write.promoted.host_widgets_values).toEqual([undefined, 3, 4, 4])
     expect(widget(host, 'mode.normalization').value).toBe(3)
@@ -400,11 +398,11 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
     expect(promotedHostInputs(host).map(({ input }) => input.name)).toEqual([
       'mode',
       'value',
-      'value_1'
+      'value_1',
     ])
     expect(promotedWrites()).toEqual([])
     expect(
-      vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
+      vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType),
     ).toEqual(['agent_crdt_promoted_widget_layout_changed'])
   })
 
@@ -424,7 +422,7 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
       'depth',
       undefined,
       4,
-      4
+      4,
     ])
   })
 
@@ -443,7 +441,7 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
       'depth',
       2,
       undefined,
-      4
+      4,
     ])
   })
 
@@ -452,13 +450,13 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
     const catalog: WidgetCatalog = {
       types: {
         [COMBO_TYPE]: { widget_order: ['mode'] },
-        [INT_TYPE]: { widget_order: ['value'] }
-      }
+        [INT_TYPE]: { widget_order: ['value'] },
+      },
     }
     expect(promotedHostInputs(host).map(({ input }) => input.name)).toEqual([
       'mode',
       'mode.normalization',
-      'value'
+      'value',
     ])
     const saved = toWorkflow(built.serialize())
     const hostDoc = mint(
@@ -467,10 +465,10 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
         nodes: saved.nodes.map((node) =>
           String(node.id) === String(host.id)
             ? { ...node, widgets_values: ['spectral', 5, 9] }
-            : node
-        )
+            : node,
+        ),
       },
-      catalog
+      catalog,
     )
     onTestFinished(() => hostDoc.destroy())
 
@@ -485,13 +483,13 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
     const changes = collector.take()
     applier.applyChanges(follower, changes, {
       actor: 'agent:test:turn',
-      opIds: []
+      opIds: [],
     })
 
     expect(promotedHostInputs(host).map(({ input }) => input.name)).toEqual([
       'mode',
       'mode.bandwidth',
-      'value'
+      'value',
     ])
     expect(widget(host, 'mode').value).toBe('spectral')
     expect(widget(host, 'value').value).toBe(9)
@@ -500,13 +498,13 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
       vi
         .mocked(reportError)
         .mock.calls.filter(
-          ([, meta]) => meta.errorType === 'agent_graph_host_widgets_rebuilt'
-        )
+          ([, meta]) => meta.errorType === 'agent_graph_host_widgets_rebuilt',
+        ),
     ).toHaveLength(1)
 
     applier.applyChanges(follower, changes, {
       actor: 'agent:test:turn',
-      opIds: []
+      opIds: [],
     })
 
     expect(widget(host, 'mode.bandwidth').value).toBe(11)
@@ -515,8 +513,8 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
       vi
         .mocked(reportError)
         .mock.calls.filter(
-          ([, meta]) => meta.errorType === 'agent_graph_host_widgets_mismatch'
-        )
+          ([, meta]) => meta.errorType === 'agent_graph_host_widgets_mismatch',
+        ),
     ).toHaveLength(1)
   })
 
@@ -525,8 +523,8 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
     const catalog: WidgetCatalog = {
       types: {
         [COMBO_TYPE]: { widget_order: ['mode'] },
-        [INT_TYPE]: { widget_order: ['value'] }
-      }
+        [INT_TYPE]: { widget_order: ['value'] },
+      },
     }
     const saved = toWorkflow(built.serialize())
     const nested = fromAny<WorkflowJSON, unknown>({
@@ -536,11 +534,11 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
           ? {
               ...node,
               inputs: ['mode', 'mode.sub', 'mode.sub.x', 'value'].map(
-                (name) => ({ name, type: 'INT', widget: { name }, link: null })
+                (name) => ({ name, type: 'INT', widget: { name }, link: null }),
               ),
-              widgets_values: ['depth', 1, 2, 4]
+              widgets_values: ['depth', 1, 2, 4],
             }
-          : node
+          : node,
       ),
       definitions: {
         subgraphs: (saved.definitions?.subgraphs ?? []).map((definition) => ({
@@ -548,16 +546,16 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
           inputs: ['mode', 'mode.sub', 'value'].map((name, index) => ({
             id: `0000000${index}-0000-4000-8000-00000000000${index}`,
             name,
-            type: 'INT'
-          }))
-        }))
-      }
+            type: 'INT',
+          })),
+        })),
+      },
     })
     const hostDoc = mint(nested, catalog)
     onTestFinished(() => hostDoc.destroy())
 
     expect(readDocPromotedWidgets(hostDoc, String(host.id))).toMatchObject({
-      promotedNames: ['mode', 'mode.sub', 'mode.sub.x', 'value']
+      promotedNames: ['mode', 'mode.sub', 'mode.sub.x', 'value'],
     })
   })
 
@@ -570,9 +568,9 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
         'mode',
         'mode.normalization',
         'value',
-        'value_1'
+        'value_1',
       ],
-      promotedNames: ['mode', 'value', 'value_1']
+      promotedNames: ['mode', 'value', 'value_1'],
     }
     attach(built)
 
@@ -581,7 +579,7 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
 
     expect(promotedWrites()).toEqual([])
     expect(driftReports().map(([, meta]) => meta.errorType)).toEqual([
-      'agent_crdt_promoted_widget_order_drift'
+      'agent_crdt_promoted_widget_order_drift',
     ])
   })
 })

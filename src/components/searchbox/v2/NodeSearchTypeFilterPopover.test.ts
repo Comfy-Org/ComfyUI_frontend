@@ -1,15 +1,15 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import NodeSearchTypeFilterPopover from '@/components/searchbox/v2/NodeSearchTypeFilterPopover.vue'
 import type { FilterChip } from '@/components/searchbox/v2/filterChip'
+import NodeSearchTypeFilterPopover from '@/components/searchbox/v2/NodeSearchTypeFilterPopover.vue'
 import { testI18n } from '@/utils/__tests__/testI18n'
 
 function createMockChip(
-  data: string[] = ['IMAGE', 'LATENT', 'MODEL']
+  data: string[] = ['IMAGE', 'LATENT', 'MODEL'],
 ): FilterChip {
   return {
     key: 'input',
@@ -17,13 +17,13 @@ function createMockChip(
     filter: fromPartial<FilterChip['filter']>({
       id: 'input',
       matches: vi.fn(),
-      fuseSearch: {
+      optionSearch: {
         search: vi.fn((query: string) =>
-          data.filter((d) => d.toLowerCase().includes(query.toLowerCase()))
+          data.filter((d) => d.toLowerCase().includes(query.toLowerCase())),
         ),
-        data
-      }
-    })
+        data,
+      },
+    }),
   }
 }
 
@@ -32,7 +32,7 @@ describe(NodeSearchTypeFilterPopover, () => {
     props: {
       chip?: FilterChip
       selectedValues?: string[]
-    } = {}
+    } = {},
   ) {
     const user = userEvent.setup()
     const onToggle = vi.fn()
@@ -44,12 +44,12 @@ describe(NodeSearchTypeFilterPopover, () => {
         selectedValues: props.selectedValues ?? [],
         onToggle,
         onClear,
-        onEscapeClose
+        onEscapeClose,
       },
       slots: {
-        default: '<button data-testid="trigger">Input</button>'
+        default: '<button data-testid="trigger">Input</button>',
       },
-      global: { plugins: [testI18n] }
+      global: { plugins: [testI18n] },
     })
     return { user, onToggle, onClear, onEscapeClose }
   }
@@ -73,7 +73,7 @@ describe(NodeSearchTypeFilterPopover, () => {
 
   it('should display all options sorted alphabetically', async () => {
     const { user } = createRender({
-      chip: createMockChip(['MODEL', 'IMAGE', 'LATENT'])
+      chip: createMockChip(['MODEL', 'IMAGE', 'LATENT']),
     })
     await openPopover(user)
 
@@ -108,7 +108,7 @@ describe(NodeSearchTypeFilterPopover, () => {
     expect(
       screen
         .getAllByRole('button')
-        .find((b) => b.textContent.includes('Clear all'))
+        .find((b) => b.textContent.includes('Clear all')),
     ).toBeTruthy()
   })
 

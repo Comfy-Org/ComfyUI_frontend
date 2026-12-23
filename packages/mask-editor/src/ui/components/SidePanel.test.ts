@@ -1,5 +1,5 @@
-import { fromAny } from '@total-typescript/shoehorn'
 import { render, screen } from '@testing-library/vue'
+import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { useToolManager } from '#/useToolManager'
@@ -11,8 +11,8 @@ type ToolManager = ReturnType<typeof useToolManager>
 vi.mock<unknown>(import('./SettingsPanelContainer.vue'), () => ({
   default: {
     name: 'SettingsPanelContainerStub',
-    template: '<div data-testid="settings-panel-stub">settings</div>'
-  }
+    template: '<div data-testid="settings-panel-stub">settings</div>',
+  },
 }))
 
 vi.mock<unknown>(import('./ImageLayerSettingsPanel.vue'), () => ({
@@ -20,8 +20,8 @@ vi.mock<unknown>(import('./ImageLayerSettingsPanel.vue'), () => ({
     name: 'ImageLayerSettingsPanelStub',
     props: ['toolManager'],
     template:
-      '<div data-testid="image-layer-stub">image-layer:{{ toolManager?.tag ?? "none" }}</div>'
-  }
+      '<div data-testid="image-layer-stub">image-layer:{{ toolManager?.tag ?? "none" }}</div>',
+  },
 }))
 
 describe('SidePanel', () => {
@@ -34,13 +34,13 @@ describe('SidePanel', () => {
 
   it('should forward toolManager prop to ImageLayerSettingsPanel', () => {
     const toolManager = fromAny<ToolManager, unknown>({
-      tag: 'my-tool-manager'
+      tag: 'my-tool-manager',
     })
 
     render(SidePanel, { props: { toolManager } })
 
     expect(screen.getByTestId('image-layer-stub').textContent).toContain(
-      'my-tool-manager'
+      'my-tool-manager',
     )
   })
 

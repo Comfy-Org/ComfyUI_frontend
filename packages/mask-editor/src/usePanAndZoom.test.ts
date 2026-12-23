@@ -1,8 +1,8 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { usePanAndZoom } from './usePanAndZoom'
 import { useMaskEditorStore } from './maskEditorStore'
+import { usePanAndZoom } from './usePanAndZoom'
 
 let mockStore: ReturnType<typeof useMaskEditorStore>
 
@@ -10,10 +10,10 @@ function createMockElement(width = 1200, height = 800): HTMLElement {
   const element = document.createElement('div')
   Object.defineProperties(element, {
     clientWidth: { value: width },
-    clientHeight: { value: height }
+    clientHeight: { value: height },
   })
   vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(
-    new DOMRect(0, 0, width, height)
+    new DOMRect(0, 0, width, height),
   )
   return element
 }
@@ -24,11 +24,11 @@ function createMockCanvas(width: number, height: number): HTMLCanvasElement {
   canvas.height = height
   Object.defineProperties(canvas, {
     clientWidth: { value: width },
-    clientHeight: { value: height }
+    clientHeight: { value: height },
   })
   vi.spyOn(canvas, 'getContext').mockReturnValue(null)
   vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(
-    new DOMRect(0, 0, width, height)
+    new DOMRect(0, 0, width, height),
   )
   return canvas
 }
@@ -41,14 +41,14 @@ function createTouchList(...points: { x: number; y: number }[]): TouchList {
   const touches = points.map((p) => ({ clientX: p.x, clientY: p.y }) as Touch)
   return Object.assign(touches, {
     length: touches.length,
-    item: (i: number) => touches[i]
+    item: (i: number) => touches[i],
   })
 }
 
 function createTouchEvent(touches: TouchList): TouchEvent {
   return fromPartial<TouchEvent>({
     touches,
-    preventDefault: vi.fn()
+    preventDefault: vi.fn(),
   })
 }
 
@@ -86,7 +86,7 @@ describe('usePanAndZoom', () => {
 
       await pz.initializeCanvasPanZoom(
         createMockImage(800, 600),
-        createMockElement()
+        createMockElement(),
       )
 
       expect(mockStore.setZoomRatio).toHaveBeenCalledOnce()
@@ -102,18 +102,18 @@ describe('usePanAndZoom', () => {
 
       const toolPanel = createMockElement()
       vi.spyOn(toolPanel, 'getBoundingClientRect').mockReturnValue({
-        width: 64
+        width: 64,
       } as DOMRect)
       const sidePanel = createMockElement()
       vi.spyOn(sidePanel, 'getBoundingClientRect').mockReturnValue({
-        width: 220
+        width: 220,
       } as DOMRect)
 
       await pz.initializeCanvasPanZoom(
         createMockImage(800, 600),
         createMockElement(),
         toolPanel,
-        sidePanel
+        sidePanel,
       )
 
       const offset = vi.mocked(mockStore.setPanOffset).mock.calls[0][0]
@@ -128,7 +128,7 @@ describe('usePanAndZoom', () => {
 
       await pz.initializeCanvasPanZoom(
         createMockImage(800, 600),
-        createMockElement()
+        createMockElement(),
       )
 
       expect(rgbCanvas.width).toBe(800)
@@ -149,7 +149,7 @@ describe('usePanAndZoom', () => {
       pz.handlePanStart({ clientX: 100, clientY: 200 } as PointerEvent)
       await pz.handlePanMove({
         clientX: 150,
-        clientY: 250
+        clientY: 250,
       } as PointerEvent)
 
       expect(mockStore.setPanOffset).toHaveBeenCalled()
@@ -173,7 +173,7 @@ describe('usePanAndZoom', () => {
       await pz.zoom({
         clientX: 400,
         clientY: 300,
-        deltaY: -100
+        deltaY: -100,
       } as WheelEvent)
 
       const zoomValue = vi.mocked(mockStore.setZoomRatio).mock.calls[0][0]
@@ -186,7 +186,7 @@ describe('usePanAndZoom', () => {
       await pz.zoom({
         clientX: 400,
         clientY: 300,
-        deltaY: -100
+        deltaY: -100,
       } as WheelEvent)
 
       const zoomIn = vi.mocked(mockStore.setZoomRatio).mock.calls[0][0]
@@ -195,7 +195,7 @@ describe('usePanAndZoom', () => {
       await pz.zoom({
         clientX: 400,
         clientY: 300,
-        deltaY: 100
+        deltaY: 100,
       } as WheelEvent)
 
       const zoomOut = vi.mocked(mockStore.setZoomRatio).mock.calls[0][0]
@@ -209,7 +209,7 @@ describe('usePanAndZoom', () => {
         await pz.zoom({
           clientX: 400,
           clientY: 300,
-          deltaY: 100
+          deltaY: 100,
         } as WheelEvent)
       }
 
@@ -224,7 +224,7 @@ describe('usePanAndZoom', () => {
         await pz.zoom({
           clientX: 400,
           clientY: 300,
-          deltaY: -100
+          deltaY: -100,
         } as WheelEvent)
       }
 
@@ -239,14 +239,14 @@ describe('usePanAndZoom', () => {
       mockStore.maskCanvas = null
       await pz.initializeCanvasPanZoom(
         createMockImage(800, 600),
-        createMockElement()
+        createMockElement(),
       )
       vi.clearAllMocks()
 
       await pz.zoom({
         clientX: 400,
         clientY: 300,
-        deltaY: -100
+        deltaY: -100,
       } as WheelEvent)
 
       expect(mockStore.setPanOffset).not.toHaveBeenCalled()
@@ -258,7 +258,7 @@ describe('usePanAndZoom', () => {
       await pz.zoom({
         clientX: 300,
         clientY: 200,
-        deltaY: -100
+        deltaY: -100,
       } as WheelEvent)
 
       expect(mockStore.setCursorPoint).toHaveBeenCalled()
@@ -281,7 +281,7 @@ describe('usePanAndZoom', () => {
         const pz = usePanAndZoom()
         await pz.invalidatePanZoom()
         expect(console.warn).toHaveBeenCalledWith(
-          'Missing required properties for pan/zoom'
+          'Missing required properties for pan/zoom',
         )
       } finally {
         vi.mocked(console.warn).mockRestore()
@@ -321,7 +321,7 @@ describe('usePanAndZoom', () => {
       vi.clearAllMocks()
 
       await pz.handleTouchMove(
-        createTouchEvent(createTouchList({ x: 150, y: 250 }))
+        createTouchEvent(createTouchList({ x: 150, y: 250 })),
       )
 
       expect(mockStore.setPanOffset).toHaveBeenCalled()
@@ -332,15 +332,15 @@ describe('usePanAndZoom', () => {
 
       pz.handleTouchStart(
         createTouchEvent(
-          createTouchList({ x: 200, y: 300 }, { x: 400, y: 300 })
-        )
+          createTouchList({ x: 200, y: 300 }, { x: 400, y: 300 }),
+        ),
       )
       vi.clearAllMocks()
 
       await pz.handleTouchMove(
         createTouchEvent(
-          createTouchList({ x: 150, y: 300 }, { x: 450, y: 300 })
-        )
+          createTouchList({ x: 150, y: 300 }, { x: 450, y: 300 }),
+        ),
       )
 
       expect(mockStore.setZoomRatio).toHaveBeenCalled()
@@ -351,7 +351,7 @@ describe('usePanAndZoom', () => {
       pz.addPenPointerId(1)
 
       await pz.handleTouchMove(
-        createTouchEvent(createTouchList({ x: 100, y: 200 }))
+        createTouchEvent(createTouchList({ x: 100, y: 200 })),
       )
 
       expect(mockStore.setPanOffset).not.toHaveBeenCalled()

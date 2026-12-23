@@ -9,7 +9,7 @@ function fakeRenderer() {
   return fromPartial<THREE.WebGLRenderer>({
     forceContextLoss: vi.fn(),
     dispose: vi.fn(),
-    domElement
+    domElement,
   })
 }
 
@@ -36,7 +36,7 @@ describe('WebGLViewport', () => {
         observe = observe
         disconnect = disconnect
         unobserve = vi.fn()
-      }
+      },
     )
     const target = document.createElement('div')
     const onResize = vi.fn()
