@@ -144,6 +144,33 @@ describe('useAssetWorkflowUrlLoader', () => {
     expect(warnings()).toEqual(['No workflow data found in this asset'])
   })
 
+  it('opens the workflow inside a published file whose job it cannot read', async () => {
+    const fileWorkflow = { nodes: [], links: [], extra: { from: 'file' } }
+    getAssetDetails.mockResolvedValue(
+      fromPartial<AssetItem>({
+        id: 'p-1',
+        name: 'published.json',
+        tags: ['output'],
+        job_id: 'job-of-someone-else',
+      }),
+    )
+    getJobWorkflow.mockResolvedValue(undefined)
+    fileRequests.mockImplementation(async (url) =>
+      String(url).includes('published.json')
+        ? new Response(JSON.stringify(fileWorkflow))
+        : new Response(null, { status: 404 }),
+    )
+    mockRouteQuery.value = { asset: 'p-1' }
+
+    await loadFromUrl()
+
+    expect(openWorkflowAction).toHaveBeenCalledWith(
+      fileWorkflow,
+      'published.json',
+    )
+    expect(warnings()).toEqual(['Workflow opened in new tab'])
+  })
+
   it('opens a link that waited out the sign-in', async () => {
     preservedQueryMocks.mergePreservedQueryIntoQuery.mockReturnValue({
       asset: 'a-1',
