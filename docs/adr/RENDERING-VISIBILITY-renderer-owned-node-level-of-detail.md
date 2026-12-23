@@ -1,4 +1,4 @@
-# ADR-RENDERING-VISIBILITY-0061: Nodes 2.0 level of detail
+# ADR-RENDERING-VISIBILITY-renderer-owned-node-level-of-detail: Nodes 2.0 level of detail
 
 Date: 2026-11-23
 
