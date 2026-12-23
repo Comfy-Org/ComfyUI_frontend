@@ -17,7 +17,7 @@
       :tools="tools ?? undefined"
       :needs-install="needsInstall"
     >
-      <template v-if="view.showLocal && lastUsedLabel" #status>
+      <template v-if="showLastUsed" #status>
         <TextTooltip :text="lastUsedExact">
           <span
             class="text-xs text-muted-foreground"
@@ -124,6 +124,10 @@ const lastUsedLabel = computed(() => {
   if (at === null) return t('mcpSettings.local.notUsedYet')
   return t('mcpSettings.local.lastUsed', { time: relativeTime(at) })
 })
+const showLastUsed = computed(
+  () =>
+    view.showLocal && targets.value !== 'cloud' && lastUsedLabel.value !== '',
+)
 const lastUsedExact = computed(() => {
   const at = lastUsedAt.value
   if (at === undefined || at === null) return ''
