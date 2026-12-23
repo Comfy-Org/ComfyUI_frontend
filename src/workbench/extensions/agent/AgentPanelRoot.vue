@@ -172,8 +172,6 @@ import {
   withCurrentSessionTitle,
 } from './utils/sessionTitle'
 
-// oxlint-disable-next-line comfy/no-restricted-paths
-
 const CrdtDevPanel = defineAsyncComponent(
   () => import('./crdt/CrdtDevPanel.vue'),
 )

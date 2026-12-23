@@ -100,8 +100,6 @@ import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { createMockChangeTracker } from '@/utils/__tests__/workflowTestUtils'
 import { isValidUuid } from '@/utils/formatUtil'
 
-// oxlint-disable-line comfy/no-restricted-paths
-
 vi.mock(import('firebase/auth'), { spy: true })
 
 beforeEach(() => {

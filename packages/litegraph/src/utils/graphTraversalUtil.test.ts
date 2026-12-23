@@ -1,3 +1,4 @@
+// oxlint-disable no-misused-spread
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { describe, expect, it, vi } from 'vitest'
@@ -39,7 +40,6 @@ import {
   triggerCallbackOnAllNodes,
   visitGraphNodes,
 } from './graphTraversalUtil'
-// oxlint-disable no-misused-spread
 
 // Mock node factory
 function createMockNode(

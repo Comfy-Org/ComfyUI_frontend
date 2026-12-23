@@ -102,8 +102,6 @@ import {
   generateUUID,
 } from '@/utils/formatUtil'
 
-// oxlint-disable-next-line comfy/no-restricted-paths
-
 export type WorkflowImageRender =
   | { ok: true; image: Blob; omittedMedia?: number }
   | { ok: false; cause?: unknown }

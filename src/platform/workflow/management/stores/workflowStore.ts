@@ -87,8 +87,6 @@ import type {
   WorkflowStore,
 } from './workflowStoreTypes'
 
-// oxlint-disable-next-line comfy/no-restricted-paths
-
 export { ComfyWorkflow, type LoadedComfyWorkflow }
 
 export const useWorkflowStore = defineStore('workflow', () => {

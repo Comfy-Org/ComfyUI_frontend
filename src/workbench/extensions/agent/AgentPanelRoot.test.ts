@@ -174,8 +174,6 @@ vi.mock(import('@vueuse/router'), async () => {
 
 setupInlinePromptEditorDom()
 
-// oxlint-disable-next-line comfy/no-restricted-paths
-
 const getServerFeature = vi.hoisted(() =>
   vi.fn((_name: string, defaultValue?: unknown) => defaultValue),
 )

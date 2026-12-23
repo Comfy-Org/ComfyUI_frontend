@@ -12,8 +12,6 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
-// oxlint-disable-next-line comfy/no-restricted-paths
-
 /**
  * Watch for changes in the setting store and update the LiteGraph settings accordingly.
  */
