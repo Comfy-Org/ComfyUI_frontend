@@ -429,6 +429,15 @@ describe('subgraph interior identity on reopen', () => {
     expect(replacement.widgets?.[0]?.value).toBe(55)
     expect(stale.widgets?.[0]?.value).toBe(1)
   })
+  it('keeps one stamped node whose only widget is a button on reopen', () => {
+    const state = start(['prompt', 'sink'])
+    const sink = state.subgraph.nodes.find((n) => n.type === 'sink')!
+    sink.addWidget('button', 'run', undefined, () => {})
+    stamp(state, '8')
+    reopen(state)
+    expect(state.subgraph.nodes).toHaveLength(2)
+  })
+
   it('keeps one stamped widgetless node with a mounted preview on reopen', () => {
     const state = start(['prompt', 'sink'])
     const prompt = state.subgraph.nodes.find((n) => n.type === 'prompt')!
