@@ -40,7 +40,7 @@ const mockListWorkspacesResponse: { workspaces: WorkspaceWithRole[] } = {
 
 const mockTokenResponse: WorkspaceTokenResponse = {
   token: 'mock-workspace-token',
-  expires_at: FUTURE_DATE,
+  expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
   user_id: 'uid-1',
   workspace: {
     id: 'ws-personal',
