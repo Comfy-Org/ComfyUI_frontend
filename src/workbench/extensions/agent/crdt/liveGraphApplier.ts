@@ -3027,10 +3027,6 @@ export class LiveGraphApplier {
     return readDocPromotedWidgets(doc, String(node.id))?.promotedNames
   }
 
-  /**
-   * A host nested in another subgraph is stored under its document interior
-   * id, which can differ from its live id; pair through the interior mapping.
-   */
   private interiorHostPromotedNames(
     doc: Y.Doc,
     graph: LGraph,

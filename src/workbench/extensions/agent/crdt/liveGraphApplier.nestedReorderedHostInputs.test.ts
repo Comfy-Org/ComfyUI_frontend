@@ -24,7 +24,6 @@ vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
 
 const OUTER_HOST_ID = 108
 const INNER_LIVE_ID = 5
-/** The document's id for the nested host; differs from its live id. */
 const INNER_DOC_ID = 17
 
 function buildNestedHost() {
