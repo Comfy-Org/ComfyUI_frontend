@@ -36,10 +36,7 @@ export interface ResolvedTabPrimaryStatus {
 }
 
 /** Translation keys for each status line shown in the inactive tab hover popover. */
-export const TAB_POPOVER_STATUS_I18N_KEYS: Record<
-  TabPopoverStatusKind,
-  string
-> = {
+const TAB_POPOVER_STATUS_I18N_KEYS: Record<TabPopoverStatusKind, string> = {
   waiting: 'sideToolbar.workflowTab.status.waitingForAnswer',
   failed: 'sideToolbar.workflowTab.status.runFailed',
   'edit-waiting': 'sideToolbar.workflowTab.status.editNotSent',

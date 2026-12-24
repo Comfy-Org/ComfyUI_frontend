@@ -24,7 +24,7 @@ const SLOW_LOADER_MS = 7000
 const STEP_MS = 320
 const MIN_WAIT_MS = 16
 
-export interface RunProgress {
+interface RunProgress {
   jobId: string
   nodeType: string
   nodeId: string
