@@ -47,10 +47,10 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import type { PlanCheckoutBanner } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planCheckoutBanner'
 
 const { banner } = defineProps<{
@@ -70,7 +70,7 @@ const copy = computed(() => {
   const prefix = `workspacePanel.billingStatus.planCheckout.${key}`
   return {
     title: t(`${prefix}.title`),
-    body: t(`${prefix}.body`)
+    body: t(`${prefix}.body`),
   }
 })
 </script>

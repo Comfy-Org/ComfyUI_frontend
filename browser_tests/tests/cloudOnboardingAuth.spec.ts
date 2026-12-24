@@ -1,21 +1,20 @@
+import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import {
+  CLOUD_SELF_EMAIL,
+  CloudAuthHelper,
+} from '@e2e/fixtures/helpers/CloudAuthHelper'
+import {
+  mockCloudBoot,
+  preselectCloudUser,
+} from '@e2e/fixtures/utils/cloudBootMocks'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 import type { operations } from '@/types/comfyRegistryTypes'
 
-import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
-import {
-  CLOUD_SELF_EMAIL,
-  CloudAuthHelper
-} from '@e2e/fixtures/helpers/CloudAuthHelper'
-import {
-  mockCloudBoot,
-  preselectCloudUser
-} from '@e2e/fixtures/utils/cloudBootMocks'
-
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const APP_ROOT = new RegExp(
-  `^${APP_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/?(\\?.*)?$`
+  `^${APP_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/?(\\?.*)?$`,
 )
 type CreateCustomerResponse =
   operations['createCustomer']['responses']['201']['content']['application/json']
@@ -40,14 +39,14 @@ const test = comfyPageFixture.extend<{ cloudAuth: CloudAuthHelper }>({
       if (route.request().method() !== 'POST') return route.fallback()
       return route.fulfill({
         status: 201,
-        json: { id: 'test-customer-e2e' } satisfies CreateCustomerResponse
+        json: { id: 'test-customer-e2e' } satisfies CreateCustomerResponse,
       })
     })
     await use(page)
   },
   cloudAuth: async ({ page }, use) => {
     await use(new CloudAuthHelper(page))
-  }
+  },
 })
 
 /**
@@ -60,7 +59,7 @@ const test = comfyPageFixture.extend<{ cloudAuth: CloudAuthHelper }>({
 async function openLoginEmailForm(page: Page) {
   await page.goto(APP_URL)
   await expect(
-    page.getByRole('heading', { name: 'Log in to your account' })
+    page.getByRole('heading', { name: 'Log in to your account' }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Use email instead' }).click()
   await expect(page.locator('#cloud-sign-in-email')).toBeVisible()
@@ -70,7 +69,7 @@ async function openSignupEmailForm(page: Page) {
   await openLoginEmailForm(page)
   await page.getByRole('link', { name: 'Sign up here' }).click()
   await expect(
-    page.getByRole('heading', { name: 'Create an account' })
+    page.getByRole('heading', { name: 'Create an account' }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Use email instead' }).click()
   await expect(page.locator('#comfy-org-sign-up-email')).toBeVisible()
@@ -80,7 +79,7 @@ async function openForgotPasswordForm(page: Page) {
   await openLoginEmailForm(page)
   await page.getByRole('link', { name: 'Forgot password?' }).click()
   await expect(
-    page.getByRole('heading', { name: 'Forgot Password' })
+    page.getByRole('heading', { name: 'Forgot Password' }),
   ).toBeVisible()
 }
 
@@ -102,11 +101,11 @@ test.describe('Cloud onboarding — live auth', { tag: '@cloud' }, () => {
   test('shows an inline error and stays on the login page on a wrong password', async ({
     page,
     toast,
-    cloudAuth
+    cloudAuth,
   }) => {
     await cloudAuth.mockLiveEmailSignInFailure({
       code: 400,
-      message: 'INVALID_LOGIN_CREDENTIALS'
+      message: 'INVALID_LOGIN_CREDENTIALS',
     })
     await openLoginEmailForm(page)
 
@@ -121,7 +120,7 @@ test.describe('Cloud onboarding — live auth', { tag: '@cloud' }, () => {
 
   test('creates an account with email, password, and confirmation', async ({
     page,
-    cloudAuth
+    cloudAuth,
   }) => {
     const newEmail = 'new-cloud-user@test.comfy.org'
     await cloudAuth.mockLiveEmailSignUp(newEmail)
@@ -139,7 +138,7 @@ test.describe('Cloud onboarding — live auth', { tag: '@cloud' }, () => {
 
   test('keeps the submit button disabled while Turnstile is required and unsolved', async ({
     page,
-    cloudAuth
+    cloudAuth,
   }) => {
     await cloudAuth.mockLiveEmailSignUp()
 
@@ -160,7 +159,7 @@ test.describe('Cloud onboarding — live auth', { tag: '@cloud' }, () => {
     await fillSignup()
     await expect(
       submit,
-      'the same inputs enable submit when Turnstile is not enforced'
+      'the same inputs enable submit when Turnstile is not enforced',
     ).toBeEnabled()
 
     await mockCloudBoot(page, { features: { signup_turnstile: 'enforce' } })
@@ -168,20 +167,20 @@ test.describe('Cloud onboarding — live auth', { tag: '@cloud' }, () => {
       window.turnstile = {
         render: () => 'stub-widget-id',
         reset: () => {},
-        remove: () => {}
+        remove: () => {},
       }
     })
     await openSignupEmailForm(page)
     await fillSignup()
     await expect(
       submit,
-      'an unsolved Turnstile challenge blocks submission of those same inputs'
+      'an unsolved Turnstile challenge blocks submission of those same inputs',
     ).toBeDisabled()
   })
 
   test('sends a password reset email and shows the confirmation', async ({
     page,
-    cloudAuth
+    cloudAuth,
   }) => {
     await cloudAuth.mockLivePasswordReset()
     await openForgotPasswordForm(page)
@@ -194,13 +193,13 @@ test.describe('Cloud onboarding — live auth', { tag: '@cloud' }, () => {
 
   test('reports a real transport failure on password reset without claiming success', async ({
     page,
-    cloudAuth
+    cloudAuth,
   }) => {
     await cloudAuth.mockLivePasswordResetTransportFailure()
     await openForgotPasswordForm(page)
 
     const resetFailed = page.waitForEvent('requestfailed', {
-      predicate: (request) => request.url().includes('accounts:sendOobCode')
+      predicate: (request) => request.url().includes('accounts:sendOobCode'),
     })
     await page.locator('#reset-email').fill(CLOUD_SELF_EMAIL)
     await page.getByRole('button', { name: 'Send reset link' }).click()
@@ -208,20 +207,20 @@ test.describe('Cloud onboarding — live auth', { tag: '@cloud' }, () => {
 
     await expect(
       page.getByText('Failed to send password reset email'),
-      'a real transport failure must surface the error, not silent success'
+      'a real transport failure must surface the error, not silent success',
     ).toBeVisible()
     await expect(
       page.getByText('Password reset sent'),
-      'a real transport failure must not show the success confirmation'
+      'a real transport failure must not show the success confirmation',
     ).toBeHidden()
   })
 
   test('navigates from login to signup and back via the inline links', async ({
-    page
+    page,
   }) => {
     await page.goto(APP_URL)
     await expect(
-      page.getByRole('heading', { name: 'Log in to your account' })
+      page.getByRole('heading', { name: 'Log in to your account' }),
     ).toBeVisible()
 
     await page.getByRole('link', { name: 'Sign up here' }).click()

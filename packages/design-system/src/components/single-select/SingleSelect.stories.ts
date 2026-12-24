@@ -10,18 +10,18 @@ const meta: Meta<typeof SingleSelect> = {
   parameters: { layout: 'padded' },
   decorators: [
     () => ({
-      template: '<div class="pt-4"><story /></div>'
-    })
+      template: '<div class="pt-4"><story /></div>',
+    }),
   ],
   argTypes: {
     label: { control: 'text' },
     options: { control: 'object' },
     size: {
       control: { type: 'select' },
-      options: ['lg', 'md']
+      options: ['lg', 'md'],
     },
     invalid: { control: 'boolean' },
-    loading: { control: 'boolean' }
+    loading: { control: 'boolean' },
   },
   args: {
     accessibleLabel: 'Category',
@@ -37,9 +37,9 @@ const meta: Meta<typeof SingleSelect> = {
       { name: 'Newest', value: 'newest' },
       { name: 'Oldest', value: 'oldest' },
       { name: 'A → Z', value: 'az' },
-      { name: 'Z → A', value: 'za' }
-    ]
-  }
+      { name: 'Z → A', value: 'za' },
+    ],
+  },
 }
 
 export default meta
@@ -50,7 +50,7 @@ const sampleOptions = [
   { name: 'Newest', value: 'newest' },
   { name: 'Oldest', value: 'oldest' },
   { name: 'A → Z', value: 'az' },
-  { name: 'Z → A', value: 'za' }
+  { name: 'Z → A', value: 'za' },
 ]
 
 export const Default: Story = {
@@ -60,8 +60,8 @@ export const Default: Story = {
       const selected = ref<string | null>(null)
       return { selected, args }
     },
-    template: '<SingleSelect v-bind="args" v-model="selected" />'
-  })
+    template: '<SingleSelect v-bind="args" v-model="selected" />',
+  }),
 }
 
 export const MediumSize: Story = {
@@ -72,9 +72,9 @@ export const MediumSize: Story = {
       return { selected, sampleOptions }
     },
     template:
-      '<SingleSelect v-model="selected" :options="sampleOptions" label="Category" size="md" accessible-label="Category" search-label="Search categories" empty-text="No results found" />'
+      '<SingleSelect v-model="selected" :options="sampleOptions" label="Category" size="md" accessible-label="Category" search-label="Search categories" empty-text="No results found" />',
   }),
-  parameters: { controls: { disable: true } }
+  parameters: { controls: { disable: true } },
 }
 
 export const WithIcon: Story = {
@@ -90,9 +90,9 @@ export const WithIcon: Story = {
           <i class="icon-[lucide--arrow-up-down] size-3.5" />
         </template>
       </SingleSelect>
-    `
+    `,
   }),
-  parameters: { controls: { disable: true } }
+  parameters: { controls: { disable: true } },
 }
 
 export const Disabled: Story = {
@@ -103,9 +103,9 @@ export const Disabled: Story = {
       return { selected, sampleOptions }
     },
     template:
-      '<SingleSelect v-model="selected" :options="sampleOptions" label="Category" disabled accessible-label="Category" search-label="Search categories" empty-text="No results found" />'
+      '<SingleSelect v-model="selected" :options="sampleOptions" label="Category" disabled accessible-label="Category" search-label="Search categories" empty-text="No results found" />',
   }),
-  parameters: { controls: { disable: true } }
+  parameters: { controls: { disable: true } },
 }
 
 export const Invalid: Story = {
@@ -116,9 +116,9 @@ export const Invalid: Story = {
       return { selected, sampleOptions }
     },
     template:
-      '<SingleSelect v-model="selected" :options="sampleOptions" label="Category" invalid accessible-label="Category" search-label="Search categories" empty-text="No results found" />'
+      '<SingleSelect v-model="selected" :options="sampleOptions" label="Category" invalid accessible-label="Category" search-label="Search categories" empty-text="No results found" />',
   }),
-  parameters: { controls: { disable: true } }
+  parameters: { controls: { disable: true } },
 }
 
 export const Loading: Story = {
@@ -129,9 +129,9 @@ export const Loading: Story = {
       return { selected, sampleOptions }
     },
     template:
-      '<SingleSelect v-model="selected" :options="sampleOptions" label="Category" loading accessible-label="Category" search-label="Search categories" empty-text="No results found" />'
+      '<SingleSelect v-model="selected" :options="sampleOptions" label="Category" loading accessible-label="Category" search-label="Search categories" empty-text="No results found" />',
   }),
-  parameters: { controls: { disable: true } }
+  parameters: { controls: { disable: true } },
 }
 
 export const AllStates: Story = {
@@ -166,9 +166,9 @@ export const AllStates: Story = {
           </div>
         </div>
       </div>
-    `
+    `,
   }),
   parameters: {
-    controls: { disable: true }
-  }
+    controls: { disable: true },
+  },
 }

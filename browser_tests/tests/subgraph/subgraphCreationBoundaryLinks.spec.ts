@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
@@ -13,10 +12,10 @@ const SUBGRAPH_LINKS_EXPECTED = {
     '5:0->HOST:3',
     '6:0->HOST:1',
     '7:0->HOST:2',
-    'HOST:0->9:0'
+    'HOST:0->9:0',
   ],
   incompatibleHostInputLinks: [],
-  incompatibleHostOutputLinks: []
+  incompatibleHostOutputLinks: [],
 } as const
 
 test(
@@ -37,7 +36,7 @@ test(
       await expect
         .poll(() => comfyPage.nodeOps.getSelectedNodeIds(), {
           message:
-            'both nodes must be selected, or the conversion under test is not the one being asserted'
+            'both nodes must be selected, or the conversion under test is not the one being asserted',
         })
         .toEqual(['3', '8'])
     })
@@ -58,5 +57,5 @@ test(
         .poll(() => comfyPage.subgraph.getBoundaryLinkSnapshot())
         .toEqual(SUBGRAPH_LINKS_EXPECTED)
     })
-  }
+  },
 )

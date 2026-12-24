@@ -1,7 +1,7 @@
 import { nearestClearOffset } from '@comfyorg/graph-model/arrange/clearArea'
 import type {
   Bounds as PlacementRect,
-  RectEdges
+  RectEdges,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { boundsToEdges } from '@comfyorg/shared-frontend-utils/geometry'
 
@@ -26,7 +26,7 @@ function hull(rects: readonly PlacementRect[]): RectEdges {
     left: Math.min(a.left, b.left),
     top: Math.min(a.top, b.top),
     right: Math.max(a.right, b.right),
-    bottom: Math.max(a.bottom, b.bottom)
+    bottom: Math.max(a.bottom, b.bottom),
   }))
 }
 
@@ -42,7 +42,7 @@ function intersects(a: RectEdges, b: RectEdges): boolean {
 
 function collides(
   existing: readonly PlacementRect[],
-  incoming: readonly PlacementRect[]
+  incoming: readonly PlacementRect[],
 ): boolean {
   const existingBounds = existing.map(boundsToEdges)
   return incoming.some((rect) => {
@@ -64,7 +64,7 @@ function zeroOffset(): PlacementOffset {
  */
 export function separateBatch(
   existing: readonly PlacementRect[],
-  incoming: readonly PlacementRect[]
+  incoming: readonly PlacementRect[],
 ): PlacementOffset[] {
   if (incoming.length > MAX_SEPARATED_BATCH) return incoming.map(zeroOffset)
   const placed = [...existing]
@@ -73,7 +73,7 @@ export function separateBatch(
       ? nearestClearOffset(
           [rect],
           [...placed, ...incoming.slice(index + 1)],
-          PLACEMENT_GUTTER_PX
+          PLACEMENT_GUTTER_PX,
         )
       : { x: 0, y: 0 }
     placed.push({ ...rect, x: rect.x + x, y: rect.y + y })
@@ -90,7 +90,7 @@ export function placementOffset(input: PlacementInput): PlacementOffset | null {
     const { x, y } = nearestClearOffset(
       input.connectedBatch ? input.incoming : [edgesToBounds(batch)],
       input.existing,
-      PLACEMENT_GUTTER_PX
+      PLACEMENT_GUTTER_PX,
     )
     return { dx: x, dy: y }
   }
@@ -98,13 +98,13 @@ export function placementOffset(input: PlacementInput): PlacementOffset | null {
     left: anchor.left - DISCONNECTED_GAP_PX,
     top: anchor.top - DISCONNECTED_GAP_PX,
     right: anchor.right + DISCONNECTED_GAP_PX,
-    bottom: anchor.bottom + DISCONNECTED_GAP_PX
+    bottom: anchor.bottom + DISCONNECTED_GAP_PX,
   }
   if (intersects(inflated, batch)) return null
   if (input.viewport && intersects(boundsToEdges(input.viewport), batch))
     return null
   return {
     dx: anchor.right + PLACEMENT_GUTTER_PX - batch.left,
-    dy: anchor.top - batch.top
+    dy: anchor.top - batch.top,
   }
 }

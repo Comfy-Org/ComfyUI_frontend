@@ -2,10 +2,21 @@ import { applyOps, mint, project } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
-import { has } from 'es-toolkit/compat'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import type {
+  ComfyNodeDef as ComfyNodeDefV1,
+  InputSpec,
+} from '@comfyorg/object-info-parser'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
+import { parseWireOps } from '@e2e/fixtures/agentWireFrame'
+import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { render } from '@testing-library/vue'
+import { has } from 'es-toolkit/compat'
 import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
@@ -13,25 +24,13 @@ import * as Y from 'yjs'
 
 import {
   onGraphIntent,
-  withGraphIntentSource
+  withGraphIntentSource,
 } from '@/lib/litegraph/src/graphIntents'
 import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
-import type {
-  ComfyNodeDef as ComfyNodeDefV1,
-  InputSpec
-} from '@comfyorg/object-info-parser'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
-
-import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
-import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
-import { parseWireOps } from '@e2e/fixtures/agentWireFrame'
-import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import { AgentCrdtProjection } from './agentCrdtProjection'
@@ -57,21 +56,21 @@ const modelSpec: InputSpec = [
           required: {
             prompt: ['STRING', { default: '' }],
             generate_audio: ['BOOLEAN', { default: true }],
-            duration: ['INT', { default: 5, min: 4, max: 15 }]
-          }
-        }
+            duration: ['INT', { default: 5, min: 4, max: 15 }],
+          },
+        },
       },
       {
         key: 'Seedance 2.5 Fast',
         inputs: {
           required: {
             prompt: ['STRING', { default: '' }],
-            generate_audio: ['BOOLEAN', { default: true }]
-          }
-        }
-      }
-    ]
-  }
+            generate_audio: ['BOOLEAN', { default: true }],
+          },
+        },
+      },
+    ],
+  },
 ]
 
 const SEEDANCE_DEF: ComfyNodeDefV1 = {
@@ -84,7 +83,7 @@ const SEEDANCE_DEF: ComfyNodeDefV1 = {
   output: ['VIDEO'],
   output_name: ['VIDEO'],
   output_is_list: [false],
-  output_node: false
+  output_node: false,
 }
 
 class TestSeedance extends LGraphNode {
@@ -93,7 +92,7 @@ class TestSeedance extends LGraphNode {
     this.widgets = []
     useLitegraphService().addNodeInput(
       this,
-      transformInputSpecV1ToV2(modelSpec, { name: 'model', isOptional: false })
+      transformInputSpecV1ToV2(modelSpec, { name: 'model', isOptional: false }),
     )
     this.addOutput('VIDEO', 'VIDEO')
     this.serialize_widgets = true
@@ -103,7 +102,7 @@ class TestSeedance extends LGraphNode {
 const SELECTED_LAYOUT = [
   'model.prompt',
   'model.generate_audio',
-  'model.duration'
+  'model.duration',
 ]
 
 const CATALOG: WidgetCatalog = {
@@ -119,34 +118,37 @@ const CATALOG: WidgetCatalog = {
               defaults: {
                 'model.prompt': '',
                 'model.generate_audio': true,
-                'model.duration': 5
-              }
+                'model.duration': 5,
+              },
             },
             'Seedance 2.5 Fast': {
               widgets: ['model.prompt', 'model.generate_audio'],
-              defaults: { 'model.prompt': '', 'model.generate_audio': true }
-            }
-          }
-        }
-      }
-    }
-  }
+              defaults: { 'model.prompt': '', 'model.generate_audio': true },
+            },
+          },
+        },
+      },
+    },
+  },
 }
 
 function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
   return {
     ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({ ...node, flags: { ...flags } }))
+    nodes: nodes.map(({ flags, ...node }) => ({
+      ...node,
+      flags: { ...flags },
+    })),
   }
 }
 
 function projectedValue(
   workflow: WorkflowJSON,
   nodeId: unknown,
-  name: string
+  name: string,
 ): unknown {
   const projected = workflow.nodes.find(
-    (candidate) => String(candidate.id) === String(nodeId)
+    (candidate) => String(candidate.id) === String(nodeId),
   )
   const values = projected?.widgets_values
   if (!Array.isArray(values)) return undefined
@@ -164,7 +166,7 @@ function setWidget(node: LGraphNode, widget: string, value: unknown): Op {
     stamp: [stamp, AGENT_ACTOR],
     node_id: node.id,
     widget,
-    value
+    value,
   }
 }
 
@@ -202,7 +204,7 @@ function setup() {
       seq: ++seq,
       update,
       actor: HOST_ACTOR,
-      opIds: []
+      opIds: [],
     })
   }
   projection.bind(WORKFLOW_ID, follower)
@@ -212,7 +214,7 @@ function setup() {
     const before = Y.encodeStateVector(host)
     const { outcomes } = applyOps(host, ops, CATALOG)
     expect(outcomes.map((outcome) => outcome.outcome)).toEqual(
-      ops.map(() => 'applied')
+      ops.map(() => 'applied'),
     )
     deliver(Y.encodeStateAsUpdate(host, before))
   }
@@ -251,7 +253,7 @@ function connectMintedWorkflow() {
   const host = new HostDoc(
     WORKFLOW_ID,
     toWorkflowJson(structuredClone(graph.serialize())),
-    CATALOG
+    CATALOG,
   )
   const agentSocket = createFakeAgentSocket()
   const deliver = (frame: HostFrame) =>
@@ -263,12 +265,12 @@ function connectMintedWorkflow() {
       setup() {
         follower = useAgentCrdtFollower(ref<string | null>(WORKFLOW_ID), {
           transport: agentSocket.transport,
-          getGraph: () => graph
+          getGraph: () => graph,
         })
         return () => null
-      }
+      },
     }),
-    { global: { plugins: [getActivePinia()!] } }
+    { global: { plugins: [getActivePinia()!] } },
   )
   onTestFinished(() => view.unmount())
   host.initialSync().forEach(deliver)
@@ -288,22 +290,22 @@ function connectMintedWorkflow() {
     docHasSubgraphDefinition: (definitionId) =>
       follower.docHasSubgraphDefinition(definitionId),
     onWidgetWriteRefused: (nodeId, widgetName) =>
-      follower.notifyWidgetWriteRefused(nodeId, widgetName)
+      follower.notifyWidgetWriteRefused(nodeId, widgetName),
   })
   onTestFinished(() => minter.detach())
 
   const agentWrites = (widgetName: string, value: unknown) =>
     deliver(
       host.apply([
-        { op: 'set_widget', node_id: node.id, widget: widgetName, value }
-      ])
+        { op: 'set_widget', node_id: node.id, widget: widgetName, value },
+      ]),
     )
 
   async function personEdits(edit: () => void): Promise<WireOpEnvelope[]> {
     const before = agentSocket.send.mock.calls.length
     edit()
     await vi.waitFor(() =>
-      expect(agentSocket.send.mock.calls.length).toBeGreaterThan(before)
+      expect(agentSocket.send.mock.calls.length).toBeGreaterThan(before),
     )
     const sent = agentSocket.send.mock.calls
       .slice(before)
@@ -322,7 +324,7 @@ function connectMintedWorkflow() {
 
 function mintedValuesFor(
   sent: WireOpEnvelope[],
-  widgetName: string
+  widgetName: string,
 ): unknown[] {
   return sent.flatMap((op) =>
     op.op === 'set_widget' &&
@@ -330,7 +332,7 @@ function mintedValuesFor(
     op.widget === widgetName &&
     'value' in op
       ? [op.value]
-      : []
+      : [],
   )
 }
 
@@ -367,7 +369,7 @@ describe('an Agent write to a dynamic-combo child (PM-2326)', () => {
 
     expect(s.widget('model.generate_audio').value).toBe(false)
     expect(
-      s.localWrites.filter((write) => write.name === 'model.generate_audio')
+      s.localWrites.filter((write) => write.name === 'model.generate_audio'),
     ).toEqual([])
   })
 
@@ -381,7 +383,7 @@ describe('an Agent write to a dynamic-combo child (PM-2326)', () => {
     expect(
       s.localWrites
         .filter((write) => write.name === 'model.generate_audio')
-        .map((write) => write.value)
+        .map((write) => write.value),
     ).not.toContain(true)
   })
 
@@ -396,7 +398,7 @@ describe('an Agent write to a dynamic-combo child (PM-2326)', () => {
     expect(
       s.localWrites
         .filter((write) => write.name === 'model.generate_audio')
-        .map((write) => write.value)
+        .map((write) => write.value),
     ).not.toContain(true)
   })
 
@@ -421,7 +423,7 @@ describe('an Agent write to a dynamic-combo child (PM-2326)', () => {
       const s = connectMintedWorkflow()
       s.agentWrites('model.generate_audio', false)
       await vi.waitFor(() =>
-        expect(s.widget('model.generate_audio').value).toBe(false)
+        expect(s.widget('model.generate_audio').value).toBe(false),
       )
 
       const sent = await s.personEdits(() => {
@@ -429,7 +431,7 @@ describe('an Agent write to a dynamic-combo child (PM-2326)', () => {
       })
 
       expect(mintedValuesFor(sent, 'model.prompt')).toEqual([
-        'typed by the person'
+        'typed by the person',
       ])
       expect(mintedValuesFor(sent, 'model.generate_audio')).toEqual([])
       expect(s.hostValue('model.prompt')).toBe('typed by the person')
@@ -441,7 +443,7 @@ describe('an Agent write to a dynamic-combo child (PM-2326)', () => {
       const s = connectMintedWorkflow()
       s.agentWrites('model.generate_audio', false)
       await vi.waitFor(() =>
-        expect(s.widget('model.generate_audio').value).toBe(false)
+        expect(s.widget('model.generate_audio').value).toBe(false),
       )
 
       const sent = await s.personEdits(() => {
@@ -450,7 +452,7 @@ describe('an Agent write to a dynamic-combo child (PM-2326)', () => {
       })
 
       expect(mintedValuesFor(sent, 'model.prompt').at(-1)).toBe(
-        'typed after the rebuild'
+        'typed after the rebuild',
       )
       expect(s.hostValue('model.prompt')).toBe('typed after the rebuild')
       expect(mintedValuesFor(sent, 'model.generate_audio')).not.toContain(true)
@@ -469,7 +471,7 @@ describe('an Agent write to a dynamic-combo child (PM-2326)', () => {
       MODEL,
       'typed by the person',
       false,
-      5
+      5,
     ])
   })
 })

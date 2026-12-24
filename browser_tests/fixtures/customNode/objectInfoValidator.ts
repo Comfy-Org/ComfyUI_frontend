@@ -7,7 +7,7 @@ export type ObjectInfo = Record<string, ObjectInfoNode>
 // result = every expected node is registered on this backend.
 export function missingExpectedNodes(
   objectInfo: ObjectInfo,
-  expectedNodes: string[]
+  expectedNodes: string[],
 ): string[] {
   return expectedNodes.filter((name) => !(name in objectInfo))
 }

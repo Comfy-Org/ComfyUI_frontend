@@ -21,7 +21,7 @@ describe('DefaultContentStore', () => {
     expect(store.get(id)).toMatchObject({
       width: 4,
       height: 6,
-      uploadedUrl: null
+      uploadedUrl: null,
     })
   })
 

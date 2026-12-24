@@ -1,20 +1,19 @@
+import { createSessionBillingTransport } from '@comfyorg/account-core/billing'
+import type { BillingResult } from '@comfyorg/account-core/billing'
+import type { AccountCredential } from '@comfyorg/account-core/session'
+import type { SessionTokenResult } from '@comfyorg/account-core/sessionTokenMint'
+import type {
+  WebSession,
+  WebSessionErrorCode,
+} from '@comfyorg/account-core/webSession'
+import type {
+  WebSessionRequestScope,
+  WebSessionRequests,
+} from '@comfyorg/api-client/webSessionFetch'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import type { MockedFunction } from 'vitest'
 
-import type { AccountCredential } from '@comfyorg/account-core/session'
-import { createSessionBillingTransport } from '@comfyorg/account-core/billing'
-import type { BillingResult } from '@comfyorg/account-core/billing'
-import type { SessionTokenResult } from '@comfyorg/account-core/sessionTokenMint'
-import type {
-  WebSession,
-  WebSessionErrorCode
-} from '@comfyorg/account-core/webSession'
-
-import type {
-  WebSessionRequestScope,
-  WebSessionRequests
-} from '@comfyorg/api-client/webSessionFetch'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { createWebSessionBillingSession } from '@/platform/billing/sdk/webSessionBillingSession'
@@ -25,17 +24,17 @@ const WEB_SESSION: WebSession = {
   user: {
     id: 'uid-1',
     email: 'user@example.com',
-    emailVerified: true
+    emailVerified: true,
   },
   csrfToken: 'csrf-token',
   expiresAt: Date.now() + 60 * 60 * 1000,
-  absoluteExpiresAt: Date.now() + 24 * 60 * 60 * 1000
+  absoluteExpiresAt: Date.now() + 24 * 60 * 60 * 1000,
 }
 
 const REQUEST_SCOPE: WebSessionRequestScope = {
   session: WEB_SESSION,
   epoch: 1,
-  workspaceId: 'ws-1'
+  workspaceId: 'ws-1',
 }
 
 const CREDENTIAL: AccountCredential = {
@@ -44,17 +43,17 @@ const CREDENTIAL: AccountCredential = {
   uid: 'uid-1',
   workspace: { id: 'ws-1', name: 'Team', type: 'team' },
   role: 'owner',
-  permissions: ['workspace:read']
+  permissions: ['workspace:read'],
 }
 
 const MINTED = {
   status: 'ok',
-  credential: CREDENTIAL
+  credential: CREDENTIAL,
 } as const satisfies SessionTokenResult
 
 const REQUEST_FAILED = {
   status: 'error',
-  code: 'REQUEST_FAILED'
+  code: 'REQUEST_FAILED',
 } as const satisfies BillingResult<never>
 
 const STILL_PENDING = Symbol('still pending')
@@ -72,18 +71,18 @@ function deferred<T>() {
 function setBillingScope() {
   useCloudWebSessionStore().state = {
     phase: 'signed_in',
-    session: WEB_SESSION
+    session: WEB_SESSION,
   }
   useWorkspaceAuthStore().currentWorkspace = {
     id: 'ws-1',
     name: 'Team',
     type: 'team',
-    role: 'owner'
+    role: 'owner',
   }
 }
 
 function abortAwareFetch(
-  responses: Response[] = [Response.json({ ok: true })]
+  responses: Response[] = [Response.json({ ok: true })],
 ): MockedFunction<typeof fetch> {
   const queue = [...responses]
   return vi.fn<typeof fetch>(async (_input, init) => {
@@ -97,20 +96,20 @@ function actualTransport(
     WebSessionRequests,
     'scope' | 'workspaceToken' | 'remintWorkspaceToken'
   >,
-  fetchImpl = abortAwareFetch()
+  fetchImpl = abortAwareFetch(),
 ) {
   setBillingScope()
   const session = createWebSessionBillingSession(
     fromPartial<WebSessionRequests>({
       ...requests,
-      workspaceId: () => 'ws-1'
-    })
+      workspaceId: () => 'ws-1',
+    }),
   )
   const transport = createSessionBillingTransport({
     session,
     resolveUrl: (route) => `https://cloud.test${route}`,
     workspaceId: () => 'ws-1',
-    fetchImpl
+    fetchImpl,
   })
   return { transport, fetchImpl }
 }
@@ -119,8 +118,8 @@ async function observedPromptly<T>(promise: Promise<T>) {
   const observed = Promise.race([
     promise,
     new Promise<typeof STILL_PENDING>((resolve) =>
-      setTimeout(() => resolve(STILL_PENDING), 0)
-    )
+      setTimeout(() => resolve(STILL_PENDING), 0),
+    ),
   ])
   await vi.advanceTimersByTimeAsync(0)
   return observed
@@ -131,14 +130,14 @@ function refusedWith(code: WebSessionErrorCode) {
     status: 'error',
     code,
     retryable: false,
-    httpStatus: 403
+    httpStatus: 403,
   } as const
   return createWebSessionBillingSession(
     fromPartial<WebSessionRequests>({
       scope: async () => fromPartial({ epoch: 1 }),
       workspaceToken: async () => failure,
-      remintWorkspaceToken: async () => failure
-    })
+      remintWorkspaceToken: async () => failure,
+    }),
   )
 }
 
@@ -146,7 +145,7 @@ describe('the web-session billing session', () => {
   it.for([
     ['SSO_REQUIRED', 'SSO_REQUIRED'],
     ['WORKSPACE_ACCESS_DENIED', 'ACCESS_DENIED'],
-    ['SESSION_UNAVAILABLE', 'TOKEN_EXCHANGE_FAILED']
+    ['SESSION_UNAVAILABLE', 'TOKEN_EXCHANGE_FAILED'],
   ] as const)(
     'reports a %s mint refusal to billing as %s',
     async ([code, expected]) => {
@@ -155,14 +154,14 @@ describe('the web-session billing session', () => {
       expect(await session.ensureFresh(undefined)).toEqual({
         status: 'error',
         code: expected,
-        httpStatus: 403
+        httpStatus: 403,
       })
       expect(await session.remint(undefined)).toEqual({
         status: 'error',
         code: expected,
-        httpStatus: 403
+        httpStatus: 403,
       })
-    }
+    },
   )
 
   it('does not start session work for a pre-aborted billing request', async () => {
@@ -172,19 +171,19 @@ describe('the web-session billing session', () => {
     const { transport, fetchImpl } = actualTransport({
       scope,
       workspaceToken,
-      remintWorkspaceToken: workspaceToken
+      remintWorkspaceToken: workspaceToken,
     })
 
     const pending = transport({
       method: 'GET',
       route: '/billing/status',
-      signal: AbortSignal.abort()
+      signal: AbortSignal.abort(),
     })
     const observed = await observedPromptly(pending)
     const callsBeforeRelease = {
       scope: scope.mock.calls.length,
       mint: workspaceToken.mock.calls.length,
-      fetch: fetchImpl.mock.calls.length
+      fetch: fetchImpl.mock.calls.length,
     }
     mint.resolve(MINTED)
     await pending
@@ -200,13 +199,13 @@ describe('the web-session billing session', () => {
     const { transport, fetchImpl } = actualTransport({
       scope,
       workspaceToken,
-      remintWorkspaceToken: workspaceToken
+      remintWorkspaceToken: workspaceToken,
     })
     const caller = new AbortController()
     const pending = transport({
       method: 'GET',
       route: '/billing/status',
-      signal: caller.signal
+      signal: caller.signal,
     })
     await vi.advanceTimersByTimeAsync(0)
 
@@ -214,7 +213,7 @@ describe('the web-session billing session', () => {
     const observed = await observedPromptly(pending)
     const callsBeforeRelease = {
       mint: workspaceToken.mock.calls.length,
-      fetch: fetchImpl.mock.calls.length
+      fetch: fetchImpl.mock.calls.length,
     }
     scopeResult.resolve(REQUEST_SCOPE)
     await pending
@@ -231,13 +230,13 @@ describe('the web-session billing session', () => {
     const { transport, fetchImpl } = actualTransport({
       scope: async () => REQUEST_SCOPE,
       workspaceToken,
-      remintWorkspaceToken: workspaceToken
+      remintWorkspaceToken: workspaceToken,
     })
     const caller = new AbortController()
     const pending = transport({
       method: 'GET',
       route: '/billing/status',
-      signal: caller.signal
+      signal: caller.signal,
     })
     await vi.advanceTimersByTimeAsync(0)
 
@@ -257,13 +256,13 @@ describe('the web-session billing session', () => {
     const { transport, fetchImpl } = actualTransport({
       scope: async () => REQUEST_SCOPE,
       workspaceToken,
-      remintWorkspaceToken: workspaceToken
+      remintWorkspaceToken: workspaceToken,
     })
     const caller = new AbortController()
     const pending = transport({
       method: 'GET',
       route: '/billing/status',
-      signal: caller.signal
+      signal: caller.signal,
     })
     await vi.advanceTimersByTimeAsync(0)
 
@@ -283,12 +282,12 @@ describe('the web-session billing session', () => {
     const { transport, fetchImpl } = actualTransport({
       scope: async () => REQUEST_SCOPE,
       workspaceToken,
-      remintWorkspaceToken: workspaceToken
+      remintWorkspaceToken: workspaceToken,
     })
     const pending = transport({
       method: 'GET',
       route: '/billing/status',
-      timeoutMs: 10_000
+      timeoutMs: 10_000,
     })
     await vi.advanceTimersByTimeAsync(10_000)
 
@@ -305,20 +304,20 @@ describe('the web-session billing session', () => {
     const remint = deferred<SessionTokenResult>()
     const fetchImpl = abortAwareFetch([
       Response.json({}, { status: 401 }),
-      Response.json({ ok: true })
+      Response.json({ ok: true }),
     ])
     const { transport } = actualTransport(
       {
         scope: async () => REQUEST_SCOPE,
         workspaceToken: async () => MINTED,
-        remintWorkspaceToken: () => remint.promise
+        remintWorkspaceToken: () => remint.promise,
       },
-      fetchImpl
+      fetchImpl,
     )
     const pending = transport({
       method: 'GET',
       route: '/billing/status',
-      timeoutMs: 10_000
+      timeoutMs: 10_000,
     })
     await vi.advanceTimersByTimeAsync(0)
     expect(fetchImpl).toHaveBeenCalledOnce()
@@ -327,14 +326,14 @@ describe('the web-session billing session', () => {
     const observed = await observedPromptly(pending)
     remint.resolve({
       status: 'ok',
-      credential: { ...CREDENTIAL, token: 'reminted-jwt' }
+      credential: { ...CREDENTIAL, token: 'reminted-jwt' },
     })
     await pending
     await vi.advanceTimersByTimeAsync(0)
 
     expect(observed).toMatchObject({
       status: 'ok',
-      value: { httpStatus: 401 }
+      value: { httpStatus: 401 },
     })
     expect(fetchImpl).toHaveBeenCalledOnce()
   })
@@ -347,8 +346,8 @@ describe('the web-session billing session', () => {
         fromPartial<WebSessionRequests>({
           scope: async () => REQUEST_SCOPE,
           workspaceToken: () => mint.promise,
-          remintWorkspaceToken: () => mint.promise
-        })
+          remintWorkspaceToken: () => mint.promise,
+        }),
       )
       const caller = new AbortController()
       const pending = session[method](undefined, { signal: caller.signal })
@@ -360,9 +359,9 @@ describe('the web-session billing session', () => {
 
       expect(observed).toEqual({
         status: 'error',
-        code: 'TOKEN_EXCHANGE_FAILED'
+        code: 'TOKEN_EXCHANGE_FAILED',
       })
-    }
+    },
   )
 
   it('still rejects when session work fails without an abort', async () => {
@@ -371,12 +370,12 @@ describe('the web-session billing session', () => {
       fromPartial<WebSessionRequests>({
         scope: () => Promise.reject(failure),
         workspaceToken: async () => MINTED,
-        remintWorkspaceToken: async () => MINTED
-      })
+        remintWorkspaceToken: async () => MINTED,
+      }),
     )
 
     await expect(
-      session.remint(undefined, { signal: new AbortController().signal })
+      session.remint(undefined, { signal: new AbortController().signal }),
     ).rejects.toBe(failure)
   })
 
@@ -386,32 +385,32 @@ describe('the web-session billing session', () => {
     const { transport, fetchImpl } = actualTransport({
       scope: async () => REQUEST_SCOPE,
       workspaceToken,
-      remintWorkspaceToken: workspaceToken
+      remintWorkspaceToken: workspaceToken,
     })
     const caller = new AbortController()
-    const cancelled = transport({
+    const canceled = transport({
       method: 'GET',
       route: '/billing/status',
-      signal: caller.signal
+      signal: caller.signal,
     })
     const continuing = transport({
       method: 'GET',
-      route: '/billing/status'
+      route: '/billing/status',
     })
     await vi.advanceTimersByTimeAsync(0)
 
     caller.abort()
-    const cancelledObservation = await observedPromptly(cancelled)
+    const canceledObservation = await observedPromptly(canceled)
     const continuingObservation = await observedPromptly(continuing)
     sharedMint.resolve(MINTED)
     const continuingResult = await continuing
-    await cancelled
+    await canceled
 
-    expect(cancelledObservation).toEqual(REQUEST_FAILED)
+    expect(canceledObservation).toEqual(REQUEST_FAILED)
     expect(continuingObservation).toBe(STILL_PENDING)
     expect(continuingResult).toMatchObject({
       status: 'ok',
-      value: { httpStatus: 200 }
+      value: { httpStatus: 200 },
     })
     expect(fetchImpl).toHaveBeenCalledOnce()
   })

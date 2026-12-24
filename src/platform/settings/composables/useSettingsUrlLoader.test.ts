@@ -8,12 +8,12 @@ import { useSettingsUrlLoader } from './useSettingsUrlLoader'
 const preservedQueryMocks = vi.hoisted(() => ({
   clearPreservedQuery: vi.fn(),
   hydratePreservedQuery: vi.fn(),
-  mergePreservedQueryIntoQuery: vi.fn()
+  mergePreservedQueryIntoQuery: vi.fn(),
 }))
 
 vi.mock(
   import('@/platform/navigation/preservedQueryManager'),
-  () => preservedQueryMocks
+  () => preservedQueryMocks,
 )
 
 vi.mock(import('vue-router'))
@@ -35,7 +35,7 @@ describe('useSettingsUrlLoader', () => {
   it.for([
     ['plan-credits', 'workspace'],
     ['members', 'workspace-members'],
-    ['account', 'user']
+    ['account', 'user'],
   ] as const)(
     'opens the panel for ?settings=%s and strips the param',
     async ([param, panel]) => {
@@ -47,9 +47,9 @@ describe('useSettingsUrlLoader', () => {
       expect(useSettingsDialog().show).toHaveBeenCalledExactlyOnceWith(panel)
       expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
       expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
-        'settings'
+        'settings',
       )
-    }
+    },
   )
 
   it('preserves unrelated params when stripping', async () => {
@@ -60,7 +60,7 @@ describe('useSettingsUrlLoader', () => {
     await loadSettingsFromUrl()
 
     expect(useRouter().replace).toHaveBeenCalledWith({
-      query: { other: 'param' }
+      query: { other: 'param' },
     })
   })
 
@@ -73,7 +73,7 @@ describe('useSettingsUrlLoader', () => {
     expect(useSettingsDialog().show).not.toHaveBeenCalled()
     expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
-      'settings'
+      'settings',
     )
   })
 
@@ -99,17 +99,17 @@ describe('useSettingsUrlLoader', () => {
 
   it('restores preserved query and opens the panel', async () => {
     preservedQueryMocks.mergePreservedQueryIntoQuery.mockReturnValue({
-      settings: 'plan-credits'
+      settings: 'plan-credits',
     })
 
     const { loadSettingsFromUrl } = useSettingsUrlLoader()
     await loadSettingsFromUrl()
 
     expect(preservedQueryMocks.hydratePreservedQuery).toHaveBeenCalledWith(
-      'settings'
+      'settings',
     )
     expect(useSettingsDialog().show).toHaveBeenCalledExactlyOnceWith(
-      'workspace'
+      'workspace',
     )
   })
 })

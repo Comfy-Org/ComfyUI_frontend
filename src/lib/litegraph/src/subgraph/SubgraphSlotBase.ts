@@ -4,35 +4,35 @@ import type {
   SubgraphInput,
   SubgraphInputNode,
   SubgraphOutput,
-  SubgraphOutputNode
+  SubgraphOutputNode,
 } from '@comfyorg/graph-model/entityRegistry'
-import { canvasClass } from '@/lib/litegraph/src/canvas/canvasClassAccess'
-
+import type {
+  CanvasPointerEvent,
+  Hoverable,
+} from '@comfyorg/graph-model/events'
+import type { DefaultConnectionColors } from '@comfyorg/graph-model/interfaces'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
-import { SlotShape } from '@/lib/litegraph/src/draw'
-import { ConstrainedSize } from '@/lib/litegraph/src/infrastructure/ConstrainedSize'
-import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
-import type { DefaultConnectionColors } from '@comfyorg/graph-model/interfaces'
+import type {
+  Serializable,
+  SubgraphIO,
+} from '@comfyorg/graph-model/serialisation'
+import type {
+  INodeInputSlot,
+  INodeOutputSlot,
+} from '@comfyorg/graph-model/slots'
 import type {
   PointTuple as Point,
   ReadOnlyRect,
-  SizeTuple as Size
+  SizeTuple as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import type {
-  INodeInputSlot,
-  INodeOutputSlot
-} from '@comfyorg/graph-model/slots'
+
+import { canvasClass } from '@/lib/litegraph/src/canvas/canvasClassAccess'
+import { SlotShape } from '@/lib/litegraph/src/draw'
+import { ConstrainedSize } from '@/lib/litegraph/src/infrastructure/ConstrainedSize'
+import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import { SlotBase } from '@/lib/litegraph/src/node/SlotBase'
-import type {
-  CanvasPointerEvent,
-  Hoverable
-} from '@comfyorg/graph-model/events'
-import type {
-  Serialisable,
-  SubgraphIO
-} from '@comfyorg/graph-model/serialisation'
 import type { UUID } from '@/utils/uuid'
 
 interface SubgraphSlotDrawOptions {
@@ -46,7 +46,7 @@ interface SubgraphSlotDrawOptions {
 /** Shared base class for the slots used on Subgraph . */
 export abstract class SubgraphSlot
   extends SlotBase
-  implements SubgraphIO, Hoverable, Serialisable<SubgraphIO>
+  implements SubgraphIO, Hoverable, Serializable<SubgraphIO>
 {
   static get defaultHeight() {
     return LiteGraph.NODE_SLOT_HEIGHT
@@ -56,7 +56,7 @@ export abstract class SubgraphSlot
 
   readonly measurement: ConstrainedSize = new ConstrainedSize(
     SubgraphSlot.defaultHeight,
-    SubgraphSlot.defaultHeight
+    SubgraphSlot.defaultHeight,
   )
 
   readonly id: UUID
@@ -69,7 +69,7 @@ export abstract class SubgraphSlot
     0,
     0,
     0,
-    SubgraphSlot.defaultHeight
+    SubgraphSlot.defaultHeight,
   )
 
   override get pos() {
@@ -95,7 +95,7 @@ export abstract class SubgraphSlot
 
   constructor(
     slot: SubgraphIO,
-    parent: SubgraphInputNode | SubgraphOutputNode
+    parent: SubgraphInputNode | SubgraphOutputNode,
   ) {
     super(slot.name, slot.type)
 
@@ -151,7 +151,7 @@ export abstract class SubgraphSlot
   abstract connect(
     slot: INodeInputSlot | INodeOutputSlot,
     node: LGraphNode,
-    afterRerouteId?: RerouteId
+    afterRerouteId?: RerouteId,
   ): LLink | undefined
 
   /**
@@ -173,7 +173,7 @@ export abstract class SubgraphSlot
    * @returns true if the connection is valid, false otherwise.
    */
   abstract isValidTarget(
-    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput
+    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput,
   ): boolean
 
   /** @remarks Leaves the context dirty. */
@@ -182,13 +182,13 @@ export abstract class SubgraphSlot
     colorContext,
     lowQuality,
     fromSlot,
-    editorAlpha = 1
+    editorAlpha = 1,
   }: SubgraphSlotDrawOptions): void {
     // Assertion: SlotShape is a subset of RenderShape
     const shape = this.shape as unknown as SlotShape
     const {
       isPointerOver,
-      pos: [x, y]
+      pos: [x, y],
     } = this
 
     // Check if this slot is a valid target for the current dragging connection
@@ -253,7 +253,7 @@ export abstract class SubgraphSlot
       shape,
       color_off,
       color_on,
-      pos
+      pos,
     } = this
     return {
       id,
@@ -266,7 +266,7 @@ export abstract class SubgraphSlot
       shape,
       color_off,
       color_on,
-      pos
+      pos,
     }
   }
 }

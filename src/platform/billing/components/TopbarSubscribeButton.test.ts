@@ -1,13 +1,12 @@
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useSubscribeToRunPromptPresence } from '@/platform/billing/subscription/composables/useSubscribeCtaPresence'
+import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { render, screen } from '@testing-library/vue'
-
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useSubscribeToRunPromptPresence } from '@/platform/billing/subscription/composables/useSubscribeCtaPresence'
 
 import TopbarSubscribeButton from './TopbarSubscribeButton.vue'
 
@@ -16,16 +15,16 @@ const mockIsCloud = vi.hoisted(() => ({ value: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
 
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscribeCtaPresence')
+  import('@/platform/billing/subscription/composables/useSubscribeCtaPresence'),
 )
 
 function renderComponent(promptMounted = computed(() => false)) {
@@ -36,13 +35,13 @@ function renderComponent(promptMounted = computed(() => false)) {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: enMessages }
+    messages: { en: enMessages },
   })
 
   return render(TopbarSubscribeButton, {
     global: {
-      plugins: [i18n, getActivePinia()!]
-    }
+      plugins: [i18n, getActivePinia()!],
+    },
   })
 }
 
@@ -58,7 +57,7 @@ describe('TopbarSubscribeButton', () => {
     const promptMounted = ref(true)
     renderComponent(computed(() => promptMounted.value))
     expect(
-      screen.queryByTestId('topbar-subscribe-button')
+      screen.queryByTestId('topbar-subscribe-button'),
     ).not.toBeInTheDocument()
 
     promptMounted.value = false
@@ -71,7 +70,7 @@ describe('TopbarSubscribeButton', () => {
     renderComponent()
     expect(screen.getByRole('button')).toHaveAttribute(
       'data-dd-action-name',
-      'billing.subscribe.topbar'
+      'billing.subscribe.topbar',
     )
   })
 
@@ -79,7 +78,7 @@ describe('TopbarSubscribeButton', () => {
     mockIsCloud.value = false
     renderComponent()
     expect(
-      screen.queryByTestId('topbar-subscribe-button')
+      screen.queryByTestId('topbar-subscribe-button'),
     ).not.toBeInTheDocument()
   })
 })

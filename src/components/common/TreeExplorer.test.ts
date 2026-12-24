@@ -1,5 +1,5 @@
-import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -16,9 +16,9 @@ const root: TreeExplorerNode = {
       key: 'folder',
       label: 'Folder',
       leaf: false,
-      children: [{ key: 'leaf', label: 'Leaf', leaf: true }]
-    }
-  ]
+      children: [{ key: 'leaf', label: 'Leaf', leaf: true }],
+    },
+  ],
 }
 
 function renderHarness(
@@ -27,8 +27,8 @@ function renderHarness(
     expandedKeys = ref<Record<string, boolean>>({}),
     oneWayExpandedKeys = false,
     selectionKeys = ref<Record<string, boolean>>(),
-    withPreview = false
-  } = {}
+    withPreview = false,
+  } = {},
 ) {
   const explorer = ref<{ addFolderCommand: (targetNodeKey: string) => void }>()
   const expandedKeysBinding = oneWayExpandedKeys
@@ -48,7 +48,7 @@ function renderHarness(
         >
           ${withPreview ? '<template #preview="{ node }">Preview of {{ node.label }}</template>' : ''}
         </TreeExplorer>
-      `
+      `,
     }),
     {
       global: {
@@ -57,11 +57,11 @@ function renderHarness(
             legacy: false,
             locale: 'en',
             missingWarn: false,
-            messages: { en: {} }
-          })
-        ]
-      }
-    }
+            messages: { en: {} },
+          }),
+        ],
+      },
+    },
   )
   return { explorer }
 }
@@ -85,7 +85,7 @@ describe('TreeExplorer', () => {
 
     expect(folder).toHaveAttribute('aria-expanded', 'false')
     expect(
-      screen.queryByRole('treeitem', { name: 'Leaf' })
+      screen.queryByRole('treeitem', { name: 'Leaf' }),
     ).not.toBeInTheDocument()
   })
 
@@ -107,15 +107,15 @@ describe('TreeExplorer', () => {
           label: 'Model',
           leaf: true,
           icon: 'pi pi-file',
-          getIconImage: () => '/preview.webp'
-        }
-      ]
+          getIconImage: () => '/preview.webp',
+        },
+      ],
     })
 
     const row = screen.getByRole('treeitem', { name: 'Model' })
 
     expect(within(row).getByTestId('tree-node-icon-image')).toHaveStyle({
-      backgroundImage: 'url(/preview.webp)'
+      backgroundImage: 'url(/preview.webp)',
     })
   })
 
@@ -123,7 +123,7 @@ describe('TreeExplorer', () => {
     const user = userEvent.setup()
     renderHarness(root, {
       expandedKeys: ref({ folder: true }),
-      withPreview: true
+      withPreview: true,
     })
 
     await user.hover(screen.getByRole('treeitem', { name: 'Folder' }))
@@ -155,8 +155,8 @@ describe('TreeExplorer', () => {
       ...root,
       children: root.children?.map((node) => ({
         ...node,
-        handleClick: handleFolderClick
-      }))
+        handleClick: handleFolderClick,
+      })),
     })
     const folder = screen.getByRole('treeitem', { name: 'Folder' })
 
@@ -165,7 +165,7 @@ describe('TreeExplorer', () => {
     expect(handleFolderClick).toHaveBeenCalledOnce()
     expect(folder).toHaveAttribute('aria-selected', 'false')
     expect(
-      screen.queryByRole('treeitem', { name: 'Leaf' })
+      screen.queryByRole('treeitem', { name: 'Leaf' }),
     ).not.toBeInTheDocument()
   })
 
@@ -180,17 +180,17 @@ describe('TreeExplorer', () => {
             label: 'Alpha',
             leaf: false,
             handleAddFolder: vi.fn(),
-            children: [{ key: 'alpha/x', label: 'Xleaf', leaf: true }]
+            children: [{ key: 'alpha/x', label: 'Xleaf', leaf: true }],
           },
           {
             key: 'bravo',
             label: 'Bravo',
             leaf: false,
-            children: [{ key: 'bravo/y', label: 'Yleaf', leaf: true }]
-          }
-        ]
+            children: [{ key: 'bravo/y', label: 'Yleaf', leaf: true }],
+          },
+        ],
       },
-      { oneWayExpandedKeys: true }
+      { oneWayExpandedKeys: true },
     )
     const bravo = screen.getByRole('treeitem', { name: 'Bravo' })
     await user.click(within(bravo).getByRole('button', { hidden: true }))
@@ -201,7 +201,7 @@ describe('TreeExplorer', () => {
 
     expect(screen.getByRole('treeitem', { name: 'Alpha' })).toHaveAttribute(
       'aria-expanded',
-      'true'
+      'true',
     )
     expect(screen.getByRole('treeitem', { name: 'Xleaf' })).toBeInTheDocument()
     expect(screen.getByRole('textbox')).toBeInTheDocument()
@@ -211,7 +211,7 @@ describe('TreeExplorer', () => {
     const user = userEvent.setup()
     renderHarness({
       ...root,
-      children: [{ key: 'unloaded', label: 'Unloaded', leaf: false }]
+      children: [{ key: 'unloaded', label: 'Unloaded', leaf: false }],
     })
     const folder = screen.getByRole('treeitem', { name: 'Unloaded' })
 
@@ -229,7 +229,7 @@ describe('TreeExplorer', () => {
         .sort((a, b) =>
           a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
             ? -1
-            : 1
+            : 1,
         )
         .map((el) => (separators.has(el) ? '---' : el.textContent.trim()))
     }
@@ -238,7 +238,7 @@ describe('TreeExplorer', () => {
       const user = userEvent.setup({ pointerEventsCheck: 0 })
       await user.pointer({
         keys: '[MouseRight]',
-        target: screen.getByRole('treeitem', { name })
+        target: screen.getByRole('treeitem', { name }),
       })
       return screen.findByRole('menu')
     }
@@ -257,10 +257,10 @@ describe('TreeExplorer', () => {
             handleDelete: vi.fn(),
             contextMenuItems: [
               { label: 'Insert', command: vi.fn() },
-              { label: 'Duplicate', command: vi.fn() }
-            ]
-          }
-        ]
+              { label: 'Duplicate', command: vi.fn() },
+            ],
+          },
+        ],
       })
 
       const menu = await openContextMenuOn('Folder')
@@ -271,7 +271,7 @@ describe('TreeExplorer', () => {
         'Insert',
         'Duplicate',
         '---',
-        'g.delete'
+        'g.delete',
       ])
     })
 
@@ -286,10 +286,10 @@ describe('TreeExplorer', () => {
             leaf: true,
             handleDelete: vi.fn(),
             contextMenuItems: [
-              { label: 'Hidden', visible: false, command: vi.fn() }
-            ]
-          }
-        ]
+              { label: 'Hidden', visible: false, command: vi.fn() },
+            ],
+          },
+        ],
       })
 
       const menu = await openContextMenuOn('Blueprint')
@@ -307,9 +307,9 @@ describe('TreeExplorer', () => {
             label: 'Temporary',
             leaf: true,
             handleRename: vi.fn(),
-            contextMenuItems: [{ label: 'Duplicate', command: vi.fn() }]
-          }
-        ]
+            contextMenuItems: [{ label: 'Duplicate', command: vi.fn() }],
+          },
+        ],
       })
 
       const menu = await openContextMenuOn('Temporary')

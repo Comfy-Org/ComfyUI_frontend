@@ -13,7 +13,7 @@
           'flex h-8 justify-start gap-0 overflow-hidden px-[calc(var(--breadcrumb-item-margin)+var(--breadcrumb-item-padding))] py-0 text-inherit select-none [font:inherit] hover:bg-transparent',
           isRoot && 'pl-(--breadcrumb-item-padding)',
           isActive && 'gap-1 text-foreground',
-          menuOpen && 'bg-accent text-foreground hover:bg-accent'
+          menuOpen && 'bg-accent text-foreground hover:bg-accent',
         )
       "
       @click="handleClick"
@@ -62,27 +62,27 @@
 </template>
 
 <script setup lang="ts">
+import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
+import Input from '@comfyorg/design-system/input/Input'
+import type { MenuItemAction } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import { cn } from '@comfyorg/tailwind-utils'
 import { createReusableTemplate } from '@vueuse/core'
 import { computed, nextTick, ref, toValue } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Badge from '@comfyorg/design-system/badge/Badge'
-import Button from '@comfyorg/design-system/button/Button'
-import Input from '@comfyorg/design-system/input/Input'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import type { MenuItemAction } from '@comfyorg/design-system/lib/menu/types'
 import { useWorkflowActionsMenu } from '@/composables/useWorkflowActionsMenu'
+import { graphHasMissingNodes } from '@/platform/customNodes/manager/utils/graphHasMissingNodes'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { isMissingWarningVisible } from '@/platform/settings/missingWarningVisibility'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { isMissingWarningVisible } from '@/platform/settings/missingWarningVisibility'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { ensureWorkflowSuffix, getWorkflowSuffix } from '@/utils/formatUtil'
-import { graphHasMissingNodes } from '@/platform/customNodes/manager/utils/graphHasMissingNodes'
 
 export interface BreadcrumbItem extends MenuItemAction {
   isBlueprint?: boolean
@@ -101,7 +101,7 @@ const nodeDefStore = useNodeDefStore()
 const hasMissingNodes = computed(
   () =>
     isMissingWarningVisible('nodes') &&
-    graphHasMissingNodes(useApp().rootGraph, nodeDefStore.nodeDefsByName)
+    graphHasMissingNodes(useApp().rootGraph, nodeDefStore.nodeDefsByName),
 )
 
 const { t } = useI18n()
@@ -116,7 +116,7 @@ const labelRef = ref<HTMLSpanElement>()
 
 const rename = async (
   newName: string | null | undefined,
-  initialName: string
+  initialName: string,
 ) => {
   if (newName && newName !== initialName) {
     item.updateTitle?.(newName)
@@ -128,7 +128,7 @@ const rename = async (
         const suffix = getWorkflowSuffix(workflowStore.activeWorkflow.suffix)
         await workflowService.renameWorkflow(
           workflowStore.activeWorkflow,
-          `${workflowStore.activeWorkflow.directory}/${ensureWorkflowSuffix(newName, suffix)}`
+          `${workflowStore.activeWorkflow.directory}/${ensureWorkflowSuffix(newName, suffix)}`,
         )
       } catch (error) {
         console.error(error)

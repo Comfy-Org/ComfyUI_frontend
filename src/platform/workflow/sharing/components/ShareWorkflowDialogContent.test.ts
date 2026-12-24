@@ -1,32 +1,34 @@
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { render, screen } from '@testing-library/vue'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import ShareWorkflowDialogContent from '@/platform/workflow/sharing/components/ShareWorkflowDialogContent.vue'
 
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@formkit/auto-animate/vue'), () => ({
-  vAutoAnimate: {}
+  vAutoAnimate: {},
 }))
 
 const mockShowPublishDialog = vi.hoisted(() => vi.fn())
 
+vi.mock(import('@/composables/useErrorHandling'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock<unknown>(
   import('@/platform/workflow/sharing/composables/useComfyHubPublishDialog'),
   () => ({
     useComfyHubPublishDialog: () => ({
-      show: mockShowPublishDialog
-    })
-  })
+      show: mockShowPublishDialog,
+    }),
+  }),
 )
 
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
@@ -40,7 +42,7 @@ const mockShareServiceData = vi.hoisted(() => ({
       storage_url: '',
       model: false,
       public: false,
-      in_library: false
+      in_library: false,
     },
     {
       id: 'model.safetensors',
@@ -49,9 +51,9 @@ const mockShareServiceData = vi.hoisted(() => ({
       storage_url: '',
       model: true,
       public: false,
-      in_library: false
-    }
-  ]
+      in_library: false,
+    },
+  ],
 }))
 
 const mockGetPublishStatus = vi.hoisted(() => vi.fn())
@@ -64,9 +66,9 @@ vi.mock<unknown>(
     useWorkflowShareService: () => ({
       getPublishStatus: mockGetPublishStatus,
       publishWorkflow: mockPublishWorkflow,
-      getShareableAssets: mockGetShareableAssets
-    })
-  })
+      getShareableAssets: mockGetShareableAssets,
+    }),
+  }),
 )
 
 const i18n = createI18n({
@@ -96,15 +98,15 @@ const i18n = createI18n({
         mediaLabel: '{count} Media File | {count} Media Files',
         modelsLabel: '{count} Model | {count} Models',
         acknowledgeCheckbox: 'I understand these assets...',
-        loadFailed: 'Failed to load publish status'
+        loadFailed: 'Failed to load publish status',
       },
       comfyHubProfile: {
         introTitle: 'Introducing ComfyHub',
         createProfileButton: 'Create my profile',
-        startPublishingButton: 'Start publishing'
-      }
-    }
-  }
+        startPublishingButton: 'Start publishing',
+      },
+    },
+  },
 })
 
 async function flushPromises() {
@@ -123,14 +125,14 @@ describe('ShareWorkflowDialogContent', () => {
         filename: 'test.json',
         isTemporary: false,
         isModified: false,
-        lastModified: 1000
-      }
+        lastModified: 1000,
+      },
     })
     mockGetPublishStatus.mockResolvedValue({
       isPublished: false,
       shareId: null,
       shareUrl: null,
-      publishedAt: null
+      publishedAt: null,
     })
     mockShareServiceData.items = [
       {
@@ -140,7 +142,7 @@ describe('ShareWorkflowDialogContent', () => {
         storage_url: '',
         model: false,
         public: false,
-        in_library: false
+        in_library: false,
       },
       {
         id: 'model.safetensors',
@@ -149,14 +151,14 @@ describe('ShareWorkflowDialogContent', () => {
         storage_url: '',
         model: true,
         public: false,
-        in_library: false
-      }
+        in_library: false,
+      },
     ]
     mockPublishWorkflow.mockResolvedValue({
       ok: true,
       shareId: 'test-123',
       shareUrl: 'https://comfy.org/shared/test-123',
-      publishedAt: new Date('2026-01-15')
+      publishedAt: new Date('2026-01-15'),
     })
     mockGetShareableAssets.mockResolvedValue(mockShareServiceData.items)
   })
@@ -170,15 +172,15 @@ describe('ShareWorkflowDialogContent', () => {
           ComfyHubPublishIntroPanel: {
             template:
               '<section data-testid="publish-intro"><button data-testid="publish-intro-cta" @click="$props.onCreateProfile()">Start publishing</button></section>',
-            props: ['onCreateProfile']
+            props: ['onCreateProfile'],
           },
           'comfy-hub-publish-intro-panel': {
             template:
               '<section data-testid="publish-intro"><button data-testid="publish-intro-cta" @click="$props.onCreateProfile()">Start publishing</button></section>',
-            props: ['onCreateProfile']
-          }
-        }
-      }
+            props: ['onCreateProfile'],
+          },
+        },
+      },
     })
   }
 
@@ -190,14 +192,14 @@ describe('ShareWorkflowDialogContent', () => {
         filename: 'test.json',
         isTemporary: false,
         isModified: true,
-        lastModified: 1000
-      }
+        lastModified: 1000,
+      },
     })
     const { container } = renderComponent()
     await flushPromises()
 
     expect(container.textContent).toContain(
-      'You must save your workflow before sharing.'
+      'You must save your workflow before sharing.',
     )
     expect(container.textContent).toContain('Save workflow')
   })
@@ -246,7 +248,7 @@ describe('ShareWorkflowDialogContent', () => {
     await flushPromises()
 
     expect(screen.getByTestId('publish-intro-cta').textContent).toBe(
-      'Start publishing'
+      'Start publishing',
     )
   })
 
@@ -272,7 +274,7 @@ describe('ShareWorkflowDialogContent', () => {
     await flushPromises()
 
     const publishButton = screen.getByRole('button', {
-      name: /Create link/i
+      name: /Create link/i,
     })
 
     expect(publishButton).toBeDisabled()
@@ -287,7 +289,7 @@ describe('ShareWorkflowDialogContent', () => {
     await nextTick()
 
     const publishButton = screen.getByRole('button', {
-      name: /Create link/i
+      name: /Create link/i,
     })
 
     expect(publishButton).toBeEnabled()
@@ -312,7 +314,7 @@ describe('ShareWorkflowDialogContent', () => {
         storage_url: '',
         model: false,
         public: false,
-        in_library: false
+        in_library: false,
       },
       {
         id: 'local-model-id',
@@ -321,8 +323,8 @@ describe('ShareWorkflowDialogContent', () => {
         storage_url: '',
         model: true,
         public: false,
-        in_library: false
-      }
+        in_library: false,
+      },
     ]
 
     mockGetShareableAssets.mockResolvedValueOnce(initialShareableAssets)
@@ -335,7 +337,7 @@ describe('ShareWorkflowDialogContent', () => {
     await nextTick()
 
     const publishButton = screen.getByRole('button', {
-      name: /Create link/i
+      name: /Create link/i,
     })
 
     await userEvent.click(publishButton)
@@ -344,14 +346,14 @@ describe('ShareWorkflowDialogContent', () => {
     expect(mockGetShareableAssets).toHaveBeenCalledTimes(1)
     expect(mockPublishWorkflow).toHaveBeenCalledWith(
       'workflows/test.json',
-      initialShareableAssets
+      initialShareableAssets,
     )
     expect(useTelemetry()?.trackShareFlow).toHaveBeenCalledWith({
       step: 'link_created',
       source: 'graph_mode',
       view_mode: 'graph',
       is_app_mode: false,
-      share_id: 'test-123'
+      share_id: 'test-123',
     })
   })
 
@@ -360,7 +362,7 @@ describe('ShareWorkflowDialogContent', () => {
       isPublished: true,
       shareId: 'copy-123',
       shareUrl: 'https://comfy.org/shared/copy-123',
-      publishedAt: new Date('2026-01-15')
+      publishedAt: new Date('2026-01-15'),
     })
 
     renderComponent()
@@ -373,7 +375,7 @@ describe('ShareWorkflowDialogContent', () => {
       source: 'graph_mode',
       view_mode: 'graph',
       is_app_mode: false,
-      share_id: 'copy-123'
+      share_id: 'copy-123',
     })
   })
 
@@ -388,14 +390,14 @@ describe('ShareWorkflowDialogContent', () => {
         filename: 'test.json',
         isTemporary: false,
         isModified: false,
-        lastModified: savedAfterPublishMs
-      }
+        lastModified: savedAfterPublishMs,
+      },
     })
     mockGetPublishStatus.mockResolvedValue({
       isPublished: true,
       shareId: 'abc-123',
       shareUrl: 'https://comfy.org/shared/abc-123',
-      publishedAt
+      publishedAt,
     })
 
     const { container } = renderComponent()
@@ -416,14 +418,14 @@ describe('ShareWorkflowDialogContent', () => {
         filename: 'test.json',
         isTemporary: false,
         isModified: false,
-        lastModified: savedBeforePublishMs
-      }
+        lastModified: savedBeforePublishMs,
+      },
     })
     mockGetPublishStatus.mockResolvedValue({
       isPublished: true,
       shareId: 'abc-123',
       shareUrl: 'https://comfy.org/shared/abc-123',
-      publishedAt
+      publishedAt,
     })
 
     const { container } = renderComponent()
@@ -431,6 +433,104 @@ describe('ShareWorkflowDialogContent', () => {
 
     expect(container.textContent).toContain('Anyone with this link...')
     expect(container.textContent).not.toContain('Update link')
+  })
+
+  describe('saving an unsaved workflow', () => {
+    const temporaryWorkflow = {
+      path: 'workflows/Unsaved Workflow.json',
+      directory: 'workflows',
+      filename: 'Unsaved Workflow',
+      isTemporary: true,
+      isModified: false,
+      lastModified: 1000,
+    }
+
+    async function saveAs(name: string) {
+      const nameInput = screen.getByRole('textbox', { name: 'Workflow name' })
+      await userEvent.clear(nameInput)
+      await userEvent.type(nameInput, name)
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Save workflow' }),
+      )
+      await flushPromises()
+    }
+
+    beforeEach(() => {
+      Object.assign(useWorkflowStore(), { activeWorkflow: temporaryWorkflow })
+    })
+
+    it('saves under the typed name and offers the share link', async () => {
+      vi.mocked(useWorkflowService().saveWorkflowAs).mockImplementation(
+        async (_, options) => {
+          Object.assign(useWorkflowStore(), {
+            activeWorkflow: {
+              ...temporaryWorkflow,
+              path: `workflows/${options?.filename}.json`,
+              isTemporary: false,
+            },
+          })
+          return true
+        },
+      )
+      renderComponent()
+      await flushPromises()
+
+      await saveAs('portrait')
+
+      expect(mockGetPublishStatus).toHaveBeenCalledWith(
+        'workflows/portrait.json',
+      )
+      expect(
+        screen.getByRole('button', { name: 'Create link' }),
+      ).toBeInTheDocument()
+    })
+
+    it('keeps the save step and the typed name when the save is declined', async () => {
+      vi.mocked(useWorkflowService().saveWorkflowAs).mockResolvedValue(false)
+      renderComponent()
+      await flushPromises()
+
+      await saveAs('portrait')
+
+      expect(
+        screen.getByRole('textbox', { name: 'Workflow name' }),
+      ).toHaveValue('portrait')
+    })
+
+    it('drops the folder from the name once a declined save has moved the workflow there', async () => {
+      vi.mocked(useWorkflowService().saveWorkflowAs).mockImplementation(
+        async () => {
+          Object.assign(useWorkflowStore(), {
+            activeWorkflow: {
+              ...temporaryWorkflow,
+              path: 'workflows/clients/portrait.json',
+              directory: 'workflows/clients',
+              filename: 'portrait',
+            },
+          })
+          return false
+        },
+      )
+      renderComponent()
+      await flushPromises()
+
+      await saveAs('clients/portrait')
+
+      expect(
+        screen.getByRole('textbox', { name: 'Workflow name' }),
+      ).toHaveValue('portrait')
+    })
+
+    it('hands a failed save to the shared error handler', async () => {
+      const failure = new Error('Error storing user data file')
+      vi.mocked(useWorkflowService().saveWorkflowAs).mockRejectedValue(failure)
+      renderComponent()
+      await flushPromises()
+
+      await saveAs('portrait')
+
+      expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(failure)
+    })
   })
 
   describe('error and edge cases', () => {
@@ -442,14 +542,14 @@ describe('ShareWorkflowDialogContent', () => {
           filename: 'Unsaved Workflow.json',
           isTemporary: true,
           isModified: false,
-          lastModified: 1000
-        }
+          lastModified: 1000,
+        },
       })
       const { container } = renderComponent()
       await flushPromises()
 
       expect(container.textContent).toContain(
-        'You must save your workflow before sharing.'
+        'You must save your workflow before sharing.',
       )
       expect(container.textContent).toContain('Workflow name')
     })
@@ -462,7 +562,7 @@ describe('ShareWorkflowDialogContent', () => {
 
       expect(container.textContent).toContain('Create link')
       expect(useToast().error).toHaveBeenCalledWith(
-        'Failed to load publish status'
+        'Failed to load publish status',
       )
     })
 
@@ -475,17 +575,17 @@ describe('ShareWorkflowDialogContent', () => {
       mockPublishWorkflow.mockResolvedValue({
         ok: false,
         reason: 'project_content_not_publishable',
-        message: 'Content in a project cannot be published.'
+        message: 'Content in a project cannot be published.',
       })
 
       await userEvent.click(
-        screen.getByRole('button', { name: /Create link/i })
+        screen.getByRole('button', { name: /Create link/i }),
       )
       await flushPromises()
 
       expect(container.textContent).not.toContain('Anyone with this link...')
       expect(useToast().error).toHaveBeenCalledWith('Error', {
-        description: 'Content in a project cannot be published.'
+        description: 'Content in a project cannot be published.',
       })
     })
 
@@ -498,14 +598,14 @@ describe('ShareWorkflowDialogContent', () => {
       mockPublishWorkflow.mockRejectedValue(new Error('Publish failed'))
 
       const publishButton = screen.getByRole('button', {
-        name: /Create link/i
+        name: /Create link/i,
       })
       await userEvent.click(publishButton)
       await flushPromises()
 
       expect(container.textContent).not.toContain('Anyone with this link...')
       expect(useToast().error).toHaveBeenCalledWith('Error', {
-        description: 'Publish failed'
+        description: 'Publish failed',
       })
     })
 
@@ -515,7 +615,7 @@ describe('ShareWorkflowDialogContent', () => {
       await flushPromises()
 
       expect(container.textContent).toContain(
-        'You must save your workflow before sharing.'
+        'You must save your workflow before sharing.',
       )
     })
 
@@ -528,7 +628,7 @@ describe('ShareWorkflowDialogContent', () => {
       Object.assign(useWorkflowStore(), { activeWorkflow: null })
 
       const publishButton = screen.getByRole('button', {
-        name: /Create link/i
+        name: /Create link/i,
       })
       await userEvent.click(publishButton)
       await flushPromises()

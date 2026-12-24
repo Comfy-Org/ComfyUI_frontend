@@ -17,9 +17,9 @@ const meta: Meta<typeof DeploymentSwitcher> = {
     (story) => ({
       components: { story },
       template:
-        '<div class="flex h-10 items-center gap-2 floating-panel"><story /></div>'
-    })
-  ]
+        '<div class="flex h-10 items-center gap-2 floating-panel"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -34,7 +34,7 @@ const studioProd: WorkspaceDeployment = {
   release_version: 2,
   status: 'ready',
   can_start: false,
-  created_at: '2026-09-16T18:00:00Z'
+  created_at: '2026-09-16T18:00:00Z',
 }
 
 const studioStaging: WorkspaceDeployment = {
@@ -46,7 +46,7 @@ const studioStaging: WorkspaceDeployment = {
   release_version: 3,
   status: 'starting',
   can_start: false,
-  created_at: '2026-09-12T09:30:00Z'
+  created_at: '2026-09-12T09:30:00Z',
 }
 
 const experiments: WorkspaceDeployment = {
@@ -57,7 +57,7 @@ const experiments: WorkspaceDeployment = {
   release_version: 3,
   status: 'stopped',
   can_start: true,
-  created_at: '2026-09-15T12:00:00Z'
+  created_at: '2026-09-15T12:00:00Z',
 }
 
 // The store is seeded from a component's setup(), where the app's Pinia is
@@ -71,9 +71,9 @@ function seeded(state: DeploymentPickState): Story {
         setup() {
           useDeploymentPickStore().state = state
         },
-        template: '<story />'
-      })
-    ]
+        template: '<story />',
+      }),
+    ],
   }
 }
 
@@ -85,8 +85,9 @@ export const Default: Story = seeded({
   pickSource: null,
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
-  buildsVisible: true
+  buildsVisible: true,
 })
 
 /** A deployment picked; the button shows its status dot. */
@@ -97,8 +98,9 @@ export const Picked: Story = seeded({
   pickSource: 'browser',
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
-  buildsVisible: true
+  buildsVisible: true,
 })
 
 /** No pick of its own, so this browser follows the workspace default. */
@@ -109,8 +111,9 @@ export const FollowingWorkspaceDefault: Story = seeded({
   pickSource: 'workspace_default',
   defaultDeploymentId: studioProd.deployment_id,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
-  buildsVisible: true
+  buildsVisible: true,
 })
 
 /** An own pick; choosing the default's row follows the default again. */
@@ -121,8 +124,9 @@ export const OwnPickOverWorkspaceDefault: Story = seeded({
   pickSource: 'browser',
   defaultDeploymentId: studioProd.deployment_id,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
-  buildsVisible: true
+  buildsVisible: true,
 })
 
 /**
@@ -136,8 +140,9 @@ export const DefaultGone: Story = seeded({
   pickSource: null,
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: studioStaging.deployment_id,
-  buildsVisible: true
+  buildsVisible: true,
 })
 
 /** A workspace with no deployments yet. */
@@ -148,8 +153,9 @@ export const Empty: Story = seeded({
   pickSource: null,
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
-  buildsVisible: true
+  buildsVisible: true,
 })
 
 /**
@@ -166,22 +172,23 @@ export const BuildsHidden: Story = seeded({
       release_id: studioProd.release_id,
       status: 'ready',
       can_start: false,
-      created_at: studioProd.created_at
+      created_at: studioProd.created_at,
     },
     {
       deployment_id: experiments.deployment_id,
       release_id: experiments.release_id,
       status: 'stopped',
       can_start: true,
-      created_at: experiments.created_at
-    }
+      created_at: experiments.created_at,
+    },
   ],
   pickedDeploymentId: studioProd.deployment_id,
   pickSource: 'browser',
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
-  buildsVisible: false
+  buildsVisible: false,
 })
 
 export const NamedDeployments: Story = seeded({
@@ -191,14 +198,15 @@ export const NamedDeployments: Story = seeded({
     {
       ...studioProd,
       deployment_id: studioStaging.deployment_id,
-      deployment_name: 'Agency A staging'
+      deployment_name: 'Agency A staging',
     },
-    experiments
+    experiments,
   ],
   pickedDeploymentId: studioProd.deployment_id,
   pickSource: 'workspace_default',
   defaultDeploymentId: studioProd.deployment_id,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
-  buildsVisible: true
+  buildsVisible: true,
 })

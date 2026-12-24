@@ -1,18 +1,18 @@
 <script setup lang="ts">
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import { cn } from '@comfyorg/tailwind-utils'
 import { remove } from 'es-toolkit'
 import { computed } from 'vue'
 
 import { useAppModeStore } from '@/stores/appModeStore'
-import { parseNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { id } = defineProps<{ id: SerializedNodeId }>()
 
 const appModeStore = useAppModeStore()
 const parsedId = computed(() => parseNodeId(id))
 const isPromoted = computed(() =>
-  parsedId.value ? appModeStore.selectedOutputs.some(matchesThis) : false
+  parsedId.value ? appModeStore.selectedOutputs.some(matchesThis) : false,
 )
 
 function matchesThis(nodeId: NodeId) {
@@ -29,7 +29,7 @@ function togglePromotion() {
     :class="
       cn(
         'pointer-events-auto absolute z-1 size-full rounded-2xl ring-5 ring-warning/50',
-        isPromoted && 'ring-warning'
+        isPromoted && 'ring-warning',
       )
     "
     @click.capture.stop.prevent

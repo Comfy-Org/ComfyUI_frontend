@@ -1,32 +1,31 @@
-import { expect } from '@playwright/test'
-import type { Page, Request, Route } from '@playwright/test'
 import type {
   BillingBalanceResponse,
   BillingCapabilitiesResponse,
   CreateTopupCheckoutResponse,
   CreateTopupQuoteRequest,
   ErrorResponse,
-  TopupQuoteResponse
+  TopupQuoteResponse,
 } from '@comfyorg/ingest-types'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
 import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
 import { workspaceRailAuthFixture as test } from '@e2e/fixtures/workspaceRailAuthFixture'
+import { expect } from '@playwright/test'
+import type { Page, Request, Route } from '@playwright/test'
 
 const CHECKOUT_URL = 'https://checkout.stripe.com/c/pay/cs_test_front3643'
 const PERSONAL_WORKSPACE_ID = workspace('personal', 'owner').id
 
 function balance(
-  fields: Partial<BillingBalanceResponse> = {}
+  fields: Partial<BillingBalanceResponse> = {},
 ): BillingBalanceResponse {
   return {
     amount_micros: 0,
     currency: 'usd',
     effective_balance_micros: 0,
-    ...fields
+    ...fields,
   }
 }
 
@@ -37,7 +36,7 @@ interface CheckoutRoutes {
 
 async function mockCheckout(
   page: Page,
-  answer: (route: Route) => Promise<void>
+  answer: (route: Route) => Promise<void>,
 ): Promise<CheckoutRoutes> {
   const checkoutRequests: Request[] = []
   const purchaseRequests: Request[] = []
@@ -52,26 +51,26 @@ async function mockCheckout(
   await page
     .context()
     .route(CHECKOUT_URL, (route) =>
-      route.fulfill({ contentType: 'text/html', body: 'checkout' })
+      route.fulfill({ contentType: 'text/html', body: 'checkout' }),
     )
   return { checkoutRequests, purchaseRequests }
 }
 
 const servesCheckoutUrl = (route: Route) =>
   route.fulfill({
-    json: { checkout_url: CHECKOUT_URL } satisfies CreateTopupCheckoutResponse
+    json: { checkout_url: CHECKOUT_URL } satisfies CreateTopupCheckoutResponse,
   })
 
 function refusesCheckout(
   status: number,
   body: ErrorResponse,
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
 ) {
   return (route: Route) =>
     route.fulfill({
       status,
       json: body,
-      headers: { 'Access-Control-Expose-Headers': 'Retry-After', ...headers }
+      headers: { 'Access-Control-Expose-Headers': 'Retry-After', ...headers },
     })
 }
 
@@ -93,10 +92,10 @@ async function returnToTab(page: Page) {
 
 async function rebootWithBalance(
   comfyPage: ComfyPage,
-  served: BillingBalanceResponse
+  served: BillingBalanceResponse,
 ) {
   await comfyPage.page.route('**/api/billing/balance', (route) =>
-    route.fulfill({ json: served })
+    route.fulfill({ json: served }),
   )
   await comfyPage.goto()
   await comfyPage.waitForAppReady()
@@ -104,7 +103,7 @@ async function rebootWithBalance(
 
 test.describe('Add credits checkout hand-off', { tag: '@ui' }, () => {
   test('hands the amount to checkout in a new tab and closes once the balance rises', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
     const routes = await mockCheckout(page, servesCheckoutUrl)
@@ -120,7 +119,7 @@ test.describe('Add credits checkout hand-off', { tag: '@ui' }, () => {
       const checkoutBody = routes.checkoutRequests[0].postDataJSON()
       expect(checkoutBody).toMatchObject({ amount_cents: 5000 })
       expect(checkoutBody.return_url).toMatch(
-        /^https:\/\/(test|staging)?billing\.comfy\.org\/return\/topup$/
+        /^https:\/\/(test|staging)?billing\.comfy\.org\/return\/topup$/,
       )
     })
 
@@ -128,7 +127,7 @@ test.describe('Add credits checkout hand-off', { tag: '@ui' }, () => {
       await expect(await checkoutPage).toHaveURL(CHECKOUT_URL)
       await expect(page).toHaveURL(appUrl)
       await expect(topUpDialog.openedHeading).toHaveText(
-        'Checkout opened in a new tab'
+        'Checkout opened in a new tab',
       )
       await expect(topUpDialog.openedSummary).toContainText('$50.00')
       await expect(topUpDialog.reopenButton).toBeEnabled()
@@ -136,7 +135,7 @@ test.describe('Add credits checkout hand-off', { tag: '@ui' }, () => {
 
     await test.step('the dialog closes when the balance goes up', async () => {
       await page.route('**/api/billing/balance', (route) =>
-        route.fulfill({ json: balance({ amount_micros: 50_000_000 }) })
+        route.fulfill({ json: balance({ amount_micros: 50_000_000 }) }),
       )
       await returnToTab(page)
       await expect(topUpDialog.root).toBeHidden()
@@ -146,7 +145,7 @@ test.describe('Add credits checkout hand-off', { tag: '@ui' }, () => {
   })
 
   test('offers a checkout link when the browser blocks the new tab', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
     const routes = await mockCheckout(page, servesCheckoutUrl)
@@ -160,7 +159,7 @@ test.describe('Add credits checkout hand-off', { tag: '@ui' }, () => {
     await expect(topUpDialog.blockedHeading).toBeVisible()
     await expect(topUpDialog.openCheckoutLink).toHaveAttribute(
       'href',
-      CHECKOUT_URL
+      CHECKOUT_URL,
     )
     const checkoutPage = page.context().waitForEvent('page')
     await topUpDialog.openCheckoutLink.click()
@@ -171,7 +170,7 @@ test.describe('Add credits checkout hand-off', { tag: '@ui' }, () => {
   })
 
   test('prefills the top-up that covers a negative balance', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.setTimeout(90_000)
     await rebootWithBalance(
@@ -180,8 +179,8 @@ test.describe('Add credits checkout hand-off', { tag: '@ui' }, () => {
         amount_micros: -1_200,
         effective_balance_micros: -1_200,
         effective_balance_authoritative: true,
-        suggested_topup_amount_cents: 8_000
-      })
+        suggested_topup_amount_cents: 8_000,
+      }),
     )
     await mockCheckout(comfyPage.page, servesCheckoutUrl)
 
@@ -198,27 +197,27 @@ test.describe('Add credits checkout hand-off', { tag: '@ui' }, () => {
       refusal: 'not_allowed',
       capabilities: {
         ...createBillingCapabilities(PERSONAL_WORKSPACE_ID, {
-          can_top_up: false
+          can_top_up: false,
         }),
-        revision: 2
-      }
+        revision: 2,
+      },
     },
     {
       refusal: 'purchases_paused',
       capabilities: {
         ...createBillingCapabilities(PERSONAL_WORKSPACE_ID, {
-          can_top_up: false
+          can_top_up: false,
         }),
         revision: 2,
-        denied_reasons: { can_top_up: 'topup_purchases_paused' }
-      }
-    }
+        denied_reasons: { can_top_up: 'topup_purchases_paused' },
+      },
+    },
   ] satisfies {
     refusal: string
     capabilities: BillingCapabilitiesResponse
   }[]) {
     test(`stops offering checkout when can_top_up turns false mid-dialog (${refusal})`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
       let revoked = false
@@ -226,8 +225,8 @@ test.describe('Add credits checkout hand-off', { tag: '@ui' }, () => {
         route.fulfill({
           json: revoked
             ? capabilities
-            : createBillingCapabilities(PERSONAL_WORKSPACE_ID)
-        })
+            : createBillingCapabilities(PERSONAL_WORKSPACE_ID),
+        }),
       )
       const routes = await mockCheckout(page, servesCheckoutUrl)
       await page.route('**/api/billing/topup/quote', (route) => {
@@ -238,14 +237,14 @@ test.describe('Add credits checkout hand-off', { tag: '@ui' }, () => {
           json: {
             amount_cents,
             credits: amount_cents * 2,
-            expires_at: '2099-01-01T00:00:00Z'
+            expires_at: '2099-01-01T00:00:00Z',
           } satisfies TopupQuoteResponse,
           headers: revoked
             ? {
                 'X-Capability-Revision': '2',
-                'Access-Control-Expose-Headers': 'X-Capability-Revision'
+                'Access-Control-Expose-Headers': 'X-Capability-Revision',
               }
-            : {}
+            : {},
         })
       })
       const topUpDialog = await openTopUpDialog(page)
@@ -268,21 +267,21 @@ test.describe('Add credits checkout hand-off', { tag: '@ui' }, () => {
       answer: refusesCheckout(
         429,
         { code: 'TOPUP_RATE_LIMITED', message: 'Too many top-ups' },
-        { 'Retry-After': '2400' }
+        { 'Retry-After': '2400' },
       ),
-      body: 'Try again in 40 minutes, or message support.'
+      body: 'Try again in 40 minutes, or message support.',
     },
     {
       refusal: 'purchases_paused',
       answer: refusesCheckout(403, {
         code: 'TOPUP_PURCHASES_PAUSED',
-        message: 'Top-ups are paused'
+        message: 'Top-ups are paused',
       }),
-      body: 'Try again later, or message support.'
-    }
+      body: 'Try again later, or message support.',
+    },
   ]) {
     test(`shows the ${refusal} refusal from checkout and keeps the dialog open`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
       const routes = await mockCheckout(page, answer)
@@ -293,7 +292,7 @@ test.describe('Add credits checkout hand-off', { tag: '@ui' }, () => {
       await expect(topUpDialog.notice).toHaveAttribute('data-notice', refusal)
       await expect(topUpDialog.notice).toContainText(body)
       await expect(
-        topUpDialog.notice.getByRole('link', { name: 'message support' })
+        topUpDialog.notice.getByRole('link', { name: 'message support' }),
       ).toBeVisible()
       await expect(topUpDialog.heading).toBeVisible()
       expect(routes.checkoutRequests).toHaveLength(1)

@@ -18,6 +18,7 @@ type GetNodeDefsParams = operations['ListComfyNodes']['parameters']['query'] & {
   version: components['schemas']['NodeVersion']['version']
 }
 type GetPackByIdPath = operations['getNode']['parameters']['path']['nodeId']
+type GetPackByVersionPath = operations['getNodeVersion']['parameters']['path']
 
 const isNodePack = (pack: NodePack | undefined): pack is NodePack => {
   return pack !== undefined && 'id' in pack
@@ -31,7 +32,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
 
   let getPacksByIdController: AbortController | null = null
   const getPacksByIdCache = new QuickLRU<NodePack['id'], NodePack>({
-    maxSize: PACK_BY_ID_CACHE_SIZE
+    maxSize: PACK_BY_ID_CACHE_SIZE,
   })
 
   /**
@@ -39,7 +40,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
    */
   const listAllPacks = useCachedRequest<ListPacksParams, ListPacksResult>(
     registryService.listAllPacks,
-    { maxSize: PACK_LIST_CACHE_SIZE }
+    { maxSize: PACK_LIST_CACHE_SIZE },
   )
 
   /**
@@ -50,7 +51,16 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
       if (!params) return null
       return registryService.getPackById(params)
     },
-    { maxSize: PACK_BY_ID_CACHE_SIZE }
+    { maxSize: PACK_BY_ID_CACHE_SIZE },
+  )
+
+  const getPackByVersion = useCachedRequest<
+    GetPackByVersionPath,
+    components['schemas']['NodeVersion']
+  >(
+    ({ nodeId, versionId }, signal) =>
+      registryService.getPackByVersion(nodeId, versionId, signal),
+    { maxSize: PACK_BY_ID_CACHE_SIZE },
   )
 
   /**
@@ -58,7 +68,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
    */
   const getPacksByIds = async (ids: NodePack['id'][]): Promise<NodePack[]> => {
     const [cachedPacksIds, uncachedPacksIds] = partition(ids, (id) =>
-      getPacksByIdCache.has(id)
+      getPacksByIdCache.has(id),
     )
 
     const resolvedPacks = cachedPacksIds
@@ -70,10 +80,10 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
       const uncachedPacks = await registryService.listAllPacks(
         {
           node_id: uncachedPacksIds.filter(
-            (id): id is string => id !== undefined
-          )
+            (id): id is string => id !== undefined,
+          ),
         },
-        getPacksByIdController.signal
+        getPacksByIdController.signal,
       )
 
       const { nodes = [] } = uncachedPacks ?? {}
@@ -115,23 +125,19 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
     NodePack
   >(registryService.inferPackFromNodeName, { maxSize: PACK_BY_ID_CACHE_SIZE })
 
-  /**
-   * Clear all cached data
-   */
   const clearCache = () => {
     getNodeDefs.clear()
     listAllPacks.clear()
     getPackById.clear()
+    getPackByVersion.clear()
     inferPackFromNodeName.clear()
   }
 
-  /**
-   * Cancel all any in-flight requests.
-   */
   const cancelRequests = () => {
     getNodeDefs.cancel()
     listAllPacks.cancel()
     getPackById.cancel()
+    getPackByVersion.cancel()
     inferPackFromNodeName.cancel()
     getPacksByIdController?.abort()
   }
@@ -139,9 +145,10 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
   return {
     listAllPacks,
     getPackById,
+    getPackByVersion,
     getPacksByIds: {
       call: getPacksByIds,
-      cancel: () => getPacksByIdController?.abort()
+      cancel: () => getPacksByIdController?.abort(),
     },
     getNodeDefs,
     search,
@@ -151,6 +158,6 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
     cancelRequests,
 
     isLoading: registryService.isLoading,
-    error: registryService.error
+    error: registryService.error,
   }
 })

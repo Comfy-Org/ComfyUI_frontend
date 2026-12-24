@@ -1,26 +1,26 @@
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import {
+  isAudioResult,
+  isVideoResult,
+} from '@comfyorg/api-client/results/resultItem'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  appendNodeExecutionId,
+  createNodeLocatorId,
+} from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { MaybeRefOrGetter } from 'vue'
 import { computed, toValue } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import type { UUID } from '@/utils/uuid'
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import {
   getPreviewExposureHostLocator,
-  usePreviewExposureStore
+  usePreviewExposureStore,
 } from '@/stores/previewExposureStore'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import {
-  isAudioResult,
-  isVideoResult
-} from '@comfyorg/api-client/results/resultItem'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import {
-  appendNodeExecutionId,
-  createNodeLocatorId
-} from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { UUID } from '@/utils/uuid'
 
 type PromotedOutput = {
   type: 'image' | 'video' | 'audio'
@@ -37,7 +37,7 @@ type PromotedPreview = PromotedContent & {
 
 function getPreviewMediaType(
   node: LGraphNode,
-  items: AugmentedResultItem[]
+  items: AugmentedResultItem[],
 ): PromotedOutput['type'] {
   const media = node.previewMediaType
   if (media === 'image' || media === 'video' || media === 'audio') return media
@@ -47,7 +47,7 @@ function getPreviewMediaType(
 }
 
 export function usePromotedPreviews(
-  lgraphNode: MaybeRefOrGetter<LGraphNode | null | undefined>
+  lgraphNode: MaybeRefOrGetter<LGraphNode | null | undefined>,
 ) {
   const previewExposureStore = usePreviewExposureStore()
   const nodeOutputStore = useNodeOutputStore()
@@ -55,7 +55,7 @@ export function usePromotedPreviews(
   function toPromotedContent(
     node: LGraphNode,
     previews: string[] | undefined,
-    outputs: NodeExecutionOutput | undefined
+    outputs: NodeExecutionOutput | undefined,
   ): PromotedContent | undefined {
     const url = previews?.at(-1)
     if (url) return { type: 'preview', url }
@@ -69,19 +69,19 @@ export function usePromotedPreviews(
     leafHost: SubgraphNode,
     sourceNodeId: NodeId,
     executionId: NodeExecutionId,
-    interiorNode: LGraphNode
+    interiorNode: LGraphNode,
   ): PromotedContent | undefined {
     const locatorId = createNodeLocatorId(leafHost.subgraph.id, sourceNodeId)
     return (
       toPromotedContent(
         interiorNode,
         nodeOutputStore.getNodePreviewImagesByExecutionId(executionId),
-        nodeOutputStore.getNodeOutputByExecutionId(executionId)
+        nodeOutputStore.getNodeOutputByExecutionId(executionId),
       ) ??
       toPromotedContent(
         interiorNode,
         nodeOutputStore.nodePreviewImages[locatorId],
-        nodeOutputStore.nodeOutputs[locatorId]
+        nodeOutputStore.nodeOutputs[locatorId],
       )
     )
   }
@@ -96,21 +96,21 @@ export function usePromotedPreviews(
     if (!hostLocator) return []
     const exposures = previewExposureStore.getExposures(
       rootGraphId,
-      hostLocator
+      hostLocator,
     )
     if (!exposures.length) return []
 
     const hostNodesByLocator = new Map<string, SubgraphNode>([
-      [hostLocator, node]
+      [hostLocator, node],
     ])
     const hostExecutionsByLocator = new Map<string, string>([
-      [hostLocator, String(node.id)]
+      [hostLocator, String(node.id)],
     ])
 
     function resolveNestedHost(
       rootGraphId: UUID,
       currentHostLocator: string,
-      sourceNodeId: NodeId
+      sourceNodeId: NodeId,
     ) {
       const currentHost = hostNodesByLocator.get(currentHostLocator)
       const sourceNode = currentHost?.subgraph.getNodeById(sourceNodeId)
@@ -123,7 +123,7 @@ export function usePromotedPreviews(
       hostNodesByLocator.set(nestedHostLocator, sourceNode)
       hostExecutionsByLocator.set(
         nestedHostLocator,
-        `${currentExecutionId}:${sourceNode.id}`
+        `${currentExecutionId}:${sourceNode.id}`,
       )
       return { rootGraphId, hostNodeLocator: nestedHostLocator }
     }
@@ -133,11 +133,11 @@ export function usePromotedPreviews(
         rootGraphId,
         hostLocator,
         exposure.name,
-        resolveNestedHost
+        resolveNestedHost,
       )
       const leaf = resolved?.leaf ?? {
         sourceNodeId: exposure.sourceNodeId,
-        sourcePreviewName: exposure.sourcePreviewName
+        sourcePreviewName: exposure.sourcePreviewName,
       }
       const leafHostLocator =
         resolved?.steps.at(-1)?.hostNodeLocator ?? hostLocator
@@ -149,7 +149,7 @@ export function usePromotedPreviews(
 
       const leafExecutionId = appendNodeExecutionId(
         leafHostExecutionId,
-        leaf.sourceNodeId
+        leaf.sourceNodeId,
       )
       if (!leafExecutionId) return []
 
@@ -157,7 +157,7 @@ export function usePromotedPreviews(
         leafHost,
         leaf.sourceNodeId,
         leafExecutionId,
-        interiorNode
+        interiorNode,
       )
       if (!content) return []
 
@@ -166,8 +166,8 @@ export function usePromotedPreviews(
           ...content,
           name: exposure.name,
           sourceNodeId: leaf.sourceNodeId,
-          sourceWidgetName: leaf.sourcePreviewName
-        }
+          sourceWidgetName: leaf.sourcePreviewName,
+        },
       ]
     })
   })

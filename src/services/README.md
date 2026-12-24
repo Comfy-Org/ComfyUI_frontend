@@ -108,44 +108,35 @@ For complex services with state management and multiple methods, class-based ser
 ```typescript
 export class NodeSearchService {
   // Service state
-  public readonly nodeFuseSearch: FuseSearch<ComfyNodeDefImpl>
-  public readonly inputTypeFilter: FuseFilter<ComfyNodeDefImpl, string>
-  public readonly outputTypeFilter: FuseFilter<ComfyNodeDefImpl, string>
-  public readonly nodeCategoryFilter: FuseFilter<ComfyNodeDefImpl, string>
-  public readonly nodeSourceFilter: FuseFilter<ComfyNodeDefImpl, string>
+  public readonly nodeSearch: RankedSearch<ComfyNodeDefImpl>
+  public readonly inputTypeFilter: OptionFilter<ComfyNodeDefImpl, string>
+  public readonly outputTypeFilter: OptionFilter<ComfyNodeDefImpl, string>
+  public readonly nodeCategoryFilter: OptionFilter<ComfyNodeDefImpl, string>
+  public readonly nodeSourceFilter: OptionFilter<ComfyNodeDefImpl, string>
 
   constructor(data: ComfyNodeDefImpl[]) {
     // Initialize search index
-    this.nodeFuseSearch = new FuseSearch(data, {
-      fuseOptions: {
-        keys: ['name', 'display_name'],
-        includeScore: true,
-        threshold: 0.3,
-        shouldSort: false,
-        useExtendedSearch: true
-      },
-      createIndex: true,
-      advancedScoring: true
+    this.nodeSearch = new RankedSearch(data, {
+      keys: ['name', 'display_name'],
+      advancedScoring: true,
     })
 
     // Setup individual filters
-    const fuseOptions = { includeScore: true, threshold: 0.3, shouldSort: true }
-    this.inputTypeFilter = new FuseFilter<ComfyNodeDefImpl, string>(data, {
+    this.inputTypeFilter = new OptionFilter<ComfyNodeDefImpl, string>(data, {
       id: 'input',
       name: 'Input Type',
       invokeSequence: 'i',
       getItemOptions: (node) =>
         Object.values(node.inputs).map((input) => input.type),
-      fuseOptions
     })
     // Additional filters initialized similarly...
   }
 
   public searchNode(
     query: string,
-    filters: FuseFilterWithValue<ComfyNodeDefImpl, string>[] = []
+    filters: OptionFilterWithValue<ComfyNodeDefImpl, string>[] = [],
   ): ComfyNodeDefImpl[] {
-    const matchedNodes = this.nodeFuseSearch.search(query)
+    const matchedNodes = this.nodeSearch.search(query)
     return matchedNodes.filter((node) => {
       return filters.every((filterAndValue) => {
         const { filterDef, value } = filterAndValue
@@ -154,12 +145,12 @@ export class NodeSearchService {
     })
   }
 
-  get nodeFilters(): FuseFilter<ComfyNodeDefImpl, string>[] {
+  get nodeFilters(): OptionFilter<ComfyNodeDefImpl, string>[] {
     return [
       this.inputTypeFilter,
       this.outputTypeFilter,
       this.nodeCategoryFilter,
-      this.nodeSourceFilter
+      this.nodeSourceFilter,
     ]
   }
 }
@@ -188,7 +179,7 @@ export function useNodeSearchService(initialData: ComfyNodeDefImpl[]) {
   // Return public API
   return {
     searchNodes,
-    refreshData
+    refreshData,
   }
 }
 ```
@@ -254,7 +245,7 @@ export function useExampleService() {
 
   // Return public API
   return {
-    performOperation
+    performOperation,
   }
 }
 ```
@@ -401,8 +392,8 @@ describe('useWorkflowService', () => {
     vi.mock('@/platform/settings/settingStore', () => ({
       useSettingStore: () => ({
         get: vi.fn().mockReturnValue(true),
-        set: vi.fn()
-      })
+        set: vi.fn(),
+      }),
     }))
   })
 
@@ -426,14 +417,14 @@ describe('autoQueueService', () => {
     // Mock global dependencies
     vi.mock('@/scripts/api', () => ({
       api: {
-        addEventListener: vi.fn()
-      }
+        addEventListener: vi.fn(),
+      },
     }))
 
     vi.mock('@/scripts/app', () => ({
       app: {
-        queuePrompt: vi.fn()
-      }
+        queuePrompt: vi.fn(),
+      },
     }))
   })
 
@@ -442,7 +433,7 @@ describe('autoQueueService', () => {
 
     expect(mockApi.addEventListener).toHaveBeenCalledWith(
       'autoQueueGraphChanged',
-      expect.any(Function)
+      expect.any(Function),
     )
   })
 
@@ -501,22 +492,22 @@ describe('newUserService', () => {
 vi.mock('@/platform/settings/settingStore', () => ({
   useSettingStore: () => ({
     get: vi.fn(),
-    set: vi.fn()
-  })
+    set: vi.fn(),
+  }),
 }))
 
 // Mock API calls
 vi.mock('@/scripts/api', () => ({
   api: {
     get: vi.fn().mockResolvedValue({ data: 'mock' }),
-    post: vi.fn().mockResolvedValue({ success: true })
-  }
+    post: vi.fn().mockResolvedValue({ success: true }),
+  },
 }))
 
 // Mock Vue composables
 vi.mock('vue', () => ({
   ref: vi.fn((val) => ({ value: val })),
-  reactive: vi.fn((obj) => obj)
+  reactive: vi.fn((obj) => obj),
 }))
 ```
 
