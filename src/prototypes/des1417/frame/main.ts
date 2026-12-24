@@ -9,6 +9,7 @@ for (const storage of [localStorage, sessionStorage])
   for (const key of Object.keys(storage))
     if (!key.startsWith('des1417.')) storage.removeItem(key)
 localStorage.setItem('ff:agent_highlight_enabled', 'true')
+localStorage.setItem('ff:billing_new_ux_enabled', 'true')
 window.name = ''
 
 fakeServer.reset(localStorage.getItem('des1417.theme') ?? 'dark')
