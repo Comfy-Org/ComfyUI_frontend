@@ -33,11 +33,11 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
-import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import {
   AuthStoreError,
   NOT_AUTHENTICATED,
 } from '@/platform/auth/stores/authStore'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import {
   graphsAwaitingNodeTypes,
   nodeTypesMayStillArrive,
