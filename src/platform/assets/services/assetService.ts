@@ -68,6 +68,8 @@ interface AssetRequestOptions extends PaginationOptions {
   excludeTags?: string[]
   includePublic?: boolean
   workspaceLibrary?: boolean
+  /** Skips Cloud's count query, which makes the response `total` a lower bound. */
+  skipTotal?: boolean
   after?: string
   signal?: AbortSignal
 }
@@ -327,6 +329,7 @@ function createAssetService() {
       after,
       includePublic,
       workspaceLibrary,
+      skipTotal,
       signal,
     } = options
     const normalizedIncludeTags = normalizeAssetTags(includeTags)
@@ -350,6 +353,9 @@ function createAssetService() {
     }
     if (workspaceLibrary) {
       queryParams.set(WORKSPACE_LIBRARY_PARAM, 'true')
+    }
+    if (skipTotal) {
+      queryParams.set('include_total', 'false')
     }
 
     const url = `${ASSETS_ENDPOINT}?${queryParams.toString()}`
@@ -604,7 +610,7 @@ function createAssetService() {
    *
    * Unlike {@link getAssetsForNodeType}, the full response envelope is
    * returned so callers can drive keyset cursor pagination from
-   * `next_cursor`/`has_more`.
+   * `next_cursor`/`has_more`. On Cloud `total` is only a lower bound.
    *
    * @param nodeType - The ComfyUI node type (e.g., 'CheckpointLoaderSimple')
    * @param options - Pagination options
@@ -641,6 +647,7 @@ function createAssetService() {
         offset,
         after,
         includePublic: true,
+        skipTotal: true,
         signal,
       },
       `assets for ${nodeType}`,

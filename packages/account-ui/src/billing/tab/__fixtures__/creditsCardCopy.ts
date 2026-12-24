@@ -43,4 +43,5 @@ export const creditsBreakdownCopy: CreditsBreakdownCopy = {
   ...creditsCardCopy,
   planCredits: 'Plan credits',
   topUpCredits: 'Top-up credits',
+  uncoveredUsage: 'Uncovered usage',
 }

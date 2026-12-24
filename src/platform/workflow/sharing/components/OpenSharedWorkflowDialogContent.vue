@@ -181,6 +181,7 @@ import { computed, ref } from 'vue'
 
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import AssetSectionList from '@/platform/workflow/sharing/components/AssetSectionList.vue'
+import { reportSharedWorkflowLoadFailure } from '@/platform/workflow/sharing/services/sharedWorkflowLoadError'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 
@@ -207,7 +208,14 @@ const {
   state: sharedWorkflow,
   isLoading,
   error,
-} = useAsyncState(() => workflowShareService.getSharedWorkflow(shareId), null)
+} = useAsyncState(() => workflowShareService.getSharedWorkflow(shareId), null, {
+  onError: (loadError) =>
+    reportSharedWorkflowLoadFailure(
+      loadError,
+      'error_loading_shared_workflow',
+      shareId,
+    ),
+})
 
 const nonOwnedAssets = computed(
   () => sharedWorkflow.value?.assets.filter((a) => !a.in_library) ?? [],

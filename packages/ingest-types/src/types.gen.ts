@@ -2241,7 +2241,11 @@ export type AutoTopUpMemberView = {
  */
 export type AutoTopUpSetup = {
   /**
-   * Absent for ready; required for frozen or unavailable. Frozen reasons are
+   * Absent for ready; present for frozen. Absent for unavailable only while
+   * later credits cover this workspace's earlier uncovered usage: auto top-up
+   * is not offered and the owner cannot clear it. Clients reject a whole
+   * response over a reason they do not list, so that one is not named here.
+   * Frozen reasons are
    * payment_past_due, billing_paused, billing_awaiting_payment_method,
    * billing_payment_pending, default_payment_method_missing,
    * default_payment_method_unsupported and billing_operation_parked.
@@ -2393,11 +2397,11 @@ export type BillingBalanceResponse = {
    */
   min_topup_credits?: number
   /**
-   * Pending/unbilled charges from draft invoices. Cents of `currency`, the same value as `pending_charges_micros`, which is misnamed. A fractional `number`, deliberately not the integer-cents convention other `*_cents` fields in this spec use -- do not decode it as an integer.
+   * Pending/unbilled charges from draft invoices. Includes usage carried from closed invoices for a workspace in credit overrun recovery, so do not present it as this month's usage. Cents of `currency`, the same value as `pending_charges_micros`, which is misnamed. A fractional `number`, deliberately not the integer-cents convention other `*_cents` fields in this spec use -- do not decode it as an integer.
    */
   pending_charges_cents?: number
   /**
-   * DEPRECATED misnomer: this value is CENTS, not micros. Divide by 100. Use `pending_charges_cents`. Pending/unbilled charges from draft invoices.
+   * DEPRECATED misnomer: this value is CENTS, not micros. Divide by 100. Use `pending_charges_cents`. Pending/unbilled charges from draft invoices. Includes usage carried from closed invoices for a workspace in credit overrun recovery, so do not present it as this month's usage.
    *
    * @deprecated
    */
@@ -2418,6 +2422,10 @@ export type BillingBalanceResponse = {
   scoped_balance_cents?: {
     [key: string]: number
   }
+  /**
+   * Present only for a workspace in credit overrun recovery whose effective balance is authoritative. When absent, show the balance from the other fields as before; absent does not mean zero.
+   */
+  spendable_balance?: SpendableBalance
   /**
    * Amount in cents to prefill for a top-up when the effective balance is negative: covers the shortfall plus the minimum top-up, rounded up to a whole dollar, never below the default amount and never above max_topup_cents. Null when the balance is zero or positive, or not authoritative.
    */
@@ -11491,6 +11499,24 @@ export type SpendBudgetDetail = {
   set_by: string
   spent_credits?: number
   spent_micro_usd?: number
+}
+
+/**
+ * How the effective balance divides between Plan and Top-up credits once pending usage is taken out. Answers "what do the Plan and Top-up rows show, and how much usage is still uncovered". plan_cents + top_up_cents - uncovered_usage_cents equals the effective balance. Show each value as received: pending charges are already taken out of all three. Not the credits granted or held (those are the separate gross balances), and not whether a run may start. Fractional cents.
+ */
+export type SpendableBalance = {
+  /**
+   * Plan credits left to spend, in cents. Never negative.
+   */
+  plan_cents: number
+  /**
+   * Top-up credits left to spend, in cents. Never negative.
+   */
+  top_up_cents: number
+  /**
+   * Usage that neither credit covers, in cents, as a positive number. Later grants cover it before they add to the rows above. Above 0 only when both of them are 0.
+   */
+  uncovered_usage_cents: number
 }
 
 /**

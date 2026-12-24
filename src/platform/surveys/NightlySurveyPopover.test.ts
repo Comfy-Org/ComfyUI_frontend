@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import type { FeatureSurveyConfig } from './useSurveyEligibility'
+
 const FEATURE_USAGE_KEY = 'Comfy.FeatureUsage'
 
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
@@ -25,6 +27,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 }))
 
 vi.mock(import('@/platform/messaging/onboardingTourSlot'), { spy: true })
+vi.mock(import('./surveyActivity'), { spy: true })
 
 describe('NightlySurveyPopover', () => {
   const defaultConfig = {
@@ -54,18 +57,17 @@ describe('NightlySurveyPopover', () => {
   })
 
   async function renderComponent(
-    config = defaultConfig,
+    config: FeatureSurveyConfig = defaultConfig,
     eventHandlers: Record<string, ReturnType<typeof vi.fn>> = {},
   ) {
     const slot = await import('@/platform/messaging/onboardingTourSlot')
     const { createTabLocalLocks } =
       await import('@/platform/messaging/pushedSlot')
-    vi.mocked(slot.defaultSlotLocks).mockImplementation(() =>
-      createTabLocalLocks(),
-    )
+    const locks = createTabLocalLocks()
+    vi.mocked(slot.defaultSlotLocks).mockImplementation(() => locks)
     const { default: NightlySurveyPopover } =
       await import('./NightlySurveyPopover.vue')
-    return render(NightlySurveyPopover, {
+    const view = render(NightlySurveyPopover, {
       props: {
         config,
         ...eventHandlers,
@@ -77,6 +79,7 @@ describe('NightlySurveyPopover', () => {
         },
       },
     })
+    return { ...view, locks }
   }
 
   describe('visibility', () => {
@@ -120,6 +123,56 @@ describe('NightlySurveyPopover', () => {
       expect(
         screen.queryByTestId('nightly-survey-popover'),
       ).not.toBeInTheDocument()
+    })
+
+    it('does not show or spend the allowance when the survey expires during the delay', async () => {
+      vi.setSystemTime(new Date('2027-01-01T00:00:00.000Z'))
+      setFeatureUsage('test-feature', 5)
+      const onShown = vi.fn()
+
+      await renderComponent(
+        { ...defaultConfig, expiresAt: '2027-01-01T00:00:00.050Z' },
+        { onShown },
+      )
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(1000)
+      await nextTick()
+
+      expect(
+        screen.queryByTestId('nightly-survey-popover'),
+      ).not.toBeInTheDocument()
+      expect(onShown).not.toHaveBeenCalled()
+      expect(localStorage.getItem('Comfy.Messaging.DailyBudget')).toBeNull()
+    })
+
+    it('frees the slot when the survey expires while waiting for it', async () => {
+      setFeatureUsage('test-feature', 5)
+      let expired = false
+      const activity = await import('./surveyActivity')
+      vi.mocked(activity.isSurveyActive).mockImplementation(() => !expired)
+      const onShown = vi.fn()
+
+      const { locks } = await renderComponent(defaultConfig, { onShown })
+      const request = locks.request.bind(locks)
+      vi.spyOn(locks, 'request').mockImplementation((name, options, cb) => {
+        // The survey expires while its slot claim is still pending.
+        expired = true
+        return request(name, options, cb)
+      })
+      await vi.advanceTimersByTimeAsync(100)
+      await nextTick()
+
+      expect(
+        screen.queryByTestId('nightly-survey-popover'),
+      ).not.toBeInTheDocument()
+      expect(onShown).not.toHaveBeenCalled()
+      vi.mocked(locks.request).mockRestore()
+      const slotFree = await locks.request(
+        'Comfy.Messaging.PushedSlot',
+        { ifAvailable: true },
+        (lock) => lock !== null,
+      )
+      expect(slotFree).toBe(true)
     })
 
     it('does not show when a survey already used the tester allowance today', async () => {

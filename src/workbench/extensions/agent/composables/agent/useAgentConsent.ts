@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { rateLimitedReadReporting } from '@/platform/settings/globalSettingsApi'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -149,6 +150,7 @@ export function useAgentConsent() {
           surface: 'agent',
           errorType: CARD_ERROR_TYPE[kind],
           ...agentConsentFailureReport(error, CARD_ERROR_TYPE[kind]),
+          ...(kind === 'load' && rateLimitedReadReporting(error)),
         })
         dialogStore.updateDialog({
           key: CONSENT_DIALOG_KEY,
@@ -429,6 +431,7 @@ export function useAgentConsent() {
           error,
           'agent_consent_setting_load_failure',
         ),
+        ...rateLimitedReadReporting(error),
       })
       if (!reading || !decisionIdentity) {
         reportRequestExit('scope_probe_failed', trigger)

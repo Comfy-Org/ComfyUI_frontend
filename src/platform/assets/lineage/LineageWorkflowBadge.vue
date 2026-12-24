@@ -1,15 +1,28 @@
 <template>
   <Badge variant="compact" severity="secondary" class="gap-1.5 bg-white/8">
-    <template v-if="badge.kind === 'edited'">
+    <template v-if="badge.kind === 'edited' || badge.kind === 'unchecked'">
       <span class="sr-only">
-        {{ t('assetLineage.versionEdited', { version: badge.version }) }}
+        {{
+          badge.kind === 'edited'
+            ? t('assetLineage.versionEdited', { version: badge.version })
+            : t('assetLineage.versionNotChecked', { version: badge.version })
+        }}
       </span>
       <span aria-hidden="true">
         {{ t('assetLineage.version', { version: badge.version }) }}
       </span>
       <span aria-hidden="true" class="h-3 w-px bg-white/20" />
-      <span aria-hidden="true">{{ t('assetLineage.edited') }}</span>
-      <TextTooltip :text="t('assetLineage.editedVersionsHelp')">
+      <span aria-hidden="true">
+        {{
+          badge.kind === 'edited'
+            ? t('assetLineage.edited')
+            : t('assetLineage.notChecked')
+        }}
+      </span>
+      <TextTooltip
+        v-if="badge.kind === 'edited'"
+        :text="t('assetLineage.editedVersionsHelp')"
+      >
         <button
           type="button"
           class="-mr-1 flex cursor-help appearance-none rounded-full border-none bg-transparent p-0.5 text-white/70 hover:text-white focus-visible:ring-1 focus-visible:ring-white"
