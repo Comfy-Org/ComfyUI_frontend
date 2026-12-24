@@ -136,6 +136,9 @@ const projectionState = vi.hoisted(() => {
         null,
     ),
     hasPendingFailure: vi.fn((_workflowId: string) => false),
+    canvasHoldsEntitiesAbsentFromDocument: vi.fn(
+      (_workflowId: string) => false,
+    ),
     revertRejected: vi.fn(
       (_workflowId: string, _ops: readonly Op[]): FrameOutcome =>
         applied([], NO_NODES, 0, true),
@@ -172,6 +175,8 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     applyCollected = projectionState.applyCollected
     retryFailed = projectionState.retryFailed
     hasPendingFailure = projectionState.hasPendingFailure
+    canvasHoldsEntitiesAbsentFromDocument =
+      projectionState.canvasHoldsEntitiesAbsentFromDocument
     revertRejected = projectionState.revertRejected
     replaceOnNextFrame = projectionState.replaceOnNextFrame
     discardPending = projectionState.discardPending
@@ -340,6 +345,9 @@ describe('useAgentCrdtFollower', () => {
       )
     projectionState.noteLocalWrites.mockReset()
     projectionState.settleLocalWrites.mockReset()
+    projectionState.canvasHoldsEntitiesAbsentFromDocument
+      .mockReset()
+      .mockReturnValue(false)
   })
 
   it('records only the length of an outbound frame that is not a JSON object', async () => {
@@ -501,6 +509,77 @@ describe('useAgentCrdtFollower', () => {
     enqueue([{ op: 'set_widget', node_id: '2', widget: 'steps', value: 3 }])
 
     expect(appliedDocSequence('wf-1')).toBeNull()
+    unmount()
+  })
+
+  it('BE-29908: withholds the applied sequence once the follower is no longer connected', () => {
+    const { unmount, appliedDocSequence, status } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    expect(appliedDocSequence('wf-1')).toBe(41)
+
+    // A socket (re)open drops `connected` until the resubscribe is confirmed,
+    // without marking the canvas stale.
+    agentSocket.open()
+
+    expect(status().connected).toBe(false)
+    expect(status().canvasMayBeStale).toBe(false)
+    expect(appliedDocSequence('wf-1')).toBeNull()
+    unmount()
+  })
+
+  it('BE-29908: withholds the applied sequence while the canvas may be stale', () => {
+    const { unmount, appliedDocSequence, status } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    expect(appliedDocSequence('wf-1')).toBe(41)
+    projectionState.applyFrame.mockReturnValueOnce(
+      projectionState.applied([], projectionState.NO_NODES, 1),
+    )
+
+    dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 41, catchUp: false })
+
+    expect(status().connected).toBe(true)
+    expect(status().canvasMayBeStale).toBe(true)
+    expect(appliedDocSequence('wf-1')).toBeNull()
+    unmount()
+  })
+
+  it('BE-29908: withholds the applied sequence while the canvas holds entities the document lacks', () => {
+    const { unmount, appliedDocSequence } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    projectionState.canvasHoldsEntitiesAbsentFromDocument.mockReturnValue(true)
+
+    expect(appliedDocSequence('wf-1')).toBeNull()
+    expect(
+      projectionState.canvasHoldsEntitiesAbsentFromDocument,
+    ).toHaveBeenCalledWith('wf-1')
+    unmount()
+  })
+
+  it('BE-29908: withholds the applied sequence until it reaches the acknowledged sequence', async () => {
+    const { unmount, appliedDocSequence, enqueue } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    enqueue([{ op: 'set_widget', node_id: '2', widget: 'steps', value: 3 }])
+    await Promise.resolve()
+    const [, , ops] = clientState.sendOps.mock.lastCall!
+
+    const result: DocOpsResult = {
+      workflowId: 'wf-1',
+      ok: true,
+      seq: 42,
+      applied: [ops[0].op_id],
+      skipped: [],
+    }
+    dispatchFrame('doc_ops_result', result)
+
+    // Acked at 42, echo not yet applied: the canvas is ahead of 41.
+    expect(appliedDocSequence('wf-1')).toBeNull()
+
+    bridge().lastSequence = 42
+    expect(appliedDocSequence('wf-1')).toBe(42)
     unmount()
   })
 

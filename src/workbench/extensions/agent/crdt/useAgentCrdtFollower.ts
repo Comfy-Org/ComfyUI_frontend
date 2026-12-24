@@ -1024,17 +1024,34 @@ function startAgentCrdtFollower(
     waitingEdits.update(pendingWorkflowIds)
     recordUnsyncedHumanOps(tabId, workflowsWithUnsyncedOps, pendingWorkflowIds)
   }
+  // Highest sequence the host acknowledged for this tab's own ops, per
+  // document. The canvas already holds those edits; until their echo
+  // advances `lastSequence` that far, the sequence understates the canvas.
+  const acknowledgedSeqs = new Map<string, number>()
+  const noteAcknowledgedSeq = (
+    workflowId: string | null,
+    seq: number | undefined,
+  ): void => {
+    if (workflowId === null || seq === undefined) return
+    acknowledgedSeqs.set(
+      workflowId,
+      Math.max(acknowledgedSeqs.get(workflowId) ?? 0, seq),
+    )
+  }
   const hasUnconfirmedLocalEdits = (target: string): boolean =>
     workflowsWithUnsyncedOps.has(target) ||
-    (senders.get(target)?.pending() ?? 0) > 0
+    (senders.get(target)?.pending() ?? 0) > 0 ||
+    bridge.lastSequence < (acknowledgedSeqs.get(target) ?? 0)
   const noteSettledHumanOps = (
     outcome: BatchOutcome,
     workflowId: string | null,
   ): void => {
     if (workflowId !== null && outcome.state !== 'acknowledged')
       workflowsWithUnsyncedOps.add(workflowId)
-    if (workflowId !== null && outcome.state === 'acknowledged')
+    if (workflowId !== null && outcome.state === 'acknowledged') {
       waitingEdits.acknowledged(workflowId)
+      noteAcknowledgedSeq(workflowId, outcome.result.seq)
+    }
     recordUnsynced()
   }
 
@@ -1551,6 +1568,7 @@ function startAgentCrdtFollower(
     incrementOutcome('reset')
     if (typeof detail?.workflowId !== 'string') return
     if (detail.workflowId !== subscribedWorkflowId.value) return
+    acknowledgedSeqs.delete(detail.workflowId)
     lifecycle.clearForNewDocument()
     if (!isTargetActive.value) return
     projection.replaceOnNextFrame(detail.workflowId)
@@ -1905,7 +1923,8 @@ function startAgentCrdtFollower(
       bridge.subscribedWorkflowId === target &&
       bridge.isSubscribeBaselineIntegrated &&
       bridge.lastSequence >= 1 &&
-      !hasUnconfirmedLocalEdits(target)
+      !hasUnconfirmedLocalEdits(target) &&
+      !projection.canvasHoldsEntitiesAbsentFromDocument(target)
         ? bridge.lastSequence
         : null,
     retrySubscription: () => {
