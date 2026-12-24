@@ -366,7 +366,7 @@
     "agentModified": "Agent updated this workflow",
     "agentFinishedUnseen": "Agent replied",
     "agentNeedsApproval": "Agent is waiting for your answer",
-    "agentEditNotSent": "Your edit has not reached the Agent yet",
+    "agentEditNotSent": "The Agent hasn't confirmed your edit",
     "job": "Job",
     "asset": "{count} asset | {count} assets",
     "untitled": "Untitled",
@@ -1236,7 +1236,7 @@
       "status": {
         "waitingForAnswer": "Agent is waiting for your answer",
         "runFailed": "Run failed",
-        "editNotSent": "Edit not sent to Agent yet",
+        "editNotSent": "Edit not confirmed by the Agent",
         "agentWorking": "Agent working",
         "workflowRunning": "Workflow running",
         "agentReplied": "Agent replied",

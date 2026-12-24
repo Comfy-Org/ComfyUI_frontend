@@ -338,6 +338,17 @@ async function setUpFixture(
       for (const send of queued.splice(0)) send()
     },
     readImageInputs: () => readImageInputs(page),
+    /** Serves an empty second document the agent can open as another tab. */
+    serveEmptyWorkflow(workflowId: string) {
+      hostSocket.addWorkflow(
+        workflowId,
+        new HostDoc(
+          workflowId,
+          { ...structuredClone(seed), nodes: [], links: [], groups: [] },
+          catalog,
+        ),
+      )
+    },
   }
 }
 
