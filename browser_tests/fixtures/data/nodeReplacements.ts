@@ -99,3 +99,19 @@ export const mockDeprecatedNodeReplacements: NodeReplacementResponse = {
 export const mockNodeReplacementsSingle: NodeReplacementResponse = {
   E2E_OldSampler: mockNodeReplacements.E2E_OldSampler,
 }
+
+/** E2E_OldTextEncode replaced by CLIPTextEncode, whose text is a DOM widget on the canvas. */
+export const mockTextEncodeReplacement: NodeReplacementResponse = {
+  E2E_OldTextEncode: [
+    {
+      new_node_id: 'CLIPTextEncode',
+      old_node_id: 'E2E_OldTextEncode',
+      old_widget_ids: ['text'],
+      input_mapping: [
+        { new_id: 'clip', old_id: 'clip' },
+        { new_id: 'text', old_id: 'text' },
+      ],
+      output_mapping: [{ new_idx: 0, old_idx: 0 }],
+    },
+  ],
+}

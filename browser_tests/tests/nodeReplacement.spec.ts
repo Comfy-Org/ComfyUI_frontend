@@ -9,6 +9,7 @@ import {
   mockDynamicInputReplacements,
   mockNodeReplacements,
   mockNodeReplacementsSingle,
+  mockTextEncodeReplacement,
 } from '@e2e/fixtures/data/nodeReplacements'
 import {
   loadWorkflowAndOpenErrorsTab,
@@ -543,6 +544,24 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
       },
     )
   }
+
+  test('Shows the DOM widgets of the replacement node', async ({
+    comfyPage,
+  }) => {
+    await setupNodeReplacement(comfyPage, mockTextEncodeReplacement)
+    await loadWorkflowAndOpenErrorsTab(
+      comfyPage,
+      'missing/node_replacement_text_encode',
+    )
+
+    await getSwapNodesGroup(comfyPage.page)
+      .getByRole('button', { name: /replace node/i })
+      .click()
+
+    const textarea = comfyPage.page.locator('.comfy-multiline-input')
+    await expect(textarea).toBeVisible()
+    await expect(textarea).toHaveValue('a red fox in the snow')
+  })
 
   test(
     'Replacement keeps its position when enabling Vue Nodes',

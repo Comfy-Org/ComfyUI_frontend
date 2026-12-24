@@ -2591,6 +2591,66 @@ describe('useNodeReplacement', () => {
       expect(dispatch).toHaveBeenCalledWith('node:added', { node: newNode })
     })
 
+    it("calls the replacement node's onAdded with its graph, before onNodeAdded", () => {
+      const placeholder = createPlaceholderNode(1, 'OldType')
+      const graph = createMockGraph([placeholder])
+      const calls: string[] = []
+      graph.onNodeAdded = vi.fn(() => {
+        calls.push('onNodeAdded')
+      })
+      placeholder.graph = graph
+      showRootGraph(graph)
+      vi.mocked(collectAllNodes).mockReturnValue([placeholder])
+      const newNode = createNewNode()
+      newNode.onAdded = vi.fn(() => {
+        calls.push('onAdded')
+      })
+      vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
+
+      useNodeReplacement().replaceNodesInPlace([
+        makeMissingNodeType('OldType', {
+          new_node_id: 'NewType',
+          old_node_id: 'OldType',
+          old_widget_ids: null,
+          input_mapping: null,
+          output_mapping: null,
+        }),
+      ])
+
+      expect(newNode.onAdded).toHaveBeenCalledTimes(1)
+      expect(newNode.onAdded).toHaveBeenCalledWith(graph)
+      expect(calls).toEqual(['onAdded', 'onNodeAdded'])
+    })
+
+    it("still notifies the graph when the replacement node's onAdded throws", () => {
+      const placeholder = createPlaceholderNode(1, 'OldType')
+      const graph = createMockGraph([placeholder])
+      graph.onNodeAdded = vi.fn()
+      const dispatch = vi.spyOn(graph.events, 'dispatch')
+      placeholder.graph = graph
+      showRootGraph(graph)
+      vi.mocked(collectAllNodes).mockReturnValue([placeholder])
+      const newNode = createNewNode()
+      newNode.onAdded = vi.fn(() => {
+        throw new Error('onAdded failed')
+      })
+      vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
+
+      const replaced = useNodeReplacement().replaceNodesInPlace([
+        makeMissingNodeType('OldType', {
+          new_node_id: 'NewType',
+          old_node_id: 'OldType',
+          old_widget_ids: null,
+          input_mapping: null,
+          output_mapping: null,
+        }),
+      ])
+
+      expect(replaced).toEqual(['OldType'])
+      expect(graph.onNodeAdded).toHaveBeenCalledWith(newNode)
+      expect(dispatch).toHaveBeenCalledWith('node:added', { node: newNode })
+    })
+
     it('dispatches node:added when onNodeAdded throws', () => {
       const placeholder = createPlaceholderNode(1, 'OldType')
       const graph = createMockGraph([placeholder])
