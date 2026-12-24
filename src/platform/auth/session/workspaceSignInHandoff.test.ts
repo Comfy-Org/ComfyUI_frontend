@@ -115,7 +115,7 @@ describe('workspace sign-in handoff', () => {
         globalThis.location.search +
         globalThis.location.hash,
     ).toBe('/?workspace=ws-1#keep')
-    await expectFailedHandoff()
+    await expect(redeem()).resolves.toEqual({ kind: 'no_opener' })
   })
 
   it('asks only the configured Workspace origin, then signs in with the token its code releases', async () => {
@@ -191,11 +191,12 @@ describe('workspace sign-in handoff', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('tells the user when no Workspace tab opened Cloud', async () => {
+  it('keeps account choice pending when no Workspace tab opened Cloud', async () => {
     openFromWorkspace()
 
-    await expectFailedHandoff()
+    await expect(redeem()).resolves.toEqual({ kind: 'no_opener' })
 
+    expect(needsWorkspaceAccountChoice()).toBe(true)
     expect(useAuthStore().loginWithCustomToken).not.toHaveBeenCalled()
   })
 

@@ -3131,6 +3131,90 @@ describe('booting the cloud identity from the session', () => {
       },
     )
 
+    describe('an Open ComfyUI launch from app.comfy.org', () => {
+      const launchPath =
+        '/user-select?workspace=ws-team&workspace_open=1&utm_source=comfy_platform'
+      const teamListing = () =>
+        jsonResponse({
+          workspaces: [
+            { id: 'ws-team', name: 'Team', type: 'team', role: 'member' },
+          ],
+        })
+
+      function launch() {
+        globalThis.history.replaceState(
+          null,
+          '',
+          `${launchPath}&workspace_sign_in=1`,
+        )
+        captureSignInHandoff()
+      }
+
+      it('opens the requested workspace on the shared session when no tab can vouch for the account', async ({
+        router,
+      }) => {
+        await install({ userId: 'user-a' })
+        identity.resolve(null)
+        respondToFetch(/\/api\/workspaces$/, teamListing)
+        vi.stubGlobal('opener', null)
+        launch()
+
+        await router.push(launchPath)
+
+        expect(router.currentRoute.value.fullPath).toBe(launchPath)
+      })
+
+      it.for<{
+        scenario: string
+        session: ServerSession
+        opener: object | null
+        listing: () => Response
+      }>([
+        {
+          scenario: 'the signed-in account cannot open the workspace',
+          session: { userId: 'user-a' },
+          opener: null,
+          listing: () => jsonResponse({ workspaces: [] }),
+        },
+        {
+          scenario: 'the workspace list is unavailable',
+          session: { userId: 'user-a' },
+          opener: null,
+          listing: () => jsonResponse({}, 503),
+        },
+        {
+          scenario: 'nobody is signed in to Cloud',
+          session: 'none',
+          opener: null,
+          listing: teamListing,
+        },
+        {
+          scenario: 'the opening tab did not confirm the account',
+          session: { userId: 'user-a' },
+          opener: { closed: true },
+          listing: teamListing,
+        },
+      ])(
+        'keeps account choice when $scenario',
+        async ({ session, opener, listing }, { router }) => {
+          await install(session)
+          identity.resolve(null)
+          respondToFetch(/\/api\/workspaces$/, listing)
+          vi.stubGlobal('opener', opener)
+          launch()
+
+          const navigation = router.push(launchPath)
+          await vi.advanceTimersByTimeAsync(20_000)
+          await navigation
+
+          expect(router.currentRoute.value).toMatchObject({
+            path: '/cloud/workspace-account',
+            query: { previousFullPath: encodeURIComponent(launchPath) },
+          })
+        },
+      )
+    })
+
     it('offers account choice while Cloud session reads are retrying', async ({
       router,
     }) => {

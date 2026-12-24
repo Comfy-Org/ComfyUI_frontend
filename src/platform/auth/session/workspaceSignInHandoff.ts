@@ -315,6 +315,7 @@ async function signInFromWorkspace(
 /** The outcome of a Comfy Workspace sign-in handoff, checked once Cloud's sign-in has settled. */
 export type SignInHandoff =
   | { kind: 'none' }
+  | { kind: 'no_opener' }
   | { kind: 'failed' }
   | { kind: 'signed_in'; uid: string }
 
@@ -327,6 +328,7 @@ export async function redeemSignInHandoff(
 ): Promise<SignInHandoff> {
   if (!requested) return { kind: 'none' }
   requested = false
+  if (!globalThis.opener) return { kind: 'no_opener' }
   const handoff: ActiveHandoff = {
     controller: new AbortController(),
     promoting: false,
