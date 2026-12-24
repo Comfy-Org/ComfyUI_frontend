@@ -71,6 +71,7 @@ import { billingApi } from '@/platform/billing/api/billingApi'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
+import { useMaintenanceStore } from '@/platform/cloud/maintenance/maintenanceStore'
 import { submitSurvey } from '@/platform/cloud/onboarding/auth'
 import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
@@ -235,6 +236,7 @@ type ServerSession =
   | 'none'
   | 'revoked'
   | 'network'
+  | 'maintenance'
   | 'restore_token_revoked'
   | 'sso_required'
   | { userId: string; provider?: string; email?: string }
@@ -243,6 +245,13 @@ interface SessionRequest {
   method: string
   authorization: string | null
   credentials: RequestCredentials | null
+}
+
+function maintenanceRefusal(): Response {
+  return new Response(null, {
+    status: 503,
+    headers: { 'X-Comfy-Maintenance': '1', 'Retry-After': '60' },
+  })
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -320,6 +329,7 @@ function installServer(
     if (session === 'network') {
       return jsonResponse({ code: 'unavailable', message: 'down' }, 503)
     }
+    if (session === 'maintenance') return maintenanceRefusal()
     if (typeof session === 'object')
       return jsonResponse(
         sessionBody(session.userId, {
@@ -3061,6 +3071,47 @@ describe('booting the cloud identity from the session', () => {
     expect(queueReads().map(([, init]) => init?.credentials)).toEqual([
       'same-origin',
     ])
+  })
+
+  it('reports backend maintenance on a signed-in load whose session read is the refused request', async () => {
+    await install('maintenance')
+    identity.resolve(USER_A)
+    void cloudSignIn()
+    const queued = api.fetchApi('/queue')
+    queued.catch(() => {})
+
+    await vi.advanceTimersByTimeAsync(3_000)
+
+    expect(useCloudWebSessionStore().state.phase).toBe('retry_wait')
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.map(([input]) => new URL(String(input), location.href))
+        .filter(({ pathname }) => pathname === '/api/queue'),
+    ).toEqual([])
+    expect(useMaintenanceStore().backendUnderMaintenance).toBe(true)
+  })
+
+  it('reports backend maintenance at once, without a retry, when a request sent through the app api client is refused', async () => {
+    await install({ userId: 'user-a' })
+    identity.resolve(null)
+    await cloudSignIn()
+    const serve = vi.mocked(fetch).getMockImplementation()
+    assert.exists(serve)
+    let queueReads = 0
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (new URL(String(input), location.href).pathname !== '/api/queue')
+        return serve(input, init)
+      queueReads++
+      return maintenanceRefusal()
+    })
+    expect(useMaintenanceStore().backendUnderMaintenance).toBe(false)
+
+    const response = await api.fetchApi('/queue')
+
+    expect(response.status).toBe(503)
+    expect(queueReads).toBe(1)
+    expect(useMaintenanceStore().backendUnderMaintenance).toBe(true)
   })
 
   it('reports reconnecting only after ten seconds of failed reads, and never signs out', async () => {
