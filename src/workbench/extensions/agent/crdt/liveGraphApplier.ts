@@ -1532,6 +1532,9 @@ export class LiveGraphApplier {
    * deleting from one it never recorded. Absence alone is never read as a
    * deletion: a local edit with no op is absent too. Root groups have no
    * per-group deletion record, so an absent group is always `unconfirmed`.
+   * Groups inside a subgraph definition are not compared: `unconfirmed`
+   * omits `doc_seq`, which lets the server seed a group the document removed
+   * back, so it would not protect one.
    * A deletion in `ownDeletions` (this tab's own ops) is not counted: the
    * canvas holding it again is a local restore such as an undo, which the
    * minter cannot always re-send. `removed` when no graph is bound.
