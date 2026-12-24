@@ -16,6 +16,8 @@ test.describe(
   'ECS migration geometry interactions',
   { tag: ['@canvas', '@node', '@vue-nodes'] },
   () => {
+    test.use({ initialSettings: { 'LiteGraph.Canvas.MinFontSizeForLOD': 0 } })
+
     test('slot dots track the node edge while resize is still active', async ({
       comfyPage,
     }) => {

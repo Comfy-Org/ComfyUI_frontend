@@ -1,5 +1,16 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 
+import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
+import type { CanvasPointerEvent } from '@/lib/litegraph/src/litegraph'
 import {
   LGraph,
   LGraphCanvas,
@@ -85,6 +96,7 @@ describe('LGraphCanvas slot hit detection', () => {
 
   afterEach(() => {
     LiteGraph.vueNodesMode = false
+    LiteGraph.vueNodesSuspended = false
   })
 
   it('highlights the free fallback when hovering an incompatible input', () => {
@@ -227,6 +239,128 @@ describe('LGraphCanvas slot hit detection', () => {
         x: clickX,
         y: clickY,
       })
+    })
+
+    it('does not start invisible slot interactions while Vue nodes are suspended', () => {
+      LiteGraph.vueNodesSuspended = true
+      node.updateArea()
+      canvas.visible_nodes = [node]
+      const [clickX, clickY] = node.getOutputPos(0)
+      const dragNewFromOutput = vi.spyOn(
+        canvas.linkConnector,
+        'dragNewFromOutput',
+      )
+
+      canvas.processMouseDown(
+        new MouseEvent('pointerdown', {
+          button: 0,
+          clientX: clickX,
+          clientY: clickY,
+        }),
+      )
+
+      expect(dragNewFromOutput).not.toHaveBeenCalled()
+    })
+
+    it('does not activate invisible widgets while Vue nodes are suspended', () => {
+      LiteGraph.vueNodesSuspended = true
+      node.updateArea()
+      canvas.visible_nodes = [node]
+      const widget = node.addWidget('toggle', 'enabled', false, null)
+      vi.spyOn(node, 'getWidgetOnPos').mockReturnValue(widget)
+      const processWidgetClick = vi.spyOn(canvas, 'processWidgetClick')
+
+      canvas.processMouseDown(
+        new MouseEvent('pointerdown', {
+          button: 0,
+          clientX: node.pos[0] + 50,
+          clientY: node.pos[1] + 50,
+        }),
+      )
+
+      expect(processWidgetClick).not.toHaveBeenCalled()
+    })
+
+    it('offers the node menu, not a slot menu, on a right-click over an invisible slot while suspended', () => {
+      LiteGraph.vueNodesSuspended = true
+      const [canvasX, canvasY] = node.getOutputPos(0)
+      const event = fromPartial<CanvasPointerEvent>({ canvasX, canvasY })
+      const openNodeMenu = vi.fn()
+      graphMenuHooks.openNodeMenu = openNodeMenu
+      onTestFinished(() => {
+        delete graphMenuHooks.openNodeMenu
+      })
+      const slotMenu = vi
+        .spyOn(LiteGraph, 'ContextMenu')
+        .mockImplementation(fromPartial<typeof LiteGraph.ContextMenu>(class {}))
+
+      canvas.processContextMenu(node, event)
+
+      expect(openNodeMenu).toHaveBeenCalledExactlyOnceWith(canvas, node, event)
+      expect(slotMenu).not.toHaveBeenCalled()
+    })
+
+    it.for([
+      { area: 'title', offsetY: -10, dblClicks: 1 },
+      { area: 'body', offsetY: 50, dblClicks: 0 },
+    ])(
+      'runs node double-click handling $dblClicks times for the $area while suspended',
+      ({ offsetY, dblClicks }) => {
+        LiteGraph.vueNodesSuspended = true
+        node.updateArea()
+        canvas.visible_nodes = [node]
+        const onDblClick = vi.fn()
+        node.onDblClick = onDblClick
+        const clientX = node.pos[0] + 50
+        const clientY = node.pos[1] + offsetY
+
+        canvas.processMouseDown(
+          new MouseEvent('pointerdown', { button: 0, clientX, clientY }),
+        )
+        canvas.pointer.onDoubleClick?.(
+          fromPartial<CanvasPointerEvent>({
+            canvasX: clientX,
+            canvasY: clientY,
+          }),
+        )
+
+        expect(onDblClick).toHaveBeenCalledTimes(dblClicks)
+      },
+    )
+
+    it('measures cold collapsed nodes at their collapsed size while suspended', () => {
+      LiteGraph.vueNodesSuspended = true
+      node.flags.collapsed = true
+
+      node.updateArea()
+
+      expect(node.boundingRect[2]).toBe(LiteGraph.NODE_COLLAPSED_WIDTH)
+      expect(node.boundingRect[3]).toBe(LiteGraph.NODE_TITLE_HEIGHT)
+    })
+
+    it('updates the LOD threshold after the display DPR changes', () => {
+      const originalDpr = window.devicePixelRatio
+      try {
+        Object.defineProperty(window, 'devicePixelRatio', {
+          value: 1,
+          configurable: true,
+        })
+        canvas.ds.scale = 0.5
+        canvas.min_font_size_for_lod = 7
+        canvas.min_font_size_for_lod = 8
+        expect(canvas.low_quality).toBe(true)
+
+        Object.defineProperty(window, 'devicePixelRatio', {
+          value: 4,
+          configurable: true,
+        })
+        expect(canvas.low_quality).toBe(false)
+      } finally {
+        Object.defineProperty(window, 'devicePixelRatio', {
+          value: originalDpr,
+          configurable: true,
+        })
+      }
     })
   })
 })

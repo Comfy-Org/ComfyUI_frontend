@@ -158,7 +158,10 @@ class AgentEmptyCanvasFramingHarness {
     await this.hostSocket.install()
 
     await bootAgentApp(this.page, true, {
-      settings: { 'Comfy.Graph.CanvasInfo': false },
+      settings: {
+        'Comfy.Graph.CanvasInfo': false,
+        'LiteGraph.Canvas.MinFontSizeForLOD': 0,
+      },
     })
 
     await new AgentPanel(this.page).open()

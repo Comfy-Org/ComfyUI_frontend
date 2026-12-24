@@ -6,6 +6,11 @@
       tabindex="1"
       class="absolute inset-0 size-full touch-none bg-(image:--bg-img) bg-cover bg-center bg-no-repeat"
     />
+    <NodeBoxOverlay
+      v-if="shouldRenderVueNodes && comfyAppReady && isLowQuality"
+      :get-boxes="getNodeBoxes"
+      :content-version="boxContentVersion"
+    />
     <SelectionResizeHandles v-if="comfyAppReady" />
     <TransformPane
       v-if="shouldRenderVueNodes && comfyApp.canvas && comfyAppReady"
@@ -18,12 +23,13 @@
       @pointermove.capture="forwardPointerMovePanEvent"
       @keydown="forwardKeyDownToCanvas"
     >
-      <LGraphNode
-        v-for="nodeData in allNodes"
-        :key="nodeData.id"
-        :node-data
-        :data-node-id="nodeData.id"
-      />
+      <KeepAlive v-for="nodeData in allNodes" :key="nodeData.id">
+        <LGraphNode
+          v-if="isNodeMounted(nodeData.id)"
+          :node-data
+          :data-node-id="nodeData.id"
+        />
+      </KeepAlive>
     </TransformPane>
     <LinkOverlayCanvas
       v-if="shouldRenderVueNodes && comfyApp.canvas && comfyAppReady"
@@ -166,9 +172,11 @@ let activeStartup: symbol | undefined
 
 <script setup lang="ts">
 import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { cn } from '@comfyorg/tailwind-utils'
-import { until, useEventListener, whenever } from '@vueuse/core'
+import { until, useElementSize, useEventListener, whenever } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import {
   computed,
@@ -266,6 +274,8 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { arrangeForLegacyRender } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
+import { getSlotPosition } from '@/renderer/core/canvas/litegraph/slotCalculations'
+import type { NodeBox } from '@/renderer/core/canvas/nodeBoxRenderer'
 import { useSmartGuides } from '@/renderer/core/canvas/smartGuides/useSmartGuides'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
@@ -273,6 +283,8 @@ import { shouldIgnoreCopyPaste } from '@/renderer/core/clipboard/clipboardTarget
 import { useGraphClipboard } from '@/renderer/core/clipboard/useGraphClipboard'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
+import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
+import { boundsIntersect } from '@/renderer/core/layout/utils/layoutMath'
 import { useFirstRunEntry } from '@/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry'
 import NodeContextMenu from '@/renderer/extensions/graphContextMenu/NodeContextMenu.vue'
 import { useCanvasContextMenus } from '@/renderer/extensions/graphContextMenu/useCanvasContextMenus'
@@ -283,13 +295,20 @@ import PropertiesPanel from '@/renderer/extensions/propertiesPanel/PropertiesPan
 import PromptPanel from '@/renderer/extensions/textEditor/promptPanel/PromptPanel.vue'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
+import NodeBoxOverlay from '@/renderer/extensions/vueNodes/components/NodeBoxOverlay.vue'
 import SharedNodeTooltip from '@/renderer/extensions/vueNodes/components/SharedNodeTooltip.vue'
+import { useDeferredNodeMount } from '@/renderer/extensions/vueNodes/composables/useDeferredNodeMount'
+import { useLowQualityRendering } from '@/renderer/extensions/vueNodes/composables/useLowQualityRendering'
 import { useViewportPreview } from '@/renderer/extensions/vueNodes/preview/useViewportPreview'
+import { createNodeBox } from '@/renderer/extensions/vueNodes/utils/createNodeBox'
+import { findLodPinnedNodeIds } from '@/renderer/extensions/vueNodes/utils/findLodPinnedNodeIds'
+import { isRenderableColor } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
 import { restoreGeometryBeforeVueNodes } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { useNewUserService } from '@/services/useNewUserService'
+import { isNodeExcludedFromCulling } from '@/services/vueNodeCullingService'
 import { useBootstrapStore } from '@/stores/bootstrapStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
@@ -519,6 +538,141 @@ const allNodes = computed((): NodeState[] => {
   if (!rootGraphId || graphId === undefined) return []
   return nodeDataStore.getGraphNodesFor(rootGraphId, graphId)
 })
+
+function toRenderableNodeColor(color: string | undefined) {
+  const nodeColor = themeStore.toNodeColor(color)
+  return isRenderableColor(nodeColor) ? nodeColor : undefined
+}
+const nodeColors = computed(
+  () =>
+    new Map(
+      allNodes.value.map((node) => [
+        node.id,
+        {
+          body: toRenderableNodeColor(node.bgcolor),
+          title: toRenderableNodeColor(node.color),
+        },
+      ]),
+    ),
+)
+
+const nodeBoxCache = new Map<
+  NodeId,
+  { box: NodeBox; revision: number; zIndex: number }
+>()
+let nodeBoxCacheKey: unknown[] = []
+
+function invalidateNodeBoxCache(): void {
+  const key = [boxContentVersion.value, canvasStore.currentGraph]
+  if (key.every((part, index) => part === nodeBoxCacheKey[index])) return
+  nodeBoxCache.clear()
+  nodeBoxCacheKey = key
+}
+
+const { isLowQuality } = useLowQualityRendering(
+  computed(() => canvasStore.canvas ?? undefined),
+)
+const lodPinnedNodeIds = shallowRef<ReadonlySet<NodeId>>(new Set())
+watch(
+  isLowQuality,
+  (lowQuality) => {
+    lodPinnedNodeIds.value = lowQuality
+      ? findLodPinnedNodeIds(
+          vueNodeDropTarget.value,
+          canvasStore.canvas?.linkConnector,
+        )
+      : new Set()
+  },
+  { flush: 'sync' },
+)
+const detailedNodeIds = computed(() => {
+  const nodeIds = new Set(lodPinnedNodeIds.value)
+  const graphId = canvasStore.currentGraph?.id
+  if (!graphId) return nodeIds
+  for (const { id } of allNodes.value) {
+    if (isNodeExcludedFromCulling(graphId, id)) nodeIds.add(id)
+  }
+  return nodeIds
+})
+
+const { camera } = useTransformState()
+const { width: canvasWidth, height: canvasHeight } = useElementSize(canvasRef)
+function isNodeInView(nodeId: NodeId): boolean {
+  const { rootGraphId } = canvasStore
+  const bounds =
+    rootGraphId && layoutStore.getNodeLayout(rootGraphId, nodeId)?.bounds
+  if (!bounds) return true
+  const scale = camera.z || 1
+  return boundsIntersect(bounds, {
+    x: -camera.x,
+    y: -camera.y - LiteGraph.NODE_TITLE_HEIGHT,
+    width: canvasWidth.value / scale,
+    height: canvasHeight.value / scale + LiteGraph.NODE_TITLE_HEIGHT,
+  })
+}
+const { isNodeMounted } = useDeferredNodeMount({
+  graphKey: computed(() => {
+    const { rootGraphId, currentGraph } = canvasStore
+    return rootGraphId && currentGraph
+      ? `${rootGraphId}:${currentGraph.id}`
+      : undefined
+  }),
+  nodeIds: computed(() => allNodes.value.map(({ id }) => id)),
+  isLowQuality,
+  keptNodeIds: detailedNodeIds,
+  isNodeInView,
+  viewVersion: () => [
+    camera.x,
+    camera.y,
+    camera.z,
+    canvasWidth.value,
+    canvasHeight.value,
+    layoutStore.layoutVersion,
+  ],
+})
+
+const boxContentVersion = ref(0)
+watch(
+  [nodeColors, detailedNodeIds, () => canvasStore.currentGraph?._version],
+  () => boxContentVersion.value++,
+)
+
+function getNodeBoxes(viewport: Bounds): NodeBox[] {
+  invalidateNodeBoxCache()
+
+  const graph = canvasStore.currentGraph
+  const boxOptions = {
+    connectionColors: canvasStore.canvas?.colourGetter,
+    getSlotPosition,
+    isSlotColorRenderable: isRenderableColor,
+    widgetHeight: LiteGraph.NODE_WIDGET_HEIGHT,
+  }
+
+  const { rootGraphId } = canvasStore
+  const visible: { box: NodeBox; zIndex: number }[] = []
+  for (const { id } of allNodes.value) {
+    if (detailedNodeIds.value.has(id)) continue
+
+    const revision = rootGraphId
+      ? layoutStore.getNodeRevision(rootGraphId, id)
+      : 0
+    let cached = nodeBoxCache.get(id)
+    if (cached?.revision !== revision) {
+      const node = graph?.getNodeById(id)
+      if (!node) continue
+      cached = {
+        box: createNodeBox(node, nodeColors.value.get(id), boxOptions),
+        revision,
+        zIndex:
+          (rootGraphId && layoutStore.getNodeLayout(rootGraphId, id)?.zIndex) ||
+          0,
+      }
+      nodeBoxCache.set(id, cached)
+    }
+    if (boundsIntersect(cached.box.bounds, viewport)) visible.push(cached)
+  }
+  return visible.sort((a, b) => a.zIndex - b.zIndex).map(({ box }) => box)
+}
 
 useViewportPreview({
   canvasElement: () => canvasRef.value,
