@@ -9,7 +9,11 @@ import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 
 import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
-import type { DocOpMinter } from './crdt/docOpMinter'
+import type {
+  DeferredLinkInput,
+  DocOpMinter,
+  InteriorNodeAddress,
+} from './crdt/docOpMinter'
 import { attachDocOpMinter } from './crdt/docOpMinter'
 import { reportLostEdit } from './crdt/reportLostEdit'
 import { retainedAgentFollowerSessionRef } from './crdt/useAgentCrdtFollower'
@@ -149,12 +153,23 @@ export function retainDocOpMinterForPage(
         interiorNodeId,
         interiorLinkIds,
       ) ?? false,
+    docAddsInteriorThroughHost: (address: InteriorNodeAddress) =>
+      session()?.docAddsInteriorThroughHost(address) ?? false,
+    unechoedInteriorAdd: (address: InteriorNodeAddress, take?: boolean) =>
+      session()?.unechoedInteriorAdd(address, take) ?? false,
+    boundDoc: () => session()?.boundDoc() ?? null,
+    docInteriorInputNames: (address: InteriorNodeAddress) =>
+      session()?.docInteriorInputNames(address) ?? null,
+    docFeedsInteriorInputFromIo: (
+      address: InteriorNodeAddress,
+      targetSlot: number,
+    ) => session()?.docFeedsInteriorInputFromIo(address, targetSlot) ?? true,
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
       session()?.notifyWidgetWriteRefused(nodeId, widgetName),
     onDeferredLinkIntentEnded: (input) => session()?.replayHeldLinks(input),
     boundWorkflowId: () => owner.inputs.boundWorkflowId?.() ?? null,
-    onWorkflowEditsDropped: (workflowId: string) =>
-      session()?.noteUnboundLocalIntent(workflowId, 'dropped'),
+    onWorkflowEditsDropped: (workflowId: string, input: DeferredLinkInput) =>
+      session()?.noteDroppedEdits(workflowId, input),
   })
   owner.minter = attached
   minters.set(transport, owner)

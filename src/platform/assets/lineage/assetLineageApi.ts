@@ -10,6 +10,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import type { AxiosRequestConfig } from 'axios'
 import axios from 'axios'
 
+import { mapOutputFileToAssetItem } from '@/platform/assets/adapters/outputAssetMappers'
 import {
   handleAxiosError,
   ingestApiClient,
@@ -112,7 +113,8 @@ export async function readLineageFile(
   )
   if (answer.status !== 'ok') return answer
   const parsed = assetItemSchema.safeParse(answer.data)
-  if (parsed.success) return { status: 'ok', data: parsed.data }
+  if (parsed.success)
+    return { status: 'ok', data: mapOutputFileToAssetItem(parsed.data) }
   reportError(parsed.error, {
     surface: 'assets',
     errorType: 'failure_parsing_lineage_file',

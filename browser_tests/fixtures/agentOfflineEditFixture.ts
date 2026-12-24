@@ -137,8 +137,9 @@ class AgentOfflineEditScenario {
     return this.posts.length
   }
 
+  /** The posted canvas content; the draft's `doc_seq` parses to a bigint, which JSON cannot serialize. */
   draftAt(index: number): string {
-    return JSON.stringify(this.posts[index]?.draft ?? {})
+    return JSON.stringify(this.posts[index]?.draft?.content ?? {})
   }
 
   savedContent(): string {

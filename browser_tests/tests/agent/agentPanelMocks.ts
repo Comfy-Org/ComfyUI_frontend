@@ -21,6 +21,7 @@ import { mockCloudBootRoutes } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import { mockWorkspaceTokenMint } from '@e2e/fixtures/utils/workspaceMocks'
 import type { Page, Route, WebSocketRoute } from '@playwright/test'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
@@ -646,18 +647,12 @@ async function mockAgentBoot(
       status,
     })
   })
-  await page.route('**/api/auth/token', (r) =>
-    r.fulfill(
-      jsonRoute({
-        token: 'mock-workspace-token',
-        expires_at: '2100-01-01T00:00:00.000Z',
-        user_id: 'uid-1',
-        workspace: { id: 'ws-personal', name: 'Personal', type: 'personal' },
-        role: 'owner',
-        permissions: ['owner:*'],
-      }),
-    ),
-  )
+  await mockWorkspaceTokenMint(page, {
+    id: 'ws-personal',
+    name: 'Personal',
+    type: 'personal',
+    role: 'owner',
+  })
   await page.route('**/api/workspaces', (r) =>
     r.fulfill(
       jsonRoute({

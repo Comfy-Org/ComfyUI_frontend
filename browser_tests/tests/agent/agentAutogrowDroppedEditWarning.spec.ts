@@ -3,18 +3,33 @@ import type { AutogrowHandWiredLinkContext } from '@e2e/fixtures/agentAutogrowHa
 import {
   autogrowHandWiredLinkTest as test,
   GPT_NODE_ID,
-  WORKFLOW_ID,
-  SOURCE_HAND_ID,
+  IMAGE_1_NAME,
   IMAGE_2_NAME,
   SOURCE_AGENT_ID,
+  SOURCE_HAND_ID,
+  WORKFLOW_ID,
 } from '@e2e/fixtures/agentAutogrowHandWiredLinkFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { DOC_PROTOCOL_VERSION } from '@/workbench/extensions/agent/crdt/docFrameClient'
+import {
+  SUBSCRIBE_ACK_MAX_TIMEOUTS,
+  SUBSCRIBE_ACK_TIMEOUT_MS,
+} from '@/workbench/extensions/agent/crdt/lifecycleTiming'
+import { WAITING_EDIT_THRESHOLD_MS } from '@/workbench/extensions/agent/crdt/waitingEditTracker'
 
 async function replaceImage2(ctx: AutogrowHandWiredLinkContext) {
+  await connectInput(ctx, SOURCE_AGENT_ID, IMAGE_2_NAME)
+}
+
+async function connectInput(
+  ctx: AutogrowHandWiredLinkContext,
+  sourceId: number,
+  inputName: string,
+) {
   await ctx.page.evaluate(
     ({ source, target, name }) => {
       const graph = window.app!.graph
@@ -26,236 +41,202 @@ async function replaceImage2(ctx: AutogrowHandWiredLinkContext) {
       )
     },
     {
-      source: toNodeId(SOURCE_AGENT_ID),
+      source: toNodeId(sourceId),
       target: toNodeId(GPT_NODE_ID),
-      name: IMAGE_2_NAME,
+      name: inputName,
     },
   )
   await nextFrame(ctx.page)
 }
 
-function tabStatus(ctx: AutogrowHandWiredLinkContext) {
-  return ctx.topbar.getTab(0).getByTestId(TestIds.topbar.workflowTabStatus)
-}
-
-function warning(ctx: AutogrowHandWiredLinkContext) {
-  return tabStatus(ctx).and(
-    ctx.page.getByLabel(enMessages.g.agentEditNotSent, { exact: true }),
+/** Whether the host's document links `sourceId` into the GPT node's `inputName`. */
+function hostLinkInto(
+  ctx: AutogrowHandWiredLinkContext,
+  sourceId: number,
+  inputName: string,
+): boolean {
+  const workflow = ctx.host.projection()
+  const target = workflow.nodes.find(
+    (node) => String(node.id) === String(GPT_NODE_ID),
+  )
+  const inputs: unknown[] = Array.isArray(target?.inputs) ? target.inputs : []
+  const slot = inputs.findIndex(
+    (input) =>
+      typeof input === 'object' &&
+      input !== null &&
+      'name' in input &&
+      input.name === inputName,
+  )
+  return workflow.links.some(
+    (link: unknown) =>
+      Array.isArray(link) &&
+      String(link[1]) === String(sourceId) &&
+      String(link[3]) === String(GPT_NODE_ID) &&
+      link[4] === slot,
   )
 }
 
-function image2Sources(ctx: AutogrowHandWiredLinkContext) {
-  return Object.values(ctx.host.graph().links).flatMap((link) =>
-    Array.isArray(link) &&
-    String(link[3]) === String(GPT_NODE_ID) &&
-    link[4] === 1
-      ? [String(link[1])]
-      : [],
-  )
+const GROW_CONFIRMATION_DEADLINE_MS =
+  SUBSCRIBE_ACK_MAX_TIMEOUTS * SUBSCRIBE_ACK_TIMEOUT_MS
+
+function editNotSentMark(ctx: AutogrowHandWiredLinkContext) {
+  return ctx.topbar
+    .getTab(0)
+    .getByTestId(TestIds.topbar.workflowTabStatus)
+    .and(ctx.page.getByLabel(enMessages.g.agentEditNotSent, { exact: true }))
 }
 
-test.describe(
-  'Workflow warnings (#25877)',
-  { tag: ['@cloud', '@agent', '@vue-nodes'] },
-  () => {
-    test.describe.configure({ timeout: 120000 })
-    test.use({
-      page: async ({ page }, use) => {
-        await page.clock.install()
-        await use(page)
-      },
-    })
+test.describe('Dropped grown-slot edit warning', () => {
+  test.use({ controlledClock: true })
 
-    test('shows no warning when the host confirms the grow', async ({
-      autogrowHandWiredLink: ctx,
-    }) => {
+  test(
+    'shows no warning when the host confirms the grow',
+    { tag: ['@cloud', '@agent', '@vue-nodes'] },
+    async ({ autogrowHandWiredLink: ctx }) => {
       await replaceImage2(ctx)
       await ctx.hostSocket.waitForDelivery()
       await expect
-        .poll(() => image2Sources(ctx))
-        .toEqual([String(SOURCE_AGENT_ID)])
-      await ctx.page.clock.fastForward(11000)
+        .poll(() =>
+          Object.values(ctx.host.graph().links).some(
+            (link) =>
+              Array.isArray(link) &&
+              String(link[1]) === String(SOURCE_AGENT_ID) &&
+              String(link[3]) === String(GPT_NODE_ID),
+          ),
+        )
+        .toBe(true)
+      await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
       await nextFrame(ctx.page)
-      await expect(warning(ctx)).toHaveCount(0)
-    })
+      await expect(editNotSentMark(ctx)).toHaveCount(0)
+    },
+  )
 
-    test.describe('Dropped edit', () => {
-      test.use({ holdImageUpdates: true })
+  test.describe('when the host never confirms the grow', () => {
+    test.use({ holdImageUpdates: true })
+    test.describe.configure({ timeout: 90000 })
 
-      test('warns after the replacement expires', async ({
-        autogrowHandWiredLink: ctx,
-      }) => {
-        ctx.hostSocket.pauseSubscribes(WORKFLOW_ID)
+    test(
+      'marks the tab once the dropped edit has waited past the threshold',
+      { tag: ['@cloud', '@agent', '@vue-nodes'] },
+      async ({ autogrowHandWiredLink: ctx }) => {
         await replaceImage2(ctx)
-        await expect(
-          ctx.vueNodes.getOutputSlotRow(String(SOURCE_AGENT_ID), 0),
-        ).toHaveClass(/lg-slot--connected/)
-        await expect
-          .poll(() => image2Sources(ctx))
-          .toEqual([String(SOURCE_HAND_ID)])
-        await ctx.page.clock.fastForward(46000)
-        ctx.releaseUpdates()
-        ctx.hostSocket.resumeSubscribe(WORKFLOW_ID)
-        await ctx.hostSocket.waitForDelivery()
-        await ctx.page.clock.fastForward(12000)
-        await expect.soft(warning(ctx)).toBeVisible({ timeout: 1500 })
-        // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25902#discussion_r5025833605
-        const source = ctx.vueNodes.getNodeLocator(String(SOURCE_AGENT_ID))
-        await source.click()
-        await ctx.page.keyboard.press('Delete')
-        await expect(source).toBeHidden()
-        await expect
-          .poll(() => Object.keys(ctx.host.graph().nodes))
-          .not.toContain(String(SOURCE_AGENT_ID))
-        await ctx.hostSocket.waitForDelivery()
+        await expect(editNotSentMark(ctx)).toHaveCount(0)
+        await ctx.page.clock.fastForward(GROW_CONFIRMATION_DEADLINE_MS + 1)
         await nextFrame(ctx.page)
-        await expect(warning(ctx)).toBeVisible({ timeout: 1500 })
-        await ctx.topbar.openBlankTabAndReturn()
-        await expect(ctx.vueNodes.getNodeLocator(ctx.gptNodeId)).toBeVisible()
-        expect(image2Sources(ctx)).toEqual([String(SOURCE_HAND_ID)])
-        await expect.soft(warning(ctx)).toBeVisible({ timeout: 1500 })
-      })
-    })
+        await expect(editNotSentMark(ctx)).toHaveCount(0)
+        await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+        await expect(editNotSentMark(ctx)).toHaveCount(1)
+      },
+    )
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25898#discussion_r5024680528
-    test('warns when a first deletion never reaches the host', async ({
-      autogrowHandWiredLink: ctx,
-    }) => {
-      const { page, hostSocket, topbar, vueNodes } = ctx
-      hostSocket.pauseSubscribes(WORKFLOW_ID)
-      await topbar.openBlankTabAndReturn()
-      const node = vueNodes.getNodeLocator(String(SOURCE_AGENT_ID))
-      await node.click()
-      await page.keyboard.press('Delete')
-      await expect(node).toBeHidden()
-      await page.clock.fastForward(11000)
-      await nextFrame(page)
-      await page.clock.fastForward(12000)
-      await expect(warning(ctx)).toBeVisible({ timeout: 2000 })
-      expect(Object.keys(ctx.host.graph().nodes)).toContain(
-        String(SOURCE_AGENT_ID),
-      )
-    })
+    test(
+      'keeps the mark through a refused redo and an unrelated edit, and clears it once the redo reaches the Agent',
+      { tag: ['@cloud', '@agent', '@vue-nodes'] },
+      async ({ autogrowHandWiredLink: ctx }) => {
+        // Review: https://github.com/Comfy-Org/ComfyUI_frontend/pull/25877#discussion_r5042359131
+        await replaceImage2(ctx)
+        await ctx.page.clock.fastForward(GROW_CONFIRMATION_DEADLINE_MS + 1)
+        await nextFrame(ctx.page)
+        await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+        await expect(editNotSentMark(ctx)).toHaveCount(1)
 
-    test('shows a discarded edit after a refused subscription', async ({
-      autogrowHandWiredLink: ctx,
-    }) => {
-      const { page, hostSocket, topbar, vueNodes } = ctx
-      hostSocket.refuseSubscribes()
-      await topbar.openBlankTabAndReturn()
-      await expect
-        .poll(() => hostSocket.refusedSubscribeCount())
-        .toBeGreaterThan(0)
-      await hostSocket.waitForDelivery()
-      const node = vueNodes.getNodeLocator(String(SOURCE_AGENT_ID))
-      await node.click()
-      await page.keyboard.press('Delete')
-      await expect(node).toBeHidden()
-      await page.clock.fastForward(11000)
-      await expect(warning(ctx)).toBeVisible({ timeout: 2000 })
-      expect(Object.keys(ctx.host.graph().nodes)).toContain(
-        String(SOURCE_AGENT_ID),
-      )
-    })
+        // The host catches up, so the grown slot is now in the document.
+        ctx.releaseUpdates()
+        await ctx.hostSocket.waitForDelivery()
 
-    async function holdUndo(ctx: AutogrowHandWiredLinkContext) {
-      const { page, hostSocket, topbar, vueNodes } = ctx
-      await expect
-        .poll(() => image2Sources(ctx))
-        .toEqual([String(SOURCE_HAND_ID)])
-      const node = vueNodes.getNodeLocator(String(SOURCE_AGENT_ID))
-      await node.click()
-      await page.keyboard.press('Delete')
-      await expect(node).toBeHidden()
-      await expect
-        .poll(() => Object.keys(ctx.host.graph().nodes))
-        .not.toContain(String(SOURCE_AGENT_ID))
-      await hostSocket.waitForDelivery()
-      await nextFrame(page)
-      await page.clock.fastForward(11000)
-      await expect(warning(ctx)).toHaveCount(0)
-      hostSocket.pauseSubscribes(WORKFLOW_ID)
-      await topbar.openBlankTabAndReturn()
-      await expect(vueNodes.getNodeLocator(ctx.gptNodeId)).toBeVisible()
-      await page.locator('#graph-canvas').focus()
-      await page.keyboard.down('Control')
-      await page.keyboard.down('KeyZ')
-      await nextFrame(page)
-      await page.keyboard.up('KeyZ')
-      await page.keyboard.up('Control')
-      await expect(node).toBeVisible()
-      await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
-      await page.clock.fastForward(11000)
-      await nextFrame(page)
-      await expect.soft(warning(ctx)).toHaveCount(0, { timeout: 500 })
-      expect(Object.keys(ctx.host.graph().nodes)).not.toContain(
-        String(SOURCE_AGENT_ID),
+        await test.step('a redo the host refuses keeps the mark', async () => {
+          ctx.hostSocket.rejectHumanBatches(1, { held: true })
+          await connectInput(ctx, SOURCE_HAND_ID, IMAGE_2_NAME)
+          await expect.poll(() => ctx.hostSocket.heldRejectionCount()).toBe(1)
+          ctx.hostSocket.releaseRejections()
+          await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+          await nextFrame(ctx.page)
+          await expect(editNotSentMark(ctx)).toHaveCount(1)
+        })
+
+        await test.step('an acknowledged edit on another input keeps the mark', async () => {
+          await connectInput(ctx, SOURCE_AGENT_ID, IMAGE_1_NAME)
+          await expect
+            .poll(() => hostLinkInto(ctx, SOURCE_AGENT_ID, IMAGE_1_NAME))
+            .toBe(true)
+          await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+          await nextFrame(ctx.page)
+          await expect(editNotSentMark(ctx)).toHaveCount(1)
+        })
+
+        await test.step('an acknowledged redo on the dropped input clears it', async () => {
+          await replaceImage2(ctx)
+          await expect
+            .poll(() => hostLinkInto(ctx, SOURCE_AGENT_ID, IMAGE_2_NAME))
+            .toBe(true)
+          await expect(editNotSentMark(ctx)).toHaveCount(0)
+          await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+          await nextFrame(ctx.page)
+          await expect(editNotSentMark(ctx)).toHaveCount(0)
+        })
+      },
+    )
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25877#discussion_r5043059744
+    for (const action of ['delete', 'clear'] as const) {
+      test(
+        `clears the mark after an acknowledged ${action} removes the affected node`,
+        { tag: ['@cloud', '@agent', '@vue-nodes'] },
+        async ({ autogrowHandWiredLink: ctx }) => {
+          await replaceImage2(ctx)
+          await ctx.page.clock.fastForward(GROW_CONFIRMATION_DEADLINE_MS + 1)
+          await nextFrame(ctx.page)
+          await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+          await expect(editNotSentMark(ctx)).toHaveCount(1)
+          ctx.releaseUpdates()
+          await ctx.hostSocket.waitForDelivery()
+          await ctx.page.evaluate(
+            ({ action, id }) => {
+              const graph = window.app!.graph
+              if (action === 'clear') graph.clear()
+              else graph.remove(graph.getNodeById(id)!)
+            },
+            { action, id: toNodeId(GPT_NODE_ID) },
+          )
+          await expect
+            .poll(() =>
+              ctx.host
+                .projection()
+                .nodes.some((node) => String(node.id) === String(GPT_NODE_ID)),
+            )
+            .toBe(false)
+          await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+          await nextFrame(ctx.page)
+          await expect(editNotSentMark(ctx)).toHaveCount(0)
+        },
       )
-      return node
     }
 
-    test('warns when undo remains stranded past the rebind grace period', async ({
-      autogrowHandWiredLink: ctx,
-    }) => {
-      const node = await holdUndo(ctx)
-      await ctx.page.clock.fastForward(12000)
-      await expect(warning(ctx)).toBeVisible({ timeout: 2000 })
-      await expect(node).toBeVisible()
-      expect(Object.keys(ctx.host.graph().nodes)).not.toContain(
-        String(SOURCE_AGENT_ID),
-      )
-    })
+    test(
+      'clears the mark when the document resets',
+      { tag: ['@cloud', '@agent', '@vue-nodes'] },
+      async ({ autogrowHandWiredLink: ctx }) => {
+        await replaceImage2(ctx)
+        await ctx.page.clock.fastForward(GROW_CONFIRMATION_DEADLINE_MS + 1)
+        await nextFrame(ctx.page)
+        await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+        await expect(editNotSentMark(ctx)).toHaveCount(1)
 
-    test('warns when undo resubscription is refused', async ({
-      autogrowHandWiredLink: ctx,
-    }) => {
-      const node = await holdUndo(ctx)
-      ctx.hostSocket.refuseSubscribes()
-      ctx.hostSocket.resumeSubscribe(WORKFLOW_ID)
-      await expect
-        .poll(() => ctx.hostSocket.refusedSubscribeCount())
-        .toBeGreaterThan(0)
-      await ctx.hostSocket.waitForDelivery()
-      await expect(node).toBeVisible()
-      await ctx.page.clock.fastForward(12000)
-      await expect(warning(ctx)).toBeVisible({ timeout: 2000 })
-      expect(Object.keys(ctx.host.graph().nodes)).not.toContain(
-        String(SOURCE_AGENT_ID),
-      )
-    })
-
-    test('warns when undo resubscription is abandoned', async ({
-      autogrowHandWiredLink: ctx,
-    }) => {
-      const node = await holdUndo(ctx)
-      await ctx.topbar.getTab(1).click()
-      await expect(node).toBeHidden()
-      await ctx.page.clock.fastForward(12000)
-      await expect(warning(ctx)).toBeVisible({ timeout: 2000 })
-      expect(Object.keys(ctx.host.graph().nodes)).not.toContain(
-        String(SOURCE_AGENT_ID),
-      )
-    })
-
-    test('keeps the warning hidden while undo is held, after delivery and on return', async ({
-      autogrowHandWiredLink: ctx,
-    }) => {
-      const { page, hostSocket, topbar } = ctx
-      const node = await holdUndo(ctx)
-      hostSocket.resumeSubscribe(WORKFLOW_ID)
-      await expect
-        .poll(() => Object.keys(ctx.host.graph().nodes))
-        .toContain(String(SOURCE_AGENT_ID))
-      await page.clock.fastForward(11000)
-      await nextFrame(page)
-      await expect.soft(warning(ctx)).toHaveCount(0, { timeout: 500 })
-      await topbar.getTab(1).click()
-      await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
-      await expect(node).toBeHidden()
-      await topbar.getTab(0).click()
-      await expect(node).toBeVisible()
-      await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
-      await expect.soft(warning(ctx)).toHaveCount(0, { timeout: 500 })
-    })
-  },
-)
+        ctx.hostSocket.send({
+          type: 'doc_reset',
+          data: {
+            v: DOC_PROTOCOL_VERSION,
+            workflow_id: WORKFLOW_ID,
+            seq: 1,
+            lineage_seq: 1,
+            actor: 'system:test-reset',
+          },
+        })
+        await expect(editNotSentMark(ctx)).toHaveCount(0)
+        await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+        await nextFrame(ctx.page)
+        await expect(editNotSentMark(ctx)).toHaveCount(0)
+      },
+    )
+  })
+})

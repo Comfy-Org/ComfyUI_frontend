@@ -84,6 +84,7 @@ import {
 import {
   allSubgraphDefinitions,
   declaredInputNames,
+  readDocInteriorHostPromotedNames,
   readDocPromotedWidgets,
   readSubgraphDefinitions,
   readSubgraphInteriorLinks,
@@ -1323,6 +1324,20 @@ function widgetAcceptedValue(widget: IBaseWidget, value: WidgetValue): boolean {
   )
 }
 
+/** Root nodes, links and groups of `graph` that `doc` does not hold. */
+function absentRootEntities(graph: LGraph, doc: Y.Doc) {
+  const docNodes = nodesMap(doc)
+  const docLinks = linksMap(doc)
+  const docGroups = readDocGroups(doc.getMap<unknown>('meta').get('groups'))
+  return {
+    nodes: graph._nodes.filter((node) => !docNodes.has(String(node.id))),
+    links: [...graph.links.values()].filter(
+      (link) => !docLinks.has(String(link.id)),
+    ),
+    groups: graph.groups.filter((group) => !docGroups.has(String(group.id))),
+  }
+}
+
 export class LiveGraphApplier {
   private readonly deps: LiveGraphApplierDeps
   private readonly reported = new Set<string>()
@@ -1453,28 +1468,37 @@ export class LiveGraphApplier {
     }
   }
 
+  /**
+   * Whether the live root graph holds a node, link or group that `doc` lacks:
+   * what a `replace` apply would remove. A `merge` cannot express a removal,
+   * so after one the canvas reflects the document only while this is false.
+   * Read-only; it reports a divergence and never repairs one.
+   */
+  holdsEntitiesAbsentFrom(doc: Y.Doc): boolean {
+    const graph = this.deps.getGraph()
+    if (!graph) return true
+    const absent = absentRootEntities(graph, doc)
+    return (
+      absent.nodes.length > 0 ||
+      absent.links.length > 0 ||
+      absent.groups.length > 0
+    )
+  }
+
   private removeAbsent(
     graph: LGraph,
     doc: Y.Doc,
     context: RemoteApplyContext,
   ): void {
-    const docNodes = nodesMap(doc)
-    const absentNodes = graph._nodes.filter(
-      (node) => !docNodes.has(String(node.id)),
-    )
-    for (const node of absentNodes) {
+    const absent = absentRootEntities(graph, doc)
+    for (const node of absent.nodes) {
       this.try(context, () => graph.remove(node))
     }
-    const docLinks = linksMap(doc)
-    for (const [id, link] of graph.links) {
-      if (docLinks.has(String(id)) || this.holdsLiveLink(graph, link)) continue
-      this.try(context, () => graph.removeLink(id))
+    for (const link of absent.links) {
+      if (this.holdsLiveLink(graph, link)) continue
+      this.try(context, () => graph.removeLink(link.id))
     }
-    const docGroups = readDocGroups(doc.getMap<unknown>('meta').get('groups'))
-    const absentGroups = graph.groups.filter(
-      (group) => !docGroups.has(String(group.id)),
-    )
-    for (const group of absentGroups) {
+    for (const group of absent.groups) {
       this.try(context, () => graph.remove(group))
     }
   }
@@ -2421,12 +2445,38 @@ export class LiveGraphApplier {
     return liveId === undefined ? null : (subgraph.getNodeById(liveId) ?? null)
   }
 
+  private buildInteriorInputLink(
+    subgraph: LGraph,
+    definitionId: string,
+    link: InteriorLink,
+    slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
+  ): void {
+    if (link.target === String(SUBGRAPH_OUTPUT_ID)) return
+    const target = this.liveInteriorNode(subgraph, definitionId, link.target)
+    if (!target) return
+    const targetSlot = resolveLiveInputSlot(
+      target,
+      slotNames?.get(link.target)?.inputs,
+      link.targetSlot,
+    )
+    const input = target.inputs.at(targetSlot)
+    const source = subgraph.rootGraph.subgraphs
+      .get(definitionId)
+      ?.inputNode.slots.at(link.originSlot)
+    if (!input || !source || input.link != null) return
+    source.connect(input, target)
+  }
+
   private buildInteriorLink(
     subgraph: LGraph,
     definitionId: string,
     link: InteriorLink,
     slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
   ): void {
+    if (link.origin === String(SUBGRAPH_INPUT_ID)) {
+      this.buildInteriorInputLink(subgraph, definitionId, link, slotNames)
+      return
+    }
     if (isInteriorIoEndpoint(link)) return
     const origin = this.liveInteriorNode(subgraph, definitionId, link.origin)
     const target = this.liveInteriorNode(subgraph, definitionId, link.target)
@@ -2855,7 +2905,10 @@ export class LiveGraphApplier {
         ...identity,
         ...(docNamedRefusal === null
           ? {}
-          : { docNamedRefusal, ...this.hostWidgetPairingShape(node) }),
+          : {
+              docNamedRefusal,
+              ...this.hostWidgetPairingShape(node, pairingWidgets),
+            }),
       }),
     )
   }
@@ -2956,12 +3009,36 @@ export class LiveGraphApplier {
 
   private docPromotedNames(node: LGraphNode): readonly string[] | null {
     const doc = this.frameDocs.at(-1)
-    if (!doc || !node.graph?.isRootGraph) return null
-    if (nodesMap(doc).get(String(node.id))?.get('type') !== node.type)
-      return null
-    const names = readDocPromotedWidgets(doc, String(node.id))?.promotedNames
+    const graph = node.graph
+    if (!doc || !graph) return null
+    const names = graph.isRootGraph
+      ? this.rootHostPromotedNames(doc, node)
+      : this.interiorHostPromotedNames(doc, graph, node)
     if (!names || new Set(names).size !== names.length) return null
     return names
+  }
+
+  private rootHostPromotedNames(
+    doc: Y.Doc,
+    node: LGraphNode,
+  ): readonly string[] | null | undefined {
+    if (nodesMap(doc).get(String(node.id))?.get('type') !== node.type)
+      return null
+    return readDocPromotedWidgets(doc, String(node.id))?.promotedNames
+  }
+
+  private interiorHostPromotedNames(
+    doc: Y.Doc,
+    graph: LGraph,
+    node: LGraphNode,
+  ): readonly string[] | null | undefined {
+    const definitionId = graph.id
+    if (graph.rootGraph.subgraphs.get(definitionId) !== graph) return null
+    const docId = this.docInteriorId(definitionId, String(node.id), undefined)
+    if (docId === undefined) return null
+    const host = readDocInteriorHostPromotedNames(doc, definitionId, docId)
+    if (!host || host.type !== node.type) return null
+    return host.promotedNames
   }
 
   private docNamedHostEntries(
@@ -3002,7 +3079,10 @@ export class LiveGraphApplier {
     return { entries }
   }
 
-  private hostWidgetPairingShape(node: LGraphNode): Record<string, unknown> {
+  private hostWidgetPairingShape(
+    node: LGraphNode,
+    widgets: DocNode['widgets'] | null,
+  ): Record<string, unknown> {
     if (!node.isSubgraphNode()) return {}
     const doc = this.frameDocs.at(-1)
     const onRootGraph = node.graph?.isRootGraph === true
@@ -3013,6 +3093,9 @@ export class LiveGraphApplier {
       onRootGraph,
       docTypeMatches:
         docNode instanceof Y.Map && docNode.get('type') === node.type,
+      docValueKinds: Array.isArray(widgets) ? widgets.map(hostValueKind) : null,
+      docProxyWidgetCount:
+        docNode instanceof Y.Map ? legacyProxyWidgetCount(docNode) : null,
       ...hostNameCounts(
         doc && onRootGraph
           ? readDocPromotedWidgets(doc, String(node.id))
@@ -3746,6 +3829,31 @@ function docNamesState(shape: DocPromotedWidgets | null): string {
   if (shape === null) return 'no_doc_node'
   if (shape.promotedNames === undefined) return 'no_definition'
   return shape.promotedNames === null ? 'unreadable' : 'read'
+}
+
+/** The shape of one opaque host value, never the value itself. */
+function hostValueKind(value: unknown): string {
+  if (value === null) return 'null'
+  if (Array.isArray(value)) return 'array'
+  if (typeof value === 'string')
+    return isValueControlMode(value) ? 'control' : 'string'
+  return typeof value
+}
+
+/** Legacy `properties.proxyWidgets` entries the document still carries; null when absent or unreadable. */
+function legacyProxyWidgetCount(docNode: Y.Map<unknown>): number | null {
+  const properties = plain(docNode.get('properties'))
+  if (typeof properties !== 'object' || properties === null) return null
+  let proxyWidgets: unknown = (properties as Record<string, unknown>)
+    .proxyWidgets
+  if (typeof proxyWidgets === 'string') {
+    try {
+      proxyWidgets = JSON.parse(proxyWidgets)
+    } catch {
+      return null
+    }
+  }
+  return Array.isArray(proxyWidgets) ? proxyWidgets.length : null
 }
 
 function hostNameCounts(
