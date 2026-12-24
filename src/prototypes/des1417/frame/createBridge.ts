@@ -91,11 +91,6 @@ export function createBridge(): ComfyBridge & {
     return toRootGraphId(workflow.graph?.id ?? '')
   }
 
-  /**
-   * Makes an edit as part of the request's single undo step. The person's own
-   * edits during a request stay separate steps: they go on top of the
-   * assistant's, and each later edit of the assistant is added below them.
-   */
   function editInOneStep(workflow: ComfyWorkflow, edit: () => void) {
     const tracker = workflow.changeTracker
     const { graph } = workflow
@@ -129,10 +124,6 @@ export function createBridge(): ComfyBridge & {
       )
   }
 
-  /**
-   * ComfyUI only clears solved errors in the open tab. This does the same for
-   * a tab in the background, whose stored warnings show again when it opens.
-   */
   function clearSolvedErrors(
     workflow: ComfyWorkflow,
     graph: LGraph,
@@ -175,7 +166,6 @@ export function createBridge(): ComfyBridge & {
     else tabActivity.markModified(workflow.path)
   }
 
-  /** Edits the person watched need no "edited 4 nodes" banner afterwards. */
   function skipSeenSummary(workflow: ComfyWorkflow) {
     const rootId = rootIdOf(workflow)
     const view = useApp().canvas.ds.visible_area
@@ -212,7 +202,6 @@ export function createBridge(): ComfyBridge & {
     }
   }
 
-  /** Runs a workflow that is not the open tab, as the assistant's server would. */
   async function runInBackground(workflow: ComfyWorkflow): Promise<void> {
     if (!workflow.graph) return
     errorStore.clearRunErrors(rootIdOf(workflow))

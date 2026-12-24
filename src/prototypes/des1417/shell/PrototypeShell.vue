@@ -1,5 +1,5 @@
 <template>
-  <!-- eslint-disable-next-line vue/no-restricted-syntax -- a page of its own, without App.vue -->
+  <!-- eslint-disable-next-line vue/no-restricted-syntax -->
   <TooltipProvider>
     <main class="h-dvh bg-secondary p-2">
       <SplitterGroup
@@ -93,7 +93,6 @@ const isReady = ref(false)
 let comfy: ComfyBridge | null = null
 let loadId = 0
 
-/** The chat takes ComfyUI's theme, so both sides switch together. */
 function copyTheme() {
   const source = frame.value?.contentDocument?.documentElement
   if (!source) return
@@ -122,7 +121,6 @@ async function start() {
   await story.play(comfy)
 }
 
-/** Loads ComfyUI again, so nothing from the last play is left on the canvas. */
 async function restart() {
   story.stop()
   isReady.value = false

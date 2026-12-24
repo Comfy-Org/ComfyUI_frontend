@@ -11,11 +11,6 @@ function idOf(link: unknown): unknown {
   return Array.isArray(link) ? link[0] : (link as Item).id
 }
 
-/**
- * Repeats one change, the step from `before` to `after`, in another saved
- * state. It copies only the node fields and links that the change touched, so
- * what the person did in `state` stays.
- */
 export function withChange(
   state: ComfyWorkflowJSON,
   before: ComfyWorkflowJSON,
@@ -41,7 +36,6 @@ export function withChange(
 
   const oldLinks = new Set(linksOf(before).map(idOf))
   const newLinks = new Set(linksOf(after).map(idOf))
-  // Not structuredClone: the saved states can be reactive proxies.
   const next = {
     ...state,
     last_node_id: after.last_node_id,

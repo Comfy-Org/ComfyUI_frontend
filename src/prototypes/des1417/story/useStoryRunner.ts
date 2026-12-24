@@ -82,7 +82,6 @@ export function useStoryRunner() {
     if (entry?.kind === 'activity') Object.assign(entry, { text, state })
   }
 
-  /** Never settles for a story that has ended, so its steps stop there. */
   function checkCurrent(play: number): Promise<void> {
     return new Promise((resolve) => {
       if (play === playId) resolve()
@@ -115,7 +114,6 @@ export function useStoryRunner() {
     add({ kind: 'assistant', message })
   }
 
-  /** Shows the replies and waits for one, or for `unless` to settle first. */
   async function askPerson(
     options: Reply[],
     play: number,
@@ -141,7 +139,6 @@ export function useStoryRunner() {
     resolveReply = null
   }
 
-  /** Typed text counts when it roughly matches one of the shown replies. */
   function send(text: string) {
     const match = replies.value.find((option) => option.match.test(text))
     if (match) {
@@ -165,7 +162,6 @@ export function useStoryRunner() {
     })
   }
 
-  /** The assistant's own prompt. An approval lasts for the whole request. */
   async function getApproval(
     step: Extract<Step, { do: 'askToEdit' }>,
     play: number,
@@ -202,7 +198,6 @@ export function useStoryRunner() {
     resolveApproval = null
   }
 
-  /** ComfyUI refuses while the person has editing turned off there. */
   async function beginEditing(comfy: ComfyBridge, play: number) {
     while (!comfy.beginRequest(scenario.value.workflow)) {
       note('Could not edit: editing is turned off in ComfyUI')
@@ -225,12 +220,10 @@ export function useStoryRunner() {
     stoppedByPerson = false
   }
 
-  /** Stopping the editing does not stop a run, so the chat says so. */
   function runContinues(comfy: ComfyBridge): string {
     return comfy.runProgress() ? 'The run continues. ' : ''
   }
 
-  /** After the person stops the editing: says so and waits to be asked again. */
   async function resumeIfStopped(comfy: ComfyBridge, play: number) {
     while (stoppedByPerson) {
       note('You stopped the editing in ComfyUI')
@@ -382,14 +375,11 @@ export function useStoryRunner() {
     }
   }
 
-  /** Plays the chosen scenario against a ComfyUI that has just loaded. */
   async function play(comfy: ComfyBridge) {
     stop()
     const current = playId
     bridge = comfy
     comfy.setSpeed(speed.value)
-    // ComfyUI cannot write in an assistant's chat. The assistant only learns
-    // that editing is off when its next edit is refused.
     comfy.on('editingAllowed', (allowed) => {
       if (current !== playId || allowed || !isEditing) return
       isEditing = false
@@ -398,7 +388,6 @@ export function useStoryRunner() {
     await playSteps(comfy, scenario.value.steps, current)
   }
 
-  /** Ends the story and empties the chat. */
   function stop() {
     playId++
     bridge = null
@@ -417,7 +406,6 @@ export function useStoryRunner() {
     next()
   }
 
-  /** A line about something the person did, outside the script. */
   function note(text: string) {
     add({ kind: 'activity', text, state: 'stopped' })
   }

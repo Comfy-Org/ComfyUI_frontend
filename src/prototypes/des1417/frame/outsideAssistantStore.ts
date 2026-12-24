@@ -17,7 +17,6 @@ export const useOutsideAssistantStore = defineStore(
     const workflow = ref<string | null>(null)
     const lastNodeId = ref<number | null>(null)
     const isWorking = ref(false)
-    /** The person's switch in ComfyUI. It wins over any approval in the chat. */
     const isEditingOff = ref(false)
     const isWaitingForAnswer = ref(false)
     const showsWaitingDot = ref(false)

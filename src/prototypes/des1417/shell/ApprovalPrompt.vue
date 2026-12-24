@@ -45,7 +45,6 @@ import type { ApprovalAnswer } from '@/prototypes/des1417/story/types'
 
 import { copy } from './copy'
 
-/** Stands for the assistant's own tool approval. Its look varies by assistant. */
 const { workflow, takesFocus } = defineProps<{
   workflow: string
   takesFocus: boolean

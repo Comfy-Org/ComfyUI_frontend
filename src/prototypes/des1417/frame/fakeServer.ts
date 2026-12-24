@@ -10,11 +10,6 @@ import upscale from '@/prototypes/des1417/fixtures/upscale.json'
 import type { NodeInfo, Prompt } from './validatePrompt'
 import { outputNodes, runOrder, validatePrompt } from './validatePrompt'
 
-/**
- * Prototype only. Answers ComfyUI's HTTP and WebSocket API inside the page, so
- * the real frontend runs with no server, no models and no credits.
- */
-
 const objectInfo = objectInfoJson as unknown as Record<string, NodeInfo>
 
 const IMAGES: Record<string, string> = {
@@ -429,12 +424,10 @@ function createFakeServer() {
     }
   }
 
-  /** Bundled picture for a `/view` route, which `<img>` loads without fetch. */
   function imageFor(route: string): string | undefined {
     const url = new URL(route, location.origin)
     if (!/^(\/api)?\/view$/.test(url.pathname)) return undefined
     const image = IMAGES[url.searchParams.get('filename') ?? '']
-    // Callers append more query text, which the hash makes harmless.
     return image && `${image}#`
   }
 

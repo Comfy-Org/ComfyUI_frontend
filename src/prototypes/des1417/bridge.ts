@@ -37,10 +37,7 @@ export interface BridgeEvents {
 }
 
 export interface ComfyBridge {
-  /**
-   * Everything until `endRequest` is one request: one undo step. False when
-   * the person turned editing off in ComfyUI, whatever the assistant allows.
-   */
+  /** Starts one undo step. False when editing is turned off in ComfyUI. */
   beginRequest(workflow: string): boolean
   edit(workflow: string, ops: EditOp[]): void
   endRequest(): void

@@ -18,12 +18,7 @@ export const useWorkflowTabActivityStore = defineStore(
     const creatingTab = ref(false)
     const unseenModifiedPaths = ref<Set<string>>(new Set())
     const waitingEditPaths = shallowRef<ReadonlySet<string>>(new Set())
-    /** Paths an outside client (an MCP client) is editing right now. */
     const outsideEditingPaths = shallowRef<ReadonlySet<string>>(new Set())
-    /**
-     * The outside client's name per path, so tab text can name it. Kept while
-     * the tab is busy or has unseen changes from that client.
-     */
     const clientLabels = shallowRef<ReadonlyMap<string, string>>(new Map())
 
     const editingPaths = computed(

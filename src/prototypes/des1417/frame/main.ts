@@ -1,10 +1,6 @@
-/* oxlint-disable comfy/no-direct-web-storage -- this page empties the real storage */
+/* oxlint-disable comfy/no-direct-web-storage */
 import { fakeServer } from './fakeServer'
 
-/**
- * Every load starts the same: ComfyUI's own saved state is dropped, and the
- * prototype's settings are kept. The origin (port 5417) is only for this.
- */
 for (const storage of [localStorage, sessionStorage])
   for (const key of Object.keys(storage))
     if (!key.startsWith('des1417.')) storage.removeItem(key)

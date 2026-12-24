@@ -113,7 +113,6 @@ function send() {
   story.send(text)
 }
 
-/** The prompt never takes the keyboard from ComfyUI or from a half-typed text. */
 function canTakeFocus(): boolean {
   const { activeElement, body } = document
   return (
@@ -128,7 +127,6 @@ function answer(value: ApprovalAnswer) {
   if (hadFocus) panel.value?.querySelector('textarea')?.focus()
 }
 
-/** The reply buttons and images change the height after a message is added. */
 useResizeObserver([scroller, messages], () => {
   const element = scroller.value
   if (element) element.scrollTop = element.scrollHeight

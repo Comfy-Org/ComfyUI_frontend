@@ -1,5 +1,3 @@
-/** Prototype only: DES-1417, "use your own assistant with ComfyUI open beside it". */
-
 const PROTO_NAME = 'des-1417'
 export const COMFY_FRAME_ID = 'des-1417-comfyui'
 
