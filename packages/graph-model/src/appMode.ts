@@ -1,5 +1,5 @@
-import type { NodeLocatorId } from './nodeIdentification'
 import type { SerializedNodeId } from './nodeId'
+import type { NodeLocatorId } from './nodeIdentification'
 import type { WidgetId } from './widgetId'
 
 export type AppMode =
@@ -17,7 +17,7 @@ type WorkflowModeSource = {
 }
 
 export function getWorkflowMode(
-  workflow: WorkflowModeSource | null | undefined
+  workflow: WorkflowModeSource | null | undefined,
 ): AppMode {
   return workflow?.activeMode ?? workflow?.initialMode ?? 'graph'
 }

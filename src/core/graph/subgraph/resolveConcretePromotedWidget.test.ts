@@ -1,14 +1,14 @@
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, test, vi } from 'vitest'
 
 import { resolveConcretePromotedWidget } from '@/core/graph/subgraph/resolveConcretePromotedWidget'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 
 vi.mock(import('@/services/litegraphService'))
 
@@ -35,7 +35,7 @@ describe('resolveConcretePromotedWidget', () => {
     const result = resolveConcretePromotedWidget(
       host,
       String(concreteNode.id),
-      'seed'
+      'seed',
     )
 
     expect(result.status).toBe('resolved')
@@ -47,12 +47,12 @@ describe('resolveConcretePromotedWidget', () => {
 
   test('descends through nested subgraph inputs to the deepest concrete widget', () => {
     const innerSubgraph = createTestSubgraph({
-      inputs: [{ name: 'x', type: '*' }]
+      inputs: [{ name: 'x', type: '*' }],
     })
     const leaf = new LGraphNode('Leaf')
     const leafInput = leaf.addInput('x', '*')
     leaf.addWidget('combo', 'seed', 'a', () => undefined, {
-      values: ['a', 'b']
+      values: ['a', 'b'],
     })
     leafInput.widget = { name: 'seed' }
     innerSubgraph.add(leaf)
@@ -61,7 +61,7 @@ describe('resolveConcretePromotedWidget', () => {
     const innerNode = createTestSubgraphNode(innerSubgraph, { id: 11 })
 
     const outerSubgraph = createTestSubgraph({
-      inputs: [{ name: 'y', type: '*' }]
+      inputs: [{ name: 'y', type: '*' }],
     })
     outerSubgraph.add(innerNode)
     innerNode._internalConfigureAfterSlots()
@@ -72,7 +72,7 @@ describe('resolveConcretePromotedWidget', () => {
     const result = resolveConcretePromotedWidget(
       outerNode,
       String(innerNode.id),
-      'x'
+      'x',
     )
 
     expect(result.status).toBe('resolved')
@@ -80,7 +80,7 @@ describe('resolveConcretePromotedWidget', () => {
     expect(result.resolved.node.id).toBe(leaf.id)
     expect(result.resolved.nodePath).toEqual([
       String(innerNode.id),
-      String(leaf.id)
+      String(leaf.id),
     ])
     expect(result.resolved.widget.name).toBe('seed')
     expect(result.resolved.widget.type).toBe('combo')
@@ -95,16 +95,16 @@ describe('resolveConcretePromotedWidget', () => {
       subgraph: {
         inputNode: { slots: [{ name: 'x', linkIds: [1] }] },
         getLink: () => ({
-          resolve: () => ({ inputNode: recursiveNode, input: recursiveInput })
+          resolve: () => ({ inputNode: recursiveNode, input: recursiveInput }),
         }),
-        getNodeById: () => recursiveNode
-      }
+        getNodeById: () => recursiveNode,
+      },
     })
     const host = fromAny<SubgraphNode, unknown>({
       isSubgraphNode: () => true,
       subgraph: {
-        getNodeById: () => recursiveNode
-      }
+        getNodeById: () => recursiveNode,
+      },
     })
 
     const result = resolveConcretePromotedWidget(host, '11', 'x')
@@ -114,7 +114,7 @@ describe('resolveConcretePromotedWidget', () => {
 
   test('returns max-depth-exceeded for a chain over the traversal limit', () => {
     const subgraphs = Array.from({ length: 102 }, () =>
-      createTestSubgraph({ inputs: [{ name: 'x', type: '*' }] })
+      createTestSubgraph({ inputs: [{ name: 'x', type: '*' }] }),
     )
 
     for (let index = 0; index < subgraphs.length - 1; index++) {
@@ -131,7 +131,7 @@ describe('resolveConcretePromotedWidget', () => {
     const result = resolveConcretePromotedWidget(host, '1', 'x')
     expect(result).toEqual({
       status: 'failure',
-      failure: 'max-depth-exceeded'
+      failure: 'max-depth-exceeded',
     })
   })
 
@@ -142,7 +142,7 @@ describe('resolveConcretePromotedWidget', () => {
 
     expect(result).toEqual({
       status: 'failure',
-      failure: 'invalid-host'
+      failure: 'invalid-host',
     })
   })
 
@@ -153,7 +153,7 @@ describe('resolveConcretePromotedWidget', () => {
 
     expect(result).toEqual({
       status: 'failure',
-      failure: 'missing-node'
+      failure: 'missing-node',
     })
   })
 
@@ -165,12 +165,12 @@ describe('resolveConcretePromotedWidget', () => {
     const result = resolveConcretePromotedWidget(
       host,
       String(sourceNode.id),
-      'missing-widget'
+      'missing-widget',
     )
 
     expect(result).toEqual({
       status: 'failure',
-      failure: 'missing-widget'
+      failure: 'missing-widget',
     })
   })
 })

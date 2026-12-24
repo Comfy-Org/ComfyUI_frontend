@@ -6,7 +6,7 @@ const ALLOWED_STYLE_PROPS = new Set([
   'color',
   'background-color',
   'padding-left',
-  'border-left'
+  'border-left',
 ])
 
 const menuSanitizer = DOMPurify(window)
@@ -30,11 +30,11 @@ export function isHtmlMenuLabel(label: string): boolean {
   return /<[a-z][\s\S]*>/i.test(label)
 }
 
-/** Sanitizes a markup menu label to inline formatting and a few colour styles. */
+/** Sanitizes a markup menu label to inline formatting and a few color styles. */
 export function sanitizeMenuLabelHtml(html: string): string {
   return menuSanitizer.sanitize(html, {
     ALLOWED_TAGS,
-    ALLOWED_ATTR: ['style']
+    ALLOWED_ATTR: ['style'],
   })
 }
 

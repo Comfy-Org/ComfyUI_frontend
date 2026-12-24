@@ -38,7 +38,7 @@
               'size-8 cursor-pointer appearance-none rounded-full border border-solid p-0 transition-colors',
               store.brushSettings.type === BrushShape.Arc
                 ? 'border-primary bg-background'
-                : 'border-border bg-transparent hover:bg-background/60'
+                : 'border-border bg-transparent hover:bg-background/60',
             )
           "
           @click="setBrushShape(BrushShape.Arc)"
@@ -55,7 +55,7 @@
               'size-8 cursor-pointer appearance-none border border-solid p-0 transition-colors',
               store.brushSettings.type === BrushShape.Rect
                 ? 'border-primary bg-background'
-                : 'border-border bg-transparent hover:bg-background/60'
+                : 'border-border bg-transparent hover:bg-background/60',
             )
           "
           @click="setBrushShape(BrushShape.Rect)"
@@ -134,7 +134,7 @@ function onShapeKeydown(event: KeyboardEvent) {
     ArrowRight: 1,
     ArrowDown: 1,
     ArrowLeft: -1,
-    ArrowUp: -1
+    ArrowUp: -1,
   }
   const delta = deltas[event.key]
   if (delta === undefined) return
@@ -168,7 +168,7 @@ const thicknessSlider = computed(() => ({
   value: thicknessSliderValue.value,
   min: 0,
   max: 1,
-  step: 0.001
+  step: 0.001,
 }))
 
 function commitThickness(value: number) {
@@ -182,10 +182,10 @@ function onThicknessSliderPosition(position: number) {
 }
 
 const brushOpacity = computed(() =>
-  Math.round(store.brushSettings.opacity * 100)
+  Math.round(store.brushSettings.opacity * 100),
 )
 const brushHardness = computed(() =>
-  Math.round(store.brushSettings.hardness * 100)
+  Math.round(store.brushSettings.hardness * 100),
 )
 
 function onBrushOpacityChange(value: number) {

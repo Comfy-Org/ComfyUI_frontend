@@ -1,37 +1,37 @@
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { api } from '@/scripts/api'
-import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { nextTick, reactive } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { InputWidgetConfig } from '@comfyorg/graph-model/appMode'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, reactive } from 'vue'
+
+import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import {
   LGraphNode as LGraphNodeClass,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import type { InputWidgetConfig } from '@comfyorg/graph-model/appMode'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { ComfyWorkflow as ComfyWorkflowClass } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
-import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import {
   createMockChangeTracker,
-  createNodeState
+  createNodeState,
 } from '@/utils/__tests__/litegraphTestUtils'
 import { resolveNode } from '@/utils/litegraphUtil'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
@@ -43,8 +43,8 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
     },
     get isGraphReady() {
       return Boolean(this.rootGraph)
-    }
-  }
+    },
+  },
 }))
 
 vi.mock(import('@/utils/litegraphUtil'), { spy: true })
@@ -54,12 +54,12 @@ import { useAppModeStore } from './appModeStore'
 const mockResolveNode = vi.mocked(resolveNode)
 
 function createBuilderWorkflow(
-  activeMode: string = 'builder:inputs'
+  activeMode: string = 'builder:inputs',
 ): LoadedComfyWorkflow {
   const workflow = new ComfyWorkflowClass({
     path: 'workflows/test.json',
     modified: Date.now(),
-    size: 100
+    size: 100,
   })
   workflow.changeTracker = createMockChangeTracker()
   workflow.content = '{}'
@@ -73,7 +73,7 @@ function createWorkflowWithLinearData(
   inputs: NonNullable<
     NonNullable<ComfyWorkflowJSON['extra']>['linearData']
   >['inputs'],
-  outputs: SerializedNodeId[]
+  outputs: SerializedNodeId[],
 ): LoadedComfyWorkflow {
   const workflow = createBuilderWorkflow(activeMode)
   workflow.changeTracker.activeState.extra = { linearData: { inputs, outputs } }
@@ -100,7 +100,7 @@ describe('appModeStore', () => {
   }
 
   function createBuilderWorkflowWithOutputs(
-    activeMode: string
+    activeMode: string,
   ): LoadedComfyWorkflow {
     mockResolveNode.mockReturnValue(nodeWithWidgets(1, []))
     return createWorkflowWithLinearData(activeMode, [], [toNodeId(1)])
@@ -112,7 +112,7 @@ describe('appModeStore', () => {
     mockResolveNode.mockReturnValue(undefined)
     vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
     vi.mocked(useCanvasStore().getCanvas).mockReturnValue(
-      fromPartial({ read_only: false })
+      fromPartial({ read_only: false }),
     )
     nodeWithWidgets(1000, [])
     workflowStore = useWorkflowStore()
@@ -160,15 +160,15 @@ describe('appModeStore', () => {
     it('prunes selections from workflow state on entry', () => {
       const node1 = nodeWithWidgets(1, ['seed'])
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(1) ? node1 : undefined
+        id === toNodeId(1) ? node1 : undefined,
       )
       workflowStore.activeWorkflow = createWorkflowWithLinearData(
         'graph',
         [
           [1, 'seed'],
-          [99, 'steps']
+          [99, 'steps'],
         ],
-        [toNodeId(1), toNodeId(99)]
+        [toNodeId(1), toNodeId(99)],
       )
       store.selectedInputs = [[42, 'prompt']]
       store.selectedOutputs = [toNodeId(42)]
@@ -184,15 +184,15 @@ describe('appModeStore', () => {
     it('prunes selections from workflow state on exit', () => {
       const node1 = nodeWithWidgets(1, ['seed'])
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(1) ? node1 : undefined
+        id === toNodeId(1) ? node1 : undefined,
       )
       workflowStore.activeWorkflow = createWorkflowWithLinearData(
         'builder:inputs',
         [
           [1, 'seed'],
-          [99, 'steps']
+          [99, 'steps'],
         ],
-        [toNodeId(1), toNodeId(99)]
+        [toNodeId(1), toNodeId(99)],
       )
       store.selectedInputs = [[42, 'prompt']]
       store.selectedOutputs = [toNodeId(42)]
@@ -212,8 +212,8 @@ describe('appModeStore', () => {
       store.loadSelections({
         inputs: [
           [1, 'prompt'],
-          [99, 'width']
-        ]
+          [99, 'width'],
+        ],
       })
 
       expect(store.selectedInputs).toEqual([[entityPrompt, 'prompt']])
@@ -223,11 +223,11 @@ describe('appModeStore', () => {
       nodeWithWidgets(1, ['prompt'])
 
       store.loadSelections({
-        inputs: [[1, 'prompt', { height: 150 }]]
+        inputs: [[1, 'prompt', { height: 150 }]],
       })
 
       expect(store.selectedInputs).toEqual([
-        [entityPrompt, 'prompt', { height: 150 }]
+        [entityPrompt, 'prompt', { height: 150 }],
       ])
     })
 
@@ -235,7 +235,7 @@ describe('appModeStore', () => {
       nodeWithWidgets(1, ['prompt'])
 
       store.loadSelections({
-        inputs: [[entityPrompt, 'prompt']]
+        inputs: [[entityPrompt, 'prompt']],
       })
 
       expect(store.selectedInputs).toEqual([[entityPrompt, 'prompt']])
@@ -247,14 +247,14 @@ describe('appModeStore', () => {
       store.loadSelections({
         inputs: [
           [1, 'prompt'],
-          [1, 'deleted_widget']
-        ]
+          [1, 'deleted_widget'],
+        ],
       })
 
       expect(store.selectedInputs).toEqual([[entityPrompt, 'prompt']])
       expect(console.warn).toHaveBeenCalledWith(
         expect.stringContaining('dropping legacy selectedInput tuple'),
-        expect.objectContaining({ widgetName: 'deleted_widget' })
+        expect.objectContaining({ widgetName: 'deleted_widget' }),
       )
     })
 
@@ -274,7 +274,7 @@ describe('appModeStore', () => {
       workflowStore.activeWorkflow = createWorkflowWithLinearData(
         'app',
         inputs,
-        [1]
+        [1],
       )
       store.loadSelections({ inputs })
       await nextTick()
@@ -284,10 +284,10 @@ describe('appModeStore', () => {
 
       const node1 = nodeWithWidgets(1, ['seed'])
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(1) ? node1 : undefined
+        id === toNodeId(1) ? node1 : undefined,
       )
       ;(app.rootGraph.events as EventTarget).dispatchEvent(
-        new Event('configured')
+        new Event('configured'),
       )
       await nextTick()
 
@@ -329,7 +329,7 @@ describe('appModeStore', () => {
     it('returns empty selections for undefined data', () => {
       expect(store.pruneLinearData(undefined)).toEqual({
         inputs: [],
-        outputs: []
+        outputs: [],
       })
     })
 
@@ -341,16 +341,16 @@ describe('appModeStore', () => {
         expect(
           store.pruneLinearData({
             inputs: [[1, 'seed']],
-            outputs: [toNodeId(1)]
-          })
+            outputs: [toNodeId(1)],
+          }),
         ).toEqual({
           inputs: [[1, 'seed']],
-          outputs: [toNodeId(1)]
+          outputs: [toNodeId(1)],
         })
       } finally {
         Object.defineProperty(app, 'rootGraph', {
           value: originalRootGraph,
-          writable: true
+          writable: true,
         })
       }
     })
@@ -360,10 +360,10 @@ describe('appModeStore', () => {
       const node5 = nodeWithWidgets(5, [
         'upscaler_model',
         'upscaler_resolution',
-        'upscaler_creativity'
+        'upscaler_creativity',
       ])
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(5) ? node5 : undefined
+        id === toNodeId(5) ? node5 : undefined,
       )
 
       const result = store.pruneLinearData({
@@ -371,16 +371,16 @@ describe('appModeStore', () => {
           [3, 'file'],
           [5, 'upscaler_model'],
           [5, 'upscaler_resolution'],
-          ['5', 'upscaler_creativity']
+          ['5', 'upscaler_creativity'],
         ],
-        outputs: [5, '5']
+        outputs: [5, '5'],
       })
 
       expect(result.inputs).toEqual([
         [`${rootGraphId}:3:file`, 'file'],
         [`${rootGraphId}:5:upscaler_model`, 'upscaler_model'],
         [`${rootGraphId}:5:upscaler_resolution`, 'upscaler_resolution'],
-        [`${rootGraphId}:5:upscaler_creativity`, 'upscaler_creativity']
+        [`${rootGraphId}:5:upscaler_creativity`, 'upscaler_creativity'],
       ])
       expect(result.outputs).toEqual([toNodeId(5), toNodeId(5)])
     })
@@ -397,28 +397,28 @@ describe('appModeStore', () => {
       expect(store.selectedOutputs).toEqual([])
       expect(console.warn).toHaveBeenCalledWith(
         expect.stringContaining('app config could not be interpreted'),
-        expect.anything()
+        expect.anything(),
       )
     })
 
     it('does not warn when the config resolves', () => {
       const node1 = nodeWithWidgets(1, ['seed'])
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(1) ? node1 : undefined
+        id === toNodeId(1) ? node1 : undefined,
       )
 
       store.loadSelections({ inputs: [[1, 'seed']], outputs: [toNodeId(1)] })
 
       expect(console.warn).not.toHaveBeenCalledWith(
         expect.stringContaining('app config could not be interpreted'),
-        expect.anything()
+        expect.anything(),
       )
     })
 
     it('does not warn when only inputs resolve (partial resolution is success)', () => {
       const node1 = nodeWithWidgets(1, ['seed'])
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(1) ? node1 : undefined
+        id === toNodeId(1) ? node1 : undefined,
       )
 
       store.loadSelections({ inputs: [[1, 'seed']], outputs: [99] })
@@ -427,14 +427,14 @@ describe('appModeStore', () => {
       expect(store.selectedOutputs).toEqual([])
       expect(console.warn).not.toHaveBeenCalledWith(
         expect.stringContaining('app config could not be interpreted'),
-        expect.anything()
+        expect.anything(),
       )
     })
 
     it('does not warn when only outputs resolve (partial resolution is success)', () => {
       const node1 = nodeWithWidgets(1, ['seed'])
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(1) ? node1 : undefined
+        id === toNodeId(1) ? node1 : undefined,
       )
 
       store.loadSelections({ inputs: [[99, 'gone']], outputs: [1] })
@@ -443,7 +443,7 @@ describe('appModeStore', () => {
       expect(store.selectedOutputs.length).toBeGreaterThan(0)
       expect(console.warn).not.toHaveBeenCalledWith(
         expect.stringContaining('app config could not be interpreted'),
-        expect.anything()
+        expect.anything(),
       )
     })
 
@@ -464,7 +464,7 @@ describe('appModeStore', () => {
 
       expect(console.warn).not.toHaveBeenCalledWith(
         expect.stringContaining('app config could not be interpreted'),
-        expect.anything()
+        expect.anything(),
       )
     })
 
@@ -476,7 +476,7 @@ describe('appModeStore', () => {
 
       expect(console.warn).not.toHaveBeenCalledWith(
         expect.stringContaining('app config could not be interpreted'),
-        expect.anything()
+        expect.anything(),
       )
     })
   })
@@ -489,9 +489,9 @@ describe('appModeStore', () => {
       store.loadSelections({
         inputs: [
           [1, 'seed'],
-          [999, 'steps']
+          [999, 'steps'],
         ],
-        outputs: [1, 999]
+        outputs: [1, 999],
       })
 
       expect(store.selectedInputs).toEqual([[entitySeed, 'seed']])
@@ -501,15 +501,15 @@ describe('appModeStore', () => {
     it('prunes entries for deleted nodes when not loading', () => {
       const node1 = nodeWithWidgets(1, ['seed'])
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(1) ? node1 : undefined
+        id === toNodeId(1) ? node1 : undefined,
       )
 
       store.loadSelections({
         inputs: [
           [1, 'seed'],
-          [999, 'steps']
+          [999, 'steps'],
         ],
-        outputs: [1, 999]
+        outputs: [1, 999],
       })
 
       expect(store.selectedInputs).toEqual([[entitySeed, 'seed']])
@@ -521,7 +521,7 @@ describe('appModeStore', () => {
     function setupNodeWithSeedAndSteps() {
       const node1 = nodeWithWidgets(1, ['seed', 'steps'])
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(1) ? node1 : undefined
+        id === toNodeId(1) ? node1 : undefined,
       )
     }
 
@@ -532,8 +532,8 @@ describe('appModeStore', () => {
       workflow.changeTracker.initialState = {
         ...workflow.changeTracker.activeState,
         extra: {
-          linearData: { inputs: [[1, 'seed']], outputs: [toNodeId(1)] }
-        }
+          linearData: { inputs: [[1, 'seed']], outputs: [toNodeId(1)] },
+        },
       }
       workflowStore.activeWorkflow = workflow
 
@@ -547,13 +547,13 @@ describe('appModeStore', () => {
       setupNodeWithSeedAndSteps()
       const workflow = createBuilderWorkflow('app')
       workflow.changeTracker.activeState.extra = {
-        linearData: { inputs: [[1, 'steps']], outputs: [toNodeId(1)] }
+        linearData: { inputs: [[1, 'steps']], outputs: [toNodeId(1)] },
       }
       workflow.changeTracker.initialState = {
         ...workflow.changeTracker.activeState,
         extra: {
-          linearData: { inputs: [[1, 'seed']], outputs: [toNodeId(1)] }
-        }
+          linearData: { inputs: [[1, 'seed']], outputs: [toNodeId(1)] },
+        },
       }
       workflowStore.activeWorkflow = workflow
 
@@ -574,7 +574,7 @@ describe('appModeStore', () => {
 
       expect(app.rootGraph.extra.linearData).toEqual({
         inputs: [],
-        outputs: [toNodeId(1)]
+        outputs: [toNodeId(1)],
       })
     })
 
@@ -589,7 +589,7 @@ describe('appModeStore', () => {
       const linearData = app.rootGraph.extra.linearData
       expect(linearData).toEqual({
         inputs: [[entitySeed, 'seed', { height: 120 }]],
-        outputs: [toNodeId(1)]
+        outputs: [toNodeId(1)],
       })
       expect(() => structuredClone(linearData)).not.toThrow()
     })
@@ -600,7 +600,7 @@ describe('appModeStore', () => {
 
       const config: InputWidgetConfig & { layout: { order: number[] } } = {
         height: 120,
-        layout: reactive({ order: [1, 2] })
+        layout: reactive({ order: [1, 2] }),
       }
       store.selectedInputs.push([entitySeed, 'seed', config])
       await nextTick()
@@ -608,9 +608,9 @@ describe('appModeStore', () => {
       const linearData = app.rootGraph.extra.linearData
       expect(linearData).toEqual({
         inputs: [
-          [entitySeed, 'seed', { height: 120, layout: { order: [1, 2] } }]
+          [entitySeed, 'seed', { height: 120, layout: { order: [1, 2] } }],
         ],
-        outputs: []
+        outputs: [],
       })
       expect(() => structuredClone(linearData)).not.toThrow()
     })
@@ -624,7 +624,7 @@ describe('appModeStore', () => {
 
       expect(app.rootGraph.extra.linearData).toStrictEqual({
         inputs: [[entitySeed, 'seed']],
-        outputs: []
+        outputs: [],
       })
     })
 
@@ -644,7 +644,7 @@ describe('appModeStore', () => {
 
       const originalRootGraph = app.rootGraph
       const dataBefore = JSON.parse(
-        JSON.stringify(originalRootGraph.extra.linearData)
+        JSON.stringify(originalRootGraph.extra.linearData),
       )
       Object.defineProperty(app, 'rootGraph', { value: null, writable: true })
 
@@ -654,7 +654,7 @@ describe('appModeStore', () => {
       } finally {
         Object.defineProperty(app, 'rootGraph', {
           value: originalRootGraph,
-          writable: true
+          writable: true,
         })
       }
 
@@ -695,7 +695,7 @@ describe('appModeStore', () => {
 
       expect(app.rootGraph.extra.linearData).toEqual({
         inputs: [[42, 'prompt']],
-        outputs: []
+        outputs: [],
       })
     })
   })
@@ -708,7 +708,7 @@ describe('appModeStore', () => {
       name: 'prompt',
       type: 'string',
       options: {},
-      y: 0
+      y: 0,
     }
     const otherWidget: IBaseWidget = { ...widget, widgetId: otherEntity }
 
@@ -733,7 +733,7 @@ describe('appModeStore', () => {
 
       store.updateInputConfig(
         { ...widget, widgetId: undefined },
-        { height: 200 }
+        { height: 200 },
       )
 
       expect(store.selectedInputs[0][2]).toBeUndefined()
@@ -742,7 +742,7 @@ describe('appModeStore', () => {
     it('merges existing config with new values', () => {
       const existingConfig: InputWidgetConfig & { width: number } = {
         height: 120,
-        width: 240
+        width: 240,
       }
       store.selectedInputs.push([entity, 'prompt', existingConfig])
 
@@ -761,7 +761,7 @@ describe('appModeStore', () => {
 
       expect(app.rootGraph.extra.linearData).toEqual({
         inputs: [[entity, 'prompt', { height: 300 }]],
-        outputs: []
+        outputs: [],
       })
     })
   })
@@ -776,7 +776,7 @@ describe('appModeStore', () => {
         type: 'number',
         value: 20,
         options: {},
-        y: 0
+        y: 0,
       }
       store.selectedInputs.push([promptEntity, 'prompt'])
       store.selectedInputs.push([stepsEntity, 'steps'])
@@ -795,9 +795,9 @@ describe('appModeStore', () => {
       store.enterBuilder()
       await nextTick()
 
-      expect(useSettingStore().set).toHaveBeenCalledWith(
+      expect(useSettingStore().setInBackground).toHaveBeenCalledWith(
         'Comfy.VueNodes.Enabled',
-        true
+        true,
       )
     })
 
@@ -808,9 +808,9 @@ describe('appModeStore', () => {
       store.enterBuilder()
       await nextTick()
 
-      expect(useSettingStore().set).not.toHaveBeenCalledWith(
+      expect(useSettingStore().setInBackground).not.toHaveBeenCalledWith(
         'Comfy.VueNodes.Enabled',
-        expect.anything()
+        expect.anything(),
       )
     })
 
@@ -848,9 +848,9 @@ describe('appModeStore', () => {
       await nextTick()
 
       expect(workflowStore.activeWorkflow.activeMode).toBe('builder:arrange')
-      expect(useSettingStore().set).not.toHaveBeenCalledWith(
+      expect(useSettingStore().setInBackground).not.toHaveBeenCalledWith(
         'Comfy.VueNodes.Enabled',
-        expect.anything()
+        expect.anything(),
       )
     })
   })
@@ -909,7 +909,7 @@ describe('appModeStore', () => {
       workflowStore.activeWorkflow.activeMode = 'graph'
       await nextTick()
 
-      // The pending second frame from the first toggle is cancelled, so it can
+      // The pending second frame from the first toggle is canceled, so it can
       // no longer flip the displayed mode to 'app' before settling on 'graph'.
       advanceFrame()
       expect(store.displayViewMode).toBe('graph')
@@ -928,7 +928,7 @@ describe('appModeStore', () => {
 
       const subgraph = createTestSubgraph({
         rootGraph: app.rootGraph,
-        inputs: [{ name: subgraphInputName, type: 'STRING' }]
+        inputs: [{ name: subgraphInputName, type: 'STRING' }],
       })
       const interior = new LGraphNodeClass('Interior')
       const interiorInput = interior.addInput(subgraphInputName, 'STRING')
@@ -945,18 +945,18 @@ describe('appModeStore', () => {
       const promotedEntityId = widgetId(
         rootGraph.id,
         host.id,
-        subgraphInputName
+        subgraphInputName,
       )
 
       expect(rootGraph.getNodeById(interior.id)).toBeNull()
 
       const result = store.pruneLinearData({
         inputs: [[interior.id, sourceWidgetName, { height: 120 }]],
-        outputs: []
+        outputs: [],
       })
 
       expect(result.inputs).toEqual([
-        [promotedEntityId, subgraphInputName, { height: 120 }]
+        [promotedEntityId, subgraphInputName, { height: 120 }],
       ])
     })
 
@@ -971,32 +971,32 @@ describe('appModeStore', () => {
         name: 'Prompt',
         sourceNodeId: String(sourceNodeId),
         sourceWidgetName,
-        widgetId: `${rootGraphId}:${hostId}:Prompt` as WidgetId
+        widgetId: `${rootGraphId}:${hostId}:Prompt` as WidgetId,
       }
       const hostState = createNodeState({ id: toNodeId(hostId) })
       const hostNode = Object.assign(Object.create(SubgraphNode.prototype), {
         _state: hostState,
         _inputs: [{ name: 'Prompt', _widget: hostWidget }],
         widgets: [hostWidget],
-        isSubgraphNode: () => true
+        isSubgraphNode: () => true,
       }) as SubgraphNode
 
       vi.spyOn(app.rootGraph, 'nodes', 'get').mockReturnValue([
         rootNode,
-        hostNode
+        hostNode,
       ])
       vi.spyOn(app.rootGraph, 'getNodeById').mockImplementation(
         (id: SerializedNodeId | null | undefined) =>
-          id == sourceNodeId ? rootNode : id == hostId ? hostNode : null
+          id == sourceNodeId ? rootNode : id == hostId ? hostNode : null,
       )
 
       const result = store.pruneLinearData({
         inputs: [[sourceNodeId, sourceWidgetName, { height: 120 }]],
-        outputs: []
+        outputs: [],
       })
 
       expect(result.inputs).toEqual([
-        [rootEntityId, sourceWidgetName, { height: 120 }]
+        [rootEntityId, sourceWidgetName, { height: 120 }],
       ])
     })
 
@@ -1005,7 +1005,7 @@ describe('appModeStore', () => {
 
       const result = store.pruneLinearData({
         inputs: [[42, 'widget-name', { height: 42 }]],
-        outputs: []
+        outputs: [],
       })
 
       expect(result.inputs).toEqual([])
@@ -1013,8 +1013,8 @@ describe('appModeStore', () => {
         expect.stringContaining('legacy selectedInput tuple'),
         expect.objectContaining({
           storedId: 42,
-          widgetName: 'widget-name'
-        })
+          widgetName: 'widget-name',
+        }),
       )
     })
 
@@ -1026,17 +1026,17 @@ describe('appModeStore', () => {
       const hostNode = fromAny<LGraphNode, unknown>({
         id: hostId,
         isSubgraphNode: () => true,
-        widgets: [{ name: 'subgraph_input_name', widgetId: promotedEntityId }]
+        widgets: [{ name: 'subgraph_input_name', widgetId: promotedEntityId }],
       })
       vi.spyOn(app.rootGraph, 'nodes', 'get').mockReturnValue([hostNode])
       vi.spyOn(app.rootGraph, 'getNodeById').mockImplementation(
         (id: SerializedNodeId | null | undefined) =>
-          id == hostId ? hostNode : null
+          id == hostId ? hostNode : null,
       )
 
       const result = store.pruneLinearData({
         inputs: [[hostLocator, 'subgraph_input_name']],
-        outputs: []
+        outputs: [],
       })
 
       expect(result.inputs).toEqual([[promotedEntityId, 'subgraph_input_name']])

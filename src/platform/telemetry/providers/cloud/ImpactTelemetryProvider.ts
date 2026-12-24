@@ -1,12 +1,12 @@
-import { captureCheckoutAttributionFromSearch } from '@/platform/telemetry/utils/checkoutAttribution'
-import { normalizeEmail } from '@/platform/telemetry/utils/normalizeEmail'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-
 import type {
   PageViewMetadata,
-  TelemetryProvider
+  TelemetryProvider,
 } from '@comfyorg/telemetry/types'
+
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { captureCheckoutAttributionFromSearch } from '@/platform/telemetry/utils/checkoutAttribution'
+import { normalizeEmail } from '@/platform/telemetry/utils/normalizeEmail'
 
 const IMPACT_SCRIPT_URL =
   'https://utt.impactcdn.com/A6951770-3747-434a-9ac7-4e582e67d91f1.js'
@@ -53,7 +53,7 @@ export class ImpactTelemetryProvider implements TelemetryProvider {
     }
 
     const existingScript = document.querySelector(
-      `script[src="${IMPACT_SCRIPT_URL}"]`
+      `script[src="${IMPACT_SCRIPT_URL}"]`,
     )
     if (existingScript) {
       this.initialized = true
@@ -97,7 +97,7 @@ export class ImpactTelemetryProvider implements TelemetryProvider {
 
     window.ire?.('identify', {
       customerId,
-      customerEmail: hashedEmail
+      customerEmail: hashedEmail,
     })
   }
 
@@ -109,7 +109,7 @@ export class ImpactTelemetryProvider implements TelemetryProvider {
     if (!stores) {
       return {
         customerId: EMPTY_CUSTOMER_VALUE,
-        customerEmail: EMPTY_CUSTOMER_VALUE
+        customerEmail: EMPTY_CUSTOMER_VALUE,
       }
     }
 
@@ -117,7 +117,7 @@ export class ImpactTelemetryProvider implements TelemetryProvider {
       return {
         customerId: stores.authStore.currentUser.uid,
         customerEmail:
-          stores.authStore.currentUser.email ?? EMPTY_CUSTOMER_VALUE
+          stores.authStore.currentUser.email ?? EMPTY_CUSTOMER_VALUE,
       }
     }
 
@@ -125,7 +125,7 @@ export class ImpactTelemetryProvider implements TelemetryProvider {
     if (sessionOnlyUser) {
       return {
         customerId: sessionOnlyUser.id,
-        customerEmail: sessionOnlyUser.email
+        customerEmail: sessionOnlyUser.email,
       }
     }
 
@@ -134,13 +134,13 @@ export class ImpactTelemetryProvider implements TelemetryProvider {
         customerId:
           stores.apiKeyAuthStore.currentUser?.id ?? EMPTY_CUSTOMER_VALUE,
         customerEmail:
-          stores.apiKeyAuthStore.currentUser?.email ?? EMPTY_CUSTOMER_VALUE
+          stores.apiKeyAuthStore.currentUser?.email ?? EMPTY_CUSTOMER_VALUE,
       }
     }
 
     return {
       customerId: EMPTY_CUSTOMER_VALUE,
-      customerEmail: EMPTY_CUSTOMER_VALUE
+      customerEmail: EMPTY_CUSTOMER_VALUE,
     }
   }
 
@@ -155,7 +155,7 @@ export class ImpactTelemetryProvider implements TelemetryProvider {
     try {
       const stores = {
         apiKeyAuthStore: useApiKeyAuthStore(),
-        authStore: useAuthStore()
+        authStore: useAuthStore(),
       }
       this.stores = stores
       return stores
@@ -168,7 +168,7 @@ export class ImpactTelemetryProvider implements TelemetryProvider {
     try {
       const digestBuffer = await crypto.subtle.digest(
         'SHA-1',
-        new TextEncoder().encode(value)
+        new TextEncoder().encode(value),
       )
 
       return Array.from(new Uint8Array(digestBuffer))

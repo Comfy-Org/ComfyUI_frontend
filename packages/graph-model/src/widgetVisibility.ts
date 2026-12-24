@@ -9,6 +9,8 @@ export type WidgetSurfaces = Record<WidgetSurface, WidgetSurfaceTier>
 export interface WidgetSuppression {
   byExtension: boolean
   byConnection: boolean
+  /** The user hid this input on this node instance (Hide input). */
+  byUser: boolean
 }
 
 export interface WidgetVisibilityComponent {

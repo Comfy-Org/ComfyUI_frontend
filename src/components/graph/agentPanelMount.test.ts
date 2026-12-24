@@ -2,10 +2,9 @@ import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
+import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useSettingStore } from '@/platform/settings/settingStore'
-
-import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
 vi.mock(import('firebase/auth'))
 
 beforeEach(() => {
@@ -18,20 +17,20 @@ function renderOverlay() {
   const i18n = createI18n({
     legacy: false,
     locale: 'en',
-    messages: { en: enMessages }
+    messages: { en: enMessages },
   })
   return render(LiteGraphCanvasSplitterOverlay, {
     global: {
       plugins: [i18n],
       stubs: {
         Splitter: { template: '<div><slot /></div>' },
-        SplitterPanel: { template: '<div><slot /></div>' }
-      }
+        SplitterPanel: { template: '<div><slot /></div>' },
+      },
     },
     slots: {
       'agent-panel': slotStub('agent-dock'),
-      'graph-canvas-panel': slotStub('workspace-content')
-    }
+      'graph-canvas-panel': slotStub('workspace-content'),
+    },
   })
 }
 

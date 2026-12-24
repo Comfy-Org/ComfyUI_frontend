@@ -25,7 +25,7 @@ const meta: Meta<{
     offLabel: 'disabled',
     disabled: false,
     readOnly: false,
-    onChange: fn()
+    onChange: fn(),
   },
   render: (args) => ({
     components: { WidgetToggleSwitch },
@@ -35,7 +35,7 @@ const meta: Meta<{
         () => args.value,
         (next) => {
           value.value = next
-        }
+        },
       )
       const widgetId = useStoryWidget(() => ({
         name: 'add_noise',
@@ -44,8 +44,8 @@ const meta: Meta<{
         options: {
           disabled: args.disabled,
           read_only: args.readOnly,
-          ...(args.labelled ? { on: args.onLabel, off: args.offLabel } : {})
-        }
+          ...(args.labelled ? { on: args.onLabel, off: args.offLabel } : {}),
+        },
       }))
       return { args, widgetId, value }
     },
@@ -54,8 +54,8 @@ const meta: Meta<{
         <output aria-label="Value" class="text-muted-foreground">{{ value }}</output>
         <WidgetToggleSwitch v-model="value" :widget-id="widgetId" @update:model-value="args.onChange" />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export default meta
@@ -73,10 +73,10 @@ export const Switch: Story = {
     await userEvent.click(canvas.getByText('add_noise'))
     await expect(control).not.toBeChecked()
     await expect(args.onChange).toHaveBeenCalledTimes(2)
-  }
+  },
 }
 
-export const Labelled: Story = {
+export const Labeled: Story = {
   args: { labelled: true },
   play: async ({ args, canvas, userEvent }) => {
     const on = canvas.getByRole('button', { name: 'enabled' })
@@ -94,7 +94,7 @@ export const Labelled: Story = {
     await expect(off).toHaveAttribute('data-state', 'on')
     await expect(value).toHaveTextContent('false')
     await expect(args.onChange).toHaveBeenCalledTimes(2)
-  }
+  },
 }
 
 export const SwitchDisabled: Story = {
@@ -106,7 +106,7 @@ export const SwitchDisabled: Story = {
     await userEvent.click(canvas.getByText('add_noise'))
     await expect(control).toBeChecked()
     await expect(args.onChange).not.toHaveBeenCalled()
-  }
+  },
 }
 
 export const SwitchReadOnly: Story = {
@@ -119,11 +119,11 @@ export const SwitchReadOnly: Story = {
     await userEvent.click(canvas.getByText('add_noise'))
     await expect(control).toBeChecked()
     await expect(args.onChange).not.toHaveBeenCalled()
-  }
+  },
 }
 
-export const LabelledDisabled: Story = {
-  args: { ...Labelled.args, disabled: true },
+export const LabeledDisabled: Story = {
+  args: { ...Labeled.args, disabled: true },
   play: async ({ args, canvas, userEvent }) => {
     const on = canvas.getByRole('button', { name: 'enabled' })
     const off = canvas.getByRole('button', { name: 'disabled' })
@@ -133,10 +133,10 @@ export const LabelledDisabled: Story = {
     await userEvent.click(canvas.getByText('add_noise'))
     await expect(off).toHaveAttribute('data-state', 'on')
     await expect(args.onChange).not.toHaveBeenCalled()
-  }
+  },
 }
 
-export const LabelledReadOnly: Story = {
-  args: { ...Labelled.args, readOnly: true },
-  play: LabelledDisabled.play
+export const LabeledReadOnly: Story = {
+  args: { ...Labeled.args, readOnly: true },
+  play: LabeledDisabled.play,
 }

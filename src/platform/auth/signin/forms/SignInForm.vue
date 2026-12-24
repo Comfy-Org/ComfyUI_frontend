@@ -31,7 +31,7 @@
               :class="
                 cn(
                   'p-0 select-none',
-                  !canResetPassword && 'cursor-not-allowed opacity-50'
+                  !canResetPassword && 'cursor-not-allowed opacity-50',
                 )
               "
               @click="handleForgotPassword"
@@ -59,19 +59,18 @@
 </template>
 
 <script setup lang="ts">
-import { useThrottleFn } from '@vueuse/core'
-import { Field as VeeField, useForm, useIsFieldValid } from 'vee-validate'
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Field from '@comfyorg/design-system/field/Field'
 import FieldError from '@comfyorg/design-system/field/FieldError'
 import FieldGroup from '@comfyorg/design-system/field/FieldGroup'
 import FieldLabel from '@comfyorg/design-system/field/FieldLabel'
 import Input from '@comfyorg/design-system/input/Input'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useThrottleFn } from '@vueuse/core'
+import { Field as VeeField, useForm, useIsFieldValid } from 'vee-validate'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import AppPasswordInput from '@/components/common/AppPasswordInput.vue'
 import AppSpinner from '@/components/common/AppSpinner.vue'
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
@@ -93,14 +92,14 @@ const emailInputId = 'comfy-org-sign-in-email'
 
 const { handleSubmit, meta, validateField, values } = useForm({
   validationSchema: signInSchema,
-  initialValues: { email: '', password: '' }
+  initialValues: { email: '', password: '' },
 })
 const isEmailValid = useIsFieldValid('email')
 const canResetPassword = computed(() => !!values.email && isEmailValid.value)
 
 const onSubmit = useThrottleFn(
   handleSubmit((formValues) => emit('submit', formValues)),
-  1_500
+  1_500,
 )
 
 async function handleForgotPassword() {

@@ -14,10 +14,14 @@ const USAGE = `Usage:
   pnpm capture:share-snapshot --share <share id> --remove gs://<private asset bucket>
 
 Opens <Cloud URL>/?share=<share id>&preview=1 as a signed-out visitor, once at
-1440x900 and once on a 390x844 phone, waits until the graph and its pictures are
+1600x900 and once on a 390x664 phone, waits until the graph and its pictures are
 drawn, and writes <folder>/desktop.html and <folder>/phone.html. It writes
 nothing when either page did not load the share's own graph. Event handler
-attributes and javascript: links are left out of the copy.
+attributes and javascript: links are left out of the copy. Media queries are
+settled for the saved window size, so the copy keeps its layout wherever it is
+shown. Pictures taken of the page leave out anything fixed on top of them, such
+as the signed-out "Sign in to run" banner. The page loader shows the phone copy
+in a portrait window and the desktop copy otherwise, scaled to fit the window.
 
 Cloud's API serves the copies at /api/signed_out/shares/<share id>/snapshot/desktop
 and /phone from snapshots/<share id>/ in the private asset bucket, only while the
@@ -54,20 +58,20 @@ interface Size {
 const SIZES: readonly Size[] = [
   {
     name: 'desktop',
-    width: 1440,
+    width: 1600,
     height: 900,
     deviceScaleFactor: 1,
-    mobile: false
+    mobile: false,
   },
   {
     name: 'phone',
     width: 390,
-    height: 844,
+    height: 664,
     deviceScaleFactor: 2,
     mobile: true,
     userAgent:
-      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
-  }
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+  },
 ]
 
 interface Options {
@@ -98,6 +102,7 @@ interface CapturedDocument {
   bodyStyle: string
   view: { offset: [number, number]; scale: number }
   viewport: [number, number]
+  background: string
   shots: Shot[]
 }
 
@@ -112,7 +117,7 @@ const FLAGS = {
   out: { type: 'string' },
   upload: { type: 'string' },
   profile: { type: 'string' },
-  remove: { type: 'string' }
+  remove: { type: 'string' },
 } as const
 
 type Flags = ReturnType<typeof readFlags>
@@ -128,7 +133,7 @@ function readFlags(argv: string[]) {
 function checked(
   value: string | undefined,
   valid: (value: string) => boolean,
-  message: string
+  message: string,
 ): string {
   if (value === undefined || !valid(value)) refuse(message)
   return value
@@ -138,7 +143,7 @@ function checkedShareId(flags: Flags): string {
   return checked(
     flags.share,
     (value) => SHARE_ID.test(value),
-    '--share must be a share id: 12 lowercase hex characters'
+    '--share must be a share id: 12 lowercase hex characters',
   )
 }
 
@@ -146,14 +151,14 @@ function checkedBucket(value: string, flag: string): string {
   return checked(
     value,
     (bucket) => BUCKET.test(bucket),
-    `${flag} must be a bucket, as gs://<bucket name>`
+    `${flag} must be a bucket, as gs://<bucket name>`,
   )
 }
 
 function parseRemoval(flags: Flags & { remove: string }): Removal {
   return {
     shareId: checkedShareId(flags),
-    bucket: checkedBucket(flags.remove, '--remove')
+    bucket: checkedBucket(flags.remove, '--remove'),
   }
 }
 
@@ -169,8 +174,8 @@ function parseOptions(flags: Flags): Options {
         flags['base-url'],
         (value) =>
           URL.canParse(value) && /^https?:$/.test(new URL(value).protocol),
-        '--base-url must be an http or https URL'
-      )
+        '--base-url must be an http or https URL',
+      ),
     ),
     outDir: resolve(checked(flags.out, Boolean, '--out is required')),
     upload:
@@ -180,7 +185,9 @@ function parseOptions(flags: Flags): Options {
     profile:
       flags.profile === undefined
         ? undefined
-        : resolve(checked(flags.profile, Boolean, '--profile must be a folder'))
+        : resolve(
+            checked(flags.profile, Boolean, '--profile must be a folder'),
+          ),
   }
 }
 
@@ -229,28 +236,34 @@ function captureDocument(): CapturedDocument {
           (whole, quote: string, url: string) =>
             /^([a-z]+:|\/|#)/i.test(url)
               ? whole
-              : `url(${quote}${new URL(url, base).href}${quote})`
+              : `url(${quote}${new URL(url, base).href}${quote})`,
         )
       : cssText
+
+  const grouped = (
+    rule: CSSGroupingRule,
+    inner: string[],
+    base: string | null,
+  ): string[] => {
+    if (rule instanceof CSSMediaRule)
+      return window.matchMedia(rule.media.mediaText).matches ? inner : []
+    const own = rule instanceof CSSStyleRule ? rule.style.cssText : ''
+    if (!own && !inner.length) return []
+    const head = rule.cssText.slice(0, rule.cssText.indexOf('{'))
+    return [absoluteUrls(`${head}{${own}${inner.join('\n')}}`, base)]
+  }
 
   const documentRules: string[] = []
   const keepRules = (rules: CSSRuleList, base: string | null): string[] => {
     const kept: string[] = []
     for (const rule of rules) {
-      if (rule instanceof CSSFontFaceRule || rule instanceof CSSPropertyRule) {
+      if (rule instanceof CSSFontFaceRule || rule instanceof CSSPropertyRule)
         documentRules.push(absoluteUrls(rule.cssText, base))
-      } else if (rule instanceof CSSStyleRule) {
-        if (isUsed(rule.selectorText))
-          kept.push(absoluteUrls(rule.cssText, base))
-      } else if (rule instanceof CSSGroupingRule) {
-        const inner = keepRules(rule.cssRules, base)
-        if (inner.length)
-          kept.push(
-            `${rule.cssText.slice(0, rule.cssText.indexOf('{'))}{${inner.join('\n')}}`
-          )
-      } else {
-        kept.push(absoluteUrls(rule.cssText, base))
-      }
+      else if (rule instanceof CSSStyleRule && !isUsed(rule.selectorText))
+        continue
+      else if (rule instanceof CSSGroupingRule && rule.cssRules.length)
+        kept.push(...grouped(rule, keepRules(rule.cssRules, base), base))
+      else kept.push(absoluteUrls(rule.cssText, base))
     }
     return kept
   }
@@ -267,12 +280,12 @@ function captureDocument(): CapturedDocument {
   }
 
   const scrolled = [...document.body.querySelectorAll('*')].filter(
-    (element) => element.scrollLeft || element.scrollTop
+    (element) => element.scrollLeft || element.scrollTop,
   )
   for (const element of scrolled)
     element.setAttribute(
       'data-share-snapshot-scroll',
-      `${element.scrollLeft},${element.scrollTop}`
+      `${element.scrollLeft},${element.scrollTop}`,
     )
   const clone = document.body.cloneNode(true)
   if (!(clone instanceof HTMLElement))
@@ -288,7 +301,7 @@ function captureDocument(): CapturedDocument {
   const drawnAsImage = (
     element: HTMLImageElement | HTMLVideoElement,
     width: number,
-    height: number
+    height: number,
   ) => {
     const rect = element.getBoundingClientRect()
     if (!rect.width || !rect.height || !width || !height) return undefined
@@ -307,7 +320,7 @@ function captureDocument(): CapturedDocument {
         (canvas.width - width * factor) / 2,
         (canvas.height - height * factor) / 2,
         width * factor,
-        height * factor
+        height * factor,
       )
     } else {
       context.drawImage(element, 0, 0, canvas.width, canvas.height)
@@ -359,14 +372,18 @@ function captureDocument(): CapturedDocument {
       image.style.objectPosition = `${left - rect.left}px ${top - rect.top}px`
     }
     image.setAttribute('data-share-snapshot-shot', String(shots.length))
+    element.setAttribute(
+      'data-share-snapshot-shot-source',
+      String(shots.length),
+    )
     shots.push({
       clip: {
         x: left + window.scrollX,
         y: top + window.scrollY,
         width: right - left,
-        height: bottom - top
+        height: bottom - top,
       },
-      scale: whole ? 'device' : 'css'
+      scale: whole ? 'device' : 'css',
     })
   }
 
@@ -374,7 +391,7 @@ function captureDocument(): CapturedDocument {
     if (!element.complete || !element.naturalWidth) return
     if (element.src.startsWith('data:') && element.src.length < 4000) return
     const src = tryDraw(() =>
-      drawnAsImage(element, element.naturalWidth, element.naturalHeight)
+      drawnAsImage(element, element.naturalWidth, element.naturalHeight),
     )
     if (!src) return markForShot(element, copy)
     copy.setAttribute('src', src)
@@ -385,7 +402,7 @@ function captureDocument(): CapturedDocument {
     const src =
       element.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
         ? tryDraw(() =>
-            drawnAsImage(element, element.videoWidth, element.videoHeight)
+            drawnAsImage(element, element.videoWidth, element.videoHeight),
           )
         : undefined
     if (src) copy.replaceWith(imageLike(element, src))
@@ -402,7 +419,7 @@ function captureDocument(): CapturedDocument {
       copy.querySelectorAll('option').forEach((option, optionIndex) => {
         option.toggleAttribute(
           'selected',
-          optionIndex === element.selectedIndex
+          optionIndex === element.selectedIndex,
         )
       })
     }
@@ -424,12 +441,17 @@ function captureDocument(): CapturedDocument {
   })
   clone
     .querySelectorAll(
-      '#share-snapshot, #splash-loader, script, noscript, iframe, link[rel=modulepreload]'
+      '#share-snapshot, #splash-loader, script, noscript, iframe, link[rel=modulepreload]',
     )
     .forEach((element) => element.remove())
 
-  const ds = window.app?.canvas.ds
-  if (!ds) throw new Error('The graph canvas is not ready')
+  const canvas = window.app?.canvas
+  if (!canvas) throw new Error('The graph canvas is not ready')
+  const ds = canvas.ds
+  const background = (color: string) =>
+    color && color !== 'transparent'
+      ? color
+      : getComputedStyle(document.body).backgroundColor
   return {
     html: clone.innerHTML,
     css: css.join('\n'),
@@ -440,14 +462,15 @@ function captureDocument(): CapturedDocument {
     bodyStyle: document.body.getAttribute('style') ?? '',
     view: { offset: [ds.offset[0], ds.offset[1]], scale: ds.scale },
     viewport: [window.innerWidth, window.innerHeight],
-    shots
+    background: background(canvas.clear_background_color),
+    shots,
   }
 }
 
 const ROOT_SELECTORS: readonly [RegExp, string][] = [
   [/:root\b/g, ':host'],
   [/(^|[\s,}>+~(])html(?=[\s,{.:#[>)])/g, '$1.snap-html'],
-  [/(^|[\s,}>+~(])body(?=[\s,{.:#[>)])/g, '$1.snap-body']
+  [/(^|[\s,}>+~(])body(?=[\s,{.:#[>)])/g, '$1.snap-body'],
 ]
 
 function escapeAttribute(value: string): string {
@@ -465,8 +488,50 @@ function inStyleTag(css: string): string {
 export function shadowCss(css: string): string {
   return ROOT_SELECTORS.reduce(
     (text, [pattern, replacement]) => text.replace(pattern, replacement),
-    css
+    css,
   )
+}
+
+const VIEWPORT_LENGTH =
+  /url\([^)]*\)|(?<=[\s:(,])(-?\d*\.?\d+)[dsl]?(vw|vh|vmin|vmax)(?![\w\\-])/g
+
+export function pinViewportUnits(
+  css: string,
+  [width, height]: [number, number],
+): string {
+  const sizes: Record<string, number> = {
+    vw: width,
+    vh: height,
+    vmin: Math.min(width, height),
+    vmax: Math.max(width, height),
+  }
+  return css.replace(
+    VIEWPORT_LENGTH,
+    (whole, amount: string | undefined, unit: string | undefined) =>
+      amount === undefined || unit === undefined
+        ? whole
+        : `${+((Number(amount) * sizes[unit]) / 100).toFixed(3)}px`,
+  )
+}
+
+function pinInlineViewportUnits(
+  html: string,
+  viewport: [number, number],
+): string {
+  return html.replace(
+    / style="([^"]*)"/g,
+    (_whole, style: string) => ` style="${pinViewportUnits(style, viewport)}"`,
+  )
+}
+
+export function hideOverlays(root: ParentNode = document): void {
+  for (const element of Array.from(root.querySelectorAll<HTMLElement>('*'))) {
+    const { position } = getComputedStyle(element)
+    if (position !== 'fixed' && position !== 'sticky') continue
+    if (element.matches('[data-share-snapshot-shot-source]')) continue
+    if (element.querySelector('[data-share-snapshot-shot-source]')) continue
+    element.style.visibility = 'hidden'
+  }
 }
 
 export function stripActiveContent(root: ParentNode = document): void {
@@ -483,17 +548,22 @@ export function stripActiveContent(root: ParentNode = document): void {
 
 export function buildSnapshotHtml(captured: CapturedDocument): string {
   const meta = escapeAttribute(
-    JSON.stringify({ view: captured.view, viewport: captured.viewport })
+    JSON.stringify({
+      view: captured.view,
+      viewport: captured.viewport,
+      background: captured.background,
+    }),
   )
+  const pin = (css: string) => pinViewportUnits(css, captured.viewport)
   const base =
     '.snap-body{position:absolute;inset:0;display:grid;overflow:hidden;margin:0;background-color:var(--bg-color,#171718)}'
   return [
     `<style data-share-snapshot-document>${inStyleTag(captured.documentCss)}</style>`,
-    `<style>${inStyleTag(shadowCss(captured.css))}\n${base}</style>`,
-    `<div class="snap-html ${escapeAttribute(captured.htmlClass)}" style="${escapeAttribute(captured.htmlStyle)}" data-share-snapshot="${meta}">`,
-    `<div class="snap-body ${escapeAttribute(captured.bodyClass)}" style="${escapeAttribute(captured.bodyStyle)}">`,
-    captured.html,
-    '</div></div>'
+    `<style>${inStyleTag(pin(shadowCss(captured.css)))}\n${base}</style>`,
+    `<div class="snap-html ${escapeAttribute(captured.htmlClass)}" style="${escapeAttribute(pin(captured.htmlStyle))}" data-share-snapshot="${meta}">`,
+    `<div class="snap-body ${escapeAttribute(captured.bodyClass)}" style="${escapeAttribute(pin(captured.bodyStyle))}">`,
+    pinInlineViewportUnits(captured.html, captured.viewport),
+    '</div></div>',
   ].join('')
 }
 
@@ -548,17 +618,17 @@ function recordShareReads(page: Page, shareId: string): Promise<unknown>[] {
 async function confirmSharedGraph(
   page: Page,
   reads: Promise<unknown>[],
-  label: string
+  label: string,
 ) {
   const shared = (await Promise.all(reads)).find((read) => read !== undefined)
   if (shared === undefined)
     throw new Error(`${label}: the server never admitted the share`)
   const loaded: LoadedPage = await page.evaluate(
-    '({ graphLoaded: window.__SHARE_SNAPSHOT__?.graphLoaded === true, nodes: (window.app?.graph?.nodes ?? []).map((node) => ({ id: node.id, type: node.type })) })'
+    '({ graphLoaded: window.__SHARE_SNAPSHOT__?.graphLoaded === true, nodes: (window.app?.graph?.nodes ?? []).map((node) => ({ id: node.id, type: node.type })) })',
   )
   if (!isSharedGraph(shared, loaded))
     throw new Error(
-      `${label}: the page did not load the share's own graph, so nothing was saved`
+      `${label}: the page did not load the share's own graph, so nothing was saved`,
     )
 }
 
@@ -573,8 +643,8 @@ async function waitUntilSettled(page: Page): Promise<boolean> {
         [...document.querySelectorAll('video')].some(
           (video) =>
             !video.error &&
-            video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
-        )
+            video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA,
+        ),
     )
     const now = Date.now()
     if (busy) quietSince = now
@@ -587,7 +657,7 @@ async function waitUntilSettled(page: Page): Promise<boolean> {
 async function openContext(
   options: Options,
   size: Size,
-  browser: Browser | undefined
+  browser: Browser | undefined,
 ): Promise<{ context: BrowserContext; done: () => Promise<void> }> {
   const contextOptions = {
     viewport: { width: size.width, height: size.height },
@@ -595,7 +665,7 @@ async function openContext(
     isMobile: size.mobile,
     hasTouch: size.mobile,
     userAgent: size.userAgent,
-    serviceWorkers: 'block' as const
+    serviceWorkers: 'block' as const,
   }
   if (browser) {
     const context = await browser.newContext(contextOptions)
@@ -607,11 +677,11 @@ async function openContext(
   try {
     await cp(options.profile, copy, {
       recursive: true,
-      filter: (source) => !/Singleton/.test(source)
+      filter: (source) => !/Singleton/.test(source),
     })
     const context = await chromium.launchPersistentContext(copy, {
       headless: true,
-      ...contextOptions
+      ...contextOptions,
     })
     const done = async () => {
       try {
@@ -637,13 +707,13 @@ async function signOut(context: BrowserContext, origin: string) {
   const session = await context.newCDPSession(page)
   await session.send('Storage.clearDataForOrigin', {
     origin,
-    storageTypes: 'all'
+    storageTypes: 'all',
   })
 }
 
 async function withShots(
   page: Page,
-  captured: CapturedDocument
+  captured: CapturedDocument,
 ): Promise<CapturedDocument> {
   let html = captured.html
   for (const [index, { clip, scale }] of captured.shots.entries()) {
@@ -651,11 +721,11 @@ async function withShots(
       clip,
       scale,
       type: 'jpeg',
-      quality: 85
+      quality: 85,
     })
     html = html.replace(
       ` data-share-snapshot-shot="${index}"`,
-      ` src="data:image/jpeg;base64,${shot.toString('base64')}"`
+      ` src="data:image/jpeg;base64,${shot.toString('base64')}"`,
     )
   }
   return { ...captured, html }
@@ -664,13 +734,13 @@ async function withShots(
 async function captureSize(
   options: Options,
   size: Size,
-  browser: Browser | undefined
+  browser: Browser | undefined,
 ): Promise<string> {
   const { context, done } = await openContext(options, size, browser)
   try {
     await context.route(
       /\/api\/signed_out\/shares\/[^/]+\/snapshot\//,
-      (route) => route.fulfill({ status: 404, body: '' })
+      (route) => route.fulfill({ status: 404, body: '' }),
     )
     const page = context.pages()[0] ?? (await context.newPage())
     const shareReads = recordShareReads(page, options.shareId)
@@ -681,20 +751,19 @@ async function captureSize(
     await page.waitForFunction(
       "window.__SHARE_SNAPSHOT__?.status === 'done' && (window.app?.graph?.nodes.length ?? 0) > 0",
       undefined,
-      { timeout: LOAD_TIMEOUT_MS }
+      { timeout: LOAD_TIMEOUT_MS },
     )
     await confirmSharedGraph(page, shareReads, size.name)
     if (!size.mobile) await page.mouse.move(size.width - 2, size.height - 2)
     if (!(await waitUntilSettled(page)))
       throw new Error(
-        `${size.name}: pictures or videos were still loading after ${SETTLE_TIMEOUT_MS / 1000} s, so nothing was saved`
+        `${size.name}: pictures or videos were still loading after ${SETTLE_TIMEOUT_MS / 1000} s, so nothing was saved`,
       )
     await page.evaluate('globalThis.__name ??= (target) => target')
-    await page.evaluate(
-      stripActiveContent,
-      await page.evaluateHandle(() => document)
-    )
+    const documentHandle = await page.evaluateHandle(() => document)
+    await page.evaluate(stripActiveContent, documentHandle)
     const captured = await page.evaluate(captureDocument)
+    await page.evaluate(hideOverlays, documentHandle)
     return buildSnapshotHtml(await withShots(page, captured))
   } finally {
     await done()
@@ -713,7 +782,7 @@ const gcloudAccess: BucketAccess = {
     (
       await execFileAsync('gcloud', ['auth', 'print-access-token'])
     ).stdout.trim(),
-  fetch: (input, init) => fetch(input, init)
+  fetch: (input, init) => fetch(input, init),
 }
 
 const STORAGE_API = 'https://storage.googleapis.com'
@@ -721,7 +790,7 @@ const STORAGE_API = 'https://storage.googleapis.com'
 function snapshotObject(bucket: string, shareId: string, variant: SizeName) {
   return {
     bucket: encodeURIComponent(bucket.slice('gs://'.length)),
-    name: encodeURIComponent(`snapshots/${shareId}/${variant}.html`)
+    name: encodeURIComponent(`snapshots/${shareId}/${variant}.html`),
   }
 }
 
@@ -733,14 +802,14 @@ async function bucketRequest(
     headers?: Record<string, string>
     body?: string
   },
-  action: string
+  action: string,
 ) {
   const response = await access.fetch(url, {
     ...init,
     headers: {
       ...init.headers,
-      Authorization: `Bearer ${await access.token()}`
-    }
+      Authorization: `Bearer ${await access.token()}`,
+    },
   })
   if (!response.ok && !(init.method === 'DELETE' && response.status === 404))
     throw new Error(`${action} failed: HTTP ${response.status}`)
@@ -750,7 +819,7 @@ export async function uploadSnapshots(
   bucket: string,
   shareId: string,
   pages: readonly { variant: SizeName; html: string }[],
-  access: BucketAccess = gcloudAccess
+  access: BucketAccess = gcloudAccess,
 ) {
   for (const { variant, html } of pages) {
     const object = snapshotObject(bucket, shareId, variant)
@@ -760,9 +829,9 @@ export async function uploadSnapshots(
       {
         method: 'POST',
         headers: { 'Content-Type': 'text/html; charset=utf-8' },
-        body: html
+        body: html,
       },
-      `uploading ${variant}.html`
+      `uploading ${variant}.html`,
     )
     process.stdout.write(`uploaded snapshots/${shareId}/${variant}.html\n`)
   }
@@ -770,7 +839,7 @@ export async function uploadSnapshots(
 
 export async function removeSnapshots(
   { shareId, bucket }: Removal,
-  access: BucketAccess = gcloudAccess
+  access: BucketAccess = gcloudAccess,
 ) {
   for (const { name: variant } of SIZES) {
     const object = snapshotObject(bucket, shareId, variant)
@@ -778,11 +847,11 @@ export async function removeSnapshots(
       access,
       `${STORAGE_API}/storage/v1/b/${object.bucket}/o/${object.name}`,
       { method: 'DELETE' },
-      `deleting ${variant}.html`
+      `deleting ${variant}.html`,
     )
   }
   process.stdout.write(
-    `removed snapshots/${shareId}/desktop.html and phone.html\n`
+    `removed snapshots/${shareId}/desktop.html and phone.html\n`,
   )
 }
 
@@ -810,7 +879,7 @@ async function main() {
     for (const size of SIZES)
       pages.push({
         variant: size.name,
-        html: await captureSize(options, size, browser)
+        html: await captureSize(options, size, browser),
       })
   } finally {
     await browser?.close()
@@ -819,7 +888,7 @@ async function main() {
     const path = join(options.outDir, `${variant}.html`)
     await writeFile(path, html)
     process.stdout.write(
-      `${path}: ${Buffer.byteLength(html)} bytes, ${gzipSync(html).length} gzipped\n`
+      `${path}: ${Buffer.byteLength(html)} bytes, ${gzipSync(html).length} gzipped\n`,
     )
   }
   if (options.upload)

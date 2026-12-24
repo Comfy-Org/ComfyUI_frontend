@@ -1,25 +1,33 @@
 import type { AgentUsageStatusResponse } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   ProactiveGreetingEnrolledMetadata,
-  ProactiveGreetingTelemetryContext
+  ProactiveGreetingTelemetryContext,
 } from '@comfyorg/telemetry/types'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 
 import type {
   AgentGreeting,
-  AgentGreetingAssignment
+  AgentGreetingAssignment,
 } from '@/workbench/extensions/agent/types/proactiveGreeting'
 
 type UsageState =
   | { status: 'unknown' }
-  | { status: 'never-sent'; scope: string; copyLocale?: string }
+  | { status: 'eligible'; scope: string }
+  | { status: 'enrolling'; scope: string }
+  | {
+      status: 'never-sent'
+      scope: string
+      canvas: AgentGreeting['canvas']
+      copyLocale?: string
+    }
   | { status: 'has-sent'; scope: string }
 
 interface Options {
   assignment: () => AgentGreetingAssignment | undefined
   identity: () => { userId: string | null; workspaceId: string | null }
   active: () => boolean
+  visible?: () => boolean
   canvas: () => AgentGreeting['canvas']
   copyLocale?: (greeting: AgentGreeting) => string | undefined
   getUsageStatus: (options: {
@@ -28,7 +36,7 @@ interface Options {
   requireLocalInstallation?: boolean
   onEnrolled: (
     metadata: ProactiveGreetingEnrolledMetadata,
-    signal: AbortSignal
+    signal: AbortSignal,
   ) => boolean | Promise<boolean>
 }
 
@@ -55,6 +63,7 @@ export function useProactiveGreeting(options: Options) {
   let controller: AbortController | undefined
   let generation = 0
   let disposed = false
+  const isVisible = (): boolean => options.visible?.() ?? true
 
   function invalidate(): void {
     ++generation
@@ -76,14 +85,30 @@ export function useProactiveGreeting(options: Options) {
     await readUsageStatus(currentScope)
   }
 
-  async function readUsageStatus(currentScope: string): Promise<void> {
-    const request = new AbortController()
-    controller = request
+  function staleCheck(
+    request: AbortController,
+    currentScope: string,
+  ): () => boolean {
     const currentGeneration = generation
-    const isStale = (): boolean =>
+    return () =>
       request.signal.aborted ||
       currentGeneration !== generation ||
       currentScope !== scope.value
+  }
+
+  function reportFailure(error: unknown): void {
+    state.value = { status: 'unknown' }
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'failure_loading_agent_usage_status',
+      level: 'warning',
+    })
+  }
+
+  async function readUsageStatus(currentScope: string): Promise<void> {
+    const request = new AbortController()
+    controller = request
+    const isStale = staleCheck(request, currentScope)
     try {
       const result = await options.getUsageStatus({ signal: request.signal })
       if (isStale() || !matchesUsageScope(result)) return
@@ -91,15 +116,31 @@ export function useProactiveGreeting(options: Options) {
         state.value = { status: 'has-sent', scope: currentScope }
         return
       }
-      await enroll(currentScope, isStale)
+      state.value = { status: 'eligible', scope: currentScope }
     } catch (error) {
-      if (isStale()) return
-      state.value = { status: 'unknown' }
-      reportError(error, {
-        surface: 'agent',
-        errorType: 'failure_loading_agent_usage_status',
-        level: 'warning'
-      })
+      if (!isStale()) reportFailure(error)
+      return
+    }
+    await enrollIfVisible()
+  }
+
+  async function enrollIfVisible(): Promise<void> {
+    const current = state.value
+    const request = controller
+    if (
+      disposed ||
+      !request ||
+      current.status !== 'eligible' ||
+      current.scope !== scope.value ||
+      !isVisible()
+    )
+      return
+    state.value = { status: 'enrolling', scope: current.scope }
+    const isStale = staleCheck(request, current.scope)
+    try {
+      await enroll(current.scope, isStale)
+    } catch (error) {
+      if (!isStale()) reportFailure(error)
     }
   }
 
@@ -111,7 +152,7 @@ export function useProactiveGreeting(options: Options) {
 
   async function enroll(
     currentScope: string,
-    isStale: () => boolean
+    isStale: () => boolean,
   ): Promise<void> {
     const current = assignment.value
     if (!current?.telemetry) return
@@ -121,23 +162,25 @@ export function useProactiveGreeting(options: Options) {
       {
         ...current.telemetry,
         canvas_state: candidate.canvas,
-        ...(copyLocale && { copy_locale: copyLocale })
+        ...(copyLocale && { copy_locale: copyLocale }),
       },
-      controller?.signal ?? AbortSignal.abort()
+      controller?.signal ?? AbortSignal.abort(),
     )
     if (isStale()) return
     if (!admitted) {
       if (enrollment.value?.scope === currentScope) enrollment.value = undefined
+      state.value = { status: 'unknown' }
       return
     }
     enrollment.value = {
       scope: currentScope,
-      telemetry: { ...current.telemetry }
+      telemetry: { ...current.telemetry },
     }
     state.value = {
       status: 'never-sent',
       scope: currentScope,
-      copyLocale
+      canvas: candidate.canvas,
+      copyLocale,
     }
   }
 
@@ -149,8 +192,15 @@ export function useProactiveGreeting(options: Options) {
 
   watch([scope, assignment, options.active], () => void refresh(), {
     immediate: true,
-    flush: 'sync'
+    flush: 'sync',
   })
+  watch(
+    isVisible,
+    (visible) => {
+      if (visible) void enrollIfVisible()
+    },
+    { flush: 'post' },
+  )
   onScopeDispose(() => {
     disposed = true
     invalidate()
@@ -163,11 +213,11 @@ export function useProactiveGreeting(options: Options) {
       state.value.scope !== scope.value
     )
       return
-    const { copyLocale } = state.value
+    const { canvas, copyLocale } = state.value
     return {
       variant: assignment.value.variant,
-      canvas: options.canvas(),
-      ...(copyLocale && { copyLocale })
+      canvas,
+      ...(copyLocale && { copyLocale }),
     }
   })
   const attribution = computed(() => {

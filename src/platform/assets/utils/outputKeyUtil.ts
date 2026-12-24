@@ -9,7 +9,7 @@ export type OutputKeyParts = {
 export function getOutputKey({
   nodeId,
   subfolder,
-  filename
+  filename,
 }: OutputKeyParts): string | null {
   if (nodeId == null || subfolder == null || !filename) {
     return null

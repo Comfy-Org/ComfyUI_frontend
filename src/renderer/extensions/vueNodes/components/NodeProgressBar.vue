@@ -5,7 +5,7 @@
         'pointer-events-none absolute h-2 overflow-hidden',
         collapsed
           ? '-bottom-px left-4 w-full translate-y-1/2 rounded-full'
-          : 'inset-x-0 top-1/2 -translate-y-1/2'
+          : 'inset-x-0 top-1/2 -translate-y-1/2',
       )
     "
   >
@@ -16,7 +16,7 @@
       :class="
         cn(
           'size-full bg-primary',
-          collapsed ? 'rounded-full' : progress < 1 && 'rounded-r-full'
+          collapsed ? 'rounded-full' : progress < 1 && 'rounded-r-full',
         )
       "
     />

@@ -7,10 +7,11 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 const hoisted = vi.hoisted(() => {
   const customerIoTrack = vi.fn(
-    (_event: string, _properties?: Record<string, unknown>) => Promise.resolve()
+    (_event: string, _properties?: Record<string, unknown>) =>
+      Promise.resolve(),
   )
   const customerIoRegistration: { rejection: Error | null } = {
-    rejection: null
+    rejection: null,
   }
   const userEmail: { value: string | null } = { value: null }
   const resolvedUserInfo: { value: { id: string } | null } = { value: null }
@@ -23,7 +24,7 @@ const hoisted = vi.hoisted(() => {
     reportError: vi.fn(),
     posthogInit: vi.fn(),
     mixpanelInit: vi.fn(
-      (_token: string, _options: { loaded: () => void }) => {}
+      (_token: string, _options: { loaded: () => void }) => {},
     ),
     customerIoTrack,
     customerIoRegistration,
@@ -35,14 +36,14 @@ const hoisted = vi.hoisted(() => {
       register: vi.fn(() =>
         customerIoRegistration.rejection
           ? Promise.reject(customerIoRegistration.rejection)
-          : Promise.resolve()
-      )
-    }))
+          : Promise.resolve(),
+      ),
+    })),
   }
 })
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: hoisted.reportError
+  reportError: hoisted.reportError,
 }))
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
@@ -56,8 +57,8 @@ vi.mock<unknown>(import('posthog-js'), () => ({
     unregister: vi.fn(),
     get_property: vi.fn(),
     people: { set: vi.fn(), set_once: vi.fn() },
-    reset: vi.fn()
-  }
+    reset: vi.fn(),
+  },
 }))
 
 vi.mock<unknown>(import('mixpanel-browser'), () => ({
@@ -66,22 +67,23 @@ vi.mock<unknown>(import('mixpanel-browser'), () => ({
     track: vi.fn(),
     identify: vi.fn(),
     reset: vi.fn(),
-    people: { set: vi.fn() }
-  }
+    people: { set: vi.fn() },
+  },
 }))
 
 vi.mock<unknown>(import('@customerio/cdp-analytics-browser'), () => ({
   AnalyticsBrowser: { load: hoisted.customerIoLoad },
-  InAppPlugin: vi.fn(() => ({ name: 'Customer.io In-App Plugin' }))
+  InAppPlugin: vi.fn(() => ({ name: 'Customer.io In-App Plugin' })),
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
+import { TelemetryEvents } from '@comfyorg/telemetry/types'
+
 import {
   markStoresPending,
-  markStoresReady
+  markStoresReady,
 } from '@/platform/telemetry/storeReadiness'
-import { TelemetryEvents } from '@comfyorg/telemetry/types'
 
 import { CustomerIoTelemetryProvider } from './CustomerIoTelemetryProvider'
 import { MixpanelTelemetryProvider } from './MixpanelTelemetryProvider'
@@ -103,7 +105,7 @@ describe('telemetry providers wait for Pinia before touching stores', () => {
     const currentUser = vi.mocked(useCurrentUser())
     currentUser.userEmail = computed(() => hoisted.userEmail.value)
     currentUser.resolvedUserInfo = computed(
-      () => hoisted.resolvedUserInfo.value
+      () => hoisted.resolvedUserInfo.value,
     )
     currentUser.onUserResolved.mockImplementation(hoisted.onUserResolved)
     currentUser.onUserLogout.mockImplementation(hoisted.onUserLogout)
@@ -122,13 +124,13 @@ describe('telemetry providers wait for Pinia before touching stores', () => {
 
   function configureCustomerIo(): void {
     window.__CONFIG__ = {
-      customer_io: { write_key: 'cdp_test_write_key', site_id: 'site_test' }
+      customer_io: { write_key: 'cdp_test_write_key', site_id: 'site_test' },
     }
   }
 
   it('gates PostHog user identification', async () => {
     window.__CONFIG__ = {
-      posthog_project_token: 'phc_test_token'
+      posthog_project_token: 'phc_test_token',
     }
 
     new PostHogTelemetryProvider()
@@ -142,7 +144,7 @@ describe('telemetry providers wait for Pinia before touching stores', () => {
 
   it('gates Mixpanel user identification', async () => {
     window.__CONFIG__ = {
-      mixpanel_token: 'mp_test_token'
+      mixpanel_token: 'mp_test_token',
     }
 
     new MixpanelTelemetryProvider()
@@ -180,7 +182,7 @@ describe('telemetry providers wait for Pinia before touching stores', () => {
     expect(hoisted.onUserResolved).not.toHaveBeenCalled()
     expect(hoisted.reportError).toHaveBeenCalledWith(registrationError, {
       surface: 'platform',
-      errorType: 'customerio_in_app_plugin_registration_failure'
+      errorType: 'customerio_in_app_plugin_registration_failure',
     })
   })
 
@@ -196,11 +198,11 @@ describe('telemetry providers wait for Pinia before touching stores', () => {
 
     markStoresReady()
     await vi.waitFor(() =>
-      expect(hoisted.customerIoTrack).toHaveBeenCalledTimes(2)
+      expect(hoisted.customerIoTrack).toHaveBeenCalledTimes(2),
     )
     expect(hoisted.customerIoTrack.mock.calls.map(([event]) => event)).toEqual([
       TelemetryEvents.EXECUTION_START,
-      TelemetryEvents.ADD_API_CREDIT_BUTTON_CLICKED
+      TelemetryEvents.ADD_API_CREDIT_BUTTON_CLICKED,
     ])
   })
 })

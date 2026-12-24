@@ -1,5 +1,6 @@
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
+
+import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { ComfyApp, ComfyExtension } from '@/types/comfy'
 
 const graphPatchMembers = [
@@ -12,7 +13,7 @@ const graphPatchMembers = [
   'beforeChange',
   'afterChange',
   'convertToSubgraph',
-  'clear'
+  'clear',
 ] as const satisfies readonly (keyof LGraph)[]
 
 type GraphPatchMember = (typeof graphPatchMembers)[number]
@@ -54,7 +55,7 @@ function installPatch(host: GraphPatchHost, graph: LGraph, patch: GraphPatch) {
       this === host.rootGraphOrUndefined
         ? patch.handler
         : patch.previousByGraph.get(this),
-      args
+      args,
     )
   })
 }
@@ -66,7 +67,7 @@ export function captureLegacyGraphPatches<T>(
     'name' | 'beforeConfigureGraph' | 'afterLoadGraph'
   >,
   hook: string,
-  run: () => T
+  run: () => T,
 ): T {
   const graph = host.rootGraphOrUndefined
   if (
@@ -110,7 +111,7 @@ export function captureLegacyGraphPatches<T>(
         const patch = {
           member: candidate.member,
           previousByGraph: candidate.previousByGraph,
-          handler
+          handler,
         }
         patches.push(patch)
         installPatch(host, graph, patch)
@@ -119,7 +120,7 @@ export function captureLegacyGraphPatches<T>(
     if (patches.length) {
       const bridge = bridges.get(host) ?? {
         patches: [],
-        reported: new Set<string>()
+        reported: new Set<string>(),
       }
       bridge.patches.push(...patches)
       bridges.set(host, bridge)
@@ -127,7 +128,7 @@ export function captureLegacyGraphPatches<T>(
         bridge.reported.add(extension.name)
         reportError(
           new Error(
-            `${extension.name} patches app.graph during ${hook}. Temporary compatibility is deprecated. Update the extension to patch each graph it receives in beforeConfigureGraph. See ${perWorkflowGraphTroubleshootingUrl}`
+            `${extension.name} patches app.graph during ${hook}. Temporary compatibility is deprecated. Update the extension to patch each graph it receives in beforeConfigureGraph. See ${perWorkflowGraphTroubleshootingUrl}`,
           ),
           {
             errorType: 'deprecated_extension_graph_patch',
@@ -135,8 +136,8 @@ export function captureLegacyGraphPatches<T>(
             level: 'warning',
             sentryMode: 'never',
             tags: { extension: extension.name },
-            context: { hook, members: patches.map((patch) => patch.member) }
-          }
+            context: { hook, members: patches.map((patch) => patch.member) },
+          },
         )
       }
     }

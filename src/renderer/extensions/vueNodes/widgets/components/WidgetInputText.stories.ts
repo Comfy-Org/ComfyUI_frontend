@@ -1,7 +1,7 @@
 import type {
   ComponentPropsAndSlots,
   Meta,
-  StoryObj
+  StoryObj,
 } from '@storybook/vue3-vite'
 import { ref, toRefs } from 'vue'
 
@@ -24,13 +24,13 @@ const meta: Meta<StoryArgs> = {
   argTypes: {
     size: {
       control: 'select',
-      options: ['medium', 'large']
+      options: ['medium', 'large'],
     },
     readOnly: { control: 'boolean' },
     disabled: { control: 'boolean' },
     invalid: { control: 'boolean' },
     loading: { control: 'boolean' },
-    placeholder: { control: 'text' }
+    placeholder: { control: 'text' },
   },
   args: {
     size: 'medium',
@@ -38,15 +38,15 @@ const meta: Meta<StoryArgs> = {
     disabled: false,
     invalid: false,
     loading: false,
-    placeholder: ''
+    placeholder: '',
   },
   decorators: [
     (story) => ({
       components: { story },
       template:
-        '<div class="grid grid-cols-[auto_1fr] gap-1 w-80"><story /></div>'
-    })
-  ]
+        '<div class="grid grid-cols-[auto_1fr] gap-1 w-80"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -66,14 +66,14 @@ export const Default: Story = {
         options: {
           read_only: readOnly.value,
           disabled: disabled.value,
-          ...(placeholder.value ? { placeholder: placeholder.value } : {})
-        }
+          ...(placeholder.value ? { placeholder: placeholder.value } : {}),
+        },
       }))
       return { value, widgetId, size, invalid, loading }
     },
     template:
-      '<WidgetInputText :widget-id="widgetId" :size="size" :invalid="invalid" :loading="loading" v-model="value" />'
-  })
+      '<WidgetInputText :widget-id="widgetId" :size="size" :invalid="invalid" :loading="loading" v-model="value" />',
+  }),
 }
 
 export const Disabled: Story = {
@@ -87,12 +87,12 @@ export const Disabled: Story = {
         name: 'locked',
         type: 'STRING',
         value: '',
-        options: { disabled: disabled.value }
+        options: { disabled: disabled.value },
       }))
       return { value, widgetId }
     },
-    template: '<WidgetInputText :widget-id="widgetId" v-model="value" />'
-  })
+    template: '<WidgetInputText :widget-id="widgetId" v-model="value" />',
+  }),
 }
 
 export const Invalid: Story = {
@@ -106,13 +106,13 @@ export const Invalid: Story = {
         name: 'text',
         type: 'STRING',
         value: '',
-        options: {}
+        options: {},
       }))
       return { value, widgetId, invalid }
     },
     template:
-      '<WidgetInputText :widget-id="widgetId" :invalid="invalid" v-model="value" />'
-  })
+      '<WidgetInputText :widget-id="widgetId" :invalid="invalid" v-model="value" />',
+  }),
 }
 
 export const Status: Story = {
@@ -126,13 +126,13 @@ export const Status: Story = {
         name: 'text',
         type: 'STRING',
         value: '',
-        options: {}
+        options: {},
       }))
       return { value, widgetId, loading }
     },
     template:
-      '<WidgetInputText :widget-id="widgetId" :loading="loading" v-model="value" />'
-  })
+      '<WidgetInputText :widget-id="widgetId" :loading="loading" v-model="value" />',
+  }),
 }
 
 export const WithPlaceholder: Story = {
@@ -146,12 +146,12 @@ export const WithPlaceholder: Story = {
         name: 'prompt',
         type: 'STRING',
         value: '',
-        options: placeholder.value ? { placeholder: placeholder.value } : {}
+        options: placeholder.value ? { placeholder: placeholder.value } : {},
       }))
       return { value, widgetId }
     },
-    template: '<WidgetInputText :widget-id="widgetId" v-model="value" />'
-  })
+    template: '<WidgetInputText :widget-id="widgetId" v-model="value" />',
+  }),
 }
 
 export const WithLabel: Story = {
@@ -164,10 +164,10 @@ export const WithLabel: Story = {
         type: 'STRING',
         value: '',
         label: 'Random Seed',
-        options: {}
+        options: {},
       }))
       return { value, widgetId }
     },
-    template: '<WidgetInputText :widget-id="widgetId" v-model="value" />'
-  })
+    template: '<WidgetInputText :widget-id="widgetId" v-model="value" />',
+  }),
 }

@@ -5,9 +5,8 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyW
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
-
-import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 import { createTargetAwareAgentNavigation } from '@/workbench/extensions/agent/services/agent/targetAwareAgentNavigation'
+import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 
 export function useAgentTargetNavigation() {
   const bindingStore = useAgentWorkflowTabBindingStore()
@@ -31,6 +30,6 @@ export function useAgentTargetNavigation() {
         ? (getNodeByLocatorId(rootGraph, locatorId) ?? undefined)
         : undefined
     },
-    focus: focusNodeInstance
+    focus: focusNodeInstance,
   })
 }

@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 
 import { useEnterBuilder } from '@/components/builder/useEnterBuilder'
-import WorkflowActionsDropdown from '@/platform/workflow/management/components/WorkflowActionsDropdown.vue'
-import Button from '@comfyorg/design-system/button/Button'
 import { useAppMode } from '@/composables/useAppMode'
+import WorkflowActionsDropdown from '@/platform/workflow/management/components/WorkflowActionsDropdown.vue'
 import { useAppModeStore } from '@/stores/appModeStore'
 
 const { t } = useI18n()

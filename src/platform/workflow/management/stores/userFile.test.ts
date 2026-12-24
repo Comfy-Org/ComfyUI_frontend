@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { api } from '@/scripts/api'
 import { UserFile } from '@/platform/workflow/management/stores/userFile'
+import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))
 
@@ -11,7 +11,7 @@ describe('UserFile', () => {
       const file = new UserFile('file1.txt', 123, 100)
       vi.mocked(api.getUserData).mockResolvedValue({
         status: 200,
-        text: () => Promise.resolve('file content')
+        text: () => Promise.resolve('file content'),
       } as Response)
 
       await file.load()
@@ -26,11 +26,11 @@ describe('UserFile', () => {
       const file = new UserFile('file1.txt', 123, 100)
       vi.mocked(api.getUserData).mockResolvedValue({
         status: 404,
-        statusText: 'Not Found'
+        statusText: 'Not Found',
       } as Response)
 
       await expect(file.load()).rejects.toThrow(
-        'Failed to load file: 404 Not Found'
+        'Failed to load file: 404 Not Found',
       )
     })
   })
@@ -42,7 +42,7 @@ describe('UserFile', () => {
       file.originalContent = 'original content'
       vi.mocked(api.storeUserData).mockResolvedValue({
         status: 200,
-        json: () => Promise.resolve({ modified: 456, size: 200 })
+        json: () => Promise.resolve({ modified: 456, size: 200 }),
       } as Response)
 
       await file.save()
@@ -54,8 +54,8 @@ describe('UserFile', () => {
           throwOnError: true,
           full_info: true,
           overwrite: true,
-          reportConflict: false
-        }
+          reportConflict: false,
+        },
       )
       expect(file.lastModified).toBe(456)
       expect(file.size).toBe(200)
@@ -65,7 +65,7 @@ describe('UserFile', () => {
       const file = UserFile.createTemporary('file1.txt')
       file.content = 'content'
       vi.mocked(api.storeUserData).mockResolvedValue(
-        Response.json({ modified: 456, size: 200 })
+        Response.json({ modified: 456, size: 200 }),
       )
 
       await file.save({ overwrite: true })
@@ -73,7 +73,7 @@ describe('UserFile', () => {
       expect(api.storeUserData).toHaveBeenCalledWith(
         'file1.txt',
         'content',
-        expect.objectContaining({ overwrite: true })
+        expect.objectContaining({ overwrite: true }),
       )
     })
 
@@ -92,7 +92,7 @@ describe('UserFile', () => {
     it('should delete file', async () => {
       const file = new UserFile('file1.txt', 123, 100)
       vi.mocked(api.deleteUserData).mockResolvedValue({
-        status: 204
+        status: 204,
       } as Response)
 
       await file.delete()
@@ -106,7 +106,7 @@ describe('UserFile', () => {
       const file = new UserFile('file1.txt', 123, 100)
       vi.mocked(api.moveUserData).mockResolvedValue({
         status: 200,
-        json: () => Promise.resolve({ modified: 456, size: 200 })
+        json: () => Promise.resolve({ modified: 456, size: 200 }),
       } as Response)
 
       await file.rename('newfile.txt')
@@ -124,7 +124,7 @@ describe('UserFile', () => {
       file.content = 'file content'
       vi.mocked(api.storeUserData).mockResolvedValue({
         status: 200,
-        json: () => Promise.resolve({ modified: 456, size: 200 })
+        json: () => Promise.resolve({ modified: 456, size: 200 }),
       } as Response)
 
       const newFile = await file.saveAs('newfile.txt')
@@ -138,8 +138,8 @@ describe('UserFile', () => {
           throwOnError: true,
           full_info: true,
           overwrite: false,
-          reportConflict: false
-        }
+          reportConflict: false,
+        },
       )
       expect(newFile).toBeInstanceOf(UserFile)
       expect(newFile.path).toBe('newfile.txt')

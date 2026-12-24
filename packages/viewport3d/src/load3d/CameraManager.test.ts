@@ -9,7 +9,7 @@ function makeMockEventManager() {
   return {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
-    emitEvent: vi.fn()
+    emitEvent: vi.fn(),
   } satisfies EventManagerInterface
 }
 
@@ -27,7 +27,7 @@ function makeControlsStub() {
     }),
     fire(event: string) {
       listeners[event]?.forEach((cb) => cb())
-    }
+    },
   }
 }
 
@@ -50,7 +50,7 @@ describe('CameraManager', () => {
     it('creates both cameras and starts in perspective mode at the default position', () => {
       expect(manager.perspectiveCamera).toBeInstanceOf(THREE.PerspectiveCamera)
       expect(manager.orthographicCamera).toBeInstanceOf(
-        THREE.OrthographicCamera
+        THREE.OrthographicCamera,
       )
       expect(manager.activeCamera).toBe(manager.perspectiveCamera)
       expect(manager.getCurrentCameraType()).toBe('perspective')
@@ -77,7 +77,7 @@ describe('CameraManager', () => {
       expect(manager.activeCamera).toBe(before)
       expect(events.emitEvent).not.toHaveBeenCalledWith(
         'cameraTypeChange',
-        'perspective'
+        'perspective',
       )
     })
 
@@ -96,7 +96,7 @@ describe('CameraManager', () => {
       manager.toggleCamera('orthographic')
       expect(events.emitEvent).toHaveBeenCalledWith(
         'cameraTypeChange',
-        'orthographic'
+        'orthographic',
       )
     })
 
@@ -172,7 +172,7 @@ describe('CameraManager', () => {
         x: manager.perspectiveCamera.quaternion.x,
         y: manager.perspectiveCamera.quaternion.y,
         z: manager.perspectiveCamera.quaternion.z,
-        w: manager.perspectiveCamera.quaternion.w
+        w: manager.perspectiveCamera.quaternion.w,
       })
       expect(Object.keys(quaternion ?? {})).not.toContain('_x')
     })
@@ -210,8 +210,8 @@ describe('CameraManager', () => {
       expect(events.emitEvent).toHaveBeenCalledWith(
         'cameraChanged',
         expect.objectContaining({
-          cameraType: 'perspective'
-        }) satisfies Partial<CameraState>
+          cameraType: 'perspective',
+        }) satisfies Partial<CameraState>,
       )
     })
   })
@@ -261,7 +261,7 @@ describe('CameraManager', () => {
 
       expect(manager.perspectiveCamera.position.toArray()).toEqual([10, 10, 10])
       expect(manager.orthographicCamera.position.toArray()).toEqual([
-        10, 10, 10
+        10, 10, 10,
       ])
     })
   })
@@ -270,7 +270,7 @@ describe('CameraManager', () => {
     function rolledState(): CameraState {
       const q = new THREE.Quaternion().setFromAxisAngle(
         new THREE.Vector3(0, 0, 1),
-        Math.PI / 2
+        Math.PI / 2,
       )
       return {
         position: new THREE.Vector3(0, 0, 5),
@@ -278,7 +278,7 @@ describe('CameraManager', () => {
         zoom: 1,
         cameraType: 'perspective',
         quaternion: { x: q.x, y: q.y, z: q.z, w: q.w },
-        useCustomUp: true
+        useCustomUp: true,
       }
     }
 
@@ -289,7 +289,7 @@ describe('CameraManager', () => {
       expect(manager.activeCamera.up.toArray()).toEqual([0, 1, 0])
       expect(events.emitEvent).not.toHaveBeenCalledWith(
         'cameraUpStateChange',
-        expect.anything()
+        expect.anything(),
       )
     })
 
@@ -300,7 +300,7 @@ describe('CameraManager', () => {
       expect(manager.getCameraState().customUp).toBeUndefined()
       expect(events.emitEvent).not.toHaveBeenCalledWith(
         'cameraUpStateChange',
-        expect.anything()
+        expect.anything(),
       )
 
       manager.setUseCustomUp(true)
@@ -314,7 +314,7 @@ describe('CameraManager', () => {
       expect(manager.activeCamera.up.y).toBeCloseTo(0)
       expect(events.emitEvent).toHaveBeenCalledWith('cameraUpStateChange', {
         hasCustomUp: true,
-        usingCustomUp: true
+        usingCustomUp: true,
       })
     })
 
@@ -334,7 +334,7 @@ describe('CameraManager', () => {
       expect(manager.activeCamera.up.toArray()).toEqual([0, 1, 0])
       expect(events.emitEvent).not.toHaveBeenCalledWith(
         'cameraUpStateChange',
-        expect.anything()
+        expect.anything(),
       )
     })
 
@@ -351,7 +351,7 @@ describe('CameraManager', () => {
     it('treats an all-zero quaternion as identity instead of zeroing the up vector', () => {
       manager.setCameraState({
         ...rolledState(),
-        quaternion: { x: 0, y: 0, z: 0, w: 0 }
+        quaternion: { x: 0, y: 0, z: 0, w: 0 },
       })
 
       expect(manager.activeCamera.up.toArray()).toEqual([0, 1, 0])
@@ -367,7 +367,7 @@ describe('CameraManager', () => {
       expect(manager.activeCamera.up.toArray()).toEqual([0, 1, 0])
       expect(events.emitEvent).toHaveBeenCalledWith('cameraUpStateChange', {
         hasCustomUp: false,
-        usingCustomUp: false
+        usingCustomUp: false,
       })
 
       manager.setUseCustomUp(true)
@@ -384,7 +384,7 @@ describe('CameraManager', () => {
       expect(manager.activeCamera.up.toArray()).toEqual([0, 1, 0])
       expect(events.emitEvent).toHaveBeenCalledWith('cameraUpStateChange', {
         hasCustomUp: false,
-        usingCustomUp: false
+        usingCustomUp: false,
       })
     })
 
@@ -413,7 +413,7 @@ describe('CameraManager', () => {
       expect(manager.activeCamera.up.toArray()).toEqual([0, 1, 0])
       expect(events.emitEvent).toHaveBeenCalledWith('cameraUpStateChange', {
         hasCustomUp: true,
-        usingCustomUp: false
+        usingCustomUp: false,
       })
     })
 
@@ -421,13 +421,13 @@ describe('CameraManager', () => {
       const { quaternion: _quaternion, ...noQuaternion } = rolledState()
       manager.setCameraState({
         ...noQuaternion,
-        customUp: { x: 0, y: 0, z: 1 }
+        customUp: { x: 0, y: 0, z: 1 },
       })
 
       expect(manager.activeCamera.up.toArray()).toEqual([0, 0, 1])
       expect(events.emitEvent).toHaveBeenCalledWith('cameraUpStateChange', {
         hasCustomUp: true,
-        usingCustomUp: true
+        usingCustomUp: true,
       })
     })
 

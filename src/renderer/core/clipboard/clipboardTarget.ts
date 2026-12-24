@@ -14,7 +14,7 @@ export function shouldIgnoreCopyPaste(target: EventTarget | null): boolean {
         'radio',
         'range',
         'reset',
-        'submit'
+        'submit',
       ].includes(target.type))
   const selection = window.getSelection()
   return (

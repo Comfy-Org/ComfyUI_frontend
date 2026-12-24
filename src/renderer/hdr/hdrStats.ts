@@ -10,7 +10,7 @@ export interface ImageStats {
 export function computeImageStats(
   read: (index: number) => number,
   length: number,
-  channels: number
+  channels: number,
 ): ImageStats {
   let min = Infinity
   let max = -Infinity
@@ -59,7 +59,7 @@ export function computeChannelHistograms(
   read: (index: number) => number,
   length: number,
   channels: number,
-  bins = 256
+  bins = 256,
 ): ChannelHistograms {
   const last = bins - 1
   const r = new Uint32Array(bins)
@@ -84,7 +84,7 @@ export function computeChannelHistograms(
     if (a) accumulate(a, read(i + 3))
     accumulate(
       luminance,
-      channels >= 3 ? 0.2126 * rv + 0.7152 * gv + 0.0722 * bv : rv
+      channels >= 3 ? 0.2126 * rv + 0.7152 * gv + 0.0722 * bv : rv,
     )
   }
 

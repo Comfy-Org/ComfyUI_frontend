@@ -1,48 +1,47 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  ISerialisedGraph,
+  ISerialisedNode,
+} from '@comfyorg/graph-model/serialisation'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
+import type { SerializedLLinkArray } from '@/lib/litegraph/src/LLink'
 import { NodeOutputSlot } from '@/lib/litegraph/src/node/NodeOutputSlot'
 import { useLinkStore } from '@/stores/linkStore'
-import type { SerialisedLLinkArray } from '@/lib/litegraph/src/LLink'
-import type {
-  ISerialisedGraph,
-  ISerialisedNode
-} from '@comfyorg/graph-model/serialisation'
-
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { fixBadLinks } from './linkFixer'
 
-type SerialisedInput = NonNullable<ISerialisedNode['inputs']>[number]
-type SerialisedOutput = NonNullable<ISerialisedNode['outputs']>[number]
+type SerializedInput = NonNullable<ISerialisedNode['inputs']>[number]
+type SerializedOutput = NonNullable<ISerialisedNode['outputs']>[number]
 
-function createInput(link: number | null): SerialisedInput {
+function createInput(link: number | null): SerializedInput {
   return {
     name: 'input',
     type: '*',
-    link
-  } satisfies Partial<SerialisedInput>
+    link,
+  } satisfies Partial<SerializedInput>
 }
 
-function createOutput(links: number[]): SerialisedOutput {
+function createOutput(links: number[]): SerializedOutput {
   return {
     name: 'output',
     type: '*',
-    links
-  } satisfies Partial<SerialisedOutput>
+    links,
+  } satisfies Partial<SerializedOutput>
 }
 
 function createNode({
   id,
   inputs = [],
-  outputs = []
+  outputs = [],
 }: {
   id: number
-  inputs?: SerialisedInput[]
-  outputs?: SerialisedOutput[]
+  inputs?: SerializedInput[]
+  outputs?: SerializedOutput[]
 }): ISerialisedNode {
   return {
     id,
@@ -53,18 +52,18 @@ function createNode({
     order: 0,
     mode: 0,
     inputs,
-    outputs
+    outputs,
   }
 }
 
 function createGraph({
   nodes,
-  links
+  links,
 }: {
   nodes: ISerialisedNode[]
-  links: (SerialisedLLinkArray | null)[]
+  links: (SerializedLLinkArray | null)[]
 }): Omit<ISerialisedGraph, 'links'> & {
-  links: (SerialisedLLinkArray | null)[]
+  links: (SerializedLLinkArray | null)[]
 } {
   return {
     id: 'b4e984f1-b421-4d24-b8b4-ff895793af13',
@@ -73,11 +72,11 @@ function createGraph({
     last_node_id: Math.max(...nodes.map((node) => Number(node.id)), 0),
     last_link_id: Math.max(
       ...links.flatMap((link) => (link ? [link[0]] : [])),
-      0
+      0,
     ),
     nodes,
     links,
-    groups: []
+    groups: [],
   }
 }
 
@@ -86,9 +85,9 @@ describe('fixBadLinks', () => {
     const graph = createGraph({
       nodes: [
         createNode({ id: 1, outputs: [createOutput([1])] }),
-        createNode({ id: 2, inputs: [createInput(1)] })
+        createNode({ id: 2, inputs: [createInput(1)] }),
       ],
-      links: [[1, 1, 0, 2, 0, '*']]
+      links: [[1, 1, 0, 2, 0, '*']],
     })
     const logger = { log: vi.fn() }
 
@@ -98,7 +97,7 @@ describe('fixBadLinks', () => {
       hasBadLinks: false,
       fixed: false,
       patched: 0,
-      deleted: 0
+      deleted: 0,
     })
     expect(graph.nodes[0]?.outputs?.[0]?.links).toEqual([1])
     expect(graph.nodes[1]?.inputs?.[0]?.link).toBe(1)
@@ -109,9 +108,9 @@ describe('fixBadLinks', () => {
     const graph = createGraph({
       nodes: [
         createNode({ id: 1, outputs: [createOutput([])] }),
-        createNode({ id: 2, inputs: [createInput(1)] })
+        createNode({ id: 2, inputs: [createInput(1)] }),
       ],
-      links: [[1, 1, 0, 2, 0, '*']]
+      links: [[1, 1, 0, 2, 0, '*']],
     })
     const logger = { log: vi.fn() }
 
@@ -121,7 +120,7 @@ describe('fixBadLinks', () => {
       hasBadLinks: true,
       fixed: false,
       patched: 1,
-      deleted: 0
+      deleted: 0,
     })
     expect(graph.nodes[0]?.outputs?.[0]?.links).toEqual([])
     expect(graph.nodes[1]?.inputs?.[0]?.link).toBe(1)
@@ -132,9 +131,9 @@ describe('fixBadLinks', () => {
     const graph = createGraph({
       nodes: [
         createNode({ id: 1, outputs: [createOutput([])] }),
-        createNode({ id: 2, inputs: [createInput(1)] })
+        createNode({ id: 2, inputs: [createInput(1)] }),
       ],
-      links: [[1, 1, 0, 2, 0, '*']]
+      links: [[1, 1, 0, 2, 0, '*']],
     })
 
     const result = fixBadLinks(graph, { fix: true })
@@ -143,7 +142,7 @@ describe('fixBadLinks', () => {
       hasBadLinks: false,
       fixed: true,
       patched: 1,
-      deleted: 0
+      deleted: 0,
     })
     expect(graph.nodes[0]?.outputs?.[0]?.links).toEqual([1])
     expect(graph.nodes[1]?.inputs?.[0]?.link).toBe(1)
@@ -153,9 +152,9 @@ describe('fixBadLinks', () => {
     const graph = createGraph({
       nodes: [
         createNode({ id: 1, outputs: [createOutput([1])] }),
-        createNode({ id: 2, inputs: [createInput(null)] })
+        createNode({ id: 2, inputs: [createInput(null)] }),
       ],
-      links: [[1, 1, 0, 2, 0, '*']]
+      links: [[1, 1, 0, 2, 0, '*']],
     })
 
     const result = fixBadLinks(graph, { fix: true })
@@ -164,7 +163,7 @@ describe('fixBadLinks', () => {
       hasBadLinks: false,
       fixed: true,
       patched: 1,
-      deleted: 0
+      deleted: 0,
     })
     expect(graph.nodes[0]?.outputs?.[0]?.links).toEqual([1])
     expect(graph.nodes[1]?.inputs?.[0]?.link).toBe(1)
@@ -174,9 +173,9 @@ describe('fixBadLinks', () => {
     const graph = createGraph({
       nodes: [
         createNode({ id: 1, outputs: [createOutput([1])] }),
-        createNode({ id: 2 })
+        createNode({ id: 2 }),
       ],
-      links: [[1, 1, 0, 2, 0, '*']]
+      links: [[1, 1, 0, 2, 0, '*']],
     })
 
     const result = fixBadLinks(graph, { fix: true })
@@ -185,7 +184,7 @@ describe('fixBadLinks', () => {
       hasBadLinks: false,
       fixed: true,
       patched: 1,
-      deleted: 1
+      deleted: 1,
     })
     expect(graph.nodes[0]?.outputs?.[0]?.links).toEqual([])
     expect(graph.nodes[1]?.inputs).toEqual([])
@@ -196,9 +195,9 @@ describe('fixBadLinks', () => {
     const graph = createGraph({
       nodes: [
         createNode({ id: 1, outputs: [createOutput([1])] }),
-        createNode({ id: 2, inputs: [createInput(2)] })
+        createNode({ id: 2, inputs: [createInput(2)] }),
       ],
-      links: [[1, 1, 0, 2, 0, '*']]
+      links: [[1, 1, 0, 2, 0, '*']],
     })
 
     const result = fixBadLinks(graph, { fix: true })
@@ -207,7 +206,7 @@ describe('fixBadLinks', () => {
       hasBadLinks: false,
       fixed: true,
       patched: 1,
-      deleted: 1
+      deleted: 1,
     })
     expect(graph.nodes[0]?.outputs?.[0]?.links).toEqual([])
     expect(graph.nodes[1]?.inputs?.[0]?.link).toBe(2)
@@ -217,7 +216,7 @@ describe('fixBadLinks', () => {
   it('cleans dangling references when a linked node is missing', () => {
     const graph = createGraph({
       nodes: [createNode({ id: 2, inputs: [createInput(1)] })],
-      links: [[1, 1, 0, 2, 0, '*']]
+      links: [[1, 1, 0, 2, 0, '*']],
     })
 
     const result = fixBadLinks(graph, { fix: true })
@@ -226,7 +225,7 @@ describe('fixBadLinks', () => {
       hasBadLinks: false,
       fixed: true,
       patched: 1,
-      deleted: 1
+      deleted: 1,
     })
     expect(graph.nodes[0]?.inputs?.[0]?.link).toBeNull()
     expect(graph.links).toEqual([])
@@ -235,7 +234,7 @@ describe('fixBadLinks', () => {
   it('cleans dangling origin references when the target node is missing', () => {
     const graph = createGraph({
       nodes: [createNode({ id: 1, outputs: [createOutput([1])] })],
-      links: [[1, 1, 0, 2, 0, '*']]
+      links: [[1, 1, 0, 2, 0, '*']],
     })
 
     const result = fixBadLinks(graph, { fix: true })
@@ -244,7 +243,7 @@ describe('fixBadLinks', () => {
       hasBadLinks: false,
       fixed: true,
       patched: 1,
-      deleted: 1
+      deleted: 1,
     })
     expect(graph.nodes[0]?.outputs?.[0]?.links).toEqual([])
     expect(graph.links).toEqual([])
@@ -254,9 +253,9 @@ describe('fixBadLinks', () => {
     const graph = createGraph({
       nodes: [
         createNode({ id: 1, outputs: [createOutput([])] }),
-        createNode({ id: 2, inputs: [createInput(null)] })
+        createNode({ id: 2, inputs: [createInput(null)] }),
       ],
-      links: [[1, 1, 0, 2, 0, '*']]
+      links: [[1, 1, 0, 2, 0, '*']],
     })
 
     const result = fixBadLinks(graph, { fix: true })
@@ -265,7 +264,7 @@ describe('fixBadLinks', () => {
       hasBadLinks: false,
       fixed: true,
       patched: 0,
-      deleted: 1
+      deleted: 1,
     })
     expect(graph.links).toEqual([])
   })
@@ -283,7 +282,7 @@ describe('fixBadLinks', () => {
     const linkId = toLinkId(1)
     const originNode = fromAny<LGraphNode, unknown>({
       id: toNodeId(1),
-      outputs: [{ links: [linkId] }]
+      outputs: [{ links: [linkId] }],
     })
     const link = fromPartial<LLink>({
       id: linkId,
@@ -291,15 +290,15 @@ describe('fixBadLinks', () => {
       origin_slot: 0,
       target_id: toNodeId(2),
       target_slot: 0,
-      type: '*'
+      type: '*',
     })
     const links = new Map([[linkId, link]])
     const graph = fromAny<LGraph, unknown>({
       links,
       _removeLink: vi.fn((id) => links.delete(id)),
       getNodeById: vi.fn((nodeId) =>
-        nodeId === originNode.id ? originNode : null
-      )
+        nodeId === originNode.id ? originNode : null,
+      ),
     })
 
     const result = fixBadLinks(graph, { fix: true, silent: true })
@@ -308,7 +307,7 @@ describe('fixBadLinks', () => {
       hasBadLinks: false,
       fixed: true,
       patched: 1,
-      deleted: 1
+      deleted: 1,
     })
     expect(links.has(linkId)).toBe(false)
     expect(originNode.outputs[0].links).toEqual([])
@@ -318,9 +317,9 @@ describe('fixBadLinks', () => {
     const graph = createGraph({
       nodes: [
         createNode({ id: 1, outputs: [createOutput([])] }),
-        createNode({ id: 2, inputs: [createInput(1)] })
+        createNode({ id: 2, inputs: [createInput(1)] }),
       ],
-      links: [[1, 1, 0, 2, 0, '*']]
+      links: [[1, 1, 0, 2, 0, '*']],
     })
     const logger = { log: vi.fn() }
 
@@ -330,7 +329,7 @@ describe('fixBadLinks', () => {
       hasBadLinks: false,
       fixed: true,
       patched: 1,
-      deleted: 0
+      deleted: 0,
     })
     expect(graph.nodes[0]?.outputs?.[0]?.links).toEqual([1])
     expect(logger.log).not.toHaveBeenCalled()

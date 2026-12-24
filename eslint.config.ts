@@ -1,34 +1,35 @@
 // For more info, see https://github.com/storybookjs/eslint-plugin-storybook#configuration-flat-config-format
 
+import path from 'node:path'
+
 import pluginJs from '@eslint/js'
 import pluginI18n from '@intlify/eslint-plugin-vue-i18n'
+import type { ESLint } from 'eslint'
+// eslint-config-prettier disables ESLint rules that conflict with formatters (oxfmt)
+import eslintConfigPrettier from 'eslint-config-prettier'
+import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript'
 import betterTailwindcss from 'eslint-plugin-better-tailwindcss'
 import { getDefaultSelectors } from 'eslint-plugin-better-tailwindcss/api/defaults'
 import {
   MatcherType,
-  SelectorKind
+  SelectorKind,
 } from 'eslint-plugin-better-tailwindcss/api/types'
-import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript'
 import { importX } from 'eslint-plugin-import-x'
 import oxlint from 'eslint-plugin-oxlint'
-// eslint-config-prettier disables ESLint rules that conflict with formatters (oxfmt)
-import eslintConfigPrettier from 'eslint-config-prettier'
 import unusedImports from 'eslint-plugin-unused-imports'
 import pluginVue from 'eslint-plugin-vue'
-import type { ESLint } from 'eslint'
 import { defineConfig } from 'eslint/config'
 import globals from 'globals'
 import {
   configs as tseslintConfigs,
-  parser as tseslintParser
+  parser as tseslintParser,
 } from 'typescript-eslint'
 import vueParser from 'vue-eslint-parser'
-import path from 'node:path'
 
 import {
   tailwindScriptFiles,
   tailwindScriptIgnores,
-  templateFiles
+  templateFiles,
 } from './scripts/eslintScope.ts'
 import posthogCapture from './tools/eslint-plugins/posthogCapture.ts'
 import productLinks from './tools/eslint-plugins/productLinks.ts'
@@ -60,7 +61,7 @@ const tailwindTokenUtilityPrefixPattern = [
   'stroke',
   'text',
   'to',
-  'via'
+  'via',
 ].join('|')
 const nonTokenUtilityClassPattern = `^(?!(?:.*:)?!?(?:${tailwindTokenUtilityPrefixPattern})-)`
 
@@ -82,7 +83,7 @@ const themeColorUtilityPattern = [
   'stroke',
   'text',
   'to',
-  'via'
+  'via',
 ].join('|')
 const specializedThemeTokenPattern = [
   'button-',
@@ -95,7 +96,7 @@ const specializedThemeTokenPattern = [
   'nav-',
   'node-',
   'text-(?:primary|secondary)(?:/|$)',
-  'video-'
+  'video-',
 ].join('|')
 const specializedThemeClassPattern = `^(?:.*:)?!?(?:${themeColorUtilityPattern})-(?:${specializedThemeTokenPattern})`
 
@@ -106,47 +107,47 @@ const i18nPlugin = pluginI18n as unknown as ESLint.Plugin
 const noTooltipDirective = {
   selector: "VAttribute[directive=true][key.name.name='tooltip']",
   message:
-    'Use the Button tooltip prop or the design-system Tooltip compound instead of v-tooltip.'
+    'Use the Button tooltip prop or the design-system Tooltip compound instead of v-tooltip.',
 }
 
 const tooltipProviderRestriction = {
   selector: "VElement[rawName='TooltipProvider']",
   message:
-    'App.vue owns the tooltip provider. Add a nested provider only for a surface with its own open delay, and list it here.'
+    'App.vue owns the tooltip provider. Add a nested provider only for a surface with its own open delay, and list it here.',
 }
 
 const tooltipProviderSurfaces = [
   'src/components/graph/SelectionToolbox.vue',
-  'src/renderer/core/layout/transform/TransformPane.vue'
+  'src/renderer/core/layout/transform/TransformPane.vue',
 ]
 
 const graphCanvasTemplates = [
   'src/components/graph/**/*.vue',
-  'src/renderer/**/*.vue'
+  'src/renderer/**/*.vue',
 ]
 
 const transformBindingRestriction = {
   selector:
     "VAttribute[directive=true][key.name.name='bind'][key.argument.name='style'] Property:matches([computed=false][key.name=/^(transform|translate|scale|rotate)$/], [key.value=/^(transform|translate|scale|rotate)$/]):not(CallExpression Property)",
   message:
-    'A bound transform makes Chrome recomposite the whole page each time it changes. Set it with useCompositedTransform, or list the file here when the transform only changes outside pan, zoom and drag.'
+    'A bound transform makes Chrome recomposite the whole page each time it changes. Set it with useCompositedTransform, or list the file here when the transform only changes outside pan, zoom and drag.',
 }
 
 const agentPlatformChannelRestrictions = [
   {
     selector:
       "MemberExpression:matches([object.name='navigator'], [object.object.name='window'][object.property.name='navigator']):matches([computed=false][property.name='clipboard'], [computed=true][property.value='clipboard'])",
-    message: 'Use the shared clipboard composables.'
+    message: 'Use the shared clipboard composables.',
   },
   {
     selector:
       "CallExpression:matches([callee.name='getServerFeature'], [callee.property.name='getServerFeature'])",
-    message: 'Read server flags through useFeatureFlags.'
+    message: 'Read server flags through useFeatureFlags.',
   },
   {
     selector:
       ":matches(AssignmentExpression > MemberExpression.left, UpdateExpression > MemberExpression.argument):matches([object.property.name='ds'], [object.object.property.name='ds'])",
-    message: 'Use the canvas viewport methods.'
+    message: 'Use the canvas viewport methods.',
   },
   {
     // Syntax cannot tell a Date from a number, and the platform owns both:
@@ -154,17 +155,17 @@ const agentPlatformChannelRestrictions = [
     selector:
       'CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/]',
     message:
-      'Format dates and numbers with the platform formatting utilities or vue-i18n.'
+      'Format dates and numbers with the platform formatting utilities or vue-i18n.',
   },
   {
     selector:
       "ImportDeclaration[source.value='@/i18n'] > ImportSpecifier[imported.name='t']",
-    message: 'Use useI18n in composition scope or a platform service.'
-  }
+    message: 'Use useI18n in composition scope or a platform service.',
+  },
 ]
 
 const oxlintConfigs = oxlint.buildFromOxlintConfigFile(
-  path.resolve(import.meta.dirname, '.oxlintrc.json')
+  path.resolve(import.meta.dirname, '.oxlintrc.json'),
 )
 const sharedIgnores = oxlintConfigs.filter((config) => !config.rules)
 const rulesCoveredByOxlint = oxlintConfigs.filter((config) => config.rules)
@@ -174,7 +175,7 @@ const commonGlobals = {
   __COMFYUI_FRONTEND_VERSION__: 'readonly',
   __COMFYUI_FRONTEND_COMMIT__: 'readonly',
   __DISTRIBUTION__: 'readonly',
-  __IS_NIGHTLY__: 'readonly'
+  __IS_NIGHTLY__: 'readonly',
 } as const
 
 const settings = {
@@ -185,10 +186,10 @@ const settings = {
         './tsconfig.json',
         './browser_tests/tsconfig.json',
         './apps/*/tsconfig.json',
-        './packages/*/tsconfig.json'
+        './packages/*/tsconfig.json',
       ],
-      noWarnOnMultipleProjects: true
-    })
+      noWarnOnMultipleProjects: true,
+    }),
   ],
   'vue-i18n': {
     // The rule checks that a path exists, not that it reaches a string, so
@@ -202,14 +203,14 @@ const settings = {
       { pattern: './src/locales/en/main.json', localeKey: 'path' },
       {
         pattern: './scripts/i18n/eslint-generated-messages.js',
-        localeKey: 'key'
-      }
+        localeKey: 'key',
+      },
     ],
     // localeDir is relative to ESLint's cwd, so a workspace-local lint run
     // would resolve it to nothing and silently report no missing keys.
     cwd: import.meta.dirname,
-    messageSyntaxVersion: '^9.0.0'
-  }
+    messageSyntaxVersion: '^9.0.0',
+  },
 } as const
 
 const billingWebI18nSettings = {
@@ -217,25 +218,25 @@ const billingWebI18nSettings = {
     localeDir: [
       {
         pattern: './apps/billing-web/src/locales/en/main.json',
-        localeKey: 'path'
-      }
+        localeKey: 'path',
+      },
     ],
     cwd: import.meta.dirname,
-    messageSyntaxVersion: '^9.0.0'
-  }
+    messageSyntaxVersion: '^9.0.0',
+  },
 } as const
 
 const commonParserOptions = {
   parser: tseslintParser,
   ecmaVersion: 2020,
   sourceType: 'module',
-  extraFileExtensions
+  extraFileExtensions,
 } as const
 
 const layerClassRestriction = {
   pattern: '^(?:.*:)?!?-?z-(?:[0-9]{3,}|\\[.*\\]|\\(.*\\))!?$',
   message:
-    'Use a named layer for cross-component ordering; keep local stacking inside an isolated owner.'
+    'Use a named layer for cross-component ordering; keep local stacking inside an isolated owner.',
 }
 
 const arbitraryVariantWithHas = '\\[(?:[^\\[\\]]|\\[[^\\[\\]]*\\])*:has\\('
@@ -245,7 +246,13 @@ const compoundVariantPrefixes = '(?:(?:not|in|peer|group)-)*'
 const nestedHasClassRestriction = {
   pattern: `(?:^|:)${compoundVariantPrefixes}(?:group-|not-in-)${compoundVariantPrefixes}(?:has-|${arbitraryVariantWithHas})|(?:^|:)(?:not-)?has-.+:\\*{1,2}:`,
   message:
-    'This compiles to :has() inside :is() or :not() ahead of a descendant combinator, which makes Chrome restyle the whole document on any DOM insertion. Use an arbitrary variant such as [.group:has(:focus-visible)_&]: instead.'
+    'This compiles to :has() inside :is() or :not() ahead of a descendant combinator, which makes Chrome restyle the whole document on any DOM insertion. Use an arbitrary variant such as [.group:has(:focus-visible)_&]: instead.',
+}
+
+const darkVariantRestriction = {
+  pattern: '(?:^|:)dark(?:-theme)?:',
+  message:
+    'Do not use the dark: variant. Use a semantic token from the design-system theme, such as bg-node-component-surface, which already resolves per theme.',
 }
 
 const tailwindConfigs = defineConfig([
@@ -255,22 +262,22 @@ const tailwindConfigs = defineConfig([
       'better-tailwindcss': {
         entryPoint: path.resolve(
           import.meta.dirname,
-          'packages/design-system/src/css/style.css'
+          'packages/design-system/src/css/style.css',
         ),
         selectors: [
           ...getDefaultSelectors(),
           {
             kind: SelectorKind.Callee,
             name: '^cva$',
-            match: [{ type: MatcherType.ObjectValue, path: '^base$' }]
-          }
-        ]
-      }
+            match: [{ type: MatcherType.ObjectValue, path: '^base$' }],
+          },
+        ],
+      },
     },
     rules: {
       'better-tailwindcss/no-unknown-classes': [
         'error',
-        { ignore: [nonTokenUtilityClassPattern] }
+        { ignore: [nonTokenUtilityClassPattern] },
       ],
       // Off: may conflict with oxfmt formatting
       'better-tailwindcss/enforce-consistent-line-wrapping': 'off',
@@ -279,14 +286,14 @@ const tailwindConfigs = defineConfig([
       // collapse (mt-2 mb-2 → my-2) is an unmemoized subset search: ~30 s per lint
       'better-tailwindcss/enforce-canonical-classes': [
         'error',
-        { collapse: false }
+        { collapse: false },
       ],
       'better-tailwindcss/no-deprecated-classes': 'error',
       'better-tailwindcss/no-restricted-classes': [
         'error',
-        { restrict: [nestedHasClassRestriction] }
-      ]
-    }
+        { restrict: [darkVariantRestriction, nestedHasClassRestriction] },
+      ],
+    },
   },
   {
     name: 'design-system/owned-layers',
@@ -294,32 +301,39 @@ const tailwindConfigs = defineConfig([
     rules: {
       'better-tailwindcss/no-restricted-classes': [
         'error',
-        { restrict: [layerClassRestriction, nestedHasClassRestriction] }
-      ]
-    }
+        {
+          restrict: [
+            darkVariantRestriction,
+            layerClassRestriction,
+            nestedHasClassRestriction,
+          ],
+        },
+      ],
+    },
   },
   {
     name: 'design-system/core-ui-theme-tokens',
     files: [
       'src/components/ui/**/*.{ts,vue}',
-      'packages/design-system/src/components/**/*.{ts,vue}'
+      'packages/design-system/src/components/**/*.{ts,vue}',
     ],
     rules: {
       'better-tailwindcss/no-restricted-classes': [
         'error',
         {
           restrict: [
+            darkVariantRestriction,
             layerClassRestriction,
             nestedHasClassRestriction,
             {
               pattern: specializedThemeClassPattern,
               message:
-                'Generic UI components must use core semantic theme tokens instead of specialized tokens.'
-            }
-          ]
-        }
-      ]
-    }
+                'Generic UI components must use core semantic theme tokens instead of specialized tokens.',
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     files: ['apps/billing-web/**/*.{ts,vue}'],
@@ -327,11 +341,11 @@ const tailwindConfigs = defineConfig([
       'better-tailwindcss': {
         entryPoint: path.resolve(
           import.meta.dirname,
-          'apps/billing-web/src/styles.css'
-        )
-      }
-    }
-  }
+          'apps/billing-web/src/styles.css',
+        ),
+      },
+    },
+  },
 ])
 
 export default defineConfig([
@@ -340,7 +354,7 @@ export default defineConfig([
     name: 'comfy/agent-shared-deadlines',
     files: [
       'src/workbench/extensions/agent/composables/agent/useAttachment.ts',
-      'src/workbench/extensions/agent/services/agent/agentEventSource.ts'
+      'src/workbench/extensions/agent/services/agent/agentEventSource.ts',
     ],
     rules: {
       'no-restricted-globals': ['error', 'setTimeout', 'clearTimeout'],
@@ -349,10 +363,10 @@ export default defineConfig([
         { property: 'setTimeout', message: 'Use VueUse or es-toolkit timers.' },
         {
           property: 'clearTimeout',
-          message: 'Use VueUse or es-toolkit timers.'
-        }
-      ]
-    }
+          message: 'Use VueUse or es-toolkit timers.',
+        },
+      ],
+    },
   },
   {
     files: tailwindScriptFiles,
@@ -360,8 +374,8 @@ export default defineConfig([
     extends: tailwindConfigs,
     languageOptions: {
       parser: tseslintParser,
-      parserOptions: { ecmaVersion: 2020, sourceType: 'module' }
-    }
+      parserOptions: { ecmaVersion: 2020, sourceType: 'module' },
+    },
   },
   {
     files: templateFiles,
@@ -371,8 +385,8 @@ export default defineConfig([
         settings,
         languageOptions: {
           globals: commonGlobals,
-          parserOptions: commonParserOptions
-        }
+          parserOptions: commonParserOptions,
+        },
       },
       {
         files: ['./**/*.vue'],
@@ -380,8 +394,8 @@ export default defineConfig([
         languageOptions: {
           globals: commonGlobals,
           parser: vueParser,
-          parserOptions: commonParserOptions
-        }
+          parserOptions: commonParserOptions,
+        },
       },
       pluginJs.configs.recommended,
 
@@ -390,8 +404,8 @@ export default defineConfig([
         // vue-tsc owns undefined-name checks in .vue script blocks
         files: ['**/*.vue'],
         rules: {
-          'no-undef': 'off'
-        }
+          'no-undef': 'off',
+        },
       },
       // Difference in typecheck on CI vs Local
       pluginVue.configs['flat/recommended'],
@@ -400,8 +414,8 @@ export default defineConfig([
         files: ['**/*.vue'],
         plugins: { 'template-classes': templateClasses },
         rules: {
-          'template-classes/icon-element': 'error'
-        }
+          'template-classes/icon-element': 'error',
+        },
       },
       {
         files: [
@@ -409,15 +423,15 @@ export default defineConfig([
           'apps/billing-web/**/*.vue',
           'packages/account-ui/**/*.vue',
           'packages/layer-editor-ui/**/*.vue',
-          'packages/mask-editor/src/ui/**/*.vue'
+          'packages/mask-editor/src/ui/**/*.vue',
         ],
         plugins: { 'template-classes': templateClasses },
         rules: {
           'template-classes/no-default-utilities': 'error',
           'template-classes/no-redundant-component-classes': 'error',
           'template-classes/no-inherited-utilities': 'error',
-          'template-classes/prefer-design-system-button': 'error'
-        }
+          'template-classes/prefer-design-system-button': 'error',
+        },
       },
       // Disables ESLint rules that conflict with formatters
       eslintConfigPrettier,
@@ -427,7 +441,7 @@ export default defineConfig([
         // oxlint runs this rule elsewhere; it cannot see template usages in SFCs
         files: ['**/*.vue'],
         plugins: { 'unused-imports': unusedImports },
-        rules: { 'unused-imports/no-unused-imports': 'error' }
+        rules: { 'unused-imports/no-unused-imports': 'error' },
       },
       {
         plugins: { '@intlify/vue-i18n': i18nPlugin },
@@ -437,8 +451,6 @@ export default defineConfig([
           '@typescript-eslint/prefer-as-const': 'off',
           '@typescript-eslint/consistent-type-imports': 'error',
           'vue/no-v-html': 'off',
-          // Prohibit dark-theme: and dark: prefixes
-          'vue/no-restricted-class': ['error', '/^dark(-theme)?:/'],
           'vue/multi-word-component-names': 'off', // TODO: fix
           'vue/no-template-shadow': 'off', // TODO: fix
           'vue/match-component-import-name': 'error',
@@ -466,9 +478,9 @@ export default defineConfig([
                   'label',
                   'placeholder',
                   'title',
-                  'tooltip'
+                  'tooltip',
                 ],
-                img: ['alt']
+                img: ['alt'],
               },
               // Ignore strings that are:
               // 1. Less than 2 characters
@@ -482,7 +494,7 @@ export default defineConfig([
                 'pre',
                 'code',
                 'script',
-                'style'
+                'style',
               ],
               // Brand names and technical terms that shouldn't be translated
               ignoreText: [
@@ -506,11 +518,11 @@ export default defineConfig([
                 'RAM',
                 'URL',
                 'YAML',
-                '1.2 MB'
-              ]
-            }
-          ]
-        }
+                '1.2 MB',
+              ],
+            },
+          ],
+        },
       },
       ...rulesCoveredByOxlint,
       {
@@ -520,23 +532,23 @@ export default defineConfig([
           'import-x/namespace': 'off',
           'import-x/no-duplicates': 'off',
           'import-x/no-named-as-default': 'off',
-          'import-x/consistent-type-specifier-style': 'off'
-        }
+          'import-x/consistent-type-specifier-style': 'off',
+        },
       },
 
       {
         name: 'comfy/enforce-sanitized-html-boundary',
         files: ['src/**/*.vue'],
         rules: {
-          'vue/no-v-html': 'error'
-        }
+          'vue/no-v-html': 'error',
+        },
       },
       {
         name: 'comfy/design-system-tooltip',
         files: ['src/**/*.vue'],
         rules: {
-          'vue/no-restricted-syntax': ['error', noTooltipDirective]
-        }
+          'vue/no-restricted-syntax': ['error', noTooltipDirective],
+        },
       },
       {
         name: 'comfy/single-tooltip-provider',
@@ -546,9 +558,9 @@ export default defineConfig([
           'vue/no-restricted-syntax': [
             'error',
             noTooltipDirective,
-            tooltipProviderRestriction
-          ]
-        }
+            tooltipProviderRestriction,
+          ],
+        },
       },
       {
         name: 'comfy/composited-transform',
@@ -556,16 +568,16 @@ export default defineConfig([
         ignores: [
           ...tooltipProviderSurfaces,
           'src/renderer/extensions/linearMode/MobileDisplay.vue',
-          'src/renderer/extensions/vueNodes/components/LGraphNode.vue'
+          'src/renderer/extensions/vueNodes/components/LGraphNode.vue',
         ],
         rules: {
           'vue/no-restricted-syntax': [
             'error',
             noTooltipDirective,
             tooltipProviderRestriction,
-            transformBindingRestriction
-          ]
-        }
+            transformBindingRestriction,
+          ],
+        },
       },
       {
         name: 'comfy/composited-transform-tooltip-surfaces',
@@ -574,24 +586,24 @@ export default defineConfig([
           'vue/no-restricted-syntax': [
             'error',
             noTooltipDirective,
-            transformBindingRestriction
-          ]
-        }
-      }
-    ]
+            transformBindingRestriction,
+          ],
+        },
+      },
+    ],
   },
   ...(
     [
       ['src', settings],
       ['packages/mask-editor/src/ui', settings],
-      ['apps/billing-web', billingWebI18nSettings]
+      ['apps/billing-web', billingWebI18nSettings],
     ] as const
   ).map(([root, treeSettings]) => ({
     files: [`${root}/**/*.{ts,vue}`],
     ignores: tailwindScriptIgnores,
     settings: treeSettings,
     plugins: { '@intlify/vue-i18n': i18nPlugin },
-    rules: { '@intlify/vue-i18n/no-missing-keys': 'error' as const }
+    rules: { '@intlify/vue-i18n/no-missing-keys': 'error' as const },
   })),
   {
     name: 'comfy/product-links',
@@ -602,10 +614,10 @@ export default defineConfig([
       '**/*.test.ts',
       '**/*.stories.ts',
       '**/__tests__/**',
-      '**/__fixtures__/**'
+      '**/__fixtures__/**',
     ],
     plugins: { 'product-links': productLinks },
-    rules: { 'product-links/require-utm': 'error' }
+    rules: { 'product-links/require-utm': 'error' },
   },
   {
     name: 'comfy/posthog-capture',
@@ -614,10 +626,10 @@ export default defineConfig([
       ...tailwindScriptIgnores,
       '**/*.stories.ts',
       'src/platform/telemetry/providers/cloud/PostHogTelemetryProvider.ts',
-      'apps/billing-web/src/telemetry/billingWebTelemetry.ts'
+      'apps/billing-web/src/telemetry/billingWebTelemetry.ts',
     ],
     plugins: { 'posthog-capture': posthogCapture },
-    rules: { 'posthog-capture/no-raw-capture': 'error' }
+    rules: { 'posthog-capture/no-raw-capture': 'error' },
   },
   {
     name: 'comfy/agent-platform-channels',
@@ -626,12 +638,12 @@ export default defineConfig([
       '**/*.test.ts',
       '**/*.stories.ts',
       '**/CrdtDevPanel.vue',
-      '**/crdtLog.ts'
+      '**/crdtLog.ts',
     ],
     rules: {
       'no-console': 'error',
-      'no-restricted-syntax': ['error', ...agentPlatformChannelRestrictions]
-    }
+      'no-restricted-syntax': ['error', ...agentPlatformChannelRestrictions],
+    },
   },
   {
     // After the channels block: flat config replaces a rule's options per
@@ -639,7 +651,7 @@ export default defineConfig([
     name: 'comfy/agent-shared-filenames',
     files: [
       'src/workbench/extensions/agent/utils/attachableFiles.ts',
-      'src/workbench/extensions/agent/utils/resolveReplyAssetDownload.ts'
+      'src/workbench/extensions/agent/utils/resolveReplyAssetDownload.ts',
     ],
     rules: {
       'no-restricted-syntax': [
@@ -649,10 +661,10 @@ export default defineConfig([
           selector:
             "CallExpression[callee.property.name=/^(split|lastIndexOf)$/]:matches([arguments.0.value='.'], [arguments.0.value='/'], [arguments.0.value='\\\\'])",
           message:
-            'Use the platform filename utilities (getFilenameDetails, getPathDetails).'
-        }
-      ]
-    }
+            'Use the platform filename utilities (getFilenameDetails, getPathDetails).',
+        },
+      ],
+    },
   },
   {
     name: 'comfy/mask-editor-package-direction',
@@ -668,10 +680,10 @@ export default defineConfig([
             {
               group: ['@/*'],
               message:
-                'Keep application integration in the mask-editor host adapters.'
-            }
-          ]
-        }
+                'Keep application integration in the mask-editor host adapters.',
+            },
+          ],
+        },
       ],
       'import-x/no-restricted-paths': [
         'error',
@@ -681,11 +693,11 @@ export default defineConfig([
               target: './packages/mask-editor/src',
               from: './src',
               message:
-                'Keep application integration in the mask-editor host adapters.'
-            }
-          ]
-        }
-      ]
-    }
-  }
+                'Keep application integration in the mask-editor host adapters.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ])

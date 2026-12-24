@@ -38,11 +38,12 @@
 </template>
 
 <script setup lang="ts">
-import { cn } from '@comfyorg/tailwind-utils'
-import Button from '@comfyorg/design-system/button/Button'
 import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
+import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import MenuItem from '@comfyorg/design-system/menu/MenuItem'
+import { cn } from '@comfyorg/tailwind-utils'
+
 import AgentMark from '@/platform/workflow/deploy/components/AgentMark.vue'
 import type { AgentApp } from '@/platform/workflow/deploy/utils/agentApps'
 import { switcherMenuMotionClass } from '@/platform/workspace/components/deploymentSwitcherStyles'

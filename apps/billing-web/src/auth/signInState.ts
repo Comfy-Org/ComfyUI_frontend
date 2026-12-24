@@ -81,7 +81,7 @@ function signedOut(state: SignInState): SignInState {
 
 export function signInTransition(
   state: SignInState,
-  event: SignInEvent
+  event: SignInEvent,
 ): SignInState {
   switch (event.type) {
     case 'signInStarted':

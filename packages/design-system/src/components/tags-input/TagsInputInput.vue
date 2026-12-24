@@ -1,10 +1,9 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { TagsInputInputProps } from 'reka-ui'
 import { TagsInputInput, useForwardExpose, useForwardProps } from 'reka-ui'
 import { computed, inject, onMounted, onUnmounted, ref } from 'vue'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 import { tagsInputFocusKey, tagsInputIsEditingKey } from './tagsInputContext'
 
@@ -46,7 +45,7 @@ onUnmounted(() => {
       cn(
         'min-h-6 flex-1 appearance-none border-none bg-transparent text-xs text-muted-foreground placeholder:text-muted-foreground focus:outline-none',
         !isEditing && 'pointer-events-none',
-        className
+        className,
       )
     "
     @keydown.escape.stop="handleEscape"

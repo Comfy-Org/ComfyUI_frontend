@@ -14,10 +14,10 @@ interface Entity {
 async function sync(
   dir: string,
   entityByPath: Record<string, Entity>,
-  remote: { path: string; modified: number }[]
+  remote: { path: string; modified: number }[],
 ) {
   vi.mocked(api.listUserDataFullInfo).mockResolvedValue(
-    remote.map((file) => ({ ...file, size: 1 }))
+    remote.map((file) => ({ ...file, size: 1 })),
   )
   await syncEntities(
     dir,
@@ -25,7 +25,7 @@ async function sync(
     (file) => ({ path: file.path, modified: file.modified }),
     (entity, file) => {
       entity.modified = file.modified
-    }
+    },
   )
   return entityByPath
 }
@@ -34,7 +34,7 @@ describe(syncEntities, () => {
   it('adds remote files under the synced directory', async () => {
     const entities = await sync('dir', {}, [
       { path: 'a.json', modified: 1 },
-      { path: 'b.json', modified: 2 }
+      { path: 'b.json', modified: 2 },
     ])
 
     expect(Object.keys(entities)).toEqual(['dir/a.json', 'dir/b.json'])
@@ -43,7 +43,7 @@ describe(syncEntities, () => {
   it('keeps an existing entity and updates it from the remote listing', async () => {
     const existing = { path: 'dir/a.json', modified: 1 }
     const entities = await sync('dir', { 'dir/a.json': existing }, [
-      { path: 'a.json', modified: 5 }
+      { path: 'a.json', modified: 5 },
     ])
 
     expect(entities['dir/a.json']).toBe(existing)
@@ -55,9 +55,9 @@ describe(syncEntities, () => {
       'dir',
       {
         'dir/a.json': { path: 'dir/a.json', modified: 1 },
-        'dir/b.json': { path: 'dir/b.json', modified: 2 }
+        'dir/b.json': { path: 'dir/b.json', modified: 2 },
       },
-      [{ path: 'a.json', modified: 1 }]
+      [{ path: 'a.json', modified: 1 }],
     )
 
     expect(Object.keys(entities)).toEqual(['dir/a.json'])

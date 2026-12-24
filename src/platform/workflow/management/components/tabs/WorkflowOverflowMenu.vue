@@ -24,15 +24,15 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
 import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
-import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkflowTabActivityStore } from '@/platform/workflow/management/stores/workflowTabActivityStore'
+import { useExecutionStore } from '@/stores/executionStore'
 
 import type { ResolvedTabPrimaryStatus } from './workflowTabStatus'
 import { resolvePrimaryTabStatus } from './workflowTabStatus'
@@ -61,8 +61,8 @@ const statusByPath = computed(() => {
         editWaiting: tabActivity.waitingEditPaths.has(workflow.path),
         workflowStatus: isActive
           ? undefined
-          : executionStore.getWorkflowStatus(workflow)
-      })
+          : executionStore.getWorkflowStatus(workflow),
+      }),
     )
   }
   return statuses
@@ -83,8 +83,8 @@ const menuItems = computed(() =>
           : undefined,
       command: () => {
         void workflowService.openWorkflow(workflow, { initiator: 'user' })
-      }
+      },
     }
-  })
+  }),
 )
 </script>

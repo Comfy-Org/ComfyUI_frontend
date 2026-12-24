@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+
 import { useAttachment } from './useAttachment'
 import { useComposer } from './useComposer'
 
@@ -19,12 +20,12 @@ describe('attachment validation staging', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
     const pending = attachment.addFiles([
       new File(['text'], 'notes.txt'),
       new File(['\0\0\0\x18ftyp'], 'clip.mp4'),
-      new File(['text'], 'readme.md')
+      new File(['text'], 'readme.md'),
     ])
     const staged = store.attachments.map(({ name }) => name)
     finish(true)
@@ -42,7 +43,7 @@ describe('attachment validation staging', () => {
     const composer = useComposer({
       onSend,
       onStop: vi.fn(),
-      isRunning: () => false
+      isRunning: () => false,
     })
     const attachment = useAttachment({
       validate: () => validation,
@@ -50,11 +51,11 @@ describe('attachment validation staging', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
     composer.setText('Describe this video')
     const pending = attachment.addFiles([
-      new File(['\0\0\0\x18ftyp'], 'clip.mp4')
+      new File(['\0\0\0\x18ftyp'], 'clip.mp4'),
     ])
     composer.submit()
     const submitted = onSend.mock.calls.length
@@ -68,9 +69,9 @@ describe('attachment validation staging', () => {
         expect.objectContaining({
           name: 'clip.mp4',
           ref: 'clip.mp4',
-          uploading: false
-        })
-      ])
+          uploading: false,
+        }),
+      ]),
     )
   })
 
@@ -82,7 +83,7 @@ describe('attachment validation staging', () => {
     const composer = useComposer({
       onSend,
       onStop: vi.fn(),
-      isRunning: () => false
+      isRunning: () => false,
     })
     const attachment = useAttachment({
       validate: (file) => file.name === 'notes.txt',
@@ -91,24 +92,24 @@ describe('attachment validation staging', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
     composer.setText('Describe these files')
     const files = [
       new File(['text'], 'bad.mp4'),
       new File(['text'], 'bad.mov'),
-      new File(['text'], 'notes.txt')
+      new File(['text'], 'notes.txt'),
     ]
     await attachment.addFiles(files)
     attachment.cancelAllUploads()
     expect(store.attachments).toMatchObject([
       { name: 'bad.mp4', uploading: false, validationError: 'invalid-video' },
       { name: 'bad.mov', uploading: false, validationError: 'invalid-video' },
-      { name: 'notes.txt', ref: 'notes.txt', uploading: false }
+      { name: 'notes.txt', ref: 'notes.txt', uploading: false },
     ])
     expect(upload).toHaveBeenCalledExactlyOnceWith(
       files[2],
-      expect.any(AbortSignal)
+      expect.any(AbortSignal),
     )
     expect(onError).not.toHaveBeenCalled()
     composer.submit()
@@ -119,7 +120,7 @@ describe('attachment validation staging', () => {
     store.removeAttachment(store.attachments[0].id)
     composer.submit()
     expect(onSend).toHaveBeenCalledExactlyOnceWith('Describe these files', [
-      expect.objectContaining({ name: 'notes.txt' })
+      expect.objectContaining({ name: 'notes.txt' }),
     ])
   })
 })

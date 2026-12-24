@@ -1,6 +1,5 @@
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 
 const comboAddressNodeType = 'TestSelectionComboAddress'
@@ -51,9 +50,9 @@ const nodeDef: ComfyNodeDef = {
               key: 'seedream',
               inputs: {
                 required: {
-                  [selectedOptionSubWidget]: ['STRING', { default: '1k' }]
-                }
-              }
+                  [selectedOptionSubWidget]: ['STRING', { default: '1k' }],
+                },
+              },
             },
             {
               key: 'reference',
@@ -62,17 +61,17 @@ const nodeDef: ComfyNodeDef = {
                   [unselectedOptionSubWidget]: ['STRING', { default: 'edit' }],
                   [unselectedOptionWideningSubWidget]: [
                     'STRING',
-                    { default: 'half' }
-                  ]
-                }
-              }
-            }
-          ]
-        }
-      ]
-    }
+                    { default: 'half' },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      ],
+    },
   },
-  input_order: { required: [promptWidget, selectorWidget] }
+  input_order: { required: [promptWidget, selectorWidget] },
 }
 
 const markerDef: ComfyNodeDef = {
@@ -86,12 +85,12 @@ const markerDef: ComfyNodeDef = {
   output_is_list: [false],
   output_name: ['STRING'],
   input: {},
-  input_order: {}
+  input_order: {},
 }
 
 export const comboAddressObjectInfo = {
   [comboAddressNodeType]: nodeDef,
-  [markerType]: markerDef
+  [markerType]: markerDef,
 }
 
 export const comboAddressCatalog: WidgetCatalog = {
@@ -100,7 +99,7 @@ export const comboAddressCatalog: WidgetCatalog = {
       widget_order: [
         promptWidget,
         selectorWidget,
-        `${selectorWidget}.${selectedOptionSubWidget}`
+        `${selectorWidget}.${selectedOptionSubWidget}`,
       ],
       dynamic_combos: {
         [selectorWidget]: {
@@ -109,26 +108,26 @@ export const comboAddressCatalog: WidgetCatalog = {
             seedream: {
               widgets: [`${selectorWidget}.${selectedOptionSubWidget}`],
               defaults: {
-                [`${selectorWidget}.${selectedOptionSubWidget}`]: '1k'
-              }
+                [`${selectorWidget}.${selectedOptionSubWidget}`]: '1k',
+              },
             },
             reference: {
               widgets: [
                 `${selectorWidget}.${unselectedOptionSubWidget}`,
-                `${selectorWidget}.${unselectedOptionWideningSubWidget}`
+                `${selectorWidget}.${unselectedOptionWideningSubWidget}`,
               ],
               defaults: {
                 [`${selectorWidget}.${unselectedOptionSubWidget}`]: 'edit',
                 [`${selectorWidget}.${unselectedOptionWideningSubWidget}`]:
-                  'half'
-              }
-            }
-          }
-        }
-      }
+                  'half',
+              },
+            },
+          },
+        },
+      },
     },
-    [markerType]: { widget_order: [] }
-  }
+    [markerType]: { widget_order: [] },
+  },
 }
 
 export const comboAddressSeed: WorkflowJSON = {
@@ -144,18 +143,18 @@ export const comboAddressSeed: WorkflowJSON = {
       inputs: [],
       outputs: [{ name: 'STRING', type: 'STRING', links: [] }],
       properties: {},
-      widgets_values: [promptValue, 'seedream', selectedSubValue]
-    }
+      widgets_values: [promptValue, 'seedream', selectedSubValue],
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 export function createDeliveryBarrierAdd(
-  nodeId: number
+  nodeId: number,
 ): RecordedGraphOperation {
   return {
     op: 'add_node',
@@ -173,7 +172,7 @@ export function createDeliveryBarrierAdd(
       inputs: [],
       outputs: [{ name: 'STRING', type: 'STRING', links: [] }],
       properties: {},
-      widgets_values: []
-    }
+      widgets_values: [],
+    },
   }
 }

@@ -1,17 +1,16 @@
-import { mergeTests } from '@playwright/test'
-
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import {
   openErrorsTab,
-  queueWorkflowAndOpenExecutionErrors
+  queueWorkflowAndOpenExecutionErrors,
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
 
 const webSocketTest = mergeTests(test, webSocketFixture)
 
@@ -19,23 +18,23 @@ test.describe('Errors tab - Execution errors', { tag: '@ui' }, () => {
   test.use({ initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true } })
 
   test('Should show Find on GitHub and Copy buttons in error card', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await queueWorkflowAndOpenExecutionErrors(comfyPage)
 
     await expect(
-      comfyPage.page.getByTestId(TestIds.dialogs.errorCardFindOnGithub)
+      comfyPage.page.getByTestId(TestIds.dialogs.errorCardFindOnGithub),
     ).toBeVisible()
     await expect(
-      comfyPage.page.getByTestId(TestIds.dialogs.errorCardCopy)
+      comfyPage.page.getByTestId(TestIds.dialogs.errorCardCopy),
     ).toBeVisible()
   })
 
   test('Shows the explanation and traceback when system stats are unavailable', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.route('**/system_stats', (route) =>
-      route.fulfill({ status: 503, body: 'System stats unavailable' })
+      route.fulfill({ status: 503, body: 'System stats unavailable' }),
     )
     await comfyPage.page.reload()
     await comfyPage.waitForAppReady()
@@ -44,24 +43,24 @@ test.describe('Errors tab - Execution errors', { tag: '@ui' }, () => {
 
     const report = comfyPage.page.getByTestId(TestIds.dialogs.runtimeErrorPanel)
     await expect(report).toContainText(
-      '**Exception Message:** Exception: Error node was called!'
+      '**Exception Message:** Exception: Error node was called!',
     )
     await expect(report).toContainText(
-      '**Explanation:** Node threw an error during execution.'
+      '**Explanation:** Node threw an error during execution.',
     )
     await expect(report).toContainText(/## Stack Trace\s+```text\s+File /)
     await expect(report).toContainText(
-      /## System Information\s+_Source unavailable\._/
+      /## System Information\s+_Source unavailable\._/,
     )
   })
 
   test('Should show runtime error log in the execution error group', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await queueWorkflowAndOpenExecutionErrors(comfyPage)
 
     const runtimePanel = comfyPage.page.getByTestId(
-      TestIds.dialogs.runtimeErrorPanel
+      TestIds.dialogs.runtimeErrorPanel,
     )
     await expect(runtimePanel).toBeVisible()
     await expect(runtimePanel).toContainText('Error log')
@@ -72,8 +71,8 @@ test.describe('Errors tab - Execution error lifecycle', { tag: '@ui' }, () => {
   test.use({
     initialSettings: {
       'Comfy.RightSidePanel.ShowErrorsTab': true,
-      'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar'
-    }
+      'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar',
+    },
   })
 
   test.beforeEach(async ({ comfyPage }) => {
@@ -81,12 +80,12 @@ test.describe('Errors tab - Execution error lifecycle', { tag: '@ui' }, () => {
   })
 
   test('Should keep an execution error on the workflow that produced it', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await queueWorkflowAndOpenExecutionErrors(comfyPage)
 
     const runtimePanel = comfyPage.page.getByTestId(
-      TestIds.dialogs.runtimeErrorPanel
+      TestIds.dialogs.runtimeErrorPanel,
     )
     await expect(runtimePanel).toBeVisible()
 
@@ -109,12 +108,12 @@ test.describe('Errors tab - Execution error lifecycle', { tag: '@ui' }, () => {
   })
 
   test('Should keep an execution error after the workflow is renamed', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await queueWorkflowAndOpenExecutionErrors(comfyPage)
 
     const runtimePanel = comfyPage.page.getByTestId(
-      TestIds.dialogs.runtimeErrorPanel
+      TestIds.dialogs.runtimeErrorPanel,
     )
     await expect(runtimePanel).toBeVisible()
 
@@ -128,7 +127,7 @@ test.describe('Errors tab - Execution error lifecycle', { tag: '@ui' }, () => {
 
     await workflowsTab.renameWorkflow(
       workflowsTab.getOpenedItem('execution-error-before-rename'),
-      'execution-error-after-rename'
+      'execution-error-after-rename',
     )
     await expect
       .poll(() => workflowsTab.getOpenedWorkflowNames())
@@ -137,6 +136,67 @@ test.describe('Errors tab - Execution error lifecycle', { tag: '@ui' }, () => {
     await openErrorsTab(comfyPage)
     await expect(runtimePanel).toBeVisible()
   })
+})
+
+webSocketTest.describe('Errors tab - node warnings', { tag: '@ui' }, () => {
+  webSocketTest.use({
+    initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
+  })
+
+  webSocketTest(
+    "Should keep a run's node warning until the next run starts",
+    async ({ comfyPage, getWebSocket }) => {
+      await comfyPage.workflow.loadWorkflow('nodes/execution_error')
+      const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+      const warningText = 'Falling back to CPU'
+      const warning = comfyPage.page.getByText(warningText)
+
+      const jobId = await execution.run()
+      execution.executionWarning(jobId, '17', warningText)
+
+      await openErrorsTab(comfyPage)
+      await expect(warning).toBeVisible()
+
+      execution.executionSuccess(jobId)
+      await expect(warning).toBeVisible()
+
+      await execution.run()
+      await expect(warning).toBeHidden()
+    },
+  )
+
+  webSocketTest(
+    'Should keep a node warning received before the prompt response',
+    { tag: '@vue-nodes' },
+    async ({ comfyPage, getWebSocket }) => {
+      await comfyPage.workflow.loadWorkflow('nodes/execution_error')
+      const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+      const warningText = 'Falling back to CPU'
+      const warningReceived = comfyPage.page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            window.app!.api.addEventListener(
+              'execution_warning',
+              () => resolve(),
+              { once: true },
+            )
+          }),
+      )
+
+      await execution.run({
+        beforePromptResponse: async (jobId) => {
+          execution.executionWarning(jobId, '17', warningText)
+          await warningReceived
+        },
+      })
+
+      await expect(comfyPage.vueNodes.getNodeInnerWrapper('17')).toHaveClass(
+        /ring-warning/,
+      )
+      await openErrorsTab(comfyPage)
+      await expect(comfyPage.page.getByText(warningText)).toBeVisible()
+    },
+  )
 })
 
 webSocketTest.describe(
@@ -148,7 +208,7 @@ webSocketTest.describe(
       async ({ comfyPage, getWebSocket }) => {
         await comfyPage.settings.setSetting(
           'Comfy.RightSidePanel.ShowErrorsTab',
-          true
+          true,
         )
         await comfyPage.workflow.loadWorkflow('nodes/execution_error')
         const execution = new ExecutionHelper(comfyPage, await getWebSocket())
@@ -159,10 +219,10 @@ webSocketTest.describe(
                 'execution_error',
                 () => resolve(),
                 {
-                  once: true
-                }
+                  once: true,
+                },
               )
-            })
+            }),
         )
 
         await execution.run({
@@ -170,13 +230,13 @@ webSocketTest.describe(
           beforePromptResponse: async (jobId) => {
             execution.executionError(jobId, '17', 'Early execution failure')
             await errorReceived
-          }
+          },
         })
 
         await expect(
-          comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+          comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
         ).toBeVisible()
-      }
+      },
     )
-  }
+  },
 )

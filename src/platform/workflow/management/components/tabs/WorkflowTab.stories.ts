@@ -1,9 +1,9 @@
+import Tabs from '@comfyorg/design-system/tabs/Tabs'
+import TabsList from '@comfyorg/design-system/tabs/TabsList'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { markRaw } from 'vue'
 
-import Tabs from '@comfyorg/design-system/tabs/Tabs'
-import TabsList from '@comfyorg/design-system/tabs/TabsList'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
@@ -17,7 +17,7 @@ type WorkflowOption = {
 function makeWorkflowOption(
   path: string,
   filename: string,
-  extras: Partial<LoadedComfyWorkflow> = {}
+  extras: Partial<LoadedComfyWorkflow> = {},
 ): WorkflowOption {
   const workflow = fromPartial<LoadedComfyWorkflow>({
     key: path,
@@ -26,7 +26,7 @@ function makeWorkflowOption(
     isPersisted: extras.isPersisted ?? true,
     isModified: extras.isModified ?? false,
     activeMode: 'graph',
-    ...extras
+    ...extras,
   })
   return { value: path, workflow: markRaw(workflow) }
 }
@@ -34,21 +34,21 @@ function makeWorkflowOption(
 const targetOption = makeWorkflowOption(
   'workflows/untitled.json',
   'Untitled workflow',
-  { isPersisted: false }
+  { isPersisted: false },
 )
 
 const neighborOptions: WorkflowOption[] = [
   makeWorkflowOption(
     'workflows/image_krea2_turbo_t2i.json',
     'image_krea2_turbo_t2i',
-    { isModified: true }
+    { isModified: true },
   ),
   targetOption,
   makeWorkflowOption(
     'workflows/api_nano_banana_2_1_t2i.json',
     'api_nano_banana_2_1_t2i',
-    { isModified: true }
-  )
+    { isModified: true },
+  ),
 ]
 
 function openNeighborTabs() {
@@ -56,12 +56,12 @@ function openNeighborTabs() {
   for (const option of neighborOptions) {
     if (
       !workflowStore.openWorkflows.some(
-        (workflow) => workflow.path === option.workflow.path
+        (workflow) => workflow.path === option.workflow.path,
       )
     )
       workflowStore.attachWorkflow(
         option.workflow,
-        workflowStore.openWorkflows.length
+        workflowStore.openWorkflows.length,
       )
   }
   workflowStore.activeWorkflow = targetOption.workflow
@@ -76,13 +76,13 @@ const meta: Meta<typeof WorkflowTab> = {
     workflowOption: targetOption,
     isFirst: false,
     isLast: false,
-    compact: false
+    compact: false,
   },
   decorators: [
     () => ({
-      template: '<div class="h-9.5 w-full bg-background px-1"><story /></div>'
-    })
-  ]
+      template: '<div class="h-9.5 w-full bg-background px-1"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -101,8 +101,8 @@ export const Default: Story = {
           <WorkflowTab v-bind="args" />
         </TabsList>
       </Tabs>
-    `
-  })
+    `,
+  }),
 }
 
 export const TargetTab: Story = {
@@ -112,7 +112,7 @@ export const TargetTab: Story = {
       openNeighborTabs()
       return {
         neighborOptions,
-        targetPath: targetOption.workflow.path
+        targetPath: targetOption.workflow.path,
       }
     },
     template: `
@@ -127,6 +127,6 @@ export const TargetTab: Story = {
           />
         </TabsList>
       </Tabs>
-    `
-  })
+    `,
+  }),
 }
