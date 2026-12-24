@@ -50,6 +50,22 @@ function showWhereItWorks() {
   else void bridge()?.showNode(workflow, lastNodeId)
 }
 
+const editingSwitch = computed<MenuItem>(() => {
+  if (store.isEditingOff)
+    return {
+      label: `Let ${ASSISTANT.name} edit`,
+      icon: 'icon-[lucide--pencil]',
+      command: () => bridge()?.setEditingAllowed(true),
+    }
+  return {
+    label: store.isWorking
+      ? `Stop ${ASSISTANT.name} editing`
+      : `Don’t let ${ASSISTANT.name} edit`,
+    icon: store.isWorking ? 'icon-[lucide--circle-stop]' : 'icon-[lucide--ban]',
+    command: () => bridge()?.setEditingAllowed(false),
+  }
+})
+
 const items = computed<MenuItem[]>(() => [
   {
     label: place.value,
@@ -58,13 +74,6 @@ const items = computed<MenuItem[]>(() => [
     command: showWhereItWorks,
   },
   { separator: true },
-  {
-    label: store.isWorking
-      ? `Stop ${ASSISTANT.name} editing`
-      : `Don’t let ${ASSISTANT.name} edit`,
-    icon: store.isWorking ? 'icon-[lucide--circle-stop]' : 'icon-[lucide--ban]',
-    disabled: !store.isWorking && !store.canEdit,
-    command: () => bridge()?.stopEditing(),
-  },
+  editingSwitch.value,
 ])
 </script>

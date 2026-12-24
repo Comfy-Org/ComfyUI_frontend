@@ -7,6 +7,11 @@ export const copy = {
   thinking: 'Thinking',
   message: 'Message Claude Code',
   send: 'Send',
+  allowEdit: (workflow: string) =>
+    `Allow Claude Code to edit “${workflow}” in ComfyUI?`,
+  allowOnce: 'Allow once',
+  alwaysAllow: 'Always allow',
+  deny: 'Deny',
   opening: 'Opening ComfyUI',
   controls: 'Prototype controls',
   settings: 'Prototype settings',

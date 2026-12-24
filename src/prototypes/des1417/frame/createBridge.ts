@@ -7,7 +7,6 @@ import {
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { watch } from 'vue'
 
-import { useToast } from '@/components/ui/toast/toastStore'
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
@@ -42,7 +41,6 @@ import { ASSISTANT, useOutsideAssistantStore } from './outsideAssistantStore'
 import { withChange } from './undoSteps'
 
 const CHAT_ID = 'des-1417-chat'
-const PERMISSION_TOAST_ID = 'des-1417-edit-permission'
 
 type Listeners = {
   [K in keyof BridgeEvents]: ((value: BridgeEvents[K]) => void)[]
@@ -51,7 +49,9 @@ type Snapshot = ComfyWorkflowJSON
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 
-export function createBridge(): ComfyBridge & { stopEditing(): void } {
+export function createBridge(): ComfyBridge & {
+  setEditingAllowed(allowed: boolean): void
+} {
   const workflowStore = useWorkflowStore()
   const highlight = useAgentHighlightStore()
   const tabActivity = useWorkflowTabActivityStore()
@@ -59,14 +59,12 @@ export function createBridge(): ComfyBridge & { stopEditing(): void } {
   const executionStore = useExecutionStore()
   const errorStore = useExecutionErrorStore()
   const errorOverlay = useErrorOverlayStore()
-  const toast = useToast()
   const { openGraphOf } = useFocusNode()
 
-  const listeners: Listeners = { stopEditing: [], activeWorkflow: [] }
+  const listeners: Listeners = { editingAllowed: [], activeWorkflow: [] }
   let request: { workflow: ComfyWorkflow; before?: Snapshot } | null = null
   let requests = 0
   let runningWorkflow: ComfyWorkflow | null = null
-  let settlePermission: ((allowed: boolean) => void) | null = null
 
   highlight.openChat(CHAT_ID)
 
@@ -241,39 +239,10 @@ export function createBridge(): ComfyBridge & { stopEditing(): void } {
   }
 
   return {
-    requestEditPermission(name) {
-      if (assistant.canEdit) return Promise.resolve('allowed')
-      assistant.permission = 'asking'
-      assistant.workflow = name
-      return new Promise((resolve) => {
-        settlePermission = (allowed) => {
-          settlePermission = null
-          toast.dismiss(PERMISSION_TOAST_ID as never)
-          assistant.permission = allowed ? 'allowed' : 'denied'
-          resolve(allowed ? 'allowed' : 'denied')
-        }
-        toast.info(`${ASSISTANT.name} wants to edit “${name}”`, {
-          id: PERMISSION_TOAST_ID as never,
-          description:
-            'It can change nodes and values. It will ask before running anything.',
-          closable: false,
-          actions: [
-            {
-              label: 'Allow',
-              variant: 'primary',
-              onClick: () => settlePermission?.(true),
-            },
-            { label: 'Don’t allow', onClick: () => settlePermission?.(false) },
-          ],
-        })
-      })
-    },
-    allowEditing: () => settlePermission?.(true),
-
     beginRequest(name) {
       const workflow = find(name)
       const { graph } = workflow ?? {}
-      if (!workflow || !graph) return
+      if (!workflow || !graph || assistant.isEditingOff) return false
       if (isActive(workflow)) workflow.changeTracker?.captureCanvasState()
       request = { workflow }
       assistant.workflow = name
@@ -284,6 +253,7 @@ export function createBridge(): ComfyBridge & { stopEditing(): void } {
           new Set(mapUniqueNodes(graph, workflowStore.nodeToNodeLocatorId)),
       })
       tabActivity.setOutsideClientEditing(workflow.path, ASSISTANT.name, true)
+      return true
     },
 
     edit(name, ops) {
@@ -376,11 +346,10 @@ export function createBridge(): ComfyBridge & { stopEditing(): void } {
     on(event, listener) {
       listeners[event].push(listener)
     },
-    stopEditing() {
-      settlePermission?.(false)
-      endRequest()
-      assistant.permission = 'unasked'
-      for (const listener of listeners.stopEditing) listener(undefined)
+    setEditingAllowed(allowed) {
+      if (!allowed) endRequest()
+      assistant.isEditingOff = !allowed
+      for (const listener of listeners.editingAllowed) listener(allowed)
     },
   }
 }

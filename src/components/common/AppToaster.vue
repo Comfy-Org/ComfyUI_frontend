@@ -156,7 +156,7 @@ const icons = {
           v-for="(action, index) in item.actions"
           :key="`${action.label}-${index}`"
           size="md"
-          :variant="action.variant ?? 'secondary'"
+          variant="secondary"
           @click="action.onClick()"
         >
           {{ action.label }}

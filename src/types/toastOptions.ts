@@ -3,7 +3,6 @@ import type { ToastId } from '@/types/toastId'
 export interface ToastAction {
   label: string
   onClick: () => unknown
-  variant?: 'primary' | 'secondary'
 }
 
 export interface ToastOptions {

@@ -4,7 +4,14 @@ import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import type { ComfyBridge } from '@/prototypes/des1417/bridge'
 
 import { fixErrors, fixWhileAway } from './fixErrors'
-import type { Message, Reply, Scenario, Step, StoryContext } from './types'
+import type {
+  ApprovalAnswer,
+  Message,
+  Reply,
+  Scenario,
+  Step,
+  StoryContext,
+} from './types'
 
 export const scenarios: Scenario[] = [fixErrors, fixWhileAway]
 
@@ -30,6 +37,8 @@ type EntryContent = ChatEntry extends infer Entry
 const REPLY_DELAY_MS = 1600
 const TYPING_MS = 700
 const EDIT_MS = 1100
+const HOW_TO_TURN_ON =
+  'To turn it on, open the Claude Code menu in ComfyUI’s top bar and choose “Let Claude Code edit”.'
 
 export function useStoryRunner() {
   const scenarioId = useSafeLocalStorage('des1417.scenario', scenarios[0].id)
@@ -38,6 +47,7 @@ export function useStoryRunner() {
 
   const entries = ref<ChatEntry[]>([])
   const replies = shallowRef<Reply[]>([])
+  const isAskingToEdit = ref(false)
   const isThinking = ref(false)
   const caption = ref<string | null>(null)
   const isWaitingForNext = ref(false)
@@ -50,9 +60,11 @@ export function useStoryRunner() {
   let playId = 0
   let entryId = 0
   let resolveReply: ((reply: Reply) => void) | null = null
+  let resolveApproval: ((answer: ApprovalAnswer) => void) | null = null
   let resolveNext: (() => void) | null = null
   let isEditing = false
   let stoppedByPerson = false
+  let alwaysAllowed = false
   const context: StoryContext = { run: null, progress: null }
 
   function add(content: EntryContent): number {
@@ -142,40 +154,75 @@ export function useStoryRunner() {
       message: [
         {
           p: [
-            replies.value.length > 0
-              ? `This demo follows a script. Try “${replies.value[0].say}”.`
-              : 'This demo follows a script. Wait for the next suggestion, or restart.',
+            isAskingToEdit.value
+              ? 'Answer the question above the message box first.'
+              : replies.value.length > 0
+                ? `This demo follows a script. Try “${replies.value[0].say}”.`
+                : 'This demo follows a script. Wait for the next suggestion, or restart.',
           ],
         },
       ],
     })
   }
 
-  async function getPermission(
-    comfy: ComfyBridge,
+  /** The assistant's own prompt. An approval lasts for the whole request. */
+  async function getApproval(
     step: Extract<Step, { do: 'askToEdit' }>,
     play: number,
   ) {
-    for (;;) {
-      const id = add({
-        kind: 'activity',
-        text: 'Waiting for your OK in ComfyUI',
-        state: 'working',
-      })
-      const asked = comfy.requestEditPermission(scenario.value.workflow)
+    while (!alwaysAllowed) {
+      isAskingToEdit.value = true
+      const answered = new Promise<ApprovalAnswer>(
+        (resolve) => (resolveApproval = resolve),
+      )
       if (mode.value !== 'you')
-        void wait(REPLY_DELAY_MS, play).then(() => comfy.allowEditing())
-      const answer = await asked
+        void wait(REPLY_DELAY_MS, play).then(() => answerApproval('once'))
+      const answer = await answered
       await checkCurrent(play)
-      if (answer === 'allowed') {
-        settle(id, 'You allowed editing')
+      if (answer !== 'denied') {
+        alwaysAllowed = answer === 'always'
+        add({
+          kind: 'activity',
+          text: alwaysAllowed
+            ? 'You always allow editing'
+            : 'You allowed editing',
+          state: 'done',
+        })
         return
       }
-      settle(id, 'You did not allow editing', 'stopped')
-      stoppedByPerson = false
+      note('You did not allow editing')
       await say(step.denied, play)
       await askPerson([step.askAgain], play)
     }
+  }
+
+  function answerApproval(answer: ApprovalAnswer) {
+    isAskingToEdit.value = false
+    resolveApproval?.(answer)
+    resolveApproval = null
+  }
+
+  /** ComfyUI refuses while the person has editing turned off there. */
+  async function beginEditing(comfy: ComfyBridge, play: number) {
+    while (!comfy.beginRequest(scenario.value.workflow)) {
+      note('Could not edit: editing is turned off in ComfyUI')
+      await say(
+        [
+          {
+            p: [
+              `Editing is turned off in ComfyUI, so I can’t change “${scenario.value.workflow}”. ${HOW_TO_TURN_ON}`,
+            ],
+          },
+        ],
+        play,
+      )
+      await askPerson(
+        [{ say: 'Try again', match: /\b(try|again|go|yes|ok|done)\b/i }],
+        play,
+      )
+    }
+    isEditing = true
+    stoppedByPerson = false
   }
 
   /** Stopping the editing does not stop a run, so the chat says so. */
@@ -183,20 +230,15 @@ export function useStoryRunner() {
     return comfy.runProgress() ? 'The run continues. ' : ''
   }
 
-  /** After "Stop editing" in ComfyUI: says so and waits to be asked again. */
+  /** After the person stops the editing: says so and waits to be asked again. */
   async function resumeIfStopped(comfy: ComfyBridge, play: number) {
     while (stoppedByPerson) {
-      stoppedByPerson = false
-      add({
-        kind: 'activity',
-        text: 'You stopped the editing in ComfyUI',
-        state: 'stopped',
-      })
+      note('You stopped the editing in ComfyUI')
       await say(
         [
           {
             p: [
-              `I stopped. ${runContinues(comfy)}What I changed so far is still in “${scenario.value.workflow}”, and the rest is not done. Undo in ComfyUI takes it back.`,
+              `I stopped. ${runContinues(comfy)}What I changed so far is still in “${scenario.value.workflow}”, and the rest is not done. Undo in ComfyUI takes it back. Editing is now turned off. ${HOW_TO_TURN_ON}`,
             ],
           },
         ],
@@ -206,10 +248,7 @@ export function useStoryRunner() {
         [{ say: 'Carry on', match: /\b(carry|continue|go|resume|yes|ok)\b/i }],
         play,
       )
-      const allowed = await comfy.requestEditPermission(scenario.value.workflow)
-      await checkCurrent(play)
-      if (allowed === 'allowed') comfy.beginRequest(scenario.value.workflow)
-      else stoppedByPerson = true
+      await beginEditing(comfy, play)
     }
   }
 
@@ -262,7 +301,7 @@ export function useStoryRunner() {
 
   async function playSteps(comfy: ComfyBridge, steps: Step[], play: number) {
     for (const step of steps) {
-      if (isEditing) await resumeIfStopped(comfy, play)
+      await resumeIfStopped(comfy, play)
       switch (step.do) {
         case 'user': {
           comfy.setWaitingForAnswer(entries.value.length > 0)
@@ -299,11 +338,10 @@ export function useStoryRunner() {
         }
         case 'askToEdit':
           await gate(play)
-          await getPermission(comfy, step, play)
+          await getApproval(step, play)
           break
         case 'startEditing':
-          isEditing = true
-          comfy.beginRequest(scenario.value.workflow)
+          await beginEditing(comfy, play)
           break
         case 'edit': {
           await gate(play)
@@ -349,15 +387,22 @@ export function useStoryRunner() {
     const current = playId
     bridge = comfy
     comfy.setSpeed(speed.value)
-    comfy.on('stopEditing', () => {
+    comfy.on('editingAllowed', (allowed) => {
       if (current !== playId) return
-      if (isEditing) stoppedByPerson = true
-      else
+      if (allowed) {
         add({
           kind: 'activity',
-          text: `You turned off editing in ComfyUI. ${runContinues(comfy)}I’ll ask before I edit again.`,
-          state: 'stopped',
+          text: 'You turned editing back on in ComfyUI',
+          state: 'done',
         })
+      } else if (isEditing) {
+        isEditing = false
+        stoppedByPerson = true
+      } else {
+        note(
+          `You turned off editing in ComfyUI. ${runContinues(comfy)}I can’t edit until you turn it back on.`,
+        )
+      }
     })
     await playSteps(comfy, scenario.value.steps, current)
   }
@@ -369,12 +414,15 @@ export function useStoryRunner() {
     entries.value = []
     replies.value = []
     caption.value = null
+    isAskingToEdit.value = false
     isThinking.value = false
     isEditing = false
+    alwaysAllowed = false
     stoppedByPerson = false
     context.run = null
     context.progress = null
     resolveReply = null
+    resolveApproval = null
     next()
   }
 
@@ -403,6 +451,7 @@ export function useStoryRunner() {
     speed,
     entries,
     replies,
+    isAskingToEdit,
     isThinking,
     caption,
     isWaitingForNext,
@@ -411,6 +460,7 @@ export function useStoryRunner() {
     next,
     reply,
     send,
+    answerApproval,
     note,
     setScenario,
     setMode,

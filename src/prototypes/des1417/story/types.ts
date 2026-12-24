@@ -20,6 +20,9 @@ export interface StoryContext {
   run: RunResult | null
   progress: RunProgress | null
 }
+/** The answers of the assistant's own approval prompt. */
+export type ApprovalAnswer = 'once' | 'always' | 'denied'
+
 type Said = Message | ((context: StoryContext) => Message)
 
 export interface Reply {

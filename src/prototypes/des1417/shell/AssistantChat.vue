@@ -1,5 +1,6 @@
 <template>
   <section
+    ref="panel"
     :aria-label="copy.assistant"
     class="flex h-full min-h-0 flex-col bg-background text-foreground"
   >
@@ -55,6 +56,12 @@
           {{ option.say }}
         </Button>
       </div>
+      <ApprovalPrompt
+        v-if="story.isAskingToEdit.value"
+        :workflow="story.scenario.value.workflow"
+        :takes-focus="canTakeFocus()"
+        @answer="answer"
+      />
       <form class="relative" @submit.prevent="send">
         <Textarea
           v-model="draft"
@@ -84,9 +91,10 @@ import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { useResizeObserver } from '@vueuse/core'
 import { ref, useTemplateRef } from 'vue'
 
-import type { NodeRef } from '@/prototypes/des1417/story/types'
+import type { ApprovalAnswer, NodeRef } from '@/prototypes/des1417/story/types'
 import type { StoryRunner } from '@/prototypes/des1417/story/useStoryRunner'
 
+import ApprovalPrompt from './ApprovalPrompt.vue'
 import ChatMessage from './ChatMessage.vue'
 import { copy } from './copy'
 
@@ -94,6 +102,7 @@ const { story } = defineProps<{ story: StoryRunner; connected: boolean }>()
 const emit = defineEmits<{ openNode: [node: NodeRef] }>()
 
 const draft = ref('')
+const panel = useTemplateRef('panel')
 const scroller = useTemplateRef('scroller')
 const messages = useTemplateRef('messages')
 
@@ -102,6 +111,21 @@ function send() {
   if (!text) return
   draft.value = ''
   story.send(text)
+}
+
+/** The prompt never takes the keyboard from ComfyUI or from a half-typed text. */
+function canTakeFocus(): boolean {
+  const { activeElement, body } = document
+  return (
+    !draft.value &&
+    (activeElement === body || !!panel.value?.contains(activeElement))
+  )
+}
+
+function answer(value: ApprovalAnswer) {
+  const hadFocus = panel.value?.contains(document.activeElement)
+  story.answerApproval(value)
+  if (hadFocus) panel.value?.querySelector('textarea')?.focus()
 }
 
 /** The reply buttons and images change the height after a message is added. */

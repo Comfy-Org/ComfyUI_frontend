@@ -17,7 +17,6 @@ export type EditOp =
       input: string
     }
 
-export type EditPermission = 'allowed' | 'denied'
 export type NodeLinkResult = 'shown' | 'nodeDeleted' | 'workflowMissing'
 
 export interface RunProgress {
@@ -34,17 +33,17 @@ export type RunResult =
   | { outcome: 'refused'; errors: number }
 
 export interface BridgeEvents {
-  /** The person stopped the editing, or took the permission back. */
-  stopEditing: undefined
+  /** The person turned editing off (this also stops it) or on in ComfyUI. */
+  editingAllowed: boolean
   activeWorkflow: string
 }
 
 export interface ComfyBridge {
-  requestEditPermission(workflow: string): Promise<EditPermission>
-  /** Presses Allow for the person, when the story plays by itself. */
-  allowEditing(): void
-  /** Everything until `endRequest` is one request: one undo step. */
-  beginRequest(workflow: string): void
+  /**
+   * Everything until `endRequest` is one request: one undo step. False when
+   * the person turned editing off in ComfyUI, whatever the assistant allows.
+   */
+  beginRequest(workflow: string): boolean
   edit(workflow: string, ops: EditOp[]): void
   endRequest(): void
   showNode(workflow: string, nodeId: number): Promise<NodeLinkResult>

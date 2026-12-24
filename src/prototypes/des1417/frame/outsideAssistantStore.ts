@@ -9,8 +9,6 @@ export const ASSISTANT: EditingAgent = {
   color: { cursor: 'var(--foreground)', label: 'var(--background)' },
 }
 
-type Permission = 'unasked' | 'asking' | 'allowed' | 'denied'
-
 /** Prototype only: the one outside assistant connected to this ComfyUI. */
 export const useOutsideAssistantStore = defineStore(
   'des1417OutsideAssistant',
@@ -19,25 +17,24 @@ export const useOutsideAssistantStore = defineStore(
     const workflow = ref<string | null>(null)
     const lastNodeId = ref<number | null>(null)
     const isWorking = ref(false)
-    const permission = ref<Permission>('unasked')
+    /** The person's switch in ComfyUI. It wins over any approval in the chat. */
+    const isEditingOff = ref(false)
     const isWaitingForAnswer = ref(false)
     const showsWaitingDot = ref(false)
 
     const hasWaitingDot = computed(
       () => showsWaitingDot.value && isWaitingForAnswer.value,
     )
-    const canEdit = computed(() => permission.value === 'allowed')
 
     return {
       connected,
       workflow,
       lastNodeId,
       isWorking,
-      permission,
+      isEditingOff,
       isWaitingForAnswer,
       showsWaitingDot,
       hasWaitingDot,
-      canEdit,
     }
   },
 )
