@@ -1,13 +1,12 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   expectVueDirectiveContext,
   findErrorEvent,
   injectThrowingDirectiveFrame,
   stubSentryDsnAndEnvelopes,
-  waitForCrashEnvelope
+  waitForCrashEnvelope,
 } from '@e2e/fixtures/utils/sentryEnvelopeHelpers'
+import { expect } from '@playwright/test'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
@@ -22,20 +21,20 @@ test.describe(
     })
 
     test('tags a directive-shaped crash for production attribution', async ({
-      page
+      page,
     }) => {
       await page.goto(APP_URL)
       await expect(page.getByRole('button', { name: /google/i })).toBeVisible({
-        timeout: 30_000
+        timeout: 30_000,
       })
 
       const crashEnvelope = waitForCrashEnvelope(page, CRASH_MESSAGE_MARKER)
       await injectThrowingDirectiveFrame(
         page,
-        `${CRASH_MESSAGE_MARKER} destructuring failure (FE-3163)`
+        `${CRASH_MESSAGE_MARKER} destructuring failure (FE-3163)`,
       )
 
       expectVueDirectiveContext(findErrorEvent(await crashEnvelope))
     })
-  }
+  },
 )

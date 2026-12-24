@@ -13,8 +13,8 @@ function renderStatus(props: ComponentProps<typeof PendingSendStatus>) {
   return render(PendingSendStatus, {
     props,
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 }
 
@@ -28,12 +28,12 @@ describe('PendingSendStatus', () => {
           kind: 'retry_after',
           message: 'Billing status is temporarily unavailable; please retry.',
           retryAfterSeconds: 5,
-          retryAtMs: Date.now() + 5000
-        }
+          retryAtMs: Date.now() + 5000,
+        },
       })
 
       expect(screen.getByTestId('pending-send-error')).toHaveTextContent(
-        'Billing status is temporarily unavailable; please retry. You can try again in 5s.'
+        'Billing status is temporarily unavailable; please retry. You can try again in 5s.',
       )
       const retry = screen.getByRole('button', { name: t('g.retry') })
       expect(retry).toBeDisabled()
@@ -42,16 +42,16 @@ describe('PendingSendStatus', () => {
       await vi.advanceTimersByTimeAsync(4999)
       expect(retry).toBeDisabled()
       expect(screen.getByTestId('pending-send-error')).toHaveTextContent(
-        'You can try again in 5s.'
+        'You can try again in 5s.',
       )
 
       await vi.advanceTimersByTimeAsync(1)
       expect(retry).toBeEnabled()
       expect(screen.getByTestId('pending-send-error')).toHaveTextContent(
-        'Billing status is temporarily unavailable; please retry.'
+        'Billing status is temporarily unavailable; please retry.',
       )
       expect(screen.getByTestId('pending-send-error')).not.toHaveTextContent(
-        'You can try again in 5s.'
+        'You can try again in 5s.',
       )
     } finally {
       vi.useRealTimers()
@@ -62,7 +62,7 @@ describe('PendingSendStatus', () => {
     renderStatus({
       pending: { clientMessageId: 'cm-busy', status: 'failed' },
       failure: { kind: 'network', message: t('agent.sendFailedNetwork') },
-      retryDisabled: true
+      retryDisabled: true,
     })
 
     expect(screen.getByRole('button', { name: t('g.retry') })).toBeDisabled()
@@ -74,17 +74,17 @@ describe('PendingSendStatus', () => {
     async (kind) => {
       const { emitted } = renderStatus({
         pending: { clientMessageId: `cm-${kind}`, status: 'failed' },
-        failure: { kind, message: t('agent.sendFailedDisownedWorkflow') }
+        failure: { kind, message: t('agent.sendFailedDisownedWorkflow') },
       })
 
       expect(screen.queryByRole('button', { name: t('g.retry') })).toBeNull()
       await userEvent.click(
-        screen.getByRole('button', { name: t('agent.newChat') })
+        screen.getByRole('button', { name: t('agent.newChat') }),
       )
       await userEvent.click(screen.getByRole('button', { name: t('g.delete') }))
       expect(emitted().newChat).toEqual([[]])
       expect(emitted().deletePending).toEqual([[`cm-${kind}`]])
-    }
+    },
   )
 
   it('hides Retry when retryable is false while keeping Delete', () => {
@@ -93,8 +93,8 @@ describe('PendingSendStatus', () => {
       failure: {
         kind: 'request',
         message: 'Message failed to send: Unreadable agent response body',
-        retryable: false
-      }
+        retryable: false,
+      },
     })
 
     expect(screen.queryByRole('button', { name: t('g.retry') })).toBeNull()
@@ -106,31 +106,31 @@ describe('PendingSendStatus', () => {
       pending: {
         clientMessageId: 'cm-pay',
         status: 'failed',
-        paywallResolved: false
+        paywallResolved: false,
       },
       failure: { kind: 'paywall', message: "You're out of credits." },
-      paywallPresentation: { kind: 'local' }
+      paywallPresentation: { kind: 'local' },
     })
 
     await userEvent.click(
-      screen.getByRole('button', { name: t('agent.paywall.addCredits') })
+      screen.getByRole('button', { name: t('agent.paywall.addCredits') }),
     )
     expect(view.emitted().paywallAction).toEqual([
-      ['addCredits', 'refused_send']
+      ['addCredits', 'refused_send'],
     ])
 
     await view.rerender({
       pending: {
         clientMessageId: 'cm-pay',
         status: 'failed',
-        paywallResolved: true
+        paywallResolved: true,
       },
       failure: { kind: 'paywall', message: "You're out of credits." },
-      paywallPresentation: { kind: 'local' }
+      paywallPresentation: { kind: 'local' },
     })
 
     expect(
-      screen.queryByRole('button', { name: t('agent.paywall.addCredits') })
+      screen.queryByRole('button', { name: t('agent.paywall.addCredits') }),
     ).toBeNull()
     expect(screen.getByRole('button', { name: t('g.retry') })).toBeEnabled()
   })

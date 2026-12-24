@@ -3,7 +3,7 @@
     :class="
       cn(
         'minimap-main-container absolute right-0 bottom-[54px] isolate flex',
-        isMobile ? 'flex-col' : 'flex-row'
+        isMobile ? 'flex-col' : 'flex-row',
       )
     "
   >
@@ -49,7 +49,7 @@
       <hr
         class="absolute top-8 h-px border-0 bg-border"
         :style="{
-          width: containerStyles.width
+          width: containerStyles.width,
         }"
       />
 
@@ -102,14 +102,14 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { ref, useTemplateRef, watch } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
 import { useMinimap } from '@/renderer/extensions/minimap/composables/useMinimap'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import MiniMapPanel from './MiniMapPanel.vue'
 
@@ -138,18 +138,18 @@ const {
   handlePointerMove,
   handlePointerUp,
   handlePointerCancel,
-  handleWheel
+  handleWheel,
 } = useMinimap({ containerRef, canvasRef })
 
 const viewportRef = useTemplateRef<HTMLDivElement>('viewportRef')
 const viewportBox = useCompositedTransform(viewportRef)
 const horizontalEdges = [
   useCompositedTransform(useTemplateRef<HTMLDivElement>('topEdgeRef')),
-  useCompositedTransform(useTemplateRef<HTMLDivElement>('bottomEdgeRef'))
+  useCompositedTransform(useTemplateRef<HTMLDivElement>('bottomEdgeRef')),
 ]
 const verticalEdges = [
   useCompositedTransform(useTemplateRef<HTMLDivElement>('leftEdgeRef')),
-  useCompositedTransform(useTemplateRef<HTMLDivElement>('rightEdgeRef'))
+  useCompositedTransform(useTemplateRef<HTMLDivElement>('rightEdgeRef')),
 ]
 
 watch(
@@ -159,7 +159,7 @@ watch(
     for (const edge of horizontalEdges) edge.setTransform(horizontalEdge)
     for (const edge of verticalEdges) edge.setTransform(verticalEdge)
   },
-  { immediate: true, flush: 'post' }
+  { immediate: true, flush: 'post' },
 )
 
 const showOptionsPanel = ref(false)

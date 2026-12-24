@@ -1,10 +1,9 @@
+import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { render, screen } from '@testing-library/vue'
-
 import ShortcutsList from '@/platform/keybindings/components/shortcuts/ShortcutsList.vue'
-import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
 
 const i18n = createI18n({
   legacy: false,
@@ -17,17 +16,17 @@ const i18n = createI18n({
           node: 'Node',
           queue: 'Queue',
           view: 'View',
-          panelControls: 'Panel Controls'
-        }
+          panelControls: 'Panel Controls',
+        },
       },
       commands: {
         Workflow_New: { label: 'New Blank Workflow' },
         Node_Add: { label: 'Add Node' },
         Queue_Clear: { label: 'Clear Queue' },
-        Special_Keys: { label: 'Special Keys' }
-      }
-    }
-  }
+        Special_Keys: { label: 'Special Keys' },
+      },
+    },
+  },
 })
 
 describe('ShortcutsList', () => {
@@ -38,9 +37,9 @@ describe('ShortcutsList', () => {
       category: 'essentials',
       keybinding: {
         combo: {
-          getKeySequences: () => ['Control', 'n']
-        }
-      }
+          getKeySequences: () => ['Control', 'n'],
+        },
+      },
     } as ComfyCommandImpl,
     {
       id: 'Node.Add',
@@ -48,9 +47,9 @@ describe('ShortcutsList', () => {
       category: 'essentials',
       keybinding: {
         combo: {
-          getKeySequences: () => ['Shift', 'a']
-        }
-      }
+          getKeySequences: () => ['Shift', 'a'],
+        },
+      },
     } as ComfyCommandImpl,
     {
       id: 'Queue.Clear',
@@ -58,26 +57,26 @@ describe('ShortcutsList', () => {
       category: 'essentials',
       keybinding: {
         combo: {
-          getKeySequences: () => ['Control', 'Shift', 'c']
-        }
-      }
-    } as ComfyCommandImpl
+          getKeySequences: () => ['Control', 'Shift', 'c'],
+        },
+      },
+    } as ComfyCommandImpl,
   ]
 
   const mockSubcategories = {
     workflow: [mockCommands[0]],
     node: [mockCommands[1]],
-    queue: [mockCommands[2]]
+    queue: [mockCommands[2]],
   }
 
   it('should render shortcuts organized by subcategories', () => {
     render(ShortcutsList, {
       props: {
-        subcategories: mockSubcategories
+        subcategories: mockSubcategories,
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     expect(screen.getByText('Workflow')).toBeInTheDocument()
@@ -89,11 +88,11 @@ describe('ShortcutsList', () => {
   it('should format keyboard shortcuts correctly', () => {
     const { container } = render(ShortcutsList, {
       props: {
-        subcategories: mockSubcategories
+        subcategories: mockSubcategories,
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     const text = container.textContent
@@ -111,20 +110,20 @@ describe('ShortcutsList', () => {
         id: 'No.Keybinding',
         label: 'No Keybinding',
         category: 'essentials',
-        keybinding: null
-      } as ComfyCommandImpl
+        keybinding: null,
+      } as ComfyCommandImpl,
     ]
 
     render(ShortcutsList, {
       props: {
         subcategories: {
           ...mockSubcategories,
-          other: [commandsWithoutKeybinding[3]]
-        }
+          other: [commandsWithoutKeybinding[3]],
+        },
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     expect(screen.queryByText('No Keybinding')).not.toBeInTheDocument()
@@ -137,20 +136,20 @@ describe('ShortcutsList', () => {
       category: 'essentials',
       keybinding: {
         combo: {
-          getKeySequences: () => ['Meta', 'ArrowUp', 'Enter', 'Escape', ' ']
-        }
-      }
+          getKeySequences: () => ['Meta', 'ArrowUp', 'Enter', 'Escape', ' '],
+        },
+      },
     } as ComfyCommandImpl
 
     const { container } = render(ShortcutsList, {
       props: {
         subcategories: {
-          special: [specialKeyCommand]
-        }
+          special: [specialKeyCommand],
+        },
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     const text = container.textContent
@@ -165,12 +164,12 @@ describe('ShortcutsList', () => {
     render(ShortcutsList, {
       props: {
         subcategories: {
-          unknown: [mockCommands[0]]
-        }
+          unknown: [mockCommands[0]],
+        },
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     expect(screen.getByText('unknown')).toBeInTheDocument()

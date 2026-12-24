@@ -1,14 +1,15 @@
 import pc from 'picocolors'
+
 import { listWorkflows, findProjectRoot } from '../recorder/runner'
 import { header } from '../ui/logger'
 
 export function filterWorkflows(
   workflows: string[],
-  keyword: string
+  keyword: string,
 ): string[] {
   const normalizedKeyword = keyword.toLowerCase()
   return workflows.filter((workflow) =>
-    workflow.toLowerCase().includes(normalizedKeyword)
+    workflow.toLowerCase().includes(normalizedKeyword),
   )
 }
 
@@ -29,7 +30,7 @@ export async function runList(filter?: string): Promise<void> {
   }
 
   console.log(
-    pc.dim(`  Found ${workflows.length} workflows in browser_tests/assets/:\n`)
+    pc.dim(`  Found ${workflows.length} workflows in browser_tests/assets/:\n`),
   )
 
   let currentDir = ''

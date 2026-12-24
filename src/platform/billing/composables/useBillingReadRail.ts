@@ -3,35 +3,35 @@ import type {
   BillingResult,
   BillingStatusReadOptions,
   CapabilitiesReadOptions,
-  CreditsReadOptions
+  CreditsReadOptions,
 } from '@comfyorg/account-core/billing'
-
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type {
   BillingBalanceResponse,
   BillingCapabilitiesRead,
   BillingEventsResponse,
   BillingPlansResponse,
   BillingStatusResponse,
-  SavedPaymentMethod
+  SavedPaymentMethod,
 } from '@comfyorg/billing-core'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 
 /** The reads a rail serves, in the shape the host's billing state holds. */
 export interface BillingReadRail {
   readStatus: (
-    options?: BillingStatusReadOptions
+    options?: BillingStatusReadOptions,
   ) => Promise<BillingResult<BillingStatusResponse>>
   readBalance: (
-    options?: CreditsReadOptions
+    options?: CreditsReadOptions,
   ) => Promise<BillingResult<BillingBalanceResponse>>
   readPlans: () => Promise<BillingResult<BillingPlansResponse>>
   readCapabilities: (
-    options: CapabilitiesReadOptions
+    options: CapabilitiesReadOptions,
   ) => Promise<BillingResult<BillingCapabilitiesRead>>
   readPaymentMethods: () => Promise<BillingResult<SavedPaymentMethod[]>>
   /** The only read whose request varies per call: it asks for one page. */
   readEvents: (
-    options?: BillingEventsReadOptions
+    options?: BillingEventsReadOptions,
   ) => Promise<BillingResult<BillingEventsResponse>>
 }
 

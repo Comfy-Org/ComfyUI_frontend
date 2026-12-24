@@ -1,17 +1,16 @@
-import type {
-  Point2D,
-  RectSide as Direction
-} from '@comfyorg/shared-frontend-utils/geometry'
 import { arrangePlacements } from '@comfyorg/graph-model/arrange/arrange'
 import type {
   AlignAction,
   Axis,
   Placement,
-  VisualBox
+  VisualBox,
 } from '@comfyorg/graph-model/arrange/arrange'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  Point2D,
+  RectSide as Direction,
+} from '@comfyorg/shared-frontend-utils/geometry'
 
 import { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
 import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
@@ -34,6 +33,10 @@ function measuredRect(node: LGraphNode) {
   return node.boundingRect
 }
 
+export function isResizable(node: LGraphNode): boolean {
+  return !node.flags.collapsed && node.resizable !== false
+}
+
 /** The node's visual bounds, title band included, measured first if it has never been drawn. */
 export function nodeBox(node: LGraphNode): VisualBox {
   const [x, y, width, height] = measuredRect(node)
@@ -51,7 +54,7 @@ export function positionableBox(item: Positionable): VisualBox {
     y,
     width,
     height,
-    titleHeight: Math.max(0, Math.min(height, titleHeight))
+    titleHeight: Math.max(0, Math.min(height, titleHeight)),
   }
 }
 
@@ -60,7 +63,7 @@ export function unionBox(items: Positionable[]): VisualBox | undefined {
   const bounds = computeUnionBounds(items.map((item) => item.boundingRect))
   if (!bounds) return
   const top = items.reduce((a, b) =>
-    b.boundingRect[1] < a.boundingRect[1] ? b : a
+    b.boundingRect[1] < a.boundingRect[1] ? b : a,
   )
   return { ...bounds, titleHeight: positionableBox(top).titleHeight }
 }
@@ -70,20 +73,20 @@ export function placementsOf(nodes: LGraphNode[]): Map<NodeId, Placement> {
   return new Map(
     nodes.map((node) => [
       node.id,
-      { position: { x: node.pos[0], y: node.pos[1] }, box: nodeBox(node) }
-    ])
+      { position: { x: node.pos[0], y: node.pos[1] }, box: nodeBox(node) },
+    ]),
   )
 }
 
 function arrangeNodes(
   nodes: LGraphNode[],
   action: AlignAction,
-  reference?: LGraphNode
+  reference?: LGraphNode,
 ): NewNodePosition[] {
   const after = arrangePlacements(
     placementsOf(nodes),
     action,
-    reference && nodeBox(reference)
+    reference && nodeBox(reference),
   )
   return nodes.flatMap((node) => {
     const placement = after.get(node.id)
@@ -122,7 +125,7 @@ export function getBoundaryNodes(nodes: LGraphNode[]): IBoundaryNodes | null {
 /** Positions that space the nodes' visual boxes evenly along `axis` between the outermost ones; none when any node is pinned. */
 export function distributeNodes(
   nodes: LGraphNode[],
-  axis: Axis
+  axis: Axis,
 ): NewNodePosition[] {
   if (nodes.some((node) => node.pinned)) return []
   return arrangeNodes(nodes, axis === 'x' ? 'distributeX' : 'distributeY')
@@ -132,7 +135,7 @@ export function distributeNodes(
 export function alignNodes(
   nodes: LGraphNode[],
   direction: Direction,
-  align_to?: LGraphNode
+  align_to?: LGraphNode,
 ): NewNodePosition[] {
   return arrangeNodes(nodes, direction, align_to)
 }

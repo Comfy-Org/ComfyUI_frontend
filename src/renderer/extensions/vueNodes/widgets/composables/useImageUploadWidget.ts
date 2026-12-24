@@ -1,39 +1,39 @@
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { InputSpec } from '@comfyorg/object-info-parser'
+
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useNodeImage, useNodeVideo } from '@/composables/node/useNodeImage'
 import { useNodeImageUpload } from '@/composables/node/useNodeImageUpload'
 import { t } from '@/i18n'
+import { isComboWidget, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IComboWidget } from '@comfyorg/graph-model/widgets'
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
-import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
-import type { InputSpec } from '@comfyorg/object-info-parser'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useToast } from '@/components/ui/toast/toastStore'
-import type { ComfyWidgetConstructor } from '@/types/comfy'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import type { ComfyWidgetConstructor } from '@/types/comfy'
 import { isImageUploadInput } from '@/types/nodeDefAugmentation'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { addToComboValues } from '@/utils/litegraphUtil'
-
 import {
   ACCEPTED_IMAGE_TYPES,
   ACCEPTED_VIDEO_TYPES,
   isUntypedOrVideoWithoutExtension,
-  isUploadableVideo
+  isUploadableVideo,
 } from '@/utils/mediaUploadUtil'
 
 function isImageFile(file: File) {
   return file.type.startsWith('image/')
 }
 
-type ImageUploadComboWidget = Omit<IComboWidget, 'value' | 'callback'> & {
+type ImageUploadComboWidget = Omit<IBaseWidget, 'value' | 'callback'> & {
   value: string | number | string[]
   callback?: (value: string | number | string[]) => void
 }
 
 const findFileComboWidget = (
   node: LGraphNode,
-  inputName: string
+  inputName: string,
 ): ImageUploadComboWidget | undefined =>
   node.widgets?.find((w): w is ImageUploadComboWidget => w.name === inputName)
 
@@ -41,11 +41,11 @@ export const useImageUploadWidget = () => {
   const widgetConstructor: ComfyWidgetConstructor = (
     node: LGraphNode,
     inputName: string,
-    inputData: InputSpec
+    inputData: InputSpec,
   ) => {
     if (!isImageUploadInput(inputData)) {
       throw new Error(
-        'Image upload widget requires imageInputName augmentation'
+        'Image upload widget requires imageInputName augmentation',
       )
     }
 
@@ -102,9 +102,8 @@ export const useImageUploadWidget = () => {
       onUploadComplete: (output) => {
         rollback = undefined
         const annotated = output.map(formatPath)
-        annotated.forEach((path) => {
-          addToComboValues(fileComboWidget, path)
-        })
+        if (isComboWidget(fileComboWidget))
+          annotated.forEach((path) => addToComboValues(fileComboWidget, path))
 
         const newValue = allow_batch ? annotated : annotated[0]
         const oldValue = fileComboWidget.value
@@ -115,12 +114,13 @@ export const useImageUploadWidget = () => {
           fileComboWidget.name,
           newValue,
           oldValue,
-          fileComboWidget
+          fileComboWidget,
         )
         useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
-      }
+      },
     })
 
+    const offCanvasTier = isComboWidget(fileComboWidget) ? 'never' : 'shown'
     // Create the button widget for selecting the files
     const uploadWidget = node.addWidget(
       'button',
@@ -130,8 +130,12 @@ export const useImageUploadWidget = () => {
       {
         serialize: false,
         socketless: true,
-        surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' }
-      }
+        surfaces: {
+          canvas: 'shown',
+          vueNode: offCanvasTier,
+          panel: offCanvasTier,
+        },
+      },
     )
     uploadWidget.label = t('g.choose_file_to_upload')
 
@@ -139,7 +143,7 @@ export const useImageUploadWidget = () => {
     fileComboWidget.callback = function () {
       node.imgs = undefined
       nodeOutputStore.setNodeOutputs(node, String(fileComboWidget.value), {
-        isAnimated
+        isAnimated,
       })
       showCanvasPreview()
       node.graph?.setDirtyCanvas(true)
@@ -156,7 +160,7 @@ export const useImageUploadWidget = () => {
         | undefined
       if (fileValue != null) {
         nodeOutputStore.setNodeOutputs(node, String(fileValue), {
-          isAnimated
+          isAnimated,
         })
       }
       showCanvasPreview()

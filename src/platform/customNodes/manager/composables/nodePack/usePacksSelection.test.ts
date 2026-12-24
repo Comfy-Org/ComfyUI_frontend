@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
-import type { components } from '@/types/comfyRegistryTypes'
 import { usePacksSelection } from '@/platform/customNodes/manager/composables/nodePack/usePacksSelection'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
+import type { components } from '@/types/comfyRegistryTypes'
 
 type NodePack = components['schemas']['Node']
 
@@ -17,7 +17,7 @@ describe('usePacksSelection', () => {
     license: 'MIT',
     repository: 'https://github.com/test/pack',
     tags: [],
-    status: 'NodeStatusActive'
+    status: 'NodeStatusActive',
   })
 
   describe('installedPacks', () => {
@@ -25,13 +25,13 @@ describe('usePacksSelection', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
         createMockPack('pack2'),
-        createMockPack('pack3')
+        createMockPack('pack3'),
       ])
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockImplementation(
         (id) => {
           return id === 'pack1' || id === 'pack3'
-        }
+        },
       )
 
       const { installedPacks } = usePacksSelection(nodePacks)
@@ -45,7 +45,7 @@ describe('usePacksSelection', () => {
     it('should return empty array when no packs are installed', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(false)
@@ -66,7 +66,7 @@ describe('usePacksSelection', () => {
       nodePacks.value = [
         createMockPack('pack1'),
         createMockPack('pack2'),
-        createMockPack('pack3')
+        createMockPack('pack3'),
       ]
 
       expect(installedPacks.value).toHaveLength(3)
@@ -78,13 +78,13 @@ describe('usePacksSelection', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
         createMockPack('pack2'),
-        createMockPack('pack3')
+        createMockPack('pack3'),
       ])
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockImplementation(
         (id) => {
           return id === 'pack1'
-        }
+        },
       )
 
       const { notInstalledPacks } = usePacksSelection(nodePacks)
@@ -97,7 +97,7 @@ describe('usePacksSelection', () => {
     it('should return all packs when none are installed', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(false)
@@ -112,7 +112,7 @@ describe('usePacksSelection', () => {
     it('should return true when all packs are installed', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(true)
@@ -125,11 +125,11 @@ describe('usePacksSelection', () => {
     it('should return false when not all packs are installed', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockImplementation(
-        (id) => id === 'pack1'
+        (id) => id === 'pack1',
       )
 
       const { isAllInstalled } = usePacksSelection(nodePacks)
@@ -150,7 +150,7 @@ describe('usePacksSelection', () => {
     it('should return true when no packs are installed', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(false)
@@ -163,11 +163,11 @@ describe('usePacksSelection', () => {
     it('should return false when some packs are installed', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockImplementation(
-        (id) => id === 'pack1'
+        (id) => id === 'pack1',
       )
 
       const { isNoneInstalled } = usePacksSelection(nodePacks)
@@ -189,13 +189,13 @@ describe('usePacksSelection', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
         createMockPack('pack2'),
-        createMockPack('pack3')
+        createMockPack('pack3'),
       ])
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockImplementation(
         (id) => {
           return id === 'pack1' || id === 'pack2'
-        }
+        },
       )
 
       const { isMixed } = usePacksSelection(nodePacks)
@@ -206,7 +206,7 @@ describe('usePacksSelection', () => {
     it('should return false when all packs are installed', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(true)
@@ -219,7 +219,7 @@ describe('usePacksSelection', () => {
     it('should return false when no packs are installed', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(false)
@@ -242,7 +242,7 @@ describe('usePacksSelection', () => {
     it('should return "all-installed" when all packs are installed', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(true)
@@ -255,7 +255,7 @@ describe('usePacksSelection', () => {
     it('should return "none-installed" when no packs are installed', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(false)
@@ -269,11 +269,11 @@ describe('usePacksSelection', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
         createMockPack('pack2'),
-        createMockPack('pack3')
+        createMockPack('pack3'),
       ])
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockImplementation(
-        (id) => id === 'pack1'
+        (id) => id === 'pack1',
       )
 
       const { selectionState } = usePacksSelection(nodePacks)
@@ -286,11 +286,11 @@ describe('usePacksSelection', () => {
     it('should handle packs with undefined ids', () => {
       const nodePacks = ref<NodePack[]>([
         { ...createMockPack('pack1'), id: undefined },
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockImplementation(
-        (id) => id === 'pack2'
+        (id) => id === 'pack2',
       )
 
       const { installedPacks, notInstalledPacks } = usePacksSelection(nodePacks)
@@ -303,16 +303,16 @@ describe('usePacksSelection', () => {
     it('should handle dynamic changes to pack installation status', () => {
       const nodePacks = ref<NodePack[]>([
         createMockPack('pack1'),
-        createMockPack('pack2')
+        createMockPack('pack2'),
       ])
 
       const installationStatus: Record<string, boolean> = {
         pack1: false,
-        pack2: false
+        pack2: false,
       }
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockImplementation(
-        (id) => (id && installationStatus[id]) || false
+        (id) => (id && installationStatus[id]) || false,
       )
 
       const { installedPacks, notInstalledPacks, selectionState } =

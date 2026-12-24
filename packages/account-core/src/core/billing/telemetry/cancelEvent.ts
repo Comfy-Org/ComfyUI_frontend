@@ -14,7 +14,7 @@ type CancelAbandoned = {
  */
 export type CancelBillingEvent = {
   operation: 'cancel'
-  /** The plan being cancelled; absent when unknown. */
+  /** The plan being canceled; absent when unknown. */
   current_tier?: SubscriptionCheckoutTier
   cycle?: BillingCycle
 } & (BillingIntent | CancelAbandoned | BillingFailed)

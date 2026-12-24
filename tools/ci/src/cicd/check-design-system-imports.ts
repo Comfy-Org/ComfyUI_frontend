@@ -13,7 +13,7 @@ const manifest: {
 const declared = new Set([
   manifest.name,
   ...Object.keys(manifest.dependencies ?? {}),
-  ...Object.keys(manifest.peerDependencies ?? {})
+  ...Object.keys(manifest.peerDependencies ?? {}),
 ])
 
 const specifierPattern =
@@ -39,12 +39,12 @@ const undeclared = globSync(`${packageDir}/dist/**/*.{js,d.ts}`).flatMap(
       .map((match) => match.slice(1).find(Boolean) ?? '')
       .filter(isExternal)
       .filter((specifier) => !declared.has(packageName(specifier)))
-      .map((specifier) => `${file}: ${specifier}`)
+      .map((specifier) => `${file}: ${specifier}`),
 )
 
 if (undeclared.length > 0) {
   process.stderr.write(
-    `Compiled design system files import undeclared packages:\n${undeclared.join('\n')}\n`
+    `Compiled design system files import undeclared packages:\n${undeclared.join('\n')}\n`,
   )
   process.exit(1)
 }

@@ -1,7 +1,7 @@
-import { computed, ref } from 'vue'
-import { describe, expect, it } from 'vitest'
-
 import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { describe, expect, it } from 'vitest'
+import { computed, ref } from 'vue'
+
 import type { JobState } from '@/platform/queue/presentation/queueDisplay'
 
 import { formatElapsedTime, useQueueEstimates } from './useQueueEstimates'
@@ -11,33 +11,33 @@ type QueueStore = UseQueueEstimatesOptions['queueStore']
 type ExecutionStore = UseQueueEstimatesOptions['executionStore']
 
 const makeHistoryTask = (
-  executionTimeInSeconds: number | string | undefined
+  executionTimeInSeconds: number | string | undefined,
 ): TaskItemImpl =>
   ({
-    executionTimeInSeconds
+    executionTimeInSeconds,
   }) as TaskItemImpl
 
 const makeRunningTask = (
   executionStartTimestamp?: number,
-  jobId?: string
+  jobId?: string,
 ): TaskItemImpl =>
   ({
     executionStartTimestamp,
-    ...(jobId === undefined ? {} : { jobId })
+    ...(jobId === undefined ? {} : { jobId }),
   }) as TaskItemImpl
 
 const createQueueStore = (data?: Partial<QueueStore>): QueueStore =>
   ({
     historyTasks: [],
     runningTasks: [],
-    ...data
+    ...data,
   }) as QueueStore
 
 const createExecutionStore = (data?: Partial<ExecutionStore>): ExecutionStore =>
   ({
     runningWorkflowCount: 1,
     getExecutionStartWallMs: () => undefined,
-    ...data
+    ...data,
   }) as ExecutionStore
 
 type HarnessOptions = {
@@ -66,7 +66,7 @@ const createHarness = (options?: HarnessOptions) => {
     jobState: computed(() => jobStateRef.value),
     firstSeenTs: computed(() => firstSeenRef.value),
     jobsAhead: computed(() => jobsAheadRef.value),
-    nowTs: nowRef
+    nowTs: nowRef,
   })
 
   return {
@@ -77,7 +77,7 @@ const createHarness = (options?: HarnessOptions) => {
     jobStateRef,
     firstSeenRef,
     jobsAheadRef,
-    nowRef
+    nowRef,
   }
 }
 
@@ -95,27 +95,27 @@ describe('useQueueEstimates', () => {
     const ready = createHarness({
       executionStore: createExecutionStore({ runningWorkflowCount: 2 }),
       jobState: 'pending',
-      firstSeenTs: 1000
+      firstSeenTs: 1000,
     })
     expect(ready.showParallelQueuedStats.value).toBe(true)
 
     const missingTimestamp = createHarness({
       executionStore: createExecutionStore({ runningWorkflowCount: 2 }),
-      jobState: 'pending'
+      jobState: 'pending',
     })
     expect(missingTimestamp.showParallelQueuedStats.value).toBe(false)
 
     const singleRunner = createHarness({
       executionStore: createExecutionStore({ runningWorkflowCount: 1 }),
       jobState: 'pending',
-      firstSeenTs: 1000
+      firstSeenTs: 1000,
     })
     expect(singleRunner.showParallelQueuedStats.value).toBe(false)
 
     const runningJob = createHarness({
       executionStore: createExecutionStore({ runningWorkflowCount: 3 }),
       jobState: 'running',
-      firstSeenTs: 1000
+      firstSeenTs: 1000,
     })
     expect(runningJob.showParallelQueuedStats.value).toBe(false)
   })
@@ -127,14 +127,14 @@ describe('useQueueEstimates', () => {
         ...durations.slice(0, 5).map((value) => makeHistoryTask(value)),
         makeHistoryTask('not-a-number'),
         makeHistoryTask(undefined),
-        ...durations.slice(5).map((value) => makeHistoryTask(value))
-      ]
+        ...durations.slice(5).map((value) => makeHistoryTask(value)),
+      ],
     })
 
     const { estimateRangeSeconds } = createHarness({
       queueStore,
       executionStore: createExecutionStore({ runningWorkflowCount: 2 }),
-      jobsAhead: 5
+      jobsAhead: 5,
     })
 
     expect(estimateRangeSeconds.value).toEqual([32, 48])
@@ -143,14 +143,14 @@ describe('useQueueEstimates', () => {
   it('returns null for estimateRangeSeconds when no history or jobsAhead is unknown', () => {
     const emptyHistory = createHarness({
       queueStore: createQueueStore(),
-      jobsAhead: 2
+      jobsAhead: 2,
     })
     expect(emptyHistory.estimateRangeSeconds.value).toBeNull()
 
     const missingAhead = createHarness({
       queueStore: createQueueStore({
-        historyTasks: [makeHistoryTask(10)]
-      })
+        historyTasks: [makeHistoryTask(10)],
+      }),
     })
     expect(missingAhead.estimateRangeSeconds.value).toBeNull()
   })
@@ -162,14 +162,14 @@ describe('useQueueEstimates', () => {
       runningTasks: [
         makeRunningTask(now - 5000),
         makeRunningTask(now - 15000),
-        makeRunningTask(undefined)
-      ]
+        makeRunningTask(undefined),
+      ],
     })
 
     const { estimateRangeSeconds } = createHarness({
       queueStore,
       jobsAhead: 0,
-      now
+      now,
     })
 
     expect(estimateRangeSeconds.value).toEqual([5, 15])
@@ -178,7 +178,7 @@ describe('useQueueEstimates', () => {
   it('subtracts elapsed time when estimating a running job', () => {
     const now = 25000
     const queueStore = createQueueStore({
-      historyTasks: [10, 20, 30].map((value) => makeHistoryTask(value))
+      historyTasks: [10, 20, 30].map((value) => makeHistoryTask(value)),
     })
 
     const { estimateRemainingRangeSeconds } = createHarness({
@@ -186,7 +186,7 @@ describe('useQueueEstimates', () => {
       task: makeRunningTask(5000),
       jobState: 'running',
       firstSeenTs: 2000,
-      now
+      now,
     })
 
     expect(estimateRemainingRangeSeconds.value).toEqual([0, 10])
@@ -194,14 +194,14 @@ describe('useQueueEstimates', () => {
 
   it('uses the first-seen timestamp for pending jobs and clamps negatives to zero', () => {
     const queueStore = createQueueStore({
-      historyTasks: [10, 20, 30].map((value) => makeHistoryTask(value))
+      historyTasks: [10, 20, 30].map((value) => makeHistoryTask(value)),
     })
 
     const harness = createHarness({
       queueStore,
       jobState: 'pending',
       firstSeenTs: 10000,
-      now: 25000
+      now: 25000,
     })
 
     expect(harness.estimateRemainingRangeSeconds.value).toEqual([5, 15])
@@ -238,11 +238,11 @@ describe('useQueueEstimates', () => {
     const executionStart = 10000
     const now = 13000
     const queueStore = createQueueStore({
-      historyTasks: [10, 20, 30].map((value) => makeHistoryTask(value))
+      historyTasks: [10, 20, 30].map((value) => makeHistoryTask(value)),
     })
     const executionStore = createExecutionStore({
       getExecutionStartWallMs: (jobId) =>
-        jobId === 'job-1' ? executionStart : undefined
+        jobId === 'job-1' ? executionStart : undefined,
     })
 
     const harness = createHarness({
@@ -251,7 +251,7 @@ describe('useQueueEstimates', () => {
       task: makeRunningTask(undefined, 'job-1'),
       jobState: 'running',
       firstSeenTs: queuedAt,
-      now
+      now,
     })
 
     expect(harness.timeElapsedValue.value).toBe('0m 3s')
@@ -260,10 +260,10 @@ describe('useQueueEstimates', () => {
 
   it('prefers the job execution_start_time over the wall-clock execution start', () => {
     const queueStore = createQueueStore({
-      historyTasks: [10, 20, 30].map((value) => makeHistoryTask(value))
+      historyTasks: [10, 20, 30].map((value) => makeHistoryTask(value)),
     })
     const executionStore = createExecutionStore({
-      getExecutionStartWallMs: () => 8000
+      getExecutionStartWallMs: () => 8000,
     })
 
     const harness = createHarness({
@@ -272,7 +272,7 @@ describe('useQueueEstimates', () => {
       task: makeRunningTask(11000, 'job-1'),
       jobState: 'running',
       firstSeenTs: 1000,
-      now: 14000
+      now: 14000,
     })
 
     expect(harness.timeElapsedValue.value).toBe('0m 3s')
@@ -284,7 +284,7 @@ describe('useQueueEstimates', () => {
       task: makeRunningTask(undefined, 'job-reload'),
       jobState: 'running',
       firstSeenTs: 2000,
-      now: 5000
+      now: 5000,
     })
 
     expect(harness.timeElapsedValue.value).toBe('0m 3s')

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
+import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 
 // Create a mock canvas context for transform testing
 function createMockCanvasContext() {
@@ -17,13 +17,13 @@ function createMockCanvasContext() {
         right: 1280,
         bottom: 720,
         x: 0,
-        y: 0
-      })
+        y: 0,
+      }),
     },
     ds: {
       offset: [0, 0],
-      scale: 1
-    }
+      scale: 1,
+    },
   }
 }
 
@@ -32,7 +32,7 @@ describe('useTransformState', () => {
 
   beforeEach(() => {
     transformState.syncWithCanvas({
-      ds: { offset: [0, 0] }
+      ds: { offset: [0, 0] },
     } as LGraphCanvas)
   })
 
@@ -48,7 +48,7 @@ describe('useTransformState', () => {
       const { transformStyle } = transformState
       expect(transformStyle.value).toEqual({
         transform: 'scale3d(1, 1, 1) translate3d(0px, 0px, 0)',
-        transformOrigin: '0 0'
+        transformOrigin: '0 0',
       })
     })
   })
@@ -80,7 +80,7 @@ describe('useTransformState', () => {
 
       expect(transformStyle.value).toEqual({
         transform: 'scale3d(0.5, 0.5, 0.5) translate3d(150px, 75px, 0)',
-        transformOrigin: '0 0'
+        transformOrigin: '0 0',
       })
     })
   })
@@ -111,7 +111,7 @@ describe('useTransformState', () => {
     it('canvasToScreen offsets then scales a canvas point', () => {
       expect(transformState.canvasToScreen({ x: 10, y: 20 })).toEqual({
         x: 220,
-        y: 140
+        y: 140,
       })
     })
   })

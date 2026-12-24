@@ -1,20 +1,20 @@
-import { fromAny } from '@total-typescript/shoehorn'
-import { render, screen } from '@testing-library/vue'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { createDefaultLight } from '@comfyorg/viewport3d/lightInfo/types'
+import type { LightInfoEntry } from '@comfyorg/viewport3d/lightInfo/types'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { createDefaultLight } from '@comfyorg/viewport3d/lightInfo/types'
-import type { LightInfoEntry } from '@comfyorg/viewport3d/lightInfo/types'
+import { useLightInfo } from '@/extensions/core/load3d/composables/useLightInfo'
 import enMessages from '@/locales/en/main.json'
-import type { ComfyApp } from '@/scripts/app'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComfyApp } from '@/scripts/app'
 
 import LightInfo from './LightInfo.vue'
-import { useLightInfo } from '@/extensions/core/load3d/composables/useLightInfo'
 
 vi.mock(
   import('@/extensions/core/load3d/composables/useLightInfo'),
@@ -35,7 +35,7 @@ vi.mock(
       lights,
       selectedIndex,
       selectedLight: computed<LightInfoEntry | null>(
-        () => lights.value[selectedIndex.value] ?? null
+        () => lights.value[selectedIndex.value] ?? null,
       ),
       selectLight: vi.fn(),
       addLight: vi.fn(),
@@ -45,7 +45,7 @@ vi.mock(
       canUndo: computed(() => false),
       canRedo: computed(() => false),
       undo: vi.fn(),
-      redo: vi.fn()
+      redo: vi.fn(),
     }
     return {
       useLightInfo: vi.fn(() => {
@@ -54,9 +54,9 @@ vi.mock(
           selectedIndex.value = -1
         })
         return api
-      })
+      }),
     }
-  }
+  },
 )
 
 const rootGraphNode = vi.hoisted(() => ({ current: {} as object | null }))
@@ -66,9 +66,9 @@ vi.mock(import('@/scripts/app'), () => ({
     rootGraph: {
       id: 'root-graph',
       subgraphs: new Map(),
-      getNodeById: () => rootGraphNode.current
-    }
-  })
+      getNodeById: () => rootGraphNode.current,
+    },
+  }),
 }))
 
 function reloadGraph({ nodeKept }: { nodeKept: boolean }) {
@@ -80,7 +80,7 @@ function reloadGraph({ nodeKept }: { nodeKept: boolean }) {
 }
 
 const liveGraphNodes = vi.hoisted(() => ({
-  reloads: new Set<() => void>()
+  reloads: new Set<() => void>(),
 }))
 
 vi.mock(import('@/composables/useLiveGraphNode'), async () => {
@@ -92,7 +92,7 @@ vi.mock(import('@/composables/useLiveGraphNode'), async () => {
       liveGraphNodes.reloads.add(reload)
       onScopeDispose(() => liveGraphNodes.reloads.delete(reload))
       return computed(() => node.value)
-    }
+    },
   }
 })
 
@@ -103,7 +103,7 @@ function reloadLiveGraphNodes() {
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function lightState(lights: LightInfoEntry[] = [], selected = 0) {
@@ -123,10 +123,10 @@ function renderComponent() {
       widgetId: registerTestWidget({
         name: 'lights',
         nodeId: NODE_ID,
-        value: []
-      })
+        value: [],
+      }),
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { user, ...result }
 }
@@ -134,7 +134,7 @@ function renderComponent() {
 async function typeInto(
   user: ReturnType<typeof userEvent.setup>,
   field: string,
-  text: string
+  text: string,
 ) {
   const input = screen.getByRole('textbox', { name: field })
   await user.clear(input)
@@ -144,7 +144,7 @@ async function typeInto(
 const spot: LightInfoEntry = {
   ...createDefaultLight('spot'),
   innerConeAngle: 30,
-  outerConeAngle: 45
+  outerConeAngle: 45,
 }
 
 describe('LightInfo lifecycle', () => {
@@ -156,6 +156,20 @@ describe('LightInfo lifecycle', () => {
 
     unmount()
     expect(state.cleanup).toHaveBeenCalledOnce()
+  })
+
+  it('releases the viewport while its container is still in the document', () => {
+    const state = lightState()
+    const { unmount } = renderComponent()
+    const container = vi.mocked(state.initialize).mock.lastCall?.[0]
+    const connectedAtCleanup: boolean[] = []
+    vi.mocked(state.cleanup).mockImplementationOnce(() => {
+      connectedAtCleanup.push(container?.isConnected ?? false)
+    })
+
+    unmount()
+
+    expect(connectedAtCleanup).toEqual([true])
   })
 
   it('starts the viewport again, keeping the toolbar state, for the node a reloaded graph holds', async () => {
@@ -189,7 +203,7 @@ describe('LightInfo lifecycle', () => {
     expect(screen.getByText('Add a light to get started.')).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Remove light' })
+      screen.queryByRole('button', { name: 'Remove light' }),
     ).not.toBeInTheDocument()
   })
 })
@@ -206,7 +220,7 @@ describe('LightInfo history', () => {
 
     expect(historyScope()).toEqual({
       rootGraphId: 'root-graph',
-      widgetId: widgetId('root-graph', NODE_ID, 'lights')
+      widgetId: widgetId('root-graph', NODE_ID, 'lights'),
     })
   })
 })
@@ -226,7 +240,7 @@ describe('LightInfo light list', () => {
     const { user } = renderComponent()
 
     expect(
-      screen.getByRole('button', { name: 'Light 01, Spot' })
+      screen.getByRole('button', { name: 'Light 01, Spot' }),
     ).toHaveAttribute('aria-pressed', 'true')
     await user.click(screen.getByRole('button', { name: 'Light 02, Point' }))
 
@@ -256,16 +270,16 @@ describe('LightInfo property panel', () => {
   it.for([
     {
       type: 'directional',
-      fields: ['Intensity', 'Angle']
+      fields: ['Intensity', 'Angle'],
     },
     {
       type: 'point',
-      fields: ['Intensity', 'Size', 'Range']
+      fields: ['Intensity', 'Size', 'Range'],
     },
     {
       type: 'spot',
-      fields: ['Intensity', 'Size', 'Range', 'Inner cone', 'Outer cone']
-    }
+      fields: ['Intensity', 'Size', 'Range', 'Inner cone', 'Outer cone'],
+    },
   ] as const)('shows the $type light fields', ({ type, fields }) => {
     lightState([createDefaultLight(type)])
     renderComponent()
@@ -273,11 +287,11 @@ describe('LightInfo property panel', () => {
     expect(
       screen
         .getAllByRole('textbox')
-        .map((input) => input.getAttribute('aria-label'))
+        .map((input) => input.getAttribute('aria-label')),
     ).toEqual(fields)
     expect(screen.getByRole('button', { name: 'Color' })).toBeInTheDocument()
     expect(
-      screen.getByRole('switch', { name: 'Cast shadow' })
+      screen.getByRole('switch', { name: 'Cast shadow' }),
     ).toBeInTheDocument()
   })
 
@@ -287,50 +301,50 @@ describe('LightInfo property panel', () => {
       light: spot,
       field: 'Intensity',
       typed: '1.26',
-      patch: { intensity: 1.3 }
+      patch: { intensity: 1.3 },
     },
     {
       label: 'rounds a point light size to two decimals',
       light: createDefaultLight('point'),
       field: 'Size',
       typed: '0.123',
-      patch: { radius: 0.12 }
+      patch: { radius: 0.12 },
     },
     {
       label: 'rounds a sun angle to one decimal',
       light: createDefaultLight('directional'),
       field: 'Angle',
       typed: '0.26',
-      patch: { radius: 0.3 }
+      patch: { radius: 0.3 },
     },
     {
       label: 'rounds cone angles to whole degrees',
       light: spot,
       field: 'Inner cone',
       typed: '12.6',
-      patch: { innerConeAngle: 13 }
+      patch: { innerConeAngle: 13 },
     },
     {
       label: 'keeps the inner cone inside the outer cone',
       light: spot,
       field: 'Inner cone',
       typed: '50',
-      patch: { innerConeAngle: 45 }
+      patch: { innerConeAngle: 45 },
     },
     {
       label: 'pulls the inner cone in with a narrower outer cone',
       light: spot,
       field: 'Outer cone',
       typed: '20',
-      patch: { outerConeAngle: 20, innerConeAngle: 20 }
+      patch: { outerConeAngle: 20, innerConeAngle: 20 },
     },
     {
       label: 'leaves the inner cone alone with a wider outer cone',
       light: spot,
       field: 'Outer cone',
       typed: '60',
-      patch: { outerConeAngle: 60, innerConeAngle: 30 }
-    }
+      patch: { outerConeAngle: 60, innerConeAngle: 30 },
+    },
   ])('$label', async ({ light, field, typed, patch }) => {
     const state = lightState([light])
     const { user } = renderComponent()
@@ -342,12 +356,12 @@ describe('LightInfo property panel', () => {
 
   it('shows stored values without floating point noise', () => {
     lightState([
-      { ...spot, intensity: 1.2000000000000002, radius: 0.30000000000000004 }
+      { ...spot, intensity: 1.2000000000000002, radius: 0.30000000000000004 },
     ])
     renderComponent()
 
     expect(screen.getByRole('textbox', { name: 'Intensity' })).toHaveValue(
-      '1.2'
+      '1.2',
     )
     expect(screen.getByRole('textbox', { name: 'Size' })).toHaveValue('0.3')
   })
@@ -359,7 +373,7 @@ describe('LightInfo property panel', () => {
     await user.click(screen.getByRole('switch', { name: 'Cast shadow' }))
 
     expect(state.updateSelectedLight).toHaveBeenCalledWith({
-      castShadow: false
+      castShadow: false,
     })
   })
 })
@@ -370,14 +384,14 @@ describe('LightInfo toolbar', () => {
       button: 'Hide gizmos',
       action: 'setGizmosVisible',
       value: false,
-      after: 'Show gizmos'
+      after: 'Show gizmos',
     },
     {
       button: 'Lock camera',
       action: 'setCameraLocked',
       value: true,
-      after: 'Unlock camera'
-    }
+      after: 'Unlock camera',
+    },
   ] as const)(
     '$button toggles via $action',
     async ({ button, action, value, after }) => {
@@ -388,7 +402,7 @@ describe('LightInfo toolbar', () => {
 
       expect(state[action]).toHaveBeenCalledWith(value)
       expect(screen.getByRole('button', { name: after })).toBeInTheDocument()
-    }
+    },
   )
 
   it.for(['Add light', 'Output view'])(
@@ -400,9 +414,9 @@ describe('LightInfo toolbar', () => {
       await user.hover(screen.getByRole('button', { name: button }))
 
       expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-        button
+        button,
       )
-    }
+    },
   )
 
   it('returns the camera to the output view', async () => {
@@ -417,7 +431,7 @@ describe('LightInfo toolbar', () => {
   it.for([
     { type: 'directional', enabled: { 'Light pos': false, Target: true } },
     { type: 'point', enabled: { 'Light pos': true, Target: false } },
-    { type: 'spot', enabled: { 'Light pos': true, Target: true } }
+    { type: 'spot', enabled: { 'Light pos': true, Target: true } },
   ] as const)(
     'offers only the transform gizmos a $type light supports',
     ({ type, enabled }) => {
@@ -430,12 +444,12 @@ describe('LightInfo toolbar', () => {
           .hasAttribute('disabled'),
         Target: screen
           .getByRole('button', { name: 'Target' })
-          .hasAttribute('disabled')
+          .hasAttribute('disabled'),
       }).toEqual({
         'Light pos': !enabled['Light pos'],
-        Target: !enabled.Target
+        Target: !enabled.Target,
       })
-    }
+    },
   )
 
   it('shows None while the chosen gizmo does not apply and restores it after', async () => {
@@ -448,18 +462,18 @@ describe('LightInfo toolbar', () => {
     await nextTick()
     expect(screen.getByRole('button', { name: 'Target' })).toHaveAttribute(
       'aria-pressed',
-      'false'
+      'false',
     )
     expect(screen.getByRole('button', { name: 'None' })).toHaveAttribute(
       'aria-pressed',
-      'true'
+      'true',
     )
 
     state.selectedIndex.value = 0
     await nextTick()
     expect(screen.getByRole('button', { name: 'Target' })).toHaveAttribute(
       'aria-pressed',
-      'true'
+      'true',
     )
   })
 })

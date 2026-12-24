@@ -22,7 +22,10 @@
     />
 
     <HeldJobsCard
-      v-if="flags.workspaceBudgetsHardCapsEnabled"
+      v-if="
+        flags.workspaceBudgetsHardCapsEnabled &&
+        can('project.queue', 'write_own')
+      "
       :held-job-ids="heldJobs.map((job) => job.id)"
       :can-resume-all="resumableJobIds.length > 0"
       :result="lastResult"
@@ -36,6 +39,7 @@
         v-model:selected-job-ids="selectedHeldJobIds"
         :displayed-job-groups="displayedJobGroups"
         :held-job-actions="flags.workspaceBudgetsHardCapsEnabled"
+        :reserve-selection-bar-space="isSelectionBarShown"
         @resume-item="resumeJobs([$event.id], 'row')"
         @cancel-item="onCancelItemEvent"
         @delete-item="onDeleteItemEvent"
@@ -43,9 +47,12 @@
         @menu="onMenuItem"
       />
       <HeldJobSelectionBar
-        v-if="flags.workspaceBudgetsHardCapsEnabled && selectedHeldIds.length"
+        v-if="isSelectionBarShown"
         :count="selectedHeldIds.length"
-        :can-resume="selectedResumableJobIds.length > 0"
+        :can-resume="
+          can('project.queue', 'write_own') &&
+          selectedResumableJobIds.length > 0
+        "
         @deselect="selectedHeldJobIds = []"
         @resume="resumeSelected"
         @cancel="cancelSelected"
@@ -57,30 +64,31 @@
 </template>
 
 <script setup lang="ts">
+import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import { computed, ref } from 'vue'
 
-import Menu from '@comfyorg/design-system/menu/Menu'
-import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import {
+  heldJobsReason,
+  trackHeldJobsEvent,
+} from '@/platform/queue/components/heldJobsTelemetry'
+import type { JobTab } from '@/platform/queue/composables/jobTabs'
+import { useHeldJobResume } from '@/platform/queue/composables/useHeldJobResume'
+import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
 import type {
   JobGroup,
   JobListItem,
-  JobSortMode
+  JobSortMode,
 } from '@/platform/queue/presentation/queueDisplay'
-import type { JobTab } from '@/platform/queue/composables/jobTabs'
-import { useHeldJobResume } from '@/platform/queue/composables/useHeldJobResume'
-import {
-  heldJobsReason,
-  trackHeldJobsEvent
-} from '@/platform/queue/components/heldJobsTelemetry'
-import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
-import QueueOverlayHeader from './QueueOverlayHeader.vue'
-import HeldJobSelectionBar from './job/HeldJobSelectionBar.vue'
 import HeldJobsCard from './job/HeldJobsCard.vue'
+import HeldJobSelectionBar from './job/HeldJobSelectionBar.vue'
 import JobAssetsList from './job/JobAssetsList.vue'
 import JobFiltersBar from './job/JobFiltersBar.vue'
+import QueueOverlayHeader from './QueueOverlayHeader.vue'
 
 const { displayedJobGroups } = defineProps<{
   headerTitle: string
@@ -106,12 +114,13 @@ const emit = defineEmits<{
 }>()
 
 const { flags } = useFeatureFlags()
+const { can, canCancelQueue } = useProjectPermissions()
 const { resumeJobs, cancelJobs, lastResult, clearResult } = useHeldJobResume()
 const selectedHeldJobIds = ref<string[]>([])
 const heldJobs = computed(() =>
   displayedJobGroups.flatMap((group) =>
-    group.items.filter((item) => item.state === 'held')
-  )
+    group.items.filter((item) => item.state === 'held'),
+  ),
 )
 
 function selectedAmong(jobs: JobListItem[]) {
@@ -120,11 +129,17 @@ function selectedAmong(jobs: JobListItem[]) {
 }
 
 const resumableJobIds = computed(() =>
-  heldJobs.value.filter((job) => job.canResume).map((job) => job.id)
+  heldJobs.value.filter((job) => job.canResume).map((job) => job.id),
 )
 const selectedHeldIds = computed(() => selectedAmong(heldJobs.value))
+const isSelectionBarShown = computed(
+  () =>
+    flags.workspaceBudgetsHardCapsEnabled &&
+    selectedHeldIds.value.length > 0 &&
+    canCancelQueue(),
+)
 const selectedResumableJobIds = computed(() =>
-  selectedAmong(heldJobs.value.filter((job) => job.canResume))
+  selectedAmong(heldJobs.value.filter((job) => job.canResume)),
 )
 
 async function resumeSelected() {
@@ -132,7 +147,7 @@ async function resumeSelected() {
   if (!outcome) return
   const resumed = new Set(outcome.resumed)
   selectedHeldJobIds.value = selectedHeldJobIds.value.filter(
-    (id) => !resumed.has(id)
+    (id) => !resumed.has(id),
   )
 }
 
@@ -142,7 +157,7 @@ function onHeldJobsCardShown() {
     stage: 'viewed',
     outcome: 'pending',
     reason: heldJobsReason(heldJobs.value),
-    job_count: heldJobs.value.length
+    job_count: heldJobs.value.length,
   })
 }
 
@@ -152,16 +167,16 @@ function onHeldJobsCardDismiss() {
       operation: 'held_jobs',
       stage: 'dismissed',
       outcome: 'pending',
-      job_count: heldJobs.value.length
+      job_count: heldJobs.value.length,
     })
   }
   clearResult()
 }
 
 async function cancelSelected() {
-  const cancelled = new Set(await cancelJobs(selectedHeldIds.value))
+  const canceled = new Set(await cancelJobs(selectedHeldIds.value))
   selectedHeldJobIds.value = selectedHeldJobIds.value.filter(
-    (id) => !cancelled.has(id)
+    (id) => !canceled.has(id),
   )
 }
 
@@ -169,13 +184,13 @@ const currentMenuItem = ref<JobListItem | null>(null)
 const {
   menuProps: jobMenuProps,
   show: showJobMenu,
-  toggle: toggleJobMenu
+  toggle: toggleJobMenu,
 } = usePointMenu()
 const { trackFeatureUsed } = useSurveyFeatureTracking('queue-progress-overlay')
 
 const { jobMenuEntries } = useJobMenu(
   () => currentMenuItem.value,
-  (item) => emit('viewItem', item)
+  (item) => emit('viewItem', item),
 )
 const onCancelItemEvent = (item: JobListItem) => {
   emit('cancelItem', item)
@@ -191,7 +206,7 @@ const onUpdateSelectedJobTab = (value: JobTab) => {
     trackHeldJobsEvent({
       operation: 'held_jobs',
       stage: 'tab_opened',
-      outcome: 'pending'
+      outcome: 'pending',
     })
   }
   emit('update:selectedJobTab', value)
