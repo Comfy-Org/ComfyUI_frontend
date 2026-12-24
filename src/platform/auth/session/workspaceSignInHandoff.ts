@@ -35,6 +35,7 @@ const zWorkspaceReply = z.discriminatedUnion('type', [
 ])
 
 let requested = false
+let openedByTab = false
 interface ActiveHandoff {
   controller: AbortController
   promoting: boolean
@@ -165,6 +166,7 @@ export function captureSignInHandoff(): void {
   }
 
   requireWorkspaceAccountChoice()
+  openedByTab = Boolean(globalThis.opener)
   requested = import.meta.env.VITE_DISABLE_WORKSPACE_SIGN_IN_HANDOFF !== 'true'
 }
 
@@ -328,7 +330,7 @@ export async function redeemSignInHandoff(
 ): Promise<SignInHandoff> {
   if (!requested) return { kind: 'none' }
   requested = false
-  if (!globalThis.opener) return { kind: 'no_opener' }
+  if (!openedByTab) return { kind: 'no_opener' }
   const handoff: ActiveHandoff = {
     controller: new AbortController(),
     promoting: false,

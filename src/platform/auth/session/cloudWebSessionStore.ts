@@ -290,6 +290,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
   let releaseRequests = () => {}
   let signingOut = false
   let signedOutHere = false
+  let rebuiltFromRememberedLogin = false
   const signedOutElsewhere = createEventHook()
   const state = shallowRef<WebSessionIdentityState>({ phase: 'idle' })
   const signedInUser = computed(() =>
@@ -483,6 +484,7 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
     identity = session
     session.subscribe((next) => {
       state.value = next
+      if (next.phase === 'restoring') rebuiltFromRememberedLogin = true
       webSessionUser.value =
         next.phase === 'signed_in' ? next.session.user : undefined
       followSsoHint(next)
@@ -714,6 +716,10 @@ export const useCloudWebSessionStore = defineStore('cloudWebSession', () => {
       restoredSignIn && creating?.signIn === restoredSignIn
         ? confirmedInteractiveSignIn(restoredSignIn.uid)
         : Promise.resolve(false),
+    signedInFromSharedCookie: () =>
+      signedInUser.value !== undefined &&
+      creating === undefined &&
+      !rebuiltFromRememberedLogin,
     acceptsRememberedFirebase: () => {
       const cloudId = signedInUser.value?.id
       return cloudId === undefined || rememberedUserId() === cloudId

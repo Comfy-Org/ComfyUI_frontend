@@ -67,15 +67,20 @@ async function bootOnce(requireWebSession: boolean): Promise<void> {
 
 async function confirmsLaunchAccount(handoff: SignInHandoff): Promise<boolean> {
   if (handoff.kind === 'signed_in') return confirmedCloudSignIn(handoff.uid)
-  if (await useCloudWebSessionStore().confirmedRestoredSignIn()) return true
-  return handoff.kind === 'no_opener' && sessionOpensLaunchedWorkspace()
+  const webSession = useCloudWebSessionStore()
+  if (await webSession.confirmedRestoredSignIn()) return true
+  return (
+    handoff.kind === 'no_opener' &&
+    webSession.signedInFromSharedCookie() &&
+    sessionOpensLaunchedWorkspace()
+  )
 }
 
 async function sessionOpensLaunchedWorkspace(): Promise<boolean> {
   const signedInUserId = () => useCloudWebSessionStore().signedInUser?.id
   const userId = signedInUserId()
   const targetId = readOpenCloudLaunch(globalThis.location.href)?.targetId
-  if (!userId || !targetId) return false
+  if (!targetId) return false
   const listing = await withTimeout(
     () => workspaceApi.list({ skipStatusRetry: true }),
     LAUNCHED_WORKSPACE_LOOKUP_TIMEOUT_MS,

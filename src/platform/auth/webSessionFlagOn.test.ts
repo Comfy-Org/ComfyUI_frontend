@@ -3167,6 +3167,7 @@ describe('booting the cloud identity from the session', () => {
       it.for<{
         scenario: string
         session: ServerSession
+        rememberedLogin?: User
         opener: object | null
         listing: () => Response
       }>([
@@ -3189,6 +3190,13 @@ describe('booting the cloud identity from the session', () => {
           listing: teamListing,
         },
         {
+          scenario: 'Cloud rebuilt the session from its own remembered login',
+          session: 'none',
+          rememberedLogin: USER_A,
+          opener: null,
+          listing: teamListing,
+        },
+        {
           scenario: 'the opening tab did not confirm the account',
           session: { userId: 'user-a' },
           opener: { closed: true },
@@ -3196,9 +3204,12 @@ describe('booting the cloud identity from the session', () => {
         },
       ])(
         'keeps account choice when $scenario',
-        async ({ session, opener, listing }, { router }) => {
+        async (
+          { session, rememberedLogin = null, opener, listing },
+          { router },
+        ) => {
           await install(session)
-          identity.resolve(null)
+          identity.resolve(rememberedLogin)
           respondToFetch(/\/api\/workspaces$/, listing)
           vi.stubGlobal('opener', opener)
           launch()

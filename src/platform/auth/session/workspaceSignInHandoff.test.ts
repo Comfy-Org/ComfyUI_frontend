@@ -200,6 +200,14 @@ describe('workspace sign-in handoff', () => {
     expect(useAuthStore().loginWithCustomToken).not.toHaveBeenCalled()
   })
 
+  it('does not mistake a Workspace tab that closed during startup for a launch without one', async () => {
+    workspaceOpener(codeReply)
+    openFromWorkspace()
+    vi.stubGlobal('opener', null)
+
+    await expectFailedHandoff()
+  })
+
   it.for([
     ['the code expired or was used', () => new Response('{}', { status: 404 })],
     [
