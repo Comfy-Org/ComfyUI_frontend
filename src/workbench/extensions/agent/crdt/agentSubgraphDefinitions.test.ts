@@ -1281,6 +1281,20 @@ describe('resolveBoundaryInput', () => {
     expect(resolve(doc, inner.id, 1, [second])).toBeUndefined()
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25920#discussion_r5026782359
+  it('compares duplicated definition copies whose types JSON cannot encode', () => {
+    const odd = { ...first, type: 1n }
+    const { doc, inner } = nestedInputs([odd])
+    const topLevel = new Y.Map<unknown>()
+    doc.transact(() => {
+      doc.getMap<unknown>('definitions').set(`${inner.id}-copy`, topLevel)
+      topLevel.set('id', inner.id)
+      topLevel.set('inputs', [odd])
+    })
+    expect(() => readBoundaryDeclarations(doc)).not.toThrow()
+    expect(resolve(doc, inner.id, 0, [first])).toBeUndefined()
+  })
+
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25903#discussion_r5025819169
   it('resolves every boundary link of a frame from one declaration read', () => {
     const { doc, inner } = nestedInputs([first, second])

@@ -500,7 +500,9 @@ test.describe(
             const input = sink.inputs.find((i) => i.name === name)!
             const link =
               input.link == null ? undefined : g.links.get(input.link)
-            return link ? (g.inputs[link.origin_slot]?.id ?? null) : null
+            return link?.origin_id === g.inputNode.id
+              ? (g.inputs[link.origin_slot]?.id ?? null)
+              : null
           })
         }, seedIds)
       }

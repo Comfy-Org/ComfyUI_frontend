@@ -10,6 +10,7 @@ import {
   zComfyLink,
   zSparseSubgraphDefinition,
 } from '@comfyorg/graph-model/workflowSchema'
+import { isEqual } from 'es-toolkit'
 import * as Y from 'yjs'
 
 import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
@@ -884,7 +885,7 @@ function sameDeclarations(
   a: readonly BoundaryDeclaration[],
   b: readonly BoundaryDeclaration[],
 ): boolean {
-  return JSON.stringify(a) === JSON.stringify(b)
+  return isEqual(a, b)
 }
 
 /**

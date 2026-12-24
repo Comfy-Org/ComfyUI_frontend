@@ -2443,7 +2443,6 @@ export class LiveGraphApplier {
         )
       : -1
     const input = target?.inputs[targetSlot]
-    // The desired state already holds; do not re-report it after each refusal.
     if (input?.link != null) return
     const slots =
       subgraph.rootGraph.subgraphs.get(definitionId)?.inputNode.slots
@@ -2475,7 +2474,7 @@ export class LiveGraphApplier {
     }
     if (source.connect(input, target)) return
     this.reportOnce(
-      `interior-link:${definitionId}:${link.id}`,
+      `interior-link-refused:${definitionId}:${link.id}`,
       `Live graph refused document interior link ${link.id}`,
       'agent_graph_link_refused',
       { definitionId, linkId: link.id },

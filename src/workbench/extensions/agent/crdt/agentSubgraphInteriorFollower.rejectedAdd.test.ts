@@ -521,6 +521,25 @@ describe('revertRejected restoring subgraph input links by declared identity', (
     expect(reported('agent_graph_link_refused')).toHaveLength(1)
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25920#discussion_r5026782372
+  it('reports a later veto of a link that was first unresolved', () => {
+    const { adapter, subgraph } = startFollower({ ioFeed: true })
+    displaceFirstInput(subgraph)
+    const [input] = subgraph.inputs
+    const { type } = input
+    input.type = 'STRING'
+
+    adapter.revertRejected('workflow', [routedAdd(ADDED_ID)])
+    expect(reported('agent_graph_link_unresolved')).toHaveLength(1)
+
+    input.type = type
+    liveNode(subgraph, SINK_ID).onConnectInput = () => false
+    adapter.revertRejected('workflow', [routedAdd(ADDED_ID)])
+
+    expect(boundaryFeed(subgraph, 0)).toBeNull()
+    expect(reported('agent_graph_link_refused')).toHaveLength(1)
+  })
+
   it('does not report an unresolved declaration whose live input is already fed', () => {
     const { adapter, subgraph } = startFollower({ ioFeeds: true })
     subgraph.removeInput(subgraph.inputs[1])
