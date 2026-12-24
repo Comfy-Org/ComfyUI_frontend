@@ -4649,6 +4649,11 @@
   },
   "projects": {
     "newProject": "New project",
+    "defaultRunRestricted": {
+      "message": "Your workspace admin only lets members run inside projects. Switch to one of your projects to run.",
+      "noProjectMessage": "Your workspace admin only lets members run inside projects. Ask them to add you to a project.",
+      "switchProject": "Switch project"
+    },
     "assetsVisibilityNotice": "Everyone with access to this project can see media uploaded or generated here.",
     "assetOpenError": "Couldn't open this item",
     "notFound": {

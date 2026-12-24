@@ -43,6 +43,8 @@ export const useProjectsStore = defineStore('projects', () => {
   const projectsInUse = ref(false)
   const quota = shallowRef<ProjectQuota | null>(null)
   const available = ref(false)
+  const canRunInDefaultProject = ref(true)
+  const switcherOpenAsks = shallowRef(0)
   const revision = shallowRef(0)
   let latestRequest = 0
   let inFlightLoad: Promise<ProjectsLoadResult> | null = null
@@ -61,6 +63,7 @@ export const useProjectsStore = defineStore('projects', () => {
     projectsInUse.value = false
     quota.value = null
     available.value = false
+    canRunInDefaultProject.value = true
     recoveringProjectId = null
     restoringProjectId = null
     setSelectedProjectId(undefined)
@@ -83,6 +86,21 @@ export const useProjectsStore = defineStore('projects', () => {
       projects.value.find(({ id }) => id === currentProjectId()) ??
       projects.value.find(({ is_default }) => is_default),
   )
+
+  const isDefaultProjectRunRestricted = computed(
+    () =>
+      !canRunInDefaultProject.value &&
+      selectedProject.value?.is_default === true,
+  )
+
+  /** The named project a caller who may not run in the default one can run in. */
+  const runnableNamedProject = computed(() =>
+    projects.value.find(({ is_default, writable }) => !is_default && writable),
+  )
+
+  function requestSwitcherOpen(): void {
+    switcherOpenAsks.value++
+  }
 
   function select(projectId: string): void {
     if (!available.value) return
@@ -137,6 +155,10 @@ export const useProjectsStore = defineStore('projects', () => {
     projects.value = response.projects
     projectsInUse.value = response.projects_in_use
     quota.value = response.quota
+    // Absent from a server that predates the setting.
+    const served: Partial<typeof response> = response
+    canRunInDefaultProject.value = served.can_run_in_default_project ?? true
+    const isFirstLoad = !available.value
     available.value = true
     revision.value++
     const canRestoreAtBoot = bootRestorePending
@@ -147,8 +169,15 @@ export const useProjectsStore = defineStore('projects', () => {
     ) {
       return
     }
-    if (!response.projects.some(({ id }) => id === currentProjectId())) {
+    const previousId = currentProjectId()
+    if (!response.projects.some(({ id }) => id === previousId)) {
       setSelectedProjectId(undefined)
+    }
+    // Only on landing: a later reload must not pull the user out of a default
+    // project they opened to view.
+    const isLanding = isFirstLoad || previousId !== currentProjectId()
+    if (isLanding && isDefaultProjectRunRestricted.value) {
+      setSelectedProjectId(runnableNamedProject.value?.id)
     }
   }
 
@@ -287,6 +316,10 @@ export const useProjectsStore = defineStore('projects', () => {
     revision,
     createEntry,
     selectedProject,
+    isDefaultProjectRunRestricted,
+    runnableNamedProject,
+    switcherOpenAsks,
+    requestSwitcherOpen,
     load,
     ensureLoaded,
     consumeRestoredProject,

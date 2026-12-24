@@ -502,3 +502,75 @@ describe('useProjectsStore selection', () => {
     expect(currentProjectId()).toBeUndefined()
   })
 })
+
+describe('useProjectsStore when the caller may not run in the default project', () => {
+  const restricted: ListProjectsResponse = {
+    ...listProjectsByRole.editor,
+    can_run_in_default_project: false,
+    members_run_in_default_project: false,
+  }
+
+  async function loadWith(response: ListProjectsResponse) {
+    const store = useProjectsStore()
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(response)
+    await store.load()
+    return store
+  }
+
+  it('starts them in their first writable named project', async () => {
+    const [defaultProject, studio] = restricted.projects
+    const frozen = { ...studio, id: 'proj-frozen', writable: false }
+
+    const store = await loadWith({
+      ...restricted,
+      projects: [defaultProject, frozen, studio],
+    })
+
+    expect(currentProjectId()).toBe('proj-studio')
+    expect(store.isDefaultProjectRunRestricted).toBe(false)
+  })
+
+  it('moves them on when their selected project leaves the list', async () => {
+    const [defaultProject, studio] = restricted.projects
+    const other = { ...studio, id: 'proj-other' }
+    const store = await loadWith(restricted)
+
+    vi.mocked(projectsApi.list).mockResolvedValueOnce({
+      ...restricted,
+      projects: [defaultProject, other],
+    })
+    await store.load()
+
+    expect(currentProjectId()).toBe('proj-other')
+  })
+
+  it('leaves them in a default project they opened themselves', async () => {
+    const store = await loadWith(restricted)
+    store.select('proj-default')
+
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(restricted)
+    await store.load()
+
+    expect(currentProjectId()).toBeUndefined()
+    expect(store.isDefaultProjectRunRestricted).toBe(true)
+  })
+
+  it('restricts nobody when the server does not send the fact', async () => {
+    const { can_run_in_default_project, ...older } = restricted
+
+    const store = await loadWith(older as ListProjectsResponse)
+
+    expect(currentProjectId()).toBeUndefined()
+    expect(store.isDefaultProjectRunRestricted).toBe(false)
+  })
+
+  it('keeps them in the default project when they have no named project', async () => {
+    const store = await loadWith({
+      ...restricted,
+      projects: [restricted.projects[0]],
+    })
+
+    expect(currentProjectId()).toBeUndefined()
+    expect(store.isDefaultProjectRunRestricted).toBe(true)
+  })
+})

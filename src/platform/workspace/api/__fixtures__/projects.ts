@@ -236,6 +236,9 @@ function listFor(viewed: Project, quota: ProjectQuota): ListProjectsResponse {
   return {
     projects: [defaultProject(), viewed],
     projects_in_use: true,
+    can_run_in_default_project: true,
+    members_run_in_default_project: true,
+    can_change_members_run_in_default_project: false,
     quota,
   }
 }
@@ -253,6 +256,9 @@ export const listProjectsByRole = {
 export const listProjectsAtLimit: ListProjectsResponse = {
   projects: [defaultProject(), projectAsOwner, frozenProject],
   projects_in_use: true,
+  can_run_in_default_project: true,
+  members_run_in_default_project: true,
+  can_change_members_run_in_default_project: false,
   quota: quotaAtLimit,
 }
 

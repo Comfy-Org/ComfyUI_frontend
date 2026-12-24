@@ -9077,6 +9077,18 @@ export type ListProjectsResponse = {
    */
   projects_in_use: boolean
   quota: ProjectQuota
+  /**
+   * Whether the caller may run in the workspace's default project now. Answers whether to start the caller in the default project and whether to offer Run there; when false, start them in one of their projects. It is false only when `members_run_in_default_project` is false and the caller is neither the owner nor a Workspace admin. It says nothing about viewing the default project's runs, assets or workflows, nor about running in any other project.
+   */
+  can_run_in_default_project: boolean
+  /**
+   * The workspace setting: whether members who are not the owner or a Workspace admin may run in the default project. For the setting's toggle; do not read it as whether the caller may run there, which is `can_run_in_default_project`.
+   */
+  members_run_in_default_project: boolean
+  /**
+   * Whether the caller may change `members_run_in_default_project` through PUT /api/workspaces/{id}/members-run-in-default-project: the owner or a Workspace admin. Answers whether to enable the toggle.
+   */
+  can_change_members_run_in_default_project: boolean
 }
 
 /**

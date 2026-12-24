@@ -55,6 +55,18 @@ describe('ProjectSwitcher', () => {
     expect(trigger).not.toHaveTextContent('Default')
   })
 
+  it('opens the menu when something asks for the switcher', async () => {
+    listProjects.mockResolvedValue(listProjectsByRole.owner)
+    await useProjectsStore().load()
+    render(ProjectSwitcher, { global: { plugins: [i18n] } })
+
+    useProjectsStore().requestSwitcherOpen()
+
+    expect(
+      await screen.findByRole('menuitemradio', { name: /^Studio/ }),
+    ).toBeInTheDocument()
+  })
+
   it('switches projects via projectSwitchStore and updates the trigger label', async () => {
     listProjects.mockResolvedValue(listProjectsByRole.owner)
     const user = userEvent.setup({ pointerEventsCheck: 0 })

@@ -1,0 +1,80 @@
+import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useAppMode } from '@/composables/useAppMode'
+import { i18n } from '@/i18n'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { handledDefaultProjectRunNotPermitted } from '@/platform/workspace/defaultProjectRunNotPermitted'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+
+vi.mock(import('@/platform/workspace/api/projectsApi'))
+vi.mock(import('@/composables/useAppMode'))
+
+const { t } = i18n.global
+
+function refusal(code: string, status = 403) {
+  return new PromptExecutionError(
+    {
+      error: {
+        type: 'DEFAULT_PROJECT_RUN_NOT_PERMITTED',
+        code,
+        message: 'refused',
+      },
+    },
+    status,
+  )
+}
+
+const NOT_PERMITTED = 'default_project_run_not_permitted'
+
+describe('handledDefaultProjectRunNotPermitted', () => {
+  beforeEach(async () => {
+    setSelectedProjectId(undefined)
+    vi.mocked(useAppMode, { partial: true }).mockReturnValue({
+      isAppMode: { value: false },
+    } as ReturnType<typeof useAppMode>)
+    await useProjectsStore().load()
+  })
+
+  it.for([
+    ['another code', refusal('permission_denied')],
+    ['another status', refusal(NOT_PERMITTED, 400)],
+    ['another error', new Error('offline')],
+  ] as const)('ignores %s', ([, error]) => {
+    expect(handledDefaultProjectRunNotPermitted(error)).toBe(false)
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('explains the refusal, offers the switcher and reloads projects', () => {
+    vi.mocked(projectsApi.list).mockClear()
+
+    expect(handledDefaultProjectRunNotPermitted(refusal(NOT_PERMITTED))).toBe(
+      true,
+    )
+
+    const [toast] = useToast().toasts
+    expect(toast.title).toBe(t('projects.defaultRunRestricted.message'))
+    toast.actions[0].onClick()
+    expect(useProjectsStore().switcherOpenAsks).toBe(1)
+    expect(projectsApi.list).toHaveBeenCalledOnce()
+  })
+
+  it('offers no switch to a member with no named project', async () => {
+    vi.mocked(projectsApi.list).mockResolvedValueOnce({
+      ...listProjectsByRole.editor,
+      projects: [listProjectsByRole.editor.projects[0]],
+    })
+    await useProjectsStore().load()
+
+    handledDefaultProjectRunNotPermitted(refusal(NOT_PERMITTED))
+
+    const [toast] = useToast().toasts
+    expect(toast.title).toBe(
+      t('projects.defaultRunRestricted.noProjectMessage'),
+    )
+    expect(toast.actions).toEqual([])
+  })
+})

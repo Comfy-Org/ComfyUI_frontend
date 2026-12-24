@@ -81,6 +81,12 @@ const isOpen = ref(false)
 watch(isOpen, (open) => {
   if (open) trackProjectSwitcherOpened(projectsStore.projects.length)
 })
+watch(
+  () => projectsStore.switcherOpenAsks,
+  () => {
+    isOpen.value = true
+  },
+)
 const menu = useTemplateRef('menu')
 const current = computed(() =>
   projectsStore.available ? projectsStore.selectedProject : undefined,

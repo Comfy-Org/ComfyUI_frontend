@@ -5298,6 +5298,9 @@ export const zListProjectsResponse = z.object({
   projects: z.array(zProject),
   projects_in_use: z.boolean(),
   quota: zProjectQuota,
+  can_run_in_default_project: z.boolean(),
+  members_run_in_default_project: z.boolean(),
+  can_change_members_run_in_default_project: z.boolean(),
 })
 
 /**

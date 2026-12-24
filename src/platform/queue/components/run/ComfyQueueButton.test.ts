@@ -22,6 +22,7 @@ import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMed
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 
@@ -149,6 +150,18 @@ it('runs normally without Workspace attribution before launch settles', async ()
     true,
   )
   expect(runTarget()).toEqual({ workspace_target: 'workspace_web' })
+})
+
+it('dims Run and says why in a default project the member may not run in', async () => {
+  vi.spyOn(
+    useProjectsStore(),
+    'isDefaultProjectRunRestricted',
+    'get',
+  ).mockReturnValue(true)
+
+  renderQueueButton()
+
+  expect(screen.getByTestId('queue-button')).toHaveClass('opacity-50')
 })
 
 const ROOT = toRootGraphId('7f6e5d4c-3b2a-4c1d-9e8f-7a6b5c4d3e2f')
