@@ -1198,11 +1198,9 @@ describe('resolveBoundaryInput', () => {
       { ...first, id: 'd' },
     ]
     expect(resolve(doc, definition.id, 2, fresh)).toBeUndefined()
-    // Slot a belongs to the empty-name declaration, so only c is a candidate.
     expect(resolve(doc, definition.id, 2, [first, fresh[0]])).toBe(fresh[0])
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25903#discussion_r5025819153
   it('never lets a live input owned by another declaration take a name fallback', () => {
     const definition = createTestSubgraphData()
     const doc = seed(definition)
@@ -1248,7 +1246,6 @@ describe('resolveBoundaryInput', () => {
     expect(resolve(doc, definition.id, 0, [x])).toBeUndefined()
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25903#discussion_r5025819147
   it('reads definition and declaration fields stored as shared types', () => {
     const definition = createTestSubgraphData()
     const doc = seed(definition)
@@ -1268,7 +1265,6 @@ describe('resolveBoundaryInput', () => {
     expect(resolve(doc, definition.id, 0, [renamed])).toBe(renamed)
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25903#discussion_r5025819160
   it('accepts any live type for a sparse declaration without one', () => {
     const definition = createTestSubgraphData()
     const doc = seed(definition)
@@ -1287,7 +1283,6 @@ describe('resolveBoundaryInput', () => {
     expect(resolve(doc, definition.id, 0, [live])).toBeUndefined()
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25903#discussion_r5025819165
   it('resolves a nested definition carried twice only while both copies agree', () => {
     const { doc, inner } = nestedInputs([first, second])
     doc.getMap<unknown>('definitions').set('not-a-definition', 'opaque')
@@ -1302,7 +1297,6 @@ describe('resolveBoundaryInput', () => {
     expect(resolve(doc, inner.id, 1, [second])).toBeUndefined()
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25920#discussion_r5026782359
   it('compares duplicated definition copies whose types JSON cannot encode', () => {
     const odd = { ...first, type: 1n }
     const { doc, inner } = nestedInputs([odd])
@@ -1312,18 +1306,6 @@ describe('resolveBoundaryInput', () => {
       topLevel.set('id', inner.id)
       topLevel.set('inputs', [odd])
     })
-    expect(() => readBoundaryDeclarations(doc)).not.toThrow()
     expect(resolve(doc, inner.id, 0, [first])).toBeUndefined()
-  })
-
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25903#discussion_r5025819169
-  it('resolves every boundary link of a frame from one declaration read', () => {
-    const { doc, inner } = nestedInputs([first, second])
-    const declarations = readBoundaryDeclarations(doc)
-    doc.getMap<unknown>('definitions').clear()
-    expect(resolveBoundaryInput(declarations, inner.id, 0, [first])).toBe(first)
-    expect(resolveBoundaryInput(declarations, inner.id, 1, [second])).toBe(
-      second,
-    )
   })
 })

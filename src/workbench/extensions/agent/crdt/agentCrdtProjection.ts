@@ -441,6 +441,7 @@ export class AgentCrdtProjection {
     return this.apply(workflowId, target, changes, {
       actor: 'agent:revert',
       opIds: ops.map((op) => op.op_id),
+      rollback: true,
     })
   }
 

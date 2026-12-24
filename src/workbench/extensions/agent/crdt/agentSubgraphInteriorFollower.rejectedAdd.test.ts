@@ -76,10 +76,9 @@ interface WorkflowOptions {
   rootIdCollidesWithSource?: boolean
   /** The subgraph input feeds the sink's first input. */
   ioFeed?: boolean
-  /** Two INT subgraph inputs, value and other, feed the sink's two inputs. */
   ioFeeds?: boolean
-  /** The definition's boundary inputs are serialized without IDs. */
   inputsWithoutIds?: boolean
+  secondDestination?: boolean
 }
 
 function workflow({
@@ -90,6 +89,7 @@ function workflow({
   ioFeed,
   ioFeeds,
   inputsWithoutIds,
+  secondDestination,
 }: WorkflowOptions): WorkflowJSON {
   const graph = new LGraph()
   const subgraph = createTestSubgraph({
@@ -116,6 +116,8 @@ function workflow({
   if (ioFeed || ioFeeds)
     subgraph.inputNode.slots[0].connect(sink.inputs[0], sink)
   if (ioFeeds) subgraph.inputNode.slots[1].connect(sink.inputs[1], sink)
+  if (secondDestination)
+    subgraph.inputNode.slots[0].connect(otherSink.inputs[0], otherSink)
   if (docLink)
     source.connect(0, sink, 0, undefined, {
       requestedId: toLinkId(DOC_LINK_ID),
@@ -475,7 +477,6 @@ describe('revertRejected on a refused routed interior connect', () => {
   })
 })
 
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25903#discussion_r5025819153
 describe('revertRejected restoring subgraph input links by declared identity', () => {
   function displaceFirstInput(subgraph: LGraphType) {
     const added = LiteGraph.createNode('interior-source')!
@@ -502,8 +503,6 @@ describe('revertRejected restoring subgraph input links by declared identity', (
     const { adapter, subgraph } = startFollower({ ioFeeds: true })
     const [value, other] = subgraph.inputs
     subgraph.removeInput(other)
-    // renameInput only relabels. A live definition that has diverged from the
-    // document can still carry the other declaration's name under its own ID.
     value.name = 'other'
     displaceFirstInput(subgraph)
 
@@ -564,15 +563,37 @@ describe('revertRejected restoring subgraph input links by declared identity', (
     expect(adapter.hasPendingFailure('workflow')).toBe(false)
   })
 
-  it('keeps a restore queued while its sink is missing from the canvas', () => {
-    const { adapter, subgraph } = startFollower({ ioFeed: true })
-    displaceFirstInput(subgraph)
-    subgraph.remove(liveNode(subgraph, SINK_ID))
+  it.for([
+    { label: 'alone', refused: [routedAdd(ADDED_ID)] },
+    {
+      label: 'with the delete',
+      refused: [routedAdd(ADDED_ID), routedDelete(OTHER_SINK_ID)],
+    },
+  ])(
+    'settles a refused add $label when another destination was deleted, so later edits stay',
+    ({ refused }) => {
+      const { adapter, subgraph } = startFollower({
+        ioFeeds: true,
+        secondDestination: true,
+      })
+      displaceFirstInput(subgraph)
+      subgraph.remove(liveNode(subgraph, OTHER_SINK_ID))
 
-    adapter.revertRejected('workflow', [routedAdd(ADDED_ID)])
+      adapter.revertRejected('workflow', refused)
 
-    expect(adapter.hasPendingFailure('workflow')).toBe(true)
-  })
+      expect(boundaryFeed(subgraph, 0)).toBe(subgraph.inputs[0].id)
+      expect(subgraph.getNodeById(toNodeId(OTHER_SINK_ID))).toBeFalsy()
+      expect(adapter.hasPendingFailure('workflow')).toBe(false)
+
+      const sink = liveNode(subgraph, SINK_ID)
+      sink.disconnectInput(0)
+      liveNode(subgraph, OTHER_SOURCE_ID).connect(0, sink, 1)
+      adapter.retryFailed('workflow')
+
+      expect(boundaryFeed(subgraph, 0)).toBeNull()
+      expect(sink.getInputLink(1)?.origin_id).toBe(toNodeId(OTHER_SOURCE_ID))
+    },
+  )
 
   it('still restores a recreated namesake that no declaration owns', () => {
     const { adapter, subgraph } = startFollower({ ioFeeds: true })
@@ -600,7 +621,6 @@ describe('revertRejected restoring subgraph input links by declared identity', (
     expect(veto).toHaveBeenCalledOnce()
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25920#discussion_r5026782372
   it('reports a later veto of a link that was first unresolved', () => {
     const { adapter, subgraph } = startFollower({ ioFeed: true })
     displaceFirstInput(subgraph)
@@ -633,5 +653,8 @@ describe('revertRejected restoring subgraph input links by declared identity', (
 
     expect(boundaryFeed(subgraph, 0)).toBe(subgraph.inputs[0].id)
     expect(reported('agent_graph_link_unresolved')).toHaveLength(0)
+    expect(liveNode(subgraph, SINK_ID).getInputLink(1)?.origin_id).toBe(
+      toNodeId(OTHER_SOURCE_ID),
+    )
   })
 })

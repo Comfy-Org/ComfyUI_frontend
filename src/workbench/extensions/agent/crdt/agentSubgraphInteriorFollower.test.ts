@@ -18,6 +18,7 @@ import {
 } from 'vitest'
 import * as Y from 'yjs'
 
+import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
 import {
   LGraph,
   LGraphNode,
@@ -65,9 +66,23 @@ class FlakyConfigureNode extends LGraphNode {
   override onConfigure() {
     if (FlakyConfigureNode.failNextConfigure) {
       FlakyConfigureNode.failNextConfigure = false
+      FlakyConfigureSink.failNextConfigure = false
       throw new Error('extension not ready')
     }
     this.initialized = true
+  }
+}
+
+class FlakyConfigureSink extends LGraphNode {
+  static failNextConfigure = false
+  constructor() {
+    super('flaky-configure-sink')
+    this.addInput('value', 'NUMBER')
+  }
+  override onConfigure() {
+    if (!FlakyConfigureSink.failNextConfigure) return
+    FlakyConfigureSink.failNextConfigure = false
+    throw new Error('extension not ready')
   }
 }
 
@@ -87,6 +102,7 @@ const CATALOG: WidgetCatalog = {
     source: { widget_order: [] },
     'dual-output': { widget_order: [] },
     'flaky-configure': { widget_order: [] },
+    'flaky-configure-sink': { widget_order: [] },
   },
 }
 
@@ -277,7 +293,9 @@ beforeEach(() => {
   LiteGraph.registerNodeType('source', SourceNode)
   LiteGraph.registerNodeType('dual-output', DualOutputNode)
   LiteGraph.registerNodeType('flaky-configure', FlakyConfigureNode)
+  LiteGraph.registerNodeType('flaky-configure-sink', FlakyConfigureSink)
   FlakyConfigureNode.failNextConfigure = false
+  FlakyConfigureSink.failNextConfigure = false
 })
 
 describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
@@ -923,6 +941,69 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(built.has_errors).toBe(true)
     expect(built.serialize().widgets_values).toEqual([5, 'six'])
   })
+  it('retries a peer subgraph input link whose sink failed to build in an earlier frame', () => {
+    const state = startFollower()
+    FlakyConfigureSink.failNextConfigure = true
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'flaky-configure-sink',
+        pos: [0, 0],
+        node: {
+          id: 50,
+          type: 'flaky-configure-sink',
+          pos: [0, 0],
+          inputs: [{ name: 'value', type: 'NUMBER', link: null }],
+          outputs: [],
+        },
+      },
+      1,
+    )
+    const vector = Y.encodeStateVector(state.hostDoc)
+    state.hostDoc.transact(() => {
+      state.hostDoc
+        .getMap<Y.Map<unknown>>('definitions')
+        .forEach((definition) => {
+          const links = definition.get('links')
+          if (!(links instanceof Y.Map)) return
+          const link = new Y.Map<unknown>()
+          links.set('60', link)
+          for (const [key, value] of Object.entries({
+            id: 60,
+            origin_id: SUBGRAPH_INPUT_ID,
+            origin_slot: 0,
+            target_id: 50,
+            target_slot: 0,
+            type: 'NUMBER',
+          }))
+            link.set(key, value)
+        })
+    })
+    const update = Y.encodeStateAsUpdate(state.hostDoc, vector)
+    state.follower.applyRemoteUpdate(update)
+    state.adapter.applyFrame({ workflowId: 'workflow', seq: 3, update })
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(true)
+
+    expect(state.adapter.retryFailed('workflow')).toMatchObject({
+      failureCount: 0,
+    })
+
+    const { subgraph } = state.instance
+    const sink = subgraph.nodes.find(
+      (node) => node instanceof FlakyConfigureSink,
+    )
+    const linkId = sink?.inputs[0].link
+    assert.exists(linkId)
+    expect(subgraph.links.get(linkId)).toMatchObject({
+      origin_id: SUBGRAPH_INPUT_ID,
+      origin_slot: 0,
+    })
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
+  })
+
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25693#discussion_r4967268180
   it('configures a peer interior node and its link once on retry after configure threw', () => {
     const state = startFollower()

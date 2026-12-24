@@ -881,13 +881,6 @@ function boundaryDeclaration(input: unknown): BoundaryDeclaration {
   }
 }
 
-function sameDeclarations(
-  a: readonly BoundaryDeclaration[],
-  b: readonly BoundaryDeclaration[],
-): boolean {
-  return isEqual(a, b)
-}
-
 /**
  * Reads every definition's boundary declarations once per frame. A nested
  * definition carried twice resolves only when both copies agree.
@@ -907,7 +900,7 @@ export function readBoundaryDeclarations(doc: Y.Doc): BoundaryDeclarations {
       if (!index.has(id)) index.set(id, inputs)
       else {
         const prior = index.get(id)
-        if (prior && !sameDeclarations(prior, inputs)) index.set(id, null)
+        if (prior && !isEqual(prior, inputs)) index.set(id, null)
       }
     }
   })
@@ -929,8 +922,6 @@ function uniqueReplacement<T extends BoundarySlot>(
   slots: readonly T[],
   { name, type }: BoundaryDeclaration,
 ): T | undefined {
-  // Recreated inputs have fresh IDs. Never substitute a surviving namesake,
-  // and never take a slot whose ID another declaration still owns.
   if (inputs.filter((input) => input.name === name).length !== 1) return
   const owned = declaredIds(inputs)
   const matches = slots.filter(
@@ -942,12 +933,10 @@ function uniqueReplacement<T extends BoundarySlot>(
     : undefined
 }
 
-/** A sparse declaration omits `type`; the live sink still validates it. */
 function fitsType(slot: BoundarySlot, type: unknown): boolean {
   return type === undefined || slot.type === type
 }
 
-// A slot index is local to the document. Connecting a widget can reorder live inputs.
 export function resolveBoundaryInput<T extends BoundarySlot>(
   declarations: BoundaryDeclarations,
   definitionId: string,

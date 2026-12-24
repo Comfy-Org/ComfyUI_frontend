@@ -160,6 +160,8 @@ export interface RemoteApplyContext {
   /** The subscribe's one-time catch-up frame: the document as stored. */
   catchUp?: boolean
   storedBeforeAck?: boolean
+  /** Puts back what a refused local batch displaced; never builds a node. */
+  rollback?: boolean
 }
 
 function isStoredStateFrame(context: RemoteApplyContext): boolean {
@@ -1562,7 +1564,6 @@ export class LiveGraphApplier {
     this.reportTerminal(key, message, errorType, context, cause)
   }
 
-  /** Reports once without failing the frame, so nothing is queued for retry. */
   private reportTerminal(
     key: string,
     message: string,
@@ -2317,13 +2318,14 @@ export class LiveGraphApplier {
       const boundaries = readBoundaryDeclarations(doc)
       forEachInteriorAdd(graph, changes.interiorLinkAdds, docLinks, (add) =>
         this.try(context, () =>
-          this.buildInteriorLink(
+          this.buildInteriorLink({
             boundaries,
-            add.subgraph,
-            add.definitionId,
-            add.entry,
-            slotNames.get(add.definitionId),
-          ),
+            subgraph: add.subgraph,
+            definitionId: add.definitionId,
+            link: add.entry,
+            slotNames: slotNames.get(add.definitionId),
+            rollback: context.rollback === true,
+          }),
         ),
       )
     }
@@ -2437,13 +2439,14 @@ export class LiveGraphApplier {
     return liveId === undefined ? null : (subgraph.getNodeById(liveId) ?? null)
   }
 
-  private buildInteriorInputLink(
-    boundaries: BoundaryDeclarations,
-    subgraph: LGraph,
-    definitionId: string,
-    link: InteriorLink,
-    slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
-  ): void {
+  private buildInteriorInputLink({
+    boundaries,
+    subgraph,
+    definitionId,
+    link,
+    slotNames,
+    rollback,
+  }: InteriorLinkBuild): void {
     if (link.target === String(SUBGRAPH_OUTPUT_ID)) return
     const target = this.liveInteriorNode(subgraph, definitionId, link.target)
     const targetSlot = target
@@ -2455,13 +2458,11 @@ export class LiveGraphApplier {
       : -1
     const input = target?.inputs[targetSlot]
     if (input?.link != null) return
-    const slots =
-      subgraph.rootGraph.subgraphs.get(definitionId)?.inputNode.slots
     const source = resolveBoundaryInput(
       boundaries,
       definitionId,
       link.originSlot,
-      slots,
+      subgraph.rootGraph.subgraphs.get(definitionId)?.inputNode.slots,
     )
     const typeCompatible =
       !!source &&
@@ -2481,7 +2482,7 @@ export class LiveGraphApplier {
           typeCompatible,
         },
       ] as const
-      if (!target || !slots) this.reportOnce(...unresolved)
+      if (!target && !rollback) this.reportOnce(...unresolved)
       else this.reportTerminal(...unresolved)
       return
     }
@@ -2494,21 +2495,10 @@ export class LiveGraphApplier {
     )
   }
 
-  private buildInteriorLink(
-    boundaries: BoundaryDeclarations,
-    subgraph: LGraph,
-    definitionId: string,
-    link: InteriorLink,
-    slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
-  ): void {
+  private buildInteriorLink(build: InteriorLinkBuild): void {
+    const { subgraph, definitionId, link, slotNames } = build
     if (link.origin === String(SUBGRAPH_INPUT_ID)) {
-      this.buildInteriorInputLink(
-        boundaries,
-        subgraph,
-        definitionId,
-        link,
-        slotNames,
-      )
+      this.buildInteriorInputLink(build)
       return
     }
     if (isInteriorIoEndpoint(link)) return
@@ -3725,6 +3715,15 @@ interface InteriorAdd<T> {
   definitionId: string
   key: string
   entry: T
+}
+
+interface InteriorLinkBuild {
+  boundaries: BoundaryDeclarations
+  subgraph: LGraph
+  definitionId: string
+  link: InteriorLink
+  slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined
+  rollback: boolean
 }
 
 function forEachInteriorAdd<T>(
