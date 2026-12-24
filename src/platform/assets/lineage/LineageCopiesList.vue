@@ -1,10 +1,5 @@
 <template>
-  <section
-    class="flex flex-col gap-2.5 px-5 py-3.5"
-    :aria-label="title"
-    :aria-busy="more.phase === 'loading'"
-  >
-    <h3 class="m-0 text-sm font-medium">{{ title }}</h3>
+  <AssetDetailsSection :title :aria-busy="more.phase === 'loading'">
     <LineageNote>{{ t('assetLineage.help.copies') }}</LineageNote>
     <ul class="m-0 flex list-none flex-col gap-1 p-0">
       <li v-for="copy in copies" :key="copy.assetId">
@@ -41,13 +36,14 @@
         v-if="hasMore"
         variant="secondary"
         size="sm"
+        class="bg-white/7 text-white hover:bg-white/11"
         :loading="more.phase === 'loading'"
         @click="loadMore"
       >
         {{ t('assetLineage.showMore') }}
       </Button>
     </div>
-  </section>
+  </AssetDetailsSection>
 </template>
 
 <script setup lang="ts">
@@ -57,6 +53,7 @@ import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import AssetDetailsSection from '@/platform/assets/components/details/AssetDetailsSection.vue'
 import LineageFileRow from '@/platform/assets/lineage/LineageFileRow.vue'
 import LineageLoadFailure from '@/platform/assets/lineage/LineageLoadFailure.vue'
 import LineageMissingRow from '@/platform/assets/lineage/LineageMissingRow.vue'

@@ -58,6 +58,7 @@ export function describeSources(
   const { inputs, inputs_recorded: recorded } = lineage
   const checked = inputs.filter((input) => input.reason !== 'too_many_inputs')
   const rows = checked.map(toSourceRow)
+  const uncheckedCount = inputs.length - checked.length
   const hasOnlyUnmatched = rows.every(
     (row) => row.kind === 'missing' && row.why === 'cantMatch',
   )
@@ -66,8 +67,8 @@ export function describeSources(
     hasGuesses: !recorded && rows.some(namesMatch),
     partial: recorded && !lineage.inputs_complete,
     workflowGone: lineage.stored_graph === 'removed',
-    rows: !recorded && hasOnlyUnmatched ? [] : rows,
-    uncheckedCount: inputs.length - checked.length,
+    rows: !recorded && hasOnlyUnmatched && uncheckedCount === 0 ? [] : rows,
+    uncheckedCount,
   }
 }
 
