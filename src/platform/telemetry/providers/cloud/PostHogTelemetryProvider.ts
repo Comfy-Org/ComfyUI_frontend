@@ -15,7 +15,7 @@ import type {
 } from '@comfyorg/account-core/telemetry'
 import {
   createPostHogBeforeSend,
-  createPostHogUrlQueryScrub,
+  createPostHogInviteTokenScrub,
 } from '@comfyorg/shared-frontend-utils/piiUtil'
 import {
   COMFY_POSTHOG_OPTIONS,
@@ -335,7 +335,7 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
                 stripRetiredStarterPromptFlag,
                 filterProactiveGreetingExposure,
                 createPostHogBeforeSend(),
-                createPostHogUrlQueryScrub(),
+                createPostHogInviteTokenScrub(),
               ],
             })
             this.isInitialized = true

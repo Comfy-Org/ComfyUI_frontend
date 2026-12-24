@@ -84,6 +84,17 @@ export function stripUrlQuery(url: string): string {
   return url.replace(/[?#].*$/s, '')
 }
 
+/**
+ * Hides a workspace invite token in a URL and keeps the rest of the query,
+ * including one nested in an encoded `previousFullPath` after a login redirect.
+ */
+export function redactInviteToken(url: string): string {
+  return url.replace(
+    /((?:[?&]|%(?:25)?(?:3F|26))invite(?:=|%(?:25)?3D))[^&#%\s]+/gi,
+    '$1[redacted]',
+  )
+}
+
 const URL_PATTERN = /\bhttps?:\/\/[^\s"'<>()]*/g
 
 const SENSITIVE_TEXT_PATTERNS: readonly (readonly [RegExp, string])[] = [

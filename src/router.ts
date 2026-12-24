@@ -1,5 +1,5 @@
 import { readSsoError, ssoStartUrl } from '@comfyorg/account-core/sso'
-import { stripUrlQuery } from '@comfyorg/shared-frontend-utils/telemetry'
+import { redactInviteToken } from '@comfyorg/shared-frontend-utils/telemetry'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { until } from '@vueuse/core'
@@ -82,7 +82,7 @@ function getBasePath(): string {
 
 function trackPageView(): void {
   useTelemetry()?.trackPageView(document.title, {
-    path: stripUrlQuery(window.location.href),
+    path: redactInviteToken(window.location.href),
   })
 }
 
