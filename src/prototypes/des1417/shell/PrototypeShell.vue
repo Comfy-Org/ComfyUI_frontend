@@ -1,0 +1,154 @@
+<template>
+  <!-- eslint-disable-next-line vue/no-restricted-syntax -- a page of its own, without App.vue -->
+  <TooltipProvider>
+    <main class="h-dvh bg-secondary p-2">
+      <SplitterGroup
+        direction="horizontal"
+        auto-save-id="des1417.split"
+        class="size-full"
+      >
+        <SplitterPanel
+          :default-size="30"
+          :min-size="22"
+          :max-size="45"
+          class="flex flex-col gap-1"
+        >
+          <AssistantChat
+            :story
+            :connected="isReady"
+            class="flex-1 overflow-hidden rounded-xl shadow-md"
+            @open-node="openNode"
+          />
+          <DemoControls
+            v-if="showsControls"
+            v-model:theme="theme"
+            v-model:waiting-dot="waitingDot"
+            :story
+            @restart="restart"
+            @hide="showsControls = false"
+          />
+        </SplitterPanel>
+        <SplitterResizeHandle class="w-2 bg-transparent hover:bg-transparent" />
+        <SplitterPanel
+          :default-size="70"
+          class="relative overflow-hidden rounded-xl bg-background shadow-md"
+        >
+          <iframe
+            :id="COMFY_FRAME_ID"
+            ref="frame"
+            :key="frameKey"
+            title="ComfyUI"
+            src="/"
+            allow="clipboard-read; clipboard-write"
+            class="size-full border-0"
+          />
+          <div
+            v-if="!isReady"
+            class="absolute inset-0 grid place-items-center bg-background text-sm text-muted-foreground"
+            role="status"
+          >
+            {{ copy.opening }}
+          </div>
+        </SplitterPanel>
+      </SplitterGroup>
+    </main>
+  </TooltipProvider>
+</template>
+
+<script setup lang="ts">
+import SplitterGroup from '@comfyorg/design-system/splitter/SplitterGroup'
+import SplitterPanel from '@comfyorg/design-system/splitter/SplitterPanel'
+import SplitterResizeHandle from '@comfyorg/design-system/splitter/SplitterResizeHandle'
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import { useEventListener } from '@vueuse/core'
+import {
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
+
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
+import type { ComfyBridge } from '@/prototypes/des1417/bridge'
+import { COMFY_FRAME_ID } from '@/prototypes/des1417/protoMode'
+import type { NodeRef } from '@/prototypes/des1417/story/types'
+import { useStoryRunner } from '@/prototypes/des1417/story/useStoryRunner'
+
+import AssistantChat from './AssistantChat.vue'
+import { copy } from './copy'
+import DemoControls from './DemoControls.vue'
+
+const BRIDGE_POLL_MS = 100
+
+const story = useStoryRunner()
+const theme = useSafeLocalStorage<'dark' | 'light'>('des1417.theme', 'dark')
+const waitingDot = useSafeLocalStorage('des1417.waitingDot', false)
+const showsControls = ref(true)
+const frame = useTemplateRef<HTMLIFrameElement>('frame')
+const frameKey = ref(0)
+const isReady = ref(false)
+
+let comfy: ComfyBridge | null = null
+let loadId = 0
+
+/** The chat takes ComfyUI's theme, so both sides switch together. */
+function copyTheme() {
+  const source = frame.value?.contentDocument?.documentElement
+  if (!source) return
+  const { documentElement } = document
+  documentElement.style.cssText = source.style.cssText
+  documentElement.className = source.className
+  if (source.dataset.theme) documentElement.dataset.theme = source.dataset.theme
+}
+
+async function start() {
+  const load = ++loadId
+  isReady.value = false
+  comfy = null
+  for (;;) {
+    if (load !== loadId) return
+    const bridge = frame.value?.contentWindow?.des1417Bridge
+    if (bridge) {
+      comfy = bridge
+      break
+    }
+    await new Promise((resolve) => setTimeout(resolve, BRIDGE_POLL_MS))
+  }
+  comfy.setShowWaitingDot(waitingDot.value)
+  copyTheme()
+  isReady.value = true
+  await story.play(comfy)
+}
+
+/** Loads ComfyUI again, so nothing from the last play is left on the canvas. */
+async function restart() {
+  story.stop()
+  isReady.value = false
+  frameKey.value++
+  await nextTick()
+  await start()
+}
+
+async function openNode({ nodeId, label }: NodeRef) {
+  const { workflow } = story.scenario.value
+  const result = await comfy?.showNode(workflow, nodeId)
+  if (result === 'nodeDeleted')
+    story.note(`${label} is no longer in “${workflow}”`)
+}
+
+watch(theme, async (value) => {
+  await comfy?.setTheme(value)
+  copyTheme()
+})
+watch(waitingDot, (shown) => comfy?.setShowWaitingDot(shown))
+
+useEventListener('keydown', (event: KeyboardEvent) => {
+  if (event.key === '.' && event.ctrlKey)
+    showsControls.value = !showsControls.value
+})
+
+onMounted(start)
+onUnmounted(() => loadId++)
+</script>

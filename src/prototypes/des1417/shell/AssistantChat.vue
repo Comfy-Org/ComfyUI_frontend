@@ -1,0 +1,109 @@
+<template>
+  <section
+    :aria-label="copy.assistant"
+    class="flex h-full min-h-0 flex-col bg-background text-foreground"
+  >
+    <header class="flex h-12 shrink-0 items-center gap-2 px-4">
+      <i class="icon-[comfy--claude]" aria-hidden="true" />
+      <h1 class="m-0 text-sm font-medium">{{ copy.assistant }}</h1>
+      <span class="ml-auto text-xs text-muted-foreground">
+        {{ connected ? copy.connected : copy.connecting }}
+      </span>
+    </header>
+
+    <div ref="scroller" class="scrollbar-custom min-h-0 flex-1 px-4 pt-2 pb-6">
+      <div aria-live="polite" class="flex min-h-full flex-col gap-4">
+        <p
+          v-if="story.entries.value.length === 0"
+          class="m-auto max-w-64 text-center text-sm text-muted-foreground"
+        >
+          {{ copy.empty }}
+        </p>
+        <ChatMessage
+          v-for="entry in story.entries.value"
+          :key="entry.id"
+          :entry
+          @open-node="emit('openNode', $event)"
+        />
+        <div
+          v-if="story.isThinking.value"
+          class="flex items-center gap-2 text-sm text-muted-foreground"
+        >
+          <i
+            class="icon-[lucide--loader-circle] animate-spin"
+            aria-hidden="true"
+          />
+          {{ copy.thinking }}
+        </div>
+      </div>
+    </div>
+
+    <footer class="flex shrink-0 flex-col gap-2 px-4 pb-4">
+      <div v-if="story.replies.value.length" class="flex flex-wrap gap-2">
+        <Button
+          v-for="option in story.replies.value"
+          :key="option.say"
+          variant="outline"
+          size="md"
+          class="px-3"
+          @click="story.reply(option)"
+        >
+          {{ option.say }}
+        </Button>
+      </div>
+      <form class="relative" @submit.prevent="send">
+        <Textarea
+          v-model="draft"
+          :aria-label="copy.message"
+          :placeholder="copy.message"
+          class="min-h-20 resize-none rounded-xl pr-12"
+          @keydown.enter.exact.prevent="send"
+        />
+        <Button
+          type="submit"
+          variant="inverted"
+          size="icon"
+          class="absolute right-2 bottom-2"
+          :aria-label="copy.send"
+          :disabled="!draft.trim()"
+        >
+          <i class="icon-[lucide--arrow-up]" aria-hidden="true" />
+        </Button>
+      </form>
+    </footer>
+  </section>
+</template>
+
+<script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import { nextTick, ref, useTemplateRef, watch } from 'vue'
+
+import type { NodeRef } from '@/prototypes/des1417/story/types'
+import type { StoryRunner } from '@/prototypes/des1417/story/useStoryRunner'
+
+import ChatMessage from './ChatMessage.vue'
+import { copy } from './copy'
+
+const { story } = defineProps<{ story: StoryRunner; connected: boolean }>()
+const emit = defineEmits<{ openNode: [node: NodeRef] }>()
+
+const draft = ref('')
+const scroller = useTemplateRef('scroller')
+
+function send() {
+  const text = draft.value.trim()
+  if (!text) return
+  draft.value = ''
+  story.send(text)
+}
+
+watch(
+  [() => story.entries.value.length, story.isThinking, story.replies],
+  async () => {
+    await nextTick()
+    const element = scroller.value
+    element?.scrollTo({ top: element.scrollHeight, behavior: 'smooth' })
+  },
+)
+</script>
