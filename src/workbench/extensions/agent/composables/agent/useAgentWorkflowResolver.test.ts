@@ -5,6 +5,10 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, reactive } from 'vue'
 
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import {
+  getAccountStorageScope,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import type { CloudWorkflowEntry } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { AgentApiError } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type { CloudWorkflowListing } from '@/workbench/extensions/agent/services/agent/agentRestClient'
@@ -1390,6 +1394,38 @@ describe('Agent workflow resolution', () => {
     expect(resolver.availableWorkflowReferences.value).toEqual([
       { id: 'cloud-other', name: 'Other' },
     ])
+  })
+
+  it('keeps a chat on the copy Save As made, under both cloud ids, until a send rebinds it', async () => {
+    localStorage.setItem(
+      StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+      JSON.stringify({
+        'cloud-portrait': {
+          tabPath: 'workflows/Portrait copy.json',
+          graphId: null,
+          confirmedAt: Date.now(),
+          followsSaveAs: true,
+        },
+      }),
+    )
+    const copy = workflow('workflows/Portrait copy.json', 'Portrait copy')
+    const { resolver, workflows } = setup(
+      [copy],
+      [
+        { id: 'cloud-portrait', name: 'Portrait' },
+        { id: 'cloud-copy', name: 'Portrait copy' },
+      ],
+    )
+    await resolver.refreshCloudWorkflowIds()
+
+    expect(resolver.cloudIdFor(copy)).toBe('cloud-copy')
+    expect(resolver.nonStaleBoundCloudIdFor(copy)).toBe('cloud-portrait')
+    expect(resolver.boundOrOpenWorkflowFor('cloud-portrait')).toBe(
+      workflows.openWorkflows[0],
+    )
+    expect(resolver.boundOrOpenWorkflowFor('cloud-copy')).toBe(
+      workflows.openWorkflows[0],
+    )
   })
 
   it('rejects a stale binding that points a cloud id at a differently named saved tab', async () => {

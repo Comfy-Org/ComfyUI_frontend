@@ -6686,6 +6686,29 @@ describe('useWorkflowService', () => {
       })
     })
 
+    it('announces the copy only after Save As writes it', async () => {
+      const source = createModeTestWorkflow({ path: 'workflows/test.json' })
+      const copy = createModeTestWorkflow({ path: 'workflows/copy.json' })
+      vi.spyOn(workflowStore, 'saveAs').mockReturnValue(copy)
+      vi.spyOn(workflowStore, 'openWorkflow').mockResolvedValue(copy)
+      const savedAs = vi.fn()
+      workflowStore.onWorkflowSavedAs(savedAs)
+
+      await service.saveWorkflowAs(source, { filename: 'copy' })
+      await Promise.resolve()
+
+      expect(savedAs).toHaveBeenCalledExactlyOnceWith({ source, target: copy })
+
+      savedAs.mockClear()
+      vi.mocked(workflowStore.saveWorkflow).mockRejectedValueOnce(
+        new Error('offline'),
+      )
+      await service.saveWorkflowAs(source, { filename: 'copy' }).catch(() => {})
+      await Promise.resolve()
+
+      expect(savedAs).not.toHaveBeenCalled()
+    })
+
     it('self-overwrites when saving same name with same mode', async () => {
       const source = createModeTestWorkflow({
         path: 'workflows/test.app.json',

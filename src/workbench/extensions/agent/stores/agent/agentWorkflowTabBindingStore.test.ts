@@ -583,6 +583,80 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(storedBindings()).not.toHaveProperty('wf-draft')
   })
 
+  function savedTab(path: string, graphId: string): ComfyWorkflow {
+    const tab = new ComfyWorkflow({ path, modified: 1, size: 1 })
+    tab.originalContent = JSON.stringify({ ...blankGraph, id: graphId })
+    return tab
+  }
+
+  it('moves the chat to the copy when Save As forks a saved workflow', async () => {
+    const sourcePath = 'workflows/Agent auto name.json'
+    const copyPath = 'workflows/My name.json'
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const source = savedTab(sourcePath, DRAFT_GRAPH_ID)
+    workflows.attachWorkflow(source, 0)
+    await nextTick()
+    bindings.bind('wf-source', sourcePath)
+
+    const copy = savedTab(copyPath, OTHER_GRAPH_ID)
+    workflows.attachWorkflow(copy, 1)
+    await nextTick()
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+
+    expect(bindings.tabPathFor('wf-source')).toBe(copyPath)
+    expect(bindings.workflowIdFor(copyPath)).toBe('wf-source')
+    expect(bindings.workflowIdFor(sourcePath)).toBeUndefined()
+    expect(bindings.followsSaveAs('wf-source')).toBe(true)
+    expect(storedBindings()).toEqual({
+      'wf-source': {
+        tabPath: copyPath,
+        graphId: OTHER_GRAPH_ID,
+        confirmedAt: expect.any(Number),
+        followsSaveAs: true,
+      },
+    })
+
+    bindings.$dispose()
+    const reloaded = useAgentWorkflowTabBindingStore()
+    await nextTick()
+
+    expect(reloaded.tabPathFor('wf-source')).toBe(copyPath)
+    expect(reloaded.matchesWorkflow('wf-source', copy)).toBe(true)
+    expect(reloaded.followsSaveAs('wf-source')).toBe(true)
+
+    reloaded.bind('wf-copy', copyPath)
+    await nextTick()
+
+    expect(reloaded.followsSaveAs('wf-source')).toBe(false)
+    expect(storedBindings()).not.toHaveProperty('wf-source')
+    expect(reloaded.workflowIdFor(copyPath)).toBe('wf-copy')
+  })
+
+  it('leaves the chat in place when Save As forks a tab that does not own it', async () => {
+    const boundPath = 'workflows/Bound.json'
+    const otherPath = 'workflows/Other.json'
+    const copyPath = 'workflows/Other copy.json'
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    workflows.attachWorkflow(savedTab(boundPath, DRAFT_GRAPH_ID), 0)
+    const other = savedTab(otherPath, DRAFT_GRAPH_ID)
+    workflows.attachWorkflow(other, 1)
+    await nextTick()
+    bindings.bind('wf-bound', boundPath)
+
+    const copy = savedTab(copyPath, OTHER_GRAPH_ID)
+    workflows.attachWorkflow(copy, 2)
+    await nextTick()
+    workflows.reportSavedAs(other, copy)
+    await nextTick()
+
+    expect(bindings.tabPathFor('wf-bound')).toBe(boundPath)
+    expect(bindings.workflowIdFor(copyPath)).toBeUndefined()
+    expect(bindings.followsSaveAs('wf-bound')).toBe(false)
+  })
+
   it('leaves a binding in place when a tab that does not own it is renamed', async () => {
     seedBindings({
       'wf-abandoned': {

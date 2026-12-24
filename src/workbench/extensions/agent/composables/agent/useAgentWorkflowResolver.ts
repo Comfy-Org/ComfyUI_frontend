@@ -25,7 +25,11 @@ type WorkflowResolverDeps = {
   >
   bindings: Pick<
     ReturnType<typeof useAgentWorkflowTabBindingStore>,
-    'workflowIdFor' | 'tabPathFor' | 'matchesWorkflow' | 'unbind'
+    | 'workflowIdFor'
+    | 'tabPathFor'
+    | 'matchesWorkflow'
+    | 'unbind'
+    | 'followsSaveAs'
   >
   listCloudWorkflows: AgentRestClient['listCloudWorkflows']
   getCloudWorkflow: AgentRestClient['getCloudWorkflow']
@@ -466,7 +470,9 @@ export function useAgentWorkflowResolver({
    * binding would write one workflow's edits into another workflow's graph.
    */
   function bindingIsStale(workflowId: string, bound: ComfyWorkflow): boolean {
-    if (bound.isTemporary) return false
+    // A Save As copy has its own cloud id by name; the chat it carried over
+    // is still bound to the source's id until the next send rebinds it.
+    if (bound.isTemporary || bindings.followsSaveAs(workflowId)) return false
     const indexedName = indexedNameFor(workflowId)
     const boundName = cloudWorkflowName(bound)
     if (indexedName === undefined || indexedName === boundName) return false
@@ -500,7 +506,11 @@ export function useAgentWorkflowResolver({
   ): boolean {
     if (!workflows.openWorkflows.includes(workflow)) return false
     const bound = nonStaleBoundCloudIdFor(workflow)
-    return bound !== undefined && bound !== workflowId
+    return (
+      bound !== undefined &&
+      bound !== workflowId &&
+      !bindings.followsSaveAs(bound)
+    )
   }
 
   function boundOrOpenWorkflowFor(workflowId: string): ComfyWorkflow | null {
