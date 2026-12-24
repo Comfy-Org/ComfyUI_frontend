@@ -10,9 +10,8 @@ const ports: ComfyApiPorts = {
 }
 
 const promptPolls = () =>
-  vi
-    .mocked(fetch)
-    .mock.calls.filter(([url]) => String(url).endsWith('/prompt')).length
+  vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/prompt'))
+    .length
 
 describe('ComfyApi status poll', () => {
   let failSocket: () => void
@@ -53,6 +52,38 @@ describe('ComfyApi status poll', () => {
     expect(pollsAtRefusal).toBeGreaterThan(0)
     expect(promptPolls()).toBe(pollsAtRefusal)
     expect(onStatus).toHaveBeenLastCalledWith(
+      expect.objectContaining({ detail: null }),
+    )
+  })
+
+  it('drops a tick still in flight once a refusal stops the poll', async () => {
+    let finishFirst: (response: Response) => void = () => {}
+    vi.mocked(fetch)
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            finishFirst = resolve
+          }),
+      )
+      .mockImplementation(() =>
+        Promise.resolve(new Response(null, { status: 403 })),
+      )
+    const api = new ComfyApi(ports)
+    const onStatus = vi.fn()
+    api.addCustomEventListener('status', onStatus)
+    await api.init()
+
+    failSocket()
+    await vi.advanceTimersByTimeAsync(2_000)
+    finishFirst(
+      new Response(JSON.stringify({ exec_info: { queue_remaining: 0 } }), {
+        status: 200,
+      }),
+    )
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(onStatus).toHaveBeenCalledOnce()
+    expect(onStatus).toHaveBeenCalledWith(
       expect.objectContaining({ detail: null }),
     )
   })

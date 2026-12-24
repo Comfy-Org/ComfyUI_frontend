@@ -1108,18 +1108,24 @@ export class ComfyApi extends EventTarget {
    */
   private _pollQueue() {
     if (this.queuePollTimer !== undefined) return
+    // A tick still in flight when the poll stops must not dispatch after it.
+    let stopped = false
     const timer = setInterval(async () => {
       try {
         const resp = await this.fetchApi('/prompt')
+        if (stopped) return
         if (resp.status === 401 || resp.status === 403) {
+          stopped = true
           clearInterval(timer)
           if (this.queuePollTimer === timer) this.queuePollTimer = undefined
           this.dispatchCustomEvent('status', null)
           return
         }
         const status = (await resp.json()) as StatusWsMessageStatus
+        if (stopped) return
         this.dispatchCustomEvent('status', status)
       } catch {
+        if (stopped) return
         this.dispatchCustomEvent('status', null)
       }
     }, 1000)
