@@ -285,7 +285,6 @@ type PendingLinkOp =
       target: DisconnectTarget
     }
 
-/** Why an interior add, link or delete stays local; sent as the report's `reason` tag. */
 type InteriorRefusal =
   | 'subgraph_io_endpoint'
   | 'no_sole_host'
