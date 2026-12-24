@@ -1,5 +1,5 @@
-import { screen } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { screen, within } from '@testing-library/vue'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { writeClipboardText } from './clipboard'
 
@@ -43,6 +43,27 @@ describe('writeClipboardText', () => {
 
     expect(document.execCommand).toHaveBeenCalledWith('copy')
     expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it('keeps the fallback inside the open dialog, whose focus trap would undo the selection', async () => {
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    const button = document.createElement('button')
+    dialog.append(button)
+    document.body.append(dialog)
+    onTestFinished(() => dialog.remove())
+    button.focus()
+    vi.mocked(document.execCommand).mockImplementation(() => {
+      expect(
+        within(screen.getByRole('dialog')).getByRole('textbox'),
+      ).toHaveProperty('value', 'hello')
+      return true
+    })
+
+    await expect(writeClipboardText('hello')).resolves.toBe(true)
+
+    expect(document.execCommand).toHaveBeenCalledOnce()
+    expect(button).toHaveFocus()
   })
 
   it('uses the fallback when the Clipboard API is unavailable', async () => {

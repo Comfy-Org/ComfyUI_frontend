@@ -1,4 +1,7 @@
-import { UserDataExistsError } from '@comfyorg/api-client/ComfyApi'
+import {
+  UserDataExistsError,
+  UserDataStoreError,
+} from '@comfyorg/api-client/ComfyApi'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type {
@@ -22,6 +25,10 @@ import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipb
 import { t } from '@/i18n'
 import { cancelGhostPlacement } from '@/lib/litegraph/src/canvas/ghostPlacement'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  AuthStoreError,
+  NOT_AUTHENTICATED,
+} from '@/platform/auth/stores/authStore'
 import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 import {
   graphsAwaitingNodeTypes,
@@ -29,6 +36,7 @@ import {
 } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import { showPlaceholdersAsWaiting } from '@/platform/customNodes/lateLoading/waitingNodes'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
@@ -89,6 +97,7 @@ import {
   provideWorkflowService,
   useSubgraphNavigationStore,
 } from '@/stores/subgraphNavigationStore'
+import { UserFileRequestError } from '@/stores/userFileStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
@@ -323,6 +332,8 @@ export function resetWorkflowLoadQueueForTests(): {
   return drained
 }
 
+const reportedWorkflowLoadFailures = new WeakSet<Error>()
+
 function queueWorkflowLoad<T>(
   load: () => Promise<T>,
   workflowPath?: string,
@@ -336,6 +347,7 @@ function queueWorkflowLoad<T>(
         surface: 'graph',
         errorType: 'workflow_load_failure',
       })
+      if (error instanceof Error) reportedWorkflowLoadFailures.add(error)
       return undefined
     })
     .finally(() => {
@@ -1122,6 +1134,42 @@ export const useWorkflowService = () => {
     unreadableWorkflowToastIds.delete(workflow.path)
   }
 
+  const isSessionEndedError = (error: unknown): boolean =>
+    ((error instanceof UserDataStoreError ||
+      error instanceof UserFileRequestError) &&
+      error.status === 401) ||
+    (error instanceof WorkspaceApiError &&
+      (error.status === 401 || error.code === 'NOT_AUTHENTICATED')) ||
+    (error instanceof AuthStoreError && error.code === NOT_AUTHENTICATED)
+
+  /**
+   * Saves from the close prompt. A failed save keeps the tab open and tells
+   * the user, instead of rejecting into the close button's click handler.
+   */
+  const saveBeforeClose = async (workflow: ComfyWorkflow): Promise<boolean> => {
+    try {
+      return await saveWorkflow(workflow)
+    } catch (error) {
+      if (
+        !(error instanceof UserDataStoreError) &&
+        !(error instanceof Error && reportedWorkflowLoadFailures.has(error))
+      ) {
+        reportError(error, {
+          surface: 'platform',
+          errorType: 'workflow_close_save_failure',
+        })
+      }
+      toast.error(t('g.error'), {
+        description: isSessionEndedError(error)
+          ? t('sideToolbar.workflowTab.dirtyCloseSaveSessionEnded')
+          : t('sideToolbar.workflowTab.dirtyCloseSaveFailed', {
+              workflow: workflow.path,
+            }),
+      })
+      return false
+    }
+  }
+
   /**
    * Close a workflow with confirmation if there are unsaved changes
    * @param workflow The workflow to close
@@ -1168,9 +1216,8 @@ export const useWorkflowService = () => {
         if (confirmed) {
           if (!canWriteWorkflow(workflow)) {
             if (!(await confirmDiscardClose())) return false
-          } else {
-            const saved = await saveWorkflow(workflow)
-            if (!saved) return false
+          } else if (!(await saveBeforeClose(workflow))) {
+            return false
           }
         }
       }
@@ -1644,10 +1691,9 @@ export const useWorkflowService = () => {
       )
       return
     }
-    const workflowJSON = toRaw(loadedWorkflow.initialState)
     let items: ClipboardItems
     try {
-      items = workflowToClipboardItems(workflowJSON)
+      items = workflowToClipboardItems(toRaw(loadedWorkflow.insertionState))
     } catch (error) {
       reportError(error, {
         surface: 'graph',

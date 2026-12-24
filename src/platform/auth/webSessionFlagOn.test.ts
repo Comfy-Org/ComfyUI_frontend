@@ -56,7 +56,9 @@ import {
 } from '@/platform/auth/session/ssoReentryStorage'
 import { useSessionCookie } from '@/platform/auth/session/useSessionCookie'
 import {
+  cancelWorkspaceSignInHandoff,
   captureSignInHandoff,
+  needsWorkspaceAccountChoice,
   resolveWorkspaceAccountChoice,
   workspaceSsoReturnTo,
 } from '@/platform/auth/session/workspaceSignInHandoff'
@@ -71,6 +73,7 @@ import { billingApi } from '@/platform/billing/api/billingApi'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
+import { useMaintenanceStore } from '@/platform/cloud/maintenance/maintenanceStore'
 import { submitSurvey } from '@/platform/cloud/onboarding/auth'
 import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
@@ -235,6 +238,7 @@ type ServerSession =
   | 'none'
   | 'revoked'
   | 'network'
+  | 'maintenance'
   | 'restore_token_revoked'
   | 'sso_required'
   | { userId: string; provider?: string; email?: string }
@@ -243,6 +247,13 @@ interface SessionRequest {
   method: string
   authorization: string | null
   credentials: RequestCredentials | null
+}
+
+function maintenanceRefusal(): Response {
+  return new Response(null, {
+    status: 503,
+    headers: { 'X-Comfy-Maintenance': '1', 'Retry-After': '60' },
+  })
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -320,6 +331,7 @@ function installServer(
     if (session === 'network') {
       return jsonResponse({ code: 'unavailable', message: 'down' }, 503)
     }
+    if (session === 'maintenance') return maintenanceRefusal()
     if (typeof session === 'object')
       return jsonResponse(
         sessionBody(session.userId, {
@@ -3063,6 +3075,47 @@ describe('booting the cloud identity from the session', () => {
     ])
   })
 
+  it('reports backend maintenance on a signed-in load whose session read is the refused request', async () => {
+    await install('maintenance')
+    identity.resolve(USER_A)
+    void cloudSignIn()
+    const queued = api.fetchApi('/queue')
+    queued.catch(() => {})
+
+    await vi.advanceTimersByTimeAsync(3_000)
+
+    expect(useCloudWebSessionStore().state.phase).toBe('retry_wait')
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.map(([input]) => new URL(String(input), location.href))
+        .filter(({ pathname }) => pathname === '/api/queue'),
+    ).toEqual([])
+    expect(useMaintenanceStore().backendUnderMaintenance).toBe(true)
+  })
+
+  it('reports backend maintenance at once, without a retry, when a request sent through the app api client is refused', async () => {
+    await install({ userId: 'user-a' })
+    identity.resolve(null)
+    await cloudSignIn()
+    const serve = vi.mocked(fetch).getMockImplementation()
+    assert.exists(serve)
+    let queueReads = 0
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (new URL(String(input), location.href).pathname !== '/api/queue')
+        return serve(input, init)
+      queueReads++
+      return maintenanceRefusal()
+    })
+    expect(useMaintenanceStore().backendUnderMaintenance).toBe(false)
+
+    const response = await api.fetchApi('/queue')
+
+    expect(response.status).toBe(503)
+    expect(queueReads).toBe(1)
+    expect(useMaintenanceStore().backendUnderMaintenance).toBe(true)
+  })
+
   it('reports reconnecting only after ten seconds of failed reads, and never signs out', async () => {
     const { server } = await install('network')
     identity.resolve(null)
@@ -3130,6 +3183,108 @@ describe('booting the cloud identity from the session', () => {
         expect(router.currentRoute.value.path).toBe('/cloud/workspace-account')
       },
     )
+
+    const destination = '/user-select?workspace=ws-team&workspace_open=1'
+    const launchQuery = { workspace: 'ws-team', workspace_open: '1' }
+    const accountChoiceQuery = {
+      previousFullPath: encodeURIComponent(destination),
+    }
+
+    it.for<{
+      scenario: string
+      launchedBy: string
+      session: ServerSession
+      opener?: object
+      disabled?: boolean
+      path: string
+      query: Record<string, string>
+    }>([
+      {
+        scenario: 'names the signed-in account and has no opener',
+        launchedBy: 'user-a',
+        session: { userId: 'user-a' },
+        path: '/user-select',
+        query: launchQuery,
+      },
+      {
+        scenario: 'names the signed-in account and its opener has closed',
+        launchedBy: 'user-a',
+        session: { userId: 'user-a' },
+        opener: { closed: true },
+        path: '/user-select',
+        query: launchQuery,
+      },
+      {
+        scenario: 'names another member of the workspace',
+        launchedBy: 'user-a',
+        session: { userId: 'user-b' },
+        path: '/cloud/workspace-account',
+        query: accountChoiceQuery,
+      },
+      {
+        scenario: 'names no account',
+        launchedBy: '1',
+        session: { userId: 'user-a' },
+        path: '/cloud/workspace-account',
+        query: accountChoiceQuery,
+      },
+      {
+        scenario: 'names an account while Cloud is signed out',
+        launchedBy: 'user-a',
+        session: 'none',
+        path: '/cloud/workspace-account',
+        query: accountChoiceQuery,
+      },
+      {
+        scenario: 'names the signed-in account while redemption is disabled',
+        launchedBy: 'user-a',
+        session: { userId: 'user-a' },
+        disabled: true,
+        path: '/cloud/workspace-account',
+        query: accountChoiceQuery,
+      },
+    ])(
+      'opens $path when an Open ComfyUI launch $scenario',
+      async (
+        { launchedBy, session, opener = null, disabled = false, path, query },
+        { router },
+      ) => {
+        await install(session)
+        identity.resolve(null)
+        vi.stubGlobal('opener', opener)
+        vi.stubEnv('VITE_DISABLE_WORKSPACE_SIGN_IN_HANDOFF', String(disabled))
+        globalThis.history.replaceState(
+          null,
+          '',
+          `${destination}&workspace_sign_in=${launchedBy}`,
+        )
+        captureSignInHandoff()
+
+        await router.push(destination)
+
+        expect(router.currentRoute.value.path).toBe(path)
+        expect(router.currentRoute.value.query).toEqual(query)
+        expect(globalThis.location.href).not.toContain('workspace_sign_in')
+      },
+    )
+
+    it('keeps account choice when the user starts another sign-in during a launch that names the signed-in account', async () => {
+      await install({ userId: 'user-a' })
+      identity.resolve(null)
+      vi.stubGlobal('opener', { closed: false, postMessage: vi.fn() })
+      globalThis.history.replaceState(
+        null,
+        '',
+        '/user-select?workspace_sign_in=user-a',
+      )
+      captureSignInHandoff()
+
+      const boot = bootCloudIdentity()
+      void cancelWorkspaceSignInHandoff()
+      await boot
+
+      expect(needsWorkspaceAccountChoice()).toBe(true)
+    })
 
     it('offers account choice while Cloud session reads are retrying', async ({
       router,

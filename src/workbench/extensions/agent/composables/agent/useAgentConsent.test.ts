@@ -14,7 +14,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { AuthStoreError, useAuthStore } from '@/platform/auth/stores/authStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
@@ -522,6 +522,27 @@ describe('useAgentConsent', () => {
     await request
   })
 
+  it('reports a rate-limited load to Datadog only', async () => {
+    fetchWithUnifiedRemint.mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: 'Too Many Requests' }), {
+        status: 429,
+      }),
+    )
+
+    const request = useAgentConsent().withConsent('button_click', vi.fn())
+    const dialog = await waitForConsentDialog()
+
+    expect(dialog.contentProps.error).toBe('load')
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'agent_consent_setting_load_failure',
+      sentryMode: 'never',
+    })
+
+    dismissConsent(dialog)
+    await request
+  })
+
   it('still reports a load the server refused without a session at error level', async () => {
     fetchWithUnifiedRemint.mockResolvedValueOnce(
       new Response(
@@ -577,6 +598,37 @@ describe('useAgentConsent', () => {
     )
     expect(useToast().toasts).toEqual([])
     expect(onOpen).not.toHaveBeenCalled()
+
+    dismissConsent(dialog)
+    await request
+  })
+
+  it('reports a rate-limited load retry to Datadog only', async () => {
+    fetchWithUnifiedRemint
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'Too Many Requests' }), {
+          status: 429,
+        }),
+      )
+    const request = useAgentConsent().withConsent('button_click', vi.fn())
+    const dialog = await waitForConsentDialog()
+    await renderConsentCard(dialog)
+    vi.mocked(reportError).mockClear()
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: i18n.global.t('agent.consent.tryAgain'),
+      }),
+    )
+    await vi.waitFor(() => {
+      expect(dialog.contentProps.error).toBe('load')
+    })
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'agent_consent_setting_load_failure',
+      sentryMode: 'never',
+    })
 
     dismissConsent(dialog)
     await request
@@ -657,6 +709,52 @@ describe('useAgentConsent', () => {
         },
       ],
     ])
+  })
+
+  it('reports a request whose workspace setup failed as one grouped warning, not a consent read error', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    const setupFailure = new AuthStoreError('使用者未驗證')
+    vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValueOnce(
+      setupFailure,
+    )
+
+    await useAgentConsent().withConsent('button_click', vi.fn())
+
+    expect(fetchWithUnifiedRemint).not.toHaveBeenCalled()
+    expect(reportError).toHaveBeenCalledWith(setupFailure, {
+      surface: 'agent',
+      errorType: 'agent_consent_setting_load_failure',
+      level: 'warning',
+      tags: { consent_stage: 'workspace_scope' },
+      fingerprint: [
+        'agent-consent-workspace-scope',
+        'agent_consent_setting_load_failure',
+        'AuthStoreError',
+      ],
+    })
+  })
+
+  it('keeps the workspace-scope grouping when workspace setup ends on a revoked session', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    const revoked = new SessionRevokedError('revoked')
+    vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValueOnce(revoked)
+
+    await useAgentConsent().withConsent('button_click', vi.fn())
+
+    expect(reportError).toHaveBeenCalledWith(revoked, {
+      surface: 'agent',
+      errorType: 'agent_consent_setting_load_failure',
+      level: 'warning',
+      tags: {
+        consent_stage: 'workspace_scope',
+        failure_code: 'SESSION_REVOKED',
+      },
+      fingerprint: [
+        'agent-consent-workspace-scope',
+        'agent_consent_setting_load_failure',
+        revoked.name,
+      ],
+    })
   })
 
   it('names the scope moving while it was still being resolved', async () => {

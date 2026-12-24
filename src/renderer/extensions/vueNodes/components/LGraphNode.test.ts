@@ -19,7 +19,11 @@ import { createI18n } from 'vue-i18n'
 
 import { toSelectableKey } from '@/core/selection/selectionState'
 import { setSelectedIn } from '@/core/selection/selectionStore'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraph,
+  LGraphNode as GraphNode,
+  LiteGraph,
+} from '@/lib/litegraph/src/litegraph'
 import type {
   INodeOutputSlot,
   LGraphNode as LiteGraphNode,
@@ -38,6 +42,7 @@ import type { ResizeCallbackPayload } from '@/renderer/extensions/vueNodes/inter
 import { useNodeLayout } from '@/renderer/extensions/vueNodes/layout/useNodeLayout'
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
@@ -432,7 +437,11 @@ describe('LGraphNode', () => {
         {},
         {
           surfaces: { canvas: 'shown', vueNode: tier, panel: tier },
-          suppression: { byExtension: false, byConnection: false },
+          suppression: {
+            byExtension: false,
+            byConnection: false,
+            byUser: false,
+          },
         },
       )
       seedNodeOutputs([{ filename: 'output.png', type: 'output' }])
@@ -1278,5 +1287,35 @@ describe('LGraphNode', () => {
       expect(parentListener).toHaveBeenCalled()
       expect(app.dragOverNode).toBe(mockData.mockLgraphNode)
     })
+  })
+})
+
+describe('LGraphNode after a node is attached under its id', () => {
+  it('reads the node attached under its id', async () => {
+    LiteGraph.registerNodeType('OutputNode', class extends GraphNode {})
+    const graph = new LGraph()
+    const node = LiteGraph.createNode('OutputNode')
+    assert.exists(node)
+    node.hideOutputImages = true
+    graph.add(node)
+    vi.mocked(getNodeByLocatorId).mockImplementation((_root, locatorId) =>
+      graph.getNodeById(toNodeId(locatorId)),
+    )
+    useCanvasStore().currentGraph = graph
+    const nodeData = useNodeDataStore().getNode(graph.id, node.id)
+    assert.exists(nodeData)
+    seedNodeOutputs([{ filename: 'output.png', type: 'output' }])
+    renderLGraphNode({ nodeData })
+    expect(screen.queryAllByTestId('node-content')).toHaveLength(0)
+
+    graph.remove(node)
+    const replacement = LiteGraph.createNode('OutputNode')
+    assert.exists(replacement)
+    replacement.id = node.id
+    replacement.hideOutputImages = false
+    graph.add(replacement)
+    await nextTick()
+
+    expect(screen.queryAllByTestId('node-content')).toHaveLength(1)
   })
 })

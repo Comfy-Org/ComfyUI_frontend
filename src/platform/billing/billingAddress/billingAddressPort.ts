@@ -1,19 +1,15 @@
+import type { BillingProfileSessionRequest } from '@comfyorg/ingest-types'
+import { zBillingAddressStatus } from '@comfyorg/ingest-types/zod'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { BillingAddressSessionFailure } from '@comfyorg/telemetry/types'
 import { z } from 'zod'
 
 import { api } from '@/scripts/api'
 
-import type { BillingAddressStatus } from './billingAddressCorrection'
+import type { BillingAddressRead } from './billingAddressCorrection'
 
-const zAddressStatusBody = z.object({
+const zAddressStatusBody = zBillingAddressStatus.extend({
   workspace_id: z.string().min(1),
-  status: z.enum([
-    'correction_required',
-    'verified',
-    'not_required',
-    'unconfirmed',
-  ]),
 })
 
 const zProfileSessionBody = z.object({ url: z.url() })
@@ -24,10 +20,11 @@ export type ProfileSession =
 
 /** How the banner reaches the address status read and the Stripe Edit billing profile session. */
 export interface BillingAddressPort {
-  readStatus(workspaceId: string): Promise<BillingAddressStatus>
+  readStatus(workspaceId: string): Promise<BillingAddressRead>
   createProfileSession(
     workspaceId: string,
     returnUrl: string,
+    skippedReloadId?: string,
   ): Promise<ProfileSession>
 }
 
@@ -35,13 +32,13 @@ export interface BillingAddressPort {
 export function parseBillingAddressStatus(
   body: unknown,
   workspaceId: string,
-): BillingAddressStatus {
+): BillingAddressRead {
   const parsed = zAddressStatusBody.safeParse(body)
   if (!parsed.success || parsed.data.workspace_id !== workspaceId)
-    return 'unavailable'
-  return parsed.data.status === 'unconfirmed'
-    ? 'unavailable'
-    : parsed.data.status
+    return { status: 'unavailable' }
+  const { status, skipped_reload_id: skippedReloadId } = parsed.data
+  if (status === 'correction_required') return { status, skippedReloadId }
+  return { status: status === 'unconfirmed' ? 'unavailable' : status }
 }
 
 function refused(reason: BillingAddressSessionFailure): ProfileSession {
@@ -90,7 +87,7 @@ export const httpBillingAddressPort: BillingAddressPort = {
       })
       if (!response.ok) {
         reportRouteFailure(STATUS_READ_FAILURE, `HTTP ${response.status}`)
-        return 'unavailable'
+        return { status: 'unavailable' }
       }
       const body = await readJson(response)
       if (!zAddressStatusBody.safeParse(body).success)
@@ -98,10 +95,10 @@ export const httpBillingAddressPort: BillingAddressPort = {
       return parseBillingAddressStatus(body, workspaceId)
     } catch {
       reportRouteFailure(STATUS_READ_FAILURE, 'no response', 'never')
-      return 'unavailable'
+      return { status: 'unavailable' }
     }
   },
-  async createProfileSession(workspaceId, returnUrl) {
+  async createProfileSession(workspaceId, returnUrl, skippedReloadId) {
     try {
       const response = await api.fetchApi('/billing/billing-profile-session', {
         method: 'POST',
@@ -109,7 +106,8 @@ export const httpBillingAddressPort: BillingAddressPort = {
         body: JSON.stringify({
           workspace_id: workspaceId,
           return_url: returnUrl,
-        }),
+          skipped_reload_id: skippedReloadId,
+        } satisfies BillingProfileSessionRequest),
       })
       const session = parseBillingProfileSession(
         response.status,

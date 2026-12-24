@@ -16,6 +16,7 @@ import { useBillingContext } from '@/platform/billing/composables/useBillingCont
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { DatadogRumTelemetryProvider } from '@/platform/telemetry/providers/cloud/DatadogRumTelemetryProvider'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(import('firebase/auth'))
@@ -224,6 +225,51 @@ describe('showTopUpCreditsDialog', () => {
     expect(useBillingCapabilities().initialize).toHaveBeenCalledOnce()
     const [args] = vi.mocked(useDialogStore().showDialog).mock.calls[0]
     expect(args.key).toBe('top-up-credits')
+  })
+
+  it.for([
+    {
+      name: 'the workspace switches',
+      interrupt: () => {
+        vi.mocked(useTeamWorkspaceStore()).activeWorkspaceId = 'ws-other'
+      },
+    },
+    {
+      name: 'the workspace switches away and back',
+      interrupt: () => {
+        const store = vi.mocked(useTeamWorkspaceStore())
+        store.activeWorkspaceId = 'ws-other'
+        store.workspaceTransitionGeneration += 1
+        store.activeWorkspaceId = 'ws-start'
+      },
+    },
+  ])(
+    'opens nothing when $name before the dialog is ready',
+    async ({ interrupt }) => {
+      vi.mocked(useTeamWorkspaceStore()).activeWorkspaceId = 'ws-start'
+      const isReady = ref(false)
+      useBillingCapabilities().isReady = computed(() => isReady.value)
+      vi.mocked(useBillingCapabilities().initialize).mockImplementation(() => {
+        interrupt()
+        isReady.value = true
+        return Promise.resolve()
+      })
+
+      await useBillingDialogs().showTopUpCreditsDialog()
+
+      expect(useDialogStore().showDialog).not.toHaveBeenCalled()
+    },
+  )
+
+  it('opens nothing when the workspace switches while the dialog chunk loads', async () => {
+    vi.mocked(useTeamWorkspaceStore()).activeWorkspaceId = 'ws-start'
+
+    const opening = useBillingDialogs().showTopUpCreditsDialog()
+    vi.mocked(useTeamWorkspaceStore()).activeWorkspaceId = 'ws-other'
+    await opening
+
+    expect(useDialogStore().showDialog).not.toHaveBeenCalled()
+    expect(useToast().error).not.toHaveBeenCalled()
   })
 
   it('does not route when capabilities stay unresolved after initializing', async () => {

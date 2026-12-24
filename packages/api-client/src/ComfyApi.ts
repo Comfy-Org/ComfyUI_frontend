@@ -16,6 +16,7 @@ import type {
   ModelFile,
   PostAssetsFromWorkflowResponse,
   PromptOutputsSkippedData,
+  PromptRequest,
 } from '@comfyorg/ingest-types'
 import {
   zGetEmbeddingsResponse,
@@ -117,6 +118,9 @@ interface QueuePromptRequestBody {
   prompt: ComfyApiWorkflow
   partial_execution_targets?: NodeExecutionId[]
   workflow_metadata?: Pick<PromptWorkflowMetadata, 'workflow_id'>
+  workflow_id?: string
+  workflow_version_id?: string
+  workflow_path?: PromptRequest['workflow_path']
   extra_data: {
     extra_pnginfo: {
       workflow: ComfyWorkflowJSON
@@ -196,6 +200,9 @@ interface QueuePromptOptions {
    * 'default' uses the server's CLI setting and is not sent to backend.
    */
   previewMethod?: PreviewMethod
+  /** Cloud workflow entity and version the run was queued from. */
+  cloudWorkflow?: { workflowId: string; workflowVersionId?: string }
+  workflowPath?: string
 }
 
 /** Dictionary of Frontend-generated API calls */
@@ -285,6 +292,16 @@ export class UnauthorizedError extends Error {
 /** A 409 on a create-only user data write: the file already exists. */
 export class UserDataExistsError extends Error {
   readonly status = 409
+}
+
+/** Thrown by storeUserData for a non-200 answer, after it reported the failure. */
+export class UserDataStoreError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message)
+  }
 }
 
 const CLIENT_ID_STORAGE_KEY = 'clientId'
@@ -493,6 +510,8 @@ export interface ComfyApiPorts {
     | undefined
   readonly onProjectNotFound?: (projectId: string) => void
   readonly socketPolicy?: ServerSocketPolicy
+  /** Sees every response `fetchApi` resolves with. */
+  readonly onResponse?: (response: Response) => void
 }
 
 export interface ServerSocketPolicy {
@@ -921,6 +940,7 @@ export class ComfyApi extends EventTarget {
         )
     return response
       .then((res) => {
+        this.ports.onResponse?.(res)
         if (project && res.status === 404) {
           this.ports.onProjectNotFound?.(project.projectId)
         }
@@ -1623,6 +1643,13 @@ export class ComfyApi extends EventTarget {
         workflow.id !== zeroUuid && {
           workflow_metadata: { workflow_id: workflow.id },
         }),
+      ...(options?.cloudWorkflow && {
+        workflow_id: options.cloudWorkflow.workflowId,
+        ...(options.cloudWorkflow.workflowVersionId && {
+          workflow_version_id: options.cloudWorkflow.workflowVersionId,
+        }),
+      }),
+      ...(options?.workflowPath && { workflow_path: options.workflowPath }),
       extra_data: {
         auth_token_comfy_org: this.authToken,
         api_key_comfy_org: this.apiKey,
@@ -2120,7 +2147,7 @@ export class ComfyApi extends EventTarget {
         )
       if (options.throwOnError !== false) {
         if (exists) throw new UserDataExistsError(message)
-        throw new Error(message)
+        throw new UserDataStoreError(message, resp.status)
       }
     }
 

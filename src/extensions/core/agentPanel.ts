@@ -14,6 +14,7 @@ import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { isCloud } from '@/platform/distribution/types'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
+import { rateLimitedReadReporting } from '@/platform/settings/globalSettingsApi'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -40,7 +41,7 @@ import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
 import {
-  agentConsentErrorTags,
+  agentConsentFailureReport,
   useAgentConsentStore,
 } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -458,7 +459,11 @@ export function registerAgentPanelExtension(): void {
             reportError(error, {
               surface: 'agent',
               errorType: 'agent_consent_setting_load_failure',
-              tags: agentConsentErrorTags(error),
+              ...agentConsentFailureReport(
+                error,
+                'agent_consent_setting_load_failure',
+              ),
+              ...rateLimitedReadReporting(error),
             })
           })
       }

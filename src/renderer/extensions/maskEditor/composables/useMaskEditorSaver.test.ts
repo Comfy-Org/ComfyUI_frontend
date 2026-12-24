@@ -238,7 +238,7 @@ describe('useMaskEditorSaver', () => {
     ])
   })
 
-  it('sends the edit source as original_ref with only the painted-masked upload', async () => {
+  it('sends the edit source as original_ref with both masked uploads', async () => {
     await useMaskEditorSaver().save()
 
     const originalRefs = vi
@@ -248,16 +248,12 @@ describe('useMaskEditorSaver', () => {
           ? init.body.get('original_ref')
           : undefined,
       )
-    expect(originalRefs).toEqual([
-      null,
-      null,
-      null,
-      JSON.stringify({
-        filename: 'original.png',
-        subfolder: '',
-        type: 'input',
-      }),
-    ])
+    const sourceRef = JSON.stringify({
+      filename: 'original.png',
+      subfolder: '',
+      type: 'input',
+    })
+    expect(originalRefs).toEqual([sourceRef, null, null, sourceRef])
   })
 
   it('keeps the saved image as original_ref when the editor closes mid-save', async () => {

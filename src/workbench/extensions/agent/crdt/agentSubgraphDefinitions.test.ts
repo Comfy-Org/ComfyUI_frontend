@@ -18,6 +18,7 @@ import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures_
 
 import {
   docAddsInteriorThroughHost,
+  docFeedsInteriorInputFromIo,
   docHoldsInteriorNode,
   docRoutesInteriorThroughHost,
   readInteriorInputNames,
@@ -1054,6 +1055,38 @@ describe('interior node reads', () => {
     expect(readInteriorInputNames(doc, definition.id, '2')).toEqual(['image'])
     expect(readInteriorInputNames(doc, definition.id, '1')).toEqual([])
     expect(readInteriorInputNames(doc, definition.id, '7')).toBeNull()
+  })
+
+  it('tells an input fed from the subgraph input node from one fed by an interior node', () => {
+    const definition = createTestSubgraphData({
+      nodes: [
+        interiorNode(1),
+        interiorNode(2, 'dummy', {
+          inputs: [
+            { name: 'image', type: 'IMAGE', link: 5 },
+            { name: 'mask', type: 'IMAGE', link: 6 },
+          ],
+        }),
+      ],
+      links: [
+        interiorLink(5, 1, 2),
+        { ...interiorLink(6, -10, 2), target_slot: 1 },
+      ],
+    })
+    const doc = mint(
+      {
+        nodes: [{ id: 10, type: definition.id }],
+        links: [],
+        definitions: { subgraphs: [definition] },
+      },
+      CATALOG,
+    )
+
+    expect(docFeedsInteriorInputFromIo(doc, definition.id, '2', 1)).toBe(true)
+    expect(docFeedsInteriorInputFromIo(doc, definition.id, '2', 0)).toBe(false)
+    expect(docFeedsInteriorInputFromIo(doc, 'another-definition', '2', 1)).toBe(
+      false,
+    )
   })
 
   it('accepts an interior connect routed through the sole host at the document slot', () => {

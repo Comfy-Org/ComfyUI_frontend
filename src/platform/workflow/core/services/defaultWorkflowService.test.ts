@@ -131,6 +131,31 @@ describe('defaultWorkflowService', () => {
     )
   })
 
+  it('reports a rate-limited request to Datadog only', async () => {
+    fetchApi.mockResolvedValue(errorResponse(429))
+
+    await initDefaultWorkflow()
+
+    expect(getDefaultWorkflow()).toEqual(defaultGraph)
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'default_workflow_route_unavailable',
+        sentryMode: 'never',
+      }),
+    )
+  })
+
+  it('keeps a server error in Sentry', async () => {
+    fetchApi.mockResolvedValue(errorResponse(500))
+
+    await initDefaultWorkflow()
+
+    expect(vi.mocked(reportError).mock.calls[0][1]).not.toHaveProperty(
+      'sentryMode',
+    )
+  })
+
   it('reports an invalid workflow and falls back to the bundled default', async () => {
     fetchApi.mockResolvedValue(jsonResponse({ not: 'a workflow' }))
 
