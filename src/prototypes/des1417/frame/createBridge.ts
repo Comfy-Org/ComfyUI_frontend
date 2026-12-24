@@ -74,6 +74,13 @@ export function createBridge(): ComfyBridge {
 
   highlight.openChat(CHAT_ID)
 
+  function saveStepAfterClick() {
+    setTimeout(() =>
+      workflowStore.activeWorkflow?.changeTracker.captureCanvasState(),
+    )
+  }
+  window.addEventListener('click', saveStepAfterClick)
+
   watch(
     () => workflowStore.activeWorkflow,
     (workflow) => {
