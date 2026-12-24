@@ -216,7 +216,6 @@ describe('LiveGraphApplier.holdsEntitiesAbsentFrom over subgraph interiors', () 
     expect(applier.absenceFrom(deleted)).toBe('removed')
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5046347750
   it('reads a recorded deletion under the document id a renumbered interior pairs with', () => {
     const { graph, subgraph } = rootWithHost()
     addInterior(subgraph, 8)

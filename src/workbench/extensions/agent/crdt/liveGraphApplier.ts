@@ -1532,9 +1532,6 @@ export class LiveGraphApplier {
    * deleting from one it never recorded. Absence alone is never read as a
    * deletion: a local edit with no op is absent too. Root groups have no
    * per-group deletion record, so an absent group is always `unconfirmed`.
-   * Groups inside a subgraph definition are not compared: `unconfirmed`
-   * omits `doc_seq`, which lets the server seed a group the document removed
-   * back, so it would not protect one.
    * A deletion in `ownDeletions` (this tab's own ops) is not counted: the
    * canvas holding it again is a local restore such as an undo, which the
    * minter cannot always re-send. `removed` when no graph is bound.
@@ -3972,10 +3969,8 @@ const NOTHING_REMOVED: RemovedInteriors = {
 /**
  * Whether every live interior of `subgraph` pairs with a document interior of
  * the same type, and if not, whether the document recorded deleting one that
- * does not. A deletion is read under the document id the live interior pairs
- * with, since a renumbered interior's live id is not its document id. A
- * pairing no frame recorded never accepts a live interior whose own id the
- * document deleted as some other document interior.
+ * does not. A pairing no frame recorded never accepts a live interior whose
+ * own id the document deleted as some other document interior.
  */
 function interiorNodeAbsence(
   subgraph: LGraph,
