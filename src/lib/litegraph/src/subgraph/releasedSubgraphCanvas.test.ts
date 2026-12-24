@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -70,6 +71,55 @@ describe('releasing a subgraph the canvas is viewing', () => {
     rootGraph.remove(instance)
 
     expect(rootGraph.subgraphs.has(inner.id)).toBe(false)
+    expect(canvas.graph).toBe(rootGraph)
+  })
+
+  it('finishes removing the instance when canvas navigation throws', () => {
+    const { rootGraph, subgraph, instance, canvas } = createOpenSubgraph()
+    const inner = subgraph.nodes[0]
+    const onRemoved = vi.fn()
+    inner.onRemoved = onRemoved
+    vi.spyOn(canvas, 'setGraph').mockImplementation(() => {
+      throw new Error('navigation failed')
+    })
+
+    rootGraph.remove(instance)
+
+    expect(rootGraph.nodes).not.toContain(instance)
+    expect(rootGraph.subgraphs.has(subgraph.id)).toBe(false)
+    expect(onRemoved).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'graph',
+      errorType: 'error_moving_canvas_off_released_subgraph',
+      context: { subgraphId: subgraph.id },
+    })
+  })
+
+  it('tears a nested definition down once when navigation already released it', () => {
+    const rootGraph = new LGraph()
+    const inner = rootGraph.createSubgraph(createTestSubgraphData())
+    const innerNode = new LGraphNode('Inner')
+    const onRemoved = vi.fn()
+    innerNode.onRemoved = onRemoved
+    inner.add(innerNode)
+    const outer = rootGraph.createSubgraph(createTestSubgraphData())
+    const nested = createTestSubgraphNode(inner, { parentGraph: outer, id: 30 })
+    outer.add(nested)
+    const instance = createTestSubgraphNode(outer, { id: 10 })
+    rootGraph.add(instance)
+    const canvas = createCanvas(rootGraph)
+    canvas.setGraph(outer)
+    const setGraph = canvas.setGraph.bind(canvas)
+    vi.spyOn(canvas, 'setGraph').mockImplementation((graph) => {
+      outer.remove(nested)
+      setGraph(graph)
+    })
+
+    rootGraph.remove(instance)
+
+    expect(onRemoved).toHaveBeenCalledOnce()
+    expect(rootGraph.subgraphs.has(inner.id)).toBe(false)
+    expect(rootGraph.subgraphs.has(outer.id)).toBe(false)
     expect(canvas.graph).toBe(rootGraph)
   })
 })

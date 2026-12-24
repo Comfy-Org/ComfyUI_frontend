@@ -390,7 +390,17 @@ function moveCanvasesOffReleasedSubgraphs(
     subgraphs.flatMap((subgraph) => subgraph.list_of_graphcanvas ?? []),
   )
   for (const canvas of canvases) {
-    if (canvas.graph && released.has(canvas.graph)) canvas.setGraph(rootGraph)
+    const { graph } = canvas
+    if (!graph || !released.has(graph)) continue
+    try {
+      canvas.setGraph(rootGraph)
+    } catch (error) {
+      reportError(error, {
+        surface: 'graph',
+        errorType: 'error_moving_canvas_off_released_subgraph',
+        context: { subgraphId: graph.id },
+      })
+    }
   }
 }
 
@@ -1506,23 +1516,28 @@ export class LGraph
    *
    * Used when the last {@link SubgraphNode} of a definition is removed, and
    * to roll back a definition whose {@link createSubgraph} failed part-way so
-   * the same id can be registered again later.
-   *
-   * A canvas still viewing a released definition moves to the root graph
-   * first: a remote edit (e.g. an agent turn) can remove the last instance
-   * while the user is inside it, and a stranded canvas keeps serializing a
-   * definition whose nodes no longer have stored state.
+   * the same id can be registered again later. Canvases viewing a released
+   * definition move to the root graph first.
    */
   releaseSubgraphs(subgraphs: readonly Subgraph[]): void {
+    const { subgraphs: registered } = this.rootGraph
+    const wasRegistered = subgraphs.filter(
+      (subgraph) => registered.get(subgraph.id) === subgraph,
+    )
+    moveCanvasesOffReleasedSubgraphs(this.rootGraph, subgraphs)
+    const pending = subgraphs.filter(
+      (subgraph) =>
+        !wasRegistered.includes(subgraph) ||
+        registered.get(subgraph.id) === subgraph,
+    )
     try {
-      moveCanvasesOffReleasedSubgraphs(this.rootGraph, subgraphs)
-      for (const subgraph of subgraphs) {
+      for (const subgraph of pending) {
         const nodes: LGraphNode[] = []
         visitGraphNodes(subgraph, (node) => nodes.push(node))
         fireNodeRemovalLifecycles(nodes)
       }
     } finally {
-      for (const subgraph of subgraphs) {
+      for (const subgraph of pending) {
         retireMountedGraphSizes(subgraph)
         unregisterAllLinkTopologies(subgraph)
         unregisterAllRerouteChains(subgraph)
@@ -1531,7 +1546,7 @@ export class LGraph
         useGraphMetadataStore().clear(this.rootGraph.id, subgraph.id)
         this.rootGraph.subgraphs.delete(subgraph.id)
       }
-      detachGraphLayouts(subgraphs)
+      detachGraphLayouts(pending)
     }
   }
 
