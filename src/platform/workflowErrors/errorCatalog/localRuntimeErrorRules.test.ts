@@ -158,6 +158,11 @@ const LOCAL_CORPUS: {
       'linear(): input and weight.T shapes cannot be multiplied (154x2048 and 768x320)',
   },
   {
+    expected: 'tensor_shape_mismatch',
+    exceptionMessage:
+      'Expected weight to be of same shape as normalized_shape, but got weight of shape [136] and normalized_shape = [128]',
+  },
+  {
     expected: 'model_incompatible',
     exceptionMessage:
       'ERROR: controlnet file is invalid and does not contain a valid controlnet model.',
@@ -173,6 +178,18 @@ const LOCAL_CORPUS: {
     exceptionType: 'Exception',
     exceptionMessage:
       'API Error: The request failed because the output image may contain sensitive information. Request id: 1',
+  },
+  {
+    expected: 'content_blocked',
+    exceptionType: 'Exception',
+    exceptionMessage:
+      'API Error: The request failed because the input image may contain sensitive information. Request id: 1 (Type: BadRequest)',
+  },
+  {
+    expected: 'content_blocked',
+    exceptionType: 'Exception',
+    exceptionMessage:
+      'Polling aborted due to error: Task failed: {"status": "failed", "error": {"code": "OutputVideoSensitiveContentDetected", "message": "The request failed because the output video may contain sensitive information."}}',
   },
   {
     expected: 'gpu_error',
