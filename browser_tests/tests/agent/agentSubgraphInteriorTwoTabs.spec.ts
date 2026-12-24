@@ -19,6 +19,7 @@ import {
   agentSubgraphNodeDefs,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Browser, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
@@ -192,11 +193,28 @@ async function openTwoTabs(
   }
 }
 
+async function redraw(page: Page): Promise<void> {
+  await page.evaluate(() => window.app!.canvas.setDirty(true, true))
+  await nextFrame(page)
+}
+
 function drain(tab: Tab): WireOpEnvelope[] {
   const judged: WireOpEnvelope[] = []
   while (tab.socket.heldClientOps().length > 0)
     judged.push(...tab.socket.releaseHeldClientOps())
   return judged
+}
+
+async function deliverPeerLink(from: Tab, to: Tab, y: number): Promise<void> {
+  const prompt = await humanAdd(from.page, 'CLIPTextEncode', [100, y])
+  const sampler = await humanAdd(from.page, 'KSampler', [500, y])
+  await humanConnect(from.page, prompt, sampler, 1)
+  await expect
+    .poll(async () => {
+      drain(from)
+      return (await canvasShape(to.page, to.seedIds)).links
+    })
+    .toHaveLength(1)
 }
 
 async function expectConverged(host: HostDoc, tabs: Tab[]): Promise<void> {
@@ -222,6 +240,105 @@ test.describe(
   'Agent subgraph-interior creates and links across two tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
+    const seedId = subgraphWorkflow.definitions.subgraphs[0].inputs[6].id
+    for (const { change, expected } of [
+      { change: 'removed', expected: null },
+      {
+        change: 'reordered',
+        expected: [-10, 7, 'seed', 'INT', 'INT'],
+      },
+      {
+        change: 'duplicated',
+        expected: [-10, 7, 'seed', 'INT', 'INT'],
+      },
+      { change: 'retyped', expected: null },
+    ])
+      test(
+        'FRONT-5428 restores only the original seed after refusal when the input is ' +
+          change,
+        async ({ browser, agentFlagEnabled }) => {
+          test.setTimeout(120000)
+          const host = agentSubgraphHostDoc()
+          const { tabs, close } = await openTwoTabs(
+            browser,
+            agentFlagEnabled,
+            host,
+          )
+          const [a, b] = tabs
+          async function source({ page, seedIds }: Tab) {
+            return page.evaluate((seedIds) => {
+              const graph = window.app!.canvas.graph!
+              const g = graph.rootGraph.subgraphs.get(graph.id)!
+              const sink = g.nodes.find(
+                (n) => n.type === 'KSampler' && seedIds.includes(String(n.id)),
+              )!
+              const input = sink.inputs.find((i) => i.name === 'seed')!
+              const link =
+                input.link == null ? undefined : g.links.get(input.link)
+              return link
+                ? [
+                    Number(link.origin_id),
+                    link.origin_slot,
+                    g.inputs[link.origin_slot]?.name,
+                    g.inputs[link.origin_slot]?.type,
+                    input.type,
+                  ]
+                : null
+            }, seedIds)
+          }
+          try {
+            expect(await source(a)).toEqual([-10, 6, 'seed', 'INT', 'INT'])
+
+            const refused =
+              await test.step('the first tab stages a refused add', async () => {
+                a.socket.rejectHumanBatches(1, { held: true })
+                const id = await humanAdd(a.page, 'CLIPTextEncode', [100, 600])
+                await expect(a.nodes.getNodeLocator(id)).toBeVisible()
+                await expect.poll(() => a.socket.heldRejectionCount()).toBe(1)
+                return id
+              })
+
+            await test.step(`the first tab's seed input is ${change}`, async () => {
+              await a.page.evaluate((change) => {
+                const graph = window.app!.canvas.graph!
+                const g = graph.rootGraph.subgraphs.get(graph.id)!
+                if (change === 'duplicated') {
+                  const original = g.inputs.find((i) => i.name === 'seed')!
+                  g.addInput('seed', 'INT')
+                  original.disconnect()
+                  return
+                }
+                g.addInput('other', 'STRING')
+                g.removeInput(g.inputs.find((i) => i.name === 'seed')!)
+                if (change === 'reordered') g.addInput('seed', 'INT')
+                if (change === 'retyped') g.addInput('seed', 'STRING')
+              }, change)
+              expect(await source(a)).toBeNull()
+            })
+
+            await test.step('an edit from the second tab reaches the first tab', () =>
+              deliverPeerLink(b, a, 900))
+
+            await test.step('the refusal is released and only the original seed is restored', async () => {
+              a.socket.releaseRejections()
+              await expect(a.nodes.getNodeLocator(refused)).toHaveCount(0)
+              await expectConverged(host, tabs)
+              expect(await Promise.all(tabs.map(source))).toEqual([
+                expected,
+                [-10, 6, 'seed', 'INT', 'INT'],
+              ])
+              const connectedId = await a.page.evaluate(() => {
+                const graph = window.app!.canvas.graph!
+                return graph.rootGraph.subgraphs.get(graph.id)!.inputs[7]?.id
+              })
+              expect(connectedId === seedId).toBe(change === 'duplicated')
+            })
+          } finally {
+            await close()
+          }
+        },
+      )
+
     test('a node pair and link added inside the subgraph on one tab reach the other tab', async ({
       browser,
       agentFlagEnabled,
@@ -375,6 +492,185 @@ test.describe(
             'KSampler',
             'new CLIPTextEncode',
             'new KSampler',
+          ])
+        })
+      } finally {
+        await close()
+      }
+    })
+
+    test('FRONT-5428 does not let an input carrying another declaration name capture its link after refusal', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      const [a, b] = tabs
+      const declared = subgraphWorkflow.definitions.subgraphs[0].inputs
+      const positiveId = declared.find((i) => i.name === 'positive')!.id
+      function feeds({ page, seedIds }: Tab) {
+        return page.evaluate((seedIds) => {
+          const graph = window.app!.canvas.graph!
+          const g = graph.rootGraph.subgraphs.get(graph.id)!
+          const sink = g.nodes.find(
+            (n) => n.type === 'KSampler' && seedIds.includes(String(n.id)),
+          )!
+          return ['positive', 'negative'].map((name) => {
+            const input = sink.inputs.find((i) => i.name === name)!
+            const link =
+              input.link == null ? undefined : g.links.get(input.link)
+            return link?.origin_id === g.inputNode.id
+              ? (g.inputs[link.origin_slot]?.id ?? null)
+              : null
+          })
+        }, seedIds)
+      }
+      try {
+        const negativeId = declared.find((i) => i.name === 'negative')!.id
+        expect(await feeds(a)).toEqual([positiveId, negativeId])
+
+        const refused =
+          await test.step('the first tab stages a refused add', async () => {
+            a.socket.rejectHumanBatches(1, { held: true })
+            const id = await humanAdd(a.page, 'CLIPTextEncode', [100, 600])
+            await expect(a.nodes.getNodeLocator(id)).toBeVisible()
+            await expect.poll(() => a.socket.heldRejectionCount()).toBe(1)
+            return id
+          })
+
+        await test.step('the first tab removes negative and renames positive to negative', async () => {
+          await a.page.evaluate(() => {
+            const graph = window.app!.canvas.graph!
+            const g = graph.rootGraph.subgraphs.get(graph.id)!
+            g.removeInput(g.inputs.find((i) => i.name === 'negative')!)
+            g.inputs.find((i) => i.name === 'positive')!.name = 'negative'
+          })
+          expect(await feeds(a)).toEqual([positiveId, null])
+        })
+
+        await test.step('an edit from the second tab reaches the first tab', () =>
+          deliverPeerLink(b, a, 900))
+
+        await test.step('the refusal is released without the renamed input capturing negative', async () => {
+          a.socket.releaseRejections()
+          await expect(a.nodes.getNodeLocator(refused)).toHaveCount(0)
+          await expectConverged(host, tabs)
+          expect(await Promise.all(tabs.map(feeds))).toEqual([
+            [positiveId, null],
+            [positiveId, negativeId],
+          ])
+        })
+
+        await test.step('a later disconnect of positive survives the next edit from the second tab', async () => {
+          await a.page.evaluate((seedIds) => {
+            const graph = window.app!.canvas.graph!
+            const sink = graph.nodes.find(
+              (n) => n.type === 'KSampler' && seedIds.includes(String(n.id)),
+            )!
+            sink.disconnectInput(
+              sink.inputs.findIndex((i) => i.name === 'positive'),
+            )
+          }, a.seedIds)
+          const before = (await canvasShape(a.page, a.seedIds)).nodes.length
+          await humanAdd(b.page, 'CLIPTextEncode', [100, 1200])
+          await expect
+            .poll(async () => {
+              drain(b)
+              return (await canvasShape(a.page, a.seedIds)).nodes.length
+            })
+            .toBe(before + 1)
+          await Promise.all(tabs.map(({ page }) => redraw(page)))
+          expect(await Promise.all(tabs.map(feeds))).toEqual([
+            [null, null],
+            [positiveId, negativeId],
+          ])
+        })
+      } finally {
+        await close()
+      }
+    })
+
+    test('FRONT-5428 keeps a later disconnect after refusal when another input destination was deleted', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      const [a, b] = tabs
+      const declared = subgraphWorkflow.definitions.subgraphs[0].inputs
+      const positiveId = declared.find((i) => i.name === 'positive')!.id
+      const negativeId = declared.find((i) => i.name === 'negative')!.id
+      function feeds({ page, seedIds }: Tab) {
+        return page.evaluate((seedIds) => {
+          const graph = window.app!.canvas.graph!
+          const g = graph.rootGraph.subgraphs.get(graph.id)!
+          const sink = g.nodes.find(
+            (n) => n.type === 'KSampler' && seedIds.includes(String(n.id)),
+          )!
+          return ['positive', 'negative'].map((name) => {
+            const input = sink.inputs.find((i) => i.name === name)!
+            const link =
+              input.link == null ? undefined : g.links.get(input.link)
+            if (!link) return null
+            if (link.origin_id === g.inputNode.id)
+              return g.inputs[link.origin_slot]?.id ?? null
+            return String(link.origin_id)
+          })
+        }, seedIds)
+      }
+      try {
+        expect(await feeds(a)).toEqual([positiveId, negativeId])
+
+        await test.step('a refused add is pending while the first tab deletes the text encoder', async () => {
+          a.socket.rejectHumanBatches(1, { held: true })
+          const refused = await humanAdd(a.page, 'CLIPTextEncode', [100, 600])
+          await expect(a.nodes.getNodeLocator(refused)).toBeVisible()
+          await expect.poll(() => a.socket.heldRejectionCount()).toBe(1)
+          await a.page.evaluate((id) => {
+            const graph = window.app!.canvas.graph!
+            graph.remove(graph.getNodeById(id)!)
+          }, toNodeId(INTERIOR_ID))
+          await expect(a.nodes.getNodeLocator(INTERIOR_ID)).toHaveCount(0)
+          a.socket.releaseRejections()
+          await expect(a.nodes.getNodeLocator(refused)).toHaveCount(0)
+          expect(await feeds(a)).toEqual([positiveId, negativeId])
+        })
+
+        const encoder =
+          await test.step('the first tab disconnects positive and negative, then feeds negative from a new encoder', async () => {
+            const slots = await a.page.evaluate((seedIds) => {
+              const graph = window.app!.canvas.graph!
+              const sink = graph.nodes.find(
+                (n) => n.type === 'KSampler' && seedIds.includes(String(n.id)),
+              )!
+              const slot = (name: string) =>
+                sink.inputs.findIndex((i) => i.name === name)
+              sink.disconnectInput(slot('positive'))
+              sink.disconnectInput(slot('negative'))
+              return { sink: String(sink.id), negative: slot('negative') }
+            }, a.seedIds)
+            const encoder = await humanAdd(a.page, 'CLIPTextEncode', [100, 900])
+            await expect(a.nodes.getNodeLocator(encoder)).toBeVisible()
+            await humanConnect(a.page, encoder, slots.sink, slots.negative)
+            expect(await feeds(a)).toEqual([null, encoder])
+            return encoder
+          })
+
+        await test.step('an edit from the second tab reaches the first tab without restoring positive', async () => {
+          const before = (await canvasShape(a.page, a.seedIds)).nodes.length
+          await humanAdd(b.page, 'CLIPTextEncode', [100, 1200])
+          await expect
+            .poll(async () => {
+              drain(b)
+              return (await canvasShape(a.page, a.seedIds)).nodes.length
+            })
+            .toBe(before + 1)
+          await Promise.all(tabs.map(({ page }) => redraw(page)))
+          expect(await Promise.all(tabs.map(feeds))).toEqual([
+            [null, encoder],
+            [positiveId, negativeId],
           ])
         })
       } finally {

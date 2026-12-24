@@ -3170,6 +3170,41 @@ describe('useAgentConversationStore', () => {
     }
 
     it.for([
+      { stored: 'script', expected: true },
+      { stored: 'other-script', expected: undefined },
+    ])(
+      'keeps the received partial state only for the same call ID ($stored) on recovery',
+      ({ stored, expected }) => {
+        const store = useAgentConversationStore()
+        store.setThreadId('th')
+        store.hydrate(liveSnapshot())
+        store.ingest(
+          chat({
+            type: 'agent_tool_call',
+            data: {
+              thread_id: 'th',
+              message_id: SNAPSHOT_ROW_ID,
+              tool_call_id: 'script',
+              tool_name: 'run_script',
+              status: 'error',
+              error_code: 'edits_partial',
+            },
+          }),
+        )
+        store.settleTurn(verdictTurn, [
+          {
+            type: 'tool',
+            callId: stored,
+            name: 'run_script',
+            state: 'done',
+            ok: false,
+          },
+        ])
+        expect(settledTool(store)?.partialEdits).toBe(expected)
+      },
+    )
+
+    it.for([
       { through: 'socket', settle: settleBySocket },
       { through: 'recovery read', settle: settleByRecoveryRead },
     ])(

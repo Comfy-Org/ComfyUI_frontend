@@ -10,6 +10,7 @@ import {
   zComfyLink,
   zSparseSubgraphDefinition,
 } from '@comfyorg/graph-model/workflowSchema'
+import { isEqual } from 'es-toolkit'
 import * as Y from 'yjs'
 
 import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
@@ -285,12 +286,11 @@ function readList(source: unknown): unknown[] {
   return Array.isArray(source) ? source : []
 }
 
-function collectDefinitionIds(source: unknown, ids: string[]): void {
+function* walkDefinitions(source: unknown): Generator {
   const pending = [source]
   while (pending.length > 0) {
     const definition = pending.pop()
-    const id = plain(readField(definition, 'id'))
-    if (typeof id === 'string') ids.push(id)
+    yield definition
     const container = readField(definition, 'definitions')
     const nested = readField(container, 'subgraphs')
     const definitions =
@@ -707,7 +707,11 @@ export function readSubgraphDefinitionIds(doc: Y.Doc): string[] {
   const root = definitionsMap(doc)
   if (!root) return ids
   root.forEach((value) => {
-    if (value instanceof Y.Map) collectDefinitionIds(value, ids)
+    if (!(value instanceof Y.Map)) return
+    for (const definition of walkDefinitions(value)) {
+      const id = plain(readField(definition, 'id'))
+      if (typeof id === 'string') ids.push(id)
+    }
   })
   return ids
 }
@@ -1030,4 +1034,111 @@ export function readSubgraphInteriorLinkItems(
     return false
   })
   return result
+}
+
+interface BoundaryDeclaration {
+  id?: string
+  name?: string
+  type?: unknown
+}
+
+/** Boundary input declarations by definition ID; `null` when copies disagree. */
+export type BoundaryDeclarations = ReadonlyMap<
+  string,
+  readonly BoundaryDeclaration[] | null
+>
+
+function boundaryDeclaration(input: unknown): BoundaryDeclaration {
+  const id = plain(readField(input, 'id'))
+  const name = plain(readField(input, 'name'))
+  return {
+    id: typeof id === 'string' && id.length > 0 ? id : undefined,
+    name: typeof name === 'string' ? name : undefined,
+    type: plain(readField(input, 'type')),
+  }
+}
+
+/**
+ * Reads every definition's boundary declarations once per frame. A nested
+ * definition carried twice resolves only when both copies agree.
+ */
+export function readBoundaryDeclarations(doc: Y.Doc): BoundaryDeclarations {
+  const index = new Map<string, BoundaryDeclaration[] | null>()
+  const root = definitionsMap(doc)
+  if (!root) return index
+  root.forEach((value) => {
+    if (!(value instanceof Y.Map)) return
+    for (const definition of walkDefinitions(value)) {
+      const id = plain(readField(definition, 'id'))
+      if (typeof id !== 'string') continue
+      const inputs = readList(plain(readField(definition, 'inputs'))).map(
+        boundaryDeclaration,
+      )
+      if (!index.has(id)) index.set(id, inputs)
+      else {
+        const prior = index.get(id)
+        if (prior && !isEqual(prior, inputs)) index.set(id, null)
+      }
+    }
+  })
+  return index
+}
+
+interface BoundarySlot {
+  id: string | undefined
+  name: string
+  type: unknown
+}
+
+function declaredIds(inputs: readonly BoundaryDeclaration[]): Set<string> {
+  return new Set(inputs.flatMap(({ id }) => (id === undefined ? [] : [id])))
+}
+
+function uniqueReplacement<T extends BoundarySlot>({
+  inputs,
+  slots,
+  declaration: { name, type },
+}: {
+  inputs: readonly BoundaryDeclaration[]
+  slots: readonly T[]
+  declaration: BoundaryDeclaration
+}): T | undefined {
+  if (inputs.filter((input) => input.name === name).length !== 1) return
+  const owned = declaredIds(inputs)
+  const matches = slots.filter(
+    (slot) =>
+      slot.name === name && (slot.id === undefined || !owned.has(slot.id)),
+  )
+  return matches.length === 1 && fitsType(matches[0], type)
+    ? matches[0]
+    : undefined
+}
+
+function fitsType(slot: BoundarySlot, type: unknown): boolean {
+  return type === undefined || slot.type === type
+}
+
+export function resolveBoundaryInput<T extends BoundarySlot>({
+  declarations,
+  definitionId,
+  index,
+  slots = [],
+}: {
+  declarations: BoundaryDeclarations
+  definitionId: string
+  index: number
+  slots?: readonly T[]
+}): T | undefined {
+  const inputs = declarations.get(definitionId)
+  const declaration = inputs?.[index]
+  if (!inputs || declaration?.name === undefined) return
+  const { id, type } = declaration
+  if (type !== undefined && typeof type !== 'string') return
+  if (id === undefined) return uniqueReplacement({ inputs, slots, declaration })
+  if (inputs.filter((input) => input.id === id).length !== 1) return
+  const matches = slots.filter((slot) => slot.id === id)
+  if (!matches.length) return uniqueReplacement({ inputs, slots, declaration })
+  return matches.length === 1 && fitsType(matches[0], type)
+    ? matches[0]
+    : undefined
 }

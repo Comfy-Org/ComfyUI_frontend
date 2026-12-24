@@ -155,9 +155,7 @@ class WorkflowDraftSignOutHelper {
               {
                 data: '{"revision":"new peer edit"}',
                 updatedAt: 1,
-                persistenceEpoch: localStorage.getItem(
-                  'Comfy.Workflow.DraftEpoch',
-                ),
+                persistenceEpoch: data.epoch,
               },
               'test-user-e2e:personal:new-peer-draft',
             )

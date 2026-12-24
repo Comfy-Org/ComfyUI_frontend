@@ -17,6 +17,24 @@ function renderTrace(parts: ActivityPart[]) {
 }
 
 describe('ActivityTrace', () => {
+  it('updates a mounted failed script as partial evidence arrives', async () => {
+    const part: ToolPart = {
+      type: 'tool',
+      callId: 'script',
+      name: 'run_script',
+      state: 'done',
+      ok: false,
+    }
+    const { rerender } = renderTrace([part])
+    expect(screen.getByText('Run script')).toBeTruthy()
+    await rerender({ parts: [{ ...part, partialEdits: true }] })
+    expect(
+      screen.getByText(
+        'Script edits partially applied. Some edits were applied and others were not.',
+      ),
+    ).toBeTruthy()
+  })
+
   it('BE-24672: says the reasoning was shortened where the stored thinking stops being whole', () => {
     renderTrace([
       { type: 'thinking', text: 'Round one.', state: 'done' },

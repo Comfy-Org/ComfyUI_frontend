@@ -398,6 +398,7 @@ describe('attachDocOpMinter', () => {
   let refusals: Array<[string, string]>
   let seededPromotedDocs: Set<ReturnType<typeof mint>>
   let dynamicComboDocs: Set<ReturnType<typeof mint>>
+  const onUnbound = vi.fn()
   let unboundLocalIntents: number
   let boundWorkflow: ComfyWorkflow
   let unboundVisibleIntentRootGraphIds: string[]
@@ -453,7 +454,10 @@ describe('attachDocOpMinter', () => {
       isEnabled: () => enabled,
       isDocBound: () => bound,
       isBoundWorkflow: (workflow) => workflow === boundWorkflow,
-      onUnboundLocalIntent: () => unboundLocalIntents++,
+      onUnboundLocalIntent: (reason) => {
+        unboundLocalIntents++
+        onUnbound(reason)
+      },
       onUnboundVisibleIntent: (rootGraph) =>
         unboundVisibleIntentRootGraphIds.push(rootGraph.id),
       enqueue: (operations) => minted.push(...operations),
@@ -1187,6 +1191,14 @@ describe('attachDocOpMinter', () => {
     expect(source.widgets![0].value).toBe(6)
     expect(minted).toEqual([])
     expect(unboundLocalIntents).toBe(1)
+  })
+
+  it('ignores an unbound button action', async () => {
+    const { source } = seedGraph(graph)
+    bound = false
+    source.widgets![1].value = 'clicked'
+    await afterFlush()
+    expect(unboundLocalIntents).toBe(0)
   })
 
   it('marks only edits to the bound workflow while its document is unconfirmed', async () => {
@@ -3185,6 +3197,7 @@ describe('attachDocOpMinter', () => {
         }),
       )
       expect(unboundLocalIntents).toBe(1)
+      expect(onUnbound).toHaveBeenLastCalledWith(undefined)
       expect(host.widgets[1].value).toBe('seed bumped by Run')
       expect(vi.getTimerCount()).toBe(0)
       doc.destroy()
