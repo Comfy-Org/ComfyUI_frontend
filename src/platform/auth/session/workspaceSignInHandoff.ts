@@ -35,7 +35,7 @@ const zWorkspaceReply = z.discriminatedUnion('type', [
 ])
 
 let requested = false
-let openedByTab = false
+let launchAccountId: string | null = null
 interface ActiveHandoff {
   controller: AbortController
   promoting: boolean
@@ -117,6 +117,7 @@ export function needsWorkspaceAccountChoice(): boolean {
 /** Waits for a promotion and reports whether another sign-in can proceed. */
 export function cancelWorkspaceSignInHandoff(): Promise<boolean> | undefined {
   requested = false
+  launchAccountId = null
   if (isWorkspaceAccountPromotionStalled()) return Promise.resolve(false)
   if (activeHandoff?.promoting) {
     return activeHandoff.boot?.then(() => !isWorkspaceAccountPromotionStalled())
@@ -151,10 +152,16 @@ export function requireWorkspaceAccountChoice(): void {
   safeSessionStorage.setItem(ACCOUNT_CHOICE_KEY, '1')
 }
 
+/** Whether the Comfy Workspace launch named this Cloud user as the account that started it. */
+export function isWorkspaceLaunchAccount(userId: string | undefined): boolean {
+  return userId !== undefined && userId === launchAccountId
+}
+
 /** Takes the Comfy Workspace sign-in request off the URL before routing. */
 export function captureSignInHandoff(): void {
   const url = new URL(globalThis.location.href)
-  const markedLaunch = url.searchParams.has(START_PARAM)
+  launchAccountId = url.searchParams.get(START_PARAM)
+  const markedLaunch = launchAccountId !== null
   if (markedLaunch) {
     url.searchParams.delete(START_PARAM)
     globalThis.history.replaceState(globalThis.history.state, '', url)
@@ -166,7 +173,6 @@ export function captureSignInHandoff(): void {
   }
 
   requireWorkspaceAccountChoice()
-  openedByTab = Boolean(globalThis.opener)
   requested = import.meta.env.VITE_DISABLE_WORKSPACE_SIGN_IN_HANDOFF !== 'true'
 }
 
@@ -317,7 +323,6 @@ async function signInFromWorkspace(
 /** The outcome of a Comfy Workspace sign-in handoff, checked once Cloud's sign-in has settled. */
 export type SignInHandoff =
   | { kind: 'none' }
-  | { kind: 'no_opener' }
   | { kind: 'failed' }
   | { kind: 'signed_in'; uid: string }
 
@@ -330,7 +335,6 @@ export async function redeemSignInHandoff(
 ): Promise<SignInHandoff> {
   if (!requested) return { kind: 'none' }
   requested = false
-  if (!openedByTab) return { kind: 'no_opener' }
   const handoff: ActiveHandoff = {
     controller: new AbortController(),
     promoting: false,

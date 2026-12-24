@@ -1,5 +1,4 @@
 import { until } from '@vueuse/core'
-import { withTimeout } from 'es-toolkit'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
@@ -8,6 +7,7 @@ import {
 } from '@/platform/auth/session/cloudWebSessionStore'
 import {
   isWorkspaceAccountPromotionStalled,
+  isWorkspaceLaunchAccount,
   needsWorkspaceAccountChoice,
   redeemSignInHandoff,
   resolveWorkspaceAccountChoice,
@@ -16,13 +16,10 @@ import {
 import type { SignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
-import { readOpenCloudLaunch } from '@/platform/workspace/openCloudLaunch'
 
 export type CloudSignIn = 'signed_in' | 'signed_out' | 'pending'
 
 const DIFFERENT_LOGIN_SIGN_OUT_TIMEOUT_MS = 5_000
-const LAUNCHED_WORKSPACE_LOOKUP_TIMEOUT_MS = 10_000
 
 const boots = new WeakMap<object, Promise<void>>()
 
@@ -70,24 +67,9 @@ async function confirmsLaunchAccount(handoff: SignInHandoff): Promise<boolean> {
   const webSession = useCloudWebSessionStore()
   if (await webSession.confirmedRestoredSignIn()) return true
   return (
-    handoff.kind === 'no_opener' &&
-    webSession.signedInFromSharedCookie() &&
-    sessionOpensLaunchedWorkspace()
+    handoff.kind === 'failed' &&
+    isWorkspaceLaunchAccount(webSession.signedInUser?.id)
   )
-}
-
-async function sessionOpensLaunchedWorkspace(): Promise<boolean> {
-  const signedInUserId = () => useCloudWebSessionStore().signedInUser?.id
-  const userId = signedInUserId()
-  const targetId = readOpenCloudLaunch(globalThis.location.href)?.targetId
-  if (!targetId) return false
-  const isListed = await withTimeout(
-    () => workspaceApi.list({ skipStatusRetry: true }),
-    LAUNCHED_WORKSPACE_LOOKUP_TIMEOUT_MS,
-  )
-    .then(({ workspaces }) => workspaces.some(({ id }) => id === targetId))
-    .catch(() => false)
-  return isListed && signedInUserId() === userId
 }
 
 /** Checks that the proof from this sign-in opened the active Cloud session. */
