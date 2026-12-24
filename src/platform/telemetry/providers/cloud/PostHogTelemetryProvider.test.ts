@@ -1037,6 +1037,31 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures one lifecycle step with its reason', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      hoisted.mockCapture.mockClear()
+
+      provider.trackMessageLifecycleRecorded({
+        message_id: 'whats_new:0.50.0',
+        message_version: 1,
+        kind: 'collision',
+        attempt_id: 'attempt-3',
+        reason: 'slot_held',
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledExactlyOnceWith(
+        TelemetryEvents.MESSAGE_LIFECYCLE_RECORDED,
+        {
+          message_id: 'whats_new:0.50.0',
+          message_version: 1,
+          kind: 'collision',
+          attempt_id: 'attempt-3',
+          reason: 'slot_held',
+        },
+      )
+    })
+
     it('captures version update surface resolutions with metadata', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
