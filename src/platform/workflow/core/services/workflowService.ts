@@ -26,6 +26,10 @@ import { t } from '@/i18n'
 import { cancelGhostPlacement } from '@/lib/litegraph/src/canvas/ghostPlacement'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
+  AuthStoreError,
+  NOT_AUTHENTICATED,
+} from '@/platform/auth/stores/authStore'
+import {
   bootstrapTracer,
   countWorkflowNodes,
 } from '@/platform/bootstrap/bootstrapTracer'
@@ -97,6 +101,7 @@ import {
   provideWorkflowService,
   useSubgraphNavigationStore,
 } from '@/stores/subgraphNavigationStore'
+import { UserFileRequestError } from '@/stores/userFileStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
@@ -331,6 +336,8 @@ export function resetWorkflowLoadQueueForTests(): {
   return drained
 }
 
+const reportedWorkflowLoadFailures = new WeakSet<Error>()
+
 function queueWorkflowLoad<T>(
   load: () => Promise<T>,
   workflowPath?: string,
@@ -344,6 +351,7 @@ function queueWorkflowLoad<T>(
         surface: 'graph',
         errorType: 'workflow_load_failure',
       })
+      if (error instanceof Error) reportedWorkflowLoadFailures.add(error)
       return undefined
     })
     .finally(() => {
@@ -1147,6 +1155,14 @@ export const useWorkflowService = () => {
     unreadableWorkflowToastIds.delete(workflow.path)
   }
 
+  const isSessionEndedError = (error: unknown): boolean =>
+    ((error instanceof UserDataStoreError ||
+      error instanceof UserFileRequestError) &&
+      error.status === 401) ||
+    (error instanceof WorkspaceApiError &&
+      (error.status === 401 || error.code === 'NOT_AUTHENTICATED')) ||
+    (error instanceof AuthStoreError && error.code === NOT_AUTHENTICATED)
+
   /**
    * Saves from the close prompt. A failed save keeps the tab open and tells
    * the user, instead of rejecting into the close button's click handler.
@@ -1155,19 +1171,17 @@ export const useWorkflowService = () => {
     try {
       return await saveWorkflow(workflow)
     } catch (error) {
-      // storeUserData already reported its own failures.
-      if (!(error instanceof UserDataStoreError)) {
+      if (
+        !(error instanceof UserDataStoreError) &&
+        !(error instanceof Error && reportedWorkflowLoadFailures.has(error))
+      ) {
         reportError(error, {
           surface: 'platform',
           errorType: 'workflow_close_save_failure',
         })
       }
-      const sessionEnded =
-        (error instanceof UserDataStoreError && error.status === 401) ||
-        (error instanceof WorkspaceApiError &&
-          (error.status === 401 || error.code === 'NOT_AUTHENTICATED'))
       toast.error(t('g.error'), {
-        description: sessionEnded
+        description: isSessionEndedError(error)
           ? t('sideToolbar.workflowTab.dirtyCloseSaveSessionEnded')
           : t('sideToolbar.workflowTab.dirtyCloseSaveFailed', {
               workflow: workflow.path,

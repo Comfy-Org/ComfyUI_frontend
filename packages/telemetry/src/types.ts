@@ -1176,6 +1176,38 @@ export type ProjectsTelemetryEvent =
       }
     }
 
+export type LineagePin = 'verified' | 'mismatch' | 'none' | 'unavailable'
+
+export type LineageExportOutcome = 'downloaded' | 'limited' | 'failed'
+
+export type LineageTelemetryEvent =
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_PANEL_OPENED
+      readonly properties: { readonly is_upload: boolean }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_INPUTS_VIEWED
+      readonly properties: {
+        readonly recorded: boolean
+        readonly ok_count: number
+        readonly ambiguous_count: number
+        readonly deleted_count: number
+        readonly external_count: number
+        readonly unavailable_count: number
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_PIN_VIEWED
+      readonly properties: {
+        readonly pin: LineagePin
+        readonly has_version: boolean
+      }
+    }
+  | {
+      readonly name: typeof TelemetryEvents.LINEAGE_EXPORT_CREATED
+      readonly properties: { readonly outcome: LineageExportOutcome }
+    }
+
 /**
  * In-App Agent message rating metadata (PM-98). `vote` is null when the user retracts a
  * prior thumb, which the eval pipeline records as a retraction rather than dropping.
@@ -1789,6 +1821,7 @@ export type AgentGraphProjectionStage =
   | 'applied_deferred'
   | 'discarded'
   | 'reverted'
+  | 'read_back'
 
 /**
  * Projection telemetry for agent and actorless frames and for reverted human
@@ -1819,6 +1852,10 @@ export interface AgentGraphProjectionMetadata extends Record<string, unknown> {
    *   dashboard would read as applied work.
    * - `reverted` — the host rejected a human batch and the document state it
    *   claimed was put back on the canvas. The counts are that revert's.
+   * - `read_back` — the host acknowledged a human widget edit after a later
+   *   remote value for the same widget had been held back, so that value was
+   *   put on the canvas. `op_id` is the batch's first human op id. Counts how
+   *   often the held-edit repair runs; without it the repair is silent.
    */
   stage: AgentGraphProjectionStage
   added_count: number
@@ -2690,6 +2727,8 @@ export interface TelemetryProvider {
 
   trackProjectsEvent?(event: ProjectsTelemetryEvent): void
 
+  trackLineageEvent?(event: LineageTelemetryEvent): void
+
   // In-App Agent message rating (PM-98)
   trackAgentMessageFeedback?(metadata: AgentMessageFeedbackMetadata): void
   trackAgentCompareShown?(metadata: AgentCompareMetadata): void
@@ -3065,6 +3104,11 @@ export const TelemetryEvents = {
   PROJECTS_CREATE_BLOCKED_SHOWN: 'projects:create_blocked_shown',
   PROJECTS_UPGRADE_CLICKED: 'projects:upgrade_clicked',
 
+  LINEAGE_PANEL_OPENED: 'lineage:panel_opened',
+  LINEAGE_INPUTS_VIEWED: 'lineage:inputs_viewed',
+  LINEAGE_PIN_VIEWED: 'lineage:pin_viewed',
+  LINEAGE_EXPORT_CREATED: 'lineage:export_created',
+
   WORKSPACE_SCOPE_MISMATCH: 'workspace_scope_mismatch',
 } as const
 
@@ -3154,6 +3198,7 @@ export type TelemetryEventProperties =
   | LocalMcpTelemetryEvent['properties']
   | CustomDeploymentTelemetryEvent['properties']
   | Exclude<ProjectsTelemetryEvent['properties'], undefined>
+  | LineageTelemetryEvent['properties']
   | WidgetFavoriteToggledMetadata
   | PromptEditorExposureMetadata
   | PromptEditorOpenedMetadata

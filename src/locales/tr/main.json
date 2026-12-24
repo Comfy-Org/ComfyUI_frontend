@@ -7423,7 +7423,8 @@
           "title": "Otomatik yükleme için fatura adresiniz gerekiyor"
         },
         "overLimit": {
-          "body": "Bu yükleme, vergi dahil {attempted} tutarında olurdu; bu, aylık limitinizde kalan {remaining} tutarından fazla. Sizden ücret alınmadı.",
+          "body": "Bu yükleme {attempted} tutarında olurdu; bu, aylık limitinizde kalan {remaining} tutarından fazla. Sizden ücret alınmadı.",
+          "bodyWithTax": "Bu yükleme, vergi dahil {attempted} tutarında olurdu; bu, aylık limitinizde kalan {remaining} tutarından fazla. Sizden ücret alınmadı.",
           "title": "Otomatik yükleme atlandı"
         }
       },

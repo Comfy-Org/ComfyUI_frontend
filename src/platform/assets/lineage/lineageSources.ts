@@ -22,13 +22,23 @@ export interface LineageSources {
   uncheckedCount: number
 }
 
+function onlyGroup({ groups, truncated }: LineageInput) {
+  return groups.length === 1 && !truncated ? groups[0] : undefined
+}
+
 function toSourceRow(input: LineageInput): SourceRow {
   const key = JSON.stringify([input.node_id, input.slot, input.item_index])
   const { state, asset_id: assetId, groups, reason } = input
   if ((state === 'ok' || state === 'external') && assetId) {
     return { kind: 'file', key, assetId, group: groups.at(0) }
   }
-  if (state === 'ambiguous') return { kind: 'copies', key, input }
+  if (state === 'ambiguous') {
+    const group = onlyGroup(input)
+    const copyId = group?.asset_ids.at(0)
+    return copyId
+      ? { kind: 'file', key, assetId: copyId, group }
+      : { kind: 'copies', key, input }
+  }
   if (state === 'deleted') return { kind: 'missing', key, why: 'deleted' }
   const isFromScan = state === 'unavailable' && reason === 'not_recorded'
   const why = isFromScan ? 'cantMatch' : 'unavailable'

@@ -12,6 +12,8 @@ import {
 } from '@comfyorg/graph-model/workflowSchema'
 import * as Y from 'yjs'
 
+import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
+
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 
 /**
@@ -569,6 +571,23 @@ export function readInteriorInputNames(
     readAllInteriors(doc, (node) => readSlotNames(node, 'inputs'))
       .get(definitionId)
       ?.get(interiorNodeId) ?? null
+  )
+}
+
+/** Whether the document feeds an interior node's input slot from the definition's input node. */
+export function docFeedsInteriorInputFromIo(
+  doc: Y.Doc,
+  definitionId: string,
+  interiorNodeId: string,
+  targetSlot: number,
+): boolean {
+  const links = readSubgraphInteriorLinks(doc).get(definitionId)
+  if (!links) return false
+  return [...links.values()].some(
+    (link) =>
+      link.target === interiorNodeId &&
+      link.targetSlot === targetSlot &&
+      link.origin === String(SUBGRAPH_INPUT_ID),
   )
 }
 
