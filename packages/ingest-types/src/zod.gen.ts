@@ -1352,6 +1352,7 @@ export const zBillingAddressSkip = z.object({
 })
 
 export const zBillingAddressStatus = z.object({
+  skipped_reload_id: z.string().min(1).optional(),
   status: z.enum([
     'correction_required',
     'verified',
@@ -1827,6 +1828,7 @@ export const zBillingOpOutcomeResponse = z.object({
 
 export const zBillingProfileSessionRequest = z.object({
   return_url: z.string(),
+  skipped_reload_id: z.string().min(1).optional(),
   workspace_id: z.string(),
 })
 
@@ -2667,9 +2669,12 @@ export const zCccStaffPermissions = z.object({
   display_name: z.string().max(200).optional(),
   updated_at: z.iso.datetime(),
   updated_by: z.string(),
-  version: z.coerce.bigint().gte(BigInt(1)).max(BigInt('9223372036854775807'), {
-    error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-  }),
+  version: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
 })
 
 export const zCccStagingMediaUse = z.object({
@@ -6963,6 +6968,7 @@ export const zBillingStatusResponse = z.object({
   action_url: z.string().optional(),
   billing_rail: z.enum(['stripe']).optional(),
   billing_status: zBillingStatus.optional(),
+  blocked: z.boolean().optional(),
   cancel_at: z.iso.datetime().optional(),
   current_period_start: z.iso.datetime().optional(),
   ended_at: z.iso.datetime().nullable(),
@@ -11334,9 +11340,12 @@ export const zGetCccPublicCacheAuthorityResponse = z.object({
 })
 
 export const zGetCccRevisionItemPath = z.object({
-  rev: z.coerce.bigint().gte(BigInt(1)).max(BigInt('9223372036854775807'), {
-    error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-  }),
+  rev: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
   uid: z.uuid(),
 })
 
