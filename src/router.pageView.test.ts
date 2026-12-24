@@ -1,9 +1,9 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-import { createAppRouter } from '@/router'
 import { useUserStore } from '@/platform/localUsers/userStore'
+import { createAppRouter } from '@/router'
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/views/GraphView.vue'), () => ({ default: fromPartial({}) }))
