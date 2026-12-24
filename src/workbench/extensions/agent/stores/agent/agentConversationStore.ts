@@ -1,30 +1,43 @@
+import type { MediaKind } from '@comfyorg/assets-core/media'
 import type { AgentAnswerRequest } from '@comfyorg/ingest-types'
+import type {
+  AgentInputMethod,
+  AgentStopMethod,
+} from '@comfyorg/telemetry/types'
 import { createEventHook } from '@vueuse/core'
 import { isEqual } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowReactive, shallowRef, watch } from 'vue'
 
-import type { MediaKind } from '@comfyorg/assets-core/media'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { AgentTurnTab } from '@/stores/workflowTabActivityStore'
-
 import type {
   AgentMessages,
   RenderedAskKind,
-  TurnId
+  TurnId,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type {
   AgentChatEvent,
   AgentEventTransport,
   CanvasConfirmation,
-  CanvasSyncEvidence
+  CanvasSyncEvidence,
+  TurnWaitEpisodeSeed,
 } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import { createAgentEventTransport } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import type {
+  KnownChatState,
+  KnownTurnSnapshot,
+} from '@/workbench/extensions/agent/services/agent/agentKnownChat'
+import {
+  alignKnownChatHistory,
+  latestWorkflowIdOf,
+  pruneSettledLocalTurns,
+} from '@/workbench/extensions/agent/services/agent/agentKnownChat'
+import type {
   AskUserResolution,
   AssistantMessage,
-  ToolPart
+  ToolPart,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
   askExpiresAtMsOf,
@@ -37,38 +50,25 @@ import {
   retireKnownAskParts,
   retireAskParts,
   settleResolution,
-  snapshotMessage
+  snapshotMessage,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
-import type {
-  KnownChatState,
-  KnownTurnSnapshot
-} from '@/workbench/extensions/agent/services/agent/agentKnownChat'
-import {
-  alignKnownChatHistory,
-  latestWorkflowIdOf,
-  pruneSettledLocalTurns
-} from '@/workbench/extensions/agent/services/agent/agentKnownChat'
 import {
   normalizeAgentTranscript,
-  settleLiveMessage
+  settleLiveMessage,
+} from '@/workbench/extensions/agent/services/agent/agentTranscript'
+import type {
+  NormalizedAgentTranscript,
+  UserAttachment,
 } from '@/workbench/extensions/agent/services/agent/agentTranscript'
 import { createUndeliverableAskReporter } from '@/workbench/extensions/agent/services/agent/undeliverableAskReporter'
 import type {
   TurnDepartureCause,
-  UndeliverableAskContext
+  UndeliverableAskContext,
 } from '@/workbench/extensions/agent/services/agent/undeliverableAskReporter'
-import type {
-  NormalizedAgentTranscript,
-  UserAttachment
-} from '@/workbench/extensions/agent/services/agent/agentTranscript'
-import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 import type { SkillReference } from '@/workbench/extensions/agent/types/skillReference'
-import type {
-  AgentInputMethod,
-  AgentStopMethod
-} from '@comfyorg/telemetry/types'
-import type { AgentStarterPromptSource } from '@/workbench/extensions/agent/utils/starterPrompts'
+import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 import { parseSkillReferenceText } from '@/workbench/extensions/agent/utils/skillReferenceText'
+import type { AgentStarterPromptSource } from '@/workbench/extensions/agent/utils/starterPrompts'
 import type { HydratedUserTurn } from '@/workbench/extensions/agent/utils/workflowReferenceText'
 import { matchesHydratedUserTurn } from '@/workbench/extensions/agent/utils/workflowReferenceText'
 
@@ -237,7 +237,7 @@ function isLoadSkillPart(part: AssistantMessage['parts'][number]): boolean {
 
 function pendingAskIdsOf(message: AssistantMessage): string[] {
   return message.parts.flatMap((part) =>
-    isPendingAskPart(part) ? [part.askId] : []
+    isPendingAskPart(part) ? [part.askId] : [],
   )
 }
 
@@ -246,7 +246,7 @@ function reopenAsk(message: AssistantMessage, askId: string): void {
     (part.type === 'askUser' || part.type === 'deleteApproval') &&
     askIdOf(part) === askId
       ? { ...part, resolution: undefined }
-      : part
+      : part,
   )
 }
 
@@ -270,7 +270,7 @@ interface AnchoredLocalPart {
 }
 
 function anchorLocalParts(
-  parts: AssistantMessage['parts']
+  parts: AssistantMessage['parts'],
 ): AnchoredLocalPart[] {
   const localParts: AnchoredLocalPart[] = []
   let toolCount = 0
@@ -295,7 +295,7 @@ function textSplitAt(
   part: Extract<AssistantMessage['parts'][number], { type: 'text' }>,
   toolCount: number,
   textOffset: number,
-  anchor: AnchoredLocalPart
+  anchor: AnchoredLocalPart,
 ): number | undefined {
   if (toolCount !== anchor.toolCount) return undefined
   const splitAt = anchor.textOffset - textOffset
@@ -307,7 +307,7 @@ function replaceTextWithLocalPart(
   index: number,
   part: Extract<AssistantMessage['parts'][number], { type: 'text' }>,
   localPart: AssistantMessage['parts'][number],
-  splitAt: number
+  splitAt: number,
 ): void {
   const before = { ...part, text: part.text.slice(0, splitAt) }
   const after = { ...part, text: part.text.slice(splitAt) }
@@ -316,13 +316,13 @@ function replaceTextWithLocalPart(
     1,
     ...(before.text ? [before] : []),
     localPart,
-    ...(after.text ? [after] : [])
+    ...(after.text ? [after] : []),
   )
 }
 
 function insertAnchoredLocalPart(
   parts: AssistantMessage['parts'],
-  anchor: AnchoredLocalPart
+  anchor: AnchoredLocalPart,
 ): void {
   let toolCount = 0
   let textOffset = 0
@@ -353,7 +353,7 @@ function insertAnchoredLocalPart(
 
 function interleaveLocalParts(
   persistedParts: AssistantMessage['parts'],
-  localParts: AnchoredLocalPart[]
+  localParts: AnchoredLocalPart[],
 ): AssistantMessage['parts'] {
   const mergedParts = [...persistedParts]
   let groupStart = 0
@@ -375,7 +375,7 @@ function interleaveLocalParts(
 
 function preserveLiveToolStartTimes(
   persistedParts: AssistantMessage['parts'],
-  liveParts: AssistantMessage['parts']
+  liveParts: AssistantMessage['parts'],
 ): AssistantMessage['parts'] {
   const startsByCallId = new Map<string, number>()
   for (const part of liveParts) {
@@ -395,7 +395,7 @@ function toolCallIdsOf(parts: AssistantMessage['parts']): string[] {
 
 function liveToolOffset(
   liveParts: AssistantMessage['parts'],
-  persistedParts: AssistantMessage['parts']
+  persistedParts: AssistantMessage['parts'],
 ): number {
   const live = toolCallIdsOf(liveParts)
   const persisted = toolCallIdsOf(persistedParts)
@@ -410,7 +410,7 @@ function liveToolOffset(
 function storedCallIdOf(
   liveParts: AssistantMessage['parts'],
   persistedParts: AssistantMessage['parts'],
-  offset: number
+  offset: number,
 ): (callId: string) => string {
   const liveCallIds = toolCallIdsOf(liveParts)
   const persistedCallIds = toolCallIdsOf(persistedParts)
@@ -434,8 +434,8 @@ function preserveCanvasVerdicts(
   persistedParts: AssistantMessage['parts'],
   alignedOffset: number | 'exact-ids' = liveToolOffset(
     liveParts,
-    persistedParts
-  )
+    persistedParts,
+  ),
 ): AssistantMessage['parts'] {
   const exactIdsOnly = alignedOffset === 'exact-ids'
   const offset = exactIdsOnly ? 0 : alignedOffset
@@ -444,7 +444,7 @@ function preserveCanvasVerdicts(
   const persistedCallIds = new Set(toolCallIdsOf(persistedParts))
   const liveCounts = toolNameCounts(liveTools)
   const alignedCounts = toolNameCounts(
-    toolPartsOf(persistedParts).slice(offset, offset + liveTools.length)
+    toolPartsOf(persistedParts).slice(offset, offset + liveTools.length),
   )
   const liveByStoredCallId = new Map<string, ToolPart>()
   for (const part of liveTools) {
@@ -483,29 +483,29 @@ function liveCanvasVerdict(part: ToolPart): boolean | undefined {
 
 function finishSnapshotTurn(
   message: AssistantMessage,
-  persistedParts: AssistantMessage['parts']
+  persistedParts: AssistantMessage['parts'],
 ): void {
   const offset = liveToolOffset(message.parts, persistedParts)
   finishWithPersistedParts(message, persistedParts, {
     canvasOffset: offset,
-    toolCountOf: behindLiveCallId(message.parts, persistedParts, offset)
+    toolCountOf: behindLiveCallId(message.parts, persistedParts, offset),
   })
 }
 
 function finishReconnectedTurn(
   message: AssistantMessage,
-  persistedParts: AssistantMessage['parts']
+  persistedParts: AssistantMessage['parts'],
 ): void {
   finishWithPersistedParts(message, persistedParts, {
     canvasOffset: 'exact-ids',
-    toolCountOf: behindLiveCallId(message.parts, persistedParts, 0)
+    toolCountOf: behindLiveCallId(message.parts, persistedParts, 0),
   })
 }
 
 function behindLiveCallId(
   liveParts: AssistantMessage['parts'],
   persistedParts: AssistantMessage['parts'],
-  offset: number
+  offset: number,
 ): (liveToolCount: number) => number {
   const liveCallIds = toolCallIdsOf(liveParts)
   const persistedCallIds = toolCallIdsOf(persistedParts)
@@ -524,7 +524,7 @@ interface LocalPartAlignment {
 function finishActiveTurn(
   slot: Pick<ActiveTurnSlot, 'origin' | 'message'>,
   persistedParts: AssistantMessage['parts'] | undefined,
-  missedFrames: boolean
+  missedFrames: boolean,
 ): void {
   if (persistedParts === undefined)
     finishWithPersistedParts(slot.message, persistedParts)
@@ -537,7 +537,7 @@ function finishActiveTurn(
 function finishWithPersistedParts(
   message: AssistantMessage,
   persistedParts: AssistantMessage['parts'] | undefined,
-  alignment: LocalPartAlignment = { toolCountOf: (toolCount) => toolCount }
+  alignment: LocalPartAlignment = { toolCountOf: (toolCount) => toolCount },
 ): void {
   if (persistedParts === undefined) {
     message.parts = message.parts.filter((part) => !isOpenAskPart(part))
@@ -549,23 +549,23 @@ function finishWithPersistedParts(
     return
   }
   const persistedHasThinking = persistedParts.some(
-    (part) => part.type === 'thinking'
+    (part) => part.type === 'thinking',
   )
   message.parts = interleaveLocalParts(
     preserveLiveToolStartTimes(
       preserveCanvasVerdicts(
         message.parts,
         persistedParts,
-        alignment.canvasOffset
+        alignment.canvasOffset,
       ),
-      message.parts
+      message.parts,
     ),
     anchorLocalParts(message.parts)
       .filter(({ part }) => !persistedHasThinking || part.type !== 'thinking')
       .map((anchor) => ({
         ...anchor,
-        toolCount: alignment.toolCountOf(anchor.toolCount)
-      }))
+        toolCount: alignment.toolCountOf(anchor.toolCount),
+      })),
   )
 }
 
@@ -646,9 +646,9 @@ export const useAgentConversationStore = defineStore(
         new Map(
           workflowStore.openWorkflows.map((workflow) => [
             workflow.instanceId,
-            workflow.path
-          ])
-        )
+            workflow.path,
+          ]),
+        ),
     )
     let hydratedMessageIds = new Set<string>()
     let hydratedTurnIds = new Map<string, TurnId>()
@@ -662,6 +662,7 @@ export const useAgentConversationStore = defineStore(
     >()
     const shownApprovalIds = new Set<string>()
     const reportedTurnCredits = new Map<TurnId, number>()
+    const turnWaitProgress = new Map<TurnId, TurnWaitEpisodeSeed>()
     const undeliverableAskReporter = createUndeliverableAskReporter()
     const departedTurns = new Map<
       string,
@@ -695,7 +696,9 @@ export const useAgentConversationStore = defineStore(
 
     function updateBackgroundTurn(
       turnId: TurnId,
-      change: Partial<Pick<BackgroundTurn, 'settled' | 'tab' | 'pendingAskIds'>>
+      change: Partial<
+        Pick<BackgroundTurn, 'settled' | 'tab' | 'pendingAskIds'>
+      >,
     ): void {
       const entry = backgroundTurns.get(turnId)
       if (entry) backgroundTurns.set(turnId, { ...entry, ...change })
@@ -705,9 +708,9 @@ export const useAgentConversationStore = defineStore(
       matches: (
         turnId: TurnId,
         threadId: string | null,
-        tab: TurnTab
+        tab: TurnTab,
       ) => boolean,
-      workflowInstanceId: string
+      workflowInstanceId: string,
     ): void {
       const tab: TurnTab = { status: 'known', workflowInstanceId }
       const slot = activeSlot.value
@@ -728,16 +731,30 @@ export const useAgentConversationStore = defineStore(
     function adoptThreadTab(owner: string, workflowInstanceId: string): void {
       assignTurnTab(
         (_id, thread, tab) => thread === owner && isProvisional(tab),
-        workflowInstanceId
+        workflowInstanceId,
       )
     }
 
     function rememberReportedCharge(
       turnId: TurnId,
-      message: AssistantMessage
+      message: AssistantMessage,
     ): void {
       if (message.creditsUsed !== undefined)
         reportedTurnCredits.set(turnId, message.creditsUsed)
+    }
+
+    function waitEpisodeSeedFor(
+      turnId: TurnId,
+    ): TurnWaitEpisodeSeed | undefined {
+      return turnWaitProgress.get(turnId)
+    }
+
+    function rememberWaitEpisode(
+      turnId: TurnId,
+      transport: AgentEventTransport,
+    ): void {
+      const seed = transport.waitEpisodeSeed()
+      if (seed.episode > 0) turnWaitProgress.set(turnId, seed)
     }
 
     function publishMessage(turnId: TurnId, message: AssistantMessage): void {
@@ -755,7 +772,7 @@ export const useAgentConversationStore = defineStore(
     function recordApprovalShown(
       askId: string,
       turnId: string,
-      shownAt: number
+      shownAt: number,
     ): boolean {
       if (shownApprovalIds.has(askId)) return false
       undeliverableAskReporter.shown(askId)
@@ -815,7 +832,7 @@ export const useAgentConversationStore = defineStore(
       text: string,
       attachments?: UserAttachment[],
       tags?: string[],
-      workflowReferences?: WorkflowReference[]
+      workflowReferences?: WorkflowReference[],
     ): void {
       const prompt = parseSkillReferenceText(text, workflowReferences)
       userTexts.value.set(turnId, prompt.text)
@@ -843,7 +860,7 @@ export const useAgentConversationStore = defineStore(
     function recordSettledReply(
       turnId: TurnId,
       text: string,
-      parts: AssistantMessage['parts']
+      parts: AssistantMessage['parts'],
     ): void {
       recordUser(turnId, text)
       const message = createAssistantMessage(turnId)
@@ -856,17 +873,17 @@ export const useAgentConversationStore = defineStore(
       turnId: TurnId,
       text: string,
       noticeText: string,
-      retryAfterSeconds?: number
+      retryAfterSeconds?: number,
     ): void {
       recordSettledReply(turnId, text, [
-        { type: 'notice', level: 'error', text: noticeText, retryAfterSeconds }
+        { type: 'notice', level: 'error', text: noticeText, retryAfterSeconds },
       ])
     }
 
     function recordPaywall(
       turnId: TurnId,
       text: string,
-      message?: string
+      message?: string,
     ): void {
       recordSettledReply(turnId, text, [{ type: 'paywall', message }])
     }
@@ -898,7 +915,7 @@ export const useAgentConversationStore = defineStore(
       owner?: string,
       permanent = true,
       provisionalTurnId?: TurnId,
-      preserveSubmitted = false
+      preserveSubmitted = false,
     ): void {
       const key = threadKey(owner)
       const askTurnId =
@@ -948,14 +965,14 @@ export const useAgentConversationStore = defineStore(
       askId: string,
       resolution: AskUserResolution,
       permanent: boolean,
-      askTurnId?: TurnId
+      askTurnId?: TurnId,
     ): void {
       if (!permanent) {
         const provisional = provisionalRetiredAsksFor(owner)
         provisional.delete(askId)
         provisional.set(askId, {
           turnId: askTurnId ?? '',
-          resolution
+          resolution,
         })
         while (provisional.size > MAX_RETIRED_ASKS_PER_THREAD)
           provisional.delete(provisional.keys().next().value!)
@@ -975,7 +992,7 @@ export const useAgentConversationStore = defineStore(
       retired.delete(askId)
       retired.set(askId, {
         turnId,
-        resolution: settleResolution(prior?.resolution, resolution)
+        resolution: settleResolution(prior?.resolution, resolution),
       })
       provisional.delete(askId)
       if (
@@ -999,27 +1016,27 @@ export const useAgentConversationStore = defineStore(
     function isLiveApprovalTurn(
       owner: string,
       messageId: TurnId,
-      turnId: TurnId | undefined
+      turnId: TurnId | undefined,
     ): boolean {
       if (liveTurnMessage({ threadId: owner, messageId }) !== null) return true
       return liveTurns().some(
         (live) =>
           live.threadId === owner &&
-          logicalRetirementTurnId(owner, live.messageId) === turnId
+          logicalRetirementTurnId(owner, live.messageId) === turnId,
       )
     }
 
     function liveRetirementTurnIds(
       owner: string,
-      settledTurnId?: TurnId
+      settledTurnId?: TurnId,
     ): Set<TurnId> {
       return new Set(
         liveTurns()
           .filter(
             (turn) =>
-              turn.threadId === owner && turn.messageId !== settledTurnId
+              turn.threadId === owner && turn.messageId !== settledTurnId,
           )
-          .map((turn) => logicalRetirementTurnId(owner, turn.messageId))
+          .map((turn) => logicalRetirementTurnId(owner, turn.messageId)),
       )
     }
 
@@ -1034,7 +1051,7 @@ export const useAgentConversationStore = defineStore(
 
     function pruneRetirementAliases(
       owner: string,
-      liveTurnIds: ReadonlySet<TurnId>
+      liveTurnIds: ReadonlySet<TurnId>,
     ): void {
       const aliases = retirementTurnAliases.get(owner)
       if (!aliases) return
@@ -1072,7 +1089,7 @@ export const useAgentConversationStore = defineStore(
     }
 
     function provisionalRetiredAsksFor(
-      owner?: string
+      owner?: string,
     ): Map<string, { turnId: string; resolution: AskUserResolution }> {
       const key = threadKey(owner)
       const retired =
@@ -1125,7 +1142,7 @@ export const useAgentConversationStore = defineStore(
       owner?: string,
       knownKind?: RenderedAskKind | 'unknown',
       knownMessageId?: TurnId,
-      knownMinSelections?: number
+      knownMinSelections?: number,
     ): void {
       clearAskResolutionReportWatchdog(askId)
       const prior = submittedAskAnswers.get(askId)
@@ -1146,13 +1163,13 @@ export const useAgentConversationStore = defineStore(
           prior?.minSelections,
         owner: threadKey(owner),
         messageId:
-          knownMessageId ?? askOwnerMessageId(askId, owner) ?? prior?.messageId
+          knownMessageId ?? askOwnerMessageId(askId, owner) ?? prior?.messageId,
       })
     }
 
     function askOwnerMessageId(
       askId: string,
-      owner?: string
+      owner?: string,
     ): TurnId | undefined {
       const key = threadKey(owner)
       if (
@@ -1174,7 +1191,7 @@ export const useAgentConversationStore = defineStore(
     }
 
     function submittedAskKind(
-      askId: string
+      askId: string,
     ): RenderedAskKind | 'unknown' | undefined {
       return submittedAskAnswers.get(askId)?.kind
     }
@@ -1188,7 +1205,7 @@ export const useAgentConversationStore = defineStore(
     }
 
     function takeSubmittedAskAnswer(
-      askId: string
+      askId: string,
     ): SubmittedAskAnswer | undefined {
       const answer = submittedAskAnswers.get(askId)
       submittedAskAnswers.delete(askId)
@@ -1198,7 +1215,7 @@ export const useAgentConversationStore = defineStore(
     function markAskAwaitingResolution(
       askId: string,
       kind: 'accepted' | 'conflict',
-      onExpired?: () => boolean | void
+      onExpired?: () => boolean | void,
     ): void {
       const submitted = submittedAskAnswers.get(askId)
       if (!submitted) return
@@ -1213,8 +1230,8 @@ export const useAgentConversationStore = defineStore(
             clearAskResolutionReportWatchdog(askId)
             expireAskResolution(askId)
           },
-          Math.max(0, submitted.resolutionDeadline - Date.now())
-        )
+          Math.max(0, submitted.resolutionDeadline - Date.now()),
+        ),
       )
     }
 
@@ -1232,7 +1249,7 @@ export const useAgentConversationStore = defineStore(
           owner: submitted.owner,
           ...(submitted.cleanupDeferred !== undefined
             ? { cleanupDeferred: submitted.cleanupDeferred }
-            : {})
+            : {}),
         }))
     }
 
@@ -1248,7 +1265,7 @@ export const useAgentConversationStore = defineStore(
 
     function deferSubmittedAskCleanup(
       askId: string,
-      source: 'conflict' | 'unconfirmed' = 'conflict'
+      source: 'conflict' | 'unconfirmed' = 'conflict',
     ): void {
       const submitted = submittedAskAnswers.get(askId)
       if (!submitted) return
@@ -1263,8 +1280,8 @@ export const useAgentConversationStore = defineStore(
             clearAskResolutionReportWatchdog(askId)
             completeAskResolutionReport(askId)
           },
-          Math.max(0, submitted.resolutionDeadline - Date.now())
-        )
+          Math.max(0, submitted.resolutionDeadline - Date.now()),
+        ),
       )
     }
 
@@ -1318,7 +1335,7 @@ export const useAgentConversationStore = defineStore(
 
     function discardDetachedAskState(): void {
       const retainedThreads = new Set(
-        [...backgroundTurns.values()].map((turn) => turn.threadId)
+        [...backgroundTurns.values()].map((turn) => turn.threadId),
       )
       if (threadId.value !== null) retainedThreads.add(threadId.value)
       for (const owner of retiredAsks.keys())
@@ -1376,7 +1393,7 @@ export const useAgentConversationStore = defineStore(
     function commitAsk(
       askId: string,
       owner: string,
-      committed: AskUserResolution
+      committed: AskUserResolution,
     ): void {
       if (!activeTurnOwnsAsk(askId) || owner !== threadKey()) {
         retireAsk(askId, committed, owner)
@@ -1390,7 +1407,7 @@ export const useAgentConversationStore = defineStore(
           const preserveSubmitted =
             submittedAskAnswers.get(askId)?.awaitingResolution !== undefined
           retireAsk(askId, committed, owner, true, undefined, preserveSubmitted)
-        }, ASK_RESOLUTION_GRACE_MS)
+        }, ASK_RESOLUTION_GRACE_MS),
       })
     }
 
@@ -1413,16 +1430,20 @@ export const useAgentConversationStore = defineStore(
     }
 
     const pendingSendsForCurrentChat = computed(() =>
-      [...pendingSends.values()].filter((send) => isOriginOnScreen(send.origin))
+      [...pendingSends.values()].filter((send) =>
+        isOriginOnScreen(send.origin),
+      ),
     )
 
     const hasSendingPendingSend = computed(() =>
-      pendingSendsForCurrentChat.value.some((send) => send.status === 'sending')
+      pendingSendsForCurrentChat.value.some(
+        (send) => send.status === 'sending',
+      ),
     )
 
     function hasSendingForOrigin(
       origin: PendingSendOrigin,
-      excludeClientMessageId?: string
+      excludeClientMessageId?: string,
     ): boolean {
       for (const send of pendingSends.values())
         if (
@@ -1446,14 +1467,14 @@ export const useAgentConversationStore = defineStore(
     function resolvePendingSendTab(
       tab: TurnTab | undefined,
       targetTabPath: string | null | undefined,
-      targetTabInstanceId: string | null | undefined
+      targetTabInstanceId: string | null | undefined,
     ): TurnTab {
       if (tab) return tab
       if (targetTabInstanceId)
         return { status: 'known', workflowInstanceId: targetTabInstanceId }
       if (targetTabPath) {
         const match = workflowStore.openWorkflows.find(
-          (workflow) => workflow.path === targetTabPath
+          (workflow) => workflow.path === targetTabPath,
         )
         if (match)
           return { status: 'known', workflowInstanceId: match.instanceId }
@@ -1493,7 +1514,7 @@ export const useAgentConversationStore = defineStore(
     }): PendingSend {
       const parsed = parseSkillReferenceText(
         input.text,
-        input.workflowReferences
+        input.workflowReferences,
       )
       const origin = input.origin ?? currentOrigin()
       const knownTurnIdsAtSend =
@@ -1510,14 +1531,14 @@ export const useAgentConversationStore = defineStore(
         tab: resolvePendingSendTab(
           input.tab,
           input.targetTabPath,
-          input.targetTabInstanceId
+          input.targetTabInstanceId,
         ),
         text: parsed.text,
         workflowReferences: parsed.workflowReferences,
         skillReference: parsed.skillReference,
         knownTurnIdsAtSend,
         status: 'sending',
-        createdOrder: ++nextPendingSendOrder
+        createdOrder: ++nextPendingSendOrder,
       }
       pendingSends.set(record.clientMessageId, record)
       return record
@@ -1526,7 +1547,7 @@ export const useAgentConversationStore = defineStore(
     const displayedTurnServerIds = new Map<TurnId, Set<string>>()
 
     function recordDisplayedTurnAliases(
-      serverTurnToLocal: ReadonlyMap<string, TurnId>
+      serverTurnToLocal: ReadonlyMap<string, TurnId>,
     ): void {
       for (const [serverTurnId, localTurnId] of serverTurnToLocal) {
         if (serverTurnId === localTurnId) continue
@@ -1554,13 +1575,13 @@ export const useAgentConversationStore = defineStore(
       pendingSends.set(clientMessageId, {
         ...existing,
         canvasOutcomeAtStart: canvasSyncOutcomeCount(),
-        canvasEvidence: []
+        canvasEvidence: [],
       })
     }
 
     function failPendingSend(
       clientMessageId: string,
-      failure: PendingSendFailure
+      failure: PendingSendFailure,
     ): boolean {
       const existing = pendingSends.get(clientMessageId)
       if (!existing) return false
@@ -1569,7 +1590,7 @@ export const useAgentConversationStore = defineStore(
         failure.retryAtMs === undefined
           ? {
               ...failure,
-              retryAtMs: Date.now() + failure.retryAfterSeconds * 1000
+              retryAtMs: Date.now() + failure.retryAfterSeconds * 1000,
             }
           : failure
       pendingSends.set(clientMessageId, {
@@ -1578,14 +1599,14 @@ export const useAgentConversationStore = defineStore(
         failure: normalizedFailure,
         paywallResolved: undefined,
         canvasOutcomeAtStart: undefined,
-        canvasEvidence: undefined
+        canvasEvidence: undefined,
       })
       return true
     }
 
     function retryPendingSend(
       oldClientMessageId: string,
-      newClientMessageId: string
+      newClientMessageId: string,
     ): PendingSend | undefined {
       const existing = pendingSends.get(oldClientMessageId)
       if (!existing) return undefined
@@ -1596,7 +1617,7 @@ export const useAgentConversationStore = defineStore(
           existing.origin.kind === 'thread' && isOriginOnScreen(existing.origin)
             ? new Set([
                 ...(existing.knownTurnIdsAtSend ?? []),
-                ...knownUserTurnIds()
+                ...knownUserTurnIds(),
               ])
             : existing.knownTurnIdsAtSend,
         precedesThreadTranscript: undefined,
@@ -1605,7 +1626,7 @@ export const useAgentConversationStore = defineStore(
         paywallResolved: undefined,
         stopRequested: undefined,
         canvasOutcomeAtStart: undefined,
-        canvasEvidence: undefined
+        canvasEvidence: undefined,
       }
       const entriesInOrder = [...pendingSends.entries()]
       pendingSends.clear()
@@ -1621,7 +1642,7 @@ export const useAgentConversationStore = defineStore(
 
     function markPendingSendStopped(
       origin: PendingSendOrigin,
-      method?: PendingSendStop['method']
+      method?: PendingSendStop['method'],
     ): boolean {
       let marked = false
       for (const [id, send] of pendingSends) {
@@ -1643,7 +1664,7 @@ export const useAgentConversationStore = defineStore(
     function isAdoptableBlankFailure(
       send: PendingSend,
       blankChatId: string,
-      workspaceId: string | null
+      workspaceId: string | null,
     ): boolean {
       if (send.origin.kind !== 'blank') return false
       if (send.origin.blankChatId !== blankChatId) return false
@@ -1657,7 +1678,7 @@ export const useAgentConversationStore = defineStore(
       threadId: string,
       acceptedTurnId: TurnId,
       workspaceId: string | null,
-      acceptedOrder?: number
+      acceptedOrder?: number,
     ): void {
       const boundIds: string[] = []
       for (const [id, send] of pendingSends) {
@@ -1670,7 +1691,7 @@ export const useAgentConversationStore = defineStore(
           ...send,
           origin: { kind: 'thread', threadId },
           knownTurnIdsAtSend: new Set([acceptedTurnId]),
-          precedesThreadTranscript
+          precedesThreadTranscript,
         })
         boundIds.push(id)
       }
@@ -1678,7 +1699,7 @@ export const useAgentConversationStore = defineStore(
         void blankChatFailuresBound.trigger({
           clientMessageIds: boundIds,
           threadId,
-          acceptedTurnId
+          acceptedTurnId,
         })
     }
 
@@ -1688,7 +1709,7 @@ export const useAgentConversationStore = defineStore(
 
     function hasPendingSendForOrigin(
       origin: PendingSendOrigin,
-      workspaceId?: string | null
+      workspaceId?: string | null,
     ): boolean {
       for (const send of pendingSends.values()) {
         if (
@@ -1703,17 +1724,17 @@ export const useAgentConversationStore = defineStore(
 
     function hasPendingSendForBlankChat(
       blankChatId: string,
-      workspaceId?: string | null
+      workspaceId?: string | null,
     ): boolean {
       return hasPendingSendForOrigin(
         { kind: 'blank', blankChatId },
-        workspaceId
+        workspaceId,
       )
     }
 
     function discardPendingSendsOutsideWorkspace(
       activeWorkspaceId: string | null,
-      excludeClientMessageId?: string
+      excludeClientMessageId?: string,
     ): string[] {
       const removed: string[] = []
       for (const [id, send] of pendingSends) {
@@ -1778,7 +1799,7 @@ export const useAgentConversationStore = defineStore(
 
     function discardFailedPendingSends(
       origin: PendingSendOrigin,
-      workspaceId?: string | null
+      workspaceId?: string | null,
     ): string[] {
       const discardedIds: string[] = []
       for (const [id, send] of pendingSends) {
@@ -1796,25 +1817,25 @@ export const useAgentConversationStore = defineStore(
     }
     function updatePendingAttachmentPreview(
       id: string,
-      previewUrl: string
+      previewUrl: string,
     ): void {
       for (const [sendId, send] of pendingSends) {
         if (!send.assetIds?.includes(id)) continue
         pendingSends.set(sendId, {
           ...send,
           sentAttachments: send.sentAttachments.map((item, index) =>
-            send.assetIds?.[index] === id ? { ...item, previewUrl } : item
+            send.assetIds?.[index] === id ? { ...item, previewUrl } : item,
           ),
           attachments: send.attachments.map((item, index) =>
-            send.assetIds?.[index] === id ? { ...item, previewUrl } : item
-          )
+            send.assetIds?.[index] === id ? { ...item, previewUrl } : item,
+          ),
         })
       }
     }
 
     function rememberThreadAttachmentNames(
       targetThreadId: string,
-      attachments: UserAttachment[] | undefined
+      attachments: UserAttachment[] | undefined,
     ): void {
       if (!attachments?.length) return
       const names = attachmentNamesByThread.get(targetThreadId) ?? new Map()
@@ -1838,7 +1859,7 @@ export const useAgentConversationStore = defineStore(
     }): void {
       const parsed = parseSkillReferenceText(
         input.text,
-        input.workflowReferences
+        input.workflowReferences,
       )
       rememberThreadAttachmentNames(input.threadId, input.attachments)
       const message = createAssistantMessage(input.turnId)
@@ -1848,7 +1869,7 @@ export const useAgentConversationStore = defineStore(
         (workflowId) => canvasSyncGate(workflowId),
         () => canvasSyncOutcomeCount(),
         reportUndeliverableAskData,
-        input.canvasBaseline?.outcomeAtStart
+        input.canvasBaseline?.outcomeAtStart,
       )
       for (const evidence of input.canvasBaseline?.evidence ?? [])
         transport.notifyCanvasCaughtUp(evidence)
@@ -1864,7 +1885,7 @@ export const useAgentConversationStore = defineStore(
         skillReference: parsed.skillReference,
         settled: false,
         tab: input.tab,
-        pendingAskIds: []
+        pendingAskIds: [],
       })
     }
 
@@ -1873,7 +1894,7 @@ export const useAgentConversationStore = defineStore(
       canvasBaseline?: {
         outcomeAtStart?: number
         evidence?: readonly CanvasSyncEvidence[]
-      }
+      },
     ): void {
       if (activeSlot.value) abortActiveTurn()
       const message = createAssistantMessage(turnId)
@@ -1883,7 +1904,7 @@ export const useAgentConversationStore = defineStore(
         (workflowId) => canvasSyncGate(workflowId),
         () => canvasSyncOutcomeCount(),
         reportUndeliverableAskData,
-        canvasBaseline?.outcomeAtStart
+        canvasBaseline?.outcomeAtStart,
       )
       for (const evidence of canvasBaseline?.evidence ?? [])
         transport.notifyCanvasCaughtUp(evidence)
@@ -1894,7 +1915,7 @@ export const useAgentConversationStore = defineStore(
         threadId: threadId.value,
         message,
         transport,
-        tab: resolveTurnTab()
+        tab: resolveTurnTab(),
       }
     }
 
@@ -1944,7 +1965,7 @@ export const useAgentConversationStore = defineStore(
     function reportUndeliverableAsk(
       event: AgentChatEvent,
       reason: 'no-live-turn' | 'settled-turn',
-      departure: UndeliverableAskContext['departure']
+      departure: UndeliverableAskContext['departure'],
     ): void {
       if (event.type !== 'agent_ask') return
       reportUndeliverableAskData(event.data, reason, { departure })
@@ -1957,7 +1978,7 @@ export const useAgentConversationStore = defineStore(
         | 'settled-turn'
         | 'unknown-kind'
         | 'unrendered-kind',
-      { departure }: UndeliverableAskContext = {}
+      { departure }: UndeliverableAskContext = {},
     ): void {
       undeliverableAskReporter.report(data, reason, {
         departure,
@@ -1965,13 +1986,13 @@ export const useAgentConversationStore = defineStore(
         hasActiveTurn: activeTurnId.value !== null,
         backgroundTurnCount: backgroundTurns.size,
         activeThreadId: threadId.value,
-        activeTurnId: activeTurnId.value
+        activeTurnId: activeTurnId.value,
       })
     }
 
     function ingestActiveTurnEvent(
       event: AgentChatEvent,
-      activeTransport: AgentEventTransport
+      activeTransport: AgentEventTransport,
     ): void {
       if (event.type === 'agent_message_done') {
         const tab = activeSlot.value?.tab ?? UNKNOWN_TAB
@@ -1991,10 +2012,11 @@ export const useAgentConversationStore = defineStore(
     // reason to stay reachable.
     function settleActiveTurn(activeTransport: AgentEventTransport): void {
       const slot = activeSlot.value
+      if (slot) turnWaitProgress.delete(slot.turnId)
       if (slot?.threadId !== null && slot?.threadId !== undefined)
         clearSettledAskState({
           threadId: slot.threadId,
-          messageId: slot.turnId
+          messageId: slot.turnId,
         })
       rememberDepartedActiveTurn('settled-turn', 'settled')
       activeTransport.settle()
@@ -2019,14 +2041,14 @@ export const useAgentConversationStore = defineStore(
         messageId: slot.message.id,
         transport: slot.transport,
         announced: false,
-        missedFrom: slot.origin === 'snapshot' ? 'reload' : 'reconnect'
+        missedFrom: slot.origin === 'snapshot' ? 'reload' : 'reconnect',
       }
       unreconciledSnapshotTurns.set(slot.turnId, unreconciled)
       return unreconciled
     }
 
     function announceReconcilableSnapshotTurn(
-      unreconciled: UnreconciledSnapshotTurn
+      unreconciled: UnreconciledSnapshotTurn,
     ): void {
       if (
         unreconciled.announced ||
@@ -2046,7 +2068,7 @@ export const useAgentConversationStore = defineStore(
 
     function reconcileSettledTurn(
       turn: LiveTurn,
-      persistedParts: AssistantMessage['parts'] | undefined
+      persistedParts: AssistantMessage['parts'] | undefined,
     ): void {
       const unreconciled = unreconciledSnapshotTurns.get(turn.messageId)
       if (unreconciled === undefined || !unreconciled.announced) return
@@ -2054,7 +2076,7 @@ export const useAgentConversationStore = defineStore(
       if (persistedParts === undefined || threadId.value !== turn.threadId)
         return
       const index = messages.value.findIndex(
-        (message) => message.id === unreconciled.messageId
+        (message) => message.id === unreconciled.messageId,
       )
       if (index < 0) return
       const reconciled = { ...messages.value[index] }
@@ -2067,7 +2089,7 @@ export const useAgentConversationStore = defineStore(
 
     function ingestActiveTabEvent(
       event: AgentChatEvent,
-      eventThreadId: string | undefined
+      eventThreadId: string | undefined,
     ): void {
       if (eventThreadId === undefined || eventThreadId === threadId.value)
         activeSlot.value?.transport.ingest(event)
@@ -2076,7 +2098,7 @@ export const useAgentConversationStore = defineStore(
 
     function ingestBackgroundTurnEvent(
       event: AgentChatEvent,
-      eventThreadId: string
+      eventThreadId: string,
     ): void {
       const eventMessageId = event.data.message_id
       const entry =
@@ -2094,9 +2116,10 @@ export const useAgentConversationStore = defineStore(
       }
       if (event.type === 'agent_message_done') {
         if (entry.settled) return
+        turnWaitProgress.delete(entry.messageId)
         clearSettledAskState({
           threadId: entry.threadId,
-          messageId: entry.messageId
+          messageId: entry.messageId,
         })
         entry.transport.ingest(event)
         entry.transport.settle()
@@ -2110,14 +2133,14 @@ export const useAgentConversationStore = defineStore(
 
     function setCanvasSyncGate(
       gate: (workflowId?: string) => CanvasConfirmation,
-      outcomeCount: () => number = () => 0
+      outcomeCount: () => number = () => 0,
     ): void {
       canvasSyncGate = gate
       canvasSyncOutcomeCount = outcomeCount
     }
 
     function recordPendingSendCanvasEvidence(
-      evidence: CanvasSyncEvidence
+      evidence: CanvasSyncEvidence,
     ): void {
       for (const send of pendingSends.values()) {
         if (
@@ -2146,6 +2169,7 @@ export const useAgentConversationStore = defineStore(
     function abortActiveTurn(cause: TurnDepartureCause = 'abort'): void {
       const slot = activeSlot.value
       if (!slot) return
+      rememberWaitEpisode(slot.turnId, slot.transport)
       rememberDepartedActiveTurn('no-live-turn', cause)
       slot.transport.settle()
       // Not `settledActiveTransports`: an abort is not a natural completion
@@ -2177,7 +2201,7 @@ export const useAgentConversationStore = defineStore(
         skillReference: userSkillReferences.value.get(slot.message.id),
         settled: false,
         tab: slot.tab,
-        pendingAskIds: pendingAskIdsOf(slot.message)
+        pendingAskIds: pendingAskIdsOf(slot.message),
       })
       clearActive()
     }
@@ -2211,7 +2235,7 @@ export const useAgentConversationStore = defineStore(
 
     function replaceSnapshotWithBackgroundTurn(
       entry: BackgroundTurn,
-      resumedThreadId: string
+      resumedThreadId: string,
     ): void {
       // A snapshot the stash could not be matched to installed its own live
       // row, and this stash is about to take the slot. Ownership matching
@@ -2232,7 +2256,7 @@ export const useAgentConversationStore = defineStore(
         (message) =>
           (message.id !== entry.message.id ||
             message.id === demotedSnapshotId) &&
-          message.id !== unmatchedSnapshotId
+          message.id !== unmatchedSnapshotId,
       )
       // Called before the branch, not inside it: it pops the duplicate row and
       // its user text whether or not this entry turns out to be settled.
@@ -2265,7 +2289,7 @@ export const useAgentConversationStore = defineStore(
     function claimSlotForBackgroundTurn(
       entry: BackgroundTurn,
       index: number,
-      resumedThreadId: string
+      resumedThreadId: string,
     ): void {
       activeSlot.value = {
         origin: 'background',
@@ -2274,7 +2298,7 @@ export const useAgentConversationStore = defineStore(
         threadId: resumedThreadId,
         message: entry.message,
         transport: entry.transport,
-        tab: entry.tab
+        tab: entry.tab,
       }
     }
 
@@ -2285,7 +2309,7 @@ export const useAgentConversationStore = defineStore(
      */
     function persistedCopyOutlivesEntry(
       entry: BackgroundTurn,
-      poppedHydratedCopy: boolean
+      poppedHydratedCopy: boolean,
     ): boolean {
       return (
         entry.settled &&
@@ -2296,7 +2320,7 @@ export const useAgentConversationStore = defineStore(
 
     function retirePersistedBackgroundTurn(
       entry: BackgroundTurn,
-      poppedHydratedCopy: boolean
+      poppedHydratedCopy: boolean,
     ): boolean {
       if (!persistedCopyOutlivesEntry(entry, poppedHydratedCopy)) return false
       retireBackgroundTurn(entry)
@@ -2308,17 +2332,17 @@ export const useAgentConversationStore = defineStore(
         entry.threadId,
         entry.messageId,
         'settled-turn',
-        'settled'
+        'settled',
       )
       entry.transport.dispose()
       revokeUnownedBlobPreviews(
         entry.attachments,
-        collectOwnedBlobPreviews(true)
+        collectOwnedBlobPreviews(true),
       )
     }
 
     function latestBackgroundTurn(
-      backgroundThreadId: string
+      backgroundThreadId: string,
     ): BackgroundTurn | undefined {
       let latest: BackgroundTurn | undefined
       for (const entry of backgroundTurns.values()) {
@@ -2337,7 +2361,7 @@ export const useAgentConversationStore = defineStore(
      * misfiles the link. Dropping costs one tabLink on a thread off screen.
      */
     function soleLiveBackgroundTurn(
-      backgroundThreadId: string
+      backgroundThreadId: string,
     ): BackgroundTurn | undefined {
       let sole: BackgroundTurn | undefined
       for (const entry of backgroundTurns.values()) {
@@ -2351,14 +2375,14 @@ export const useAgentConversationStore = defineStore(
     function setIfNonEmpty<T>(
       target: Map<TurnId, T[]>,
       id: TurnId,
-      items: T[] | undefined
+      items: T[] | undefined,
     ): void {
       if (items?.length) target.set(id, items)
     }
 
     function addBlobPreviews(
       attachments: readonly { previewUrl?: string }[] | undefined,
-      target: Set<string>
+      target: Set<string>,
     ): void {
       for (const { previewUrl } of attachments ?? []) {
         if (previewUrl?.startsWith('blob:')) target.add(previewUrl)
@@ -2366,7 +2390,7 @@ export const useAgentConversationStore = defineStore(
     }
 
     function collectOwnedBlobPreviews(
-      includeUserAttachments: boolean
+      includeUserAttachments: boolean,
     ): Set<string> {
       const owned = new Set<string>()
       if (includeUserAttachments) {
@@ -2387,7 +2411,7 @@ export const useAgentConversationStore = defineStore(
 
     function revokeUnownedBlobPreviews(
       attachments: readonly { previewUrl?: string }[] | undefined,
-      owned: ReadonlySet<string>
+      owned: ReadonlySet<string>,
     ): void {
       for (const { previewUrl } of attachments ?? []) {
         if (previewUrl?.startsWith('blob:') && !owned.has(previewUrl))
@@ -2400,7 +2424,7 @@ export const useAgentConversationStore = defineStore(
       if (entry.userText === undefined) {
         revokeUnownedBlobPreviews(
           entry.attachments,
-          collectOwnedBlobPreviews(true)
+          collectOwnedBlobPreviews(true),
         )
         return
       }
@@ -2410,14 +2434,14 @@ export const useAgentConversationStore = defineStore(
       else
         revokeUnownedBlobPreviews(
           entry.attachments,
-          collectOwnedBlobPreviews(true)
+          collectOwnedBlobPreviews(true),
         )
       if (!userTags.value.has(id)) setIfNonEmpty(userTags.value, id, entry.tags)
       if (!userWorkflowReferences.value.has(id))
         setIfNonEmpty(
           userWorkflowReferences.value,
           id,
-          entry.workflowReferences
+          entry.workflowReferences,
         )
       if (entry.skillReference && !userSkillReferences.value.has(id))
         userSkillReferences.value.set(id, entry.skillReference)
@@ -2425,13 +2449,13 @@ export const useAgentConversationStore = defineStore(
 
     function removeHydratedCopy(
       entry: BackgroundTurn,
-      kept: AssistantMessage[]
+      kept: AssistantMessage[],
     ): number | undefined {
       const demotedSnapshotId = demotedSnapshotByStash.get(entry.messageId)
       demotedSnapshotByStash.delete(entry.messageId)
       if (demotedSnapshotId !== undefined) {
         const index = kept.findIndex(
-          (message) => message.id === demotedSnapshotId
+          (message) => message.id === demotedSnapshotId,
         )
         if (index !== -1) {
           kept.splice(index, 1)
@@ -2465,7 +2489,7 @@ export const useAgentConversationStore = defineStore(
           entry.threadId,
           entry.messageId,
           'settled-turn',
-          'settled'
+          'settled',
         )
         entry.transport.settle()
         entry.transport.dispose()
@@ -2473,7 +2497,7 @@ export const useAgentConversationStore = defineStore(
         backgroundTurns.delete(entry.messageId)
         revokeUnownedBlobPreviews(
           entry.attachments,
-          collectOwnedBlobPreviews(true)
+          collectOwnedBlobPreviews(true),
         )
         return entry.messageId
       }
@@ -2481,15 +2505,17 @@ export const useAgentConversationStore = defineStore(
     }
 
     function dropBackgroundTurns(
-      cause: TurnDepartureCause = 'background-dropped'
+      cause: TurnDepartureCause = 'background-dropped',
     ): void {
       const discarded = Array.from(backgroundTurns.values())
       for (const entry of discarded) {
+        if (!entry.settled)
+          rememberWaitEpisode(entry.messageId, entry.transport)
         rememberDepartedTurn(
           entry.threadId,
           entry.messageId,
           entry.settled ? 'settled-turn' : 'no-live-turn',
-          cause
+          cause,
         )
         entry.transport.settle()
         entry.transport.dispose()
@@ -2507,10 +2533,11 @@ export const useAgentConversationStore = defineStore(
           entry.threadId,
           entry.messageId,
           entry.settled ? 'settled-turn' : 'no-live-turn',
-          'thread-dropped'
+          'thread-dropped',
         )
         entry.transport.settle()
         entry.transport.dispose()
+        turnWaitProgress.delete(entry.messageId)
         backgroundTurns.delete(turnId)
       }
     }
@@ -2530,8 +2557,11 @@ export const useAgentConversationStore = defineStore(
     }
 
     function dropTurnsForThread(targetThreadId: string): string[] {
-      if (activeSlot.value?.threadId === targetThreadId)
+      if (activeSlot.value?.threadId === targetThreadId) {
+        const activeId = activeSlot.value.turnId
         abortActiveTurn('thread-dropped')
+        turnWaitProgress.delete(activeId)
+      }
       dropBackgroundTurnsForThread(targetThreadId)
       const removedPendingSendIds = dropPendingSendsForThread(targetThreadId)
       discardAskState(targetThreadId)
@@ -2543,24 +2573,24 @@ export const useAgentConversationStore = defineStore(
         .filter((entry) => !entry.settled)
         .map((entry) => ({
           threadId: entry.threadId,
-          messageId: entry.messageId
+          messageId: entry.messageId,
         }))
       const slot = activeSlot.value
       if (slot === null || slot.threadId === null) return background
       return [
         { threadId: slot.threadId, messageId: slot.turnId },
-        ...background
+        ...background,
       ]
     }
 
     function liveTurnSkillState(
-      turn: LiveTurn
+      turn: LiveTurn,
     ): Pick<BackgroundTurn, 'message' | 'skillReference'> | undefined {
       const slot = activeSlot.value
       if (slot?.threadId === turn.threadId && slot.turnId === turn.messageId)
         return {
           message: slot.message,
-          skillReference: userSkillReferences.value.get(slot.message.id)
+          skillReference: userSkillReferences.value.get(slot.message.id),
         }
       const entry = backgroundTurns.get(turn.messageId)
       return entry?.threadId === turn.threadId && !entry.settled
@@ -2580,7 +2610,7 @@ export const useAgentConversationStore = defineStore(
     function settleTurn(
       turn: LiveTurn,
       persistedParts: AssistantMessage['parts'] | undefined,
-      ending: 'completed' | 'failed' = 'completed'
+      ending: 'completed' | 'failed' = 'completed',
     ): void {
       const slot = activeSlot.value
       const isActive =
@@ -2588,11 +2618,12 @@ export const useAgentConversationStore = defineStore(
         turn.threadId === slot.threadId &&
         turn.messageId === slot.turnId
       if (isActive) {
+        turnWaitProgress.delete(turn.messageId)
         clearSettledAskState(turn)
         finishActiveTurn(
           slot,
           persistedParts,
-          missedFrameTurnIds.has(slot.turnId)
+          missedFrameTurnIds.has(slot.turnId),
         )
         rememberDepartedActiveTurn('settled-turn', 'settled')
         slot.transport.settle()
@@ -2604,6 +2635,7 @@ export const useAgentConversationStore = defineStore(
       }
       const entry = backgroundTurns.get(turn.messageId)
       if (!entry || entry.messageId !== turn.messageId || entry.settled) return
+      turnWaitProgress.delete(turn.messageId)
       clearSettledAskState(turn)
       finishWithPersistedParts(entry.message, persistedParts)
       entry.transport.settle()
@@ -2615,7 +2647,7 @@ export const useAgentConversationStore = defineStore(
     function finalizeSettledTurn(
       turnThreadId: string,
       tab: TurnTab,
-      ending: 'completed' | 'failed'
+      ending: 'completed' | 'failed',
     ): void {
       if (!threadHasLiveTurn(turnThreadId)) clearSettledAskState(turnThreadId)
       if (ending === 'completed') announceCompletion(tab)
@@ -2629,13 +2661,13 @@ export const useAgentConversationStore = defineStore(
       departedThreadId: string,
       messageId: TurnId,
       reason: 'no-live-turn' | 'settled-turn',
-      cause: TurnDepartureCause
+      cause: TurnDepartureCause,
     ): void {
       const key = departedTurnKey(departedThreadId, messageId)
       departedTurns.delete(key)
       departedTurns.set(key, {
         reason,
-        departure: { by: cause, at: Date.now() }
+        departure: { by: cause, at: Date.now() },
       })
       if (departedTurns.size <= MAX_DEPARTED_TURNS) return
       const oldestKey = departedTurns.keys().next().value
@@ -2644,7 +2676,7 @@ export const useAgentConversationStore = defineStore(
 
     function rememberDepartedActiveTurn(
       reason: 'no-live-turn' | 'settled-turn',
-      cause: TurnDepartureCause
+      cause: TurnDepartureCause,
     ): void {
       const slot = activeSlot.value
       if (slot === null || slot.threadId === null) return
@@ -2682,7 +2714,7 @@ export const useAgentConversationStore = defineStore(
     function reconcileApprovalParts(
       turn: LiveTurn,
       pendingAskId?: string,
-      protectedAskIds: ReadonlySet<string> = new Set()
+      protectedAskIds: ReadonlySet<string> = new Set(),
     ): string[] {
       const message = liveTurnMessage(turn)
       if (message === null) return []
@@ -2703,7 +2735,7 @@ export const useAgentConversationStore = defineStore(
           { status: 'retired' },
           turn.threadId,
           false,
-          turn.messageId
+          turn.messageId,
         )
       return stale
     }
@@ -2719,7 +2751,7 @@ export const useAgentConversationStore = defineStore(
       const message = liveTurnMessage(turn)
       return (
         message?.parts.some(
-          (part) => part.type === 'runApproval' && part.askId === askId
+          (part) => part.type === 'runApproval' && part.askId === askId,
         ) ?? false
       )
     }
@@ -2727,7 +2759,7 @@ export const useAgentConversationStore = defineStore(
     function isAskShown(turn: LiveTurn, askId: string): boolean {
       return (
         liveTurnMessage(turn)?.parts.some(
-          (part) => isOpenAskPart(part) && askIdOf(part) === askId
+          (part) => isOpenAskPart(part) && askIdOf(part) === askId,
         ) ?? false
       )
     }
@@ -2751,6 +2783,8 @@ export const useAgentConversationStore = defineStore(
     // and write a stale snapshot back over transcript content hydrate() has
     // since replaced under the same turn id.
     function disposeActiveAndSettledTransports(): void {
+      if (activeSlot.value)
+        rememberWaitEpisode(activeSlot.value.turnId, activeSlot.value.transport)
       activeSlot.value?.transport.dispose()
       for (const settledTransport of settledActiveTransports)
         settledTransport.dispose()
@@ -2786,10 +2820,16 @@ export const useAgentConversationStore = defineStore(
       }
     }
 
+    function resetForAccountChange(): void {
+      tabBlankChatIds.clear()
+      blankChatTabs.clear()
+      reset({ discardCurrentThread: true })
+    }
+
     function reset(
       options:
         | string
-        | { discardCurrentThread?: boolean; blankChatId?: string } = {}
+        | { discardCurrentThread?: boolean; blankChatId?: string } = {},
     ): void {
       const { discardCurrentThread = false, blankChatId } =
         typeof options === 'string' ? { blankChatId: options } : options
@@ -2825,29 +2865,29 @@ export const useAgentConversationStore = defineStore(
     }
 
     function reapplyRetiredAsks(
-      transcript: ReturnType<typeof normalizeAgentTranscript>
+      transcript: ReturnType<typeof normalizeAgentTranscript>,
     ): void {
       const retiredResolutions = new Map(
         [...retiredAsksFor()].map(([askId, retired]) => [
           askId,
-          retired.resolution
-        ])
+          retired.resolution,
+        ]),
       )
       const provisional = provisionalRetiredAsksFor()
       const provisionalResolutions = new Map(
-        [...provisional].map(([askId, retired]) => [askId, retired.resolution])
+        [...provisional].map(([askId, retired]) => [askId, retired.resolution]),
       )
       for (const message of transcript.messages) {
         message.parts = retireKnownAskParts(message.parts, retiredResolutions)
         message.parts = retireKnownAskParts(
           message.parts,
-          provisionalResolutions
+          provisionalResolutions,
         )
       }
     }
 
     function extractHydratedUserTurns(
-      transcript: NormalizedAgentTranscript
+      transcript: NormalizedAgentTranscript,
     ): HydratedUserTurn[] {
       const userTurns: HydratedUserTurn[] = []
       for (const [turnId, text] of transcript.userTexts) {
@@ -2855,7 +2895,7 @@ export const useAgentConversationStore = defineStore(
           turnId,
           text,
           skillName: transcript.userSkillReferences.get(turnId)?.name,
-          attachmentCount: transcript.userAttachments.get(turnId)?.length ?? 0
+          attachmentCount: transcript.userAttachments.get(turnId)?.length ?? 0,
         })
       }
       return userTurns
@@ -2864,7 +2904,7 @@ export const useAgentConversationStore = defineStore(
     function findMatchingPersistedTurnId(
       send: PendingSend,
       userTurns: readonly HydratedUserTurn[],
-      claimedTurns: ReadonlySet<string>
+      claimedTurns: ReadonlySet<string>,
     ): string | undefined {
       const known = send.knownTurnIdsAtSend
       if (known === undefined) return undefined
@@ -2872,7 +2912,7 @@ export const useAgentConversationStore = defineStore(
         text: send.text,
         skillName: send.skillReference?.name,
         workflowReferences: send.workflowReferences,
-        attachmentCount: send.attachments.length
+        attachmentCount: send.attachments.length,
       }
       for (const turn of userTurns) {
         if (claimedTurns.has(turn.turnId) || known.has(turn.turnId)) continue
@@ -2883,7 +2923,7 @@ export const useAgentConversationStore = defineStore(
 
     function isUncertainFailedThreadSend(
       send: PendingSend,
-      activeThreadId: string
+      activeThreadId: string,
     ): boolean {
       return (
         send.status === 'failed' &&
@@ -2895,7 +2935,7 @@ export const useAgentConversationStore = defineStore(
 
     function reconcileFailedPendingSendsWithTranscript(
       activeThreadId: string,
-      userTurns: readonly HydratedUserTurn[]
+      userTurns: readonly HydratedUserTurn[],
     ): void {
       const claimedTurns = new Set<string>()
       const reconciledIds: string[] = []
@@ -2904,7 +2944,7 @@ export const useAgentConversationStore = defineStore(
         const matchedTurnId = findMatchingPersistedTurnId(
           send,
           userTurns,
-          claimedTurns
+          claimedTurns,
         )
         if (matchedTurnId === undefined) continue
         claimedTurns.add(matchedTurnId)
@@ -2917,11 +2957,11 @@ export const useAgentConversationStore = defineStore(
 
     function restoreReportedCredits(
       history: AgentMessages,
-      restored: readonly AssistantMessage[]
+      restored: readonly AssistantMessage[],
     ): void {
       if (reportedTurnCredits.size === 0) return
       const byTurnId = new Map(
-        restored.map((message) => [message.id as string, message])
+        restored.map((message) => [message.id as string, message]),
       )
       for (const row of history) {
         if (row.role !== 'assistant') continue
@@ -2935,7 +2975,7 @@ export const useAgentConversationStore = defineStore(
 
     function hydrate(
       history: AgentMessages,
-      options?: { skipSnapshotTurns?: ReadonlySet<TurnId> }
+      options?: { skipSnapshotTurns?: ReadonlySet<TurnId> },
     ): void {
       const replacedSlot = activeSlot.value
       if (replacedSlot) rememberDepartedActiveTurn('no-live-turn', 'hydrate')
@@ -2954,15 +2994,15 @@ export const useAgentConversationStore = defineStore(
       userSkillReferences.value = transcript.userSkillReferences
       historySkillNames.value = [
         ...new Set(
-          [...transcript.userSkillReferences.values()].map(({ name }) => name)
-        )
+          [...transcript.userSkillReferences.values()].map(({ name }) => name),
+        ),
       ]
       latestWorkflowId.value = transcript.latestWorkflowId
       hydratedMessageIds = transcript.rowIds
       hydratedTurnIds = new Map(
         history
           .filter((row) => row.role === 'assistant')
-          .map((row) => [row.id, toTurnId(row.turn_id)])
+          .map((row) => [row.id, toTurnId(row.turn_id)]),
       )
       hydratedAssistantTurnIds = transcript.assistantTurnIds
       demotedSnapshotByStash.clear()
@@ -2981,20 +3021,21 @@ export const useAgentConversationStore = defineStore(
                 ? rememberedNames?.get(attachment.ref)
                 : undefined
             return name === undefined ? attachment : { ...attachment, name }
-          })
-        ])
+          }),
+        ]),
       )
       if (threadId.value !== null) {
         const userTurns = extractHydratedUserTurns(transcript)
         reconcileFailedPendingSendsWithTranscript(threadId.value, userTurns)
         void transcriptHydrated.trigger({
           threadId: threadId.value,
-          userTurns
+          userTurns,
         })
       }
       const pending = unstashedLiveTurn(transcript)
       if (pending && options?.skipSnapshotTurns?.has(pending.messageId)) {
         settleLiveMessage(pending.message)
+        turnWaitProgress.delete(pending.messageId)
       } else if (pending) {
         activeSlot.value = {
           origin: 'snapshot',
@@ -3007,12 +3048,14 @@ export const useAgentConversationStore = defineStore(
             (snapshot) => publishMessage(pending.messageId, snapshot),
             (workflowId) => canvasSyncGate(workflowId),
             () => canvasSyncOutcomeCount(),
-            reportUndeliverableAskData
+            reportUndeliverableAskData,
+            undefined,
+            waitEpisodeSeedFor(pending.messageId),
           ),
           tab:
             replacedSlot !== null && replacedSlot.turnId === pending.messageId
               ? replacedSlot.tab
-              : resolveTurnTab()
+              : resolveTurnTab(),
         }
       }
       if (threadId.value !== null) {
@@ -3041,7 +3084,7 @@ export const useAgentConversationStore = defineStore(
      * leaving one row where a duplicate used to render until settlement.
      */
     function unstashedLiveTurn(
-      transcript: NormalizedAgentTranscript
+      transcript: NormalizedAgentTranscript,
     ): NormalizedAgentTranscript['pending'] {
       const pending = transcript.pending
       if (!pending) return undefined
@@ -3049,7 +3092,7 @@ export const useAgentConversationStore = defineStore(
         (stashed) =>
           stashed.threadId === threadId.value &&
           (stashed.messageId === pending.messageId ||
-            stashed.message.id === pending.message.id)
+            stashed.message.id === pending.message.id),
       )
       if (!owner) return pending
       demotedSnapshotByStash.set(owner.messageId, pending.message.id)
@@ -3072,33 +3115,33 @@ export const useAgentConversationStore = defineStore(
           failure: send.failure,
           ...(send.failure?.kind === 'paywall'
             ? {
-                paywallResolved: send.paywallResolved === true
+                paywallResolved: send.paywallResolved === true,
               }
-            : {})
-        }
+            : {}),
+        },
       }
     }
 
     const entries = computed<ConversationEntry[]>(() => {
       const pending = pendingSendsForCurrentChat.value
       const preceding = pending.filter(
-        ({ precedesThreadTranscript }) => precedesThreadTranscript === true
+        ({ precedesThreadTranscript }) => precedesThreadTranscript === true,
       )
       const trailing = pending.filter(
-        ({ precedesThreadTranscript }) => precedesThreadTranscript !== true
+        ({ precedesThreadTranscript }) => precedesThreadTranscript !== true,
       )
       return [
         ...preceding.map(pendingSendEntry),
         ...messages.value.flatMap((recordedMessage) => {
           const isPaywallResolved = resolvedPaywallIds.value.has(
-            recordedMessage.id
+            recordedMessage.id,
           )
           const message = isPaywallResolved
             ? {
                 ...recordedMessage,
                 parts: recordedMessage.parts.filter(
-                  (part) => part.type !== 'paywall'
-                )
+                  (part) => part.type !== 'paywall',
+                ),
               }
             : recordedMessage
           const text = userTexts.value.get(message.id)
@@ -3114,17 +3157,17 @@ export const useAgentConversationStore = defineStore(
               attachments: userAttachments.value.get(message.id),
               tags: userTags.value.get(message.id),
               workflowReferences: userWorkflowReferences.value.get(message.id),
-              ...(skillReference ? { skillReference } : {})
+              ...(skillReference ? { skillReference } : {}),
             },
-            ...assistantEntries
+            ...assistantEntries,
           ]
         }),
-        ...trailing.map(pendingSendEntry)
+        ...trailing.map(pendingSendEntry),
       ]
     })
 
     const activeMessage = computed(() =>
-      activeSlot.value === null ? null : messages.value[activeSlot.value.index]
+      activeSlot.value === null ? null : messages.value[activeSlot.value.index],
     )
     /**
      * PM-1658: whether the live turn still owns this ask, i.e. whether an
@@ -3135,18 +3178,18 @@ export const useAgentConversationStore = defineStore(
     function activeTurnOwnsAsk(askId: string): boolean {
       return (
         activeMessage.value?.parts.some(
-          (part) => isPendingAskPart(part) && part.askId === askId
+          (part) => isPendingAskPart(part) && part.askId === askId,
         ) ?? false
       )
     }
 
     function askKind(
-      askId: string
+      askId: string,
     ): 'runApproval' | 'askUser' | 'deleteApproval' | undefined {
       for (const message of messages.value) {
         const part = message.parts.find(
           (candidate) =>
-            isPendingAskPart(candidate) && candidate.askId === askId
+            isPendingAskPart(candidate) && candidate.askId === askId,
         )
         if (
           part?.type === 'runApproval' ||
@@ -3171,29 +3214,29 @@ export const useAgentConversationStore = defineStore(
     const activeTurnAwaitsAnswer = computed(() =>
       activeMessage.value
         ? awaitsAnswer(pendingAskIdsOf(activeMessage.value))
-        : false
+        : false,
     )
     const awaitingApproval = computed(
       () =>
         (isStreaming.value && activeTurnAwaitsAnswer.value) ||
         [...backgroundTurns.values()].some(
           ({ settled, pendingAskIds }) =>
-            !settled && awaitsAnswer(pendingAskIds)
-        )
+            !settled && awaitsAnswer(pendingAskIds),
+        ),
     )
     const pendingAskIds = computed<readonly string[]>(() => [
       ...(isStreaming.value && activeMessage.value
         ? pendingAskIdsOf(activeMessage.value)
         : []),
       ...[...backgroundTurns.values()].flatMap(({ settled, pendingAskIds }) =>
-        settled ? [] : pendingAskIds
-      )
+        settled ? [] : pendingAskIds,
+      ),
     ])
     /** The server's answer deadline (epoch ms) for a pending ask, when it sent one. */
     function askExpiresAtMs(askId: string): number | undefined {
       const messages = [
         ...(activeMessage.value ? [activeMessage.value] : []),
-        ...[...backgroundTurns.values()].map(({ message }) => message)
+        ...[...backgroundTurns.values()].map(({ message }) => message),
       ]
       for (const message of messages) {
         const expiresAtMs = askExpiresAtMsOf(message.parts, askId)
@@ -3209,7 +3252,7 @@ export const useAgentConversationStore = defineStore(
           return path === null
             ? []
             : [{ path, awaitingApproval: awaitsAnswer(pendingAskIds) }]
-        }
+        },
       )
       const live: AgentTurnTab[] =
         activePath === null
@@ -3217,12 +3260,41 @@ export const useAgentConversationStore = defineStore(
           : [
               {
                 path: activePath,
-                awaitingApproval: activeTurnAwaitsAnswer.value
+                awaitingApproval: activeTurnAwaitsAnswer.value,
               },
-              ...background
+              ...background,
             ]
       const sending = pendingSendTurnTabs(new Set(live.map(({ path }) => path)))
       return sending.length === 0 ? live : [...live, ...sending]
+    })
+    function addLiveTurn(
+      turns: Map<string, { awaitingApproval: boolean }>,
+      threadId: string,
+      awaitingApproval: boolean,
+    ): void {
+      const existing = turns.get(threadId)
+      turns.set(threadId, {
+        awaitingApproval:
+          (existing?.awaitingApproval ?? false) || awaitingApproval,
+      })
+    }
+
+    const liveThreadTurns = computed<
+      ReadonlyMap<string, { awaitingApproval: boolean }>
+    >(() => {
+      const turns = new Map<string, { awaitingApproval: boolean }>()
+      const slot = activeSlot.value
+      if (slot !== null && isStreaming.value && slot.threadId !== null)
+        addLiveTurn(turns, slot.threadId, activeTurnAwaitsAnswer.value)
+      for (const entry of backgroundTurns.values()) {
+        if (!entry.settled)
+          addLiveTurn(turns, entry.threadId, awaitsAnswer(entry.pendingAskIds))
+      }
+      for (const send of pendingSends.values()) {
+        if (send.status === 'sending' && send.origin.kind === 'thread')
+          addLiveTurn(turns, send.origin.threadId, false)
+      }
+      return turns
     })
     const knownChats = new Map<string, KnownChatState>()
 
@@ -3237,7 +3309,7 @@ export const useAgentConversationStore = defineStore(
     function evictKnownChatEntries(
       protectedId: string,
       includeLive: boolean,
-      evicted: KnownTurnSnapshot[]
+      evicted: KnownTurnSnapshot[],
     ): void {
       for (const [oldest, oldestState] of knownChats) {
         if (knownChats.size <= KEPT_KNOWN_CHATS) break
@@ -3266,10 +3338,10 @@ export const useAgentConversationStore = defineStore(
 
     function upsertLocalTurn(
       known: KnownChatState,
-      turn: KnownTurnSnapshot
+      turn: KnownTurnSnapshot,
     ): KnownTurnSnapshot | undefined {
       const index = known.localTurns.findIndex(
-        (existing) => existing.turnId === turn.turnId
+        (existing) => existing.turnId === turn.turnId,
       )
       if (index === -1) {
         known.localTurns.push(turn)
@@ -3282,7 +3354,7 @@ export const useAgentConversationStore = defineStore(
 
     function recordThreadWorkflow(
       targetThreadId: string,
-      workflowId: string
+      workflowId: string,
     ): void {
       const known = knownChats.get(targetThreadId)
       if (known) known.latestWorkflowId = workflowId
@@ -3308,14 +3380,14 @@ export const useAgentConversationStore = defineStore(
           version: 0,
           baseHistory: [],
           latestWorkflowId: input.workflowId,
-          localTurns: []
+          localTurns: [],
         }
         known.version += 1
         if (input.workflowId !== undefined)
           known.latestWorkflowId = input.workflowId
         const prompt = parseSkillReferenceText(
           input.text,
-          input.workflowReferences
+          input.workflowReferences,
         )
         const replaced = upsertLocalTurn(known, {
           turnId: input.turnId,
@@ -3327,7 +3399,7 @@ export const useAgentConversationStore = defineStore(
             ? prompt.workflowReferences
             : undefined,
           skillReference: prompt.skillReference,
-          message: snapshotMessage(liveOrInitialTurnMessage(input.turnId))
+          message: snapshotMessage(liveOrInitialTurnMessage(input.turnId)),
         })
         touchKnownChatEntry(input.threadId, known)
         if (replaced) revokeDetachedPreviews([replaced])
@@ -3339,7 +3411,7 @@ export const useAgentConversationStore = defineStore(
     function syncKnownTurnMessage(
       turnThreadId: string | null,
       turnId: TurnId,
-      message: AssistantMessage
+      message: AssistantMessage,
     ): void {
       if (!turnThreadId) return
       const local = knownChats
@@ -3380,7 +3452,7 @@ export const useAgentConversationStore = defineStore(
     function normalizedMessageCopy(
       message: AssistantMessage,
       turnId: TurnId,
-      settle: boolean
+      settle: boolean,
     ): AssistantMessage {
       const copy = settle ? settledCopyOf(message) : snapshotMessage(message)
       copy.id = turnId
@@ -3409,7 +3481,7 @@ export const useAgentConversationStore = defineStore(
           skillReference:
             userSkillReferences.value.get(displayId) ??
             userSkillReferences.value.get(slot.turnId),
-          message: normalizedMessageCopy(slot.message, slot.turnId, false)
+          message: normalizedMessageCopy(slot.message, slot.turnId, false),
         })
       }
       for (const entry of backgroundTurns.values()) {
@@ -3422,7 +3494,7 @@ export const useAgentConversationStore = defineStore(
           tags: entry.tags,
           workflowReferences: entry.workflowReferences,
           skillReference: entry.skillReference,
-          message: normalizedMessageCopy(entry.message, entry.messageId, false)
+          message: normalizedMessageCopy(entry.message, entry.messageId, false),
         })
       }
       return snapshots
@@ -3430,7 +3502,7 @@ export const useAgentConversationStore = defineStore(
 
     function expandSendKnownTurnIds(
       send: PendingSend,
-      serverTurnToLocal: ReadonlyMap<string, TurnId>
+      serverTurnToLocal: ReadonlyMap<string, TurnId>,
     ): void {
       const known = send.knownTurnIdsAtSend
       if (known === undefined) return
@@ -3446,7 +3518,7 @@ export const useAgentConversationStore = defineStore(
 
     function aliasKnownPendingSendTurns(
       id: string,
-      serverTurnToLocal: ReadonlyMap<string, TurnId>
+      serverTurnToLocal: ReadonlyMap<string, TurnId>,
     ): void {
       if (serverTurnToLocal.size === 0) return
       for (const send of pendingSends.values()) {
@@ -3460,12 +3532,12 @@ export const useAgentConversationStore = defineStore(
       candidateLocalTurns: readonly KnownTurnSnapshot[],
       history: AgentMessages,
       settledServerTurns: ReadonlySet<TurnId>,
-      workflowId?: string
+      workflowId?: string,
     ): { entry: KnownChatState; dropped: KnownTurnSnapshot[] } {
       const resolvedWorkflow = workflowId ?? latestWorkflowIdOf(history)
       const nextLocal = pruneSettledLocalTurns(
         candidateLocalTurns,
-        settledServerTurns
+        settledServerTurns,
       )
       if (!existing) {
         return {
@@ -3475,9 +3547,9 @@ export const useAgentConversationStore = defineStore(
             version: 1,
             baseHistory: history,
             latestWorkflowId: resolvedWorkflow,
-            localTurns: nextLocal
+            localTurns: nextLocal,
           },
-          dropped: []
+          dropped: [],
         }
       }
       return {
@@ -3487,16 +3559,18 @@ export const useAgentConversationStore = defineStore(
           version: existing.version + 1,
           baseHistory: history,
           latestWorkflowId: resolvedWorkflow ?? existing.latestWorkflowId,
-          localTurns: nextLocal
+          localTurns: nextLocal,
         },
-        dropped: existing.localTurns.filter((turn) => !nextLocal.includes(turn))
+        dropped: existing.localTurns.filter(
+          (turn) => !nextLocal.includes(turn),
+        ),
       }
     }
 
     function recordHydratedChat(
       id: string,
       history: AgentMessages,
-      workflowId?: string
+      workflowId?: string,
     ): void {
       const existing = knownChats.get(id)
       const candidateLocalTurns = existing
@@ -3505,7 +3579,7 @@ export const useAgentConversationStore = defineStore(
       const alignment = alignKnownChatHistory(
         history,
         existing ? existing.baseHistory : [],
-        candidateLocalTurns
+        candidateLocalTurns,
       )
       if (alignment.status !== 'aligned') {
         invalidateKnownChat(id)
@@ -3517,7 +3591,7 @@ export const useAgentConversationStore = defineStore(
         candidateLocalTurns,
         history,
         alignment.settledServerTurns,
-        workflowId
+        workflowId,
       )
       touchKnownChatEntry(id, entry)
       if (dropped.length > 0) revokeDetachedPreviews(dropped)
@@ -3532,7 +3606,7 @@ export const useAgentConversationStore = defineStore(
         createdHere: known.createdHere,
         hasLocalTurns: known.localTurns.length > 0,
         hasBaseHistory: known.fetchedFromServer,
-        latestWorkflowId: known.latestWorkflowId
+        latestWorkflowId: known.latestWorkflowId,
       }
     }
 
@@ -3546,7 +3620,7 @@ export const useAgentConversationStore = defineStore(
 
     function invalidateAllKnownChats(): void {
       const dropped = [...knownChats.values()].flatMap(
-        (known) => known.localTurns
+        (known) => known.localTurns,
       )
       knownChats.clear()
       if (dropped.length > 0) revokeDetachedPreviews(dropped)
@@ -3555,7 +3629,7 @@ export const useAgentConversationStore = defineStore(
     function setIfMissing<K, V>(
       map: Map<K, V>,
       key: K,
-      value: V | undefined
+      value: V | undefined,
     ): void {
       if (value !== undefined && !map.has(key)) map.set(key, value)
     }
@@ -3577,7 +3651,7 @@ export const useAgentConversationStore = defineStore(
 
     function serverEndingOf(
       aligned: AgentMessages,
-      turnId: TurnId
+      turnId: TurnId,
     ): 'completed' | 'failed' {
       const last = aligned
         .filter((row) => row.role === 'assistant' && row.turn_id === turnId)
@@ -3589,7 +3663,7 @@ export const useAgentConversationStore = defineStore(
     function setListIfMissing<T>(
       map: Map<TurnId, T[]>,
       key: TurnId,
-      items: T[] | undefined
+      items: T[] | undefined,
     ): void {
       if (items && items.length > 0 && !map.has(key)) map.set(key, items)
     }
@@ -3607,14 +3681,14 @@ export const useAgentConversationStore = defineStore(
       setListIfMissing(
         userAttachments.value,
         localTurn.turnId,
-        localTurn.attachments
+        localTurn.attachments,
       )
       if (localTurn.tags && localTurn.tags.length > 0)
         userTags.value.set(localTurn.turnId, localTurn.tags)
       setListIfMissing(
         userWorkflowReferences.value,
         localTurn.turnId,
-        localTurn.workflowReferences
+        localTurn.workflowReferences,
       )
       restoreLocalTurnSkill(localTurn)
     }
@@ -3626,14 +3700,14 @@ export const useAgentConversationStore = defineStore(
       srvIdx: number,
       updatedMessages: AssistantMessage[],
       aligned: AgentMessages,
-      settledLiveTurns: SettledServerLiveTurn[]
+      settledLiveTurns: SettledServerLiveTurn[],
     ): void {
       if (bg && !bg.settled) {
         settledLiveTurns.push({
           turn: { threadId: id, messageId: localTurn.turnId },
           persistedParts:
             srvIdx !== -1 ? updatedMessages[srvIdx].parts : undefined,
-          ending: serverEndingOf(aligned, localTurn.turnId)
+          ending: serverEndingOf(aligned, localTurn.turnId),
         })
       } else if (bg) {
         retireSettledBackgroundTurn(id, bg.messageId)
@@ -3642,7 +3716,7 @@ export const useAgentConversationStore = defineStore(
 
     function takeOverlayMessage(
       localTurn: KnownTurnSnapshot,
-      bg: BackgroundTurn | undefined
+      bg: BackgroundTurn | undefined,
     ): { message: AssistantMessage; resume?: BackgroundTurn } {
       if (bg && !bg.settled) {
         bg.message.id = localTurn.turnId
@@ -3652,15 +3726,15 @@ export const useAgentConversationStore = defineStore(
         backgroundTurns.delete(bg.messageId)
         retireBackgroundTurn(bg)
         return {
-          message: normalizedMessageCopy(bg.message, localTurn.turnId, true)
+          message: normalizedMessageCopy(bg.message, localTurn.turnId, true),
         }
       }
       return {
         message: normalizedMessageCopy(
           localTurn.message,
           localTurn.turnId,
-          true
-        )
+          true,
+        ),
       }
     }
 
@@ -3671,10 +3745,10 @@ export const useAgentConversationStore = defineStore(
       aligned: AgentMessages,
       settledServerTurns: ReadonlySet<TurnId>,
       settledLiveTurns: SettledServerLiveTurn[],
-      nextLocal: KnownTurnSnapshot[]
+      nextLocal: KnownTurnSnapshot[],
     ): { entry: BackgroundTurn; index: number } | undefined {
       const srvIdx = updatedMessages.findIndex(
-        (msg) => msg.id === localTurn.turnId
+        (msg) => msg.id === localTurn.turnId,
       )
       const bgRaw = backgroundTurns.get(localTurn.turnId)
       const bg = bgRaw?.threadId === id ? bgRaw : undefined
@@ -3687,7 +3761,7 @@ export const useAgentConversationStore = defineStore(
           srvIdx,
           updatedMessages,
           aligned,
-          settledLiveTurns
+          settledLiveTurns,
         )
         return undefined
       }
@@ -3703,7 +3777,7 @@ export const useAgentConversationStore = defineStore(
       restoreLocalTurnUserMetadata(localTurn)
       nextLocal.push({
         ...localTurn,
-        message: snapshotMessage(display.message)
+        message: snapshotMessage(display.message),
       })
       return display.resume ? { entry: display.resume, index: idx } : undefined
     }
@@ -3712,7 +3786,7 @@ export const useAgentConversationStore = defineStore(
       id: string,
       known: KnownChatState,
       aligned: AgentMessages,
-      settledServerTurns: ReadonlySet<TurnId>
+      settledServerTurns: ReadonlySet<TurnId>,
     ): {
       nextLocal: KnownTurnSnapshot[]
       settledLiveTurns: SettledServerLiveTurn[]
@@ -3730,7 +3804,7 @@ export const useAgentConversationStore = defineStore(
           aligned,
           settledServerTurns,
           settledLiveTurns,
-          nextLocal
+          nextLocal,
         )
         if (candidate) resumed = candidate
       }
@@ -3747,7 +3821,7 @@ export const useAgentConversationStore = defineStore(
     function collectOffScreenSettledTurns(
       id: string,
       aligned: AgentMessages,
-      settledServerTurns: ReadonlySet<TurnId>
+      settledServerTurns: ReadonlySet<TurnId>,
     ): SettledServerLiveTurn[] {
       const settledLiveTurns: SettledServerLiveTurn[] = []
       for (const bg of backgroundTurns.values()) {
@@ -3755,12 +3829,12 @@ export const useAgentConversationStore = defineStore(
           continue
         if (!bg.settled) {
           const parsed = normalizeAgentTranscript(
-            aligned.filter((row) => row.turn_id === bg.messageId)
+            aligned.filter((row) => row.turn_id === bg.messageId),
           )
           settledLiveTurns.push({
             turn: { threadId: id, messageId: bg.messageId },
             persistedParts: parsed.messages[0]?.parts,
-            ending: serverEndingOf(aligned, bg.messageId)
+            ending: serverEndingOf(aligned, bg.messageId),
           })
         } else {
           retireSettledBackgroundTurn(id, bg.messageId)
@@ -3771,7 +3845,7 @@ export const useAgentConversationStore = defineStore(
 
     function skipSnapshotTurnsOf(
       id: string,
-      localTurns: readonly KnownTurnSnapshot[]
+      localTurns: readonly KnownTurnSnapshot[],
     ): Set<TurnId> {
       const skip = new Set<TurnId>()
       for (const turn of localTurns) {
@@ -3788,7 +3862,7 @@ export const useAgentConversationStore = defineStore(
       serverHistory: AgentMessages,
       settledServerTurns: ReadonlySet<TurnId>,
       serverTurnToLocal: ReadonlyMap<string, TurnId>,
-      skipIfUnchanged: boolean
+      skipIfUnchanged: boolean,
     ): {
       nextLocal: KnownTurnSnapshot[]
       settledLiveTurns: SettledServerLiveTurn[]
@@ -3803,13 +3877,13 @@ export const useAgentConversationStore = defineStore(
         return {
           nextLocal: known.localTurns,
           settledLiveTurns: [],
-          unchanged: true
+          unchanged: true,
         }
       }
 
       if (activeSlot.value?.threadId === id) stashActiveTurn()
       hydrate(aligned, {
-        skipSnapshotTurns: skipSnapshotTurnsOf(id, known.localTurns)
+        skipSnapshotTurns: skipSnapshotTurnsOf(id, known.localTurns),
       })
       recordDisplayedTurnAliases(serverTurnToLocal)
       const resolvedWorkflowId =
@@ -3823,7 +3897,7 @@ export const useAgentConversationStore = defineStore(
       id: string,
       serverHistory: AgentMessages,
       onScreen: boolean,
-      skipIfUnchanged = false
+      skipIfUnchanged = false,
     ):
       | { status: 'applied'; settledLiveTurns: SettledServerLiveTurn[] }
       | { status: 'ambiguous' | 'unowned-streaming' | 'missing' } {
@@ -3832,7 +3906,7 @@ export const useAgentConversationStore = defineStore(
       const alignment = alignKnownChatHistory(
         serverHistory,
         known.baseHistory,
-        known.localTurns
+        known.localTurns,
       )
       if (alignment.status !== 'aligned') {
         invalidateKnownChat(id)
@@ -3842,11 +3916,11 @@ export const useAgentConversationStore = defineStore(
       const {
         history: aligned,
         settledServerTurns,
-        serverTurnToLocal
+        serverTurnToLocal,
       } = alignment
       aliasKnownPendingSendTurns(id, serverTurnToLocal)
       const dropped = known.localTurns.filter((turn) =>
-        settledServerTurns.has(turn.turnId)
+        settledServerTurns.has(turn.turnId),
       )
 
       let nextLocal: KnownTurnSnapshot[]
@@ -3855,7 +3929,7 @@ export const useAgentConversationStore = defineStore(
         settledLiveTurns = collectOffScreenSettledTurns(
           id,
           aligned,
-          settledServerTurns
+          settledServerTurns,
         )
         nextLocal = pruneSettledLocalTurns(known.localTurns, settledServerTurns)
         known.latestWorkflowId =
@@ -3868,7 +3942,7 @@ export const useAgentConversationStore = defineStore(
           serverHistory,
           settledServerTurns,
           serverTurnToLocal,
-          skipIfUnchanged
+          skipIfUnchanged,
         )
         if (applied.unchanged)
           return { status: 'applied', settledLiveTurns: [] }
@@ -3895,7 +3969,7 @@ export const useAgentConversationStore = defineStore(
     function reconcileKnownChat(
       id: string,
       fresh: AgentMessages,
-      onScreen: boolean
+      onScreen: boolean,
     ) {
       return applyKnownChatState(id, fresh, onScreen, true)
     }
@@ -3913,6 +3987,7 @@ export const useAgentConversationStore = defineStore(
       activeMessageId,
       activeTurnTabPath,
       turnTabs,
+      liveThreadTurns,
       awaitingApproval,
       pendingAskIds,
       askExpiresAtMs,
@@ -4008,6 +4083,7 @@ export const useAgentConversationStore = defineStore(
       isAskShown,
       hasApprovalShown,
       reset,
+      resetForAccountChange,
       hydrate,
       recordThreadWorkflow,
       recordAcceptedTurn,
@@ -4022,7 +4098,7 @@ export const useAgentConversationStore = defineStore(
       invalidateAllKnownChats,
       hydrateKnownChat,
       reconcileKnownChat,
-      retireSettledBackgroundTurn
+      retireSettledBackgroundTurn,
     }
-  }
+  },
 )

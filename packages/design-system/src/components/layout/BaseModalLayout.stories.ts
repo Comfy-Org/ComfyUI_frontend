@@ -1,23 +1,22 @@
+import Button from '@comfyorg/design-system/button/Button'
+import Tag from '@comfyorg/design-system/chip/Tag'
+import CardBottom from '@comfyorg/design-system/content-card/CardBottom'
+import CardContainer from '@comfyorg/design-system/content-card/CardContainer'
+import CardTop from '@comfyorg/design-system/content-card/CardTop'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import type {
+  NavGroupData,
+  NavItemData,
+} from '@comfyorg/design-system/lib/navigation/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import MultiSelect from '@comfyorg/design-system/multi-select/MultiSelect'
+import LeftSidePanel from '@comfyorg/design-system/navigation/LeftSidePanel'
+import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
+import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { fn } from 'storybook/test'
 import { ref } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-import CardBottom from '@comfyorg/design-system/content-card/CardBottom'
-import CardContainer from '@comfyorg/design-system/content-card/CardContainer'
-import CardTop from '@comfyorg/design-system/content-card/CardTop'
-import Tag from '@comfyorg/design-system/chip/Tag'
-import MultiSelect from '@comfyorg/design-system/multi-select/MultiSelect'
-import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
-import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
-import type {
-  NavGroupData,
-  NavItemData
-} from '@comfyorg/design-system/lib/navigation/types'
-
-import LeftSidePanel from '@comfyorg/design-system/navigation/LeftSidePanel'
 import BaseModalLayout from './BaseModalLayout.vue'
 
 interface StoryArgs {
@@ -38,38 +37,38 @@ const meta: Meta<StoryArgs> = {
   argTypes: {
     contentTitle: {
       control: 'text',
-      description: 'Title shown when no left panel is present'
+      description: 'Title shown when no left panel is present',
     },
     hasLeftPanel: {
       control: 'boolean',
-      description: 'Toggle left panel visibility'
+      description: 'Toggle left panel visibility',
     },
     hasRightPanel: {
       control: 'boolean',
-      description: 'Toggle right panel visibility'
+      description: 'Toggle right panel visibility',
     },
     hasHeader: {
       control: 'boolean',
-      description: 'Toggle header visibility'
+      description: 'Toggle header visibility',
     },
     headerPadding: {
       control: 'select',
       options: ['default', 'symmetric'],
-      description: 'Header bar spacing; symmetric matches the settings dialog'
+      description: 'Header bar spacing; symmetric matches the settings dialog',
     },
     hasContentFilter: {
       control: 'boolean',
-      description: 'Toggle content filter visibility'
+      description: 'Toggle content filter visibility',
     },
     hasHeaderRightArea: {
       control: 'boolean',
-      description: 'Toggle header right area visibility'
+      description: 'Toggle header right area visibility',
     },
     cardCount: {
       control: { type: 'range', min: 0, max: 50, step: 1 },
-      description: 'Number of cards to display in content'
-    }
-  }
+      description: 'Number of cards to display in content',
+    },
+  },
 }
 
 export default meta
@@ -87,7 +86,7 @@ const createStoryTemplate = (args: StoryArgs) => ({
     CardContainer,
     CardTop,
     CardBottom,
-    Tag
+    Tag,
   },
   setup() {
     const t = (k: string) => k
@@ -97,14 +96,14 @@ const createStoryTemplate = (args: StoryArgs) => ({
       hideLeftPanel: 'Hide left panel',
       showRightPanel: 'Show right panel',
       hideRightPanel: 'Hide right panel',
-      close: 'Close dialog'
+      close: 'Close dialog',
     }
 
     const tempNavigation = ref<(NavItemData | NavGroupData)[]>([
       {
         id: 'installed',
         label: 'Installed',
-        icon: 'icon-[lucide--folder]'
+        icon: 'icon-[lucide--folder]',
       },
       {
         title: 'TAGS',
@@ -112,19 +111,19 @@ const createStoryTemplate = (args: StoryArgs) => ({
           {
             id: 'tag-sd15',
             label: 'SD 1.5',
-            icon: 'icon-[lucide--tag]'
+            icon: 'icon-[lucide--tag]',
           },
           {
             id: 'tag-sdxl',
             label: 'SDXL',
-            icon: 'icon-[lucide--tag]'
+            icon: 'icon-[lucide--tag]',
           },
           {
             id: 'tag-utility',
             label: 'Utility',
-            icon: 'icon-[lucide--tag]'
-          }
-        ]
+            icon: 'icon-[lucide--tag]',
+          },
+        ],
       },
       {
         title: 'CATEGORIES',
@@ -132,15 +131,15 @@ const createStoryTemplate = (args: StoryArgs) => ({
           {
             id: 'cat-models',
             label: 'Models',
-            icon: 'icon-[lucide--layers]'
+            icon: 'icon-[lucide--layers]',
           },
           {
             id: 'cat-nodes',
             label: 'Nodes',
-            icon: 'icon-[lucide--grid-3x3]'
-          }
-        ]
-      }
+            icon: 'icon-[lucide--grid-3x3]',
+          },
+        ],
+      },
     ])
     const selectedNavItem = ref<string | null>('installed')
 
@@ -150,17 +149,17 @@ const createStoryTemplate = (args: StoryArgs) => ({
       { name: 'Vue', value: 'vue' },
       { name: 'React', value: 'react' },
       { name: 'Angular', value: 'angular' },
-      { name: 'Svelte', value: 'svelte' }
+      { name: 'Svelte', value: 'svelte' },
     ])
     const projectOptions = ref([
       { name: 'Project A', value: 'proj-a' },
       { name: 'Project B', value: 'proj-b' },
-      { name: 'Project C', value: 'proj-c' }
+      { name: 'Project C', value: 'proj-c' },
     ])
     const sortOptions = ref([
       { name: 'Popular', value: 'popular' },
       { name: 'Latest', value: 'latest' },
-      { name: 'A → Z', value: 'az' }
+      { name: 'A → Z', value: 'az' },
     ])
 
     const selectedFrameworks = ref<string[]>([])
@@ -169,7 +168,7 @@ const createStoryTemplate = (args: StoryArgs) => ({
 
     const moreMenuItems: MenuItem[] = [
       { label: 'Settings', icon: 'icon-[lucide--download]', command: () => {} },
-      { label: 'Profile', icon: 'icon-[lucide--scroll]', command: () => {} }
+      { label: 'Profile', icon: 'icon-[lucide--scroll]', command: () => {} },
     ]
 
     return {
@@ -185,7 +184,7 @@ const createStoryTemplate = (args: StoryArgs) => ({
       selectedProjects,
       selectedSort,
       labels,
-      moreMenuItems
+      moreMenuItems,
     }
   },
   template: `
@@ -429,7 +428,7 @@ const createStoryTemplate = (args: StoryArgs) => ({
         </template>
       </BaseModalLayout>
     </div>
-  `
+  `,
 })
 
 export const Default: Story = {
@@ -442,8 +441,8 @@ export const Default: Story = {
     hasHeader: true,
     hasContentFilter: true,
     hasHeaderRightArea: true,
-    cardCount: 12
-  }
+    cardCount: 12,
+  },
 }
 
 export const BothPanels: Story = {
@@ -455,8 +454,8 @@ export const BothPanels: Story = {
     hasHeader: true,
     hasContentFilter: true,
     hasHeaderRightArea: true,
-    cardCount: 12
-  }
+    cardCount: 12,
+  },
 }
 
 export const LeftPanelOnly: Story = {
@@ -468,8 +467,8 @@ export const LeftPanelOnly: Story = {
     hasHeader: true,
     hasContentFilter: true,
     hasHeaderRightArea: true,
-    cardCount: 12
-  }
+    cardCount: 12,
+  },
 }
 
 export const RightPanelOnly: Story = {
@@ -481,8 +480,8 @@ export const RightPanelOnly: Story = {
     hasHeader: true,
     hasContentFilter: true,
     hasHeaderRightArea: true,
-    cardCount: 12
-  }
+    cardCount: 12,
+  },
 }
 
 export const NoPanels: Story = {
@@ -494,8 +493,8 @@ export const NoPanels: Story = {
     hasHeader: true,
     hasContentFilter: true,
     hasHeaderRightArea: true,
-    cardCount: 12
-  }
+    cardCount: 12,
+  },
 }
 
 export const MinimalLayout: Story = {
@@ -507,8 +506,8 @@ export const MinimalLayout: Story = {
     hasHeader: false,
     hasContentFilter: false,
     hasHeaderRightArea: false,
-    cardCount: 6
-  }
+    cardCount: 6,
+  },
 }
 
 export const NoContent: Story = {
@@ -520,8 +519,8 @@ export const NoContent: Story = {
     hasHeader: true,
     hasContentFilter: true,
     hasHeaderRightArea: true,
-    cardCount: 0
-  }
+    cardCount: 0,
+  },
 }
 
 export const HeaderOnly: Story = {
@@ -533,8 +532,8 @@ export const HeaderOnly: Story = {
     hasHeader: true,
     hasContentFilter: false,
     hasHeaderRightArea: true,
-    cardCount: 8
-  }
+    cardCount: 8,
+  },
 }
 
 export const FilterOnly: Story = {
@@ -546,8 +545,8 @@ export const FilterOnly: Story = {
     hasHeader: false,
     hasContentFilter: true,
     hasHeaderRightArea: false,
-    cardCount: 8
-  }
+    cardCount: 8,
+  },
 }
 
 export const MaxContent: Story = {
@@ -559,6 +558,6 @@ export const MaxContent: Story = {
     hasHeader: true,
     hasContentFilter: true,
     hasHeaderRightArea: true,
-    cardCount: 50
-  }
+    cardCount: 50,
+  },
 }

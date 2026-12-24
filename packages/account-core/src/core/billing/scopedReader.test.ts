@@ -4,36 +4,38 @@
  * A reader's own test file keeps what only that reader does: its route, its
  * decoder, its projection, and the cache or invalidation it owns.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import type { SessionSnapshot } from '#/core/session'
-import type {
-  BillingHttpResponse,
-  BillingResult,
-  BillingTransport
-} from './billingContracts'
-import type { BillingScopeSource } from './billingScope'
-import { sessionBillingScopeSource } from './billingScope'
-import { createAutoTopUpReader } from './autoTopUp'
-import { createCapabilitiesReader } from './capabilities'
-import { createCreditsReader } from './credits'
-import { createBillingEventsReader } from './events'
-import { createPaymentMethodsReader } from './paymentMethods'
-import { createPlansReader } from './plans'
-import { createBillingStatusReader } from './status'
+
 import {
   authenticated,
   credential,
   fakeTransport,
   httpOk,
-  httpStatus
+  httpStatus,
 } from './__fixtures__/billingTestFixtures'
 import type { SessionFake } from './__fixtures__/billingTestFixtures'
+import { createAutoTopUpReader } from './autoTopUp'
+import type {
+  BillingHttpResponse,
+  BillingResult,
+  BillingTransport,
+} from './billingContracts'
+import type { BillingScopeSource } from './billingScope'
+import { sessionBillingScopeSource } from './billingScope'
+import { createCapabilitiesReader } from './capabilities'
+import { createCreditsReader } from './credits'
+import { createBillingEventsReader } from './events'
+import { createPaymentMethodsReader } from './paymentMethods'
+import { createPlansReader } from './plans'
+import type { ScopedReadOptions } from './scopedReader'
+import { createBillingStatusReader } from './status'
 
 const SIGNED_OUT: SessionSnapshot = {
   phase: 'signed-out',
   user: null,
-  session: undefined
+  session: undefined,
 }
 
 const TEAM = { id: 'ws-2', name: 'Team', type: 'team' } as const
@@ -46,7 +48,7 @@ function fakeSession(initial: SessionSnapshot = authenticated(credential())) {
     subscribe: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
-    }
+    },
   }
   return {
     scopeSource: sessionBillingScopeSource(fake),
@@ -56,7 +58,7 @@ function fakeSession(initial: SessionSnapshot = authenticated(credential())) {
     },
     moveToTeam() {
       this.moveTo(authenticated(credential({ workspace: TEAM })))
-    }
+    },
   }
 }
 
@@ -78,7 +80,7 @@ const BALANCE = {
   currency: 'USD',
   prepaid_balance_micros: 10_000_000,
   pending_charges_micros: 500_000,
-  effective_balance_micros: 12_000_000
+  effective_balance_micros: 12_000_000,
 }
 
 const STATUS = {
@@ -93,7 +95,7 @@ const STATUS = {
   pending_billing_op_type: 'subscription',
   ended_at: null,
   scheduled_change: null,
-  team_credit_stop: null
+  team_credit_stop: null,
 }
 
 const PLAN = {
@@ -106,10 +108,10 @@ const PLAN = {
   seat_summary: {
     seat_count: 1,
     total_cost_cents: 2000,
-    total_credits_cents: 2000
+    total_credits_cents: 2000,
   },
   slug: 'creator_monthly',
-  tier: 'CREATOR'
+  tier: 'CREATOR',
 }
 
 const AUTO_TOP_UP_OFF = {
@@ -135,7 +137,7 @@ const AUTO_TOP_UP_OFF = {
   spent_this_cycle_cents: 0,
   status: 'off',
   target_credits: null,
-  threshold_credits: null
+  threshold_credits: null,
 }
 
 const CATALOG = { current_plan_slug: 'free', plans: [PLAN] }
@@ -145,13 +147,13 @@ const EVENTS_PAGE = {
     {
       createdAt: '2026-09-01T12:00:00.000Z',
       event_id: 'evt-1',
-      event_type: 'topup_completed'
-    }
+      event_type: 'topup_completed',
+    },
   ],
   limit: 20,
   page: 1,
   total: 1,
-  totalPages: 1
+  totalPages: 1,
 }
 
 const CARD = {
@@ -159,7 +161,7 @@ const CARD = {
   id: 'pm_1',
   is_default: true,
   last4: '4242',
-  type: 'card'
+  type: 'card',
 }
 
 function capabilitiesBody(overrides: Record<string, unknown> = {}) {
@@ -191,7 +193,7 @@ function capabilitiesBody(overrides: Record<string, unknown> = {}) {
       can_set_hard_caps: false,
       can_upgrade: false,
       can_subscribe_self_serve: false,
-      can_top_up: true
+      can_top_up: true,
     },
     expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
     resolved_for: { user_id: 'uid-1', workspace_id: 'ws-1' },
@@ -199,14 +201,16 @@ function capabilitiesBody(overrides: Record<string, unknown> = {}) {
     rollout_defaults_applied: {
       can_downgrade_to_personal: false,
       can_subscribe_self_serve: false,
-      can_top_up: true
+      can_top_up: true,
     },
-    ...overrides
+    ...overrides,
   }
 }
 
 interface ReaderUnderTest {
-  readonly read: () => Promise<BillingResult<unknown>>
+  readonly read: (
+    options?: ScopedReadOptions,
+  ) => Promise<BillingResult<unknown>>
   /** A read that reaches the transport even for a reader that paces itself. */
   readonly refetch: () => Promise<BillingResult<unknown>>
   readonly getSnapshot: () => unknown
@@ -230,15 +234,15 @@ interface ReaderCase {
 }
 
 function alwaysRequests(reader: {
-  read: () => Promise<BillingResult<unknown>>
+  read: (options?: ScopedReadOptions) => Promise<BillingResult<unknown>>
   getSnapshot: () => unknown
   dispose: () => void
 }): ReaderUnderTest {
   return {
     read: reader.read,
-    refetch: reader.read,
+    refetch: () => reader.read(),
     getSnapshot: reader.getSnapshot,
-    dispose: reader.dispose
+    dispose: reader.dispose,
   }
 }
 
@@ -248,42 +252,42 @@ const CASES: readonly ReaderCase[] = [
     body: BALANCE,
     malformedBody: { amount_micros: 'a lot', currency: 'USD' },
     paced: false,
-    create: (options) => alwaysRequests(createCreditsReader(options))
+    create: (options) => alwaysRequests(createCreditsReader(options)),
   },
   {
     name: 'billing status',
     body: STATUS,
     malformedBody: { ...STATUS, pending_billing_op_type: 'refund' },
     paced: false,
-    create: (options) => alwaysRequests(createBillingStatusReader(options))
+    create: (options) => alwaysRequests(createBillingStatusReader(options)),
   },
   {
     name: 'plans',
     body: CATALOG,
     malformedBody: { plans: [{ ...PLAN, tier: 'GOLD' }] },
     paced: false,
-    create: (options) => alwaysRequests(createPlansReader(options))
+    create: (options) => alwaysRequests(createPlansReader(options)),
   },
   {
     name: 'payment methods',
     body: [CARD],
     malformedBody: [{ ...CARD, id: 'card_1' }],
     paced: false,
-    create: (options) => alwaysRequests(createPaymentMethodsReader(options))
+    create: (options) => alwaysRequests(createPaymentMethodsReader(options)),
   },
   {
     name: 'billing events',
     body: EVENTS_PAGE,
     malformedBody: { ...EVENTS_PAGE, total: 'a few' },
     paced: false,
-    create: (options) => alwaysRequests(createBillingEventsReader(options))
+    create: (options) => alwaysRequests(createBillingEventsReader(options)),
   },
   {
     name: 'auto top-up',
     body: AUTO_TOP_UP_OFF,
     malformedBody: { ...AUTO_TOP_UP_OFF, status: 'paused' },
     paced: false,
-    create: (options) => alwaysRequests(createAutoTopUpReader(options))
+    create: (options) => alwaysRequests(createAutoTopUpReader(options)),
   },
   {
     name: 'capabilities',
@@ -293,13 +297,13 @@ const CASES: readonly ReaderCase[] = [
     create: (options) => {
       const reader = createCapabilitiesReader(options)
       return {
-        read: () => reader.read(),
+        read: reader.read,
         refetch: () => reader.read({ forceRefresh: true }),
         getSnapshot: reader.getSnapshot,
-        dispose: reader.dispose
+        dispose: reader.dispose,
       }
-    }
-  }
+    },
+  },
 ]
 
 /** Readers that publish no cache to serve, so every read reaches the transport. */
@@ -316,7 +320,7 @@ describe('the scope fence every billing reader inherits', () => {
 
       expect(result).toEqual({ status: 'error', code: 'NOT_AUTHENTICATED' })
       expect(transport).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for(CASES)(
@@ -326,7 +330,7 @@ describe('the scope fence every billing reader inherits', () => {
       const { transport, release } = gatedTransport(httpOk(readerCase.body))
       const reader = readerCase.create({
         transport,
-        scopeSource: host.scopeSource
+        scopeSource: host.scopeSource,
       })
 
       const pending = reader.read()
@@ -335,7 +339,7 @@ describe('the scope fence every billing reader inherits', () => {
 
       expect(await pending).toEqual({ status: 'error', code: 'SUPERSEDED' })
       expect(reader.getSnapshot()).toBeUndefined()
-    }
+    },
   )
 
   it.for(CASES)(
@@ -345,7 +349,7 @@ describe('the scope fence every billing reader inherits', () => {
       const { transport, release } = gatedTransport(httpOk(readerCase.body))
       const reader = readerCase.create({
         transport,
-        scopeSource: host.scopeSource
+        scopeSource: host.scopeSource,
       })
 
       const pending = reader.read()
@@ -354,7 +358,7 @@ describe('the scope fence every billing reader inherits', () => {
 
       expect(await pending).toEqual({ status: 'error', code: 'SUPERSEDED' })
       expect(reader.getSnapshot()).toBeUndefined()
-    }
+    },
   )
 
   it.for(CASES)(
@@ -364,7 +368,7 @@ describe('the scope fence every billing reader inherits', () => {
       const { transport, release } = gatedTransport(httpStatus(500))
       const reader = readerCase.create({
         transport,
-        scopeSource: host.scopeSource
+        scopeSource: host.scopeSource,
       })
 
       const pending = reader.read()
@@ -372,7 +376,7 @@ describe('the scope fence every billing reader inherits', () => {
       release()
 
       expect(await pending).toEqual({ status: 'error', code: 'SUPERSEDED' })
-    }
+    },
   )
 
   // Disposal short-circuits the same guard for every reader, so one stands in
@@ -396,7 +400,7 @@ describe('the scope fence every billing reader inherits', () => {
       const { transport } = fakeTransport([httpOk(readerCase.body)])
       const reader = readerCase.create({
         transport,
-        scopeSource: host.scopeSource
+        scopeSource: host.scopeSource,
       })
 
       await reader.read()
@@ -405,9 +409,9 @@ describe('the scope fence every billing reader inherits', () => {
       expect(reader.getSnapshot()).toBeUndefined()
       expect(await reader.read()).toEqual({
         status: 'error',
-        code: 'NOT_AUTHENTICATED'
+        code: 'NOT_AUTHENTICATED',
       })
-    }
+    },
   )
 
   it.for(CASES)(
@@ -417,7 +421,7 @@ describe('the scope fence every billing reader inherits', () => {
       const { transport } = fakeTransport([httpOk(readerCase.body)])
       const reader = readerCase.create({
         transport,
-        scopeSource: host.scopeSource
+        scopeSource: host.scopeSource,
       })
 
       await reader.read()
@@ -428,7 +432,7 @@ describe('the scope fence every billing reader inherits', () => {
       // Showing one workspace's billing state under another's name is the
       // failure this guards; a stale answer is worse than none.
       expect(reader.getSnapshot()).toBeUndefined()
-    }
+    },
   )
 
   it.for(CASES)(
@@ -455,7 +459,7 @@ describe('the scope fence every billing reader inherits', () => {
       release()
       expect(await pending).toEqual({ status: 'error', code: 'SUPERSEDED' })
       expect(reader.getSnapshot()).toBeUndefined()
-    }
+    },
   )
 })
 
@@ -472,10 +476,10 @@ describe('what a settled read does to the published snapshot', () => {
       expect(result).toEqual({
         status: 'error',
         code: 'MALFORMED_RESPONSE',
-        httpStatus: 200
+        httpStatus: 200,
       })
       expect(reader.getSnapshot()).toBeUndefined()
-    }
+    },
   )
 
   it.for(CASES)(
@@ -484,7 +488,7 @@ describe('what a settled read does to the published snapshot', () => {
       const { scopeSource } = fakeSession()
       const { transport } = fakeTransport([
         httpOk(readerCase.body),
-        httpStatus(403)
+        httpStatus(403),
       ])
       const reader = readerCase.create({ transport, scopeSource })
 
@@ -494,10 +498,10 @@ describe('what a settled read does to the published snapshot', () => {
       expect(result).toEqual({
         status: 'error',
         code: 'ACCESS_DENIED',
-        httpStatus: 403
+        httpStatus: 403,
       })
       expect(reader.getSnapshot()).toBeUndefined()
-    }
+    },
   )
 
   it.for(CASES)(
@@ -506,7 +510,7 @@ describe('what a settled read does to the published snapshot', () => {
       const { scopeSource } = fakeSession()
       const { transport } = fakeTransport([
         httpOk(readerCase.body),
-        { status: 'error', code: 'REQUEST_FAILED' }
+        { status: 'error', code: 'REQUEST_FAILED' },
       ])
       const reader = readerCase.create({ transport, scopeSource })
 
@@ -517,7 +521,7 @@ describe('what a settled read does to the published snapshot', () => {
       // outage leaves the answer stale rather than blanking it.
       expect(result).toEqual({ status: 'error', code: 'REQUEST_FAILED' })
       expect(reader.getSnapshot()).toBeDefined()
-    }
+    },
   )
 
   // Capabilities is excluded because it paces itself: a second read inside the
@@ -534,8 +538,29 @@ describe('what a settled read does to the published snapshot', () => {
       await reader.read()
 
       expect(calls).toHaveLength(2)
-    }
+    },
   )
+
+  it('keeps a newer read of an events page when a displaced older read of that page lands later', async () => {
+    const { scopeSource } = fakeSession()
+    const { transport, releases } = heldTransport([httpOk(EVENTS_PAGE)])
+    const reader = createBillingEventsReader({ transport, scopeSource })
+
+    const olderFirstPage = reader.read({ page: 1 })
+    const secondPage = reader.read({ page: 2 })
+    expect(releases).toHaveLength(2)
+    releases[1]()
+    await secondPage
+    const newerFirstPage = reader.read({ page: 1 })
+    expect(releases).toHaveLength(3)
+    releases[2]()
+    const newerResult = await newerFirstPage
+    releases[0]()
+    expect(await olderFirstPage).toMatchObject({ status: 'ok' })
+
+    assert(newerResult.status === 'ok')
+    expect(reader.getSnapshot()).toBe(newerResult.value)
+  })
 
   it.for([
     [401, 'ACCESS_DENIED'],
@@ -543,7 +568,7 @@ describe('what a settled read does to the published snapshot', () => {
     [404, 'NOT_FOUND'],
     [409, 'CONFLICT'],
     [500, 'REQUEST_FAILED'],
-    [503, 'REQUEST_FAILED']
+    [503, 'REQUEST_FAILED'],
   ] as const)('maps %i to %s', async ([status, code]) => {
     const { scopeSource } = fakeSession()
     const { transport } = fakeTransport([httpStatus(status)])
@@ -551,6 +576,273 @@ describe('what a settled read does to the published snapshot', () => {
     const result = await createCreditsReader({ transport, scopeSource }).read()
 
     expect(result).toEqual({ status: 'error', code, httpStatus: status })
+  })
+})
+
+function heldTransport(answers: readonly BillingResult<BillingHttpResponse>[]) {
+  const releases: Array<() => void> = []
+  const transport: BillingTransport = vi.fn(async () => {
+    const answer = answers[Math.min(releases.length, answers.length - 1)]
+    await new Promise<void>((resolve) => releases.push(resolve))
+    return answer
+  })
+  return { transport, releases }
+}
+
+describe('a forced refresh', () => {
+  it.for(CASES)(
+    'answers from its own request rather than one already in flight, for $name',
+    async (readerCase) => {
+      const { scopeSource } = fakeSession()
+      const { transport, releases } = heldTransport([
+        httpStatus(500),
+        httpOk(readerCase.body),
+      ])
+      const reader = readerCase.create({ transport, scopeSource })
+
+      const older = reader.read()
+      const refreshed = reader.read({ forceRefresh: true })
+      expect(releases).toHaveLength(2)
+      releases[0]()
+      releases[1]()
+
+      expect(await older).toMatchObject({
+        status: 'error',
+        code: 'REQUEST_FAILED',
+      })
+      expect(await refreshed).toMatchObject({ status: 'ok' })
+      expect(transport).toHaveBeenCalledTimes(2)
+    },
+  )
+
+  it.for(CASES)(
+    'keeps what it published when the read it replaced lands later, for $name',
+    async (readerCase) => {
+      const { scopeSource } = fakeSession()
+      const { transport, releases } = heldTransport([httpOk(readerCase.body)])
+      const reader = readerCase.create({ transport, scopeSource })
+
+      const older = reader.read()
+      const refreshed = reader.read({ forceRefresh: true })
+      expect(releases).toHaveLength(2)
+      releases[1]()
+      const refreshedResult = await refreshed
+      releases[0]()
+      expect(await older).toMatchObject({ status: 'ok' })
+
+      assert(refreshedResult.status === 'ok')
+      expect(reader.getSnapshot()).toBe(refreshedResult.value)
+    },
+  )
+
+  it.for(CASES)(
+    'keeps what it published when the read it replaced is denied later, for $name',
+    async (readerCase) => {
+      const { scopeSource } = fakeSession()
+      const { transport, releases } = heldTransport([
+        httpStatus(403),
+        httpOk(readerCase.body),
+      ])
+      const reader = readerCase.create({ transport, scopeSource })
+
+      const older = reader.read()
+      const refreshed = reader.read({ forceRefresh: true })
+      expect(releases).toHaveLength(2)
+      releases[1]()
+      const refreshedResult = await refreshed
+      releases[0]()
+
+      expect(await older).toMatchObject({
+        status: 'error',
+        code: 'ACCESS_DENIED',
+      })
+      assert(refreshedResult.status === 'ok')
+      expect(reader.getSnapshot()).toBe(refreshedResult.value)
+    },
+  )
+
+  it.for(CASES)(
+    'clears the snapshot when the read it replaced is denied after it failed, for $name',
+    async (readerCase) => {
+      const { scopeSource } = fakeSession()
+      const { transport, releases } = heldTransport([
+        httpOk(readerCase.body),
+        httpStatus(403),
+        httpStatus(500),
+      ])
+      const reader = readerCase.create({ transport, scopeSource })
+      const seeded = reader.read()
+      expect(releases).toHaveLength(1)
+      releases[0]()
+      expect(await seeded).toMatchObject({ status: 'ok' })
+
+      const older = reader.read({ forceRefresh: true })
+      const refreshed = reader.read({ forceRefresh: true })
+      expect(releases).toHaveLength(3)
+      releases[2]()
+      expect(await refreshed).toMatchObject({
+        status: 'error',
+        code: 'REQUEST_FAILED',
+      })
+      releases[1]()
+
+      expect(await older).toMatchObject({
+        status: 'error',
+        code: 'ACCESS_DENIED',
+      })
+      expect(reader.getSnapshot()).toBeUndefined()
+    },
+  )
+
+  it.for(CASES)(
+    'publishes the answer of the read it replaced when it failed itself, for $name',
+    async (readerCase) => {
+      const { scopeSource } = fakeSession()
+      const { transport, releases } = heldTransport([
+        httpOk(readerCase.body),
+        httpStatus(500),
+      ])
+      const reader = readerCase.create({ transport, scopeSource })
+
+      const older = reader.read()
+      const refreshed = reader.read({ forceRefresh: true })
+      expect(releases).toHaveLength(2)
+      releases[1]()
+      expect(await refreshed).toMatchObject({
+        status: 'error',
+        code: 'REQUEST_FAILED',
+      })
+      releases[0]()
+      const olderResult = await older
+
+      assert(olderResult.status === 'ok')
+      expect(reader.getSnapshot()).toBe(olderResult.value)
+    },
+  )
+
+  it.for(CASES)(
+    'keeps a read that follows its failure when the read it replaced lands later, for $name',
+    async (readerCase) => {
+      const { scopeSource } = fakeSession()
+      const { transport, releases } = heldTransport([
+        httpOk(readerCase.body),
+        httpStatus(500),
+        httpOk(readerCase.body),
+      ])
+      const reader = readerCase.create({ transport, scopeSource })
+
+      const older = reader.read()
+      const refreshed = reader.read({ forceRefresh: true })
+      expect(releases).toHaveLength(2)
+      releases[1]()
+      expect(await refreshed).toMatchObject({
+        status: 'error',
+        code: 'REQUEST_FAILED',
+      })
+      const retried = reader.read()
+      expect(releases).toHaveLength(3)
+      releases[2]()
+      const retriedResult = await retried
+      releases[0]()
+      expect(await older).toMatchObject({ status: 'ok' })
+
+      assert(retriedResult.status === 'ok')
+      expect(reader.getSnapshot()).toBe(retriedResult.value)
+    },
+  )
+
+  it.for(CASES)(
+    'keeps a read that follows its failure when the read it replaced is denied later, for $name',
+    async (readerCase) => {
+      const { scopeSource } = fakeSession()
+      const { transport, releases } = heldTransport([
+        httpStatus(403),
+        httpStatus(500),
+        httpOk(readerCase.body),
+      ])
+      const reader = readerCase.create({ transport, scopeSource })
+
+      const older = reader.read()
+      const refreshed = reader.read({ forceRefresh: true })
+      expect(releases).toHaveLength(2)
+      releases[1]()
+      expect(await refreshed).toMatchObject({
+        status: 'error',
+        code: 'REQUEST_FAILED',
+      })
+      const retried = reader.read()
+      expect(releases).toHaveLength(3)
+      releases[2]()
+      const retriedResult = await retried
+      releases[0]()
+      expect(await older).toMatchObject({
+        status: 'error',
+        code: 'ACCESS_DENIED',
+      })
+
+      assert(retriedResult.status === 'ok')
+      expect(reader.getSnapshot()).toBe(retriedResult.value)
+    },
+  )
+
+  it('retires an older read of its events page that another page displaced', async () => {
+    const { scopeSource } = fakeSession()
+    const { transport, releases } = heldTransport([httpOk(EVENTS_PAGE)])
+    const reader = createBillingEventsReader({ transport, scopeSource })
+
+    const olderFirstPage = reader.read({ page: 1 })
+    const secondPage = reader.read({ page: 2 })
+    const refreshed = reader.read({ page: 1, forceRefresh: true })
+    expect(releases).toHaveLength(3)
+    releases[1]()
+    await secondPage
+    releases[2]()
+    const refreshedResult = await refreshed
+    releases[0]()
+    expect(await olderFirstPage).toMatchObject({ status: 'ok' })
+
+    assert(refreshedResult.status === 'ok')
+    expect(reader.getSnapshot()).toBe(refreshedResult.value)
+  })
+
+  it('keeps its events page when a displaced older read of that page is denied later', async () => {
+    const { scopeSource } = fakeSession()
+    const { transport, releases } = heldTransport([
+      httpStatus(403),
+      httpOk(EVENTS_PAGE),
+    ])
+    const reader = createBillingEventsReader({ transport, scopeSource })
+
+    const olderFirstPage = reader.read({ page: 1 })
+    const secondPage = reader.read({ page: 2 })
+    const refreshed = reader.read({ page: 1, forceRefresh: true })
+    expect(releases).toHaveLength(3)
+    releases[1]()
+    await secondPage
+    releases[2]()
+    const refreshedResult = await refreshed
+    releases[0]()
+    expect(await olderFirstPage).toMatchObject({
+      status: 'error',
+      code: 'ACCESS_DENIED',
+    })
+
+    assert(refreshedResult.status === 'ok')
+    expect(reader.getSnapshot()).toBe(refreshedResult.value)
+  })
+
+  it('shares its request with a read that arrives while it is in flight', async () => {
+    const { scopeSource } = fakeSession()
+    const { transport, calls } = fakeTransport([httpOk(CATALOG)])
+    const reader = createPlansReader({ transport, scopeSource })
+
+    const [refreshed, joined] = await Promise.all([
+      reader.read({ forceRefresh: true }),
+      reader.read(),
+    ])
+
+    expect(calls).toHaveLength(1)
+    expect(joined).toEqual(refreshed)
   })
 })
 
@@ -575,7 +867,7 @@ describe('sharing one request per scope', () => {
     const { transport, calls } = fakeTransport([httpOk(BALANCE)])
     const reader = createCreditsReader({
       transport,
-      scopeSource: host.scopeSource
+      scopeSource: host.scopeSource,
     })
 
     const personal = reader.read()
@@ -635,11 +927,11 @@ describe('sharing one request per scope', () => {
       () =>
         new Promise<BillingResult<BillingHttpResponse>>((resolve) => {
           releases.push((balance) => resolve(httpOk(balance)))
-        })
+        }),
     )
     const reader = createCreditsReader({
       transport,
-      scopeSource: host.scopeSource
+      scopeSource: host.scopeSource,
     })
 
     const firstA = reader.read()

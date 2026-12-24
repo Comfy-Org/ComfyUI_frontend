@@ -7,7 +7,7 @@ describe('computeMonthlyUsage', () => {
     expect(computeMonthlyUsage(105_450, 200_000)).toEqual({
       used: 94_550,
       remaining: 105_450,
-      usedFraction: 0.47275
+      usedFraction: 0.47275,
     })
   })
 
@@ -15,7 +15,7 @@ describe('computeMonthlyUsage', () => {
     expect(computeMonthlyUsage(100, 0)).toEqual({
       used: 0,
       remaining: 0,
-      usedFraction: 0
+      usedFraction: 0,
     })
   })
 
@@ -23,7 +23,7 @@ describe('computeMonthlyUsage', () => {
     expect(computeMonthlyUsage(503_805, 253_200)).toEqual({
       used: 0,
       remaining: 253_200,
-      usedFraction: 0
+      usedFraction: 0,
     })
   })
 
@@ -31,7 +31,7 @@ describe('computeMonthlyUsage', () => {
     expect(computeMonthlyUsage(0, 200_000)).toEqual({
       used: 200_000,
       remaining: 0,
-      usedFraction: 1
+      usedFraction: 1,
     })
   })
 
@@ -39,7 +39,7 @@ describe('computeMonthlyUsage', () => {
     expect(computeMonthlyUsage(-50_000, 200_000)).toEqual({
       used: 200_000,
       remaining: 0,
-      usedFraction: 1
+      usedFraction: 1,
     })
   })
 
@@ -49,7 +49,7 @@ describe('computeMonthlyUsage', () => {
     expect(computeMonthlyUsage(4_201, 4_200)).toEqual({
       used: 0,
       remaining: 4_200,
-      usedFraction: 0
+      usedFraction: 0,
     })
   })
 
@@ -57,7 +57,7 @@ describe('computeMonthlyUsage', () => {
     expect(computeMonthlyUsage(21_100, 21_100)).toEqual({
       used: 0,
       remaining: 21_100,
-      usedFraction: 0
+      usedFraction: 0,
     })
   })
 })

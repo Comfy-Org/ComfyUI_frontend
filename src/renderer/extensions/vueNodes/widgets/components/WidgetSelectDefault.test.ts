@@ -1,13 +1,13 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import WidgetSelectDefault from './WidgetSelectDefault.vue'
 import { registerTestWidget } from './widgetTestUtils'
@@ -23,7 +23,7 @@ const i18n = createI18n({
         search: 'Search',
         back: 'Back',
         previous: 'Previous',
-        next: 'Next'
+        next: 'Next',
       },
       widgets: {
         selectFolder: 'Folder: {name}',
@@ -33,10 +33,10 @@ const i18n = createI18n({
         unlockFolder: 'Unlock folder: {name}',
         folderLocked: 'Locked to folder: {name}',
         browseToLockFolder: 'Open a folder to lock it',
-        allFolders: 'All folders'
-      }
-    }
-  }
+        allFolders: 'All folders',
+      },
+    },
+  },
 })
 
 const flushPromises = () =>
@@ -51,20 +51,20 @@ describe('WidgetSelectDefault', () => {
   const createWidget = (
     values: unknown,
     options: Record<string, unknown> = {},
-    name = 'test_combo'
+    name = 'test_combo',
   ): WidgetId =>
     registerTestWidget({
       name,
       type: 'combo',
       value: undefined,
-      options: { values, ...options }
+      options: { values, ...options },
     })
 
   function renderComponent(
     widgetId: WidgetId,
     modelValue?: WidgetValue,
     slots?: Record<string, string>,
-    filenameSummary = false
+    filenameSummary = false,
   ) {
     const onUpdate = vi.fn()
     const user = userEvent.setup()
@@ -73,12 +73,12 @@ describe('WidgetSelectDefault', () => {
         widgetId,
         modelValue,
         filenameSummary,
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       },
       slots,
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     return { ...result, onUpdate, user }
@@ -98,18 +98,18 @@ describe('WidgetSelectDefault', () => {
     const { emitted } = render(WidgetSelectDefault, {
       props: {
         widgetId: createWidget(['euler', 'heun']),
-        modelValue: 'euler'
+        modelValue: 'euler',
       },
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
 
     await user.click(screen.getByTestId('widget-row-hit-area'))
 
     expect(screen.getByRole('combobox')).toHaveAttribute(
       'aria-expanded',
-      'true'
+      'true',
     )
     expect(await screen.findByRole('listbox')).toBeVisible()
     expect(emitted()['update:modelValue']).toBeUndefined()
@@ -119,13 +119,13 @@ describe('WidgetSelectDefault', () => {
     {
       raw: 'studio/models/portrait.safetensors',
       summary: 'portrait.safetensors',
-      filenameSummary: true
+      filenameSummary: true,
     },
     {
       raw: 'C:\\models\\portrait.safetensors',
       summary: 'portrait.safetensors',
-      filenameSummary: true
-    }
+      filenameSummary: true,
+    },
   ])('displays $raw as $summary', ({ raw, summary, filenameSummary }) => {
     renderComponent(createWidget([raw]), raw, undefined, filenameSummary)
     expect(screen.getByRole('combobox').textContent.trim()).toBe(summary)
@@ -142,9 +142,9 @@ describe('WidgetSelectDefault', () => {
     { filename: 'portrait.bin', summary: 'portrait.bin' },
     {
       filename: 'portrait.safetensors.ckpt',
-      summary: 'portrait.safetensors.ckpt'
+      summary: 'portrait.safetensors.ckpt',
     },
-    { filename: '.sft', summary: '.sft' }
+    { filename: '.sft', summary: '.sft' },
   ])('optionally summarizes $filename as $summary', ({ filename, summary }) => {
     useSettingStore().settingValues['Comfy.VueNodes.HideSafeModelExtensions'] =
       true
@@ -159,8 +159,8 @@ describe('WidgetSelectDefault', () => {
     {
       filenameSummary: true,
       options: { getOptionLabel: () => 'Custom.sft' },
-      expected: 'Custom.sft'
-    }
+      expected: 'Custom.sft',
+    },
   ])(
     'preserves $expected with extension hiding enabled',
     ({ filenameSummary, options, expected }) => {
@@ -172,16 +172,29 @@ describe('WidgetSelectDefault', () => {
         createWidget([raw], options),
         raw,
         undefined,
-        filenameSummary
+        filenameSummary,
       )
 
       expect(screen.getByRole('combobox').textContent.trim()).toBe(expected)
-    }
+    },
   )
 
   const studioLock = { directory: ['studio'] }
   const sdxlLock = { directory: ['studio', 'sdxl'] }
   const otherLock = { directory: ['other'] }
+
+  it('keeps Windows separators in the path within a locked folder', () => {
+    useSettingStore().settingValues['Comfy.VueNodes.ShowNestedValuePath'] =
+      'Always'
+    const raw = 'studio\\sdxl\\model.safetensors'
+    const widgetId = createWidget([raw])
+    useWidgetFolderLockStore().set(widgetId, studioLock)
+    renderComponent(widgetId, raw, undefined, true)
+
+    expect(
+      screen.getByTestId('widget-select-default-trigger').textContent.trim(),
+    ).toBe('sdxl\\model.safetensors')
+  })
 
   it.for([
     { mode: 'Never', lock: undefined, summary: 'model' },
@@ -191,7 +204,7 @@ describe('WidgetSelectDefault', () => {
     { mode: 'When Locked', lock: undefined, summary: 'model' },
     { mode: 'When Locked', lock: studioLock, summary: 'sdxl/model' },
     { mode: 'When Locked', lock: sdxlLock, summary: 'model' },
-    { mode: 'When Locked', lock: otherLock, summary: 'studio/sdxl/model' }
+    { mode: 'When Locked', lock: otherLock, summary: 'studio/sdxl/model' },
   ] as const)(
     'summarizes with containing path mode $mode and lock $lock as $summary',
     ({ mode, lock, summary }) => {
@@ -204,44 +217,35 @@ describe('WidgetSelectDefault', () => {
       renderComponent(widgetId, raw, undefined, true)
 
       expect(
-        screen.getByTestId('widget-select-default-trigger').textContent.trim()
+        screen.getByTestId('widget-select-default-trigger').textContent.trim(),
       ).toBe(summary)
-    }
+    },
   )
 
   it.for([
     {
-      filenameSummary: true,
       caseInsensitive: false,
-      expected: ['beta.pt', 'Alpha.pt', 'gamma.pt', 'Delta.pt']
+      expected: ['Alpha.pt', 'Delta.pt', 'beta.pt', 'gamma.pt'],
     },
     {
-      filenameSummary: true,
       caseInsensitive: true,
-      expected: ['Alpha.pt', 'beta.pt', 'Delta.pt', 'gamma.pt']
+      expected: ['Alpha.pt', 'beta.pt', 'Delta.pt', 'gamma.pt'],
     },
-    {
-      filenameSummary: false,
-      caseInsensitive: true,
-      expected: ['beta.pt', 'Alpha.pt', 'gamma.pt', 'Delta.pt']
-    }
   ])(
-    'lists options as $expected with model summary $filenameSummary and case-insensitive sorting $caseInsensitive',
-    async ({ filenameSummary, caseInsensitive, expected }) => {
+    'lists server-sorted files as $expected with case-insensitive sorting $caseInsensitive',
+    async ({ caseInsensitive, expected }) => {
       useSettingStore().settingValues[
         'Comfy.VueNodes.CaseInsensitiveModelSort'
       ] = caseInsensitive
       const { user } = renderComponent(
-        createWidget(['beta.pt', 'Alpha.pt', 'gamma.pt', 'Delta.pt']),
+        createWidget(['Alpha.pt', 'Delta.pt', 'beta.pt', 'gamma.pt']),
         'beta.pt',
-        undefined,
-        filenameSummary
       )
 
       await openDropdown(user)
 
       expect(optionLabels()).toEqual(expected)
-    }
+    },
   )
 
   it('updates summaries live without hiding option extensions or changing raw selections', async () => {
@@ -252,7 +256,7 @@ describe('WidgetSelectDefault', () => {
       createWidget([first, second]),
       first,
       undefined,
-      true
+      true,
     )
     settings.settingValues['Comfy.VueNodes.HideSafeModelExtensions'] = true
     await nextTick()
@@ -260,7 +264,7 @@ describe('WidgetSelectDefault', () => {
 
     await openDropdown(user)
     expect(
-      screen.getByRole('option', { name: 'model.safetensors' })
+      screen.getByRole('option', { name: 'model.safetensors' }),
     ).toBeVisible()
     await user.click(screen.getByRole('option', { name: 'model.sft' }))
     expect(onUpdate).toHaveBeenCalledWith(second)
@@ -279,7 +283,7 @@ describe('WidgetSelectDefault', () => {
     { current: '', action: 'Next', expected: 11 },
     { current: '', action: 'Previous', expected: -7 },
     { current: 'missing', action: 'Next', expected: 11 },
-    { current: 'missing', action: 'Previous', expected: -7 }
+    { current: 'missing', action: 'Previous', expected: -7 },
   ])(
     'steps $action from $current to raw value $expected',
     async ({ current, action, expected }) => {
@@ -287,20 +291,20 @@ describe('WidgetSelectDefault', () => {
         createWidget([11, 42, -7]),
         current,
         undefined,
-        false
+        false,
       )
       await user.click(
-        screen.getByRole('button', { name: `test_combo: ${action}` })
+        screen.getByRole('button', { name: `test_combo: ${action}` }),
       )
       expect(onUpdate).toHaveBeenCalledWith(expected)
-    }
+    },
   )
 
   it.for([
     { values: [11, 42, 89], current: 11, expected: [true, false] },
     { values: [11, 42, 89], current: 89, expected: [false, true] },
     { values: [11], current: 11, expected: [true, true] },
-    { values: [], current: undefined, expected: [true, true] }
+    { values: [], current: undefined, expected: [true, true] },
   ])(
     'disables unavailable directions for $values with current=$current',
     ({ values, current, expected }) => {
@@ -309,15 +313,15 @@ describe('WidgetSelectDefault', () => {
       expect(
         [
           screen.getByRole('button', { name: 'test_combo: Previous' }),
-          screen.getByRole('button', { name: 'test_combo: Next' })
-        ].map((button) => button.hasAttribute('disabled'))
+          screen.getByRole('button', { name: 'test_combo: Next' }),
+        ].map((button) => button.hasAttribute('disabled')),
       ).toEqual(expected)
-    }
+    },
   )
 
   it.for([
     { initial: [11, 42], action: 'Next', expected: 89 },
-    { initial: [42, 89], action: 'Previous', expected: 11 }
+    { initial: [42, 89], action: 'Previous', expected: 11 },
   ])(
     'discovers new dynamic options with $action without opening the popup',
     async ({ initial, action, expected }) => {
@@ -326,10 +330,10 @@ describe('WidgetSelectDefault', () => {
         createWidget(() => values),
         42,
         undefined,
-        false
+        false,
       )
       const arrow = screen.getByRole('button', {
-        name: `test_combo: ${action}`
+        name: `test_combo: ${action}`,
       })
 
       await user.click(arrow)
@@ -341,19 +345,19 @@ describe('WidgetSelectDefault', () => {
       expect(onUpdate).toHaveBeenCalledWith(expected)
       expect(screen.getByRole('combobox')).toHaveAttribute(
         'aria-expanded',
-        'false'
+        'false',
       )
-    }
+    },
   )
 
   it('keeps custom labels intact when filename summaries are requested', () => {
     renderComponent(
       createWidget(['studio/model.safetensors'], {
-        getOptionLabel: () => 'Studio / approved'
+        getOptionLabel: () => 'Studio / approved',
       }),
       'studio/model.safetensors',
       undefined,
-      true
+      true,
     )
     expect(screen.getByRole('combobox')).toHaveTextContent('Studio / approved')
   })
@@ -365,7 +369,7 @@ describe('WidgetSelectDefault', () => {
       createWidget([first, second]),
       first,
       undefined,
-      true
+      true,
     )
     await openDropdown(user)
     expect(screen.getByRole('option', { name: first })).toBeVisible()
@@ -377,7 +381,7 @@ describe('WidgetSelectDefault', () => {
     { path: 'studio/models/portrait.safetensors' },
     { path: 'studio\\models\\portrait.safetensors' },
     { path: '/studio//models/portrait.safetensors' },
-    { path: '\\\\studio\\models\\portrait.safetensors' }
+    { path: '\\\\studio\\models\\portrait.safetensors' },
   ])(
     'browses nested folders without changing $path until a file is selected',
     async ({ path }) => {
@@ -385,56 +389,56 @@ describe('WidgetSelectDefault', () => {
         createWidget(['None', path, 'other/portrait.safetensors']),
         'None',
         undefined,
-        true
+        true,
       )
       await openDropdown(user)
       expect(optionLabels()).toEqual(['studio', 'other', 'None'])
       await user.click(screen.getByRole('option', { name: 'Folder: studio' }))
       await user.click(screen.getByRole('option', { name: 'Folder: models' }))
       expect(
-        screen.getByRole('button', { name: 'Back: studio / models' })
+        screen.getByRole('button', { name: 'Back: studio / models' }),
       ).toBeVisible()
       expect(onUpdate).not.toHaveBeenCalled()
       expect(screen.getByRole('combobox', { name: 'Search' })).toHaveFocus()
       await user.click(
-        screen.getByRole('button', { name: 'Back: studio / models' })
+        screen.getByRole('button', { name: 'Back: studio / models' }),
       )
       expect(
-        screen.getByRole('option', { name: 'Folder: models' })
+        screen.getByRole('option', { name: 'Folder: models' }),
       ).toBeVisible()
       await user.click(screen.getByRole('option', { name: 'Folder: models' }))
       await user.click(
-        screen.getByRole('option', { name: 'portrait.safetensors' })
+        screen.getByRole('option', { name: 'portrait.safetensors' }),
       )
       expect(onUpdate).toHaveBeenCalledWith(path)
       expect(
-        screen.queryByTestId('widget-select-default-overlay')
+        screen.queryByTestId('widget-select-default-overlay'),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   it.for([
     'studio/models/portrait.safetensors',
     'studio\\models\\portrait.safetensors',
     '/studio//models/portrait.safetensors',
-    '\\\\studio\\models\\portrait.safetensors'
+    '\\\\studio\\models\\portrait.safetensors',
   ])('opens the directory containing the selected %s', async (path) => {
     const { user, onUpdate } = renderComponent(
       createWidget(['None', path, 'archive/portrait.safetensors']),
       path,
       undefined,
-      true
+      true,
     )
     await openDropdown(user)
     expect(optionLabels()).toEqual(['portrait.safetensors'])
     expect(
-      screen.getByRole('button', { name: 'Back: studio / models' })
+      screen.getByRole('button', { name: 'Back: studio / models' }),
     ).toBeVisible()
     expect(
       screen.getByRole('option', {
         name: 'portrait.safetensors',
-        selected: true
-      })
+        selected: true,
+      }),
     ).toBeVisible()
     expect(onUpdate).not.toHaveBeenCalled()
   })
@@ -444,11 +448,11 @@ describe('WidgetSelectDefault', () => {
       createWidget([
         'None',
         'studio/portrait.safetensors',
-        'archive/portrait.safetensors'
+        'archive/portrait.safetensors',
       ]),
       'None',
       undefined,
-      true
+      true,
     )
     await openDropdown(user)
     const search = screen.getByRole('combobox', { name: 'Search' })
@@ -468,24 +472,24 @@ describe('WidgetSelectDefault', () => {
       createWidget([
         'None',
         'studio/portrait.safetensors',
-        'archive/portrait.safetensors'
+        'archive/portrait.safetensors',
       ]),
       'None',
       undefined,
-      true
+      true,
     )
     await openDropdown(user)
     await user.click(screen.getByRole('option', { name: 'Folder: studio' }))
     await user.type(
       screen.getByRole('combobox', { name: 'Search' }),
-      'PORTRAIT'
+      'PORTRAIT',
     )
     expect(optionLabels()).toEqual([
       'studio/portrait.safetensors',
-      'archive/portrait.safetensors'
+      'archive/portrait.safetensors',
     ])
     await user.click(
-      screen.getByRole('option', { name: 'archive/portrait.safetensors' })
+      screen.getByRole('option', { name: 'archive/portrait.safetensors' }),
     )
     expect(onUpdate).toHaveBeenCalledWith('archive/portrait.safetensors')
   })
@@ -493,20 +497,24 @@ describe('WidgetSelectDefault', () => {
   it.for([
     {
       query: 'studio port',
-      labels: ['studio/models/portrait_03.safetensors']
+      labels: ['studio/models/portrait_03.safetensors'],
     },
     {
       query: 'port STUDIO',
-      labels: ['studio/models/portrait_03.safetensors']
+      labels: ['studio/models/portrait_03.safetensors'],
     },
     {
       query: '  trait  ',
       labels: [
         'studio/models/portrait_03.safetensors',
-        'archive/portrait.safetensors'
-      ]
+        'archive/portrait.safetensors',
+      ],
     },
-    { query: 'studio archive', labels: [] }
+    { query: 'studio archive', labels: [] },
+    {
+      query: 'portrait03',
+      labels: ['studio/models/portrait_03.safetensors'],
+    },
   ])(
     'matches every whitespace-separated term of "$query" anywhere in the path',
     async ({ query, labels }) => {
@@ -514,16 +522,16 @@ describe('WidgetSelectDefault', () => {
         createWidget([
           'studio/models/portrait_03.safetensors',
           'studio/landscape.safetensors',
-          'archive/portrait.safetensors'
+          'archive/portrait.safetensors',
         ]),
         '',
         undefined,
-        true
+        true,
       )
       await openDropdown(user)
       await user.type(screen.getByRole('combobox', { name: 'Search' }), query)
       expect(optionLabels()).toEqual(labels)
-    }
+    },
   )
 
   it('matches terms split between a custom label and its raw value', async () => {
@@ -534,19 +542,19 @@ describe('WidgetSelectDefault', () => {
           'archive/portrait.safetensors',
           'archive/a.safetensors',
           'archive/b.safetensors',
-          'archive/c.safetensors'
+          'archive/c.safetensors',
         ],
         {
           getOptionLabel: (value: string) =>
-            value.startsWith('studio') ? 'Approved' : `Draft ${value}`
-        }
+            value.startsWith('studio') ? 'Approved' : `Draft ${value}`,
+        },
       ),
-      ''
+      '',
     )
     await openDropdown(user)
     await user.type(
       screen.getByRole('combobox', { name: 'Search' }),
-      'approved portrait'
+      'approved portrait',
     )
     expect(optionLabels()).toEqual(['Approved'])
   })
@@ -556,7 +564,7 @@ describe('WidgetSelectDefault', () => {
       createWidget(['studio/models/portrait.safetensors']),
       '',
       undefined,
-      true
+      true,
     )
     await openDropdown(user)
     await user.keyboard('{Home}{Enter}')
@@ -565,7 +573,7 @@ describe('WidgetSelectDefault', () => {
     await expectHighlightedOption('portrait.safetensors')
     await user.tab()
     expect(
-      screen.getByRole('button', { name: 'Back: studio / models' })
+      screen.getByRole('button', { name: 'Back: studio / models' }),
     ).toHaveFocus()
     await user.keyboard('{Enter}')
     await expectHighlightedOption('Folder: models')
@@ -581,13 +589,13 @@ describe('WidgetSelectDefault', () => {
     {
       values: ['schedule/custom', 'N/A'],
       options: {},
-      labels: ['schedule/custom', 'N/A']
+      labels: ['schedule/custom', 'N/A'],
     },
     {
       values: ['studio/portrait.safetensors'],
       options: { getOptionLabel: () => 'Studio / approved' },
-      labels: ['Studio / approved']
-    }
+      labels: ['Studio / approved'],
+    },
   ])(
     'retains flat labels $labels for non-file values and custom labelers',
     async ({ values, options, labels }) => {
@@ -595,22 +603,22 @@ describe('WidgetSelectDefault', () => {
         createWidget(values, options),
         values[0],
         undefined,
-        false
+        false,
       )
       await openDropdown(user)
       expect(optionLabels()).toEqual(labels)
-    }
+    },
   )
 
   it('returns to a parent folder from its breadcrumb segment', async () => {
     const { user } = renderComponent(
       createWidget([
         'MOSS/image/nested/portrait.safetensors',
-        'MOSS/video/clip.safetensors'
+        'MOSS/video/clip.safetensors',
       ]),
       '',
       undefined,
-      true
+      true,
     )
     await openDropdown(user)
     await user.click(screen.getByRole('option', { name: 'Folder: MOSS' }))
@@ -618,8 +626,8 @@ describe('WidgetSelectDefault', () => {
     await user.click(screen.getByRole('option', { name: 'Folder: nested' }))
     expect(
       screen.queryByRole('button', {
-        name: 'Go to folder: MOSS / image / nested'
-      })
+        name: 'Go to folder: MOSS / image / nested',
+      }),
     ).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Go to folder: MOSS' }))
@@ -634,10 +642,10 @@ describe('WidgetSelectDefault', () => {
       search: '{Shift}',
       buttons: [
         'Go to folder: MOSS / image',
-        'Go to folder: MOSS / image / nested'
-      ]
+        'Go to folder: MOSS / image / nested',
+      ],
     },
-    { scenario: 'while searching', search: 'portrait', buttons: [] }
+    { scenario: 'while searching', search: 'portrait', buttons: [] },
   ])(
     'offers breadcrumb buttons $buttons $scenario',
     async ({ search, buttons }) => {
@@ -645,13 +653,13 @@ describe('WidgetSelectDefault', () => {
         createWidget(['MOSS/image/nested/deep/portrait.safetensors']),
         '',
         undefined,
-        true
+        true,
       )
       await openDropdown(user)
       await user.click(screen.getByRole('option', { name: 'Folder: MOSS' }))
       await user.click(screen.getByRole('option', { name: 'Folder: image' }))
       await user.click(
-        screen.getByRole('button', { name: 'Lock folder: MOSS / image' })
+        screen.getByRole('button', { name: 'Lock folder: MOSS / image' }),
       )
       await user.click(screen.getByRole('option', { name: 'Folder: nested' }))
       await user.click(screen.getByRole('option', { name: 'Folder: deep' }))
@@ -660,14 +668,14 @@ describe('WidgetSelectDefault', () => {
       expect(
         screen
           .queryAllByRole('button', { name: /^Go to folder/ })
-          .map((button) => button.getAttribute('aria-label'))
+          .map((button) => button.getAttribute('aria-label')),
       ).toEqual(buttons)
-    }
+    },
   )
 
   it.for([
     { separator: '/', expected: 'MOSS/image/nested/portrait.safetensors' },
-    { separator: '\\', expected: 'MOSS\\image\\nested\\portrait.safetensors' }
+    { separator: '\\', expected: 'MOSS\\image\\nested\\portrait.safetensors' },
   ])(
     'locks browsing and search with $separator paths',
     async ({ separator, expected }) => {
@@ -675,50 +683,50 @@ describe('WidgetSelectDefault', () => {
         'MOSS/image/portrait.safetensors',
         'MOSS/image/nested/portrait.safetensors',
         'MOSS/image-other/portrait.safetensors',
-        'Other/portrait.safetensors'
+        'Other/portrait.safetensors',
       ].map((value) => value.replaceAll('/', separator))
       const { user, onUpdate } = renderComponent(
         createWidget(values),
         '',
         undefined,
-        true
+        true,
       )
       await openDropdown(user)
       await user.click(screen.getByRole('option', { name: 'Folder: MOSS' }))
       await user.click(screen.getByRole('option', { name: 'Folder: image' }))
       await user.click(
-        screen.getByRole('button', { name: 'Lock folder: MOSS / image' })
+        screen.getByRole('button', { name: 'Lock folder: MOSS / image' }),
       )
       expect(
-        screen.queryByRole('button', { name: 'Back: MOSS / image' })
+        screen.queryByRole('button', { name: 'Back: MOSS / image' }),
       ).not.toBeInTheDocument()
       await user.click(screen.getByRole('option', { name: 'Folder: nested' }))
       expect(screen.getByTitle('MOSS / image / nested')).toBeVisible()
       expect(
-        screen.getByRole('button', { name: 'Unlock folder: MOSS / image' })
+        screen.getByRole('button', { name: 'Unlock folder: MOSS / image' }),
       ).toHaveAttribute('aria-pressed', 'true')
       await user.click(
-        screen.getByRole('button', { name: 'Back: MOSS / image / nested' })
+        screen.getByRole('button', { name: 'Back: MOSS / image / nested' }),
       )
       await user.type(
         screen.getByRole('combobox', { name: 'Search' }),
-        'portrait'
+        'portrait',
       )
       expect(optionLabels()).toEqual(values.slice(0, 2))
       await user.click(screen.getByRole('option', { name: expected }))
       expect(onUpdate).toHaveBeenCalledWith(expected)
       await openDropdown(user)
       expect(
-        screen.getByRole('button', { name: 'Unlock folder: MOSS / image' })
+        screen.getByRole('button', { name: 'Unlock folder: MOSS / image' }),
       ).toHaveAttribute('aria-pressed', 'true')
       await user.type(screen.getByRole('combobox', { name: 'Search' }), 'Other')
       expect(optionLabels()).toEqual([])
       await user.click(
-        screen.getByRole('button', { name: 'Unlock folder: MOSS / image' })
+        screen.getByRole('button', { name: 'Unlock folder: MOSS / image' }),
       )
       expect(optionLabels()).toEqual(values.slice(2))
       expect(screen.getByRole('combobox', { name: 'Search' })).toHaveFocus()
-    }
+    },
   )
 
   it.for([
@@ -726,28 +734,28 @@ describe('WidgetSelectDefault', () => {
     {
       current: 'MOSS/a.safetensors',
       action: 'Next',
-      expected: 'MOSS/nested/b.safetensors'
+      expected: 'MOSS/nested/b.safetensors',
     },
     {
       current: 'MOSS/nested/b.safetensors',
       action: 'Next',
-      expected: undefined
+      expected: undefined,
     },
     {
       current: 'MOSS/nested/b.safetensors',
       action: 'Previous',
-      expected: 'MOSS/a.safetensors'
+      expected: 'MOSS/a.safetensors',
     },
     {
       current: 'Other/between.safetensors',
       action: 'Next',
-      expected: 'MOSS/a.safetensors'
+      expected: 'MOSS/a.safetensors',
     },
     {
       current: 'missing.safetensors',
       action: 'Previous',
-      expected: 'MOSS/nested/b.safetensors'
-    }
+      expected: 'MOSS/nested/b.safetensors',
+    },
   ])(
     'keeps $action from $current inside the locked folder',
     async ({ current, action, expected }) => {
@@ -757,28 +765,28 @@ describe('WidgetSelectDefault', () => {
           'MOSS/a.safetensors',
           'Other/between.safetensors',
           'MOSS/nested/b.safetensors',
-          'MOSS-extra/after.safetensors'
+          'MOSS-extra/after.safetensors',
         ]),
         'MOSS/a.safetensors',
         undefined,
-        true
+        true,
       )
       await openDropdown(user)
       await user.click(
-        screen.getByRole('button', { name: 'Lock folder: MOSS' })
+        screen.getByRole('button', { name: 'Lock folder: MOSS' }),
       )
       await rerender({ modelValue: current })
       await user.type(screen.getByRole('combobox', { name: 'Search' }), 'Other')
       expect(optionLabels()).toEqual([])
       const stepper = screen.getByRole('button', {
-        name: `test_combo: ${action}`
+        name: `test_combo: ${action}`,
       })
       expect(stepper.hasAttribute('disabled')).toBe(expected === undefined)
       await user.click(stepper)
       expect(onUpdate.mock.calls).toEqual(
-        expected === undefined ? [] : [[expected]]
+        expected === undefined ? [] : [[expected]],
       )
-    }
+    },
   )
 
   it('keeps a removed dynamic folder locked and recoverable without selecting outside it', async () => {
@@ -787,7 +795,7 @@ describe('WidgetSelectDefault', () => {
       createWidget(() => values),
       'MOSS/a.safetensors',
       undefined,
-      true
+      true,
     )
     await openDropdown(user)
     await user.click(screen.getByRole('button', { name: 'Lock folder: MOSS' }))
@@ -803,7 +811,7 @@ describe('WidgetSelectDefault', () => {
     expect(onUpdate).toHaveBeenCalledWith('MOSS/nested/recovered.safetensors')
     await openDropdown(user)
     await user.click(
-      screen.getByRole('button', { name: 'Unlock folder: MOSS' })
+      screen.getByRole('button', { name: 'Unlock folder: MOSS' }),
     )
     await user.type(screen.getByRole('combobox', { name: 'Search' }), 'Other')
     expect(optionLabels()).toEqual(['Other/b.safetensors'])
@@ -813,7 +821,7 @@ describe('WidgetSelectDefault', () => {
     let values = ['MOSS/a.safetensors', 'Other/b.safetensors']
     const { user, onUpdate } = renderComponent(
       createWidget(() => values),
-      'MOSS/a.safetensors'
+      'MOSS/a.safetensors',
     )
     await openDropdown(user)
     await user.click(screen.getByRole('button', { name: 'Lock folder: MOSS' }))
@@ -841,7 +849,7 @@ describe('WidgetSelectDefault', () => {
   async function expectHighlightedOption(name: string) {
     await waitFor(() => {
       expect(screen.getByRole('option', { name })).toHaveAttribute(
-        'data-highlighted'
+        'data-highlighted',
       )
     })
   }
@@ -859,7 +867,7 @@ describe('WidgetSelectDefault', () => {
       const { rerender, user } = renderComponent(createWidget(['x', 'y']))
 
       await rerender({
-        widgetId: createWidget(['x', 'y', 'z'], {}, 'replacement_combo')
+        widgetId: createWidget(['x', 'y', 'z'], {}, 'replacement_combo'),
       })
       await openDropdown(user)
 
@@ -898,7 +906,7 @@ describe('WidgetSelectDefault', () => {
         expect(screen.getByRole('status')).toHaveTextContent('No results found')
         expect(console.error).toHaveBeenCalledWith(
           '[WidgetSelectDefault] Failed to resolve options',
-          error
+          error,
         )
       } finally {
         vi.mocked(console.error).mockRestore()
@@ -933,8 +941,8 @@ describe('WidgetSelectDefault', () => {
       const getOptionLabel = vi.fn((value?: string | null) => value ?? '')
       const { user } = renderComponent(
         createWidget(['alpha', 'bravo', 'charlie', 'delta', 'echo'], {
-          getOptionLabel
-        })
+          getOptionLabel,
+        }),
       )
 
       await openDropdown(user)
@@ -949,7 +957,7 @@ describe('WidgetSelectDefault', () => {
     it('emits model updates when an option is selected', async () => {
       const { onUpdate, user } = renderComponent(
         createWidget(['a', 'b', 'c']),
-        'a'
+        'a',
       )
 
       await openDropdown(user)
@@ -979,7 +987,7 @@ describe('WidgetSelectDefault', () => {
     it('keeps boolean values boolean when an option is selected', async () => {
       const { onUpdate, user } = renderComponent(
         createWidget([true, false]),
-        false
+        false,
       )
 
       await openDropdown(user)
@@ -992,9 +1000,9 @@ describe('WidgetSelectDefault', () => {
       const { onUpdate, user } = renderComponent(
         createWidget(['filled', ''], {
           getOptionLabel: (value?: string | null) =>
-            value === '' ? 'Empty option' : value
+            value === '' ? 'Empty option' : value,
         }),
-        'filled'
+        'filled',
       )
 
       await openDropdown(user)
@@ -1006,7 +1014,7 @@ describe('WidgetSelectDefault', () => {
     it('selects the top filtered result when Enter is pressed after typing', async () => {
       const { onUpdate, user } = renderComponent(
         createWidget(['alpha', 'bravo', 'charlie', 'delta', 'echo']),
-        ''
+        '',
       )
 
       await openDropdown(user)
@@ -1020,7 +1028,7 @@ describe('WidgetSelectDefault', () => {
     it('allows Arrow navigation followed by Enter to select a filtered result', async () => {
       const { onUpdate, user } = renderComponent(
         createWidget(['alpha', 'alpine', 'bravo', 'charlie', 'delta']),
-        ''
+        '',
       )
 
       await openDropdown(user)
@@ -1031,10 +1039,24 @@ describe('WidgetSelectDefault', () => {
       expect(onUpdate).toHaveBeenCalledWith('alpine')
     })
 
+    it('wraps arrow navigation between the first and last options', async () => {
+      const { user } = renderComponent(
+        createWidget(['alpha', 'bravo', 'charlie', 'delta', 'echo']),
+        'alpha',
+      )
+
+      await openDropdown(user)
+      await expectHighlightedOption('alpha')
+      await user.keyboard('{ArrowUp}')
+      await expectHighlightedOption('echo')
+      await user.keyboard('{ArrowDown}')
+      await expectHighlightedOption('alpha')
+    })
+
     it('does not emit a blank value when Escape closes the dropdown', async () => {
       const { onUpdate, user } = renderComponent(
         createWidget(['alpha', 'bravo', 'charlie', 'delta', 'echo']),
-        'alpha'
+        'alpha',
       )
 
       await openDropdown(user)
@@ -1047,9 +1069,9 @@ describe('WidgetSelectDefault', () => {
       const { onUpdate, user } = renderComponent(
         createWidget(['alpha', ''], {
           getOptionLabel: (value?: string | null) =>
-            value === '' ? 'Empty option' : value
+            value === '' ? 'Empty option' : value,
         }),
-        'alpha'
+        'alpha',
       )
 
       await openDropdown(user)
@@ -1063,14 +1085,14 @@ describe('WidgetSelectDefault', () => {
     it('returns focus to the combo after keyboard selection from a short list', async () => {
       const { user, onUpdate } = renderComponent(
         createWidget(['on', 'off']),
-        'on'
+        'on',
       )
       const trigger = screen.getByRole('combobox', { name: 'test_combo' })
       await user.tab()
       expect(trigger).toHaveFocus()
       await user.keyboard('{Enter}')
       await waitFor(() =>
-        expect(screen.getByRole('option', { name: 'on' })).toHaveFocus()
+        expect(screen.getByRole('option', { name: 'on' })).toHaveFocus(),
       )
       await user.keyboard('{ArrowDown}{Enter}')
 
@@ -1080,7 +1102,7 @@ describe('WidgetSelectDefault', () => {
 
     it('keeps the search focused when viewport pointerdown causes focus outside', async () => {
       const { user } = renderComponent(
-        createWidget(['alpha', 'bravo', 'charlie', 'delta', 'echo'])
+        createWidget(['alpha', 'bravo', 'charlie', 'delta', 'echo']),
       )
       const outsideButton = document.createElement('button')
       document.body.append(outsideButton)
@@ -1113,7 +1135,7 @@ describe('WidgetSelectDefault', () => {
 
       await openDropdown(user)
       expect(
-        screen.queryByRole('combobox', { name: 'Search' })
+        screen.queryByRole('combobox', { name: 'Search' }),
       ).not.toBeInTheDocument()
 
       await user.keyboard('{Escape}')
@@ -1121,8 +1143,8 @@ describe('WidgetSelectDefault', () => {
         widgetId: createWidget(
           ['a', 'b', 'c', 'd', 'e'],
           {},
-          'replacement_combo'
-        )
+          'replacement_combo',
+        ),
       })
       await openDropdown(user)
 
@@ -1131,13 +1153,13 @@ describe('WidgetSelectDefault', () => {
 
     it('marks the dropdown overlay as wheel-capturing for canvas interactions', async () => {
       const { user } = renderComponent(
-        createWidget(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'])
+        createWidget(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i']),
       )
 
       await openDropdown(user)
 
       expect(
-        screen.getByTestId('widget-select-default-overlay')
+        screen.getByTestId('widget-select-default-overlay'),
       ).toHaveAttribute('data-capture-wheel', 'true')
     })
 
@@ -1153,7 +1175,7 @@ describe('WidgetSelectDefault', () => {
       renderComponent(createWidget(['a', 'b']))
 
       expect(
-        screen.getByTestId('widget-select-default-trigger')
+        screen.getByTestId('widget-select-default-trigger'),
       ).toHaveTextContent('a')
     })
 
@@ -1165,7 +1187,7 @@ describe('WidgetSelectDefault', () => {
       const options = screen.getAllByRole('option')
       expect(options).toHaveLength(2)
       expect(options.map((option) => option.textContent.trim())).toEqual(
-        expect.arrayContaining(['a', 'b'])
+        expect.arrayContaining(['a', 'b']),
       )
       for (const option of options) {
         expect(option).not.toHaveAttribute('aria-selected', 'true')
@@ -1178,11 +1200,11 @@ describe('WidgetSelectDefault', () => {
 
       expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute(
         'aria-selected',
-        'true'
+        'true',
       )
       expect(screen.getByRole('option', { name: 'b' })).not.toHaveAttribute(
         'aria-selected',
-        'true'
+        'true',
       )
     })
 
@@ -1190,10 +1212,10 @@ describe('WidgetSelectDefault', () => {
       renderComponent(createWidget(['a', 'b']), 'missing')
 
       expect(
-        screen.getByTestId('widget-select-default-trigger')
+        screen.getByTestId('widget-select-default-trigger'),
       ).toHaveTextContent('missing')
       expect(
-        screen.getByTestId('widget-select-default-trigger')
+        screen.getByTestId('widget-select-default-trigger'),
       ).toHaveAttribute('aria-invalid', 'true')
     })
 
@@ -1219,12 +1241,12 @@ describe('WidgetSelectDefault', () => {
     it('disables the trigger and both steppers when widget options are disabled', async () => {
       const { user, onUpdate } = renderComponent(
         createWidget(['a', 'b', 'c'], { disabled: true }),
-        'b'
+        'b',
       )
 
       expect(screen.getByTestId('widget-select-default-trigger')).toBeDisabled()
       const previous = screen.getByRole('button', {
-        name: 'test_combo: Previous'
+        name: 'test_combo: Previous',
       })
       const next = screen.getByRole('button', { name: 'test_combo: Next' })
       expect(previous).toBeDisabled()
@@ -1237,13 +1259,13 @@ describe('WidgetSelectDefault', () => {
     it('uses getOptionLabel for trigger and option labels', async () => {
       const { user } = renderComponent(
         createWidget(['hash-a'], {
-          getOptionLabel: (value?: string | null) => `File: ${value}`
+          getOptionLabel: (value?: string | null) => `File: ${value}`,
         }),
-        'hash-a'
+        'hash-a',
       )
 
       expect(
-        screen.getByTestId('widget-select-default-trigger')
+        screen.getByTestId('widget-select-default-trigger'),
       ).toHaveTextContent('File: hash-a')
 
       await openDropdown(user)
@@ -1252,7 +1274,7 @@ describe('WidgetSelectDefault', () => {
 
     it('preserves the default slot for WidgetWithControl controls', () => {
       renderComponent(createWidget(['a']), 'a', {
-        default: '<button data-testid="control-slot">control</button>'
+        default: '<button data-testid="control-slot">control</button>',
       })
 
       expect(screen.getByTestId('control-slot')).toBeInTheDocument()

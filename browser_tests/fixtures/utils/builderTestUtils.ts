@@ -1,11 +1,9 @@
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import type { AppModeHelper } from '@e2e/fixtures/helpers/AppModeHelper'
-import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
-
 import { comfyExpect } from '@e2e/fixtures/ComfyPage'
+import type { AppModeHelper } from '@e2e/fixtures/helpers/AppModeHelper'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
+import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
+import { expect } from '@playwright/test'
 
 interface BuilderSetupResult {
   inputNodeTitle: string
@@ -31,7 +29,7 @@ interface BuilderSetupResult {
 export async function setupBuilder(
   comfyPage: ComfyPage,
   prepareGraph?: (ksampler: NodeReference) => Promise<BuilderSetupResult>,
-  widgetNames?: string[]
+  widgetNames?: string[],
 ): Promise<void> {
   const { appMode } = comfyPage
   await comfyPage.workflow.loadWorkflow('default')
@@ -58,7 +56,7 @@ export async function setupBuilder(
  * Convert the KSampler to a subgraph, then enter builder with I/O selected.
  */
 export async function setupSubgraphBuilder(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<void> {
   await setupBuilder(comfyPage, async (ksampler) => {
     await ksampler.click('title')
@@ -67,7 +65,7 @@ export async function setupSubgraphBuilder(
 
     return {
       inputNodeTitle: 'New Subgraph',
-      widgetNames: ['seed']
+      widgetNames: ['seed'],
     }
   })
 }
@@ -79,7 +77,7 @@ export async function setupSubgraphBuilder(
 export async function builderSaveAs(
   appMode: AppModeHelper,
   workflowName: string,
-  viewType: 'App' | 'Node graph' = 'App'
+  viewType: 'App' | 'Node graph' = 'App',
 ) {
   await appMode.footer.saveAsButton.click()
   await comfyExpect(appMode.saveAs.nameInput).toBeVisible()
@@ -94,7 +92,7 @@ export async function builderSaveAs(
  */
 export async function openWorkflowFromSidebar(
   comfyPage: ComfyPage,
-  name: string
+  name: string,
 ) {
   await comfyPage.workflow.loadWorkflow('default')
   await comfyPage.nextFrame()
@@ -114,7 +112,7 @@ export async function openWorkflowFromSidebar(
 /** Save the workflow, reopen it, and enter app mode. */
 export async function saveAndReopenInAppMode(
   comfyPage: ComfyPage,
-  workflowName: string
+  workflowName: string,
 ) {
   await comfyPage.menu.topbar.saveWorkflow(workflowName)
   await comfyPage.menu.topbar.closeWorkflowTab(workflowName)
@@ -130,7 +128,7 @@ export async function saveAndReopenInAppMode(
 export async function saveCloseAndReopenInBuilder(
   comfyPage: ComfyPage,
   appMode: AppModeHelper,
-  workflowName: string
+  workflowName: string,
 ) {
   await appMode.steps.goToPreview()
   await builderSaveAs(appMode, workflowName)

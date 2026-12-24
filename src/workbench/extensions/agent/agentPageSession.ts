@@ -1,9 +1,10 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { computed, effectScope, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { api } from '@/scripts/api'
 import { assert } from '@/base/assert'
+import { isCloud } from '@/platform/distribution/types'
+import { api } from '@/scripts/api'
 
 import { destroyAgentPageOpMinters } from './agentPageOpMinter'
 import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
@@ -12,12 +13,12 @@ import { destroyAgentFollowerSessions } from './crdt/useAgentCrdtFollower'
 import { agentSocketAuthParams } from './services/agent/agentAuth'
 import type { AgentEventSocket } from './services/agent/agentEventSource'
 import { createAgentEventSource } from './services/agent/agentEventSource'
-import { captureOutgoingCredentialForHandoff } from './services/agent/agentOwnerHandoff'
 import type {
   AgentIdentityDeps,
-  ResolvedAgentIdentity
+  ResolvedAgentIdentity,
 } from './services/agent/agentIdentity'
 import { resolveAgentIdentity } from './services/agent/agentIdentity'
+import { captureOutgoingCredentialForHandoff } from './services/agent/agentOwnerHandoff'
 
 /** Agent transport resources whose lifetime is the page, not the Agent panel. */
 export interface AgentPageSession {
@@ -36,30 +37,30 @@ export interface AgentPageSession {
 export type SocketIdentity = readonly [
   account: string | null,
   workspace: string | null,
-  hostWorkspace: string | null
+  hostWorkspace: string | null,
 ]
 
 /** Reads the signed-in identity the socket authenticates as. */
 export type SocketIdentitySource = () => SocketIdentity
 
-/** Normalise the identity the socket authenticates as, collapsing absent to null. */
+/** Normalize the identity the socket authenticates as, collapsing absent to null. */
 export function toSocketIdentity(
   accountId: string | null | undefined,
   apiKeyUserId: string | null | undefined,
   workspaceId: string | null | undefined,
-  hostWorkspaceId: string | null | undefined
+  hostWorkspaceId: string | null | undefined,
 ): SocketIdentity {
   return [
     accountId ?? apiKeyUserId ?? null,
     workspaceId ?? null,
-    hostWorkspaceId ?? null
+    hostWorkspaceId ?? null,
   ]
 }
 
 /** Whether an identity tuple change should re-authenticate the socket. */
 export function needsReauthentication(
   [account, workspace, hostWorkspace]: SocketIdentity,
-  [wasAccount, wasWorkspace, wasHostWorkspace]: SocketIdentity
+  [wasAccount, wasWorkspace, wasHostWorkspace]: SocketIdentity,
 ): boolean {
   if (
     account === wasAccount &&
@@ -81,10 +82,14 @@ interface PageSessionInternals extends AgentPageSession {
 
 let session: PageSessionInternals | null = null
 
-function create(readIdentity: SocketIdentitySource): PageSessionInternals {
+function create(
+  readIdentity: SocketIdentitySource,
+  authInitialized: () => boolean,
+  onAccountExit: (account: string) => void,
+): PageSessionInternals {
   assert(
     session === null,
-    'minted a second agent event source while one already exists for this page — the page session owns exactly one event source and one doc-frame transport for the page lifetime, see docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md Decision 2'
+    'minted a second agent event source while one already exists for this page — the page session owns exactly one event source and one doc-frame transport for the page lifetime, see docs/adr/CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.md Decision 2',
   )
   const listeners = new Set<() => void>()
   const agentIdentity = shallowRef<ResolvedAgentIdentity | null>(null)
@@ -99,8 +104,8 @@ function create(readIdentity: SocketIdentitySource): PageSessionInternals {
           surface: 'agent',
           errorType: 'failure_opening_agent_socket',
           level: 'warning',
-          tags: { failure }
-        })
+          tags: { failure },
+        }),
     })
     const docTransport = createAgentDocFrameTransport(events)
     const userId = computed(() => {
@@ -109,31 +114,48 @@ function create(readIdentity: SocketIdentitySource): PageSessionInternals {
     })
 
     const identity = computed<SocketIdentity>(() => readIdentity())
+    if (isCloud) {
+      watch(
+        () => identity.value[0],
+        (_, previous) => {
+          if (previous !== null) onAccountExit(previous)
+        },
+        { flush: 'sync' },
+      )
+    }
     let identityResetPending = false
+    const signedOut = computed(
+      () => isCloud && identity.value[0] === null && authInitialized(),
+    )
     watch(
-      identity,
-      (next, previous) => {
-        if (identityResetPending || !needsReauthentication(next, previous))
+      [identity, signedOut],
+      ([next, out], [previous, wasOut]) => {
+        if (
+          identityResetPending ||
+          (out === wasOut && !needsReauthentication(next, previous))
+        )
           return
         identityResetPending = true
         captureOutgoingCredentialForHandoff()
-        agentIdentity.value?.reset()
+        agentIdentity.value?.reset({
+          lookup: isCloud ? () => !signedOut.value : true,
+        })
       },
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
-    watch(identity, (next, previous) => {
+    watch([identity, signedOut], () => {
+      if (!identityResetPending) return
       identityResetPending = false
-      if (!needsReauthentication(next, previous)) return
       events.reconnect()
       listeners.forEach((listener) => listener())
     })
-    return { events, docTransport, userId }
+    return { events, docTransport, userId, signedOut }
   })
   assert(
     built !== undefined,
-    'the agent page session scope was already stopped before it built the transport — see docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md Stage 1a'
+    'the agent page session scope was already stopped before it built the transport — see docs/adr/CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.md Stage 1a',
   )
-  const { events, docTransport, userId } = built
+  const { events, docTransport, userId, signedOut } = built
 
   return {
     events,
@@ -145,10 +167,13 @@ function create(readIdentity: SocketIdentitySource): PageSessionInternals {
     },
     retainIdentity(deps) {
       if (agentIdentity.value !== null) return
-      agentIdentity.value = resolveAgentIdentity({
-        ...deps,
-        onSocketOpen: (listener) => docTransport.onSocketOpen(listener)
-      })
+      agentIdentity.value = resolveAgentIdentity(
+        {
+          ...deps,
+          onSocketOpen: (listener) => docTransport.onSocketOpen(listener),
+        },
+        { lookupInitially: !signedOut.value },
+      )
     },
     stop() {
       pageScope.stop()
@@ -156,15 +181,17 @@ function create(readIdentity: SocketIdentitySource): PageSessionInternals {
       agentIdentity.value?.stop()
       agentIdentity.value = null
       docTransport.destroy()
-    }
+    },
   }
 }
 
 /** Resolve the page's agent resources, installing only the first call's sources. */
 export function useAgentPageSession(
-  readIdentity: SocketIdentitySource
+  readIdentity: SocketIdentitySource,
+  authInitialized: () => boolean = () => true,
+  onAccountExit: (account: string) => void = () => {},
 ): AgentPageSession {
-  session ??= create(readIdentity)
+  session ??= create(readIdentity, authInitialized, onAccountExit)
   return session
 }
 

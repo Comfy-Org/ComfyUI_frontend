@@ -6,7 +6,7 @@ import type { ComfyNodeDef } from '#/schemas/nodeDefSchema'
 function makeNodeDef(
   name: string,
   pythonModule: string,
-  displayName = name
+  displayName = name,
 ): ComfyNodeDef {
   return {
     name,
@@ -14,7 +14,7 @@ function makeNodeDef(
     description: '',
     category: 'test',
     output_node: false,
-    python_module: pythonModule
+    python_module: pythonModule,
   }
 }
 
@@ -25,30 +25,30 @@ describe('groupNodesByPack', () => {
       ImpactA: makeNodeDef(
         'ImpactA',
         'custom_nodes.comfyui-impact-pack.nodes',
-        'Impact A'
+        'Impact A',
       ),
       ImpactB: makeNodeDef(
         'ImpactB',
         'custom_nodes.comfyui-impact-pack.nodes',
-        'Impact B'
+        'Impact B',
       ),
       AuxNode: makeNodeDef(
         'AuxNode',
         'custom_nodes.comfyui-controlnet-aux.nodes',
-        'Aux Node'
-      )
+        'Aux Node',
+      ),
     })
 
     expect(grouped).toHaveLength(2)
     expect(grouped.map((pack) => pack.id)).toEqual([
       'comfyui-controlnet-aux',
-      'comfyui-impact-pack'
+      'comfyui-impact-pack',
     ])
     expect(
-      grouped.find((pack) => pack.id === 'comfyui-impact-pack')?.nodes
+      grouped.find((pack) => pack.id === 'comfyui-impact-pack')?.nodes,
     ).toHaveLength(2)
     expect(
-      grouped.find((pack) => pack.id === 'comfyui-controlnet-aux')?.nodes
+      grouped.find((pack) => pack.id === 'comfyui-controlnet-aux')?.nodes,
     ).toHaveLength(1)
   })
 })

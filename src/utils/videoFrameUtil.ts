@@ -6,7 +6,7 @@ export function frameToTime(
   frame: number,
   duration: number,
   totalFrames: number,
-  fallbackFps?: number
+  fallbackFps?: number,
 ): number {
   if (duration > 0 && totalFrames > 0) return (frame / totalFrames) * duration
   return isUsableFps(fallbackFps) ? frame / fallbackFps : 0
@@ -16,7 +16,7 @@ export function timeToFrame(
   time: number,
   duration: number,
   totalFrames: number,
-  fallbackFps?: number
+  fallbackFps?: number,
 ): number {
   if (duration > 0 && totalFrames > 0) {
     return Math.round((time / duration) * totalFrames)

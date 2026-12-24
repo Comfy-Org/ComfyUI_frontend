@@ -11,23 +11,23 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { watch } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
-
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
+import { isCloud } from '@/platform/distribution/types'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const projectsStore = useProjectsStore()
 const workspaceStore = useTeamWorkspaceStore()
 const { showCreateProjectDialog } = useProjectDialogs()
-const { flags } = useFeatureFlags()
 
 watch(
-  () => [workspaceStore.activeWorkspaceId, flags.projectsEnabled],
-  () => void projectsStore.load(),
-  { immediate: true }
+  () => workspaceStore.activeWorkspaceId,
+  () => {
+    if (isCloud) void projectsStore.load()
+  },
+  { immediate: true },
 )
 </script>

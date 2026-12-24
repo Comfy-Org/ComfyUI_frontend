@@ -1,5 +1,4 @@
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
-
 import type { IButtonWidget } from '@comfyorg/graph-model/widgets'
 
 import { BaseWidget, extensionValue } from './BaseWidget'
@@ -17,7 +16,7 @@ export class ButtonWidget
 
   constructor(widget: ButtonWidgetSource, node: LGraphNode) {
     const normalizedWidget = Object.assign(widget, {
-      options: widget.options ?? {}
+      options: widget.options ?? {},
     })
     super(normalizedWidget, node)
     this.clicked = extensionValue(this.clicked) ?? false
@@ -30,7 +29,7 @@ export class ButtonWidget
    */
   override drawWidget(
     ctx: CanvasRenderingContext2D,
-    { width, showText = true }: DrawWidgetOptions
+    { width, showText = true }: DrawWidgetOptions,
   ) {
     // Store original context attributes
     const { fillStyle, strokeStyle, textAlign } = ctx

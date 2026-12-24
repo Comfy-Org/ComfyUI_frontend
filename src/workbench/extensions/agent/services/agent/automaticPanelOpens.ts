@@ -1,5 +1,7 @@
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { createUuidv4 } from '@/utils/uuid'
 
 const ACTIVATION_VISITS_STORAGE_KEY = 'Comfy.AgentPanel.activationVisits'
 const AUTOMATIC_ACTIVATION_VISITS = 2
@@ -16,6 +18,15 @@ export function onAutomaticPanelOpensEnded(listener: () => void): () => void {
   return () => endListeners.delete(listener)
 }
 
+/** Detects when another tab saves the end of automatic opens. */
+export function isAutomaticPanelOpensEndedEvent(event: StorageEvent): boolean {
+  return (
+    event.isTrusted &&
+    event.key === AUTOMATIC_OPENS_ENDED_STORAGE_KEY &&
+    event.newValue !== null
+  )
+}
+
 /** Spends one of the visits on which the Agent panel may open by itself. */
 export function claimAutomaticActivationVisit(): boolean {
   if (automaticPanelOpensEnded()) return false
@@ -29,7 +40,7 @@ export function claimAutomaticActivationVisit(): boolean {
   return (
     safeLocalStorage.setItem(
       ACTIVATION_VISITS_STORAGE_KEY,
-      String(priorVisits + 1)
+      String(priorVisits + 1),
     ) === 'ok'
   )
 }
@@ -60,12 +71,12 @@ export function endAutomaticActivationVisits(): void {
   if (safeLocalStorage.backend !== 'localStorage') return
   const outcome = safeLocalStorage.write(
     AUTOMATIC_OPENS_ENDED_STORAGE_KEY,
-    'true'
+    createUuidv4(),
   )
   if (outcome.result === 'ok' || reportedEndNotSaved) return
   reportedEndNotSaved = true
   reportError(outcome.error, {
     surface: 'agent',
-    errorType: 'agent_panel_auto_open_end_not_saved'
+    errorType: 'agent_panel_auto_open_end_not_saved',
   })
 }

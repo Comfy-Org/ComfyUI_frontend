@@ -9,7 +9,7 @@ function recordFrameNavigations() {
   vi.spyOn(HTMLIFrameElement.prototype, 'src', 'set').mockImplementation(
     function (this: HTMLIFrameElement, url: string) {
       navigations.push({ url, hidden: this.hidden && this.isConnected })
-    }
+    },
   )
   return navigations
 }
@@ -17,7 +17,7 @@ function recordFrameNavigations() {
 describe('openAgentApp', () => {
   it.for([
     { app: 'claude', url: 'claude://code/new?q=a%20b%0Ac%26d%3D1%23e' },
-    { app: 'codex', url: 'codex://new?prompt=a%20b%0Ac%26d%3D1%23e' }
+    { app: 'codex', url: 'codex://new?prompt=a%20b%0Ac%26d%3D1%23e' },
   ] as const)(
     'hands the whole prompt, encoded, to the $app app from a hidden frame',
     ({ app, url }) => {
@@ -26,7 +26,7 @@ describe('openAgentApp', () => {
       openAgentApp(app, 'a b\nc&d=1#e')
 
       expect(navigations).toEqual([{ url, hidden: true }])
-    }
+    },
   )
 
   it('replaces a lone surrogate instead of throwing, and keeps a pair whole', () => {
@@ -35,7 +35,7 @@ describe('openAgentApp', () => {
     openAgentApp('codex', '\uD800 build \uDC00 🙂')
 
     expect(navigations.map(({ url }) => url)).toEqual([
-      'codex://new?prompt=%EF%BF%BD%20build%20%EF%BF%BD%20%F0%9F%99%82'
+      'codex://new?prompt=%EF%BF%BD%20build%20%EF%BF%BD%20%F0%9F%99%82',
     ])
   })
 
@@ -47,7 +47,7 @@ describe('openAgentApp', () => {
 
     expect(navigations.map(({ url }) => url)).toEqual([
       'claude://code/new?q=first',
-      'codex://new?prompt=second'
+      'codex://new?prompt=second',
     ])
     expect(document.querySelectorAll('iframe')).toHaveLength(1)
   })

@@ -1,6 +1,5 @@
-import { isEqual } from 'es-toolkit'
-
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { isEqual } from 'es-toolkit'
 
 export interface NamedValuesShadowDiffResult {
   mismatchWidgetCount: number
@@ -13,10 +12,10 @@ export interface LegacyWidgetShadowEntry {
   value: unknown
 }
 
-/** Pairs each serialised widget with the value `configure()` assigns it positionally. */
+/** Pairs each serialized widget with the value `configure()` assigns it positionally. */
 export function computeLegacyWidgetShadow(
   widgets: readonly IBaseWidget[],
-  widgetsValues: ArrayLike<unknown> | undefined
+  widgetsValues: ArrayLike<unknown> | undefined,
 ): LegacyWidgetShadowEntry[] {
   const shadow: LegacyWidgetShadowEntry[] = []
   if (!widgetsValues) return shadow
@@ -33,13 +32,13 @@ export function computeLegacyWidgetShadow(
 
 export function diffNamedValuesShadow(
   named: Record<string, unknown>,
-  legacy: readonly LegacyWidgetShadowEntry[]
+  legacy: readonly LegacyWidgetShadowEntry[],
 ): NamedValuesShadowDiffResult | null {
   if (legacy.length === 0) return null
 
   const legacyNames = new Set(legacy.map((entry) => entry.name))
   const namedOnlyCount = Object.keys(named).filter(
-    (name) => !legacyNames.has(name)
+    (name) => !legacyNames.has(name),
   ).length
 
   const mismatchWidgetCount =
@@ -48,6 +47,6 @@ export function diffNamedValuesShadow(
 
   return {
     mismatchWidgetCount,
-    checkedWidgetCount: legacy.length + namedOnlyCount
+    checkedWidgetCount: legacy.length + namedOnlyCount,
   }
 }
