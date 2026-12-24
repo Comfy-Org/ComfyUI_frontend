@@ -122,4 +122,18 @@ describe('releasing a subgraph the canvas is viewing', () => {
     expect(rootGraph.subgraphs.has(outer.id)).toBe(false)
     expect(canvas.graph).toBe(rootGraph)
   })
+
+  it('retries the move once so the canvas still reaches the root graph', () => {
+    const { rootGraph, subgraph, instance, canvas } = createOpenSubgraph()
+    const setGraph = vi.spyOn(canvas, 'setGraph').mockImplementationOnce(() => {
+      throw new Error('navigation failed')
+    })
+
+    rootGraph.remove(instance)
+
+    expect(setGraph).toHaveBeenCalledTimes(2)
+    expect(canvas.graph).toBe(rootGraph)
+    expect(rootGraph.subgraphs.has(subgraph.id)).toBe(false)
+    expect(reportError).toHaveBeenCalledOnce()
+  })
 })
