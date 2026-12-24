@@ -16,9 +16,11 @@ import {
   listProjectsByRole,
   projectAsOwner,
 } from '@/platform/workspace/api/__fixtures__/projects'
-import { DEPLOYMENT_LISTING_NO_HINT_WAIT_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import {
+  BOOT_PROJECT_WAIT_MS,
+  useProjectsStore,
+} from '@/platform/workspace/projects/projectsStore'
 import type { CreateEntry } from '@/platform/workspace/projects/projectsStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
@@ -618,10 +620,16 @@ describe('useProjectsStore when the caller may not run in the default project', 
     const loading = store.load()
 
     const settled = store.settleBootProject()
-    await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_NO_HINT_WAIT_MS)
+    await vi.advanceTimersByTimeAsync(BOOT_PROJECT_WAIT_MS)
     await settled
     answer(restricted)
     await loading
+
+    expect(currentProjectId()).toBeUndefined()
+  })
+
+  it('leaves a member who may run in the default project where they are', async () => {
+    await loadWith({ ...restricted, can_run_in_default_project: true })
 
     expect(currentProjectId()).toBeUndefined()
   })

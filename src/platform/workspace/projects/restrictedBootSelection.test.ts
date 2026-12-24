@@ -1,5 +1,13 @@
 import type { ListProjectsResponse } from '@comfyorg/ingest-types'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { effectScope, nextTick } from 'vue'
 import type { EffectScope } from 'vue'
 
@@ -12,6 +20,10 @@ import {
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import {
+  BOOT_PROJECT_WAIT_MS,
+  useProjectsStore,
+} from '@/platform/workspace/projects/projectsStore'
 import { reconcileProjectDeploymentOnSwitch } from '@/platform/workspace/projects/reconcileProjectDeployment'
 import { useProjectSelectionEffects } from '@/platform/workspace/projects/useProjectSelectionEffects'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
@@ -42,6 +54,7 @@ describe('a restricted member landing', () => {
     Object.assign(useTeamWorkspaceStore(), {
       activeWorkspaceId: 'ws-1',
       workspaceId: 'ws-1',
+      activeWorkspace: { id: 'ws-1', type: 'team' },
     })
     vi.spyOn(api, 'reconnectSocket').mockResolvedValue(undefined)
     vi.spyOn(api, 'discardPrefetchedNodeDefs')
@@ -68,6 +81,43 @@ describe('a restricted member landing', () => {
     expect(api.reconnectSocket).toHaveBeenCalledOnce()
     expect(api.discardPrefetchedNodeDefs).toHaveBeenCalledOnce()
     expect(reconcileProjectDeploymentOnSwitch).not.toHaveBeenCalled()
+  })
+
+  it('lists deployments without waiting for projects in a personal workspace', async () => {
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspace: { id: 'ws-1', type: 'personal' },
+    })
+    vi.mocked(projectsApi.list).mockReturnValue(new Promise(() => {}))
+    mockWorkspaceApi.listDeployments.mockResolvedValue({
+      builds_visible: true,
+      pick_required: false,
+      items: [],
+    })
+    scope.run(() => useProjectSelectionEffects())
+
+    await useDeploymentPickStore().loadOnce()
+
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledOnce()
+  })
+
+  it('is moved before boot continues when projects answer in time', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
+    vi.mocked(projectsApi.list).mockReturnValue(
+      new Promise((resolve) => {
+        setTimeout(() => resolve(restricted), BOOT_PROJECT_WAIT_MS - 1)
+      }),
+    )
+    const store = useProjectsStore()
+    void store.load()
+    let movedTo: string | undefined = 'still waiting'
+    void store.settleBootProject()?.then(() => {
+      movedTo = currentProjectId()
+    })
+
+    await vi.advanceTimersByTimeAsync(BOOT_PROJECT_WAIT_MS - 1)
+
+    expect(movedTo).toBe('proj-studio')
   })
 
   it('lists deployments only once their project is chosen', async () => {

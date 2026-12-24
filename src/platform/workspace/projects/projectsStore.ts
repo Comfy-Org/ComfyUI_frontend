@@ -21,7 +21,6 @@ import {
   onProjectNotFound,
   setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
-import { DEPLOYMENT_LISTING_NO_HINT_WAIT_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import {
   hasPendingDeploymentSwitchProject,
@@ -39,6 +38,9 @@ export type ProjectOutcome =
 export type CreateEntry = 'hidden' | 'allowed' | 'limit_reached' | 'frozen'
 
 type ProjectsLoadResult = 'loaded' | 'not_available' | 'failed' | 'superseded'
+
+/** How long boot waits for the projects list that picks a member's project. */
+export const BOOT_PROJECT_WAIT_MS = 2_000
 
 /** Holds the workspace whose default project the user last picked themselves. */
 const CHOSE_DEFAULT_KEY = 'Comfy.Projects.ChoseDefault'
@@ -306,17 +308,19 @@ export const useProjectsStore = defineStore('projects', () => {
   /**
    * Waits for the projects load that picks the boot project, and ends the boot
    * selection: an answer after this no longer moves the user. Undefined when
-   * there is nothing to wait for.
+   * there is nothing to wait for, as in a personal workspace, which has no
+   * members to restrict.
    */
   function settleBootProject(): Promise<void> | undefined {
     if (!bootSelectionOpen) return undefined
-    if (!inFlightLoad) {
+    const isPersonal = workspaceStore.activeWorkspace?.type === 'personal'
+    if (isPersonal || !inFlightLoad) {
       bootSelectionOpen = false
       return undefined
     }
     return Promise.race([
       inFlightLoad,
-      promiseTimeout(DEPLOYMENT_LISTING_NO_HINT_WAIT_MS),
+      promiseTimeout(BOOT_PROJECT_WAIT_MS),
     ]).then(() => {
       bootSelectionOpen = false
     })
