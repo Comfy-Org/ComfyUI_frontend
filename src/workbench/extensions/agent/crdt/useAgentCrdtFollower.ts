@@ -6,6 +6,7 @@ import {
 import type { Op } from '@comfyorg/comfy-multi-player'
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { AgentGraphProjectionStage } from '@comfyorg/telemetry/types'
@@ -47,6 +48,7 @@ import {
   readSubgraphDefinitionIds,
 } from './agentSubgraphDefinitions'
 import type { InteriorNodeRoute } from './agentSubgraphDefinitions'
+import { attemptAgentEditReport } from './attemptAgentEditReport'
 import { recordDevEvent } from './crdtLog'
 import type { CrdtDebugSnapshot } from './crdtSnapshot'
 import { readCrdtSnapshot } from './crdtSnapshot'
@@ -304,6 +306,14 @@ interface AgentCrdtFollowerEvents {
     actor: string | undefined
     nodeIds: readonly NodeId[]
   }) => void
+  collectsAgentEdits?: () => boolean
+  onBeforeAgentEdit?: (actor: string | undefined) => boolean
+  onAgentEdit?: (event: {
+    workflowId: string
+    actor: string | undefined
+    nodes: readonly NodeLocatorId[]
+    removedNodes: readonly NodeLocatorId[]
+  }) => void
   onReset?: (workflowId: string) => void
   onLineageConfirmed?: (event: {
     workflowId: string
@@ -344,6 +354,16 @@ function notifyAppliedUpdate(
     opIds: update.opIds ?? [],
     isLive: !update.catchUp,
   })
+}
+
+function notifyAgentEdit(
+  { workflowId, actor }: ClassifiedDocUpdate,
+  outcome: FrameOutcome,
+  events: AgentCrdtFollowerEvents,
+): void {
+  if (!outcome.applied || !outcome.agentEdit) return
+  const edit = { workflowId, actor, ...outcome.agentEdit }
+  attemptAgentEditReport(() => events.onAgentEdit?.(edit))
 }
 
 function notifyLineageConfirmed(
@@ -480,6 +500,11 @@ function createOwner(
             consumer.value?.events.onAppliedUpdate?.(event),
           onMaterialized: (event) =>
             consumer.value?.events.onMaterialized?.(event),
+          collectsAgentEdits: () =>
+            consumer.value?.events.collectsAgentEdits?.() ?? false,
+          onBeforeAgentEdit: (actor) =>
+            consumer.value?.events.onBeforeAgentEdit?.(actor) ?? false,
+          onAgentEdit: (event) => consumer.value?.events.onAgentEdit?.(event),
           onReset: (id) => consumer.value?.events.onReset?.(id),
           onLineageConfirmed: (event) =>
             consumer.value?.events.onLineageConfirmed?.(event),
@@ -842,7 +867,10 @@ function startAgentCrdtFollower(
     sentAddsByDoc.set(doc, sentAdds)
     return sentAdds
   }
-  const projection = new AgentCrdtProjection(getGraph, applierDeps)
+  const projection = new AgentCrdtProjection(getGraph, applierDeps, {
+    collects: () => events.collectsAgentEdits?.() ?? false,
+    wants: (actor) => events.onBeforeAgentEdit?.(actor) ?? false,
+  })
   const pendingRejected = new Map<string, Op[]>()
 
   function markCanvasStale(cause: SyncStaleCause): void {
@@ -1491,6 +1519,7 @@ function startAgentCrdtFollower(
     drainRejectedOps(update.workflowId)
     settleCatchUpProjection(update, outcome)
     notifyAppliedUpdate(update, outcome, events)
+    notifyAgentEdit(update, outcome, events)
     const nodes = outcome.nodes
     const created = outcome.applied ? outcome.createdNodeIds : []
     reportFrameProjection(update, outcome)

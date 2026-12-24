@@ -672,6 +672,9 @@ export const useAgentConversationStore = defineStore(
       }
     >()
     const activeTurnId = computed(() => activeSlot.value?.turnId ?? null)
+    const isActiveTurnSnapshot = computed(
+      () => activeSlot.value?.origin === 'snapshot',
+    )
 
     function setTurnTabResolver(resolve: () => TurnTab): void {
       resolveTurnTab = resolve
@@ -3984,6 +3987,7 @@ export const useAgentConversationStore = defineStore(
       messages,
       entries,
       activeTurnId,
+      isActiveTurnSnapshot,
       activeMessageId,
       activeTurnTabPath,
       turnTabs,

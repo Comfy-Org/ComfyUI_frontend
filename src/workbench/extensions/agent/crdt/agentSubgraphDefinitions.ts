@@ -408,7 +408,10 @@ function isEndpointId(value: unknown): value is string | number {
   return typeof value === 'string' || typeof value === 'number'
 }
 
-function readInteriorLink(key: string, source: unknown): InteriorLink | null {
+export function readInteriorLink(
+  key: string,
+  source: unknown,
+): InteriorLink | null {
   const link = objectFormLink(plain(source))
   if (typeof link !== 'object' || link === null) return null
   const rawId: unknown = Reflect.get(link, 'id')
