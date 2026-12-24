@@ -2056,6 +2056,7 @@ export type AgentRequestErrorName =
   | 'TimeoutError'
   | 'AbortError'
   | 'TypeError'
+  | 'AuthStoreError'
   | 'other'
 
 export interface AgentErrorMetadata extends Record<string, unknown> {
@@ -2203,6 +2204,26 @@ export interface VersionUpdateSurfaceResolvedMetadata {
   surface: VersionUpdateSurface
   release_version: string
   action: VersionUpdateSurfaceAction
+}
+
+/**
+ * One pushed-message lifecycle step after eligibility (shown or an ending).
+ */
+export interface MessageLifecycleRecordedMetadata {
+  message_id: string
+  message_version: number
+  kind:
+    | 'shown'
+    | 'collision'
+    | 'deferred'
+    | 'suppressed'
+    | 'dismissed'
+    | 'actioned'
+    | 'completed'
+    | 'expired'
+    | 'displaced'
+  attempt_id: string
+  reason?: string
 }
 
 /**
@@ -2696,6 +2717,9 @@ export interface TelemetryProvider {
   trackVersionUpdateSurfaceResolved?(
     metadata: VersionUpdateSurfaceResolvedMetadata,
   ): void
+  trackMessageLifecycleRecorded?(
+    metadata: MessageLifecycleRecordedMetadata,
+  ): void
 
   // Help center events
   trackHelpCenterOpened?(metadata: HelpCenterOpenedMetadata): void
@@ -3057,6 +3081,7 @@ export const TelemetryEvents = {
 
   VERSION_UPDATE_SURFACE_SHOWN: 'app:version_update_surface_shown',
   VERSION_UPDATE_SURFACE_RESOLVED: 'app:version_update_surface_resolved',
+  MESSAGE_LIFECYCLE_RECORDED: 'app:message_lifecycle_recorded',
 
   // Page View
   PAGE_VIEW: 'app:page_view',
@@ -3208,6 +3233,7 @@ export type TelemetryEventProperties =
   | LinkDedupDropMetadata
   | VersionUpdateSurfaceShownMetadata
   | VersionUpdateSurfaceResolvedMetadata
+  | MessageLifecycleRecordedMetadata
   | HelpCenterOpenedMetadata
   | HelpResourceClickedMetadata
   | HelpCenterClosedMetadata
