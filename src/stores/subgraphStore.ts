@@ -13,6 +13,7 @@ import type {
 } from '@comfyorg/object-info-parser'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { partition } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
 
@@ -245,18 +246,30 @@ export const useSubgraphStore = defineStore('subgraph', () => {
         if (!(await confirmOverwrite(this.filename))) return this
         this.hasPromptedSave = true
       }
-      // Extract metadata from subgraph.extra to workflow.extra before saving
-      this.extractMetadataToWorkflowExtra()
-      const live = this.changeTracker?.activeState
-      const ret = await this.persistingWithoutHiddenInputs(() =>
-        super.save(options),
-      )
-      // Force reload to update initialState with saved metadata
-      registerNodeDef(await this.load({ force: true }), {
-        category: 'Subgraph Blueprints/User',
+      return await this.persistAndRegister(() => super.save(options))
+    }
+
+    private persistAndRegister(
+      persist: () => Promise<UserFile>,
+    ): Promise<UserFile> {
+      return holdingStagedLoads(this.filename, async () => {
+        this.extractMetadataToWorkflowExtra()
+        const live = this.changeTracker?.activeState
+        const persisted = await this.persistingWithoutHiddenInputs(persist)
+        registerNodeDef(await this.load({ force: true }), {
+          category: 'Subgraph Blueprints/User',
+        })
+        this.rebaseOntoLiveState(live)
+        return persisted
       })
-      this.rebaseOntoLiveState(live)
-      return ret
+    }
+
+    override async delete(): Promise<void> {
+      const name = this.filename
+      await holdingStagedLoads(name, async () => {
+        await super.delete()
+        revisionByName.set(name, ++latestRevision)
+      })
     }
 
     /**
@@ -284,18 +297,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     override async saveAs(path: string) {
       this.validateSubgraph()
       this.hasPromptedSave = true
-      // Extract metadata from subgraph.extra to workflow.extra before saving
-      this.extractMetadataToWorkflowExtra()
-      const live = this.changeTracker?.activeState
-      const ret = await this.persistingWithoutHiddenInputs(() =>
-        super.saveAs(path),
-      )
-      // Force reload to update initialState with saved metadata
-      registerNodeDef(await this.load({ force: true }), {
-        category: 'Subgraph Blueprints/User',
-      })
-      this.rebaseOntoLiveState(live)
-      return ret
+      return await this.persistAndRegister(() => super.saveAs(path))
     }
     override async load({ force = false }: { force?: boolean } = {}): Promise<
       this & LoadedComfyWorkflow
@@ -338,6 +340,24 @@ export const useSubgraphStore = defineStore('subgraph', () => {
   const canvasStore = useCanvasStore()
   const revisionByName = new Map<string, number>()
   let latestRevision = 0
+  const mutationsInFlight = new Set<{ name: string }>()
+
+  async function holdingStagedLoads<T>(
+    name: string,
+    mutate: () => Promise<T>,
+  ): Promise<T> {
+    const mutation = { name }
+    mutationsInFlight.add(mutation)
+    try {
+      return await mutate()
+    } finally {
+      mutationsInFlight.delete(mutation)
+    }
+  }
+
+  function isMutating({ name }: LoadedBlueprint) {
+    return [...mutationsInFlight].some((mutation) => mutation.name === name)
+  }
 
   function commitBlueprint(
     { name, workflow, nodeDef }: LoadedBlueprint,
@@ -356,19 +376,26 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     function isSuperseded({ name }: LoadedBlueprint) {
       return (revisionByName.get(name) ?? 0) > fetchRevision
     }
+    function schedulePublish() {
+      publishTimer ??= setTimeout(publishStaged, BLUEPRINT_PUBLISH_INTERVAL_MS)
+    }
     function publishStaged() {
       clearTimeout(publishTimer)
       publishTimer = undefined
-      const current = staged.filter((blueprint) => !isSuperseded(blueprint))
-      staged = []
-      for (const blueprint of current) {
+      const [held, ready] = partition(
+        staged.filter((blueprint) => !isSuperseded(blueprint)),
+        isMutating,
+      )
+      staged = held
+      if (held.length > 0) schedulePublish()
+      for (const blueprint of ready) {
         useWorkflowStore().attachWorkflow(blueprint.workflow)
         commitBlueprint(blueprint, fetchRevision)
       }
     }
     function stage(blueprint: LoadedBlueprint) {
       staged.push(blueprint)
-      publishTimer ??= setTimeout(publishStaged, BLUEPRINT_PUBLISH_INTERVAL_MS)
+      schedulePublish()
     }
     return { stage, publishStaged }
   }
@@ -645,7 +672,6 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       return
 
     await subgraphCache[name].delete()
-    revisionByName.set(name, ++latestRevision)
     delete subgraphCache[name]
     nodeDefStore.removeBlueprintNodeDef(nodeType)
   }
