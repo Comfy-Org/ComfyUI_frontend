@@ -27,7 +27,6 @@ import type { BillingTab } from '@/platform/billing/billingTab'
 import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
 import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 const k = 'workspacePanel.billingStatus.billingAddress'
@@ -75,10 +74,9 @@ export function useBillingAddressCorrection(
   )
 
   function skipIsCorrectable(skippedReloadId: string): boolean {
-    return pendingServerFact(
-      'BE-30172',
+    return (
       skippedReloadId === correctableSkipId.value &&
-        skippedReloadId === toValue(shownSkippedReloadId),
+      skippedReloadId === toValue(shownSkippedReloadId)
     )
   }
 
