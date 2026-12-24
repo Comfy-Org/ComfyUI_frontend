@@ -7314,6 +7314,14 @@
     "sizeMegabytes": "{size} MB",
     "partner": "Partner"
   },
+  "agentEdits": {
+    "editing": "{agent} is editing the workflow",
+    "editingOffScreen": "{agent} is editing off screen",
+    "editingOutsideSubgraph": "{agent} is editing outside this subgraph",
+    "edited": "{agent} edited 1 node | {agent} edited {count} nodes",
+    "removed": "{agent} removed 1 node | {agent} removed {count} nodes",
+    "view": "View"
+  },
   "agent": {
     "compare": {
       "before": "Before",

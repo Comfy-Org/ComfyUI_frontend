@@ -77,6 +77,9 @@ export const useAgentHighlightStore = defineStore('agentHighlight', () => {
   const openTurn = computed(() =>
     openChatId.value === null ? undefined : turns.get(openChatId.value),
   )
+  const openTurnKey = computed(() =>
+    openTurn.value ? `${openChatId.value}:${openTurn.value.turnId}` : null,
+  )
 
   function runIn(rootGraphId: RootGraphId): AgentEditRun | null {
     const edits = openTurn.value?.edits.get(rootGraphId)
@@ -192,6 +195,7 @@ export const useAgentHighlightStore = defineStore('agentHighlight', () => {
   }
 
   return {
+    openTurnKey,
     runIn,
     openChat,
     startTurn,

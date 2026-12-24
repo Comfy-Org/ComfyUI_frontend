@@ -1,7 +1,7 @@
 import { nextTick } from 'vue'
 
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
@@ -30,23 +30,24 @@ export function useFocusNode() {
   const canvasStore = useCanvasStore()
   const navigationStore = useSubgraphNavigationStore()
 
-  async function focusNodeInstance(node: LGraphNode) {
+  async function openGraphOf(node: LGraphNode): Promise<LGraphCanvas | null> {
     const canvas = canvasStore.canvas
-    if (!canvas || !node.graph) return
+    if (!canvas || !node.graph) return null
 
     const graphChanged = canvas.graph !== node.graph
     const navigated = await navigationStore.navigateToGraph(node.graph)
-    if (!navigated) return
+    if (!navigated) return null
     if (graphChanged) await waitForCanvasNavigation()
 
     const activeCanvas = canvasStore.canvas
-    if (
-      !activeCanvas ||
-      activeCanvas.graph !== node.graph ||
-      !node.graph.nodes.includes(node)
-    ) {
-      return
-    }
+    return activeCanvas?.graph === node.graph && node.graph.nodes.includes(node)
+      ? activeCanvas
+      : null
+  }
+
+  async function focusNodeInstance(node: LGraphNode) {
+    const activeCanvas = await openGraphOf(node)
+    if (!activeCanvas) return
     activeCanvas.animateToBounds(node.boundingRect, {
       viewport: visibleCanvasViewport(activeCanvas),
     })
@@ -70,5 +71,6 @@ export function useFocusNode() {
   return {
     focusNode,
     focusNodeInstance,
+    openGraphOf,
   }
 }

@@ -324,6 +324,7 @@ export class AgentConversationHarness {
     bootAssets: ListAssetsResponse,
     telemetryEnabled: boolean,
     crdtDebugEnabled: boolean,
+    agentHighlightEnabled: boolean,
   ): Promise<void> {
     await this.mockAgentApi()
     await this.hostSocket.install()
@@ -336,6 +337,7 @@ export class AgentConversationHarness {
       features: {
         enable_telemetry: telemetryEnabled,
         'Comfy.Agent.CrdtDebug': crdtDebugEnabled,
+        agent_highlight_enabled: agentHighlightEnabled,
       },
       settings: {
         'Comfy.Graph.CanvasInfo': false,
@@ -502,7 +504,7 @@ export class AgentConversationHarness {
         if (options.withholdGraphOpsFrames) this.host.apply(entry.ops)
         else
           await this.sendHostFrame(
-            this.host.apply(entry.ops),
+            this.host.apply(entry.ops, this.agentActor()),
             options.waitForGraphOpsDelivery?.(entry.ops) === true,
           )
         for (const id of Object.keys(this.host.graph().nodes))
@@ -528,7 +530,7 @@ export class AgentConversationHarness {
 
   async applyGraphOps(ops: RecordedGraphOperation[]): Promise<void> {
     await this.hostSocket.waitForSubscribe()
-    this.hostSocket.send(this.host.apply(ops))
+    this.hostSocket.send(this.host.apply(ops, this.agentActor()))
     const addedNodeIds = ops.flatMap((op) =>
       op.op === 'add_node' && op.node_id != null ? [String(op.node_id)] : [],
     )
@@ -541,6 +543,10 @@ export class AgentConversationHarness {
         }, addedNodeIds),
       )
       .toEqual([])
+  }
+
+  private agentActor(): string {
+    return `agent:${THREAD_ID}:${turnId(this.postedTurns - 1)}`
   }
 
   private async panelCounts(): Promise<PanelCounts> {
@@ -1630,6 +1636,7 @@ interface ConversationFixtures {
   // Opt in only for cases that assert telemetry through hostTelemetryFixture.
   telemetryEnabled: boolean
   crdtDebugEnabled: boolean
+  agentHighlightEnabled: boolean
   seedPassthrough: Omit<Partial<WorkflowJSON>, 'nodes' | 'links'>
   comfyPage: ComfyPage
   agentConversation: AgentConversationHarness
@@ -1645,6 +1652,7 @@ export const agentConversationTest = agentTest.extend<ConversationFixtures>({
   humanOpsHost: ['hold', { option: true }],
   bootAssets: [{ assets: [], total: 0, has_more: false }, { option: true }],
   telemetryEnabled: [false, { option: true }],
+  agentHighlightEnabled: [false, { option: true }],
   seedPassthrough: [{}, { option: true }],
   comfyPage: async ({ page, request }, use) => {
     await use(new ComfyPage(page, request))
@@ -1666,6 +1674,7 @@ export const agentConversationTest = agentTest.extend<ConversationFixtures>({
       bootAssets,
       telemetryEnabled,
       crdtDebugEnabled,
+      agentHighlightEnabled,
       seedPassthrough,
     },
     use,
@@ -1698,6 +1707,7 @@ export const agentConversationTest = agentTest.extend<ConversationFixtures>({
       bootAssets,
       telemetryEnabled,
       crdtDebugEnabled,
+      agentHighlightEnabled,
     )
     await use(harness)
   },
