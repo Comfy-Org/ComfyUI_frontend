@@ -98,7 +98,10 @@ function settledToolLabel(row: Extract<ActivityRow, { kind: 'tool' }>): string {
 }
 
 function labelOf(row: Extract<ActivityRow, { kind: 'tool' }>): string {
-  if (row.partialEdits) return t('agent.toolPartialScript', row.partialEdits)
+  if (row.partialEdits)
+    return row.partialEdits.counts
+      ? t('agent.toolPartialScript', row.partialEdits.counts)
+      : t('agent.toolPartialScriptUncounted')
   if (row.runApprovalBlocked) return t('agent.toolRunApprovalBlocked')
   if (isUnconfirmedCanvasWrite(row))
     return t('agent.toolNotConfirmedOnCanvas', {
@@ -135,8 +138,9 @@ function rowSignature(row: ActivityRow): string {
         row.downloadTotalBytes,
         row.state,
         row.ok,
-        row.partialEdits?.applied,
-        row.partialEdits?.remaining,
+        row.partialEdits !== undefined,
+        row.partialEdits?.counts?.applied,
+        row.partialEdits?.counts?.remaining,
         row.runApprovalBlocked,
         row.canvasConfirmed,
         row.count,

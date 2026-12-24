@@ -370,6 +370,39 @@ export function createAgentEventTransport(
     )
   }
 
+  function partialEditsFor(
+    part: ToolPart,
+    status: 'success' | 'error',
+    data: AgentToolCallEvent['data'],
+  ): ToolPart['partialEdits'] {
+    if (
+      status !== 'error' ||
+      part.name !== 'run_script' ||
+      data.error_code !== 'edits_partial'
+    )
+      return undefined
+    const outcome = data.edit_outcome
+    return outcome
+      ? {
+          counts: {
+            applied: outcome.applied_count,
+            remaining: outcome.remaining_count,
+          },
+        }
+      : {}
+  }
+
+  function samePartialEdits(
+    a: ToolPart['partialEdits'],
+    b: NonNullable<ToolPart['partialEdits']>,
+  ): boolean {
+    return (
+      a !== undefined &&
+      a.counts?.applied === b.counts?.applied &&
+      a.counts?.remaining === b.counts?.remaining
+    )
+  }
+
   function resolveToolCallState(
     part: ToolPart,
     status: 'success' | 'error',
@@ -379,17 +412,15 @@ export function createAgentEventTransport(
     const approvalBlocked = isRunApprovalBlocked(part, status, data)
     const markedApprovalBlocked = approvalBlocked && !part.runApprovalBlocked
     if (markedApprovalBlocked) part.runApprovalBlocked = true
+    const partialEdits = partialEditsFor(part, status, data)
+    const markedPartialEdits =
+      partialEdits !== undefined &&
+      !samePartialEdits(part.partialEdits, partialEdits)
+    if (markedPartialEdits) part.partialEdits = partialEdits
     if (part.state === 'done' && part.ok === (status === 'success'))
-      return markedApprovalBlocked
+      return markedApprovalBlocked || markedPartialEdits
     part.runApprovalBlocked = approvalBlocked || undefined
-    const outcome = data.edit_outcome
-    part.partialEdits =
-      status === 'error' &&
-      part.name === 'run_script' &&
-      data.error_code === 'edits_partial' &&
-      outcome
-        ? { applied: outcome.applied_count, remaining: outcome.remaining_count }
-        : undefined
+    part.partialEdits = partialEdits
     part.ok = status === 'success'
     part.durationMs = durationMs
     clearPendingCanvasSyncTimer(part)

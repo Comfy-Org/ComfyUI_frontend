@@ -41,7 +41,12 @@ export interface ToolPart {
   state: PartState
   ok?: boolean
   runApprovalBlocked?: boolean
-  partialEdits?: { applied: number; remaining: number }
+  /**
+   * Set when a run_script commit kept the edits before a refused op
+   * (`edits_partial`): part of the script is on the canvas. `counts` is
+   * present only when the server sends the structured outcome.
+   */
+  partialEdits?: { counts?: { applied: number; remaining: number } }
   durationMs?: number
   comparePairs?: ComparePair[]
   /** Client clock (Date.now()) when this call was first seen running; absent on parts rebuilt from history or first seen finished. */

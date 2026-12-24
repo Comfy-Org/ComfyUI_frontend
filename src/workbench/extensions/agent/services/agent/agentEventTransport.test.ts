@@ -3356,7 +3356,7 @@ describe('partial script edits', () => {
     requires_canvas_refresh: true,
   }
 
-  function result(fields: Record<string, unknown>) {
+  function partialFrame(fields: Record<string, unknown>) {
     const event = zAgentWsEvent.parse({
       type: 'agent_tool_call',
       data: {
@@ -3367,27 +3367,67 @@ describe('partial script edits', () => {
       },
     })
     if (event.type !== 'agent_tool_call') throw new Error('Expected tool call')
-    return drive([event]).parts[0]
+    return event
+  }
+
+  function result(fields: Record<string, unknown>) {
+    return drive([partialFrame(fields)]).parts[0]
   }
 
   it('projects only the two counts onto the failed tool', () => {
     expect(result({})).toMatchObject({
       ok: false,
-      partialEdits: { applied: 1, remaining: 2 },
+      partialEdits: { counts: { applied: 1, remaining: 2 } },
     })
   })
 
+  // cloud main emits error_code edits_partial without a structured outcome.
   it.for([
     { edit_outcome: undefined },
     { edit_outcome: { ...outcome, applied_count: 0 } },
     { edit_outcome: { ...outcome, remaining_count: 1 } },
     { edit_outcome: { ...outcome, requires_canvas_refresh: false } },
     { edit_outcome: { ...outcome, failure_code: undefined } },
+  ])('marks the call partial without counts for case %#', (fields) => {
+    const part = result(fields)
+    expect(part).toMatchObject({ ok: false, state: 'done', partialEdits: {} })
+    expect(part).not.toHaveProperty('partialEdits.counts')
+  })
+
+  it.for([
     { error_code: undefined },
+    { error_code: 'edits_not_applied' },
     { tool_name: 'add_node' },
   ])('keeps generic error behavior for case %#', (fields) => {
     const part = result(fields)
     expect(part).toMatchObject({ ok: false, state: 'done' })
-    expect(part).not.toHaveProperty('partialEdits.applied')
+    expect(part).toHaveProperty('partialEdits', undefined)
+  })
+
+  it('marks a restored failed call partial when its frame replays', () => {
+    const message = createAssistantMessage(T)
+    message.parts = [
+      {
+        type: 'tool',
+        callId: 'call-1',
+        name: 'run_script',
+        state: 'done',
+        ok: false,
+      },
+    ]
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(partialFrame({ tool_call_id: 'call-1' }))
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(toolParts(message)).toEqual([
+      expect.objectContaining({
+        callId: 'call-1',
+        partialEdits: { counts: { applied: 1, remaining: 2 } },
+      }),
+    ])
+
+    transport.ingest(partialFrame({ tool_call_id: 'call-1' }))
+    expect(emit).toHaveBeenCalledTimes(1)
   })
 })
