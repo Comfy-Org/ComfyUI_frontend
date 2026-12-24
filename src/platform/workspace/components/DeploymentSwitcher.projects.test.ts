@@ -486,27 +486,6 @@ describe('DeploymentSwitcher project-scoped states', () => {
     },
   )
 
-  it('does not offer to create a build in a frozen project', async () => {
-    const defaultProject = listProjectsByRole.owner.projects[0]
-    const studioB = makeProject({
-      writable: false,
-      permissions: { 'project.deployments': 'write' },
-    })
-    await enableProjects([defaultProject, studioB], studioB.id)
-    vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
-      builds_visible: true,
-      pick_required: false,
-      items: [],
-    } satisfies WorkspaceDeploymentList)
-
-    const user = renderSwitcher()
-    await openMenu(user)
-
-    expect(
-      screen.queryByRole('menuitem', { name: 'Create a custom build' }),
-    ).toBeNull()
-  })
-
   it('says the project has no deployments, and creates a build for that project', async () => {
     const defaultProject = listProjectsByRole.owner.projects[0]
     const studioB = makeProject()

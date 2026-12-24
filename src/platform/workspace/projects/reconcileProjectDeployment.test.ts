@@ -1401,34 +1401,24 @@ describe('ProjectDeploymentUnavailableDialogContent', () => {
     {
       caller: 'can add a deployment with the Run on menu on screen',
       level: 'write',
-      writable: true,
       switcherMounts: 1,
       copy: 'Add a custom build from the Run on menu.',
     },
     {
       caller: 'can add a deployment with no Run on menu on screen',
       level: 'write',
-      writable: true,
       switcherMounts: 0,
       copy: 'Add a custom build to this project to run here.',
     },
     {
       caller: 'can only view deployments',
       level: 'read',
-      writable: true,
-      switcherMounts: 1,
-      copy: 'Ask a workspace admin to add one.',
-    },
-    {
-      caller: 'is in a frozen project',
-      level: 'write',
-      writable: false,
       switcherMounts: 1,
       copy: 'Ask a workspace admin to add one.',
     },
   ] as const)(
     'tells a caller who $caller what to do, and closes on Got it',
-    async ({ level, writable, switcherMounts, copy }) => {
+    async ({ level, switcherMounts, copy }) => {
       Object.assign(useTeamWorkspaceStore(), {
         workspaceId: 'ws-1',
         activeWorkspaceId: 'ws-1',
@@ -1436,7 +1426,6 @@ describe('ProjectDeploymentUnavailableDialogContent', () => {
       const studioB = makeProject({
         id: 'proj-b',
         name: 'Studio B',
-        writable,
         permissions: { 'project.deployments': level },
       })
       await setupProjects([listProjectsByRole.owner.projects[0], studioB])

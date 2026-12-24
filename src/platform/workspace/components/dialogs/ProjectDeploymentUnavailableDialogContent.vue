@@ -38,11 +38,12 @@ defineProps<{
   onClose: () => void
 }>()
 
-const { canAddDeployment } = useProjectPermissions()
+const { can } = useProjectPermissions()
 const { isSwitcherOnScreen } = useUnreadyDeploymentRun()
 
 const messageKey = computed(() => {
-  if (!canAddDeployment()) return 'deploymentSwitcher.projectNoTargets'
+  if (!can('project.deployments', 'write'))
+    return 'deploymentSwitcher.projectNoTargets'
   return isSwitcherOnScreen.value
     ? 'deploymentSwitcher.projectNoTargetsCanAdd'
     : 'deploymentSwitcher.projectNoTargetsCanAddNoMenu'

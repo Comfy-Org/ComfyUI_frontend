@@ -93,7 +93,7 @@
   />
   <DeploymentSwitcherBuildAction
     :has-deployments="deployments.length > 0"
-    :can-create="canAddDeployment()"
+    :can-create="can('project.deployments', 'write')"
     @create-custom-deployment="emit('createCustomDeployment')"
   />
   <template v-if="deployments.length > 0">
@@ -160,7 +160,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { can, canAddDeployment } = useProjectPermissions()
+const { can } = useProjectPermissions()
 const {
   deployments,
   pickedDeploymentId,
@@ -264,7 +264,7 @@ const showDefaultMenu = computed(
 )
 const emptyText = computed(() => {
   if (noPickReason.value === 'noTargets') {
-    return canAddDeployment()
+    return can('project.deployments', 'write')
       ? t('deploymentSwitcher.projectNoDeploymentsCanAdd')
       : t('deploymentSwitcher.projectNoDeployments')
   }

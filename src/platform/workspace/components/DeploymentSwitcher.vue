@@ -40,13 +40,13 @@
           </span>
           <span
             v-if="triggerName"
-            class="ml-1 max-w-24 truncate text-sm"
+            class="ml-1 max-w-24 truncate text-sm max-sm:hidden"
             data-testid="deployment-switcher-name"
             >{{ triggerName }}</span
           >
           <span
             v-if="triggerBuild"
-            class="max-w-24 truncate text-xs text-muted-foreground"
+            class="max-w-24 truncate text-xs text-muted-foreground max-sm:hidden"
             data-testid="deployment-switcher-build-name"
             >{{ triggerBuild }}</span
           >
@@ -177,7 +177,7 @@ const isWatchingVersion = useDeploymentVersionWatch({
     isOffered.value && isVisible.value && flags.customDeploymentsEditorEnabled,
   reload,
 })
-const { canAddDeployment } = useProjectPermissions()
+const { can } = useProjectPermissions()
 const frames = usePlatformFrameStore()
 const { build } = storeToRefs(frames)
 
@@ -320,7 +320,7 @@ const hoverTooltip = computed(() => {
   if (noPickReason.value === 'noTargets') {
     const project = projectsStore.selectedProject
     return t(
-      canAddDeployment()
+      can('project.deployments', 'write')
         ? 'deploymentSwitcher.projectNoTargetsCanAdd'
         : 'deploymentSwitcher.projectNoTargets',
       { project: project ? projectLabel(project) : '' },

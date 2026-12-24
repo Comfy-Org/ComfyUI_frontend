@@ -109,13 +109,6 @@ export function useProjectPermissions() {
     return can('project.workflow', 'write_own')
   }
 
-  function canAddDeployment(): boolean {
-    return (
-      can('project.deployments', 'write') &&
-      projectsStore.selectedProject?.writable !== false
-    )
-  }
-
   function canCancelQueue(): boolean {
     if (!projectsStore.available) return true
     const canCancelRuns = projectsStore.selectedProject?.can_cancel_runs
@@ -168,7 +161,6 @@ export function useProjectPermissions() {
     canIn,
     canWriteWorkflow,
     canDuplicateWorkflow,
-    canAddDeployment,
     canCancelQueue,
     canShareWorkflow,
     canCancelJob,

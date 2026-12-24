@@ -59,7 +59,7 @@ function recheckListingOnce(): Promise<void> {
 export function useUnreadyDeploymentRun() {
   const isSwitcherOffered = useDeploymentSwitcherOffered()
   const { isAppMode } = useAppMode()
-  const { canAddDeployment } = useProjectPermissions()
+  const { can } = useProjectPermissions()
 
   const isSwitcherMounted = computed(
     () =>
@@ -79,7 +79,9 @@ export function useUnreadyDeploymentRun() {
     if (useProjectsStore().available && isSwitcherOffered.value) {
       if (store.awaitingProjectListing) return 'noPick'
       if (store.noPickReason === 'noTargets') {
-        return canAddDeployment() ? 'noTargetsCanAdd' : 'noTargets'
+        return can('project.deployments', 'write')
+          ? 'noTargetsCanAdd'
+          : 'noTargets'
       }
       if (store.noPickReason !== null) return 'noPick'
     }
