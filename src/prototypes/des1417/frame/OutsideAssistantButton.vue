@@ -3,13 +3,13 @@
     <template #trigger>
       <Button
         variant="outline"
-        size="icon-sm"
-        class="no-drag shrink-0 rounded-full"
+        size="icon"
+        class="no-drag size-6 shrink-0 rounded-full p-0"
         :aria-label="ASSISTANT.name"
         :tooltip="ASSISTANT.name"
         data-testid="outside-assistant"
       >
-        <i :class="cn(ASSISTANT.icon, 'size-3.5')" />
+        <i :class="cn(ASSISTANT.icon, 'size-4')" />
         <span
           v-if="store.hasWaitingDot"
           role="img"
