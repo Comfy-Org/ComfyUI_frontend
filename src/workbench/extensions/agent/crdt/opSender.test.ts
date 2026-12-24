@@ -2054,6 +2054,28 @@ describe('createOpSender', () => {
     expect(sent[1].ops).toEqual([expect.objectContaining({ node_id: 2 })])
   })
 
+  it('abortOps forwards a deliberate discard and otherwise reports the edits as lost', () => {
+    const dispositions: (string | undefined)[] = []
+    const local = createOpSender({
+      sendOps: () => true,
+      onOpsResult: () => vi.fn(),
+      workflowId: () => boundWorkflow,
+      tab: TAB,
+      actor: () => ACTOR,
+      baseVersion: () => 41,
+      observedCounter: () => undefined,
+      onBatchSettled: (_outcome, _workflowId, disposition) =>
+        dispositions.push(disposition),
+    })
+    local.suspend()
+    local.admit([addNode(1)])
+    local.abortOps(local.sealPendingOpIds(), 'hold_expired')
+    local.admit([addNode(2)])
+    local.abortOps(local.sealPendingOpIds(), 'doc_reset', 'discarded')
+    expect(dispositions).toEqual([undefined, 'discarded'])
+    local.detach()
+  })
+
   it('budgets platform lost-edit reports without skipping settlement events', () => {
     sender.enqueue([addNode(1)])
     sender.enqueue([addNode(2)])

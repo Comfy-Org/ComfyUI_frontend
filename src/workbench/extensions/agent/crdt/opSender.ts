@@ -177,9 +177,15 @@ export interface OpSender {
    * Settle, as `abortAll` would, every unsettled batch carrying one of
    * `opIds`. Later batches stay queued in mint order and the Lamport cursors
    * are kept, because those batches were minted above them. Returns whether
-   * any batch was settled.
+   * any batch was settled. Pass `'discarded'` only when the caller retires
+   * the edits deliberately and clears its own markers; without it the
+   * settlement reports the edits as unsynced, as a hold expiry must.
    */
-  abortOps(opIds: ReadonlySet<string>, code?: string): boolean
+  abortOps(
+    opIds: ReadonlySet<string>,
+    code?: string,
+    disposition?: 'discarded',
+  ): boolean
   /** Settle outstanding work, unsubscribe, and permanently stop this sender. */
   detach(): void
 }
@@ -861,14 +867,14 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
         for (const op of batch.ops) ids.add(op.op_id)
       return ids
     },
-    abortOps(opIds, code = 'doc_reset') {
+    abortOps(opIds, code = 'doc_reset', disposition) {
       if (opIds.size === 0) return false
       const carries = (ops: readonly Op[]) =>
         ops.some((op) => opIds.has(op.op_id))
       const notify = guardedSettlementNotifier(
         'failure_settling_agent_op_sender_abort',
         code,
-        'discarded',
+        disposition,
       )
       let settled = false
       const queued = queue.slice(queueHead)

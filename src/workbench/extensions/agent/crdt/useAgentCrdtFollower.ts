@@ -1258,7 +1258,9 @@ function startAgentCrdtFollower(
     const unproven = unprovenHeldOps.get(workflowId)
     if (heldSenders.get(workflowId) === null && unproven) {
       pendingRejected.delete(workflowId)
-      if (senders.get(workflowId)?.abortOps(unproven)) {
+      if (
+        senders.get(workflowId)?.abortOps(unproven, 'doc_reset', 'discarded')
+      ) {
         unresolvedEdits.delete(workflowId)
         workflowsWithUnsentIntent.delete(workflowId)
         workflowsWithUnsyncedOps.delete(workflowId)

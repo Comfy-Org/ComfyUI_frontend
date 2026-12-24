@@ -4780,13 +4780,6 @@ describe('useAgentCrdtFollower', () => {
           },
         },
         {
-          action: 'expiry',
-          discard: async (writer: ReturnType<typeof mountWriter>) => {
-            await returnToTab(writer, 'other')
-            vi.advanceTimersByTime(300000)
-          },
-        },
-        {
           action: 'replacement',
           discard: async (writer: ReturnType<typeof mountWriter>) => {
             await returnToTab(writer, 'replacement')
@@ -4819,6 +4812,39 @@ describe('useAgentCrdtFollower', () => {
           }
         },
       )
+
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25898#discussion_r5046220298
+      it('keeps an edit that expired while held visible after a later successful edit', async () => {
+        vi.useFakeTimers()
+        try {
+          const writer = await startUnconfirmed('expiry')
+          bridge().currentLineageSeq = null
+          await followToBlankTab(writer)
+          await returnToTab(writer, 'other')
+          vi.advanceTimersByTime(300000)
+          expect(await settledStates()).toEqual([
+            'unconfirmed',
+            'undeliverable',
+          ])
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect(writer.waitingEditWorkflowIds.value.has('expiry')).toBe(true)
+          expect(hasUnsyncedHumanOps('expiry')).toBe(true)
+
+          await returnToTab(writer, 'expiry')
+          dispatchFrame('doc_subscribed', { ok: true, workflowId: 'expiry' })
+          const sent = clientState.sendOps.mock.calls.length
+          writer.enqueue([deleteNode('3')])
+          await Promise.resolve()
+          expect(clientState.sendOps).toHaveBeenCalledTimes(sent + 1)
+          ackSent(sent)
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect(writer.waitingEditWorkflowIds.value.has('expiry')).toBe(true)
+          expect(hasUnsyncedHumanOps('expiry')).toBe(true)
+          writer.unmount()
+        } finally {
+          vi.useRealTimers()
+        }
+      })
 
       it('shows an unminted dropped edit until document reset', async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })

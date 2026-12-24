@@ -76,6 +76,11 @@ function hostLinkInto(
   )
 }
 
+// The follower's bound on a held workflow once another one is bound.
+const HELD_WORKFLOW_LIMIT_MS = 5 * 60_000
+const SECOND_WORKFLOW_ID = '0b7e5d2c-3f4a-4e1b-9c6d-8a2f1e3b5c7d'
+const SECOND_WORKFLOW_NAME = 'Second workflow'
+
 const GROW_CONFIRMATION_DEADLINE_MS =
   SUBSCRIBE_ACK_MAX_TIMEOUTS * SUBSCRIBE_ACK_TIMEOUT_MS
 
@@ -466,6 +471,50 @@ test.describe(
       await passWaitingThreshold(ctx)
       await passWaitingThreshold(ctx)
       await expect(editNotSentMark(ctx)).toHaveCount(1)
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25898#discussion_r5046220298
+    test('keeps an unconfirmed deletion visible after it expires in a background tab', async ({
+      autogrowHandWiredLink: ctx,
+    }) => {
+      const { hostSocket, topbar } = ctx
+      hostSocket.leaveHumanBatchesUnanswered(1)
+      await deleteNode(ctx, SOURCE_AGENT_ID)
+
+      ctx.serveEmptyWorkflow(SECOND_WORKFLOW_ID)
+      hostSocket.send({
+        type: 'agent_active_tab',
+        data: { workflow_id: SECOND_WORKFLOW_ID, name: SECOND_WORKFLOW_NAME },
+      })
+      await expect(topbar.getActiveTab()).toContainText(SECOND_WORKFLOW_NAME)
+      await expect
+        .poll(() => hostSocket.subscribeCount(SECOND_WORKFLOW_ID))
+        .toBeGreaterThan(0)
+      await hostSocket.waitForDelivery()
+
+      // The original tab's held deletion settles after the five-minute bound.
+      await ctx.page.clock.fastForward(HELD_WORKFLOW_LIMIT_MS + 1)
+      await passWaitingThreshold(ctx)
+      await expect(editNotSentMark(ctx)).toHaveCount(1)
+      expect(hostHasAgentSource(ctx)).toBe(true)
+
+      // The agent moves back to the original workflow.
+      const originalName = (await topbar.getTab(0).innerText()).trim()
+      const subscribes = hostSocket.subscribeCount(WORKFLOW_ID)
+      hostSocket.send({
+        type: 'agent_active_tab',
+        data: { workflow_id: WORKFLOW_ID, name: originalName },
+      })
+      await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+      await expect
+        .poll(() => hostSocket.subscribeCount(WORKFLOW_ID))
+        .toBeGreaterThan(subscribes)
+      await hostSocket.waitForDelivery()
+      await deliverDeletion(ctx, SOURCE_HAND_ID)
+      await passWaitingThreshold(ctx)
+      await passWaitingThreshold(ctx)
+      await expect(editNotSentMark(ctx)).toHaveCount(1)
+      expect(hostHasAgentSource(ctx)).toBe(true)
     })
   },
 )
