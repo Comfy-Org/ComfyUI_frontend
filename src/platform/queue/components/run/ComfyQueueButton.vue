@@ -259,15 +259,15 @@ const queueButtonTooltip = computed(() => {
   if (isStopInstantAction.value) {
     return t('menu.stopRunInstantTooltip')
   }
+  if (blockedBy.value) {
+    return t(UNREADY_TOOLTIP_KEYS[blockedBy.value])
+  }
   if (isDefaultRunRestricted.value) {
     return t(
       projectsStore.runnableNamedProject
         ? 'projects.defaultRunRestricted.message'
         : 'projects.defaultRunRestricted.noProjectMessage',
     )
-  }
-  if (blockedBy.value) {
-    return t(UNREADY_TOOLTIP_KEYS[blockedBy.value])
   }
   if (hasMissingError.value) {
     return t('menu.runWorkflowMissingResources')

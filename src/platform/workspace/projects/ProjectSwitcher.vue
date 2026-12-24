@@ -56,7 +56,14 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  onMounted,
+  onUnmounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -87,6 +94,12 @@ watch(
     isOpen.value = true
   },
 )
+onMounted(() => {
+  projectsStore.switcherMounts++
+})
+onUnmounted(() => {
+  projectsStore.switcherMounts--
+})
 const menu = useTemplateRef('menu')
 const current = computed(() =>
   projectsStore.available ? projectsStore.selectedProject : undefined,

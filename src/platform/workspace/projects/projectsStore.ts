@@ -72,6 +72,8 @@ export const useProjectsStore = defineStore('projects', () => {
   const available = ref(false)
   const canRunInDefaultProject = ref(true)
   const switcherOpenAsks = shallowRef(0)
+  /** How many mounted switchers can answer `requestSwitcherOpen`. */
+  const switcherMounts = shallowRef(0)
   const revision = shallowRef(0)
   let latestRequest = 0
   let inFlightLoad: Promise<ProjectsLoadResult> | null = null
@@ -388,6 +390,7 @@ export const useProjectsStore = defineStore('projects', () => {
     isDefaultProjectRunRestricted,
     runnableNamedProject,
     switcherOpenAsks,
+    switcherMounts,
     requestSwitcherOpen,
     load,
     ensureLoaded,

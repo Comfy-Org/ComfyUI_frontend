@@ -37,7 +37,13 @@ describe('handledDefaultProjectRunNotPermitted', () => {
       isAppMode: { value: false },
     } as ReturnType<typeof useAppMode>)
     await useProjectsStore().load()
+    useProjectsStore().switcherMounts = 1
   })
+
+  const defaultOnly = {
+    ...listProjectsByRole.editor,
+    projects: [listProjectsByRole.editor.projects[0]],
+  }
 
   it.for([
     ['another code', refusal('permission_denied')],
@@ -74,11 +80,43 @@ describe('handledDefaultProjectRunNotPermitted', () => {
     expect(toast.actions).toEqual([])
   })
 
-  it('offers no switch to a member with no named project', async () => {
-    vi.mocked(projectsApi.list).mockResolvedValueOnce({
-      ...listProjectsByRole.editor,
-      projects: [listProjectsByRole.editor.projects[0]],
+  it('offers no switch when no switcher is mounted, as in focus mode', () => {
+    useProjectsStore().switcherMounts = 0
+
+    handledDefaultProjectRunNotPermitted(refusal(NOT_PERMITTED))
+
+    expect(useToast().toasts[0].actions).toEqual([])
+  })
+
+  it('updates the shown warning from the reloaded list', async () => {
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(defaultOnly)
+
+    handledDefaultProjectRunNotPermitted(refusal(NOT_PERMITTED))
+
+    await vi.waitFor(() => {
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          title: t('projects.defaultRunRestricted.noProjectMessage'),
+          actions: [],
+        }),
+      ])
     })
+  })
+
+  it('does not bring back a warning closed during the reload', async () => {
+    handledDefaultProjectRunNotPermitted(refusal(NOT_PERMITTED))
+    useToast().dismissAll()
+
+    await useProjectsStore().ensureLoaded()
+    await vi.waitFor(() => {
+      expect(projectsApi.list).toHaveBeenCalledTimes(2)
+    })
+
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('offers no switch to a member with no named project', async () => {
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(defaultOnly)
     await useProjectsStore().load()
 
     handledDefaultProjectRunNotPermitted(refusal(NOT_PERMITTED))

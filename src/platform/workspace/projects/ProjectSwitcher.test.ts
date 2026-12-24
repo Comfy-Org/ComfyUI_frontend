@@ -60,6 +60,7 @@ describe('ProjectSwitcher', () => {
     await useProjectsStore().load()
     render(ProjectSwitcher, { global: { plugins: [i18n] } })
 
+    expect(useProjectsStore().switcherMounts).toBe(1)
     useProjectsStore().requestSwitcherOpen()
 
     expect(

@@ -163,7 +163,7 @@ it.for([
   { project: { id: 'proj-studio' }, tooltip: 'Switch to a project' },
   { project: undefined, tooltip: 'Ask to be added' },
 ])(
-  'dims Run and says "$tooltip" in a default project the member may not run in',
+  'says "$tooltip" in a default project the member may not run in, and still takes the click',
   async ({ project, tooltip }) => {
     const store = useProjectsStore()
     vi.spyOn(store, 'isDefaultProjectRunRestricted', 'get').mockReturnValue(
@@ -177,10 +177,30 @@ it.for([
     const run = screen.getByTestId('queue-button')
     await user.hover(run)
 
-    expect(run).toHaveClass('opacity-50')
     expect(await screen.findByRole('tooltip')).toHaveTextContent(tooltip)
+    await user.click(run)
+    expect(useCommandStore().execute).toHaveBeenCalledOnce()
   },
 )
+
+it('gives the deployment block reason ahead of the default project one', async () => {
+  unreadyDeployment.reason = 'stopped'
+  onTestFinished(() => {
+    unreadyDeployment.reason = null
+  })
+  vi.spyOn(
+    useProjectsStore(),
+    'isDefaultProjectRunRestricted',
+    'get',
+  ).mockReturnValue(true)
+
+  const { user } = renderQueueButton()
+  await user.hover(screen.getByTestId('queue-button'))
+
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(
+    'This deployment is stopped',
+  )
+})
 
 const ROOT = toRootGraphId('7f6e5d4c-3b2a-4c1d-9e8f-7a6b5c4d3e2f')
 

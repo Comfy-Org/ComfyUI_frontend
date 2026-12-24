@@ -21,13 +21,14 @@ function isDefaultProjectRunRefusal(error: unknown): boolean {
   )
 }
 
-/** Explains a run refused in the default project and offers the project switcher. */
-export function handledDefaultProjectRunNotPermitted(error: unknown): boolean {
-  if (!isDefaultProjectRunRefusal(error)) return false
+function explainRefusal(): void {
   const projectsStore = useProjectsStore()
   const hasProject = projectsStore.runnableNamedProject !== undefined
-  // The switcher is not on screen in app mode.
-  const canOpenSwitcher = hasProject && !useAppMode().isAppMode.value
+  // No switcher is mounted in focus mode, and app mode hides it.
+  const canOpenSwitcher =
+    hasProject &&
+    projectsStore.switcherMounts > 0 &&
+    !useAppMode().isAppMode.value
   useToast().warning(
     t(
       hasProject
@@ -44,6 +45,18 @@ export function handledDefaultProjectRunNotPermitted(error: unknown): boolean {
       }),
     },
   )
-  void projectsStore.load()
+}
+
+/** Explains a run refused in the default project and offers the project switcher. */
+export function handledDefaultProjectRunNotPermitted(error: unknown): boolean {
+  if (!isDefaultProjectRunRefusal(error)) return false
+  explainRefusal()
+  // The refusal can mean the loaded list is out of date.
+  void useProjectsStore()
+    .load()
+    .then((outcome) => {
+      const stillShown = useToast().toasts.some(({ id }) => id === TOAST_ID)
+      if (outcome === 'loaded' && stillShown) explainRefusal()
+    })
   return true
 }
