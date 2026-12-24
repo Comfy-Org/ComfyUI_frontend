@@ -67,6 +67,18 @@
               >
                 {{ t('rightSidePanel.askAgent') }}
               </Button>
+              <Button
+                v-if="canCopyForAssistant"
+                variant="muted-textonly"
+                size="icon-sm"
+                class="size-7 shrink-0 hover:text-foreground focus-visible:ring-inset"
+                data-testid="copy-all-issues"
+                :aria-label="COPY_ALL_ISSUES_LABEL"
+                :tooltip="COPY_ALL_ISSUES_LABEL"
+                @click="copyErrors(allIssuesContext.problems)"
+              >
+                <i class="icon-[lucide--copy]" aria-hidden="true" />
+              </Button>
             </div>
             <p
               data-testid="errors-summary-description"
@@ -74,16 +86,6 @@
             >
               {{ hero.description }}
             </p>
-            <Button
-              v-if="canCopyForAssistant"
-              variant="outline"
-              size="sm"
-              class="mt-1 self-start"
-              data-testid="copy-errors-for-assistant"
-              @click="copyErrors(allIssuesContext.problems)"
-            >
-              {{ COPY_LABEL }}
-            </Button>
           </div>
           <div
             v-if="showsCustomDeploymentActions"
@@ -505,7 +507,7 @@ import {
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import CopyErrorMenu from '@/prototypes/des1417/frame/CopyErrorMenu.vue'
 import {
-  COPY_LABEL,
+  COPY_ALL_ISSUES_LABEL,
   canCopyForAssistant,
   copyErrors,
 } from '@/prototypes/des1417/frame/copyForAssistant'

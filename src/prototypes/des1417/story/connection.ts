@@ -29,13 +29,13 @@ const notConnected: Scenario = {
       },
       {
         p: [
-          'You can still show me: in ComfyUI, open the errors, press “Copy for assistant”, and paste it here.',
+          'You can still show me: in ComfyUI, open the errors, press the copy icon, and paste them here.',
         ],
       },
     ),
     {
       do: 'person',
-      hint: 'Press “View details” in ComfyUI, then “Copy for assistant”.',
+      hint: 'Press “View details” in ComfyUI, then the copy icon.',
       act: (comfy) => comfy.copyForAssistant({ kind: 'errors' }),
       isDone: (comfy) => comfy.copiedText() !== null,
     },

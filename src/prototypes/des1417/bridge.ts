@@ -36,7 +36,7 @@ export type AssistantId = 'claude' | 'codex'
 export type NodeButtonTarget = 'comfy' | AssistantId
 export type WidgetValue = string | number | null
 
-/** What "Do it for me" copies with "Copy for assistant". */
+/** What "Do it for me" copies as text. */
 export type CopySource =
   | { kind: 'workflow'; workflow: string }
   | { kind: 'errors' }
@@ -81,7 +81,7 @@ export interface ComfyBridge {
   activeWorkflow(): string
   /** Opens a workflow in a tab, and makes it first when it is a new one. */
   openWorkflow(workflow: string): Promise<void>
-  /** The text of the person's last "Copy for assistant". */
+  /** The text the person copied last. */
   copiedText(): string | null
   forgetCopied(): void
   nodeButtonTarget(): NodeButtonTarget

@@ -121,7 +121,7 @@ const copyErrors: Scenario = {
   steps: [
     {
       do: 'person',
-      hint: 'Press “View details” in ComfyUI, then “Copy for assistant”. Or right-click one error to copy just that.',
+      hint: 'Press “View details” in ComfyUI, then the copy icon. Or right-click one issue to copy just that.',
       act: (comfy) => comfy.copyForAssistant({ kind: 'errors' }),
       isDone: wasCopied,
     },

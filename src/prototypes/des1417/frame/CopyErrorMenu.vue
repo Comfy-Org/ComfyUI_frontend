@@ -12,20 +12,15 @@ import { computed } from 'vue'
 
 import type { AgentErrorProblem } from '@/platform/workflowErrors/agentErrorContext'
 
-import {
-  COPY_ICON,
-  COPY_LABEL,
-  canCopyForAssistant,
-  copyErrors,
-} from './copyForAssistant'
+import { canCopyForAssistant, copyErrors } from './copyForAssistant'
 
 const { problem } = defineProps<{ problem: () => AgentErrorProblem[] }>()
 const emit = defineEmits<{ locate: [] }>()
 
 const items = computed<MenuItem[]>(() => [
   {
-    label: COPY_LABEL,
-    icon: COPY_ICON,
+    label: 'Copy issue',
+    icon: 'icon-[lucide--copy]',
     command: () => copyErrors(problem()),
   },
   {

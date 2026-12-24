@@ -3,6 +3,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import { writeClipboardText } from '@/base/common/clipboard'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -14,15 +15,19 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useOutsideAssistantStore } from './outsideAssistantStore'
 
 export const COPY_LABEL = 'Copy for assistant'
+export const COPY_ALL_ISSUES_LABEL = 'Copy all issues'
 export const COPY_ICON = 'icon-[lucide--clipboard-copy]'
 export const canCopyForAssistant = isPrototypeFrame()
 
 const activeName = () => useWorkflowStore().activeWorkflow?.filename ?? ''
 
-async function copy(text: string) {
-  const store = useOutsideAssistantStore()
-  store.copiedText = text
+async function write(text: string) {
+  useOutsideAssistantStore().copiedText = text
   await writeClipboardText(text)
+}
+
+async function copy(text: string) {
+  await write(text)
   useToast().success('Copied for your assistant', {
     description: 'Paste it in the chat.',
     duration: 3000,
@@ -101,9 +106,9 @@ export function copyWorkflow(workflow: ComfyWorkflow): Promise<void> {
 }
 
 /** Copies errors as text, in the order of ComfyUI's list. */
-export function copyErrors(problems: AgentErrorProblem[]): Promise<void> {
+export async function copyErrors(problems: AgentErrorProblem[]): Promise<void> {
   const what = problems.length === 1 ? 'Issue' : `${problems.length} issues`
-  return copy(
+  await write(
     [
       `${what} in “${activeName()}” in ComfyUI`,
       problems
@@ -115,4 +120,8 @@ export function copyErrors(problems: AgentErrorProblem[]): Promise<void> {
         .join('\n'),
     ].join('\n\n'),
   )
+  useToast().success(t('g.success'), {
+    description: t('clipboard.successMessage'),
+    duration: 3000,
+  })
 }

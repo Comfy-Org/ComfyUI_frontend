@@ -444,7 +444,7 @@ export function createBridge(): ComfyBridge {
     startRunAsPerson: () => void useApp().queuePrompt(0),
     async copyForAssistant(source) {
       if (source.kind === 'errors') {
-        await clickWhenShown('[data-testid="copy-errors-for-assistant"]', () =>
+        await clickWhenShown('[data-testid="copy-all-issues"]', () =>
           usePropertiesPanelStore().openPanel('errors'),
         )
         return
