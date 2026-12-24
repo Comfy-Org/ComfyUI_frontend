@@ -1397,28 +1397,56 @@ describe('ProjectDeploymentPickDialogContent', () => {
 })
 
 describe('ProjectDeploymentUnavailableDialogContent', () => {
-  it('shows the approved unavailable copy and closes on Got it', async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 })
-    const onClose = vi.fn()
+  it.for([
+    {
+      caller: 'can add a deployment',
+      level: 'write',
+      writable: true,
+      copy: 'Add a custom build from the Run on menu.',
+    },
+    {
+      caller: 'can only view deployments',
+      level: 'read',
+      writable: true,
+      copy: 'Ask a workspace admin to add one.',
+    },
+    {
+      caller: 'is in a frozen project',
+      level: 'write',
+      writable: false,
+      copy: 'Ask a workspace admin to add one.',
+    },
+  ] as const)(
+    'tells a caller who $caller what to do, and closes on Got it',
+    async ({ level, writable, copy }) => {
+      const studioB = makeProject({
+        id: 'proj-b',
+        name: 'Studio B',
+        writable,
+        permissions: { 'project.deployments': level },
+      })
+      await setupProjects([listProjectsByRole.owner.projects[0], studioB])
+      useProjectsStore().select(studioB.id)
+      const user = userEvent.setup({ pointerEventsCheck: 0 })
+      const onClose = vi.fn()
 
-    render(ProjectDeploymentUnavailableDialogContent, {
-      props: {
-        projectName: 'Studio B',
-        onClose,
-      },
-      global: { plugins: [i18n] },
-    })
+      render(ProjectDeploymentUnavailableDialogContent, {
+        props: {
+          projectName: 'Studio B',
+          onClose,
+        },
+        global: { plugins: [i18n] },
+      })
 
-    expect(screen.getByText("Can't run here yet")).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        'Studio B has no places to run yet. Ask a workspace admin to add one.',
-      ),
-    ).toBeInTheDocument()
+      expect(screen.getByText("Can't run here yet")).toBeInTheDocument()
+      expect(
+        screen.getByText(`Studio B has no places to run yet. ${copy}`),
+      ).toBeInTheDocument()
 
-    await user.click(
-      screen.getByTestId('project-deployment-unavailable-got-it'),
-    )
-    expect(onClose).toHaveBeenCalledOnce()
-  })
+      await user.click(
+        screen.getByTestId('project-deployment-unavailable-got-it'),
+      )
+      expect(onClose).toHaveBeenCalledOnce()
+    },
+  )
 })

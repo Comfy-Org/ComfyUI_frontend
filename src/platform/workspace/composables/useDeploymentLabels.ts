@@ -80,16 +80,18 @@ function deploymentNames(t: Translate) {
     t(key, values, { escapeParameter: false })
 
   function title(deployment: WorkspaceDeployment): string {
-    if (deployment.build_name) return deployment.build_name
+    const own = deployment.deployment_name || deployment.build_name
+    if (own) return own
     const [key, values] = labelMessage(deployment)
     return text(key, values)
   }
 
+  /** What tells apart two rows with one title: the build, else a short id. */
   function name(deployment: WorkspaceDeployment): string | null {
-    if (deployment.build_name) {
-      return deployment.deployment_name || shortId(deployment.deployment_id)
+    if (deployment.deployment_name) {
+      return deployment.build_name || shortId(deployment.deployment_id)
     }
-    return deployment.deployment_name ? shortId(deployment.deployment_id) : null
+    return deployment.build_name ? shortId(deployment.deployment_id) : null
   }
 
   function fullLabel(deployment: WorkspaceDeployment | null): string {

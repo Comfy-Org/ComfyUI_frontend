@@ -10,7 +10,9 @@
     <p class="m-0 wrap-break-word">
       {{
         $t(
-          'deploymentSwitcher.projectNoTargets',
+          canAddDeployment()
+            ? 'deploymentSwitcher.projectNoTargetsCanAdd'
+            : 'deploymentSwitcher.projectNoTargets',
           { project: projectName },
           { escapeParameter: false },
         )
@@ -35,9 +37,12 @@
 import Button from '@comfyorg/design-system/button/Button'
 
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
 defineProps<{
   projectName: string
   onClose: () => void
 }>()
+
+const { canAddDeployment } = useProjectPermissions()
 </script>

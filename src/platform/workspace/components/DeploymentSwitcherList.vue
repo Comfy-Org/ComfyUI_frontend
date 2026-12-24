@@ -160,7 +160,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { can } = useProjectPermissions()
+const { can, canAddDeployment } = useProjectPermissions()
 const {
   deployments,
   pickedDeploymentId,
@@ -262,11 +262,16 @@ const showDefaultMenu = computed(
     workspaceDefaultOffered.value &&
     (deployments.value.length > 0 || defaultGone.value),
 )
-const emptyText = computed(() =>
-  noPickReason.value === 'noTargets'
-    ? t('deploymentSwitcher.projectNoDeployments')
-    : t('deploymentSwitcher.noDeployments'),
-)
+const emptyText = computed(() => {
+  if (noPickReason.value === 'noTargets') {
+    return canAddDeployment()
+      ? t('deploymentSwitcher.projectNoDeploymentsCanAdd')
+      : t('deploymentSwitcher.projectNoDeployments')
+  }
+  return isNonDefaultProject.value
+    ? t('deploymentSwitcher.projectEmpty')
+    : t('deploymentSwitcher.noDeployments')
+})
 
 type SwitcherNotice = { text: string; showIcon: boolean }
 
