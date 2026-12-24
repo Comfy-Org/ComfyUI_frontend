@@ -1,30 +1,35 @@
 <script setup lang="ts">
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import Button from '@comfyorg/design-system/button/Button'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { downloadFile } from '@/base/common/downloadUtil'
-import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { useAppMode } from '@/composables/useAppMode'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { extractWorkflowFromAsset } from '@/platform/workflow/utils/workflowExtractionUtil'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import ImagePreview from '@/renderer/extensions/linearMode/ImagePreview.vue'
 import LatentPreview from '@/renderer/extensions/linearMode/LatentPreview.vue'
-import LinearWelcome from '@/renderer/extensions/linearMode/LinearWelcome.vue'
 import LinearArrange from '@/renderer/extensions/linearMode/LinearArrange.vue'
+import type { OutputSelection } from '@/renderer/extensions/linearMode/linearModeTypes'
+import LinearWelcome from '@/renderer/extensions/linearMode/LinearWelcome.vue'
 import MediaOutputPreview from '@/renderer/extensions/linearMode/MediaOutputPreview.vue'
 import OutputHistory from '@/renderer/extensions/linearMode/OutputHistory.vue'
 import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHistory'
-import type { OutputSelection } from '@/renderer/extensions/linearMode/linearModeTypes'
 import { useApp } from '@/scripts/appInstance'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemUrl } from '@/utils/resultItemUrl'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { t } = useI18n()
+const projectsStore = useProjectsStore()
+const { can, canCancelQueue } = useProjectPermissions()
 const mediaActions = useMediaAssetActions()
 const { isBuilderMode, isArrangeMode } = useAppMode()
 const { outputs, allOutputs, isWorkflowActive, cancelActiveWorkflowJobs } =
@@ -45,26 +50,36 @@ const selectedItemMenuEntries = computed<MenuItem[]>(() => {
   const item = selectedItem.value
   if (!item) return []
 
+  let canDelete = true
+  if (projectsStore.available) {
+    const metadata = getOutputAssetMetadata(item.user_metadata)
+    canDelete = metadata?.can_delete === true
+  }
   return [
     ...(allOutputs(item).length > 1
       ? [
           {
             icon: 'icon-[lucide--download]',
             label: t('linearMode.downloadAll', {
-              count: allOutputs(item).length
+              count: allOutputs(item).length,
             }),
-            command: () => downloadAsset(item)
+            command: () => downloadAsset(item),
           },
-          menuSeparator
+          ...(canDelete ? [menuSeparator] : []),
         ]
       : []),
-    {
-      icon: 'icon-[lucide--trash-2]',
-      label: t('g.delete'),
-      command: async () => {
-        if (await mediaActions.deleteAssets(item)) await outputs.invalidate()
-      }
-    }
+    ...(canDelete
+      ? [
+          {
+            icon: 'icon-[lucide--trash-2]',
+            label: t('g.delete'),
+            command: async () => {
+              if (await mediaActions.deleteAssets(item))
+                await outputs.invalidate()
+            },
+          },
+        ]
+      : []),
   ]
 })
 
@@ -94,13 +109,13 @@ async function loadWorkflow(item: AssetItem | undefined) {
 
   if (workflow.id !== useApp().rootGraphOrUndefined?.id)
     return useApp().loadGraphData(workflow, true, true, null, {
-      initiator: 'user'
+      initiator: 'user',
     })
   //update graph to new version, set old to top of undo queue
   const changeTracker = useWorkflowStore().activeWorkflow?.changeTracker
   if (!changeTracker)
     return useApp().loadGraphData(workflow, true, true, null, {
-      initiator: 'user'
+      initiator: 'user',
     })
   changeTracker.redoQueue = []
   await changeTracker.updateState([workflow], changeTracker.undoQueue)
@@ -119,7 +134,7 @@ async function rerun(e: Event) {
     class="flex w-full flex-wrap justify-center gap-2 p-4 text-sm tabular-nums md:z-10"
   >
     <template v-if="selectedItem">
-      <Button size="md" @click="rerun">
+      <Button v-if="can('project.queue', 'write_own')" size="md" @click="rerun">
         {{ t('linearMode.rerun') }}
         <i class="icon-[lucide--refresh-cw]" />
       </Button>
@@ -139,7 +154,7 @@ async function rerun(e: Event) {
       <i class="icon-[lucide--download]" />
     </Button>
     <Button
-      v-if="isWorkflowActive && !selectedItem"
+      v-if="isWorkflowActive && !selectedItem && canCancelQueue()"
       data-testid="linear-cancel-run"
       variant="destructive"
       @click="cancelActiveWorkflowJobs()"
@@ -147,7 +162,10 @@ async function rerun(e: Event) {
       <i class="icon-[lucide--x]" />
       {{ t('linearMode.cancelThisRun') }}
     </Button>
-    <Menu v-if="selectedItem" :items="selectedItemMenuEntries">
+    <Menu
+      v-if="selectedItem && selectedItemMenuEntries.length > 0"
+      :items="selectedItemMenuEntries"
+    >
       <template #trigger>
         <Button
           size="icon"

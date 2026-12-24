@@ -1,49 +1,48 @@
-import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
-import {
-  endingNoticeStartsAtFact,
-  runDeniedPaymentPastDueFact,
-  serveBillingNotices
-} from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
-import { getActivePinia } from 'pinia'
-import { receiveServerFact } from '@/platform/serverFacts/serverFact'
-import { computed, nextTick, ref, toRef } from 'vue'
-import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
-
-import type {
-  BillingType,
-  SubscriptionInfo
-} from '@/platform/billing/composables/types'
-import enMessages from '@/locales/en/main.json'
-import * as tierPricing from '@/platform/billing/subscription/constants/tierPricing'
+import type { BillingStatusBannerKind } from '@comfyorg/account-core/billing'
 import type {
   BillingStatus,
   BillingSubscriptionStatus,
   Plan,
   TeamCreditStops,
-  TeamCreditStopSummary
+  TeamCreditStopSummary,
 } from '@comfyorg/billing-core'
-import type { BillingStatusBannerKind } from '@comfyorg/account-core/billing'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, nextTick, ref, toRef } from 'vue'
+import { createI18n } from 'vue-i18n'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import enMessages from '@/locales/en/main.json'
 import SubscriptionPanelContentWorkspace from '@/platform/account/components/SubscriptionPanelContentWorkspace.vue'
+import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
+import {
+  endingNoticeStartsAtFact,
+  runDeniedPaymentPastDueFact,
+  serveBillingNotices,
+} from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
+import type {
+  BillingType,
+  SubscriptionInfo,
+} from '@/platform/billing/composables/types'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
+import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
+import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
+import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
+import * as tierPricing from '@/platform/billing/subscription/constants/tierPricing'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const mockDistributionState = vi.hoisted(() => ({ isCloud: true }))
 const mockBillingBanner = vi.hoisted(() => ({
   kind: null as BillingStatusBannerKind | null,
-  legacyKind: null as BillingStatusBannerKind | null
+  legacyKind: null as BillingStatusBannerKind | null,
 }))
 
 vi.mock<unknown>(
@@ -54,10 +53,10 @@ vi.mock<unknown>(
       useBillingBanner: () => ({
         kind: computed(() => mockBillingBanner.kind),
         audience: computed(() => null),
-        dismiss: vi.fn()
-      })
+        dismiss: vi.fn(),
+      }),
     }
-  }
+  },
 )
 
 vi.mock<unknown>(
@@ -68,10 +67,10 @@ vi.mock<unknown>(
       useBillingBanner: () => ({
         kind: computed(() => mockBillingBanner.legacyKind),
         audience: computed(() => null),
-        dismiss: vi.fn()
-      })
+        dismiss: vi.fn(),
+      }),
     }
-  }
+  },
 )
 
 vi.mock(import('@/platform/billing/composables/useBillingRouting'))
@@ -80,7 +79,7 @@ vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockDistributionState.isCloud
-  }
+  },
 }))
 
 const RENEWAL_DATE_ISO = '2026-06-20T12:00:00Z'
@@ -90,7 +89,7 @@ function formatPanelDate(isoDate: string) {
   return new Date(isoDate).toLocaleDateString('en', {
     month: 'short',
     day: 'numeric',
-    year: 'numeric'
+    year: 'numeric',
   })
 }
 
@@ -106,14 +105,14 @@ const teamCreditStops: TeamCreditStops = {
         action: 'subscribe',
         list_price_cents: 70000,
         price_cents: 66500,
-        period_charge_cents: 66500
+        period_charge_cents: 66500,
       },
       yearly: {
         action: 'subscribe',
         list_price_cents: 70000,
         price_cents: 63000,
-        period_charge_cents: 756000
-      }
+        period_charge_cents: 756000,
+      },
     },
     {
       id: 'team_2500',
@@ -122,16 +121,16 @@ const teamCreditStops: TeamCreditStops = {
         action: 'subscribe',
         list_price_cents: 250000,
         price_cents: 225000,
-        period_charge_cents: 225000
+        period_charge_cents: 225000,
       },
       yearly: {
         action: 'subscribe',
         list_price_cents: 250000,
         price_cents: 200000,
-        period_charge_cents: 2400000
-      }
-    }
-  ]
+        period_charge_cents: 2400000,
+      },
+    },
+  ],
 }
 
 const mockSubscriptionStatus = ref<BillingSubscriptionStatus>('active')
@@ -144,12 +143,12 @@ const mockScheduledChange = ref<SubscriptionInfo['scheduledChange']>(null)
 
 function scheduledChange(
   planSlug: string,
-  effectiveAt: string
+  effectiveAt: string,
 ): NonNullable<SubscriptionInfo['scheduledChange']> {
   return {
     plan_slug: planSlug,
     effective_at: effectiveAt,
-    team_credit_stop: null
+    team_credit_stop: null,
   }
 }
 const mockHasSubscription = ref(true)
@@ -167,7 +166,7 @@ const mockTeamCreditStops = ref<TeamCreditStops | null>(teamCreditStops)
 const mockCurrentTeamCreditStop = ref<TeamCreditStopSummary | null>({
   id: 'team_700',
   credits_monthly: 147700,
-  stop_usd: 700
+  stop_usd: 700,
 })
 
 type MenuUiConfig = {
@@ -178,15 +177,15 @@ type MenuUiConfig = {
 const ownerUiConfig: MenuUiConfig = {
   workspaceMenuAction: 'delete',
   workspaceMenuDisabledTooltip:
-    'workspacePanel.menu.deleteWorkspaceDisabledTooltip'
+    'workspacePanel.menu.deleteWorkspaceDisabledTooltip',
 }
 const memberUiConfig: MenuUiConfig = {
   workspaceMenuAction: null,
-  workspaceMenuDisabledTooltip: null
+  workspaceMenuDisabledTooltip: null,
 }
 const personalUiConfig: MenuUiConfig = {
   workspaceMenuAction: null,
-  workspaceMenuDisabledTooltip: null
+  workspaceMenuDisabledTooltip: null,
 }
 const mockUiConfig = ref<MenuUiConfig>(ownerUiConfig)
 const mockCanEditWorkspace = ref(true)
@@ -207,9 +206,9 @@ const mockPlans = ref<Plan[]>([
     seat_summary: {
       seat_count: 1,
       total_cost_cents: 96000,
-      total_credits_cents: 253200
-    }
-  }
+      total_credits_cents: 253200,
+    },
+  },
 ])
 
 const mockSubscription = computed<SubscriptionInfo | null>(() =>
@@ -224,12 +223,12 @@ const mockSubscription = computed<SubscriptionInfo | null>(() =>
         endDate: mockEndDate.value,
         isCancelled: mockSubscriptionStatus.value === 'canceled',
         hasFunds: true,
-        agentHasFunds: true
+        agentHasFunds: true,
       }
-    : null
+    : null,
 )
 const mockIsTeamPlan = computed(
-  () => mockHasSubscription.value && mockHasTeamPlan.value
+  () => mockHasSubscription.value && mockHasTeamPlan.value,
 )
 
 const mockIsLoading = ref(false)
@@ -237,11 +236,11 @@ const mockError = ref<string | null>(null)
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 
-const mockIsTeamPlanCancelled = computed(
-  () => mockHasTeamPlan.value && (mockSubscription.value?.isCancelled ?? false)
+const mockIsTeamPlanCanceled = computed(
+  () => mockHasTeamPlan.value && (mockSubscription.value?.isCancelled ?? false),
 )
-const mockIsSubscriptionCancelled = computed(
-  () => mockSubscription.value?.isCancelled ?? false
+const mockIsSubscriptionCanceled = computed(
+  () => mockSubscription.value?.isCancelled ?? false,
 )
 
 vi.mock(import('@/platform/billing/composables/useBillingUI'))
@@ -255,30 +254,30 @@ vi.mock(import('@/platform/billing/composables/useSubscriptionPaywall'))
 vi.mock(import('@/platform/account/composables/useWorkspaceDialogs'))
 
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 const CreditsTileStub = {
   props: ['zeroState', 'inactivePlan'],
   template:
-    '<div data-testid="credits-tile" :data-zero-state="String(zeroState)" :data-inactive-plan="String(inactivePlan)" />'
+    '<div data-testid="credits-tile" :data-zero-state="String(zeroState)" :data-inactive-plan="String(inactivePlan)" />',
 }
 
 const SubscriptionFooterLinksStub = {
   props: ['showInvoiceHistory'],
   template:
-    '<div data-testid="subscription-footer-links" :data-show-invoice-history="String(showInvoiceHistory)" />'
+    '<div data-testid="subscription-footer-links" :data-show-invoice-history="String(showInvoiceHistory)" />',
 }
 
 const BadgeStub = {
   props: ['severity'],
-  template: '<span :data-severity="severity"><slot /></span>'
+  template: '<span :data-severity="severity"><slot /></span>',
 }
 
 function renderComponent({ stubFooter = true } = {}) {
@@ -290,9 +289,9 @@ function renderComponent({ stubFooter = true } = {}) {
         ...(stubFooter
           ? { SubscriptionFooterLinks: SubscriptionFooterLinksStub }
           : {}),
-        Badge: BadgeStub
-      }
-    }
+        Badge: BadgeStub,
+      },
+    },
   })
 }
 
@@ -301,7 +300,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     const billing = useBillingContext()
     billing.type = computed(() => mockBillingType.value)
     billing.canAccessSubscriptionFeatures = computed(
-      () => mockIsActiveSubscription.value
+      () => mockIsActiveSubscription.value,
     )
     billing.isFreeTier = computed(() => mockSubscriptionTier.value === 'FREE')
     billing.billingStatus = computed(() => mockBillingStatus.value)
@@ -311,7 +310,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     billing.plans = computed(() => mockPlans.value)
     billing.teamCreditStops = computed(() => mockTeamCreditStops.value)
     billing.currentTeamCreditStop = computed(
-      () => mockCurrentTeamCreditStop.value
+      () => mockCurrentTeamCreditStop.value,
     )
     billing.isLoading = mockIsLoading
     billing.error = mockError
@@ -319,7 +318,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     vi.mocked(useBillingContext).mockReturnValue(billing)
     const billingRouting = vi.mocked(useBillingRouting())
     billingRouting.shouldUseWorkspaceBilling = computed(
-      () => mockShouldUseWorkspaceBilling.value
+      () => mockShouldUseWorkspaceBilling.value,
     )
     const workspaceUI = vi.mocked(useBillingUI())
     const defaultPermissions = workspaceUI.permissions.value
@@ -327,53 +326,53 @@ describe('SubscriptionPanelContentWorkspace', () => {
       ...defaultPermissions,
       canManageSubscription: receiveServerFact(
         'can_manage_subscription',
-        mockCanManageSubscription.value
+        mockCanManageSubscription.value,
       ),
       canManageSubscriptionLifecycle: receiveServerFact(
         'can_manage_subscription',
-        mockCanManageSubscriptionLifecycle.value
-      )
+        mockCanManageSubscriptionLifecycle.value,
+      ),
     }))
     serveBillingNotices(() => ({
       isTeamPlan: mockHasTeamPlan.value,
       tier: mockSubscriptionTier.value,
       isCancelled: mockSubscriptionStatus.value === 'canceled',
-      endDate: mockEndDate.value
+      endDate: mockEndDate.value,
     }))
     useBillingCapabilities().canLeaveWorkspace = computed(() =>
-      receiveServerFact('can_leave_workspace', mockCanLeaveWorkspace.value)
+      receiveServerFact('can_leave_workspace', mockCanLeaveWorkspace.value),
     )
     useBillingCapabilities().leaveWorkspaceDenial = computed(() =>
-      mockCanLeaveWorkspace.value ? undefined : 'personal_workspace_creator'
+      mockCanLeaveWorkspace.value ? undefined : 'personal_workspace_creator',
     )
     useBillingCapabilities().canEditWorkspace = computed(() =>
-      receiveServerFact('can_edit_workspace', mockCanEditWorkspace.value)
+      receiveServerFact('can_edit_workspace', mockCanEditWorkspace.value),
     )
     workspaceUI.canReactivatePlan = computed(() => mockCanReactivatePlan.value)
     workspaceUI.canOpenPricingSurface = computed(
-      () => mockCanOpenPricingSurface.value
+      () => mockCanOpenPricingSurface.value,
     )
     const membershipUI = useWorkspaceUI()
     const defaultUiConfig = membershipUI.uiConfig.value
     membershipUI.uiConfig = computed(() => ({
       ...defaultUiConfig,
-      ...mockUiConfig.value
+      ...mockUiConfig.value,
     }))
     const isInPersonalWorkspace = toRef(
       useTeamWorkspaceStore(),
-      'isInPersonalWorkspace'
+      'isInPersonalWorkspace',
     )
     workspaceUI.isInPersonalWorkspace = computed(
-      () => isInPersonalWorkspace.value
+      () => isInPersonalWorkspace.value,
     )
     workspaceUI.canAccessSubscriptionFeatures = computed(
-      () => mockIsActiveSubscription.value
+      () => mockIsActiveSubscription.value,
     )
     workspaceUI.isSubscriptionCancelled = computed(
-      () => mockIsSubscriptionCancelled.value
+      () => mockIsSubscriptionCanceled.value,
     )
     workspaceUI.isTeamPlanCancelled = computed(
-      () => mockIsTeamPlanCancelled.value
+      () => mockIsTeamPlanCanceled.value,
     )
     mockDistributionState.isCloud = true
     mockBillingBanner.kind = null
@@ -388,7 +387,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     mockIsActiveSubscription.value = true
     Object.assign(useTeamWorkspaceStore(), { isInPersonalWorkspace: false })
     Object.assign(useWorkspaceBillingStateStore(), {
-      isWorkspaceSubscribed: true
+      isWorkspaceSubscribed: true,
     })
     mockCanManageSubscription.value = true
     mockCanManageSubscriptionLifecycle.value = true
@@ -410,13 +409,13 @@ describe('SubscriptionPanelContentWorkspace', () => {
     mockCurrentTeamCreditStop.value = {
       id: 'team_700',
       credits_monthly: 147700,
-      stop_usd: 700
+      stop_usd: 700,
     }
     mockIsLoading.value = false
     mockError.value = null
     Object.assign(useBillingOperationStore(), { isSettingUp: false })
     Object.assign(useBillingOperationStore(), {
-      subscriptionActionOperation: undefined
+      subscriptionActionOperation: undefined,
     })
   })
 
@@ -426,10 +425,10 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
     expect(screen.queryByText(/Activating your/)).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('link', { name: 'Contact sales' })
+      screen.queryByRole('link', { name: 'Contact sales' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Contact sales' })
+      screen.queryByRole('button', { name: 'Contact sales' }),
     ).not.toBeInTheDocument()
   })
 
@@ -438,19 +437,19 @@ describe('SubscriptionPanelContentWorkspace', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue({} as Window)
     Object.assign(useBillingOperationStore(), { isSettingUp: true })
     Object.assign(useBillingOperationStore(), {
-      subscriptionActionOperation: { actionUrl }
+      subscriptionActionOperation: { actionUrl },
     })
     const { container } = renderComponent()
 
     expect(open).not.toHaveBeenCalled()
     expect(container.innerHTML).not.toContain(actionUrl)
     await userEvent.click(
-      screen.getByRole('button', { name: 'Complete verification' })
+      screen.getByRole('button', { name: 'Complete verification' }),
     )
     expect(open).toHaveBeenCalledWith(
       actionUrl,
       '_blank',
-      'noopener,noreferrer'
+      'noopener,noreferrer',
     )
   })
 
@@ -461,14 +460,14 @@ describe('SubscriptionPanelContentWorkspace', () => {
     useBillingCapabilities().canSubscribeSelfServe = computed(() => false)
     Object.assign(useBillingOperationStore(), {
       subscriptionActionOperation: {
-        actionUrl: 'https://verify.example/sensitive-token'
-      }
+        actionUrl: 'https://verify.example/sensitive-token',
+      },
     })
 
     renderComponent()
 
     expect(
-      screen.queryByRole('button', { name: 'Complete verification' })
+      screen.queryByRole('button', { name: 'Complete verification' }),
     ).not.toBeInTheDocument()
   })
 
@@ -481,12 +480,12 @@ describe('SubscriptionPanelContentWorkspace', () => {
     expect(screen.getByText('USD / mo')).toBeInTheDocument()
     expect(screen.queryByText('USD / mo / member')).not.toBeInTheDocument()
     expect(
-      screen.getByText(`Renews on ${formatPanelDate(RENEWAL_DATE_ISO)}`)
+      screen.getByText(`Renews on ${formatPanelDate(RENEWAL_DATE_ISO)}`),
     ).toBeInTheDocument()
     expect(screen.getByTestId('subscription-footer-links')).toBeInTheDocument()
     expect(screen.getByTestId('subscription-footer-links')).toHaveAttribute(
       'data-show-invoice-history',
-      'true'
+      'true',
     )
   })
 
@@ -502,7 +501,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
       useBillingCapabilities().canChangeSeats = computed(() => false)
       useBillingCapabilities().canSubscribeSelfServe = computed(() => false)
       useBillingCapabilities().planKind = computed(() =>
-        receiveServerFact('plan_kind', 'sales_managed')
+        receiveServerFact('plan_kind', 'sales_managed'),
       )
       mockCanReactivatePlan.value = false
       mockCanOpenPricingSurface.value = false
@@ -525,13 +524,13 @@ describe('SubscriptionPanelContentWorkspace', () => {
       expect(screen.queryByText('USD / mo')).not.toBeInTheDocument()
       expect(screen.queryByText('Your plan includes:')).not.toBeInTheDocument()
       expect(
-        screen.queryByText('View more details about plans & pricing')
+        screen.queryByText('View more details about plans & pricing'),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: /change plan|upgrade plan/i })
+        screen.queryByRole('button', { name: /change plan|upgrade plan/i }),
       ).not.toBeInTheDocument()
       expect(
-        screen.getByText(`Renews on ${formatPanelDate(RENEWAL_DATE_ISO)}`)
+        screen.getByText(`Renews on ${formatPanelDate(RENEWAL_DATE_ISO)}`),
       ).toBeInTheDocument()
     })
 
@@ -540,7 +539,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
       renderComponent()
 
       expect(
-        screen.getByRole('button', { name: 'Billing & invoices' })
+        screen.getByRole('button', { name: 'Billing & invoices' }),
       ).toBeInTheDocument()
     })
 
@@ -550,7 +549,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
       renderComponent()
 
       expect(
-        screen.queryByRole('button', { name: /resume subscription/i })
+        screen.queryByRole('button', { name: /resume subscription/i }),
       ).not.toBeInTheDocument()
     })
 
@@ -563,8 +562,8 @@ describe('SubscriptionPanelContentWorkspace', () => {
       expect(screen.getByText('Enterprise')).toBeInTheDocument()
       expect(
         screen.queryByRole('button', {
-          name: /subscribe|resume subscription/i
-        })
+          name: /subscribe|resume subscription/i,
+        }),
       ).not.toBeInTheDocument()
     })
 
@@ -575,14 +574,14 @@ describe('SubscriptionPanelContentWorkspace', () => {
       renderComponent()
 
       expect(screen.getByTestId('plan-status-badge')).toHaveTextContent(
-        'Inactive'
+        'Inactive',
       )
       expect(screen.getByTestId('plan-status-badge')).toHaveAttribute(
         'data-severity',
-        'secondary'
+        'secondary',
       )
       expect(
-        screen.queryByTestId('subscription-state-card')
+        screen.queryByTestId('subscription-state-card'),
       ).not.toBeInTheDocument()
     })
 
@@ -595,15 +594,15 @@ describe('SubscriptionPanelContentWorkspace', () => {
       renderComponent()
 
       expect(screen.getByTestId('plan-status-badge')).toHaveTextContent(
-        'Inactive'
+        'Inactive',
       )
       expect(
-        screen.queryByTestId('subscription-state-card')
+        screen.queryByTestId('subscription-state-card'),
       ).not.toBeInTheDocument()
     })
 
     // FE-2035: an Enterprise end date is an agreed ending set through sales,
-    // often months ahead. It must never borrow the self-serve cancelled
+    // often months ahead. It must never borrow the self-serve canceled
     // treatment.
     describe('end-dated Enterprise plan still running', () => {
       const NOW = new Date('2026-09-03T12:00:00Z')
@@ -631,7 +630,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
         expect(screen.queryByText('Canceled')).not.toBeInTheDocument()
         expect(screen.queryByText('Inactive')).not.toBeInTheDocument()
         expect(
-          screen.queryByTestId('subscription-state-card')
+          screen.queryByTestId('subscription-state-card'),
         ).not.toBeInTheDocument()
         expect(screen.queryByText(/^Ends on/)).not.toBeInTheDocument()
         // Deliberately no date row at all: Enterprise contracts are billed
@@ -646,10 +645,10 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
         expect(screen.queryByText('Canceled')).not.toBeInTheDocument()
         expect(
-          screen.queryByTestId('subscription-state-card')
+          screen.queryByTestId('subscription-state-card'),
         ).not.toBeInTheDocument()
         expect(
-          screen.getByText(`Ends on ${formatPanelDate(iso)}`)
+          screen.getByText(`Ends on ${formatPanelDate(iso)}`),
         ).toBeInTheDocument()
       })
 
@@ -657,7 +656,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
         { enabled: true, startsInFuture: true, showsEndDate: false },
         { enabled: false, startsInFuture: true, showsEndDate: false },
         { enabled: true, startsInFuture: false, showsEndDate: true },
-        { enabled: false, startsInFuture: false, showsEndDate: true }
+        { enabled: false, startsInFuture: false, showsEndDate: true },
       ])(
         'selects notice timing with new UX $enabled and future start $startsInFuture',
         ({ enabled, startsInFuture, showsEndDate }) => {
@@ -668,16 +667,16 @@ describe('SubscriptionPanelContentWorkspace', () => {
               'ending_notice_starts_at',
               startsInFuture
                 ? new Date(NOW.getTime() + DAY).toISOString()
-                : null
-            )
+                : null,
+            ),
           )
 
           renderComponent()
 
           expect(
-            screen.queryByText(`Ends on ${formatPanelDate(iso)}`) !== null
+            screen.queryByText(`Ends on ${formatPanelDate(iso)}`) !== null,
           ).toBe(showsEndDate)
-        }
+        },
       )
 
       // The capability alone decides Reactivate — the server closes it for
@@ -689,7 +688,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
         renderComponent()
 
         expect(
-          screen.queryByRole('button', { name: /resume subscription/i })
+          screen.queryByRole('button', { name: /resume subscription/i }),
         ).not.toBeInTheDocument()
       })
 
@@ -699,7 +698,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
         renderComponent()
 
         expect(
-          screen.getByRole('button', { name: /resume subscription/i })
+          screen.getByRole('button', { name: /resume subscription/i }),
         ).toBeInTheDocument()
       })
 
@@ -710,8 +709,8 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
         expect(
           screen.getByText(
-            "You can't run workflows or add new members. Contact sales to restore access."
-          )
+            "You can't run workflows or add new members. Contact sales to restore access.",
+          ),
         ).toBeInTheDocument()
       })
 
@@ -721,8 +720,8 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
         expect(
           screen.queryByText(
-            "You can't run workflows or add new members. Contact sales to restore access."
-          )
+            "You can't run workflows or add new members. Contact sales to restore access.",
+          ),
         ).not.toBeInTheDocument()
       })
 
@@ -732,7 +731,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
         expect(screen.getByText('Canceled')).toBeInTheDocument()
         expect(
-          screen.getByTestId('subscription-state-card')
+          screen.getByTestId('subscription-state-card'),
         ).toBeInTheDocument()
       })
 
@@ -742,7 +741,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
         expect(screen.getByText('Canceled')).toBeInTheDocument()
         expect(
-          screen.getByTestId('subscription-state-card')
+          screen.getByTestId('subscription-state-card'),
         ).toBeInTheDocument()
       })
 
@@ -751,7 +750,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
         renderComponent()
 
         expect(
-          screen.getByText(`Ends on ${formatPanelDate(iso)}`)
+          screen.getByText(`Ends on ${formatPanelDate(iso)}`),
         ).toBeInTheDocument()
 
         // A webhook outage or reordering can clear cancel_at, flipping the
@@ -763,35 +762,35 @@ describe('SubscriptionPanelContentWorkspace', () => {
         await nextTick()
 
         expect(
-          screen.getByText(`Renews on ${formatPanelDate(RENEWAL_DATE_ISO)}`)
+          screen.getByText(`Renews on ${formatPanelDate(RENEWAL_DATE_ISO)}`),
         ).toBeInTheDocument()
         expect(screen.queryByText(/^Ends on/)).not.toBeInTheDocument()
         expect(screen.queryByText('Canceled')).not.toBeInTheDocument()
         expect(
-          screen.queryByTestId('subscription-state-card')
+          screen.queryByTestId('subscription-state-card'),
         ).not.toBeInTheDocument()
       })
 
       it.for([
         { enabled: true, showsCancelled: true },
-        { enabled: false, showsCancelled: true }
+        { enabled: false, showsCancelled: true },
       ])(
         'selects Enterprise treatment with new UX $enabled when no notice start is served',
-        ({ enabled, showsCancelled }) => {
+        ({ enabled, showsCancelled: showsCanceled }) => {
           vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = enabled
           const iso = endInDays(30)
           useBillingCapabilities().endingNoticeStartsAt =
             endingNoticeStartsAtFact(null)
           renderComponent()
 
-          expect(screen.queryByText('Canceled') !== null).toBe(showsCancelled)
+          expect(screen.queryByText('Canceled') !== null).toBe(showsCanceled)
           expect(screen.queryByTestId('subscription-state-card') !== null).toBe(
-            showsCancelled
+            showsCanceled,
           )
           expect(
-            screen.queryByText(`Ends on ${formatPanelDate(iso)}`) !== null
-          ).toBe(showsCancelled)
-        }
+            screen.queryByText(`Ends on ${formatPanelDate(iso)}`) !== null,
+          ).toBe(showsCanceled)
+        },
       )
     })
 
@@ -807,24 +806,24 @@ describe('SubscriptionPanelContentWorkspace', () => {
       expect(screen.queryByText('$665')).not.toBeInTheDocument()
       expect(screen.queryByText('USD / mo')).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: /change plan|upgrade plan/i })
+        screen.queryByRole('button', { name: /change plan|upgrade plan/i }),
       ).not.toBeInTheDocument()
       expect(
-        screen.getByText(`Renews on ${formatPanelDate(RENEWAL_DATE_ISO)}`)
+        screen.getByText(`Renews on ${formatPanelDate(RENEWAL_DATE_ISO)}`),
       ).toBeInTheDocument()
     })
 
     it('labels a scheduled change to Enterprise outside the self-serve catalog', () => {
       mockScheduledChange.value = scheduledChange(
         'enterprise_monthly',
-        END_DATE_ISO
+        END_DATE_ISO,
       )
       renderComponent()
 
       expect(
         screen.getByText(
-          `Changes to Enterprise on ${formatPanelDate(END_DATE_ISO)}`
-        )
+          `Changes to Enterprise on ${formatPanelDate(END_DATE_ISO)}`,
+        ),
       ).toBeInTheDocument()
     })
   })
@@ -834,7 +833,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     renderComponent()
 
     expect(
-      screen.getByText(`Changes to Pro on ${formatPanelDate(END_DATE_ISO)}`)
+      screen.getByText(`Changes to Pro on ${formatPanelDate(END_DATE_ISO)}`),
     ).toBeInTheDocument()
     expect(screen.queryByText(/^Renews on/i)).not.toBeInTheDocument()
   })
@@ -855,7 +854,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
       expect(screen.queryByText(/^Renews on/i)).not.toBeInTheDocument()
       expect(screen.queryByText(/Invalid Date/i)).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('uses the yearly stop price for an annual subscription, still shown per month', () => {
@@ -863,11 +862,11 @@ describe('SubscriptionPanelContentWorkspace', () => {
     mockCurrentTeamCreditStop.value = {
       id: 'team_2500',
       credits_monthly: 527500,
-      stop_usd: 2500
+      stop_usd: 2500,
     }
     renderComponent()
 
-    // team_2500 yearly.price_cents 200000 -> $2,000, labelled per month.
+    // team_2500 yearly.price_cents 200000 -> $2,000, labeled per month.
     expect(screen.getByText('$2,000')).toBeInTheDocument()
     expect(screen.getByText('USD / mo')).toBeInTheDocument()
   })
@@ -877,7 +876,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     mockCurrentTeamCreditStop.value = {
       id: 'team_2500',
       credits_monthly: 527500,
-      stop_usd: 2500
+      stop_usd: 2500,
     }
     renderComponent()
 
@@ -886,7 +885,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     expect(screen.queryByText('USD / mo')).not.toBeInTheDocument()
     expect(screen.getByText('Team')).toBeInTheDocument()
     expect(
-      screen.getByText(`Renews on ${formatPanelDate(RENEWAL_DATE_ISO)}`)
+      screen.getByText(`Renews on ${formatPanelDate(RENEWAL_DATE_ISO)}`),
     ).toBeInTheDocument()
   })
 
@@ -903,7 +902,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     mockCurrentTeamCreditStop.value = {
       id: 'team_unknown',
       credits_monthly: 1,
-      stop_usd: 1
+      stop_usd: 1,
     }
     renderComponent()
 
@@ -923,16 +922,16 @@ describe('SubscriptionPanelContentWorkspace', () => {
             action: 'subscribe',
             list_price_cents: 70000,
             price_cents: 66550,
-            period_charge_cents: 66550
+            period_charge_cents: 66550,
           },
           yearly: {
             action: 'subscribe',
             list_price_cents: 70000,
             price_cents: 63000,
-            period_charge_cents: 756000
-          }
-        }
-      ]
+            period_charge_cents: 756000,
+          },
+        },
+      ],
     }
     renderComponent()
 
@@ -948,7 +947,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
     await user.click(screen.getByRole('button', { name: 'Change plan' }))
     expect(
-      useSubscriptionPaywall().showSubscriptionDialog
+      useSubscriptionPaywall().showSubscriptionDialog,
     ).toHaveBeenCalledOnce()
   })
 
@@ -958,10 +957,10 @@ describe('SubscriptionPanelContentWorkspace', () => {
     renderComponent()
 
     expect(
-      screen.getByRole('button', { name: 'Billing & invoices' })
+      screen.getByRole('button', { name: 'Billing & invoices' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Change plan' })
+      screen.queryByRole('button', { name: 'Change plan' }),
     ).not.toBeInTheDocument()
   })
 
@@ -971,7 +970,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     renderComponent({ stubFooter: false })
 
     expect(
-      screen.queryByRole('button', { name: 'Billing & invoices' })
+      screen.queryByRole('button', { name: 'Billing & invoices' }),
     ).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Manage billing' }))
     expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
@@ -996,22 +995,22 @@ describe('SubscriptionPanelContentWorkspace', () => {
     expect(screen.getByRole('heading', { name: 'Team' })).toBeInTheDocument()
     expect(screen.getByTestId('credits-tile')).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Billing & invoices' })
+      screen.queryByRole('button', { name: 'Billing & invoices' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Change plan' })
+      screen.queryByRole('button', { name: 'Change plan' }),
     ).not.toBeInTheDocument()
     expect(screen.getByText('Invite members')).toBeInTheDocument()
     expect(screen.getByTestId('subscription-footer-links')).toHaveAttribute(
       'data-show-invoice-history',
-      'false'
+      'false',
     )
     await user.click(screen.getByRole('button', { name: 'More Options' }))
     expect(
-      screen.queryByRole('menuitem', { name: 'Edit workspace details' })
+      screen.queryByRole('menuitem', { name: 'Edit workspace details' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.getByRole('menuitem', { name: 'Leave Workspace' })
+      screen.getByRole('menuitem', { name: 'Leave Workspace' }),
     ).toBeInTheDocument()
   })
 
@@ -1020,10 +1019,10 @@ describe('SubscriptionPanelContentWorkspace', () => {
     renderComponent()
 
     expect(
-      screen.getByRole('button', { name: 'Change plan' })
+      screen.getByRole('button', { name: 'Change plan' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Upgrade plan' })
+      screen.queryByRole('button', { name: 'Upgrade plan' }),
     ).not.toBeInTheDocument()
   })
 
@@ -1036,16 +1035,16 @@ describe('SubscriptionPanelContentWorkspace', () => {
     renderComponent()
 
     expect(
-      screen.queryByTestId('subscription-state-card')
+      screen.queryByTestId('subscription-state-card'),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Free' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Billing & invoices' }))
     expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
     expect(
-      screen.getByRole('button', { name: 'Subscribe' })
+      screen.getByRole('button', { name: 'Subscribe' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('heading', { name: 'Team' })
+      screen.queryByRole('heading', { name: 'Team' }),
     ).not.toBeInTheDocument()
   })
 
@@ -1058,14 +1057,14 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'This workspace is not on a subscription'
-      })
+        name: 'This workspace is not on a subscription',
+      }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Subscribe' })
+      screen.getByRole('button', { name: 'Subscribe' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('heading', { name: 'Standard' })
+      screen.queryByRole('heading', { name: 'Standard' }),
     ).not.toBeInTheDocument()
   })
 
@@ -1079,18 +1078,18 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
       expect(screen.getByRole('heading', { name: 'Team' })).toBeInTheDocument()
       expect(
-        screen.queryByTestId('subscription-state-card')
+        screen.queryByTestId('subscription-state-card'),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Subscribe' })
+        screen.queryByRole('button', { name: 'Subscribe' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Billing & invoices' })
+        screen.getByRole('button', { name: 'Billing & invoices' }),
       ).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Change plan' })
+        screen.queryByRole('button', { name: 'Change plan' }),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('shows dated cancellation copy while a cancelled plan remains active', async () => {
@@ -1102,29 +1101,29 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
     expect(
       screen.getByText(
-        `You won't be charged again. Your features remain active until ${formatPanelDate(END_DATE_ISO)}.`
-      )
+        `You won't be charged again. Your features remain active until ${formatPanelDate(END_DATE_ISO)}.`,
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.getByText(`Ends on ${formatPanelDate(END_DATE_ISO)}`)
+      screen.getByText(`Ends on ${formatPanelDate(END_DATE_ISO)}`),
     ).toBeInTheDocument()
     expect(
-      screen.queryByText(`Renews on ${formatPanelDate(RENEWAL_DATE_ISO)}`)
+      screen.queryByText(`Renews on ${formatPanelDate(RENEWAL_DATE_ISO)}`),
     ).not.toBeInTheDocument()
     expect(screen.queryByText(/^Changes to/i)).not.toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Billing & invoices' })
+      screen.getByRole('button', { name: 'Billing & invoices' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Change plan' })
+      screen.queryByRole('button', { name: 'Change plan' }),
     ).not.toBeInTheDocument()
 
     await user.click(
-      screen.getByRole('button', { name: 'Resume subscription' })
+      screen.getByRole('button', { name: 'Resume subscription' }),
     )
     expect(useBillingContext().resubscribe).toHaveBeenCalledOnce()
     expect(
-      useSubscriptionPaywall().showSubscriptionDialog
+      useSubscriptionPaywall().showSubscriptionDialog,
     ).not.toHaveBeenCalled()
   })
 
@@ -1136,11 +1135,11 @@ describe('SubscriptionPanelContentWorkspace', () => {
     renderComponent()
 
     expect(
-      screen.queryByTestId('subscription-state-card')
+      screen.queryByTestId('subscription-state-card'),
     ).not.toBeInTheDocument()
     expect(screen.queryByText(/^Ends on/i)).not.toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Subscribe' })
+      screen.getByRole('button', { name: 'Subscribe' }),
     ).toBeInTheDocument()
   })
 
@@ -1150,12 +1149,12 @@ describe('SubscriptionPanelContentWorkspace', () => {
     mockSubscriptionStatus.value = 'canceled'
     mockIsActiveSubscription.value = false
     Object.assign(useWorkspaceBillingStateStore(), {
-      isWorkspaceSubscribed: false
+      isWorkspaceSubscribed: false,
     })
     renderComponent({ stubFooter: false })
 
     expect(
-      screen.getByRole('heading', { name: 'Inactive team subscription' })
+      screen.getByRole('heading', { name: 'Inactive team subscription' }),
     ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Billing & invoices' }))
     expect(useBillingContext().manageSubscription).toHaveBeenCalledOnce()
@@ -1167,59 +1166,59 @@ describe('SubscriptionPanelContentWorkspace', () => {
     mockSubscriptionStatus.value = 'canceled'
     mockIsActiveSubscription.value = false
     Object.assign(useWorkspaceBillingStateStore(), {
-      isWorkspaceSubscribed: false
+      isWorkspaceSubscribed: false,
     })
     const user = userEvent.setup()
     renderComponent()
 
     expect(
-      screen.queryByTestId('subscription-state-card')
+      screen.queryByTestId('subscription-state-card'),
     ).not.toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { name: 'Inactive team subscription' })
+      screen.getByRole('heading', { name: 'Inactive team subscription' }),
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Reactivate your Team plan to add more members and run workflows'
-      )
+        'Reactivate your Team plan to add more members and run workflows',
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Billing & invoices' })
+      screen.getByRole('button', { name: 'Billing & invoices' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Resume subscription' })
+      screen.getByRole('button', { name: 'Resume subscription' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'More Options' })
+      screen.getByRole('button', { name: 'More Options' }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('credits-tile')).toHaveAttribute(
       'data-zero-state',
-      'true'
+      'true',
     )
     expect(screen.getByTestId('credits-tile')).toHaveAttribute(
       'data-inactive-plan',
-      'true'
+      'true',
     )
     expect(document.body.textContent).toContain(
-      'An active plan features everything in Pro, plus:'
+      'An active plan features everything in Pro, plus:',
     )
     expect(screen.getByText('Invite members')).toBeInTheDocument()
     expect(
-      screen.getByText('Members can run workflows concurrently')
+      screen.getByText('Members can run workflows concurrently'),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('Shared credit pool for all members')
+      screen.getByText('Shared credit pool for all members'),
     ).toBeInTheDocument()
     expect(screen.getByText('Role-based permissions')).toBeInTheDocument()
 
     await user.click(
-      screen.getByRole('button', { name: 'Resume subscription' })
+      screen.getByRole('button', { name: 'Resume subscription' }),
     )
 
     expect(
-      useSubscriptionPaywall().showSubscriptionDialog
+      useSubscriptionPaywall().showSubscriptionDialog,
     ).toHaveBeenCalledWith({
-      reason: 'settings_billing_panel'
+      reason: 'settings_billing_panel',
     })
     expect(useBillingContext().resubscribe).not.toHaveBeenCalled()
   })
@@ -1228,7 +1227,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     { kind: null, showsCard: true },
     { kind: 'ending', showsCard: false },
     { kind: 'outOfCredits', showsCard: true },
-    { kind: 'planChange', showsCard: true }
+    { kind: 'planChange', showsCard: true },
   ] as const)(
     'lets the ending banner replace the canceled card (banner: $kind)',
     ({ kind, showsCard }) => {
@@ -1238,14 +1237,14 @@ describe('SubscriptionPanelContentWorkspace', () => {
       renderComponent()
 
       expect(screen.queryByTestId('subscription-state-card') !== null).toBe(
-        showsCard
+        showsCard,
       )
-    }
+    },
   )
 
   it.for([
     { enabled: false, showsCard: true },
-    { enabled: true, showsCard: false }
+    { enabled: true, showsCard: false },
   ])(
     'reads the banner from the 1.60 rules until billing_new_ux_enabled is on (enabled: $enabled)',
     ({ enabled, showsCard }) => {
@@ -1256,23 +1255,23 @@ describe('SubscriptionPanelContentWorkspace', () => {
       renderComponent()
 
       expect(screen.queryByTestId('subscription-state-card') !== null).toBe(
-        showsCard
+        showsCard,
       )
-    }
+    },
   )
 
   it('keeps ended Team credits inactive when self-serve capabilities are unavailable', () => {
     mockSubscriptionStatus.value = 'canceled'
     mockIsActiveSubscription.value = false
     Object.assign(useWorkspaceBillingStateStore(), {
-      isWorkspaceSubscribed: false
+      isWorkspaceSubscribed: false,
     })
     useBillingCapabilities().canSubscribeSelfServe = computed(() => false)
     renderComponent()
 
     expect(screen.getByTestId('credits-tile')).toHaveAttribute(
       'data-inactive-plan',
-      'true'
+      'true',
     )
   })
 
@@ -1281,7 +1280,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     renderComponent()
 
     expect(
-      screen.queryByTestId('subscription-state-card')
+      screen.queryByTestId('subscription-state-card'),
     ).not.toBeInTheDocument()
     expect(screen.queryByText(/^Renews on/i)).not.toBeInTheDocument()
   })
@@ -1295,30 +1294,30 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
       expect(
         screen.getByText(
-          "You won't be charged again. Your features remain active until the end of your billing period."
-        )
+          "You won't be charged again. Your features remain active until the end of your billing period.",
+        ),
       ).toBeInTheDocument()
       expect(screen.queryByText(/^Ends on/i)).not.toBeInTheDocument()
       expect(screen.queryByText(/Invalid Date/i)).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('keeps a cancelled Personal plan in a Team workspace reactivatable', () => {
     mockSubscriptionStatus.value = 'canceled'
     mockHasTeamPlan.value = false
     Object.assign(useWorkspaceBillingStateStore(), {
-      isWorkspaceSubscribed: false
+      isWorkspaceSubscribed: false,
     })
     renderComponent()
 
     expect(
-      screen.getByText(`Ends on ${formatPanelDate(END_DATE_ISO)}`)
+      screen.getByText(`Ends on ${formatPanelDate(END_DATE_ISO)}`),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Resume subscription' })
+      screen.getByRole('button', { name: 'Resume subscription' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Subscribe' })
+      screen.queryByRole('button', { name: 'Subscribe' }),
     ).not.toBeInTheDocument()
   })
 
@@ -1326,17 +1325,17 @@ describe('SubscriptionPanelContentWorkspace', () => {
     mockSubscriptionStatus.value = 'canceled'
     mockHasTeamPlan.value = false
     Object.assign(useWorkspaceBillingStateStore(), {
-      isWorkspaceSubscribed: false
+      isWorkspaceSubscribed: false,
     })
     mockCanManageSubscriptionLifecycle.value = true
     mockCanReactivatePlan.value = false
     renderComponent()
 
     expect(
-      screen.getByText(`Ends on ${formatPanelDate(END_DATE_ISO)}`)
+      screen.getByText(`Ends on ${formatPanelDate(END_DATE_ISO)}`),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Resume subscription' })
+      screen.queryByRole('button', { name: 'Resume subscription' }),
     ).not.toBeInTheDocument()
   })
 
@@ -1347,18 +1346,18 @@ describe('SubscriptionPanelContentWorkspace', () => {
     useBillingCapabilities().runDeniedPaymentPastDue =
       runDeniedPaymentPastDueFact(true)
     Object.assign(useWorkspaceBillingStateStore(), {
-      isWorkspaceSubscribed: false
+      isWorkspaceSubscribed: false,
     })
 
     renderComponent()
 
     expect(
-      screen.queryByText('This workspace is not on a subscription')
+      screen.queryByText('This workspace is not on a subscription'),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Team' })).toBeInTheDocument()
     expect(screen.getByTestId('credits-tile')).toHaveAttribute(
       'data-zero-state',
-      'false'
+      'false',
     )
   })
 
@@ -1366,20 +1365,20 @@ describe('SubscriptionPanelContentWorkspace', () => {
     const user = userEvent.setup()
     mockIsActiveSubscription.value = false
     Object.assign(useWorkspaceBillingStateStore(), {
-      isWorkspaceSubscribed: false
+      isWorkspaceSubscribed: false,
     })
     mockHasSubscription.value = false
     renderComponent()
 
     expect(
-      screen.getByText('This workspace is not on a subscription')
+      screen.getByText('This workspace is not on a subscription'),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Subscribe' })
+      screen.getByRole('button', { name: 'Subscribe' }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('credits-tile')).toHaveAttribute(
       'data-zero-state',
-      'true'
+      'true',
     )
 
     await user.click(screen.getByRole('button', { name: 'Billing & invoices' }))
@@ -1390,20 +1389,20 @@ describe('SubscriptionPanelContentWorkspace', () => {
     mockDistributionState.isCloud = false
     mockIsActiveSubscription.value = false
     Object.assign(useWorkspaceBillingStateStore(), {
-      isWorkspaceSubscribed: false
+      isWorkspaceSubscribed: false,
     })
     mockHasSubscription.value = false
     renderComponent()
 
     expect(
-      screen.queryByText('This workspace is not on a subscription')
+      screen.queryByText('This workspace is not on a subscription'),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Subscribe' })
+      screen.queryByRole('button', { name: 'Subscribe' }),
     ).not.toBeInTheDocument()
     expect(screen.getByTestId('credits-tile')).toHaveAttribute(
       'data-zero-state',
-      'false'
+      'false',
     )
   })
 
@@ -1424,7 +1423,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     renderComponent()
 
     expect(
-      screen.getByText("We couldn't load your plan details.")
+      screen.getByText("We couldn't load your plan details."),
     ).toBeInTheDocument()
     expect(screen.queryByText('Free')).not.toBeInTheDocument()
 
@@ -1435,7 +1434,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
   it('hides Subscribe when the server denies self-serve to a client-side owner', () => {
     mockIsActiveSubscription.value = false
     Object.assign(useWorkspaceBillingStateStore(), {
-      isWorkspaceSubscribed: false
+      isWorkspaceSubscribed: false,
     })
     mockHasSubscription.value = false
     mockCanManageSubscription.value = true
@@ -1443,14 +1442,14 @@ describe('SubscriptionPanelContentWorkspace', () => {
     renderComponent()
 
     expect(
-      screen.queryByRole('button', { name: 'Subscribe' })
+      screen.queryByRole('button', { name: 'Subscribe' }),
     ).not.toBeInTheDocument()
   })
 
   it('shows the zero-state contact-owner view to unsubscribed members', () => {
     mockIsActiveSubscription.value = false
     Object.assign(useWorkspaceBillingStateStore(), {
-      isWorkspaceSubscribed: false
+      isWorkspaceSubscribed: false,
     })
     mockHasSubscription.value = false
     mockCanManageSubscription.value = false
@@ -1462,14 +1461,14 @@ describe('SubscriptionPanelContentWorkspace', () => {
     renderComponent()
 
     expect(
-      screen.getByText('Contact the workspace owner to subscribe')
+      screen.getByText('Contact the workspace owner to subscribe'),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Subscribe' })
+      screen.queryByRole('button', { name: 'Subscribe' }),
     ).not.toBeInTheDocument()
     expect(screen.getByTestId('credits-tile')).toHaveAttribute(
       'data-zero-state',
-      'true'
+      'true',
     )
   })
 
@@ -1479,7 +1478,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     mockIsActiveSubscription.value = false
     mockHasSubscription.value = false
     Object.assign(useWorkspaceBillingStateStore(), {
-      isWorkspaceSubscribed: false
+      isWorkspaceSubscribed: false,
     })
     mockUiConfig.value = personalUiConfig
     mockCanLeaveWorkspace.value = false
@@ -1491,11 +1490,11 @@ describe('SubscriptionPanelContentWorkspace', () => {
     expect(screen.getByText("What's included:")).toBeInTheDocument()
     expect(screen.getByText('10 min max runtime')).toBeInTheDocument()
     expect(
-      screen.queryByText('RTX 6000 Pro (96GB VRAM)')
+      screen.queryByText('RTX 6000 Pro (96GB VRAM)'),
     ).not.toBeInTheDocument()
     expect(screen.getByTestId('credits-tile')).toHaveAttribute(
       'data-zero-state',
-      'false'
+      'false',
     )
 
     await user.click(screen.getByRole('button', { name: 'Billing & invoices' }))
@@ -1503,13 +1502,13 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
     await user.click(screen.getByRole('button', { name: 'Subscribe' }))
     expect(
-      useSubscriptionPaywall().showSubscriptionDialog
+      useSubscriptionPaywall().showSubscriptionDialog,
     ).toHaveBeenCalledOnce()
   })
 
   it.for([
     { state: 'never-subscribed', hasSubscription: false, tier: 'PRO' },
-    { state: 'Free', hasSubscription: true, tier: 'FREE' }
+    { state: 'Free', hasSubscription: true, tier: 'FREE' },
   ] as const)(
     'keeps billing access for $state personal workspaces',
     ({ hasSubscription, tier }) => {
@@ -1520,7 +1519,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
       mockIsActiveSubscription.value = false
       mockHasSubscription.value = hasSubscription
       Object.assign(useWorkspaceBillingStateStore(), {
-        isWorkspaceSubscribed: false
+        isWorkspaceSubscribed: false,
       })
       mockUiConfig.value = personalUiConfig
       mockCanLeaveWorkspace.value = false
@@ -1528,12 +1527,12 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
       expect(screen.getByRole('heading', { name: 'Free' })).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Billing & invoices' })
+        screen.getByRole('button', { name: 'Billing & invoices' }),
       ).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Subscribe' })
+        screen.getByRole('button', { name: 'Subscribe' }),
       ).toBeInTheDocument()
-    }
+    },
   )
 
   it('lets a Free personal workspace only rename itself (no Cancel or Delete)', async () => {
@@ -1545,25 +1544,25 @@ describe('SubscriptionPanelContentWorkspace', () => {
     mockIsActiveSubscription.value = false
     mockHasSubscription.value = false
     Object.assign(useWorkspaceBillingStateStore(), {
-      isWorkspaceSubscribed: false
+      isWorkspaceSubscribed: false,
     })
     mockUiConfig.value = personalUiConfig
     mockCanLeaveWorkspace.value = false
     useBillingCapabilities().deleteWorkspaceDenial = computed(
-      () => 'personal_workspace'
+      () => 'personal_workspace',
     )
     renderComponent()
 
     await user.click(screen.getByRole('button', { name: 'More Options' }))
     expect(
-      screen.queryByRole('menuitem', { name: 'Cancel plan' })
+      screen.queryByRole('menuitem', { name: 'Cancel plan' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('menuitem', { name: 'Delete Workspace' })
+      screen.queryByRole('menuitem', { name: 'Delete Workspace' }),
     ).not.toBeInTheDocument()
 
     await user.click(
-      screen.getByRole('menuitem', { name: 'Edit workspace details' })
+      screen.getByRole('menuitem', { name: 'Edit workspace details' }),
     )
     expect(useWorkspaceDialogs().showEditWorkspaceDialog).toHaveBeenCalledOnce()
   })
@@ -1574,27 +1573,27 @@ describe('SubscriptionPanelContentWorkspace', () => {
     mockIsActiveSubscription.value = true
     mockHasSubscription.value = true
     Object.assign(useWorkspaceBillingStateStore(), {
-      isWorkspaceSubscribed: false
+      isWorkspaceSubscribed: false,
     })
     mockUiConfig.value = personalUiConfig
     mockCanLeaveWorkspace.value = false
     useBillingCapabilities().deleteWorkspaceDenial = computed(
-      () => 'personal_workspace'
+      () => 'personal_workspace',
     )
     renderComponent()
 
     await user.click(screen.getByRole('button', { name: 'More Options' }))
     expect(
-      screen.getByRole('menuitem', { name: 'Edit workspace details' })
+      screen.getByRole('menuitem', { name: 'Edit workspace details' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('menuitem', { name: 'Cancel plan' })
+      screen.getByRole('menuitem', { name: 'Cancel plan' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('menuitem', { name: 'Delete Workspace' })
+      screen.queryByRole('menuitem', { name: 'Delete Workspace' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('menuitem', { name: 'Leave Workspace' })
+      screen.queryByRole('menuitem', { name: 'Leave Workspace' }),
     ).not.toBeInTheDocument()
   })
 
@@ -1625,14 +1624,14 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
     expect(screen.getByRole('heading', { name: 'Team' })).toBeInTheDocument()
     expect(
-      screen.queryByRole('heading', { name: 'Pro' })
+      screen.queryByRole('heading', { name: 'Pro' }),
     ).not.toBeInTheDocument()
     expect(screen.getByText('$665')).toBeInTheDocument()
     expect(screen.getByText('USD / mo')).toBeInTheDocument()
     expect(screen.queryByText('USD / mo / member')).not.toBeInTheDocument()
     expect(screen.getByText('Invite members')).toBeInTheDocument()
     expect(
-      screen.queryByText('RTX 6000 Pro (96GB VRAM)')
+      screen.queryByText('RTX 6000 Pro (96GB VRAM)'),
     ).not.toBeInTheDocument()
   })
 
@@ -1640,19 +1639,19 @@ describe('SubscriptionPanelContentWorkspace', () => {
     renderComponent()
 
     expect(
-      screen.getByText(/Your plan includes everything in/)
+      screen.getByText(/Your plan includes everything in/),
     ).toBeInTheDocument()
     expect(screen.getByText('Pro')).toBeInTheDocument()
     expect(screen.getByText('Invite members')).toBeInTheDocument()
     expect(
-      screen.getByText('Members can run workflows concurrently')
+      screen.getByText('Members can run workflows concurrently'),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('Shared credit pool for all members')
+      screen.getByText('Shared credit pool for all members'),
     ).toBeInTheDocument()
     expect(screen.getByText('Role-based permissions')).toBeInTheDocument()
     expect(
-      screen.queryByText('RTX 6000 Pro (96GB VRAM)')
+      screen.queryByText('RTX 6000 Pro (96GB VRAM)'),
     ).not.toBeInTheDocument()
   })
 
@@ -1665,7 +1664,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
     useBillingCapabilities().canChangeSeats = computed(() => false)
     useBillingCapabilities().canSubscribeSelfServe = computed(() => false)
     useBillingCapabilities().deleteWorkspaceDenial = computed(
-      () => 'not_workspace_owner'
+      () => 'not_workspace_owner',
     )
     mockUiConfig.value = memberUiConfig
     mockCanEditWorkspace.value = false
@@ -1673,16 +1672,16 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
     await user.click(screen.getByRole('button', { name: 'More Options' }))
     expect(
-      screen.getByRole('menuitem', { name: 'Leave Workspace' })
+      screen.getByRole('menuitem', { name: 'Leave Workspace' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('menuitem', { name: 'Cancel plan' })
+      screen.queryByRole('menuitem', { name: 'Cancel plan' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('menuitem', { name: 'Edit workspace details' })
+      screen.queryByRole('menuitem', { name: 'Edit workspace details' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('menuitem', { name: 'Delete Workspace' })
+      screen.queryByRole('menuitem', { name: 'Delete Workspace' }),
     ).not.toBeInTheDocument()
   })
 
@@ -1701,44 +1700,44 @@ describe('SubscriptionPanelContentWorkspace', () => {
     await user.click(screen.getByRole('button', { name: 'More Options' }))
     await user.click(screen.getByRole('menuitem', { name: 'Leave Workspace' }))
     expect(
-      useWorkspaceDialogs().showLeaveWorkspaceDialog
+      useWorkspaceDialogs().showLeaveWorkspaceDialog,
     ).toHaveBeenCalledOnce()
   })
 
   it('offers an additional workspace owner Edit, Cancel, Leave, and locked Delete', async () => {
     const user = userEvent.setup()
     useBillingCapabilities().deleteWorkspaceDenial = computed(
-      () => 'plan_not_ended'
+      () => 'plan_not_ended',
     )
     renderComponent()
 
     await user.click(screen.getByRole('button', { name: 'More Options' }))
     expect(
-      screen.getByRole('menuitem', { name: 'Edit workspace details' })
+      screen.getByRole('menuitem', { name: 'Edit workspace details' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('menuitem', { name: 'Leave Workspace' })
+      screen.getByRole('menuitem', { name: 'Leave Workspace' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('menuitem', { name: 'Delete Workspace' })
+      screen.getByRole('menuitem', { name: 'Delete Workspace' }),
     ).toHaveAttribute('aria-disabled', 'true')
 
     await user.click(screen.getByRole('menuitem', { name: 'Cancel plan' }))
     expect(useBillingDialogs().showCancelSubscriptionFlow).toHaveBeenCalledWith(
-      END_DATE_ISO
+      END_DATE_ISO,
     )
   })
 
   it('enables Delete once the server grants it', async () => {
     const user = userEvent.setup()
     useBillingCapabilities().canDeleteWorkspace = computed(() =>
-      receiveServerFact('can_delete_workspace', true)
+      receiveServerFact('can_delete_workspace', true),
     )
     renderComponent()
 
     await user.click(screen.getByRole('button', { name: 'More Options' }))
     expect(
-      screen.getByRole('menuitem', { name: 'Delete Workspace' })
+      screen.getByRole('menuitem', { name: 'Delete Workspace' }),
     ).not.toHaveAttribute('aria-disabled', 'true')
   })
 })

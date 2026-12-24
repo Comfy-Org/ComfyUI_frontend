@@ -1,38 +1,32 @@
+import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 test.describe(
   'Agent composer primary placeholder (PM-1233)',
   { tag: '@cloud' },
   () => {
-    test('states one primary action and offers references as a control', async ({
-      agentPanel
+    test('states one primary action and opens the reference menu on @', async ({
+      agentPanel,
     }) => {
       await agentPanel.open()
       const panel = agentPanel.root
 
       const placeholder = panel.getByText(enMessages.agent.placeholder, {
-        exact: true
+        exact: true,
       })
       await expect(placeholder).toHaveText(enMessages.agent.placeholder)
       await expect(agentPanel.composer).toHaveText('')
 
-      const reference = panel.getByRole('button', {
-        name: enMessages.agent.reference,
-        exact: true
-      })
-      await expect(reference).toBeVisible()
-
-      await reference.click()
+      await agentPanel.composer.click()
+      await agentPanel.composer.pressSequentially('@')
       await expect(
-        panel.getByRole('menuitem', { name: enMessages.agent.nodes })
+        panel.getByRole('menuitem', { name: enMessages.agent.nodes }),
       ).toBeVisible()
       await expect(
-        panel.getByRole('menuitem', { name: enMessages.agent.workflows })
+        panel.getByRole('menuitem', { name: enMessages.agent.workflows }),
       ).toBeVisible()
     })
-  }
+  },
 )

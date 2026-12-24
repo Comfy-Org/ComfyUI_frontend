@@ -9,7 +9,7 @@ const nodeDragToCanvas: ReturnType<typeof realUseNodeDragToCanvas> = {
   pendingWidgetValues: shallowRef(),
   startDrag: vi.fn(),
   cancelDrag: vi.fn(),
-  handleNativeDrop: vi.fn()
+  handleNativeDrop: vi.fn(),
 }
 
 export const useNodeDragToCanvas = vi.fn(() => {

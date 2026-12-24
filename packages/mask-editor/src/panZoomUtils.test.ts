@@ -13,7 +13,7 @@ import {
   getMidpoint,
   getWheelZoomFactor,
   interpolateView,
-  isDoubleTap
+  isDoubleTap,
 } from './panZoomUtils'
 
 describe('panZoomUtils', () => {
@@ -35,14 +35,14 @@ describe('panZoomUtils', () => {
     it('returns midpoint of two points', () => {
       expect(getMidpoint({ x: 0, y: 0 }, { x: 10, y: 20 })).toEqual({
         x: 5,
-        y: 10
+        y: 10,
       })
     })
 
     it('returns same point when both are identical', () => {
       expect(getMidpoint({ x: 7, y: 3 }, { x: 7, y: 3 })).toEqual({
         x: 7,
-        y: 3
+        y: 3,
       })
     })
   })
@@ -93,7 +93,7 @@ describe('panZoomUtils', () => {
         1.1,
         { x: 0, y: 0 },
         400,
-        300
+        300,
       )
 
       expect(result.zoomRatio).toBeCloseTo(1.1)
@@ -107,7 +107,7 @@ describe('panZoomUtils', () => {
         0.9,
         { x: 0, y: 0 },
         400,
-        300
+        300,
       )
 
       expect(result.zoomRatio).toBeCloseTo(0.9)
@@ -133,7 +133,7 @@ describe('panZoomUtils', () => {
         1.5,
         { x: 100, y: 200 },
         0,
-        0
+        0,
       )
 
       expect(result.panOffset.x).toBe(100)
@@ -146,7 +146,7 @@ describe('panZoomUtils', () => {
       const result = calculateDragPan(
         { x: 100, y: 200 },
         { x: 100, y: 200 },
-        { x: 50, y: 60 }
+        { x: 50, y: 60 },
       )
 
       expect(result).toEqual({ x: 50, y: 60 })
@@ -156,7 +156,7 @@ describe('panZoomUtils', () => {
       const result = calculateDragPan(
         { x: 100, y: 200 },
         { x: 150, y: 250 },
-        { x: 0, y: 0 }
+        { x: 0, y: 0 },
       )
 
       expect(result).toEqual({ x: 50, y: 50 })
@@ -166,7 +166,7 @@ describe('panZoomUtils', () => {
       const result = calculateDragPan(
         { x: 100, y: 200 },
         { x: 80, y: 180 },
-        { x: 300, y: 400 }
+        { x: 300, y: 400 },
       )
 
       expect(result).toEqual({ x: 280, y: 380 })
@@ -178,7 +178,7 @@ describe('panZoomUtils', () => {
       const result = calculateSingleTouchPan(
         { x: 100, y: 200 },
         { x: 100, y: 200 },
-        { x: 50, y: 60 }
+        { x: 50, y: 60 },
       )
 
       expect(result).toEqual({ x: 50, y: 60 })
@@ -188,7 +188,7 @@ describe('panZoomUtils', () => {
       const result = calculateSingleTouchPan(
         { x: 100, y: 200 },
         { x: 150, y: 250 },
-        { x: 10, y: 20 }
+        { x: 10, y: 20 },
       )
 
       expect(result).toEqual({ x: 60, y: 70 })
@@ -199,14 +199,14 @@ describe('panZoomUtils', () => {
     it('subtracts pan offset from client point', () => {
       expect(getCursorPoint({ x: 500, y: 400 }, { x: 100, y: 50 })).toEqual({
         x: 400,
-        y: 350
+        y: 350,
       })
     })
 
     it('returns client point when offset is zero', () => {
       expect(getCursorPoint({ x: 200, y: 300 }, { x: 0, y: 0 })).toEqual({
         x: 200,
-        y: 300
+        y: 300,
       })
     })
   })
@@ -258,7 +258,7 @@ describe('panZoomUtils', () => {
         2,
         { x: 0, y: 0 },
         { x: 100, y: 200 },
-        0
+        0,
       )
 
       expect(result.zoomRatio).toBe(1)
@@ -271,7 +271,7 @@ describe('panZoomUtils', () => {
         2,
         { x: 0, y: 0 },
         { x: 100, y: 200 },
-        1
+        1,
       )
 
       expect(result.zoomRatio).toBe(2)
@@ -284,7 +284,7 @@ describe('panZoomUtils', () => {
         3,
         { x: 0, y: 0 },
         { x: 100, y: 200 },
-        0.5
+        0.5,
       )
 
       expect(result.zoomRatio).toBe(2)
@@ -300,7 +300,7 @@ describe('panZoomUtils', () => {
         imageWidth: 1000,
         imageHeight: 500,
         toolPanelWidth: 64,
-        sidePanelWidth: 220
+        sidePanelWidth: 220,
       })
 
       const availableWidth = 1200 - 64 - 220
@@ -316,7 +316,7 @@ describe('panZoomUtils', () => {
         imageWidth: 400,
         imageHeight: 1000,
         toolPanelWidth: 64,
-        sidePanelWidth: 220
+        sidePanelWidth: 220,
       })
 
       expect(result.zoomRatio).toBeCloseTo(800 / 1000)
@@ -330,7 +330,7 @@ describe('panZoomUtils', () => {
         imageWidth: 1000,
         imageHeight: 500,
         toolPanelWidth: 64,
-        sidePanelWidth: 220
+        sidePanelWidth: 220,
       })
 
       expect(result.panOffset.y).toBeGreaterThan(0)
@@ -343,7 +343,7 @@ describe('panZoomUtils', () => {
         imageWidth: 400,
         imageHeight: 1000,
         toolPanelWidth: 64,
-        sidePanelWidth: 220
+        sidePanelWidth: 220,
       })
 
       expect(result.panOffset.x).toBeGreaterThan(64)
@@ -356,7 +356,7 @@ describe('panZoomUtils', () => {
         imageWidth: 800,
         imageHeight: 600,
         toolPanelWidth: 64,
-        sidePanelWidth: 220
+        sidePanelWidth: 220,
       })
 
       const withoutPanels = calculateFitView({
@@ -365,7 +365,7 @@ describe('panZoomUtils', () => {
         imageWidth: 800,
         imageHeight: 600,
         toolPanelWidth: 0,
-        sidePanelWidth: 0
+        sidePanelWidth: 0,
       })
 
       expect(withPanels.zoomRatio).toBeLessThan(withoutPanels.zoomRatio)
@@ -379,7 +379,7 @@ describe('panZoomUtils', () => {
         imageWidth: 2000,
         imageHeight: 500,
         toolPanelWidth: 80,
-        sidePanelWidth: 200
+        sidePanelWidth: 200,
       })
 
       expect(result.panOffset.x).toBe(80)
@@ -392,7 +392,7 @@ describe('panZoomUtils', () => {
         imageWidth: 400,
         imageHeight: 1000,
         toolPanelWidth: 64,
-        sidePanelWidth: 220
+        sidePanelWidth: 220,
       })
 
       const availableWidth = 1200 - 64 - 220
@@ -406,7 +406,7 @@ describe('panZoomUtils', () => {
     it('computes container styles from zoom and offset', () => {
       const result = calculatePanZoomStyles(800, 600, 1.5, {
         x: 100,
-        y: 50
+        y: 50,
       })
 
       expect(result.rawWidth).toBe(1200)

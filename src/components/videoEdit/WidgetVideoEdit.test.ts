@@ -1,3 +1,12 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type {
+  VideoEditFeature,
+  VideoEditValue,
+} from '@comfyorg/graph-model/widgets'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,28 +16,19 @@ import { createI18n } from 'vue-i18n'
 
 import type { MediaSrcStatus } from '@/composables/media/useRetryableMediaSrc'
 import type { FilmstripError } from '@/composables/video/useVideoFilmstrip'
-import type {
-  VideoEditFeature,
-  VideoEditValue
-} from '@comfyorg/graph-model/widgets'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { app } from '@/scripts/app'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
+import { app } from '@/scripts/app'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import WidgetVideoEdit from './WidgetVideoEdit.vue'
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { widgetHistory: { undo: 'Undo', redo: 'Redo' } } }
+  messages: { en: { widgetHistory: { undo: 'Undo', redo: 'Redo' } } },
 })
 
 const mocks = vi.hoisted(() => {
@@ -47,7 +47,7 @@ const mocks = vi.hoisted(() => {
     filmstripLoading: createRef(false),
     filmstripError: createRef(null),
     onError: vi.fn(),
-    retry: vi.fn()
+    retry: vi.fn(),
   }
   return mocks
 })
@@ -64,9 +64,9 @@ vi.mock<unknown>(import('@/composables/video/useVideoSourceUrl'), () => {
         videoUrl: createRef('/api/view?filename=clip.mp4'),
         status: mocks.sourceStatus,
         onError: mocks.onError,
-        retry: mocks.retry
+        retry: mocks.retry,
       }
-    }
+    },
   }
 })
 
@@ -84,8 +84,8 @@ vi.mock<unknown>(import('@/composables/video/useVideoFilmstrip'), () => {
       fps: createRef(10),
       fileSize: createRef(1024),
       loading: mocks.filmstripLoading,
-      error: mocks.filmstripError
-    })
+      error: mocks.filmstripError,
+    }),
   }
 })
 
@@ -107,7 +107,7 @@ const PanelStub = defineComponent({
     hasSource: { type: Boolean, required: false },
     startFrame: { type: Number, required: true },
     endFrame: { type: Number, required: true },
-    cropBounds: { type: Object as PropType<Bounds>, required: true }
+    cropBounds: { type: Object as PropType<Bounds>, required: true },
   },
   emits: [
     'update:startFrame',
@@ -115,7 +115,7 @@ const PanelStub = defineComponent({
     'update:cropBounds',
     'retry',
     'loadError',
-    'editEnd'
+    'editEnd',
   ],
   setup(props, { emit, slots }) {
     recorded.props = props
@@ -125,23 +125,23 @@ const PanelStub = defineComponent({
         onClick: () => {
           emit('update:startFrame', props.startFrame + 10)
           emit('editEnd', 'trim:start')
-        }
+        },
       }),
       slots.history?.(),
       h('button', {
         'data-testid': 'emit-start-frame',
-        onClick: () => emit('update:startFrame', 10)
+        onClick: () => emit('update:startFrame', 10),
       }),
       h('button', {
         'data-testid': 'emit-retry',
-        onClick: () => emit('retry')
+        onClick: () => emit('retry'),
       }),
       h('button', {
         'data-testid': 'emit-load-error',
-        onClick: () => emit('loadError')
-      })
+        onClick: () => emit('loadError'),
+      }),
     ]
-  }
+  },
 })
 
 function createWidget(options: Record<string, unknown> = {}): WidgetId {
@@ -149,14 +149,14 @@ function createWidget(options: Record<string, unknown> = {}): WidgetId {
     name: 'edit',
     type: 'videoedit',
     value: {},
-    options
+    options,
   })
 }
 
 function renderWidget(
   widgetId = createWidget(),
   initial: VideoEditValue = {},
-  nodeId: NodeId = toNodeId('node-1')
+  nodeId: NodeId = toNodeId('node-1'),
 ) {
   const modelValue = ref<VideoEditValue>(initial)
   const Host = defineComponent({
@@ -168,15 +168,15 @@ function renderWidget(
           modelValue: modelValue.value,
           'onUpdate:modelValue': (value: VideoEditValue) => {
             modelValue.value = value
-          }
+          },
         })
-    }
+    },
   })
   render(Host, {
     global: {
       plugins: [i18n],
-      stubs: { VideoEditPanel: PanelStub }
-    }
+      stubs: { VideoEditPanel: PanelStub },
+    },
   })
   return { modelValue }
 }
@@ -222,7 +222,7 @@ describe('WidgetVideoEdit node history', () => {
 
   it('does not record the sanitizing write made on mount', async () => {
     const { modelValue } = renderWidget(createWidget(), {
-      trim: { start_time: -5, duration: 0 }
+      trim: { start_time: -5, duration: 0 },
     })
     await settle()
     const sanitized = modelValue.value
@@ -255,7 +255,7 @@ function registerOrphanEditWidget(): WidgetId {
   useWidgetValueStore().registerWidget(id, {
     type: 'videoedit',
     value: {},
-    options: {}
+    options: {},
   })
   return id
 }

@@ -60,6 +60,10 @@
     "classification": "live-defect"
   },
   {
+    "id": "playwright:browser_tests/tests/sidebar/assets-filter.spec.ts:Unchecking the active filter restores the 3D preview card:1",
+    "classification": "live-defect"
+  },
+  {
     "id": "vitest:src/platform/assets/stores/assetDownloadStore.test.ts:excludes a failed-then-actually-completed task from activeDownloads (PM-1302):1",
     "classification": "live-defect"
   },

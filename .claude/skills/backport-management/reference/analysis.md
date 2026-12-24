@@ -26,9 +26,8 @@ For SHOULD items with conflicts: if conflict resolution requires more than trivi
 | Target branch | Skip if PR is...                                                                                                  |
 | ------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `core/*`      | Cloud-only (team workspaces, cloud queue, cloud-only login). Note: app mode and Firebase auth are NOT cloud-only. |
-| `cloud/*`     | Local-only features not present on cloud branch                                                                   |
 
-Cloud-only PRs backported to `core/*` are wasted effort — `core/*` branches serve local/self-hosted users who never see cloud features. Check PR titles, descriptions, and files changed for cloud-specific indicators.
+Cloud-only PRs backported to `core/*` are wasted effort — `core/*` branches serve local/self-hosted users who never see cloud features, and Comfy Cloud deploys continuously from `main`. Check PR titles, descriptions, and files changed for cloud-specific indicators.
 
 ## Features Not on Stable Branches
 
@@ -58,7 +57,7 @@ This check is the first thing that runs after the path pre-filter and BEFORE you
 
 ## Tiered Triage (Recommended for 30+ Candidates)
 
-Before the interactive Y/N approval flow, bucket all surviving candidates into three tiers. This surfaces release-engineering decisions that a flat MUST/SHOULD list obscures:
+Before the interactive Y/N approval flow, bucket all surviving candidates into two tiers. This surfaces release-engineering decisions that a flat MUST/SHOULD list obscures:
 
 ### Tier 1 — Core Editor Must-Haves
 
@@ -76,24 +75,13 @@ Indicators:
 
 Recommend `Y` to user.
 
-### Tier 2 — Cloud-Distribution Only
-
-Bugs that only manifest on cloud-hosted distributions (Secrets panel, subscription flows, cloud signup, workspace tracking, etc.). Whether to backport depends on whether cloud ships from the target `core/*` branch in your release matrix.
-
-Indicators:
-
-- Files under `src/platform/secrets/`, `src/platform/billing/`, signup flows
-- PR description mentions cloud staging issues
-- Fix gated behind cloud feature flags
-
-Default: ask the cloud release rotation owner. If unsure, defer.
-
-### Tier 3 — Skip
+### Tier 2 — Skip
 
 Path pre-filter caught most of these. The rest are PRs where the diff _touches_ `src/` but the practical impact is non-user-facing or scoped to features the target doesn't ship.
 
 Indicators:
 
+- Cloud-only fixes (Secrets panel, subscription flows, cloud signup, workspace tracking, fixes gated behind cloud feature flags). Comfy Cloud deploys from `main`, so these need no backport
 - All changes in test files even if the PR touched `src/` test files
 - Storybook stories only
 - Lint config / lint rule additions
@@ -111,16 +99,12 @@ Tier 1 (N PRs) — strong backport candidates
 - #10849 fix: store promoted widget values per SubgraphNode instance
   Why: Multiple instances overwriting each other's promoted widget values — data loss
 
-Tier 2 (N PRs) — cloud-distribution release rotation should decide
-- #11636 fix: enable Chrome password autofill on signup form
-- ...
-
-Tier 3 (N PRs) — skip recommended
+Tier 2 (N PRs) — skip recommended
 - #11586 fix: storybook polish (stories only)
 - ...
 ```
 
-Then run interactive Y/N over Tier 1 and Tier 2; Tier 3 gets confirmed-skip without per-PR review.
+Then run interactive Y/N over Tier 1; Tier 2 gets confirmed-skip without per-PR review.
 
 ## Dep Refresh PRs
 

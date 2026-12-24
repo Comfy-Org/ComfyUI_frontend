@@ -12,7 +12,7 @@ export function trackInputModality() {
     (event) => {
       if (!event.repeat) lastInput = 'keyboard'
     },
-    true
+    true,
   )
   window.addEventListener('pointerdown', () => (lastInput = 'pointer'), true)
 }

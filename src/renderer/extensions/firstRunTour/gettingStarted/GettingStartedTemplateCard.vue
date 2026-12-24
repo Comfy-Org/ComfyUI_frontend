@@ -11,10 +11,10 @@
 </template>
 
 <script setup lang="ts">
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { computed } from 'vue'
 
 import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
 import GettingStartedCard from './GettingStartedCard.vue'
 
@@ -29,10 +29,10 @@ const emit = defineEmits<{ select: [id: string] }>()
 const { getTemplateThumbnailUrl, getTemplateTitle } = useTemplateWorkflows()
 
 const thumbnailSrc = computed(() =>
-  getTemplateThumbnailUrl(template, 'default')
+  getTemplateThumbnailUrl(template, 'default'),
 )
 const title = computed(() => getTemplateTitle(template, 'default'))
 const isVideo = computed(
-  () => template.mediaType === 'video' || template.mediaSubtype === 'webp'
+  () => template.mediaType === 'video' || template.mediaSubtype === 'webp',
 )
 </script>

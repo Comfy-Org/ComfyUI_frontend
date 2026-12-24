@@ -20,6 +20,8 @@ on:
         default: ''
         type: string
 
+permissions: {}
+
 jobs:
   bump-version-package:
     runs-on: ubuntu-latest
@@ -29,7 +31,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 0
@@ -39,7 +41,7 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: '.nvmrc'
           cache: 'pnpm'
@@ -53,7 +55,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # ALPHA_GATED marks the hand-written packages ADR-RELEASES-PACKAGES-0033
+          # ALPHA_GATED marks the hand-written packages ADR-RELEASES-PACKAGES-sdk-packages-release-through-version-bump-prs
           # holds on 1.0.0-alpha.N. ingest-types is outside that gate.
           case "$PACKAGE" in
             account-core) NPM_NAME='@comfyorg/account-core'; ALPHA_GATED=true ;;
@@ -69,12 +71,12 @@ jobs:
             case "$VERSION_TYPE" in
               prerelease | prepatch | preminor | premajor) ;;
               *)
-                echo "::error title=Prerelease gate::'$VERSION_TYPE' takes $NPM_NAME off its 1.0.0-alpha.N line, and the merge path publishes a non-prerelease version to 'latest'. ADR-RELEASES-PACKAGES-0033 ('Versioning policy') holds this package on a prerelease until the Phase 7 host proof; promoting it means amending that ADR and this gate, not picking a different increment here." >&2
+                echo "::error title=Prerelease gate::'$VERSION_TYPE' takes $NPM_NAME off its 1.0.0-alpha.N line, and the merge path publishes a non-prerelease version to 'latest'. ADR-RELEASES-PACKAGES-sdk-packages-release-through-version-bump-prs ('Versioning policy') holds this package on a prerelease until the Phase 7 host proof; promoting it means amending that ADR and this gate, not picking a different increment here." >&2
                 exit 1
                 ;;
             esac
             if [ "$PRE_RELEASE" != 'alpha' ]; then
-              echo "::error title=Prerelease gate::$NPM_NAME uses the 'alpha' pre-release id, not '$PRE_RELEASE' (ADR-RELEASES-PACKAGES-0033, 'Versioning policy')." >&2
+              echo "::error title=Prerelease gate::$NPM_NAME uses the 'alpha' pre-release id, not '$PRE_RELEASE' (ADR-RELEASES-PACKAGES-sdk-packages-release-through-version-bump-prs, 'Versioning policy')." >&2
               exit 1
             fi
           fi

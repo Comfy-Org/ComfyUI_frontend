@@ -64,14 +64,12 @@ jobs:
           VARIANT=""
 
           if [ "${EVENT_NAME}" = "pull_request" ]; then
-            # Preview label just added (gated by the job `if:` above).
             REF="${PR_HEAD_SHA}"
             BRANCH="${PR_HEAD_REF}"
             PR_NUMBER="${PR_EVENT_NUMBER}"
             VARIANT="cpu"
             if echo "${PR_LABELS}" | grep -q '"preview-gpu"'; then VARIANT="gpu"; fi
           else
-            # push or workflow_dispatch
             REF="${GITHUB_SHA}"
             BRANCH="${GITHUB_REF_NAME}"
 
@@ -79,20 +77,11 @@ jobs:
               PR_NUMBER=""
               VARIANT=""
             else
-              # Feature-branch push: dispatch only when the branch has an open PR
-              # carrying a preview label, so we keep that PR's preview env fresh
-              # on every push regardless of the PR's merge-conflict state.
-              # Pass query values as explicit fields so gh URL-encodes them
-              # (branch names may contain '/', '#', '&', ...). A failed lookup
-              # fails the job (set -e); a successful empty result is treated as
-              # "no matching PR" below.
               PR_JSON="$(gh api --method GET \
                 "repos/${GITHUB_REPOSITORY}/pulls" \
                 -f "head=Comfy-Org:${BRANCH}" \
                 -f "state=open" \
                 -F "per_page=100")"
-              # Pick the first open PR for this head that actually carries a
-              # preview label (not just PR[0], which may be unlabeled).
               SELECTED="$(echo "${PR_JSON}" | jq -c '
                 map(select(any(.labels[]?.name;
                   . == "preview" or . == "preview-cpu" or . == "preview-gpu")))
@@ -107,6 +96,11 @@ jobs:
                 if echo "${SELECTED}" | jq -e 'any(.labels[]?.name; . == "preview-gpu")' >/dev/null; then
                   VARIANT="gpu"
                 fi
+                {
+                  echo "sender_check=required"
+                  echo "pr_number=${PR_NUMBER}"
+                  echo "pr_head_repo=$(echo "${SELECTED}" | jq -r '.head.repo.full_name // empty')"
+                } >> "${GITHUB_OUTPUT}"
               fi
             fi
           fi
@@ -124,8 +118,51 @@ jobs:
             echo "json=${payload}" >> "${GITHUB_OUTPUT}"
           fi
 
+      - name: Check out the preview gate from the default branch
+        if: steps.payload.outputs.sender_check == 'required'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/actions/preview-gate
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Check the pusher of a preview-labeled branch
+        id: gate
+        if: steps.payload.outputs.sender_check == 'required'
+        uses: ./.github/actions/preview-gate
+        with:
+          sender-login: ${{ github.event.sender.login }}
+          sender-type: ${{ github.event.sender.type }}
+          head-repo: ${{ steps.payload.outputs.pr_head_repo }}
+          app-id: ${{ vars.PREVIEW_GATE_APP_ID }}
+          app-private-key: ${{ secrets.PREVIEW_GATE_APP_PRIVATE_KEY }}
+          bot-allowlist: ${{ vars.PREVIEW_GATE_BOT_ALLOWLIST }}
+
+      - name: Ask a maintainer to re-apply the preview label
+        if: >-
+          !cancelled() &&
+          steps.payload.outputs.sender_check == 'required' &&
+          steps.gate.outputs.allowed != 'true'
+        env:
+          PR_NUMBER: ${{ steps.payload.outputs.pr_number }}
+          SENDER: ${{ github.event.sender.login }}
+          REASON: ${{ steps.gate.outputs.reason }}
+        run: |
+          set -euo pipefail
+          message="Preview not refreshed for PR #${PR_NUMBER}: pusher '${SENDER}' did not pass the preview gate (${REASON:-gate did not run}). A maintainer must re-apply the preview label to rebuild it."
+          echo "::warning title=Preview not refreshed::${message}"
+          {
+            echo "### Preview not refreshed"
+            echo
+            echo "${message}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
       - name: Dispatch to cloud repo
-        if: steps.payload.outputs.should_dispatch == 'true'
+        if: >-
+          steps.payload.outputs.should_dispatch == 'true' &&
+          (steps.payload.outputs.sender_check != 'required' ||
+           steps.gate.outputs.allowed == 'true')
         uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4.0.1
         with:
           token: ${{ secrets.CLOUD_DISPATCH_TOKEN }}

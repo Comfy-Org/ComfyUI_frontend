@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 
 const errorSystemSettings = CORE_SETTINGS.filter(
-  (setting) => setting.category?.[1] === 'Error System'
+  (setting) => setting.category?.[1] === 'Error System',
 )
 
 describe('Error System settings', () => {
@@ -23,7 +23,8 @@ describe('Error System settings', () => {
       'Comfy.RightSidePanel.ShowErrorsTab',
       'Comfy.ErrorSystem.ShowMissingNodes',
       'Comfy.ErrorSystem.ShowMissingModels',
-      'Comfy.Workflow.ShowMissingMediaWarning'
+      'Comfy.ErrorSystem.AutoReplaceMissingModels',
+      'Comfy.Workflow.ShowMissingMediaWarning',
     ])
   })
 })

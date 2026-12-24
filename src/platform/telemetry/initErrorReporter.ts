@@ -1,15 +1,19 @@
-import { captureException, isEnabled as isSentryEnabled } from '@sentry/vue'
-
 import { configureErrorReporter } from '@comfyorg/telemetry/reportError'
+import { captureException, isEnabled as isSentryEnabled } from '@sentry/vue'
 
 import { isCloud } from '@/platform/distribution/types'
 
-import { isHostTelemetryEnabled } from './hostTelemetryEnabled'
+import {
+  isHostTelemetryEnabled,
+  isHostTelemetryOptedOut,
+} from './hostTelemetryEnabled'
 
 configureErrorReporter({
   captureException,
   isSentryEnabled,
   isCloud: () => isCloud,
   isHostTelemetryEnabled,
-  getDesktopTelemetry: () => window.__comfyDesktop2?.Telemetry
+  isHostTelemetryOptedOut,
+  getDesktopTelemetry: () => window.__comfyDesktop2?.Telemetry,
+  frontendVersion: __COMFYUI_FRONTEND_VERSION__,
 })

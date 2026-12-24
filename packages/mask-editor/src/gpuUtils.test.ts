@@ -6,7 +6,7 @@ const uninit = {
   minX: Infinity,
   minY: Infinity,
   maxX: -Infinity,
-  maxY: -Infinity
+  maxY: -Infinity,
 }
 
 describe('clampDirtyRect', () => {
@@ -15,7 +15,7 @@ describe('clampDirtyRect', () => {
       dx: 0,
       dy: 0,
       dw: 100,
-      dh: 200
+      dh: 200,
     })
   })
 
@@ -25,7 +25,7 @@ describe('clampDirtyRect', () => {
       dx: 10,
       dy: 20,
       dw: 50,
-      dh: 70
+      dh: 70,
     })
   })
 
@@ -35,7 +35,7 @@ describe('clampDirtyRect', () => {
       dx: 0,
       dy: 0,
       dw: 100,
-      dh: 200
+      dh: 200,
     })
   })
 
@@ -45,7 +45,7 @@ describe('clampDirtyRect', () => {
       dx: 0,
       dy: 0,
       dw: 100,
-      dh: 200
+      dh: 200,
     })
   })
 
@@ -55,7 +55,7 @@ describe('clampDirtyRect', () => {
       dx: 0,
       dy: 0,
       dw: 100,
-      dh: 200
+      dh: 200,
     })
   })
 
@@ -73,7 +73,7 @@ describe('buildStrokePoints', () => {
   it('returns input points as-is when skipResampling is true', () => {
     const points = [
       { x: 0, y: 0 },
-      { x: 100, y: 100 }
+      { x: 100, y: 100 },
     ]
     const result = buildStrokePoints(points, true, 10)
     expect(result).toHaveLength(2)
@@ -93,7 +93,7 @@ describe('buildStrokePoints', () => {
   it('interpolates a horizontal segment into multiple evenly-spaced points', () => {
     const points = [
       { x: 0, y: 0 },
-      { x: 30, y: 0 }
+      { x: 30, y: 0 },
     ]
     const result = buildStrokePoints(points, false, 10)
     // 30px distance / 10 stepSize = 3 steps → 4 points (s=0,1,2,3)
@@ -106,7 +106,7 @@ describe('buildStrokePoints', () => {
   it('uses at least one step when points are very close together', () => {
     const points = [
       { x: 0, y: 0 },
-      { x: 0.1, y: 0 }
+      { x: 0.1, y: 0 },
     ]
     // distance 0.1 < stepSize 10 → steps=1 → 2 points
     const result = buildStrokePoints(points, false, 10)
@@ -116,7 +116,7 @@ describe('buildStrokePoints', () => {
   it('interpolates all pressure values to 1.0', () => {
     const points = [
       { x: 0, y: 0 },
-      { x: 50, y: 50 }
+      { x: 50, y: 50 },
     ]
     const result = buildStrokePoints(points, false, 10)
     result.forEach((p) => expect(p.pressure).toBe(1.0))
