@@ -314,6 +314,7 @@ test.describe(
         await expect(nodes.getNodeLocator(INTERIOR_ID)).toHaveCount(0)
         await expect.poll(() => documentSeq(host)).toBeGreaterThan(seqBefore)
         expect(documentLinksOf(host, INTERIOR_ID)).toEqual([])
+        await socket.waitForDelivery()
       })
 
       await test.step('undo restores the node with its subgraph input link', async () => {
@@ -339,6 +340,7 @@ test.describe(
             ),
           )
           .toBeGreaterThan(0)
+        await socket.waitForDelivery()
       })
 
       await test.step('the draft carries the restored node and no sequence, so the server seeds it', async () => {
