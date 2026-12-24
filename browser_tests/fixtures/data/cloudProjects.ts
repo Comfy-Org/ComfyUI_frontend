@@ -35,7 +35,7 @@ export const PROJECTS_AVAILABLE: ListProjectsResponse = {
   projects_in_use: false,
   can_run_in_default_project: true,
   members_run_in_default_project: true,
-  can_change_members_run_in_default_project: false,
+  can_change_members_run_in_default_project: true,
   quota: { active: 1, max_active: 5, can_create: true },
 }
 

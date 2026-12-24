@@ -239,7 +239,7 @@ function listFor(viewed: Project, quota: ProjectQuota): ListProjectsResponse {
     projects_in_use: true,
     can_run_in_default_project: true,
     members_run_in_default_project: true,
-    can_change_members_run_in_default_project: false,
+    can_change_members_run_in_default_project: quota.can_create,
     quota,
   }
 }
@@ -259,7 +259,7 @@ export const listProjectsAtLimit: ListProjectsResponse = {
   projects_in_use: true,
   can_run_in_default_project: true,
   members_run_in_default_project: true,
-  can_change_members_run_in_default_project: false,
+  can_change_members_run_in_default_project: true,
   quota: quotaAtLimit,
 }
 
