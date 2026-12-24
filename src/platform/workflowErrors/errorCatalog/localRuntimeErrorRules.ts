@@ -106,7 +106,8 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       /\bfailed safety check\b/i,
       /\bcontent safety filter\b/i,
       /\brefused by the model's content policy\b/i,
-      /\boutput image may contain sensitive information\b/i,
+      /\b(?:input|output) (?:image|video) may contain sensitive information\b/i,
+      /\bmay be related to copyright restrictions\b/i,
     ],
   },
   {
@@ -127,6 +128,7 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
     patterns: [
       /\bshapes cannot be multiplied\b/i,
       /\bbut got input of size\b/i,
+      /\bto be of same shape as normalized_shape\b/i,
       /\bmust match the size of tensor\b/i,
       /\bis invalid for input of size\b/i,
       /\bexpanded size of the tensor\b/i,
