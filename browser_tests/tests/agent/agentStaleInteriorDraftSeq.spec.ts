@@ -10,6 +10,7 @@ import {
   mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   AGENT_SUBGRAPH_HOST_ID,
   AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID,
@@ -128,6 +129,19 @@ async function groupHostNode(page: Page): Promise<void> {
 function draftGroupCount(posts: ParsedAgentPostMessageRequest[]): number {
   const groups = posts.at(-1)?.draft?.content?.groups
   return Array.isArray(groups) ? groups.length : 0
+}
+
+/** Whether the latest posted draft's subgraph definition holds `nodeId`. */
+function draftHoldsInterior(
+  posts: ParsedAgentPostMessageRequest[],
+  nodeId: string,
+): boolean {
+  const definitions =
+    zComfyWorkflow.parse(posts.at(-1)?.draft?.content).definitions?.subgraphs ??
+    []
+  return definitions.some((definition) =>
+    definition.nodes.some((node) => String(node.id) === nodeId),
+  )
 }
 
 /** The `doc_seq` the next message's draft carries, or null when absent. */
@@ -273,6 +287,63 @@ test.describe(
         const seq = await nextDraftSeq(page, posts)
         expect(seq).not.toBeNull()
         expect(seq).toBeLessThan(documentSeq(host))
+      })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5043622059
+    test('a tab that deletes an interior node fed from the subgraph input and undoes it lets the server seed the restored node', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(60_000)
+      const host = agentSubgraphHostDoc()
+      const socket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host,
+        'apply',
+      )
+      await socket.install()
+      const posts = await openBoundWorkflow(page, agentFlagEnabled, socket)
+      const nodes = new VueNodeHelpers(page)
+      const seqBefore = documentSeq(host)
+
+      await test.step('the user deletes the interior node and the document records it', async () => {
+        await nodes.enterSubgraph(HOST_ID)
+        await nodes.deleteNode(INTERIOR_ID)
+        await expect(nodes.getNodeLocator(INTERIOR_ID)).toHaveCount(0)
+        await expect.poll(() => documentSeq(host)).toBeGreaterThan(seqBefore)
+        expect(documentLinksOf(host, INTERIOR_ID)).toEqual([])
+      })
+
+      await test.step('undo restores the node with its subgraph input link', async () => {
+        // The delete can record more than one history entry, so undo until
+        // the node is back.
+        const topbar = new Topbar(page)
+        await expect(async () => {
+          await topbar.triggerTopbarCommand(['Edit', 'Undo'])
+          await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible({
+            timeout: 1_000,
+          })
+        }).toPass({ timeout: 15_000 })
+        await expect
+          .poll(() =>
+            page.evaluate(
+              (id) =>
+                [...window.app!.canvas.graph!.links.values()].filter(
+                  (link) =>
+                    String(link.target_id) === id &&
+                    String(link.origin_id) === '-10',
+                ).length,
+              INTERIOR_ID,
+            ),
+          )
+          .toBeGreaterThan(0)
+      })
+
+      await test.step('the draft carries the restored node and no sequence, so the server seeds it', async () => {
+        expect(await nextDraftSeq(page, posts)).toBeNull()
+        expect(draftHoldsInterior(posts, INTERIOR_ID)).toBe(true)
       })
     })
   },
