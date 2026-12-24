@@ -13,6 +13,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useLegacyColorPaletteService } from '@/platform/theme/themeService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { registerNodeTypeCullingOptOut } from '@/services/vueNodeCullingService'
 import type {
   SidebarTabExtension,
   ToastManager,
@@ -97,6 +98,9 @@ function workspaceStoreSetup() {
   const workflow = computed(() => useWorkflowStore())
   const colorPalette = useLegacyColorPaletteService()
   const bottomPanel = useBottomPanelStore()
+  const vueNodes = {
+    registerCullingOptOut: registerNodeTypeCullingOptOut,
+  }
 
   const authStore = useAuthStore()
   const apiKeyStore = useApiKeyAuthStore()
@@ -146,6 +150,7 @@ function workspaceStoreSetup() {
     workflow,
     colorPalette,
     bottomPanel,
+    vueNodes,
     user: partialUserStore,
 
     lastNodeErrors: computed(() =>

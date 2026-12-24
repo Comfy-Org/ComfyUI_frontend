@@ -2,7 +2,14 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { cleanup, render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick, useTemplateRef } from 'vue'
+import {
+  KeepAlive,
+  defineComponent,
+  h,
+  nextTick,
+  ref,
+  useTemplateRef,
+} from 'vue'
 
 import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
@@ -215,5 +222,34 @@ describe('mounted Vue node measurements', () => {
     expect(observer.observe).toHaveBeenCalledTimes(2)
     observer.resize(element, 225, 150)
     expect(dirty).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the measurement but stops observing while a KeepAlive node is inactive', async () => {
+    const active = ref(true)
+    render(
+      defineComponent({
+        setup: () => () =>
+          h(KeepAlive, () => (active.value ? h(TrackedNode) : null)),
+      }),
+    )
+    await nextTick()
+    const element = screen.getByTestId('node')
+    const observer = [...Observer.live][0]
+    expect(observer.observe).toHaveBeenCalledExactlyOnceWith(element)
+    observer.resize(element, 225, 150)
+
+    active.value = false
+    await nextTick()
+    expect(observer.unobserve).toHaveBeenCalledWith(element)
+    expect(Observer.live.size).toBe(0)
+    expect(readMountedNodeSize(graph, id, { collapsed: false })?.width).toBe(
+      225,
+    )
+
+    active.value = true
+    await nextTick()
+    expect([...Observer.live][0].observe).toHaveBeenCalledExactlyOnceWith(
+      element,
+    )
   })
 })

@@ -162,6 +162,7 @@ export type Settings = {
   'Comfy.Canvas.LeftMouseClickBehavior': string
   'Comfy.Canvas.MouseWheelScroll': string
   'Comfy.VueNodes.Enabled': boolean
+  'Comfy.VueNodes.ViewportKeepAlive': boolean
   'Comfy.VueNodes.HideSafeModelExtensions': boolean
   'Comfy.VueNodes.CaseInsensitiveModelSort': boolean
   'Comfy.VueNodes.ShowNestedValuePath': 'Never' | 'Always' | 'When Locked'
