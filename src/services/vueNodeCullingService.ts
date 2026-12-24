@@ -1,23 +1,34 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { shallowReactive } from 'vue'
 
-const excludedNodeCounts = shallowReactive(new Map<NodeId, number>())
+import type { UUID } from '@/utils/uuid'
 
-/** Keeps a node rendered in full detail until the returned release is called. */
-export function registerNodeCullingOptOut(nodeId: NodeId): () => void {
-  excludedNodeCounts.set(nodeId, (excludedNodeCounts.get(nodeId) ?? 0) + 1)
+type ScopedNodeKey = `${UUID}:${NodeId}`
+
+const excludedNodeCounts = shallowReactive(new Map<ScopedNodeKey, number>())
+
+/** Keeps a graph's node in full detail until the returned release is called. */
+export function registerNodeCullingOptOut(
+  graphId: UUID,
+  nodeId: NodeId,
+): () => void {
+  const key: ScopedNodeKey = `${graphId}:${nodeId}`
+  excludedNodeCounts.set(key, (excludedNodeCounts.get(key) ?? 0) + 1)
 
   let registered = true
   return () => {
     if (!registered) return
     registered = false
 
-    const count = excludedNodeCounts.get(nodeId) ?? 0
-    if (count <= 1) excludedNodeCounts.delete(nodeId)
-    else excludedNodeCounts.set(nodeId, count - 1)
+    const count = excludedNodeCounts.get(key) ?? 0
+    if (count <= 1) excludedNodeCounts.delete(key)
+    else excludedNodeCounts.set(key, count - 1)
   }
 }
 
-export function isNodeExcludedFromCulling(nodeId: NodeId): boolean {
-  return excludedNodeCounts.has(nodeId)
+export function isNodeExcludedFromCulling(
+  graphId: UUID,
+  nodeId: NodeId,
+): boolean {
+  return excludedNodeCounts.has(`${graphId}:${nodeId}`)
 }

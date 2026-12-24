@@ -114,7 +114,11 @@ describe('canvasNodeTarget', () => {
     const nodeId = toNodeId(1)
     const target = targetFor(nodeId)
     expect(state.releaseBounds).not.toHaveBeenCalled()
-    expect(isNodeExcludedFromCulling(nodeId)).toBe(true)
+    const graphId = useCanvasStore().currentGraph!.id
+    expect(isNodeExcludedFromCulling(graphId, nodeId)).toBe(true)
+    expect(
+      isNodeExcludedFromCulling(graph('another-workflow').id, nodeId),
+    ).toBe(false)
 
     target.dispose?.()
 
@@ -122,7 +126,7 @@ describe('canvasNodeTarget', () => {
       state.releaseBounds,
       'nothing here runs from a component, so unreleased observers outlive every tour',
     ).toHaveBeenCalledTimes(1)
-    expect(isNodeExcludedFromCulling(nodeId)).toBe(false)
+    expect(isNodeExcludedFromCulling(graphId, nodeId)).toBe(false)
   })
 
   it('places the rect over the node, title bar included', () => {

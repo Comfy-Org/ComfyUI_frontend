@@ -584,8 +584,10 @@ watch(
 )
 const detailedNodeIds = computed(() => {
   const nodeIds = new Set(lodPinnedNodeIds.value)
+  const graphId = canvasStore.currentGraph?.id
+  if (!graphId) return nodeIds
   for (const { id } of allNodes.value) {
-    if (isNodeExcludedFromCulling(id)) nodeIds.add(id)
+    if (isNodeExcludedFromCulling(graphId, id)) nodeIds.add(id)
   }
   return nodeIds
 })

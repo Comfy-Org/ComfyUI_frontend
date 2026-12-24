@@ -13,8 +13,10 @@ import { registerNodeCullingOptOut } from '@/services/vueNodeCullingService'
 export function canvasNodeTarget(nodeId: NodeId): RectTarget {
   const { camera } = useTransformState()
   const canvasStore = useCanvasStore()
-  const releaseCullingOptOut = registerNodeCullingOptOut(nodeId)
   const resolvedGraph = canvasStore.currentGraph
+  const releaseCullingOptOut = resolvedGraph
+    ? registerNodeCullingOptOut(resolvedGraph.id, nodeId)
+    : () => {}
   const scope = effectScope(true)
   const layout = resolvedGraph
     ? scope.run(() =>
