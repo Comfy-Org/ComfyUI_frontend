@@ -89,7 +89,7 @@ describe('widgetEntity', () => {
     const concatenate = new LGraphNode('StringConcatenate')
     concatenate.type = 'StringConcatenate'
     concatenate.addInput('string_a', 'STRING', {
-      widget: { name: 'string_a' }
+      widget: { name: 'string_a' },
     })
     concatenate.addWidget('text', 'string_a', '', () => {})
     concatenate.addWidget('text', 'string_b', 'dog', () => {})
@@ -105,7 +105,7 @@ describe('widgetEntity', () => {
     concatenate.connect(0, target, 0)
 
     expect(widgetLinkedValue(widgetId(graph.id, target.id, 'text'))).toBe(
-      'cat & dog'
+      'cat & dog',
     )
   })
 

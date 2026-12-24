@@ -19,11 +19,11 @@ test.describe('Live text preview', () => {
       await comfyPage.workflow.loadWorkflow('nodes/live_text_format')
       const template = comfyPage.vueNodes.getWidgetByName(
         'Format Text',
-        'f_string'
+        'f_string',
       )
       const preview = comfyPage.vueNodes.getWidgetByName(
         'Preview as Text',
-        'preview_text'
+        'preview_text',
       )
       const runInstruction = 'Run the workflow to preview this input.'
       const reason = comfyPage.page.getByText(runInstruction, { exact: false })
@@ -71,16 +71,16 @@ test.describe('Live text preview', () => {
         await expect(tooltip).not.toContainText('without format specifiers')
         await previewNode.getByRole('button', { name: 'Markdown' }).click()
         await expect(
-          previewNode.getByRole('heading', { name: 'Hello Star' })
+          previewNode.getByRole('heading', { name: 'Hello Star' }),
         ).toBeVisible()
         await source.fill('Moon')
         await expect(
-          previewNode.getByRole('heading', { name: 'Hello Moon' })
+          previewNode.getByRole('heading', { name: 'Hello Moon' }),
         ).toBeVisible()
         await previewNode.getByRole('button', { name: 'Plain text' }).click()
         await expect(preview).toHaveValue('# Hello Moon')
       })
-    }
+    },
   )
 })
 

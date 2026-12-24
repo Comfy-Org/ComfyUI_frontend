@@ -350,10 +350,10 @@ test.describe(
     })
 
     test('Preview Image follows an If/Else Switch driven by Contains Text', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'widgets/preview_image_through_text_switch'
+        'widgets/preview_image_through_text_switch',
       )
       const loadedImage = comfyPage.vueNodes.getNodeLocator('1').locator('img')
       const preview = comfyPage.vueNodes.getNodeLocator('3').locator('img')
@@ -362,7 +362,7 @@ test.describe(
         .getByRole('textbox', { name: 'substring' })
       const text = comfyPage.vueNodes.getNodeLocator('5').getByRole('textbox', {
         name: 'string',
-        exact: true
+        exact: true,
       })
 
       const expectInverted = () =>
@@ -371,9 +371,9 @@ test.describe(
             async () =>
               isInverted(
                 await imagePixel(loadedImage, 0.5, 0.5),
-                await imagePixel(preview, 0.5, 0.5)
+                await imagePixel(preview, 0.5, 0.5),
               ),
-            { message: 'the Switch passes on Invert Image Colors' }
+            { message: 'the Switch passes on Invert Image Colors' },
           )
           .toBe(true)
 
@@ -385,7 +385,7 @@ test.describe(
         await substring.fill('dog')
         await expect
           .poll(() => imagePixel(preview, 0.5, 0.5), {
-            message: 'the Switch passes on Load Image'
+            message: 'the Switch passes on Load Image',
           })
           .toEqual(await imagePixel(loadedImage, 0.5, 0.5))
       })

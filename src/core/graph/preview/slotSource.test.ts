@@ -366,13 +366,13 @@ describe('outputPreview', () => {
     store.registerWidget(template, {
       type: 'text',
       value: '{a:>5}',
-      options: {}
+      options: {},
     })
     const output = { node: length, hosts: [], name: 'length' }
 
     expect(outputPreview(output)).toEqual({
       kind: 'requiresRun',
-      reason: 'formatSyntax'
+      reason: 'formatSyntax',
     })
     expect(outputPreview({ ...output, name: 'unregistered' })).toBeUndefined()
 

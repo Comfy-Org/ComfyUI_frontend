@@ -61,7 +61,7 @@ function baseImage(value: Recipe): readonly string[] | undefined {
 }
 
 function isRenderable(
-  value: PreviewValue
+  value: PreviewValue,
 ): value is Recipe | Extract<PreviewValue, { kind: 'image' }> {
   return value.kind !== 'value' && value.kind !== 'requiresRun'
 }

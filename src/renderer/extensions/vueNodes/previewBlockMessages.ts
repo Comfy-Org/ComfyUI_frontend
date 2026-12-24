@@ -11,5 +11,5 @@ export const previewBlockMessages = {
   jsonValue: 'g.textPreviewBlock.jsonValue',
   unicodeCaseConversion: 'g.textPreviewBlock.unicodeCaseConversion',
   pythonSerialization: 'g.textPreviewBlock.pythonSerialization',
-  textLimit: 'g.textPreviewBlock.textLimit'
+  textLimit: 'g.textPreviewBlock.textLimit',
 } satisfies Record<PreviewBlock['reason'], string>
