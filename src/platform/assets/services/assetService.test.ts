@@ -95,6 +95,7 @@ beforeEach(() => {
       'LoraLoader',
       'LoadLoraModel',
       'LoadLoraTextEncoder',
+      'VAELoader',
     ].map((name) => [name, fromPartial({ name })]),
   )
   vi.spyOn(useAssetsStore().inputAssets, 'invalidate').mockImplementation(
@@ -1575,6 +1576,17 @@ describe(assetService.getAssetsPageForNodeType, () => {
     // First page carries neither a cursor nor an offset.
     expect(params.has('after')).toBe(false)
     expect(params.has('offset')).toBe(false)
+  })
+
+  it('asks for the vae and vae_approx folders for Load VAE', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValueOnce(buildAssetListResponse([]))
+
+    await assetService.getAssetsPageForNodeType('VAELoader')
+
+    const requestedUrl = vi.mocked(api.fetchApi).mock.calls[0]?.[0]
+    const params = new URL(requestedUrl, 'http://localhost').searchParams
+    expect(params.get('include_tags')).toBe('models')
+    expect(params.get('tags_any')).toBe('vae,vae_approx')
   })
 
   it('sends after instead of offset when a cursor is provided', async () => {
