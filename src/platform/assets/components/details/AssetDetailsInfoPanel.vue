@@ -69,12 +69,10 @@
           :is-hidden="trail.at(-1)?.kind === 'copies'"
           @open="trail = [...trail, $event]"
         >
-          <section
+          <AssetDetailsSection
             v-if="savedIn"
-            class="flex flex-col gap-2.5 px-5 py-3.5"
-            :aria-label="$t('assetDetails.savedIn')"
+            :title="$t('assetDetails.savedIn')"
           >
-            <h3 :class="SECTION_LABEL">{{ $t('assetDetails.savedIn') }}</h3>
             <p class="m-0 flex min-w-0 items-baseline gap-1.5 text-sm">
               <span class="truncate" :title="savedIn.folder">
                 {{ savedIn.folder }}
@@ -86,16 +84,12 @@
                 {{ savedIn.source }}
               </span>
             </p>
-          </section>
+          </AssetDetailsSection>
 
-          <section
+          <AssetDetailsSection
             v-if="rows.length > 0 || identityRows.length > 0"
-            class="flex flex-col gap-2.5 px-5 py-3.5"
-            :aria-label="$t('assetDetails.assetDetails')"
+            :title="$t('assetDetails.assetDetails')"
           >
-            <h3 :class="SECTION_LABEL">
-              {{ $t('assetDetails.assetDetails') }}
-            </h3>
             <dl class="m-0 flex flex-col gap-1.5 text-xs">
               <div
                 v-for="row in rows"
@@ -113,7 +107,7 @@
                 v-bind="row"
               />
             </dl>
-          </section>
+          </AssetDetailsSection>
         </AssetLineageSections>
       </LineageTrail>
     </div>
@@ -163,6 +157,7 @@ import {
 } from '@/platform/assets/adapters/outputAssetMappers'
 import AssetDetailsActionsMenu from '@/platform/assets/components/details/AssetDetailsActionsMenu.vue'
 import AssetDetailsCopyRow from '@/platform/assets/components/details/AssetDetailsCopyRow.vue'
+import AssetDetailsSection from '@/platform/assets/components/details/AssetDetailsSection.vue'
 import { useCloudAssetIdentity } from '@/platform/assets/composables/useCloudAssetIdentity'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import AssetLineageSections from '@/platform/assets/lineage/AssetLineageSections.vue'
@@ -183,9 +178,6 @@ const KIND_LABEL_KEYS: Record<AssetViewerKind, string> = {
   '3d': 'assetDetails.kind.model',
   none: 'assetDetails.kind.file',
 }
-
-const SECTION_LABEL =
-  'm-0 text-xs font-medium tracking-wider text-white/70 uppercase'
 
 const HAS_TIME_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/i
 

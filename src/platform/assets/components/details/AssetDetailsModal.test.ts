@@ -1002,6 +1002,34 @@ describe('AssetDetailsModal', () => {
       },
     )
 
+    it.for([
+      { lineagePanelEnabled: false, cards: 0 },
+      { lineagePanelEnabled: true, cards: 2 },
+    ])(
+      'puts "Saved in" and "Asset details" in $cards cards below their titles with lineage $lineagePanelEnabled',
+      async ({ lineagePanelEnabled, cards }) => {
+        Object.assign(useFeatureFlags().flags, {
+          assetManagementEnabled: true,
+          lineagePanelEnabled,
+        })
+        const open = asset('clip.mp4', { metadata: { duration: 63 } })
+        await renderModal(open, [open])
+
+        const titles = ['Saved in', 'Asset details'].map((name) =>
+          info().getByRole('heading', { name }),
+        )
+        expect(
+          titles.map((title) => title.classList.contains('uppercase')),
+        ).toEqual([!lineagePanelEnabled, !lineagePanelEnabled])
+        expect(
+          info()
+            .queryAllByTestId('asset-details-card')
+            .filter((card) => !titles.some((title) => card.contains(title))),
+        ).toHaveLength(cards)
+        expect(rows()).toEqual([['Duration', '1:03']])
+      },
+    )
+
     it('reads the file type after the last folder of a nested name', async () => {
       const open = asset('renders.v2/final', { size: 0 })
       await renderModal(open, [open])
