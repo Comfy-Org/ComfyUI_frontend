@@ -592,9 +592,7 @@ test.describe(
             if (!link) return null
             if (link.origin_id === g.inputNode.id)
               return g.inputs[link.origin_slot]?.id ?? null
-            return seedIds.includes(String(link.origin_id))
-              ? 'seed node'
-              : 'new node'
+            return String(link.origin_id)
           })
         }, seedIds)
       }
@@ -616,23 +614,25 @@ test.describe(
           expect(await feeds(a)).toEqual([positiveId, negativeId])
         })
 
-        await test.step('the first tab disconnects positive and negative, then feeds negative from a new encoder', async () => {
-          const slots = await a.page.evaluate((seedIds) => {
-            const graph = window.app!.canvas.graph!
-            const sink = graph.nodes.find(
-              (n) => n.type === 'KSampler' && seedIds.includes(String(n.id)),
-            )!
-            const slot = (name: string) =>
-              sink.inputs.findIndex((i) => i.name === name)
-            sink.disconnectInput(slot('positive'))
-            sink.disconnectInput(slot('negative'))
-            return { sink: String(sink.id), negative: slot('negative') }
-          }, a.seedIds)
-          const encoder = await humanAdd(a.page, 'CLIPTextEncode', [100, 900])
-          await expect(a.nodes.getNodeLocator(encoder)).toBeVisible()
-          await humanConnect(a.page, encoder, slots.sink, slots.negative)
-          expect(await feeds(a)).toEqual([null, 'new node'])
-        })
+        const encoder =
+          await test.step('the first tab disconnects positive and negative, then feeds negative from a new encoder', async () => {
+            const slots = await a.page.evaluate((seedIds) => {
+              const graph = window.app!.canvas.graph!
+              const sink = graph.nodes.find(
+                (n) => n.type === 'KSampler' && seedIds.includes(String(n.id)),
+              )!
+              const slot = (name: string) =>
+                sink.inputs.findIndex((i) => i.name === name)
+              sink.disconnectInput(slot('positive'))
+              sink.disconnectInput(slot('negative'))
+              return { sink: String(sink.id), negative: slot('negative') }
+            }, a.seedIds)
+            const encoder = await humanAdd(a.page, 'CLIPTextEncode', [100, 900])
+            await expect(a.nodes.getNodeLocator(encoder)).toBeVisible()
+            await humanConnect(a.page, encoder, slots.sink, slots.negative)
+            expect(await feeds(a)).toEqual([null, encoder])
+            return encoder
+          })
 
         await test.step('an edit from the second tab reaches the first tab without restoring positive', async () => {
           const before = (await canvasShape(a.page, a.seedIds)).nodes.length
@@ -645,7 +645,7 @@ test.describe(
             .toBe(before + 1)
           await Promise.all(tabs.map(({ page }) => redraw(page)))
           expect(await Promise.all(tabs.map(feeds))).toEqual([
-            [null, 'new node'],
+            [null, encoder],
             [positiveId, negativeId],
           ])
         })

@@ -264,6 +264,42 @@ export class HostDoc {
     )
   }
 
+  /**
+   * Writes one link into a subgraph definition. Graph ops cannot express a
+   * link from the subgraph input node, so a peer's boundary feed is written
+   * directly.
+   */
+  setInteriorLink(
+    definitionId: string,
+    link: {
+      id: number
+      origin_id: number
+      origin_slot: number
+      target_id: number
+      target_slot: number
+      type: string
+    },
+  ): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const links = this.doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get(definitionId)
+      ?.get('links')
+    if (!(links instanceof Y.Map))
+      throw new Error(`Host definition ${definitionId} has no links`)
+    this.doc.transact(() => {
+      const entry = new Y.Map<unknown>()
+      links.set(String(link.id), entry)
+      for (const [key, value] of Object.entries(link)) entry.set(key, value)
+    })
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
   link(id: number): unknown {
     const link = linksMap(this.doc).get(String(id))
     return link instanceof Y.Array ? link.toJSON() : link
