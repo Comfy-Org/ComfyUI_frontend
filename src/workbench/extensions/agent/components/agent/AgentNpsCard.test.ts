@@ -64,6 +64,17 @@ describe('AgentNpsCard', () => {
     expect(surveyEvents()).toEqual([['shown', { surveyId: 'agent-panel-nps' }]])
   })
 
+  it('stays hidden and keeps the wait unspent when no telemetry is running', () => {
+    seedSampledUser(3)
+    vi.mocked(useTelemetry).mockReturnValueOnce(null)
+    renderCard()
+
+    expect(screen.queryByText(QUESTION)).toBeNull()
+    expect(
+      JSON.parse(localStorage.getItem('Comfy.AgentPanel.npsSurvey')!),
+    ).not.toHaveProperty('shownAt')
+  })
+
   it('appears on the next finished turn once the 90-day wait ends', async () => {
     const DAY_MS = 24 * 60 * 60 * 1000
     const shownAt = Date.UTC(2026, 8, 1)

@@ -29,6 +29,7 @@ const due = computed(() => {
 const visible = computed(
   () =>
     !paused &&
+    !!telemetry &&
     survey.offer !== 'closed' &&
     (survey.offer === 'open' || due.value),
 )
@@ -90,7 +91,7 @@ function dismiss() {
       </Button>
     </div>
     <div role="group" :aria-label="$t('agent.npsSurvey.scoreGroup')">
-      <div class="flex flex-wrap gap-1">
+      <div class="grid grid-cols-11 gap-1">
         <Button
           v-for="value in SCORES"
           :key="value"
@@ -99,7 +100,7 @@ function dismiss() {
           :variant="score === value ? 'primary' : 'secondary'"
           :aria-pressed="score === value"
           :aria-label="$t('agent.npsSurvey.scoreLabel', { score: value })"
-          class="min-w-8 flex-1"
+          class="px-0"
           :data-testid="`agent-nps-score-${value}`"
           @click="score = value"
         >
