@@ -111,6 +111,25 @@ async function openBoundWorkflow(
   return posts
 }
 
+/** Groups the root host node with Ctrl+G, a canvas edit no op can carry. */
+async function groupHostNode(page: Page): Promise<void> {
+  const nodes = new VueNodeHelpers(page)
+  await nodes.selectNode(HOST_ID)
+  await expect(nodes.emphasizedNodes).toHaveCount(1)
+  await page.keyboard.press('Control+g')
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.app!.rootGraph.serialize().groups.length),
+    )
+    .toBe(1)
+}
+
+/** The groups the latest posted draft carries. */
+function draftGroupCount(posts: ParsedAgentPostMessageRequest[]): number {
+  const groups = posts.at(-1)?.draft?.content?.groups
+  return Array.isArray(groups) ? groups.length : 0
+}
+
 /** The `doc_seq` the next message's draft carries, or null when absent. */
 async function nextDraftSeq(
   page: Page,
@@ -195,6 +214,65 @@ test.describe(
 
       await test.step('the draft carries the document sequence', async () => {
         expect(await nextDraftSeq(page, posts)).toBe(documentSeq(host))
+      })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5043062704
+    test('a tab that adds a group sends no sequence, so the server seeds the group', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(60_000)
+      const host = agentSubgraphHostDoc()
+      const socket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host,
+      )
+      await socket.install()
+      const posts = await openBoundWorkflow(page, agentFlagEnabled, socket)
+
+      await test.step('the user groups the host node', async () => {
+        await groupHostNode(page)
+      })
+
+      await test.step('the draft carries the group and no sequence', async () => {
+        expect(await nextDraftSeq(page, posts)).toBeNull()
+        expect(draftGroupCount(posts)).toBe(1)
+      })
+    })
+
+    // A deletion the document recorded outranks a local edit it cannot see.
+    test('a tab holding a deleted interior node and a new group still reports a sequence the document is ahead of', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(60_000)
+      const host = agentSubgraphHostDoc()
+      host.apply([
+        {
+          op: 'delete_node',
+          path: [HOST_ID],
+          node_id: INTERIOR_ID,
+          removed_links: documentLinksOf(host, INTERIOR_ID),
+        },
+      ])
+      const socket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host,
+      )
+      await socket.install()
+      const posts = await openBoundWorkflow(page, agentFlagEnabled, socket)
+
+      await test.step('the user groups the host node', async () => {
+        await groupHostNode(page)
+      })
+
+      await test.step('the draft tells the server the document is ahead of it', async () => {
+        const seq = await nextDraftSeq(page, posts)
+        expect(seq).not.toBeNull()
+        expect(seq).toBeLessThan(documentSeq(host))
       })
     })
   },
