@@ -285,7 +285,7 @@ type PendingLinkOp =
       target: DisconnectTarget
     }
 
-/** Why an interior add or link stays local; sent as the report's `reason` tag. */
+/** Why an interior add, link or delete stays local; sent as the report's `reason` tag. */
 type InteriorRefusal =
   | 'subgraph_io_endpoint'
   | 'no_sole_host'
@@ -295,6 +295,8 @@ type InteriorRefusal =
   | 'input_not_in_doc'
   | 'input_fed_from_io'
   | 'doc_refused'
+  | 'doc_replaced'
+  | 'catch_up_timeout'
 
 type InteriorConnect = {
   path: [string]
@@ -1365,8 +1367,17 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       })
       return null
     }
-    reportUnrepresentableInterior(graph, 'node_delete', nodeId)
+    reportUnrepresentableInterior(
+      graph,
+      'node_delete',
+      nodeId,
+      hostRefusal(graph),
+    )
     return null
+  }
+
+  function hostRefusal(graph: LGraph): InteriorRefusal {
+    return soleRootHost(graph) ? 'doc_refused' : 'no_sole_host'
   }
 
   function interiorDeleteRoute(
@@ -1432,7 +1443,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         ? interiorDeleteRoute(graph, nodeId, removedLinks)
         : null
     if (!route) {
-      reportUnrepresentableInterior(graph, 'node_delete', nodeId)
+      const reason: InteriorRefusal = !sameDoc
+        ? 'doc_replaced'
+        : doc.caughtUp
+          ? hostRefusal(graph)
+          : 'catch_up_timeout'
+      reportUnrepresentableInterior(graph, 'node_delete', nodeId, reason)
       return
     }
     schedule({

@@ -4715,6 +4715,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_delete',
       ])
+      expect(reportedReasons()).toEqual(['no_sole_host'])
     })
 
     it('surfaces the removal when the document would reject the route', async () => {
@@ -4727,6 +4728,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_delete',
       ])
+      expect(reportedReasons()).toEqual(['doc_refused'])
     })
 
     it('surfaces the removal from a definition with two live instances', async () => {
@@ -4743,6 +4745,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_delete',
       ])
+      expect(reportedReasons()).toEqual(['no_sole_host'])
     })
   })
 
@@ -4912,6 +4915,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_delete',
       ])
+      expect(reportedReasons()).toEqual(['no_sole_host'])
     })
 
     it('cancels an interior add removed before it is sent', async () => {
@@ -5401,6 +5405,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_delete',
       ])
+      expect(reportedReasons()).toEqual(['doc_replaced'])
     })
 
     it('is surfaced at once when the document has already caught up', async () => {
@@ -5412,6 +5417,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_delete',
       ])
+      expect(reportedReasons()).toEqual(['doc_refused'])
     })
 
     it('is surfaced once the catch-up deadline passes', async () => {
@@ -5423,6 +5429,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_delete',
       ])
+      expect(reportedReasons()).toEqual(['catch_up_timeout'])
     })
   })
 
