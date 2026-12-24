@@ -1,3 +1,5 @@
+import type { CursorMotionName } from '@/renderer/extensions/agentEdits/agentCursorMotion'
+
 export type EditOp =
   | {
       kind: 'addNode'
@@ -102,6 +104,7 @@ export interface ComfyBridge {
   setSpeed(speed: number): void
   setWaitingForAnswer(waiting: boolean): void
   setShowWaitingDot(shown: boolean): void
+  setCursorMotion(motion: CursorMotionName): void
   on<K extends keyof BridgeEvents>(
     event: K,
     listener: (value: BridgeEvents[K]) => void,

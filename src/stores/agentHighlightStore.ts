@@ -4,6 +4,8 @@ import { difference, union } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowReactive } from 'vue'
 
+import type { CursorMotionName } from '@/renderer/extensions/agentEdits/agentCursorMotion'
+
 const TURN_SETTLE_MS = 1000
 
 export interface EditingAgent {
@@ -74,6 +76,7 @@ export const useAgentHighlightStore = defineStore('agentHighlight', () => {
   const turns = shallowReactive(new Map<string, ChatTurn>())
   const endings = new Map<string, ReturnType<typeof setTimeout>>()
   const openChatId = ref<string | null>(null)
+  const cursorMotion = ref<CursorMotionName>('natural')
   const openTurn = computed(() =>
     openChatId.value === null ? undefined : turns.get(openChatId.value),
   )
@@ -195,6 +198,7 @@ export const useAgentHighlightStore = defineStore('agentHighlight', () => {
   }
 
   return {
+    cursorMotion,
     openTurnKey,
     runIn,
     openChat,

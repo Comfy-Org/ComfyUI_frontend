@@ -475,6 +475,9 @@ export function createBridge(): ComfyBridge {
     setShowWaitingDot(shown) {
       assistants.showsWaitingDot = shown
     },
+    setCursorMotion(motion) {
+      highlight.cursorMotion = motion
+    },
     on(event, listener) {
       listeners[event].push(listener)
     },

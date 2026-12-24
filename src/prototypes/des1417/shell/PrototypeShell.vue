@@ -28,6 +28,7 @@
             v-if="showsControls"
             v-model:theme="theme"
             v-model:waiting-dot="waitingDot"
+            v-model:cursor-motion="cursorMotion"
             :loading="!isReady"
             :story
             @restart="restart"
@@ -80,6 +81,7 @@ import type { ComfyBridge } from '@/prototypes/des1417/bridge'
 import { COMFY_FRAME_ID } from '@/prototypes/des1417/protoMode'
 import type { NodeRef } from '@/prototypes/des1417/story/types'
 import { useStoryRunner } from '@/prototypes/des1417/story/useStoryRunner'
+import type { CursorMotionName } from '@/renderer/extensions/agentEdits/agentCursorMotion'
 
 import AssistantChat from './AssistantChat.vue'
 import { copy } from './copy'
@@ -94,6 +96,10 @@ const DRAW_WAIT_MS = 400
 const story = useStoryRunner()
 const theme = useSafeLocalStorage<'dark' | 'light'>('des1417.theme', 'dark')
 const waitingDot = useSafeLocalStorage('des1417.waitingDot', false)
+const cursorMotion = useSafeLocalStorage<CursorMotionName>(
+  'des1417.cursorMotion',
+  'natural',
+)
 const showsControls = ref(true)
 const frame = useTemplateRef<HTMLIFrameElement>('frame')
 const frameKey = ref(0)
@@ -150,6 +156,7 @@ async function start(load = beginLoading()) {
   await comfy.prepare(story.scenario.value.setup)
   if (load !== loadId) return
   comfy.setShowWaitingDot(waitingDot.value)
+  comfy.setCursorMotion(cursorMotion.value)
   copyTheme()
   await nextDraw()
   if (load !== loadId) return
@@ -177,6 +184,7 @@ watch(theme, async (value) => {
   copyTheme()
 })
 watch(waitingDot, (shown) => comfy?.setShowWaitingDot(shown))
+watch(cursorMotion, (motion) => comfy?.setCursorMotion(motion))
 
 useEventListener('keydown', (event: KeyboardEvent) => {
   if (event.key === '.' && event.ctrlKey)

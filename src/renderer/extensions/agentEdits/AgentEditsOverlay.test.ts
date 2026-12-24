@@ -739,6 +739,51 @@ describe('AgentEditsOverlay', () => {
     })
   })
 
+  describe('when the highlight goes away', () => {
+    const highlight = () => screen.queryByTestId('agent-edits-overlay')
+    const animated = { stubs: { transition: false } }
+
+    it('fades out when the edits are dismissed while working, with no banner', async () => {
+      const { graph, store, edit, arrive } = setup(undefined, animated)
+      addNode(graph, 1, [300, 300])
+      await edit(at(1))
+      await arrive()
+      const tip = cursorTip()
+
+      store.dismiss(toRootGraphId(graph.id))
+      await nextTick()
+
+      expect(highlight()).toHaveClass('transition-opacity')
+      expect(cursorTip()).toEqual(tip)
+      expect(banner()).toBeNull()
+    })
+
+    it('goes at once when another workflow opens, even halfway through the fade', async () => {
+      const { graph, canvas, store, edit, frame } = setup(undefined, animated)
+      addNode(graph, 1, [300, 300])
+      await edit(at(1))
+      store.dismiss(toRootGraphId(graph.id))
+      await nextTick()
+      expect(highlight()).toBeInTheDocument()
+
+      canvas.setGraph(createTestRootGraph())
+      await frame()
+
+      expect(highlight()).toBeNull()
+    })
+
+    it('goes at once when the chat closes', async () => {
+      const { graph, store, edit } = setup(undefined, animated)
+      addNode(graph, 1, [300, 300])
+      await edit(at(1))
+
+      store.openChat(null)
+      await nextTick()
+
+      expect(highlight()).toBeNull()
+    })
+  })
+
   it('stops following the canvas once it is gone', async () => {
     const { graph, canvas, edit, frame, unmount } = setup()
     addNode(graph, 1, [200, 300])

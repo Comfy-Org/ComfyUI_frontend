@@ -70,6 +70,7 @@ import type {
   PlayMode,
   StoryRunner,
 } from '@/prototypes/des1417/story/useStoryRunner'
+import type { CursorMotionName } from '@/renderer/extensions/agentEdits/agentCursorMotion'
 
 import { copy } from './copy'
 
@@ -79,6 +80,9 @@ const { loading, story } = defineProps<{
 }>()
 const theme = defineModel<'dark' | 'light'>('theme', { required: true })
 const waitingDot = defineModel<boolean>('waitingDot', { required: true })
+const cursorMotion = defineModel<CursorMotionName>('cursorMotion', {
+  required: true,
+})
 const emit = defineEmits<{ restart: []; hide: [] }>()
 
 const isScenarioMenuOpen = ref(false)
@@ -90,6 +94,12 @@ const MODES: { value: PlayMode; label: string }[] = [
   { value: 'step', label: 'One step at a time' },
 ]
 const SPEEDS = [0.5, 1, 2]
+const CURSOR_MOTIONS: { value: CursorMotionName; label: string }[] = [
+  { value: 'natural', label: 'Natural' },
+  { value: 'current', label: 'Current' },
+  { value: 'quart', label: 'Quart' },
+  { value: 'quint', label: 'Quint' },
+]
 
 const scenarioItems = computed<MenuItem[]>(() =>
   scenarios.flatMap(({ id, title, group, tag }, index) => {
@@ -137,6 +147,19 @@ const settingItems = computed<MenuItem[]>(() => [
     checked: () => waitingDot.value,
     command: () => {
       waitingDot.value = !waitingDot.value
+    },
+  },
+  {
+    label: 'Cursor movement',
+    radioGroup: {
+      value: () => cursorMotion.value,
+      options: CURSOR_MOTIONS.map(({ value, label }) => ({
+        value,
+        label,
+        command: () => {
+          cursorMotion.value = value
+        },
+      })),
     },
   },
   { separator: true },

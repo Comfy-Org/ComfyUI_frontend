@@ -1,8 +1,9 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
-import { easeInOutQuad } from '@/lib/litegraph/src/DragAndScale'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 
+import type { CursorMotionName } from './agentCursorMotion'
+import { CURSOR_MOTIONS } from './agentCursorMotion'
 import type {
   CanvasView,
   CursorCrossing,
@@ -19,8 +20,7 @@ import {
 } from './agentEditGeometry'
 
 const MAX_STOPS = 4
-const MAX_GLIDE_MS = 450
-const MAX_TRIP_MS = 1400
+const EDGE_GLIDE_MS = 450
 
 export interface CursorNode {
   nodeId: NodeId
@@ -39,6 +39,12 @@ interface CursorFrame {
   isWaitingForDraw: boolean
   isViewMoving: boolean
   animates: boolean
+  motion: CursorMotionName
+}
+
+interface Glide {
+  ms: number
+  ease: (progress: number) => number
 }
 
 interface CursorTrip {
@@ -48,7 +54,8 @@ interface CursorTrip {
   stops: NodeId[]
   restingOn: NodeId | null
   reached: ReadonlySet<NodeId>
-  glideMs: number
+  pace: number
+  glide: Glide | null
   glideStart: number
   from: Point | null
   exit: CursorExit | null
@@ -82,7 +89,9 @@ export function createAgentCursor() {
     exit: CursorExit | null = null,
   ): CursorTrip {
     const { now, graph, update } = frame
-    const glides = Math.max(1, stops.length)
+    const start = exit
+      ? { from: position, isCrossing: true }
+      : startOf(frame, stops[0])
     return {
       id: ++tripCount,
       graph,
@@ -90,11 +99,10 @@ export function createAgentCursor() {
       stops,
       restingOn: null,
       reached: new Set(),
-      glideMs: Math.min(MAX_GLIDE_MS, MAX_TRIP_MS / glides),
+      pace: paceOf(frame, stops, start),
+      glide: exit && { ms: EDGE_GLIDE_MS, ease: (progress) => progress ** 2 },
       glideStart: now,
-      ...(exit
-        ? { from: position, isCrossing: true }
-        : startOf(frame, stops[0])),
+      ...start,
       exit,
     }
   }
@@ -170,7 +178,7 @@ export function createAgentCursor() {
   ): void {
     const progress = animates ? progressOf(trip, now) : 1
     if (progress < 1) {
-      position = between(from, to, easeAwayFromEdge(trip, progress))
+      position = between(from, to, easedProgress(trip, now))
       return
     }
     position = node
@@ -185,8 +193,13 @@ export function createAgentCursor() {
       const target = seatOf(nodes, nodeId, camera)
       if (!target) return
       const glides = frame.animates && trip.from !== null
+      if (glides) trip.glide ??= glideTo(target, trip, frame)
       const progress = glides ? progressOf(trip, now) : 1
-      position = between(trip.from, target, easeAwayFromEdge(trip, progress))
+      position = between(
+        trip.from,
+        target,
+        glides ? easedProgress(trip, now) : 1,
+      )
       if (progress < 1) return
 
       trip.stops.shift()
@@ -194,7 +207,8 @@ export function createAgentCursor() {
       trip.reached = new Set([...trip.reached, nodeId])
       trip.from = target
       trip.isCrossing = false
-      if (glides) trip.glideStart += trip.glideMs
+      if (glides) trip.glideStart += trip.glide?.ms ?? 0
+      trip.glide = null
     }
     if (trip.restingOn !== null)
       position = seatOf(nodes, trip.restingOn, camera) ?? position
@@ -206,7 +220,7 @@ export function createAgentCursor() {
   ): CursorCrossing | null {
     if (!trip.isCrossing) return null
     const { exit, stops } = trip
-    const progress = easeAwayFromEdge(trip, progressOf(trip, now))
+    const progress = easedProgress(trip, now)
     if (exit)
       return {
         inner: toScreenPoint(camera, exit.from),
@@ -251,16 +265,55 @@ export function createAgentCursor() {
   return { advance, clear, isAt }
 }
 
-function progressOf({ glideStart, glideMs }: CursorTrip, now: number): number {
-  return Math.min(1, (now - glideStart) / glideMs)
+function progressOf({ glideStart, glide }: CursorTrip, now: number): number {
+  return glide ? Math.min(1, (now - glideStart) / glide.ms) : 0
 }
 
-function easeAwayFromEdge(
-  { exit, isCrossing }: CursorTrip,
-  progress: number,
+function easedProgress(trip: CursorTrip, now: number): number {
+  return trip.glide?.ease(progressOf(trip, now)) ?? 0
+}
+
+function glideTo(
+  target: Point,
+  { from, isCrossing, pace }: Pick<CursorTrip, 'from' | 'isCrossing' | 'pace'>,
+  { camera, motion }: CursorFrame,
+): Glide {
+  if (isCrossing)
+    return {
+      ms: EDGE_GLIDE_MS * pace,
+      ease: (progress) => 1 - (1 - progress) ** 2,
+    }
+  const { ease, glideMs } = CURSOR_MOTIONS[motion]
+  return { ms: glideMs(screenDistance(from, target, camera)) * pace, ease }
+}
+
+function paceOf(
+  frame: CursorFrame,
+  stops: NodeId[],
+  { from, isCrossing }: Pick<CursorTrip, 'from' | 'isCrossing'>,
 ): number {
-  if (exit) return progress ** 2
-  return isCrossing ? 1 - (1 - progress) ** 2 : easeInOutQuad(progress)
+  let total = 0
+  let previous = from
+  stops.forEach((stop, index) => {
+    const seat = seatOf(frame.nodes, stop, frame.camera)
+    if (!seat) return
+    const leg = {
+      from: previous,
+      isCrossing: isCrossing && index === 0,
+      pace: 1,
+    }
+    total += glideTo(seat, leg, frame).ms
+    previous = seat
+  })
+  return Math.min(1, CURSOR_MOTIONS[frame.motion].maxTripMs / total)
+}
+
+function screenDistance(
+  from: Point | null,
+  to: Point,
+  { scale }: CanvasView,
+): number {
+  return from ? Math.hypot(to.x - from.x, to.y - from.y) * scale : 0
 }
 
 function tripStops(nodes: readonly CursorNode[], visitsAll: boolean): NodeId[] {

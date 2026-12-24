@@ -70,6 +70,8 @@ export interface EditsBanner {
 }
 
 interface HighlightView {
+  workflowId: string | null
+  endsWithFade: boolean
   highlight: {
     agent: AgentEditRun['agent']
     origin: Point
@@ -82,7 +84,12 @@ interface HighlightView {
   banner: EditsBanner | null
 }
 
-const NOTHING_SHOWN: HighlightView = { highlight: null, banner: null }
+const NOTHING_SHOWN: HighlightView = {
+  workflowId: null,
+  endsWithFade: false,
+  highlight: null,
+  banner: null,
+}
 
 export function useAgentHighlight() {
   const canvasStore = useCanvasStore()
@@ -230,18 +237,30 @@ export function useAgentHighlight() {
     const canvas = canvasStore.canvas
     const graph = canvasStore.currentGraph
     const run = shownRun.value
+    const workflowId = graph?.rootGraph.id ?? null
+    const isSameTurn = store.openTurnKey === lastTurnKey
     forgetOtherTurn()
     if (!run) latestUpdateSeen = null
     if (!canvas || !graph || !run || canvas.graph !== graph) {
       cursor.clear()
       clearOutOfSight()
       outlineScale = 0
-      return NOTHING_SHOWN
+      const isDismissed = !run && isSameTurn
+      return {
+        ...NOTHING_SHOWN,
+        workflowId,
+        endsWithFade: isDismissed && workflowId === view.value.workflowId,
+      }
     }
     trackCamera(canvas)
     if (run.phase === 'finished') {
       clearOutOfSight()
-      return { highlight: null, banner: finishedBanner(graph, run) }
+      return {
+        workflowId,
+        endsWithFade: true,
+        highlight: null,
+        banner: finishedBanner(graph, run),
+      }
     }
     return workingView(canvas, graph, run)
   }
@@ -272,6 +291,8 @@ export function useAgentHighlight() {
     const edits = locateLatest(canvas, graph, run)
     trackOutOfSight(edits, graph, run)
     return {
+      workflowId: graph.rootGraph.id,
+      endsWithFade: false,
       highlight: workingHighlight(canvas, graph, run, edits),
       banner: outOfSight && {
         agent: run.agent,
@@ -303,6 +324,7 @@ export function useAgentHighlight() {
       isWaitingForDraw: edits.some(isWaitingForDraw),
       isViewMoving: viewSettling.isPending.value,
       animates: animates(),
+      motion: store.cursorMotion,
     })
     const outlines = shownOutlines(canvas, drawn, cursorView)
     if (outlines.length === 0 && !cursorView?.tip) return null

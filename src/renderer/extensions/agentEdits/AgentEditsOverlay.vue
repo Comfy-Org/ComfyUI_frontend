@@ -1,36 +1,38 @@
 <template>
-  <Transition
-    :css="isFinished && animates()"
-    leave-active-class="transition-opacity duration-200 ease-out"
-    leave-to-class="opacity-0"
-  >
-    <div
-      v-if="view.highlight"
-      class="pointer-events-none absolute inset-0 z-10 overflow-hidden"
-      data-testid="agent-edits-overlay"
+  <div :key="view.workflowId ?? undefined" class="contents">
+    <Transition
+      :css="view.endsWithFade && animates()"
+      leave-active-class="transition-opacity duration-200 ease-out"
+      leave-to-class="opacity-0"
     >
-      <AgentNodeOutlines
-        :outlines="view.highlight.outlines"
-        :origin="view.highlight.origin"
-        :scale="view.highlight.outlineScale"
-        :stretch="view.highlight.outlineStretch"
-        :glow-id-of
-      />
-      <Transition
-        :css="animates()"
-        leave-active-class="transition-opacity duration-150 ease-out"
-        leave-to-class="opacity-0"
+      <div
+        v-if="view.highlight"
+        class="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+        data-testid="agent-edits-overlay"
       >
-        <AgentCursor
-          v-if="view.highlight.cursor?.tip"
-          :agent="view.highlight.agent"
-          :tip="view.highlight.cursor.tip"
-          :crossing="view.highlight.cursor.crossing"
-          :areas="view.highlight.openAreas"
+        <AgentNodeOutlines
+          :outlines="view.highlight.outlines"
+          :origin="view.highlight.origin"
+          :scale="view.highlight.outlineScale"
+          :stretch="view.highlight.outlineStretch"
+          :glow-id-of
         />
-      </Transition>
-    </div>
-  </Transition>
+        <Transition
+          :css="animates()"
+          leave-active-class="transition-opacity duration-150 ease-out"
+          leave-to-class="opacity-0"
+        >
+          <AgentCursor
+            v-if="view.highlight.cursor?.tip"
+            :agent="view.highlight.agent"
+            :tip="view.highlight.cursor.tip"
+            :crossing="view.highlight.cursor.crossing"
+            :areas="view.highlight.openAreas"
+          />
+        </Transition>
+      </div>
+    </Transition>
+  </div>
 
   <p class="sr-only" role="status" data-testid="agent-edits-announcement">
     {{ announcement }}
