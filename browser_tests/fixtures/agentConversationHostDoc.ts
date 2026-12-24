@@ -264,11 +264,6 @@ export class HostDoc {
     )
   }
 
-  /**
-   * Writes one link into a subgraph definition. Graph ops cannot express a
-   * link from the subgraph input node, so a peer's boundary feed is written
-   * directly.
-   */
   setInteriorLink(
     definitionId: string,
     link: {

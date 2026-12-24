@@ -112,7 +112,6 @@ function changesAgainstDoc(doc: Y.Doc, changes: FrameChanges): FrameChanges {
   return { ...changes, nodes }
 }
 
-/** The frame's work less the interior links it already finished. */
 function withoutSettledLinks(
   changes: FrameChanges,
   settled: ApplyResult['settledInteriorLinks'],

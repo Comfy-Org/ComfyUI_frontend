@@ -504,7 +504,6 @@ test.describe(
       })
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25897#pullrequestreview-6494019798
     test('a retried peer edit keeps the prompt this tab connected since and feeds the new sampler its seed', async ({
       page,
       agentFlagEnabled,

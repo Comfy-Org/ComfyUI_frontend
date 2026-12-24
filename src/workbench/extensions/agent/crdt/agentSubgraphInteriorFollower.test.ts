@@ -1035,7 +1035,6 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25897#pullrequestreview-6494019798 (C3)
   it('keeps a newer local connection when retrying a peer frame for its unfinished subgraph input link', () => {
     const state = startFollower()
     deliver(state, peerAdd(30, [0, 0]), 1)
@@ -1109,7 +1108,6 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25897#pullrequestreview-6494019798 (C4)
   it('connects a peer subgraph input link held back by disagreeing definition copies once they agree', () => {
     const state = startFollower()
     const definitionId = state.instance.subgraph.id
@@ -1419,7 +1417,6 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25897#discussion_r5044443561
   describe('a refused local add while a peer sink build is pending', () => {
     const sinkAdd: GraphOperation = {
       op: 'add_node',

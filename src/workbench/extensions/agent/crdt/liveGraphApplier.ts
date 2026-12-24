@@ -1350,10 +1350,6 @@ export class LiveGraphApplier {
   private readonly deps: LiveGraphApplierDeps
   private readonly reported = new Set<string>()
   private readonly interiorIds = new Map<string, Map<string, NodeId>>()
-  /**
-   * Peer subgraph input links held back while copies of their definition
-   * disagree, or reselected and then thrown by the connection.
-   */
   private readonly ambiguousFeeds = new Map<string, Set<string>>()
   private readonly frameFailures: FrameFailures[] = []
   private readonly frameDocs: Y.Doc[] = []
@@ -2396,7 +2392,6 @@ export class LiveGraphApplier {
     })
   }
 
-  /** Takes the held-back feeds whose definition copies now agree. */
   private takeAgreedFeeds(
     boundaries: BoundaryDeclarations,
   ): Map<string, Set<string>> {
@@ -3831,7 +3826,6 @@ interface InteriorLinkBuild {
   link: InteriorLink
   slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined
   rollback: boolean
-  /** A held-back feed no change in this frame names; its frame cannot retry it. */
   reselected: boolean
 }
 
