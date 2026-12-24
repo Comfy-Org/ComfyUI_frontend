@@ -19,8 +19,8 @@ const i18n = createI18n({
   locale: 'en-US',
   messages: {
     'en-US': {},
-    'de-DE': {}
-  }
+    'de-DE': {},
+  },
 })
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -28,7 +28,7 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 function mountComposable(): ReturnType<typeof useSubscriptionCredits> {
   const billing = useBillingContext()
   billing.balance = computed(() =>
-    mockBillingBalance ? { ...mockBillingBalance, currency: 'USD' } : null
+    mockBillingBalance ? { ...mockBillingBalance, currency: 'USD' } : null,
   )
   billing.isLoading = computed(() => mockBillingIsLoading)
   vi.mocked(useBillingContext).mockReturnValue(billing)
@@ -39,9 +39,9 @@ function mountComposable(): ReturnType<typeof useSubscriptionCredits> {
       setup() {
         composable = useSubscriptionCredits()
         return () => null
-      }
+      },
     },
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   return composable
 }
@@ -92,7 +92,7 @@ describe('useSubscriptionCredits', () => {
     it('should format cloudCreditBalanceMicros correctly', () => {
       mockBillingBalance = {
         amountMicros: 300,
-        cloudCreditBalanceMicros: 200
+        cloudCreditBalanceMicros: 200,
       }
       const { monthlyBonusCredits } = mountComposable()
       expect(monthlyBonusCredits.value).toBe('422')
@@ -109,7 +109,7 @@ describe('useSubscriptionCredits', () => {
     it('should format prepaidBalanceMicros correctly', () => {
       mockBillingBalance = {
         amountMicros: 500,
-        prepaidBalanceMicros: 300
+        prepaidBalanceMicros: 300,
       }
       const { prepaidCredits } = mountComposable()
       expect(prepaidCredits.value).toBe('633')
@@ -121,7 +121,7 @@ describe('useSubscriptionCredits', () => {
       mockBillingBalance = {
         amountMicros: 500,
         cloudCreditBalanceMicros: 200,
-        prepaidBalanceMicros: 300
+        prepaidBalanceMicros: 300,
       }
       const { monthlyBonusCreditsValue, prepaidCreditsValue } =
         mountComposable()

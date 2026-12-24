@@ -1,22 +1,22 @@
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
-
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+
 import { isInRectangle } from '@/lib/litegraph/src/measure'
-import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
+import { isHiddenInputSlot } from '@/lib/litegraph/src/node/hiddenInputSlot'
 
 export function getNodeInputOnPos(
   node: LGraphNode,
   x: number,
-  y: number
+  y: number,
 ): { index: number; input: INodeInputSlot; pos: Point } | undefined {
   const { inputs } = node
 
   for (const [index, input] of inputs.entries()) {
-    if (isHiddenAutogrowGroupInput(node, input)) continue
+    if (isHiddenInputSlot(node, input)) continue
     const pos = node.getInputPos(index)
 
     const nameLength =
@@ -32,7 +32,7 @@ export function getNodeInputOnPos(
 export function getNodeOutputOnPos(
   node: LGraphNode,
   x: number,
-  y: number
+  y: number,
 ): { index: number; output: INodeOutputSlot; pos: Point } | undefined {
   const { outputs } = node
 
@@ -53,7 +53,7 @@ export function isOverNodeInput(
   node: LGraphNode,
   canvasx: number,
   canvasy: number,
-  slot_pos?: Point
+  slot_pos?: Point,
 ): number {
   const result = getNodeInputOnPos(node, canvasx, canvasy)
   if (!result) return -1
@@ -73,7 +73,7 @@ export function isOverNodeOutput(
   node: LGraphNode,
   canvasx: number,
   canvasy: number,
-  slot_pos?: Point
+  slot_pos?: Point,
 ): number {
   const result = getNodeOutputOnPos(node, canvasx, canvasy)
   if (!result) return -1

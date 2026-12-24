@@ -3,7 +3,7 @@ import type {
   CompassCorners,
   Point2D,
   ReadOnlyRect,
-  Size2D
+  Size2D,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 type Rounding = 'round' | 'ceil'
@@ -18,7 +18,7 @@ export const GROUP_RESIZE_REACH = 10
 export function resizeCornerAt(
   [left, top, width, height]: ReadOnlyRect,
   x: number,
-  y: number
+  y: number,
 ): CompassCorners | undefined {
   const right = left + width
   const bottom = top + height
@@ -54,7 +54,7 @@ export function resizeFromCorner(
   deltaX: number,
   deltaY: number,
   grid = 0,
-  sizeRounding: Rounding = 'round'
+  sizeRounding: Rounding = 'round',
 ): Bounds {
   const west = hasWestEdge(corner)
   const north = hasNorthEdge(corner)
@@ -74,7 +74,7 @@ export function resizeFromCorner(
       : snapTo(width, grid, sizeRounding),
     height: north
       ? start.y + start.height - edgeY
-      : snapTo(height, grid, sizeRounding)
+      : snapTo(height, grid, sizeRounding),
   }
 }
 
@@ -83,7 +83,7 @@ export function clampToMinimum(
   box: Bounds,
   corner: CompassCorners,
   minWidth: number,
-  minHeight: number
+  minHeight: number,
 ): Bounds {
   const width = Math.max(box.width, minWidth)
   const height = Math.max(box.height, minHeight)
@@ -91,7 +91,7 @@ export function clampToMinimum(
     x: hasWestEdge(corner) ? box.x + box.width - width : box.x,
     y: hasNorthEdge(corner) ? box.y + box.height - height : box.y,
     width,
-    height
+    height,
   }
 }
 
@@ -109,7 +109,7 @@ export function resizeBox(
   start: Bounds,
   corner: CompassCorners,
   delta: Point2D,
-  { grid = 0, sizeRounding, minAt, snap }: ResizeBoxOptions
+  { grid = 0, sizeRounding, minAt, snap }: ResizeBoxOptions,
 ): Bounds {
   const resized = resizeFromCorner(
     start,
@@ -117,7 +117,7 @@ export function resizeBox(
     delta.x,
     delta.y,
     grid,
-    sizeRounding
+    sizeRounding,
   )
   const min = minAt(resized.width)
   const snapped = snap?.(resized, min) ?? resized

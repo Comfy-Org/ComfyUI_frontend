@@ -15,7 +15,7 @@
         :class="
           cn(
             'flex max-w-56 shrink-0 flex-col items-end gap-1',
-            classes?.addCredits
+            classes?.addCredits,
           )
         "
         reason-class="text-right text-xs"
@@ -34,7 +34,7 @@
         :class="
           cn(
             'm-0 flex items-center gap-1.5 text-base font-medium text-foreground',
-            classes?.title
+            classes?.title,
           )
         "
       >
@@ -52,7 +52,7 @@
           :class="
             cn(
               'flex items-start justify-between gap-4 px-5 py-4',
-              classes?.balance
+              classes?.balance,
             )
           "
         >
@@ -95,22 +95,22 @@
 </template>
 
 <script setup lang="ts">
-import { createReusableTemplate } from '@vueuse/core'
-import { computed } from 'vue'
-
 import type {
   AddCreditsAvailability,
-  CreditsCardState
+  CreditsCardState,
 } from '@comfyorg/account-core/billing'
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { cn } from '@comfyorg/tailwind-utils'
+import { createReusableTemplate } from '@vueuse/core'
+import { computed } from 'vue'
 
 import type { PlanRequiredNote } from '#/billing/PlanRequiredCallout.vue'
-import BillingInfoTip from './BillingInfoTip.vue'
+
 import AddCreditsAction from './AddCreditsAction.vue'
 import BillingCreditsBalance from './BillingCreditsBalance.vue'
 import BillingCreditsPlanCell from './BillingCreditsPlanCell.vue'
 import BillingCreditsTopUpCell from './BillingCreditsTopUpCell.vue'
+import BillingInfoTip from './BillingInfoTip.vue'
 import type { CreditsCardCopy } from './creditsCardCopy'
 
 type CreditsCardPart =
@@ -132,7 +132,7 @@ const {
   copy,
   locale,
   addCreditsVariant = 'secondary',
-  classes
+  classes,
 } = defineProps<{
   state: CreditsCardState
   addCredits: AddCreditsAvailability
@@ -152,6 +152,6 @@ const showAddCredits = computed(() => addCredits.kind !== 'hidden')
 const addCreditsReason = computed(() =>
   addCredits.kind === 'disabled'
     ? copy.addCreditsReason(addCredits.reasonKey)
-    : null
+    : null,
 )
 </script>

@@ -21,7 +21,7 @@ function nodeDefNamed(name: string) {
     output_is_list: [],
     output_node: false,
     python_module: 'nodes',
-    description: ''
+    description: '',
   })
 }
 
@@ -40,14 +40,14 @@ describe('useNodeBookmarkStore', () => {
       run: (store: ReturnType<typeof useNodeBookmarkStore>) =>
         store.renameBookmarkFolder(
           createDummyFolderNodeDef('Folder/'),
-          'Renamed'
-        )
+          'Renamed',
+        ),
     },
     {
       action: 'delete',
       run: (store: ReturnType<typeof useNodeBookmarkStore>) =>
-        store.deleteBookmarkFolder(createDummyFolderNodeDef('Folder/'))
-    }
+        store.deleteBookmarkFolder(createDummyFolderNodeDef('Folder/')),
+    },
   ])(
     'keeps the folder icon and color when the server refuses to $action the folder',
     async ({ run }) => {
@@ -57,14 +57,14 @@ describe('useNodeBookmarkStore', () => {
       settingStore.settingValues[CUSTOMIZATION] = customization
       vi.spyOn(api, 'storeSetting').mockImplementation(
         async (key) =>
-          new Response(null, { status: key === BOOKMARKS ? 413 : 200 })
+          new Response(null, { status: key === BOOKMARKS ? 413 : 200 }),
       )
 
       await run(useNodeBookmarkStore())
 
       expect(settingStore.get(BOOKMARKS)).toEqual(['Folder/'])
       expect(settingStore.get(CUSTOMIZATION)).toEqual(customization)
-    }
+    },
   )
 
   function holdFirstLongNameSave() {
@@ -74,7 +74,7 @@ describe('useNodeBookmarkStore', () => {
       respondToLongName.length === 0 &&
       JSON.stringify(value).includes('LongName/')
         ? new Promise((resolve) => respondToLongName.push(resolve))
-        : Promise.resolve(new Response(null, { status: 200 }))
+        : Promise.resolve(new Response(null, { status: 200 })),
     )
     return respondToLongName
   }
@@ -85,22 +85,22 @@ describe('useNodeBookmarkStore', () => {
       run: (store: ReturnType<typeof useNodeBookmarkStore>) =>
         store.renameBookmarkFolder(
           createDummyFolderNodeDef('Other/'),
-          'LongName'
-        )
+          'LongName',
+        ),
     },
     {
       action: 'delete the renamed folder',
       run: (store: ReturnType<typeof useNodeBookmarkStore>) =>
-        store.deleteBookmarkFolder(createDummyFolderNodeDef('LongName/'))
+        store.deleteBookmarkFolder(createDummyFolderNodeDef('LongName/')),
     },
     {
       action: 'add a folder inside the renamed folder',
       run: (store: ReturnType<typeof useNodeBookmarkStore>) =>
         store.addNewBookmarkFolder(
           createDummyFolderNodeDef('LongName/'),
-          'Child'
-        )
-    }
+          'Child',
+        ),
+    },
   ])(
     'refuses to $action while a folder rename is still saving',
     async ({ run }) => {
@@ -108,14 +108,14 @@ describe('useNodeBookmarkStore', () => {
       settingStore.settingValues[BOOKMARKS] = ['Folder/', 'Other/', 'KSampler']
       settingStore.settingValues[CUSTOMIZATION] = {
         'Folder/': FOLDER_LOOK,
-        'Other/': FOLDER_LOOK
+        'Other/': FOLDER_LOOK,
       }
       const respondToLongName = holdFirstLongNameSave()
       const store = useNodeBookmarkStore()
 
       const refusedRename = store.renameBookmarkFolder(
         createDummyFolderNodeDef('Folder/'),
-        'LongName'
+        'LongName',
       )
       await vi.waitFor(() => expect(respondToLongName).toHaveLength(1))
       const edit = run(store)
@@ -126,13 +126,13 @@ describe('useNodeBookmarkStore', () => {
       expect(settingStore.get(BOOKMARKS)).toEqual([
         'Folder/',
         'Other/',
-        'KSampler'
+        'KSampler',
       ])
       expect(settingStore.get(CUSTOMIZATION)).toEqual({
         'Folder/': FOLDER_LOOK,
-        'Other/': FOLDER_LOOK
+        'Other/': FOLDER_LOOK,
       })
-    }
+    },
   )
 
   it('removes a bookmark queued behind a refused folder rename and keeps the folder icon and color with its folder', async () => {
@@ -144,7 +144,7 @@ describe('useNodeBookmarkStore', () => {
 
     const refusedRename = store.renameBookmarkFolder(
       createDummyFolderNodeDef('Folder/'),
-      'LongName'
+      'LongName',
     )
     await vi.waitFor(() => expect(respondToLongName).toHaveLength(1))
     const removal = store.toggleBookmark(nodeDefNamed('KSampler'))

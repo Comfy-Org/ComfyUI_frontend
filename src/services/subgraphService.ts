@@ -1,12 +1,13 @@
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+
 import type {
   ExportedSubgraph,
   ExportedSubgraphInstance,
   LGraph,
-  Subgraph
+  Subgraph,
 } from '@/lib/litegraph/src/litegraph'
 import { normalizeSubgraphDefinitionIds } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import { useLitegraphService } from './litegraphService'
@@ -18,7 +19,7 @@ export const useSubgraphService = () => {
   function registerLitegraphNode(
     nodeDef: ComfyNodeDefV1,
     subgraph: Subgraph,
-    exportedSubgraph: ExportedSubgraph
+    exportedSubgraph: ExportedSubgraph,
   ) {
     const instanceData: ExportedSubgraphInstance = {
       id: -1,
@@ -29,13 +30,13 @@ export const useSubgraphService = () => {
       outputs: [],
       flags: {},
       order: 0,
-      mode: 0
+      mode: 0,
     }
 
     useLitegraphService().registerSubgraphNodeDef(
       nodeDef,
       subgraph,
-      instanceData
+      instanceData,
     )
   }
 
@@ -53,7 +54,7 @@ export const useSubgraphService = () => {
       description: exportedSubgraph.description || `Subgraph node for ${name}`,
       category: 'subgraph',
       output_node: false,
-      python_module: 'nodes'
+      python_module: 'nodes',
     }
 
     nodeDefStore.addNodeDef(nodeDef)
@@ -67,13 +68,13 @@ export const useSubgraphService = () => {
 
     const normalized = normalizeSubgraphDefinitionIds(
       subgraphs,
-      graphData.nodes
+      graphData.nodes,
     )
     graphData.definitions!.subgraphs = normalized.subgraphs
     if (normalized.rootNodes) graphData.nodes = normalized.rootNodes
     const exportedSubgraphs = normalized.subgraphs as ExportedSubgraph[]
     const missingSubgraphs = exportedSubgraphs.filter(
-      ({ id }) => !graph.subgraphs.has(id)
+      ({ id }) => !graph.subgraphs.has(id),
     )
     const createdSubgraphs = graph.createSubgraphs(missingSubgraphs)
     const loadedSubgraphs = new Map(graph.subgraphs)
@@ -92,7 +93,7 @@ export const useSubgraphService = () => {
   /** Registers a new subgraph (e.g. user converted from nodes) */
   function registerNewSubgraph(
     subgraph: Subgraph,
-    exportedSubgraph: ExportedSubgraph
+    exportedSubgraph: ExportedSubgraph,
   ) {
     const nodeDef = createNodeDef(exportedSubgraph)
     registerLitegraphNode(nodeDef, subgraph, exportedSubgraph)
@@ -100,6 +101,6 @@ export const useSubgraphService = () => {
 
   return {
     loadSubgraphs,
-    registerNewSubgraph
+    registerNewSubgraph,
   }
 }

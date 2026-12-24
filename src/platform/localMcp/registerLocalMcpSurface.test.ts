@@ -1,11 +1,11 @@
-import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import * as distribution from '@/platform/distribution/types'
 import { registerLocalMcpSurface } from '@/platform/localMcp/registerLocalMcpSurface'
-import { useLocalMcpStore } from '@/platform/localMcp/useLocalMcpStore'
 import { LOCAL_MCP_TAB_ID } from '@/platform/localMcp/useLocalMcpSidebarTab'
+import { useLocalMcpStore } from '@/platform/localMcp/useLocalMcpStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -13,11 +13,11 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: false,
   isDesktop: false,
   isNightly: false,
-  DISTRIBUTION: 'localhost' as const
+  DISTRIBUTION: 'localhost' as const,
 }))
 vi.mock(
   import('@/platform/localMcp/components/LocalMcpSidebarTab.vue'),
-  async () => ({ default: (await import('vue')).defineComponent({}) })
+  async () => ({ default: (await import('vue')).defineComponent({}) }),
 )
 vi.mock(import('@/i18n'), () => ({ t: (key: string) => key, te: () => false }))
 

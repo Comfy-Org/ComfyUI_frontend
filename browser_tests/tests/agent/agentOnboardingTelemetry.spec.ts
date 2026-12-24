@@ -1,12 +1,12 @@
-import { expect, mergeTests } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   capturedProperties,
-  hostTelemetryFixture
+  hostTelemetryFixture,
 } from '@e2e/fixtures/hostTelemetryFixture'
+import { expect, mergeTests } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const test = mergeTests(agentTest, hostTelemetryFixture)
 
@@ -17,13 +17,13 @@ test.describe(
     test.beforeEach(async ({ page }) => {
       await bootAgentApp(page, true, {
         onboardingCompleted: false,
-        features: { enable_telemetry: true }
+        features: { enable_telemetry: true },
       })
     })
 
     test('reports Escape on the last card as finish', async ({
       page,
-      hostTelemetryWithoutBuildStamp
+      hostTelemetryWithoutBuildStamp,
     }) => {
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
@@ -31,19 +31,19 @@ test.describe(
       const intro = await agentPanel.expectTourCard(
         enMessages.agent.coachTitle,
         enMessages.agent.coachBody,
-        '1 of 3'
+        '1 of 3',
       )
       await intro.getByRole('button', { name: enMessages.g.next }).click()
       const workflow = await agentPanel.expectTourCard(
         enMessages.agent.coachWorkflowTitle,
         enMessages.agent.coachWorkflowBody,
-        '2 of 3'
+        '2 of 3',
       )
       await workflow.getByRole('button', { name: enMessages.g.next }).click()
       await agentPanel.expectTourCard(
         enMessages.agent.coachHistoryTitle,
         enMessages.agent.coachHistoryBody,
-        '3 of 3'
+        '3 of 3',
       )
 
       await page.keyboard.press('Escape')
@@ -53,27 +53,27 @@ test.describe(
         .poll(() =>
           capturedProperties(
             hostTelemetryWithoutBuildStamp,
-            'app:agent_onboarding_step'
-          )
+            'app:agent_onboarding_step',
+          ),
         )
         .toEqual([
           { step: 1, card: 'intro', total: 3, action: 'next' },
           { step: 2, card: 'workflow', total: 3, action: 'next' },
-          { step: 3, card: 'history', total: 3, action: 'finish' }
+          { step: 3, card: 'history', total: 3, action: 'finish' },
         ])
     })
 
     test('reports Escape on the first card as skip, stamped with the frontend build', async ({
       page,
       hostTelemetryWithoutBuildStamp,
-      hostTelemetryRaw
+      hostTelemetryRaw,
     }) => {
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
       await agentPanel.expectTourCard(
         enMessages.agent.coachTitle,
         enMessages.agent.coachBody,
-        '1 of 3'
+        '1 of 3',
       )
 
       await page.keyboard.press('Escape')
@@ -83,13 +83,13 @@ test.describe(
         .poll(() =>
           capturedProperties(
             hostTelemetryWithoutBuildStamp,
-            'app:agent_onboarding_step'
-          )
+            'app:agent_onboarding_step',
+          ),
         )
         .toEqual([{ step: 1, card: 'intro', total: 3, action: 'skip' }])
       await expect
         .poll(() =>
-          capturedProperties(hostTelemetryRaw, 'app:agent_onboarding_step')
+          capturedProperties(hostTelemetryRaw, 'app:agent_onboarding_step'),
         )
         .toEqual([
           {
@@ -98,9 +98,9 @@ test.describe(
             total: 3,
             action: 'skip',
             frontend_version: expect.stringMatching(/^\d+\.\d+\.\d+/),
-            frontend_commit: expect.stringMatching(/\S/)
-          }
+            frontend_commit: expect.stringMatching(/\S/),
+          },
         ])
     })
-  }
+  },
 )

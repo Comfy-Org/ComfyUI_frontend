@@ -14,7 +14,7 @@ interface FitToViewOptions {
  */
 export async function fitToViewInstant(
   comfyPage: ComfyPageCore,
-  options: FitToViewOptions = {}
+  options: FitToViewOptions = {},
 ) {
   const { selectionOnly = false, zoom = 0.75, padding = 10 } = options
 
@@ -55,7 +55,7 @@ export async function fitToViewInstant(
 
       return rects.length ? rects : null
     },
-    { selectionOnly }
+    { selectionOnly },
   )
 
   if (!rectangles || rectangles.length === 0) return
@@ -84,7 +84,7 @@ export async function fitToViewInstant(
     minX - padding,
     minY - padding,
     maxX - minX + 2 * padding,
-    maxY - minY + 2 * padding
+    maxY - minY + 2 * padding,
   ]
 
   await comfyPage.page.evaluate(
@@ -96,7 +96,7 @@ export async function fitToViewInstant(
       canvas.ds.fitToBounds(bounds, { zoom })
       canvas.setDirty(true, true)
     },
-    { bounds, zoom }
+    { bounds, zoom },
   )
 
   await comfyPage.nextFrame()

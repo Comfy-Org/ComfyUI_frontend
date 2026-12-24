@@ -1,10 +1,9 @@
+import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
+import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { expect } from '@playwright/test'
 import type { Route } from '@playwright/test'
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
-import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
-
-import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 
 // What the user sees when this contract breaks, from the corpus behind
 // qa/user-story-test-matrix.md (in-app-agent-program), ranks 34, 48 and 49:
@@ -42,11 +41,11 @@ const zDraftContent = z
       z
         .object({
           id: z.union([z.string(), z.number()]),
-          mode: z.number().optional()
+          mode: z.number().optional(),
         })
-        .passthrough()
+        .passthrough(),
     ),
-    groups: z.array(z.unknown()).optional()
+    groups: z.array(z.unknown()).optional(),
   })
   .passthrough()
 
@@ -68,14 +67,14 @@ test.describe(
 
     test('carries the nodes, the group and the node modes the user can see', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
 
       // Records the body of every turn the panel posts, then hands the
       // request back to the conversation harness, which acks it. Registered
       // from the test body so it resolves ahead of the harness's own route.
-      const posted: AgentPostMessageRequest[] = []
+      const posted: ParsedAgentPostMessageRequest[] = []
       await page.route('**/api/agent/threads/*/messages', (route: Route) => {
         const request = route.request()
         if (request.method() === 'POST')
@@ -87,10 +86,10 @@ test.describe(
         await test.step('user adds a node of their own', async () => {
           const id = await agentConversation.addNodeOfType(
             'KSampler',
-            ADD_POSITION
+            ADD_POSITION,
           )
           await expect(
-            agentConversation.vueNodes.getNodeLocator(id)
+            agentConversation.vueNodes.getNodeLocator(id),
           ).toBeVisible()
           return id
         })
@@ -99,12 +98,12 @@ test.describe(
         await test.step('user groups it with Ctrl+G', async () => {
           await agentConversation.vueNodes.selectNode(addedId)
           await expect(agentConversation.vueNodes.emphasizedNodes).toHaveCount(
-            1
+            1,
           )
           await page.keyboard.press('Control+g')
           await expect
             .poll(() =>
-              page.evaluate(() => window.app!.graph.serialize().groups.length)
+              page.evaluate(() => window.app!.graph.serialize().groups.length),
             )
             .toBe(1)
           return page.evaluate(() => window.app!.graph.serialize().groups[0])
@@ -122,14 +121,16 @@ test.describe(
                 window.app!.graph.nodes.find((node) => String(node.id) === id)
                   ?.mode
               return { muted: modeOf('6'), bypassed: modeOf('8') }
-            })
+            }),
           )
           .toEqual({ muted: MODE_MUTED, bypassed: MODE_BYPASSED })
       })
 
       await page.evaluate(
         () =>
-          new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          ),
       )
 
       // Read straight off the rendered canvas: what the user can point at.
@@ -137,7 +138,7 @@ test.describe(
         await agentConversation.vueNodes.nodes.evaluateAll((nodes) =>
           nodes
             .map((node) => node.getAttribute('data-node-id') ?? '')
-            .toSorted()
+            .toSorted(),
         )
       expect(onScreenNodeIds).toContain(addedId)
 
@@ -150,7 +151,7 @@ test.describe(
         const content = posted[0].draft?.content
         expect(
           content,
-          'the posted turn carried no draft snapshot'
+          'the posted turn carried no draft snapshot',
         ).toBeTruthy()
         return zDraftContent.parse(content)
       })
@@ -179,7 +180,7 @@ test.describe(
     // reproduces here, where the op reaches the canvas.
     test('mutes a node when the agent sets its mode, and the user can see it', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
 
@@ -196,19 +197,21 @@ test.describe(
             op: 'set_node_field',
             node_id: Number(MUTE_TARGET_ID),
             field: 'mode',
-            value: MODE_MUTED
-          }
+            value: MODE_MUTED,
+          },
         ])
       })
 
       await page.evaluate(
         () =>
-          new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          ),
       )
 
       await test.step('the node is drawn muted', async () => {
         await expect(target).toHaveCSS('opacity', MUTED_OPACITY)
       })
     })
-  }
+  },
 )

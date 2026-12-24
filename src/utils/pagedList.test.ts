@@ -16,20 +16,20 @@ function mockPagedList<T>(initial: T[] = [], genNew?: () => T): PagedList<T> {
       if (genNew) items.value = [...items.value, genNew()]
       return genNew !== undefined
     }),
-    loadNew: vi.fn(async () => {})
+    loadNew: vi.fn(async () => {}),
   }
 }
 
 function makeShared<TParams, TItem>(
   factory: (params: TParams) => PagedList<TItem>,
   paramKeyFn: (params: TParams) => string,
-  itemKeyFn: (item: TItem) => unknown = (item) => item
+  itemKeyFn: (item: TItem) => unknown = (item) => item,
 ) {
   const state: SharedPagedListState<TParams, TItem> = {
     cache: new Map(),
     factory,
     paramKeyFn,
-    itemKeyFn
+    itemKeyFn,
   }
   return (params: TParams) => getPagedList(params, state)
 }
@@ -44,7 +44,7 @@ describe('WrappedList', () => {
       },
       async invalidate(stale?: string[]) {
         this.items.value = this.items.value.filter(
-          (item) => !stale?.includes(String(item))
+          (item) => !stale?.includes(String(item)),
         )
       },
       async loadMore() {
@@ -53,11 +53,11 @@ describe('WrappedList', () => {
       },
       async loadNew() {
         this.items.value.unshift(0)
-      }
+      },
     }
 
     const list = new WrappedList(child, (items) =>
-      items.map((item) => item * 2)
+      items.map((item) => item * 2),
     )
 
     expect(toValue(list.items)).toEqual([2, 4])
@@ -80,7 +80,7 @@ describe('getPagedList', () => {
   it('same params share reactive state', async () => {
     const useShared = makeShared(
       () => mockPagedList<string>([], () => 'test'),
-      (p: string) => p
+      (p: string) => p,
     )
     const scope = effectScope()
     await scope.run(async () => {
@@ -102,7 +102,7 @@ describe('getPagedList', () => {
         createCount++
         return mockPagedList()
       },
-      (p: string) => p
+      (p: string) => p,
     )
     const scope1 = effectScope()
     const scope2 = effectScope()
@@ -144,7 +144,7 @@ describe('getPagedList', () => {
         return callCount === 1 ? list1 : list2
       },
       (p: string) => p,
-      (item) => item.id
+      (item) => item.id,
     )
     const scope = effectScope()
     const stale = ['x']
@@ -169,7 +169,7 @@ describe('getPagedList', () => {
         return [list1, list2, list3][callCount - 1]
       },
       (p: string) => p,
-      (item) => item.id
+      (item) => item.id,
     )
     const scope = effectScope()
     await scope.run(async () => {
@@ -244,7 +244,7 @@ describe('usePreemptableQueue', () => {
       observedSignal = signal
       started.resolve()
       await new Promise<void>((resolve) =>
-        signal.addEventListener('abort', () => resolve())
+        signal.addEventListener('abort', () => resolve()),
       )
     })
 

@@ -10,7 +10,7 @@
         'flex min-w-0 justify-between',
         unified
           ? 'pointer-events-none absolute inset-0 z-30 items-center opacity-0'
-          : 'mb-(--node-slot-block-margin-bottom)'
+          : 'mb-(--node-slot-block-margin-bottom)',
       )
     "
   >
@@ -50,33 +50,33 @@
 </template>
 
 <script setup lang="ts">
+import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
+import {
+  toOwningGraphId,
+  toRootGraphId,
+} from '@comfyorg/graph-model/graphScopeId'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, inject, onBeforeUnmount, onErrorCaptured, ref } from 'vue'
 
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { st } from '@/i18n'
-import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
 import type { INodeSlot, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import type { BodyItem } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
+import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
 import {
   isAdvancedSocketInput,
   linkedWidgetedInputs,
-  nonWidgetedInputs
+  nonWidgetedInputs,
 } from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
-import type { BodyItem } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
-import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useLinkStore } from '@/stores/linkStore'
-import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
-import {
-  toOwningGraphId,
-  toRootGraphId
-} from '@comfyorg/graph-model/graphScopeId'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { getNodeByState, locatorIdFromState } from '@/utils/graphTraversalUtil'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import InputSlot from './InputSlot.vue'
 import OutputSlot from './OutputSlot.vue'
@@ -84,7 +84,7 @@ import OutputSlot from './OutputSlot.vue'
 const {
   nodeData,
   unified = false,
-  syncLayout = true
+  syncLayout = true,
 } = defineProps<{
   nodeData: NodeState
   unified?: boolean
@@ -94,14 +94,14 @@ const canvasStore = useCanvasStore()
 const executionErrorStore = useExecutionErrorStore()
 const linkStore = useLinkStore()
 const nodeLocatorId = computed(() =>
-  locatorIdFromState(nodeData, canvasStore.rootGraphId)
+  locatorIdFromState(nodeData, canvasStore.rootGraphId),
 )
 const nodeScope = computed<GraphScope | null>(() => {
   const graph = canvasStore.currentGraph
   return graph
     ? {
         rootGraphId: toRootGraphId(graph.rootGraph.id),
-        owningGraphId: toOwningGraphId(nodeData.graphId)
+        owningGraphId: toOwningGraphId(nodeData.graphId),
       }
     : null
 })
@@ -109,7 +109,7 @@ const nodeScope = computed<GraphScope | null>(() => {
 const linkedWidgetInputs = computed(() =>
   unified && nodeScope.value
     ? linkedWidgetedInputs(nodeData.id, nodeData.inputs, nodeScope.value)
-    : []
+    : [],
 )
 
 function isInputConnected(index: number): boolean {
@@ -153,10 +153,10 @@ function slotItems(): BodyItem[] {
     {
       kind: 'slots',
       inputs: filteredInputs.value.map((input, index) =>
-        getActualInputIndex(input, index)
+        getActualInputIndex(input, index),
       ),
-      outputs: [...nodeData.outputs.keys()]
-    }
+      outputs: [...nodeData.outputs.keys()],
+    },
   ]
 }
 if (body) body.slotItems.value = slotItems
@@ -166,16 +166,19 @@ onBeforeUnmount(() => {
 
 function inputHasError(input: INodeSlot): boolean {
   const locatorId = nodeLocatorId.value
-  if (!locatorId) return false
-
-  return executionErrorStore.slotHasError(locatorId, input.name)
+  const diagnostics = executionErrorStore.viewedDiagnostics
+  return (
+    !!locatorId &&
+    !!diagnostics &&
+    diagnostics.slotHasError(locatorId, input.name)
+  )
 }
 
 const unifiedDotsClass = computed((): string =>
   cn(
     unified &&
-      'grid grid-cols-1 grid-rows-1 place-items-center gap-0 *:col-span-full *:row-span-full'
-  )
+      'grid grid-cols-1 grid-rows-1 place-items-center gap-0 *:col-span-full *:row-span-full',
+  ),
 )
 
 // Get the actual index of an input slot in the node's inputs array

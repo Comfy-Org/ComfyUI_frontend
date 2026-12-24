@@ -20,7 +20,7 @@ import {
   zPreviewSubscribeResponse,
   zResubscribeResponse,
   zSubscribeRequest,
-  zSubscribeResponse
+  zSubscribeResponse,
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
@@ -30,13 +30,13 @@ import type { CapabilitiesReader } from './capabilities'
 import type { CreditsReader } from './credits'
 import type {
   BillingOperationLifecycle,
-  IssuedBillingOperation
+  IssuedBillingOperation,
 } from './operationLifecycle'
 import { operationRoute } from './operationLifecycle'
 import type {
   BillingOperationKind,
   BillingOperationState,
-  PendingBillingOperation
+  PendingBillingOperation,
 } from './operationState'
 import { validateActionUrl } from './operationState'
 import type { ParsedBillingBody } from './sharedRead'
@@ -67,7 +67,7 @@ const SUBSCRIPTION_CHANGE_IN_PROGRESS_SERVER_CODE =
   'SUBSCRIPTION_CHANGE_IN_PROGRESS'
 const CANCEL_REFUSAL_SERVER_CODES = [
   'NOT_CANCELABLE',
-  'PAYMENT_IN_FLIGHT'
+  'PAYMENT_IN_FLIGHT',
 ] as const
 
 export type SubscribeInput = z.infer<typeof zSubscribeRequest>
@@ -148,11 +148,12 @@ const PlanInfoSchema = zPreviewPlanInfo.extend({
   monthly_price_cents: wireCents.optional(),
   seat_summary: zPreviewPlanInfo.shape.seat_summary.extend({
     total_cost_cents: wireCents,
-    total_credits_cents: wireCents
-  })
+    total_credits_cents: wireCents,
+  }),
 })
 
 const PreviewSchema = zPreviewSubscribeResponse.extend({
+  tax_cents: wireCents.nonnegative().optional(),
   amount_due_cents: wireCents.optional(),
   cost_next_period_cents: wireCents,
   cost_today_cents: wireCents,
@@ -167,7 +168,7 @@ const PreviewSchema = zPreviewSubscribeResponse.extend({
   proration_unused_cents: wireCents.optional(),
   current_plan: PlanInfoSchema.optional(),
   new_plan: PlanInfoSchema,
-  discounts: z.array(SubscriptionDiscountSchema).optional()
+  discounts: z.array(SubscriptionDiscountSchema).optional(),
 })
 
 /**
@@ -185,6 +186,9 @@ export interface PreviewSubscribeInput {
   readonly promotionCode?: string
   readonly teamCreditStopId?: string
   readonly checkoutAttemptId?: string
+  readonly billingAddress?: z.infer<
+    typeof zPreviewSubscribeRequest
+  >['billing_address']
 }
 
 export interface PreviewSubscribeOptions {
@@ -216,7 +220,7 @@ export interface BillingCommands {
    */
   previewSubscribe: (
     input: PreviewSubscribeInput,
-    options?: PreviewSubscribeOptions
+    options?: PreviewSubscribeOptions,
   ) => Promise<PreviewSubscribeResult>
   resubscribe: () => Promise<SubscriptionCommandResult>
   cancelSubscription: () => Promise<SubscriptionCommandResult>
@@ -227,7 +231,7 @@ export interface BillingCommands {
    */
   cancelOperation: (
     operationId: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => Promise<CancelOperationResult>
   /** Returns the portal URL; the host decides how to open it. */
   openPaymentPortal: (input: {
@@ -249,7 +253,7 @@ type IssueOutcome =
 
 const ALREADY_HELD: SubscriptionCommandResult = {
   status: 'ok',
-  value: { phase: 'succeeded' }
+  value: { phase: 'succeeded' },
 }
 
 function coded(code: SubscriptionCommandCode): SubscriptionCommandFailure {
@@ -282,7 +286,7 @@ function refusedWhilePending(failure: BillingFailure): BillingFailure {
 
 function mapServerCode(
   failure: BillingFailure,
-  alreadyHeldCode: string
+  alreadyHeldCode: string,
 ): IssueOutcome {
   // A server code the caller's request already satisfies is a success.
   if (refusedWith(failure, alreadyHeldCode)) {
@@ -298,21 +302,30 @@ function dropEmpty(value: string | undefined): string | undefined {
 }
 
 function previewRequestBody(input: PreviewSubscribeInput): unknown {
-  const { planSlug, promotionCode, teamCreditStopId, checkoutAttemptId } = input
+  const {
+    planSlug,
+    promotionCode,
+    teamCreditStopId,
+    checkoutAttemptId,
+    billingAddress,
+  } = input
   return {
     plan_slug: planSlug,
     ...(promotionCode === undefined ? {} : { promotion_code: promotionCode }),
+    ...(billingAddress === undefined
+      ? {}
+      : { billing_address: billingAddress }),
     ...(teamCreditStopId === undefined
       ? {}
       : { team_credit_stop_id: teamCreditStopId }),
     ...(checkoutAttemptId === undefined
       ? {}
-      : { checkout_attempt_id: checkoutAttemptId })
+      : { checkout_attempt_id: checkoutAttemptId }),
   }
 }
 
 export function createBillingCommands(
-  options: BillingCommandsOptions
+  options: BillingCommandsOptions,
 ): BillingCommands {
   const {
     transport,
@@ -320,7 +333,7 @@ export function createBillingCommands(
     statusReader,
     capabilities,
     credits,
-    idempotencyKey = () => crypto.randomUUID()
+    idempotencyKey = () => crypto.randomUUID(),
   } = options
 
   async function refreshAfterSuccess(): Promise<void> {
@@ -333,7 +346,7 @@ export function createBillingCommands(
     body: unknown,
     parse: (body: unknown) => ParsedBillingBody<T>,
     key?: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) {
     return readValidatedBillingResponse(
       transport,
@@ -342,15 +355,15 @@ export function createBillingCommands(
         route,
         body,
         ...(key === undefined ? {} : { idempotencyKey: key }),
-        ...(signal === undefined ? {} : { signal })
+        ...(signal === undefined ? {} : { signal }),
       },
-      parse
+      parse,
     )
   }
 
   async function settle(
     kind: BillingOperationKind,
-    issue: () => Promise<IssueOutcome>
+    issue: () => Promise<IssueOutcome>,
   ): Promise<SubscriptionCommandResult> {
     // The lifecycle carries only the shared codes; the command's own verdict
     // and what it read off the issuing response wait here for `begin` to
@@ -387,8 +400,8 @@ export function createBillingCommands(
       value: {
         phase: operation.phase,
         operation,
-        ...(issuedStatus === undefined ? {} : { issuedStatus })
-      }
+        ...(issuedStatus === undefined ? {} : { issuedStatus }),
+      },
     }
   }
 
@@ -398,13 +411,13 @@ export function createBillingCommands(
       SUBSCRIBE_ROUTE,
       { ...input, idempotency_key: key },
       (body) => zSubscribeResponse.safeParse(body),
-      key
+      key,
     )
     if (response.status === 'error') {
       if (
         matchesServerCode(
           response,
-          REACTIVATION_CONFIRMATION_REQUIRED_SERVER_CODE
+          REACTIVATION_CONFIRMATION_REQUIRED_SERVER_CODE,
         )
       ) {
         return coded('REACTIVATION_CONFIRMATION_REQUIRED')
@@ -418,7 +431,7 @@ export function createBillingCommands(
       return {
         status: 'ok',
         value: { operationId: billing_op_id },
-        issuedStatus: status
+        issuedStatus: status,
       }
     }
     if (payment_method_url === undefined) {
@@ -427,7 +440,7 @@ export function createBillingCommands(
     return {
       status: 'ok',
       value: { operationId: billing_op_id, actionUrl: payment_method_url },
-      issuedStatus: status
+      issuedStatus: status,
     }
   }
 
@@ -437,14 +450,14 @@ export function createBillingCommands(
       RESUBSCRIBE_ROUTE,
       { idempotency_key: key },
       (body) => zResubscribeResponse.safeParse(body),
-      key
+      key,
     )
     if (response.status === 'error') {
       return mapServerCode(response, NOT_SCHEDULED_FOR_CANCELLATION_SERVER_CODE)
     }
     return {
       status: 'ok',
-      value: { operationId: response.value.data.billing_op_id }
+      value: { operationId: response.value.data.billing_op_id },
     }
   }
 
@@ -454,21 +467,21 @@ export function createBillingCommands(
       CANCEL_SUBSCRIPTION_ROUTE,
       { idempotency_key: key },
       (body) => zCancelSubscriptionResponse2.safeParse(body),
-      key
+      key,
     )
     if (response.status === 'error') {
       return mapServerCode(response, ALREADY_CANCELED_SERVER_CODE)
     }
     return {
       status: 'ok',
-      value: { operationId: response.value.data.billing_op_id }
+      value: { operationId: response.value.data.billing_op_id },
     }
   }
 
   const resubscribe = () => settle('subscription', issueResubscribe)
 
   async function subscribe(
-    input: SubscribeInput
+    input: SubscribeInput,
   ): Promise<SubscriptionCommandResult> {
     const confirmationToken = dropEmpty(input.confirmation_token)
     const savedPaymentMethodId = dropEmpty(input.saved_payment_method_id)
@@ -480,7 +493,7 @@ export function createBillingCommands(
     const request: SubscribeInput = {
       ...input,
       confirmation_token: confirmationToken,
-      saved_payment_method_id: savedPaymentMethodId
+      saved_payment_method_id: savedPaymentMethodId,
     }
     if (!zSubscribeRequest.safeParse(request).success) {
       return coded('INVALID_REQUEST')
@@ -491,7 +504,7 @@ export function createBillingCommands(
 
   async function previewSubscribe(
     input: PreviewSubscribeInput,
-    options: PreviewSubscribeOptions = {}
+    options: PreviewSubscribeOptions = {},
   ): Promise<PreviewSubscribeResult> {
     const body = previewRequestBody(input)
     if (!zPreviewSubscribeRequest.safeParse(body).success) {
@@ -506,9 +519,9 @@ export function createBillingCommands(
         ...(options.signal === undefined ? {} : { signal: options.signal }),
         ...(options.timeoutMs === undefined
           ? {}
-          : { timeoutMs: options.timeoutMs })
+          : { timeoutMs: options.timeoutMs }),
       },
-      (raw) => PreviewSchema.safeParse(raw)
+      (raw) => PreviewSchema.safeParse(raw),
     )
     return response.status === 'error'
       ? response
@@ -521,7 +534,7 @@ export function createBillingCommands(
     const response = await post(
       PAYMENT_PORTAL_ROUTE,
       input.returnUrl === undefined ? {} : { return_url: input.returnUrl },
-      (body) => zPaymentPortalResponse.safeParse(body)
+      (body) => zPaymentPortalResponse.safeParse(body),
     )
     if (response.status === 'error') return response
     const url = validateActionUrl(response.value.data.url)
@@ -529,7 +542,7 @@ export function createBillingCommands(
       return {
         status: 'error',
         code: 'MALFORMED_RESPONSE',
-        httpStatus: response.value.httpStatus
+        httpStatus: response.value.httpStatus,
       }
     }
     return { status: 'ok', value: { url } }
@@ -537,18 +550,18 @@ export function createBillingCommands(
 
   async function cancelOperation(
     operationId: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<CancelOperationResult> {
     const response = await post(
       cancelOperationRoute(operationId),
       undefined,
       (body) => zCancelBillingOpResponse.safeParse(body),
       undefined,
-      signal
+      signal,
     )
     if (response.status === 'error') {
       const refusal = CANCEL_REFUSAL_SERVER_CODES.find((code) =>
-        refusedWith(response, code)
+        refusedWith(response, code),
       )
       if (refusal === undefined) return response
       lifecycle.wake()
@@ -564,6 +577,6 @@ export function createBillingCommands(
     resubscribe,
     cancelSubscription: () => settle('cancel', issueCancel),
     cancelOperation,
-    openPaymentPortal
+    openPaymentPortal,
   }
 }

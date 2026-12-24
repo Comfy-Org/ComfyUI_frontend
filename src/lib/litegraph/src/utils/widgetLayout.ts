@@ -1,6 +1,6 @@
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
-import type { IBaseWidget, WidgetSizing } from '@comfyorg/graph-model/widgets'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget, WidgetSizing } from '@comfyorg/graph-model/widgets'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { resolvePromotedWidgetSource } from '@/core/graph/subgraph/resolvePromotedWidgetSource'
@@ -18,7 +18,7 @@ function isFirstSizingFailure(widget: IBaseWidget) {
 function measureWidget(
   widget: IBaseWidget,
   node: LGraphNode,
-  width: number
+  width: number,
 ): WidgetSizing | undefined {
   if (widget.computeSize) {
     return { kind: 'fixed', height: widget.computeSize(width)[1] }
@@ -31,7 +31,7 @@ function measureWidget(
 export function getWidgetSizing(
   widget: IBaseWidget,
   node: LGraphNode,
-  width = node.size[0]
+  width = node.size[0],
 ): WidgetSizing | undefined {
   const source = resolvePromotedWidgetSource(undefined, node, widget)
   const owner = source?.sourceNode ?? node
@@ -45,7 +45,7 @@ export function getWidgetSizing(
         surface: 'graph',
         tags: { outcome: 'degraded' },
         context: { nodeType: owner.type, widgetType: concrete.type },
-        fingerprint: ['error_measuring_widget', concrete.type]
+        fingerprint: ['error_measuring_widget', concrete.type],
       })
     }
     return undefined
@@ -61,7 +61,7 @@ export function minRowHeight(sizing: WidgetSizing): number {
 export function widgetRowSizings(
   sizings: readonly (WidgetSizing | undefined)[],
   defaultHeight: number,
-  rowGap: number
+  rowGap: number,
 ): WidgetSizing[] {
   return sizings.map((measured) => {
     const sizing = measured ?? { kind: 'fixed', height: defaultHeight }
@@ -75,12 +75,12 @@ export function widgetRowSizings(
 export function publishWidgetRenderFacts(
   node: LGraphNode,
   widget: IBaseWidget,
-  sizing: WidgetSizing | undefined
+  sizing: WidgetSizing | undefined,
 ): void {
   const graphId = node.graph?.rootGraph.id
   if (!graphId) return
   useWidgetValueStore().setWidgetRenderFacts(
     widgetId(graphId, node.id, widget.name),
-    { sizing, renderer: widgetRenderer(widget) }
+    { sizing, renderer: widgetRenderer(widget) },
   )
 }

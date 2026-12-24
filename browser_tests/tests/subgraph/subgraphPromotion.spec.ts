@@ -1,18 +1,17 @@
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 import {
   getPromotedWidgetNames,
-  getPromotedWidgetCount
+  getPromotedWidgetCount,
 } from '@e2e/fixtures/utils/promotedWidgets'
+import { expect } from '@playwright/test'
 
 async function expectPromotedWidgetNamesToContain(
   comfyPage: ComfyPage,
   nodeId: string,
-  widgetName: string
+  widgetName: string,
 ) {
   await expect
     .poll(() => getPromotedWidgetNames(comfyPage, nodeId))
@@ -22,7 +21,7 @@ async function expectPromotedWidgetNamesToContain(
 async function expectPromotedWidgetCountToBeGreaterThan(
   comfyPage: ComfyPage,
   nodeId: string,
-  count: number
+  count: number,
 ) {
   await expect
     .poll(() => getPromotedWidgetCount(comfyPage, nodeId))
@@ -37,7 +36,7 @@ test.describe(
 
     test.describe('Auto-promotion on Convert to Subgraph', () => {
       test('Recommended widgets are auto-promoted when creating a subgraph', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('default')
 
@@ -55,7 +54,7 @@ test.describe(
       })
 
       test('Preview-capable nodes keep regular and pseudo-widget promotions when converted', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('default')
 
@@ -69,7 +68,7 @@ test.describe(
       })
 
       test('SaveImage/PreviewImage nodes get pseudo-widget promoted', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('default')
 
@@ -83,7 +82,7 @@ test.describe(
         await expectPromotedWidgetNamesToContain(
           comfyPage,
           String(subgraphNode.id),
-          'filename_prefix'
+          'filename_prefix',
         )
       })
     })
@@ -93,7 +92,7 @@ test.describe(
       { tag: ['@vue-nodes'] },
       () => {
         test('Promoted widget connected to the subgraph input is interactive on the host', async ({
-          comfyPage
+          comfyPage,
         }) => {
           await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
 
@@ -101,7 +100,7 @@ test.describe(
           await comfyPage.vueNodes.enterSubgraph(subgraphNodeId)
           await comfyPage.subgraph.promoteWidget(
             comfyPage.vueNodes.getNodeByTitle('KSampler'),
-            'steps'
+            'steps',
           )
           await comfyPage.subgraph.exitViaBreadcrumb()
 
@@ -116,8 +115,8 @@ test.describe(
           test.use({
             initialSettings: {
               'Comfy.UseNewMenu': 'Top',
-              'Comfy.Node.AlwaysShowAdvancedWidgets': false
-            }
+              'Comfy.Node.AlwaysShowAdvancedWidgets': false,
+            },
           })
 
           test(
@@ -131,7 +130,7 @@ test.describe(
                 await test.step('Promote a hidden advanced widget onto a new subgraph', () =>
                   comfyPage.subgraph.createWithPromotedAdvancedWidget({
                     nodeType: 'ModelSamplingFlux',
-                    widgetName: 'max_shift'
+                    widgetName: 'max_shift',
                   }))
 
               const hostId = String(host.id)
@@ -153,10 +152,10 @@ test.describe(
                   await comfyPage.workflow.saveWorkflow(workflowName)
                 expect(
                   saved.nodes.find((node) => String(node.id) === hostId)
-                    ?.widgets_values
+                    ?.widgets_values,
                 ).toContain(2.25)
                 await comfyPage.workflow.reloadAndOpenPersistedWorkflow(
-                  workflowName
+                  workflowName,
                 )
                 await expect(input).toHaveValue('2.25')
               })
@@ -174,34 +173,34 @@ test.describe(
                   await comfyPage.workflow.saveActiveWorkflow(workflowName)
                 expect(
                   saved.nodes.find((node) => String(node.id) === hostId)
-                    ?.widgets_values
+                    ?.widgets_values,
                 ).toContain(2.5)
               })
 
               await test.step('Reopen the workflow in LiteGraph', async () => {
                 await comfyPage.workflow.reloadAndOpenPersistedWorkflow(
-                  workflowName
+                  workflowName,
                 )
                 const host = await comfyPage.nodeOps.getNodeRefById(hostId)
                 const widget = await host.getWidgetByName('max_shift')
                 await expect.poll(() => widget.getValue()).toBe(2.5)
               })
-            }
+            },
           )
         })
 
         test('Promoted text widget renders and enters the subgraph in Vue mode', async ({
-          comfyPage
+          comfyPage,
         }) => {
           await comfyPage.workflow.loadWorkflow(
-            'subgraphs/subgraph-with-promoted-text-widget'
+            'subgraphs/subgraph-with-promoted-text-widget',
           )
 
           const subgraphVueNode = comfyPage.vueNodes.getNodeLocator('11')
           await expect(subgraphVueNode).toBeVisible()
 
           const enterButton = subgraphVueNode.getByTestId(
-            'subgraph-enter-button'
+            'subgraph-enter-button',
           )
           await expect(enterButton).toBeVisible()
 
@@ -215,16 +214,16 @@ test.describe(
 
           await expect.poll(() => comfyPage.subgraph.isInSubgraph()).toBe(true)
         })
-      }
+      },
     )
 
     test.describe('Promoted Widget Reactivity', { tag: ['@vue-nodes'] }, () => {
       // https://github.com/Comfy-Org/ComfyUI_frontend/issues/14495
       test('Promoted STRING widget edit survives a rebind of the interior link', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/subgraph-with-promoted-text-widget'
+          'subgraphs/subgraph-with-promoted-text-widget',
         )
 
         const hostValue = 'promoted-value-rebind-test'
@@ -239,11 +238,11 @@ test.describe(
 
         const interiorNodes = await comfyPage.nodeOps.getNodeRefsByType(
           'CLIPTextEncode',
-          true
+          true,
         )
         expect(
           interiorNodes,
-          'Expected exactly one interior CLIPTextEncode'
+          'Expected exactly one interior CLIPTextEncode',
         ).toHaveLength(1)
 
         await comfyPage.subgraph.rebindPromotedInput(interiorNodes[0], 'text')
@@ -256,7 +255,7 @@ test.describe(
 
     test.describe('Manual Promote/Demote via Context Menu', () => {
       test('Can promote and un-promote a widget from inside a subgraph', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
 
@@ -271,7 +270,7 @@ test.describe(
         await comfyPage.canvasOps.mouseClickAt(widgetPos, { button: 'right' })
 
         const promoteEntry = comfyPage.page.getByRole('menuitem', {
-          name: /Promote Widget/
+          name: /Promote Widget/,
         })
 
         await expect(promoteEntry).toBeVisible()
@@ -284,7 +283,7 @@ test.describe(
       })
 
       test('Can un-promote a widget from inside a subgraph', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
 
@@ -298,7 +297,7 @@ test.describe(
         await comfyPage.canvasOps.mouseClickAt(widgetPos, { button: 'right' })
 
         const promoteEntry = comfyPage.page.getByRole('menuitem', {
-          name: /Promote Widget/
+          name: /Promote Widget/,
         })
 
         await expect(promoteEntry).toBeVisible()
@@ -330,12 +329,12 @@ test.describe(
       () => {
         test.use({
           initialSettings: {
-            'Comfy.UseNewMenu': 'Top'
-          }
+            'Comfy.UseNewMenu': 'Top',
+          },
         })
 
         test('Right-click on textarea widget inside subgraph shows Promote Widget option', async ({
-          comfyPage
+          comfyPage,
         }) => {
           await comfyPage.workflow.loadWorkflow('subgraphs/nested-subgraph')
 
@@ -359,26 +358,26 @@ test.describe(
 
           await expect(promoteEntry.first()).toBeVisible()
         })
-      }
+      },
     )
 
     test.describe('Pseudo-Widget Promotion', () => {
       test('Promoted preview nodes render custom content in Vue mode', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/subgraph-with-preview-node'
+          'subgraphs/subgraph-with-preview-node',
         )
 
         await expectPromotedWidgetNamesToContain(
           comfyPage,
           '5',
-          'filename_prefix'
+          'filename_prefix',
         )
       })
 
       test('Converting SaveImage to subgraph promotes its widgets', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('default')
 
@@ -393,7 +392,7 @@ test.describe(
         await expectPromotedWidgetNamesToContain(
           comfyPage,
           nodeId,
-          'filename_prefix'
+          'filename_prefix',
         )
         await expectPromotedWidgetCountToBeGreaterThan(comfyPage, nodeId, 0)
       })
@@ -405,7 +404,7 @@ test.describe(
       () => {
         test.beforeEach(async ({ comfyPage }) => {
           await comfyPage.workflow.loadWorkflow(
-            'subgraphs/subgraph-with-preview-node'
+            'subgraphs/subgraph-with-preview-node',
           )
 
           const subgraphVueNode = comfyPage.vueNodes.getNodeLocator('5')
@@ -416,14 +415,14 @@ test.describe(
             .toEqual(
               expect.arrayContaining([
                 'filename_prefix',
-                expect.stringMatching(/^\$\$/)
-              ])
+                expect.stringMatching(/^\$\$/),
+              ]),
             )
 
           const loadImageNode = await comfyPage.nodeOps.getNodeRefById('11')
           const loadImagePosition = await loadImageNode.getPosition()
           await comfyPage.dragDrop.dragAndDropFile('image64x64.webp', {
-            dropPosition: loadImagePosition
+            dropPosition: loadImagePosition,
           })
 
           await comfyPage.command.executeCommand('Comfy.QueuePrompt')
@@ -431,17 +430,17 @@ test.describe(
           const nodeBody = subgraphVueNode.getByTestId('node-body-5')
           await expect(nodeBody).toBeVisible()
           await expect(
-            nodeBody.locator('.lg-node-widgets > div').first()
+            nodeBody.locator('.lg-node-widgets > div').first(),
           ).toBeVisible()
 
           await expect(nodeBody.locator('.image-preview img')).toHaveCount(1, {
-            timeout: 30_000
+            timeout: 30_000,
           })
           await expect(nodeBody.locator('.lg-node-widgets')).not.toContainText(
-            '$$canvas-image-preview'
+            '$$canvas-image-preview',
           )
         })
-      }
+      },
     )
 
     test.describe(
@@ -449,10 +448,10 @@ test.describe(
       { tag: ['@vue-nodes'] },
       () => {
         test('Externally linked promotions stay disabled while unlinked textareas remain editable', async ({
-          comfyPage
+          comfyPage,
         }) => {
           await comfyPage.workflow.loadWorkflow(
-            'subgraphs/subgraph-nested-promotion'
+            'subgraphs/subgraph-nested-promotion',
           )
 
           await expect
@@ -462,7 +461,7 @@ test.describe(
           const subgraphNode = comfyPage.vueNodes.getNodeLocator('5')
           const linkedTextarea = subgraphNode.getByRole('textbox', {
             name: 'string_a',
-            exact: true
+            exact: true,
           })
           await expect(linkedTextarea).toBeVisible()
           await expect(linkedTextarea).toBeDisabled()
@@ -484,15 +483,15 @@ test.describe(
           }
           expect(editedTextarea).toBe(true)
         })
-      }
+      },
     )
 
     test.describe('Promotion Cleanup', () => {
       test('Removing subgraph node clears promotion store entries', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/subgraph-with-promoted-text-widget'
+          'subgraphs/subgraph-with-promoted-text-widget',
         )
 
         await expect
@@ -506,10 +505,10 @@ test.describe(
       })
 
       test('Nested promoted widget entries reflect interior changes after slot removal', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/subgraph-nested-promotion'
+          'subgraphs/subgraph-nested-promotion',
         )
 
         await expectPromotedWidgetCountToBeGreaterThan(comfyPage, '5', 0)
@@ -548,10 +547,10 @@ test.describe(
       })
 
       test('Removing I/O slot removes associated promoted widget', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/subgraph-with-promoted-text-widget'
+          'subgraphs/subgraph-with-promoted-text-widget',
         )
 
         await expect
@@ -573,12 +572,12 @@ test.describe(
 
       test('Does not cleanup unconfigured Primitive', async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/subgraph-with-link-and-proxied-primitive'
+          'subgraphs/subgraph-with-link-and-proxied-primitive',
         )
         await expect
           .poll(
             () => getPromotedWidgetCount(comfyPage, '2'),
-            'Primitive widget is restored on load'
+            'Primitive widget is restored on load',
           )
           .toBe(2)
 
@@ -588,7 +587,7 @@ test.describe(
         await expect
           .poll(
             () => promotedPrimitive.getValue(),
-            'Primitive widget is not in a disconnected state'
+            'Primitive widget is not in a disconnected state',
           )
           .toBe(0)
       })
@@ -601,7 +600,7 @@ test.describe(
         await comfyPage.settings.setSetting('Comfy.UseNewMenu', 'Top')
 
         const clipFixture = await comfyPage.vueNodes.getFixtureByTitle(
-          'CLIP Text Encode (Prompt)'
+          'CLIP Text Encode (Prompt)',
         )
         await comfyPage.contextMenu.openForVueNode(clipFixture.header)
         await comfyPage.contextMenu.clickMenuItemExact('Convert to Subgraph')
@@ -618,14 +617,14 @@ test.describe(
           .poll(() => getPromotedWidgetNames(comfyPage, subgraphNodeId))
           .toContain('text')
         await expect(
-          subgraphNode.getByRole('textbox', { name: 'text' })
+          subgraphNode.getByRole('textbox', { name: 'text' }),
         ).toBeVisible()
 
         await comfyPage.vueNodes.enterSubgraph(subgraphNodeId)
         await expect.poll(() => comfyPage.subgraph.isInSubgraph()).toBe(true)
 
         const interiorClip = await comfyPage.vueNodes.getFixtureByTitle(
-          'CLIP Text Encode (Prompt)'
+          'CLIP Text Encode (Prompt)',
         )
         await interiorClip.delete()
 
@@ -638,11 +637,11 @@ test.describe(
           .poll(() => getPromotedWidgetNames(comfyPage, subgraphNodeId))
           .not.toContain('text')
         await expect(
-          subgraphNodeAfter.getByRole('textbox', { name: 'text' })
+          subgraphNodeAfter.getByRole('textbox', { name: 'text' }),
         ).toBeHidden()
-      }
+      },
     )
-  }
+  },
 )
 
 test(
@@ -670,7 +669,7 @@ test(
       await expect(subgraphNode).toBeVisible()
       await expect(steps).toBeHidden()
     })
-  }
+  },
 )
 
 test(
@@ -686,20 +685,20 @@ test(
     await editor.togglePromotion(subgraphNode, {
       nodeName: 'KSampler',
       widgetName: 'steps',
-      toState: true
+      toState: true,
     })
     await expect(steps, 'Promote widget').toBeVisible()
     await editor.togglePromotion(subgraphNode, {
       nodeName: 'KSampler',
       widgetName: 'cfg',
-      toState: true
+      toState: true,
     })
     await expect(cfg, 'Promote widget').toBeVisible()
 
     await test.step('widgets display in order promoted', async () => {
       await expect(editor.promotionItems.first()).toContainText('steps')
       await expect(
-        subgraphNode.getByTestId(TestIds.widgets.layoutFieldLabel).first()
+        subgraphNode.getByTestId(TestIds.widgets.layoutFieldLabel).first(),
       ).toHaveText('steps')
     })
 
@@ -707,7 +706,7 @@ test(
       await editor.dragItem(0, 1)
       await expect(editor.promotionItems.first()).toContainText('cfg')
       await expect(
-        subgraphNode.getByTestId(TestIds.widgets.layoutFieldLabel).first()
+        subgraphNode.getByTestId(TestIds.widgets.layoutFieldLabel).first(),
       ).toHaveText('cfg')
     })
 
@@ -715,7 +714,7 @@ test(
     await comfyPage.subgraph.removeSlot('input', 'steps')
     await comfyPage.subgraph.exitViaBreadcrumb()
     await expect(steps, 'Un-promote widget').toBeHidden()
-  }
+  },
 )
 
 test(
@@ -730,7 +729,7 @@ test(
     await editor.togglePromotion(subgraphNode, {
       nodeName: 'KSampler',
       widgetName: 'steps',
-      toState: true
+      toState: true,
     })
     await expect(steps, 'Promote widget').toBeVisible()
 
@@ -747,7 +746,7 @@ test(
     })
 
     await expect(steps).toHaveCount(1)
-  }
+  },
 )
 
 test(
@@ -783,14 +782,14 @@ test(
       await editor.togglePromotion(subgraph.root, {
         nodeId: '1',
         widgetName: '$$canvas-image-preview',
-        toState: true
+        toState: true,
       })
       await expect(subgraph.content).toHaveCount(1)
 
       await editor.togglePromotion(subgraph.root, {
         nodeId: '2',
         widgetName: '$$canvas-image-preview',
-        toState: true
+        toState: true,
       })
 
       await expect(subgraph.content).toHaveCount(2)
@@ -800,11 +799,11 @@ test(
       await editor.togglePromotion(subgraph.root, {
         nodeId: '1',
         widgetName: '$$canvas-image-preview',
-        toState: false
+        toState: false,
       })
       await expect(subgraph.content).toHaveCount(1)
     })
-  }
+  },
 )
 
 test(
@@ -830,5 +829,5 @@ test(
     await editor.ensureOpen(subgraphNode)
     const stepsItem = await editor.resolveItem({ widgetName: 'steps' })
     await expect(editor.getToggleButton(stepsItem)).toBeDisabled()
-  }
+  },
 )

@@ -15,7 +15,7 @@ function setupOverlay(initial: LightInfoEntry[] = []) {
 function sceneLights(scene: THREE.Scene): THREE.Light[] {
   return scene.children.filter(
     (c): c is THREE.Light =>
-      c instanceof THREE.Light && !(c instanceof THREE.HemisphereLight)
+      c instanceof THREE.Light && !(c instanceof THREE.HemisphereLight),
   )
 }
 
@@ -33,10 +33,10 @@ describe('LightInfoOverlay', () => {
   describe('attach / detach', () => {
     it('adds the studio scene, ambient light, and one rig per light', () => {
       expect(
-        ctx.scene.children.find((c) => c.name === 'LightInfoStudio')
+        ctx.scene.children.find((c) => c.name === 'LightInfoStudio'),
       ).toBeDefined()
       expect(
-        ctx.scene.children.some((c) => c instanceof THREE.HemisphereLight)
+        ctx.scene.children.some((c) => c instanceof THREE.HemisphereLight),
       ).toBe(true)
       expect(sceneLights(ctx.scene)).toHaveLength(1)
       expect(ctx.overlay.markerMeshes()).toHaveLength(1)
@@ -46,10 +46,10 @@ describe('LightInfoOverlay', () => {
       ctx.overlay.detach()
 
       expect(
-        ctx.scene.children.find((c) => c.name === 'LightInfoStudio')
+        ctx.scene.children.find((c) => c.name === 'LightInfoStudio'),
       ).toBeUndefined()
       expect(ctx.scene.children.some((c) => c instanceof THREE.Light)).toBe(
-        false
+        false,
       )
     })
   })
@@ -60,9 +60,9 @@ describe('LightInfoOverlay', () => {
         [
           createDefaultLight('directional'),
           createDefaultLight('point'),
-          createDefaultLight('spot')
+          createDefaultLight('spot'),
         ],
-        0
+        0,
       )
 
       const lights = sceneLights(ctx.scene)
@@ -75,7 +75,7 @@ describe('LightInfoOverlay', () => {
     it('removes rigs when lights are removed', () => {
       ctx.overlay.applyLights(
         [createDefaultLight('directional'), createDefaultLight('point')],
-        0
+        0,
       )
       ctx.overlay.applyLights([createDefaultLight('point')], 0)
 
@@ -87,14 +87,14 @@ describe('LightInfoOverlay', () => {
       ctx.overlay.applyLights(
         [
           { ...createDefaultLight('directional'), color: '#ff0000' },
-          { ...createDefaultLight('point'), intensity: 42 }
+          { ...createDefaultLight('point'), intensity: 42 },
         ],
-        0
+        0,
       )
 
       const lights = sceneLights(ctx.scene)
       const directional = lights.find(
-        (l) => l instanceof THREE.DirectionalLight
+        (l) => l instanceof THREE.DirectionalLight,
       )!
       const point = lights.find((l) => l instanceof THREE.PointLight)!
       expect(directional.color.getHexString()).toBe('ff0000')
@@ -108,10 +108,10 @@ describe('LightInfoOverlay', () => {
             ...createDefaultLight('spot'),
             range: 20,
             innerConeAngle: 15,
-            outerConeAngle: 30
-          }
+            outerConeAngle: 30,
+          },
         ],
-        0
+        0,
       )
 
       const spot = sceneLights(ctx.scene)[0] as THREE.SpotLight
@@ -125,13 +125,13 @@ describe('LightInfoOverlay', () => {
         [
           { ...createDefaultLight('point'), castShadow: false },
           { ...createDefaultLight('point'), radius: 0 },
-          { ...createDefaultLight('point'), radius: 0.5 }
+          { ...createDefaultLight('point'), radius: 0.5 },
         ],
-        0
+        0,
       )
 
       const [off, hard, soft] = sceneLights(ctx.scene).filter(
-        (l): l is THREE.PointLight => l instanceof THREE.PointLight
+        (l): l is THREE.PointLight => l instanceof THREE.PointLight,
       )
       expect(off.castShadow).toBe(false)
       expect(hard.castShadow).toBe(true)
@@ -142,7 +142,7 @@ describe('LightInfoOverlay', () => {
     it('tags markers with their light index and scales the selected one', () => {
       ctx.overlay.applyLights(
         [createDefaultLight('directional'), createDefaultLight('point')],
-        1
+        1,
       )
 
       const markers = ctx.overlay.markerMeshes()
@@ -166,14 +166,14 @@ describe('LightInfoOverlay', () => {
     it('shows the helper only for the selected light', () => {
       ctx.overlay.applyLights(
         [createDefaultLight('directional'), createDefaultLight('point')],
-        0
+        0,
       )
 
       const directionalHelper = ctx.scene.children.find(
-        (c) => c instanceof THREE.DirectionalLightHelper
+        (c) => c instanceof THREE.DirectionalLightHelper,
       )
       const pointHelper = ctx.scene.children.find(
-        (c) => c instanceof THREE.PointLightHelper
+        (c) => c instanceof THREE.PointLightHelper,
       )
       expect(directionalHelper?.visible).toBe(true)
       expect(pointHelper?.visible).toBe(false)
@@ -185,8 +185,8 @@ describe('LightInfoOverlay', () => {
       expect(ctx.overlay.markerMeshes()[0].visible).toBe(false)
       expect(
         ctx.scene.children.some(
-          (c) => c instanceof THREE.DirectionalLightHelper && c.visible
-        )
+          (c) => c instanceof THREE.DirectionalLightHelper && c.visible,
+        ),
       ).toBe(false)
     })
   })

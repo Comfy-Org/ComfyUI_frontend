@@ -7,7 +7,7 @@ import type {
   JSONReport,
   JSONReportSpec,
   JSONReportSuite,
-  JSONReportTest
+  JSONReportTest,
 } from '@playwright/test/reporter'
 import { describe, expect, it, onTestFinished } from 'vitest'
 
@@ -35,7 +35,7 @@ interface ReportFixture {
 function spec(
   id: string,
   title: string,
-  status: JSONReportTest['status']
+  status: JSONReportTest['status'],
 ): SpecFixture {
   return { id, title, file: FILE, tests: [{ status }] }
 }
@@ -44,7 +44,7 @@ function stats(
   counts: Pick<
     JSONReport['stats'],
     'expected' | 'unexpected' | 'flaky' | 'skipped'
-  >
+  >,
 ): JSONReport['stats'] {
   return { startTime: '2026-10-29T00:00:00.000Z', duration: 1, ...counts }
 }
@@ -52,7 +52,7 @@ function stats(
 function runExtractor(
   files: Record<string, string>,
   baseUrl = BASE_URL,
-  testRoot?: string
+  testRoot?: string,
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'extract-playwright-counts-'))
   try {
@@ -75,7 +75,7 @@ function extract(report: unknown, baseUrl = BASE_URL, testRoot?: string) {
   return runExtractor(
     { 'report.json': JSON.stringify(report) },
     baseUrl,
-    testRoot
+    testRoot,
   ).counts
 }
 
@@ -85,16 +85,16 @@ function failing(...specs: SpecFixture[]): ReportFixture {
       expected: 0,
       unexpected: specs.length,
       flaky: 0,
-      skipped: 0
+      skipped: 0,
     }),
-    suites: [{ title: FILE, file: FILE, specs }]
+    suites: [{ title: FILE, file: FILE, specs }],
   }
 }
 
 const mixedReport: ReportFixture = {
   config: {
     rootDir: '/__w/ComfyUI_frontend/ComfyUI_frontend/browser_tests',
-    configFile: '/__w/ComfyUI_frontend/ComfyUI_frontend/playwright.config.ts'
+    configFile: '/__w/ComfyUI_frontend/ComfyUI_frontend/playwright.config.ts',
   },
   stats: stats({ expected: 3, unexpected: 1, flaky: 1, skipped: 1 }),
   suites: [
@@ -109,12 +109,12 @@ const mixedReport: ReportFixture = {
           specs: [
             spec('fail-1', 'saves a workflow', 'unexpected'),
             spec('flaky-1', 'recovers on retry', 'flaky'),
-            spec('skip-1', 'is skipped', 'skipped')
-          ]
-        }
-      ]
-    }
-  ]
+            spec('skip-1', 'is skipped', 'skipped'),
+          ],
+        },
+      ],
+    },
+  ],
 }
 
 describe('extract-playwright-counts on a Playwright JSON report', () => {
@@ -124,7 +124,7 @@ describe('extract-playwright-counts on a Playwright JSON report', () => {
       failed: 1,
       flaky: 1,
       skipped: 1,
-      total: 6
+      total: 6,
     })
   })
 
@@ -133,8 +133,8 @@ describe('extract-playwright-counts on a Playwright JSON report', () => {
       {
         name: `${FILE} › Save › saves a workflow`,
         file: `browser_tests/${FILE}`,
-        reportUrl: `${BASE_URL}/#?testId=fail-1`
-      }
+        reportUrl: `${BASE_URL}/#?testId=fail-1`,
+      },
     ])
   })
 
@@ -148,13 +148,13 @@ describe('extract-playwright-counts on a Playwright JSON report', () => {
     const noConfigFile = { ...mixedReport, config: { rootDir: '/elsewhere' } }
 
     expect(
-      extract(noConfigFile, BASE_URL, 'browser_tests').failures[0].file
+      extract(noConfigFile, BASE_URL, 'browser_tests').failures[0].file,
     ).toBe(`browser_tests/${FILE}`)
   })
 
   it('prefers the test root the report states over the supplied one', () => {
     expect(extract(mixedReport, BASE_URL, 'elsewhere').failures[0].file).toBe(
-      `browser_tests/${FILE}`
+      `browser_tests/${FILE}`,
     )
   })
 
@@ -170,16 +170,16 @@ describe('extract-playwright-counts on a Playwright JSON report', () => {
           {
             title: FILE,
             file: FILE,
-            specs: [spec('flaky-1', 'recovers on retry', 'flaky')]
-          }
-        ]
-      }).failures
+            specs: [spec('flaky-1', 'recovers on retry', 'flaky')],
+          },
+        ],
+      }).failures,
     ).toEqual([])
   })
 
   it('caps the failure list so the PR comment stays within its size limit', () => {
     const specs = Array.from({ length: 30 }, (_, i) =>
-      spec(`f${i}`, `case ${i}`, 'unexpected')
+      spec(`f${i}`, `case ${i}`, 'unexpected'),
     )
     const counts = extract(failing(...specs))
 
@@ -189,13 +189,13 @@ describe('extract-playwright-counts on a Playwright JSON report', () => {
 
   it('bounds the listed characters, not only the number of entries', () => {
     const specs = Array.from({ length: 20 }, (_, i) =>
-      spec(`f${i}`, 'x'.repeat(70_000), 'unexpected')
+      spec(`f${i}`, 'x'.repeat(70_000), 'unexpected'),
     )
     const counts = extract(failing(...specs))
     const listed = counts.failures.reduce(
       (chars: number, failure: { name: string; file: string }) =>
         chars + failure.name.length + failure.file.length,
-      0
+      0,
     )
 
     expect(counts.failed).toBe(20)
@@ -208,8 +208,8 @@ describe('extract-playwright-counts on a Playwright JSON report', () => {
     expect(
       extract({
         ...failing(spec('fail-1', 'saves', 'unexpected')),
-        suites: [{ title: FILE, specs: [malformed] }]
-      })
+        suites: [{ title: FILE, specs: [malformed] }],
+      }),
     ).toMatchObject({ failed: 1, total: 1, failures: [] })
   })
 })
@@ -222,10 +222,10 @@ describe('extract-playwright-counts on untrusted report content', () => {
           expected: 'a[$(touch pwned)]',
           unexpected: -2,
           flaky: 1.5,
-          skipped: 2
+          skipped: 2,
         },
-        suites: []
-      })
+        suites: [],
+      }),
     ).toMatchObject({ passed: 0, failed: 0, flaky: 0, skipped: 2, total: 2 })
   })
 
@@ -235,10 +235,10 @@ describe('extract-playwright-counts on untrusted report content', () => {
         ...spec(
           '../x?y',
           'a|b\nc [x](https://evil) <!-- section:z:end --> @team',
-          'unexpected'
+          'unexpected',
         ),
-        file: 'tests/a|b\n.spec.ts'
-      })
+        file: 'tests/a|b\n.spec.ts',
+      }),
     ).failures
 
     expect(failure.name).not.toMatch(/[|\n\r<>[\]]/)
@@ -251,7 +251,7 @@ describe('extract-playwright-counts on untrusted report content', () => {
     const marker = join(tmpdir(), `extract-playwright-${process.pid}-pwned`)
     onTestFinished(() => rmSync(marker, { force: true }))
     const { counts } = runExtractor({
-      'index.html': `<script>window.playwrightReport = {stats: (() => { process.getBuiltinModule('fs').writeFileSync(${JSON.stringify(marker)}, ''); return { expected: 1 } })()};</script>`
+      'index.html': `<script>window.playwrightReport = {stats: (() => { process.getBuiltinModule('fs').writeFileSync(${JSON.stringify(marker)}, ''); return { expected: 1 } })()};</script>`,
     })
 
     expect(existsSync(marker)).toBe(false)
@@ -265,46 +265,46 @@ describe('extract-playwright-counts on an HTML report without report.json', () =
       format: 'embedded base64 report',
       html: `<script>window.playwrightReportBase64 = "${Buffer.from(
         JSON.stringify({
-          stats: { expected: 4, unexpected: 1, flaky: 0, skipped: 1 }
-        })
-      ).toString('base64')}"</script>`
+          stats: { expected: 4, unexpected: 1, flaky: 0, skipped: 1 },
+        }),
+      ).toString('base64')}"</script>`,
     },
     {
       format: 'embedded JSON report',
-      html: '<script>window.playwrightReport = {"stats": {"expected": 4, "unexpected": 1, "flaky": 0, "skipped": 1}};</script>'
+      html: '<script>window.playwrightReport = {"stats": {"expected": 4, "unexpected": 1, "flaky": 0, "skipped": 1}};</script>',
     },
     {
       format: 'rendered stats',
-      html: '<div>4 passed · 1 failed · 0 flaky · 1 skipped</div>'
+      html: '<div>4 passed · 1 failed · 0 flaky · 1 skipped</div>',
     },
     {
       format: 'summary text',
-      html: '<p>4 tests passed</p><p>1 test failed</p><p>1 test skipped</p>'
-    }
+      html: '<p>4 tests passed</p><p>1 test failed</p><p>1 test skipped</p>',
+    },
   ])('reads the counts from the $format', ({ html }) => {
     expect(runExtractor({ 'index.html': html }).counts).toMatchObject({
       passed: 4,
       failed: 1,
       flaky: 0,
       skipped: 1,
-      total: 6
+      total: 6,
     })
   })
 
   it.for([
     {
       format: 'rendered stats',
-      html: '<div>9999999999999999999999999 passed · 1 failed · 0 flaky · 0 skipped</div>'
+      html: '<div>9999999999999999999999999 passed · 1 failed · 0 flaky · 0 skipped</div>',
     },
     {
       format: 'summary text',
-      html: '<p>9999999999999999999999999 tests passed</p><p>1 test failed</p>'
-    }
+      html: '<p>9999999999999999999999999 tests passed</p><p>1 test failed</p>',
+    },
   ])('ignores counts too large to be exact in $format', ({ html }) => {
     expect(runExtractor({ 'index.html': html }).counts).toMatchObject({
       passed: 0,
       failed: 1,
-      total: 1
+      total: 1,
     })
   })
 })

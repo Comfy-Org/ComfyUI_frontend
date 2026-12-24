@@ -14,9 +14,9 @@ describe('useConflictDetectionStore', () => {
         {
           type: 'pending',
           current_value: 'no_registry_data',
-          required_value: 'registry_data_available'
-        }
-      ]
+          required_value: 'registry_data_available',
+        },
+      ],
     },
     {
       package_id: 'comfyui-easy-use',
@@ -27,9 +27,9 @@ describe('useConflictDetectionStore', () => {
         {
           type: 'comfyui_version',
           current_value: '0.3.43',
-          required_value: '<0.3.40'
-        }
-      ]
+          required_value: '<0.3.40',
+        },
+      ],
     },
     {
       package_id: 'img2colors-comfyui-node',
@@ -40,10 +40,10 @@ describe('useConflictDetectionStore', () => {
         {
           type: 'banned',
           current_value: 'installed',
-          required_value: 'not_banned'
-        }
-      ]
-    }
+          required_value: 'not_banned',
+        },
+      ],
+    },
   ]
 
   describe('initial state', () => {
@@ -114,7 +114,7 @@ describe('useConflictDetectionStore', () => {
     it('should return empty array when no banned packages', () => {
       const store = useConflictDetectionStore()
       const noBannedPackages = mockConflictedPackages.filter(
-        (pkg) => !pkg.conflicts.some((c) => c.type === 'banned')
+        (pkg) => !pkg.conflicts.some((c) => c.type === 'banned'),
       )
       store.setConflictedPackages(noBannedPackages)
 
@@ -226,14 +226,14 @@ describe('useConflictDetectionStore', () => {
           {
             type: 'banned',
             current_value: 'installed',
-            required_value: 'not_banned'
+            required_value: 'not_banned',
           },
           {
             type: 'pending',
             current_value: 'no_registry_data',
-            required_value: 'registry_data_available'
-          }
-        ]
+            required_value: 'registry_data_available',
+          },
+        ],
       }
 
       store.setConflictedPackages([multiConflictPackage])
@@ -243,7 +243,7 @@ describe('useConflictDetectionStore', () => {
       expect(store.securityPendingPackages).toHaveLength(1)
       expect(store.bannedPackages[0].package_id).toBe('multi-conflict-package')
       expect(store.securityPendingPackages[0].package_id).toBe(
-        'multi-conflict-package'
+        'multi-conflict-package',
       )
     })
 
@@ -254,7 +254,7 @@ describe('useConflictDetectionStore', () => {
         package_name: 'No Conflict Package',
         has_conflict: false,
         is_compatible: true,
-        conflicts: []
+        conflicts: [],
       }
 
       store.setConflictedPackages([noConflictPackage])
