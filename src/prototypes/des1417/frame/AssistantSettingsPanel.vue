@@ -20,7 +20,7 @@ import { useOutsideAssistantStore } from './outsideAssistantStore'
 
 const TITLE = 'AI assistants (MCP)'
 const NOTE =
-  'This is a stand-in for the prototype. The real page is designed in DES-1416.'
+  'This is a stand-in for the prototype. The real page is designed separately.'
 
 const store = useOutsideAssistantStore()
 const assistant = computed(() => store.all[store.settingsAssistant])
