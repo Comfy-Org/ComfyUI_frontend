@@ -11,10 +11,10 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { autogrowThenMaskNodeDef } from '@e2e/fixtures/data/autogrowThenMaskNodeDef'
 import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
+import { installNamedWidgets } from '@e2e/fixtures/utils/installNamedWidgets'
 import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -34,45 +34,31 @@ const def: ComfyNodeDef = {
   },
   input_order: { required: ['images', 'mask', 'prompt', 'detail'] },
 }
+const objectDef: ComfyNodeDef = {
+  ...def,
+  input: {
+    ...def.input,
+    optional: { source: ['STRING', { forceInput: true }] },
+  },
+  input_order: { ...def.input_order, optional: ['source'] },
+}
 const workflowId = '2f1a9b4e-3c7d-4e9a-9a1e-1c2d3e4f5a6b'
 const thread_id = 'b1c9a7d2-5e4f-4a3b-9c1d-6e7f8a9b0c1d'
 const message_id = 'd4e5f6a7-8b9c-4d0e-9f1a-2b3c4d5e6f7a'
 
-async function installNamedWidgets(page: Page) {
-  // Model an extension that saves and restores widgets by name.
-  await page.evaluate((type) => {
-    const proto = window.LiteGraph!.registered_node_types[type].prototype
-    const configure = proto.onConfigure
-    proto.onConfigure = function (data) {
-      configure?.call(this, data)
-      const values: unknown = data.widgets_values
-      if (!values || typeof values !== 'object' || Array.isArray(values)) return
-      for (const widget of this.widgets ?? []) {
-        const value: unknown = Reflect.get(values, widget.name)
-        if (typeof value === 'string') widget.value = value
-      }
-    }
-    proto.onSerialize = function (data) {
-      Reflect.set(
-        data,
-        'widgets_values',
-        Object.fromEntries(
-          (this.widgets ?? []).map(({ name, value }) => [name, value]),
-        ),
-      )
-    }
-  }, type)
-}
-
 // Synthetic coverage for https://linear.app/comfyorg/issue/FRONT-5442
-for (const { shape, install, expected } of [
+for (const { shape, install, expected, settings, definition } of [
   {
     shape: 'array',
+    definition: def,
+    settings: undefined,
     install: () => Promise.resolve(),
     expected: ['accepted edit', 'preserve me'],
   },
   {
     shape: 'object',
+    definition: objectDef,
+    settings: { 'Comfy.Workflow.NamedValuesRestore': false },
     install: installNamedWidgets,
     expected: { prompt: 'accepted edit', detail: 'preserve me' },
   },
@@ -96,7 +82,8 @@ for (const { shape, install, expected } of [
       await socket.install()
       await bootAgentApp(page, true, {
         vueNodes: true,
-        objectInfo: { [type]: def },
+        settings,
+        objectInfo: { [type]: definition },
         beforeNavigate: async (page) => {
           await mockAgentTurnApi(page, {
             thread_id,
@@ -120,7 +107,7 @@ for (const { shape, install, expected } of [
         type: 'agent_message_done',
         data: { message_id, thread_id },
       })
-      await install(page)
+      await install(page, type)
       const id = await page.evaluate((type) => {
         const node = window.LiteGraph!.createNode(type)
         if (!node) throw new Error('Missing synthetic node')
@@ -134,7 +121,6 @@ for (const { shape, install, expected } of [
       await expect
         .poll(() => socket.humanOpOutcomes().map((op) => op.outcome))
         .toEqual(['applied'])
-      // The host uses catalog order to project the named values into a saved array.
       const probe = host
         .projection()
         .nodes.find((entry) => String(entry.id) === id)
