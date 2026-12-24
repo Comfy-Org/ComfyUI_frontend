@@ -1559,6 +1559,17 @@ export class LiveGraphApplier {
     cause?: unknown,
   ): void {
     this.incrementFailureCount(errorType)
+    this.reportTerminal(key, message, errorType, context, cause)
+  }
+
+  /** Reports once without failing the frame, so nothing is queued for retry. */
+  private reportTerminal(
+    key: string,
+    message: string,
+    errorType: string,
+    context: Record<string, unknown> | (() => Record<string, unknown>),
+    cause?: unknown,
+  ): void {
     if (this.reported.has(key)) return
     this.reported.add(key)
     reportError(
@@ -2457,7 +2468,7 @@ export class LiveGraphApplier {
       !!input &&
       LiteGraph.isValidConnection(source.type, input.type)
     if (!target || !input || !source || !typeCompatible) {
-      this.reportOnce(
+      const unresolved = [
         `interior-link:${definitionId}:${link.id}`,
         `Cannot resolve document interior link ${link.id} on the canvas`,
         'agent_graph_link_unresolved',
@@ -2469,11 +2480,13 @@ export class LiveGraphApplier {
           inputFound: !!input,
           typeCompatible,
         },
-      )
+      ] as const
+      if (!target || !slots) this.reportOnce(...unresolved)
+      else this.reportTerminal(...unresolved)
       return
     }
     if (source.connect(input, target)) return
-    this.reportOnce(
+    this.reportTerminal(
       `interior-link-refused:${definitionId}:${link.id}`,
       `Live graph refused document interior link ${link.id}`,
       'agent_graph_link_refused',

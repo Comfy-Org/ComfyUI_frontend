@@ -19,6 +19,7 @@ import {
   agentSubgraphNodeDefs,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Browser, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
@@ -190,6 +191,11 @@ async function openTwoTabs(
       for (const context of contexts) await context.close()
     },
   }
+}
+
+async function redraw(page: Page): Promise<void> {
+  await page.evaluate(() => window.app!.canvas.setDirty(true, true))
+  await nextFrame(page)
 }
 
 function drain(tab: Tab): WireOpEnvelope[] {
@@ -536,6 +542,29 @@ test.describe(
         await expectConverged(host, tabs)
         expect(await Promise.all(tabs.map(feeds))).toEqual([
           [positiveId, null],
+          [positiveId, negativeId],
+        ])
+
+        await a.page.evaluate((seedIds) => {
+          const graph = window.app!.canvas.graph!
+          const sink = graph.nodes.find(
+            (n) => n.type === 'KSampler' && seedIds.includes(String(n.id)),
+          )!
+          sink.disconnectInput(
+            sink.inputs.findIndex((i) => i.name === 'positive'),
+          )
+        }, a.seedIds)
+        const before = (await canvasShape(a.page, a.seedIds)).nodes.length
+        await humanAdd(b.page, 'CLIPTextEncode', [100, 1200])
+        await expect
+          .poll(async () => {
+            drain(b)
+            return (await canvasShape(a.page, a.seedIds)).nodes.length
+          })
+          .toBe(before + 1)
+        await Promise.all(tabs.map(({ page }) => redraw(page)))
+        expect(await Promise.all(tabs.map(feeds))).toEqual([
+          [null, null],
           [positiveId, negativeId],
         ])
       } finally {

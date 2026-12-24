@@ -915,9 +915,13 @@ export function readBoundaryDeclarations(doc: Y.Doc): BoundaryDeclarations {
 }
 
 interface BoundarySlot {
-  id: string
+  id: string | undefined
   name: string
   type: unknown
+}
+
+function declaredIds(inputs: readonly BoundaryDeclaration[]): Set<string> {
+  return new Set(inputs.flatMap(({ id }) => (id === undefined ? [] : [id])))
 }
 
 function uniqueReplacement<T extends BoundarySlot>(
@@ -928,9 +932,10 @@ function uniqueReplacement<T extends BoundarySlot>(
   // Recreated inputs have fresh IDs. Never substitute a surviving namesake,
   // and never take a slot whose ID another declaration still owns.
   if (inputs.filter((input) => input.name === name).length !== 1) return
-  const owned = new Set(inputs.map((input) => input.id))
+  const owned = declaredIds(inputs)
   const matches = slots.filter(
-    (slot) => slot.name === name && !owned.has(slot.id),
+    (slot) =>
+      slot.name === name && (slot.id === undefined || !owned.has(slot.id)),
   )
   return matches.length === 1 && fitsType(matches[0], type)
     ? matches[0]

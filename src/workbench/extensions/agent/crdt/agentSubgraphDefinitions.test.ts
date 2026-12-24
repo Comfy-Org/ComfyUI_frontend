@@ -1151,7 +1151,7 @@ describe('resolveBoundaryInput', () => {
     doc: Y.Doc,
     definitionId: string,
     index: number,
-    slots: readonly { id: string; name: string; type: unknown }[],
+    slots: readonly { id: string | undefined; name: string; type: unknown }[],
   ) =>
     resolveBoundaryInput(
       readBoundaryDeclarations(doc),
@@ -1223,8 +1223,29 @@ describe('resolveBoundaryInput', () => {
       { name: 'x', type: 'INT' },
       { name: 'y', type: 'INT' },
     ])
-    const live = { id: 'z', name: 'y', type: 'INT' }
-    expect(resolve(doc, definition.id, 1, [live])).toBe(live)
+    const live = [
+      { id: undefined, name: 'x', type: 'INT' },
+      { id: undefined, name: 'y', type: 'INT' },
+    ]
+    expect(resolve(doc, definition.id, 1, live)).toBe(live[1])
+    expect(resolve(doc, definition.id, 0, [live[1], live[0]])).toBe(live[0])
+  })
+
+  it('refuses a name fallback when two declarations share the name', () => {
+    const definition = createTestSubgraphData()
+    const doc = seed(definition)
+    storedDefinition(doc, definition.id).set('inputs', [first, second])
+    const fresh = { ...first, id: 'c' }
+    expect(resolve(doc, definition.id, 0, [fresh])).toBeUndefined()
+    expect(resolve(doc, definition.id, 1, [fresh])).toBeUndefined()
+  })
+
+  it('refuses a declaration whose ID another declaration repeats', () => {
+    const definition = createTestSubgraphData()
+    const doc = seed(definition)
+    const x = { id: 'a', name: 'x', type: 'INT' }
+    storedDefinition(doc, definition.id).set('inputs', [x, { ...x, name: 'y' }])
+    expect(resolve(doc, definition.id, 0, [x])).toBeUndefined()
   })
 
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25903#discussion_r5025819147
