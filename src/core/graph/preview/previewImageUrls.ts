@@ -16,10 +16,9 @@ export function usePreviewImageUrls(
   const rendered = useRenderedRecipe(() => recipeOf(toValue(value)))
   return computed(() => {
     const preview = toValue(value)
-    if (!preview || preview.kind === 'value') return undefined
-    return preview.kind === 'image'
-      ? preview.urls
-      : (rendered.value ?? baseImage(preview))
+    if (preview?.kind === 'image') return preview.urls
+    const recipe = recipeOf(preview)
+    return recipe && (rendered.value ?? baseImage(recipe))
   })
 }
 
@@ -57,12 +56,19 @@ function recipeOf(value: PreviewValue | undefined): Recipe | undefined {
 function baseImage(value: Recipe): readonly string[] | undefined {
   const source = sourceImage(value)
   if (source.kind === 'image') return source.urls
-  return source.kind === 'value' ? undefined : baseImage(source)
+  const recipe = recipeOf(source)
+  return recipe && baseImage(recipe)
+}
+
+function isRenderable(
+  value: PreviewValue,
+): value is Recipe | Extract<PreviewValue, { kind: 'image' }> {
+  return value.kind !== 'value' && value.kind !== 'requiresRun'
 }
 
 function isExact(value: PreviewValue): boolean {
+  if (!isRenderable(value)) return false
   if (value.kind === 'image') return true
-  if (value.kind === 'value') return false
   if (value.kind === 'filter')
     return rendersExactly(value.filter, value.params) && isExact(value.source)
   return isExact(value.base) && isExact(value.overlay)
@@ -123,7 +129,7 @@ async function renderToObjectUrls(
 }
 
 function batchSize(value: PreviewValue): number {
-  if (value.kind === 'value') return 0
+  if (!isRenderable(value)) return 0
   return value.kind === 'image'
     ? value.urls.length
     : batchSize(sourceImage(value))
@@ -148,7 +154,7 @@ async function renderToCanvas(
   index: number,
   isSuperseded: () => boolean,
 ): Promise<HTMLCanvasElement | undefined> {
-  if (value.kind === 'value' || isSuperseded()) return undefined
+  if (!isRenderable(value) || isSuperseded()) return undefined
   if (value.kind === 'image') {
     const url = value.urls[Math.min(index, value.urls.length - 1)]
     const image = url && (await loadImage(url))

@@ -1,0 +1,49 @@
+{
+  "last_node_id": 3,
+  "last_link_id": 2,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "PrimitiveString",
+      "pos": [100, 200],
+      "size": [220, 80],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [{ "name": "STRING", "type": "STRING", "links": [1] }],
+      "properties": {},
+      "widgets_values": ["Comfy"]
+    },
+    {
+      "id": 2,
+      "type": "StringFormat",
+      "pos": [370, 200],
+      "size": [280, 160],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [{ "name": "values.a", "type": "*", "link": 1 }],
+      "outputs": [{ "name": "STRING", "type": "STRING", "links": [2] }],
+      "properties": {},
+      "widgets_values": ["Hello {{world}}, {a}!"]
+    },
+    {
+      "id": 3,
+      "type": "PreviewAny",
+      "pos": [700, 200],
+      "size": [300, 160],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [{ "name": "source", "type": "*", "link": 2 }],
+      "outputs": [{ "name": "STRING", "type": "STRING", "links": null }],
+      "properties": {}
+    }
+  ],
+  "links": [
+    [1, 1, 0, 2, 0, "STRING"],
+    [2, 2, 0, 3, 0, "STRING"]
+  ],
+  "version": 0.4
+}
