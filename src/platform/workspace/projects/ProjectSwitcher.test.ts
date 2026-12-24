@@ -1,7 +1,8 @@
+import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { defineComponent, h, nextTick } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
@@ -10,11 +11,14 @@ import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { handledDefaultProjectRunNotPermitted } from '@/platform/workspace/defaultProjectRunNotPermitted'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import ProjectSwitcher from '@/platform/workspace/projects/ProjectSwitcher.vue'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useWorkspaceStore } from '@/stores/workspaceStore'
 
+vi.mock(import('firebase/auth'))
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,
 }))
@@ -63,6 +67,35 @@ describe('ProjectSwitcher', () => {
 
     expect(useProjectsStore().switcherMounts).toBe(1)
     useProjectsStore().requestSwitcherOpen()
+
+    expect(
+      await screen.findByRole('menuitemradio', { name: /^Studio/ }),
+    ).toBeInTheDocument()
+  })
+
+  it('opens a switcher that only mounts once focus mode is left', async () => {
+    listProjects.mockResolvedValue(listProjectsByRole.editor)
+    await useProjectsStore().load()
+    const Topbar = defineComponent(
+      () => () => (useWorkspaceStore().focusMode ? null : h(ProjectSwitcher)),
+    )
+    render(Topbar, { global: { plugins: [i18n] } })
+    handledDefaultProjectRunNotPermitted(
+      new PromptExecutionError(
+        {
+          error: {
+            type: 'DEFAULT_PROJECT_RUN_NOT_PERMITTED',
+            code: 'default_project_run_not_permitted',
+            message: 'refused',
+          },
+        },
+        403,
+      ),
+    )
+    useWorkspaceStore().focusMode = true
+    await nextTick()
+
+    await useToast().toasts[0].actions[0].onClick()
 
     expect(
       await screen.findByRole('menuitemradio', { name: /^Studio/ }),
