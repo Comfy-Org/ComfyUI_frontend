@@ -389,11 +389,13 @@ interface MalformedDocNode {
   discriminate(): {
     classType?: string
     valueShapes: string
+    absentKeyParents: string
     producer: NodeProducer
   }
 }
 
 const MAX_SHAPED_ELEMENTS = 16
+const MAX_SHAPED_PARENTS = 4
 const MAX_DIAGNOSTIC_CHARS = 1024
 const MAX_REPORTED_OP_IDS = 4
 const OMISSION_MARKER_CHARS = 8
@@ -534,6 +536,73 @@ function issueShapes(fields: unknown, error: z.ZodError): string {
     .join('; ')
 }
 
+const DIAGNOSTIC_SCHEMA_KEYS: ReadonlySet<string> = new Set([
+  'bgcolor',
+  'boundingRect',
+  'color',
+  'color_off',
+  'color_on',
+  'dir',
+  'flags',
+  'hasErrors',
+  'id',
+  'inputs',
+  'label',
+  'link',
+  'links',
+  'localized_name',
+  'locked',
+  'mode',
+  'name',
+  'nameLocked',
+  'optional',
+  'order',
+  'outputs',
+  'pos',
+  'properties',
+  'shape',
+  'size',
+  'slot_index',
+  'title',
+  'type',
+  'widget',
+  'widgets_values',
+])
+
+function keyShapes(value: object): string {
+  const keys = Object.keys(value).sort()
+  const known = keys.filter((key) => DIAGNOSTIC_SCHEMA_KEYS.has(key))
+  const shaped = known
+    .slice(0, MAX_SHAPED_ELEMENTS)
+    .map((key) => `${key}:${valueShape(Reflect.get(value, key))}`)
+  const omitted = known.length - shaped.length
+  if (omitted > 0) shaped.push(`+${omitted}`)
+  const unknown = keys.length - known.length
+  if (unknown > 0) shaped.push(`other:${unknown}`)
+  return `{${shaped.join(',')}}`
+}
+
+function absentKeyParentShapes(fields: unknown, error: z.ZodError): string {
+  const parents = new Map<string, object>()
+  for (const { path } of error.issues) {
+    if (path.length === 0 || shapeAtPath(fields, path) !== 'absent') continue
+    const parentPath = path.slice(0, -1)
+    const parent = parentPath.reduce<unknown>(
+      (cursor, key) => Reflect.get(Object(cursor), key),
+      fields,
+    )
+    const label = parentPath.length === 0 ? '(node)' : parentPath.join('.')
+    if (typeof parent === 'object' && parent !== null && !parents.has(label))
+      parents.set(label, parent)
+  }
+  const shaped = [...parents.entries()]
+    .slice(0, MAX_SHAPED_PARENTS)
+    .map(([label, parent]) => `${label} ${keyShapes(parent)}`)
+  const omitted = parents.size - shaped.length
+  if (omitted > 0) shaped.push(`+${omitted}`)
+  return shaped.join('; ')
+}
+
 function actorKind(actor: unknown): ActorKind {
   const kind = typeof actor === 'string' ? actor.split(':', 1)[0] : ''
   return kind === 'agent' || kind === 'human' ? kind : 'unknown'
@@ -637,6 +706,7 @@ function readDocNode(
         return {
           classType: typeof fields.type === 'string' ? fields.type : undefined,
           valueShapes: issueShapes(fields, error),
+          absentKeyParents: absentKeyParentShapes(fields, error),
           producer: nodeProducer(doc, id),
         }
       },
@@ -2082,12 +2152,20 @@ export class LiveGraphApplier {
       return read
     }
     if (this.reported.has(key)) return null
-    const { classType, valueShapes, producer } = read.discriminate()
+    const { classType, valueShapes, absentKeyParents, producer } =
+      read.discriminate()
     this.reportOnce(
       key,
       `Document node ${id} (${classType ?? 'unknown class'}) is malformed: ${read.malformed}`,
       'agent_graph_node_malformed',
-      { nodeId: id, issues: read.malformed, classType, valueShapes, producer },
+      {
+        nodeId: id,
+        issues: read.malformed,
+        classType,
+        valueShapes,
+        absentKeyParents,
+        producer,
+      },
     )
     return null
   }
