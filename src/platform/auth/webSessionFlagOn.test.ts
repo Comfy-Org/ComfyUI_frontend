@@ -3182,106 +3182,76 @@ describe('booting the cloud identity from the session', () => {
       },
     )
 
-    describe('an Open ComfyUI launch from app.comfy.org', () => {
-      const launchPath =
-        '/user-select?workspace=ws-team&workspace_open=1&utm_source=comfy_platform'
-      const teamListing = () =>
-        jsonResponse({
-          workspaces: [
-            { id: 'ws-team', name: 'Team', type: 'team', role: 'member' },
-          ],
-        })
-
-      function launch() {
+    it.for<{
+      scenario: string
+      launchedBy: string
+      session: ServerSession
+      opener?: object
+      disabled?: boolean
+      path: string
+    }>([
+      {
+        scenario: 'names the signed-in account and has no opener',
+        launchedBy: 'user-a',
+        session: { userId: 'user-a' },
+        path: '/user-select',
+      },
+      {
+        scenario: 'names the signed-in account and its opener has closed',
+        launchedBy: 'user-a',
+        session: { userId: 'user-a' },
+        opener: { closed: true },
+        path: '/user-select',
+      },
+      {
+        scenario: 'names another member of the workspace',
+        launchedBy: 'user-a',
+        session: { userId: 'user-b' },
+        path: '/cloud/workspace-account',
+      },
+      {
+        scenario: 'names no account',
+        launchedBy: '1',
+        session: { userId: 'user-a' },
+        path: '/cloud/workspace-account',
+      },
+      {
+        scenario: 'names an account while Cloud is signed out',
+        launchedBy: 'user-a',
+        session: 'none',
+        path: '/cloud/workspace-account',
+      },
+      {
+        scenario: 'names the signed-in account while redemption is disabled',
+        launchedBy: 'user-a',
+        session: { userId: 'user-a' },
+        disabled: true,
+        path: '/cloud/workspace-account',
+      },
+    ])(
+      'opens $path when an Open ComfyUI launch $scenario',
+      async (
+        { launchedBy, session, opener = null, disabled = false, path },
+        { router },
+      ) => {
+        await install(session)
+        identity.resolve(null)
+        vi.stubGlobal('opener', opener)
+        vi.stubEnv('VITE_DISABLE_WORKSPACE_SIGN_IN_HANDOFF', String(disabled))
+        const destination = '/user-select?workspace=ws-team&workspace_open=1'
         globalThis.history.replaceState(
           null,
           '',
-          `${launchPath}&workspace_sign_in=1`,
+          `${destination}&workspace_sign_in=${launchedBy}`,
         )
         captureSignInHandoff()
-      }
 
-      it('opens the requested workspace on the shared session when no tab can vouch for the account', async ({
-        router,
-      }) => {
-        await install({ userId: 'user-a' })
-        identity.resolve(null)
-        respondToFetch(/\/api\/workspaces$/, teamListing)
-        vi.stubGlobal('opener', null)
-        launch()
+        await router.push(destination)
 
-        await router.push(launchPath)
-
-        expect(router.currentRoute.value.fullPath).toBe(launchPath)
-      })
-
-      it.for<{
-        scenario: string
-        session: ServerSession
-        rememberedLogin?: User
-        opener: object | null
-        listing: () => Response | Promise<Response>
-      }>([
-        {
-          scenario: 'the signed-in account cannot open the workspace',
-          session: { userId: 'user-a' },
-          opener: null,
-          listing: () => jsonResponse({ workspaces: [] }),
-        },
-        {
-          scenario: 'the workspace list is unavailable',
-          session: { userId: 'user-a' },
-          opener: null,
-          listing: () => jsonResponse({}, 503),
-        },
-        {
-          scenario: 'the workspace list never answers',
-          session: { userId: 'user-a' },
-          opener: null,
-          listing: () => new Promise<Response>(() => {}),
-        },
-        {
-          scenario: 'nobody is signed in to Cloud',
-          session: 'none',
-          opener: null,
-          listing: teamListing,
-        },
-        {
-          scenario: 'Cloud rebuilt the session from its own remembered login',
-          session: 'none',
-          rememberedLogin: USER_A,
-          opener: null,
-          listing: teamListing,
-        },
-        {
-          scenario: 'the opening tab did not confirm the account',
-          session: { userId: 'user-a' },
-          opener: { closed: true },
-          listing: teamListing,
-        },
-      ])(
-        'keeps account choice when $scenario',
-        async (
-          { session, rememberedLogin = null, opener, listing },
-          { router },
-        ) => {
-          await install(session)
-          identity.resolve(rememberedLogin)
-          respondToFetch(/\/api\/workspaces$/, listing)
-          vi.stubGlobal('opener', opener)
-          launch()
-
-          const navigation = router.push(launchPath)
-          await vi.advanceTimersByTimeAsync(20_000)
-          await navigation
-
-          expect(router.currentRoute.value).toMatchObject({
-            path: '/cloud/workspace-account',
-            query: { previousFullPath: encodeURIComponent(launchPath) },
-          })
-        },
-      )
-    })
+        expect(router.currentRoute.value.path).toBe(path)
+        expect(globalThis.location.href).not.toContain('workspace_sign_in')
+      },
+    )
 
     it('offers account choice while Cloud session reads are retrying', async ({
       router,

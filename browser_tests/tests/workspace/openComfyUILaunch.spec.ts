@@ -1,3 +1,4 @@
+import { WEB_SESSION } from '@e2e/fixtures/data/webSession'
 import {
   TEAM_WORKSPACE,
   TEAM_WORKSPACE_NAME,
@@ -11,10 +12,10 @@ test.describe(
   () => {
     test.use({
       firebaseLogin: false,
-      initialUrl: `/?workspace=${TEAM_WORKSPACE.id}&workspace_open=1&workspace_sign_in=1&utm_source=comfy_platform`,
+      initialUrl: `/?workspace=${TEAM_WORKSPACE.id}&workspace_open=1&workspace_sign_in=${WEB_SESSION.user.id}&utm_source=comfy_platform`,
     })
 
-    test('opens the editor in the requested workspace when the launch has no opener tab', async ({
+    test('opens the editor in the requested workspace when the launch names the signed-in account', async ({
       comfyPage,
     }) => {
       const { page } = comfyPage
