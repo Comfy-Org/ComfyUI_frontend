@@ -8,12 +8,17 @@ import { computed, shallowRef, watch } from 'vue'
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
-import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { unionBox } from '@/lib/litegraph/src/utils/arrange'
+import type {
+  LGraph,
+  LGraphCanvas,
+  LGraphNode,
+} from '@/lib/litegraph/src/litegraph'
+import { nodeBox } from '@/lib/litegraph/src/utils/arrange'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { AgentEditRun } from '@/stores/agentHighlightStore'
 import { useAgentHighlightStore } from '@/stores/agentHighlightStore'
+import { computeUnionBounds } from '@/utils/mathUtil'
 
 import type { CursorNode, CursorView } from './agentCursorTrip'
 import { createAgentCursor } from './agentCursorTrip'
@@ -99,11 +104,13 @@ export function useAgentHighlight() {
     openAreas: ScreenRect[]
   } | null = null
   let lastCamera = ''
+  let lastTurnKey: string | null = null
   let outOfSight: OutOfSight | null = null
   let outlineScale = 0
   let latestUpdateSeen: AgentEditRun['latestNodes'] | null = null
   const cursor = createAgentCursor()
   let isSwitchingGraph = false
+  let isPanDelayOver = false
   const viewSettling = useTimeoutFn(
     () => {
       chrome = null
@@ -125,8 +132,9 @@ export function useAgentHighlight() {
 
   const bannerStarting = useTimeoutFn(
     () => {
-      outOfSight = 'offScreen'
+      isPanDelayOver = true
       refreshIfChanged()
+      isPanDelayOver = false
     },
     BANNER_DELAY_AFTER_USER_PANS_MS,
     { immediate: false },
@@ -136,6 +144,14 @@ export function useAgentHighlight() {
     bannerStarting.stop()
     bannerEnding.stop()
     outOfSight = null
+  }
+
+  function forgetOtherTurn(): void {
+    if (store.openTurnKey === lastTurnKey) return
+    lastTurnKey = store.openTurnKey
+    latestUpdateSeen = null
+    cursor.clear()
+    clearOutOfSight()
   }
 
   function endBanner(graph: LGraph, run: AgentEditRun): void {
@@ -161,6 +177,7 @@ export function useAgentHighlight() {
     if (
       !outOfSight &&
       !isSwitchingGraph &&
+      !isPanDelayOver &&
       place === 'offScreen' &&
       latestUpdateSeen === latestNodes
     ) {
@@ -169,6 +186,7 @@ export function useAgentHighlight() {
     }
     bannerStarting.stop()
     const isPlaceCertain =
+      isPanDelayOver ||
       !viewSettling.isPending.value ||
       (isSwitchingGraph && place === 'outsideSubgraph')
     if (isPlaceCertain) outOfSight = place
@@ -212,6 +230,8 @@ export function useAgentHighlight() {
     const canvas = canvasStore.canvas
     const graph = canvasStore.currentGraph
     const run = shownRun.value
+    forgetOtherTurn()
+    if (!run) latestUpdateSeen = null
     if (!canvas || !graph || !run || canvas.graph !== graph) {
       cursor.clear()
       clearOutOfSight()
@@ -384,7 +404,9 @@ export function useAgentHighlight() {
     const canvas = latest && (await openGraphOf(latest))
     if (!canvas) return
 
-    const box = unionBox(nodes.filter((node) => node.graph === canvas.graph))
+    const box = computeUnionBounds(
+      nodes.filter((node) => node.graph === canvas.graph).map(drawnRect),
+    )
     if (box) frame(canvas, [box.x, box.y, box.width, box.height])
   }
 
@@ -398,10 +420,7 @@ export function useAgentHighlight() {
   }
 
   function frame(canvas: LGraphCanvas, target: ReadOnlyRect): void {
-    const { bounds, ...framing } = framingFor(
-      target,
-      visibleCanvasViewport(canvas),
-    )
+    const { bounds, ...framing } = framingFor(target, viewportToFrameIn(canvas))
     if (animates()) {
       canvas.animateToBounds(bounds, framing)
     } else {
@@ -486,6 +505,17 @@ function minimapRect(canvas: LGraphCanvas): ScreenRect | null {
     width: minimap.width,
     height: minimap.height,
   }
+}
+
+function viewportToFrameIn(canvas: LGraphCanvas): ReadOnlyRect {
+  const uncovered = uncoveredViewport(canvas)
+  const hasRoom = uncovered[2] > 0 && uncovered[3] > 0
+  return hasRoom ? uncovered : visibleCanvasViewport(canvas)
+}
+
+function drawnRect(node: LGraphNode): ReadOnlyRect {
+  const { x, y, width, height } = nodeBox(node)
+  return [x, y, width, height]
 }
 
 function isDrawn(edit: LocatedEdit): edit is DrawnEdit {

@@ -19,7 +19,8 @@
       <template #actions>
         <div class="flex shrink-0 items-center gap-1.5">
           <Button
-            v-if="banner.count > 0"
+            v-if="hasView"
+            ref="viewButton"
             variant="secondary"
             size="sm"
             @click="emit('view')"
@@ -45,7 +46,7 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import CanvasBanner from '@comfyorg/design-system/common/CanvasBanner'
-import { computed, onBeforeUnmount, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { EditsBanner } from './useAgentHighlight'
@@ -59,6 +60,12 @@ const emit = defineEmits<{ view: []; dismiss: []; focusLost: [] }>()
 
 const { t } = useI18n()
 const isFinished = computed(() => banner.status === 'finished')
+const hasView = computed(() => banner.count > 0)
+
+const viewButton = useTemplateRef('viewButton')
+watch(hasView, () => {
+  if (viewButton.value?.$el === document.activeElement) emit('focusLost')
+})
 
 const root = useTemplateRef('root')
 onBeforeUnmount(() => {
