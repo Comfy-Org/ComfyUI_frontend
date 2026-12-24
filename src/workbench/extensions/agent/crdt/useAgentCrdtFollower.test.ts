@@ -192,6 +192,7 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
 }))
 
 vi.mock(import('./crdtLog'), { spy: true })
+vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: telemetryState.reportError,
@@ -203,6 +204,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
 }))
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { reportAgentSocketCredentialRefused } from '@/workbench/extensions/agent/services/agent/agentAuth'
 
 import type { AgentCrdtStatus } from './agentCrdtStatus'
 import { clearDevEvents, devEvents } from './crdtLog'
@@ -1711,6 +1713,21 @@ describe('useAgentCrdtFollower', () => {
         expect(status().terminal).toBeNull()
         expect(agentSocket.reconnect).toHaveBeenCalledOnce()
         expect(bridge().resubscribe).toHaveBeenCalledTimes(attempts)
+        unmount()
+      })
+
+      it('reports the refused credential before reconnecting, so Desktop replaces it', () => {
+        const { unmount } = mountFollower('wf-1')
+        agentSocket.open()
+        vi.mocked(reportAgentSocketCredentialRefused).mockClear()
+
+        refuseCredential()
+
+        expect(reportAgentSocketCredentialRefused).toHaveBeenCalledOnce()
+        expect(
+          vi.mocked(reportAgentSocketCredentialRefused).mock
+            .invocationCallOrder[0],
+        ).toBeLessThan(agentSocket.reconnect.mock.invocationCallOrder[0])
         unmount()
       })
 
