@@ -29,10 +29,11 @@ function resolveWidgetEndpoints(
   visited: Set<NodeId>,
 ): TargetEndpoint[] {
   const node = graph.getNodeById(endpoint.targetNodeId)
-  if (!node || visited.has(node.id)) return []
-  visited.add(node.id)
+  if (!node) return []
 
   if (isRerouteNode(node)) {
+    if (visited.has(node.id)) return []
+    visited.add(node.id)
     return outputLinks(graph, node.id, 0).flatMap((link) =>
       resolveWidgetEndpoints(
         graph,

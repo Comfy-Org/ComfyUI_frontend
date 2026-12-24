@@ -181,4 +181,39 @@ describe('applyFirstWidgetValueToGraph', () => {
 
     expect(targetWidget.value).toBe(888888)
   })
+
+  it('propagates to multiple widget inputs on the same target node', () => {
+    const firstCallback = vi.fn()
+    const secondCallback = vi.fn()
+    const firstWidget = createWidget('first', 'old1', firstCallback)
+    const secondWidget = createWidget('second', 'old2', secondCallback)
+    const targetNode = fromPartial<TargetNode>({
+      id: toNodeId(7),
+      inputs: [
+        fromPartial<INodeInputSlot>({ widget: { name: 'first' } }),
+        fromPartial<INodeInputSlot>({ widget: { name: 'second' } }),
+      ],
+      widgets: [firstWidget, secondWidget],
+    })
+    const sourceNode = createSourceNode({
+      targetNode,
+      widgets: [createWidget('source', 'new value')],
+    })
+    useLinkStore().registerLink(GRAPH_SCOPE, {
+      id: toLinkId(2),
+      graphId: GRAPH_SCOPE.owningGraphId,
+      originNodeId: SOURCE_NODE_ID,
+      originSlot: 0,
+      targetNodeId: targetNode.id,
+      targetSlot: 1,
+      type: 'INT',
+    })
+
+    applyFirstWidgetValueToGraph(sourceNode)
+
+    expect(firstWidget.value).toBe('new value')
+    expect(secondWidget.value).toBe('new value')
+    expect(firstCallback).toHaveBeenCalledOnce()
+    expect(secondCallback).toHaveBeenCalledOnce()
+  })
 })
