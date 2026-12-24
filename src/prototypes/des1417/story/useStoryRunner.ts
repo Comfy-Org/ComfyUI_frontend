@@ -67,6 +67,7 @@ export function useStoryRunner() {
   let resolveNext: (() => void) | null = null
   let isEditing = false
   let stoppedByPerson = false
+  let hasChanged = false
   let alwaysAllowed = false
   let target = ''
   let context: StoryContext | null = null
@@ -240,6 +241,12 @@ export function useStoryRunner() {
     return comfy.runProgress() ? 'The run continues. ' : ''
   }
 
+  function changesSoFar(): string {
+    return hasChanged
+      ? `What I changed so far is still in “${target}”, and the rest is not done. Undo in ComfyUI takes it back.`
+      : `I have not changed anything in “${target}” yet.`
+  }
+
   async function resumeIfStopped(comfy: ComfyBridge, play: number) {
     while (stoppedByPerson) {
       note('You stopped the editing in ComfyUI')
@@ -247,7 +254,7 @@ export function useStoryRunner() {
         [
           {
             p: [
-              `I stopped. ${runContinues(comfy)}What I changed so far is still in “${target}”, and the rest is not done. Undo in ComfyUI takes it back. Editing is now turned off. ${HOW_TO_TURN_ON}`,
+              `I stopped. ${runContinues(comfy)}${changesSoFar()} Editing is now turned off. ${HOW_TO_TURN_ON}`,
             ],
           },
         ],
@@ -386,6 +393,7 @@ export function useStoryRunner() {
           await getApproval(step, play)
           break
         case 'startEditing':
+          hasChanged = false
           target = step.workflow ?? scenario.value.workflow
           await beginEditing(comfy, play)
           break
@@ -404,7 +412,9 @@ export function useStoryRunner() {
           }
           {
             const done = live(step.done, comfy)
-            comfy.edit(target, live(step.ops, comfy))
+            const ops = live(step.ops, comfy)
+            comfy.edit(target, ops)
+            hasChanged ||= ops.length > 0
             settle(id, done)
           }
           await wait(EDIT_MS, play)
