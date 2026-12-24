@@ -98,9 +98,7 @@ export function useKeybindingService() {
     reportBlockedSave(
       commandId,
       source,
-      source === 'managed_dialog'
-        ? dialogStore.dialogStack.at(-1)?.key
-        : undefined,
+      source === 'managed_dialog' ? dialogStore.dialogStack[0]?.key : undefined,
     )
   }
 

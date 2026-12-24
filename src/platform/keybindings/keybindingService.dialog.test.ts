@@ -312,6 +312,26 @@ describe('keybindingService - dialog gate', () => {
     )
   })
 
+  it('tags the newest managed dialog when several are open', async () => {
+    const component = markRaw({ template: '<div />' })
+    useDialogStore().showDialog({ key: 'dialog-older1', component })
+    useDialogStore().showDialog({ key: 'extension-newer', component })
+
+    const event = createKeyboardEvent('s', document.body, { ctrlKey: true })
+    await keybindingService.keybindHandler(event)
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({
+        tags: {
+          command_id: 'Comfy.SaveWorkflow',
+          modal_source: 'managed_dialog',
+          dialog_key: 'extension',
+        },
+      }),
+    )
+  })
+
   it('names the DOM modal that blocked a save shortcut', async () => {
     const dialog = document.createElement('div')
     dialog.setAttribute('role', 'dialog')
