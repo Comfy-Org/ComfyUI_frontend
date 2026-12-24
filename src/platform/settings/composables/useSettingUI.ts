@@ -25,12 +25,14 @@ import type { SettingTreeNode } from '@/platform/settings/composables/useSetting
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
 import { usePartnerNodeGovernanceStore } from '@/platform/workspace/stores/partnerNodeGovernanceStore'
+import { isPrototypeFrame } from '@/prototypes/des1417/protoMode'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 import { buildTree } from '@/utils/treeUtil'
 
 const CATEGORY_ICONS: Record<string, string> = {
   '3D': 'icon-[lucide--box]',
   about: 'icon-[lucide--info]',
+  'ai-assistants': 'icon-[lucide--plug]',
   Appearance: 'icon-[lucide--palette]',
   Comfy: 'icon-[lucide--settings]',
   credits: 'icon-[lucide--coins]',
@@ -292,7 +294,24 @@ export function useSettingUI(
     ),
   }
 
+  const assistantPanels: SettingPanelItem[] = isPrototypeFrame()
+    ? [
+        {
+          node: {
+            key: 'ai-assistants',
+            label: 'AI assistants (MCP)',
+            children: [],
+          },
+          component: defineAsyncComponent(
+            () =>
+              import('@/prototypes/des1417/frame/AssistantSettingsPanel.vue'),
+          ),
+        },
+      ]
+    : []
+
   const panels = computed<SettingPanelItem[]>(() => [
+    ...assistantPanels,
     aboutPanel,
     creditsPanel,
     userPanel,
@@ -359,6 +378,7 @@ export function useSettingUI(
         ...coreSettingCategories.value.slice(1).map(translateCategory),
         translateCategory(keybindingPanel.node),
         translateCategory(extensionPanel.node),
+        ...assistantPanels.map(({ node }) => translateCategory(node)),
         translateCategory(aboutPanel.node),
         ...(isDesktop ? [translateCategory(serverConfigPanel.node)] : []),
       ],

@@ -296,6 +296,7 @@ export interface ISettingGroup {
 
 export type SettingPanelType =
   | 'about'
+  | 'ai-assistants'
   | 'credits'
   | 'extension'
   | 'keybinding'

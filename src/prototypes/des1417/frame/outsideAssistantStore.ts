@@ -34,6 +34,7 @@ export const useOutsideAssistantStore = defineStore(
     const showsNodeButton = ref(false)
     const nodeButtonTarget = ref<NodeButtonTarget>('comfy')
     const copiedText = ref<string | null>(null)
+    const settingsAssistant = ref<AssistantId>('claude')
 
     const connected = computed(() =>
       Object.values(all).filter(({ isConnected }) => isConnected),
@@ -46,6 +47,7 @@ export const useOutsideAssistantStore = defineStore(
       showsNodeButton,
       nodeButtonTarget,
       copiedText,
+      settingsAssistant,
     }
   },
 )

@@ -39,7 +39,7 @@ const TYPING_MS = 700
 const EDIT_MS = 1100
 const PERSON_POLL_MS = 150
 const HOW_TO_TURN_ON =
-  'To turn it on, open the Claude Code menu in ComfyUI’s top bar and choose “Let Claude Code edit”.'
+  'To turn it on, open the Claude Code menu in ComfyUI’s top bar and switch on “Allow editing”.'
 
 export function useStoryRunner() {
   const scenarioId = useSafeLocalStorage('des1417.scenario', scenarios[0].id)

@@ -86,7 +86,7 @@ const twoAssistants: Scenario = {
     }),
     {
       do: 'person',
-      hint: 'Codex is working in “Upscale 4x”. Open its circle in the top bar and stop it.',
+      hint: 'Codex is working in “Upscale 4x”. Open its circle in the top bar and choose “Stop editing”.',
       act: (comfy) => comfy.setEditingAllowed('codex', false),
       isDone: (comfy) => comfy.isEditingOff('codex'),
     },
