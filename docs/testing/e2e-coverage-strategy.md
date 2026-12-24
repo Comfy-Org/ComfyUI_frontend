@@ -12,7 +12,7 @@ regenerated.
 ## 1. Summary
 
 - Coverage is already instrumented end to end for the `chromium` project and
-  published to Codecov (`e2e` flag), GitHub Pages, and Slack. Nothing gates on it and
+  published to Codecov (`e2e` flag) and GitHub Pages. Nothing gates on it and
   there is no per-area view, so gaps go unnoticed.
 - The headline E2E figure (68.1% of executable lines in loaded chunks) is
   incomplete. V8 coverage only sees chunks the browser actually loaded, so 457
@@ -45,7 +45,6 @@ regenerated.
 | E2E         | `ci-tests-e2e.yaml`, sharded `chromium` job only, `COLLECT_COVERAGE=true` at build and test time | Per-shard lcov via monocart (`ComfyPage.ts` `page` fixture, `globalTeardown.ts`)                                        |
 | E2E merge   | `ci-tests-e2e-coverage-package.yaml`, `tools/ci/src/cicd/package-e2e-coverage.sh`                | `lcov -a` merge, `genhtml` report, `e2e-coverage` + `e2e-coverage-html` artifacts                                       |
 | E2E publish | `ci-tests-e2e-coverage.yaml` (workflow_run)                                                      | Codecov flag `e2e`, GitHub Pages deploy on `main`                                                                       |
-| Reporting   | `coverage-slack-notify.yaml`, `tools/ci/src/coverage-slack-notify.ts`                            | Slack post per merged PR with unit and E2E deltas against an 80% target                                                 |
 | Gating      | `codecov.yml`                                                                                    | Default project status disabled; billing-web project and patch statuses informational; unit and E2E flags carry forward |
 
 ### Current numbers (main, 2026-09-01)
@@ -107,7 +106,7 @@ regenerated.
    0 to 5%.
 
 4. There is no per-area view: Codecov's project status is off and patch
-   status is informational. The Slack post reports two global percentages. A global 68%
+   status is informational. A global 68%
    cannot tell anyone that `platform/workspace` is at 34% while `vueNodes` is
    at 81%.
 
@@ -261,16 +260,15 @@ Ordered by safety gained per hour. Each phase is independently shippable.
    source files with no V8 entry are reported at 0% instead of omitted. The
    implementation must transform TypeScript and Vue files before monocart
    parses them and use the same production-source exclusions as Vitest rather
-   than reusing `coverageSourceFilter`. The Slack target and Pages report then
-   describe the same denominator. The headline number will drop, and that drop
+   than reusing `coverageSourceFilter`. The Pages report then
+   counts every source file. The headline number will drop, and that drop
    is the intended effect.
 3. Report per area by adding Codecov `component_management` entries keyed to
    the areas in section 4 (vueNodes, litegraph canvas, litegraph widgets,
    extensions/core, workflow, assets, manager, workspace, cloud, layerEditor,
    maskeditor, agent). Each PR comment then shows combined coverage by
    component, while the existing flags show overall `unit` and `e2e` coverage.
-   Keep statuses informational. Optionally extend
-   `tools/ci/src/coverage-slack-notify.ts` to print the three lowest components.
+   Keep statuses informational.
 
 Also worth folding into this phase: a scripts/coverage-gaps.ts that joins the
 union of file paths in the two lcov files, treats a missing layer as zero, and
@@ -342,7 +340,7 @@ and any second-renderer copy of an existing Vue-nodes widget spec.
 
 ## 6. What this plan does not do
 
-- It does not chase a global percentage. The Slack target of 80% stays as a
+- It does not chase a global percentage. The 80% target stays as a
   trend line only.
 - It does not add E2E tests for pure logic that has unit tests. Coverage gaps
   that are unit-shaped, such as schema validators, parsers, and agent graph
