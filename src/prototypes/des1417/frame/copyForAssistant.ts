@@ -3,11 +3,12 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import { writeClipboardText } from '@/base/common/clipboard'
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { AgentErrorProblem } from '@/platform/workflowErrors/agentErrorContext'
 import { isPrototypeFrame } from '@/prototypes/des1417/protoMode'
+import { clipboardHtml } from '@/renderer/core/clipboard/clipboardHtml'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
 import { useOutsideAssistantStore } from './outsideAssistantStore'
@@ -48,15 +49,55 @@ function describeNode(node: LGraphNode): string {
   ].join('\n')
 }
 
+function describeNodes(nodes: readonly LGraphNode[]): string {
+  const what = nodes.length === 1 ? 'Node' : `${nodes.length} nodes`
+  return [
+    `${what} from “${activeName()}” in ComfyUI`,
+    ...nodes.map(describeNode),
+  ].join('\n\n')
+}
+
 /** Copies nodes with their settings and errors as text. */
 export function copyNodes(nodes: readonly LGraphNode[]): Promise<void> {
-  const what = nodes.length === 1 ? 'Node' : `${nodes.length} nodes`
-  return copy(
-    [
-      `${what} from “${activeName()}” in ComfyUI`,
-      ...nodes.map(describeNode),
-    ].join('\n\n'),
-  )
+  return copy(describeNodes(nodes))
+}
+
+/** Adds the copied nodes as readable text, next to the nodes themselves. */
+export function addReadableNodes(
+  data: DataTransfer | null,
+  items: Iterable<unknown>,
+): void {
+  if (!isPrototypeFrame()) return
+  const nodes = [...items].filter((item) => item instanceof LGraphNode)
+  if (nodes.length === 0) return
+  const text = describeNodes(nodes)
+  useOutsideAssistantStore().copiedText = text
+  data?.setData('text/plain', text)
+}
+
+/** Puts a copy made from the menu on the system clipboard, like Ctrl/Cmd+C. */
+export function writeMenuCopy(
+  serialized: string,
+  items: Iterable<unknown>,
+): void {
+  if (!isPrototypeFrame()) return
+  const write = (event: ClipboardEvent) => {
+    event.clipboardData?.setData('text/html', clipboardHtml(serialized))
+    addReadableNodes(event.clipboardData, items)
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
+  window.addEventListener('copy', write, { capture: true, once: true })
+  document.execCommand('copy')
+  window.removeEventListener('copy', write, { capture: true })
+  addReadableNodes(null, items)
+}
+
+/** Where a copy from the menu can go while an assistant is connected. */
+export function menuCopyHint(): string | undefined {
+  return isPrototypeFrame() && useOutsideAssistantStore().connected.length > 0
+    ? 'Paste it on the canvas or in your assistant’s chat.'
+    : undefined
 }
 
 /** Copies where the workflow's file is. The file itself stays private. */

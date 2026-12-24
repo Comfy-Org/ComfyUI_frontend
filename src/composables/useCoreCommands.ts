@@ -62,6 +62,7 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workfl
 import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { writeMenuCopy } from '@/prototypes/des1417/frame/copyForAssistant'
 import {
   useCanvasStore,
   useTitleEditorStore,
@@ -877,7 +878,11 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Copy',
       function: () => {
         if (useApp().canvas.selectedItems.size) {
-          if (!copyToCanvasClipboard(useApp().canvas).stored) {
+          const { canvas } = useApp()
+          const { serialized, stored } = copyToCanvasClipboard(canvas)
+          if (serialized !== undefined)
+            writeMenuCopy(serialized, canvas.selectedItems)
+          if (!stored) {
             toast.error(t('g.error'), {
               description: t('clipboard.errorMessage'),
             })

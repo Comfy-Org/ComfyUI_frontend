@@ -8,6 +8,7 @@ import {
   forgetCanvasCopy,
 } from '@/core/graph/clipboard/canvasClipboard'
 import { t } from '@/i18n'
+import { addReadableNodes } from '@/prototypes/des1417/frame/copyForAssistant'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { hasTextSelection } from '@/workbench/eventHelpers'
 
@@ -59,6 +60,7 @@ export const useCopy = () => {
         e.clipboardData,
         serialized,
       )
+      addReadableNodes(e.clipboardData, canvas.selectedItems)
       if (!stored && !metadataWritten) {
         forgetCanvasCopy()
         useToast().error(t('g.error'), {

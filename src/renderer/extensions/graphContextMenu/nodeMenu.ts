@@ -23,7 +23,7 @@ export const NODE_MENU_SECTIONS = {
     'previewResolution',
     'downloadImages',
   ],
-  selection: ['rename', 'copy', 'copyForAssistant', 'duplicate'],
+  selection: ['rename', 'copy', 'duplicate'],
   actions: [
     'runBranch',
     'replaceWithCoreEquivalent',
@@ -89,7 +89,6 @@ export const CLASSIC_NODE_MENU_SECTIONS = {
     'copyClipspace',
     'pasteClipspace',
     'copy',
-    'copyForAssistant',
     'duplicate',
   ],
   structure: ['frameNodes', 'align', 'distribute', 'tidyUp', 'fitGroup'],

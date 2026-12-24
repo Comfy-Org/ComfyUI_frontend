@@ -11,6 +11,10 @@ import { t } from '@/i18n'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
+  menuCopyHint,
+  writeMenuCopy,
+} from '@/prototypes/des1417/frame/copyForAssistant'
+import {
   useCanvasStore,
   useTitleEditorStore,
 } from '@/renderer/core/canvas/canvasStore'
@@ -35,14 +39,17 @@ export function useSelectionOperations() {
       return
     }
 
-    if (!copyToCanvasClipboard(canvas).stored) {
+    const { serialized, stored } = copyToCanvasClipboard(canvas)
+    if (serialized !== undefined)
+      writeMenuCopy(serialized, canvas.selectedItems)
+    if (!stored) {
       toast.error(t('g.error'), {
         description: t('clipboard.errorMessage'),
       })
       return
     }
     toast.success(t('g.copied'), {
-      description: t('g.itemsCopiedToClipboard'),
+      description: menuCopyHint() ?? t('g.itemsCopiedToClipboard'),
       duration: 2000,
     })
   }

@@ -38,7 +38,6 @@ export type WidgetValue = string | number | null
 
 /** What "Do it for me" copies with "Copy for assistant". */
 export type CopySource =
-  | { kind: 'nodes'; workflow: string; nodeIds: number[] }
   | { kind: 'workflow'; workflow: string }
   | { kind: 'errors' }
 
@@ -96,6 +95,8 @@ export interface ComfyBridge {
   undo(workflow: string): Promise<void>
   startRunAsPerson(): void
   copyForAssistant(source: CopySource): Promise<void>
+  /** Selects the nodes and uses Copy from their menu. */
+  copyNodes(workflow: string, nodeIds: number[]): void
   setEditingAllowed(assistant: AssistantId, allowed: boolean): void
   chooseForNodeButton(target: NodeButtonTarget): void
   clickNodeButton(): Promise<void>

@@ -16,11 +16,6 @@ import { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LGraphGroup } from '@/lib/litegraph/src/litegraph'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
-import {
-  COPY_LABEL,
-  canCopyForAssistant,
-  copyNodes,
-} from '@/prototypes/des1417/frame/copyForAssistant'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import {
@@ -225,14 +220,6 @@ export function useMoreOptionsMenu() {
         ),
       }),
     )
-
-    if (canCopyForAssistant && selectedNodes.value.length > 0) {
-      options.push({
-        id: 'copyForAssistant',
-        label: COPY_LABEL,
-        action: () => void copyNodes(selectedNodes.value),
-      })
-    }
 
     if (hasOutputNodesSelected.value && can('project.queue', 'write_own')) {
       const runBranch = getRunBranchOption()

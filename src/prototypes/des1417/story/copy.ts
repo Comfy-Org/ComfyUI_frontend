@@ -15,6 +15,8 @@ import type { Scenario, Step } from './types'
 const wasCopied: Extract<Step, { do: 'person' }>['isDone'] = (comfy) =>
   comfy.copiedText() !== null
 
+const COPY_KEYS = navigator.platform.startsWith('Mac') ? 'Cmd+C' : 'Ctrl+C'
+
 const copyNode: Scenario = {
   id: 'copy-node',
   title: 'Copy a node into the chat',
@@ -25,13 +27,8 @@ const copyNode: Scenario = {
   steps: [
     {
       do: 'person',
-      hint: 'Right-click a KSampler and choose “Copy for assistant”.',
-      act: (comfy) =>
-        comfy.copyForAssistant({
-          kind: 'nodes',
-          workflow: POSTER,
-          nodeIds: [13],
-        }),
+      hint: `Select a KSampler and copy it, with ${COPY_KEYS} or from its menu.`,
+      act: (comfy) => comfy.copyNodes(POSTER, [13]),
       isDone: wasCopied,
     },
     ask('What does this one do?', /\b(what|this|one|do|does|explain)\b/i, {
@@ -40,11 +37,22 @@ const copyNode: Scenario = {
     {
       do: 'say',
       message: ({ comfy }) => {
-        const id = Number(/\(node (\d+)\)/.exec(comfy.copiedText() ?? '')?.[1])
-        const link = {
-          nodeId: id,
-          label: comfy.nodeTitle(POSTER, id) ?? 'That node',
-        }
+        const text = comfy.copiedText() ?? ''
+        const ids = [...text.matchAll(/^.*\(node (\d+)\)$/gm)].map(([, id]) =>
+          Number(id),
+        )
+        const links = ids.map((nodeId) => ({
+          nodeId,
+          label: comfy.nodeTitle(POSTER, nodeId) ?? 'That node',
+        }))
+        if (links.length > 1)
+          return [
+            { p: ['I know exactly which ones you mean:'] },
+            { list: links.map((link) => [link]) },
+            { p: ['This demo only has an answer for one node at a time.'] },
+          ]
+        const [id] = ids
+        const [link] = links
         if (id === 13)
           return [
             {

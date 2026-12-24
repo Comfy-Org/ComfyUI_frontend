@@ -27,6 +27,7 @@ import type {
 } from '@/prototypes/des1417/bridge'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { framingFor } from '@/renderer/extensions/agentEdits/agentEditGeometry'
+import { useSelectionOperations } from '@/renderer/extensions/graphContextMenu/useSelectionOperations'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
@@ -40,7 +41,7 @@ import {
 } from '@/utils/graphTraversalUtil'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 
-import { copyNodes, copyWorkflow } from './copyForAssistant'
+import { copyWorkflow } from './copyForAssistant'
 import { fakeServer } from './fakeServer'
 import { applyEdit } from './graphEdits'
 import { newWorkflows } from './newWorkflows'
@@ -449,15 +450,13 @@ export function createBridge(): ComfyBridge {
         return
       }
       const workflow = find(source.workflow)
-      if (source.kind === 'workflow') {
-        if (workflow) await copyWorkflow(workflow)
-        return
-      }
-      const nodes = source.nodeIds.flatMap(
-        (id) => nodeIn(source.workflow, id) ?? [],
+      if (workflow) await copyWorkflow(workflow)
+    },
+    copyNodes(workflow, nodeIds) {
+      useApp().canvas.selectNodes(
+        nodeIds.flatMap((id) => nodeIn(workflow, id) ?? []),
       )
-      useApp().canvas.selectNodes(nodes)
-      await copyNodes(nodes)
+      useSelectionOperations().copySelection()
     },
     chooseForNodeButton(target) {
       assistants.nodeButtonTarget = target
