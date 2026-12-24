@@ -8,7 +8,7 @@
     </h3>
     <LineageNote v-if="!sources.recorded">
       {{
-        sources.rows.length > 0
+        sources.hasGuesses
           ? t('assetLineage.help.sourcesGuessed')
           : t('assetLineage.help.sourcesNotRecorded')
       }}

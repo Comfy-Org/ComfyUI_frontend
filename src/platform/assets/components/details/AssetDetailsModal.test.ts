@@ -1138,6 +1138,42 @@ describe('AssetDetailsModal', () => {
         },
       )
 
+      it('names an identical file above every section, reading the lineage once', async () => {
+        const originalId = '1f8fad5b-d9cb-469f-a165-70867728950e'
+        const get = enableLineagePanel().mockImplementation(async (url) => ({
+          data: url.endsWith('/lineage')
+            ? {
+                ...runWithoutCapture,
+                asset: {
+                  ...runWithoutCapture.asset,
+                  sources: [{ asset_id: originalId, job_id: null }],
+                },
+              }
+            : asset('original.png', { id: originalId }),
+        }))
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+        const banner = await info().findByText(/^This file is identical to/)
+
+        const regions = info().getAllByRole('region')
+        expect(
+          regions.map((region) => region.getAttribute('aria-label')),
+        ).toEqual([
+          'Saved in',
+          'Asset details',
+          'Generation details',
+          'Sources',
+        ])
+        expect(
+          banner.compareDocumentPosition(regions[0]) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy()
+        expect(get.mock.calls.map(([url]) => url)).toEqual([
+          expect.stringContaining(`/assets/${id}/lineage`),
+          expect.stringMatching(new RegExp(`/assets/${originalId}$`)),
+        ])
+      })
+
       it('leaves the focus on the dialog when the lineage arrives', async () => {
         enableLineagePanel()
         const open = asset('a.png', { id, hash })

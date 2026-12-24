@@ -16,6 +16,7 @@ export type SourceRow =
 
 export interface LineageSources {
   recorded: boolean
+  hasGuesses: boolean
   partial: boolean
   workflowGone: boolean
   rows: SourceRow[]
@@ -45,6 +46,10 @@ function toSourceRow(input: LineageInput): SourceRow {
   return { kind: 'missing', key, why }
 }
 
+function namesMatch(row: SourceRow) {
+  return row.kind !== 'missing' || row.why === 'deleted'
+}
+
 /** Undefined when there is no readable run, so nothing can be said about its inputs. */
 export function describeSources(
   lineage: AssetLineageResponse,
@@ -52,11 +57,16 @@ export function describeSources(
   if (!lineage.job) return undefined
   const { inputs, inputs_recorded: recorded } = lineage
   const checked = inputs.filter((input) => input.reason !== 'too_many_inputs')
+  const rows = checked.map(toSourceRow)
+  const hasOnlyUnmatched = rows.every(
+    (row) => row.kind === 'missing' && row.why === 'cantMatch',
+  )
   return {
     recorded,
+    hasGuesses: !recorded && rows.some(namesMatch),
     partial: recorded && !lineage.inputs_complete,
     workflowGone: lineage.stored_graph === 'removed',
-    rows: checked.map(toSourceRow),
+    rows: !recorded && hasOnlyUnmatched ? [] : rows,
     uncheckedCount: inputs.length - checked.length,
   }
 }

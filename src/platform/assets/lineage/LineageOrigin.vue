@@ -21,11 +21,17 @@
   </div>
   <div v-else-if="source.phase === 'ready'" class="px-5 py-3.5">
     <LineageNote>
-      <i18n-t keypath="assetLineage.sameContentAs" tag="span" class="block">
+      <i18n-t
+        :keypath="
+          hasMore ? 'assetLineage.sameContentAs' : 'assetLineage.identicalTo'
+        "
+        tag="span"
+        class="block"
+      >
         <template #file>
           <button
             type="button"
-            :class="FILE_BUTTON"
+            :class="cn(FILE_BUTTON, !hasMore && 'font-bold')"
             @click="emit('openFile', source.asset)"
           >
             {{ getAssetDisplayName(source.asset) }}
@@ -35,7 +41,11 @@
           }}</template>
         </template>
       </i18n-t>
-      <span class="block">{{ t('assetLineage.help.identical') }}</span>
+      <span class="block">{{
+        hasMore
+          ? t('assetLineage.help.identical')
+          : t('assetLineage.help.identicalToOne')
+      }}</span>
     </LineageNote>
   </div>
   <LineageLoadFailure
@@ -49,6 +59,7 @@
 import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { AssetLineageResponse } from '@comfyorg/ingest-types'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useI18n } from 'vue-i18n'
 
 import LineageLoadFailure from '@/platform/assets/lineage/LineageLoadFailure.vue'
