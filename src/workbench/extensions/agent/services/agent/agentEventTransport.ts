@@ -371,13 +371,11 @@ export function createAgentEventTransport(
   }
 
   function partialEditsFor(
-    part: ToolPart,
-    status: 'success' | 'error',
     data: AgentToolCallEvent['data'],
   ): ToolPart['partialEdits'] {
     if (
-      status !== 'error' ||
-      part.name !== 'run_script' ||
+      data.status !== 'error' ||
+      data.tool_name !== 'run_script' ||
       data.error_code !== 'edits_partial'
     )
       return undefined
@@ -392,17 +390,6 @@ export function createAgentEventTransport(
       : {}
   }
 
-  function samePartialEdits(
-    a: ToolPart['partialEdits'],
-    b: NonNullable<ToolPart['partialEdits']>,
-  ): boolean {
-    return (
-      a !== undefined &&
-      a.counts?.applied === b.counts?.applied &&
-      a.counts?.remaining === b.counts?.remaining
-    )
-  }
-
   function resolveToolCallState(
     part: ToolPart,
     status: 'success' | 'error',
@@ -412,10 +399,9 @@ export function createAgentEventTransport(
     const approvalBlocked = isRunApprovalBlocked(part, status, data)
     const markedApprovalBlocked = approvalBlocked && !part.runApprovalBlocked
     if (markedApprovalBlocked) part.runApprovalBlocked = true
-    const partialEdits = partialEditsFor(part, status, data)
+    const partialEdits = partialEditsFor(data)
     const markedPartialEdits =
-      partialEdits !== undefined &&
-      !samePartialEdits(part.partialEdits, partialEdits)
+      partialEdits !== undefined && !isEqual(part.partialEdits, partialEdits)
     if (markedPartialEdits) part.partialEdits = partialEdits
     if (part.state === 'done' && part.ok === (status === 'success'))
       return markedApprovalBlocked || markedPartialEdits

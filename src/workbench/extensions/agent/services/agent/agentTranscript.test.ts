@@ -648,6 +648,30 @@ describe('normalizeAgentTranscript', () => {
     )
   })
 
+  it('restores a partial script error from history without counts', () => {
+    const message = row(1, 'assistant', 'turn-a', 'Done', 'row-1')
+    message.content = {
+      text: 'Done',
+      tool_calls: [
+        {
+          id: 'script',
+          tool_name: 'run_script',
+          status: 'error',
+          error_code: 'edits_partial',
+        },
+      ],
+    }
+    expect(
+      normalizeAgentTranscript([message]).messages[0].parts,
+    ).toContainEqual(
+      expect.objectContaining({
+        callId: 'script',
+        ok: false,
+        partialEdits: {},
+      }),
+    )
+  })
+
   it('omits tool parts entirely when a message carries no tool_calls', () => {
     const message = row(1, 'assistant', 'turn-a', 'Done', 'row-1')
 

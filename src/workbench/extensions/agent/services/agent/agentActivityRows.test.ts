@@ -15,6 +15,24 @@ function tool(name: string, ok?: boolean, durationMs?: number): ToolPart {
 }
 
 describe('foldActivity', () => {
+  it('keeps each partial script separate from adjacent failures', () => {
+    const first = { counts: { applied: 1, remaining: 2 } }
+    const second = { counts: { applied: 3, remaining: 1 } }
+    expect(
+      foldActivity([
+        tool('run_script', false, 1),
+        { ...tool('run_script', false, 2), partialEdits: first },
+        { ...tool('run_script', false, 3), partialEdits: second },
+        tool('run_script', false, 4),
+      ]),
+    ).toMatchObject([
+      { count: 1 },
+      { count: 1, partialEdits: first },
+      { count: 1, partialEdits: second },
+      { count: 1 },
+    ])
+  })
+
   it('BE-24672: carries the truncated mark onto the thinking row', () => {
     const rows = foldActivity([
       { type: 'thinking', text: 'Whole.', state: 'done' },

@@ -429,7 +429,7 @@ function storedCallIdOf(
   }
 }
 
-function preserveCanvasVerdicts(
+function preserveToolOutcomes(
   liveParts: AssistantMessage['parts'],
   persistedParts: AssistantMessage['parts'],
   alignedOffset: number | 'exact-ids' = liveToolOffset(
@@ -457,9 +457,17 @@ function preserveCanvasVerdicts(
     liveByStoredCallId.set(storedCallId(part.callId), part)
   }
   return persistedParts.map((part) => {
-    if (part.type !== 'tool' || part.ok !== true) return part
+    if (part.type !== 'tool') return part
     const live = liveByStoredCallId.get(part.callId)
     if (live?.name !== part.name) return part
+    if (part.ok !== true) {
+      return part.ok === false &&
+        live.callId === part.callId &&
+        live.partialEdits &&
+        !part.partialEdits?.counts
+        ? { ...part, partialEdits: live.partialEdits }
+        : part
+    }
     const canvasConfirmed = liveCanvasVerdict(live)
     return canvasConfirmed === undefined ? part : { ...part, canvasConfirmed }
   })
@@ -553,7 +561,7 @@ function finishWithPersistedParts(
   )
   message.parts = interleaveLocalParts(
     preserveLiveToolStartTimes(
-      preserveCanvasVerdicts(
+      preserveToolOutcomes(
         message.parts,
         persistedParts,
         alignment.canvasOffset,

@@ -3381,7 +3381,6 @@ describe('partial script edits', () => {
     })
   })
 
-  // cloud main emits error_code edits_partial without a structured outcome.
   it.for([
     { edit_outcome: undefined },
     { edit_outcome: { ...outcome, applied_count: 0 } },
