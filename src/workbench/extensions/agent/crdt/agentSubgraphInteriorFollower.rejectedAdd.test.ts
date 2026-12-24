@@ -6,6 +6,7 @@ import type {
 } from '@comfyorg/comfy-multi-player'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
 
@@ -111,7 +112,7 @@ function workflow({
     const node = serialized.nodes.find((n) => n.id === ROOT_NODE_ID)
     if (node) node.id = SOURCE_ID
   }
-  return serialized as unknown as WorkflowJSON
+  return fromAny<WorkflowJSON, unknown>(serialized)
 }
 
 function startFollower(options: WorkflowOptions = {}) {

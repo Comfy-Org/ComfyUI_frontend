@@ -1,5 +1,6 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -13,7 +14,7 @@ function createMockChip(
   return {
     key: 'input',
     label: 'Input',
-    filter: {
+    filter: fromPartial<FilterChip['filter']>({
       id: 'input',
       matches: vi.fn(),
       optionSearch: {
@@ -22,7 +23,7 @@ function createMockChip(
         ),
         data,
       },
-    } as unknown as FilterChip['filter'],
+    }),
   }
 }
 

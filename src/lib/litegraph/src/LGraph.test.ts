@@ -18,6 +18,7 @@ import type {
 } from '@comfyorg/graph-model/serialisation'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -1654,7 +1655,7 @@ describe('node:before-removed event', () => {
     const laterCallback = vi.fn()
     const canvasClear = vi.fn()
     graph.list_of_graphcanvas = [
-      { clear: canvasClear, setDirty: vi.fn() } as unknown as LGraphCanvas,
+      fromPartial<LGraphCanvas>({ clear: canvasClear, setDirty: vi.fn() }),
     ]
     source.onRemoved = () => {
       throw failure

@@ -15,6 +15,7 @@ import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromAny } from '@total-typescript/shoehorn'
 import {
   assert,
   beforeEach,
@@ -209,7 +210,7 @@ function reshapeSerialized(
   if (options.rootIdCollidesWithInterior && sourceNode) sourceNode.id = 7
   // Same cast the production path takes: serialized litegraph JSON is the
   // workflow shape cmp mints from.
-  return serialized as unknown as WorkflowJSON
+  return fromAny<WorkflowJSON, unknown>(serialized)
 }
 
 function startFollower(options: FixtureOptions = {}) {

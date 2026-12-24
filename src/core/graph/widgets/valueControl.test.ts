@@ -1,4 +1,5 @@
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -13,46 +14,46 @@ const makeNumberWidget = (
   value: number,
   options: Partial<IBaseWidget['options']> = {},
 ): IBaseWidget =>
-  ({
+  fromPartial<IBaseWidget>({
     type: 'number',
     name: 'seed',
     value,
     options,
-  }) as unknown as IBaseWidget
+  })
 
 const makeComboWidget = (
   value: string | number,
   values: (string | number)[],
 ): IBaseWidget =>
-  ({
+  fromPartial<IBaseWidget>({
     type: 'combo',
     name: 'choice',
     value,
     options: { values },
-  }) as unknown as IBaseWidget
+  })
 
 describe('isValueControlWidget', () => {
   it('returns true for a marked widget with both lifecycle hooks', () => {
-    const widget = {
+    const widget = fromPartial<IBaseWidget>({
       [IS_CONTROL_WIDGET]: true,
       beforeQueued: () => {},
       afterQueued: () => {},
-    } as unknown as IBaseWidget
+    })
     expect(isValueControlWidget(widget)).toBe(true)
   })
 
   it('returns false when the marker symbol is missing', () => {
-    const widget = {
+    const widget = fromPartial<IBaseWidget>({
       beforeQueued: () => {},
       afterQueued: () => {},
-    } as unknown as IBaseWidget
+    })
     expect(isValueControlWidget(widget)).toBe(false)
   })
 
   it('returns false when lifecycle hooks are missing', () => {
-    const widget = {
+    const widget = fromPartial<IBaseWidget>({
       [IS_CONTROL_WIDGET]: true,
-    } as unknown as IBaseWidget
+    })
     expect(isValueControlWidget(widget)).toBe(false)
   })
 })
@@ -108,12 +109,12 @@ describe('computeNextControlledValue (number)', () => {
   })
 
   it('returns undefined when target value is not numeric', () => {
-    const widget = {
+    const widget = fromPartial<IBaseWidget>({
       type: 'number',
       name: 'seed',
       value: 'not a number',
       options: {},
-    } as unknown as IBaseWidget
+    })
     expect(computeNextControlledValue(widget, 'increment')).toBeUndefined()
   })
 })

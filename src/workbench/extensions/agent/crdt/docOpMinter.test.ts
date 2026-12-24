@@ -21,7 +21,7 @@ import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { fromPartial } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
@@ -50,6 +50,7 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { createUuidv4 } from '@/utils/uuid'
 
 import { followedDoc } from './__fixtures__/followedDoc'
+import { toWorkflowJson } from './__fixtures__/workflowJson'
 import { readDocPromotedWidgets } from './agentSubgraphDefinitions'
 import {
   PROMOTED_WRITE_CATCH_UP_DEADLINE_MS,
@@ -197,7 +198,7 @@ const CATALOG: WidgetCatalog = {
 }
 
 function mintDocFrom(graph: LGraph, catalog: WidgetCatalog = CATALOG) {
-  const serialized = graph.serialize() as unknown as WorkflowJSON
+  const serialized = toWorkflowJson(graph.serialize())
   return mint(serialized, catalog)
 }
 
@@ -1635,7 +1636,7 @@ describe('attachDocOpMinter', () => {
         graph.add(source)
         graph.add(video)
       })
-      const workflow = graph.serialize() as unknown as WorkflowJSON
+      const workflow = fromAny<WorkflowJSON, unknown>(graph.serialize())
       const doc = mint(
         {
           ...workflow,
@@ -2594,7 +2595,7 @@ describe('attachDocOpMinter', () => {
         input.connect(interior.inputs[0], interior)
       }
     })
-    const serialized = graph.serialize() as unknown as WorkflowJSON
+    const serialized = toWorkflowJson(graph.serialize())
     if (hostWidgetValues) {
       const hostNode = serialized.nodes.find(
         (node) => String(node.id) === String(host.id),

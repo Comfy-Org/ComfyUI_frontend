@@ -1,7 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { BrushShape } from './types'
 import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   drawMaskShape,
@@ -10,10 +9,10 @@ import {
   resetDirtyRect,
   updateDirtyRect,
 } from './brushDrawingUtils'
-
+import { BrushShape } from './types'
 function makeMockCtx() {
   const gradient = { addColorStop: vi.fn() }
-  return {
+  return fromPartial<CanvasRenderingContext2D>({
     beginPath: vi.fn(),
     fill: vi.fn(),
     rect: vi.fn(),
@@ -21,7 +20,7 @@ function makeMockCtx() {
     fillStyle: '',
     drawImage: vi.fn(),
     createRadialGradient: vi.fn(() => gradient),
-  } as unknown as CanvasRenderingContext2D
+  })
 }
 
 function makeMockCanvas(nullCtx = false) {
@@ -29,11 +28,11 @@ function makeMockCanvas(nullCtx = false) {
   const ctx2d = nullCtx
     ? null
     : { createImageData: vi.fn(() => imageData), putImageData: vi.fn() }
-  return {
+  return fromPartial<HTMLCanvasElement>({
     width: 0,
     height: 0,
     getContext: vi.fn(() => ctx2d),
-  } as unknown as HTMLCanvasElement
+  })
 }
 
 function spyOnCreateElement(nullCtx = false) {

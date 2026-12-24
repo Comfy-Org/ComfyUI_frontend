@@ -11,6 +11,7 @@ import {
   sliceHasPromptCombinator,
   sliceHasVideoHelperSuite,
 } from '@e2e/fixtures/customNode/manifest'
+import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 function validEntry(): CoreManifestEntry {
@@ -159,7 +160,10 @@ describe('customNode manifest', () => {
     ).toThrow(/expectedExtensions/)
     expect(() =>
       assertCoreEntry(
-        { ...validEntry(), expectedExtensions: [42 as unknown as string] },
+        {
+          ...validEntry(),
+          expectedExtensions: [fromAny<string, unknown>(42)],
+        },
         0,
       ),
     ).toThrow(/expectedExtensions/)

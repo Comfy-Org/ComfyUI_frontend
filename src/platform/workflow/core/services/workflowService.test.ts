@@ -5644,8 +5644,10 @@ describe('useWorkflowService', () => {
       it('uses the loaded graph as the baseline when the saved file has no node list', async () => {
         const { draft } = restoreDraft()
         const apiFormat = { '1': { class_type: 'KSampler', inputs: {} } }
-        existingWorkflow.changeTracker.initialState =
-          apiFormat as unknown as ComfyWorkflowJSON
+        existingWorkflow.changeTracker.initialState = fromAny<
+          ComfyWorkflowJSON,
+          unknown
+        >(apiFormat)
 
         await expect(
           useWorkflowService().afterLoadNewGraph(
@@ -5702,9 +5704,12 @@ describe('useWorkflowService', () => {
       beforeEach(() => {
         // Runtime fixture, not a compiler-error assertion: reproduce the state
         // the LoadedComfyWorkflow cast claims is impossible.
-        const tracker = existingWorkflow.changeTracker as unknown as {
-          activeState: ComfyWorkflowJSON | null
-        }
+        const tracker = fromAny<
+          {
+            activeState: ComfyWorkflowJSON | null
+          },
+          unknown
+        >(existingWorkflow.changeTracker)
         tracker.activeState = null
       })
 

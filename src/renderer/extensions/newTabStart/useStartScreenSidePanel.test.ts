@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import * as VueUse from '@vueuse/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, nextTick, ref } from 'vue'
@@ -56,9 +57,11 @@ beforeEach(() => {
     computed(() => 'reduce'),
   )
   frames = new Map()
-  vi.mocked(useLitegraphService).mockReturnValue({
-    fitView,
-  } as unknown as ReturnType<typeof useLitegraphService>)
+  vi.mocked(useLitegraphService).mockReturnValue(
+    fromAny<ReturnType<typeof useLitegraphService>, unknown>({
+      fitView,
+    }),
+  )
   vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
     frames.set(++nextFrame, callback)
     return nextFrame

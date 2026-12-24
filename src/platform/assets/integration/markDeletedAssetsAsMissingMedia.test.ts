@@ -10,7 +10,6 @@ import {
 } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
 import { scanNodeMediaCandidates } from '@/platform/workflowErrors/missingMedia/missingMediaScan'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-
 vi.mock(import('@/platform/workflowErrors/missingMedia/missingMediaScan'), {
   spy: true,
 })

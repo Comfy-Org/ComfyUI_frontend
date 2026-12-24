@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type {
   Asset,
   ListAssetsResponse,
@@ -20,6 +21,18 @@ import { mockWorkspaceUserdata } from '@e2e/fixtures/helpers/CloudWorkspaceUserd
 import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
+
+interface OpenedTab {
+  url: string
+  target?: string
+  features?: string
+}
+
+declare global {
+  interface Window {
+    __openedTabs?: OpenedTab[]
+  }
+}
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
@@ -122,9 +135,9 @@ const TRANSPARENT_PNG = Buffer.from(
 )
 
 function loadCheckpointWorkflow(ckptValue: string) {
-  const workflow = JSON.parse(
+  const workflow: ComfyWorkflowJSON = JSON.parse(
     fs.readFileSync(CHECKPOINT_WORKFLOW_PATH, 'utf8'),
-  ) as { nodes: Array<{ widgets_values?: unknown[] }> }
+  )
   workflow.nodes[0].widgets_values = [ckptValue]
   return workflow
 }
@@ -177,19 +190,11 @@ test.describe('Cloud project switcher model picker', { tag: '@cloud' }, () => {
 
     const workflow = loadCheckpointWorkflow('default-model.safetensors')
     await page.evaluate(async (graphData) => {
-      const win = window as unknown as {
-        app: {
-          extensionManager?: {
-            setting?: { set?: (id: string, value: unknown) => Promise<void> }
-          }
-          loadGraphData: (data: unknown) => Promise<void>
-        }
-      }
-      await win.app.extensionManager?.setting?.set?.(
+      await window.app!.extensionManager.setting.set(
         'Comfy.VueNodes.Enabled',
         true,
       )
-      await win.app.loadGraphData(graphData)
+      await window.app!.loadGraphData(graphData)
     }, workflow)
 
     await initialCheckpointLoad
@@ -210,12 +215,7 @@ test.describe('Cloud project switcher model picker', { tag: '@cloud' }, () => {
     )
 
     await page.evaluate(async (graphData) => {
-      const win = window as unknown as {
-        app: {
-          loadGraphData: (data: unknown) => Promise<void>
-        }
-      }
-      await win.app.loadGraphData(graphData)
+      await window.app!.loadGraphData(graphData)
     }, workflow)
 
     const reloadResponse = await studioCheckpointReload
@@ -238,13 +238,8 @@ test.describe('Cloud project switcher model picker', { tag: '@cloud' }, () => {
       route.fulfill(jsonRoute(PROJECTS_WITH_STUDIO)),
     )
     await page.addInitScript(() => {
-      const opened: Array<{ url: string; target?: string; features?: string }> =
-        []
-      ;(
-        window as unknown as {
-          __openedTabs: typeof opened
-        }
-      ).__openedTabs = opened
+      const opened: OpenedTab[] = []
+      window.__openedTabs = opened
       window.open = (
         url?: string | URL,
         target?: string,
@@ -292,18 +287,7 @@ test.describe('Cloud project switcher model picker', { tag: '@cloud' }, () => {
 
     await studioManage.click()
 
-    const openedTabs = await page.evaluate(
-      () =>
-        (
-          window as unknown as {
-            __openedTabs: Array<{
-              url: string
-              target?: string
-              features?: string
-            }>
-          }
-        ).__openedTabs,
-    )
+    const openedTabs = await page.evaluate(() => window.__openedTabs ?? [])
     expect(openedTabs).toHaveLength(1)
     const openedUrl = new URL(openedTabs[0].url)
     expect(openedUrl.pathname).toBe('/profile/projects/proj-studio')
@@ -333,25 +317,18 @@ async function modifyActiveGraph(
   marker?: string,
 ) {
   await page.evaluate((editMarker) => {
-    const win = window as unknown as {
-      app: {
-        graph: {
-          extra: Record<string, unknown>
-          change: () => void
-        }
-      }
-    }
+    const graph = window.app!.graph
     document.dispatchEvent(
       new CustomEvent('litegraph:canvas', {
         detail: { subType: 'before-change' },
       }),
     )
-    win.app.graph.extra = {
-      ...win.app.graph.extra,
+    graph.extra = {
+      ...graph.extra,
       editedAt: Date.now(),
       ...(editMarker ? { editMarker } : {}),
     }
-    win.app.graph.change()
+    graph.change()
     document.dispatchEvent(
       new CustomEvent('litegraph:canvas', {
         detail: { subType: 'after-change' },
@@ -522,10 +499,7 @@ test.describe(
       await expect
         .poll(() =>
           page.evaluate(() => {
-            const win = window as unknown as {
-              app: { graph: { extra?: { editMarker?: string } } }
-            }
-            return win.app.graph.extra?.editMarker
+            return window.app!.graph.extra.editMarker
           }),
         )
         .toBe(studioTempMarker)
@@ -550,19 +524,12 @@ test.describe(
         page.getByRole('tab', { name: 'default-flow' }),
       ).toHaveAttribute('aria-selected', 'true')
       await page.evaluate(() => {
-        const win = window as unknown as {
-          app: {
-            graph: {
-              groups: Array<{ title: string }>
-            }
-          }
-        }
         document.dispatchEvent(
           new CustomEvent('litegraph:canvas', {
             detail: { subType: 'before-change' },
           }),
         )
-        win.app.graph.groups[0].title = 'Preserved background group'
+        window.app!.graph.groups[0].title = 'Preserved background group'
         document.dispatchEvent(
           new CustomEvent('litegraph:canvas', {
             detail: { subType: 'after-change' },
@@ -609,10 +576,7 @@ test.describe(
       await expect
         .poll(() =>
           page.evaluate(() => {
-            const win = window as unknown as {
-              app: { graph: { groups: Array<{ title?: string }> } }
-            }
-            return win.app.graph.groups[0]?.title
+            return window.app!.graph.groups[0]?.title
           }),
         )
         .toBe('Preserved background group')
@@ -637,16 +601,8 @@ test.describe(
         route.fulfill(jsonRoute(PROJECTS_WITH_STUDIO)),
       )
       await page.addInitScript(() => {
-        const opened: Array<{
-          url: string
-          target?: string
-          features?: string
-        }> = []
-        ;(
-          window as unknown as {
-            __openedTabs: typeof opened
-          }
-        ).__openedTabs = opened
+        const opened: OpenedTab[] = []
+        window.__openedTabs = opened
         window.open = (
           url?: string | URL,
           target?: string,
@@ -697,18 +653,7 @@ test.describe(
         studioManageBox!.y + studioManageBox!.height / 2,
       )
 
-      const openedTabs = await page.evaluate(
-        () =>
-          (
-            window as unknown as {
-              __openedTabs: Array<{
-                url: string
-                target?: string
-                features?: string
-              }>
-            }
-          ).__openedTabs,
-      )
+      const openedTabs = await page.evaluate(() => window.__openedTabs ?? [])
       expect(openedTabs).toHaveLength(1)
       const openedUrl = new URL(openedTabs[0].url)
       expect(openedUrl.pathname).toBe('/profile/projects/proj-studio')

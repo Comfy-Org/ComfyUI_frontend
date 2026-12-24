@@ -1,7 +1,7 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
-import { fromPartial } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -90,7 +90,7 @@ function makePreviewNode(
     widgets: FakeWidget[]
   }> = {},
 ): LGraphNode {
-  return {
+  return fromAny<LGraphNode, unknown>({
     constructor: {
       comfyClass: overrides.comfyClass ?? 'PreviewGaussianSplat',
     },
@@ -98,7 +98,7 @@ function makePreviewNode(
     setSize: vi.fn(),
     widgets: overrides.widgets ?? [{ name: 'model_file', value: '' }],
     properties: overrides.properties ?? {},
-  } as unknown as LGraphNode
+  })
 }
 
 function setupBaseMocks() {

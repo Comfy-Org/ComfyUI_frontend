@@ -5,6 +5,7 @@ import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromAny } from '@total-typescript/shoehorn'
 import {
   afterEach,
   assert,
@@ -526,7 +527,7 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
       },
     }
     const saved = toWorkflow(built.serialize())
-    const nested = {
+    const nested = fromAny<WorkflowJSON, unknown>({
       ...saved,
       nodes: saved.nodes.map((node) =>
         String(node.id) === String(host.id)
@@ -549,7 +550,7 @@ describe('promoted writes on a host that owns a dynamic combo', () => {
           })),
         })),
       },
-    } as unknown as WorkflowJSON
+    })
     const hostDoc = mint(nested, catalog)
     onTestFinished(() => hostDoc.destroy())
 

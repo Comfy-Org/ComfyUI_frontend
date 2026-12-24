@@ -1,6 +1,7 @@
 import type { PreviewSubscribeResponse } from '@comfyorg/billing-core'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -92,9 +93,9 @@ function renderCard(props: Record<string, unknown> = {}) {
   return render(SubscriptionSuccessWorkspace, {
     props: {
       tierKey: 'creator',
-      previewData: {
+      previewData: fromPartial<PreviewSubscribeResponse>({
         new_plan: { price_cents: 1600 },
-      } as unknown as PreviewSubscribeResponse,
+      }),
       ...props,
     },
     global: {

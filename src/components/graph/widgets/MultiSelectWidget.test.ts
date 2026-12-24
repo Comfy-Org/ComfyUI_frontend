@@ -1,6 +1,7 @@
 import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -13,14 +14,14 @@ import MultiSelectWidget from './MultiSelectWidget.vue'
 function makeWidget(
   inputSpec: Partial<ComboInputSpec>,
 ): ComponentWidget<string[]> {
-  return {
+  return fromPartial<ComponentWidget<string[]>>({
     name: 'multi',
     inputSpec: {
       type: 'COMBO',
       name: 'multi',
       ...inputSpec,
     } as ComboInputSpec,
-  } as unknown as ComponentWidget<string[]>
+  })
 }
 
 function renderWidget(

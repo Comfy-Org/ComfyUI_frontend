@@ -8,6 +8,7 @@ import type {
 } from '@comfyorg/billing-core'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromAny } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref, toRef } from 'vue'
@@ -491,7 +492,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
   describe('sales-managed tiers (FE-1662)', () => {
     const runtimeTier = (tier: string) =>
-      tier as unknown as SubscriptionInfo['tier']
+      fromAny<SubscriptionInfo['tier'], unknown>(tier)
 
     // Mirrors billing-api hideLifecycleCapabilities: lifecycle actions and the
     // self-serve catalog close, credit top-up stays open.

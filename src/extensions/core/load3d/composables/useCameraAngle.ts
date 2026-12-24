@@ -16,7 +16,7 @@ import type {
   CameraAngleViewMode,
   SubjectFaceLabels,
 } from '@comfyorg/viewport3d/cameraAngle/types'
-import { computed, ref, toRaw, toValue, watch } from 'vue'
+import { computed, ref, toRaw, watch, toValue } from 'vue'
 import type { MaybeRef } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -27,14 +27,12 @@ import {
   writeStateToWidgets,
   writeViewMode,
 } from '@/extensions/core/load3d/cameraAngle/widgetBridge'
-import type { NodeWithWidgets } from '@/extensions/core/load3d/cameraAngle/widgetBridge'
 import {
   createSceneHoverHandlers,
   useViewportNodeWiring,
 } from '@/extensions/core/load3d/composables/useViewportNodeWiring'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-
 const IMAGE_INPUT_NAME = 'image'
 const WIDGET_NAMES = Object.values(CAMERA_ANGLE_WIDGET_NAMES)
 
@@ -69,7 +67,7 @@ export function useCameraAngle(
     if (viewport) cleanup()
 
     try {
-      const target = raw as NodeWithWidgets
+      const target = raw
       state.value = readStateFromWidgets(target)
       viewMode.value = readViewMode(target)
       viewport = new CameraAngleViewport(container, state.value, {
@@ -110,7 +108,7 @@ export function useCameraAngle(
   const setViewMode = (mode: CameraAngleViewMode): void => {
     viewMode.value = mode
     const raw = rawNode()
-    if (raw) writeViewMode(raw as NodeWithWidgets, mode)
+    if (raw) writeViewMode(raw, mode)
     viewport?.setViewMode(mode)
   }
 
@@ -123,7 +121,7 @@ export function useCameraAngle(
     const next = clampState({ ...state.value, [field]: value })
     state.value = next
     const raw = rawNode()
-    if (raw) writeStateToWidgets(raw as NodeWithWidgets, next)
+    if (raw) writeStateToWidgets(raw, next)
     viewport?.applyState(next)
   }
 

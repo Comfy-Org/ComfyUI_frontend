@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { fromPartial } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import type { DetachedWindowAPI } from 'happy-dom'
 import {
   assert,
@@ -229,8 +229,9 @@ describe('the saved copy loader in index.html', () => {
   })
 
   function windowOf(width: number, height: number) {
-    const happyDOM = (window as unknown as { happyDOM: DetachedWindowAPI })
-      .happyDOM
+    const happyDOM = fromAny<{ happyDOM: DetachedWindowAPI }, unknown>(
+      window,
+    ).happyDOM
     const before = { width: window.innerWidth, height: window.innerHeight }
     happyDOM.setViewport({ width, height })
     onTestFinished(() => happyDOM.setViewport(before))

@@ -1,4 +1,5 @@
 import '@/types'
+import type { RawPromptEvent } from '@e2e/fixtures/customNode/promptEventScope'
 import type { App } from 'vue'
 
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
@@ -97,7 +98,14 @@ declare global {
     TestCommand?: boolean
     changeCount?: number
     widgetValue?: unknown
+    value?: unknown
+    __portalOpens?: string[]
     __commandExecutionCounts?: Record<string, number>
+    __cnEvents?: RawPromptEvent[]
+    __cnPairCursor?: string
+    __cnSelfCheckTimer?: ReturnType<typeof setInterval>
+    __cnTapInstalled?: boolean
+    __graphReadyHeartbeat?: boolean
     __seededServerFlags?: Record<string, unknown>
     __perfFrameState?: PerfFrameState
     __perfLongtaskState?: PerfLongtaskState

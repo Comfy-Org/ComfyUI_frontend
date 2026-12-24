@@ -1,5 +1,6 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromAny } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, ref } from 'vue'
@@ -99,7 +100,7 @@ function mountStartScreen(initialVisible = true) {
   const onCanvasWheel = vi.fn()
   canvasEl.addEventListener('wheel', onCanvasWheel, false)
   const canvasStore = useCanvasStore()
-  canvasStore.canvas = { canvas: canvasEl } as unknown as LGraphCanvas
+  canvasStore.canvas = fromAny<LGraphCanvas, unknown>({ canvas: canvasEl })
   onTestFinished(() => {
     canvasEl.removeEventListener('wheel', onCanvasWheel, false)
     canvasEl.remove()

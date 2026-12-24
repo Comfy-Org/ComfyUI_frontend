@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref, shallowRef } from 'vue'
 
@@ -29,17 +30,19 @@ async function flush(): Promise<void> {
 describe('useStartScreenVisibility', () => {
   function setupVisibility() {
     const rootGraph = shallowRef(fakeGraph())
-    vi.mocked(useApp).mockReturnValue({
-      get rootGraphOrUndefined() {
-        return rootGraph.value
-      },
-      get rootGraph() {
-        return rootGraph.value
-      },
-      get isGraphReady() {
-        return true
-      },
-    } as unknown as ReturnType<typeof useApp>)
+    vi.mocked(useApp).mockReturnValue(
+      fromAny<ReturnType<typeof useApp>, unknown>({
+        get rootGraphOrUndefined() {
+          return rootGraph.value
+        },
+        get rootGraph() {
+          return rootGraph.value
+        },
+        get isGraphReady() {
+          return true
+        },
+      }),
+    )
     const workflowStore = useWorkflowStore()
     const tab = new ComfyWorkflow({
       path: 'workflows/Unsaved Workflow.json',

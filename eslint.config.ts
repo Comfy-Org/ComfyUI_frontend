@@ -4,6 +4,7 @@ import path from 'node:path'
 
 import pluginJs from '@eslint/js'
 import pluginI18n from '@intlify/eslint-plugin-vue-i18n'
+import { fromAny } from '@total-typescript/shoehorn'
 import type { ESLint } from 'eslint'
 // eslint-config-prettier disables ESLint rules that conflict with formatters (oxfmt)
 import eslintConfigPrettier from 'eslint-config-prettier'
@@ -100,7 +101,7 @@ const specializedThemeTokenPattern = [
 ].join('|')
 const specializedThemeClassPattern = `^(?:.*:)?!?(?:${themeColorUtilityPattern})-(?:${specializedThemeTokenPattern})`
 
-const i18nPlugin = pluginI18n as unknown as ESLint.Plugin
+const i18nPlugin = fromAny<ESLint.Plugin, typeof pluginI18n>(pluginI18n)
 
 // .oxlintrc.json `ignorePatterns` is the shared ignore list for both linters;
 // the rest of the oxlint configs switch off ESLint rules oxlint already runs.

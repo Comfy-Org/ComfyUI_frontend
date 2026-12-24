@@ -1,15 +1,16 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { screen, within } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { renderWithTooltipProvider } from '#/testing/renderWithTooltipProvider'
-import ImageLayerSettingsPanel from './ImageLayerSettingsPanel.vue'
-import type { useToolManager } from '#/useToolManager'
-import { MaskBlendMode } from '#/types'
 import { useMaskEditorStore } from '#/maskEditorStore'
+import { renderWithTooltipProvider } from '#/testing/renderWithTooltipProvider'
+import { MaskBlendMode } from '#/types'
+import type { useToolManager } from '#/useToolManager'
+
+import ImageLayerSettingsPanel from './ImageLayerSettingsPanel.vue'
 
 type ToolManager = Pick<ReturnType<typeof useToolManager>, 'setActiveLayer'>
 
@@ -275,9 +276,9 @@ describe('ImageLayerSettingsPanel', () => {
         const user = userEvent.setup()
         mockStore.activeLayer = activeLayer
         renderPanel({
-          toolManager: {
+          toolManager: fromPartial<ToolManager>({
             setActiveLayer: mockSetActiveLayer,
-          } as unknown as ToolManager,
+          }),
         })
 
         await user.click(rowButton(row))

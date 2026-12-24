@@ -1,6 +1,7 @@
 import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { KeyComboImpl } from '@comfyorg/keybindings/keyCombo'
+import { fromAny } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markRaw } from 'vue'
 
@@ -145,7 +146,7 @@ describe('keybindingService - Escape key handling', () => {
 
   it('does not throw when Escape fires with a non-Element target (e.g. document, in Safari when nothing has focus)', async () => {
     const event = createKeyboardEvent('Escape', {
-      target: document as unknown as Element,
+      target: fromAny<Element, unknown>(document),
     })
 
     await expect(keybindingService.keybindHandler(event)).resolves.not.toThrow()

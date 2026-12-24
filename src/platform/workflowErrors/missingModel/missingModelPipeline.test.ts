@@ -1,14 +1,15 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
 import type {
   ComfyWorkflowJSON,
   ModelFile,
 } from '@comfyorg/graph-model/workflowSchema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import '@/scripts/changeTracker'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { fromPartial } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -36,7 +37,6 @@ import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import * as graphTraversal from '@/utils/graphTraversalUtil'
 
 import { useMissingModelStore } from './missingModelStore'
-
 vi.mock(import('@/utils/graphTraversalUtil'), { spy: true })
 
 const { mockHandles } = vi.hoisted(() => {
@@ -146,8 +146,10 @@ vi.mock(
   }),
 )
 
-function createWorkflowGraphData(): ComfyWorkflowJSON {
+function createWorkflowGraphData() {
   return {
+    id: 'test-graph',
+    revision: 0,
     last_node_id: 0,
     last_link_id: 0,
     nodes: [],
@@ -156,7 +158,7 @@ function createWorkflowGraphData(): ComfyWorkflowJSON {
     config: {},
     extra: {},
     version: 0.4,
-  }
+  } satisfies ComfyWorkflowJSON & ISerialisedGraph
 }
 
 const GRAPH_ID = '6f4e2d1c-8b7a-4c9d-a1e2-3f4a5b6c7d8e'
@@ -167,10 +169,10 @@ function openOwningWorkflow(workflow: ComfyWorkflow) {
 }
 
 function createGraph(graphData = createWorkflowGraphData()): LGraph {
-  return {
+  return fromAny<LGraph, unknown>({
     id: GRAPH_ID,
     serialize: vi.fn(() => graphData),
-  } as unknown as LGraph
+  })
 }
 
 function deferModelVerification() {
@@ -741,10 +743,14 @@ describe('missingModelPipeline', () => {
         isAssetSupported: false,
       } satisfies MissingModelCandidate
       mockHandles.state.enrichedCandidates = [confirmedCandidate]
-      const widget = { name: 'ckpt_name', value: 'missing.safetensors' }
-      vi.mocked(graphTraversal.getNodeByExecutionId).mockReturnValue({
-        widgets: [widget],
-      } as unknown as LGraphNode)
+      const node = new LGraphNode('Checkpoint loader')
+      const widget = node.addWidget(
+        'text',
+        'ckpt_name',
+        'missing.safetensors',
+        () => undefined,
+      )
+      vi.mocked(graphTraversal.getNodeByExecutionId).mockReturnValue(node)
       let resolveFolderPaths: (paths: Record<string, string[]>) => void = () =>
         undefined
       vi.mocked(api.getFolderPaths).mockReturnValueOnce(

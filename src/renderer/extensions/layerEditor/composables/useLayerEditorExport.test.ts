@@ -4,6 +4,7 @@ import { defaultMode } from '@comfyorg/layer-editor/mode'
 import type { BlendFn } from '@comfyorg/layer-editor/mode'
 import type { GroupData, RasterData } from '@comfyorg/layer-editor/node'
 import type { LayerEditorSession } from '@comfyorg/layer-editor/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import type { Psd } from 'ag-psd'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { App } from 'vue'
@@ -49,7 +50,7 @@ function renderLayerEditorExport(session: LayerEditorSession) {
 
 function stubContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const noop = () => {}
-  return {
+  return fromPartial<CanvasRenderingContext2D>({
     canvas,
     imageSmoothingEnabled: false,
     imageSmoothingQuality: 'low',
@@ -65,7 +66,7 @@ function stubContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
     rect: noop,
     clip: noop,
     putImageData: noop,
-  } as unknown as CanvasRenderingContext2D
+  })
 }
 
 const origGetContext = HTMLCanvasElement.prototype.getContext
@@ -145,7 +146,7 @@ function makeSession(nodes: RasterData[], glOk = true): LayerEditorSession {
       },
     ]),
   )
-  return {
+  return fromPartial<LayerEditorSession>({
     glOk: ref(glOk),
     requestRender: vi.fn(),
     compositor: {
@@ -163,7 +164,7 @@ function makeSession(nodes: RasterData[], glOk = true): LayerEditorSession {
       document: () => doc,
       render: vi.fn(),
     },
-  } as unknown as LayerEditorSession
+  })
 }
 
 describe('useLayerEditorExport', () => {

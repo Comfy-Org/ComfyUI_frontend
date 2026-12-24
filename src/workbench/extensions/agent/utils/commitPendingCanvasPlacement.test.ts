@@ -1,16 +1,16 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
+
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 
 import {
   commitPendingCanvasPlacement,
   createPanelPlacementCommit,
 } from './commitPendingCanvasPlacement'
-
 function canvasWith(ghostNodeId: number | string | null) {
   return {
-    state: { ghostNodeId },
-    finalizeGhostPlacement: vi.fn(),
-  } as unknown as Parameters<typeof commitPendingCanvasPlacement>[0] & {
-    finalizeGhostPlacement: ReturnType<typeof vi.fn>
+    state: fromPartial<LGraphCanvas['state']>({ ghostNodeId }),
+    finalizeGhostPlacement: vi.fn<LGraphCanvas['finalizeGhostPlacement']>(),
   }
 }
 

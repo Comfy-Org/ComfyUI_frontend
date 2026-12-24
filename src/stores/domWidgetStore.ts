@@ -1,4 +1,5 @@
 import type { PositionConfig } from '@comfyorg/shared-frontend-utils/geometry'
+import { fromPartial } from '@total-typescript/shoehorn'
 /**
  * Stores all DOM widgets that are used in the canvas.
  */
@@ -30,7 +31,7 @@ export const useDomWidgetStore = defineStore('domWidget', () => {
 
   function registerWidget<V extends object | string>(widget: BaseDOMWidget<V>) {
     widgetStates.value.set(widget.id, {
-      widget: markRaw(widget) as unknown as Raw<BaseDOMWidget>,
+      widget: fromPartial<Raw<BaseDOMWidget>>(markRaw(widget)),
       visible: true,
       readonly: false,
       zIndex: 0,

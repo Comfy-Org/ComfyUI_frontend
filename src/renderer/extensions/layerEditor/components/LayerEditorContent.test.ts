@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import TopBarHeader from '@/renderer/extensions/layerEditor/components/dialog/TopBarHeader.vue'
 import LayerEditorContent from '@/renderer/extensions/layerEditor/components/LayerEditorContent.vue'
@@ -98,7 +98,8 @@ const i18n = createI18n({
 })
 
 function renderEditor(mode: 'images' | 'compositor') {
-  const node = { id: toNodeId(1) } as unknown as LGraphNode
+  const node = new LGraphNode('Layer editor')
+  node.id = toNodeId(1)
   render(TopBarHeader, { global: { plugins: [i18n] } })
   return render(LayerEditorContent, {
     props: { node, mode },

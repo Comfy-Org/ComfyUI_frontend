@@ -5,7 +5,7 @@ import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
-import type { DetachedWindowAPI } from 'happy-dom'
+import { DetachedWindowAPI } from 'happy-dom'
 /* oxlint-disable testing-library/no-container */
 /* oxlint-disable testing-library/no-node-access */
 import { getActivePinia } from 'pinia'
@@ -837,7 +837,9 @@ describe('TopMenuSection', () => {
 
   describe('Cloud button', () => {
     function servedFrom(origin: string) {
-      const { happyDOM } = window as unknown as { happyDOM: DetachedWindowAPI }
+      assert('happyDOM' in window)
+      const { happyDOM } = window
+      assert.instanceOf(happyDOM, DetachedWindowAPI)
       const previous = window.location.href
       happyDOM.setURL(`${origin}/`)
       onTestFinished(() => happyDOM.setURL(previous))

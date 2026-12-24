@@ -1,15 +1,12 @@
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { Viewport3d } from '@comfyorg/viewport3d/load3d/Viewport3d'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
-type WidgetCallback = (value: unknown, ...rest: unknown[]) => void
+type WidgetCallback = NonNullable<IBaseWidget['callback']>
 
-export interface WirableWidget {
-  name: string
-  value: unknown
-  callback?: WidgetCallback
-}
+type WirableWidget = Pick<IBaseWidget, 'name' | 'value' | 'callback'>
 
 interface NodeWithWirableWidgets {
   widgets?: WirableWidget[]

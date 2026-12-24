@@ -6,7 +6,7 @@ import type {
 import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
-import { fromPartial } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, reactive, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -737,7 +737,7 @@ describe('CreditsTile', () => {
 
   it('does not borrow a catalog monthly pool for an unrecognized tier', () => {
     activeProSubscription()
-    const galactic = 'GALACTIC' as unknown as SubscriptionInfo['tier']
+    const galactic = fromAny<SubscriptionInfo['tier'], unknown>('GALACTIC')
     state.tier = galactic
     state.subscription = {
       tier: galactic,

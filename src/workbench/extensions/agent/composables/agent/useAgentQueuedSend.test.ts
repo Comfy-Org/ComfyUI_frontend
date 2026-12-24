@@ -1,4 +1,5 @@
 import { render } from '@testing-library/vue'
+import { fromAny } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 
@@ -56,7 +57,7 @@ function setup({
       setup() {
         queued = useAgentQueuedSend({
           dispatch: { sendTurn, dispatchRetry },
-          drafts: drafts as unknown as Options['drafts'],
+          drafts: fromAny<Options['drafts'], unknown>(drafts),
           submitDraft,
           ensureRetryAllowed,
           isBusy: () => isBusy.value,

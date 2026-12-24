@@ -1,3 +1,4 @@
+import { fromAny } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 import { guardAgainstTaint } from './taintGuard'
@@ -33,11 +34,12 @@ function setup() {
   }
 
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-    (() =>
-      new TaintTrackingContext()) as unknown as typeof HTMLCanvasElement.prototype.getContext,
+    fromAny<typeof HTMLCanvasElement.prototype.getContext, unknown>(
+      () => new TaintTrackingContext(),
+    ),
   )
   const output = new TaintTrackingContext()
-  const ctx = output as unknown as CanvasRenderingContext2D
+  const ctx = fromAny<CanvasRenderingContext2D, unknown>(output)
   return {
     crossOrigin,
     output,
@@ -83,7 +85,7 @@ describe('guardAgainstTaint', () => {
     crossOrigin.add(background)
 
     expect(ctx.createPattern(background, 'repeat')).toBeNull()
-    ctx.fillStyle = makePattern(background) as unknown as CanvasPattern
+    ctx.fillStyle = fromAny<CanvasPattern, unknown>(makePattern(background))
     ctx.fillRect(0, 0, 1, 1)
 
     expect(ctx.fillStyle).toBe('transparent')

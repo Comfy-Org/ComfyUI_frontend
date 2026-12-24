@@ -3,6 +3,7 @@ import type {
   ResolveFirebaseIdentityOptions,
 } from '@comfyorg/account-core/firebase'
 import { createTestIdentity } from '@comfyorg/account-core/testing'
+import { fromAny } from '@total-typescript/shoehorn'
 
 const h = vi.hoisted(() => ({
   resolveFirebaseIdentity:
@@ -21,9 +22,11 @@ vi.mock(import('@/config/env'), () => ({
   CLOUD_BASE_URL: 'https://testcloud.comfy.org',
 }))
 
-const testIdentity = createTestIdentity({
-  onUserChanged: () => () => undefined,
-}) as unknown as FirebaseIdentity
+const testIdentity = fromAny<FirebaseIdentity, unknown>(
+  createTestIdentity({
+    onUserChanged: () => () => undefined,
+  }),
+)
 
 async function freshFirebase() {
   vi.resetModules()

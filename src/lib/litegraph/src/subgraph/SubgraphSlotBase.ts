@@ -10,6 +10,7 @@ import type {
   CanvasPointerEvent,
   Hoverable,
 } from '@comfyorg/graph-model/events'
+import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import type { DefaultConnectionColors } from '@comfyorg/graph-model/interfaces'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
@@ -28,7 +29,6 @@ import type {
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 import { canvasClass } from '@/lib/litegraph/src/canvas/canvasClassAccess'
-import { SlotShape } from '@/lib/litegraph/src/draw'
 import { ConstrainedSize } from '@/lib/litegraph/src/infrastructure/ConstrainedSize'
 import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
@@ -184,8 +184,6 @@ export abstract class SubgraphSlot
     fromSlot,
     editorAlpha = 1,
   }: SubgraphSlotDrawOptions): void {
-    // Assertion: SlotShape is a subset of RenderShape
-    const shape = this.shape as unknown as SlotShape
     const {
       isPointerOver,
       pos: [x, y],
@@ -213,7 +211,7 @@ export abstract class SubgraphSlot
 
       ctx.rect(x - 4, y - 4, 8, 8)
       ctx.fill()
-    } else if (shape === SlotShape.HollowCircle) {
+    } else if (this.shape === RenderShape.HollowCircle) {
       ctx.lineWidth = 3
       ctx.strokeStyle = color
 

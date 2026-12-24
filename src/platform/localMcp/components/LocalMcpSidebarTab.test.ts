@@ -1,5 +1,6 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
+import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -124,9 +125,12 @@ describe('LocalMcpSidebarTab', () => {
     function withDesktopTools(
       getLocalMcpTools: () => Promise<typeof tools | null>,
     ) {
-      window.__comfyDesktop2 = {
+      window.__comfyDesktop2 = fromAny<
+        NonNullable<Window['__comfyDesktop2']>,
+        unknown
+      >({
         getLocalMcpTools,
-      } as unknown as NonNullable<Window['__comfyDesktop2']>
+      })
     }
 
     it('shows configs with Desktop tool paths and no pip command', async () => {

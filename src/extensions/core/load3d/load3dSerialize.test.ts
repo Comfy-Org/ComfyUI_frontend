@@ -1,25 +1,26 @@
+import type { NodeProperty } from '@comfyorg/graph-model/nodeState'
 import type { LightInfoSet } from '@comfyorg/viewport3d/lightInfo/types'
 import type {
   CameraState,
+  CameraType,
+  Model3DTransform,
   ModelAnimationState,
 } from '@comfyorg/viewport3d/load3d/interfaces'
-import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
+import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, reactive, toRaw, watch } from 'vue'
 
 import { snapshotLoad3dState } from '@/extensions/core/load3d/load3dSerialize'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-
-function makeNode(props: Record<string, unknown> = {}): LGraphNode {
-  return { properties: { ...props } } as unknown as LGraphNode
+function makeNode(props: Record<string, NodeProperty | undefined> = {}) {
+  return { properties: { ...props } }
 }
 
 const baseCameraState: CameraState = {
-  position: { x: 1, y: 2, z: 3 },
-  target: { x: 0, y: 0, z: 0 },
+  position: new THREE.Vector3(1, 2, 3),
+  target: new THREE.Vector3(),
   zoom: 1,
   cameraType: 'perspective',
-} as unknown as CameraState
+}
 
 const viewportLights: LightInfoSet = {
   lights: [],
@@ -29,12 +30,12 @@ const viewportLights: LightInfoSet = {
 function makeLoad3d({
   cameraType = 'perspective',
   fov = 35,
-  modelInfo = { transform: { position: [0, 0, 0] } },
+  modelInfo = makeModelInfo(),
   animation = null,
 }: {
-  cameraType?: string
+  cameraType?: CameraType
   fov?: number
-  modelInfo?: unknown
+  modelInfo?: Model3DTransform | null
   animation?: ModelAnimationState | null
 } = {}) {
   return {
@@ -45,7 +46,15 @@ function makeLoad3d({
     getModelInfo: vi.fn(() => modelInfo),
     getAppliedAnimation: vi.fn(() => animation),
     getLightInfo: vi.fn(() => viewportLights),
-  } as unknown as Load3d
+  }
+}
+
+function makeModelInfo(position = { x: 0, y: 0, z: 0 }): Model3DTransform {
+  return {
+    position,
+    quaternion: { x: 0, y: 0, z: 0, w: 1 },
+    scale: { x: 1, y: 1, z: 1 },
+  }
 }
 
 describe('snapshotLoad3dState', () => {
@@ -92,7 +101,7 @@ describe('snapshotLoad3dState', () => {
   })
 
   it('returns model_3d_info as a single-element list when a model is loaded', () => {
-    const info = { transform: { position: [1, 2, 3] } }
+    const info = makeModelInfo({ x: 1, y: 2, z: 3 })
     const result = snapshotLoad3dState(
       makeNode(),
       makeLoad3d({ modelInfo: info }),
@@ -101,7 +110,7 @@ describe('snapshotLoad3dState', () => {
   })
 
   it('attaches the applied animation frame to the model entry', () => {
-    const info = { transform: { position: [1, 2, 3] } }
+    const info = makeModelInfo({ x: 1, y: 2, z: 3 })
     const result = snapshotLoad3dState(
       makeNode(),
       makeLoad3d({ modelInfo: info, animation: { clip: 2, time: 0.75 } }),
@@ -121,10 +130,10 @@ describe('snapshotLoad3dState', () => {
 
   describe('with reactive node.properties (node data store proxy)', () => {
     it('records the camera state without notifying Camera Config watchers', async () => {
-      const props = reactive<Record<string, unknown>>({
+      const props = reactive<Record<string, NodeProperty | undefined>>({
         'Camera Config': { cameraType: 'perspective', fov: 75, state: null },
       })
-      const node = { properties: props } as unknown as LGraphNode
+      const node = { properties: props }
       let triggers = 0
       watch(
         () => props['Camera Config'],
@@ -145,8 +154,8 @@ describe('snapshotLoad3dState', () => {
     })
 
     it('creates Camera Config without notifying watchers when it is absent', async () => {
-      const props = reactive<Record<string, unknown>>({})
-      const node = { properties: props } as unknown as LGraphNode
+      const props = reactive<Record<string, NodeProperty | undefined>>({})
+      const node = { properties: props }
       let triggers = 0
       watch(
         () => props['Camera Config'],

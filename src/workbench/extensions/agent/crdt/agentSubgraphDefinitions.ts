@@ -7,15 +7,14 @@ import {
 } from '@comfyorg/comfy-multi-player'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import {
-  zComfyLink,
   zSparseSubgraphDefinition,
+  zComfyLink,
 } from '@comfyorg/graph-model/workflowSchema'
 import * as Y from 'yjs'
 
 import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
 
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
-
 /**
  * Root map the op layer mints `definitions.subgraphs` into, keyed by
  * definition id. `@comfyorg/comfy-multi-player` reads it through its private

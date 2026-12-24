@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { TransformControls } from 'three/examples/jsm/controls/TransformControls'
 import { assert, describe, expect, it, vi } from 'vitest'
 
+import type { TargetHandle } from '#/cameraInfo/handles/TargetHandle'
 import type { SceneOverlay } from '#/load3d/interfaces'
 
 import {
@@ -10,7 +11,6 @@ import {
   targetApplies,
 } from './LightInfoViewport'
 import type { LightTransformGizmoMode } from './LightInfoViewport'
-import type { TargetHandle } from '#/cameraInfo/handles/TargetHandle'
 import { createDefaultLight } from './types'
 import type { LightInfoEntry, LightInfoType } from './types'
 
@@ -111,7 +111,7 @@ function pointer(
 }
 
 function gizmoControls(handle: TargetHandle): TransformControls {
-  return (handle as unknown as { controls: TransformControls }).controls
+  return handle['controls']
 }
 
 function lastLights(

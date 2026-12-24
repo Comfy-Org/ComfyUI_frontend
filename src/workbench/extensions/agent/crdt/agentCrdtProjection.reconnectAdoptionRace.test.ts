@@ -2,6 +2,7 @@ import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 
@@ -94,7 +95,7 @@ function withConfiguringGraph<T>(fn: () => T): T {
   try {
     return fn()
   } finally {
-    delete (app as unknown as Record<string, unknown>).configuringGraph
+    delete fromAny<Record<string, unknown>, unknown>(app).configuringGraph
   }
 }
 

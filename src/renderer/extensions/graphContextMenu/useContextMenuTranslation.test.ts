@@ -1,4 +1,4 @@
-import { fromPartial } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { resolveNodeDefText } from '@/i18n'
@@ -128,11 +128,15 @@ describe('translateContextMenuItems', () => {
 
   it('keeps primitive combo options and translates the items after them', () => {
     const clone = fromPartial<IContextMenuValue>({ content: 'Clone' })
-    const values = [1, 2.5, 0, true, 'euler', null, clone] as unknown as (
-      | IContextMenuValue
-      | string
-      | null
-    )[]
+    const values = fromAny<(IContextMenuValue | string | null)[], unknown>([
+      1,
+      2.5,
+      0,
+      true,
+      'euler',
+      null,
+      clone,
+    ])
 
     expect(() =>
       translateContextMenuItems(values, fromPartial<IContextMenuOptions>({})),
