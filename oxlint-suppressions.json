@@ -3885,7 +3885,7 @@
   },
   "src/platform/workspace/projects/useProjectPermissions.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 4
+      "count": 3
     }
   },
   "src/platform/workspace/runNeedsCustomBuild.test.ts": {
