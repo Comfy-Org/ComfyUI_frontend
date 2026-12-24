@@ -108,13 +108,16 @@ export async function withAgentAuth(
 }
 
 let lastSocketCredential: string | null = null
+let socketAuthReads = 0
 
 export async function agentSocketAuthParams(): Promise<URLSearchParams | null> {
   if (isCloud) return api.socketAuthParams()
+  const read = ++socketAuthReads
   const params = new URLSearchParams()
   const header = await agentAuthHeader()
-  lastSocketCredential = header ? credentialValue(header) : null
-  if (lastSocketCredential !== null) params.set('token', lastSocketCredential)
+  const credential = header ? credentialValue(header) : null
+  if (read === socketAuthReads) lastSocketCredential = credential
+  if (credential !== null) params.set('token', credential)
   return params
 }
 

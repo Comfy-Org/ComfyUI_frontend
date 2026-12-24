@@ -415,6 +415,46 @@ describe('reportAgentSocketCredentialRefused', () => {
     }
   })
 
+  it('reports the credential of the newest socket read, not a superseded one', async () => {
+    let finishSupersededRead: (token: string) => void = () => {}
+    const getWorkspaceToken = vi
+      .fn<DesktopHostAuthBridge['getWorkspaceToken']>()
+      .mockReturnValueOnce(
+        new Promise<string | null>((resolve) => {
+          finishSupersededRead = resolve
+        }),
+      )
+      .mockResolvedValueOnce('active-token')
+      .mockResolvedValueOnce('renewed-token')
+    await startDesktopHostSession(
+      fromPartial<DesktopHostAuthBridge>({
+        getState: async () => ({
+          status: 'signed_in',
+          userId: 'host-a',
+          workspaceId: 'ws-a',
+        }),
+        getWorkspaceToken,
+        onChanged: () => () => {},
+      }),
+    )
+    try {
+      const superseded = agentSocketAuthParams()
+      expect((await agentSocketAuthParams())?.get('token')).toBe('active-token')
+      finishSupersededRead('stale-token')
+      await superseded
+
+      reportAgentSocketCredentialRefused()
+      await agentSocketAuthParams()
+
+      expect(getWorkspaceToken.mock.calls.at(-1)).toEqual([
+        'ws-a',
+        { rejectedToken: 'active-token' },
+      ])
+    } finally {
+      stopDesktopHostSession()
+    }
+  })
+
   it('leaves an API key session alone', async () => {
     storedApiKey('comfyui-key')
     await agentSocketAuthParams()

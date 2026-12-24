@@ -123,18 +123,27 @@ export function stopDesktopHostSession(): void {
  * Desktop's credential for `workspaceId`, released only when its session is
  * scoped to exactly that workspace. This is the API-node credential.
  */
-export function desktopHostWorkspaceToken(
+export async function desktopHostWorkspaceToken(
   workspaceId: string,
 ): Promise<string | undefined> {
   const rejectedToken = refusedWorkspaceToken
   refusedWorkspaceToken = undefined
-  return fetchToken(
+  const before = revision
+  const token = await fetchToken(
     (current) =>
       rejectedToken === undefined
         ? current.getWorkspaceToken(workspaceId)
         : current.getWorkspaceToken(workspaceId, { rejectedToken }),
     { tracksRecovery: true },
   )
+  if (
+    token === undefined &&
+    rejectedToken !== undefined &&
+    revision === before &&
+    refusedWorkspaceToken === undefined
+  )
+    refusedWorkspaceToken = rejectedToken
+  return token
 }
 
 /**
