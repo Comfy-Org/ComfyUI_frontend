@@ -47,11 +47,13 @@ type OutputAssetMapOptions = {
   createdAt?: string
   executionTimeInSeconds?: number
   workflow?: OutputAssetMetadata['workflow']
+  excludeAssetId?: string
   excludeOutputKey?: string
 }
 
 type ResolveOutputAssetItemsOptions = {
   createdAt?: string
+  excludeAssetId?: string
   excludeOutputKey?: string
   fallbackItems?: AssetItem[]
 }
@@ -65,6 +67,22 @@ function shouldLoadFullOutputs(
     outputCount > 1 &&
     outputsLength < outputCount
   )
+}
+
+function unresolvedOutputId(jobId: string, outputKey: string) {
+  return `${jobId}-${outputKey}`
+}
+
+export function isUnresolvedOutput(
+  asset: AssetItem,
+  metadata: OutputAssetMetadata,
+) {
+  const key = getOutputKey({
+    nodeId: metadata.nodeId,
+    subfolder: metadata.subfolder,
+    filename: asset.name,
+  })
+  return key !== null && asset.id === unresolvedOutputId(metadata.jobId, key)
 }
 
 /**
@@ -86,6 +104,7 @@ function mapOutputsToAssetItems({
   createdAt,
   executionTimeInSeconds,
   workflow,
+  excludeAssetId,
   excludeOutputKey,
 }: OutputAssetMapOptions): AssetItem[] {
   const createdAtValue = createdAt ?? new Date().toISOString()
@@ -96,13 +115,16 @@ function mapOutputsToAssetItems({
     if (!output.filename || !outputKey || outputKey === excludeOutputKey) {
       return items
     }
+    if (output.assetId && output.assetId === excludeAssetId) {
+      return items
+    }
     if (seenOutputKeys.has(outputKey)) {
       return items
     }
     seenOutputKeys.add(outputKey)
 
     const item: AssetItem = {
-      id: output.assetId || `${jobId}-${outputKey}`,
+      id: output.assetId || unresolvedOutputId(jobId, outputKey),
       name: output.filename,
       display_name: output.display_name,
       size: 0,
@@ -205,6 +227,8 @@ function createUniquePairing(
  * across the history and asset id spaces). Cloud-only; degrades to the
  * unresolved items when the endpoint returns nothing (e.g. not yet deployed).
  *
+ * An output that already carries an asset ID is matched only on that ID.
+ *
  * A filename duplicated on either side — among the outputs or among the
  * returned assets — falls back to `(filename, node_id)`, which separates the
  * common collision of one filename written by two different nodes. An output
@@ -242,6 +266,11 @@ async function enrichWithJobAssets(
   )
 
   return items.map((item) => {
+    const knownAssetId = getStoredOutputIdentity(item)?.assetId
+    if (knownAssetId) {
+      const ownAsset = jobAssets.find(({ id }) => id === knownAssetId)
+      return ownAsset ? overlayJobAsset(item, ownAsset) : item
+    }
     const match =
       matchByName(item.name) ??
       matchByNodeScopedName(
@@ -255,6 +284,7 @@ export async function resolveOutputAssetItems(
   metadata: OutputAssetMetadata,
   {
     createdAt,
+    excludeAssetId,
     excludeOutputKey,
     fallbackItems,
   }: ResolveOutputAssetItemsOptions = {},
@@ -275,6 +305,7 @@ export async function resolveOutputAssetItems(
     createdAt,
     executionTimeInSeconds: metadata.executionTimeInSeconds,
     workflow: metadata.workflow,
+    excludeAssetId,
     excludeOutputKey,
   })
 

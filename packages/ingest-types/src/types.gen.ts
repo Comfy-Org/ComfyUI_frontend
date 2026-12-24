@@ -2241,7 +2241,11 @@ export type AutoTopUpMemberView = {
  */
 export type AutoTopUpSetup = {
   /**
-   * Absent for ready; required for frozen or unavailable. Frozen reasons are
+   * Absent for ready; present for frozen. Absent for unavailable only while
+   * later credits cover this workspace's earlier uncovered usage: auto top-up
+   * is not offered and the owner cannot clear it. Clients reject a whole
+   * response over a reason they do not list, so that one is not named here.
+   * Frozen reasons are
    * payment_past_due, billing_paused, billing_awaiting_payment_method,
    * billing_payment_pending, default_payment_method_missing,
    * default_payment_method_unsupported and billing_operation_parked.
@@ -2315,7 +2319,11 @@ export type BillingAddressSkip = {
 
 export type BillingAddressStatus = {
   /**
-   * correction_required prompts the owner to correct a reviewed location.
+   * Present only when correction_required relies on a skipped reload. Echo it when opening the editor.
+   */
+  skipped_reload_id?: string
+  /**
+   * correction_required prompts the owner to correct a location flagged by review or a skipped reload.
    * verified confirms that a previously flagged customer now has a recognized address.
    * not_required hides the prompt without confirming a correction.
    * unconfirmed retains an existing prompt for this workspace and never confirms success.
@@ -2393,11 +2401,11 @@ export type BillingBalanceResponse = {
    */
   min_topup_credits?: number
   /**
-   * Pending/unbilled charges from draft invoices. Cents of `currency`, the same value as `pending_charges_micros`, which is misnamed. A fractional `number`, deliberately not the integer-cents convention other `*_cents` fields in this spec use -- do not decode it as an integer.
+   * Pending/unbilled charges from draft invoices. Includes usage carried from closed invoices for a workspace in credit overrun recovery, so do not present it as this month's usage. Cents of `currency`, the same value as `pending_charges_micros`, which is misnamed. A fractional `number`, deliberately not the integer-cents convention other `*_cents` fields in this spec use -- do not decode it as an integer.
    */
   pending_charges_cents?: number
   /**
-   * DEPRECATED misnomer: this value is CENTS, not micros. Divide by 100. Use `pending_charges_cents`. Pending/unbilled charges from draft invoices.
+   * DEPRECATED misnomer: this value is CENTS, not micros. Divide by 100. Use `pending_charges_cents`. Pending/unbilled charges from draft invoices. Includes usage carried from closed invoices for a workspace in credit overrun recovery, so do not present it as this month's usage.
    *
    * @deprecated
    */
@@ -2418,6 +2426,10 @@ export type BillingBalanceResponse = {
   scoped_balance_cents?: {
     [key: string]: number
   }
+  /**
+   * Present only for a workspace in credit overrun recovery whose effective balance is authoritative. When absent, show the balance from the other fields as before; absent does not mean zero.
+   */
+  spendable_balance?: SpendableBalance
   /**
    * Amount in cents to prefill for a top-up when the effective balance is negative: covers the shortfall plus the minimum top-up, rounded up to a whole dollar, never below the default amount and never above max_topup_cents. Null when the balance is zero or positive, or not authoritative.
    */
@@ -4293,6 +4305,10 @@ export type BillingProfileSessionRequest = {
    * Exact Cloud Plan and Credits URL for this workspace.
    */
   return_url: string
+  /**
+   * Send the skipped_reload_id from address-status when present. Omit for a reviewed correction. A stale or missing required ID returns 409.
+   */
+  skipped_reload_id?: string
   workspace_id: string
 }
 
@@ -4352,6 +4368,10 @@ export type BillingStatusResponse = {
    */
   billing_rail?: 'stripe'
   billing_status?: BillingStatus
+  /**
+   * Whether an administrator has blocked this workspace, so Comfy services refuse its requests. A blocked workspace also reports has_funds false; read this field to tell the two apart. Omitted by older servers and billing-disabled deployments.
+   */
+  blocked?: boolean
   /**
    * When the subscription will become inactive (if canceled)
    */
@@ -11494,6 +11514,24 @@ export type SpendBudgetDetail = {
 }
 
 /**
+ * How the effective balance divides between Plan and Top-up credits once pending usage is taken out. Answers "what do the Plan and Top-up rows show, and how much usage is still uncovered". plan_cents + top_up_cents - uncovered_usage_cents equals the effective balance. Show each value as received: pending charges are already taken out of all three. Not the credits granted or held (those are the separate gross balances), and not whether a run may start. Fractional cents.
+ */
+export type SpendableBalance = {
+  /**
+   * Plan credits left to spend, in cents. Never negative.
+   */
+  plan_cents: number
+  /**
+   * Top-up credits left to spend, in cents. Never negative.
+   */
+  top_up_cents: number
+  /**
+   * Usage that neither credit covers, in cents, as a positive number. Later grants cover it before they add to the rows above. Above 0 only when both of them are 0.
+   */
+  uncovered_usage_cents: number
+}
+
+/**
  * The deployment a start was asked for, and its status after the ask.
  */
 export type StartWorkspaceDeploymentResult = {
@@ -18606,7 +18644,7 @@ export type ExchangeTokenErrors = {
    */
   401: ErrorResponse
   /**
-   * A refused web session request. `code` is `origin_not_allowed`, `cross_site_request` or `csrf_invalid` (see the `WebSessionAuth` scheme). While `web_session_enabled` is off for the user, and for a credential this route does not take, the body is instead `{"error": {"message", "type": "auth_type_not_allowed"}, "accepted": [...]}`. An API key whose user is not allowed to use it, whose workspace was deleted, or whose registry account is on the free tier gets `code` `FORBIDDEN`. `sso_required`: an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not that organization's, or the target workspace is an SSO organization's and the account is not on its domains or the credential is not its SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization`: the target workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled`: the target is the account's personal workspace and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization.
+   * A refused web session request. `code` is `origin_not_allowed`, `cross_site_request` or `csrf_invalid` (see the `WebSessionAuth` scheme). While `web_session_enabled` is off for the user, and for a credential this route does not take, the body is instead `{"error": {"message", "type": "auth_type_not_allowed"}, "accepted": [...]}`. An API key whose user is not allowed to use it, whose workspace was deleted, or whose registry account is on the free tier gets `code` `FORBIDDEN`. `sso_required`: an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not that organization's, or the target workspace is an SSO organization's and the account is not on its domains or the credential is not its SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization`: the target workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled`: the target is the account's personal workspace and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `WORKSPACE_BLOCKED`: the target workspace is blocked.
    */
   403: ErrorResponse
   /**

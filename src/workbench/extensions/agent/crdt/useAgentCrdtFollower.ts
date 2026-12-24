@@ -41,6 +41,7 @@ import { createLoggedTransport } from './agentCrdtTransport'
 import type { AgentDocFrameTransport } from './agentDocFrameTransport'
 import {
   docAddsInteriorThroughHost,
+  docFeedsInteriorInputFromIo,
   docRoutesInteriorThroughHost,
   readInteriorInputNames,
   readDocPromotedWidgets,
@@ -707,6 +708,8 @@ export function useAgentCrdtFollower(
         lastSeq: null,
         schemaError: null,
       }),
+    appliedDocSequence: (target: string): number | null =>
+      follower.value?.appliedDocSequence(target) ?? null,
     enqueueHumanOperations: (operations: GraphOperation[]) =>
       follower.value?.enqueueHumanOperations(operations),
     noteUnboundLocalIntent: (target?: string) =>
@@ -744,6 +747,11 @@ export function useAgentCrdtFollower(
     boundDoc: () => follower.value?.boundDoc() ?? null,
     docInteriorInputNames: (address: InteriorNodeAddress) =>
       follower.value?.docInteriorInputNames(address) ?? null,
+    docFeedsInteriorInputFromIo: (
+      address: InteriorNodeAddress,
+      targetSlot: number,
+    ) =>
+      follower.value?.docFeedsInteriorInputFromIo(address, targetSlot) ?? true,
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       follower.value?.notifyWidgetWriteRefused(nodeId, widgetName),
     replayHeldLinks: (input: DeferredLinkInput) =>
@@ -1019,18 +1027,35 @@ function startAgentCrdtFollower(
     waitingEdits.update([...pendingWorkflowIds, ...workflowsWithUnsentIntent])
     recordUnsyncedHumanOps(tabId, workflowsWithUnsyncedOps, pendingWorkflowIds)
   }
+  // Highest sequence the host acknowledged for this tab's own ops, per
+  // document. The canvas already holds those edits; until their echo
+  // advances `lastSequence` that far, the sequence understates the canvas.
+  const acknowledgedSeqs = new Map<string, number>()
+  const noteAcknowledgedSeq = (
+    workflowId: string | null,
+    seq: number | undefined,
+  ): void => {
+    if (workflowId === null || seq === undefined) return
+    acknowledgedSeqs.set(
+      workflowId,
+      Math.max(acknowledgedSeqs.get(workflowId) ?? 0, seq),
+    )
+  }
+  const hasUnconfirmedLocalEdits = (target: string): boolean =>
+    workflowsWithUnsyncedOps.has(target) ||
+    (senders.get(target)?.pending() ?? 0) > 0 ||
+    bridge.lastSequence < (acknowledgedSeqs.get(target) ?? 0)
   const noteSettledHumanOps = (
     outcome: BatchOutcome,
     workflowId: string | null,
   ): void => {
     if (workflowId !== null && outcome.state !== 'acknowledged')
       workflowsWithUnsyncedOps.add(workflowId)
-    if (
-      workflowId !== null &&
-      outcome.state === 'acknowledged' &&
-      !workflowsWithUnsentIntent.has(workflowId)
-    )
-      waitingEdits.acknowledged(workflowId)
+    if (workflowId !== null && outcome.state === 'acknowledged') {
+      if (!workflowsWithUnsentIntent.has(workflowId))
+        waitingEdits.acknowledged(workflowId)
+      noteAcknowledgedSeq(workflowId, outcome.result.seq)
+    }
     recordUnsynced()
   }
 
@@ -1047,6 +1072,15 @@ function startAgentCrdtFollower(
         readBack:
           outcome.state === 'acknowledged' && isCurrentWorkflow(workflowId),
       })
+      if (readBack && outcome.state === 'acknowledged')
+        reportAgentProjection(
+          {
+            opIds: outcome.ops.map((op) => op.op_id),
+            seq: outcome.result.seq ?? 0,
+          },
+          'read_back',
+          readBack,
+        )
       if (readBack && readBack.failureCount > 0) markProjectionStale(workflowId)
     }
     if (outcome.state === 'acknowledged') compensateAcknowledgedOps(outcome)
@@ -1548,6 +1582,7 @@ function startAgentCrdtFollower(
     if (typeof detail?.workflowId !== 'string') return
     if (workflowsWithUnsentIntent.delete(detail.workflowId)) recordUnsynced()
     if (detail.workflowId !== subscribedWorkflowId.value) return
+    acknowledgedSeqs.delete(detail.workflowId)
     lifecycle.clearForNewDocument()
     if (!isTargetActive.value) return
     projection.replaceOnNextFrame(detail.workflowId)
@@ -1887,6 +1922,25 @@ function startAgentCrdtFollower(
     status: readonly(status),
     waitingEditWorkflowIds: waitingEdits.waiting,
     debugSnapshot,
+    /**
+     * The document sequence the canvas of `target` reflects, or null when this
+     * session cannot vouch for one: not following `target`, its subscribe
+     * baseline not yet integrated, or the canvas may be stale. The ack's
+     * sequence alone never counts; a canvas older than the ack would be
+     * paired with a newer number and defeat the server's stale-draft guard.
+     * Local edits not yet echoed back are in the canvas but not in the
+     * sequence, so they withhold it too.
+     */
+    appliedDocSequence: (target: string): number | null =>
+      connected.value &&
+      !canvasMayBeStale.value &&
+      bridge.subscribedWorkflowId === target &&
+      bridge.isSubscribeBaselineIntegrated &&
+      bridge.lastSequence >= 1 &&
+      !hasUnconfirmedLocalEdits(target) &&
+      !projection.canvasHoldsEntitiesAbsentFromDocument(target)
+        ? bridge.lastSequence
+        : null,
     retrySubscription: () => {
       if (!lifecycle.retry()) return
       credentialReconnectSpent = false
@@ -1975,6 +2029,17 @@ function startAgentCrdtFollower(
             String(address.interiorNodeId),
           )
         : null,
+    docFeedsInteriorInputFromIo: (
+      address: InteriorNodeAddress,
+      targetSlot: number,
+    ) =>
+      !bridge.isSubscribeBaselineIntegrated ||
+      docFeedsInteriorInputFromIo(
+        bridge.follower.doc,
+        address.definitionId,
+        String(address.interiorNodeId),
+        targetSlot,
+      ),
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       rejectedOpNotifier.notifyWidgetWriteRefused(nodeId, widgetName),
     replayHeldLinks: (input: DeferredLinkInput) => {

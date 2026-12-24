@@ -8,7 +8,8 @@ import { isCloud } from '@/platform/distribution/types'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { isModalOpen } from '@/utils/modalUtil'
+import { isModalOpen, openModalSource } from '@/utils/modalUtil'
+import type { ModalSource } from '@/utils/modalUtil'
 
 import { CORE_KEYBINDINGS } from './defaults'
 import { consultEscapeOverride } from './escapeOverride'
@@ -47,6 +48,39 @@ function reportDegradedRestore(
   })
 }
 
+const SAVE_COMMAND_IDS = new Set([
+  'Comfy.SaveWorkflow',
+  'Comfy.SaveWorkflowAs',
+  'Comfy.ExportWorkflow',
+])
+
+const GENERATED_DIALOG_KEY = /^dialog-[a-z0-9]+$/
+
+function toDialogKeyTag(key: string) {
+  if (GENERATED_DIALOG_KEY.test(key)) return 'generated'
+  if (key.startsWith('extension-')) return 'extension'
+  return 'other'
+}
+
+function reportBlockedSave(
+  commandId: string,
+  source: ModalSource,
+  dialogKey: string | undefined,
+) {
+  reportError(new Error('Save shortcut blocked by an open modal'), {
+    errorType: 'keybinding_blocked_by_modal',
+    surface: 'workspace',
+    level: 'warning',
+    sentryMode: 'never',
+    logToConsole: false,
+    tags: {
+      command_id: commandId,
+      modal_source: source,
+      ...(dialogKey && { dialog_key: toDialogKeyTag(dialogKey) }),
+    },
+  })
+}
+
 function isExcludedFromDistribution(keybinding: { commandId: string }) {
   return (
     isCloud &&
@@ -59,6 +93,23 @@ export function useKeybindingService() {
   const commandStore = useCommandStore()
   const settingStore = useSettingStore()
   const dialogStore = useDialogStore()
+  const reportedBlockedSaves = new Set<string>()
+
+  function reportBlockedSaveOnce(
+    event: KeyboardEvent,
+    commandId: string,
+    source: ModalSource,
+  ) {
+    if (event.repeat || !SAVE_COMMAND_IDS.has(commandId)) return
+    const key = `${commandId}:${source}`
+    if (reportedBlockedSaves.has(key)) return
+    reportedBlockedSaves.add(key)
+    reportBlockedSave(
+      commandId,
+      source,
+      source === 'managed_dialog' ? dialogStore.dialogStack[0]?.key : undefined,
+    )
+  }
 
   function getExecutableKeybinding(keyCombo: KeyComboImpl) {
     const keybinding = keybindingStore.getKeybinding(keyCombo)
@@ -120,10 +171,12 @@ export function useKeybindingService() {
           return
         }
       }
-      if (isModalOpen(dialogStore.dialogStack.length)) {
+      const modalSource = openModalSource(dialogStore.dialogStack.length)
+      if (modalSource) {
         if (keyCombo.ctrl) {
           event.preventDefault()
         }
+        reportBlockedSaveOnce(event, keybinding.commandId, modalSource)
         return
       }
 
