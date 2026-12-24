@@ -12,8 +12,7 @@ cd "$repo_root"
 
 adr_fixture_sources=':(exclude)tools/ci/src/cicd/check-adr-*.test.ts'
 
-# git grep exit code 1 means "no matches", which is success for this check.
-if refs=$(git grep -nEo 'docs/adr/[A-Za-z0-9._/-]+\.md' -- . "$adr_fixture_sources"); then
+if refs=$(git grep -nE 'docs/adr/[A-Za-z0-9._/-]+\.md' -- . "$adr_fixture_sources"); then
   :
 else
   grep_status=$?
@@ -34,11 +33,12 @@ while IFS= read -r ref; do
   src="${ref%%:*}"
   rest="${ref#*:}"
   lineno="${rest%%:*}"
-  target="${rest#*:}"
-  if [ ! -f "$target" ]; then
-    echo "ERROR: dangling docs/adr reference in $src:$lineno -> $target" >&2
-    fail=1
-  fi
+  while IFS= read -r target; do
+    if [ ! -f "$target" ]; then
+      echo "ERROR: dangling docs/adr reference in $src:$lineno -> $target" >&2
+      fail=1
+    fi
+  done < <(printf '%s\n' "${rest#*:}" | sed -E 's#[A-Za-z][A-Za-z0-9+.-]*://[^[:space:]<>()]+##g' | grep -Eo 'docs/adr/[A-Za-z0-9._/-]+\.md')
 done <<< "$refs"
 
 if [ "$fail" -ne 0 ]; then

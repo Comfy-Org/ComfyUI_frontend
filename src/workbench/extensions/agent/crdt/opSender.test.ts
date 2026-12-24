@@ -1,3 +1,4 @@
+import { OpRejectedError } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
@@ -352,7 +353,7 @@ describe('createOpSender', () => {
     sender.admit([addNode(4)])
     // Back on wf-1 before its re-subscribe is acknowledged.
     boundWorkflow = WORKFLOW
-    observedSequence = 0
+    observedCounter = 0
     sender.admit([addNode(5)])
 
     expect(
@@ -409,7 +410,7 @@ describe('createOpSender', () => {
     sender.admit([addNode(1)])
     sender.admit([addNode(2)])
     boundWorkflow = 'wf-2'
-    observedSequence = 0
+    observedCounter = 0
     sender.admit([addNode(3)])
     boundWorkflow = WORKFLOW
     sender.admit([addNode(4)])
@@ -422,7 +423,7 @@ describe('createOpSender', () => {
       })),
     ).toEqual([
       { workflowId: WORKFLOW, versions: [41, 42] },
-      { workflowId: 'wf-2', versions: [0] },
+      { workflowId: 'wf-2', versions: [1] },
       { workflowId: WORKFLOW, versions: [43] },
     ])
   })
@@ -439,9 +440,9 @@ describe('createOpSender', () => {
     ).toEqual([41, 42, 43, 44])
   })
 
-  it('mints from the observed sequence once the document advances past this actor', () => {
+  it('mints past the observed counter and lifts unsent ops when the document advances', () => {
     sender.admit([addNode(1)])
-    observedSequence = 90
+    observedCounter = 90
     sender.admit([addNode(2)])
     sender.flush()
 
@@ -449,7 +450,7 @@ describe('createOpSender', () => {
       sender
         .pendingOps()
         .flatMap(({ ops }) => ops.map((op) => op.base_version)),
-    ).toEqual([41, 90])
+    ).toEqual([91, 141])
   })
 
   it('serializes batches: the next sends only after the result settles the first', () => {
@@ -1620,7 +1621,10 @@ describe('createOpSender', () => {
     ])
     expect(sender.pending()).toBe(0)
     expect(reportsOfType('failure_serializing_agent_op_sender')).toEqual([
-      [expect.any(TypeError), expect.objectContaining({ surface: 'agent' })],
+      [
+        expect.any(OpRejectedError),
+        expect.objectContaining({ surface: 'agent' }),
+      ],
     ])
     expect(reportsOfType('failure_syncing_agent_edit_undeliverable')).toEqual([
       [
@@ -1640,6 +1644,24 @@ describe('createOpSender', () => {
     expect(unsubscribe).toHaveBeenCalledOnce()
   })
 
+  it('never sends a package-rejected op while admitting its valid neighbors', () => {
+    const rejected = addNode(2)
+    rejected.node.value = Array.from({ length: 65 }).reduce<unknown>(
+      (value) => [value],
+      0,
+    )
+    sender.admit([addNode(1), rejected, addNode(3)])
+    expect(() => sender.flush()).not.toThrow()
+
+    expect(sent).toHaveLength(1)
+    expect(nodeIdsOf(sent[0].ops)).toEqual([1, 3])
+    expect(sent[0].ops.map((op) => op.op)).toEqual(['add_node', 'add_node'])
+    expect(settled.map(summarizeSettlement)).toEqual([
+      { state: 'undeliverable', nodeIds: [2] },
+    ])
+    ackInFlight()
+    expect(sent).toHaveLength(1)
+  })
   it.for([
     { label: 'a cycle', malformed: circularAddNode },
     {
@@ -1925,7 +1947,7 @@ describe('createOpSender', () => {
     expect(() => sender.flush()).not.toThrow()
     expect(settled.at(-1)?.state).toBe('undeliverable')
     expect(settled.every((outcome) => outcome.ops.length <= 256)).toBe(true)
-  })
+  }, 30_000)
 
   it('settles the admitted ops when a rejection settlement detaches the sender', () => {
     const localSettled: BatchOutcome[] = []

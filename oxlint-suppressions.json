@@ -4970,11 +4970,6 @@
       "count": 1
     }
   },
-  "src/workbench/extensions/agent/crdt/schemaGuard.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
   "src/workbench/extensions/agent/crdt/semanticLayoutSeparation.guard.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
