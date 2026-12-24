@@ -626,12 +626,46 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(reloaded.matchesWorkflow('wf-source', copy)).toBe(true)
     expect(reloaded.followsSaveAs('wf-source')).toBe(true)
 
+    reloaded.bind('wf-source', copyPath)
+    await nextTick()
+
+    expect(reloaded.followsSaveAs('wf-source')).toBe(true)
+    expect(storedBindings()).toMatchObject({
+      'wf-source': { tabPath: copyPath, followsSaveAs: true },
+    })
+
     reloaded.bind('wf-copy', copyPath)
     await nextTick()
 
     expect(reloaded.followsSaveAs('wf-source')).toBe(false)
     expect(storedBindings()).not.toHaveProperty('wf-source')
     expect(reloaded.workflowIdFor(copyPath)).toBe('wf-copy')
+  })
+
+  it('leaves the chat in place when the source tab loaded another document', async () => {
+    const sourcePath = 'workflows/Source.json'
+    const copyPath = 'workflows/Source copy.json'
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const source = savedTab(sourcePath, DRAFT_GRAPH_ID)
+    workflows.attachWorkflow(source, 0)
+    await nextTick()
+    bindings.bind('wf-source', sourcePath)
+    source.originalContent = JSON.stringify({
+      ...blankGraph,
+      id: '0f1e2d3c-4b5a-4968-8776-655443322110',
+    })
+
+    const copy = savedTab(copyPath, OTHER_GRAPH_ID)
+    workflows.attachWorkflow(copy, 1)
+    await nextTick()
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+
+    expect(storedBindings()).toMatchObject({
+      'wf-source': { tabPath: sourcePath, graphId: DRAFT_GRAPH_ID },
+    })
+    expect(bindings.followsSaveAs('wf-source')).toBe(false)
   })
 
   it('leaves the chat in place when Save As forks a tab that does not own it', async () => {

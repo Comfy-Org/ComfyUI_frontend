@@ -829,6 +829,33 @@ describe('Agent workflow resolution', () => {
       expect(resolver.cloudIdAmbiguous(portrait)).toBe(false)
     })
 
+    it('looks up the own id of a Save As copy that still carries its source chat', async () => {
+      localStorage.setItem(
+        StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+        JSON.stringify({
+          'cloud-portrait': {
+            tabPath: 'workflows/Portrait copy.json',
+            graphId: null,
+            confirmedAt: Date.now(),
+            followsSaveAs: true,
+          },
+        }),
+      )
+      const copy = workflow('workflows/Portrait copy.json', 'Portrait copy')
+      const { resolver, listCloudWorkflows } = setup([copy])
+      listCloudWorkflows
+        .mockResolvedValueOnce(listing([], false))
+        .mockResolvedValueOnce(
+          listing([{ id: 'cloud-copy', name: 'Portrait copy' }]),
+        )
+
+      expect(await resolver.cloudWorkflowListingForSend(copy)).toBe(
+        'incomplete',
+      )
+      expect(nameCalls(listCloudWorkflows)).toEqual(['Portrait copy'])
+      expect(resolver.cloudIdFor(copy)).toBe('cloud-copy')
+    })
+
     it('does not look up a name after a complete walk', async () => {
       const portrait = workflow('workflows/portrait.json', 'Portrait')
       const { resolver, listCloudWorkflows } = setup([portrait])

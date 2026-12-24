@@ -510,7 +510,13 @@ export function useAgentWorkflowSelection({
     skipExactPath = false,
   ): Promise<WorkflowRestoration> {
     try {
-      if (!skipExactPath && !target?.isTemporary) {
+      // The server still maps a Save As source id to the original file; a
+      // chat that followed its tab to the copy restores onto the copy.
+      const followsCopy =
+        target !== null &&
+        bindingStore.followsSaveAs(workflowId) &&
+        bindingStore.tabPathFor(workflowId) === target.path
+      if (!skipExactPath && !target?.isTemporary && !followsCopy) {
         const exact = await exactPathRestoration(workflowId, isCurrent, source)
         if (exact.outcome === 'complete') return exact.restoration
         target = exact.target

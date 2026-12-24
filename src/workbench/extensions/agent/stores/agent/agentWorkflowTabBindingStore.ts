@@ -378,6 +378,18 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       const workflowId = recordIdFor(source.path)
       if (workflowId === undefined || !isVerifiedOwner(workflowId, source))
         return
+      const record = tabByWorkflow.value[workflowId]
+      const sourceGraphId = graphIdOf(source)
+      if (
+        sourceGraphId !== undefined &&
+        record.graphId !== null &&
+        !areWorkflowIdsEquivalent(
+          sourceGraphId,
+          record.graphId,
+          source.legacyId,
+        )
+      )
+        return
       const occupant = recordIdFor(target.path)
       if (occupant !== undefined && occupant !== workflowId)
         unbindWorkflow(occupant)
@@ -407,6 +419,11 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     }
 
     function bind(workflowId: string, tabPath: string): void {
+      // Re-binding the same chat to the copy it followed keeps the marker; only
+      // binding another id (the copy's own) to that tab replaces it.
+      const current = recordFor(workflowId)
+      const keepsSaveAs =
+        current?.followsSaveAs === true && current.tabPath === tabPath
       unbind(tabPath)
       refusedInstances.delete(workflowId)
       const workflow = workflows.getWorkflowByPath(tabPath)
@@ -418,6 +435,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           tabPath,
           graphId: workflow ? (graphIdOf(workflow) ?? null) : null,
           confirmedAt: Date.now(),
+          ...(keepsSaveAs && { followsSaveAs: true }),
         },
       }
     }

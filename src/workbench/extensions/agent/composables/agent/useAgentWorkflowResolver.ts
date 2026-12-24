@@ -241,7 +241,7 @@ export function useAgentWorkflowResolver({
     if (
       outcome === 'incomplete' &&
       target !== undefined &&
-      cloudIdFor(target) === undefined
+      ownCloudIdFor(target) === undefined
     )
       await lookUpSavedCloudId(target)
     return outcome
@@ -351,6 +351,12 @@ export function useAgentWorkflowResolver({
     )
   }
 
+  /** Like `cloudIdFor`, minus a Save As source id the tab only carries. */
+  function ownCloudIdFor(workflow: ComfyWorkflow): string | undefined {
+    const id = cloudIdFor(workflow)
+    return id !== undefined && bindings.followsSaveAs(id) ? undefined : id
+  }
+
   function authoritativeCloudIdFor(
     workflow: ComfyWorkflow,
   ): string | undefined {
@@ -390,7 +396,7 @@ export function useAgentWorkflowResolver({
       ambiguousCloudNames.value.has(name)
     )
       return false
-    const known = cloudIdFor(workflow)
+    const known = ownCloudIdFor(workflow)
     return (
       (known === undefined || known === id) && !boundToAnotherTab(workflow, id)
     )
