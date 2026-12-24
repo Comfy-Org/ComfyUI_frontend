@@ -1350,7 +1350,10 @@ export class LiveGraphApplier {
   private readonly deps: LiveGraphApplierDeps
   private readonly reported = new Set<string>()
   private readonly interiorIds = new Map<string, Map<string, NodeId>>()
-  /** Peer subgraph input links held back while copies of their definition disagree. */
+  /**
+   * Peer subgraph input links held back while copies of their definition
+   * disagree, or reselected and then thrown by the connection.
+   */
   private readonly ambiguousFeeds = new Map<string, Set<string>>()
   private readonly frameFailures: FrameFailures[] = []
   private readonly frameDocs: Y.Doc[] = []
@@ -1579,9 +1582,11 @@ export class LiveGraphApplier {
     })
   }
 
-  private try(context: RemoteApplyContext, fn: () => void): void {
+  /** Runs `fn`; a throw is counted and reported, and returns false. */
+  private try(context: RemoteApplyContext, fn: () => void): boolean {
     try {
       fn()
+      return true
     } catch (error) {
       this.incrementFailureCount('agent_graph_apply_failed')
       reportError(error, {
@@ -1590,6 +1595,7 @@ export class LiveGraphApplier {
         tags: { ...AGENT_APPLY_TAGS, outcome: 'degraded' },
         context: diagnosticApplyContext(context),
       })
+      return false
     }
   }
 
@@ -2369,7 +2375,10 @@ export class LiveGraphApplier {
     const failures = this.frameFailures.at(-1)
     forEachInteriorAdd(graph, linkAdds, docLinks, (add) => {
       const before = failures?.count
-      this.try(context, () =>
+      const reselected = !changes.interiorLinkAdds
+        ?.get(add.definitionId)
+        ?.has(add.key)
+      const finished = this.try(context, () =>
         this.buildInteriorLink({
           boundaries,
           subgraph: add.subgraph,
@@ -2378,11 +2387,13 @@ export class LiveGraphApplier {
           link: add.entry,
           slotNames: slotNames.get(add.definitionId),
           rollback,
-          reselected: !changes.interiorLinkAdds
-            ?.get(add.definitionId)
-            ?.has(add.key),
+          reselected,
         }),
       )
+      // A reselected feed is in no frame's changes, so the queued retry can
+      // reach it only if it is held again after its connection threw.
+      if (!finished && reselected)
+        addInteriorKey(this.ambiguousFeeds, add.definitionId, add.key)
       if (failures && failures.count === before)
         addInteriorKey(failures.settledInteriorLinks, add.definitionId, add.key)
     })

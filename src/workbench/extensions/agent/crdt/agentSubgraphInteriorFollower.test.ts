@@ -1159,6 +1159,159 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
   })
 
+  function holdFeedBehindDisagreeingCopies(
+    state: ReturnType<typeof startFollower>,
+  ) {
+    const definitionId = state.instance.subgraph.id
+    forwardHostEdit(
+      state,
+      (definition) =>
+        definition.set('definitions', {
+          subgraphs: [
+            {
+              id: definitionId,
+              inputs: [{ id: 'other', name: 'other', type: 'STRING' }],
+            },
+          ],
+        }),
+      10,
+    )
+    forwardHostEdit(
+      state,
+      (definition) =>
+        setDocLink(definition, {
+          id: 61,
+          origin_id: SUBGRAPH_INPUT_ID,
+          origin_slot: 0,
+          target_id: 7,
+          target_slot: 1,
+          type: 'NUMBER',
+        }),
+      11,
+    )
+    expect(interiorOf(state).inputs[1].link).toBeNull()
+  }
+
+  function throwOnNextConnect(node: LGraphNode) {
+    const calls = { count: 0 }
+    node.onConnectInput = () => {
+      calls.count++
+      if (calls.count === 1) throw new Error('extension not ready')
+      return true
+    }
+    return calls
+  }
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25897#discussion_r5045234213
+  it('connects a reselected peer subgraph input link once on retry after its connection threw', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(30, [0, 0]), 1)
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'flaky-configure-sink',
+        pos: [0, 80],
+        node: {
+          id: 50,
+          type: 'flaky-configure-sink',
+          pos: [0, 80],
+          inputs: [{ name: 'value', type: 'NUMBER', link: null }],
+          outputs: [],
+        },
+      },
+      2,
+    )
+    holdFeedBehindDisagreeingCopies(state)
+    const { subgraph } = state.instance
+    const interior = interiorOf(state)
+    const calls = throwOnNextConnect(interior)
+
+    const corrected = forwardHostEdit(
+      state,
+      (definition) => {
+        definition.delete('definitions')
+        setDocLink(definition, {
+          id: 62,
+          origin_id: 30,
+          origin_slot: 0,
+          target_id: 50,
+          target_slot: 0,
+          type: 'NUMBER',
+        })
+      },
+      12,
+    )
+    expect(corrected).toMatchObject({ failureCount: 1 })
+    expect(interior.inputs[1].link).toBeNull()
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(true)
+    const sink = subgraph.nodes.find(
+      (node) => node instanceof FlakyConfigureSink,
+    )
+    assert.exists(sink)
+    const settled = sink.inputs[0].link
+    assert.exists(settled)
+    subgraph.removeLink(settled)
+    expect(sink.inputs[0].link).toBeNull()
+    const linkCount = subgraph.links.size
+
+    expect(state.adapter.retryFailed('workflow')).toMatchObject({
+      failureCount: 0,
+    })
+
+    const feed = interior.inputs[1].link
+    assert.exists(feed)
+    expect(subgraph.links.get(feed)).toMatchObject({
+      origin_id: SUBGRAPH_INPUT_ID,
+      origin_slot: 0,
+    })
+    expect(calls.count).toBe(2)
+    expect(subgraph.links.size).toBe(linkCount + 1)
+    expect(sink.inputs[0].link).toBeNull()
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
+
+    expect(state.adapter.retryFailed('workflow')).toBeNull()
+    expect(calls.count).toBe(2)
+    expect(interior.inputs[1].link).toBe(feed)
+    expect(subgraph.links.size).toBe(linkCount + 1)
+  })
+
+  it('keeps a newer local connection into a reselected peer feed whose connection threw', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(40, [0, 80]), 1)
+    holdFeedBehindDisagreeingCopies(state)
+    const { subgraph } = state.instance
+    const interior = interiorOf(state)
+    const calls = throwOnNextConnect(interior)
+
+    const corrected = forwardHostEdit(
+      state,
+      (definition) => definition.delete('definitions'),
+      12,
+    )
+    expect(corrected).toMatchObject({ failureCount: 1 })
+    const local = subgraph.getNodeById(toNodeId(40))
+    assert.exists(local)
+    local.connect(0, interior, 1)
+    const fedBy = () => {
+      const linkId = interior.inputs[1].link
+      return linkId == null ? null : subgraph.links.get(linkId)?.origin_id
+    }
+    expect(fedBy()).toBe(toNodeId(40))
+    const connects = calls.count
+
+    expect(state.adapter.retryFailed('workflow')).toMatchObject({
+      failureCount: 0,
+    })
+
+    expect(fedBy()).toBe(toNodeId(40))
+    expect(calls.count).toBe(connects)
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
+    expect(state.adapter.retryFailed('workflow')).toBeNull()
+  })
+
   it('settles a held-back peer subgraph input link whose sink this tab removed before the copies agree', () => {
     const state = startFollower()
     const definitionId = state.instance.subgraph.id

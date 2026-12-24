@@ -300,6 +300,34 @@ export class HostDoc {
     )
   }
 
+  /**
+   * Sets or, with `undefined`, deletes one field of a subgraph definition. A
+   * peer's nested `definitions` copy that disagrees with the stored one, and
+   * the declaration-only frame that corrects it, are written this way.
+   */
+  setDefinitionField(
+    definitionId: string,
+    key: string,
+    value: unknown,
+  ): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const definition = this.doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get(definitionId)
+    if (!(definition instanceof Y.Map))
+      throw new Error(`Host has no definition ${definitionId}`)
+    this.doc.transact(() => {
+      if (value === undefined) definition.delete(key)
+      else definition.set(key, value)
+    })
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
   link(id: number): unknown {
     const link = linksMap(this.doc).get(String(id))
     return link instanceof Y.Array ? link.toJSON() : link
