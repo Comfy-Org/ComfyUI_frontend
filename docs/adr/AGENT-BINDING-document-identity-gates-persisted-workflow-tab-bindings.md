@@ -104,7 +104,12 @@ A persisted binding is keyed by tab path and proven by document identity.
   the marker is set, the resolver does not treat the record as stale for
   pointing the source's cloud id at a differently named tab, and the copy
   still resolves under its own cloud id. The next send binds the copy's own
-  id, which replaces the record and clears the marker. Rejected: keeping the
+  id, which replaces the record and clears the marker. The moved record only
+  places the chat: `chatWorkflowFor` and restoration follow it, while
+  `boundOrOpenWorkflowFor` (live document sync, run approval, agent job
+  ownership, agent tab activation) keeps resolving the source id to the
+  original tab by name, and a send uses the copy's own id or is refused as
+  ambiguous, never the carried source id. Rejected: keeping the
   chat on the original (the user is no longer looking at it), and retargeting
   the server thread on Save As (no API for it today; FRONT-3405 tracks
   server-owned workflow identity).

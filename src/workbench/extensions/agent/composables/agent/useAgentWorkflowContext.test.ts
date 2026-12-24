@@ -93,7 +93,7 @@ function setup({
 
   return useAgentWorkflowContext({
     resolver: {
-      cloudIdFor: (target) => cloudIds[target.path],
+      ownCloudIdFor: (target) => cloudIds[target.path],
       cloudIdAmbiguous: (target) => ambiguous.includes(target.path),
       boundOrOpenWorkflowFor: (workflowId) => {
         const path = bindings[workflowId]

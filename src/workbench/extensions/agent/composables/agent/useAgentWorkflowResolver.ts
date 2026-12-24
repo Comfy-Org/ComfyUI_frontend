@@ -351,7 +351,6 @@ export function useAgentWorkflowResolver({
     )
   }
 
-  /** Like `cloudIdFor`, minus a Save As source id the tab only carries. */
   function ownCloudIdFor(workflow: ComfyWorkflow): string | undefined {
     const id = cloudIdFor(workflow)
     return id !== undefined && bindings.followsSaveAs(id) ? undefined : id
@@ -443,7 +442,9 @@ export function useAgentWorkflowResolver({
   }
 
   function cloudIdAmbiguous(workflow: ComfyWorkflow): boolean {
-    if (workflow.isTemporary || cloudIdFor(workflow) !== undefined) return false
+    if (workflow.isTemporary || ownCloudIdFor(workflow) !== undefined)
+      return false
+    if (cloudIdFor(workflow) !== undefined) return true
     if (listingPartial.value) return true
     const name = cloudWorkflowName(workflow)
     const cloudMatches = cloudIndex.value.filter(
@@ -476,8 +477,6 @@ export function useAgentWorkflowResolver({
    * binding would write one workflow's edits into another workflow's graph.
    */
   function bindingIsStale(workflowId: string, bound: ComfyWorkflow): boolean {
-    // A Save As copy has its own cloud id by name; the chat it carried over
-    // is still bound to the source's id until the next send rebinds it.
     if (bound.isTemporary || bindings.followsSaveAs(workflowId)) return false
     const indexedName = indexedNameFor(workflowId)
     const boundName = cloudWorkflowName(bound)
@@ -489,8 +488,10 @@ export function useAgentWorkflowResolver({
   function resolveWorkflow(
     workflowId: string,
     nameCandidates: ComfyWorkflow[],
+    followChat = false,
   ): ComfyWorkflow | null {
-    const path = bindings.tabPathFor(workflowId)
+    const carriedOnly = !followChat && bindings.followsSaveAs(workflowId)
+    const path = carriedOnly ? undefined : bindings.tabPathFor(workflowId)
     const bound = path === undefined ? null : workflows.getWorkflowByPath(path)
     if (bound && bindings.matchesWorkflow(workflowId, bound)) {
       if (!bindingIsStale(workflowId, bound)) return bound
@@ -523,9 +524,13 @@ export function useAgentWorkflowResolver({
     return resolveWorkflow(workflowId, workflows.openWorkflows)
   }
 
+  function chatWorkflowFor(workflowId: string): ComfyWorkflow | null {
+    return resolveWorkflow(workflowId, workflows.openWorkflows, true)
+  }
+
   function cachedOpenWorkflowFor(workflowId: string): ComfyWorkflow | null {
     if (indexedNameFor(workflowId) === undefined) return null
-    const target = boundOrOpenWorkflowFor(workflowId)
+    const target = chatWorkflowFor(workflowId)
     return target !== null && workflows.openWorkflows.includes(target)
       ? target
       : null
@@ -596,7 +601,7 @@ export function useAgentWorkflowResolver({
   }
 
   function storedWorkflowFor(workflowId: string): ComfyWorkflow | null {
-    return resolveWorkflow(workflowId, workflows.workflows)
+    return resolveWorkflow(workflowId, workflows.workflows, true)
   }
 
   function savedWorkflowAtPath(path: string): ComfyWorkflow | null {
@@ -690,6 +695,7 @@ export function useAgentWorkflowResolver({
     cloudWorkflowListingForSend,
     forgetCloudWorkflowId,
     cloudIdFor,
+    ownCloudIdFor,
     authoritativeCloudIdFor,
     nonStaleBoundCloudIdFor,
     cloudIdAmbiguous,
@@ -697,6 +703,7 @@ export function useAgentWorkflowResolver({
     persistedCloudIdFor,
     cloudWorkflowName,
     boundOrOpenWorkflowFor,
+    chatWorkflowFor,
     cachedOpenWorkflowFor,
     storedWorkflowFor,
     savedWorkflowAtPath,

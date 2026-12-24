@@ -24,10 +24,6 @@ interface PersistedBinding {
   tabPath: string
   graphId: string | null
   confirmedAt: number
-  /**
-   * The chat followed its tab through Save As onto a new file, which has its
-   * own cloud id. Kept until a send binds that new id.
-   */
   followsSaveAs?: true
 }
 
@@ -369,11 +365,6 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       { immediate: true },
     )
 
-    /**
-     * Save As on a saved workflow opens the copy in a new tab and leaves the
-     * original open with its edits. The user carries on in the copy, so the
-     * chat whose tab was the source moves to the copy.
-     */
     function followSavedAs({ source, target }: WorkflowSavedAsEvent): void {
       const workflowId = recordIdFor(source.path)
       if (workflowId === undefined || !isVerifiedOwner(workflowId, source))
@@ -419,8 +410,6 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     }
 
     function bind(workflowId: string, tabPath: string): void {
-      // Re-binding the same chat to the copy it followed keeps the marker; only
-      // binding another id (the copy's own) to that tab replaces it.
       const current = recordFor(workflowId)
       const keepsSaveAs =
         current?.followsSaveAs === true && current.tabPath === tabPath

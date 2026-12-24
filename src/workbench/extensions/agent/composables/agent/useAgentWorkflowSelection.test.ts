@@ -504,6 +504,55 @@ describe('historical workflow restoration', () => {
     expect(bindings.followsSaveAs('wf-saved')).toBe(true)
   })
 
+  it('restores a chat onto its Save As copy after the original was deleted', async () => {
+    const copyPath = 'workflows/saved copy.json'
+    localStorage.setItem(
+      StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+      JSON.stringify({
+        'wf-saved': {
+          tabPath: copyPath,
+          graphId: null,
+          confirmedAt: Date.now(),
+          followsSaveAs: true,
+        },
+      }),
+    )
+    const {
+      selection,
+      workflows,
+      panel,
+      listCloudWorkflows,
+      getCloudWorkflow,
+      getWorkflowSidebarFile,
+    } = setup()
+    listCloudWorkflows.mockResolvedValue(
+      listing([
+        { id: 'wf-copy', name: 'saved copy' },
+        { id: 'wf-current', name: 'current' },
+      ]),
+    )
+    getCloudWorkflow.mockRejectedValue(
+      new AgentApiError('workflow not found', 404, undefined),
+    )
+    const copy = createMockLoadedWorkflow({
+      path: copyPath,
+      filename: 'saved copy',
+      isTemporary: false,
+    })
+    copy.load = vi.fn(async () => copy)
+    workflows.attachWorkflow(copy)
+
+    expect(await selection.restoreTarget('wf-saved', () => true)).toEqual({
+      ready: true,
+      committedWorkflowId: 'wf-saved',
+    })
+
+    expect(getWorkflowSidebarFile).not.toHaveBeenCalled()
+    expect(panel.targetUnavailable).toBe(false)
+    expect(workflows.activeWorkflow?.path).toBe(copyPath)
+    expect(panel.selectedWorkflow?.path).toBe(copyPath)
+  })
+
   it('opens a renamed saved workflow by the exact sidebar path', async () => {
     const {
       selection,

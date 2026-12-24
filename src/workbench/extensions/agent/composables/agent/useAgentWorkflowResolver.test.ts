@@ -1447,12 +1447,66 @@ describe('Agent workflow resolution', () => {
 
     expect(resolver.cloudIdFor(copy)).toBe('cloud-copy')
     expect(resolver.nonStaleBoundCloudIdFor(copy)).toBe('cloud-portrait')
-    expect(resolver.boundOrOpenWorkflowFor('cloud-portrait')).toBe(
+    expect(resolver.chatWorkflowFor('cloud-portrait')).toBe(
       workflows.openWorkflows[0],
     )
+    expect(resolver.boundOrOpenWorkflowFor('cloud-portrait')).toBeNull()
     expect(resolver.boundOrOpenWorkflowFor('cloud-copy')).toBe(
       workflows.openWorkflows[0],
     )
+  })
+
+  it('resolves the source cloud id to the original tab for live edits and jobs while its chat sits on the Save As copy', async () => {
+    localStorage.setItem(
+      StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+      JSON.stringify({
+        'cloud-portrait': {
+          tabPath: 'workflows/Portrait copy.json',
+          graphId: null,
+          confirmedAt: Date.now(),
+          followsSaveAs: true,
+        },
+      }),
+    )
+    const original = workflow('workflows/Portrait.json', 'Portrait')
+    const copy = workflow('workflows/Portrait copy.json', 'Portrait copy')
+    const { resolver } = setup(
+      [original, copy],
+      [
+        { id: 'cloud-portrait', name: 'Portrait' },
+        { id: 'cloud-copy', name: 'Portrait copy' },
+      ],
+    )
+    await resolver.refreshCloudWorkflowIds()
+
+    expect(resolver.boundOrOpenWorkflowFor('cloud-portrait')?.path).toBe(
+      original.path,
+    )
+    expect(resolver.chatWorkflowFor('cloud-portrait')?.path).toBe(copy.path)
+  })
+
+  it('refuses to send a Save As copy under its source id while its own id is unknown', async () => {
+    localStorage.setItem(
+      StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+      JSON.stringify({
+        'cloud-portrait': {
+          tabPath: 'workflows/Portrait copy.json',
+          graphId: null,
+          confirmedAt: Date.now(),
+          followsSaveAs: true,
+        },
+      }),
+    )
+    const copy = workflow('workflows/Portrait copy.json', 'Portrait copy')
+    const { resolver } = setup(
+      [copy],
+      [{ id: 'cloud-portrait', name: 'Portrait' }],
+    )
+    await resolver.refreshCloudWorkflowIds()
+
+    expect(resolver.cloudIdFor(copy)).toBe('cloud-portrait')
+    expect(resolver.ownCloudIdFor(copy)).toBeUndefined()
+    expect(resolver.cloudIdAmbiguous(copy)).toBe(true)
   })
 
   it('rejects a stale binding that points a cloud id at a differently named saved tab', async () => {
