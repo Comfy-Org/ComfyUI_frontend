@@ -22,7 +22,7 @@
     {{ announcement }}
   </p>
 
-  <Teleport v-if="hasRun" to=".graph-canvas-panel">
+  <Teleport defer to=".graph-canvas-panel">
     <Transition
       :css="animates()"
       leave-active-class="transition-opacity duration-200 ease-out"

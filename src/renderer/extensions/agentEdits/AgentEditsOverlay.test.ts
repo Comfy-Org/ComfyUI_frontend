@@ -79,7 +79,10 @@ function addSubgraphHost(
   return host
 }
 
-function setup(graph: LGraph = createTestRootGraph()) {
+function setup(
+  graph: LGraph = createTestRootGraph(),
+  { stubs }: { stubs?: Record<string, boolean> } = {},
+) {
   const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
   const panel = document.createElement('div')
   panel.className = 'graph-canvas-panel'
@@ -89,6 +92,7 @@ function setup(graph: LGraph = createTestRootGraph()) {
   const { unmount } = render(AgentEditsOverlay, {
     global: {
       plugins: [testI18n],
+      stubs,
       mixins: [
         defineComponent({
           updated() {
@@ -109,13 +113,13 @@ function setup(graph: LGraph = createTestRootGraph()) {
     await frame()
     await vi.advanceTimersByTimeAsync(200)
   }
-  async function record(edits: {
-    nodes: NodeLocatorId[]
-    removedNodes: NodeLocatorId[]
-  }) {
+  async function record(
+    edits: { nodes: NodeLocatorId[]; removedNodes: NodeLocatorId[] },
+    chatId = 'chat-1',
+  ) {
     store.recordEdits({
       agent,
-      chatId: 'chat-1',
+      chatId,
       rootGraphId: toRootGraphId(graph.id),
       ...edits,
     })
@@ -123,6 +127,8 @@ function setup(graph: LGraph = createTestRootGraph()) {
   }
   const edit = (...nodes: NodeLocatorId[]) =>
     record({ nodes, removedNodes: [] })
+  const editInChat = (chatId: string, ...nodes: NodeLocatorId[]) =>
+    record({ nodes, removedNodes: [] }, chatId)
   function startTurn() {
     const nodes = new Set(graph.nodes.map(({ id }) => at(Number(id))))
     const rootGraphId = toRootGraphId(graph.id)
@@ -147,10 +153,12 @@ function setup(graph: LGraph = createTestRootGraph()) {
   return {
     graph,
     canvas,
+    panel,
     store,
     frame,
     settleView,
     edit,
+    editInChat,
     startTurn,
     deleteNodes,
     arrive,
@@ -877,6 +885,92 @@ describe('AgentEditsOverlay', () => {
       expect(announcement()).toHaveTextContent('Comfy Agent edited 2 nodes')
     })
 
+    it('drops the banner at once in a chat whose own edit is in view', async () => {
+      const { canvas, graph, store, editInChat, frame } = await setupOffScreen()
+      await editInChat('chat-2', at(2))
+
+      store.openChat('chat-2')
+      await frame()
+
+      expectOutlinesOn(canvas, graph.getNodeById(toNodeId(2))!)
+      expect(banner()).toBeNull()
+      expect(announcement()).toHaveTextContent(
+        'Comfy Agent is editing the workflow',
+      )
+    })
+
+    it('views the edits above an open bottom panel, which ends the banner', async () => {
+      const { graph, canvas, panel, settleView } = await setupOffScreen()
+      vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+      vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 1000, 400),
+      )
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const [, y, , height] = graph.getNodeById(toNodeId(1))!.boundingRect
+
+      await user.click(screen.getByRole('button', { name: 'View' }))
+      await settleView()
+
+      const center = (y + height / 2 + canvas.ds.offset[1]) * canvas.ds.scale
+      expect(center).toBeCloseTo(200)
+      await vi.advanceTimersByTimeAsync(1100)
+      expect(banner()).toBeNull()
+    })
+
+    it('views a node that has not been drawn yet where it is', async () => {
+      const { graph, canvas, edit, finishTurn } = setup()
+      vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      addNode(graph, 1, [3000, 300])
+      const undrawn = new LGraphNode('Fresh')
+      undrawn.id = toNodeId(2)
+      graph.add(undrawn)
+      undrawn.setPos(3300, 300)
+      await edit(at(1), at(2))
+      await finishTurn()
+
+      await user.click(screen.getByRole('button', { name: 'View' }))
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(canvas.ds.scale).toBe(1)
+      expect(canvas.ds.offset[0]).toBeLessThan(-2000)
+    })
+
+    it('hands keyboard focus to the canvas when only View goes away', async () => {
+      const { graph, canvas, startTurn, edit, deleteNodes, frame, finishTurn } =
+        setup()
+      const edited = addNode(graph, 1, [300, 300])
+      const deleted = addNode(graph, 2, [600, 300])
+      canvas.canvas.tabIndex = 0
+      startTurn()
+      await edit(at(1))
+      await deleteNodes(deleted)
+      await finishTurn()
+      screen.getByRole('button', { name: 'View' }).focus()
+
+      graph.remove(edited)
+      await frame()
+
+      expect(banner()).toHaveTextContent('Comfy Agent removed 1 node')
+      expect(canvas.canvas).toHaveFocus()
+    })
+
+    it('fades a dismissed summary out', async () => {
+      const { graph, edit, finishTurn } = setup(undefined, {
+        stubs: { transition: false },
+      })
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      addNode(graph, 1, [300, 300])
+      await edit(at(1))
+      await finishTurn()
+
+      await user.click(screen.getByRole('button', { name: 'Close' }))
+
+      expect(screen.getByTestId('agent-edits-banner-row')).toHaveClass(
+        'transition-opacity',
+      )
+    })
+
     it('lets clicks beside the banner through to the canvas', async () => {
       await setupOffScreen()
 
@@ -957,6 +1051,16 @@ describe('AgentEditsOverlay', () => {
 
         await vi.advanceTimersByTimeAsync(2000)
         await frame()
+        expect(banner()).toBeNull()
+      })
+
+      it('says nothing when they are back just as the wait ends', async () => {
+        const { canvas } = await setupPannedAway()
+        await vi.advanceTimersByTimeAsync(499)
+        canvas.ds.offset = [0, 0]
+
+        await vi.advanceTimersByTimeAsync(1)
+
         expect(banner()).toBeNull()
       })
 
