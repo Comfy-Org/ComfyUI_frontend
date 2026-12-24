@@ -1,13 +1,17 @@
-# ADR-WORKFLOW-EXECUTION-0027: Bundle a derived execution payload with the workflow
+# ADR-WORKFLOW-EXECUTION-bundle-derived-execution-payload: Bundle a derived execution payload with the workflow
 
 Date: 2026-08-23
 
 ## Status
 
-Superseded (2026-12-23). This proposal was never accepted or prototyped.
-Later review favored eliminating nontrivial frontend-only derivation rather than
-standardizing or persisting it. A successor ADR must define the executable
-workflow model and the compatibility boundary for existing custom nodes.
+Superseded (2026-12-23)
+
+## Outcome
+
+This proposal was never accepted or prototyped. Later review favored
+eliminating nontrivial frontend-only derivation rather than standardizing or
+persisting it. A successor ADR must define the executable workflow model and
+the compatibility boundary for existing custom nodes.
 
 The narrower idea of storing a concrete execution snapshot remains useful as a
 transport or run record. It does not by itself define a canonical editable
