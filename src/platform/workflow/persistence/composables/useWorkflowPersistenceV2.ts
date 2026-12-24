@@ -359,14 +359,8 @@ export function useWorkflowPersistenceV2() {
       })
   })
 
-  /**
-   * On Cloud, a visit with nothing to restore in this browser (another device,
-   * cleared storage) opens the most recently saved workflow of the active
-   * project instead of the default graph, so work saved elsewhere (another
-   * browser, an MCP agent's save) is where the user lands (BE-30101).
-   */
   const openLatestSavedWorkflow = async (isCurrent: () => boolean) => {
-    if (!isCloud) return false
+    if (!isCloud || !flags.openLatestSavedWorkflowEnabled) return false
     let latest: ComfyWorkflow | undefined
     for (const workflow of workflowStore.persistedWorkflows) {
       if (!latest || workflow.lastModified > latest.lastModified)
@@ -450,7 +444,6 @@ export function useWorkflowPersistenceV2() {
   const hasAssetWorkflowIntent = () =>
     hasPreservedIntent(PRESERVED_QUERY_NAMESPACES.ASSET, 'asset')
 
-  /** A link that opens its own workflow: the latest-saved fallback stays out. */
   const hasWorkflowOpeningIntent = (workflowLinkPending: boolean) =>
     workflowLinkPending ||
     hasSharedWorkflowIntent() ||

@@ -142,6 +142,7 @@ export type RemoteConfig = Partial<GetFeaturesResponses[200]> & {
   member_credit_limits_enabled?: boolean
   workspace_budgets_hard_caps_enabled?: boolean
   lineage_panel_enabled?: boolean
+  open_latest_saved_workflow_enabled?: boolean
   billing_new_ux_enabled?: boolean
   billing_auto_top_up_at_checkout_enabled?: boolean
   billing_address_correction_enabled?: boolean

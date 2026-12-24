@@ -628,6 +628,12 @@ describe('useWorkflowPersistenceV2', () => {
   })
 
   describe('latest saved workflow fallback (BE-30101)', () => {
+    beforeEach(() => {
+      Object.assign(useFeatureFlags().flags, {
+        openLatestSavedWorkflowEnabled: true,
+      })
+    })
+
     function attachSaved(name: string, modified: number) {
       const workflow = new ComfyWorkflow({
         path: `workflows/${name}`,
@@ -675,6 +681,20 @@ describe('useWorkflowPersistenceV2', () => {
       vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
       attachSaved('Latest.json', 3_000)
       routeMocks.query = { template: 'default' }
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      await initializeWorkflow()
+
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+    })
+
+    it('stays off on Cloud while the flag is off', async () => {
+      distributionMocks.isCloud = true
+      Object.assign(useFeatureFlags().flags, {
+        openLatestSavedWorkflowEnabled: false,
+      })
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
 
       const { initializeWorkflow } = mountWorkflowPersistence()
       await initializeWorkflow()
@@ -1466,7 +1486,11 @@ describe('useWorkflowPersistenceV2', () => {
     const path = 'workflows/Saved.json'
     const modified = Date.now() + 60_000
     vi.mocked(api.getUserData).mockResolvedValueOnce(Response.json(blankGraph))
-    const workflow = await new ComfyWorkflow({ path, modified, size: 1 }).load()
+    const workflow = await new ComfyWorkflow({
+      path,
+      modified,
+      size: 1,
+    }).load()
     workflow.isModified = true
     useWorkflowStore().activeWorkflow = workflow
     mountWorkflowPersistence()
@@ -1480,7 +1504,11 @@ describe('useWorkflowPersistenceV2', () => {
     window.dispatchEvent(new PageTransitionEvent('pagehide'))
 
     vi.mocked(api.getUserData).mockResolvedValueOnce(Response.json(blankGraph))
-    const reopened = await new ComfyWorkflow({ path, modified, size: 1 }).load()
+    const reopened = await new ComfyWorkflow({
+      path,
+      modified,
+      size: 1,
+    }).load()
     expect(reopened.activeState.extra?.marker).toBe('new edit')
   })
 
@@ -1715,7 +1743,9 @@ describe('useWorkflowPersistenceV2', () => {
       }),
     ).toBe(false)
 
-    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-a' })
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'workspace-a',
+    })
     Object.assign(useTeamWorkspaceStore(), { initState: 'ready' })
     await nextTick()
 
@@ -1770,7 +1800,9 @@ describe('useWorkflowPersistenceV2', () => {
     onUserResolved({ id: 'user-b' })
     onLogout()
 
-    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-b' })
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'workspace-b',
+    })
     Object.assign(useTeamWorkspaceStore(), { initState: 'ready' })
     await nextTick()
 
@@ -2171,8 +2203,14 @@ describe('useWorkflowPersistenceV2', () => {
     })
     setSelectedProjectId('proj-studio')
     const workflowStore = useWorkflowStore()
-    const originalGraph = { ...blankGraph, extra: { marker: 'original-draft' } }
-    const holdingBlankGraph = { ...blankGraph, extra: { marker: 'blank-edit' } }
+    const originalGraph = {
+      ...blankGraph,
+      extra: { marker: 'original-draft' },
+    }
+    const holdingBlankGraph = {
+      ...blankGraph,
+      extra: { marker: 'blank-edit' },
+    }
     const workflow = await workflowStore
       .createTemporary('Unsaved Workflow.json')
       .load()
@@ -2212,7 +2250,10 @@ describe('useWorkflowPersistenceV2', () => {
     setSelectedProjectId('proj-studio')
     const workflowStore = useWorkflowStore()
     const workflow = workflowStore.createTemporary('Unsaved Workflow.json')
-    const originalGraph = { ...blankGraph, extra: { marker: 'original-draft' } }
+    const originalGraph = {
+      ...blankGraph,
+      extra: { marker: 'original-draft' },
+    }
     const nextEditGraph = { ...blankGraph, extra: { marker: 'manual-edit' } }
     draftStore.saveDraft(workflow.path, JSON.stringify(originalGraph), {
       name: workflow.key,
