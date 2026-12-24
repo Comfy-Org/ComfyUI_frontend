@@ -799,6 +799,24 @@ export function readDocPromotedWidgets(
   }
 }
 
+/**
+ * The promoted input names the document gives a subgraph host that sits inside
+ * definition `definitionId` under document id `interiorNodeId`, with that
+ * node's document type. Null when the document holds no such interior node.
+ */
+export function readDocInteriorHostPromotedNames(
+  doc: Y.Doc,
+  definitionId: string,
+  interiorNodeId: string,
+): { type: string; promotedNames: string[] | null | undefined } | null {
+  const node = readAllInteriors(doc, (interior) => interior)
+    .get(definitionId)
+    ?.get(interiorNodeId)
+  if (!node) return null
+  const type = String(node.get('type') ?? '')
+  return { type, promotedNames: promotedInputNames(doc, node, type) }
+}
+
 function namedInputs(source: unknown): Array<[string, unknown]> | null {
   const inputs =
     source instanceof Y.Array
