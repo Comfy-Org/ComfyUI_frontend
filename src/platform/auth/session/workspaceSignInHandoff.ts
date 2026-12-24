@@ -117,6 +117,7 @@ export function needsWorkspaceAccountChoice(): boolean {
 /** Waits for a promotion and reports whether another sign-in can proceed. */
 export function cancelWorkspaceSignInHandoff(): Promise<boolean> | undefined {
   requested = false
+  launchAccountId = null
   if (isWorkspaceAccountPromotionStalled()) return Promise.resolve(false)
   if (activeHandoff?.promoting) {
     return activeHandoff.boot?.then(() => !isWorkspaceAccountPromotionStalled())

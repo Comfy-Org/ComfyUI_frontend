@@ -56,7 +56,9 @@ import {
 } from '@/platform/auth/session/ssoReentryStorage'
 import { useSessionCookie } from '@/platform/auth/session/useSessionCookie'
 import {
+  cancelWorkspaceSignInHandoff,
   captureSignInHandoff,
+  needsWorkspaceAccountChoice,
   resolveWorkspaceAccountChoice,
   workspaceSsoReturnTo,
 } from '@/platform/auth/session/workspaceSignInHandoff'
@@ -3182,6 +3184,12 @@ describe('booting the cloud identity from the session', () => {
       },
     )
 
+    const destination = '/user-select?workspace=ws-team&workspace_open=1'
+    const launchQuery = { workspace: 'ws-team', workspace_open: '1' }
+    const accountChoiceQuery = {
+      previousFullPath: encodeURIComponent(destination),
+    }
+
     it.for<{
       scenario: string
       launchedBy: string
@@ -3189,12 +3197,14 @@ describe('booting the cloud identity from the session', () => {
       opener?: object
       disabled?: boolean
       path: string
+      query: Record<string, string>
     }>([
       {
         scenario: 'names the signed-in account and has no opener',
         launchedBy: 'user-a',
         session: { userId: 'user-a' },
         path: '/user-select',
+        query: launchQuery,
       },
       {
         scenario: 'names the signed-in account and its opener has closed',
@@ -3202,24 +3212,28 @@ describe('booting the cloud identity from the session', () => {
         session: { userId: 'user-a' },
         opener: { closed: true },
         path: '/user-select',
+        query: launchQuery,
       },
       {
         scenario: 'names another member of the workspace',
         launchedBy: 'user-a',
         session: { userId: 'user-b' },
         path: '/cloud/workspace-account',
+        query: accountChoiceQuery,
       },
       {
         scenario: 'names no account',
         launchedBy: '1',
         session: { userId: 'user-a' },
         path: '/cloud/workspace-account',
+        query: accountChoiceQuery,
       },
       {
         scenario: 'names an account while Cloud is signed out',
         launchedBy: 'user-a',
         session: 'none',
         path: '/cloud/workspace-account',
+        query: accountChoiceQuery,
       },
       {
         scenario: 'names the signed-in account while redemption is disabled',
@@ -3227,18 +3241,18 @@ describe('booting the cloud identity from the session', () => {
         session: { userId: 'user-a' },
         disabled: true,
         path: '/cloud/workspace-account',
+        query: accountChoiceQuery,
       },
     ])(
       'opens $path when an Open ComfyUI launch $scenario',
       async (
-        { launchedBy, session, opener = null, disabled = false, path },
+        { launchedBy, session, opener = null, disabled = false, path, query },
         { router },
       ) => {
         await install(session)
         identity.resolve(null)
         vi.stubGlobal('opener', opener)
         vi.stubEnv('VITE_DISABLE_WORKSPACE_SIGN_IN_HANDOFF', String(disabled))
-        const destination = '/user-select?workspace=ws-team&workspace_open=1'
         globalThis.history.replaceState(
           null,
           '',
@@ -3249,9 +3263,28 @@ describe('booting the cloud identity from the session', () => {
         await router.push(destination)
 
         expect(router.currentRoute.value.path).toBe(path)
+        expect(router.currentRoute.value.query).toEqual(query)
         expect(globalThis.location.href).not.toContain('workspace_sign_in')
       },
     )
+
+    it('keeps account choice when the user starts another sign-in during a launch that names the signed-in account', async () => {
+      await install({ userId: 'user-a' })
+      identity.resolve(null)
+      vi.stubGlobal('opener', { closed: false, postMessage: vi.fn() })
+      globalThis.history.replaceState(
+        null,
+        '',
+        '/user-select?workspace_sign_in=user-a',
+      )
+      captureSignInHandoff()
+
+      const boot = bootCloudIdentity()
+      void cancelWorkspaceSignInHandoff()
+      await boot
+
+      expect(needsWorkspaceAccountChoice()).toBe(true)
+    })
 
     it('offers account choice while Cloud session reads are retrying', async ({
       router,
