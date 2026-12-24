@@ -301,7 +301,6 @@ export function useStoryRunner() {
 
   async function playSteps(comfy: ComfyBridge, steps: Step[], play: number) {
     for (const step of steps) {
-      await resumeIfStopped(comfy, play)
       switch (step.do) {
         case 'user': {
           comfy.setWaitingForAnswer(entries.value.length > 0)
@@ -345,6 +344,7 @@ export function useStoryRunner() {
           break
         case 'edit': {
           await gate(play)
+          await resumeIfStopped(comfy, play)
           const id = add({
             kind: 'activity',
             text: step.doing,
@@ -362,6 +362,7 @@ export function useStoryRunner() {
         }
         case 'doneEditing':
           isEditing = false
+          stoppedByPerson = false
           caption.value = null
           comfy.endRequest()
           break
@@ -387,22 +388,12 @@ export function useStoryRunner() {
     const current = playId
     bridge = comfy
     comfy.setSpeed(speed.value)
+    // ComfyUI cannot write in an assistant's chat. The assistant only learns
+    // that editing is off when its next edit is refused.
     comfy.on('editingAllowed', (allowed) => {
-      if (current !== playId) return
-      if (allowed) {
-        add({
-          kind: 'activity',
-          text: 'You turned editing back on in ComfyUI',
-          state: 'done',
-        })
-      } else if (isEditing) {
-        isEditing = false
-        stoppedByPerson = true
-      } else {
-        note(
-          `You turned off editing in ComfyUI. ${runContinues(comfy)}I can’t edit until you turn it back on.`,
-        )
-      }
+      if (current !== playId || allowed || !isEditing) return
+      isEditing = false
+      stoppedByPerson = true
     })
     await playSteps(comfy, scenario.value.steps, current)
   }
@@ -461,7 +452,6 @@ export function useStoryRunner() {
     reply,
     send,
     answerApproval,
-    note,
     setScenario,
     setMode,
     setSpeed,

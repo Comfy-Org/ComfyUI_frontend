@@ -131,11 +131,8 @@ async function restart() {
   await start()
 }
 
-async function openNode({ nodeId, label }: NodeRef) {
-  const { workflow } = story.scenario.value
-  const result = await comfy?.showNode(workflow, nodeId)
-  if (result === 'nodeDeleted')
-    story.note(`${label} is no longer in “${workflow}”`)
+function openNode({ nodeId, label }: NodeRef) {
+  void comfy?.showNode(story.scenario.value.workflow, nodeId, label)
 }
 
 watch(theme, async (value) => {

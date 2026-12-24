@@ -7,6 +7,7 @@ import {
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { watch } from 'vue'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
@@ -280,21 +281,23 @@ export function createBridge(): ComfyBridge & {
     },
     endRequest,
 
-    async showNode(name, nodeId) {
+    async showNode(name, nodeId, label = 'That node') {
       const workflow = find(name)
-      if (!workflow) return 'workflowMissing'
+      if (!workflow) return
       if (!isActive(workflow)) await useWorkflowService().openWorkflow(workflow)
       const node = workflow.graph?.getNodeById(toNodeId(nodeId))
-      if (!node) return 'nodeDeleted'
+      if (!node) {
+        useToast().info(`${label} is no longer in “${name}”`)
+        return
+      }
       const canvas = await openGraphOf(node)
-      if (!canvas) return 'nodeDeleted'
+      if (!canvas) return
       canvas.selectNode(node)
       const { bounds, ...framing } = framingFor(
         node.boundingRect,
         visibleCanvasViewport(canvas),
       )
       canvas.animateToBounds(bounds, framing)
-      return 'shown'
     },
 
     async run(name) {

@@ -17,8 +17,6 @@ export type EditOp =
       input: string
     }
 
-export type NodeLinkResult = 'shown' | 'nodeDeleted' | 'workflowMissing'
-
 export interface RunProgress {
   nodeId: string
   nodeTitle: string
@@ -46,7 +44,8 @@ export interface ComfyBridge {
   beginRequest(workflow: string): boolean
   edit(workflow: string, ops: EditOp[]): void
   endRequest(): void
-  showNode(workflow: string, nodeId: number): Promise<NodeLinkResult>
+  /** Opens the workflow at the node. ComfyUI says so if the node is gone. */
+  showNode(workflow: string, nodeId: number, label?: string): Promise<void>
   run(workflow: string): Promise<RunResult>
   stopRun(): void
   runProgress(): RunProgress | null
