@@ -11,6 +11,10 @@ import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import {
+  SUBSCRIBE_ACK_MAX_TIMEOUTS,
+  SUBSCRIBE_ACK_TIMEOUT_MS,
+} from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 import { WAITING_EDIT_THRESHOLD_MS } from '@/workbench/extensions/agent/crdt/waitingEditTracker'
 
 async function replaceImage2(ctx: AutogrowHandWiredLinkContext) {
@@ -33,11 +37,19 @@ async function replaceImage2(ctx: AutogrowHandWiredLinkContext) {
   await nextFrame(ctx.page)
 }
 
-function tabStatus(ctx: AutogrowHandWiredLinkContext) {
-  return ctx.topbar.getTab(0).getByTestId(TestIds.topbar.workflowTabStatus)
+const GROW_CONFIRMATION_DEADLINE_MS =
+  SUBSCRIBE_ACK_MAX_TIMEOUTS * SUBSCRIBE_ACK_TIMEOUT_MS
+
+function editNotSentMark(ctx: AutogrowHandWiredLinkContext) {
+  return ctx.topbar
+    .getTab(0)
+    .getByTestId(TestIds.topbar.workflowTabStatus)
+    .and(ctx.page.getByLabel(enMessages.g.agentEditNotSent, { exact: true }))
 }
 
 test.describe('Dropped grown-slot edit warning', () => {
+  test.use({ controlledClock: true })
+
   test(
     'shows no warning when the host confirms the grow',
     { tag: ['@cloud', '@agent', '@vue-nodes'] },
@@ -54,14 +66,28 @@ test.describe('Dropped grown-slot edit warning', () => {
           ),
         )
         .toBe(true)
-      // A false warning only appears once the waiting-edit threshold passes.
-      await ctx.page.clock.install()
       await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
-      await expect(
-        tabStatus(ctx).and(
-          ctx.page.getByLabel(enMessages.g.agentEditNotSent, { exact: true }),
-        ),
-      ).toHaveCount(0)
+      await nextFrame(ctx.page)
+      await expect(editNotSentMark(ctx)).toHaveCount(0)
     },
   )
+
+  test.describe('when the host never confirms the grow', () => {
+    test.use({ holdImageUpdates: true })
+    test.describe.configure({ timeout: 90000 })
+
+    test(
+      'marks the tab once the dropped edit has waited past the threshold',
+      { tag: ['@cloud', '@agent', '@vue-nodes'] },
+      async ({ autogrowHandWiredLink: ctx }) => {
+        await replaceImage2(ctx)
+        await expect(editNotSentMark(ctx)).toHaveCount(0)
+        await ctx.page.clock.fastForward(GROW_CONFIRMATION_DEADLINE_MS + 1)
+        await nextFrame(ctx.page)
+        await expect(editNotSentMark(ctx)).toHaveCount(0)
+        await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+        await expect(editNotSentMark(ctx)).toHaveCount(1)
+      },
+    )
+  })
 })

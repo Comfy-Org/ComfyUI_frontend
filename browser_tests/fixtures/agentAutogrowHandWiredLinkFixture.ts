@@ -195,7 +195,12 @@ async function readImageInputs(page: Page) {
   }, toNodeId(GPT_NODE_ID))
 }
 
-async function setUpFixture(page: Page, holdUpdates: boolean) {
+async function setUpFixture(
+  page: Page,
+  holdUpdates: boolean,
+  controlledClock: boolean,
+) {
+  if (controlledClock) await page.clock.install()
   await page.route('**/api/object_info', (route) =>
     route.fulfill(
       jsonRoute({
@@ -384,11 +389,16 @@ async function sendSecondTurnAndReconnectFirstSlot(
 
 export const autogrowHandWiredLinkTest = test.extend<{
   holdImageUpdates: boolean
+  controlledClock: boolean
   autogrowHandWiredLink: AutogrowHandWiredLinkContext
 }>({
   holdImageUpdates: [false, { option: true }],
-  autogrowHandWiredLink: async ({ page, holdImageUpdates }, use) => {
-    await use(await setUpFixture(page, holdImageUpdates))
+  controlledClock: [false, { option: true }],
+  autogrowHandWiredLink: async (
+    { page, holdImageUpdates, controlledClock },
+    use,
+  ) => {
+    await use(await setUpFixture(page, holdImageUpdates, controlledClock))
   },
 })
 

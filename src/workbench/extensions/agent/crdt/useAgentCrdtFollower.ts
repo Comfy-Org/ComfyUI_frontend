@@ -1025,8 +1025,6 @@ function startAgentCrdtFollower(
   ): void => {
     if (workflowId !== null && outcome.state !== 'acknowledged')
       workflowsWithUnsyncedOps.add(workflowId)
-    // A dropped edit is lost for good, so an unrelated acknowledgement must
-    // not hide its warning by restarting the threshold clock.
     if (
       workflowId !== null &&
       outcome.state === 'acknowledged' &&
