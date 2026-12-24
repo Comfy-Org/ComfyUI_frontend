@@ -1530,62 +1530,70 @@ export class LiveGraphApplier {
       const subgraph = rootGraph.subgraphs.get(id)
       const itemIds = items.get(id)
       if (!subgraph || !itemIds) continue
-      const present = docLinks.get(id)
-      for (const [itemKey, pairing] of this.linkPairings) {
-        // A pairing another document history recorded is left for it.
-        if (pairing.definitionId !== id || !holdsItem(doc, pairing.item))
-          continue
-        const current = itemIds.get(pairing.docKey)
-        if (!current || !sameItem(current, pairing.item)) {
-          this.linkPairings.delete(itemKey)
-          continue
-        }
-        if (present?.has(pairing.docKey)) continue
-        const live = subgraph.links.get(pairing.liveId)
-        if (
-          !live ||
-          liveJoinKey(live) !== pairing.join ||
-          (ownDeletions &&
-            Y.isDeleted(
-              ownDeletions,
-              Y.createID(pairing.item.client, pairing.item.clock),
-            ))
-        )
-          this.linkPairings.delete(itemKey)
+      const scope: PairingScope = {
+        doc,
+        definitionId: id,
+        subgraph,
+        itemIds,
+        present: docLinks.get(id),
       }
-      const liveByJoin = new Map(
-        [...subgraph.links.values()].map((live) => [liveJoinKey(live), live]),
-      )
-      const types = docTypes.get(id)
-      const resolve = (docId: string) => {
-        const node = subgraph.getNodeById(toNodeId(docId))
-        if (!node || String(node.id) !== docId) return null
-        const type = types?.get(docId)
-        return type === undefined || type === node.type ? node : null
-      }
-      const names: DefinitionSlotNames = {
+      this.forgetLinkPairings(scope, ownDeletions)
+      this.recordLinkPairings(scope, docTypes.get(id), {
         nodes: slotNames.get(id),
         inputs: definitionIoNames(doc, id, 'inputs'),
         outputs: definitionIoNames(doc, id, 'outputs'),
+      })
+    }
+  }
+
+  /** Drops the pairings of `scope` that no longer prove a held link. */
+  private forgetLinkPairings(
+    scope: PairingScope,
+    ownDeletions: DeleteSet | undefined,
+  ): void {
+    for (const [itemKey, pairing] of this.linkPairings) {
+      // A pairing another document history recorded is left for it.
+      if (
+        pairing.definitionId !== scope.definitionId ||
+        !holdsItem(scope.doc, pairing.item)
+      )
+        continue
+      if (!pairingHolds(scope, pairing, ownDeletions))
+        this.linkPairings.delete(itemKey)
+    }
+  }
+
+  /**
+   * Pairs each present document link of `scope` with the live link joining
+   * its endpoints and slots, when that link has another id.
+   */
+  private recordLinkPairings(
+    scope: PairingScope,
+    types: ReadonlyMap<string, string | undefined> | undefined,
+    names: DefinitionSlotNames,
+  ): void {
+    const { subgraph } = scope
+    const liveByJoin = new Map(
+      [...subgraph.links.values()].map((live) => [liveJoinKey(live), live]),
+    )
+    const resolve = (docId: string) => identityNode(subgraph, types, docId)
+    for (const [key, link] of scope.present ?? []) {
+      const item = scope.itemIds.get(key)
+      if (!item) continue
+      const itemKey = itemKeyOf(item)
+      const join = liveJoinOfDocLink(link, subgraph, names, resolve)
+      const live = join === undefined ? undefined : liveByJoin.get(join)
+      if (join === undefined || !live || String(live.id) === key) {
+        this.linkPairings.delete(itemKey)
+        continue
       }
-      for (const [key, link] of present ?? []) {
-        const item = itemIds.get(key)
-        if (!item) continue
-        const itemKey = itemKeyOf(item)
-        const join = liveJoinOfDocLink(link, subgraph, names, resolve)
-        const live = join === undefined ? undefined : liveByJoin.get(join)
-        if (join === undefined || !live || String(live.id) === key) {
-          this.linkPairings.delete(itemKey)
-          continue
-        }
-        this.linkPairings.set(itemKey, {
-          definitionId: id,
-          docKey: key,
-          item,
-          liveId: live.id,
-          join,
-        })
-      }
+      this.linkPairings.set(itemKey, {
+        definitionId: scope.definitionId,
+        docKey: key,
+        item,
+        liveId: live.id,
+        join,
+      })
     }
   }
 
@@ -4182,6 +4190,49 @@ interface LinkPairing {
 
 function itemKeyOf(item: DocItemId): string {
   return `${item.client}:${item.clock}`
+}
+
+/** One definition of one document, as {@link LinkPairing}s are kept. */
+interface PairingScope {
+  doc: Y.Doc
+  definitionId: string
+  subgraph: Subgraph
+  itemIds: ReadonlyMap<string, DocItemId>
+  present: ReadonlyMap<string, InteriorLink> | undefined
+}
+
+/**
+ * Whether `pairing` still proves a link: its document entry is the latest
+ * under its key, and either still present or deleted by someone else while
+ * the canvas holds the paired link on the recorded endpoints and slots.
+ */
+function pairingHolds(
+  scope: PairingScope,
+  pairing: LinkPairing,
+  ownDeletions: DeleteSet | undefined,
+): boolean {
+  const current = scope.itemIds.get(pairing.docKey)
+  if (!current || !sameItem(current, pairing.item)) return false
+  if (scope.present?.has(pairing.docKey)) return true
+  const live = scope.subgraph.links.get(pairing.liveId)
+  if (!live || liveJoinKey(live) !== pairing.join) return false
+  const id = Y.createID(pairing.item.client, pairing.item.clock)
+  return !(ownDeletions && Y.isDeleted(ownDeletions, id))
+}
+
+/**
+ * The live interior under document id `docId` itself, of the document's
+ * type when it names one; never a node paired by position or type.
+ */
+function identityNode(
+  subgraph: Subgraph,
+  types: ReadonlyMap<string, string | undefined> | undefined,
+  docId: string,
+): LGraphNode | null {
+  const node = subgraph.getNodeById(toNodeId(docId))
+  if (!node || String(node.id) !== docId) return null
+  const type = types?.get(docId)
+  return type === undefined || type === node.type ? node : null
 }
 
 /** Whether `doc`'s history holds item `item`, live or deleted. */
