@@ -93,7 +93,7 @@
   />
   <DeploymentSwitcherBuildAction
     :has-deployments="deployments.length > 0"
-    :can-create="can('project.deployments', 'write')"
+    :can-create="canAddDeployment()"
     @create-custom-deployment="emit('createCustomDeployment')"
   />
   <template v-if="deployments.length > 0">

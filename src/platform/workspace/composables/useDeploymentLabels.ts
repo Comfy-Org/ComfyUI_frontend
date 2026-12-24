@@ -96,11 +96,11 @@ function deploymentNames(t: Translate) {
 
   function fullLabel(deployment: WorkspaceDeployment | null): string {
     if (!deployment) return text('deploymentSwitcher.comfyCloud')
-    const deploymentName = name(deployment)
-    if (deploymentName === null) return title(deployment)
-    return text('deploymentSwitcher.fullLabel', {
-      build: title(deployment),
-      deployment: deploymentName,
+    const qualifier = name(deployment)
+    if (qualifier === null) return title(deployment)
+    return text('deploymentSwitcher.titleWithQualifier', {
+      title: title(deployment),
+      qualifier,
     })
   }
 

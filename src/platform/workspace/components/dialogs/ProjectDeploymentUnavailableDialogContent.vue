@@ -8,15 +8,7 @@
     </template>
 
     <p class="m-0 wrap-break-word">
-      {{
-        $t(
-          canAddDeployment()
-            ? 'deploymentSwitcher.projectNoTargetsCanAdd'
-            : 'deploymentSwitcher.projectNoTargets',
-          { project: projectName },
-          { escapeParameter: false },
-        )
-      }}
+      {{ $t(messageKey, { project: projectName }, { escapeParameter: false }) }}
     </p>
 
     <template #footer>
@@ -35,8 +27,10 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
+import { computed } from 'vue'
 
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
+import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
 defineProps<{
@@ -45,4 +39,12 @@ defineProps<{
 }>()
 
 const { canAddDeployment } = useProjectPermissions()
+const { isSwitcherOnScreen } = useUnreadyDeploymentRun()
+
+const messageKey = computed(() => {
+  if (!canAddDeployment()) return 'deploymentSwitcher.projectNoTargets'
+  return isSwitcherOnScreen.value
+    ? 'deploymentSwitcher.projectNoTargetsCanAdd'
+    : 'deploymentSwitcher.projectNoTargetsCanAddNoMenu'
+})
 </script>

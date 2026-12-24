@@ -1399,26 +1399,40 @@ describe('ProjectDeploymentPickDialogContent', () => {
 describe('ProjectDeploymentUnavailableDialogContent', () => {
   it.for([
     {
-      caller: 'can add a deployment',
+      caller: 'can add a deployment with the Run on menu on screen',
       level: 'write',
       writable: true,
+      switcherMounts: 1,
       copy: 'Add a custom build from the Run on menu.',
+    },
+    {
+      caller: 'can add a deployment with no Run on menu on screen',
+      level: 'write',
+      writable: true,
+      switcherMounts: 0,
+      copy: 'Add a custom build to this project to run here.',
     },
     {
       caller: 'can only view deployments',
       level: 'read',
       writable: true,
+      switcherMounts: 1,
       copy: 'Ask a workspace admin to add one.',
     },
     {
       caller: 'is in a frozen project',
       level: 'write',
       writable: false,
+      switcherMounts: 1,
       copy: 'Ask a workspace admin to add one.',
     },
   ] as const)(
     'tells a caller who $caller what to do, and closes on Got it',
-    async ({ level, writable, copy }) => {
+    async ({ level, writable, switcherMounts, copy }) => {
+      Object.assign(useTeamWorkspaceStore(), {
+        workspaceId: 'ws-1',
+        activeWorkspaceId: 'ws-1',
+      })
       const studioB = makeProject({
         id: 'proj-b',
         name: 'Studio B',
@@ -1427,6 +1441,13 @@ describe('ProjectDeploymentUnavailableDialogContent', () => {
       })
       await setupProjects([listProjectsByRole.owner.projects[0], studioB])
       useProjectsStore().select(studioB.id)
+      vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
+        builds_visible: true,
+        pick_required: false,
+        items: [],
+      })
+      await useDeploymentPickStore().load()
+      useDeploymentPickStore().switcherMounts = switcherMounts
       const user = userEvent.setup({ pointerEventsCheck: 0 })
       const onClose = vi.fn()
 
