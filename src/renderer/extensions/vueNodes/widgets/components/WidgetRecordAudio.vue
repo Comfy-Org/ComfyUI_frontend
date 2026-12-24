@@ -212,15 +212,12 @@ async function handleStartRecording() {
   try {
     await recorder.startRecording()
   } catch {
-    // onError already reported the failure and told the user.
     return
   }
 
   timer.value = 0
   resumeTimer()
 
-  // The recording keeps going without the waveform, so a visualization
-  // failure is reported but not shown as a failed start.
   try {
     const stream = recorder.mediaRecorder.value?.stream
     if (stream) {

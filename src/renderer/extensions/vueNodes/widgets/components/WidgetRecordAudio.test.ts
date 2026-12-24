@@ -53,6 +53,7 @@ import type { useAudioPlayback } from '@/renderer/extensions/vueNodes/widgets/co
 import { useAudioRecorder } from '@/renderer/extensions/vueNodes/widgets/composables/audio/useAudioRecorder'
 import type { useAudioWaveform } from '@/renderer/extensions/vueNodes/widgets/composables/audio/useAudioWaveform'
 import { app } from '@/scripts/app'
+import { formatTime } from '@/utils/formatUtil'
 
 import WidgetRecordAudio from './WidgetRecordAudio.vue'
 
@@ -265,6 +266,9 @@ describe('WidgetRecordAudio', () => {
         stream: fromPartial<MediaStream>({}),
       })
       waveform.setupRecordingVisualization.mockRejectedValueOnce(failure)
+      recorder.startRecording.mockImplementationOnce(async () => {
+        recorder.isRecording.value = true
+      })
       renderWidget()
       const user = userEvent.setup()
 
@@ -278,6 +282,9 @@ describe('WidgetRecordAudio', () => {
         }),
       )
       expect(warning).not.toHaveBeenCalledWith('Could not start recording')
+
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(screen.getByText(formatTime(3))).toBeInTheDocument()
     })
   })
 

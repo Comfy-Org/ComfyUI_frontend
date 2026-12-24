@@ -45,9 +45,6 @@ export const useAudioService = () => {
         isEncoderRegistered = true
       } else {
         handleError('encoder', 'Failed to register WAV encoder', err)
-        // Recording cannot start without the encoder (e.g. a CSP that blocks
-        // the AudioWorklet blob: module in Safari), so make the failure
-        // visible per browser instead of only logging it.
         reportError(err, {
           surface: 'assets',
           errorType: 'failure_registering_audio_encoder',
