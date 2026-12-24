@@ -536,20 +536,52 @@ function issueShapes(fields: unknown, error: z.ZodError): string {
     .join('; ')
 }
 
+const DIAGNOSTIC_SCHEMA_KEYS: ReadonlySet<string> = new Set([
+  'bgcolor',
+  'boundingRect',
+  'color',
+  'color_off',
+  'color_on',
+  'dir',
+  'flags',
+  'hasErrors',
+  'id',
+  'inputs',
+  'label',
+  'link',
+  'links',
+  'localized_name',
+  'locked',
+  'mode',
+  'name',
+  'nameLocked',
+  'optional',
+  'order',
+  'outputs',
+  'pos',
+  'properties',
+  'shape',
+  'size',
+  'slot_index',
+  'title',
+  'type',
+  'widget',
+  'widgets_values',
+])
+
 function keyShapes(value: object): string {
   const keys = Object.keys(value).sort()
-  const shaped = keys
+  const known = keys.filter((key) => DIAGNOSTIC_SCHEMA_KEYS.has(key))
+  const shaped = known
     .slice(0, MAX_SHAPED_ELEMENTS)
     .map((key) => `${key}:${valueShape(Reflect.get(value, key))}`)
-  const omitted = keys.length - shaped.length
+  const omitted = known.length - shaped.length
   if (omitted > 0) shaped.push(`+${omitted}`)
+  const unknown = keys.length - known.length
+  if (unknown > 0) shaped.push(`other:${unknown}`)
   return `{${shaped.join(',')}}`
 }
 
-/**
- * For each object missing a required key, the keys it does carry and their
- * shapes, so a nameless slot shows which writer produced it.
- */
 function absentKeyParentShapes(fields: unknown, error: z.ZodError): string {
   const parents = new Map<string, object>()
   for (const { path } of error.issues) {

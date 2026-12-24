@@ -135,6 +135,19 @@ describe('LiveGraphApplier malformed node report', () => {
     })
   })
 
+  it('counts keys outside the slot schema instead of naming them', () => {
+    const { applyCollected } = setup({
+      nodes: [sinkNode({ type: 'INT', link: null, customerProjectAlpha: 1 })],
+      links: [],
+    })
+
+    applyCollected()
+
+    const parents = String(onlyReportContext().absentKeyParents)
+    expect(parents).toBe('inputs.0 {link:null,type:string,other:1}')
+    expect(parents).not.toContain('customerProjectAlpha')
+  })
+
   it('leaves absentKeyParents empty when no required key is absent', () => {
     const { applyCollected } = setup({
       nodes: [sinkNode({ name: 'image', type: null, link: null })],
