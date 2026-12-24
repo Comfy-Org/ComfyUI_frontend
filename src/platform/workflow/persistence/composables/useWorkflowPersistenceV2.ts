@@ -359,15 +359,25 @@ export function useWorkflowPersistenceV2() {
       })
   })
 
+  const LATEST_SAVED_ATTEMPTS = 3
+
   const openLatestSavedWorkflow = async (isCurrent: () => boolean) => {
     if (!isCloud || !flags.openLatestSavedWorkflowEnabled) return false
-    let latest: ComfyWorkflow | undefined
-    for (const workflow of workflowStore.persistedWorkflows) {
-      if (!latest || workflow.lastModified > latest.lastModified)
-        latest = workflow
+    const candidates = workflowStore.persistedWorkflows
+      .filter((workflow) => workflow.path.toLowerCase().endsWith('.json'))
+      .sort((a, b) => b.lastModified - a.lastModified)
+      .slice(0, LATEST_SAVED_ATTEMPTS)
+    for (const candidate of candidates) {
+      if (!isCurrent()) return false
+      try {
+        if (await useWorkflowService().openWorkflow(candidate, { isCurrent }))
+          return true
+      } catch (error) {
+        if (!isCurrent()) return false
+        console.warn('Could not open latest saved workflow', error)
+      }
     }
-    if (!latest || !isCurrent()) return false
-    return await useWorkflowService().openWorkflow(latest, { isCurrent })
+    return false
   }
 
   const loadPreviousWorkflowFromStorage = async (
@@ -444,12 +454,18 @@ export function useWorkflowPersistenceV2() {
   const hasAssetWorkflowIntent = () =>
     hasPreservedIntent(PRESERVED_QUERY_NAMESPACES.ASSET, 'asset')
 
+  const hasScopeSwitchIntent = () =>
+    hasPreservedIntent(PRESERVED_QUERY_NAMESPACES.PROJECT, 'project') ||
+    hasPreservedIntent(PRESERVED_QUERY_NAMESPACES.WORKSPACE, 'workspace') ||
+    hasPreservedIntent(PRESERVED_QUERY_NAMESPACES.DEPLOYMENT, 'deployment')
+
   const hasWorkflowOpeningIntent = (workflowLinkPending: boolean) =>
     workflowLinkPending ||
     hasSharedWorkflowIntent() ||
     hasTemplateUrlIntent() ||
     hasLocalHandoffIntent() ||
-    hasAssetWorkflowIntent()
+    hasAssetWorkflowIntent() ||
+    hasScopeSwitchIntent()
 
   const resolveStartupOutcome = async (
     workflowLinkPending = false,
@@ -510,6 +526,7 @@ export function useWorkflowPersistenceV2() {
         ? 'restored'
         : await resolveStartupOutcome(workflowLinkPending)
     } catch (err) {
+      if (!isRestoreCurrent()) return 'restored'
       console.error('Error loading previous workflow', err)
       return await resolveStartupOutcome(workflowLinkPending)
     }

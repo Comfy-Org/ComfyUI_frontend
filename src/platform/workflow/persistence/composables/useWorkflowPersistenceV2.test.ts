@@ -582,6 +582,32 @@ describe('useWorkflowPersistenceV2', () => {
       expect(outcome).not.toBe('restored')
     })
 
+    it('keeps the newer session when a stale restore rejects after logout', async () => {
+      distributionMocks.isCloud = true
+      const workflowStore = useWorkflowStore()
+      vi.spyOn(workflowStore, 'loadWorkflows').mockResolvedValue()
+      const savedWorkflow = workflowStore.createTemporary('SavedWorkflow.json')
+      writeActivePath(savedWorkflow.path)
+      let rejectOpen!: (error: Error) => void
+      openWorkflowMock.mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectOpen = reject
+          }),
+      )
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      const pending = initializeWorkflow()
+      await vi.waitFor(() => expect(openWorkflowMock).toHaveBeenCalledOnce())
+
+      vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]()
+      rejectOpen(new Error('request aborted'))
+
+      await expect(pending).resolves.toBe('restored')
+      expect(loadBlankWorkflowMock).not.toHaveBeenCalled()
+      expect(mocks.loadGraphDataMock).not.toHaveBeenCalled()
+    })
+
     it('prefers draft over saved workflow when draft exists', async () => {
       const workflowStore = useWorkflowStore()
       vi.spyOn(workflowStore, 'loadWorkflows').mockResolvedValue()
@@ -695,6 +721,67 @@ describe('useWorkflowPersistenceV2', () => {
       })
       vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
       attachSaved('Latest.json', 3_000)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      await initializeWorkflow()
+
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+    })
+
+    it('tries the next saved workflow when the newest one fails to open', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('notes.txt', 9_000)
+      const newest = attachSaved('Deleted.json', 3_000)
+      const next = attachSaved('Next.json', 2_000)
+      openWorkflowMock.mockImplementation(async (workflow: ComfyWorkflow) => {
+        if (workflow.path === newest.path) throw new Error('not found')
+        return true
+      })
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      const outcome = await initializeWorkflow()
+
+      expect(
+        openWorkflowMock.mock.calls.map(([workflow]) => workflow.path),
+      ).toEqual([newest.path, next.path])
+      expect(outcome).toBe('restored')
+    })
+
+    it('stops when the restore is invalidated before a pending open rejects', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
+      attachSaved('Older.json', 1_000)
+      let rejectOpen!: (error: Error) => void
+      openWorkflowMock.mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            rejectOpen = reject
+          }),
+      )
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      const pending = initializeWorkflow()
+      await vi.waitFor(() => expect(openWorkflowMock).toHaveBeenCalledOnce())
+
+      vi.mocked(useCurrentUser().onUserLogout).mock.calls[0][0]()
+      rejectOpen(new Error('request aborted'))
+
+      await expect(pending).resolves.toBe('restored')
+      expect(openWorkflowMock).toHaveBeenCalledOnce()
+      expect(loadBlankWorkflowMock).not.toHaveBeenCalled()
+    })
+
+    it.for([
+      { project: 'project-b' },
+      { workspace: 'workspace-b' },
+      { workspace: 'workspace-b', deployment: 'deployment-b' },
+    ])('leaves a scope-switching link alone (%o)', async (query) => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
+      routeMocks.query = query
 
       const { initializeWorkflow } = mountWorkflowPersistence()
       await initializeWorkflow()
