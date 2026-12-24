@@ -6,6 +6,8 @@ const REQUIRED_APPROVALS = 2
 const APPROVER_ROLES = ['admin', 'maintain', 'write']
 const AUTOMATION_AUTHORS = ['dependabot[bot]']
 const MACHINE_REVIEWER = /bot$|^comfy-cursor-approver$/i
+const GITHUB_DIRECTORY_NOTICE =
+  'This PR changes .github/ or has too many files to check, so this check fails until the approvals are in. A maintainer must re-run it after the second approval.'
 const FULL_SHA = /^[0-9a-f]{40}$/
 
 interface Account {
@@ -17,6 +19,12 @@ interface PullRequest {
   number: number
   user: Account | null
   head: { sha: string }
+  changed_files: number
+}
+
+export interface ChangedFile {
+  filename: string
+  previous_filename?: string
 }
 
 export interface Review {
@@ -38,6 +46,7 @@ interface QueueRef {
 export interface GitHubReader {
   pullRequest: (number: number) => PullRequest
   reviews: (number: number) => Review[]
+  files: (number: number) => ChangedFile[]
   access: (login: string) => Access
   queueRefs: (base: string) => QueueRef[]
   isMerged: (sha: string, base: string) => boolean
@@ -97,6 +106,23 @@ function evaluatePullRequest(number: number, github: GitHubReader): Verdict {
   return { kind: 'outside', number, author, approvers }
 }
 
+function mayChangeGitHubDirectory(
+  number: number,
+  github: GitHubReader,
+): boolean {
+  const files = github.files(number)
+  const isListTruncated =
+    files.length < github.pullRequest(number).changed_files
+  return (
+    isListTruncated ||
+    files.some(({ filename, previous_filename }) =>
+      [filename, previous_filename].some((path) =>
+        path?.startsWith('.github/'),
+      ),
+    )
+  )
+}
+
 function pullRequestsInMergeGroup(
   headSha: string,
   base: string,
@@ -147,10 +173,10 @@ export function runGate(
   github: GitHubReader,
 ): { blocked: boolean; verdicts: Verdict[] } {
   if (event.kind === 'pull-request') {
-    return {
-      blocked: false,
-      verdicts: [evaluatePullRequest(event.number, github)],
-    }
+    const verdict = evaluatePullRequest(event.number, github)
+    const blocked =
+      !isSatisfied(verdict) && mayChangeGitHubDirectory(event.number, github)
+    return { blocked, verdicts: [verdict] }
   }
   const verdicts = pullRequestsInMergeGroup(
     event.headSha,
@@ -160,23 +186,26 @@ export function runGate(
   return { blocked: !verdicts.every(isSatisfied), verdicts }
 }
 
-function gh(...args: string[]): string {
+function runGh(...args: string[]): string {
   return execFileSync('gh', ['api', ...args], {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
   })
 }
 
-function ghList<T>(path: string): T[] {
-  const pages: T[][] = JSON.parse(gh('--paginate', '--slurp', path))
-  return pages.flat()
-}
-
-function createGitHubReader(repository: string): GitHubReader {
+export function createGitHubReader(
+  repository: string,
+  gh: (...args: string[]) => string = runGh,
+): GitHubReader {
+  function ghList<T>(path: string): T[] {
+    const pages: T[][] = JSON.parse(gh('--paginate', '--slurp', path))
+    return pages.flat()
+  }
   const root = `repos/${repository}`
   return {
     pullRequest: (number) => JSON.parse(gh(`${root}/pulls/${number}`)),
     reviews: (number) => ghList(`${root}/pulls/${number}/reviews?per_page=100`),
+    files: (number) => ghList(`${root}/pulls/${number}/files?per_page=100`),
     access: (login) =>
       JSON.parse(
         gh(`${root}/collaborators/${encodeURIComponent(login)}/permission`),
@@ -231,9 +260,14 @@ function main(): void {
         : 'warning'
     process.stdout.write(`::${level}::${describeVerdict(verdict)}\n`)
   }
+  const summary = verdicts.map(describeVerdict)
+  if (blocked && event.kind === 'pull-request') {
+    process.stdout.write(`::error::${GITHUB_DIRECTORY_NOTICE}\n`)
+    summary.push(GITHUB_DIRECTORY_NOTICE)
+  }
   appendFileSync(
     requireEnv('GITHUB_STEP_SUMMARY'),
-    `${verdicts.map((verdict) => `- ${describeVerdict(verdict)}`).join('\n')}\n`,
+    `${summary.map((line) => `- ${line}`).join('\n')}\n`,
   )
   if (blocked) process.exitCode = 1
 }

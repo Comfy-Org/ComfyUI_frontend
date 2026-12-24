@@ -3,23 +3,15 @@
     class="flex flex-col gap-2.5 px-5 py-3.5"
     :aria-label="t('assetLineage.sources')"
   >
-    <div class="flex items-center justify-between gap-2">
-      <h3
-        class="m-0 text-xs font-medium tracking-wider text-white/70 uppercase"
-      >
-        {{ t('assetLineage.sources') }}
-      </h3>
-      <Badge
-        v-if="!sources.recorded"
-        variant="compact"
-        severity="secondary"
-        class="bg-white/8"
-      >
-        {{ t('assetLineage.notCaptured') }}
-      </Badge>
-    </div>
+    <h3 class="m-0 text-xs font-medium tracking-wider text-white/70 uppercase">
+      {{ t('assetLineage.sources') }}
+    </h3>
     <LineageNote v-if="!sources.recorded">
-      {{ t('assetLineage.help.notCaptured') }}
+      {{
+        sources.rows.length > 0
+          ? t('assetLineage.help.sourcesGuessed')
+          : t('assetLineage.help.sourcesNotRecorded')
+      }}
     </LineageNote>
     <LineageNote v-else-if="sources.workflowGone && sources.rows.length > 0">
       {{ t('assetLineage.help.workflowGone') }}
@@ -56,7 +48,6 @@
 
 <script setup lang="ts">
 import type { AssetItem } from '@comfyorg/assets-core/schema'
-import Badge from '@comfyorg/design-system/badge/Badge'
 import type { LineageInput } from '@comfyorg/ingest-types'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'

@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { UserFile } from '@/platform/workflow/management/stores/userFile'
+import {
+  UserFile,
+  UserFileRequestError,
+} from '@/platform/workflow/management/stores/userFile'
 import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))
@@ -32,6 +35,19 @@ describe('UserFile', () => {
       await expect(file.load()).rejects.toThrow(
         'Failed to load file: 404 Not Found',
       )
+    })
+
+    it('clears the loading flag and keeps the status when the load fails', async () => {
+      const file = new UserFile('file1.txt', 123, 100)
+      vi.mocked(api.getUserData).mockResolvedValue(
+        new Response(null, { status: 401, statusText: 'Unauthorized' }),
+      )
+
+      const error = await file.load().catch((e: unknown) => e)
+
+      expect(error).toBeInstanceOf(UserFileRequestError)
+      expect(error).toMatchObject({ action: 'load', status: 401 })
+      expect(file.isLoading).toBe(false)
     })
   })
 
@@ -99,6 +115,22 @@ describe('UserFile', () => {
 
       expect(api.deleteUserData).toHaveBeenCalledWith('file1.txt')
     })
+
+    it('throws a typed error with the status and no file name when refused', async () => {
+      const file = new UserFile('workflows/secret name.json', 123, 100)
+      vi.mocked(api.deleteUserData).mockResolvedValue(
+        new Response(null, { status: 401, statusText: 'Unauthorized' }),
+      )
+
+      const error = await file.delete().catch((e: unknown) => e)
+
+      expect(error).toBeInstanceOf(UserFileRequestError)
+      expect(error).toMatchObject({
+        action: 'delete',
+        status: 401,
+        message: 'Failed to delete file: 401 Unauthorized',
+      })
+    })
   })
 
   describe('rename', () => {
@@ -115,6 +147,22 @@ describe('UserFile', () => {
       expect(file.path).toBe('newfile.txt')
       expect(file.lastModified).toBe(456)
       expect(file.size).toBe(200)
+    })
+
+    it('throws a typed error and keeps the old path when refused', async () => {
+      const file = new UserFile('file1.txt', 123, 100)
+      vi.mocked(api.moveUserData).mockResolvedValue(
+        new Response(null, { status: 401, statusText: 'Unauthorized' }),
+      )
+
+      const error = await file.rename('newfile.txt').catch((e: unknown) => e)
+
+      expect(error).toMatchObject({
+        action: 'rename',
+        status: 401,
+        message: 'Failed to rename file: 401 Unauthorized',
+      })
+      expect(file.path).toBe('file1.txt')
     })
   })
 
