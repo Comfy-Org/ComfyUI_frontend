@@ -87,7 +87,7 @@ const isIntegratedTabBar = computed(
 )
 const isSignedIn = computed(() => isCloud || isLoggedIn.value)
 const isProfileInTopbar = computed(
-  () => !flags.billingNewUxEnabled || isBuilderMode.value,
+  () => !isPrototype && (!flags.billingNewUxEnabled || isBuilderMode.value),
 )
 const showCurrentUser = computed(
   () => isSignedIn.value && isProfileInTopbar.value,

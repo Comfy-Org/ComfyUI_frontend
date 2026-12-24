@@ -59,6 +59,15 @@
         />
         <SidebarShortcutsToggleButton v-if="!hideWorkspaceToggles" :is-small />
         <SidebarSettingsButton :is-small />
+        <SidebarIcon
+          v-if="isPrototype && !isLoggedIn"
+          data-testid="prototype-sign-in"
+          icon="icon-[lucide--user]"
+          :label="$t('g.login')"
+          :tooltip="$t('auth.loginButton.signInToUsePartnerNodes')"
+          :is-small
+          @click="handleSignIn()"
+        />
         <CurrentUserButton
           v-if="showProfileButton"
           :show-arrow="false"
@@ -110,12 +119,14 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 import SidebarLogoutIcon from '@/platform/localUsers/SidebarLogoutIcon.vue'
 import { useUserStore } from '@/platform/localUsers/userStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { isPrototypeFrame } from '@/prototypes/des1417/protoMode'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { SidebarTabExtension } from '@/types/extensionTypes'
 
 import SidebarExtensionTabButton from './SidebarExtensionTabButton.vue'
 import SidebarHelpCenterIcon from './SidebarHelpCenterIcon.vue'
+import SidebarIcon from './SidebarIcon.vue'
 import SidebarTemplatesButton from './SidebarTemplatesButton.vue'
 
 const {
@@ -141,7 +152,8 @@ const { t } = useI18n()
 const workspaceStore = useWorkspaceStore()
 const settingStore = useSettingStore()
 const userStore = useUserStore()
-const { isLoggedIn } = useCurrentUser()
+const isPrototype = isPrototypeFrame()
+const { isLoggedIn, handleSignIn } = useCurrentUser()
 const { flags } = useFeatureFlags()
 const showProfileButton = computed(
   () => flags.billingNewUxEnabled && isLoggedIn.value,
