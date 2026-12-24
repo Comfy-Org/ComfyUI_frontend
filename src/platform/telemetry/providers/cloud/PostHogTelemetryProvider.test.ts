@@ -3027,7 +3027,7 @@ describe('PostHogTelemetryProvider', () => {
       expect(result.$set_once).toHaveProperty('plan', 'free')
     })
 
-    it('strips the query and fragment from every URL property', async () => {
+    it('redacts the invite token in URL properties and keeps the rest of the query', async () => {
       createProvider()
       await vi.dynamicImportSettled()
 
@@ -3036,20 +3036,24 @@ describe('PostHogTelemetryProvider', () => {
         uuid: 'test',
         event: '$pageview',
         properties: {
-          $current_url: `${loginUrl}?previousFullPath=%252F%253Finvite%253Dabc#abc`,
+          $current_url: `${loginUrl}?previousFullPath=%252F%253Finvite%253Dabc`,
           utm_source: 'google',
         },
-        $set: { $current_url: `${loginUrl}?invite=abc` },
-        $set_once: { $initial_current_url: `${loginUrl}?invite=abc` },
+        $set: { $current_url: `${loginUrl}?utm_source=google&invite=abc` },
+        $set_once: { $initial_current_url: `${loginUrl}?invite=abc#top` },
       })
       assert.exists(result)
 
       expect(result.properties).toMatchObject({
-        $current_url: loginUrl,
+        $current_url: `${loginUrl}?previousFullPath=%252F%253Finvite%253D[redacted]`,
         utm_source: 'google',
       })
-      expect(result.$set).toEqual({ $current_url: loginUrl })
-      expect(result.$set_once).toEqual({ $initial_current_url: loginUrl })
+      expect(result.$set).toEqual({
+        $current_url: `${loginUrl}?utm_source=google&invite=[redacted]`,
+      })
+      expect(result.$set_once).toEqual({
+        $initial_current_url: `${loginUrl}?invite=[redacted]#top`,
+      })
     })
 
     it('strips the retired starter prompt flag while preserving other flags', async () => {

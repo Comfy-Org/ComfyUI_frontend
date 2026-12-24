@@ -157,20 +157,17 @@ describe('cloud sign-in guard', () => {
     },
   )
 
-  it.for([
-    '/?invite=abc',
-    `/cloud/login?previousFullPath=${encodeURIComponent('/?invite=abc')}#abc`,
-  ])('keeps the invite token out of the page view for %s', async (path) => {
+  it('redacts the invite token in the page view and keeps the rest of the query', async () => {
     vi.mocked(cloudSignIn).mockResolvedValue('signed_out')
     useAuthStore().isInitialized = true
     const router = await createAppRouter()
 
-    await router.push(path)
+    await router.push('/?invite=abc')
 
     expect(window.location.search).toContain('abc')
     expect(useTelemetry()?.trackPageView).toHaveBeenCalledExactlyOnceWith(
       document.title,
-      { path: `${window.location.origin}/cloud/login` },
+      { path: window.location.href.replace('abc', '[redacted]') },
     )
   })
 
