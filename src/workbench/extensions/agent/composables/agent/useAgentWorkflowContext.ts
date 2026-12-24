@@ -209,7 +209,8 @@ export function useAgentWorkflowContext({
   }
 
   function visibleWorkflowIdFor(rootGraph: LGraph): string | null {
-    return bindingStore.workflowIdForGraph(rootGraph) ?? null
+    const id = bindingStore.workflowIdForGraph(rootGraph)
+    return id === undefined || bindingStore.followsSaveAs(id) ? null : id
   }
 
   function tabAt(

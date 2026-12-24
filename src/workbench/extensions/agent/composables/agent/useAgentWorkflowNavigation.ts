@@ -77,6 +77,7 @@ type WorkflowNavigationResolver = Pick<
   ReturnType<typeof useAgentWorkflowResolver>,
   | 'cloudIdFor'
   | 'storedWorkflowFor'
+  | 'storedDocumentWorkflowFor'
   | 'openWorkflowFor'
   | 'boundOrOpenWorkflowFor'
   | 'refreshCloudWorkflowIds'
@@ -157,6 +158,7 @@ export function useAgentWorkflowNavigation({
   const {
     cloudIdFor,
     storedWorkflowFor,
+    storedDocumentWorkflowFor,
     openWorkflowFor,
     boundOrOpenWorkflowFor,
     refreshCloudWorkflowIds,
@@ -358,7 +360,7 @@ export function useAgentWorkflowNavigation({
           refreshCloudWorkflowIds(),
           workflowStore.syncWorkflows(),
         ])
-        target = storedWorkflowFor(workflowId)
+        target = storedDocumentWorkflowFor(workflowId)
       }
       if (target === null || !(await workflowService.openWorkflow(target))) {
         warnWorkflowUnavailable()

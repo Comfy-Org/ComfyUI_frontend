@@ -430,6 +430,24 @@ describe('useAgentWorkflowContext', () => {
       expect(context.visibleWorkflowIdFor(fromPartial<LGraph>({}))).toBeNull()
     })
 
+    it.for([
+      { followsSaveAs: false, expected: 'cloud-a' },
+      { followsSaveAs: true, expected: null },
+    ])(
+      'attributes a visible edit to the bound id unless the tab only carries it through Save As ($followsSaveAs)',
+      ({ followsSaveAs, expected }) => {
+        const tab = workflow('workflows/a.json', 'tab-a')
+        const context = setup({ open: [tab], selected: tab })
+        const bindingStore = useAgentWorkflowTabBindingStore()
+        vi.mocked(bindingStore.workflowIdForGraph).mockReturnValue('cloud-a')
+        vi.spyOn(bindingStore, 'followsSaveAs').mockReturnValue(followsSaveAs)
+
+        expect(context.visibleWorkflowIdFor(fromPartial<LGraph>({}))).toBe(
+          expected,
+        )
+      },
+    )
+
     it('finds the open tabs whose live root graph or subgraph holds the node', () => {
       const node = fromPartial({})
       const holding = (id: unknown) => (id === toNodeId(7) ? node : null)

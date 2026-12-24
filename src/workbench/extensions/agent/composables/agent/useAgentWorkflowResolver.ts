@@ -352,8 +352,12 @@ export function useAgentWorkflowResolver({
   }
 
   function ownCloudIdFor(workflow: ComfyWorkflow): string | undefined {
-    const id = cloudIdFor(workflow)
-    return id !== undefined && bindings.followsSaveAs(id) ? undefined : id
+    const saved = uniqueSavedCloudIdFor(workflow, workflows.openWorkflows)
+    if (saved !== undefined) return saved
+    const bound = boundCloudIdFor(workflow)
+    return bound !== undefined && bindings.followsSaveAs(bound)
+      ? undefined
+      : bound
   }
 
   function authoritativeCloudIdFor(
@@ -604,6 +608,10 @@ export function useAgentWorkflowResolver({
     return resolveWorkflow(workflowId, workflows.workflows, true)
   }
 
+  function storedDocumentWorkflowFor(workflowId: string): ComfyWorkflow | null {
+    return resolveWorkflow(workflowId, workflows.workflows)
+  }
+
   function savedWorkflowAtPath(path: string): ComfyWorkflow | null {
     const workflow = workflows.getWorkflowByPath(path)
     return workflow?.isTemporary ? null : workflow
@@ -665,7 +673,7 @@ export function useAgentWorkflowResolver({
 
   function openTabsSnapshot(): OpenTabsSnapshot | undefined {
     const openTabs = workflows.openWorkflows.flatMap((workflow) => {
-      const id = cloudIdFor(workflow)
+      const id = ownCloudIdFor(workflow)
       return id === undefined
         ? []
         : [{ workflow_id: id, name: cloudWorkflowName(workflow) }]
@@ -706,6 +714,7 @@ export function useAgentWorkflowResolver({
     chatWorkflowFor,
     cachedOpenWorkflowFor,
     storedWorkflowFor,
+    storedDocumentWorkflowFor,
     savedWorkflowAtPath,
     storedWorkflowByCloudPath,
     cloudListingOmits,

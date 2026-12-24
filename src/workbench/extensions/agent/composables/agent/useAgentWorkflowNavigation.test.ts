@@ -62,6 +62,9 @@ function setup({
     storedWorkflowFor: vi.fn(
       (_workflowId: string): ComfyWorkflow | null => null,
     ),
+    storedDocumentWorkflowFor: vi.fn(
+      (_workflowId: string): ComfyWorkflow | null => null,
+    ),
     openWorkflowFor: (workflowId: string) => {
       const tab = byPath(bindings.tabPathFor(workflowId))
       return tab !== null && workflows.isOpen(tab) ? tab : null
@@ -282,7 +285,7 @@ describe('useAgentWorkflowNavigation', () => {
     it('opens a stored workflow after refreshing and binds its tab', async () => {
       const { navigation, bindings, resolver, workflows } = setup()
       const stored = openTab('workflows/stored.json')
-      resolver.storedWorkflowFor.mockReturnValue(stored)
+      resolver.storedDocumentWorkflowFor.mockReturnValue(stored)
 
       await navigation.navigateToReferenceWorkflow('wf-stored')
 
