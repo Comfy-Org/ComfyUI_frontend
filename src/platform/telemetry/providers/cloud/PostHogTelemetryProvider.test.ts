@@ -1015,6 +1015,28 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures pushed-message lifecycle steps with metadata', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackMessageLifecycleRecorded({
+        message_id: 'survey:onboarding',
+        message_version: 2,
+        kind: 'dismissed',
+        attempt_id: 'attempt-2',
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.MESSAGE_LIFECYCLE_RECORDED,
+        {
+          message_id: 'survey:onboarding',
+          message_version: 2,
+          kind: 'dismissed',
+          attempt_id: 'attempt-2',
+        },
+      )
+    })
+
     it('captures version update surface resolutions with metadata', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()

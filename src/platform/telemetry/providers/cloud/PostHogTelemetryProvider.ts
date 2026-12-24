@@ -132,6 +132,7 @@ import type {
   UiButtonClickMetadata,
   VersionUpdateSurfaceResolvedMetadata,
   VersionUpdateSurfaceShownMetadata,
+  MessageLifecycleRecordedMetadata,
   WidgetFavoriteToggledMetadata,
   PromptEditorClosedMetadata,
   PromptEditorExposureMetadata,
@@ -1312,6 +1313,12 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     metadata: VersionUpdateSurfaceResolvedMetadata,
   ): void {
     this.trackEvent(TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED, metadata)
+  }
+
+  trackMessageLifecycleRecorded(
+    metadata: MessageLifecycleRecordedMetadata,
+  ): void {
+    this.trackEvent(TelemetryEvents.MESSAGE_LIFECYCLE_RECORDED, metadata)
   }
 
   trackNamedValuesShadowDiffMismatch(
