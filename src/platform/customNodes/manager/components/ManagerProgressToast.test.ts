@@ -1,13 +1,13 @@
-import { render, screen, within } from '@testing-library/vue'
+import type { components } from '@comfyorg/api-client/generatedManagerTypes'
 import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import en from '@/locales/en/main.json'
-import { api } from '@/scripts/api'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
-import type { components } from '@comfyorg/api-client/generatedManagerTypes'
+import { api } from '@/scripts/api'
 
 import ManagerProgressToast from './ManagerProgressToast.vue'
 
@@ -261,6 +261,46 @@ it.for([[], ['failed']])(
     expect(screen.getByRole('button', { name: 'Apply Changes' })).toBeEnabled()
   },
 )
+
+it.for([
+  { failedIds: ['failed'], message: '1 task failed' },
+  { failedIds: ['failed', 'denied'], message: '2 tasks failed' },
+])(
+  'reports $message next to the restart prompt when other tasks succeeded',
+  ({ failedIds, message }) => {
+    const store = useComfyManagerStore()
+    store.taskLogs = [
+      { taskId: 'success', taskName: 'Installing pack', logs: [] },
+    ]
+    store.succeededTasksIds = ['success']
+    store.failedTasksIds = failedIds
+    render(ManagerProgressToast, {
+      global: {
+        plugins: [
+          createI18n({ legacy: false, locale: 'en', messages: { en } }),
+        ],
+      },
+    })
+    expect(screen.getByText(message, { selector: 'span' })).toBeVisible()
+    expect(
+      screen.getByText(en.manager.restartToApplyChanges, { selector: 'span' }),
+    ).toBeVisible()
+  },
+)
+
+it('reports no failures when every task succeeded', () => {
+  const store = useComfyManagerStore()
+  store.taskLogs = [
+    { taskId: 'success', taskName: 'Installing pack', logs: [] },
+  ]
+  store.succeededTasksIds = ['success']
+  render(ManagerProgressToast, {
+    global: {
+      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })],
+    },
+  })
+  expect(screen.queryByText(/failed/i)).not.toBeInTheDocument()
+})
 
 it('keeps a log collapsed across updates without collapsing another task', async () => {
   const store = useComfyManagerStore()

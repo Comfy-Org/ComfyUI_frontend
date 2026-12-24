@@ -1,13 +1,18 @@
+import type { Settings } from '@comfyorg/settings-core/types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useMagicKeys } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import type { Settings } from '@comfyorg/settings-core/types'
 import { useLegacyColorPaletteService } from '@/platform/theme/themeService'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type {
   SidebarTabExtension,
   ToastManager,
@@ -15,12 +20,7 @@ import type {
 } from '@/types/extensionTypes'
 import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useExecutionErrorStore } from './executionErrorStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useBottomPanelStore } from './workspace/bottomPanelStore'
 import { useSidebarTabStore } from './workspace/sidebarTabStore'
 

@@ -1,12 +1,11 @@
-import { expect } from '@playwright/test'
-import type { Locator } from '@playwright/test'
-
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { LinkVisibilityHelper } from '@e2e/fixtures/helpers/LinkVisibilityHelper'
 import type { Position } from '@e2e/fixtures/types'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+import { expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
 export class NamedOutputHelper {
   constructor(

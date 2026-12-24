@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import { getMenuAnchorPosition } from '@comfyorg/design-system/lib/menu/menuAnchor'
+import { describe, expect, it, vi } from 'vitest'
 
 describe('getMenuAnchorPosition', () => {
   it.for([

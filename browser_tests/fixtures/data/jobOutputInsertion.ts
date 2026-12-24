@@ -1,7 +1,6 @@
-import type { Asset } from '@comfyorg/ingest-types'
-
-import { createRouteMockJob } from '@e2e/fixtures/jobsRouteFixture'
 import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import type { Asset } from '@comfyorg/ingest-types'
+import { createRouteMockJob } from '@e2e/fixtures/jobsRouteFixture'
 
 interface JobOutputInsertionCase {
   asset: Asset

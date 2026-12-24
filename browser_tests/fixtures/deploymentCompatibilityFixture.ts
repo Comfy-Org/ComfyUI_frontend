@@ -4,8 +4,8 @@ import {
   JUST_READY_DEPLOYMENT_LISTING,
   JUST_READY_UNKNOWN,
 } from '@e2e/fixtures/data/deploymentListing'
-import { webSessionTest } from '@e2e/fixtures/webSessionFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { webSessionTest } from '@e2e/fixtures/webSessionFixture'
 
 export const deploymentCompatibilityTest = webSessionTest.extend({
   serverFeatures: {

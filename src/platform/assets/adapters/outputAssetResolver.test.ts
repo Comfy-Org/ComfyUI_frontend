@@ -1,15 +1,16 @@
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { fromPartial } from '@total-typescript/shoehorn'
-
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-
-import { getTotalAssetOutputCount } from '@/platform/assets/utils/outputAssetCountUtil'
+import { unflattenOutputAssets } from '@/platform/assets/adapters/outputAssetMappers'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import { buildAssetDeletionPlan } from '@/platform/assets/utils/assetDeletionPlan'
+import { getTotalAssetOutputCount } from '@/platform/assets/utils/outputAssetCountUtil'
+import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
 
 const mocks = vi.hoisted(() => ({
   getJobDetail: vi.fn(),
@@ -692,6 +693,60 @@ describe('resolveOutputAssetItems', () => {
         'asset-node-1',
       ])
     })
+
+    it.for([
+      {
+        scenario: 'its temp twin is missing from the job assets',
+        savedName: 'clip.gif',
+        tempName: 'clip.gif',
+        jobAssetIds: ['saved'],
+      },
+      {
+        scenario: 'both twins are in the job assets',
+        savedName: 'clip.gif',
+        tempName: 'clip.gif',
+        jobAssetIds: ['saved', 'temp'],
+      },
+      {
+        scenario: 'the files differ by subfolder and one is missing',
+        savedName: 'a/clip.gif',
+        tempName: 'b/clip.gif',
+        jobAssetIds: ['saved'],
+      },
+    ])(
+      'deletes only the expanded file when $scenario',
+      async ({ savedName, tempName, jobAssetIds }) => {
+        const files = [
+          createAsset({
+            id: 'saved',
+            name: savedName,
+            job_id: 'job-twins',
+            created_at: '2026-01-01T00:00:01.000Z',
+          }),
+          createAsset({
+            id: 'temp',
+            name: tempName,
+            job_id: 'job-twins',
+            created_at: '2026-01-01T00:00:02.000Z',
+            tags: ['temp'],
+          }),
+        ]
+        mocks.getJobAssets.mockResolvedValue(
+          files
+            .filter(({ id }) => jobAssetIds.includes(id))
+            .map(({ id, name }) => ({ id, name })),
+        )
+        const [job] = unflattenOutputAssets(files)
+        const metadata = getOutputAssetMetadata(job.user_metadata)
+        assert(metadata)
+
+        const [newest] = await resolveOutputAssetItems(metadata)
+
+        expect(
+          buildAssetDeletionPlan([newest], { assetsEnabled: true }),
+        ).toMatchObject([{ kind: 'asset', id: 'temp' }])
+      },
+    )
 
     it('leaves an output unresolved when multiple assets share its filename', async () => {
       mocks.getJobAssets.mockResolvedValue([

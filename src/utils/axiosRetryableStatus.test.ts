@@ -1,3 +1,10 @@
+import type { RetryPolicy } from '@comfyorg/api-client/retryPolicy'
+import {
+  DEFAULT_RETRY_POLICY,
+  withSignInRefusalRetry,
+} from '@comfyorg/api-client/retryPolicy'
+import { clearStatusRetryBudget } from '@comfyorg/api-client/statusRetryTelemetry'
+import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   AxiosAdapter,
   AxiosResponse,
@@ -6,15 +13,7 @@ import type {
 import axios, { AxiosError } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useTelemetry } from '@comfyorg/telemetry'
-
 import { attachRetryableStatusRetry } from '@/utils/axiosRetryableStatus'
-import type { RetryPolicy } from '@comfyorg/api-client/retryPolicy'
-import {
-  DEFAULT_RETRY_POLICY,
-  withSignInRefusalRetry,
-} from '@comfyorg/api-client/retryPolicy'
-import { clearStatusRetryBudget } from '@comfyorg/api-client/statusRetryTelemetry'
 
 vi.mock(import('@comfyorg/telemetry'))
 

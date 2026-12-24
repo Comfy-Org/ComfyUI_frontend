@@ -38,17 +38,19 @@
       </p>
     </div>
     <div class="flex flex-col gap-2 pt-2">
-      <div class="flex items-start justify-between gap-2 text-sm">
-        <span class="text-muted-foreground">{{ copy.topUpCredits }}</span>
-        <div v-if="loading" :class="cn(SKELETON, 'w-10')" />
-        <span
-          v-else
-          class="font-semibold text-foreground tabular-nums"
-          data-testid="credits-breakdown-top-up"
-        >
-          {{ topUp }}
-        </span>
-      </div>
+      <BillingCreditsBreakdownRow
+        :label="copy.topUpCredits"
+        :value="topUp"
+        :loading
+        value-test-id="credits-breakdown-top-up"
+      />
+      <BillingCreditsBreakdownRow
+        v-if="uncoveredUsage"
+        class="pt-4"
+        :label="copy.uncoveredUsage"
+        :value="uncoveredUsage"
+        value-test-id="credits-breakdown-uncovered"
+      />
       <slot name="topUpNote" />
     </div>
     <p v-if="pendingUsage" class="m-0 text-xs text-muted-foreground">
@@ -58,12 +60,12 @@
 </template>
 
 <script setup lang="ts">
+import type { CreditsFlyoutState } from '@comfyorg/account-core/billing'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import type { HTMLAttributes } from 'vue'
 
-import type { CreditsFlyoutState } from '@comfyorg/account-core/billing'
-import { cn } from '@comfyorg/tailwind-utils'
-
+import BillingCreditsBreakdownRow from './BillingCreditsBreakdownRow.vue'
 import {
   centsToCredits,
   formatWholeCredits,
@@ -98,6 +100,12 @@ const pendingUsage = computed(() =>
 
 const credits = (cents: number) =>
   formatWholeCredits(centsToCredits(cents), locale)
+
+const uncoveredUsage = computed(() => {
+  if (state.kind !== 'plan' && state.kind !== 'noPlan') return null
+  const value = centsToCredits(-(state.uncoveredUsageCents ?? 0))
+  return value < 0 ? formatWholeCredits(value, locale) : null
+})
 
 const planLine = computed(() => {
   if (!plan.value) return { before: '', value: '—', after: '' }

@@ -2,13 +2,13 @@ import { defineStore } from 'pinia'
 import { computed } from 'vue'
 
 import { useExternalLink } from '@/composables/useExternalLink'
-import { productLink } from '@/platform/links/productLink'
 import { isCloud, isDesktop } from '@/platform/distribution/types'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import { productLink } from '@/platform/links/productLink'
 import type { AboutPageBadge } from '@/types/comfy'
 import { electronAPI } from '@/utils/envUtil'
 import { formatCommitHash } from '@/utils/formatUtil'
 
-import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSystemStatsStore } from './systemStatsStore'
 
 export const useAboutPanelStore = defineStore('aboutPanel', () => {

@@ -1,10 +1,10 @@
 import { useTelemetry } from '@comfyorg/telemetry'
+import type { TaxExemptionUploadFailure } from '@comfyorg/telemetry/types'
 import { onMounted, onScopeDispose, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import type { TaxExemptionUploadFailure } from '@comfyorg/telemetry/types'
 import type {
   TaxExemption,
   TaxExemptionPort,

@@ -1,12 +1,12 @@
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 
 import { app } from '@/scripts/app'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
-import WidgetInputNumber from './WidgetInputNumber.vue'
 import { addControlledWidget } from './controlledWidgetFixture'
+import WidgetInputNumber from './WidgetInputNumber.vue'
 import { registerTestWidget } from './widgetTestUtils'
 
 vi.mock(import('@/scripts/app'))

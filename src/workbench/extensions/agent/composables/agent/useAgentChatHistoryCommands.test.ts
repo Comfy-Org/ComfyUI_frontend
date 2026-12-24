@@ -1,12 +1,10 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { render } from '@testing-library/vue'
 import { assert, describe, expect, it, vi } from 'vitest'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineComponent, ref } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
-
 import type {
   AgentRestClient,
   ThreadListing,

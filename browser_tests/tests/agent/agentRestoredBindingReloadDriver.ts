@@ -1,13 +1,11 @@
+import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
+import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
-import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-
 import type { AgentMessages } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
-import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 const PANEL_MOUNT_TIMEOUT = 30_000
 
@@ -96,7 +94,7 @@ export class RestoredBindingReloadDriver {
       parsed.success,
       'the posted turn must match the request schema',
     ).toBe(true)
-    const body: AgentPostMessageRequest | undefined = parsed.data
+    const body: ParsedAgentPostMessageRequest | undefined = parsed.data
     const nodes: unknown = body?.draft?.content?.nodes
     if (!Array.isArray(nodes))
       throw new Error('the posted turn carried a draft with no nodes')

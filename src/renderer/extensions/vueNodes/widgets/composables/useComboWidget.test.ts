@@ -1,25 +1,25 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import axios from 'axios'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { getComboWidgetInventory } from '@/core/graph/widgets/comboWidgetInventory'
+import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
+import { t } from '@/i18n'
 import {
   LGraph,
   LGraphNode,
   isComboWidget,
 } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { assetService } from '@/platform/assets/services/assetService'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import {
   scanNodeModelCandidates,
   verifyAssetSupportedCandidates,
 } from '@/platform/workflowErrors/missingModel/missingModelScan'
-import { t } from '@/i18n'
 import { useComboWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useComboWidget'
-import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
 
 function createMockAssetItem(overrides: Partial<AssetItem> = {}): AssetItem {
   return {
@@ -293,6 +293,32 @@ describe('useComboWidget', () => {
       })
 
       expect(getWidgetDefault(mockNode)).toBe('cloud_model.safetensors')
+    })
+
+    it('defaults Load VAE to a vae file when a newer vae_approx file comes first', () => {
+      vi.mocked(useAssetsStore().getAssets).mockReturnValue([
+        createMockAssetItem({
+          name: 'taeh3.safetensors',
+          tags: ['models', 'vae_approx'],
+        }),
+        createMockAssetItem({
+          name: 'ae.safetensors',
+          tags: ['models', 'vae'],
+        }),
+      ])
+      mockDistributionState.isCloud = true
+      vi.mocked(assetService.shouldUseWidgetAssetPicker).mockReturnValue(true)
+      const mockNode = createMockNode('VAELoader')
+      vi.mocked(mockNode.addWidget).mockReturnValue(
+        createMockWidget({ type: 'asset', name: 'vae_name', value: '' }),
+      )
+
+      useComboWidget()(
+        mockNode,
+        createMockInputSpec({ name: 'vae_name', options: [] }),
+      )
+
+      expect(getWidgetDefault(mockNode)).toBe('ae.safetensors')
     })
 
     it('should fallback to assets[0] when inputSpec.default not in cloud assets', () => {

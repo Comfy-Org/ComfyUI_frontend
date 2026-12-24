@@ -1,10 +1,10 @@
+import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useReconnectQueueRefresh } from '@/platform/queue/runtime/useReconnectQueueRefresh'
-import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
 
 function makeJob(id: string, status: JobListItem['status']): JobListItem {
   return {
@@ -17,6 +17,9 @@ function makeJob(id: string, status: JobListItem['status']): JobListItem {
   }
 }
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+
+vi.mock(import('@/platform/distribution/types'), () => distribution)
 vi.mock(import('@/scripts/api'))
 
 describe('useReconnectQueueRefresh', () => {
@@ -29,6 +32,34 @@ describe('useReconnectQueueRefresh', () => {
 
   afterEach(() => {
     useExecutionStore().unbindExecutionEvents()
+    distribution.isCloud = false
+  })
+
+  describe('on cloud', () => {
+    beforeEach(() => {
+      distribution.isCloud = true
+    })
+
+    it('does not refetch the job list when no job is followed', async () => {
+      await useReconnectQueueRefresh()()
+
+      expect(api.getQueue).not.toHaveBeenCalled()
+      expect(api.getHistory).not.toHaveBeenCalled()
+    })
+
+    it('still refetches the job list when a job is followed', async () => {
+      const executionStore = useExecutionStore()
+      executionStore.queuedJobs['job-1'] = { nodes: {} }
+      vi.mocked(api.getQueue).mockResolvedValue({
+        Running: [makeJob('job-1', 'in_progress')],
+        Pending: [],
+      })
+
+      await useReconnectQueueRefresh()()
+
+      expect(api.getQueue).toHaveBeenCalledTimes(1)
+      expect(api.getHistory).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('forwards running+pending job ids to clearActiveJobIfStale', async () => {

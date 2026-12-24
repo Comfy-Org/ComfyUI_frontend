@@ -1,16 +1,18 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import AssetDetailsActionsMenu from '@/platform/assets/components/details/AssetDetailsActionsMenu.vue'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import en from '@/locales/en/main.json'
+import AssetDetailsActionsMenu from '@/platform/assets/components/details/AssetDetailsActionsMenu.vue'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import type { useAssetEditorActions } from '@/platform/assets/integration/assetEditorActions'
 
+vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
 
 const canvas = vi.hoisted(() => ({ editable: true, loaderSelected: false }))
@@ -66,10 +68,23 @@ function itemNames() {
   return screen.getAllByRole('menuitem').map((item) => item.textContent.trim())
 }
 
+function entries() {
+  return [
+    ...screen
+      .getByRole('menu')
+      .querySelectorAll('[role=menuitem], [role=separator]'),
+  ].map((entry) =>
+    entry.getAttribute('role') === 'separator'
+      ? '---'
+      : entry.textContent.trim(),
+  )
+}
+
 describe('AssetDetailsActionsMenu', () => {
   const actions = useMediaAssetActions()
 
   beforeEach(() => {
+    Object.assign(useFeatureFlags().flags, { lineagePanelEnabled: false })
     canvas.editable = true
     canvas.loaderSelected = false
     vi.mocked(actions.addWorkflow).mockResolvedValue(true)
@@ -105,6 +120,39 @@ describe('AssetDetailsActionsMenu', () => {
 
     expect(itemNames()).not.toContain('Open as workflow in new tab')
     expect(itemNames()).not.toContain('Export workflow')
+  })
+
+  describe('with the lineage panel on', () => {
+    beforeEach(() => {
+      Object.assign(useFeatureFlags().flags, { lineagePanelEnabled: true })
+    })
+
+    it.for([
+      { file: 'an uploaded PNG', tags: ['input'] },
+      { file: 'a generated image', tags: ['output'] },
+    ])('puts the workflow actions first for $file', async ({ tags }) => {
+      await openMenu(asset('photo.png', tags))
+
+      expect(entries()).toEqual([
+        'Open as workflow in new tab',
+        'Insert into workflow',
+        '---',
+        'Copy file name',
+        'Export workflow',
+        'Download',
+        '---',
+        'Delete',
+      ])
+    })
+
+    it('starts at the file actions when nothing opens or inserts it', async () => {
+      await openMenu(asset('model.glb'), {
+        canDelete: false,
+        hasWorkflow: false,
+      })
+
+      expect(entries()).toEqual(['Copy file name', 'Download'])
+    })
   })
 
   it('downloads the asset and stays open', async () => {

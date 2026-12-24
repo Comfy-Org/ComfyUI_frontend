@@ -1,7 +1,7 @@
+import type { AutoReloadSettings } from '@comfyorg/billing-core'
 import { vi } from 'vitest'
 import { computed } from 'vue'
 
-import type { AutoReloadSettings } from '@comfyorg/billing-core'
 import type { useBillingAutoTopUpCard as realUseBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
 
 type AutoTopUpCard = ReturnType<typeof realUseBillingAutoTopUpCard>
@@ -49,6 +49,8 @@ export function autoTopUpCard(
     isReady: computed(() => state.kind !== 'loading'),
     ensureRead: vi.fn(),
     retry: vi.fn(async () => undefined),
+    reread: vi.fn(async () => undefined),
+    holdReturnRefresh: vi.fn(),
   }
 }
 

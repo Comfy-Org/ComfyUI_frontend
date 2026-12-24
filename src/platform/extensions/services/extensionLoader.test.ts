@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -5,7 +6,6 @@ import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBo
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 
 import { loadExtensions } from './extensionLoader'

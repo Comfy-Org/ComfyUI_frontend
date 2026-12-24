@@ -19,13 +19,13 @@ import type {
   BillingResult,
   BillingTransport,
 } from './billingContracts'
-import type { BillingScopeContext } from './billingScope'
-import { sameBillingScope } from './billingScope'
 import {
   readBillingErrorCode,
   readBillingErrorDetails,
   readBillingErrorMessage,
 } from './billingErrorBody'
+import type { BillingScopeContext } from './billingScope'
+import { sameBillingScope } from './billingScope'
 import { codeForHttpStatus } from './httpStatus'
 
 /**

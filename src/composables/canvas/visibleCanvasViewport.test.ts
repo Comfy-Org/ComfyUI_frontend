@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createTestDragAndScale } from '@/utils/__tests__/canvasTestUtils'
+
 import {
   measuredVisibleCanvasViewport,
   visibleCanvasViewport,

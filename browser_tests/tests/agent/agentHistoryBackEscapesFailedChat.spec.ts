@@ -1,16 +1,15 @@
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
-
 import {
   agentTest as test,
   bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { agentHistoryBackFailure } from '@e2e/fixtures/data/agent/agentHistoryBackFailure'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 test.describe(
   'Agent chat history exit path',

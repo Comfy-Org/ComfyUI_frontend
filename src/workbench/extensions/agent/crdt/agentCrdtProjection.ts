@@ -1,9 +1,9 @@
 import { hasAppliedOp, linksMap, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type * as Y from 'yjs'
 
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import { recordDevEvent } from './crdtLog'
 import { DocChangeCollector } from './docChangeCollector'
@@ -122,6 +122,8 @@ function hasFrameChanges(changes: FrameChanges): boolean {
     changes.interiorDeletes,
     changes.interiorAdds,
     changes.interiorLinkAdds,
+    changes.interiorLinkDeletes,
+    changes.interiorUnpairedDeletes,
     changes.groups,
   ]
   return collections.some((collection) => collection && collection.size > 0)
@@ -391,6 +393,18 @@ export class AgentCrdtProjection {
       target.failedProjections.unshift(...stillFailing, ...queued.slice(index))
     }
     return { applied: true, createdNodeIds, failureCount }
+  }
+
+  /**
+   * Whether the live canvas holds a root node, link or group the bound
+   * document of `workflowId` lacks. A catch-up applied in `merge` mode cannot
+   * remove what the document deleted while the tab was away, so this is the
+   * evidence that the canvas reflects the document. True when unbound.
+   */
+  canvasHoldsEntitiesAbsentFromDocument(workflowId: string): boolean {
+    const target = this.targets.get(workflowId)
+    if (!target) return true
+    return this.applier.holdsEntitiesAbsentFrom(target.follower.doc)
   }
 
   hasPendingFailure(workflowId: string): boolean {

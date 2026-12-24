@@ -1,10 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 
-import type { TestInfo } from '@playwright/test'
-
 import type { ListAssetsResponse } from '@comfyorg/ingest-types'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { STABLE_OUTPUT } from '@e2e/fixtures/data/assetFixtures'
 import {
@@ -20,6 +17,7 @@ import {
   workspace,
 } from '@e2e/fixtures/utils/workspaceMocks'
 import { webSessionTest } from '@e2e/fixtures/webSessionFixture'
+import type { TestInfo } from '@playwright/test'
 
 const STORAGE_COOKIE = 'storage_session=storage-only'
 const APP_HOST = new URL(

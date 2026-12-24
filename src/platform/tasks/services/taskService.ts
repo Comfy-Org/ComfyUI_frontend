@@ -1,10 +1,10 @@
+import type { TaskResponse } from '@comfyorg/api-client/taskSchema'
+import { zTaskResponse } from '@comfyorg/api-client/taskSchema'
+import { toError } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { z } from 'zod'
 import { fromZodError } from 'zod-validation-error'
 
-import type { TaskResponse } from '@comfyorg/api-client/taskSchema'
-import { zTaskResponse } from '@comfyorg/api-client/taskSchema'
 import { api } from '@/scripts/api'
-import { toError } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 const TASKS_ENDPOINT = '/tasks'
 
@@ -74,10 +74,14 @@ export class TaskNotFoundError extends Error {
 }
 
 function createTaskService() {
-  async function getTask(taskId: TaskId): Promise<TaskResult<TaskResponse>> {
+  async function getTask(
+    taskId: TaskId,
+    signal?: AbortSignal,
+  ): Promise<TaskResult<TaskResponse>> {
     try {
       const res = await api.fetchApi(
         `${TASKS_ENDPOINT}/${encodeURIComponent(taskId)}`,
+        { signal },
       )
 
       if (!res.ok) {

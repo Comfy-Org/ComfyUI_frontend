@@ -1,29 +1,30 @@
-import type { Ref } from 'vue'
-import { computed, onScopeDispose, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { st } from '@/i18n'
 import {
   civitaiImportSource,
   huggingfaceImportSource,
   validateSourceUrl,
 } from '@comfyorg/assets-core/imports'
-import type { AssetItem, AssetMetadata } from '@comfyorg/assets-core/schema'
-import { assetService } from '@/platform/assets/services/assetService'
 import type { ImportSource } from '@comfyorg/assets-core/imports'
 import {
   getAssetFilename,
   stripModelTypePrefix,
   toModelTypeTag,
 } from '@comfyorg/assets-core/metadata'
+import type { AssetItem, AssetMetadata } from '@comfyorg/assets-core/schema'
+import type { Ref } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { st } from '@/i18n'
+import { assetService } from '@/platform/assets/services/assetService'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import type {
   UploadModelSuccess,
   UploadModelTypeMismatch,
 } from '@/platform/assets/types/modelImport'
+import { extraNodesListing } from '@/platform/assets/utils/loadVaeModels'
+import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
 interface WizardData {
   url: string
@@ -241,18 +242,20 @@ export function useUploadModelWizard(
   async function refreshModelCaches(modelType = resolvedModelType.value) {
     if (!modelType) return
 
-    const providers = modelToNodeStore.getAllNodeProviders(modelType)
+    const nodeTypes = [
+      ...modelToNodeStore
+        .getAllNodeProviders(modelType)
+        .map((provider) => provider.nodeDef.name),
+      ...extraNodesListing(modelType),
+    ]
     const results = await Promise.allSettled(
-      providers.map((provider) =>
-        assetsStore.updateModelsForNodeType(provider.nodeDef.name),
+      nodeTypes.map((nodeType) =>
+        assetsStore.updateModelsForNodeType(nodeType),
       ),
     )
     results.forEach((result, index) => {
       if (result.status === 'rejected') {
-        console.error(
-          `Failed to refresh ${providers[index].nodeDef.name}:`,
-          result.reason,
-        )
+        console.error(`Failed to refresh ${nodeTypes[index]}:`, result.reason)
       }
     })
   }

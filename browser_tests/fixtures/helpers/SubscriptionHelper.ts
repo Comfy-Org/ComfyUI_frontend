@@ -1,8 +1,4 @@
-import { expect } from '@playwright/test'
-import type { Page, Route } from '@playwright/test'
-
 import type { BillingStatusResponse } from '@comfyorg/billing-core'
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import {
   createBalance,
   createSubscriptionStatus,
@@ -11,6 +7,10 @@ import {
 } from '@e2e/fixtures/data/subscriptionFixtures'
 import type { BalanceResponse } from '@e2e/fixtures/data/subscriptionFixtures'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { expect } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 export interface SubscriptionConfig {
   status: BillingStatusResponse

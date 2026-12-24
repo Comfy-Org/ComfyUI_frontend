@@ -1,6 +1,6 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { createSharedComposable, until, useStorage } from '@vueuse/core'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { compare, valid } from 'semver'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
@@ -8,10 +8,10 @@ import type { Ref } from 'vue'
 
 import { useOnboardingOverlayStore } from '@/platform/onboarding/onboardingOverlayStore'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
-import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useReleaseStore } from '@/platform/updates/common/releaseStore'
+import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 import { useReleaseService } from '@/platform/updates/common/releaseService'
+import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 // Mock the dependencies
@@ -548,9 +548,9 @@ describe('useReleaseStore', () => {
       const store = useReleaseStore()
       store.releases = [mockRelease]
       const settingStore = useSettingStore()
-      await store.handleSkipRelease('1.2.0')
+      store.handleSkipRelease('1.2.0')
 
-      expect(settingStore.setMany).toHaveBeenCalledWith({
+      expect(settingStore.setManyInBackground).toHaveBeenCalledWith({
         'Comfy.Release.Version': '1.2.0',
         'Comfy.Release.Status': 'skipped',
         'Comfy.Release.Timestamp': expect.any(Number),
@@ -561,9 +561,9 @@ describe('useReleaseStore', () => {
       const store = useReleaseStore()
       store.releases = [mockRelease]
       const settingStore = useSettingStore()
-      await store.handleShowChangelog('1.2.0', 'red_dot')
+      store.handleShowChangelog('1.2.0', 'red_dot')
 
-      expect(settingStore.setMany).toHaveBeenCalledWith({
+      expect(settingStore.setManyInBackground).toHaveBeenCalledWith({
         'Comfy.Release.Version': '1.2.0',
         'Comfy.Release.Status': 'changelog seen',
         'Comfy.Release.Timestamp': expect.any(Number),
@@ -574,9 +574,9 @@ describe('useReleaseStore', () => {
       const store = useReleaseStore()
       store.releases = [mockRelease]
       const settingStore = useSettingStore()
-      await store.handleWhatsNewSeen('1.2.0')
+      store.handleWhatsNewSeen('1.2.0')
 
-      expect(settingStore.setMany).toHaveBeenCalledWith({
+      expect(settingStore.setManyInBackground).toHaveBeenCalledWith({
         'Comfy.Release.Version': '1.2.0',
         'Comfy.Release.Status': "what's new seen",
         'Comfy.Release.Timestamp': expect.any(Number),
@@ -883,7 +883,7 @@ describe('useReleaseStore', () => {
       store.releases = [mockRelease]
       store.reportSurfaceShown('release_toast', mockRelease.version)
 
-      await store.handleSkipRelease(mockRelease.version)
+      store.handleSkipRelease(mockRelease.version)
 
       expect(
         telemetryOf().trackVersionUpdateSurfaceResolved,
@@ -899,7 +899,7 @@ describe('useReleaseStore', () => {
       store.releases = [mockRelease]
       store.reportSurfaceShown('red_dot', mockRelease.version)
 
-      await store.handleShowChangelog(mockRelease.version, 'red_dot')
+      store.handleShowChangelog(mockRelease.version, 'red_dot')
 
       expect(
         telemetryOf().trackVersionUpdateSurfaceResolved,
@@ -915,7 +915,7 @@ describe('useReleaseStore', () => {
       store.releases = [mockRelease]
       store.reportSurfaceShown('whats_new_popup', mockRelease.version)
 
-      await store.handleWhatsNewSeen(mockRelease.version)
+      store.handleWhatsNewSeen(mockRelease.version)
 
       expect(
         telemetryOf().trackVersionUpdateSurfaceResolved,
@@ -959,7 +959,7 @@ describe('useReleaseStore', () => {
       store.reportSurfaceShown('release_toast', mockRelease.version)
 
       store.handleUpdateClicked(mockRelease.version)
-      await store.handleSkipRelease(mockRelease.version)
+      store.handleSkipRelease(mockRelease.version)
 
       expect(
         telemetryOf().trackVersionUpdateSurfaceResolved,

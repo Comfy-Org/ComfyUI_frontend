@@ -1,3 +1,11 @@
+import { SCHEMA_VERSION } from '@comfyorg/comfy-multi-player'
+import type { Op } from '@comfyorg/comfy-multi-player'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { reportError as reportErrorFn } from '@comfyorg/telemetry/reportError'
+import { render } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 /**
  * Composable-owned behavior only (plan 3.5's subscribe-robustness probes):
  * the bridge/client mechanics have their own suites
@@ -9,32 +17,22 @@
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref, shallowRef } from 'vue'
 import type { Ref } from 'vue'
-import { SCHEMA_VERSION } from '@comfyorg/comfy-multi-player'
-import type { Op } from '@comfyorg/comfy-multi-player'
-
-import { render } from '@testing-library/vue'
-import { fromPartial } from '@total-typescript/shoehorn'
-
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { reportError as reportErrorFn } from '@comfyorg/telemetry/reportError'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
+import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import type { DocNodeDelta, FrameOutcome } from './agentCrdtProjection'
 import type { DocFrameTransport, DocOpsResult } from './docFrameClient'
 import type { GraphOperation } from './graphOperations'
 import { LayoutFollowerBridge } from './layoutFollowerBridge'
 import type { BatchOutcome, OpSenderDeps } from './opSender'
-import { createFakeAgentSocket } from './__fixtures__/agentSocket'
-import { hasUnsyncedHumanOps, recordUnsyncedHumanOps } from './unsyncedHumanOps'
 import {
   documentMayHaveMissedFrames,
   markDocumentCaughtUp,
 } from './unfollowedDocuments'
+import { hasUnsyncedHumanOps, recordUnsyncedHumanOps } from './unsyncedHumanOps'
 
 const bridgeState = (() => {
   const liveSubscriptions = new Map<object, Set<string>>()
@@ -138,6 +136,9 @@ const projectionState = vi.hoisted(() => {
         null,
     ),
     hasPendingFailure: vi.fn((_workflowId: string) => false),
+    canvasHoldsEntitiesAbsentFromDocument: vi.fn(
+      (_workflowId: string) => false,
+    ),
     revertRejected: vi.fn(
       (_workflowId: string, _ops: readonly Op[]): FrameOutcome =>
         applied([], NO_NODES, 0, true),
@@ -174,6 +175,8 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     applyCollected = projectionState.applyCollected
     retryFailed = projectionState.retryFailed
     hasPendingFailure = projectionState.hasPendingFailure
+    canvasHoldsEntitiesAbsentFromDocument =
+      projectionState.canvasHoldsEntitiesAbsentFromDocument
     revertRejected = projectionState.revertRejected
     replaceOnNextFrame = projectionState.replaceOnNextFrame
     discardPending = projectionState.discardPending
@@ -194,9 +197,11 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: { graph: null, canvas: null },
 }))
 
-import { SUBSCRIBE_ACK_TIMEOUT_MS } from './lifecycleTiming'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+
+import type { AgentCrdtStatus } from './agentCrdtStatus'
 import { clearDevEvents, devEvents } from './crdtLog'
+import { SUBSCRIBE_ACK_TIMEOUT_MS } from './lifecycleTiming'
 import {
   STALE_AFTER_MS,
   SUBSCRIBE_CATCHUP_GRACE_MS,
@@ -204,7 +209,6 @@ import {
 } from './useAgentCrdtFollower'
 import type { AgentCrdtFollowerOptions } from './useAgentCrdtFollower'
 import { WAITING_EDIT_THRESHOLD_MS } from './waitingEditTracker'
-import type { AgentCrdtStatus } from './agentCrdtStatus'
 
 const DOC_ID_KEY = 'Comfy.Agent.CrdtDocId'
 const TEARDOWN_ERROR_TYPE = 'failure_tearing_down_agent_crdt_follower'
@@ -252,25 +256,32 @@ function mountFollower(
   status: () => AgentCrdtStatus
   enqueue: (operations: GraphOperation[]) => void
   retry: () => void
+  appliedDocSequence: (target: string) => number | null
 } {
   const workflowId = ref<string | null>(initial)
   const isTargetActive = ref(initiallyActive)
   let exposedStatus!: () => AgentCrdtStatus
   let enqueue!: (operations: GraphOperation[]) => void
   let retry!: () => void
+  let appliedDocSequence!: (target: string) => number | null
   const host = defineComponent({
     setup() {
-      const { status, enqueueHumanOperations, retrySubscription } =
-        useAgentCrdtFollower(workflowId, {
-          transport,
-          isTargetActive,
-          getGraph,
-          events,
-          canvasFor,
-        })
+      const {
+        status,
+        enqueueHumanOperations,
+        retrySubscription,
+        appliedDocSequence: sequenceFor,
+      } = useAgentCrdtFollower(workflowId, {
+        transport,
+        isTargetActive,
+        getGraph,
+        events,
+        canvasFor,
+      })
       exposedStatus = () => status.value as AgentCrdtStatus
       enqueue = enqueueHumanOperations
       retry = retrySubscription
+      appliedDocSequence = sequenceFor
       return () => null
     },
   })
@@ -282,6 +293,7 @@ function mountFollower(
     status: exposedStatus,
     enqueue,
     retry,
+    appliedDocSequence: (target) => appliedDocSequence(target),
   }
 }
 
@@ -333,6 +345,9 @@ describe('useAgentCrdtFollower', () => {
       )
     projectionState.noteLocalWrites.mockReset()
     projectionState.settleLocalWrites.mockReset()
+    projectionState.canvasHoldsEntitiesAbsentFromDocument
+      .mockReset()
+      .mockReturnValue(false)
   })
 
   it('records only the length of an outbound frame that is not a JSON object', async () => {
@@ -468,6 +483,103 @@ describe('useAgentCrdtFollower', () => {
     expect(bridge().subscribe).toHaveBeenCalledWith('wf-1')
     expect(status().workflowId).toBe('wf-1')
     expect(status().enabled).toBe(true)
+    unmount()
+  })
+
+  it('BE-29908: reports an applied sequence only once the baseline is integrated', () => {
+    const { unmount, appliedDocSequence } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+
+    // Acked at 41, catch-up not integrated: the canvas may be older than 41.
+    expect(appliedDocSequence('wf-1')).toBeNull()
+
+    bridge().isSubscribeBaselineIntegrated = true
+    expect(appliedDocSequence('wf-1')).toBe(41)
+    expect(appliedDocSequence('wf-other')).toBeNull()
+    unmount()
+  })
+
+  it('BE-29908: withholds the applied sequence while local edits are unconfirmed', () => {
+    const { unmount, appliedDocSequence, enqueue } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    expect(appliedDocSequence('wf-1')).toBe(41)
+
+    // The canvas holds this edit; the host sequence does not reflect it yet.
+    enqueue([{ op: 'set_widget', node_id: '2', widget: 'steps', value: 3 }])
+
+    expect(appliedDocSequence('wf-1')).toBeNull()
+    unmount()
+  })
+
+  it('BE-29908: withholds the applied sequence once the follower is no longer connected', () => {
+    const { unmount, appliedDocSequence, status } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    expect(appliedDocSequence('wf-1')).toBe(41)
+
+    // A socket (re)open drops `connected` until the resubscribe is confirmed,
+    // without marking the canvas stale.
+    agentSocket.open()
+
+    expect(status().connected).toBe(false)
+    expect(status().canvasMayBeStale).toBe(false)
+    expect(appliedDocSequence('wf-1')).toBeNull()
+    unmount()
+  })
+
+  it('BE-29908: withholds the applied sequence while the canvas may be stale', () => {
+    const { unmount, appliedDocSequence, status } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    expect(appliedDocSequence('wf-1')).toBe(41)
+    projectionState.applyFrame.mockReturnValueOnce(
+      projectionState.applied([], projectionState.NO_NODES, 1),
+    )
+
+    dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 41, catchUp: false })
+
+    expect(status().connected).toBe(true)
+    expect(status().canvasMayBeStale).toBe(true)
+    expect(appliedDocSequence('wf-1')).toBeNull()
+    unmount()
+  })
+
+  it('BE-29908: withholds the applied sequence while the canvas holds entities the document lacks', () => {
+    const { unmount, appliedDocSequence } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    projectionState.canvasHoldsEntitiesAbsentFromDocument.mockReturnValue(true)
+
+    expect(appliedDocSequence('wf-1')).toBeNull()
+    expect(
+      projectionState.canvasHoldsEntitiesAbsentFromDocument,
+    ).toHaveBeenCalledWith('wf-1')
+    unmount()
+  })
+
+  it('BE-29908: withholds the applied sequence until it reaches the acknowledged sequence', async () => {
+    const { unmount, appliedDocSequence, enqueue } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    enqueue([{ op: 'set_widget', node_id: '2', widget: 'steps', value: 3 }])
+    await Promise.resolve()
+    const [, , ops] = clientState.sendOps.mock.lastCall!
+
+    const result: DocOpsResult = {
+      workflowId: 'wf-1',
+      ok: true,
+      seq: 42,
+      applied: [ops[0].op_id],
+      skipped: [],
+    }
+    dispatchFrame('doc_ops_result', result)
+
+    // Acked at 42, echo not yet applied: the canvas is ahead of 41.
+    expect(appliedDocSequence('wf-1')).toBeNull()
+
+    bridge().lastSequence = 42
+    expect(appliedDocSequence('wf-1')).toBe(42)
     unmount()
   })
 

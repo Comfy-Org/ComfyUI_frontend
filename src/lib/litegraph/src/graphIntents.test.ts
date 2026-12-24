@@ -1,13 +1,10 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, describe, expect, it } from 'vitest'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { afterEach, describe, expect, it } from 'vitest'
 
-import type { LGraph } from './LGraph'
-import type { LLink } from './LLink'
 import {
   collectingSeveredLinks,
   emitGraphIntent,
@@ -16,6 +13,8 @@ import {
   withGraphIntentSourceForRootGraph,
 } from './graphIntents'
 import type { GraphIntent, GraphIntentEvent } from './graphIntents'
+import type { LGraph } from './LGraph'
+import type { LLink } from './LLink'
 
 const CLEAR: GraphIntent = { type: 'clear', graphId: 'g', nodeIds: [] }
 

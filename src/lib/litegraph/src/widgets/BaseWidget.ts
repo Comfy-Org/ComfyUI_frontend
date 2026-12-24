@@ -2,31 +2,8 @@ import type {
   LGraphCanvas,
   LGraphNode,
 } from '@comfyorg/graph-model/entityRegistry'
-import { reactive } from 'vue'
-
-import { t } from '@/i18n'
-import { drawTextInArea } from '@/lib/litegraph/src/draw'
-import { cachedMeasureText } from '@/lib/litegraph/src/utils/textMeasureCache'
-import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
-import type {
-  PointTuple as Point,
-  SizeTuple as Size,
-} from '@comfyorg/shared-frontend-utils/geometry'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
-import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
-import type {
-  IBaseWidget,
-  WidgetLayoutSize,
-} from '@comfyorg/graph-model/widgets'
-import type { NodeBindable } from '@/lib/litegraph/src/utils/type'
-import {
-  controlWidgetId,
-  deriveWidgetRenderState,
-} from '@/lib/litegraph/src/utils/widget'
-import { getWidgetSizing } from '@/lib/litegraph/src/utils/widgetLayout'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   ensureUniqueWidgetNames,
@@ -34,7 +11,30 @@ import {
   widgetId,
   widgetNameKey,
 } from '@comfyorg/graph-model/widgetId'
+import type {
+  IBaseWidget,
+  WidgetLayoutSize,
+} from '@comfyorg/graph-model/widgets'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
+import type {
+  PointTuple as Point,
+  SizeTuple as Size,
+} from '@comfyorg/shared-frontend-utils/geometry'
+import { reactive } from 'vue'
+
+import { t } from '@/i18n'
+import type { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
+import { drawTextInArea } from '@/lib/litegraph/src/draw'
+import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
+import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
+import { cachedMeasureText } from '@/lib/litegraph/src/utils/textMeasureCache'
+import type { NodeBindable } from '@/lib/litegraph/src/utils/type'
+import {
+  controlWidgetId,
+  deriveWidgetRenderState,
+} from '@/lib/litegraph/src/utils/widget'
+import { getWidgetSizing } from '@/lib/litegraph/src/utils/widgetLayout'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import {
   applyLegacyAdvancedWrite,
   applyLegacyCanvasOnlyWrite,
@@ -370,11 +370,16 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
 
   private _visibility: WidgetVisibilityComponent = {
     surfaces: { canvas: 'shown', vueNode: 'shown', panel: 'shown' },
-    suppression: { byExtension: false, byConnection: false },
+    suppression: { byExtension: false, byConnection: false, byUser: false },
   }
 
   get visibility(): WidgetVisibilityComponent {
     return this._visibility
+  }
+
+  // fallow-ignore-next-line unused-class-member
+  bindVisibility(visibility: WidgetVisibilityComponent): void {
+    this._visibility = visibility
   }
 
   get hidden(): boolean {

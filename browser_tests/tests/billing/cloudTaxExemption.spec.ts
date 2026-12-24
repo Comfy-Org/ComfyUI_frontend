@@ -1,6 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Page, Route } from '@playwright/test'
-
 import { mockCloudComfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   DEFAULT_TEAM_MEMBERS,
@@ -9,6 +6,9 @@ import {
 } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+import type { Locator, Page, Route } from '@playwright/test'
+
 import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
 
 const FILE_NAME = 'CA-exemption-certificate.pdf'
@@ -92,10 +92,14 @@ async function openBillingTab({
   const reads: string[] = []
   const uploads: string[] = []
   const uploadBytes: number[] = []
+  const uploadBodies: string[] = []
   await page.route('**/api/billing/tax-exemption**', (route) => {
     if (route.request().method() === 'POST') {
       uploads.push(route.request().headers()['content-type'] ?? '')
       uploadBytes.push(route.request().postDataBuffer()?.length ?? 0)
+      uploadBodies.push(
+        route.request().postDataBuffer()?.toString('latin1') ?? '',
+      )
       return upload(route)
     }
     reads.push(route.request().url())
@@ -110,6 +114,7 @@ async function openBillingTab({
     reads,
     uploads,
     uploadBytes,
+    uploadBodies,
   }
 }
 
@@ -128,6 +133,40 @@ const PDF: CertificateFile = {
 const OVER_3_MB_PDF: CertificateFile = {
   ...PDF,
   buffer: Buffer.alloc(3_000_001, '%PDF-1.7\n'),
+}
+
+const SECOND_PDF: CertificateFile = {
+  ...PDF,
+  name: 'second-certificate.pdf',
+  buffer: Buffer.from('%PDF-1.7 second'),
+}
+
+const PNG: CertificateFile = {
+  name: 'certificate.png',
+  mimeType: 'image/png',
+  buffer: Buffer.from('png'),
+}
+
+const NOT_A_PDF = 'This file isn’t a PDF. Choose a PDF instead.'
+
+async function pickFile(input: Locator, file: CertificateFile) {
+  await input.setInputFiles(file)
+}
+
+async function dropFile(input: Locator, file: CertificateFile) {
+  const dataTransfer = await input.page().evaluateHandle(
+    ({ name, mimeType, text }) => {
+      const transfer = new DataTransfer()
+      transfer.items.add(new File([text], name, { type: mimeType }))
+      return transfer
+    },
+    {
+      name: file.name,
+      mimeType: file.mimeType,
+      text: file.buffer.toString(),
+    },
+  )
+  await input.dispatchEvent('drop', { dataTransfer })
 }
 
 async function chooseCertificate(
@@ -187,7 +226,7 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
     },
     {
       status: 'approved',
-      text: 'No tax on covered purchases from Jan 12, 2027 to Jan 11, 2028.',
+      text: 'Certificate valid from Jan 12, 2027 to Jan 11, 2028.',
       action: null,
     },
     {
@@ -345,7 +384,7 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
     {
       status: 415,
       file: PDF,
-      message: 'This file isn’t a PDF. Choose a PDF instead.',
+      message: NOT_A_PDF,
     },
     {
       status: 422,
@@ -378,22 +417,57 @@ test.describe('Tax exemption certificate', { tag: '@cloud' }, () => {
     })
   }
 
-  test('keeps Send disabled and uploads nothing when the chosen file is not a PDF', async ({
-    comfyPage,
-  }) => {
-    const { page } = comfyPage
-    const { uploads } = await openBillingTab({ page, statuses: ['none'] })
+  for (const { how, give } of [
+    { how: 'picked', give: pickFile },
+    { how: 'dropped', give: dropFile },
+  ]) {
+    test(`refuses a ${how} file that is not a PDF and sends only the PDF ${how} after it`, async ({
+      comfyPage,
+    }) => {
+      const { page } = comfyPage
+      const { uploads, uploadBodies } = await openBillingTab({
+        page,
+        statuses: ['none'],
+      })
+      await page.getByRole('button', { name: 'Upload certificate' }).click()
+      const dialog = page.getByTestId('tax-exemption-upload-dialog')
+      const input = dialog.getByTestId('tax-exemption-file-input')
+      const send = dialog.getByRole('button', { name: SEND })
 
-    const dialog = await chooseCertificate(page, 'Upload certificate', {
-      name: 'certificate.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from('png'),
+      const expectRefused = async () => {
+        await expect(dialog.getByRole('alert')).toHaveText(NOT_A_PDF)
+        await expect(dialog.getByText(PDF.name)).toHaveCount(0)
+        await expect(send).toBeDisabled()
+        await expect(
+          dialog.getByRole('button', { name: 'Try again' }),
+        ).toHaveCount(0)
+        expect(uploads).toEqual([])
+      }
+
+      await test.step('a PNG chosen first is refused', async () => {
+        await give(input, PNG)
+        await expectRefused()
+      })
+
+      await test.step('a PNG replacing a PDF clears the PDF', async () => {
+        await give(input, PDF)
+        await expect(dialog.getByText(PDF.name)).toBeVisible()
+        await expect(dialog.getByRole('alert')).toHaveCount(0)
+        await expect(send).toBeEnabled()
+        await give(input, PNG)
+        await expectRefused()
+      })
+
+      await test.step('only the next PDF is sent', async () => {
+        await give(input, SECOND_PDF)
+        await expect(dialog.getByRole('alert')).toHaveCount(0)
+        await send.click()
+        await expect(dialog).toHaveCount(0)
+        expect(uploadBodies).toEqual([expect.stringContaining(SECOND_PDF.name)])
+        expect(uploadBodies[0]).not.toContain(PDF.name)
+      })
     })
-
-    await expect(dialog.getByText('certificate.png')).toHaveCount(0)
-    await expect(dialog.getByRole('button', { name: SEND })).toBeDisabled()
-    expect(uploads).toEqual([])
-  })
+  }
 
   test('confirms an upload whose response was lost once the status read says it is under review', async ({
     comfyPage,

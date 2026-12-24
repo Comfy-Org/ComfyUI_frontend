@@ -1,10 +1,10 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { defineStore } from 'pinia'
 import { shallowReactive } from 'vue'
 
 import type { UUID } from '@/utils/uuid'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 /** Images a widget shows before its value reaches the backend, such as a painter's live drawing. */
 export const useWidgetPreviewStore = defineStore('widgetPreview', () => {

@@ -1,8 +1,8 @@
+import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
-
 import { setupLegacyAutoQueue } from '@/platform/queue/runtime/legacyAutoQueue'
+
 import { api } from './api'
 import { app } from './app'
 import { ComfyUI } from './ui'

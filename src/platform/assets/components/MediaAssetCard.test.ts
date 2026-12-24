@@ -1,19 +1,19 @@
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { fireEvent, render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
-import type { ComponentProps } from 'vue-component-type-helpers'
-
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import MediaAssetCard from '@/platform/assets/components/MediaAssetCard.vue'
-import { unflattenOutputAssets } from '@/platform/assets/adapters/outputAssetMappers'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
-import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ComponentProps } from 'vue-component-type-helpers'
+import { createI18n } from 'vue-i18n'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { unflattenOutputAssets } from '@/platform/assets/adapters/outputAssetMappers'
+import MediaAssetCard from '@/platform/assets/components/MediaAssetCard.vue'
+import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
+import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 
 const mockIsCloud = vi.hoisted(() => ({ value: false }))
 
@@ -400,6 +400,45 @@ describe('MediaAssetCard', () => {
       release()
     }
   })
+
+  it.for([
+    {
+      kind: 'on Cloud by content hash',
+      cloud: true,
+      assetsEnabled: true,
+      url: '/api/view?filename=abc123.txt&type=output',
+    },
+    {
+      kind: 'from the assets API',
+      cloud: false,
+      assetsEnabled: true,
+      url: '/api/assets/text-id/content?disposition=inline',
+    },
+  ])(
+    'shows the text of a text asset with no preview, loading the file $kind',
+    async ({ cloud, assetsEnabled, url }) => {
+      mockIsCloud.value = cloud
+      vi.mocked(useFeatureFlags().flags).assetsEnabled = assetsEnabled
+      vi.mocked(fetch).mockImplementation(async (input) =>
+        String(input) === url
+          ? new Response('saved text output')
+          : new Response('[]'),
+      )
+
+      renderCard({
+        loading: false,
+        asset: fromPartial<AssetItem>({
+          id: 'text-id',
+          name: 'ComfyUI_00001_.txt',
+          hash: 'abc123.txt',
+          tags: ['output'],
+        }),
+      })
+
+      expect(await screen.findByText('saved text output')).toBeInTheDocument()
+      expect(fetch).toHaveBeenCalledWith(url)
+    },
+  )
 
   it('disables native controls for compact video cards', async () => {
     const user = userEvent.setup()

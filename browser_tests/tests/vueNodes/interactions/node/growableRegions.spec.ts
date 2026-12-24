@@ -1,6 +1,3 @@
-import { mergeTests } from '@playwright/test'
-import type { Locator, WebSocketRoute } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
@@ -16,6 +13,8 @@ import {
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
+import type { Locator, WebSocketRoute } from '@playwright/test'
 
 const wstest = mergeTests(test, webSocketFixture)
 
@@ -550,6 +549,74 @@ test.describe(
         const after = await requireBoundingBox(node.root)
         expect(after.width).toBeGreaterThan(before.width + 100)
         expect(after.height).toBeCloseTo(before.height, 0)
+      },
+    )
+
+    wstest(
+      'copying a fitted Save Video preserves the original and pasted node sizes',
+      async ({ comfyPage, getWebSocket }) => {
+        const filename = 'video-preview-wide.webm'
+        await comfyPage.page.route(
+          (url) =>
+            url.pathname.endsWith('/api/view') &&
+            url.searchParams.get('filename') === filename,
+          (route) => route.fulfill({ path: assetPath(`video/${filename}`) }),
+        )
+        const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+        await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
+        await comfyPage.searchBoxV2.addNode('Save Video')
+        const node = await comfyPage.vueNodes.getFixtureByTitle('Save Video')
+        const video = new VideoPreview(node.root).video
+
+        await test.step('Run Save Video to show a wide preview', async () => {
+          const jobId = await execution.run()
+          execution.executed(jobId, '1', {
+            images: [{ filename, subfolder: '', type: 'output' }],
+            animated: [true],
+          })
+          await expect
+            .poll(() =>
+              video.evaluate((element: HTMLVideoElement) => element.videoWidth),
+            )
+            .toBe(320)
+        })
+
+        const fittedSize =
+          await test.step('Double-click a corner to fit the preview', async () => {
+            await node.getResizeHandle('SE').dblclick()
+            await expect.poll(() => boxAspectRatio(video)).toBeCloseTo(4, 1)
+            return comfyPage.page.evaluate(() => [
+              ...window.app!.graph.nodes[0].size,
+            ])
+          })
+
+        await test.step('Copy the fitted node and paste a second Save Video', async () => {
+          await node.select()
+          await comfyPage.clipboard.copy()
+          await comfyPage.page.mouse.move(900, 450)
+          await comfyPage.clipboard.paste()
+          await comfyPage.expectNodeCount(2)
+          await comfyPage.command.executeCommand('Comfy.Canvas.FitView')
+          await comfyPage.nextFrame()
+
+          await expect
+            .poll(() =>
+              comfyPage.page.evaluate(() =>
+                window.app!.graph.nodes.map((node) => [...node.size]),
+              ),
+            )
+            .toEqual([fittedSize, fittedSize])
+          const copy = new VueNodeFixture(
+            comfyPage.vueNodes.getNodeByTitle('Save Video').nth(1),
+          )
+          await expect
+            .poll(
+              async () =>
+                (await heightOf(copy.root)) - (await heightOf(node.root)),
+            )
+            .toBeCloseTo(0, 0)
+          await expect.poll(() => boxAspectRatio(video)).toBeCloseTo(4, 1)
+        })
       },
     )
 

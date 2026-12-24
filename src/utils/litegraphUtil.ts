@@ -1,10 +1,31 @@
-import { every, filter, head, isEmpty, isEqual, map } from 'es-toolkit/compat'
-
-import type { ColorOption, LGraph } from '@/lib/litegraph/src/litegraph'
 import type {
   ExecutedWsMessage,
   ResultItem,
 } from '@comfyorg/api-client/executionTypes'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import { UNASSIGNED_NODE_ID, parseNodeId } from '@comfyorg/graph-model/nodeId'
+import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type {
+  ExportedSubgraph,
+  ISerialisableNodeInput,
+  ISerialisedGraph,
+} from '@comfyorg/graph-model/serialisation'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import {
+  ensureUniqueWidgetNames,
+  widgetId,
+} from '@comfyorg/graph-model/widgetId'
+import type {
+  IBaseWidget,
+  IComboWidget,
+  WidgetCallbackOptions,
+} from '@comfyorg/graph-model/widgets'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { getMediaTypeFromFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { every, filter, head, isEmpty, isEqual, map } from 'es-toolkit/compat'
+
+import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
+import type { ColorOption, LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphCanvas,
   LGraphGroup,
@@ -12,27 +33,7 @@ import {
   LiteGraph,
   isColorable,
 } from '@/lib/litegraph/src/litegraph'
-import type {
-  ExportedSubgraph,
-  ISerialisableNodeInput,
-  ISerialisedGraph,
-} from '@comfyorg/graph-model/serialisation'
-import type {
-  IBaseWidget,
-  IComboWidget,
-  WidgetCallbackOptions,
-} from '@comfyorg/graph-model/widgets'
-import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import { useApp } from '@/scripts/appInstance'
-import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import { UNASSIGNED_NODE_ID, parseNodeId } from '@comfyorg/graph-model/nodeId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import {
-  ensureUniqueWidgetNames,
-  widgetId,
-} from '@comfyorg/graph-model/widgetId'
 
 type ImageNode = LGraphNode & { imgs: HTMLImageElement[] | undefined }
 type VideoNode = LGraphNode & {
@@ -54,7 +55,7 @@ export function isVideoNode(node: LGraphNode | undefined): node is VideoNode {
 }
 
 /**
- * Check if output data indicates animated content (animated webp/png or video).
+ * Check if output data indicates animated content (an animated image or video).
  */
 export function isAnimatedOutput(
   output: Pick<ExecutedWsMessage['output'], 'animated'> | undefined,
@@ -63,20 +64,17 @@ export function isAnimatedOutput(
 }
 
 /**
- * Check if output data indicates video content (animated but not webp/png).
+ * Check if output data indicates video content (animated, and no file is an image).
  */
 export function isVideoOutput(
   output: ExecutedWsMessage['output'] | undefined,
 ): boolean {
   if (!isAnimatedOutput(output)) return false
 
-  const isAnimatedWebp = output?.images?.some((img: ResultItem | null) =>
-    img?.filename?.endsWith('.webp'),
+  return !output?.images?.some(
+    (img: ResultItem | null) =>
+      getMediaTypeFromFilename(img?.filename) === 'image',
   )
-  const isAnimatedPng = output?.images?.some((img: ResultItem | null) =>
-    img?.filename?.endsWith('.png'),
-  )
-  return !isAnimatedWebp && !isAnimatedPng
 }
 
 export function isAudioNode(node: LGraphNode | undefined): boolean {

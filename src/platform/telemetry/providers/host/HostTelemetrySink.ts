@@ -80,6 +80,7 @@ import type {
   RunImageOutputMetadata,
   LocalMcpTelemetryEvent,
   ProjectsTelemetryEvent,
+  LineageTelemetryEvent,
   RunOnCloudTelemetryEvent,
   SearchQueryMetadata,
   SettingChangedMetadata,
@@ -105,6 +106,7 @@ import type {
   UiButtonClickMetadata,
   VersionUpdateSurfaceResolvedMetadata,
   VersionUpdateSurfaceShownMetadata,
+  MessageLifecycleRecordedMetadata,
   WorkflowCreatedMetadata,
   WorkflowImportMetadata,
   WorkflowSavedMetadata,
@@ -113,12 +115,13 @@ import {
   CANCELLATION_STAGE_EVENTS,
   TelemetryEvents,
 } from '@comfyorg/telemetry/types'
+
+import { forwardDesktopRunImageOutput } from '@/platform/telemetry/desktopRunImageOutput'
 import {
   getHostProactiveGreetingBridge,
   hostProactiveGreetingProperties,
   reportHostProactiveGreetingFailure,
 } from '@/platform/telemetry/hostProactiveGreeting'
-import { forwardDesktopRunImageOutput } from '@/platform/telemetry/desktopRunImageOutput'
 import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNormalization'
 
 type HostTelemetryProperties = Parameters<
@@ -448,6 +451,10 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(event.name, event.properties)
   }
 
+  trackLineageEvent(event: LineageTelemetryEvent): void {
+    this.capture(event.name, event.properties)
+  }
+
   trackAgentMessageFeedback(metadata: AgentMessageFeedbackMetadata): void {
     this.capture(TelemetryEvents.AGENT_MESSAGE_FEEDBACK, metadata)
   }
@@ -695,6 +702,12 @@ export class HostTelemetrySink implements TelemetryProvider {
     metadata: VersionUpdateSurfaceResolvedMetadata,
   ): void {
     this.capture(TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED, metadata)
+  }
+
+  trackMessageLifecycleRecorded(
+    metadata: MessageLifecycleRecordedMetadata,
+  ): void {
+    this.capture(TelemetryEvents.MESSAGE_LIFECYCLE_RECORDED, metadata)
   }
 
   trackPromptEditorExposure(metadata: PromptEditorExposureMetadata): void {

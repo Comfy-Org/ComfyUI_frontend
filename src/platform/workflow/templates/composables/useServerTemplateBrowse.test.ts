@@ -1,9 +1,9 @@
+import type { TemplateTypeFilter } from '@comfyorg/api-client/templateTypes'
+import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import type { EffectScope } from 'vue'
 
-import type { TemplateTypeFilter } from '@comfyorg/api-client/templateTypes'
-import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
 import { i18n } from '@/i18n'
 import { useServerTemplateBrowse } from '@/platform/workflow/templates/composables/useServerTemplateBrowse'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'

@@ -1,4 +1,15 @@
 import {
+  observedDocCounter,
+  SCHEMA_VERSION,
+  SchemaVersionError,
+} from '@comfyorg/comfy-multi-player'
+import type { Op } from '@comfyorg/comfy-multi-player'
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { AgentGraphProjectionStage } from '@comfyorg/telemetry/types'
+import {
   computed,
   effectScope,
   onScopeDispose,
@@ -10,46 +21,37 @@ import {
 } from 'vue'
 import type { EffectScope, Ref, ShallowRef } from 'vue'
 
-import {
-  observedDocCounter,
-  SCHEMA_VERSION,
-  SchemaVersionError,
-} from '@comfyorg/comfy-multi-player'
-import type { Op } from '@comfyorg/comfy-multi-player'
-
 import { assert } from '@/base/assert'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { AgentGraphProjectionStage } from '@comfyorg/telemetry/types'
-import { parseNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { createUuidv4 } from '@/utils/uuid'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
+import { AgentCrdtDocLifecycle } from './agentCrdtDocLifecycle'
+import type { SubscribeGiveUpReason } from './agentCrdtDocLifecycle'
+import { AgentCrdtProjection } from './agentCrdtProjection'
+import type { DocNodeDelta, FrameOutcome } from './agentCrdtProjection'
 import type {
   AgentCanvasStaleCause,
   AgentCrdtOutcomeCounters,
   AgentCrdtTerminalState,
   AgentCrdtStatus,
 } from './agentCrdtStatus'
-import { AgentCrdtDocLifecycle } from './agentCrdtDocLifecycle'
-import type { SubscribeGiveUpReason } from './agentCrdtDocLifecycle'
-import { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS } from './lifecycleTiming'
-import { AgentCrdtProjection } from './agentCrdtProjection'
-import type { DocNodeDelta, FrameOutcome } from './agentCrdtProjection'
 import { createLoggedTransport } from './agentCrdtTransport'
 import type { AgentDocFrameTransport } from './agentDocFrameTransport'
+import {
+  docAddsInteriorThroughHost,
+  docFeedsInteriorInputFromIo,
+  docRoutesInteriorThroughHost,
+  readInteriorInputNames,
+  readDocPromotedWidgets,
+  readSubgraphDefinitionIds,
+} from './agentSubgraphDefinitions'
+import type { InteriorNodeRoute } from './agentSubgraphDefinitions'
 import { recordDevEvent } from './crdtLog'
 import type { CrdtDebugSnapshot } from './crdtSnapshot'
 import { readCrdtSnapshot } from './crdtSnapshot'
 import { DocFrameClient } from './docFrameClient'
-import { createFollowerSessionRegistry } from './followerSessionRegistry'
-import type {
-  FollowerSessionLease,
-  FollowerSessionRegistry,
-} from './followerSessionRegistry'
 import type {
   CatalogRefusalDetail,
   RetryableDocSubscribeRefusalTelemetryCode,
@@ -60,38 +62,36 @@ import {
   isPermanentSubscribeRefusalCode,
   isRetryableReseedCode,
 } from './docFrameCodes'
+import type { InteriorNodeAddress, DeferredLinkInput } from './docOpMinter'
+import { createFollowerSessionRegistry } from './followerSessionRegistry'
+import type {
+  FollowerSessionLease,
+  FollowerSessionRegistry,
+} from './followerSessionRegistry'
 import type { GraphOperation } from './graphOperations'
 import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
 import { LayoutFollowerBridge, isLiveAgentUpdate } from './layoutFollowerBridge'
+import { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS } from './lifecycleTiming'
 import type { LiveGraphApplierDeps } from './liveGraphApplier'
-import {
-  docAddsInteriorThroughHost,
-  docRoutesInteriorThroughHost,
-  readInteriorInputNames,
-  readDocPromotedWidgets,
-  readSubgraphDefinitionIds,
-} from './agentSubgraphDefinitions'
-import type { InteriorNodeRoute } from './agentSubgraphDefinitions'
-import type { InteriorNodeAddress, DeferredLinkInput } from './docOpMinter'
-import { createUnechoedInteriorAdds } from './unechoedInteriorAdds'
 import { readDocSlotNames, readDocWidgetValue } from './liveGraphApplier'
 import { createOpCoalescer } from './opCoalescer'
 import { createOpSender } from './opSender'
+import type { OpSender, BatchOutcome, OpsResultView } from './opSender'
 import { addressedLinkInputs, linkInputKey } from './rejectedOpChanges'
 import type { OwnsLinkInput } from './rejectedOpChanges'
-import type { OpSender, BatchOutcome, OpsResultView } from './opSender'
 import { createRejectedOpNotifier } from './rejectedOpNotice'
 import type { LostEdits } from './rejectedOpNotice'
+import { createUnechoedInteriorAdds } from './unechoedInteriorAdds'
+import {
+  markDocumentCaughtUp,
+  markDocumentUnfollowed,
+} from './unfollowedDocuments'
 import {
   forgetUnsyncedAtLoad,
   hasBlockingUnsyncedHumanOps,
   recordUnsyncedHumanOps,
   releaseUnsyncedHumanOpsRecorder,
 } from './unsyncedHumanOps'
-import {
-  markDocumentCaughtUp,
-  markDocumentUnfollowed,
-} from './unfollowedDocuments'
 import { createWaitingEditTracker } from './waitingEditTracker'
 
 export { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS }
@@ -708,6 +708,8 @@ export function useAgentCrdtFollower(
         lastSeq: null,
         schemaError: null,
       }),
+    appliedDocSequence: (target: string): number | null =>
+      follower.value?.appliedDocSequence(target) ?? null,
     enqueueHumanOperations: (operations: GraphOperation[]) =>
       follower.value?.enqueueHumanOperations(operations),
     noteUnboundLocalIntent: (target?: string) =>
@@ -743,6 +745,11 @@ export function useAgentCrdtFollower(
     boundDoc: () => follower.value?.boundDoc() ?? null,
     docInteriorInputNames: (address: InteriorNodeAddress) =>
       follower.value?.docInteriorInputNames(address) ?? null,
+    docFeedsInteriorInputFromIo: (
+      address: InteriorNodeAddress,
+      targetSlot: number,
+    ) =>
+      follower.value?.docFeedsInteriorInputFromIo(address, targetSlot) ?? true,
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       follower.value?.notifyWidgetWriteRefused(nodeId, widgetName),
     replayHeldLinks: (input: DeferredLinkInput) =>
@@ -1017,14 +1024,34 @@ function startAgentCrdtFollower(
     waitingEdits.update(pendingWorkflowIds)
     recordUnsyncedHumanOps(tabId, workflowsWithUnsyncedOps, pendingWorkflowIds)
   }
+  // Highest sequence the host acknowledged for this tab's own ops, per
+  // document. The canvas already holds those edits; until their echo
+  // advances `lastSequence` that far, the sequence understates the canvas.
+  const acknowledgedSeqs = new Map<string, number>()
+  const noteAcknowledgedSeq = (
+    workflowId: string | null,
+    seq: number | undefined,
+  ): void => {
+    if (workflowId === null || seq === undefined) return
+    acknowledgedSeqs.set(
+      workflowId,
+      Math.max(acknowledgedSeqs.get(workflowId) ?? 0, seq),
+    )
+  }
+  const hasUnconfirmedLocalEdits = (target: string): boolean =>
+    workflowsWithUnsyncedOps.has(target) ||
+    (senders.get(target)?.pending() ?? 0) > 0 ||
+    bridge.lastSequence < (acknowledgedSeqs.get(target) ?? 0)
   const noteSettledHumanOps = (
     outcome: BatchOutcome,
     workflowId: string | null,
   ): void => {
     if (workflowId !== null && outcome.state !== 'acknowledged')
       workflowsWithUnsyncedOps.add(workflowId)
-    if (workflowId !== null && outcome.state === 'acknowledged')
+    if (workflowId !== null && outcome.state === 'acknowledged') {
       waitingEdits.acknowledged(workflowId)
+      noteAcknowledgedSeq(workflowId, outcome.result.seq)
+    }
     recordUnsynced()
   }
 
@@ -1041,6 +1068,15 @@ function startAgentCrdtFollower(
         readBack:
           outcome.state === 'acknowledged' && isCurrentWorkflow(workflowId),
       })
+      if (readBack && outcome.state === 'acknowledged')
+        reportAgentProjection(
+          {
+            opIds: outcome.ops.map((op) => op.op_id),
+            seq: outcome.result.seq ?? 0,
+          },
+          'read_back',
+          readBack,
+        )
       if (readBack && readBack.failureCount > 0) markProjectionStale(workflowId)
     }
     if (outcome.state === 'acknowledged') compensateAcknowledgedOps(outcome)
@@ -1541,6 +1577,7 @@ function startAgentCrdtFollower(
     incrementOutcome('reset')
     if (typeof detail?.workflowId !== 'string') return
     if (detail.workflowId !== subscribedWorkflowId.value) return
+    acknowledgedSeqs.delete(detail.workflowId)
     lifecycle.clearForNewDocument()
     if (!isTargetActive.value) return
     projection.replaceOnNextFrame(detail.workflowId)
@@ -1880,6 +1917,25 @@ function startAgentCrdtFollower(
     status: readonly(status),
     waitingEditWorkflowIds: waitingEdits.waiting,
     debugSnapshot,
+    /**
+     * The document sequence the canvas of `target` reflects, or null when this
+     * session cannot vouch for one: not following `target`, its subscribe
+     * baseline not yet integrated, or the canvas may be stale. The ack's
+     * sequence alone never counts; a canvas older than the ack would be
+     * paired with a newer number and defeat the server's stale-draft guard.
+     * Local edits not yet echoed back are in the canvas but not in the
+     * sequence, so they withhold it too.
+     */
+    appliedDocSequence: (target: string): number | null =>
+      connected.value &&
+      !canvasMayBeStale.value &&
+      bridge.subscribedWorkflowId === target &&
+      bridge.isSubscribeBaselineIntegrated &&
+      bridge.lastSequence >= 1 &&
+      !hasUnconfirmedLocalEdits(target) &&
+      !projection.canvasHoldsEntitiesAbsentFromDocument(target)
+        ? bridge.lastSequence
+        : null,
     retrySubscription: () => {
       if (!lifecycle.retry()) return
       credentialReconnectSpent = false
@@ -1963,6 +2019,17 @@ function startAgentCrdtFollower(
             String(address.interiorNodeId),
           )
         : null,
+    docFeedsInteriorInputFromIo: (
+      address: InteriorNodeAddress,
+      targetSlot: number,
+    ) =>
+      !bridge.isSubscribeBaselineIntegrated ||
+      docFeedsInteriorInputFromIo(
+        bridge.follower.doc,
+        address.definitionId,
+        String(address.interiorNodeId),
+        targetSlot,
+      ),
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       rejectedOpNotifier.notifyWidgetWriteRefused(nodeId, widgetName),
     replayHeldLinks: (input: DeferredLinkInput) => {

@@ -1,15 +1,16 @@
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/services/dialogService'))
+import type { WebSessionSend } from '@comfyorg/api-client/webSessionFetch'
 import type { GlobalSetting } from '@comfyorg/ingest-types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { WebSessionSend } from '@comfyorg/api-client/webSessionFetch'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { api } from '@/scripts/api'
 
 import {
   GlobalSettingsApiError,
   getGlobalSetting,
+  rateLimitedReadReporting,
   setGlobalSetting,
 } from './globalSettingsApi'
 
@@ -245,5 +246,20 @@ describe('Global Settings transport', () => {
       ).rejects.toMatchObject({ status: 503 })
       expect(send).toHaveBeenCalledOnce()
     })
+  })
+})
+
+describe('rateLimitedReadReporting', () => {
+  it('keeps a 429 (cloud rate limit after retries) out of Sentry', () => {
+    expect(
+      rateLimitedReadReporting(new GlobalSettingsApiError('limited', 429)),
+    ).toEqual({ sentryMode: 'never' })
+  })
+
+  it.for([
+    { name: 'a 500', error: new GlobalSettingsApiError('boom', 500) },
+    { name: 'a plain error', error: new Error('offline') },
+  ])('keeps $name on the default reporting', ({ error }) => {
+    expect(rateLimitedReadReporting(error)).toEqual({})
   })
 })

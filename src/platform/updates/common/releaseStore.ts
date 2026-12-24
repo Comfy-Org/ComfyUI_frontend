@@ -1,13 +1,12 @@
 import { useTelemetry } from '@comfyorg/telemetry'
-import { until } from '@vueuse/core'
-import { defineStore } from 'pinia'
-import { compare, valid } from 'semver'
-import { computed, ref } from 'vue'
-
 import type {
   VersionUpdateSurface,
   VersionUpdateSurfaceAction,
 } from '@comfyorg/telemetry/types'
+import { until } from '@vueuse/core'
+import { defineStore } from 'pinia'
+import { compare, valid } from 'semver'
+import { computed, ref } from 'vue'
 
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { useOnboardingOverlayStore } from '@/platform/onboarding/onboardingOverlayStore'
@@ -263,7 +262,7 @@ export const useReleaseStore = defineStore('release', () => {
     reportSurfaceResolved('release_toast', version, 'update_clicked')
   }
 
-  async function handleSkipRelease(version: string): Promise<void> {
+  function handleSkipRelease(version: string): void {
     if (
       version !== recentRelease.value?.version ||
       releaseStatus.value === 'changelog seen'
@@ -271,7 +270,7 @@ export const useReleaseStore = defineStore('release', () => {
       return
     }
 
-    await settingStore.setMany({
+    settingStore.setManyInBackground({
       'Comfy.Release.Version': version,
       'Comfy.Release.Status': 'skipped',
       'Comfy.Release.Timestamp': Date.now(),
@@ -279,15 +278,15 @@ export const useReleaseStore = defineStore('release', () => {
     reportSurfaceResolved('release_toast', version, 'skipped')
   }
 
-  async function handleShowChangelog(
+  function handleShowChangelog(
     version: string,
     surface: 'red_dot' | 'release_toast',
-  ): Promise<void> {
+  ): void {
     if (version !== recentRelease.value?.version) {
       return
     }
 
-    await settingStore.setMany({
+    settingStore.setManyInBackground({
       'Comfy.Release.Version': version,
       'Comfy.Release.Status': 'changelog seen',
       'Comfy.Release.Timestamp': Date.now(),
@@ -295,12 +294,12 @@ export const useReleaseStore = defineStore('release', () => {
     reportSurfaceResolved(surface, version, 'changelog_opened')
   }
 
-  async function handleWhatsNewSeen(version: string): Promise<void> {
+  function handleWhatsNewSeen(version: string): void {
     if (version !== recentRelease.value?.version) {
       return
     }
 
-    await settingStore.setMany({
+    settingStore.setManyInBackground({
       'Comfy.Release.Version': version,
       'Comfy.Release.Status': "what's new seen",
       'Comfy.Release.Timestamp': Date.now(),

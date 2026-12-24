@@ -13,14 +13,14 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-import { useQueueFeatureFlags } from '@/platform/queue/composables/useQueueFeatureFlags'
 import { isCloud } from '@/platform/distribution/types'
+import { useQueueFeatureFlags } from '@/platform/queue/composables/useQueueFeatureFlags'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
@@ -83,9 +83,9 @@ async function onToggleDockedJobHistory() {
   }
 }
 
-async function onToggleRunProgressBar() {
+function onToggleRunProgressBar() {
   trackFeatureUsed()
-  await settingStore.set(
+  settingStore.setInBackground(
     'Comfy.Queue.ShowRunProgressBar',
     !isRunProgressBarEnabled.value,
   )

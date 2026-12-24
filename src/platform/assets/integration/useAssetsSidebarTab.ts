@@ -1,8 +1,8 @@
 import { markRaw } from 'vue'
 
 import AssetsSidebarTab from '@/platform/assets/components/sidebar/AssetsSidebarTab.vue'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import { useAssetsSidebarBadgeStore } from '@/platform/assets/stores/assetsSidebarBadgeStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import type { SidebarTabExtension } from '@/types/extensionTypes'
 
 export const useAssetsSidebarTab = (): SidebarTabExtension => {

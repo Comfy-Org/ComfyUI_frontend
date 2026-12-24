@@ -1,35 +1,36 @@
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
-import { render, screen, waitFor } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
 import type { ComfyDesktop2Bridge } from '@comfyorg/comfyui-desktop-bridge-types'
 import type { ElectronAPI } from '@comfyorg/comfyui-electron-types'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
 
-import { setupAutoQueueHandler } from '@/platform/queue/runtime/autoQueueService'
+import { runWhenGlobalIdle } from '@/base/common/async'
 import { useServerReconnectLifecycle } from '@/composables/useServerReconnectLifecycle'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { loadTopUpDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import type * as DistributionTypes from '@/platform/distribution/types'
+import { setupAutoQueueHandler } from '@/platform/queue/runtime/autoQueueService'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useVersionCompatibilityStore } from '@/platform/updates/common/versionCompatibilityStore'
+import { syncCompletedTemplateInputsWithCurrentGraph } from '@/platform/workflow/templates/composables/useTemplateInputDownloadGraphSync'
+import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import { noticeMissingNodes } from '@/platform/workspace/noticeMissingNodes'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { mockDeploymentListing } from '@/platform/workspace/__fixtures__/deploymentListing'
+import { noticeMissingNodes } from '@/platform/workspace/noticeMissingNodes'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
-import { runWhenGlobalIdle } from '@/base/common/async'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { app } from '@/scripts/app'
 import { api as apiMock } from '@/scripts/api'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { app } from '@/scripts/app'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useMenuItemStore } from '@/stores/menuItemStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
-import { syncCompletedTemplateInputsWithCurrentGraph } from '@/platform/workflow/templates/composables/useTemplateInputDownloadGraphSync'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 beforeEach(() => {
   distribution.isDesktop = false
@@ -102,6 +103,7 @@ const templateInputMock = vi.hoisted(() => ({
 }))
 
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@/platform/workspace/api/workspaceApi'))
 vi.mock(import('@/platform/workspace/noticeMissingNodes'), () => ({
   noticeMissingNodes: vi.fn(),
 }))
@@ -132,6 +134,7 @@ vi.mock(import('@/composables/useServerReconnectLifecycle'), () => ({
 }))
 
 vi.mock(import('@/base/common/async'), () => ({ runWhenGlobalIdle: vi.fn() }))
+vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
 vi.mock(import('@/composables/useBrowserTabTitle'), () => ({
   useBrowserTabTitle: vi.fn(),
 }))
@@ -645,6 +648,39 @@ describe('GraphView - shell layout telemetry', () => {
           expect.objectContaining({ right_side_panel_open: open }),
         ),
       )
+    },
+  )
+})
+
+describe('GraphView - top-up dialog prefetch', () => {
+  afterEach(() => {
+    distribution.isCloud = false
+  })
+
+  it.for([
+    { build: 'Cloud', isCloud: true, loads: 1 },
+    { build: 'local', isCloud: false, loads: 0 },
+  ])(
+    'prefetches the top-up dialogs $loads time(s) once the browser idles after the graph is ready on a $build build',
+    async ({ isCloud, loads }) => {
+      distribution.isCloud = isCloud
+      let runIdleWork: IdleRequestCallback | undefined
+      vi.mocked(runWhenGlobalIdle).mockImplementation((callback) => {
+        runIdleWork = callback
+        return { dispose: () => {} }
+      })
+      useSettingStore().$patch({
+        settingValues: { 'Comfy.Server.ServerConfigValues': {} },
+      })
+      render(GraphView, { global: { plugins: [i18n] } })
+
+      await userEvent.click(screen.getByRole('button', { name: 'Graph ready' }))
+      expect(loadTopUpDialogs).not.toHaveBeenCalled()
+
+      assert.exists(runIdleWork)
+      runIdleWork({ didTimeout: false, timeRemaining: () => 50 })
+
+      expect(loadTopUpDialogs).toHaveBeenCalledTimes(loads)
     },
   )
 })

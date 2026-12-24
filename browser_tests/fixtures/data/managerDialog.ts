@@ -1,11 +1,11 @@
-import type { AlgoliaNodePack } from '@/types/algoliaTypes'
 import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
 import type {
   components as RegistryComponents,
   operations as RegistryOperations,
 } from '@comfyorg/registry-types'
-
 import { algoliaHit } from '@e2e/fixtures/data/managerPackStatus'
+
+import type { AlgoliaNodePack } from '@/types/algoliaTypes'
 
 export const MOCK_PACK_A: RegistryComponents['schemas']['Node'] = {
   id: 'test-pack-a',

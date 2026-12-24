@@ -17,11 +17,10 @@
 </template>
 
 <script setup lang="ts">
+import type { AssetMeta } from '@comfyorg/assets-core/media'
 import { computed } from 'vue'
 
 import { useTextFileContent } from '@/composables/useTextFileContent'
-
-import type { AssetMeta } from '@comfyorg/assets-core/media'
 
 const MAX_SNIPPET_LENGTH = 1000
 

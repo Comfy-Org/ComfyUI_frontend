@@ -1,15 +1,17 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 const { useAudioRecorderMock, useAudioPlaybackMock, useAudioWaveformMock } =
   vi.hoisted(() => ({
@@ -46,11 +48,13 @@ vi.mock<unknown>(import('@/scripts/domWidget'), () => ({
   isDOMWidget: isDOMWidgetMock,
 }))
 
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { useAudioPlayback } from '@/renderer/extensions/vueNodes/widgets/composables/audio/useAudioPlayback'
 import { useAudioRecorder } from '@/renderer/extensions/vueNodes/widgets/composables/audio/useAudioRecorder'
 import type { useAudioWaveform } from '@/renderer/extensions/vueNodes/widgets/composables/audio/useAudioWaveform'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
+import { formatTime } from '@/utils/formatUtil'
+
 import WidgetRecordAudio from './WidgetRecordAudio.vue'
 
 type RecorderOptions = NonNullable<Parameters<typeof useAudioRecorder>[0]>
@@ -102,6 +106,7 @@ const i18n = createI18n({
         playing: 'Playing...',
         ready: 'Ready',
         micPermissionDenied: 'Microphone permission denied',
+        recordingFailedToStart: 'Could not start recording',
       },
     },
   },
@@ -188,6 +193,98 @@ describe('WidgetRecordAudio', () => {
       const btn = screen.getByRole('button', { name: /Start Recording/i })
       await user.click(btn)
       expect(recorder.startRecording).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Recording start failures', () => {
+    it('warns about microphone permission without reporting it', () => {
+      const warning = vi.spyOn(useToast(), 'warning')
+      renderWidget()
+
+      getRecorderOptions().onError?.(
+        new DOMException('Permission denied', 'NotAllowedError'),
+      )
+
+      expect(warning).toHaveBeenCalledWith('Microphone permission denied')
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('reports other start failures and says recording could not start', () => {
+      const warning = vi.spyOn(useToast(), 'warning')
+      const failure = new DOMException('Not allowed by CSP', 'SecurityError')
+      renderWidget()
+
+      getRecorderOptions().onError?.(failure)
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        failure,
+        expect.objectContaining({
+          surface: 'assets',
+          errorType: 'failure_starting_audio_recorder',
+          tags: expect.objectContaining({ renderer: 'vue' }),
+        }),
+      )
+      expect(warning).toHaveBeenCalledWith('Could not start recording')
+      expect(warning).not.toHaveBeenCalledWith('Microphone permission denied')
+    })
+
+    it('reports an audio context failure and does not start recording', async () => {
+      const warning = vi.spyOn(useToast(), 'warning')
+      const failure = new Error('AudioContext unavailable')
+      waveform.setupAudioContext.mockRejectedValueOnce(failure)
+      renderWidget()
+      const user = userEvent.setup()
+
+      await user.click(screen.getByRole('button', { name: /Start Recording/i }))
+
+      expect(recorder.startRecording).not.toHaveBeenCalled()
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        failure,
+        expect.objectContaining({
+          errorType: 'failure_starting_audio_recorder',
+        }),
+      )
+      expect(warning).toHaveBeenCalledWith('Could not start recording')
+    })
+
+    it('does not report a recorder failure twice', async () => {
+      recorder.startRecording.mockRejectedValueOnce(new Error('boom'))
+      renderWidget()
+      const user = userEvent.setup()
+      const waveformInits = waveform.initWaveform.mock.calls.length
+
+      await user.click(screen.getByRole('button', { name: /Start Recording/i }))
+
+      expect(reportError).not.toHaveBeenCalled()
+      expect(waveform.initWaveform).toHaveBeenCalledTimes(waveformInits)
+    })
+
+    it('reports a waveform failure without a failed-start message', async () => {
+      const warning = vi.spyOn(useToast(), 'warning')
+      const failure = new Error('analyser failed')
+      recorder.mediaRecorder.value = fromPartial<MediaRecorder>({
+        stream: fromPartial<MediaStream>({}),
+      })
+      waveform.setupRecordingVisualization.mockRejectedValueOnce(failure)
+      recorder.startRecording.mockImplementationOnce(async () => {
+        recorder.isRecording.value = true
+      })
+      renderWidget()
+      const user = userEvent.setup()
+
+      await user.click(screen.getByRole('button', { name: /Start Recording/i }))
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        failure,
+        expect.objectContaining({
+          errorType: 'failure_starting_audio_waveform',
+          level: 'warning',
+        }),
+      )
+      expect(warning).not.toHaveBeenCalledWith('Could not start recording')
+
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(screen.getByText(formatTime(3))).toBeInTheDocument()
     })
   })
 

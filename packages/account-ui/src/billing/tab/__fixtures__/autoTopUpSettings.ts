@@ -31,6 +31,26 @@ export const configuredSettings: AutoReloadSettings = {
   threshold_credits: 1000,
 }
 
+export const skippedOverLimitSettings: AutoReloadSettings = {
+  ...configuredSettings,
+  status: 'paused_by_budget',
+  paused_by_budget: true,
+  paused_by_budget_remainder: true,
+  monthly_limit_includes_tax: true,
+  reload_amount_cents: 2000,
+  reload_credits: 4219,
+  target_credits: 5219,
+  spent_this_cycle_cents: 17828,
+  last_skipped_reload: {
+    id: 'skip_over_limit',
+    reason: 'monthly_limit',
+    attempted_total_cents: 2173,
+    remaining_limit_cents: 2172,
+    skipped_at: '2026-11-20T08:00:00Z',
+    action: 'change_monthly_limit',
+  },
+}
+
 export const notConfiguredSettings: AutoReloadSettings = {
   ...configuredSettings,
   configured: false,

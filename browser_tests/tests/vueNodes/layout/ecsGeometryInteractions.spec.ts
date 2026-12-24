@@ -1,3 +1,6 @@
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import {
   comfyExpect as expect,
   comfyPageFixture as test,
@@ -8,9 +11,6 @@ import {
   expectElementScreenshot,
   expectRegionScreenshot,
 } from '@e2e/fixtures/utils/screenshotRegion'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 
 test.describe(
   'ECS migration geometry interactions',

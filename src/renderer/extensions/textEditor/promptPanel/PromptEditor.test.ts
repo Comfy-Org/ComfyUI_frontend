@@ -1,14 +1,14 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 
-import PromptEditor from '@/renderer/extensions/textEditor/promptPanel/PromptEditor.vue'
 import { i18n } from '@/i18n'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import PromptEditor from '@/renderer/extensions/textEditor/promptPanel/PromptEditor.vue'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 
 const captureCanvasState = vi.fn()

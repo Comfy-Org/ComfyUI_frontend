@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { runCanvasFramePhase } from '@/lib/litegraph/src/canvas/canvasFrame'
 import type { DragAndScale } from '@/lib/litegraph/src/DragAndScale'
 import { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
-import { runCanvasFramePhase } from '@/lib/litegraph/src/canvas/canvasFrame'
 import {
   AutoPanController,
   calculateEdgePanSpeed,
 } from '@/renderer/core/canvas/useAutoPan'
+import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
 
 describe('calculateEdgePanSpeed', () => {
   const MAX = 15

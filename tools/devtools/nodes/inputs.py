@@ -350,6 +350,22 @@ class NodeWithPreAttachLegacyWidgets:
         return ()
 
 
+class NodeWithOverdrawLegacyWidget:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": { "marker": ("INT", { "widgetType": "DEVTOOLSOVERDRAWWIDGET" }) }
+        }
+
+    RETURN_TYPES = ()
+    FUNCTION = "node_with_overdraw_legacy_widget"
+    CATEGORY = "DevTools"
+    DESCRIPTION = "A node with a legacy widget that asks for overdraw"
+
+    def node_with_overdraw_legacy_widget(self):
+        return ()
+
+
 class NodeWithUnresolvedDuplicateWidgets:
     @classmethod
     def INPUT_TYPES(cls):
@@ -637,6 +653,7 @@ NODE_CLASS_MAPPINGS = {
     "DevToolsNodeWithV2ComboInput": NodeWithV2ComboInput,
     "DevToolsNodeWithLegacyWidget": NodeWithLegacyWidget,
     "DevToolsNodeWithPreAttachLegacyWidgets": NodeWithPreAttachLegacyWidgets,
+    "DevToolsNodeWithOverdrawLegacyWidget": NodeWithOverdrawLegacyWidget,
     "DevToolsNodeWithUnresolvedDuplicateWidgets": NodeWithUnresolvedDuplicateWidgets,
     "DevToolsNodeWithComparerWidget": NodeWithComparerWidget,
     "DevToolsNodeWithHiddenAriaDialog": NodeWithHiddenAriaDialog,
@@ -673,6 +690,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "DevToolsNodeWithV2ComboInput": "Node With V2 Combo Input",
     "DevToolsNodeWithLegacyWidget": "Node With Legacy Widget",
     "DevToolsNodeWithPreAttachLegacyWidgets": "Node With Pre-Attach Legacy Widgets",
+    "DevToolsNodeWithOverdrawLegacyWidget": "Node With Overdraw Legacy Widget",
     "DevToolsNodeWithUnresolvedDuplicateWidgets": "Node With Unresolved Duplicate Widgets",
     "DevToolsNodeWithComparerWidget": "Node With Comparer Widget",
     "DevToolsNodeWithHiddenAriaDialog": "Node With Hidden ARIA Dialog",

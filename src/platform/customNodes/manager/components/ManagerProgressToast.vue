@@ -1,17 +1,17 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
+import Tabs from '@comfyorg/design-system/tabs/Tabs'
+import TabsContent from '@comfyorg/design-system/tabs/TabsContent'
+import TabsList from '@comfyorg/design-system/tabs/TabsList'
+import TabsTrigger from '@comfyorg/design-system/tabs/TabsTrigger'
+import ToastPanel from '@comfyorg/design-system/toast/ToastPanel'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useScroll, whenever } from '@vueuse/core'
 import type { ComponentPublicInstance } from 'vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
-import ToastPanel from '@comfyorg/design-system/toast/ToastPanel'
-import Button from '@comfyorg/design-system/button/Button'
-import Tabs from '@comfyorg/design-system/tabs/Tabs'
-import TabsContent from '@comfyorg/design-system/tabs/TabsContent'
-import TabsList from '@comfyorg/design-system/tabs/TabsList'
-import TabsTrigger from '@comfyorg/design-system/tabs/TabsTrigger'
 import { useApplyChanges } from '@/platform/customNodes/manager/composables/useApplyChanges'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 
@@ -45,6 +45,10 @@ const isInProgress = computed(
 const hasSuccessfulTasks = computed(
   () => comfyManagerStore.succeededTasksIds.length > 0,
 )
+const failedTasksMessage = computed(() => {
+  const count = comfyManagerStore.failedTasksIds.length
+  return t('manager.someTasksFailed', { count }, count)
+})
 
 const completedTasksCount = computed(
   () => Object.keys(comfyManagerStore.taskHistory).length,
@@ -78,6 +82,8 @@ const announcement = computed(() => {
   if (isRestarting.value || isRestartCompleted.value)
     return currentTaskName.value
   if (isInProgress.value) return t('manager.installingDependencies')
+  if (hasSuccessfulTasks.value && comfyManagerStore.failedTasksIds.length)
+    return `${t('manager.restartToApplyChanges')}. ${failedTasksMessage.value}`
   if (hasSuccessfulTasks.value) return t('manager.restartToApplyChanges')
   if (comfyManagerStore.failedTasksIds.length) return t('g.failed')
   return t('g.completed')
@@ -287,6 +293,11 @@ onBeforeUnmount(() => {
             <template v-else-if="hasSuccessfulTasks">
               <span class="mr-2">✅</span>
               <span>{{ t('manager.restartToApplyChanges') }}</span>
+              <span
+                v-if="comfyManagerStore.failedTasksIds.length"
+                class="ml-2 text-destructive"
+                >{{ failedTasksMessage }}</span
+              >
             </template>
             <span
               v-else-if="comfyManagerStore.failedTasksIds.length"

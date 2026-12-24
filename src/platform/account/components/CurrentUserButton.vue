@@ -53,23 +53,23 @@
 </template>
 
 <script setup lang="ts">
-import { storeToRefs } from 'pinia'
-import { PopoverRoot, PopoverTrigger } from 'reka-ui'
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
-import { unrefElement } from '@vueuse/core'
-import { computed, ref } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import { cn } from '@comfyorg/tailwind-utils'
+import { unrefElement } from '@vueuse/core'
+import { storeToRefs } from 'pinia'
+import { PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { computed, ref } from 'vue'
+
+import CurrentUserAvatar from '@/components/topbar/CurrentUserAvatar.vue'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import CurrentUserPopoverWorkspace from '@/platform/account/components/CurrentUserPopoverWorkspace.vue'
+import ProfileMenuWorkspace from '@/platform/account/components/ProfileMenuWorkspace.vue'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { isCloud } from '@/platform/distribution/types'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { cn } from '@comfyorg/tailwind-utils'
 
-import CurrentUserPopoverWorkspace from '@/platform/account/components/CurrentUserPopoverWorkspace.vue'
-import ProfileMenuWorkspace from '@/platform/account/components/ProfileMenuWorkspace.vue'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import CurrentUserAvatar from '@/components/topbar/CurrentUserAvatar.vue'
 import CurrentUserPopoverLegacy from './CurrentUserPopoverLegacy.vue'
 
 const {

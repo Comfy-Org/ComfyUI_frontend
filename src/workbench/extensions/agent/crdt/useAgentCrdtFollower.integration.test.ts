@@ -1,27 +1,26 @@
 import { mint, readSchemaVersion } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   DocResetData,
   DocSubscribedData,
   DocUpdateData,
 } from '@comfyorg/ingest-types'
+import { render } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref, shallowRef } from 'vue'
 import * as Y from 'yjs'
 
-import { render } from '@testing-library/vue'
-
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
+import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import {
   DOC_HOST_MINTED_SINK_UPDATE_B64,
   DOC_HOST_MULTI_PLAYER_VERSION,
   DOC_HOST_SCHEMA_VERSION,
 } from './__fixtures__/docHostMintedSink'
 import { encodeBase64 } from './docFrameClient'
-import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import { useAgentCrdtFollower } from './useAgentCrdtFollower'
 
 const sent: string[] = []
@@ -32,6 +31,25 @@ class SinkNode extends LGraphNode {
   constructor(title?: string) {
     super(title ?? 'Sink', 'Sink')
   }
+}
+
+class PipeNode extends LGraphNode {
+  constructor(title?: string) {
+    super(title ?? 'Pipe', 'Pipe')
+    this.addInput('in', 'INT')
+    this.addOutput('out', 'INT')
+  }
+}
+
+function restoredNode(graph: LGraph, type: string, id: number): LGraphNode {
+  const node = LiteGraph.createNode(type)!
+  node.id = toNodeId(id)
+  graph.add(node)
+  return node
+}
+
+function liveNodeIds(graph: LGraph): number[] {
+  return graph._nodes.map((node) => Number(node.id)).sort((a, b) => a - b)
 }
 
 let agentSocket = createFakeAgentSocket()
@@ -46,6 +64,7 @@ describe('useAgentCrdtFollower over a live graph', () => {
     vi.stubGlobal('WebSocket', { OPEN: 1 })
     useAgentPanelStore().enabled = true
     LiteGraph.registerNodeType('Sink', SinkNode)
+    LiteGraph.registerNodeType('Pipe', PipeNode)
     agentSocket = createFakeAgentSocket()
     agentSocket.send.mockImplementation((frame) => {
       sent.push(frame)
@@ -238,5 +257,121 @@ describe('useAgentCrdtFollower over a live graph', () => {
       host.destroy()
       recoveredHost.destroy()
     }
+  })
+
+  describe('BE-29908: reopening a tab after another tab edited the document', () => {
+    // Tab A restores its saved canvas on reload, subscribes with an empty
+    // replica, and catches up on the whole document tab B left at seq 5. The
+    // catch-up is a `merge`, so what tab B deleted survives on tab A's canvas.
+    function reopen(graph: LGraph, host: Y.Doc) {
+      let follower!: ReturnType<typeof useAgentCrdtFollower>
+      const view = render(
+        defineComponent({
+          setup() {
+            follower = useAgentCrdtFollower(ref(WORKFLOW_ID), {
+              transport: agentSocket.transport,
+              getGraph: () => graph,
+            })
+            return () => null
+          },
+        }),
+        { global: { plugins: [getActivePinia()!] } },
+      )
+      agentSocket.open()
+      deliver('doc_subscribed', {
+        v: 1,
+        workflow_id: WORKFLOW_ID,
+        ok: true,
+        seq: 5,
+        lineage_seq: 1,
+      } satisfies DocSubscribedData)
+      deliver('doc_update', {
+        v: 1,
+        workflow_id: WORKFLOW_ID,
+        seq: 5,
+        lineage_seq: 1,
+        update_b64: encodeBase64(Y.encodeStateAsUpdate(host)),
+      } satisfies DocUpdateData)
+      return { follower, view }
+    }
+
+    it('withholds the sequence when tab B deleted a node the restored canvas still holds', () => {
+      const graph = new LGraph()
+      restoredNode(graph, 'Sink', 7)
+      restoredNode(graph, 'Sink', 99)
+      const host = mint(
+        {
+          nodes: [
+            { id: 99, type: 'Sink' },
+            { id: 100, type: 'Sink' },
+          ],
+          links: [],
+        },
+        { types: {} },
+      )
+      const { follower, view } = reopen(graph, host)
+
+      try {
+        expect(liveNodeIds(graph)).toEqual([7, 99, 100])
+        expect(follower.status.value.canvasMayBeStale).toBe(false)
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBeNull()
+      } finally {
+        view.unmount()
+        host.destroy()
+      }
+    })
+
+    it('withholds the sequence when tab B deleted a link the restored canvas still holds', () => {
+      const graph = new LGraph()
+      const source = restoredNode(graph, 'Pipe', 1)
+      const target = restoredNode(graph, 'Pipe', 2)
+      source.connect(0, target, 0)
+      expect(graph.links.size).toBe(1)
+      const host = mint(
+        {
+          nodes: [
+            { id: 1, type: 'Pipe' },
+            { id: 2, type: 'Pipe' },
+          ],
+          links: [],
+        },
+        { types: {} },
+      )
+      const { follower, view } = reopen(graph, host)
+
+      try {
+        expect(liveNodeIds(graph)).toEqual([1, 2])
+        expect(graph.links.size).toBe(1)
+        expect(follower.status.value.canvasMayBeStale).toBe(false)
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBeNull()
+      } finally {
+        view.unmount()
+        host.destroy()
+      }
+    })
+
+    it('reports the sequence when the caught-up canvas holds only what the document holds', () => {
+      const graph = new LGraph()
+      restoredNode(graph, 'Sink', 99)
+      const host = mint(
+        {
+          nodes: [
+            { id: 99, type: 'Sink' },
+            { id: 100, type: 'Sink' },
+          ],
+          links: [],
+        },
+        { types: {} },
+      )
+      const { follower, view } = reopen(graph, host)
+
+      try {
+        expect(liveNodeIds(graph)).toEqual([99, 100])
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBe(5)
+      } finally {
+        view.unmount()
+        host.destroy()
+      }
+    })
   })
 })

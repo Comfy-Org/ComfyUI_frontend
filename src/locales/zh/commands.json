@@ -44,6 +44,9 @@
   "Comfy_BrowseTemplates": {
     "label": "浏览模板"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "将设置/获取节点转换为命名链接"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "复制"
   },

@@ -1,15 +1,15 @@
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { SettingChangedMetadata } from '@comfyorg/telemetry/types'
+import { createEventHook, until, useAsyncState } from '@vueuse/core'
 import { retry } from 'es-toolkit'
 import { cloneDeep } from 'es-toolkit/compat'
-import { createEventHook, until, useAsyncState } from '@vueuse/core'
 import { compare, valid } from 'semver'
 import { ref } from 'vue'
 import type { Ref } from 'vue'
 
 import { CANVAS_NAVIGATION_PRESETS } from './canvasNavigation'
 import type { SettingParams, Settings } from './types'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { SettingChangedMetadata } from '@comfyorg/telemetry/types'
 
 export const getSettingInfo = (setting: SettingParams) => {
   const parts = setting.category || setting.id.split('.')
@@ -376,7 +376,14 @@ export function settingStoreSetup(persistence: SettingPersistence) {
    * Set multiple setting values in a single API call.
    * @param settings - A partial settings object with key-value pairs to set.
    */
-  async function setMany(settings: Partial<Settings>) {
+  async function setMany(settings: Partial<Settings>): Promise<void> {
+    await persistMany(settings)
+  }
+
+  async function persistMany(
+    settings: Partial<Settings>,
+    onPersist?: (key: keyof Settings) => void,
+  ): Promise<unknown> {
     const updatedSettings: Partial<Settings> = {}
     const telemetryEvents: SettingChangedMetadata[] = []
 
@@ -389,13 +396,42 @@ export function settingStoreSetup(persistence: SettingPersistence) {
       }
     }
 
-    if (Object.keys(updatedSettings).length > 0) {
-      await persistence.storeSettings(updatedSettings)
-      const telemetry = useTelemetry()
-      for (const event of telemetryEvents) {
-        telemetry?.trackSettingChanged(event)
-      }
+    const keys = Object.keys(updatedSettings) as (keyof Settings)[]
+    if (keys.length === 0) return undefined
+    onPersist?.(keys[0])
+    const response = await persistence.storeSettings(updatedSettings)
+    const telemetry = useTelemetry()
+    for (const event of telemetryEvents) {
+      telemetry?.trackSettingChanged(event)
     }
+    return response
+  }
+
+  /**
+   * Set multiple setting values without awaiting the save; failures are
+   * reported like {@link setInBackground}.
+   */
+  function setManyInBackground(settings: Partial<Settings>): void {
+    let key = Object.keys(settings)[0] as keyof Settings
+    persistMany(settings, (firstKey) => {
+      key = firstKey
+    }).then(
+      (response) => {
+        if (!(response instanceof Response) || response.ok) return
+        if (response.status === 401) return
+        reportBackgroundWriteFailure(
+          key,
+          new Error(
+            `Settings save returned ${response.status} ${response.statusText}`.trimEnd(),
+          ),
+          { status_code: response.status },
+        )
+      },
+      (error: unknown) => {
+        if (isSessionEnded(error)) return
+        reportBackgroundWriteFailure(key, error)
+      },
+    )
   }
 
   /**
@@ -587,6 +623,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     setInBackground,
     setWithOutcome,
     setMany,
+    setManyInBackground,
     get,
     exists,
     getDefaultValue,

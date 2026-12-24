@@ -1,10 +1,10 @@
+import type { AutoReloadSettings } from '@comfyorg/billing-core'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, effectScope } from 'vue'
 
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
-import type { AutoReloadSettings } from '@comfyorg/billing-core'
 
 import { useAutoTopUpBannerKind } from './useAutoTopUpBannerKind'
 import { useBillingAutoTopUpCard } from './useBillingAutoTopUpCard'
@@ -66,6 +66,8 @@ function arrange(scenario: Scenario) {
     isReady: computed(() => true),
     ensureRead: vi.fn(),
     retry: vi.fn(),
+    reread: vi.fn(),
+    holdReturnRefresh: vi.fn(),
   })
   const scope = effectScope()
   onTestFinished(() => scope.stop())

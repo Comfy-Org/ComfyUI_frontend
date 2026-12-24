@@ -1,15 +1,14 @@
-import { storeToRefs } from 'pinia'
-import { computed } from 'vue'
-
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { storeToRefs } from 'pinia'
+import { computed } from 'vue'
+
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { findNodeInHierarchy } from '@/utils/graphTraversalUtil'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-
+import { findNodeInHierarchy } from '@/utils/graphTraversalUtil'
 import type {
   AgentCanvasStaleCause,
   AgentCrdtStatus,
@@ -37,6 +36,12 @@ interface AgentWorkflowContextOptions {
   resolver: WorkflowContextResolver
   boundWorkflowId: () => string | null
   crdtStatus: () => WorkflowContextCrdtStatus
+  /**
+   * The document sequence the live canvas of `documentId` reflects, or null
+   * when the follower cannot vouch for one (not bound to it, baseline not yet
+   * integrated, or the canvas may be stale).
+   */
+  appliedDocSequence: (documentId: string) => number | null
 }
 
 /** Workflows whose live graph `graphId`, or a subgraph under it, holds `nodeId`. */
@@ -58,6 +63,7 @@ export function useAgentWorkflowContext({
   resolver,
   boundWorkflowId,
   crdtStatus,
+  appliedDocSequence,
 }: AgentWorkflowContextOptions) {
   const agentPanelStore = useAgentPanelStore()
   const workflowStore = useWorkflowStore()
@@ -95,9 +101,16 @@ export function useAgentWorkflowContext({
   }
 
   function serializedCanvas(target: ComfyWorkflow) {
-    if (target.path === workflowStore.activeWorkflow?.path)
-      target.changeTracker?.prepareForSave()
-    return target.activeState
+    return captureCanvas(target).content
+  }
+
+  /** `captured` is true only when `content` was refreshed from the live canvas. */
+  function captureCanvas(target: ComfyWorkflow) {
+    const captured =
+      target.path === workflowStore.activeWorkflow?.path
+        ? (target.changeTracker?.prepareForSave() ?? false)
+        : false
+    return { content: target.activeState, captured }
   }
 
   function ambiguousTarget(origin?: TurnOrigin): boolean {
@@ -161,9 +174,19 @@ export function useAgentWorkflowContext({
       if (target.activeState) reportWithheldDraft(documentId)
       return undefined
     }
-    const content = serializedCanvas(target)
+    const { content, captured } = captureCanvas(target)
     if (!content) return undefined
-    return { content }
+    // The sequence vouches for the live canvas the follower projects onto, so
+    // it rides along only when this draft is that canvas, refreshed just now.
+    // A skipped capture (open change transaction, restore) or another tab with
+    // the same cloud id would pair stale content with a newer sequence.
+    const docSeq =
+      documentId !== undefined &&
+      captured &&
+      boundOrOpenWorkflowFor(documentId) === target
+        ? appliedDocSequence(documentId)
+        : null
+    return docSeq === null ? { content } : { content, doc_seq: docSeq }
   }
 
   function canvasFor(workflowId: string): Record<string, unknown> | null {
