@@ -87,6 +87,10 @@ test.describe(
       test(`${label} slot dot is painted and connects at ${zoom * 100}%`, async ({
         comfyPage,
       }) => {
+        await comfyPage.settings.setSetting(
+          'LiteGraph.Canvas.MinFontSizeForLOD',
+          0,
+        )
         await comfyPage.workflow.loadWorkflow(
           'selection/three-nodes-group-and-slot-targets',
         )

@@ -394,7 +394,13 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
     })
 
     test.describe('Narrow viewport', () => {
-      test.use({ viewport: { width: 320, height: 720 } })
+      test.use({
+        viewport: { width: 320, height: 720 },
+        initialSettings: {
+          'Comfy.Canvas.SelectionToolbox': true,
+          'LiteGraph.Canvas.MinFontSizeForLOD': 0,
+        },
+      })
 
       test.beforeEach(async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow('smartGuides/three_notes_row', {
