@@ -1,0 +1,151 @@
+// BE-29908 follow-up (CodeRabbit on #25948, discussion_r5041938919): the
+// read-only divergence check behind `appliedDocSequence` must also see
+// subgraph interiors, resolved through the document-to-live id pairing.
+import { mint } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { Subgraph } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+
+import { LiveGraphApplier } from './liveGraphApplier'
+
+class SinkNode extends LGraphNode {
+  constructor(title?: string) {
+    super(title ?? 'Sink', 'Sink')
+  }
+}
+
+class PipeNode extends LGraphNode {
+  constructor(title?: string) {
+    super(title ?? 'Pipe', 'Pipe')
+    this.addInput('in', 'INT')
+    this.addOutput('out', 'INT')
+  }
+}
+
+function addInterior(
+  subgraph: Subgraph,
+  id: number,
+  type = 'Sink',
+): LGraphNode {
+  const node = LiteGraph.createNode(type)!
+  node.id = toNodeId(id)
+  subgraph.add(node)
+  return node
+}
+
+function definitionWith(
+  subgraph: Subgraph,
+  ids: readonly number[],
+): ExportedSubgraph {
+  const definition = subgraph.asSerialisable()
+  const template = definition.nodes.at(0)
+  if (!template) throw new Error('definition has no interior to copy')
+  definition.nodes = ids.map((id) => ({ ...template, id }))
+  return definition
+}
+
+function rootWithHost() {
+  const graph = new LGraph()
+  const subgraph = createTestSubgraph({ rootGraph: graph })
+  graph.subgraphs.set(subgraph.id, subgraph)
+  graph.add(createTestSubgraphNode(subgraph, { id: 10 }))
+  return { graph, subgraph }
+}
+
+function docWith(type: string, definitions: ExportedSubgraph[]) {
+  return mint(
+    {
+      nodes: [{ id: 10, type }],
+      links: [],
+      definitions: { subgraphs: definitions },
+    },
+    { types: {} },
+  )
+}
+
+describe('LiveGraphApplier.holdsEntitiesAbsentFrom over subgraph interiors', () => {
+  beforeEach(() => {
+    LiteGraph.registerNodeType('Sink', SinkNode)
+    LiteGraph.registerNodeType('Pipe', PipeNode)
+  })
+
+  it('reports an interior link whose document key joins different nodes', () => {
+    const { graph, subgraph } = rootWithHost()
+    const [a, b, c] = [1, 2, 3].map((id) => addInterior(subgraph, id, 'Pipe'))
+    const link = a.connect(0, b, 0)!
+    const definition = subgraph.asSerialisable()
+    const matching = docWith(subgraph.id, [definition])
+    const rewired = docWith(subgraph.id, [
+      {
+        ...definition,
+        nodes: definition.nodes.map((node) => ({
+          ...node,
+          inputs: node.inputs?.map((input) => ({
+            ...input,
+            link: node.id === c.id ? link.id : null,
+          })),
+        })),
+        links: definition.links?.map((entry) => ({
+          ...entry,
+          target_id: c.id,
+        })),
+      },
+    ])
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    expect(subgraph.links.has(link.id)).toBe(true)
+    expect(applier.holdsEntitiesAbsentFrom(matching)).toBe(false)
+    expect(applier.holdsEntitiesAbsentFrom(rewired)).toBe(true)
+  })
+
+  it('pairs renumbered interiors with the document instead of reporting them absent', () => {
+    const { graph, subgraph } = rootWithHost()
+    addInterior(subgraph, 3)
+    addInterior(subgraph, 4)
+    const doc = docWith(subgraph.id, [definitionWith(subgraph, [7, 8])])
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    expect(applier.holdsEntitiesAbsentFrom(doc)).toBe(false)
+  })
+
+  it('reports an interior node the document definition lacks, and changes nothing', () => {
+    const { graph, subgraph } = rootWithHost()
+    addInterior(subgraph, 7)
+    addInterior(subgraph, 99)
+    const doc = docWith(subgraph.id, [definitionWith(subgraph, [99])])
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    expect(applier.holdsEntitiesAbsentFrom(doc)).toBe(true)
+    expect(applier.holdsEntitiesAbsentFrom(doc)).toBe(true)
+    expect(subgraph.nodes.map((node) => Number(node.id))).toEqual([7, 99])
+  })
+
+  it('follows a nested definition referenced from an interior host', () => {
+    const { graph, subgraph: outer } = rootWithHost()
+    const inner = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(inner.id, inner)
+    addInterior(inner, 7)
+    addInterior(inner, 99)
+    outer.add(createTestSubgraphNode(inner, { id: 20, parentGraph: outer }))
+    const outerDefinition = outer.asSerialisable()
+    const stale = docWith(outer.id, [
+      outerDefinition,
+      definitionWith(inner, [99]),
+    ])
+    const matching = docWith(outer.id, [
+      outerDefinition,
+      definitionWith(inner, [7, 99]),
+    ])
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    expect(applier.holdsEntitiesAbsentFrom(stale)).toBe(true)
+    expect(applier.holdsEntitiesAbsentFrom(matching)).toBe(false)
+  })
+})

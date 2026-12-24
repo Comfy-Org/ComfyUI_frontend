@@ -12,6 +12,11 @@ import { defineComponent, nextTick, ref, shallowRef } from 'vue'
 import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
@@ -46,6 +51,45 @@ function restoredNode(graph: LGraph, type: string, id: number): LGraphNode {
   node.id = toNodeId(id)
   graph.add(node)
   return node
+}
+
+const HOST_ID = 10
+
+/** A restored root graph holding one subgraph host over `interiors`. */
+function restoredSubgraphHost(interiors: readonly [string, number][]) {
+  const graph = new LGraph()
+  const subgraph = createTestSubgraph({ rootGraph: graph })
+  graph.subgraphs.set(subgraph.id, subgraph)
+  for (const [type, id] of interiors) restoredNode(subgraph, type, id)
+  const host = createTestSubgraphNode(subgraph, { id: HOST_ID })
+  graph.add(host)
+  return { graph, subgraph, host }
+}
+
+/**
+ * The document tab B left: the same host and definition, with only the
+ * interior nodes `keep` names and the interior links `keepLinks` names.
+ */
+function mintWithInteriors(
+  host: SubgraphNode,
+  keep: readonly number[],
+  keepLinks: readonly number[] = [],
+) {
+  const definition = host.subgraph.asSerialisable()
+  definition.nodes = definition.nodes.filter((node) =>
+    keep.includes(Number(node.id)),
+  )
+  definition.links = definition.links?.filter((link) =>
+    keepLinks.includes(link.id),
+  )
+  return mint(
+    {
+      nodes: [{ id: HOST_ID, type: host.type }],
+      links: [],
+      definitions: { subgraphs: [definition] },
+    },
+    { types: {} },
+  )
 }
 
 function liveNodeIds(graph: LGraph): number[] {
@@ -347,6 +391,69 @@ describe('useAgentCrdtFollower over a live graph', () => {
       } finally {
         view.unmount()
         host.destroy()
+      }
+    })
+
+    it('withholds the sequence when tab B deleted a subgraph interior node the restored canvas still holds', () => {
+      const { graph, subgraph, host } = restoredSubgraphHost([
+        ['Sink', 7],
+        ['Sink', 99],
+      ])
+      const doc = mintWithInteriors(host, [99])
+      const { follower, view } = reopen(graph, doc)
+
+      try {
+        expect(liveNodeIds(graph)).toEqual([HOST_ID])
+        expect(liveNodeIds(subgraph)).toEqual([7, 99])
+        expect(follower.status.value.canvasMayBeStale).toBe(false)
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBeNull()
+      } finally {
+        view.unmount()
+        doc.destroy()
+      }
+    })
+
+    it('withholds the sequence when tab B deleted a subgraph interior link the restored canvas still holds', () => {
+      const { graph, subgraph, host } = restoredSubgraphHost([
+        ['Pipe', 1],
+        ['Pipe', 2],
+      ])
+      subgraph
+        .getNodeById(toNodeId(1))!
+        .connect(0, subgraph.getNodeById(toNodeId(2)), 0)
+      expect(subgraph.links.size).toBe(1)
+      const doc = mintWithInteriors(host, [1, 2])
+      const { follower, view } = reopen(graph, doc)
+
+      try {
+        expect(liveNodeIds(subgraph)).toEqual([1, 2])
+        expect(subgraph.links.size).toBe(1)
+        expect(follower.status.value.canvasMayBeStale).toBe(false)
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBeNull()
+      } finally {
+        view.unmount()
+        doc.destroy()
+      }
+    })
+
+    it('reports the sequence when the restored subgraph interior matches the document', () => {
+      const { graph, subgraph, host } = restoredSubgraphHost([
+        ['Pipe', 1],
+        ['Pipe', 2],
+      ])
+      const link = subgraph
+        .getNodeById(toNodeId(1))!
+        .connect(0, subgraph.getNodeById(toNodeId(2)), 0)
+      const doc = mintWithInteriors(host, [1, 2], [Number(link!.id)])
+      const { follower, view } = reopen(graph, doc)
+
+      try {
+        expect(liveNodeIds(subgraph)).toEqual([1, 2])
+        expect(subgraph.links.size).toBe(1)
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBe(5)
+      } finally {
+        view.unmount()
+        doc.destroy()
       }
     })
 

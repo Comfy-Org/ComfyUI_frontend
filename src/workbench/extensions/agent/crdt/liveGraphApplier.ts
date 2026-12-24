@@ -1468,10 +1468,12 @@ export class LiveGraphApplier {
   }
 
   /**
-   * Whether the live root graph holds a node, link or group that `doc` lacks:
-   * what a `replace` apply would remove. A `merge` cannot express a removal,
-   * so after one the canvas reflects the document only while this is false.
-   * Read-only; it reports a divergence and never repairs one.
+   * Whether the live root graph holds a node, link or group that `doc` lacks
+   * (what a `replace` apply would remove), or a referenced subgraph interior
+   * holds a node or link the document's definition lacks. A `merge` cannot
+   * express a removal, so after one the canvas reflects the document only
+   * while this is false. Read-only; it reports a divergence and never repairs
+   * one.
    */
   holdsEntitiesAbsentFrom(doc: Y.Doc): boolean {
     const graph = this.deps.getGraph()
@@ -1480,7 +1482,58 @@ export class LiveGraphApplier {
     return (
       absent.nodes.length > 0 ||
       absent.links.length > 0 ||
-      absent.groups.length > 0
+      absent.groups.length > 0 ||
+      this.holdsInteriorsAbsentFrom(graph, doc)
+    )
+  }
+
+  /**
+   * Whether a subgraph definition the live root graph references holds an
+   * interior node or link `doc` lacks. Live interiors are resolved to document
+   * ids through the definition's document-to-live pairing. Read-only: a pairing
+   * no frame has recorded yet is computed here and discarded, never stored.
+   */
+  private holdsInteriorsAbsentFrom(graph: LGraph, doc: Y.Doc): boolean {
+    const rootGraph = graph.rootGraph
+    const docTypes = readSubgraphInteriorTypes(doc)
+    const docLinks = readSubgraphInteriorLinks(doc)
+    const slotNames = readSubgraphInteriorSlotNames(doc)
+    const visited = new Set<string>()
+    const pending = referencedDefinitionIds(rootGraph, rootGraph.nodes)
+    for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
+      if (visited.has(id)) continue
+      visited.add(id)
+      const subgraph = rootGraph.subgraphs.get(id)
+      if (!subgraph) continue
+      const types = docTypes.get(id)
+      const mapping = this.readInteriorMapping(id, subgraph, types)
+      if (!holdsOnlyDocInteriors(subgraph, mapping, types)) return true
+      if (
+        !holdsOnlyDocLinks(
+          subgraph,
+          mapping,
+          docLinks.get(id),
+          slotNames.get(id),
+        )
+      )
+        return true
+      pending.push(...referencedDefinitionIds(rootGraph, subgraph.nodes))
+    }
+    return false
+  }
+
+  /** The recorded pairing for `definitionId`, or a fresh one left unrecorded. */
+  private readInteriorMapping(
+    definitionId: string,
+    subgraph: LGraph,
+    docTypes: ReadonlyMap<string, string | undefined> | undefined,
+  ): ReadonlyMap<string, NodeId> | undefined {
+    const recorded = this.interiorIds.get(definitionId)
+    if (recorded || !docTypes || docTypes.size !== subgraph.nodes.length)
+      return recorded
+    return pairInteriors(
+      [...docTypes].map(([id, type]) => ({ id, type })),
+      subgraph.nodes,
     )
   }
 
@@ -2205,25 +2258,9 @@ export class LiveGraphApplier {
     link: InteriorLink | undefined,
     slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
   ): boolean {
-    if (!link || isInteriorIoEndpoint(link)) return false
-    const origin = this.liveInteriorNode(subgraph, definitionId, link.origin)
-    const target = this.liveInteriorNode(subgraph, definitionId, link.target)
-    if (!origin || !target) return false
-    return (
-      live.origin_id === origin.id &&
-      live.target_id === target.id &&
-      live.origin_slot ===
-        liveOutputSlot(
-          origin,
-          slotNames?.get(link.origin)?.outputs,
-          link.originSlot,
-        ) &&
-      live.target_slot ===
-        resolveLiveInputSlot(
-          target,
-          slotNames?.get(link.target)?.inputs,
-          link.targetSlot,
-        )
+    if (!link) return false
+    return joinsInteriorLink(live, link, slotNames, (docId) =>
+      this.liveInteriorNode(subgraph, definitionId, docId),
     )
   }
 
@@ -2277,25 +2314,14 @@ export class LiveGraphApplier {
         subgraph.nodes,
       )
     }
-    const mapping = this.interiorIds.get(definitionId)
-    if (!mapping) return liveId
-    for (const [docId, mapped] of mapping)
-      if (String(mapped) === liveId) return docId
-    return mapping.has(liveId) ? undefined : liveId
+    return docIdOfLive(this.interiorIds.get(definitionId), liveId)
   }
 
   private liveInteriorId(
     definitionId: string,
     nodeId: string,
   ): NodeId | undefined {
-    const mapping = this.interiorIds.get(definitionId)
-    if (!mapping) return toNodeId(nodeId)
-    // A document id with no mapping is, by the single-namespace contract, the
-    // echo of a node this tab added itself (document id === live id). Ids a
-    // mapping already claims are refused, so a renumbered node is never hit.
-    // A peer reusing an unclaimed live id for a different node would break the
-    // contract; edits still type-check against the live node.
-    return mapping.get(nodeId) ?? unclaimedLiveId(mapping, nodeId)
+    return liveIdOfDoc(this.interiorIds.get(definitionId), nodeId)
   }
 
   private applyInteriorAdds(
@@ -3773,6 +3799,104 @@ function unclaimedLiveId(
   const liveId = toNodeId(nodeId)
   for (const claimed of mapping.values()) if (claimed === liveId) return
   return liveId
+}
+
+/** The live id of document interior `nodeId` under `mapping`. */
+function liveIdOfDoc(
+  mapping: ReadonlyMap<string, NodeId> | undefined,
+  nodeId: string,
+): NodeId | undefined {
+  if (!mapping) return toNodeId(nodeId)
+  // A document id with no mapping is, by the single-namespace contract, the
+  // echo of a node this tab added itself (document id === live id). Ids a
+  // mapping already claims are refused, so a renumbered node is never hit.
+  // A peer reusing an unclaimed live id for a different node would break the
+  // contract; edits still type-check against the live node.
+  return mapping.get(nodeId) ?? unclaimedLiveId(mapping, nodeId)
+}
+
+/** The document id of live interior `liveId` under `mapping`. */
+function docIdOfLive(
+  mapping: ReadonlyMap<string, NodeId> | undefined,
+  liveId: string,
+): string | undefined {
+  if (!mapping) return liveId
+  for (const [docId, mapped] of mapping)
+    if (String(mapped) === liveId) return docId
+  return mapping.has(liveId) ? undefined : liveId
+}
+
+/** Whether `live` joins the same nodes and slots as document `link`. */
+function joinsInteriorLink(
+  live: LLink,
+  link: InteriorLink,
+  slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
+  resolve: (docId: string) => LGraphNode | null,
+): boolean {
+  if (isInteriorIoEndpoint(link)) return false
+  const origin = resolve(link.origin)
+  const target = resolve(link.target)
+  if (!origin || !target) return false
+  return (
+    live.origin_id === origin.id &&
+    live.target_id === target.id &&
+    live.origin_slot ===
+      liveOutputSlot(
+        origin,
+        slotNames?.get(link.origin)?.outputs,
+        link.originSlot,
+      ) &&
+    live.target_slot ===
+      resolveLiveInputSlot(
+        target,
+        slotNames?.get(link.target)?.inputs,
+        link.targetSlot,
+      )
+  )
+}
+
+/** Whether every live interior of `subgraph` pairs with a document interior. */
+function holdsOnlyDocInteriors(
+  subgraph: LGraph,
+  mapping: ReadonlyMap<string, NodeId> | undefined,
+  docTypes: ReadonlyMap<string, string | undefined> | undefined,
+): boolean {
+  return subgraph.nodes.every((node) => {
+    const docId = docIdOfLive(mapping, String(node.id))
+    return docId !== undefined && docTypes?.has(docId) === true
+  })
+}
+
+/** Whether every live interior link of `subgraph` is a document link. */
+function holdsOnlyDocLinks(
+  subgraph: LGraph,
+  mapping: ReadonlyMap<string, NodeId> | undefined,
+  docLinks: ReadonlyMap<string, InteriorLink> | undefined,
+  slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
+): boolean {
+  const resolve = (docId: string) => {
+    const liveId = liveIdOfDoc(mapping, docId)
+    return liveId === undefined ? null : (subgraph.getNodeById(liveId) ?? null)
+  }
+  return [...subgraph.links.values()].every((live) => {
+    const link = docLinks?.get(String(live.id))
+    if (!link) return false
+    return (
+      isInteriorIoEndpoint(link) ||
+      joinsInteriorLink(live, link, slotNames, resolve)
+    )
+  })
+}
+
+/** Ids of the subgraph definitions `nodes` instance. */
+function referencedDefinitionIds(
+  rootGraph: LGraph,
+  nodes: readonly LGraphNode[],
+): string[] {
+  return nodes
+    .filter((node) => node.isSubgraphNode())
+    .map((node) => node.type)
+    .filter((type) => rootGraph.subgraphs.has(type))
 }
 
 type InteriorSyncTargets = Map<string, Map<string, ReadonlySet<string> | 'all'>>
