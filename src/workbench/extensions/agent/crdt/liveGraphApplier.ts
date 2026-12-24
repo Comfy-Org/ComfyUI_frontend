@@ -85,19 +85,22 @@ import {
 import {
   allSubgraphDefinitions,
   declaredInputNames,
-  declaredOutputNames,
+  definitionIoNames,
   readDocPromotedWidgets,
+  readRemovedSubgraphInteriors,
   readSubgraphDefinitions,
   readSubgraphInteriorLinks,
   readSubgraphInteriorNodes,
   readSubgraphInteriorSlotNames,
   readSubgraphInteriorTypes,
   readSubgraphInteriorWidgets,
+  removedKeys,
 } from './agentSubgraphDefinitions'
 import type {
   DocPromotedWidgets,
   InteriorLink,
   InteriorSlotNames,
+  RemovedInteriors,
 } from './agentSubgraphDefinitions'
 import {
   MAX_SEPARATED_BATCH,
@@ -1339,6 +1342,43 @@ function absentRootEntities(graph: LGraph, doc: Y.Doc) {
   }
 }
 
+/**
+ * How the live canvas differs from a document by what it holds that the
+ * document lacks. `removed`: the document holds a record of deleting at least
+ * one of those entities, so the canvas predates that deletion. `unconfirmed`:
+ * something is absent but the document never recorded removing it, so it may
+ * be a local edit that has no op (a group, an interior add with no route)
+ * that only a canvas seed can deliver. `none`: nothing is absent.
+ */
+export type DocumentAbsence = 'none' | 'removed' | 'unconfirmed'
+
+function worseAbsence(
+  current: DocumentAbsence,
+  next: DocumentAbsence,
+): DocumentAbsence {
+  if (current === 'removed' || next === 'removed') return 'removed'
+  return current === 'unconfirmed' || next === 'unconfirmed'
+    ? 'unconfirmed'
+    : 'none'
+}
+
+/** Root nodes and links the document deleted, groups as unconfirmed. */
+function rootAbsence(graph: LGraph, doc: Y.Doc): DocumentAbsence {
+  const absent = absentRootEntities(graph, doc)
+  const removedNodes = removedKeys(nodesMap(doc))
+  const removedLinks = removedKeys(linksMap(doc))
+  if (
+    absent.nodes.some((node) => removedNodes.has(String(node.id))) ||
+    absent.links.some((link) => removedLinks.has(String(link.id)))
+  )
+    return 'removed'
+  return absent.nodes.length > 0 ||
+    absent.links.length > 0 ||
+    absent.groups.length > 0
+    ? 'unconfirmed'
+    : 'none'
+}
+
 export class LiveGraphApplier {
   private readonly deps: LiveGraphApplierDeps
   private readonly reported = new Set<string>()
@@ -1478,49 +1518,72 @@ export class LiveGraphApplier {
    * one.
    */
   holdsEntitiesAbsentFrom(doc: Y.Doc): boolean {
-    const graph = this.deps.getGraph()
-    if (!graph) return true
-    const absent = absentRootEntities(graph, doc)
-    return (
-      absent.nodes.length > 0 ||
-      absent.links.length > 0 ||
-      absent.groups.length > 0 ||
-      this.holdsInteriorsAbsentFrom(graph, doc)
-    )
+    return this.absenceFrom(doc) !== 'none'
   }
 
   /**
-   * Whether a subgraph definition the live root graph references holds an
-   * interior node or link `doc` lacks. Live interiors are resolved to document
-   * ids through the definition's document-to-live pairing. Read-only: a pairing
-   * no frame has recorded yet is computed here and discarded, never stored.
+   * {@link holdsEntitiesAbsentFrom}, telling an entity the document recorded
+   * deleting from one it never recorded. Absence alone is never read as a
+   * deletion: a local edit with no op is absent too. Root groups have no
+   * per-group deletion record, so an absent group is always `unconfirmed`.
+   * `removed` when no graph is bound.
    */
-  private holdsInteriorsAbsentFrom(graph: LGraph, doc: Y.Doc): boolean {
+  absenceFrom(doc: Y.Doc): DocumentAbsence {
+    const graph = this.deps.getGraph()
+    if (!graph) return 'removed'
+    const root = rootAbsence(graph, doc)
+    if (root === 'removed') return root
+    return worseAbsence(root, this.interiorAbsence(graph, doc))
+  }
+
+  /**
+   * What a subgraph definition the live root graph references holds that
+   * `doc` lacks. Live interiors are resolved to document ids through the
+   * definition's document-to-live pairing. Read-only: a pairing no frame has
+   * recorded yet is computed here and discarded, never stored.
+   */
+  private interiorAbsence(graph: LGraph, doc: Y.Doc): DocumentAbsence {
     const rootGraph = graph.rootGraph
     const docTypes = readSubgraphInteriorTypes(doc)
     const docLinks = readSubgraphInteriorLinks(doc)
     const slotNames = readSubgraphInteriorSlotNames(doc)
+    const removed = readRemovedSubgraphInteriors(doc)
     const visited = new Set<string>()
     const pending = referencedDefinitionIds(rootGraph, rootGraph.nodes)
+    let absence: DocumentAbsence = 'none'
     for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
       if (visited.has(id)) continue
       visited.add(id)
       const subgraph = rootGraph.subgraphs.get(id)
       if (!subgraph) continue
       const types = docTypes.get(id)
-      const mapping = this.readInteriorMapping(id, subgraph, types)
-      if (!holdsOnlyDocInteriors(subgraph, mapping, types)) return true
-      if (
-        !holdsOnlyDocLinks(subgraph, mapping, docLinks.get(id), {
-          nodes: slotNames.get(id),
-          inputs: declaredInputNames(doc, id),
-          outputs: declaredOutputNames(doc, id),
-        })
+      const removedHere = removed.get(id) ?? NOTHING_REMOVED
+      const pairing: InteriorPairing = {
+        mapping: this.readInteriorMapping(id, subgraph, types),
+        recorded: this.interiorIds.has(id),
+      }
+      absence = worseAbsence(
+        absence,
+        interiorNodeAbsence(subgraph, pairing, types, removedHere.nodes),
       )
-        return true
+      absence = worseAbsence(
+        absence,
+        interiorLinkAbsence(
+          subgraph,
+          pairing.mapping,
+          docLinks.get(id),
+          {
+            nodes: slotNames.get(id),
+            inputs: definitionIoNames(doc, id, 'inputs'),
+            outputs: definitionIoNames(doc, id, 'outputs'),
+          },
+          removedHere.links,
+        ),
+      )
+      if (absence === 'removed') return absence
       pending.push(...referencedDefinitionIds(rootGraph, subgraph.nodes))
     }
-    return false
+    return absence
   }
 
   /** The recorded pairing for `definitionId`, or a fresh one left unrecorded. */
@@ -3856,21 +3919,44 @@ function joinsInteriorLink(
   )
 }
 
+/** A definition's document-to-live pairing, and whether a frame recorded it. */
+interface InteriorPairing {
+  mapping: ReadonlyMap<string, NodeId> | undefined
+  recorded: boolean
+}
+
+const NOTHING_REMOVED: RemovedInteriors = {
+  nodes: new Set(),
+  links: new Set(),
+}
+
 /**
  * Whether every live interior of `subgraph` pairs with a document interior of
- * the same type.
+ * the same type, and if not, whether the document recorded deleting one that
+ * does not. A pairing no frame recorded never accepts a live interior whose
+ * own id the document deleted as some other document interior.
  */
-function holdsOnlyDocInteriors(
+function interiorNodeAbsence(
   subgraph: LGraph,
-  mapping: ReadonlyMap<string, NodeId> | undefined,
+  pairing: InteriorPairing,
   docTypes: ReadonlyMap<string, string | undefined> | undefined,
-): boolean {
-  return subgraph.nodes.every((node) => {
-    const docId = docIdOfLive(mapping, String(node.id))
-    if (docId === undefined || docTypes?.has(docId) !== true) return false
-    const type = docTypes.get(docId)
-    return type === undefined || type === node.type
-  })
+  removed: ReadonlySet<string>,
+): DocumentAbsence {
+  let absence: DocumentAbsence = 'none'
+  for (const node of subgraph.nodes) {
+    const liveId = String(node.id)
+    const docId = docIdOfLive(pairing.mapping, liveId)
+    const type = docId === undefined ? undefined : docTypes?.get(docId)
+    const present =
+      docId !== undefined &&
+      docTypes?.has(docId) === true &&
+      (type === undefined || type === node.type) &&
+      (pairing.recorded || docId === liveId || !removed.has(liveId))
+    if (present) continue
+    if (removed.has(liveId)) return 'removed'
+    absence = 'unconfirmed'
+  }
+  return absence
 }
 
 /** A definition's slot names in document order: interior nodes and its IO. */
@@ -3883,14 +3969,17 @@ interface DefinitionSlotNames {
 /**
  * Whether every live interior link of `subgraph` joins the endpoints and
  * slots of some document link. Links are matched by what they join, not by
- * id: the canvas re-mints ids for subgraph input links and on collisions.
+ * id: the canvas re-mints ids for subgraph input links and on collisions. An
+ * unmatched live link counts as `removed` only when the document recorded
+ * deleting a link under its id.
  */
-function holdsOnlyDocLinks(
+function interiorLinkAbsence(
   subgraph: Subgraph,
   mapping: ReadonlyMap<string, NodeId> | undefined,
   docLinks: ReadonlyMap<string, InteriorLink> | undefined,
   names: DefinitionSlotNames,
-): boolean {
+  removed: ReadonlySet<string>,
+): DocumentAbsence {
   const resolve = (docId: string) => {
     const liveId = liveIdOfDoc(mapping, docId)
     return liveId === undefined ? null : (subgraph.getNodeById(liveId) ?? null)
@@ -3900,16 +3989,19 @@ function holdsOnlyDocLinks(
     const key = liveJoinOfDocLink(link, subgraph, names, resolve)
     if (key !== undefined) joined.add(key)
   }
-  return [...subgraph.links.values()].every((live) =>
-    joined.has(
-      joinKey(
-        live.origin_id,
-        live.origin_slot,
-        live.target_id,
-        live.target_slot,
-      ),
-    ),
-  )
+  let absence: DocumentAbsence = 'none'
+  for (const live of subgraph.links.values()) {
+    const key = joinKey(
+      live.origin_id,
+      live.origin_slot,
+      live.target_id,
+      live.target_slot,
+    )
+    if (joined.has(key)) continue
+    if (removed.has(String(live.id))) return 'removed'
+    absence = 'unconfirmed'
+  }
+  return absence
 }
 
 function joinKey(
@@ -3918,7 +4010,7 @@ function joinKey(
   target: NodeId,
   targetSlot: number,
 ): string {
-  return `${origin}:${originSlot}>${target}:${targetSlot}`
+  return JSON.stringify([origin, originSlot, target, targetSlot])
 }
 
 /**
@@ -3931,9 +4023,14 @@ function liveIoSlot(
   slot: number,
 ): number {
   const name = documentNames.at(slot)
-  return name === undefined
-    ? slot
-    : live.findIndex((candidate) => candidate.name === name)
+  if (name === undefined) return slot
+  const matches = live.flatMap((candidate, index) =>
+    candidate.name === name ? [index] : [],
+  )
+  const declared = documentNames.filter((candidate) => candidate === name)
+  // A name declared more than once cannot pick one slot; keep the index.
+  if (matches.length > 1 || declared.length > 1) return slot
+  return matches.at(0) ?? -1
 }
 
 /**

@@ -1925,9 +1925,13 @@ function startAgentCrdtFollower(
      * paired with a newer number and defeat the server's stale-draft guard.
      * Local edits not yet echoed back are in the canvas but not in the
      * sequence, so they withhold it too. A canvas that still holds something
-     * the document removed predates that removal, so it reports one below
-     * the integrated sequence: the server then runs the turn on the stored
-     * document instead of seeding this canvas over the removal.
+     * the document recorded deleting predates that deletion, so it reports
+     * one below the integrated sequence: the server then runs the turn on the
+     * stored document instead of seeding this canvas over the deletion, even
+     * when the canvas also holds a local edit. A canvas holding only
+     * entities the document never recorded deleting may hold a local edit
+     * that has no op (a group, an interior add with no route); it withholds
+     * the sequence so the server seeds it and the Agent sees that edit.
      */
     appliedDocSequence: (target: string): number | null => {
       if (
@@ -1939,9 +1943,9 @@ function startAgentCrdtFollower(
         hasUnconfirmedLocalEdits(target)
       )
         return null
-      return projection.canvasHoldsEntitiesAbsentFromDocument(target)
-        ? bridge.lastSequence - 1
-        : bridge.lastSequence
+      const absence = projection.canvasAbsenceFromDocument(target)
+      if (absence === 'removed') return bridge.lastSequence - 1
+      return absence === 'none' ? bridge.lastSequence : null
     },
     retrySubscription: () => {
       if (!lifecycle.retry()) return

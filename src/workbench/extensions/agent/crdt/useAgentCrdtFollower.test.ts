@@ -27,6 +27,7 @@ import type { DocNodeDelta, FrameOutcome } from './agentCrdtProjection'
 import type { DocFrameTransport, DocOpsResult } from './docFrameClient'
 import type { GraphOperation } from './graphOperations'
 import { LayoutFollowerBridge } from './layoutFollowerBridge'
+import type { DocumentAbsence } from './liveGraphApplier'
 import type { BatchOutcome, OpSenderDeps } from './opSender'
 import {
   documentMayHaveMissedFrames,
@@ -136,8 +137,8 @@ const projectionState = vi.hoisted(() => {
         null,
     ),
     hasPendingFailure: vi.fn((_workflowId: string) => false),
-    canvasHoldsEntitiesAbsentFromDocument: vi.fn(
-      (_workflowId: string) => false,
+    canvasAbsenceFromDocument: vi.fn(
+      (_workflowId: string): DocumentAbsence => 'none',
     ),
     revertRejected: vi.fn(
       (_workflowId: string, _ops: readonly Op[]): FrameOutcome =>
@@ -175,8 +176,7 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     applyCollected = projectionState.applyCollected
     retryFailed = projectionState.retryFailed
     hasPendingFailure = projectionState.hasPendingFailure
-    canvasHoldsEntitiesAbsentFromDocument =
-      projectionState.canvasHoldsEntitiesAbsentFromDocument
+    canvasAbsenceFromDocument = projectionState.canvasAbsenceFromDocument
     revertRejected = projectionState.revertRejected
     replaceOnNextFrame = projectionState.replaceOnNextFrame
     discardPending = projectionState.discardPending
@@ -345,9 +345,9 @@ describe('useAgentCrdtFollower', () => {
       )
     projectionState.noteLocalWrites.mockReset()
     projectionState.settleLocalWrites.mockReset()
-    projectionState.canvasHoldsEntitiesAbsentFromDocument
+    projectionState.canvasAbsenceFromDocument
       .mockReset()
-      .mockReturnValue(false)
+      .mockReturnValue('none')
   })
 
   it('records only the length of an outbound frame that is not a JSON object', async () => {
@@ -545,16 +545,27 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
-  it('BE-29908: reports a sequence below the document while the canvas holds entities the document lacks', () => {
+  it('BE-29908: reports a sequence below the document while the canvas holds an entity the document deleted', () => {
     const { unmount, appliedDocSequence } = mountFollower('wf-1')
     dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
     bridge().isSubscribeBaselineIntegrated = true
-    projectionState.canvasHoldsEntitiesAbsentFromDocument.mockReturnValue(true)
+    projectionState.canvasAbsenceFromDocument.mockReturnValue('removed')
 
     expect(appliedDocSequence('wf-1')).toBe(40)
-    expect(
-      projectionState.canvasHoldsEntitiesAbsentFromDocument,
-    ).toHaveBeenCalledWith('wf-1')
+    expect(projectionState.canvasAbsenceFromDocument).toHaveBeenCalledWith(
+      'wf-1',
+    )
+    unmount()
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5043062704
+  it('BE-29908: withholds the sequence while the canvas holds an entity the document never deleted', () => {
+    const { unmount, appliedDocSequence } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    projectionState.canvasAbsenceFromDocument.mockReturnValue('unconfirmed')
+
+    expect(appliedDocSequence('wf-1')).toBeNull()
     unmount()
   })
 

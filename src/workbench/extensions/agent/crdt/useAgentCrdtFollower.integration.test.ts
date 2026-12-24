@@ -1,4 +1,4 @@
-import { mint, readSchemaVersion } from '@comfyorg/comfy-multi-player'
+import { applyOps, mint, readSchemaVersion } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import type {
@@ -12,7 +12,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref, shallowRef } from 'vue'
 import * as Y from 'yjs'
 
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraph,
+  LGraphGroup,
+  LGraphNode,
+  LiteGraph,
+} from '@/lib/litegraph/src/litegraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
@@ -27,6 +32,8 @@ import {
   DOC_HOST_SCHEMA_VERSION,
 } from './__fixtures__/docHostMintedSink'
 import { encodeBase64 } from './docFrameClient'
+import type { GraphOperation } from './graphOperations'
+import { mintWireOps } from './opEnvelope'
 import { useAgentCrdtFollower } from './useAgentCrdtFollower'
 
 const sent: string[] = []
@@ -130,6 +137,28 @@ function mintHost(host: SubgraphNode, definition: ExportedSubgraph) {
     },
     { types: {} },
   )
+}
+
+/** Applies `operations` to `doc` as tab B would, through the real applier. */
+function applyAsTabB(doc: Y.Doc, operations: GraphOperation[]): void {
+  const ops = mintWireOps(operations, { actor: 'tab-b', baseVersion: 4 })
+  expect(applyOps(doc, ops).outcomes.map((outcome) => outcome.outcome)).toEqual(
+    ops.map(() => 'applied'),
+  )
+}
+
+/** Deletes interior link `linkId` from `doc`'s copy of `definitionId`. */
+function deleteInteriorLink(
+  doc: Y.Doc,
+  definitionId: string,
+  linkId: number,
+): void {
+  const definition = doc.getMap<unknown>('definitions').get(definitionId)
+  if (!(definition instanceof Y.Map)) throw new Error('no definition')
+  const links = definition.get('links')
+  if (!(links instanceof Y.Map) || !links.has(String(linkId)))
+    throw new Error('no interior link')
+  links.delete(String(linkId))
 }
 
 function liveNodeIds(graph: LGraph): number[] {
@@ -386,6 +415,7 @@ describe('useAgentCrdtFollower over a live graph', () => {
       const host = mint(
         {
           nodes: [
+            { id: 7, type: 'Sink' },
             { id: 99, type: 'Sink' },
             { id: 100, type: 'Sink' },
           ],
@@ -393,6 +423,9 @@ describe('useAgentCrdtFollower over a live graph', () => {
         },
         { types: {} },
       )
+      applyAsTabB(host, [
+        { op: 'delete_node', node_id: '7', removed_links: [] },
+      ])
       const { follower, view } = reopen(graph, host)
 
       try {
@@ -405,7 +438,8 @@ describe('useAgentCrdtFollower over a live graph', () => {
       }
     })
 
-    it('reports a sequence below the document when tab B deleted a link the restored canvas still holds', () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5043062704
+    it('withholds the sequence when the restored canvas holds a link the document never held', () => {
       const graph = new LGraph()
       const source = restoredNode(graph, 'Pipe', 1)
       const target = restoredNode(graph, 'Pipe', 2)
@@ -427,7 +461,7 @@ describe('useAgentCrdtFollower over a live graph', () => {
         expect(liveNodeIds(graph)).toEqual([1, 2])
         expect(graph.links.size).toBe(1)
         expect(follower.status.value.canvasMayBeStale).toBe(false)
-        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBe(4)
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBeNull()
       } finally {
         view.unmount()
         host.destroy()
@@ -439,7 +473,15 @@ describe('useAgentCrdtFollower over a live graph', () => {
         ['Sink', 7],
         ['Sink', 99],
       ])
-      const doc = mintWithInteriors(host, [99])
+      const doc = mintWithInteriors(host, [7, 99])
+      applyAsTabB(doc, [
+        {
+          op: 'delete_node',
+          path: [String(HOST_ID)],
+          node_id: '7',
+          removed_links: [],
+        },
+      ])
       const { follower, view } = reopen(graph, doc)
 
       try {
@@ -458,11 +500,12 @@ describe('useAgentCrdtFollower over a live graph', () => {
         ['Pipe', 1],
         ['Pipe', 2],
       ])
-      subgraph
+      const link = subgraph
         .getNodeById(toNodeId(1))!
-        .connect(0, subgraph.getNodeById(toNodeId(2)), 0)
+        .connect(0, subgraph.getNodeById(toNodeId(2)), 0)!
       expect(subgraph.links.size).toBe(1)
-      const doc = mintWithInteriors(host, [1, 2])
+      const doc = mintWithInteriors(host, [1, 2], [Number(link.id)])
+      deleteInteriorLink(doc, subgraph.id, Number(link.id))
       const { follower, view } = reopen(graph, doc)
 
       try {
@@ -543,6 +586,122 @@ describe('useAgentCrdtFollower over a live graph', () => {
       try {
         expect([...subgraph.links.keys()]).toEqual([live.id])
         expect(follower.appliedDocSequence(WORKFLOW_ID)).toBe(5)
+      } finally {
+        view.unmount()
+        doc.destroy()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5043062704
+    it('withholds the sequence when the canvas holds a node the document never held', () => {
+      const graph = new LGraph()
+      restoredNode(graph, 'Sink', 7)
+      restoredNode(graph, 'Sink', 99)
+      const host = mint(
+        { nodes: [{ id: 99, type: 'Sink' }], links: [] },
+        { types: {} },
+      )
+      const { follower, view } = reopen(graph, host)
+
+      try {
+        expect(liveNodeIds(graph)).toEqual([7, 99])
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBeNull()
+      } finally {
+        view.unmount()
+        host.destroy()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5043062704
+    it('withholds the sequence when the user adds a group the document cannot hold yet', () => {
+      const graph = new LGraph()
+      restoredNode(graph, 'Sink', 99)
+      const host = mint(
+        { nodes: [{ id: 99, type: 'Sink' }], links: [] },
+        { types: {} },
+      )
+      const { follower, view } = reopen(graph, host)
+
+      try {
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBe(5)
+        graph.add(new LGraphGroup('Local group'))
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBeNull()
+      } finally {
+        view.unmount()
+        host.destroy()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5043062704
+    it('withholds the sequence when the user adds a node inside a subgraph two hosts share', () => {
+      const { graph, subgraph, host } = restoredSubgraphHost([['Sink', 99]])
+      graph.add(createTestSubgraphNode(subgraph, { id: HOST_ID + 1 }))
+      const definition = subgraph.asSerialisable()
+      const doc = mint(
+        {
+          nodes: [
+            { id: HOST_ID, type: host.type },
+            { id: HOST_ID + 1, type: host.type },
+          ],
+          links: [],
+          definitions: { subgraphs: [definition] },
+        },
+        { types: {} },
+      )
+      const { follower, view } = reopen(graph, doc)
+
+      try {
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBe(5)
+        restoredNode(subgraph, 'Sink', 7)
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBeNull()
+      } finally {
+        view.unmount()
+        doc.destroy()
+      }
+    })
+
+    it('withholds the sequence when the canvas holds an interior link the document never held', () => {
+      const { graph, subgraph, host } = restoredSubgraphHost([
+        ['Pipe', 1],
+        ['Pipe', 2],
+      ])
+      subgraph
+        .getNodeById(toNodeId(1))!
+        .connect(0, subgraph.getNodeById(toNodeId(2)), 0)
+      const doc = mintWithInteriors(host, [1, 2])
+      const { follower, view } = reopen(graph, doc)
+
+      try {
+        expect(subgraph.links.size).toBe(1)
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBeNull()
+      } finally {
+        view.unmount()
+        doc.destroy()
+      }
+    })
+
+    // A deletion the document recorded outranks a local edit it cannot see:
+    // seeding would write the deleted node back for every replica.
+    it('reports a sequence below the document when the canvas holds both a deleted interior node and a local group', () => {
+      const { graph, subgraph, host } = restoredSubgraphHost([
+        ['Sink', 7],
+        ['Sink', 99],
+      ])
+      const doc = mintWithInteriors(host, [7, 99])
+      applyAsTabB(doc, [
+        {
+          op: 'delete_node',
+          path: [String(HOST_ID)],
+          node_id: '7',
+          removed_links: [],
+        },
+      ])
+      const { follower, view } = reopen(graph, doc)
+
+      try {
+        graph.add(new LGraphGroup('Local group'))
+        expect(liveNodeIds(subgraph)).toEqual([7, 99])
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBe(4)
       } finally {
         view.unmount()
         doc.destroy()

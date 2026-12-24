@@ -855,12 +855,86 @@ export function declaredInputNames(doc: Y.Doc, definitionId: string): string[] {
   return namedInputs(definition.get('inputs'))?.map(([name]) => name) ?? []
 }
 
-/** Output names the document's own copy of a subgraph definition declares. */
-export function declaredOutputNames(
+/** The document's copy of definition `definitionId`, at any nesting depth. */
+function findDefinition(
   doc: Y.Doc,
   definitionId: string,
+): Y.Map<unknown> | undefined {
+  const pending: Y.Map<unknown>[] = []
+  definitionsMap(doc)?.forEach((value) => {
+    if (value instanceof Y.Map) pending.push(value)
+  })
+  for (let next = pending.shift(); next; next = pending.shift()) {
+    if (plain(next.get('id')) === definitionId) return next
+    const subgraphs = nestedSubgraphs(next)
+    subgraphs?.forEach((value) => {
+      if (value instanceof Y.Map) pending.push(value)
+    })
+  }
+  return undefined
+}
+
+function nestedSubgraphs(definition: Y.Map<unknown>): Y.Map<unknown> | null {
+  const nested = definition.get('definitions')
+  if (!(nested instanceof Y.Map)) return null
+  const subgraphs = nested.get('subgraphs')
+  return subgraphs instanceof Y.Map ? subgraphs : null
+}
+
+/**
+ * Input or output names a subgraph definition declares in the document,
+ * nested definitions included, in document order.
+ */
+export function definitionIoNames(
+  doc: Y.Doc,
+  definitionId: string,
+  kind: 'inputs' | 'outputs',
 ): string[] {
-  const definition = definitionsMap(doc)?.get(definitionId)
+  const definition =
+    definitionsMap(doc)?.get(definitionId) ?? findDefinition(doc, definitionId)
   if (!(definition instanceof Y.Map)) return []
-  return namedInputs(definition.get('outputs'))?.map(([name]) => name) ?? []
+  return namedInputs(definition.get(kind))?.map(([name]) => name) ?? []
+}
+
+/**
+ * Keys `map` held and the document then deleted. Yjs keeps the deleted item
+ * of a map key, so this is the document's own record of a removal, not an
+ * inference from a key being missing. A compacted document starts a new
+ * lineage without these records.
+ */
+export function removedKeys(map: unknown): Set<string> {
+  const removed = new Set<string>()
+  if (!(map instanceof Y.Map)) return removed
+  for (const [key, item] of map._map)
+    if (item.deleted && !map.has(key)) removed.add(key)
+  return removed
+}
+
+/** Interior node and link keys a definition held and then deleted. */
+export interface RemovedInteriors {
+  nodes: ReadonlySet<string>
+  links: ReadonlySet<string>
+}
+
+/** Every definition's removed interior node and link keys, nested included. */
+export function readRemovedSubgraphInteriors(
+  doc: Y.Doc,
+): Map<string, RemovedInteriors> {
+  const result = new Map<string, RemovedInteriors>()
+  const pending: Y.Map<unknown>[] = []
+  definitionsMap(doc)?.forEach((value) => {
+    if (value instanceof Y.Map) pending.push(value)
+  })
+  for (let next = pending.shift(); next; next = pending.shift()) {
+    const id = plain(next.get('id'))
+    if (typeof id === 'string')
+      result.set(id, {
+        nodes: removedKeys(next.get('nodes')),
+        links: removedKeys(next.get('links')),
+      })
+    nestedSubgraphs(next)?.forEach((value) => {
+      if (value instanceof Y.Map) pending.push(value)
+    })
+  }
+  return result
 }

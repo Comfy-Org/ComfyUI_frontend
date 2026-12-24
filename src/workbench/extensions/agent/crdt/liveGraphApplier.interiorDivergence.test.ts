@@ -5,6 +5,7 @@ import { mint } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import { beforeEach, describe, expect, it } from 'vitest'
+import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/litegraph'
@@ -190,5 +191,97 @@ describe('LiveGraphApplier.holdsEntitiesAbsentFrom over subgraph interiors', () 
 
     expect(applier.holdsEntitiesAbsentFrom(stale)).toBe(true)
     expect(applier.holdsEntitiesAbsentFrom(matching)).toBe(false)
+  })
+
+  /** Deletes interior node `nodeId` from `doc`'s copy of `definitionId`. */
+  function deleteInterior(doc: Y.Doc, definitionId: string, nodeId: number) {
+    const definition = doc.getMap<unknown>('definitions').get(definitionId)
+    if (!(definition instanceof Y.Map)) throw new Error('no definition')
+    const nodes = definition.get('nodes')
+    if (!(nodes instanceof Y.Map)) throw new Error('no interiors')
+    nodes.delete(String(nodeId))
+  }
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5043062704
+  it('tells an interior the document deleted from one it never held', () => {
+    const { graph, subgraph } = rootWithHost()
+    addInterior(subgraph, 7)
+    addInterior(subgraph, 99)
+    const neverHeld = docWith(subgraph.id, [definitionWith(subgraph, [99])])
+    const deleted = docWith(subgraph.id, [definitionWith(subgraph, [7, 99])])
+    deleteInterior(deleted, subgraph.id, 7)
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    expect(applier.absenceFrom(neverHeld)).toBe('unconfirmed')
+    expect(applier.absenceFrom(deleted)).toBe('removed')
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5043091525
+  it('never pairs a live interior the document deleted with a same-type replacement', () => {
+    const { graph, subgraph } = rootWithHost()
+    addInterior(subgraph, 21, 'Pipe')
+    addInterior(subgraph, 22, 'Pipe')
+    const definition = subgraph.asSerialisable()
+    const [pipe] = definition.nodes
+    const doc = docWith(subgraph.id, [
+      { ...definition, nodes: [...definition.nodes, { ...pipe, id: 23 }] },
+    ])
+    deleteInterior(doc, subgraph.id, 22)
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    expect(applier.absenceFrom(doc)).toBe('removed')
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5043062715
+  it('keeps the slot index for a subgraph input name declared twice', () => {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({
+      rootGraph: graph,
+      inputs: [
+        { name: 'x', type: 'INT' },
+        { name: 'x', type: 'INT' },
+      ],
+    })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    graph.add(createTestSubgraphNode(subgraph, { id: 10 }))
+    const pipe = addInterior(subgraph, 21, 'Pipe')
+    subgraph.inputNode.slots[1].connect(pipe.inputs[0], pipe)
+    const doc = docWith(subgraph.id, [subgraph.asSerialisable()])
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    expect(subgraph.inputs.map((input) => input.name)).toEqual(['x', 'x'])
+    expect(applier.absenceFrom(doc)).toBe('none')
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5043091516
+  it("reads a nested definition's input names when matching its links", () => {
+    const { graph, subgraph: outer } = rootWithHost()
+    const inner = createTestSubgraph({
+      rootGraph: graph,
+      inputs: [
+        { name: 'a', type: 'INT' },
+        { name: 'b', type: 'INT' },
+      ],
+    })
+    graph.subgraphs.set(inner.id, inner)
+    const pipe = addInterior(inner, 21, 'Pipe')
+    inner.inputNode.slots[0].connect(pipe.inputs[0], pipe)
+    outer.add(createTestSubgraphNode(inner, { id: 20, parentGraph: outer }))
+    const innerDefinition = inner.asSerialisable()
+    const reordered: ExportedSubgraph = {
+      ...innerDefinition,
+      inputs: [...(innerDefinition.inputs ?? [])].reverse(),
+    }
+    const nested = (definition: ExportedSubgraph) =>
+      docWith(outer.id, [
+        {
+          ...outer.asSerialisable(),
+          definitions: { subgraphs: [definition] },
+        },
+      ])
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    expect(applier.absenceFrom(nested(innerDefinition))).toBe('none')
+    expect(applier.absenceFrom(nested(reordered))).toBe('unconfirmed')
   })
 })
