@@ -87,11 +87,12 @@ describe('agentNpsSurvey', () => {
     expect(isAgentNpsSurveyDue(NOW)).toBe(true)
   })
 
-  it('signals each counted turn so an open card can re-check', () => {
+  it('signals every finished turn so an open card can re-check', () => {
     const before = agentNpsCompletedTurnTick.value
 
     finishTurns(5)
 
-    expect(agentNpsCompletedTurnTick.value).toBe(before + 3)
+    expect(agentNpsCompletedTurnTick.value).toBe(before + 5)
+    expect(savedState().turns).toBe(3)
   })
 })

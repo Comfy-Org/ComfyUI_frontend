@@ -64,6 +64,27 @@ describe('AgentNpsCard', () => {
     expect(surveyEvents()).toEqual([['shown', { surveyId: 'agent-panel-nps' }]])
   })
 
+  it('appears on the next finished turn once the 90-day wait ends', async () => {
+    const DAY_MS = 24 * 60 * 60 * 1000
+    const shownAt = Date.UTC(2026, 8, 1)
+    vi.useFakeTimers({ now: shownAt + 90 * DAY_MS - 1, toFake: ['Date'] })
+    try {
+      localStorage.setItem(
+        'Comfy.AgentPanel.npsSurvey',
+        JSON.stringify({ turns: 3, roll: 0.1, shownAt }),
+      )
+      renderCard()
+      expect(screen.queryByText(QUESTION)).toBeNull()
+
+      vi.setSystemTime(shownAt + 90 * DAY_MS)
+      recordAgentNpsCompletedTurn()
+
+      expect(await screen.findByText(QUESTION)).toBeVisible()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('sends the score and the optional reason', async () => {
     seedSampledUser(3)
     const { user } = renderCard()

@@ -40,12 +40,18 @@ function writeState(state: SurveyState): boolean {
 
 /**
  * Counts a finished Agent turn toward the score question. The sample roll is
- * drawn once, when the third turn is counted.
+ * drawn once, when the third turn is counted. Past three turns the count stays
+ * capped, but the turn is still signalled: an open card may have become due
+ * because the 90-day wait ran out meanwhile.
  */
 export function recordAgentNpsCompletedTurn(): void {
   if (safeLocalStorage.backend !== 'localStorage') return
   const state = readState()
-  if (!state || state.turns >= TURNS_BEFORE_ASKING) return
+  if (!state) return
+  if (state.turns >= TURNS_BEFORE_ASKING) {
+    completedTurnTick.value++
+    return
+  }
   const turns = state.turns + 1
   const roll =
     turns >= TURNS_BEFORE_ASKING ? (state.roll ?? Math.random()) : state.roll
