@@ -2985,6 +2985,16 @@
       "count": 1
     }
   },
+  "src/platform/bootstrap/bootstrapStore.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
+  "src/platform/bootstrap/bootstrapTracer.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
   "src/platform/cloud/notification/composables/useDesktopCloudNotification.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
@@ -3396,11 +3406,6 @@
   "src/platform/telemetry/imageFailureDiagnostics.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
-    }
-  },
-  "src/platform/telemetry/perf/bootstrapTracer.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
     }
   },
   "src/platform/telemetry/providers/cloud/DatadogRumTelemetryProvider.test.ts": {
@@ -4483,11 +4488,6 @@
   },
   "src/stores/appModeStore.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/stores/bootstrapStore.ts": {
-    "comfy/no-new-error-throw": {
       "count": 1
     }
   },

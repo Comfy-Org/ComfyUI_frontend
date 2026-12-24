@@ -98,9 +98,15 @@ export const desktopAgentConsentTest = mergeTests(
         const auth = {
           getState: async () =>
             (state ??= await window.__desktopConsentAuthState()),
-          getWorkspaceToken: async (workspaceId: string) =>
+          getWorkspaceToken: async (
+            workspaceId: string,
+            options?: { rejectedToken?: string },
+          ) =>
             state?.status === 'signed_in' && state.workspaceId === workspaceId
-              ? workspaceToken
+              ? workspaceToken !== null &&
+                options?.rejectedToken === workspaceToken
+                ? `${workspaceToken}-renewed`
+                : workspaceToken
               : null,
           requestSignIn: async () =>
             push(await window.__desktopConsentSignIn()),

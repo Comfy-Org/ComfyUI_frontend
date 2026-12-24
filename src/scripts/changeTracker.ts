@@ -762,6 +762,10 @@ export class ChangeTracker implements WorkflowChangeTracker {
             !ChangeTracker.graphEqual(this.activeState, previousState) &&
             matchesRestoredTarget(this.activeState, targetState, previousState)
           if (restored) {
+            this.activeState = keepingLiveRootGraphId(
+              this.activeState,
+              this.workflow.graph,
+            )
             target.push(previousState)
             if (restoresSavedState) this.initialState = clone(this.activeState)
           } else {

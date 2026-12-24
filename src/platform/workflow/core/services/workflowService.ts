@@ -29,6 +29,10 @@ import {
   AuthStoreError,
   NOT_AUTHENTICATED,
 } from '@/platform/auth/stores/authStore'
+import {
+  bootstrapTracer,
+  countWorkflowNodes,
+} from '@/platform/bootstrap/bootstrapTracer'
 import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 import {
   graphsAwaitingNodeTypes,
@@ -861,48 +865,65 @@ export const useWorkflowService = () => {
     navigationIntentId?: number,
     isCurrent?: () => boolean,
   ): Promise<boolean> =>
-    useApp().enqueueGraphLoad(async () => {
-      if (
-        isCurrent?.() === false ||
-        workflow.graph !== graph ||
-        graphsAwaitingNodeTypes.has(graph)
+    useApp().enqueueGraphLoad(() =>
+      bootstrapTracer.traceWorkflowVital(
+        'workflow_switch',
+        () =>
+          presentRetainedGraph(workflow, graph, navigationIntentId, isCurrent),
+        (switched) =>
+          switched
+            ? { outcome: 'loaded', node_count: countWorkflowNodes(graph) }
+            : { outcome: 'skipped' },
+      ),
+    )
+
+  const presentRetainedGraph = async (
+    workflow: ComfyWorkflow,
+    graph: NonNullable<ComfyWorkflow['graph']>,
+    navigationIntentId?: number,
+    isCurrent?: () => boolean,
+  ): Promise<boolean> => {
+    if (
+      isCurrent?.() === false ||
+      workflow.graph !== graph ||
+      graphsAwaitingNodeTypes.has(graph)
+    )
+      return false
+    await useExtensionService().invokeExtensionsAsync('beforeLoadGraph')
+    if (
+      isCurrent?.() === false ||
+      workflow.graph !== graph ||
+      graphsAwaitingNodeTypes.has(graph)
+    ) {
+      await useExtensionService().invokeExtensionsAsync(
+        'onGraphLoadError',
+        new DOMException('Workflow load was replaced', 'AbortError'),
       )
-        return false
-      await useExtensionService().invokeExtensionsAsync('beforeLoadGraph')
-      if (
-        isCurrent?.() === false ||
-        workflow.graph !== graph ||
-        graphsAwaitingNodeTypes.has(graph)
-      ) {
-        await useExtensionService().invokeExtensionsAsync(
-          'onGraphLoadError',
-          new DOMException('Workflow load was replaced', 'AbortError'),
-        )
-        return false
-      }
-      try {
-        beforeLoadNewGraph(true)()
-        const app = useApp()
-        presentRootGraph(app, graph)
-        const loaded = await workflowStore.openWorkflow(workflow)
-        bindCanvasTracker(loaded.changeTracker)
-        useAppModeStore().loadSelections(loaded.activeState.extra?.linearData)
-        loaded.changeTracker.restore()
-        if (loaded.changeTracker.leftEmpty)
-          app.frameNodesArrivingInEmptyWorkflow(graph)
-        useNodeOutputStore().restorePreviewsForWorkflow(loaded.path)
-        await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
-        requestAnimationFrame(() => {
-          app.canvas.setDirty(true, true)
-        })
-        return true
-      } finally {
-        void useSubgraphNavigationStore().updateHash(
-          'workflow-load',
-          navigationIntentId,
-        )
-      }
-    })
+      return false
+    }
+    try {
+      beforeLoadNewGraph(true)()
+      const app = useApp()
+      presentRootGraph(app, graph)
+      const loaded = await workflowStore.openWorkflow(workflow)
+      bindCanvasTracker(loaded.changeTracker)
+      useAppModeStore().loadSelections(loaded.activeState.extra?.linearData)
+      loaded.changeTracker.restore()
+      if (loaded.changeTracker.leftEmpty)
+        app.frameNodesArrivingInEmptyWorkflow(graph)
+      useNodeOutputStore().restorePreviewsForWorkflow(loaded.path)
+      await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
+      requestAnimationFrame(() => {
+        app.canvas.setDirty(true, true)
+      })
+      return true
+    } finally {
+      void useSubgraphNavigationStore().updateHash(
+        'workflow-load',
+        navigationIntentId,
+      )
+    }
+  }
 
   const loadWorkflowState = async (
     workflow: ComfyWorkflow,
