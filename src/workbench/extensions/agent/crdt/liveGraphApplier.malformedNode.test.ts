@@ -113,6 +113,62 @@ describe('LiveGraphApplier malformed node report', () => {
     expect(nodesMap(doc).get('149')?.toJSON().inputs).toEqual([slot])
   })
 
+  it('names the keys a slot does carry when its name is absent', () => {
+    const { applyCollected } = setup({
+      nodes: [
+        sinkNode({
+          type: 'INT',
+          link: null,
+          widget: { name: 'seed' },
+          label: 'seed',
+        }),
+      ],
+      links: [],
+    })
+
+    applyCollected()
+
+    expect(onlyReportContext()).toMatchObject({
+      valueShapes: 'inputs.0.name invalid_type absent',
+      absentKeyParents:
+        'inputs.0 {label:string,link:null,type:string,widget:object:1}',
+    })
+  })
+
+  it('leaves absentKeyParents empty when no required key is absent', () => {
+    const { applyCollected } = setup({
+      nodes: [sinkNode({ name: 'image', type: null, link: null })],
+      links: [],
+    })
+
+    applyCollected()
+
+    expect(onlyReportContext()).toMatchObject({ absentKeyParents: '' })
+  })
+
+  it('shapes each parent once and a bounded number of parents', () => {
+    const { applyCollected } = setup({
+      nodes: [
+        {
+          ...sinkNode({}),
+          inputs: Array.from({ length: 10 }, () => ({ link: null })),
+        },
+      ],
+      links: [],
+    })
+
+    applyCollected()
+
+    const parents = String(onlyReportContext().absentKeyParents).split('; ')
+    expect(parents).toEqual([
+      'inputs.0 {link:null}',
+      'inputs.1 {link:null}',
+      'inputs.2 {link:null}',
+      'inputs.3 {link:null}',
+      '+6',
+    ])
+  })
+
   it('creates a node whose slot type is a list of types', () => {
     const { graph, applyCollected } = setup({
       nodes: [sinkNode({ name: 'image', type: ['IMAGE', 'MASK'], link: null })],
