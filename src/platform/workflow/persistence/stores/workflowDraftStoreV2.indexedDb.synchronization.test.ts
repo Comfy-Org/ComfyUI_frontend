@@ -1173,3 +1173,23 @@ describe('IndexedDB draft synchronization and recovery', () => {
     },
   )
 })
+
+it('ignores a delayed deletion for a different allocation at the same timestamp', async () => {
+  await hydrateWith(createMemoryBackend().backend)
+  const id = payloadId('workflows/reused.json')
+  const peer = openOtherTab()
+  peer.postMessage({
+    type: 'put',
+    id,
+    payload: { generation: 'second', updatedAt: 10, data: '{"new":true}' },
+  })
+  peer.postMessage({ type: 'delete', id, generation: 'first', updatedAt: 10 })
+  const marker = payloadId('workflows/delivered.json')
+  peer.postMessage({
+    type: 'put',
+    id: marker,
+    payload: { updatedAt: 11, data: '{}' },
+  })
+  await vi.waitFor(() => expect(readMirroredPayload(marker)).not.toBeNull())
+  expect(readMirroredPayload(id)?.data).toBe('{"new":true}')
+})

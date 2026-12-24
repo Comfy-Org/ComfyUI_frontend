@@ -1,18 +1,29 @@
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import {
+  zComfyWorkflow,
+  zComfyWorkflow1,
+} from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { isEqual } from 'es-toolkit'
 
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { canCaptureCanvas } from '@/platform/workflow/core/canvasTrackerOwnership'
+import { getLegacyWorkflowId } from '@/platform/workflow/core/utils/workflowId'
 import {
   ComfyWorkflow,
   useWorkflowStore,
 } from '@/platform/workflow/management/stores/workflowStore'
-import { isUnrecoveredDraftPath } from '@/platform/workspace/projects/projectSwitchState'
+import {
+  isProjectSwitching,
+  isUnrecoveredDraftPath,
+} from '@/platform/workspace/projects/projectSwitchState'
 import {
   getProjectWorkflowMeta,
   projectWorkflowDraftKey,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useApp } from '@/scripts/appInstance'
-import { getPathDetails } from '@/utils/formatUtil'
+import { getPathDetails, isValidUuid } from '@/utils/formatUtil'
 
 import {
   isDraftPayloadStoreReady,
@@ -20,21 +31,27 @@ import {
 } from './base/draftPayloadStore'
 import { isStorageAvailable, readOpenPaths } from './base/storageIO'
 import { getWorkflowPersistenceScope } from './base/storageKeys'
+import { withWorkflowViewState } from './base/workflowViewState'
 import { useWorkflowTabState } from './composables/useWorkflowTabState'
 import { useWorkflowDraftStoreV2 } from './stores/workflowDraftStoreV2'
 
-export function checkpointWorkflowRecovery(): boolean {
+function recoveryAvailable(settings: ReturnType<typeof useSettingStore>) {
   if (
-    !useSettingStore().get('Comfy.Workflow.Persist') ||
+    !settings.get('Comfy.Workflow.Persist') ||
     !isStorageAvailable() ||
-    !isDraftPayloadStoreReady()
+    !isDraftPayloadStoreReady() ||
+    isProjectSwitching() ||
+    safeLocalStorage.backend !== 'localStorage'
   )
     return false
 
-  const workflowStore = useWorkflowStore()
-  const active = workflowStore.activeWorkflow
-  if (!active) return false
+  return true
+}
 
+function recoveryTabs(
+  workflowStore: ReturnType<typeof useWorkflowStore>,
+  active: ComfyWorkflow,
+) {
   const paths = workflowStore.openWorkflows
     .map((workflow) => workflow.path)
     .filter((path) => path.startsWith(ComfyWorkflow.basePath))
@@ -45,77 +62,129 @@ export function checkpointWorkflowRecovery(): boolean {
       (workflow) => !paths.includes(workflow.path),
     )
   )
+    return null
+
+  return { paths, activeIndex }
+}
+
+function checkpointTabs(
+  paths: string[],
+  activeIndex: number,
+  tabState: ReturnType<typeof useWorkflowTabState>,
+) {
+  const preservedDraftKeys = preservePendingDraftKeys(
+    paths,
+    tabState.getOpenPathDraftKeys(),
+  )
+  tabState.setOpenPaths(paths, activeIndex, preservedDraftKeys)
+  const expected = { paths, activeIndex }
+  if (
+    !isEqual(tabState.getOpenPaths(), expected) ||
+    !isEqual(readOpenPaths(null, getWorkflowPersistenceScope()), {
+      workspaceId: getWorkflowPersistenceScope(),
+      ...expected,
+      ...(preservedDraftKeys ? { draftKeys: preservedDraftKeys } : {}),
+    })
+  )
     return false
 
-  const draftStore = useWorkflowDraftStoreV2()
-  const tabState = useWorkflowTabState()
+  return true
+}
 
-  try {
-    if (
-      workflowStore.modifiedWorkflows.some((workflow) =>
-        Boolean(getProjectWorkflowMeta(workflow.instanceId)),
-      )
-    ) {
-      return false
-    }
+type RecoverySnapshot = { workflow: ComfyWorkflow; data: string | null }
 
-    const snapshots = workflowStore.modifiedWorkflows.map((workflow) => {
-      const graph =
-        workflow.path === active.path && !active.changeTracker.hasPreview
-          ? useApp().rootGraph.serialize()
-          : workflow.activeState
-      return { workflow, data: graph ? JSON.stringify(graph) : null }
-    })
-    const activeDraftKey = projectWorkflowDraftKey(active)
-    if (isUnrecoveredDraftPath(draftStore.getScope(), activeDraftKey)) {
-      return false
-    }
-    const current = snapshots.find(
-      ({ workflow }) => workflow.path === active.path,
-    )
-    if (
-      current?.data &&
+function checkpointActiveDraft(
+  active: ComfyWorkflow,
+  snapshots: RecoverySnapshot[],
+  draftStore: ReturnType<typeof useWorkflowDraftStoreV2>,
+) {
+  const activeDraftKey = projectWorkflowDraftKey(active)
+  if (isUnrecoveredDraftPath(draftStore.getScope(), activeDraftKey)) {
+    return false
+  }
+  const current = snapshots.find(
+    ({ workflow }) => workflow.path === active.path,
+  )
+  if (
+    current &&
+    (current.data === null ||
       !draftStore.saveDraft(
         activeDraftKey,
         current.data,
         {
           name: active.key,
           isTemporary: active.isTemporary,
+          isModified: active.isModified,
         },
         { evict: false, minUpdatedAt: active.lastModified },
-      )
-    )
-      return false
-    if (!secureUnconfirmedPayloads()) return false
+      ))
+  )
+    return false
+  return secureUnconfirmedPayloads()
+}
 
-    const preservedDraftKeys = preservePendingDraftKeys(
-      paths,
-      tabState.getOpenPathDraftKeys(),
-    )
-    tabState.setOpenPaths(paths, activeIndex, preservedDraftKeys)
-    const expected = { paths, activeIndex }
-    if (
-      !isEqual(tabState.getOpenPaths(), expected) ||
-      !isEqual(readOpenPaths(null, getWorkflowPersistenceScope()), {
-        workspaceId: getWorkflowPersistenceScope(),
-        ...expected,
-        ...(preservedDraftKeys ? { draftKeys: preservedDraftKeys } : {}),
-      })
-    )
-      return false
-
-    return snapshots.every(({ workflow, data }) => {
-      const draft = draftStore.getDraft(projectWorkflowDraftKey(workflow), {
-        fresh: true,
-      })
-      return (
-        data !== null &&
-        draft?.data === data &&
-        draft.name === workflow.key &&
-        draft.isTemporary === workflow.isTemporary &&
-        draft.updatedAt >= workflow.lastModified
-      )
+function verifySnapshots(
+  snapshots: RecoverySnapshot[],
+  draftStore: ReturnType<typeof useWorkflowDraftStoreV2>,
+) {
+  return snapshots.every(({ workflow, data }) => {
+    const draft = draftStore.getDraft(projectWorkflowDraftKey(workflow), {
+      fresh: true,
     })
+    return (
+      data !== null &&
+      draft?.data === data &&
+      draft.name === workflow.key &&
+      draft.isTemporary === workflow.isTemporary &&
+      draft.isModified !== false &&
+      draft.updatedAt >= workflow.lastModified
+    )
+  })
+}
+
+export function checkpointWorkflowRecovery(): boolean {
+  const settings = useSettingStore()
+  if (!recoveryAvailable(settings)) return false
+  const workflowStore = useWorkflowStore()
+  const active: ComfyWorkflow | null = workflowStore.activeWorkflow
+  const activeTracker = active?.changeTracker
+  if (!active || !activeTracker || !canCaptureCanvas(activeTracker))
+    return false
+
+  const tabs = recoveryTabs(workflowStore, active)
+  if (!tabs) return false
+  const draftStore = useWorkflowDraftStoreV2()
+  if (draftStore.isPersistencePaused()) return false
+  const tabState = useWorkflowTabState()
+  const restoreView = {
+    enabled: settings.get('Comfy.EnableWorkflowViewRestore'),
+  }
+
+  try {
+    const app = useApp()
+    if (active.graph && active.graph !== app.rootGraph) return false
+    if (!canCheckpointModified(workflowStore, draftStore)) return false
+    const snapshots = workflowStore.modifiedWorkflows.map((workflow) => {
+      const isActive = workflow.path === active.path
+      const captureLive = isActive && !activeTracker.hasPreview
+      const graph = captureLive
+        ? (app.rootGraph.serialize() as unknown as ComfyWorkflowJSON)
+        : workflow.activeState
+      const view = captureLive
+        ? active.graph && app.hasPendingCamera(active.graph)
+          ? undefined
+          : app.canvasOrUndefined?.ds
+        : workflow.changeTracker?.ds
+      return {
+        workflow,
+        data: graph
+          ? JSON.stringify(withWorkflowViewState(graph, view, restoreView))
+          : null,
+      }
+    })
+    if (!checkpointActiveDraft(active, snapshots, draftStore)) return false
+    if (!checkpointTabs(tabs.paths, tabs.activeIndex, tabState)) return false
+    return verifySnapshots(snapshots, draftStore)
   } catch (error) {
     reportError(error, {
       surface: 'graph',
@@ -123,6 +192,25 @@ export function checkpointWorkflowRecovery(): boolean {
     })
     return false
   }
+}
+
+function canCheckpointModified(
+  workflowStore: ReturnType<typeof useWorkflowStore>,
+  draftStore: ReturnType<typeof useWorkflowDraftStoreV2>,
+) {
+  if (
+    workflowStore.modifiedWorkflows.some(
+      (workflow) =>
+        Boolean(getProjectWorkflowMeta(workflow.instanceId)) ||
+        isUnrecoveredDraftPath(
+          draftStore.getScope(),
+          projectWorkflowDraftKey(workflow),
+        ),
+    )
+  ) {
+    return false
+  }
+  return true
 }
 
 function pickUnconflictedDraftName(
@@ -146,7 +234,7 @@ function restoreRemappedTemporaryDraft(
   workflowData: Parameters<
     ReturnType<typeof useWorkflowStore>['createTemporary']
   >[1],
-): string | null {
+): RestoreDraftOutcome {
   const workflowStore = useWorkflowStore()
   const draftStore = useWorkflowDraftStoreV2()
   const scope = draftStore.getScope()
@@ -163,16 +251,42 @@ function restoreRemappedTemporaryDraft(
   })
   if (restored.path === path) {
     restored.lastModified = draft.updatedAt
-    return restored.path
+    return { status: 'restored', path: restored.path }
   }
   if (draftStore.tryMoveDraft(path, restored.path, restored.key)) {
     restored.lastModified = draft.updatedAt
-    return restored.path
+    return { status: 'restored', path: restored.path }
   }
   if (!workflowStore.isOpen(restored)) {
     void workflowStore.closeWorkflow(restored, { keepDraft: true })
   }
-  return null
+  return { status: 'failed' }
+}
+
+/**
+ * Draft restoration is synchronous so project-switch recovery can reconcile
+ * tab identities before allowing editing again. Both workflow schemas use
+ * synchronous validation. A legacy root ID is retained after validating the
+ * rest of the graph independently of that ID.
+ */
+function validateTemporaryDraftGraph(data: unknown): ComfyWorkflowJSON | null {
+  if (typeof data !== 'object' || data === null) return null
+  const { input, legacyId } = separateLegacyId(data)
+  const result =
+    'version' in data && data.version === 1
+      ? zComfyWorkflow1.safeParse(input)
+      : zComfyWorkflow.safeParse(input)
+  if (!result.success) return null
+  return legacyId ? { ...result.data, id: legacyId } : result.data
+}
+
+function separateLegacyId(data: object) {
+  if (!('id' in data) || isValidUuid(data.id)) return { input: data }
+  const { id, ...input } = data
+  return {
+    input,
+    legacyId: typeof id === 'string' ? getLegacyWorkflowId(id) : undefined,
+  }
 }
 
 type RestoreDraftOutcome =
@@ -182,49 +296,58 @@ type RestoreDraftOutcome =
 
 function restoreSingleTemporaryDraft(
   path: string,
-  skipExistingPath?: string,
+  options: { skipExistingPath?: string; validateGraph?: boolean },
 ): RestoreDraftOutcome {
   const workflowStore = useWorkflowStore()
   const draftStore = useWorkflowDraftStoreV2()
+  const { skipExistingPath, validateGraph } = options
   const existing = workflowStore.getWorkflowByPath(path)
   if (existing && existing.path !== skipExistingPath) {
     return { status: 'skipped' }
   }
   const draft = draftStore.getDraft(path)
   if (!draft?.isTemporary) return { status: 'skipped' }
-  try {
-    const workflowData = JSON.parse(draft.data)
-    if (skipExistingPath) {
-      const restoredPath = restoreRemappedTemporaryDraft(
-        path,
-        draft,
-        workflowData,
-      )
-      return restoredPath
-        ? { status: 'restored', path: restoredPath }
-        : { status: 'failed' }
-    }
-    const restored = workflowStore.createTemporary(draft.name, workflowData, {
-      allowProtectedPath: path,
-    })
-    if (restored.path === path) {
-      restored.lastModified = draft.updatedAt
-    }
-    return { status: 'restored', path: restored.path }
-  } catch (err) {
+  const restoreDefault = (err: unknown) => {
     console.warn('Failed to parse workflow draft, creating with default', err)
-    draftStore.removeDraft(path)
+    if (!draftStore.removeDraft(path)) return { status: 'failed' as const }
     return {
-      status: 'restored',
+      status: 'restored' as const,
       path: workflowStore.createTemporary(draft.name).path,
     }
   }
+  try {
+    const parsed: unknown = JSON.parse(draft.data)
+    const workflowData = validateGraph
+      ? validateTemporaryDraftGraph(parsed)
+      : (parsed as ComfyWorkflowJSON)
+    if (!workflowData) return restoreDefault('Invalid temporary workflow draft')
+    if (!skipExistingPath)
+      return restoreAtOriginalPath(path, draft, workflowData)
+    return restoreRemappedTemporaryDraft(path, draft, workflowData)
+  } catch (err) {
+    return restoreDefault(err)
+  }
+}
+
+function restoreAtOriginalPath(
+  path: string,
+  draft: { name: string; updatedAt: number },
+  workflowData: ComfyWorkflowJSON,
+): RestoreDraftOutcome {
+  const workflowStore = useWorkflowStore()
+  const restored = workflowStore.createTemporary(draft.name, workflowData, {
+    allowProtectedPath: path,
+  })
+  if (restored.path === path) {
+    restored.lastModified = draft.updatedAt
+  }
+  return { status: 'restored', path: restored.path }
 }
 
 /** Recovers temporary workflows from their stored drafts and returns remapped and failed paths. */
 export function restoreTemporaryWorkflowsFromDrafts(
   paths: readonly string[],
-  options: { skipExistingPath?: string } = {},
+  options: { skipExistingPath?: string; validateGraph?: boolean } = {},
 ): { restoredPaths: Map<string, string>; failedPaths: Set<string> } {
   const restoredPaths = new Map<string, string>()
   const failedPaths = new Set<string>()
@@ -236,7 +359,7 @@ export function restoreTemporaryWorkflowsFromDrafts(
     : paths
 
   for (const path of orderedPaths) {
-    const outcome = restoreSingleTemporaryDraft(path, options.skipExistingPath)
+    const outcome = restoreSingleTemporaryDraft(path, options)
     if (outcome.status === 'restored') {
       restoredPaths.set(path, outcome.path)
     } else if (outcome.status === 'failed') {

@@ -69,6 +69,29 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     )
   })
 
+  it('keeps a registered displaced graph past the orphan grace and restores it', async () => {
+    const first = createMemoryBackend()
+    await hydrateWith(first.backend)
+    useWorkflowDraftStoreV2().saveDraft('workflows/d.json', '{"d":1}', {
+      name: 'd',
+      isTemporary: true,
+    })
+    await flushPromises()
+    writeV3Index({})
+
+    useWorkflowDraftStoreV2().reset()
+    vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000)
+    const second = createMemoryBackend({ seed: [...first.data] })
+    await hydrateWith(second.backend)
+    await flushPromises()
+    expect(second.data.get(payloadId('workflows/d.json'))?.data).toBe('{"d":1}')
+
+    const reader = useWorkflowDraftStoreV2()
+    reader.getDraft('workflows/other.json')
+    await flushPromises()
+    expect(reader.getDraft('workflows/d.json')?.data).toBe('{"d":1}')
+  })
+
   it('refuses draft reads and writes until payloads are hydrated', async () => {
     seedLegacyDraft({
       path: 'workflows/f.json',
@@ -161,6 +184,44 @@ describe('workflowDraftStoreV2 with IndexedDB payloads', () => {
     expect(readMirroredPayload(payloadId(path))?.data).toBe('{"v":1}')
     expect(data.get(payloadId(path))?.data).toBe('{"v":1}')
   })
+
+  it.for([
+    { isModified: true, evict: true },
+    { isModified: false, evict: false },
+  ])(
+    'preserves dirty and checkpoint drafts after hydration (modified: $isModified)',
+    async ({ isModified, evict }) => {
+      const { data, backend } = createMemoryBackend()
+      await hydrateWith(backend)
+      const store = useWorkflowDraftStoreV2()
+      const path = 'workflows/protected.json'
+      const graph = '{"nodes":[]}'
+      expect(
+        store.saveDraft(
+          path,
+          graph,
+          {
+            name: 'protected',
+            isTemporary: false,
+            isModified,
+          },
+          { evict },
+        ),
+      ).toBe(true)
+      await flushPromises()
+      store.reset()
+      await hydrateWith(backend)
+
+      expect(
+        await store.reclaimDraftSpace({
+          path: 'workflows/new.json',
+          policy: { matchesSaved: () => true, isOpen: () => false },
+        }),
+      ).toBe(false)
+      expect(data.get(payloadId(path))?.data).toBe(graph)
+      expect(store.getDraft(path)?.isModified).toBe(isModified)
+    },
+  )
 
   it('makes room for new edits by reclaiming a committed saved-identical closed draft', async () => {
     const { backend, data } = createMemoryBackend()

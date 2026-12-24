@@ -168,6 +168,7 @@ export const StorageKeys = {
    * Prefix patterns for cleanup operations.
    */
   prefixes: {
+    draftOwner: 'Comfy.Workflow.DraftOwner.v1:',
     draftIndex: 'Comfy.Workflow.DraftIndex.v2:',
     draftPayload: 'Comfy.Workflow.Draft.v2:',
     draftIndexV3: 'Comfy.Workflow.DraftIndex.v3:',
