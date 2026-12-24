@@ -29,8 +29,11 @@ and before retiring Customer.io in-app messages.
   holds the slot) or `deferred` (`budget_used`, `budget_unreadable`,
   `slot_error`; `budget_used` is what a same-day reload gets). `suppressed`
   means the caller withdrew before showing (`not_wanted`, `stopped`).
-- No install or account ID and no message content is sent. The analytics
-  provider already ties the event to its own anonymous user.
+- The payload carries no install or account ID and no message content.
+  Attribution is the analytics provider's normal identity, the same as every
+  other `app:` event such as `app:version_update_surface_shown`: the signed-in
+  user once identified, otherwise its anonymous ID. The event is not
+  anonymous; it adds no identifier beyond what the session already has.
 - With no telemetry registered the step is still recorded; sending never
   changes delivery.
 
