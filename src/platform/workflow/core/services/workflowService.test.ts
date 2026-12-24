@@ -37,6 +37,7 @@ import {
   AuthStoreError,
   NOT_AUTHENTICATED,
 } from '@/platform/auth/stores/authStore'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import {
   graphsAwaitingNodeTypes,
   nodeTypesMayStillArrive,
@@ -932,6 +933,48 @@ describe('useWorkflowService', () => {
       await useWorkflowService().openWorkflow(next)
 
       expect(calls).toEqual(['beforeLoadGraph:false', 'afterLoadGraph:true'])
+    })
+
+    function traceWorkflowVitals(): unknown[] {
+      const traced: unknown[] = []
+      vi.spyOn(bootstrapTracer, 'traceWorkflowVital').mockImplementation(
+        async (vital, work, describe) => {
+          const result = await work()
+          traced.push({ vital, ...describe(result) })
+          return result
+        },
+      )
+      return traced
+    }
+
+    it('reports a retained switch as a workflow_switch vital with its root and subgraph node count', async () => {
+      const graph = next.graph
+      assert(graph)
+      createTestNode(graph, [], [], 'First')
+      createTestNode(graph, [], [], 'Second')
+      const subgraph = createTestSubgraph({ rootGraph: graph, nodeCount: 3 })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const traced = traceWorkflowVitals()
+
+      await useWorkflowService().openWorkflow(next)
+
+      expect(traced).toEqual([
+        { vital: 'workflow_switch', outcome: 'loaded', node_count: 5 },
+      ])
+    })
+
+    it('reports a refused retained switch as a skipped workflow_switch', async () => {
+      const graph = next.graph
+      assert(graph)
+      graphsAwaitingNodeTypes.add(graph)
+      onTestFinished(() => {
+        graphsAwaitingNodeTypes.delete(graph)
+      })
+      const traced = traceWorkflowVitals()
+
+      await useWorkflowService().openWorkflow(next)
+
+      expect(traced).toEqual([{ vital: 'workflow_switch', outcome: 'skipped' }])
     })
 
     it('lets extensions see the outgoing workflow before its tracker is deactivated', async () => {

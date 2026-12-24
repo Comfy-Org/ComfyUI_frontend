@@ -1,7 +1,7 @@
 {
   "id": "app-host",
   "capability": "App composition and startup",
-  "description": "Shared technical module for app composition and startup: entrypoints, router, i18n, bootstrap state, GraphView, configuration, and desktop host wiring. Feature implementations remain in their own records.",
+  "description": "Shared technical module for app composition and startup: entrypoints, router, i18n, GraphView, configuration, and desktop host wiring. Feature implementations remain in their own records.",
   "modules": [
     {
       "path": "src/App.vue"
@@ -55,9 +55,6 @@
       "path": "src/router.ts"
     },
     {
-      "path": "src/stores/bootstrapStore.ts"
-    },
-    {
       "path": "src/utils/electronMirrorCheck.ts"
     },
     {
@@ -72,10 +69,6 @@
   ],
   "publicEntryPoints": [],
   "characterizationScenarios": [
-    {
-      "name": "Bootstrap loads i18n, waits for cloud auth with a bounded retry, and loads settings and workflows once",
-      "checks": ["src/stores/bootstrapStore.test.ts"]
-    },
     {
       "name": "Root app component and graph view wire reconnect handling, output refresh, and global providers",
       "checks": ["src/App.test.ts", "src/views/GraphView.test.ts"]
