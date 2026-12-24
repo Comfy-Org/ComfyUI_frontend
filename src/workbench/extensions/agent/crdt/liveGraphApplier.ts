@@ -2541,12 +2541,12 @@ export class LiveGraphApplier {
       : -1
     const input = target?.inputs[targetSlot]
     if (input?.link != null) return
-    const source = resolveBoundaryInput(
-      boundaries,
+    const source = resolveBoundaryInput({
+      declarations: boundaries,
       definitionId,
-      link.originSlot,
-      subgraph.rootGraph.subgraphs.get(definitionId)?.inputNode.slots,
-    )
+      index: link.originSlot,
+      slots: subgraph.rootGraph.subgraphs.get(definitionId)?.inputNode.slots,
+    })
     const typeCompatible =
       !!source &&
       !!input &&

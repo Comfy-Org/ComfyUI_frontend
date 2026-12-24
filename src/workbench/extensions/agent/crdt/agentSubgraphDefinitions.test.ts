@@ -1147,18 +1147,23 @@ describe('interior node reads', () => {
 describe('resolveBoundaryInput', () => {
   const first = { id: 'a', name: 'value', type: 'INT' }
   const second = { ...first, id: 'b' }
-  const resolve = (
-    doc: Y.Doc,
-    definitionId: string,
-    index: number,
-    slots: readonly { id: string | undefined; name: string; type: unknown }[],
-  ) =>
-    resolveBoundaryInput(
-      readBoundaryDeclarations(doc),
+  const resolve = ({
+    doc,
+    definitionId,
+    index,
+    slots,
+  }: {
+    doc: Y.Doc
+    definitionId: string
+    index: number
+    slots: readonly { id: string | undefined; name: string; type: unknown }[]
+  }) =>
+    resolveBoundaryInput({
+      declarations: readBoundaryDeclarations(doc),
       definitionId,
       index,
       slots,
-    )
+    })
 
   function nestedInputs(inputs: unknown[]) {
     const inner = createTestSubgraphData()
@@ -1178,10 +1183,24 @@ describe('resolveBoundaryInput', () => {
 
   it('finds the second nested input after reorder and refuses its surviving sibling', () => {
     const { doc, inner } = nestedInputs([first, second])
-    expect(resolve(doc, inner.id, 1, [second, first])).toBe(second)
-    expect(resolve(doc, inner.id, 1, [first])).toBeUndefined()
     expect(
-      resolve(doc, inner.id, 1, [{ ...second, type: 'STRING' }, first]),
+      resolve({
+        doc,
+        definitionId: inner.id,
+        index: 1,
+        slots: [second, first],
+      }),
+    ).toBe(second)
+    expect(
+      resolve({ doc, definitionId: inner.id, index: 1, slots: [first] }),
+    ).toBeUndefined()
+    expect(
+      resolve({
+        doc,
+        definitionId: inner.id,
+        index: 1,
+        slots: [{ ...second, type: 'STRING' }, first],
+      }),
     ).toBeUndefined()
   })
 
@@ -1190,15 +1209,30 @@ describe('resolveBoundaryInput', () => {
     const doc = seed(definition)
     const empty = { ...first, name: '' }
     storedDefinition(doc, definition.id).set('inputs', [{}, empty, second])
-    expect(resolve(doc, definition.id, 0, [empty])).toBeUndefined()
-    expect(resolve(doc, definition.id, 1, [empty])).toBe(empty)
-    expect(resolve(doc, definition.id, 3, [empty])).toBeUndefined()
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 0, slots: [empty] }),
+    ).toBeUndefined()
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 1, slots: [empty] }),
+    ).toBe(empty)
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 3, slots: [empty] }),
+    ).toBeUndefined()
     const fresh = [
       { ...first, id: 'c' },
       { ...first, id: 'd' },
     ]
-    expect(resolve(doc, definition.id, 2, fresh)).toBeUndefined()
-    expect(resolve(doc, definition.id, 2, [first, fresh[0]])).toBe(fresh[0])
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 2, slots: fresh }),
+    ).toBeUndefined()
+    expect(
+      resolve({
+        doc,
+        definitionId: definition.id,
+        index: 2,
+        slots: [first, fresh[0]],
+      }),
+    ).toBe(fresh[0])
   })
 
   it('never lets a live input owned by another declaration take a name fallback', () => {
@@ -1208,10 +1242,21 @@ describe('resolveBoundaryInput', () => {
     const y = { id: 'b', name: 'y', type: 'INT' }
     storedDefinition(doc, definition.id).set('inputs', [x, y])
     const renamed = { ...x, name: 'y' }
-    expect(resolve(doc, definition.id, 0, [renamed])).toBe(renamed)
-    expect(resolve(doc, definition.id, 1, [renamed])).toBeUndefined()
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 0, slots: [renamed] }),
+    ).toBe(renamed)
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 1, slots: [renamed] }),
+    ).toBeUndefined()
     const recreated = { id: 'c', name: 'y', type: 'INT' }
-    expect(resolve(doc, definition.id, 1, [renamed, recreated])).toBe(recreated)
+    expect(
+      resolve({
+        doc,
+        definitionId: definition.id,
+        index: 1,
+        slots: [renamed, recreated],
+      }),
+    ).toBe(recreated)
   })
 
   it('restores an old workflow whose declarations carry no IDs by unique name', () => {
@@ -1225,8 +1270,17 @@ describe('resolveBoundaryInput', () => {
       { id: undefined, name: 'x', type: 'INT' },
       { id: undefined, name: 'y', type: 'INT' },
     ]
-    expect(resolve(doc, definition.id, 1, live)).toBe(live[1])
-    expect(resolve(doc, definition.id, 0, [live[1], live[0]])).toBe(live[0])
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 1, slots: live }),
+    ).toBe(live[1])
+    expect(
+      resolve({
+        doc,
+        definitionId: definition.id,
+        index: 0,
+        slots: [live[1], live[0]],
+      }),
+    ).toBe(live[0])
   })
 
   it('refuses a name fallback when two declarations share the name', () => {
@@ -1234,8 +1288,12 @@ describe('resolveBoundaryInput', () => {
     const doc = seed(definition)
     storedDefinition(doc, definition.id).set('inputs', [first, second])
     const fresh = { ...first, id: 'c' }
-    expect(resolve(doc, definition.id, 0, [fresh])).toBeUndefined()
-    expect(resolve(doc, definition.id, 1, [fresh])).toBeUndefined()
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 0, slots: [fresh] }),
+    ).toBeUndefined()
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 1, slots: [fresh] }),
+    ).toBeUndefined()
   })
 
   it('refuses a declaration whose ID another declaration repeats', () => {
@@ -1243,7 +1301,9 @@ describe('resolveBoundaryInput', () => {
     const doc = seed(definition)
     const x = { id: 'a', name: 'x', type: 'INT' }
     storedDefinition(doc, definition.id).set('inputs', [x, { ...x, name: 'y' }])
-    expect(resolve(doc, definition.id, 0, [x])).toBeUndefined()
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 0, slots: [x] }),
+    ).toBeUndefined()
   })
 
   it('reads definition and declaration fields stored as shared types', () => {
@@ -1260,9 +1320,13 @@ describe('resolveBoundaryInput', () => {
       declaration.set('name', new Y.Text('value'))
       declaration.set('type', new Y.Text('INT'))
     })
-    expect(resolve(doc, definition.id, 0, [first])).toBe(first)
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 0, slots: [first] }),
+    ).toBe(first)
     const renamed = { ...first, id: 'c' }
-    expect(resolve(doc, definition.id, 0, [renamed])).toBe(renamed)
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 0, slots: [renamed] }),
+    ).toBe(renamed)
   })
 
   it('accepts any live type for a sparse declaration without one', () => {
@@ -1272,15 +1336,26 @@ describe('resolveBoundaryInput', () => {
       { id: 'a', name: 'value' },
     ])
     const live = { ...first, type: 'STRING' }
-    expect(resolve(doc, definition.id, 0, [live])).toBe(live)
-    expect(resolve(doc, definition.id, 0, [{ ...live, id: 'c' }])).toEqual({
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 0, slots: [live] }),
+    ).toBe(live)
+    expect(
+      resolve({
+        doc,
+        definitionId: definition.id,
+        index: 0,
+        slots: [{ ...live, id: 'c' }],
+      }),
+    ).toEqual({
       ...live,
       id: 'c',
     })
     storedDefinition(doc, definition.id).set('inputs', [
       { id: 'a', name: 'value', type: 7 },
     ])
-    expect(resolve(doc, definition.id, 0, [live])).toBeUndefined()
+    expect(
+      resolve({ doc, definitionId: definition.id, index: 0, slots: [live] }),
+    ).toBeUndefined()
   })
 
   it('resolves a nested definition carried twice only while both copies agree', () => {
@@ -1292,9 +1367,13 @@ describe('resolveBoundaryInput', () => {
       topLevel.set('id', inner.id)
       topLevel.set('inputs', [first, second])
     })
-    expect(resolve(doc, inner.id, 1, [second])).toBe(second)
+    expect(
+      resolve({ doc, definitionId: inner.id, index: 1, slots: [second] }),
+    ).toBe(second)
     topLevel.set('inputs', [second, first])
-    expect(resolve(doc, inner.id, 1, [second])).toBeUndefined()
+    expect(
+      resolve({ doc, definitionId: inner.id, index: 1, slots: [second] }),
+    ).toBeUndefined()
   })
 
   it('compares duplicated definition copies whose types JSON cannot encode', () => {
@@ -1306,6 +1385,8 @@ describe('resolveBoundaryInput', () => {
       topLevel.set('id', inner.id)
       topLevel.set('inputs', [odd])
     })
-    expect(resolve(doc, inner.id, 0, [first])).toBeUndefined()
+    expect(
+      resolve({ doc, definitionId: inner.id, index: 0, slots: [first] }),
+    ).toBeUndefined()
   })
 })

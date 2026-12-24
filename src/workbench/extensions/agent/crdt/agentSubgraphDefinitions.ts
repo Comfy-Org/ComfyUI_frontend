@@ -955,11 +955,15 @@ function declaredIds(inputs: readonly BoundaryDeclaration[]): Set<string> {
   return new Set(inputs.flatMap(({ id }) => (id === undefined ? [] : [id])))
 }
 
-function uniqueReplacement<T extends BoundarySlot>(
-  inputs: readonly BoundaryDeclaration[],
-  slots: readonly T[],
-  { name, type }: BoundaryDeclaration,
-): T | undefined {
+function uniqueReplacement<T extends BoundarySlot>({
+  inputs,
+  slots,
+  declaration: { name, type },
+}: {
+  inputs: readonly BoundaryDeclaration[]
+  slots: readonly T[]
+  declaration: BoundaryDeclaration
+}): T | undefined {
   if (inputs.filter((input) => input.name === name).length !== 1) return
   const owned = declaredIds(inputs)
   const matches = slots.filter(
@@ -975,21 +979,26 @@ function fitsType(slot: BoundarySlot, type: unknown): boolean {
   return type === undefined || slot.type === type
 }
 
-export function resolveBoundaryInput<T extends BoundarySlot>(
-  declarations: BoundaryDeclarations,
-  definitionId: string,
-  index: number,
-  slots: readonly T[] = [],
-): T | undefined {
+export function resolveBoundaryInput<T extends BoundarySlot>({
+  declarations,
+  definitionId,
+  index,
+  slots = [],
+}: {
+  declarations: BoundaryDeclarations
+  definitionId: string
+  index: number
+  slots?: readonly T[]
+}): T | undefined {
   const inputs = declarations.get(definitionId)
   const declaration = inputs?.[index]
   if (!inputs || declaration?.name === undefined) return
   const { id, type } = declaration
   if (type !== undefined && typeof type !== 'string') return
-  if (id === undefined) return uniqueReplacement(inputs, slots, declaration)
+  if (id === undefined) return uniqueReplacement({ inputs, slots, declaration })
   if (inputs.filter((input) => input.id === id).length !== 1) return
   const matches = slots.filter((slot) => slot.id === id)
-  if (!matches.length) return uniqueReplacement(inputs, slots, declaration)
+  if (!matches.length) return uniqueReplacement({ inputs, slots, declaration })
   return matches.length === 1 && fitsType(matches[0], type)
     ? matches[0]
     : undefined
