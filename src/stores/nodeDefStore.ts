@@ -182,9 +182,6 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
   function registerBlueprintNodeDef(nodeDef: ComfyNodeDefImpl) {
     blueprintNodeDefs.value.set(nodeDef.name, nodeDef)
   }
-  function registerBlueprintNodeDefs(nodeDefs: ComfyNodeDefImpl[]) {
-    for (const nodeDef of nodeDefs) registerBlueprintNodeDef(nodeDef)
-  }
   function removeBlueprintNodeDef(name: string) {
     blueprintNodeDefs.value.delete(name)
   }
@@ -414,7 +411,6 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
     addNodeDef,
     removeNodeDef,
     registerBlueprintNodeDef,
-    registerBlueprintNodeDefs,
     removeBlueprintNodeDef,
     getNodeDefByName,
     fromLGraphNode,
