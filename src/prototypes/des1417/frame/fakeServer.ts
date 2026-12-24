@@ -65,6 +65,7 @@ type StoredFile = { body: string; modified: number }
 
 const defaultSettings = {
   'Comfy.TutorialCompleted': true,
+  'Comfy.Locale': 'en',
   'Comfy.InstalledVersion': '1.36.0',
   'Comfy.UseNewMenu': 'Top',
   'Comfy.VueNodes.Enabled': true,

@@ -34,6 +34,12 @@
             @restart="restart"
             @hide="showsControls = false"
           />
+          <p
+            v-if="IS_PUBLIC_PROTOTYPE"
+            class="m-0 shrink-0 px-3 pb-1 text-xs text-muted-foreground"
+          >
+            {{ copy.notReal }}
+          </p>
         </SplitterPanel>
         <SplitterResizeHandle class="w-2 bg-transparent hover:bg-transparent" />
         <SplitterPanel
@@ -78,7 +84,10 @@ import {
 
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import type { ComfyBridge } from '@/prototypes/des1417/bridge'
-import { COMFY_FRAME_ID } from '@/prototypes/des1417/protoMode'
+import {
+  COMFY_FRAME_ID,
+  IS_PUBLIC_PROTOTYPE,
+} from '@/prototypes/des1417/protoMode'
 import type { NodeRef } from '@/prototypes/des1417/story/types'
 import { useStoryRunner } from '@/prototypes/des1417/story/useStoryRunner'
 import type { CursorMotionName } from '@/renderer/extensions/agentEdits/agentCursorMotion'

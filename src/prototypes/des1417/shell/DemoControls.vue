@@ -65,6 +65,7 @@ import Menu from '@comfyorg/design-system/menu/Menu'
 import Spinner from '@comfyorg/design-system/spinner/Spinner'
 import { computed, ref } from 'vue'
 
+import { IS_PUBLIC_PROTOTYPE } from '@/prototypes/des1417/protoMode'
 import { scenarios } from '@/prototypes/des1417/story/scenarios'
 import type {
   PlayMode,
@@ -135,13 +136,17 @@ const settingItems = computed<MenuItem[]>(() => [
     command: () => story.setSpeed(value),
   })),
   { separator: true },
-  {
-    label: 'Light theme',
-    checked: () => theme.value === 'light',
-    command: () => {
-      theme.value = theme.value === 'light' ? 'dark' : 'light'
-    },
-  },
+  ...(IS_PUBLIC_PROTOTYPE
+    ? []
+    : [
+        {
+          label: 'Light theme',
+          checked: () => theme.value === 'light',
+          command: () => {
+            theme.value = theme.value === 'light' ? 'dark' : 'light'
+          },
+        },
+      ]),
   {
     label: 'Yellow dot when waiting for you',
     checked: () => waitingDot.value,

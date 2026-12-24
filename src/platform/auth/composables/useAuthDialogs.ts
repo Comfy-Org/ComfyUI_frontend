@@ -1,4 +1,6 @@
+import { useToast } from '@/components/ui/toast/toastStore'
 import { leaveForSignUp } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { isPrototypeFrame } from '@/prototypes/des1417/protoMode'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const lazyApiNodesSignInContent = () =>
@@ -46,6 +48,11 @@ export function useAuthDialogs() {
   }
 
   async function showSignInDialog(): Promise<boolean> {
+    if (isPrototypeFrame()) {
+      useToast().info('You can’t sign in to this prototype')
+      return false
+    }
+
     if (leaveForSignUp()) return false
     const [{ default: SignInContent }, { default: ComfyOrgHeader }] =
       await Promise.all([lazySignInContent(), lazyComfyOrgHeader()])

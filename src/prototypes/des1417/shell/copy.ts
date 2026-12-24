@@ -31,4 +31,7 @@ export const copy = {
   settings: 'Prototype settings',
   restart: 'Restart',
   next: 'Next',
+  notReal: 'Prototype. Claude is scripted, and nothing here is real.',
+  tooNarrow: 'Open this on a larger screen',
+  tooNarrowHint: 'The prototype shows a chat and ComfyUI side by side.',
 }

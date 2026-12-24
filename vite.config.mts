@@ -41,6 +41,7 @@ const ANALYZE_BUNDLE = process.env.ANALYZE_BUNDLE === 'true'
 const DISABLE_TEMPLATES_PROXY = process.env.DISABLE_TEMPLATES_PROXY === 'true'
 const GENERATE_SOURCEMAP = process.env.GENERATE_SOURCEMAP !== 'false'
 const COLLECT_COVERAGE = process.env.COLLECT_COVERAGE === 'true'
+const IS_DES_1417_PROTOTYPE = process.env.VITE_DES_1417_PROTOTYPE === 'true'
 const IS_STORYBOOK = process.env.npm_lifecycle_event === 'storybook'
 const TEST_SYSTEM_TIME = Date.parse('2024-06-15T12:00:00Z')
 const BROWSER_TESTS_DIR = resolve('browser_tests')
@@ -153,6 +154,21 @@ const NON_CRITICAL_LITEGRAPH_COVERAGE_EXCLUDE = [
   'src/lib/litegraph/src/types/**',
   'src/lib/litegraph/src/widgets/**',
 ]
+
+const DES_1417_CONTENT_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' data: blob:",
+  "worker-src 'self' blob:",
+  "frame-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+].join('; ')
 
 // Open Graph / Twitter Meta Tags Constants
 const VITE_OG_URL = 'https://cloud.comfy.org'
@@ -599,7 +615,7 @@ export default defineConfig({
       name: 'inject-user-stylesheet-links',
       enforce: 'post',
       transformIndexHtml(html) {
-        if (DISTRIBUTION === 'cloud') return html
+        if (DISTRIBUTION === 'cloud' || IS_DES_1417_PROTOTYPE) return html
 
         return {
           html,
@@ -617,6 +633,30 @@ export default defineConfig({
         }
       },
     },
+
+    ...(IS_DES_1417_PROTOTYPE
+      ? [
+          {
+            name: 'des-1417-public-page',
+            enforce: 'post' as const,
+            transformIndexHtml: () => [
+              {
+                tag: 'meta',
+                attrs: {
+                  'http-equiv': 'Content-Security-Policy',
+                  content: DES_1417_CONTENT_POLICY,
+                },
+                injectTo: 'head-prepend' as const,
+              },
+              {
+                tag: 'meta',
+                attrs: { name: 'robots', content: 'noindex, nofollow' },
+                injectTo: 'head-prepend' as const,
+              },
+            ],
+          },
+        ]
+      : []),
 
     // Twitter/Open Graph meta tags plugin (cloud distribution only)
     {
