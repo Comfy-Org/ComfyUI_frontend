@@ -1,5 +1,5 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { computed, shallowRef, toValue, watch } from 'vue'
+import { computed, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 
 import {
@@ -10,6 +10,8 @@ import {
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { savedImageUrls } from '@/renderer/extensions/vueNodes/widgets/utils/savedImageUrls'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+
+const sourceIdBySavedOutput = new Map<string, string>()
 
 export function useSavedInputImage(
   node: ComputedRef<LGraphNode | null | undefined>,
@@ -46,13 +48,18 @@ export function useSavedInputImage(
       : undefined
   })
 
-  const savedSource = shallowRef(source.value)
+  const sourceId = computed(() => source.value && String(source.value.id))
+
+  const savedKey = computed(() => JSON.stringify([node.value?.id, saved.value]))
+
   watch(
-    saved,
-    () => {
-      savedSource.value = source.value
+    savedKey,
+    (key) => {
+      if (!saved.value || !sourceId.value || sourceIdBySavedOutput.has(key))
+        return
+      sourceIdBySavedOutput.set(key, sourceId.value)
     },
-    { flush: 'sync' },
+    { flush: 'sync', immediate: true },
   )
 
   const upstreamUrl = useWidgetInputImageUrl(
@@ -66,7 +73,7 @@ export function useSavedInputImage(
 
     if (upstreamUrl.value) return upstreamUrl.value
 
-    return savedSource.value === source.value
+    return sourceIdBySavedOutput.get(savedKey.value) === sourceId.value
       ? savedImageUrls(saved.value)[0]
       : undefined
   })

@@ -545,6 +545,56 @@ describe('useImageCrop', () => {
     expect(vm.imageUrl).toBe(expected)
   })
 
+  function openCropWorkflow() {
+    const root = createTestRootGraph()
+    const producer = addImageSource(root)
+    const other = addImageSource(root)
+    const crop = addCropNode(root)
+    mockCanvasNode.mockReturnValue(crop)
+    return { crop, producer, other }
+  }
+
+  it.for([
+    {
+      name: 'shows the saved input image when its source is still connected',
+      filename: 'kept.png',
+      connectedSource: 'producer' as const,
+      expected: expect.stringContaining('filename=kept.png'),
+    },
+    {
+      name: 'hides the saved input image when another source is connected',
+      filename: 'rewired.png',
+      connectedSource: 'other' as const,
+      expected: null,
+    },
+  ])(
+    '$name after a workflow switch',
+    async ({ filename, connectedSource, expected }) => {
+      let rand = 0
+      vi.mocked(app.getRandParam).mockImplementation(() => `&rand=${++rand}`)
+      vi.mocked(outputStore.getNodeImageUrls).mockReturnValue(undefined)
+      const before = openCropWorkflow()
+      before.producer.connect(0, before.crop, 0)
+      await mountHarness()
+      outputStore.nodeOutputs[String(before.crop.id)] = {
+        input_images: [{ filename, type: 'temp' }],
+      }
+      before[connectedSource].connect(0, before.crop, 0)
+      const snapshot = outputStore.snapshotOutputs()
+      harnessCleanups.pop()?.()
+      outputStore.resetAllOutputsAndPreviews()
+
+      const after = openCropWorkflow()
+      after[connectedSource].connect(0, after.crop, 0)
+      const mountedBeforeRestore = await mountHarness()
+      outputStore.restoreOutputs(snapshot)
+      const mountedAfterRestore = await mountHarness()
+
+      expect(mountedBeforeRestore.imageUrl).toEqual(expected)
+      expect(mountedAfterRestore.imageUrl).toEqual(expected)
+    },
+  )
+
   it('clears the preview when the image input is disconnected', async () => {
     useLinkedCropNode()
     connectImageInput()
