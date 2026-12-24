@@ -94,6 +94,33 @@ describe(useAgentHighlightStore, () => {
     })
   })
 
+  it('lists a node as either edited or deleted, whichever came last', () => {
+    const store = useAgentHighlightStore()
+    store.startTurn(chatId, 'turn-1', atStart)
+    record({ nodes: [first, second] })
+    record({ removedNodes: [first] })
+    expect(store.runIn(rootGraphId)).toMatchObject({
+      nodes: [second],
+      removedNodes: [first],
+    })
+
+    record({ nodes: [first] })
+    expect(store.runIn(rootGraphId)).toMatchObject({
+      nodes: [second, first],
+      removedNodes: [],
+    })
+  })
+
+  it('has nothing to show once the agent deletes the only node it added', () => {
+    const store = useAgentHighlightStore()
+    const added = createNodeLocatorId(null, toNodeId(3))
+    store.startTurn(chatId, 'turn-1', atStart)
+    record({ nodes: [added] })
+    record({ removedNodes: [added] })
+
+    expect(store.runIn(rootGraphId)).toBeNull()
+  })
+
   it('keeps comparing with the start of the turn when it resumes before any edit', () => {
     const store = useAgentHighlightStore()
     store.startTurn(chatId, 'turn-1', workflowWith(first))
@@ -148,6 +175,35 @@ describe(useAgentHighlightStore, () => {
 
     expect(store.runIn(rootGraphId)).toMatchObject({ nodes: [first] })
     expect(store.runIn(otherGraphId)).toBeNull()
+  })
+
+  it.for([
+    ['before', []],
+    ['after', [first]],
+  ] as const)(
+    'counts deletes in a workflow that was reset %s the first edit of the turn',
+    ([, edited]) => {
+      const store = useAgentHighlightStore()
+      const inNewGraph = createNodeLocatorId(null, toNodeId(3))
+      store.startTurn(chatId, 'turn-1', atStart)
+      record({ nodes: edited })
+      store.resetWorkflow(rootGraphId)
+      store.prepareEdit(chatId, workflowWith(inNewGraph))
+      record({ removedNodes: [inNewGraph, first] })
+
+      expect(store.runIn(rootGraphId)?.removedNodes).toEqual([inNewGraph])
+    },
+  )
+
+  it('keeps comparing with the start of the turn after a dismiss', () => {
+    const store = useAgentHighlightStore()
+    store.startTurn(chatId, 'turn-1', atStart)
+    record({ nodes: [first] })
+    store.dismiss(rootGraphId)
+    store.prepareEdit(chatId, workflowWith())
+    record({ removedNodes: [second] })
+
+    expect(store.runIn(rootGraphId)?.removedNodes).toEqual([second])
   })
 
   it('treats a brief idle dip as the same turn', () => {

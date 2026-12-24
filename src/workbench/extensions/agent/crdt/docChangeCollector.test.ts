@@ -264,6 +264,21 @@ describe('DocChangeCollector', () => {
       ])
     })
 
+    it('counts a change named like a link list outside the inputs and outputs', () => {
+      const { doc, collector } = setup(() => true)
+      const settings = new Y.Map<unknown>()
+      const node = docNode({ properties: new Y.Map([['settings', settings]]) })
+      const definition = new Y.Map([['nodes', new Y.Map([['7', node]])]])
+      doc.transact(() => definitionsObserverRoot(doc).set('def-1', definition))
+      collector.take()
+
+      doc.transact(() => settings.set('links', 'curved'))
+
+      expect(collector.take().interiorNodeEdits?.get('def-1')).toEqual(
+        new Set(['7']),
+      )
+    })
+
     it('is not collected otherwise', () => {
       const changes = editInsideSubgraph()
 
