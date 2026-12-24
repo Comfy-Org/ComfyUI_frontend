@@ -77,10 +77,10 @@ export const useToast = defineStore('toast', () => {
     return add('loading', title, options)
   }
 
-  /** Changes a shown toast's text in place, without showing it again. */
+  /** Changes a shown toast in place, without showing it again. */
   function update(
     id: ToastId,
-    changes: Partial<Pick<Toast, 'title' | 'description'>>,
+    changes: Partial<Pick<Toast, 'title' | 'description' | 'actions'>>,
   ) {
     toasts.value = toasts.value.map((toast) =>
       toast.id === id ? { ...toast, ...changes } : toast,

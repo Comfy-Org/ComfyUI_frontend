@@ -1,6 +1,7 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
@@ -66,6 +67,24 @@ describe('ProjectSwitcher', () => {
     expect(
       await screen.findByRole('menuitemradio', { name: /^Studio/ }),
     ).toBeInTheDocument()
+  })
+
+  it('ignores a request made while projects are unavailable', async () => {
+    listProjects.mockRejectedValueOnce(
+      new WorkspaceApiError('Projects off', 403, 'projects_not_available'),
+    )
+    await useProjectsStore().load()
+    render(ProjectSwitcher, { global: { plugins: [i18n] } })
+
+    useProjectsStore().requestSwitcherOpen()
+    await nextTick()
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-2' })
+    listProjects.mockResolvedValue(listProjectsByRole.owner)
+    await useProjectsStore().load()
+
+    expect(
+      await screen.findByTestId('project-switcher-trigger'),
+    ).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('switches projects via projectSwitchStore and updates the trigger label', async () => {
