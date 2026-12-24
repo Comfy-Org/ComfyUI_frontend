@@ -3027,6 +3027,31 @@ describe('PostHogTelemetryProvider', () => {
       expect(result.$set_once).toHaveProperty('plan', 'free')
     })
 
+    it('strips the query and fragment from every URL property', async () => {
+      createProvider()
+      await vi.dynamicImportSettled()
+
+      const loginUrl = 'https://cloud.comfy.org/cloud/login'
+      const result = runBeforeSend({
+        uuid: 'test',
+        event: '$pageview',
+        properties: {
+          $current_url: `${loginUrl}?previousFullPath=%252F%253Finvite%253Dabc#abc`,
+          utm_source: 'google',
+        },
+        $set: { $current_url: `${loginUrl}?invite=abc` },
+        $set_once: { $initial_current_url: `${loginUrl}?invite=abc` },
+      })
+      assert.exists(result)
+
+      expect(result.properties).toMatchObject({
+        $current_url: loginUrl,
+        utm_source: 'google',
+      })
+      expect(result.$set).toEqual({ $current_url: loginUrl })
+      expect(result.$set_once).toEqual({ $initial_current_url: loginUrl })
+    })
+
     it('strips the retired starter prompt flag while preserving other flags', async () => {
       createProvider()
       await vi.dynamicImportSettled()
