@@ -381,6 +381,19 @@ function fireNodeRemovalLifecycles(nodes: LGraphNode[]): void {
   }
 }
 
+function moveCanvasesOffReleasedSubgraphs(
+  rootGraph: LGraph,
+  subgraphs: readonly Subgraph[],
+): void {
+  const released = new Set<LGraph>(subgraphs)
+  const canvases = new Set(
+    subgraphs.flatMap((subgraph) => subgraph.list_of_graphcanvas ?? []),
+  )
+  for (const canvas of canvases) {
+    if (canvas.graph && released.has(canvas.graph)) canvas.setGraph(rootGraph)
+  }
+}
+
 function teardownOwnedGraphs(owner: LGraph): void {
   const rootGraphId = getRuntimeRootGraph(owner)?.id ?? owner.id
   const initialOwnedGraphs = owner.isRootGraph
@@ -1494,9 +1507,15 @@ export class LGraph
    * Used when the last {@link SubgraphNode} of a definition is removed, and
    * to roll back a definition whose {@link createSubgraph} failed part-way so
    * the same id can be registered again later.
+   *
+   * A canvas still viewing a released definition moves to the root graph
+   * first: a remote edit (e.g. an agent turn) can remove the last instance
+   * while the user is inside it, and a stranded canvas keeps serializing a
+   * definition whose nodes no longer have stored state.
    */
   releaseSubgraphs(subgraphs: readonly Subgraph[]): void {
     try {
+      moveCanvasesOffReleasedSubgraphs(this.rootGraph, subgraphs)
       for (const subgraph of subgraphs) {
         const nodes: LGraphNode[] = []
         visitGraphNodes(subgraph, (node) => nodes.push(node))

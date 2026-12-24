@@ -810,11 +810,13 @@ export class LinkConnector {
         }
       }
     } else {
-      console.error(
-        'Invalid connectingTo state &/ ioNode',
+      // Log ids only: console forwarders (e.g. Datadog) serialize object
+      // arguments, and an IO node reaches the whole graph through toJSON.
+      console.error('Invalid connectingTo state &/ ioNode', {
         connectingTo,
-        ioNode,
-      )
+        ioNode: ioNode instanceof SubgraphInputNode ? 'input' : 'output',
+        subgraphId: ioNode.subgraph.id,
+      })
     }
   }
 
