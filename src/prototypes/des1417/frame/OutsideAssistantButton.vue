@@ -59,8 +59,10 @@ const items = computed<MenuItem[]>(() => [
   },
   { separator: true },
   {
-    label: `Stop ${ASSISTANT.name} editing`,
-    icon: 'icon-[lucide--circle-stop]',
+    label: store.isWorking
+      ? `Stop ${ASSISTANT.name} editing`
+      : `Don’t let ${ASSISTANT.name} edit`,
+    icon: store.isWorking ? 'icon-[lucide--circle-stop]' : 'icon-[lucide--ban]',
     disabled: !store.isWorking && !store.canEdit,
     command: () => bridge()?.stopEditing(),
   },

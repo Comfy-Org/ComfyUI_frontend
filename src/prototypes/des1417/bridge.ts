@@ -34,7 +34,7 @@ export type RunResult =
   | { outcome: 'refused'; errors: number }
 
 export interface BridgeEvents {
-  /** The person chose "Stop Claude Code editing" in ComfyUI. */
+  /** The person stopped the editing, or took the permission back. */
   stopEditing: undefined
   activeWorkflow: string
 }
@@ -51,6 +51,8 @@ export interface ComfyBridge {
   run(workflow: string): Promise<RunResult>
   stopRun(): void
   runProgress(): RunProgress | null
+  /** Closes the "issues found" notice. The errors stay on the nodes. */
+  hideErrorNotice(workflow: string): void
   errorCount(workflow: string): number
   activeWorkflow(): string
   openWorkflow(workflow: string): Promise<void>

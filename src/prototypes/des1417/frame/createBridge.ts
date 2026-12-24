@@ -17,6 +17,7 @@ import { useWorkflowService } from '@/platform/workflow/core/services/workflowSe
 import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import type {
   BridgeEvents,
   ComfyBridge,
@@ -38,6 +39,7 @@ import {
 import { fakeServer } from './fakeServer'
 import { applyEdit } from './graphEdits'
 import { ASSISTANT, useOutsideAssistantStore } from './outsideAssistantStore'
+import { withChange } from './undoSteps'
 
 const CHAT_ID = 'des-1417-chat'
 const PERMISSION_TOAST_ID = 'des-1417-edit-permission'
@@ -56,11 +58,12 @@ export function createBridge(): ComfyBridge & { stopEditing(): void } {
   const assistant = useOutsideAssistantStore()
   const executionStore = useExecutionStore()
   const errorStore = useExecutionErrorStore()
+  const errorOverlay = useErrorOverlayStore()
   const toast = useToast()
   const { openGraphOf } = useFocusNode()
 
   const listeners: Listeners = { stopEditing: [], activeWorkflow: [] }
-  let request: { workflow: ComfyWorkflow; undoLength?: number } | null = null
+  let request: { workflow: ComfyWorkflow; before?: Snapshot } | null = null
   let requests = 0
   let runningWorkflow: ComfyWorkflow | null = null
   let settlePermission: ((allowed: boolean) => void) | null = null
@@ -90,26 +93,41 @@ export function createBridge(): ComfyBridge & { stopEditing(): void } {
   }
 
   /**
-   * Keeps one undo step per request: the state from before its first edit
-   * stays in the queue and the states between its own edits are dropped.
+   * Makes an edit as part of the request's single undo step. The person's own
+   * edits during a request stay separate steps: they go on top of the
+   * assistant's, and each later edit of the assistant is added below them.
    */
-  function captureUndo(workflow: ComfyWorkflow) {
+  function editInOneStep(workflow: ComfyWorkflow, edit: () => void) {
     const tracker = workflow.changeTracker
     const { graph } = workflow
-    if (!tracker || !graph || !request) return
-    const before = tracker.undoQueue.length
+    if (!tracker || !graph || !request) return edit()
+    if (isActive(workflow)) tracker.captureCanvasState()
+    const before = tracker.activeState
+    const length = tracker.undoQueue.length
+    edit()
     if (isActive(workflow)) {
       tracker.captureCanvasState()
     } else {
-      tracker.undoQueue.push(tracker.activeState)
+      tracker.undoQueue.push(before)
       tracker.redoQueue.length = 0
       tracker.activeState = clone(graph.serialize()) as unknown as Snapshot
       workflow.isModified = true
     }
-    if (tracker.undoQueue.length === before) return
-    if (request.undoLength === undefined)
-      request.undoLength = tracker.undoQueue.length
-    else tracker.undoQueue.splice(before)
+    if (tracker.undoQueue.length === length) return
+    const start = request.before
+      ? tracker.undoQueue.indexOf(request.before)
+      : -1
+    if (start < 0) {
+      request.before = tracker.undoQueue.at(-1)
+      return
+    }
+    tracker.undoQueue.splice(length)
+    for (let i = start + 1; i < length; i++)
+      tracker.undoQueue[i] = withChange(
+        tracker.undoQueue[i],
+        before,
+        tracker.activeState,
+      )
   }
 
   /**
@@ -240,7 +258,11 @@ export function createBridge(): ComfyBridge & { stopEditing(): void } {
             'It can change nodes and values. It will ask before running anything.',
           closable: false,
           actions: [
-            { label: 'Allow', onClick: () => settlePermission?.(true) },
+            {
+              label: 'Allow',
+              variant: 'primary',
+              onClick: () => settlePermission?.(true),
+            },
             { label: 'Don’t allow', onClick: () => settlePermission?.(false) },
           ],
         })
@@ -268,9 +290,14 @@ export function createBridge(): ComfyBridge & { stopEditing(): void } {
       const workflow = find(name)
       if (!workflow?.graph || !request) return
       const { graph } = workflow
-      const changed = ops.flatMap((op) => applyEdit(graph, op) ?? [])
+      const changed: number[] = []
+      editInOneStep(workflow, () => {
+        for (const op of ops) {
+          const id = applyEdit(graph, op)
+          if (id !== null) changed.push(id)
+        }
+      })
       for (const op of ops) clearSolvedErrors(workflow, graph, op)
-      captureUndo(workflow)
       useApp().canvas.setDirty(true, true)
       assistant.lastNodeId = changed.at(-1) ?? assistant.lastNodeId
       highlight.recordEdits({
@@ -326,6 +353,10 @@ export function createBridge(): ComfyBridge & { stopEditing(): void } {
       )
     },
 
+    hideErrorNotice(name) {
+      const workflow = find(name)
+      if (workflow) errorOverlay.dismissErrorOverlay(rootIdOf(workflow))
+    },
     errorCount,
     activeWorkflow: () => workflowStore.activeWorkflow?.filename ?? '',
     async openWorkflow(name) {

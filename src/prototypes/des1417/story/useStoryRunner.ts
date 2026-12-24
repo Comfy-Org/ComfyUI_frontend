@@ -178,6 +178,11 @@ export function useStoryRunner() {
     }
   }
 
+  /** Stopping the editing does not stop a run, so the chat says so. */
+  function runContinues(comfy: ComfyBridge): string {
+    return comfy.runProgress() ? 'The run continues. ' : ''
+  }
+
   /** After "Stop editing" in ComfyUI: says so and waits to be asked again. */
   async function resumeIfStopped(comfy: ComfyBridge, play: number) {
     while (stoppedByPerson) {
@@ -191,7 +196,7 @@ export function useStoryRunner() {
         [
           {
             p: [
-              `I stopped. What I changed so far is still in “${scenario.value.workflow}”, and the rest is not done. Undo in ComfyUI takes it back.`,
+              `I stopped. ${runContinues(comfy)}What I changed so far is still in “${scenario.value.workflow}”, and the rest is not done. Undo in ComfyUI takes it back.`,
             ],
           },
         ],
@@ -269,6 +274,9 @@ export function useStoryRunner() {
           comfy.setWaitingForAnswer(false)
           break
         }
+        case 'hideErrorNotice':
+          comfy.hideErrorNotice(scenario.value.workflow)
+          break
         case 'say':
           await gate(play)
           await say(
@@ -347,7 +355,7 @@ export function useStoryRunner() {
       else
         add({
           kind: 'activity',
-          text: 'You stopped the editing in ComfyUI. I’ll ask before I edit again',
+          text: `You turned off editing in ComfyUI. ${runContinues(comfy)}I’ll ask before I edit again.`,
           state: 'stopped',
         })
     })

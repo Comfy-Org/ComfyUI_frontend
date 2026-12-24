@@ -12,7 +12,11 @@
     </header>
 
     <div ref="scroller" class="scrollbar-custom min-h-0 flex-1 px-4 pt-2 pb-6">
-      <div aria-live="polite" class="flex min-h-full flex-col gap-4">
+      <div
+        ref="messages"
+        aria-live="polite"
+        class="flex min-h-full flex-col gap-4"
+      >
         <p
           v-if="story.entries.value.length === 0"
           class="m-auto max-w-64 text-center text-sm text-muted-foreground"
@@ -77,7 +81,8 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
-import { nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
+import { ref, useTemplateRef } from 'vue'
 
 import type { NodeRef } from '@/prototypes/des1417/story/types'
 import type { StoryRunner } from '@/prototypes/des1417/story/useStoryRunner'
@@ -90,6 +95,7 @@ const emit = defineEmits<{ openNode: [node: NodeRef] }>()
 
 const draft = ref('')
 const scroller = useTemplateRef('scroller')
+const messages = useTemplateRef('messages')
 
 function send() {
   const text = draft.value.trim()
@@ -98,12 +104,9 @@ function send() {
   story.send(text)
 }
 
-watch(
-  [() => story.entries.value.length, story.isThinking, story.replies],
-  async () => {
-    await nextTick()
-    const element = scroller.value
-    element?.scrollTo({ top: element.scrollHeight, behavior: 'smooth' })
-  },
-)
+/** The reply buttons and images change the height after a message is added. */
+useResizeObserver([scroller, messages], () => {
+  const element = scroller.value
+  if (element) element.scrollTop = element.scrollHeight
+})
 </script>

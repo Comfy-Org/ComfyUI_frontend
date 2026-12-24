@@ -34,6 +34,7 @@ export interface Reply {
 
 export type Step =
   | { do: 'user'; replies: Reply[] }
+  | { do: 'hideErrorNotice' }
   | { do: 'say'; message: Said }
   | { do: 'tool'; doing: string; done: string; ms: number }
   | { do: 'askToEdit'; denied: Message; askAgain: Reply }

@@ -183,6 +183,7 @@ const permission: Step = {
 }
 
 const readAndExplain: Step[] = [
+  { do: 'hideErrorNotice' },
   {
     do: 'tool',
     doing: 'Reading “Product shot”',
