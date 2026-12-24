@@ -3969,8 +3969,10 @@ const NOTHING_REMOVED: RemovedInteriors = {
 /**
  * Whether every live interior of `subgraph` pairs with a document interior of
  * the same type, and if not, whether the document recorded deleting one that
- * does not. A pairing no frame recorded never accepts a live interior whose
- * own id the document deleted as some other document interior.
+ * does not. A deletion is read under the document id the live interior pairs
+ * with, since a renumbered interior's live id is not its document id. A
+ * pairing no frame recorded never accepts a live interior whose own id the
+ * document deleted as some other document interior.
  */
 function interiorNodeAbsence(
   subgraph: LGraph,
@@ -3989,7 +3991,11 @@ function interiorNodeAbsence(
       (type === undefined || type === node.type) &&
       (pairing.recorded || docId === liveId || !removed.has(liveId))
     if (present) continue
-    if (removed.has(liveId)) return 'removed'
+    if (
+      removed.has(docId ?? liveId) ||
+      (!pairing.recorded && removed.has(liveId))
+    )
+      return 'removed'
     absence = 'unconfirmed'
   }
   return absence

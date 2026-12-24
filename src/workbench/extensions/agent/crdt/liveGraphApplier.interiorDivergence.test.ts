@@ -216,6 +216,30 @@ describe('LiveGraphApplier.holdsEntitiesAbsentFrom over subgraph interiors', () 
     expect(applier.absenceFrom(deleted)).toBe('removed')
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5046347750
+  it('reads a recorded deletion under the document id a renumbered interior pairs with', () => {
+    const { graph, subgraph } = rootWithHost()
+    addInterior(subgraph, 8)
+    addInterior(subgraph, 99)
+    const doc = docWith(subgraph.id, [definitionWith(subgraph, [7, 99])])
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+    applier.applyChanges(
+      doc,
+      {
+        nodes: new Map(),
+        widgets: new Map(),
+        resyncNodes: new Map(),
+        links: new Set(),
+        interiorDefinitions: new Set([subgraph.id]),
+      },
+      { actor: 'peer', opIds: [] },
+    )
+    deleteInterior(doc, subgraph.id, 7)
+
+    expect(subgraph.nodes.map((node) => Number(node.id))).toEqual([8, 99])
+    expect(applier.absenceFrom(doc)).toBe('removed')
+  })
+
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5043091525
   it('never pairs a live interior the document deleted with a same-type replacement', () => {
     const { graph, subgraph } = rootWithHost()
