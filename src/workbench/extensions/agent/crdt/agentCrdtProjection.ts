@@ -80,6 +80,11 @@ export type FrameOutcome =
       failureKinds: ApplyResult['failureKinds']
     }
 
+interface ProjectedFrame {
+  outcome: Extract<FrameOutcome, { applied: true }>
+  settledInteriorLinks: ApplyResult['settledInteriorLinks']
+}
+
 type RetryOutcome = Pick<
   Extract<FrameOutcome, { applied: true }>,
   'applied' | 'createdNodeIds' | 'failureCount'
@@ -105,6 +110,21 @@ function changesAgainstDoc(doc: Y.Doc, changes: FrameChanges): FrameChanges {
     else nodes.set(id, change === 'delete' ? 'update' : change)
   }
   return { ...changes, nodes }
+}
+
+/** The frame's work less the interior links it already finished. */
+function withoutSettledLinks(
+  changes: FrameChanges,
+  settled: ApplyResult['settledInteriorLinks'],
+): FrameChanges {
+  if (!changes.interiorLinkAdds?.size || !settled.size) return changes
+  const interiorLinkAdds = new Map<string, ReadonlySet<string>>()
+  for (const [definitionId, keys] of changes.interiorLinkAdds) {
+    const done = settled.get(definitionId)
+    const left = done ? [...keys].filter((key) => !done.has(key)) : [...keys]
+    if (left.length > 0) interiorLinkAdds.set(definitionId, new Set(left))
+  }
+  return { ...changes, interiorLinkAdds }
 }
 
 function linkChanges(links: ReadonlySet<string>): FrameChanges {
@@ -375,7 +395,7 @@ export class AgentCrdtProjection {
     try {
       for (; index < queued.length; index++) {
         const failed = queued[index]
-        const outcome = this.project(
+        const { outcome, settledInteriorLinks } = this.project(
           workflowId,
           target,
           changesAgainstDoc(target.follower.doc, failed.changes),
@@ -385,7 +405,10 @@ export class AgentCrdtProjection {
         createdNodeIds.push(...outcome.createdNodeIds)
         if (outcome.failureCount === 0) continue
         failureCount += outcome.failureCount
-        stillFailing.push(failed)
+        stillFailing.push({
+          ...failed,
+          changes: withoutSettledLinks(failed.changes, settledInteriorLinks),
+        })
       }
       completed = true
     } finally {
@@ -516,9 +539,19 @@ export class AgentCrdtProjection {
     context: RemoteApplyContext,
     mode: ApplyMode = 'merge',
   ): Extract<FrameOutcome, { applied: true }> {
-    const outcome = this.project(workflowId, target, changes, context, mode)
+    const { outcome, settledInteriorLinks } = this.project(
+      workflowId,
+      target,
+      changes,
+      context,
+      mode,
+    )
     if (outcome.failureCount > 0)
-      target.failedProjections.push({ changes, context, mode })
+      target.failedProjections.push({
+        changes: withoutSettledLinks(changes, settledInteriorLinks),
+        context,
+        mode,
+      })
     return outcome
   }
 
@@ -528,21 +561,22 @@ export class AgentCrdtProjection {
     changes: FrameChanges,
     context: RemoteApplyContext,
     mode: ApplyMode,
-  ): Extract<FrameOutcome, { applied: true }> {
+  ): ProjectedFrame {
     const previous = this.projectingWorkflowId
     this.projectingWorkflowId = workflowId
-    const { createdNodeIds, failureCount, failureKinds } = (() => {
-      try {
-        return this.applier.applyChanges(
-          target.follower.doc,
-          changes,
-          context,
-          mode,
-        )
-      } finally {
-        this.projectingWorkflowId = previous
-      }
-    })()
+    const { createdNodeIds, failureCount, failureKinds, settledInteriorLinks } =
+      (() => {
+        try {
+          return this.applier.applyChanges(
+            target.follower.doc,
+            changes,
+            context,
+            mode,
+          )
+        } finally {
+          this.projectingWorkflowId = previous
+        }
+      })()
     if (createdNodeIds.length > 0) {
       recordDevEvent('agent_node_adapters_materialized', {
         workflowId,
@@ -550,12 +584,15 @@ export class AgentCrdtProjection {
       })
     }
     return {
-      applied: true,
-      hadChanges: mode === 'replace' || hasFrameChanges(changes),
-      nodes: docNodeDelta(changes),
-      createdNodeIds,
-      failureCount,
-      failureKinds,
+      outcome: {
+        applied: true,
+        hadChanges: mode === 'replace' || hasFrameChanges(changes),
+        nodes: docNodeDelta(changes),
+        createdNodeIds,
+        failureCount,
+        failureKinds,
+      },
+      settledInteriorLinks,
     }
   }
 }

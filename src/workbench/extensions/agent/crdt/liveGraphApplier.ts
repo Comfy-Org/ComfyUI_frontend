@@ -200,11 +200,14 @@ export interface ApplyResult {
   createdNodeIds: NodeId[]
   failureCount: number
   failureKinds: Readonly<Record<string, number>>
+  /** Interior link keys per definition the frame finished; a retry skips them. */
+  settledInteriorLinks: ReadonlyMap<string, ReadonlySet<string>>
 }
 
 interface FrameFailures {
   count: number
   kinds: Map<string, number>
+  settledInteriorLinks: Map<string, Set<string>>
 }
 
 /**
@@ -1347,6 +1350,8 @@ export class LiveGraphApplier {
   private readonly deps: LiveGraphApplierDeps
   private readonly reported = new Set<string>()
   private readonly interiorIds = new Map<string, Map<string, NodeId>>()
+  /** Peer subgraph input links held back while copies of their definition disagree. */
+  private readonly ambiguousFeeds = new Map<string, Set<string>>()
   private readonly frameFailures: FrameFailures[] = []
   private readonly frameDocs: Y.Doc[] = []
   private readonly rebuiltHostArrays = new WeakMap<
@@ -1371,8 +1376,18 @@ export class LiveGraphApplier {
     mode: ApplyMode = 'merge',
   ): ApplyResult {
     const graph = this.deps.getGraph()
-    if (!graph) return { createdNodeIds: [], failureCount: 0, failureKinds: {} }
-    const failures: FrameFailures = { count: 0, kinds: new Map() }
+    if (!graph)
+      return {
+        createdNodeIds: [],
+        failureCount: 0,
+        failureKinds: {},
+        settledInteriorLinks: new Map(),
+      }
+    const failures: FrameFailures = {
+      count: 0,
+      kinds: new Map(),
+      settledInteriorLinks: new Map(),
+    }
     this.frameFailures.push(failures)
     this.frameDocs.push(doc)
     try {
@@ -1441,6 +1456,7 @@ export class LiveGraphApplier {
           createdNodeIds: created,
           failureCount: failures.count,
           failureKinds: Object.fromEntries(failures.kinds),
+          settledInteriorLinks: failures.settledInteriorLinks,
         }
       })
     } finally {
@@ -2336,23 +2352,52 @@ export class LiveGraphApplier {
         ),
       )
     }
-    if (changes.interiorLinkAdds?.size) {
-      const docLinks = readSubgraphInteriorLinks(doc)
-      const slotNames = readSubgraphInteriorSlotNames(doc)
-      const boundaries = readBoundaryDeclarations(doc)
-      forEachInteriorAdd(graph, changes.interiorLinkAdds, docLinks, (add) =>
-        this.try(context, () =>
-          this.buildInteriorLink({
-            boundaries,
-            subgraph: add.subgraph,
-            definitionId: add.definitionId,
-            link: add.entry,
-            slotNames: slotNames.get(add.definitionId),
-            rollback: context.rollback === true,
-          }),
-        ),
+    const rollback = context.rollback === true
+    if (
+      !changes.interiorLinkAdds?.size &&
+      (rollback || !this.ambiguousFeeds.size)
+    )
+      return
+    const boundaries = readBoundaryDeclarations(doc)
+    const linkAdds = rollback
+      ? (changes.interiorLinkAdds ?? new Map())
+      : mergeInteriorKeys(
+          changes.interiorLinkAdds,
+          this.takeAgreedFeeds(boundaries),
+        )
+    if (!linkAdds.size) return
+    const docLinks = readSubgraphInteriorLinks(doc)
+    const slotNames = readSubgraphInteriorSlotNames(doc)
+    const failures = this.frameFailures.at(-1)
+    forEachInteriorAdd(graph, linkAdds, docLinks, (add) => {
+      const before = failures?.count
+      this.try(context, () =>
+        this.buildInteriorLink({
+          boundaries,
+          subgraph: add.subgraph,
+          definitionId: add.definitionId,
+          key: add.key,
+          link: add.entry,
+          slotNames: slotNames.get(add.definitionId),
+          rollback,
+        }),
       )
+      if (failures && failures.count === before)
+        addInteriorKey(failures.settledInteriorLinks, add.definitionId, add.key)
+    })
+  }
+
+  /** Takes the held-back feeds whose definition copies now agree. */
+  private takeAgreedFeeds(
+    boundaries: BoundaryDeclarations,
+  ): Map<string, Set<string>> {
+    const agreed = new Map<string, Set<string>>()
+    for (const [definitionId, keys] of this.ambiguousFeeds) {
+      if (boundaries.get(definitionId) === null) continue
+      agreed.set(definitionId, keys)
+      this.ambiguousFeeds.delete(definitionId)
     }
+    return agreed
   }
 
   private pairExistingInteriors(
@@ -2467,6 +2512,7 @@ export class LiveGraphApplier {
     boundaries,
     subgraph,
     definitionId,
+    key,
     link,
     slotNames,
     rollback,
@@ -2508,6 +2554,8 @@ export class LiveGraphApplier {
       ] as const
       if (!target && !rollback) this.reportOnce(...unresolved)
       else this.reportTerminal(...unresolved)
+      if (target && !rollback && boundaries.get(definitionId) === null)
+        addInteriorKey(this.ambiguousFeeds, definitionId, key)
       return
     }
     if (source.connect(input, target)) return
@@ -3769,9 +3817,32 @@ interface InteriorLinkBuild {
   boundaries: BoundaryDeclarations
   subgraph: LGraph
   definitionId: string
+  key: string
   link: InteriorLink
   slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined
   rollback: boolean
+}
+
+function addInteriorKey(
+  keys: Map<string, Set<string>>,
+  definitionId: string,
+  key: string,
+): void {
+  const held = keys.get(definitionId) ?? new Set<string>()
+  held.add(key)
+  keys.set(definitionId, held)
+}
+
+function mergeInteriorKeys(
+  first: ReadonlyMap<string, ReadonlySet<string>> | undefined,
+  second: ReadonlyMap<string, ReadonlySet<string>>,
+): ReadonlyMap<string, ReadonlySet<string>> {
+  if (!second.size) return first ?? second
+  const merged = new Map<string, Set<string>>()
+  for (const source of [first ?? new Map(), second])
+    for (const [definitionId, keys] of source)
+      for (const key of keys) addInteriorKey(merged, definitionId, key)
+  return merged
 }
 
 function forEachInteriorAdd<T>(
