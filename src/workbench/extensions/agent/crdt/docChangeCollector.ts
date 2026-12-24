@@ -336,6 +336,7 @@ function isLinkReferenceEvent(
   if (event instanceof Y.YArrayEvent)
     return path.length === 3 && side === 'outputs' && list === 'links'
   if (!(event instanceof Y.YMapEvent) || path.length !== 2) return false
+  if (side !== 'inputs' && side !== 'outputs') return false
   const reference = side === 'inputs' ? 'link' : 'links'
   return [...event.keysChanged].every((key) => key === reference)
 }

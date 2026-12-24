@@ -1,5 +1,6 @@
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { difference, union } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowReactive } from 'vue'
 
@@ -140,19 +141,21 @@ export const useAgentHighlightStore = defineStore('agentHighlight', () => {
     removedNodes,
   }: AgentEdits): void {
     const turn = turns.get(chatId) ?? newTurn(null)
-    const previous = turn.edits.get(rootGraphId)
+    const { nodes: earlier = [], removedNodes: removedEarlier = [] } =
+      turn.edits.get(rootGraphId) ?? {}
     const atStart = turn.nodesAtStart.get(rootGraphId)
     const removed = removedNodes.filter((node) => atStart?.has(node))
-    if (nodes.length === 0 && removed.length === 0 && !previous) return
-    cancelEnding(chatId)
-    const { nodes: earlier = [], removedNodes: removedEarlier = [] } =
-      previous ?? {}
     const edits: WorkflowEdits = {
       agent,
-      nodes: [...earlier.filter((node) => !nodes.includes(node)), ...nodes],
+      nodes: [...difference(earlier, [...nodes, ...removedNodes]), ...nodes],
       latestNodes: nodes,
-      removedNodes: [...new Set([...removedEarlier, ...removed])],
+      removedNodes: difference(union(removedEarlier, removed), nodes),
     }
+    if (edits.nodes.length === 0 && edits.removedNodes.length === 0) {
+      forgetEdits(chatId, rootGraphId)
+      return
+    }
+    cancelEnding(chatId)
     turns.set(chatId, {
       ...turn,
       phase: 'working',
@@ -172,12 +175,23 @@ export const useAgentHighlightStore = defineStore('agentHighlight', () => {
     turns.set(chatId, { ...turn, edits })
   }
 
+  function forgetNodesAtStart(chatId: string, rootGraphId: RootGraphId): void {
+    const turn = turns.get(chatId)
+    if (!turn?.nodesAtStart.has(rootGraphId)) return
+    const nodesAtStart = new Map(turn.nodesAtStart)
+    nodesAtStart.delete(rootGraphId)
+    turns.set(chatId, { ...turn, nodesAtStart })
+  }
+
   function dismiss(rootGraphId: RootGraphId): void {
     if (openChatId.value !== null) forgetEdits(openChatId.value, rootGraphId)
   }
 
   function resetWorkflow(rootGraphId: RootGraphId): void {
-    for (const chatId of turns.keys()) forgetEdits(chatId, rootGraphId)
+    for (const chatId of turns.keys()) {
+      forgetEdits(chatId, rootGraphId)
+      forgetNodesAtStart(chatId, rootGraphId)
+    }
   }
 
   return {

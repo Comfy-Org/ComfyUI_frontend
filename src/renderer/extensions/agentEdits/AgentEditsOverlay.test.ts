@@ -638,6 +638,23 @@ describe('AgentEditsOverlay', () => {
     expect(banner()).toHaveTextContent('Comfy Agent removed 1 node')
   })
 
+  it('leaves out a delete the user undid, until they redo it', async () => {
+    const { graph, startTurn, edit, deleteNodes, frame, finishTurn } = setup()
+    const node = addNode(graph, 1, [200, 300])
+    startTurn()
+    await edit(at(1))
+    await deleteNodes(node)
+    await finishTurn()
+
+    const restored = addNode(graph, 1, [200, 300])
+    await frame()
+    expect(banner()).not.toBeInTheDocument()
+
+    graph.remove(restored)
+    await frame()
+    expect(banner()).toHaveTextContent('Comfy Agent removed 1 node')
+  })
+
   describe('announcing the summary', () => {
     async function setupSummary() {
       const context = setup()
