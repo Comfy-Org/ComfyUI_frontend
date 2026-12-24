@@ -251,6 +251,30 @@ export class HostDoc {
     )
   }
 
+  /**
+   * A peer's deletion of interior link `linkId` from definition
+   * `definitionId`, as the host stores it. The multiplayer `disconnect` op
+   * addresses root links only, so the fixture writes the deletion directly.
+   */
+  deleteInteriorLink(definitionId: string, linkId: number): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const links = this.doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get(definitionId)
+      ?.get('links')
+    if (!(links instanceof Y.Map) || !links.has(String(linkId)))
+      throw new Error(
+        `Host definition ${definitionId} has no interior link ${linkId}`,
+      )
+    links.delete(String(linkId))
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
   replaceLink(link: HostLinkTuple): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const replacement = new Y.Array<unknown>()

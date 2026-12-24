@@ -157,6 +157,37 @@ async function nextDraftSeq(
   return draft?.doc_seq === undefined ? null : Number(draft.doc_seq)
 }
 
+const SUBGRAPH_DEFINITION_ID = subgraphWorkflow.definitions.subgraphs[0].id
+
+/** Interior link ids the canvas holds in the subgraph definition. */
+async function definitionLinkIds(page: Page): Promise<number[]> {
+  return page.evaluate(
+    (id) =>
+      [...(window.app!.rootGraph.subgraphs.get(id)?.links.keys() ?? [])]
+        .map(Number)
+        .sort((a, b) => a - b),
+    SUBGRAPH_DEFINITION_ID,
+  )
+}
+
+/** Opens a blank workflow tab, then returns to the bound one. */
+async function reopenBoundWorkflow(
+  page: Page,
+  socket: AgentFollowerHostSocket,
+  whileAway: () => void,
+): Promise<void> {
+  const topbar = new Topbar(page)
+  const subscribes = socket.subscribeCount()
+  await topbar.newWorkflowButton.click()
+  await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+  whileAway()
+  await topbar.getTab(0).click()
+  await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+  await expect.poll(() => socket.subscribeCount()).toBeGreaterThan(subscribes)
+  await socket.waitForDelivery()
+  await expect.poll(() => definitionLinkIds(page)).not.toEqual([])
+}
+
 test.describe(
   'Agent draft sequence over subgraph interiors',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
@@ -344,6 +375,164 @@ test.describe(
       })
 
       await test.step('the draft carries the restored node and no sequence, so the server seeds it', async () => {
+        expect(await nextDraftSeq(page, posts)).toBeNull()
+        expect(draftHoldsInterior(posts, INTERIOR_ID)).toBe(true)
+      })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5043629518
+    test('a tab still holding a renumbered interior link a peer deleted reports a sequence the document is ahead of', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(60_000)
+      const host = agentSubgraphHostDoc(seedWithRenumberedInteriorLinks())
+      const socket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host,
+      )
+      await socket.install()
+      const posts = await openBoundWorkflow(page, agentFlagEnabled, socket)
+
+      await test.step('a peer deletes the document link the canvas holds as link 10', async () => {
+        expect(await definitionLinkIds(page)).toEqual([
+          10, 11, 12, 13, 14, 15, 16,
+        ])
+        socket.send(
+          host.deleteInteriorLink(SUBGRAPH_DEFINITION_ID, 10 + LINK_ID_OFFSET),
+        )
+        await socket.waitForDelivery()
+        expect(await definitionLinkIds(page)).toContain(10)
+      })
+
+      await test.step('the draft tells the server the document is ahead of it', async () => {
+        const seq = await nextDraftSeq(page, posts)
+        expect(seq).not.toBeNull()
+        expect(seq).toBeLessThan(documentSeq(host))
+      })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5048032294
+    test('a reopened tab still holding a renumbered interior link a peer deleted while it was away reports a sequence the document is ahead of', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90_000)
+      const host = agentSubgraphHostDoc(seedWithRenumberedInteriorLinks())
+      const socket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host,
+      )
+      await socket.install()
+      const posts = await openBoundWorkflow(page, agentFlagEnabled, socket)
+
+      await test.step('the tab matches the document under other link ids', async () => {
+        expect(await nextDraftSeq(page, posts)).toBe(documentSeq(host))
+        socket.send({
+          type: 'agent_message_done',
+          data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null },
+        })
+        await expect(new AgentPanel(page).sendButton).toBeVisible()
+      })
+
+      await test.step('a peer deletes a document link while another workflow is open', async () => {
+        await reopenBoundWorkflow(page, socket, () => {
+          host.deleteInteriorLink(SUBGRAPH_DEFINITION_ID, 10 + LINK_ID_OFFSET)
+        })
+        expect(await definitionLinkIds(page)).toContain(10)
+      })
+
+      await test.step('the next draft tells the server the document is ahead of it', async () => {
+        const seq = await nextDraftSeq(page, posts)
+        expect(seq).not.toBeNull()
+        expect(seq).toBeLessThan(documentSeq(host))
+      })
+    })
+
+    // Negative control: a link no frame of this document paired stays seedable.
+    test('a reopened tab holding only a new local interior link still sends no sequence', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90_000)
+      const host = agentSubgraphHostDoc(seedWithRenumberedInteriorLinks())
+      const socket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host,
+      )
+      await socket.install()
+      const posts = await openBoundWorkflow(page, agentFlagEnabled, socket)
+
+      await test.step('the user adds an interior link the document does not hold', async () => {
+        await page.evaluate((id) => {
+          const subgraph = window.app!.rootGraph.subgraphs.get(id)!
+          const encoder = subgraph.nodes.find(
+            (node) => node.type === 'CLIPTextEncode',
+          )!
+          const sampler = subgraph.nodes.find(
+            (node) => node.type === 'KSampler',
+          )!
+          encoder.connect(0, sampler, 'negative')
+        }, SUBGRAPH_DEFINITION_ID)
+        await expect
+          .poll(async () =>
+            (await definitionLinkIds(page)).some((id) => id > 16),
+          )
+          .toBe(true)
+      })
+
+      await test.step('reopening keeps the new link seedable', async () => {
+        await reopenBoundWorkflow(page, socket, () => {})
+        expect(await nextDraftSeq(page, posts)).toBeNull()
+      })
+    })
+
+    // Own deletion, then Undo, then reopen: the restored links stay seedable.
+    test('a reopened tab that deleted a renumbered interior node and undid it lets the server seed the restored node', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90_000)
+      const host = agentSubgraphHostDoc(seedWithRenumberedInteriorLinks())
+      const socket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host,
+        'apply',
+      )
+      await socket.install()
+      const posts = await openBoundWorkflow(page, agentFlagEnabled, socket)
+      const nodes = new VueNodeHelpers(page)
+      const seqBefore = documentSeq(host)
+
+      await test.step('the user deletes the interior node and the document records it', async () => {
+        await nodes.enterSubgraph(HOST_ID)
+        await nodes.deleteNode(INTERIOR_ID)
+        await expect(nodes.getNodeLocator(INTERIOR_ID)).toHaveCount(0)
+        await expect.poll(() => documentSeq(host)).toBeGreaterThan(seqBefore)
+        expect(documentLinksOf(host, INTERIOR_ID)).toEqual([])
+        await socket.waitForDelivery()
+      })
+
+      await test.step('undo restores the node with its renumbered links', async () => {
+        const topbar = new Topbar(page)
+        await expect(async () => {
+          await topbar.triggerTopbarCommand(['Edit', 'Undo'])
+          await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible({
+            timeout: 1_000,
+          })
+        }).toPass({ timeout: 15_000 })
+        await expect
+          .poll(() => definitionLinkIds(page))
+          .toEqual(expect.arrayContaining([10, 11]))
+        await socket.waitForDelivery()
+      })
+
+      await test.step('after reopening, the draft carries the restored node and no sequence', async () => {
+        await reopenBoundWorkflow(page, socket, () => {})
         expect(await nextDraftSeq(page, posts)).toBeNull()
         expect(draftHoldsInterior(posts, INTERIOR_ID)).toBe(true)
       })
