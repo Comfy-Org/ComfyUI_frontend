@@ -4825,7 +4825,7 @@
     "deployment": "{build} v{version}",
     "unnamedDeployment": "Deployment {id}",
     "namedDeployment": "{name}",
-    "fullLabel": "{build} · {deployment}",
+    "titleWithQualifier": "{title} · {qualifier}",
     "version": "v{version}",
     "labelWithDetail": "{label} · {detail}",
     "updatingVersion": "v{version}, updating to v{next}",
@@ -4859,7 +4859,11 @@
     "defaultProjectPickGone": "Defaulting to Comfy Cloud because the previous environment is not available.",
     "pickNeeded": "Pick where to run your workflows in this project.",
     "projectNoDeployments": "No deployment is available for this project. Ask a workspace admin to add one.",
+    "projectNoDeploymentsCanAdd": "No deployments in this project yet. Add one with Create a custom build below.",
+    "projectEmpty": "No deployments in this project yet.",
     "projectNoTargets": "{project} has no places to run yet. Ask a workspace admin to add one.",
+    "projectNoTargetsCanAdd": "{project} has no places to run yet. Add a custom build from the Run on menu.",
+    "projectNoTargetsCanAddNoMenu": "{project} has no places to run yet. Add a custom build to this project to run here.",
     "projectSwitchDialog": {
       "title": "Choose where to run",
       "body": "{project} runs workflows in different places than your last project. Pick one to keep going.",
@@ -4972,7 +4976,8 @@
       "failed": "This deployment failed. Click to switch.",
       "notReady": "This deployment isn't ready. Click to switch.",
       "noPick": "Pick where to run your workflows in this project.",
-      "noTargets": "No deployment is available for this project. Ask a workspace admin to add one."
+      "noTargets": "No deployment is available for this project. Ask a workspace admin to add one.",
+      "noTargetsCanAdd": "No deployment is available for this project. Add a custom build to this project to run here."
     }
   },
   "platformFrame": {
