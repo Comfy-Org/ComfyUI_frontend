@@ -16,6 +16,7 @@ import AppModeToolbar from '@/components/appMode/AppModeToolbar.vue'
 import AppBuilder from '@/components/builder/AppBuilder.vue'
 import ExtensionSlot from '@/components/common/ExtensionSlot.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
+import TopbarActions from '@/components/TopbarActions.vue'
 import { useAppMode } from '@/composables/useAppMode'
 import { usePanelSizing } from '@/composables/usePanelSizing'
 import {
@@ -148,7 +149,11 @@ function dragDrop(e: DragEvent) {
     <div
       class="workflow-tabs-container pointer-events-auto h-(--workflow-tabs-height) w-full border-b border-border/50 shadow-md"
     >
-      <WorkflowTabs />
+      <WorkflowTabs>
+        <template #actions>
+          <TopbarActions />
+        </template>
+      </WorkflowTabs>
     </div>
     <div class="flex min-h-0 flex-1 bg-secondary">
       <div

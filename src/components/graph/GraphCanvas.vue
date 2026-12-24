@@ -100,7 +100,11 @@
           class="flex h-full min-w-0 flex-1 items-center border-b border-border/50 shadow-md"
         >
           <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
-          <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
+          <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'">
+            <template #actions>
+              <TopbarActions />
+            </template>
+          </WorkflowTabs>
         </div>
       </div>
     </template>
@@ -210,6 +214,7 @@ import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitter
 import NodeSearchboxPopover from '@/components/searchbox/NodeSearchBoxPopover.vue'
 import ComfyMenuButton from '@/components/sidebar/ComfyMenuButton.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
+import TopbarActions from '@/components/TopbarActions.vue'
 import TopMenuSection from '@/components/TopMenuSection.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { getSlotLinkCanvasMenu } from '@/composables/graph/slotLinkMenu'

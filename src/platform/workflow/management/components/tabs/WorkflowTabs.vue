@@ -82,7 +82,7 @@
     >
       <i class="icon-[lucide--plus] size-6" />
     </Button>
-    <TopbarActions />
+    <slot name="actions" />
     <div
       v-if="isDesktop"
       class="window-actions-spacer app-drag min-w-[min(75px,env(titlebar-area-width,0)*9999)] flex-auto shrink-0"
@@ -98,7 +98,6 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { useResizeObserver } from '@vueuse/core'
 import { computed, nextTick, ref, useId, watch } from 'vue'
 
-import TopbarActions from '@/components/TopbarActions.vue'
 import { useOverflowObserver } from '@/composables/element/useOverflowObserver'
 import { useWorkflowStatusDismissal } from '@/composables/useWorkflowStatusDismissal'
 import { isDesktop } from '@/platform/distribution/types'
