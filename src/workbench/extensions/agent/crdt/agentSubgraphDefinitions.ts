@@ -14,6 +14,7 @@ import * as Y from 'yjs'
 
 import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
 
+import type { DeleteSet } from './followerDoc'
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 
 /**
@@ -855,23 +856,38 @@ export function declaredInputNames(doc: Y.Doc, definitionId: string): string[] {
   return namedInputs(definition.get('inputs'))?.map(([name]) => name) ?? []
 }
 
+/**
+ * Visits every subgraph definition in the document, nested ones included,
+ * parents before children, until `visit` returns true.
+ */
+function someDefinition(
+  doc: Y.Doc,
+  visit: (definition: Y.Map<unknown>) => boolean,
+): boolean {
+  const walk = (definitions: Y.Map<unknown> | null): boolean => {
+    for (const value of definitions?.values() ?? [])
+      if (
+        value instanceof Y.Map &&
+        (visit(value) || walk(nestedSubgraphs(value)))
+      )
+        return true
+    return false
+  }
+  return walk(definitionsMap(doc))
+}
+
 /** The document's copy of definition `definitionId`, at any nesting depth. */
 function findDefinition(
   doc: Y.Doc,
   definitionId: string,
 ): Y.Map<unknown> | undefined {
-  const pending: Y.Map<unknown>[] = []
-  definitionsMap(doc)?.forEach((value) => {
-    if (value instanceof Y.Map) pending.push(value)
+  let found: Y.Map<unknown> | undefined
+  someDefinition(doc, (definition) => {
+    if (plain(definition.get('id')) !== definitionId) return false
+    found = definition
+    return true
   })
-  for (let next = pending.shift(); next; next = pending.shift()) {
-    if (plain(next.get('id')) === definitionId) return next
-    const subgraphs = nestedSubgraphs(next)
-    subgraphs?.forEach((value) => {
-      if (value instanceof Y.Map) pending.push(value)
-    })
-  }
-  return undefined
+  return found
 }
 
 function nestedSubgraphs(definition: Y.Map<unknown>): Y.Map<unknown> | null {
@@ -900,13 +916,23 @@ export function definitionIoNames(
  * Keys `map` held and the document then deleted. Yjs keeps the deleted item
  * of a map key, so this is the document's own record of a removal, not an
  * inference from a key being missing. A compacted document starts a new
- * lineage without these records.
+ * lineage without these records. Deletions in `ownDeletions` (this tab's own
+ * echoed ops) are left out: the canvas holding one again is a local restore,
+ * such as an undo, not a canvas that predates the deletion.
  */
-export function removedKeys(map: unknown): Set<string> {
+export function removedKeys(
+  map: unknown,
+  ownDeletions?: DeleteSet,
+): Set<string> {
   const removed = new Set<string>()
   if (!(map instanceof Y.Map)) return removed
   for (const [key, item] of map._map)
-    if (item.deleted && !map.has(key)) removed.add(key)
+    if (
+      item.deleted &&
+      !map.has(key) &&
+      !(ownDeletions && Y.isDeleted(ownDeletions, item.id))
+    )
+      removed.add(key)
   return removed
 }
 
@@ -916,25 +942,23 @@ export interface RemovedInteriors {
   links: ReadonlySet<string>
 }
 
-/** Every definition's removed interior node and link keys, nested included. */
+/**
+ * Every definition's removed interior node and link keys, nested included,
+ * leaving out `ownDeletions` as {@link removedKeys} does.
+ */
 export function readRemovedSubgraphInteriors(
   doc: Y.Doc,
+  ownDeletions?: DeleteSet,
 ): Map<string, RemovedInteriors> {
   const result = new Map<string, RemovedInteriors>()
-  const pending: Y.Map<unknown>[] = []
-  definitionsMap(doc)?.forEach((value) => {
-    if (value instanceof Y.Map) pending.push(value)
-  })
-  for (let next = pending.shift(); next; next = pending.shift()) {
-    const id = plain(next.get('id'))
+  someDefinition(doc, (definition) => {
+    const id = plain(definition.get('id'))
     if (typeof id === 'string')
       result.set(id, {
-        nodes: removedKeys(next.get('nodes')),
-        links: removedKeys(next.get('links')),
+        nodes: removedKeys(definition.get('nodes'), ownDeletions),
+        links: removedKeys(definition.get('links'), ownDeletions),
       })
-    nestedSubgraphs(next)?.forEach((value) => {
-      if (value instanceof Y.Map) pending.push(value)
-    })
-  }
+    return false
+  })
   return result
 }

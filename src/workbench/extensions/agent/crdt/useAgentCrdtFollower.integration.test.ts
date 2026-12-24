@@ -708,6 +708,204 @@ describe('useAgentCrdtFollower over a live graph', () => {
       }
     })
 
+    /**
+     * Sends `operations` as this tab's own edit, applies the batch to `doc`
+     * as the host would, and delivers the ack and the host's echo at `seq`.
+     */
+    async function applyAsThisTab(
+      follower: ReturnType<typeof useAgentCrdtFollower>,
+      doc: Y.Doc,
+      operations: GraphOperation[],
+      seq: number,
+    ): Promise<void> {
+      const before = sent.length
+      follower.enqueueHumanOperations(operations)
+      await Promise.resolve()
+      vi.advanceTimersByTime(1_000)
+      const frame = sent
+        .slice(before)
+        .map((raw) => JSON.parse(raw))
+        .find((parsed) => parsed.type === 'doc_ops')
+      expect(frame).toBeDefined()
+      const ops = frame.data.ops
+      const stateBefore = Y.encodeStateVector(doc)
+      expect(
+        applyOps(doc, ops).outcomes.map((outcome) => outcome.outcome),
+      ).toEqual(ops.map(() => 'applied'))
+      const opIds = ops.map((op: { op_id: string }) => op.op_id)
+      deliver('doc_ops_result', {
+        v: 1,
+        workflow_id: WORKFLOW_ID,
+        ok: true,
+        seq,
+        lineage_seq: 1,
+        applied: opIds,
+        skipped: [],
+      })
+      deliver('doc_update', {
+        v: 1,
+        workflow_id: WORKFLOW_ID,
+        seq,
+        lineage_seq: 1,
+        update_b64: encodeBase64(Y.encodeStateAsUpdate(doc, stateBefore)),
+        actor: ops[0].actor,
+        op_ids: opIds,
+      } satisfies DocUpdateData)
+    }
+
+    /** Delivers tab B's `operations` on `doc` as a live frame at `seq`. */
+    function deliverFromTabB(
+      doc: Y.Doc,
+      operations: GraphOperation[],
+      seq: number,
+    ): void {
+      const stateBefore = Y.encodeStateVector(doc)
+      applyAsTabB(doc, operations)
+      deliver('doc_update', {
+        v: 1,
+        workflow_id: WORKFLOW_ID,
+        seq,
+        lineage_seq: 1,
+        update_b64: encodeBase64(Y.encodeStateAsUpdate(doc, stateBefore)),
+        actor: 'tab-b',
+      } satisfies DocUpdateData)
+    }
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5043622059
+    describe('after this tab deletes an entity and undo restores it with no op', () => {
+      /** A subgraph whose interior Pipe 21 is fed from the subgraph input. */
+      function inputFedInterior() {
+        const graph = new LGraph()
+        restoredNode(graph, 'Sink', 99)
+        const subgraph = createTestSubgraph({
+          rootGraph: graph,
+          inputs: [{ name: 'in', type: 'INT' }],
+        })
+        graph.subgraphs.set(subgraph.id, subgraph)
+        const pipe = restoredNode(subgraph, 'Pipe', 21)
+        subgraph.inputNode.slots[0].connect(pipe.inputs[0], pipe)
+        const host = createTestSubgraphNode(subgraph, { id: HOST_ID })
+        graph.add(host)
+        const doc = mint(
+          {
+            nodes: [
+              { id: HOST_ID, type: host.type },
+              { id: 99, type: 'Sink' },
+            ],
+            links: [],
+            definitions: { subgraphs: [subgraph.asSerialisable()] },
+          },
+          { types: {} },
+        )
+        return { graph, subgraph, doc }
+      }
+
+      it('withholds the sequence when the restored interior node is fed from the subgraph input', async () => {
+        const { graph, subgraph, doc } = inputFedInterior()
+        const { follower, view } = reopen(graph, doc)
+
+        try {
+          expect(follower.appliedDocSequence(WORKFLOW_ID)).toBe(5)
+          const [link] = [...subgraph.links.values()]
+          await applyAsThisTab(
+            follower,
+            doc,
+            [
+              {
+                op: 'delete_node',
+                path: [String(HOST_ID)],
+                node_id: '21',
+                removed_links: [Number(link.id)],
+              },
+            ],
+            6,
+          )
+          expect(liveNodeIds(subgraph)).toEqual([21])
+          expect(subgraph.links.size).toBe(1)
+          expect(follower.appliedDocSequence(WORKFLOW_ID)).toBeNull()
+
+          deliverFromTabB(
+            doc,
+            [{ op: 'delete_node', node_id: '99', removed_links: [] }],
+            7,
+          )
+          expect(liveNodeIds(graph)).toEqual([HOST_ID])
+          expect(follower.appliedDocSequence(WORKFLOW_ID)).toBeNull()
+        } finally {
+          view.unmount()
+          doc.destroy()
+        }
+      })
+
+      it('withholds the sequence when the restored node is a nested subgraph', async () => {
+        const graph = new LGraph()
+        const outer = createTestSubgraph({ rootGraph: graph })
+        const inner = createTestSubgraph({ rootGraph: graph })
+        graph.subgraphs.set(outer.id, outer)
+        graph.subgraphs.set(inner.id, inner)
+        restoredNode(inner, 'Sink', 41)
+        outer.add(createTestSubgraphNode(inner, { id: 30, parentGraph: outer }))
+        restoredNode(outer, 'Sink', 31)
+        const host = createTestSubgraphNode(outer, { id: HOST_ID })
+        graph.add(host)
+        const doc = mint(
+          {
+            nodes: [{ id: HOST_ID, type: host.type }],
+            links: [],
+            definitions: {
+              subgraphs: [outer.asSerialisable(), inner.asSerialisable()],
+            },
+          },
+          { types: {} },
+        )
+        const { follower, view } = reopen(graph, doc)
+
+        try {
+          expect(follower.appliedDocSequence(WORKFLOW_ID)).toBe(5)
+          await applyAsThisTab(
+            follower,
+            doc,
+            [
+              {
+                op: 'delete_node',
+                path: [String(HOST_ID)],
+                node_id: '30',
+                removed_links: [],
+              },
+            ],
+            6,
+          )
+          expect(liveNodeIds(outer)).toEqual([30, 31])
+          expect(follower.appliedDocSequence(WORKFLOW_ID)).toBeNull()
+        } finally {
+          view.unmount()
+          doc.destroy()
+        }
+      })
+
+      it('still reports a sequence below the document when tab B deleted it', () => {
+        const { graph, subgraph, doc } = inputFedInterior()
+        const [link] = [...subgraph.links.values()]
+        applyAsTabB(doc, [
+          {
+            op: 'delete_node',
+            path: [String(HOST_ID)],
+            node_id: '21',
+            removed_links: [Number(link.id)],
+          },
+        ])
+        const { follower, view } = reopen(graph, doc)
+
+        try {
+          expect(liveNodeIds(subgraph)).toEqual([21])
+          expect(follower.appliedDocSequence(WORKFLOW_ID)).toBe(4)
+        } finally {
+          view.unmount()
+          doc.destroy()
+        }
+      })
+    })
+
     it('reports the sequence when the caught-up canvas holds only what the document holds', () => {
       const graph = new LGraph()
       restoredNode(graph, 'Sink', 99)

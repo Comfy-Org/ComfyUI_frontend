@@ -1515,6 +1515,9 @@ function startAgentCrdtFollower(
     if (!(event instanceof CustomEvent)) return
     const update = event.detail as ClassifiedDocUpdate
     incrementOutcome('received')
+    // What this tab deleted itself it may restore by undo, so the canvas
+    // holding it again is a local edit, not a canvas older than the delete.
+    if (isOwnEcho(update)) bridge.follower.claimLatestDeletions()
     if (!isCurrentWorkflow(update.workflowId)) {
       incrementOutcome('skipped')
       return
@@ -1931,7 +1934,9 @@ function startAgentCrdtFollower(
      * when the canvas also holds a local edit. A canvas holding only
      * entities the document never recorded deleting may hold a local edit
      * that has no op (a group, an interior add with no route); it withholds
-     * the sequence so the server seeds it and the Agent sees that edit.
+     * the sequence so the server seeds it and the Agent sees that edit. A
+     * deletion this tab's own ops made counts as such an edit once the
+     * canvas holds the entity again: undo cannot always re-send it.
      */
     appliedDocSequence: (target: string): number | null => {
       if (

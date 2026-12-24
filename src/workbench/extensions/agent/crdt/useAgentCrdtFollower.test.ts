@@ -72,6 +72,7 @@ const bridgeState = (() => {
     isCatchingUp = false
     follower = {
       updatesApplied: 0,
+      claimLatestDeletions: vi.fn(),
       doc: {
         share: new Map(),
         getMap: () => ({ toJSON: () => ({}), get: () => undefined }),
@@ -2086,6 +2087,7 @@ describe('useAgentCrdtFollower', () => {
     // and clear applied state without arming a lineage replacement.
     const replacementFollower = {
       updatesApplied: 7,
+      claimLatestDeletions: vi.fn(),
       doc: {
         share: new Map(),
         getMap: () => ({ toJSON: () => ({}), get: () => undefined }),
@@ -3229,7 +3231,11 @@ describe('useAgentCrdtFollower', () => {
         actor: 'agent:turn',
         seq: 43,
       })
-      bridge().follower = { updatesApplied: 0, doc: replacementDoc }
+      bridge().follower = {
+        updatesApplied: 0,
+        claimLatestDeletions: vi.fn(),
+        doc: replacementDoc,
+      }
       dispatchFrame('follower_replaced', { workflowId: 'wf-1' })
 
       expect(
@@ -3723,11 +3729,20 @@ describe('useAgentCrdtFollower', () => {
       expect(projectionState.discardPending).toHaveBeenCalledExactlyOnceWith(
         'wf-1',
       )
+      expect(bridge().follower.claimLatestDeletions).toHaveBeenCalledOnce()
       expect(status().outcomes).toMatchObject({
         received: 1,
         applied: 0,
         skipped: 1,
       })
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 43,
+        actor: 'human:someone-else:tab',
+        catchUp: false,
+      })
+      expect(bridge().follower.claimLatestDeletions).toHaveBeenCalledOnce()
       unmount()
     })
 

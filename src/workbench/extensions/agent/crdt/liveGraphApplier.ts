@@ -107,6 +107,7 @@ import {
   placementOffset,
   separateBatch,
 } from './batchPlacement'
+import type { DeleteSet } from './followerDoc'
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
@@ -1363,10 +1364,14 @@ function worseAbsence(
 }
 
 /** Root nodes and links the document deleted, groups as unconfirmed. */
-function rootAbsence(graph: LGraph, doc: Y.Doc): DocumentAbsence {
+function rootAbsence(
+  graph: LGraph,
+  doc: Y.Doc,
+  ownDeletions: DeleteSet | undefined,
+): DocumentAbsence {
   const absent = absentRootEntities(graph, doc)
-  const removedNodes = removedKeys(nodesMap(doc))
-  const removedLinks = removedKeys(linksMap(doc))
+  const removedNodes = removedKeys(nodesMap(doc), ownDeletions)
+  const removedLinks = removedKeys(linksMap(doc), ownDeletions)
   if (
     absent.nodes.some((node) => removedNodes.has(String(node.id))) ||
     absent.links.some((link) => removedLinks.has(String(link.id)))
@@ -1526,14 +1531,16 @@ export class LiveGraphApplier {
    * deleting from one it never recorded. Absence alone is never read as a
    * deletion: a local edit with no op is absent too. Root groups have no
    * per-group deletion record, so an absent group is always `unconfirmed`.
-   * `removed` when no graph is bound.
+   * A deletion in `ownDeletions` (this tab's own ops) is not counted: the
+   * canvas holding it again is a local restore such as an undo, which the
+   * minter cannot always re-send. `removed` when no graph is bound.
    */
-  absenceFrom(doc: Y.Doc): DocumentAbsence {
+  absenceFrom(doc: Y.Doc, ownDeletions?: DeleteSet): DocumentAbsence {
     const graph = this.deps.getGraph()
     if (!graph) return 'removed'
-    const root = rootAbsence(graph, doc)
+    const root = rootAbsence(graph, doc, ownDeletions)
     if (root === 'removed') return root
-    return worseAbsence(root, this.interiorAbsence(graph, doc))
+    return worseAbsence(root, this.interiorAbsence(graph, doc, ownDeletions))
   }
 
   /**
@@ -1542,12 +1549,16 @@ export class LiveGraphApplier {
    * definition's document-to-live pairing. Read-only: a pairing no frame has
    * recorded yet is computed here and discarded, never stored.
    */
-  private interiorAbsence(graph: LGraph, doc: Y.Doc): DocumentAbsence {
+  private interiorAbsence(
+    graph: LGraph,
+    doc: Y.Doc,
+    ownDeletions: DeleteSet | undefined,
+  ): DocumentAbsence {
     const rootGraph = graph.rootGraph
     const docTypes = readSubgraphInteriorTypes(doc)
     const docLinks = readSubgraphInteriorLinks(doc)
     const slotNames = readSubgraphInteriorSlotNames(doc)
-    const removed = readRemovedSubgraphInteriors(doc)
+    const removed = readRemovedSubgraphInteriors(doc, ownDeletions)
     const visited = new Set<string>()
     const pending = referencedDefinitionIds(rootGraph, rootGraph.nodes)
     let absence: DocumentAbsence = 'none'
