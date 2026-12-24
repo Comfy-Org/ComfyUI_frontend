@@ -3169,46 +3169,50 @@ describe('useAgentConversationStore', () => {
       return reconciledParts(store)?.find((part) => part.type === 'tool')
     }
 
-    it('keeps received partial counts for the same failed script on recovery', () => {
-      const store = useAgentConversationStore()
-      store.setThreadId('th')
-      store.hydrate(liveSnapshot())
-      store.ingest(
-        chat({
-          type: 'agent_tool_call',
-          data: {
-            thread_id: 'th',
-            message_id: SNAPSHOT_ROW_ID,
-            tool_call_id: 'script',
-            tool_name: 'run_script',
-            status: 'error',
-            error_code: 'edits_partial',
-            edit_outcome: {
-              state: 'partial',
-              staged_count: 3,
-              applied_count: 1,
-              remaining_count: 2,
-              failed_index: 1,
-              failure_code: 'unknown_widget',
-              requires_canvas_refresh: true,
+    it.for([
+      { stored: 'script', expected: { counts: { applied: 1, remaining: 2 } } },
+      { stored: 'other-script', expected: {} },
+    ])(
+      'keeps received partial counts only for the same call ID ($stored) on recovery',
+      ({ stored, expected }) => {
+        const store = useAgentConversationStore()
+        store.setThreadId('th')
+        store.hydrate(liveSnapshot())
+        store.ingest(
+          chat({
+            type: 'agent_tool_call',
+            data: {
+              thread_id: 'th',
+              message_id: SNAPSHOT_ROW_ID,
+              tool_call_id: 'script',
+              tool_name: 'run_script',
+              status: 'error',
+              error_code: 'edits_partial',
+              edit_outcome: {
+                state: 'partial',
+                staged_count: 3,
+                applied_count: 1,
+                remaining_count: 2,
+                failed_index: 1,
+                failure_code: 'unknown_widget',
+                requires_canvas_refresh: true,
+              },
             },
+          }),
+        )
+        store.settleTurn(verdictTurn, [
+          {
+            type: 'tool',
+            callId: stored,
+            name: 'run_script',
+            state: 'done',
+            ok: false,
+            partialEdits: {},
           },
-        }),
-      )
-      store.settleTurn(verdictTurn, [
-        {
-          type: 'tool',
-          callId: 'script',
-          name: 'run_script',
-          state: 'done',
-          ok: false,
-          partialEdits: {},
-        },
-      ])
-      expect(settledTool(store)?.partialEdits).toEqual({
-        counts: { applied: 1, remaining: 2 },
-      })
-    })
+        ])
+        expect(settledTool(store)?.partialEdits).toEqual(expected)
+      },
+    )
 
     it.for([
       { through: 'socket', settle: settleBySocket },
