@@ -76,8 +76,10 @@ function json(body: unknown, status = 200): Response {
 
 async function darkened(source: string): Promise<string> {
   const image = new Image()
-  image.src = source
-  await image.decode()
+  await new Promise((resolve) => {
+    image.onload = resolve
+    image.src = source
+  })
   const canvas = document.createElement('canvas')
   canvas.width = image.naturalWidth
   canvas.height = image.naturalHeight
