@@ -136,11 +136,7 @@ export async function desktopHostWorkspaceToken(
         : current.getWorkspaceToken(workspaceId, { rejectedToken }),
     { tracksRecovery: true },
   )
-  if (
-    token === undefined &&
-    rejectedToken !== undefined &&
-    revision === before
-  )
+  if (token === undefined && rejectedToken !== undefined && revision === before)
     keepRefusalForRetry(rejectedToken)
   return token
 }
