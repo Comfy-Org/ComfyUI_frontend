@@ -81,14 +81,13 @@ async function sessionOpensLaunchedWorkspace(): Promise<boolean> {
   const userId = signedInUserId()
   const targetId = readOpenCloudLaunch(globalThis.location.href)?.targetId
   if (!targetId) return false
-  const listing = await withTimeout(
+  const isListed = await withTimeout(
     () => workspaceApi.list({ skipStatusRetry: true }),
     LAUNCHED_WORKSPACE_LOOKUP_TIMEOUT_MS,
-  ).catch(() => undefined)
-  return (
-    signedInUserId() === userId &&
-    listing?.workspaces.some(({ id }) => id === targetId) === true
   )
+    .then(({ workspaces }) => workspaces.some(({ id }) => id === targetId))
+    .catch(() => false)
+  return isListed && signedInUserId() === userId
 }
 
 /** Checks that the proof from this sign-in opened the active Cloud session. */

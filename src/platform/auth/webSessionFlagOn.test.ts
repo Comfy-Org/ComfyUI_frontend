@@ -3169,7 +3169,7 @@ describe('booting the cloud identity from the session', () => {
         session: ServerSession
         rememberedLogin?: User
         opener: object | null
-        listing: () => Response
+        listing: () => Response | Promise<Response>
       }>([
         {
           scenario: 'the signed-in account cannot open the workspace',
@@ -3182,6 +3182,12 @@ describe('booting the cloud identity from the session', () => {
           session: { userId: 'user-a' },
           opener: null,
           listing: () => jsonResponse({}, 503),
+        },
+        {
+          scenario: 'the workspace list never answers',
+          session: { userId: 'user-a' },
+          opener: null,
+          listing: () => new Promise<Response>(() => {}),
         },
         {
           scenario: 'nobody is signed in to Cloud',
