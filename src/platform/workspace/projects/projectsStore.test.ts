@@ -1,8 +1,10 @@
 import type { ListProjectsResponse } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
+import { clearPreservedQuery } from '@/platform/navigation/preservedQueryManager'
+import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   currentProjectId,
@@ -14,6 +16,7 @@ import {
   listProjectsByRole,
   projectAsOwner,
 } from '@/platform/workspace/api/__fixtures__/projects'
+import { DEPLOYMENT_LISTING_NO_HINT_WAIT_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import type { CreateEntry } from '@/platform/workspace/projects/projectsStore'
@@ -510,6 +513,13 @@ describe('useProjectsStore when the caller may not run in the default project', 
     members_run_in_default_project: false,
   }
 
+  beforeEach(() => {
+    sessionStorage.clear()
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
+    window.history.replaceState(null, '', '/')
+    clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID)
+  })
+
   async function loadWith(response: ListProjectsResponse) {
     const store = useProjectsStore()
     vi.mocked(projectsApi.list).mockResolvedValueOnce(response)
@@ -553,6 +563,67 @@ describe('useProjectsStore when the caller may not run in the default project', 
 
     expect(currentProjectId()).toBeUndefined()
     expect(store.isDefaultProjectRunRestricted).toBe(true)
+  })
+
+  it('skips a project they can write to but not run in', async () => {
+    const [defaultProject, studio] = restricted.projects
+    const viewOnly = {
+      ...studio,
+      id: 'proj-view',
+      permissions: {
+        ...studio.permissions,
+        'project.queue': 'read' as const,
+      },
+    }
+
+    await loadWith({
+      ...restricted,
+      projects: [defaultProject, viewOnly, studio],
+    })
+
+    expect(currentProjectId()).toBe('proj-studio')
+  })
+
+  it('keeps a default project they chose before a reload', async () => {
+    const store = await loadWith(restricted)
+    store.select('proj-default')
+
+    store.$dispose()
+    await loadWith(restricted)
+
+    expect(currentProjectId()).toBeUndefined()
+  })
+
+  it.for([
+    { url: '/?workflowId=wf-1', expected: undefined },
+    { url: '/?workflowId=wf-1&project=proj-studio', expected: 'proj-studio' },
+  ])('starts in $expected when opened at $url', async ({ url, expected }) => {
+    window.history.replaceState(null, '', url)
+
+    await loadWith(restricted)
+
+    expect(currentProjectId()).toBe(expected)
+  })
+
+  it('does not move them when the projects answer after boot moved on', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
+    let answer: (response: ListProjectsResponse) => void = () => {}
+    vi.mocked(projectsApi.list).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    const store = useProjectsStore()
+    const loading = store.load()
+
+    const settled = store.settleBootProject()
+    await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_NO_HINT_WAIT_MS)
+    await settled
+    answer(restricted)
+    await loading
+
+    expect(currentProjectId()).toBeUndefined()
   })
 
   it('restricts nobody when the server does not send the fact', async () => {

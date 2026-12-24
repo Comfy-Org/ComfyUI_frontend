@@ -260,7 +260,11 @@ const queueButtonTooltip = computed(() => {
     return t('menu.stopRunInstantTooltip')
   }
   if (isDefaultRunRestricted.value) {
-    return t('projects.defaultRunRestricted.message')
+    return t(
+      projectsStore.runnableNamedProject
+        ? 'projects.defaultRunRestricted.message'
+        : 'projects.defaultRunRestricted.noProjectMessage',
+    )
   }
   if (blockedBy.value) {
     return t(UNREADY_TOOLTIP_KEYS[blockedBy.value])

@@ -1,6 +1,7 @@
 import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { Project } from '@comfyorg/ingest-types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
@@ -83,6 +84,12 @@ const i18n = createI18n({
           notReady: "This deployment isn't ready. Click to switch.",
         },
       },
+      projects: {
+        defaultRunRestricted: {
+          message: 'Switch to a project',
+          noProjectMessage: 'Ask to be added',
+        },
+      },
       subscription: {
         paymentRecovery: {
           ownerRunLabel: 'Update payment to run',
@@ -152,17 +159,28 @@ it('runs normally without Workspace attribution before launch settles', async ()
   expect(runTarget()).toEqual({ workspace_target: 'workspace_web' })
 })
 
-it('dims Run and says why in a default project the member may not run in', async () => {
-  vi.spyOn(
-    useProjectsStore(),
-    'isDefaultProjectRunRestricted',
-    'get',
-  ).mockReturnValue(true)
+it.for([
+  { project: { id: 'proj-studio' }, tooltip: 'Switch to a project' },
+  { project: undefined, tooltip: 'Ask to be added' },
+])(
+  'dims Run and says "$tooltip" in a default project the member may not run in',
+  async ({ project, tooltip }) => {
+    const store = useProjectsStore()
+    vi.spyOn(store, 'isDefaultProjectRunRestricted', 'get').mockReturnValue(
+      true,
+    )
+    vi.spyOn(store, 'runnableNamedProject', 'get').mockReturnValue(
+      project as Project | undefined,
+    )
 
-  renderQueueButton()
+    const { user } = renderQueueButton()
+    const run = screen.getByTestId('queue-button')
+    await user.hover(run)
 
-  expect(screen.getByTestId('queue-button')).toHaveClass('opacity-50')
-})
+    expect(run).toHaveClass('opacity-50')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(tooltip)
+  },
+)
 
 const ROOT = toRootGraphId('7f6e5d4c-3b2a-4c1d-9e8f-7a6b5c4d3e2f')
 

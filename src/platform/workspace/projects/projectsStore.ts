@@ -5,15 +5,23 @@ import type {
   UpdateProjectRequest,
 } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { promiseTimeout } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 
+import { safeSessionStorage } from '@/base/storage/safeStorage'
+import {
+  getPreservedQueryParam,
+  hydratePreservedQuery,
+} from '@/platform/navigation/preservedQueryManager'
+import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { isAccountScheduledForDeletion } from '@/platform/remote/ingest/ingestApiError'
 import {
   currentProjectId,
   onProjectNotFound,
   setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
+import { DEPLOYMENT_LISTING_NO_HINT_WAIT_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import {
   hasPendingDeploymentSwitchProject,
@@ -21,6 +29,7 @@ import {
 } from '@/platform/workspace/deploymentSwitchProject'
 import { projectFailureFrom } from '@/platform/workspace/projects/projectFailure'
 import type { ProjectFailure } from '@/platform/workspace/projects/projectFailure'
+import { satisfiesProjectPermission } from '@/platform/workspace/projects/satisfiesProjectPermission'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 export type ProjectOutcome =
@@ -30,6 +39,24 @@ export type ProjectOutcome =
 export type CreateEntry = 'hidden' | 'allowed' | 'limit_reached' | 'frozen'
 
 type ProjectsLoadResult = 'loaded' | 'not_available' | 'failed' | 'superseded'
+
+/** Holds the workspace whose default project the user last picked themselves. */
+const CHOSE_DEFAULT_KEY = 'Comfy.Projects.ChoseDefault'
+
+/** A `?workflowId=` link naming no project points into the default project. */
+function hasDefaultProjectWorkflowLink(): boolean {
+  const params = new URLSearchParams(window.location.search)
+  const carries = (namespace: string, key: string) => {
+    hydratePreservedQuery(namespace)
+    return (
+      params.has(key) || getPreservedQueryParam(namespace, key) !== undefined
+    )
+  }
+  return (
+    carries(PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID, 'workflowId') &&
+    !carries(PRESERVED_QUERY_NAMESPACES.PROJECT, 'project')
+  )
+}
 
 const unavailable: ProjectOutcome = {
   ok: false,
@@ -57,6 +84,7 @@ export const useProjectsStore = defineStore('projects', () => {
   let recoveringProjectId: string | null = null
   let restoringProjectId: string | null = null
   let bootRestorePending = true
+  let bootSelectionOpen = true
 
   function reset() {
     projects.value = []
@@ -95,7 +123,12 @@ export const useProjectsStore = defineStore('projects', () => {
 
   /** The named project a caller who may not run in the default one can run in. */
   const runnableNamedProject = computed(() =>
-    projects.value.find(({ is_default, writable }) => !is_default && writable),
+    projects.value.find(
+      ({ is_default, writable, permissions }) =>
+        !is_default &&
+        writable &&
+        satisfiesProjectPermission(permissions['project.queue'], 'write_own'),
+    ),
   )
 
   function requestSwitcherOpen(): void {
@@ -108,6 +141,12 @@ export const useProjectsStore = defineStore('projects', () => {
     if (!project) return
     restoringProjectId = null
     setSelectedProjectId(project.is_default ? undefined : project.id)
+    const workspaceId = workspaceStore.activeWorkspaceId
+    if (project.is_default && workspaceId) {
+      safeSessionStorage.setItem(CHOSE_DEFAULT_KEY, workspaceId)
+    } else {
+      safeSessionStorage.removeItem(CHOSE_DEFAULT_KEY)
+    }
   }
 
   function consumeRestoredProject(projectId: string | undefined): boolean {
@@ -158,7 +197,6 @@ export const useProjectsStore = defineStore('projects', () => {
     // Absent from a server that predates the setting.
     const served: Partial<typeof response> = response
     canRunInDefaultProject.value = served.can_run_in_default_project ?? true
-    const isFirstLoad = !available.value
     available.value = true
     revision.value++
     const canRestoreAtBoot = bootRestorePending
@@ -173,12 +211,24 @@ export const useProjectsStore = defineStore('projects', () => {
     if (!response.projects.some(({ id }) => id === previousId)) {
       setSelectedProjectId(undefined)
     }
-    // Only on landing: a later reload must not pull the user out of a default
-    // project they opened to view.
-    const isLanding = isFirstLoad || previousId !== currentProjectId()
-    if (isLanding && isDefaultProjectRunRestricted.value) {
-      setSelectedProjectId(runnableNamedProject.value?.id)
-    }
+    // Otherwise only on landing: a later reload must not pull the user out of
+    // a default project they opened to view.
+    const lostSelection = previousId !== currentProjectId()
+    const choseDefault =
+      workspaceId !== null &&
+      safeSessionStorage.getItem(CHOSE_DEFAULT_KEY) === workspaceId
+    const isBootLanding =
+      canRestoreAtBoot &&
+      bootSelectionOpen &&
+      !choseDefault &&
+      !hasDefaultProjectWorkflowLink()
+    if (!isBootLanding && !lostSelection) return
+    if (!isDefaultProjectRunRestricted.value) return
+    const target = runnableNamedProject.value
+    if (!target) return
+    // A boot selection, not a switch: nothing to reconcile.
+    if (isBootLanding) restoringProjectId = target.id
+    setSelectedProjectId(target.id)
   }
 
   function handleLoadFailure(
@@ -249,6 +299,25 @@ export const useProjectsStore = defineStore('projects', () => {
       return Promise.resolve('loaded')
     }
     return inFlightLoad ?? load(options)
+  }
+
+  /**
+   * Waits for the projects load that picks the boot project, and ends the boot
+   * selection: an answer after this no longer moves the user. Undefined when
+   * there is nothing to wait for.
+   */
+  function settleBootProject(): Promise<void> | undefined {
+    if (!bootSelectionOpen) return undefined
+    if (!inFlightLoad) {
+      bootSelectionOpen = false
+      return undefined
+    }
+    return Promise.race([
+      inFlightLoad,
+      promiseTimeout(DEPLOYMENT_LISTING_NO_HINT_WAIT_MS),
+    ]).then(() => {
+      bootSelectionOpen = false
+    })
   }
 
   async function settle(
@@ -322,6 +391,7 @@ export const useProjectsStore = defineStore('projects', () => {
     requestSwitcherOpen,
     load,
     ensureLoaded,
+    settleBootProject,
     consumeRestoredProject,
     select,
     create,

@@ -62,6 +62,18 @@ describe('handledDefaultProjectRunNotPermitted', () => {
     expect(projectsApi.list).toHaveBeenCalledOnce()
   })
 
+  it('offers no switch in app mode, where the switcher is not on screen', () => {
+    vi.mocked(useAppMode, { partial: true }).mockReturnValue({
+      isAppMode: { value: true },
+    } as ReturnType<typeof useAppMode>)
+
+    handledDefaultProjectRunNotPermitted(refusal(NOT_PERMITTED))
+
+    const [toast] = useToast().toasts
+    expect(toast.title).toBe(t('projects.defaultRunRestricted.message'))
+    expect(toast.actions).toEqual([])
+  })
+
   it('offers no switch to a member with no named project', async () => {
     vi.mocked(projectsApi.list).mockResolvedValueOnce({
       ...listProjectsByRole.editor,
