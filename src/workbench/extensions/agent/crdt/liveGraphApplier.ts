@@ -2359,12 +2359,10 @@ export class LiveGraphApplier {
     )
       return
     const boundaries = readBoundaryDeclarations(doc)
-    const linkAdds = rollback
-      ? (changes.interiorLinkAdds ?? new Map())
-      : mergeInteriorKeys(
-          changes.interiorLinkAdds,
-          this.takeAgreedFeeds(boundaries),
-        )
+    const linkAdds = mergeInteriorKeys(
+      changes.interiorLinkAdds,
+      rollback ? new Map() : this.takeAgreedFeeds(boundaries),
+    )
     if (!linkAdds.size) return
     const docLinks = readSubgraphInteriorLinks(doc)
     const slotNames = readSubgraphInteriorSlotNames(doc)
@@ -2380,6 +2378,9 @@ export class LiveGraphApplier {
           link: add.entry,
           slotNames: slotNames.get(add.definitionId),
           rollback,
+          reselected: !changes.interiorLinkAdds
+            ?.get(add.definitionId)
+            ?.has(add.key),
         }),
       )
       if (failures && failures.count === before)
@@ -2516,6 +2517,7 @@ export class LiveGraphApplier {
     link,
     slotNames,
     rollback,
+    reselected,
   }: InteriorLinkBuild): void {
     if (link.target === String(SUBGRAPH_OUTPUT_ID)) return
     const target = this.liveInteriorNode(subgraph, definitionId, link.target)
@@ -2552,7 +2554,7 @@ export class LiveGraphApplier {
           typeCompatible,
         },
       ] as const
-      if (!target && !rollback) this.reportOnce(...unresolved)
+      if (!target && !rollback && !reselected) this.reportOnce(...unresolved)
       else this.reportTerminal(...unresolved)
       if (target && !rollback && boundaries.get(definitionId) === null)
         addInteriorKey(this.ambiguousFeeds, definitionId, key)
@@ -3821,6 +3823,8 @@ interface InteriorLinkBuild {
   link: InteriorLink
   slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined
   rollback: boolean
+  /** A held-back feed no change in this frame names; its frame cannot retry it. */
+  reselected: boolean
 }
 
 function addInteriorKey(

@@ -1159,6 +1159,47 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
   })
 
+  it('settles a held-back peer subgraph input link whose sink this tab removed before the copies agree', () => {
+    const state = startFollower()
+    const definitionId = state.instance.subgraph.id
+    forwardHostEdit(
+      state,
+      (definition) =>
+        definition.set('definitions', {
+          subgraphs: [
+            {
+              id: definitionId,
+              inputs: [{ id: 'other', name: 'other', type: 'STRING' }],
+            },
+          ],
+        }),
+      1,
+    )
+    forwardHostEdit(
+      state,
+      (definition) =>
+        setDocLink(definition, {
+          id: 61,
+          origin_id: SUBGRAPH_INPUT_ID,
+          origin_slot: 0,
+          target_id: 7,
+          target_slot: 1,
+          type: 'NUMBER',
+        }),
+      2,
+    )
+    state.instance.subgraph.remove(interiorOf(state))
+
+    const corrected = forwardHostEdit(
+      state,
+      (definition) => definition.delete('definitions'),
+      3,
+    )
+
+    expect(corrected).toMatchObject({ failureCount: 0 })
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
+  })
+
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25693#discussion_r4967268180
   it('configures a peer interior node and its link once on retry after configure threw', () => {
     const state = startFollower()
