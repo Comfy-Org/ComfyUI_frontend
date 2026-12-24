@@ -574,6 +574,8 @@ export class ComfyApi extends EventTarget {
    * identity always wins and superseded attempts never open a leaked socket.
    */
   private socketGeneration = 0
+  /** The status poll started when no socket could open; one per client. */
+  private queuePollTimer: ReturnType<typeof setInterval> | undefined
   private socketRetryDelayMs = 1_000
   private consecutiveFailedConnects = 0
   private lastServerCloseReason: string | undefined
@@ -1101,17 +1103,27 @@ export class ComfyApi extends EventTarget {
 
   /**
    * Poll status  for colab and other things that don't support websockets.
+   * One poll per client; it stops once the server refuses the credentials
+   * (401/403), since every later read would be refused the same way.
    */
   private _pollQueue() {
-    setInterval(async () => {
+    if (this.queuePollTimer !== undefined) return
+    const timer = setInterval(async () => {
       try {
         const resp = await this.fetchApi('/prompt')
+        if (resp.status === 401 || resp.status === 403) {
+          clearInterval(timer)
+          if (this.queuePollTimer === timer) this.queuePollTimer = undefined
+          this.dispatchCustomEvent('status', null)
+          return
+        }
         const status = (await resp.json()) as StatusWsMessageStatus
         this.dispatchCustomEvent('status', status)
       } catch {
         this.dispatchCustomEvent('status', null)
       }
     }, 1000)
+    this.queuePollTimer = timer
   }
 
   /** False when the web session is on and no one is signed in to open it. */
