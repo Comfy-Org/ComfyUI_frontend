@@ -101,9 +101,16 @@ export function useAgentWorkflowContext({
   }
 
   function serializedCanvas(target: ComfyWorkflow) {
-    if (target.path === workflowStore.activeWorkflow?.path)
-      target.changeTracker?.prepareForSave()
-    return target.activeState
+    return captureCanvas(target).content
+  }
+
+  /** `captured` is true only when `content` was refreshed from the live canvas. */
+  function captureCanvas(target: ComfyWorkflow) {
+    const captured =
+      target.path === workflowStore.activeWorkflow?.path
+        ? (target.changeTracker?.prepareForSave() ?? false)
+        : false
+    return { content: target.activeState, captured }
   }
 
   function ambiguousTarget(origin?: TurnOrigin): boolean {
@@ -167,12 +174,18 @@ export function useAgentWorkflowContext({
       if (target.activeState) reportWithheldDraft(documentId)
       return undefined
     }
-    const content = serializedCanvas(target)
+    const { content, captured } = captureCanvas(target)
     if (!content) return undefined
-    // Read in the same synchronous step as the serialization, so the number
-    // describes this canvas and not a newer one.
+    // The sequence vouches for the live canvas the follower projects onto, so
+    // it rides along only when this draft is that canvas, refreshed just now.
+    // A skipped capture (open change transaction, restore) or another tab with
+    // the same cloud id would pair stale content with a newer sequence.
     const docSeq =
-      documentId === undefined ? null : appliedDocSequence(documentId)
+      documentId !== undefined &&
+      captured &&
+      boundOrOpenWorkflowFor(documentId) === target
+        ? appliedDocSequence(documentId)
+        : null
     return docSeq === null ? { content } : { content, doc_seq: docSeq }
   }
 

@@ -491,6 +491,19 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
+  it('BE-29908: withholds the applied sequence while local edits are unconfirmed', () => {
+    const { unmount, appliedDocSequence, enqueue } = mountFollower('wf-1')
+    dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
+    bridge().isSubscribeBaselineIntegrated = true
+    expect(appliedDocSequence('wf-1')).toBe(41)
+
+    // The canvas holds this edit; the host sequence does not reflect it yet.
+    enqueue([{ op: 'set_widget', node_id: '2', widget: 'steps', value: 3 }])
+
+    expect(appliedDocSequence('wf-1')).toBeNull()
+    unmount()
+  })
+
   it('FE-1901: retries a refused subscribe with bounded exponential backoff', () => {
     vi.useFakeTimers()
     const { unmount } = mountFollower('wf-1')

@@ -35,7 +35,7 @@ function workflow(
     instanceId,
     isTemporary: false,
     activeState: fromPartial({ id: ROOT_GRAPH_ID, nodes: [] }),
-    changeTracker: fromPartial({ prepareForSave: vi.fn() }),
+    changeTracker: fromPartial({ prepareForSave: vi.fn(() => true) }),
     ...overrides,
   })
 }
@@ -337,11 +337,43 @@ describe('useAgentWorkflowContext', () => {
         selected: tab,
         cloudIds: { [tab.path]: 'cloud-a' },
         bound: 'cloud-a',
+        bindings: { 'cloud-a': tab.path },
         appliedDocSequence,
       })
 
       expect(context.draft()).toEqual({ content: tab.activeState, doc_seq: 7 })
       expect(appliedDocSequence).toHaveBeenCalledWith('cloud-a')
+    })
+
+    it('omits the sequence when the canvas capture was skipped', () => {
+      const tab = workflow('workflows/a.json', 'tab-a', {
+        changeTracker: fromPartial({ prepareForSave: vi.fn(() => false) }),
+      })
+      const context = setup({
+        open: [tab],
+        selected: tab,
+        cloudIds: { [tab.path]: 'cloud-a' },
+        bound: 'cloud-a',
+        bindings: { 'cloud-a': tab.path },
+        appliedDocSequence: () => 7,
+      })
+
+      expect(context.draft()).toEqual({ content: tab.activeState })
+    })
+
+    it('omits the sequence when another tab is the one the follower projects onto', () => {
+      const tab = workflow('workflows/a.json', 'tab-a')
+      const bound = workflow('workflows/b.json', 'tab-b')
+      const context = setup({
+        open: [tab, bound],
+        selected: tab,
+        cloudIds: { [tab.path]: 'cloud-a', [bound.path]: 'cloud-a' },
+        bound: 'cloud-a',
+        bindings: { 'cloud-a': bound.path },
+        appliedDocSequence: () => 7,
+      })
+
+      expect(context.draft()).toEqual({ content: tab.activeState })
     })
 
     it('omits the sequence when none is known for the draft document', () => {

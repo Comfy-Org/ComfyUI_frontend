@@ -1024,6 +1024,9 @@ function startAgentCrdtFollower(
     waitingEdits.update(pendingWorkflowIds)
     recordUnsyncedHumanOps(tabId, workflowsWithUnsyncedOps, pendingWorkflowIds)
   }
+  const hasUnconfirmedLocalEdits = (target: string): boolean =>
+    workflowsWithUnsyncedOps.has(target) ||
+    (senders.get(target)?.pending() ?? 0) > 0
   const noteSettledHumanOps = (
     outcome: BatchOutcome,
     workflowId: string | null,
@@ -1893,13 +1896,16 @@ function startAgentCrdtFollower(
      * baseline not yet integrated, or the canvas may be stale. The ack's
      * sequence alone never counts; a canvas older than the ack would be
      * paired with a newer number and defeat the server's stale-draft guard.
+     * Local edits not yet echoed back are in the canvas but not in the
+     * sequence, so they withhold it too.
      */
     appliedDocSequence: (target: string): number | null =>
       connected.value &&
       !canvasMayBeStale.value &&
       bridge.subscribedWorkflowId === target &&
       bridge.isSubscribeBaselineIntegrated &&
-      bridge.lastSequence >= 1
+      bridge.lastSequence >= 1 &&
+      !hasUnconfirmedLocalEdits(target)
         ? bridge.lastSequence
         : null,
     retrySubscription: () => {
