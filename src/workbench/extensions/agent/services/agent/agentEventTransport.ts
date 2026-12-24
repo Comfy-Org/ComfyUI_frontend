@@ -401,7 +401,9 @@ export function createAgentEventTransport(
     if (markedApprovalBlocked) part.runApprovalBlocked = true
     const partialEdits = partialEditsFor(data)
     const markedPartialEdits =
-      partialEdits !== undefined && !isEqual(part.partialEdits, partialEdits)
+      partialEdits !== undefined &&
+      !(part.partialEdits?.counts && !partialEdits.counts) &&
+      !isEqual(part.partialEdits, partialEdits)
     if (markedPartialEdits) part.partialEdits = partialEdits
     if (part.state === 'done' && part.ok === (status === 'success'))
       return markedApprovalBlocked || markedPartialEdits

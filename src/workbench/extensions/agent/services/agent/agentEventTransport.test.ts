@@ -3381,6 +3381,14 @@ describe('partial script edits', () => {
     })
   })
 
+  it('ignores fields the server adds to the outcome', () => {
+    expect(
+      result({ edit_outcome: { ...outcome, failure_message: 'x' } }),
+    ).toMatchObject({
+      partialEdits: { counts: { applied: 1, remaining: 2 } },
+    })
+  })
+
   it.for([
     { edit_outcome: undefined },
     { edit_outcome: { ...outcome, applied_count: 0 } },
@@ -3428,5 +3436,29 @@ describe('partial script edits', () => {
 
     transport.ingest(partialFrame({ tool_call_id: 'call-1' }))
     expect(emit).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps known counts when a replayed frame carries no outcome', () => {
+    const message = createAssistantMessage(T)
+    message.parts = [
+      {
+        type: 'tool',
+        callId: 'call-1',
+        name: 'run_script',
+        state: 'done',
+        ok: false,
+        partialEdits: { counts: { applied: 1, remaining: 2 } },
+      },
+    ]
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(
+      partialFrame({ tool_call_id: 'call-1', edit_outcome: undefined }),
+    )
+    expect(emit).not.toHaveBeenCalled()
+    expect(toolParts(message)[0].partialEdits).toEqual({
+      counts: { applied: 1, remaining: 2 },
+    })
   })
 })
