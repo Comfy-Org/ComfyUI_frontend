@@ -678,6 +678,7 @@ const {
   resolver: workflowResolver,
   boundWorkflowId: () => boundWorkflowId.value,
   crdtStatus: () => crdtStatus.value,
+  appliedDocSequence: (documentId) => appliedDocSequence(documentId),
 })
 const nodeReferences = useAgentNodeReferences({
   canvas: canvasStore,
@@ -944,6 +945,7 @@ const {
   crdtStatus,
   crdtDebugSnapshot,
   retrySubscription,
+  appliedDocSequence,
   canResumeHeldWorkflow,
   releaseCanvasSyncGate,
 } = useAgentDocumentSync({

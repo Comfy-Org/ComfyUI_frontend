@@ -5,6 +5,7 @@ import {
 import { redactTelemetryUrls } from '@comfyorg/telemetry/redactTelemetryUrls'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import type { CpuServerReading } from '@/platform/customNodes/lateLoading/cpuServerStep'
 import {
   importNoticingFetchFailure,
@@ -16,7 +17,6 @@ import {
   CUSTOM_NODE_LOAD_ERROR_TYPE,
 } from '@/platform/telemetry/customNodeLoadTelemetry'
 import type { CustomNodeFailureDiagnostic } from '@/platform/telemetry/customNodeLoadTelemetry'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { api } from '@/scripts/api'
 
 const INLINED_CLOUD_EXTENSIONS = new Set([

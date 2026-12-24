@@ -76,6 +76,7 @@ import type {
   BootstrapCompleteMetadata,
   CustomDeploymentTelemetryEvent,
   ProjectsTelemetryEvent,
+  LineageTelemetryEvent,
   DefaultViewSetMetadata,
   EnterLinearMetadata,
   ExecutionErrorMetadata,
@@ -131,6 +132,7 @@ import type {
   UiButtonClickMetadata,
   VersionUpdateSurfaceResolvedMetadata,
   VersionUpdateSurfaceShownMetadata,
+  MessageLifecycleRecordedMetadata,
   WidgetFavoriteToggledMetadata,
   PromptEditorClosedMetadata,
   PromptEditorExposureMetadata,
@@ -153,6 +155,7 @@ import type { WatchStopHandle } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { pilotSignupAttribution } from '@/platform/cloud/signedOutPreview/pilotAttribution'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import { whenStoresReady } from '@/platform/telemetry/storeReadiness'
@@ -551,7 +554,10 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     if (metadata.is_new_user && metadata.user_id) {
       this.setFirstAuthAt(metadata.user_id)
     }
-    this.trackEvent(TelemetryEvents.USER_AUTH_COMPLETED, metadata)
+    this.trackEvent(TelemetryEvents.USER_AUTH_COMPLETED, {
+      ...metadata,
+      ...pilotSignupAttribution(window.location),
+    })
   }
 
   trackAuthFailed(metadata: AuthErrorMetadata): void {
@@ -979,6 +985,10 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     this.trackEvent(event.name, event.properties)
   }
 
+  trackLineageEvent(event: LineageTelemetryEvent): void {
+    this.trackEvent(event.name, event.properties)
+  }
+
   trackAgentMessageFeedback(metadata: AgentMessageFeedbackMetadata): void {
     this.trackEvent(TelemetryEvents.AGENT_MESSAGE_FEEDBACK, metadata)
   }
@@ -1288,6 +1298,12 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     metadata: VersionUpdateSurfaceResolvedMetadata,
   ): void {
     this.trackEvent(TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED, metadata)
+  }
+
+  trackMessageLifecycleRecorded(
+    metadata: MessageLifecycleRecordedMetadata,
+  ): void {
+    this.trackEvent(TelemetryEvents.MESSAGE_LIFECYCLE_RECORDED, metadata)
   }
 
   trackNamedValuesShadowDiffMismatch(

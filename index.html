@@ -272,6 +272,7 @@
               })
             served.status = 'shown'
             setTimeout(function () {
+              if (served.managed) return
               served.status = 'done'
               if (served.release) served.release()
               host.remove()

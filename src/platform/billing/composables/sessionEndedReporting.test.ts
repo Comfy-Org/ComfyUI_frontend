@@ -26,6 +26,14 @@ describe('sessionEndedReporting', () => {
         'NOT_AUTHENTICATED',
       ),
     },
+    {
+      name: 'a 403 for an account scheduled for deletion',
+      error: new WorkspaceApiError(
+        'Account has been scheduled for deletion',
+        403,
+        'FORBIDDEN',
+      ),
+    },
   ])('keeps $name out of Sentry', ({ error }) => {
     expect(sessionEndedReporting(error)).toEqual({ sentryMode: 'never' })
   })
@@ -35,6 +43,13 @@ describe('sessionEndedReporting', () => {
     {
       name: 'a REQUEST_FAILED',
       error: new WorkspaceApiError('REQUEST_FAILED', 500, 'REQUEST_FAILED'),
+    },
+    {
+      name: 'a deletion message on a non-403',
+      error: new WorkspaceApiError(
+        'Account has been scheduled for deletion',
+        500,
+      ),
     },
     { name: 'a plain error', error: new Error('network down') },
     { name: 'a non-error', error: 'NOT_AUTHENTICATED' },

@@ -62,55 +62,60 @@
           </ul>
         </header>
 
-        <section
-          v-if="savedIn"
-          class="flex flex-col gap-2.5 px-5 py-3.5"
-          :aria-label="$t('assetDetails.savedIn')"
-        >
-          <h3 :class="SECTION_LABEL">{{ $t('assetDetails.savedIn') }}</h3>
-          <p class="m-0 flex min-w-0 items-baseline gap-1.5 text-sm">
-            <span class="truncate" :title="savedIn.folder">
-              {{ savedIn.folder }}
-            </span>
-            <span class="shrink-0 text-muted-foreground" aria-hidden="true">
-              ·
-            </span>
-            <span class="shrink-0 text-muted-foreground">
-              {{ savedIn.source }}
-            </span>
-          </p>
-        </section>
-
-        <section
-          v-if="rows.length > 0 || identityRows.length > 0"
-          class="flex flex-col gap-2.5 px-5 py-3.5"
-          :aria-label="$t('assetDetails.assetDetails')"
-        >
-          <h3 :class="SECTION_LABEL">{{ $t('assetDetails.assetDetails') }}</h3>
-          <dl class="m-0 flex flex-col gap-1.5 text-xs">
-            <div
-              v-for="row in rows"
-              :key="row.label"
-              class="flex items-baseline justify-between gap-4"
-            >
-              <dt class="shrink-0 text-white/70">{{ row.label }}</dt>
-              <dd class="m-0 min-w-0 truncate font-normal tabular-nums">
-                {{ row.value }}
-              </dd>
-            </div>
-            <AssetDetailsCopyRow
-              v-for="row in identityRows"
-              :key="`${row.label}:${row.value}`"
-              v-bind="row"
-            />
-          </dl>
-        </section>
-
         <AssetLineageSections
+          :key="asset.id"
           :asset-id="identity?.id"
           :is-upload
+          :is-hidden="trail.at(-1)?.kind === 'copies'"
           @open="trail = [...trail, $event]"
-        />
+        >
+          <template #default="{ editedAsset }">
+            <AssetDetailsSection
+              v-if="savedIn"
+              :title="$t('assetDetails.savedIn')"
+            >
+              <p class="m-0 flex min-w-0 items-baseline gap-1.5 text-sm">
+                <span class="truncate" :title="savedIn.folder">
+                  {{ savedIn.folder }}
+                </span>
+                <span class="shrink-0 text-muted-foreground" aria-hidden="true">
+                  ·
+                </span>
+                <span class="shrink-0 text-muted-foreground">
+                  {{ savedIn.source }}
+                </span>
+              </p>
+            </AssetDetailsSection>
+
+            <AssetDetailsSection
+              v-if="rows.length > 0 || identityRows.length > 0"
+              :title="$t('assetDetails.assetDetails')"
+            >
+              <dl class="m-0 flex flex-col gap-1.5 text-xs">
+                <div
+                  v-for="row in rows"
+                  :key="row.label"
+                  class="flex items-baseline justify-between gap-4"
+                >
+                  <dt class="shrink-0 text-white/70">{{ row.label }}</dt>
+                  <dd class="m-0 min-w-0 truncate font-normal tabular-nums">
+                    {{ row.value }}
+                  </dd>
+                </div>
+                <AssetDetailsCopyRow
+                  v-for="row in identityRows"
+                  :key="`${row.label}:${row.value}`"
+                  v-bind="row"
+                />
+              </dl>
+              <LineageOrigin
+                v-if="editedAsset"
+                :asset="editedAsset"
+                @open-file="trail = [...trail, { kind: 'file', asset: $event }]"
+              />
+            </AssetDetailsSection>
+          </template>
+        </AssetLineageSections>
       </LineageTrail>
     </div>
 
@@ -159,10 +164,12 @@ import {
 } from '@/platform/assets/adapters/outputAssetMappers'
 import AssetDetailsActionsMenu from '@/platform/assets/components/details/AssetDetailsActionsMenu.vue'
 import AssetDetailsCopyRow from '@/platform/assets/components/details/AssetDetailsCopyRow.vue'
+import AssetDetailsSection from '@/platform/assets/components/details/AssetDetailsSection.vue'
 import { useCloudAssetIdentity } from '@/platform/assets/composables/useCloudAssetIdentity'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import AssetLineageSections from '@/platform/assets/lineage/AssetLineageSections.vue'
 import ExportHistoryDialog from '@/platform/assets/lineage/ExportHistoryDialog.vue'
+import LineageOrigin from '@/platform/assets/lineage/LineageOrigin.vue'
 import type { LineageStep } from '@/platform/assets/lineage/lineageTrail'
 import LineageTrail from '@/platform/assets/lineage/LineageTrail.vue'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
@@ -179,9 +186,6 @@ const KIND_LABEL_KEYS: Record<AssetViewerKind, string> = {
   '3d': 'assetDetails.kind.model',
   none: 'assetDetails.kind.file',
 }
-
-const SECTION_LABEL =
-  'm-0 text-xs font-medium tracking-wider text-white/70 uppercase'
 
 const HAS_TIME_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/i
 
@@ -226,6 +230,10 @@ const scroller = useTemplateRef<HTMLElement>('scroller')
 watch([() => asset.id, trail], () => scroller.value?.scrollTo({ top: 0 }))
 
 const kind = computed(() => resolveAssetViewer(asset))
+
+const { flags } = useFeatureFlags()
+
+const isUpload = computed(() => savedInRoot(asset) === 'input')
 
 const hasWorkflow = computed(() => {
   const type = getTagAssetType(asset.tags)
@@ -300,7 +308,12 @@ const facts = computed(() => {
   ].filter((fact): fact is string => !!fact)
 })
 
+const showsOnlyLineage = computed(
+  () => flags.lineagePanelEnabled && !flags.assetManagementEnabled,
+)
+
 const rows = computed(() => {
+  if (showsOnlyLineage.value) return []
   const duration = positive(asset.metadata?.duration)
   const fps = positive(asset.metadata?.fps)
   const frames = positive(asset.metadata?.frame_count)
@@ -323,12 +336,9 @@ const rows = computed(() => {
   ].filter((row) => !!row)
 })
 
-const { flags } = useFeatureFlags()
 const identity = useCloudAssetIdentity(() =>
   flags.lineagePanelEnabled ? asset : undefined,
 )
-
-const isUpload = computed(() => savedInRoot(asset) === 'input')
 
 const identityRows = computed(() => {
   const { id, hash } = identity.value ?? {}

@@ -82,6 +82,7 @@ import type {
   RunImageOutputMetadata,
   LocalMcpTelemetryEvent,
   ProjectsTelemetryEvent,
+  LineageTelemetryEvent,
   RunOnCloudTelemetryEvent,
   SearchQueryMetadata,
   SettingChangedMetadata,
@@ -107,6 +108,7 @@ import type {
   UiButtonClickMetadata,
   VersionUpdateSurfaceResolvedMetadata,
   VersionUpdateSurfaceShownMetadata,
+  MessageLifecycleRecordedMetadata,
   WorkflowCreatedMetadata,
   WorkflowImportMetadata,
   WorkflowSavedMetadata,
@@ -459,6 +461,10 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(event.name, event.properties)
   }
 
+  trackLineageEvent(event: LineageTelemetryEvent): void {
+    this.capture(event.name, event.properties)
+  }
+
   trackAgentMessageFeedback(metadata: AgentMessageFeedbackMetadata): void {
     this.capture(TelemetryEvents.AGENT_MESSAGE_FEEDBACK, metadata)
   }
@@ -706,6 +712,12 @@ export class HostTelemetrySink implements TelemetryProvider {
     metadata: VersionUpdateSurfaceResolvedMetadata,
   ): void {
     this.capture(TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED, metadata)
+  }
+
+  trackMessageLifecycleRecorded(
+    metadata: MessageLifecycleRecordedMetadata,
+  ): void {
+    this.capture(TelemetryEvents.MESSAGE_LIFECYCLE_RECORDED, metadata)
   }
 
   trackPromptEditorExposure(metadata: PromptEditorExposureMetadata): void {

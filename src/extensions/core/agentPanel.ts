@@ -14,6 +14,7 @@ import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { isCloud } from '@/platform/distribution/types'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
+import { rateLimitedReadReporting } from '@/platform/settings/globalSettingsApi'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -462,6 +463,7 @@ export function registerAgentPanelExtension(): void {
                 error,
                 'agent_consent_setting_load_failure',
               ),
+              ...rateLimitedReadReporting(error),
             })
           })
       }

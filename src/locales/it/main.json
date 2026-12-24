@@ -7423,7 +7423,8 @@
           "title": "La ricarica automatica richiede il tuo indirizzo di fatturazione"
         },
         "overLimit": {
-          "body": "Questa ricarica costerebbe {attempted}, tasse incluse, ovvero più dei {remaining} ancora disponibili nel tuo limite mensile. Non ti è stato addebitato nulla.",
+          "body": "Questa ricarica costerebbe {attempted}, ovvero più dei {remaining} ancora disponibili nel tuo limite mensile. Non ti è stato addebitato nulla.",
+          "bodyWithTax": "Questa ricarica costerebbe {attempted}, tasse incluse, ovvero più dei {remaining} ancora disponibili nel tuo limite mensile. Non ti è stato addebitato nulla.",
           "title": "Ricarica automatica ignorata"
         }
       },

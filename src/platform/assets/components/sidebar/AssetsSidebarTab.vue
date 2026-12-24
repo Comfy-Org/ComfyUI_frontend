@@ -149,7 +149,6 @@
 <script setup lang="ts">
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
-import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import NoResultsPlaceholder from '@comfyorg/design-system/common/NoResultsPlaceholder'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
@@ -169,7 +168,6 @@ import {
 } from '@vueuse/core'
 import {
   computed,
-  defineAsyncComponent,
   onMounted,
   onUnmounted,
   ref,
@@ -185,7 +183,6 @@ import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useDismissableOverlay } from '@/composables/useDismissableOverlay'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { LOAD3D_VIEWER_DIALOG_PROPS } from '@/extensions/core/load3d/components/load3dViewerDialog'
 import {
   getAssetType,
   isGeneratedTempOutput,
@@ -214,17 +211,16 @@ import { useOutputStacks } from '@/platform/assets/composables/useOutputStacks'
 import { useProjectOutputsRefresh } from '@/platform/assets/composables/useProjectOutputsRefresh'
 import { useServerSortedAssets } from '@/platform/assets/composables/useServerSortedAssets'
 import { detectNodeTypeFromFilename } from '@/platform/assets/integration/loaderNodeUtil'
+import { openDedicatedViewer } from '@/platform/assets/integration/openDedicatedViewer'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import {
-  getAssetContentId,
-  getAssetViewUrl,
-} from '@/platform/assets/utils/assetUrlUtil'
+import { getAssetContentId } from '@/platform/assets/utils/assetUrlUtil'
 import {
   assetToResultItem,
   isHostedInDetailsModal,
 } from '@/platform/assets/utils/assetViewer'
+import { loadRestOfJobs } from '@/platform/assets/utils/loadRestOfJobs'
 import { isCloud } from '@/platform/distribution/types'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
@@ -232,18 +228,12 @@ import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { api } from '@/scripts/api'
-import { openHdrViewer } from '@/services/hdrViewerService'
-import { useDialogStore } from '@/stores/dialogStore'
 import {
   getMediaTypeFromFilename,
   isPreviewableMediaType,
 } from '@/utils/formatUtil'
 import { WrappedList } from '@/utils/pagedList'
 import { isAbortError } from '@/utils/typeGuardUtil'
-
-const Load3dViewerContent = defineAsyncComponent(
-  () => import('@/extensions/core/load3d/components/Load3dViewerContent.vue'),
-)
 
 const { t } = useI18n()
 const { flags } = useFeatureFlags()
@@ -377,7 +367,6 @@ const marqueePanelRef = computed(() => {
 
 const {
   downloadAssets,
-  deleteAssets,
   deleteAssetsWithOutcome,
   addWorkflow,
   openWorkflow,
@@ -423,7 +412,7 @@ const skeletonCount = computed(() =>
 )
 
 const {
-  state: folderAssets,
+  state: loadedFolderAssets,
   isLoading: folderLoading,
   error: folderError,
   execute: loadFolderAssets,
@@ -433,6 +422,16 @@ const {
   [] as AssetItem[],
   { immediate: false, resetOnExecute: true },
 )
+
+// A folder load can finish after deletion and still contain the old children.
+const deletedFolderIds = ref(new Set<string>())
+const folderAssets = computed(() => {
+  if (!deletedFolderIds.value.size) return loadedFolderAssets.value
+  return loadedFolderAssets.value.filter((item) => {
+    const metadata = getOutputAssetMetadata(item.user_metadata)
+    return !deletedFolderIds.value.has(metadata?.assetId ?? item.id)
+  })
+})
 
 const currentFolderCanModify = computed(() => {
   if (!folderParentAssetId.value) return undefined
@@ -595,7 +594,10 @@ const galleryItems = computed<AugmentedResultItem[]>(() =>
 )
 
 function opensInDetailsModal(asset: AssetItem): boolean {
-  return flags.assetManagementEnabled && isHostedInDetailsModal(asset)
+  return (
+    (flags.assetManagementEnabled || flags.lineagePanelEnabled) &&
+    isHostedInDetailsModal(asset)
+  )
 }
 
 const detailsAssets = computed(() =>
@@ -674,23 +676,50 @@ const canDeleteOpenAsset = computed(() => {
   return open !== undefined && canDeleteAsset(open)
 })
 
+let wholeJobsRequestId = 0
+
+async function loadWholeJobs(assets: AssetItem[]) {
+  if (!flags.assetsEnabled) return assets
+  const requestId = ++wholeJobsRequestId
+  const loaded = await loadRestOfJobs(currentAssets.value, assets)
+  if (requestId !== wholeJobsRequestId) return undefined
+  if (!loaded) toast.error(t('mediaAsset.assetDelete.error'))
+  return loaded
+}
+
+function recordFolderDeletions(deletedIds: ReadonlySet<string>) {
+  if (!isInFolderView.value) return
+  if (!flags.assetsEnabled) {
+    if (folderJobId.value && deletedIds.has(folderJobId.value)) exitFolderView()
+    return
+  }
+  for (const id of deletedIds) deletedFolderIds.value.add(id)
+}
+
+async function deleteShownAssets(assets: AssetItem[]) {
+  const outcome = await deleteAssetsWithOutcome(assets, recordFolderDeletions)
+  return outcome !== 'cancelled'
+}
+
+async function deleteCard(asset: AssetItem) {
+  const [whole] = (await loadWholeJobs([asset])) ?? []
+  if (whole && (await deleteShownAssets([whole]))) await refreshAssets()
+}
+
 const deletingFromDetails = new Set<string>()
 
 async function deleteFromDetails(asset: AssetItem) {
   if (deletingFromDetails.has(asset.id)) return
   deletingFromDetails.add(asset.id)
   try {
-    const outcome = await deleteAssetsWithOutcome(asset)
+    const [whole] = (await loadWholeJobs([asset])) ?? []
+    if (!whole) return
+    const outcome = await deleteAssetsWithOutcome(whole, recordFolderDeletions)
     if (outcome === 'warning') await refreshAssets()
     if (outcome !== 'success') return
     assetDetails.leave(asset)
     await currentAssets.value.invalidate([])
-    if (isInFolderView.value) {
-      folderAssets.value = folderAssets.value.filter(
-        (item) => item.id !== asset.id,
-      )
-      return
-    }
+    if (isInFolderView.value) return
     const stillListed = detailsAssets.value.some((item) => item.id === asset.id)
     if (stillListed) await refreshAssets()
   } finally {
@@ -824,7 +853,7 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
         command: async () => {
           const current = resolveCurrentAsset(assetId)
           if (!current || !canDeleteAsset(current)) return
-          if (await deleteAssets(current)) await refreshAssets()
+          await deleteCard(current)
         },
       },
     ]
@@ -838,7 +867,8 @@ const handleBulkDownload = (assets: AssetItem[]) => {
 }
 
 const handleBulkDelete = async (assets: AssetItem[]) => {
-  if (await deleteAssets(assets)) {
+  const whole = await loadWholeJobs(assets)
+  if (whole && (await deleteShownAssets(whole))) {
     clearSelection()
   }
 }
@@ -856,24 +886,6 @@ const handleBulkOpenWorkflow = async (assets: AssetItem[]) => {
 const handleBulkExportWorkflow = async (assets: AssetItem[]) => {
   await exportMultipleWorkflows(assets)
   clearSelection()
-}
-
-function openDedicatedViewer(asset: AssetItem): boolean {
-  if (isHdrImageFilename(asset.name)) {
-    openHdrViewer(getAssetViewUrl(asset))
-    return true
-  }
-  if (getMediaTypeFromFilename(asset.name) !== '3D') return false
-  useDialogStore().showDialog({
-    key: 'asset-3d-viewer',
-    title: getAssetDisplayName(asset),
-    component: Load3dViewerContent,
-    props: {
-      modelUrl: getAssetViewUrl(asset),
-    },
-    dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS,
-  })
-  return true
 }
 
 async function ensureProjectAssetAvailable(asset: AssetItem): Promise<boolean> {
@@ -954,6 +966,7 @@ const enterFolderView = async (asset: AssetItem) => {
     return
   }
 
+  deletedFolderIds.value.clear()
   folderJobId.value = jobId
   folderParentAssetId.value = asset.id
   folderParentCanModify.value = asset.can_modify
@@ -978,7 +991,7 @@ const exitFolderView = () => {
   folderParentCanDelete.value = undefined
   folderExecutionTime.value = undefined
   expectedFolderCount.value = 0
-  folderAssets.value = []
+  loadedFolderAssets.value = []
   searchQuery.value = ''
 }
 
@@ -987,6 +1000,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  wholeJobsRequestId++
   openAssetRequestId++
   deactivateSelection()
 })

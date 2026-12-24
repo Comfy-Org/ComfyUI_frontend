@@ -204,8 +204,8 @@ describe('QueueOverlayHeader', () => {
       screen.getByRole('menuitemcheckbox', { name: 'Show run progress bar' }),
     )
 
-    expect(useSettingStore().set).toHaveBeenCalledTimes(1)
-    expect(useSettingStore().set).toHaveBeenCalledWith(
+    expect(useSettingStore().setInBackground).toHaveBeenCalledTimes(1)
+    expect(useSettingStore().setInBackground).toHaveBeenCalledWith(
       'Comfy.Queue.ShowRunProgressBar',
       false,
     )

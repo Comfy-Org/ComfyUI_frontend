@@ -10,7 +10,10 @@ import {
   zComfyLink,
   zSparseSubgraphDefinition,
 } from '@comfyorg/graph-model/workflowSchema'
+import { isEqual } from 'es-toolkit'
 import * as Y from 'yjs'
+
+import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
 
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 
@@ -282,12 +285,11 @@ function readList(source: unknown): unknown[] {
   return Array.isArray(source) ? source : []
 }
 
-function collectDefinitionIds(source: unknown, ids: string[]): void {
+function* walkDefinitions(source: unknown): Generator {
   const pending = [source]
   while (pending.length > 0) {
     const definition = pending.pop()
-    const id = plain(readField(definition, 'id'))
-    if (typeof id === 'string') ids.push(id)
+    yield definition
     const container = readField(definition, 'definitions')
     const nested = readField(container, 'subgraphs')
     const definitions =
@@ -572,6 +574,23 @@ export function readInteriorInputNames(
   )
 }
 
+/** Whether the document feeds an interior node's input slot from the definition's input node. */
+export function docFeedsInteriorInputFromIo(
+  doc: Y.Doc,
+  definitionId: string,
+  interiorNodeId: string,
+  targetSlot: number,
+): boolean {
+  const links = readSubgraphInteriorLinks(doc).get(definitionId)
+  if (!links) return false
+  return [...links.values()].some(
+    (link) =>
+      link.target === interiorNodeId &&
+      link.targetSlot === targetSlot &&
+      link.origin === String(SUBGRAPH_INPUT_ID),
+  )
+}
+
 /** Interior slot names, in the document's slot order. */
 export interface InteriorSlotNames {
   inputs: readonly (string | undefined)[] | null
@@ -687,7 +706,11 @@ export function readSubgraphDefinitionIds(doc: Y.Doc): string[] {
   const root = definitionsMap(doc)
   if (!root) return ids
   root.forEach((value) => {
-    if (value instanceof Y.Map) collectDefinitionIds(value, ids)
+    if (!(value instanceof Y.Map)) return
+    for (const definition of walkDefinitions(value)) {
+      const id = plain(readField(definition, 'id'))
+      if (typeof id === 'string') ids.push(id)
+    }
   })
   return ids
 }
@@ -780,6 +803,44 @@ export function readDocPromotedWidgets(
   }
 }
 
+/**
+ * The promoted input names the document gives a subgraph host that sits inside
+ * definition `definitionId` under document id `interiorNodeId`, with that
+ * node's document type. Null when the document holds no such interior node.
+ */
+export function readDocInteriorHostPromotedNames(
+  doc: Y.Doc,
+  definitionId: string,
+  interiorNodeId: string,
+): { type: string; promotedNames: string[] | null | undefined } | null {
+  const root = definitionsMap(doc)
+  const definition = root ? findDefinition(root, definitionId) : undefined
+  const nodes = definition?.get('nodes')
+  const node = nodes instanceof Y.Map ? nodes.get(interiorNodeId) : undefined
+  if (!(node instanceof Y.Map)) return null
+  const type = String(node.get('type') ?? '')
+  return { type, promotedNames: promotedInputNames(doc, node, type) }
+}
+
+function findDefinition(
+  container: Y.Map<unknown>,
+  definitionId: string,
+): Y.Map<unknown> | undefined {
+  const direct = container.get(definitionId)
+  if (direct instanceof Y.Map && plain(direct.get('id')) === definitionId)
+    return direct
+  for (const value of container.values()) {
+    if (!(value instanceof Y.Map)) continue
+    if (plain(value.get('id')) === definitionId) return value
+    const nested = value.get('definitions')
+    const subgraphs = nested instanceof Y.Map ? nested.get('subgraphs') : null
+    if (!(subgraphs instanceof Y.Map)) continue
+    const found = findDefinition(subgraphs, definitionId)
+    if (found) return found
+  }
+  return undefined
+}
+
 function namedInputs(source: unknown): Array<[string, unknown]> | null {
   const inputs =
     source instanceof Y.Array
@@ -834,4 +895,111 @@ export function declaredInputNames(doc: Y.Doc, definitionId: string): string[] {
   const definition = definitionsMap(doc)?.get(definitionId)
   if (!(definition instanceof Y.Map)) return []
   return namedInputs(definition.get('inputs'))?.map(([name]) => name) ?? []
+}
+
+interface BoundaryDeclaration {
+  id?: string
+  name?: string
+  type?: unknown
+}
+
+/** Boundary input declarations by definition ID; `null` when copies disagree. */
+export type BoundaryDeclarations = ReadonlyMap<
+  string,
+  readonly BoundaryDeclaration[] | null
+>
+
+function boundaryDeclaration(input: unknown): BoundaryDeclaration {
+  const id = plain(readField(input, 'id'))
+  const name = plain(readField(input, 'name'))
+  return {
+    id: typeof id === 'string' && id.length > 0 ? id : undefined,
+    name: typeof name === 'string' ? name : undefined,
+    type: plain(readField(input, 'type')),
+  }
+}
+
+/**
+ * Reads every definition's boundary declarations once per frame. A nested
+ * definition carried twice resolves only when both copies agree.
+ */
+export function readBoundaryDeclarations(doc: Y.Doc): BoundaryDeclarations {
+  const index = new Map<string, BoundaryDeclaration[] | null>()
+  const root = definitionsMap(doc)
+  if (!root) return index
+  root.forEach((value) => {
+    if (!(value instanceof Y.Map)) return
+    for (const definition of walkDefinitions(value)) {
+      const id = plain(readField(definition, 'id'))
+      if (typeof id !== 'string') continue
+      const inputs = readList(plain(readField(definition, 'inputs'))).map(
+        boundaryDeclaration,
+      )
+      if (!index.has(id)) index.set(id, inputs)
+      else {
+        const prior = index.get(id)
+        if (prior && !isEqual(prior, inputs)) index.set(id, null)
+      }
+    }
+  })
+  return index
+}
+
+interface BoundarySlot {
+  id: string | undefined
+  name: string
+  type: unknown
+}
+
+function declaredIds(inputs: readonly BoundaryDeclaration[]): Set<string> {
+  return new Set(inputs.flatMap(({ id }) => (id === undefined ? [] : [id])))
+}
+
+function uniqueReplacement<T extends BoundarySlot>({
+  inputs,
+  slots,
+  declaration: { name, type },
+}: {
+  inputs: readonly BoundaryDeclaration[]
+  slots: readonly T[]
+  declaration: BoundaryDeclaration
+}): T | undefined {
+  if (inputs.filter((input) => input.name === name).length !== 1) return
+  const owned = declaredIds(inputs)
+  const matches = slots.filter(
+    (slot) =>
+      slot.name === name && (slot.id === undefined || !owned.has(slot.id)),
+  )
+  return matches.length === 1 && fitsType(matches[0], type)
+    ? matches[0]
+    : undefined
+}
+
+function fitsType(slot: BoundarySlot, type: unknown): boolean {
+  return type === undefined || slot.type === type
+}
+
+export function resolveBoundaryInput<T extends BoundarySlot>({
+  declarations,
+  definitionId,
+  index,
+  slots = [],
+}: {
+  declarations: BoundaryDeclarations
+  definitionId: string
+  index: number
+  slots?: readonly T[]
+}): T | undefined {
+  const inputs = declarations.get(definitionId)
+  const declaration = inputs?.[index]
+  if (!inputs || declaration?.name === undefined) return
+  const { id, type } = declaration
+  if (type !== undefined && typeof type !== 'string') return
+  if (id === undefined) return uniqueReplacement({ inputs, slots, declaration })
+  if (inputs.filter((input) => input.id === id).length !== 1) return
+  const matches = slots.filter((slot) => slot.id === id)
+  if (!matches.length) return uniqueReplacement({ inputs, slots, declaration })
+  return matches.length === 1 && fitsType(matches[0], type)
+    ? matches[0]
+    : undefined
 }

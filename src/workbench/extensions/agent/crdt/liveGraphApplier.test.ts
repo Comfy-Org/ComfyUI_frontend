@@ -3880,6 +3880,7 @@ describe('LiveGraphApplier', () => {
         createdNodeIds: [],
         failureCount: 0,
         failureKinds: {},
+        settledInteriorLinks: new Map(),
       })
       expect(reportError).not.toHaveBeenCalledWith(
         expect.anything(),
@@ -3940,6 +3941,7 @@ describe('LiveGraphApplier', () => {
         createdNodeIds: [],
         failureCount: 0,
         failureKinds: {},
+        settledInteriorLinks: new Map(),
       })
       expect(reportError).not.toHaveBeenCalledWith(
         expect.anything(),

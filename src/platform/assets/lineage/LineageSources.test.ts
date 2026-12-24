@@ -5,7 +5,7 @@ import type {
   LineageInput,
 } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosResponse } from 'axios'
 import axios from 'axios'
@@ -102,6 +102,7 @@ function refusal(status: number, headers: Record<string, string> = {}) {
 
 let opened: AssetLineageResponse
 let sourcePages: (AssetLineageSourcesResponse | Error)[]
+let failedFileReads: number
 
 function pageRequests() {
   return vi
@@ -112,6 +113,7 @@ function pageRequests() {
 
 beforeEach(() => {
   sourcePages = []
+  failedFileReads = 0
   vi.spyOn(ingestApiClient, 'get').mockImplementation(async (url) => {
     if (url.endsWith('/lineage')) return { data: opened }
     if (url.endsWith('/lineage/sources')) {
@@ -121,6 +123,7 @@ beforeEach(() => {
     }
     const id = url.slice(url.lastIndexOf('/') + 1)
     if (id.startsWith('hidden')) throw refusal(404)
+    if (id.startsWith('broken') && failedFileReads-- > 0) throw refusal(500)
     return {
       data: {
         id,
@@ -133,11 +136,11 @@ beforeEach(() => {
   })
 })
 
-function renderSources(response: AssetLineageResponse) {
+function renderSources(response: AssetLineageResponse, isUpload = false) {
   opened = response
   const onOpen = vi.fn()
   render(AssetLineageSections, {
-    props: { assetId: 'opened', isUpload: false, onOpen },
+    props: { assetId: 'opened', isUpload, onOpen },
     global: { plugins: [i18n] },
   })
   return { onOpen }
@@ -162,9 +165,19 @@ describe('Sources', () => {
     ],
     ['not_recorded', { reason: 'not_recorded' }, "Can't match"],
     [
-      'copies that all fit',
+      'copies of one upload',
       { state: 'ambiguous', groups: [group(['a', 'b'])] },
+      'a.png',
+    ],
+    [
+      'copies in different groups',
+      { state: 'ambiguous', groups: [group(['a']), group(['b'])] },
       'Same content as 2 files',
+    ],
+    [
+      'copies in one group that lists none to open',
+      { state: 'ambiguous', groups: [group([], { count: 3 })] },
+      'Same content as 3 files',
     ],
     [
       'copies that do not fit',
@@ -189,7 +202,23 @@ describe('Sources', () => {
     [
       'unrecorded inputs',
       lineage([], { inputs_recorded: false, inputs_complete: false }),
-      "Comfy didn't record which files made this one, so these are our best guess from the workflow.",
+      "Sources weren't recorded for this file.",
+    ],
+    [
+      'unrecorded inputs that only have files it could not check',
+      lineage([input('image', { reason: 'too_many_inputs' })], {
+        inputs_recorded: false,
+        inputs_complete: false,
+      }),
+      "Sources weren't recorded for this file.",
+    ],
+    [
+      'unrecorded inputs that match nothing',
+      lineage([input('image', { reason: 'not_recorded' })], {
+        inputs_recorded: false,
+        inputs_complete: false,
+      }),
+      "Sources weren't recorded for this file.",
     ],
     [
       'a partial list',
@@ -201,6 +230,102 @@ describe('Sources', () => {
     await screen.findByRole('region', { name: 'Sources' })
 
     expect(screen.getByText(help)).toBeInTheDocument()
+    expect(screen.queryByText('Not captured')).not.toBeInTheDocument()
+  })
+
+  const UNRECORDED = { inputs_recorded: false, inputs_complete: false }
+  const UNMATCHED = input('unmatched', { reason: 'not_recorded' })
+  const SHORT_BANNER = "Sources weren't recorded for this file."
+  const LONG_BANNER =
+    "Sources weren't recorded for this file, so these are our best guess from the workflow."
+
+  it.for<[string, LineageInput[], string, string[]]>([
+    ['only inputs that match nothing', [UNMATCHED], SHORT_BANNER, []],
+    [
+      'a matched file',
+      [input('image', { state: 'ok', asset_id: 'photo' }), UNMATCHED],
+      LONG_BANNER,
+      ['photo.png', "Can't match"],
+    ],
+    [
+      'several matching copies',
+      [
+        input('image', {
+          state: 'ambiguous',
+          groups: [group(['a']), group(['b'])],
+        }),
+        UNMATCHED,
+      ],
+      LONG_BANNER,
+      ['Same content as 2 files', "Can't match"],
+    ],
+    [
+      'a deleted match',
+      [input('image', { state: 'deleted' }), UNMATCHED],
+      LONG_BANNER,
+      ['Deleted', "Can't match"],
+    ],
+    [
+      'an input that could not be checked',
+      [input('image'), UNMATCHED],
+      SHORT_BANNER,
+      ['Unavailable', "Can't match"],
+    ],
+  ])(
+    'calls unrecorded sources a guess only for a match: %s',
+    async ([, inputs, banner, labels]) => {
+      renderSources(lineage(inputs, UNRECORDED))
+      const sources = await screen.findByRole('region', { name: 'Sources' })
+
+      expect(within(sources).getByText(banner)).toBeInTheDocument()
+      await vi.waitFor(() =>
+        expect(
+          within(sources)
+            .queryAllByText(
+              /^(photo\.png|Same content as|Deleted|Unavailable|Can't match)/,
+            )
+            .map((label) => label.textContent.trim()),
+        ).toEqual(labels),
+      )
+    },
+  )
+
+  it('lists inputs that match nothing beside the count of unchecked ones', async () => {
+    renderSources(
+      lineage(
+        [UNMATCHED, input('extra', { reason: 'too_many_inputs' })],
+        UNRECORDED,
+      ),
+    )
+    const sources = await screen.findByRole('region', { name: 'Sources' })
+
+    expect(within(sources).getByText(SHORT_BANNER)).toBeInTheDocument()
+    expect(within(sources).getByText('1 file')).toBeInTheDocument()
+    expect(within(sources).getByText("Can't match")).toBeInTheDocument()
+  })
+
+  it("lists a recorded input it can't match", async () => {
+    renderSources(lineage([UNMATCHED]))
+
+    expect(await screen.findByText("Can't match")).toBeInTheDocument()
+    expect(screen.queryByText(SHORT_BANNER)).not.toBeInTheDocument()
+  })
+
+  it('shows copies of one upload as a single file that opens', async () => {
+    const user = userEvent.setup()
+    const { onOpen } = renderSources(
+      lineage([
+        input('image', { state: 'ambiguous', groups: [group(['a', 'b'])] }),
+      ]),
+    )
+    const sources = await screen.findByRole('region', { name: 'Sources' })
+    await user.click(await screen.findByRole('button', { name: /a\.png/ }))
+
+    expect(onOpen.mock.calls).toEqual([
+      [{ kind: 'file', asset: expect.objectContaining({ id: 'a' }) }],
+    ])
+    expect(within(sources).getAllByRole('listitem')).toHaveLength(1)
+    expect(sources).not.toHaveTextContent(/same content/i)
   })
 
   it('lists every file of a run whose workflow is gone without claiming a match', async () => {
@@ -279,7 +404,7 @@ describe('Sources', () => {
     const user = userEvent.setup()
     const copies = input('image', {
       state: 'ambiguous',
-      groups: [group(['a', 'b'])],
+      groups: [group(['a']), group(['b'])],
     })
     const { onOpen } = renderSources(
       lineage([input('mask', { state: 'ok', asset_id: 'photo' }), copies]),
@@ -412,6 +537,178 @@ describe('Copies', () => {
     expect(
       await screen.findByRole('button', { name: 'Try again' }),
     ).toBeDisabled()
-    expect(screen.getByText(/Try again in \d+ seconds\./)).toBeInTheDocument()
+    expect(screen.getByText('Try again in 59 minutes.')).toBeInTheDocument()
+  })
+})
+
+describe('the opened file', () => {
+  const RUN = lineage([]).job
+  const ORIGINAL = [{ asset_id: 'original', job_id: null }]
+  const UPLOADED =
+    "This file was uploaded, not made in Comfy, so there's no run to show."
+  const IDENTICAL =
+    "These files are identical, but that doesn't mean one was made from the other."
+  const IDENTICAL_TO_ONE =
+    "Being identical doesn't mean one was made from the other."
+
+  function panelLines() {
+    return screen
+      .queryAllByText(
+        /^(Same content as|This file is identical|Being identical|These files|This file was|Generation details|Ran on)/,
+      )
+      .map((line) => line.textContent.trim())
+  }
+
+  it.for<
+    [
+      string,
+      Partial<AssetLineageResponse['asset']>,
+      boolean,
+      AssetLineageResponse['job'],
+      string[],
+    ]
+  >([
+    [
+      'an upload with the same content as an output',
+      { sources: ORIGINAL },
+      true,
+      null,
+      [
+        'This file is identical to original.png.',
+        IDENTICAL_TO_ONE,
+        'Generation details',
+        UPLOADED,
+      ],
+    ],
+    [
+      'more matching outputs than are listed',
+      { sources: ORIGINAL, sources_truncated: true },
+      true,
+      null,
+      [
+        'Same content as original.png and more',
+        IDENTICAL,
+        'Generation details',
+        UPLOADED,
+      ],
+    ],
+    [
+      'several matching outputs',
+      { sources: [...ORIGINAL, { asset_id: 'second', job_id: null }] },
+      true,
+      null,
+      [
+        'Same content as original.png and more',
+        IDENTICAL,
+        'Generation details',
+        UPLOADED,
+      ],
+    ],
+    [
+      'a file with no matching output',
+      { sources: [] },
+      true,
+      null,
+      ['Generation details', UPLOADED],
+    ],
+    [
+      'a matching output it cannot read',
+      { sources: [{ asset_id: 'hidden', job_id: null }] },
+      true,
+      null,
+      ['Generation details', UPLOADED],
+    ],
+    [
+      'a run whose output matches an earlier one',
+      { sources: ORIGINAL },
+      false,
+      RUN,
+      [
+        'This file is identical to original.png.',
+        IDENTICAL_TO_ONE,
+        'Generation details',
+        'Ran on',
+      ],
+    ],
+    [
+      'a file without a run that is not an upload',
+      { sources: ORIGINAL },
+      false,
+      null,
+      ['This file is identical to original.png.', IDENTICAL_TO_ONE],
+    ],
+  ])(
+    'shows where %s came from above its generation details',
+    async ([, asset, isUpload, job, shown]) => {
+      renderSources(
+        lineage([], { asset: { ...lineage([]).asset, ...asset }, job }),
+        isUpload,
+      )
+
+      await vi.waitFor(() => expect(panelLines()).toEqual(shown))
+    },
+  )
+
+  it('opens the file it names', async () => {
+    const user = userEvent.setup()
+    const { onOpen } = renderSources(
+      lineage([], {
+        asset: { ...lineage([]).asset, sources: ORIGINAL },
+        job: null,
+      }),
+      true,
+    )
+
+    await user.click(
+      await screen.findByRole('button', { name: 'original.png' }),
+    )
+
+    expect(onOpen).toHaveBeenCalledWith({
+      kind: 'file',
+      asset: expect.objectContaining({ id: 'original' }),
+    })
+  })
+
+  it('offers a retry when the file it came from fails to load', async () => {
+    const user = userEvent.setup()
+    failedFileReads = 1
+    renderSources(
+      lineage([], {
+        asset: {
+          ...lineage([]).asset,
+          sources: [{ asset_id: 'broken', job_id: null }],
+        },
+        job: null,
+      }),
+      true,
+    )
+
+    expect(
+      await screen.findByText("History can't load right now"),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(
+      await screen.findByRole('button', { name: 'broken.png' }),
+    ).toBeInTheDocument()
+    expect(panelLines()).toEqual([
+      'This file is identical to broken.png.',
+      IDENTICAL_TO_ONE,
+      'Generation details',
+      UPLOADED,
+    ])
+  })
+
+  it('shows nothing for a file without a run, an upload or an origin', async () => {
+    renderSources(lineage([], { job: null }))
+
+    await vi.waitFor(() =>
+      expect(
+        vi
+          .mocked(ingestApiClient.get)
+          .mock.calls.some(([url]) => url.endsWith('/lineage')),
+      ).toBe(true),
+    )
+    await vi.waitFor(() => expect(panelLines()).toEqual([]))
   })
 })

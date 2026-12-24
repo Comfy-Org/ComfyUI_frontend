@@ -4,6 +4,8 @@ import type { MaybeRef } from 'vue'
 export interface PagedList<T> {
   hasMore: Readonly<MaybeRef<boolean>>
   invalidate: (items?: string[]) => Promise<void>
+  /** Whether the last page has loaded. Unlike `hasMore`, stays false after a failed page. */
+  isComplete?: Readonly<MaybeRef<boolean>>
   isLoading: Readonly<MaybeRef<boolean>>
   items: Readonly<MaybeRef<readonly T[]>>
   /** Returns whether pagination advanced. Page-walking callers must stop on false. */
@@ -32,6 +34,9 @@ export class WrappedList<T, U> implements PagedList<U> {
   }
   async invalidate(stale?: string[]) {
     await this.childList.invalidate(stale)
+  }
+  get isComplete() {
+    return this.childList.isComplete
   }
   get isLoading() {
     return this.childList.isLoading
@@ -105,6 +110,9 @@ class SharedPagedList<T> implements PagedList<T> {
       ? [...this.cache.values()].map((l) => l.list)
       : this.overlapping()
     await Promise.all(toInvalidate.map((l) => l.invalidate(stale)))
+  }
+  get isComplete() {
+    return this.childList.isComplete
   }
   get isLoading() {
     return this.childList.isLoading
