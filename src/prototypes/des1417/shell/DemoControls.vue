@@ -59,11 +59,11 @@ import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import { computed, ref } from 'vue'
 
+import { scenarios } from '@/prototypes/des1417/story/scenarios'
 import type {
   PlayMode,
   StoryRunner,
 } from '@/prototypes/des1417/story/useStoryRunner'
-import { scenarios } from '@/prototypes/des1417/story/useStoryRunner'
 
 import { copy } from './copy'
 
@@ -83,15 +83,20 @@ const MODES: { value: PlayMode; label: string }[] = [
 const SPEEDS = [0.5, 1, 2]
 
 const scenarioItems = computed<MenuItem[]>(() =>
-  scenarios.map(({ id, title }) => ({
-    label: title,
-    checked: () => story.scenarioId.value === id,
-    command: () => {
-      story.setScenario(id)
-      isScenarioMenuOpen.value = false
-      emit('restart')
-    },
-  })),
+  scenarios.flatMap(({ id, title, group, tag }, index) => {
+    const item: MenuItem = {
+      label: title,
+      detail: tag,
+      checked: () => story.scenarioId.value === id,
+      command: () => {
+        story.setScenario(id)
+        isScenarioMenuOpen.value = false
+        emit('restart')
+      },
+    }
+    const startsGroup = index > 0 && scenarios[index - 1].group !== group
+    return startsGroup ? [{ separator: true }, item] : [item]
+  }),
 )
 
 const settingItems = computed<MenuItem[]>(() => [

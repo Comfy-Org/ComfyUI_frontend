@@ -74,6 +74,16 @@
             >
               {{ hero.description }}
             </p>
+            <Button
+              v-if="canCopyForAssistant"
+              variant="outline"
+              size="sm"
+              class="mt-1 self-start"
+              data-testid="copy-errors-for-assistant"
+              @click="copyErrors(allIssuesContext.problems)"
+            >
+              {{ COPY_LABEL }}
+            </Button>
           </div>
           <div
             v-if="showsCustomDeploymentActions"
@@ -329,60 +339,67 @@
                     )
                   "
                 >
-                  <div class="flex min-w-0 items-center gap-2">
-                    <span class="flex min-w-0 flex-1 items-center gap-1">
-                      <Tooltip :disabled="!item.displayDetails">
-                        <TooltipTrigger as-child>
-                          <button
-                            type="button"
-                            class="m-0 inline max-w-full cursor-pointer appearance-none rounded-sm border-0 bg-transparent p-0 text-left text-xs/relaxed font-normal wrap-break-word text-muted-foreground outline-none hover:text-foreground focus:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
-                            @click="handleLocateNode(item.nodeId)"
-                          >
-                            {{ item.label }}
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent>{{
-                          item.displayDetails
-                        }}</TooltipContent>
-                      </Tooltip>
-                      <Button
-                        v-if="item.displayDetails"
-                        variant="muted-textonly"
-                        size="icon-sm"
-                        :class="
-                          cn(
-                            'size-6 shrink-0 hover:text-foreground focus-visible:ring-inset',
-                            isExecutionItemDetailExpanded(item.key) &&
-                              'bg-muted text-foreground hover:bg-muted',
-                          )
-                        "
-                        :aria-label="
+                  <CopyErrorMenu
+                    :problem="() => problemOf(group, item.nodeId)"
+                    @locate="handleLocateNode(item.nodeId)"
+                  >
+                    <div class="flex min-w-0 items-center gap-2">
+                      <span class="flex min-w-0 flex-1 items-center gap-1">
+                        <Tooltip :disabled="!item.displayDetails">
+                          <TooltipTrigger as-child>
+                            <button
+                              type="button"
+                              class="m-0 inline max-w-full cursor-pointer appearance-none rounded-sm border-0 bg-transparent p-0 text-left text-xs/relaxed font-normal wrap-break-word text-muted-foreground outline-none hover:text-foreground focus:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+                              @click="handleLocateNode(item.nodeId)"
+                            >
+                              {{ item.label }}
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent>{{
+                            item.displayDetails
+                          }}</TooltipContent>
+                        </Tooltip>
+                        <Button
+                          v-if="item.displayDetails"
+                          variant="muted-textonly"
+                          size="icon-sm"
+                          :class="
+                            cn(
+                              'size-6 shrink-0 hover:text-foreground focus-visible:ring-inset',
+                              isExecutionItemDetailExpanded(item.key) &&
+                                'bg-muted text-foreground hover:bg-muted',
+                            )
+                          "
+                          :aria-label="
+                            t(
+                              'rightSidePanel.infoFor',
+                              { item: item.label },
+                              { escapeParameter: false },
+                            )
+                          "
+                          :aria-controls="getExecutionItemDetailId(item.key)"
+                          :aria-expanded="
+                            isExecutionItemDetailExpanded(item.key)
+                          "
+                          @click.stop="toggleExecutionItemDetail(item.key)"
+                        >
+                          <i class="icon-[lucide--info] size-3.5" />
+                        </Button>
+                      </span>
+                      <LocateNodeButton
+                        :label="
                           t(
-                            'rightSidePanel.infoFor',
-                            { item: item.label },
+                            'rightSidePanel.locateNodeFor',
+                            {
+                              item: item.label,
+                            },
                             { escapeParameter: false },
                           )
                         "
-                        :aria-controls="getExecutionItemDetailId(item.key)"
-                        :aria-expanded="isExecutionItemDetailExpanded(item.key)"
-                        @click.stop="toggleExecutionItemDetail(item.key)"
-                      >
-                        <i class="icon-[lucide--info] size-3.5" />
-                      </Button>
-                    </span>
-                    <LocateNodeButton
-                      :label="
-                        t(
-                          'rightSidePanel.locateNodeFor',
-                          {
-                            item: item.label,
-                          },
-                          { escapeParameter: false },
-                        )
-                      "
-                      @locate="handleLocateNode(item.nodeId)"
-                    />
-                  </div>
+                        @locate="handleLocateNode(item.nodeId)"
+                      />
+                    </div>
+                  </CopyErrorMenu>
                   <TransitionCollapse>
                     <p
                       v-if="
@@ -486,6 +503,12 @@ import {
   useBootDeploymentLabel,
 } from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import CopyErrorMenu from '@/prototypes/des1417/frame/CopyErrorMenu.vue'
+import {
+  COPY_LABEL,
+  canCopyForAssistant,
+  copyErrors,
+} from '@/prototypes/des1417/frame/copyForAssistant'
 
 import {
   buildAllErrorContext,
@@ -1183,6 +1206,13 @@ function cardsOf(groups: readonly ErrorGroup[]) {
 
 function reportFor(groups: readonly ErrorGroup[]) {
   return { report: () => buildErrorReportForHandoff(cardsOf(groups)) }
+}
+
+function problemOf(group: ErrorGroup, nodeId: string) {
+  return buildGroupErrorContext(
+    group,
+    missingGroupContext.value,
+  ).problems.filter((problem) => problem.nodeId === nodeId)
 }
 
 function handleAskAgent() {

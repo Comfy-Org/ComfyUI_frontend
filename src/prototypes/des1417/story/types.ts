@@ -1,12 +1,16 @@
 import type {
+  ComfyBridge,
   EditOp,
   RunProgress,
   RunResult,
+  ScenarioSetup,
 } from '@/prototypes/des1417/bridge'
 
-/** A link to a node, shown inside assistant text. */
+/** A link in assistant text, to a node or to a whole workflow. */
 export interface NodeRef {
-  nodeId: number
+  nodeId?: number
+  /** The scenario's own workflow when left out. */
+  workflow?: string
   label: string
 }
 export type Inline = string | NodeRef
@@ -17,13 +21,15 @@ type Block =
 export type Message = Block[]
 
 export interface StoryContext {
+  comfy: ComfyBridge
   run: RunResult | null
   progress: RunProgress | null
 }
 /** The answers of the assistant's own approval prompt. */
 export type ApprovalAnswer = 'once' | 'always' | 'denied'
 
-type Said = Message | ((context: StoryContext) => Message)
+/** Fixed, or worked out from what ComfyUI shows at that moment. */
+export type Live<T> = T | ((context: StoryContext) => T)
 
 export interface Reply {
   /** The suggestion, and the text the person sends. */
@@ -33,16 +39,31 @@ export interface Reply {
   next?: Step[]
   /** Answers, then waits for another reply. */
   asksAgain?: boolean
+  /** Sends what the person copied in ComfyUI above the text. */
+  pastes?: boolean
 }
 
 export type Step =
   | { do: 'user'; replies: Reply[] }
+  | { do: 'person'; hint: string; act: Act; isDone: IsDone }
   | { do: 'hideErrorNotice' }
-  | { do: 'say'; message: Said }
-  | { do: 'tool'; doing: string; done: string; ms: number }
+  | { do: 'say'; message: Live<Message> }
+  | {
+      do: 'tool'
+      doing: string
+      done: string
+      ms: number
+      act?: Act
+      fails?: boolean
+    }
   | { do: 'askToEdit'; denied: Message; askAgain: Reply }
-  | { do: 'startEditing' }
-  | { do: 'edit'; doing: string; done: string; ops: EditOp[] }
+  | { do: 'startEditing'; workflow?: string }
+  | {
+      do: 'edit'
+      doing: string
+      done: Live<string>
+      ops: Live<EditOp[]>
+    }
   | { do: 'doneEditing' }
   | {
       do: 'run'
@@ -50,13 +71,22 @@ export type Step =
       stopped: Message
       refused: Message
     }
+  | { do: 'followRun'; whileRunning: Reply[]; stopped: Message }
   | { do: 'openTab'; workflow: string; caption: string }
+  | { do: 'connect' }
   | { do: 'wait'; ms: number }
+
+type Act = (comfy: ComfyBridge) => void | Promise<void>
+type IsDone = (comfy: ComfyBridge) => boolean
 
 export interface Scenario {
   id: string
+  /** Says what the person does. */
   title: string
+  group: 'main' | 'ask' | 'change' | 'copy' | 'connection'
+  tag?: 'Optional' | 'Later'
   /** The one workflow this request is about. */
   workflow: string
+  setup: ScenarioSetup
   steps: Step[]
 }

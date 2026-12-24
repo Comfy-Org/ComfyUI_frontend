@@ -1,6 +1,13 @@
-import type { Message, NodeRef, Reply, Scenario, Step } from './types'
+import type { ScenarioSetup } from '@/prototypes/des1417/bridge'
+
+import { howIsItGoing } from './parts'
+import type { Message, NodeRef, Scenario, Step } from './types'
 
 const WORKFLOW = 'Product shot'
+const setup: ScenarioSetup = {
+  open: [WORKFLOW, 'Upscale 4x'],
+  lastRun: 'failed',
+}
 
 const vaeEncode: NodeRef = { nodeId: 7, label: 'VAE Encode' }
 const vaeDecode: NodeRef = { nodeId: 9, label: 'VAE Decode' }
@@ -86,32 +93,6 @@ const askToRun: Step = {
           ],
         },
       ],
-    },
-  ],
-}
-
-const howIsItGoing: Reply = {
-  say: 'How’s it going?',
-  match: /\b(how|going|progress|status|done|long)\b/i,
-  next: [
-    {
-      do: 'say',
-      message: ({ progress }) => {
-        if (!progress) return [{ p: ['It is just finishing.'] }]
-        const seconds = Math.round((Date.now() - progress.startedAt) / 1000)
-        const step = progress.step
-          ? `, step ${progress.step} of ${progress.steps}`
-          : ''
-        return [
-          {
-            p: [
-              'Still running. It is on ',
-              { nodeId: Number(progress.nodeId), label: progress.nodeTitle },
-              `${step}, ${seconds} ${seconds === 1 ? 'second' : 'seconds'} so far.`,
-            ],
-          },
-        ]
-      },
     },
   ],
 }
@@ -245,7 +226,9 @@ const switchUpscaler: Step = {
 export const fixErrors: Scenario = {
   id: 'fix-errors',
   title: 'Fix a failed run',
+  group: 'main',
   workflow: WORKFLOW,
+  setup,
   steps: [
     askForFix,
     ...readAndExplain,
@@ -264,8 +247,10 @@ export const fixErrors: Scenario = {
 
 export const fixWhileAway: Scenario = {
   id: 'fix-while-away',
-  title: 'You switch tabs while it works',
+  title: 'Switch tabs while it works',
+  group: 'main',
   workflow: WORKFLOW,
+  setup,
   steps: [
     askForFix,
     ...readAndExplain,

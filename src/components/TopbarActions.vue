@@ -26,7 +26,7 @@
     </Button>
     <CurrentUserButton v-if="showCurrentUser" compact class="shrink-0 p-1" />
     <LoginButton v-else-if="showLoginButton" class="p-1" />
-    <OutsideAssistantButton v-if="isPrototype" />
+    <OutsideAssistants v-if="isPrototype" />
     <template v-if="showAgentEntry">
       <div
         data-testid="agent-entry-separator"
@@ -69,8 +69,8 @@ import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 const isPrototype = isPrototypeFrame()
-const OutsideAssistantButton = defineAsyncComponent(
-  () => import('@/prototypes/des1417/frame/OutsideAssistantButton.vue'),
+const OutsideAssistants = defineAsyncComponent(
+  () => import('@/prototypes/des1417/frame/OutsideAssistants.vue'),
 )
 
 const settingStore = useSettingStore()

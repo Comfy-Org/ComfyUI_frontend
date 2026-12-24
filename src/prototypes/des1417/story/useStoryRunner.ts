@@ -1,25 +1,23 @@
 import { computed, ref, shallowRef } from 'vue'
 
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
-import type { ComfyBridge } from '@/prototypes/des1417/bridge'
+import type { ComfyBridge, RunResult } from '@/prototypes/des1417/bridge'
 
-import { fixErrors, fixWhileAway } from './fixErrors'
+import { scenarios } from './scenarios'
 import type {
   ApprovalAnswer,
   Message,
   Reply,
-  Scenario,
+  Live,
   Step,
   StoryContext,
 } from './types'
-
-export const scenarios: Scenario[] = [fixErrors, fixWhileAway]
 
 /** You: you reply. Step: every step waits. Auto: replies play by themselves. */
 export type PlayMode = 'you' | 'step' | 'auto'
 
 export type ChatEntry =
-  | { id: number; kind: 'user'; text: string }
+  | { id: number; kind: 'user'; text: string; pasted?: string }
   | { id: number; kind: 'assistant'; message: Message }
   | {
       id: number
@@ -34,9 +32,12 @@ type EntryContent = ChatEntry extends infer Entry
     : never
   : never
 
+type PersonStep = Extract<Step, { do: 'person' }>
+
 const REPLY_DELAY_MS = 1600
 const TYPING_MS = 700
 const EDIT_MS = 1100
+const PERSON_POLL_MS = 150
 const HOW_TO_TURN_ON =
   'To turn it on, open the Claude Code menu in ComfyUI’s top bar and choose “Let Claude Code edit”.'
 
@@ -50,6 +51,8 @@ export function useStoryRunner() {
   const isAskingToEdit = ref(false)
   const isThinking = ref(false)
   const caption = ref<string | null>(null)
+  const personTask = shallowRef<PersonStep | null>(null)
+  const isConnected = ref(true)
   const isWaitingForNext = ref(false)
 
   const scenario = computed(
@@ -65,7 +68,17 @@ export function useStoryRunner() {
   let isEditing = false
   let stoppedByPerson = false
   let alwaysAllowed = false
-  const context: StoryContext = { run: null, progress: null }
+  let target = ''
+  let context: StoryContext | null = null
+
+  function story(comfy: ComfyBridge): StoryContext {
+    context ??= { comfy, run: null, progress: null }
+    return context
+  }
+
+  function live<T>(value: Live<T>, comfy: ComfyBridge): T {
+    return value instanceof Function ? value(story(comfy)) : value
+  }
 
   function add(content: EntryContent): number {
     const id = ++entryId
@@ -118,11 +131,12 @@ export function useStoryRunner() {
     options: Reply[],
     play: number,
     unless?: Promise<unknown>,
+    suggested = 0,
   ): Promise<Reply | null> {
     replies.value = options
     const answered = new Promise<Reply>((resolve) => (resolveReply = resolve))
     if (mode.value !== 'you')
-      void wait(REPLY_DELAY_MS, play).then(() => reply(options[0]))
+      void wait(REPLY_DELAY_MS, play).then(() => reply(options[suggested]))
     const chosen = await (unless
       ? Promise.race([answered, unless.then(() => null)])
       : answered)
@@ -134,7 +148,9 @@ export function useStoryRunner() {
 
   function reply(chosen: Reply, text = chosen.say) {
     if (!resolveReply || !replies.value.includes(chosen)) return
-    add({ kind: 'user', text })
+    const copied = chosen.pastes ? bridge?.copiedText() : null
+    const pasted = copied && !text.includes(copied) ? copied : undefined
+    add({ kind: 'user', text, pasted })
     resolveReply(chosen)
     resolveReply = null
   }
@@ -199,13 +215,13 @@ export function useStoryRunner() {
   }
 
   async function beginEditing(comfy: ComfyBridge, play: number) {
-    while (!comfy.beginRequest(scenario.value.workflow)) {
+    while (!comfy.beginRequest(target)) {
       note('Could not edit: editing is turned off in ComfyUI')
       await say(
         [
           {
             p: [
-              `Editing is turned off in ComfyUI, so I can’t change “${scenario.value.workflow}”. ${HOW_TO_TURN_ON}`,
+              `Editing is turned off in ComfyUI, so I can’t change “${target}”. ${HOW_TO_TURN_ON}`,
             ],
           },
         ],
@@ -231,7 +247,7 @@ export function useStoryRunner() {
         [
           {
             p: [
-              `I stopped. ${runContinues(comfy)}What I changed so far is still in “${scenario.value.workflow}”, and the rest is not done. Undo in ComfyUI takes it back. Editing is now turned off. ${HOW_TO_TURN_ON}`,
+              `I stopped. ${runContinues(comfy)}What I changed so far is still in “${target}”, and the rest is not done. Undo in ComfyUI takes it back. Editing is now turned off. ${HOW_TO_TURN_ON}`,
             ],
           },
         ],
@@ -245,11 +261,12 @@ export function useStoryRunner() {
     }
   }
 
-  async function playRun(
+  async function followUntilDone(
     comfy: ComfyBridge,
-    step: Extract<Step, { do: 'run' }>,
+    running: Promise<RunResult>,
+    whileRunning: Reply[],
     play: number,
-  ): Promise<boolean> {
+  ): Promise<RunResult> {
     const { workflow } = scenario.value
     const id = add({
       kind: 'activity',
@@ -257,39 +274,71 @@ export function useStoryRunner() {
       state: 'working',
     })
     const isRunning = ref(true)
-    const running = comfy.run(workflow).then((result) => {
-      isRunning.value = false
-      return result
-    })
+    void running.then(() => (isRunning.value = false))
     const ticker = setInterval(() => {
       if (play !== playId || !isRunning.value) return clearInterval(ticker)
       const progress = comfy.runProgress()
       const entry = entries.value.find((candidate) => candidate.id === id)
-      if (progress?.step && entry?.kind === 'activity')
-        entry.text = `Running “${workflow}”, step ${progress.step} of ${progress.steps}`
+      if (entry?.kind !== 'activity') return
+      entry.text = progress?.step
+        ? `Running “${workflow}”, step ${progress.step} of ${progress.steps}`
+        : `Running “${workflow}”`
     }, 200)
     await wait(1200, play)
-    while (isRunning.value) {
-      const asked = await askPerson(step.whileRunning, play, running)
+    for (let turn = 0; isRunning.value; turn++) {
+      if (mode.value !== 'you' && turn >= whileRunning.length) break
+      const asked = await askPerson(whileRunning, play, running, turn)
       if (!asked) break
-      context.progress = comfy.runProgress()
+      story(comfy).progress = comfy.runProgress()
       await playSteps(comfy, asked.next ?? [], play)
-      if (mode.value !== 'you') await running
     }
     const result = await running
     await checkCurrent(play)
-    context.run = result
-    const { outcome } = result
+    story(comfy).run = result
     settle(
       id,
-      outcome === 'finished'
+      result.outcome === 'finished'
         ? `Ran “${workflow}”`
         : `Did not finish “${workflow}”`,
-      outcome === 'finished' ? 'done' : 'stopped',
+      result.outcome === 'finished' ? 'done' : 'stopped',
+    )
+    return result
+  }
+
+  async function playRun(
+    comfy: ComfyBridge,
+    step: Extract<Step, { do: 'run' }>,
+    play: number,
+  ): Promise<boolean> {
+    const { outcome } = await followUntilDone(
+      comfy,
+      comfy.run(scenario.value.workflow),
+      step.whileRunning,
+      play,
     )
     if (outcome === 'finished') return true
     await say(outcome === 'stopped' ? step.stopped : step.refused, play)
     return false
+  }
+
+  async function waitForPerson(
+    comfy: ComfyBridge,
+    step: PersonStep,
+    play: number,
+  ) {
+    comfy.forgetCopied()
+    personTask.value = step
+    if (mode.value !== 'you')
+      void wait(REPLY_DELAY_MS, play).then(() => doPersonTask(step))
+    while (!step.isDone(comfy)) {
+      await new Promise((resolve) => setTimeout(resolve, PERSON_POLL_MS))
+      await checkCurrent(play)
+    }
+    personTask.value = null
+  }
+
+  async function doPersonTask(step = personTask.value) {
+    if (step && bridge && step === personTask.value) await step.act(bridge)
   }
 
   async function playSteps(comfy: ComfyBridge, steps: Step[], play: number) {
@@ -308,14 +357,16 @@ export function useStoryRunner() {
         case 'hideErrorNotice':
           comfy.hideErrorNotice(scenario.value.workflow)
           break
+        case 'person':
+          await waitForPerson(comfy, step, play)
+          break
+        case 'connect':
+          comfy.setConnected(['claude'])
+          isConnected.value = true
+          break
         case 'say':
           await gate(play)
-          await say(
-            typeof step.message === 'function'
-              ? step.message(context)
-              : step.message,
-            play,
-          )
+          await say(live(step.message, comfy), play)
           break
         case 'tool': {
           await gate(play)
@@ -325,7 +376,9 @@ export function useStoryRunner() {
             state: 'working',
           })
           await wait(step.ms, play)
-          settle(id, step.done)
+          await step.act?.(comfy)
+          await checkCurrent(play)
+          settle(id, step.done, step.fails ? 'stopped' : 'done')
           break
         }
         case 'askToEdit':
@@ -333,6 +386,7 @@ export function useStoryRunner() {
           await getApproval(step, play)
           break
         case 'startEditing':
+          target = step.workflow ?? scenario.value.workflow
           await beginEditing(comfy, play)
           break
         case 'edit': {
@@ -348,8 +402,11 @@ export function useStoryRunner() {
             settle(id, step.doing, 'stopped')
             await resumeIfStopped(comfy, play)
           }
-          comfy.edit(scenario.value.workflow, step.ops)
-          settle(id, step.done)
+          {
+            const done = live(step.done, comfy)
+            comfy.edit(target, live(step.ops, comfy))
+            settle(id, done)
+          }
           await wait(EDIT_MS, play)
           break
         }
@@ -363,6 +420,16 @@ export function useStoryRunner() {
           await gate(play)
           if (!(await playRun(comfy, step, play))) return
           break
+        case 'followRun': {
+          const { outcome } = await followUntilDone(
+            comfy,
+            comfy.followRun(),
+            step.whileRunning,
+            play,
+          )
+          if (outcome !== 'finished') await say(step.stopped, play)
+          break
+        }
         case 'openTab':
           await gate(play)
           caption.value = step.caption
@@ -379,6 +446,8 @@ export function useStoryRunner() {
     stop()
     const current = playId
     bridge = comfy
+    target = scenario.value.workflow
+    isConnected.value = scenario.value.setup.connected?.length !== 0
     comfy.setSpeed(speed.value)
     comfy.on('editingAllowed', (allowed) => {
       if (current !== playId || allowed || !isEditing) return
@@ -399,8 +468,8 @@ export function useStoryRunner() {
     isEditing = false
     alwaysAllowed = false
     stoppedByPerson = false
-    context.run = null
-    context.progress = null
+    personTask.value = null
+    context = null
     resolveReply = null
     resolveApproval = null
     next()
@@ -433,6 +502,8 @@ export function useStoryRunner() {
     isAskingToEdit,
     isThinking,
     caption,
+    personTask,
+    isConnected,
     isWaitingForNext,
     play,
     stop,
@@ -440,6 +511,7 @@ export function useStoryRunner() {
     reply,
     send,
     answerApproval,
+    doPersonTask,
     setScenario,
     setMode,
     setSpeed,

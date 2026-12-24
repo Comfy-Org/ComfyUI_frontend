@@ -191,6 +191,12 @@ import { formatProjectWorkflowError } from '@/platform/workspace/projects/projec
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { mirrorNameOf } from '@/platform/workspace/projects/workflowCopyApi'
+import {
+  COPY_ICON,
+  COPY_LABEL,
+  canCopyForAssistant,
+  copyWorkflow,
+} from '@/prototypes/des1417/frame/copyForAssistant'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { TreeExplorerNode, TreeNode } from '@/types/treeExplorerTypes'
 import {
@@ -326,10 +332,16 @@ function workflowContextMenuItems(workflow: ComfyWorkflow): MenuItem[] {
     icon: 'icon-[lucide--file-output]',
     command: () => workflowService.insertWorkflow(workflow),
   }
+  const copyForAssistant: MenuItem = {
+    label: COPY_LABEL,
+    icon: COPY_ICON,
+    visible: canCopyForAssistant,
+    command: () => copyWorkflow(workflow),
+  }
   const copyToProject = copyToProjectItem(workflow)
   return copyToProject
-    ? [insert, duplicate, copyToProject]
-    : [insert, duplicate]
+    ? [insert, duplicate, copyForAssistant, copyToProject]
+    : [insert, duplicate, copyForAssistant]
 }
 
 const projectsStore = useProjectsStore()

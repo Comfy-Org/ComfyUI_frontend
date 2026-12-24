@@ -23,8 +23,11 @@ import type {
   ComfyBridge,
   EditOp,
   RunResult,
+  ScenarioSetup,
 } from '@/prototypes/des1417/bridge'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { framingFor } from '@/renderer/extensions/agentEdits/agentEditGeometry'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useAgentHighlightStore } from '@/stores/agentHighlightStore'
@@ -35,13 +38,17 @@ import {
   getExecutionIdByNode,
   mapUniqueNodes,
 } from '@/utils/graphTraversalUtil'
+import { isLGraphNode } from '@/utils/litegraphUtil'
 
+import { copyNodes, copyWorkflow } from './copyForAssistant'
 import { fakeServer } from './fakeServer'
 import { applyEdit } from './graphEdits'
-import { ASSISTANT, useOutsideAssistantStore } from './outsideAssistantStore'
+import { newWorkflows } from './newWorkflows'
+import { useOutsideAssistantStore } from './outsideAssistantStore'
 import { withChange } from './undoSteps'
 
 const CHAT_ID = 'des-1417-chat'
+const PREPARE_SPEED = 60
 
 type Listeners = {
   [K in keyof BridgeEvents]: ((value: BridgeEvents[K]) => void)[]
@@ -50,32 +57,27 @@ type Snapshot = ComfyWorkflowJSON
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 
-export function createBridge(): ComfyBridge & {
-  setEditingAllowed(allowed: boolean): void
-} {
+export function createBridge(): ComfyBridge {
   const workflowStore = useWorkflowStore()
   const highlight = useAgentHighlightStore()
   const tabActivity = useWorkflowTabActivityStore()
-  const assistant = useOutsideAssistantStore()
+  const assistants = useOutsideAssistantStore()
+  const assistant = assistants.all.claude
   const executionStore = useExecutionStore()
   const errorStore = useExecutionErrorStore()
   const errorOverlay = useErrorOverlayStore()
   const { openGraphOf } = useFocusNode()
 
-  const listeners: Listeners = { editingAllowed: [], activeWorkflow: [] }
+  const listeners: Listeners = { editingAllowed: [] }
   let request: { workflow: ComfyWorkflow; before?: Snapshot } | null = null
   let requests = 0
-  let runningWorkflow: ComfyWorkflow | null = null
 
   highlight.openChat(CHAT_ID)
 
   watch(
     () => workflowStore.activeWorkflow,
     (workflow) => {
-      if (!workflow) return
-      tabActivity.markSeen(workflow.path)
-      for (const listener of listeners.activeWorkflow)
-        listener(workflow.filename)
+      if (workflow) tabActivity.markSeen(workflow.path)
     },
   )
 
@@ -129,7 +131,8 @@ export function createBridge(): ComfyBridge & {
     graph: LGraph,
     op: EditOp,
   ) {
-    if (op.kind === 'addNode' || isActive(workflow)) return
+    if (op.kind === 'addNode' || op.kind === 'removeNode' || isActive(workflow))
+      return
     const node = graph.getNodeById(
       toNodeId(op.kind === 'connect' ? op.to : op.nodeId),
     )
@@ -161,14 +164,20 @@ export function createBridge(): ComfyBridge & {
     request = null
     assistant.isWorking = false
     highlight.finishTurn(CHAT_ID)
-    tabActivity.setOutsideClientEditing(workflow.path, ASSISTANT.name, false)
+    tabActivity.setOutsideClientEditing(
+      workflow.path,
+      assistant.agent.name,
+      false,
+    )
     if (isActive(workflow)) setTimeout(() => skipSeenSummary(workflow), 900)
     else tabActivity.markModified(workflow.path)
   }
 
   function skipSeenSummary(workflow: ComfyWorkflow) {
     const rootId = rootIdOf(workflow)
-    const view = useApp().canvas.ds.visible_area
+    const { canvas } = useApp()
+    canvas.ds.computeVisibleArea(canvas.viewport)
+    const view = canvas.ds.visible_area
     const isSeen = highlight.runIn(rootId)?.nodes.every((id) => {
       const localId = parseNodeLocatorId(id)?.localNodeId
       const node = localId && workflow.graph?.getNodeById(localId)
@@ -228,7 +237,47 @@ export function createBridge(): ComfyBridge & {
     )
   }
 
+  const nodeIn = (name: string, nodeId: number) =>
+    find(name)?.graph?.getNodeById(toNodeId(nodeId)) ?? undefined
+
+  async function openWorkflow(name: string) {
+    const workflow =
+      find(name) ??
+      workflowStore.createNewTemporary(`${name}.json`, newWorkflows[name])
+    await useWorkflowService().openWorkflow(workflow)
+  }
+
+  async function prepare(setup: ScenarioSetup) {
+    const blank = workflowStore.activeWorkflow
+    const [first] = setup.open
+    for (const name of [...setup.open, first]) await openWorkflow(name)
+    if (blank)
+      await useWorkflowService().closeWorkflow(blank, { warnIfUnsaved: false })
+    for (const id of setup.connected ?? ['claude'])
+      assistants.all[id].isConnected = true
+    assistants.showsNodeButton = !!setup.showsNodeButton
+    await fakeServer.setImages(setup.images ?? [])
+    if (setup.lastRun) {
+      fakeServer.setSpeed(PREPARE_SPEED)
+      await useApp().queuePrompt(0)
+      const job = fakeServer.lastJob()
+      if (setup.lastRun === 'finished' && job) await waitForRun(job.id)
+      fakeServer.setSpeed(1)
+    }
+    fakeServer.setLoadsSlowly(!!setup.loadsSlowly)
+  }
+
+  async function clickWhenShown(selector: string, show?: () => void) {
+    show?.()
+    for (let tries = 0; tries < 40; tries++) {
+      const button = document.querySelector<HTMLElement>(selector)
+      if (button) return button.click()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+  }
+
   return {
+    prepare,
     beginRequest(name) {
       const workflow = find(name)
       const { graph } = workflow ?? {}
@@ -242,7 +291,11 @@ export function createBridge(): ComfyBridge & {
         readNodes: () =>
           new Set(mapUniqueNodes(graph, workflowStore.nodeToNodeLocatorId)),
       })
-      tabActivity.setOutsideClientEditing(workflow.path, ASSISTANT.name, true)
+      tabActivity.setOutsideClientEditing(
+        workflow.path,
+        assistant.agent.name,
+        true,
+      )
       return true
     },
 
@@ -251,21 +304,24 @@ export function createBridge(): ComfyBridge & {
       if (!workflow?.graph || !request) return
       const { graph } = workflow
       const changed: number[] = []
+      const removed: number[] = []
       editInOneStep(workflow, () => {
         for (const op of ops) {
           const id = applyEdit(graph, op)
-          if (id !== null) changed.push(id)
+          if (id === null) continue
+          if (op.kind === 'removeNode') removed.push(id)
+          else changed.push(id)
         }
       })
       for (const op of ops) clearSolvedErrors(workflow, graph, op)
       useApp().canvas.setDirty(true, true)
       assistant.lastNodeId = changed.at(-1) ?? assistant.lastNodeId
       highlight.recordEdits({
-        agent: ASSISTANT,
+        agent: assistant.agent,
         chatId: CHAT_ID,
         rootGraphId: rootIdOf(workflow),
         nodes: [...new Set(changed)].map((id) => createNodeLocatorId(null, id)),
-        removedNodes: [],
+        removedNodes: removed.map((id) => createNodeLocatorId(null, id)),
       })
     },
     endRequest,
@@ -292,7 +348,6 @@ export function createBridge(): ComfyBridge & {
     async run(name) {
       const workflow = find(name)
       if (!workflow) return { outcome: 'refused', errors: 0 }
-      runningWorkflow = workflow
       const before = fakeServer.lastJob()?.id
       if (isActive(workflow)) await useApp().queuePrompt(0)
       else await runInBackground(workflow)
@@ -301,10 +356,20 @@ export function createBridge(): ComfyBridge & {
         return { outcome: 'refused', errors: errorCount(name) }
       return waitForRun(job.id)
     },
+    followRun() {
+      const job = fakeServer.lastJob()
+      return job ? waitForRun(job.id) : Promise.resolve({ outcome: 'stopped' })
+    },
     stopRun: () => void api.interrupt(fakeServer.lastJob()?.id ?? null),
     runProgress() {
       const progress = fakeServer.progress()
-      const { graph } = runningWorkflow ?? {}
+      const { graph } =
+        workflowStore.openWorkflows.find(
+          ({ activeState }) =>
+            activeState?.id === fakeServer.lastJob()?.workflow_id,
+        ) ??
+        workflowStore.activeWorkflow ??
+        {}
       return (
         progress && {
           ...progress,
@@ -321,10 +386,85 @@ export function createBridge(): ComfyBridge & {
     },
     errorCount,
     activeWorkflow: () => workflowStore.activeWorkflow?.filename ?? '',
-    async openWorkflow(name) {
-      const workflow = find(name)
-      if (workflow) await useWorkflowService().openWorkflow(workflow)
+    openWorkflow,
+    selectedNodes(name) {
+      if (workflowStore.activeWorkflow?.filename !== name) return []
+      return useCanvasStore()
+        .selectedItems.filter(isLGraphNode)
+        .map((node) => ({
+          nodeId: Number(node.id),
+          title: node.getTitle() ?? node.type,
+        }))
     },
+    widgetValue(name, nodeId, widgetName) {
+      const widget = nodeIn(name, nodeId)?.widgets?.find(
+        (candidate) => candidate.name === widgetName,
+      )
+      const value = widget?.value
+      return typeof value === 'string' || typeof value === 'number'
+        ? value
+        : null
+    },
+    nodeTitle: (name, nodeId) => nodeIn(name, nodeId)?.getTitle() ?? null,
+    undoSteps: (name) => find(name)?.changeTracker?.undoQueue.length ?? 0,
+    copiedText: () => assistants.copiedText,
+    forgetCopied() {
+      assistants.copiedText = null
+    },
+    nodeButtonTarget: () => assistants.nodeButtonTarget,
+    setConnected(ids) {
+      for (const each of Object.values(assistants.all))
+        each.isConnected = ids.includes(each.id)
+    },
+    isEditingOff: (id) => assistants.all[id].isEditingOff,
+    setWorking(id, name, working) {
+      const workflow = find(name)
+      if (!workflow) return
+      const { agent } = assistants.all[id]
+      Object.assign(assistants.all[id], { workflow: name, isWorking: working })
+      tabActivity.setOutsideClientEditing(workflow.path, agent.name, working)
+      if (!working && !isActive(workflow))
+        tabActivity.markModified(workflow.path)
+    },
+
+    selectNodes(name, nodeIds) {
+      const nodes = nodeIds.flatMap((id) => nodeIn(name, id) ?? [])
+      useApp().canvas.selectNodes(nodes)
+    },
+    editAsPerson(name, ops) {
+      const workflow = find(name)
+      if (!workflow?.graph) return
+      workflow.changeTracker?.captureCanvasState()
+      for (const op of ops) applyEdit(workflow.graph, op)
+      workflow.changeTracker?.captureCanvasState()
+      useApp().canvas.setDirty(true, true)
+    },
+    undo: async (name) => find(name)?.changeTracker?.undo(),
+    startRunAsPerson: () => void useApp().queuePrompt(0),
+    async copyForAssistant(source) {
+      if (source.kind === 'errors') {
+        await clickWhenShown('[data-testid="copy-errors-for-assistant"]', () =>
+          usePropertiesPanelStore().openPanel('errors'),
+        )
+        return
+      }
+      const workflow = find(source.workflow)
+      if (source.kind === 'workflow') {
+        if (workflow) await copyWorkflow(workflow)
+        return
+      }
+      const nodes = source.nodeIds.flatMap(
+        (id) => nodeIn(source.workflow, id) ?? [],
+      )
+      useApp().canvas.selectNodes(nodes)
+      await copyNodes(nodes)
+    },
+    chooseForNodeButton(target) {
+      assistants.nodeButtonTarget = target
+    },
+    clickNodeButton: () =>
+      clickWhenShown('[data-testid="copy-from-node-button"]'),
+
     async setTheme(theme) {
       await useSettingStore().set('Comfy.ColorPalette', theme)
     },
@@ -333,14 +473,20 @@ export function createBridge(): ComfyBridge & {
       assistant.isWaitingForAnswer = waiting
     },
     setShowWaitingDot(shown) {
-      assistant.showsWaitingDot = shown
+      assistants.showsWaitingDot = shown
     },
     on(event, listener) {
       listeners[event].push(listener)
     },
-    setEditingAllowed(allowed) {
-      if (!allowed) endRequest()
-      assistant.isEditingOff = !allowed
+    setEditingAllowed(id, allowed) {
+      const isClaude = id === assistant.id
+      if (!allowed && isClaude) endRequest()
+      assistants.all[id].isEditingOff = !allowed
+      if (!isClaude) {
+        const { workflow } = assistants.all[id]
+        if (!allowed && workflow) this.setWorking(id, workflow, false)
+        return
+      }
       for (const listener of listeners.editingAllowed) listener(allowed)
     },
   }

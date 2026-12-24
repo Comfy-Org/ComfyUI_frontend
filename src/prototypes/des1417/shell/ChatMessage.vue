@@ -1,9 +1,14 @@
 <template>
   <div
     v-if="entry.kind === 'user'"
-    class="max-w-4/5 self-end rounded-2xl bg-secondary px-4 py-2 text-sm"
+    class="flex max-w-4/5 flex-col gap-2 self-end rounded-2xl bg-secondary px-4 py-2 text-sm wrap-break-word whitespace-pre-wrap"
   >
-    {{ entry.text }}
+    <span
+      v-if="entry.pasted"
+      class="scrollbar-custom max-h-40 overflow-auto rounded-lg bg-background px-3 py-2 text-xs/normal text-muted-foreground"
+      >{{ entry.pasted }}</span
+    >
+    <span>{{ entry.text }}</span>
   </div>
 
   <div

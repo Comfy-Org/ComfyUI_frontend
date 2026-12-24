@@ -4,6 +4,7 @@ import axios from 'axios'
 import bottleSketch from '@/prototypes/des1417/assets/bottle-sketch.webp'
 import productShotImage from '@/prototypes/des1417/assets/product-shot.webp'
 import objectInfoJson from '@/prototypes/des1417/fixtures/objectInfo.json'
+import poster from '@/prototypes/des1417/fixtures/poster.json'
 import productShot from '@/prototypes/des1417/fixtures/productShot.json'
 import upscale from '@/prototypes/des1417/fixtures/upscale.json'
 
@@ -19,7 +20,9 @@ const IMAGES: Record<string, string> = {
 
 const NODE_MS = 450
 const LOADER_MS = 900
+const SLOW_LOADER_MS = 7000
 const STEP_MS = 320
+const MIN_WAIT_MS = 16
 
 export interface RunProgress {
   jobId: string
@@ -43,6 +46,13 @@ interface Job {
   workflow: object
 }
 
+const brokenUpscale = JSON.stringify({
+  ...upscale,
+  id: 'd1417000-0000-4000-8000-000000000006',
+})
+  .replace('product-shot.png', 'bottle-front.png')
+  .replace('4x-UltraSharp.pth', '4x_foolhardy_Remacri.pth')
+
 type StoredFile = { body: string; modified: number }
 
 const defaultSettings = {
@@ -64,12 +74,27 @@ function json(body: unknown, status = 200): Response {
   })
 }
 
+async function darkened(source: string): Promise<string> {
+  const image = new Image()
+  image.src = source
+  await image.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = image.naturalWidth
+  canvas.height = image.naturalHeight
+  const context = canvas.getContext('2d')
+  if (!context) return source
+  context.filter = 'brightness(0.45)'
+  context.drawImage(image, 0, 0)
+  return canvas.toDataURL('image/webp')
+}
+
 function createFakeServer() {
   let sockets: FakeSocket[] = []
   let settings: Record<string, unknown> = {}
   let files = new Map<string, StoredFile>()
   let jobs: Job[] = []
-  let outputImage = productShotImage
+  let images: string[] = []
+  let loadsSlowly = false
   let progress: RunProgress | null = null
   let interrupted = false
   const isInterrupted = () => interrupted
@@ -88,6 +113,8 @@ function createFakeServer() {
         'workflows/Product shot.json',
         { body: JSON.stringify(productShot), modified },
       ],
+      ['workflows/Poster.json', { body: JSON.stringify(poster), modified }],
+      ['workflows/Upscale bottle.json', { body: brokenUpscale, modified }],
       [
         'workflows/Upscale 4x.json',
         { body: JSON.stringify(upscale), modified },
@@ -109,6 +136,7 @@ function createFakeServer() {
   }
 
   async function wait(ms: number) {
+    if (ms / speed < MIN_WAIT_MS) return
     const end = performance.now() + ms / speed
     while (!interrupted && performance.now() < end)
       await new Promise((resolve) => setTimeout(resolve, 40))
@@ -164,7 +192,14 @@ function createFakeServer() {
         }
       } else {
         report(id, 0, 1)
-        await wait(nodeType.includes('Loader') ? LOADER_MS : NODE_MS)
+        const isSlow = loadsSlowly && nodeType === 'UNETLoader'
+        await wait(
+          isSlow
+            ? SLOW_LOADER_MS
+            : nodeType.includes('Loader')
+              ? LOADER_MS
+              : NODE_MS,
+        )
       }
       if (isInterrupted()) {
         progress = null
@@ -184,7 +219,8 @@ function createFakeServer() {
       done.push(id)
       if (outputNodes(prompt, objectInfo).includes(id)) {
         const filename = `${inputs.filename_prefix ?? 'ComfyUI'}_${String(jobs.length).padStart(5, '0')}_.png`
-        IMAGES[filename] = outputImage
+        IMAGES[filename] =
+          images[Math.min(jobs.length, images.length) - 1] ?? productShotImage
         const image = { filename, subfolder: '', type: 'output' }
         job.outputs[id] = { images: [image] }
         job.outputs_count = 1
@@ -472,8 +508,14 @@ function createFakeServer() {
     setSpeed: (value: number) => {
       speed = value
     },
-    setOutputImage: (url: string) => {
-      outputImage = url
+    setLoadsSlowly: (value: boolean) => {
+      loadsSlowly = value
+    },
+    async setImages(looks: ('dark' | 'normal')[]) {
+      const dark = looks.includes('dark')
+        ? await darkened(productShotImage)
+        : ''
+      images = looks.map((look) => (look === 'dark' ? dark : productShotImage))
     },
     imageFor,
   }

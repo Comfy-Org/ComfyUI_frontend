@@ -19,6 +19,11 @@
             class="flex-1 overflow-hidden rounded-xl shadow-md"
             @open-node="openNode"
           />
+          <PersonTask
+            v-if="story.personTask.value"
+            :hint="story.personTask.value.hint"
+            @act="story.doPersonTask()"
+          />
           <DemoControls
             v-if="showsControls"
             v-model:theme="theme"
@@ -79,6 +84,7 @@ import { useStoryRunner } from '@/prototypes/des1417/story/useStoryRunner'
 import AssistantChat from './AssistantChat.vue'
 import { copy } from './copy'
 import DemoControls from './DemoControls.vue'
+import PersonTask from './PersonTask.vue'
 
 const BRIDGE_POLL_MS = 100
 
@@ -115,6 +121,8 @@ async function start() {
     }
     await new Promise((resolve) => setTimeout(resolve, BRIDGE_POLL_MS))
   }
+  await comfy.prepare(story.scenario.value.setup)
+  if (load !== loadId) return
   comfy.setShowWaitingDot(waitingDot.value)
   copyTheme()
   isReady.value = true
@@ -129,8 +137,10 @@ async function restart() {
   await start()
 }
 
-function openNode({ nodeId, label }: NodeRef) {
-  void comfy?.showNode(story.scenario.value.workflow, nodeId, label)
+function openNode({ nodeId, workflow, label }: NodeRef) {
+  const name = workflow ?? story.scenario.value.workflow
+  if (nodeId === undefined) void comfy?.openWorkflow(name)
+  else void comfy?.showNode(name, nodeId, label)
 }
 
 watch(theme, async (value) => {

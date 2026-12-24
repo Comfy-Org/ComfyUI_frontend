@@ -14,6 +14,12 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workfl
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { openShareDialog } from '@/platform/workflow/sharing/composables/lazyShareDialog'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import {
+  COPY_ICON,
+  COPY_LABEL,
+  canCopyForAssistant,
+  copyWorkflow,
+} from '@/prototypes/des1417/frame/copyForAssistant'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import type {
@@ -131,6 +137,16 @@ export function useWorkflowActionsMenu(
         }
       },
       visible: isRoot && !isBlueprint && canDuplicateWorkflow(workflow),
+    })
+
+    addItem({
+      id: 'copy-for-assistant',
+      label: COPY_LABEL,
+      icon: COPY_ICON,
+      command: () => {
+        if (workflow) void copyWorkflow(workflow)
+      },
+      visible: canCopyForAssistant && isRoot,
     })
 
     addItem({

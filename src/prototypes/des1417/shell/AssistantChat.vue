@@ -8,7 +8,7 @@
       <i class="icon-[comfy--claude]" aria-hidden="true" />
       <h1 class="m-0 text-sm font-medium">{{ copy.assistant }}</h1>
       <span class="ml-auto text-xs text-muted-foreground">
-        {{ connected ? copy.connected : copy.connecting }}
+        {{ status }}
       </span>
     </header>
 
@@ -89,7 +89,7 @@
 import Button from '@comfyorg/design-system/button/Button'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { useResizeObserver } from '@vueuse/core'
-import { ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 
 import type { ApprovalAnswer, NodeRef } from '@/prototypes/des1417/story/types'
 import type { StoryRunner } from '@/prototypes/des1417/story/useStoryRunner'
@@ -98,8 +98,16 @@ import ApprovalPrompt from './ApprovalPrompt.vue'
 import ChatMessage from './ChatMessage.vue'
 import { copy } from './copy'
 
-const { story } = defineProps<{ story: StoryRunner; connected: boolean }>()
+const { story, connected } = defineProps<{
+  story: StoryRunner
+  connected: boolean
+}>()
 const emit = defineEmits<{ openNode: [node: NodeRef] }>()
+
+const status = computed(() => {
+  if (!connected) return copy.connecting
+  return story.isConnected.value ? copy.connected : copy.notConnected
+})
 
 const draft = ref('')
 const panel = useTemplateRef('panel')

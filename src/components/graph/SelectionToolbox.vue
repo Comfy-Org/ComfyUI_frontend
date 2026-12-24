@@ -152,6 +152,7 @@
                 @click="commandStore.execute(command.id)"
               />
               <AskAgentButton v-if="canAskAgent" @click="openAgentComposer" />
+              <NodeAssistantButton v-if="isPrototype" />
               <ExecuteButton
                 v-if="
                   hasOutputNodesSelected && can('project.queue', 'write_own')
@@ -212,6 +213,8 @@ import { useExtensionService } from '@/platform/extensions/services/extensionSer
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import NodeAssistantButton from '@/prototypes/des1417/frame/NodeAssistantButton.vue'
+import { isPrototypeFrame } from '@/prototypes/des1417/protoMode'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
@@ -222,6 +225,7 @@ import { normalizeI18nKey } from '@/utils/formatUtil'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
+const isPrototype = isPrototypeFrame()
 const commandStore = useCommandStore()
 const { can } = useProjectPermissions()
 const canvasStore = useCanvasStore()

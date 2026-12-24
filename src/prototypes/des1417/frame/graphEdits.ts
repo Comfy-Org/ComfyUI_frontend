@@ -17,6 +17,12 @@ export function applyEdit(graph: LGraph, op: EditOp): number | null {
       graph.add(node)
       return op.id
     }
+    case 'removeNode': {
+      const node = graph.getNodeById(toNodeId(op.nodeId))
+      if (!node) return null
+      graph.remove(node)
+      return op.nodeId
+    }
     case 'setWidget': {
       const node = graph.getNodeById(toNodeId(op.nodeId))
       if (!node || !setNodeWidgetValue(node, op.name, op.value)) return null

@@ -42,16 +42,25 @@
       data-testid="missing-model-importable-rows"
       class="-mx-1.5 flex flex-col gap-1 overflow-hidden px-1.5"
     >
-      <MissingModelRow
+      <CopyErrorMenu
         v-for="row in importableModelRows"
         :key="row.key"
-        :model="row.model"
-        :directory="row.directory"
-        :is-asset-supported="row.isAssetSupported"
-        :can-cloud-import="!onDeployment"
-        :highlighted="isRowHighlighted(row)"
-        @locate-model="emit('locateModel', $event)"
-      />
+        :problem="
+          () => buildMissingModelErrorContext(row.model, row.directory).problems
+        "
+        @locate="
+          emit('locateModel', String(row.model.referencingNodes[0].nodeId))
+        "
+      >
+        <MissingModelRow
+          :model="row.model"
+          :directory="row.directory"
+          :is-asset-supported="row.isAssetSupported"
+          :can-cloud-import="!onDeployment"
+          :highlighted="isRowHighlighted(row)"
+          @locate-model="emit('locateModel', $event)"
+        />
+      </CopyErrorMenu>
     </div>
 
     <div
@@ -67,16 +76,25 @@
           {{ t('rightSidePanel.missingModels.customNodeDownloadDisabled') }}
         </p>
       </div>
-      <MissingModelRow
+      <CopyErrorMenu
         v-for="row in unsupportedModelRows"
         :key="row.key"
-        :model="row.model"
-        :directory="row.directory"
-        :is-asset-supported="row.isAssetSupported"
-        :can-cloud-import="false"
-        :highlighted="isRowHighlighted(row)"
-        @locate-model="emit('locateModel', $event)"
-      />
+        :problem="
+          () => buildMissingModelErrorContext(row.model, row.directory).problems
+        "
+        @locate="
+          emit('locateModel', String(row.model.referencingNodes[0].nodeId))
+        "
+      >
+        <MissingModelRow
+          :model="row.model"
+          :directory="row.directory"
+          :is-asset-supported="row.isAssetSupported"
+          :can-cloud-import="false"
+          :highlighted="isRowHighlighted(row)"
+          @locate-model="emit('locateModel', $event)"
+        />
+      </CopyErrorMenu>
     </div>
   </div>
 </template>
@@ -90,6 +108,8 @@ import { isCloud } from '@/platform/distribution/types'
 import MissingModelRow from '@/platform/workflowErrors/missingModel/components/MissingModelRow.vue'
 import { useDownloadAllMissingModels } from '@/platform/workflowErrors/missingModel/composables/useDownloadAllMissingModels'
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
+import { buildMissingModelErrorContext } from '@/platform/workflowErrors/panel/buildAgentErrorContext'
+import CopyErrorMenu from '@/prototypes/des1417/frame/CopyErrorMenu.vue'
 
 interface MissingModelRowEntry {
   key: string
