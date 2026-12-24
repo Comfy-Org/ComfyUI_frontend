@@ -187,5 +187,78 @@ test.describe(
       )
       expect(topmostNodeId).toBe(keptId)
     })
+
+    test('stacks overlapping boxes in z-index order', async ({ comfyPage }) => {
+      const [raisedNode] =
+        await comfyPage.nodeOps.getNodeRefsByType('EmptyLatentImage')
+      const [coveringNode] =
+        await comfyPage.nodeOps.getNodeRefsByType('KSampler')
+      const raisedId = String(raisedNode.id)
+      const { x, y, width, height } = await raisedNode.getClientBounding()
+      const title = await comfyPage.canvasOps.toAbsolute(
+        await coveringNode.getTitlePosition(),
+      )
+      await coveringNode.dragBy({
+        x: x + width / 2 - title.x,
+        y: y + height / 2 - title.y,
+      })
+      await comfyPage.page.evaluate(
+        ([raised, covering]) => {
+          const graph = window.app!.canvas.graph!
+          graph.getNodeById(raised)!.bgcolor = '#ff0000'
+          graph.getNodeById(covering)!.bgcolor = '#0000ff'
+        },
+        [raisedNode.id, coveringNode.id],
+      )
+      await comfyPage.vueNodes.selectNode(raisedId)
+      await comfyPage.page.evaluate(() => {
+        const focused = document.activeElement
+        if (focused instanceof HTMLElement) focused.blur()
+      })
+
+      await comfyPage.canvasOps.setScale(0.4)
+      const overlay = comfyPage.page.getByTestId('node-box-overlay')
+      await expect(overlay).toBeVisible()
+      await expect(comfyPage.vueNodes.getNodeLocator(raisedId)).toHaveCount(0)
+      await expect
+        .poll(() =>
+          overlay.evaluate(
+            (element: HTMLCanvasElement, [raised, covering]) => {
+              const canvas = window.app!.canvas
+              const [ax, ay, aw, ah] = canvas
+                .graph!.getNodeById(raised)!
+                .getBounding()
+              const [bx, by, bw, bh] = canvas
+                .graph!.getNodeById(covering)!
+                .getBounding()
+              const [left, top] = canvas.ds.convertOffsetToCanvas([
+                Math.max(ax, bx),
+                Math.max(ay, by),
+              ])
+              const [right, bottom] = canvas.ds.convertOffsetToCanvas([
+                Math.min(ax + aw, bx + bw),
+                Math.min(ay + ah, by + bh),
+              ])
+              const scale = element.width / element.clientWidth
+              const { data } = element
+                .getContext('2d')!
+                .getImageData(
+                  Math.ceil(left * scale) + 2,
+                  Math.ceil(top * scale) + 2,
+                  Math.floor((right - left) * scale) - 4,
+                  Math.floor((bottom - top) * scale) - 4,
+                )
+              const visible = new Set<string>()
+              for (let i = 0; i < data.length; i += 4) {
+                if (data[i] > 200 && data[i + 2] < 50) visible.add('raised')
+                if (data[i + 2] > 200 && data[i] < 50) visible.add('covering')
+              }
+              return [...visible].sort().join(',')
+            },
+            [raisedNode.id, coveringNode.id],
+          ),
+        )
+        .toBe('raised')
+    })
   },
 )

@@ -556,7 +556,10 @@ const nodeColors = computed(
     ),
 )
 
-const nodeBoxCache = new Map<NodeId, { box: NodeBox; revision: number }>()
+const nodeBoxCache = new Map<
+  NodeId,
+  { box: NodeBox; revision: number; zIndex: number }
+>()
 let nodeBoxCacheKey: unknown[] = []
 
 function invalidateNodeBoxCache(): void {
@@ -634,7 +637,7 @@ watch(
   () => boxContentVersion.value++,
 )
 
-function* getNodeBoxes(viewport: Bounds): Generator<NodeBox> {
+function getNodeBoxes(viewport: Bounds): NodeBox[] {
   invalidateNodeBoxCache()
 
   const graph = canvasStore.currentGraph
@@ -646,6 +649,7 @@ function* getNodeBoxes(viewport: Bounds): Generator<NodeBox> {
   }
 
   const { rootGraphId } = canvasStore
+  const visible: { box: NodeBox; zIndex: number }[] = []
   for (const { id } of allNodes.value) {
     if (detailedNodeIds.value.has(id)) continue
 
@@ -659,11 +663,15 @@ function* getNodeBoxes(viewport: Bounds): Generator<NodeBox> {
       cached = {
         box: createNodeBox(node, nodeColors.value.get(id), boxOptions),
         revision,
+        zIndex:
+          (rootGraphId && layoutStore.getNodeLayout(rootGraphId, id)?.zIndex) ||
+          0,
       }
       nodeBoxCache.set(id, cached)
     }
-    if (boundsIntersect(cached.box.bounds, viewport)) yield cached.box
+    if (boundsIntersect(cached.box.bounds, viewport)) visible.push(cached)
   }
+  return visible.sort((a, b) => a.zIndex - b.zIndex).map(({ box }) => box)
 }
 
 useViewportPreview({
