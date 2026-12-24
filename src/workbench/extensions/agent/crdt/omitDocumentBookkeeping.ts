@@ -1,7 +1,7 @@
 import {
   NODE_INCARNATION_KEY,
   OPAQUE_WIDGETS_KEY,
-  WIDGET_FORM_KEY
+  WIDGET_FORM_KEY,
 } from '@comfyorg/comfy-multi-player'
 import { omit } from 'es-toolkit/compat'
 

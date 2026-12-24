@@ -11,7 +11,7 @@ const RECIPE_SETTLE_MS = 120
 
 /** Image URLs that show a preview: its rendered recipe, or the image the recipe starts from until the render lands. */
 export function usePreviewImageUrls(
-  value: MaybeRefOrGetter<PreviewValue | undefined>
+  value: MaybeRefOrGetter<PreviewValue | undefined>,
 ): ComputedRef<readonly string[] | undefined> {
   const rendered = useRenderedRecipe(() => recipeOf(toValue(value)))
   return computed(() => {
@@ -24,7 +24,7 @@ export function usePreviewImageUrls(
 
 /** Image URLs of exactly what a preview describes: undefined until its recipe renders, or when the client cannot render it. */
 export function useRenderedImageUrls(
-  value: MaybeRefOrGetter<PreviewValue | undefined>
+  value: MaybeRefOrGetter<PreviewValue | undefined>,
 ): ComputedRef<readonly string[] | undefined> {
   const exactRecipe = () => {
     const recipe = recipeOf(toValue(value))
@@ -40,7 +40,7 @@ export function useRenderedImageUrls(
 
 /** The first image a preview describes, drawn on a canvas the caller owns; undefined when the client cannot render it exactly. */
 export function renderPreviewCanvas(
-  value: PreviewValue | undefined
+  value: PreviewValue | undefined,
 ): Promise<HTMLCanvasElement | undefined> {
   return value && isExact(value)
     ? renderToCanvas(value, 0, () => false)
@@ -75,7 +75,7 @@ function isExact(value: PreviewValue): boolean {
 }
 
 function useRenderedRecipe(
-  recipe: () => Recipe | undefined
+  recipe: () => Recipe | undefined,
 ): ComputedRef<readonly string[] | undefined> {
   const key = computed(() => {
     const current = recipe()
@@ -106,7 +106,7 @@ function useRenderedRecipe(
         clearTimeout(timer)
       })
     },
-    { immediate: true }
+    { immediate: true },
   )
   onScopeDispose(() => show(undefined))
 
@@ -115,12 +115,12 @@ function useRenderedRecipe(
 
 async function renderToObjectUrls(
   value: PreviewValue,
-  isSuperseded: () => boolean
+  isSuperseded: () => boolean,
 ): Promise<readonly string[] | undefined> {
   const urls = await Promise.all(
     Array.from({ length: batchSize(value) }, (_, index) =>
-      renderToObjectUrl(value, index, isSuperseded)
-    )
+      renderToObjectUrl(value, index, isSuperseded),
+    ),
   )
   const complete = urls.filter((url) => url !== undefined)
   if (complete.length === urls.length && complete.length > 0) return complete
@@ -138,13 +138,13 @@ function batchSize(value: PreviewValue): number {
 async function renderToObjectUrl(
   value: PreviewValue,
   index: number,
-  isSuperseded: () => boolean
+  isSuperseded: () => boolean,
 ): Promise<string | undefined> {
   const canvas = await renderToCanvas(value, index, isSuperseded)
   const blob =
     canvas &&
     (await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, 'image/png')
+      canvas.toBlob(resolve, 'image/png'),
     ))
   return blob ? URL.createObjectURL(blob) : undefined
 }
@@ -152,7 +152,7 @@ async function renderToObjectUrl(
 async function renderToCanvas(
   value: PreviewValue,
   index: number,
-  isSuperseded: () => boolean
+  isSuperseded: () => boolean,
 ): Promise<HTMLCanvasElement | undefined> {
   if (!isRenderable(value) || isSuperseded()) return undefined
   if (value.kind === 'image') {
@@ -168,7 +168,7 @@ async function renderToCanvas(
   }
   const [base, overlay] = await Promise.all([
     renderToCanvas(value.base, index, isSuperseded),
-    renderToCanvas(value.overlay, index, isSuperseded)
+    renderToCanvas(value.overlay, index, isSuperseded),
   ])
   if (!base) return undefined
   if (overlay)
@@ -197,7 +197,7 @@ function canvasOf(image: HTMLImageElement): HTMLCanvasElement {
 function filterCanvas(
   canvas: HTMLCanvasElement,
   filter: string,
-  params: Readonly<Record<string, unknown>>
+  params: Readonly<Record<string, unknown>>,
 ): HTMLCanvasElement {
   const context = canvas.getContext('2d', { willReadFrequently: true })
   const pixels = context && readPixels(context, canvas)
@@ -208,14 +208,14 @@ function filterCanvas(
   context.putImageData(
     new ImageData(filtered.data, filtered.width, filtered.height),
     0,
-    0
+    0,
   )
   return canvas
 }
 
 function readPixels(
   context: CanvasRenderingContext2D,
-  canvas: HTMLCanvasElement
+  canvas: HTMLCanvasElement,
 ): ImageData | undefined {
   try {
     return context.getImageData(0, 0, canvas.width, canvas.height)

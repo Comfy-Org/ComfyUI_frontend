@@ -1,12 +1,11 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { until, useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { serverReportsBootId } from '@/platform/customNodes/serverBootId'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { api } from '@/scripts/api'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 function isSuccessfulRestart(event: AgentWsEvent): boolean {
@@ -30,20 +29,20 @@ type NodeDefinitionRefreshErrorType =
   | 'failure_refreshing_node_definitions_after_agent_catalog_refresh'
 
 async function refreshNodeDefinitions(
-  errorType: NodeDefinitionRefreshErrorType
+  errorType: NodeDefinitionRefreshErrorType,
 ): Promise<boolean> {
   try {
     await useCommandStore().execute('Comfy.RefreshNodeDefinitions', {
       errorHandler: (error) => {
         throw error
-      }
+      },
     })
     return true
   } catch (error) {
     reportError(error, {
       surface: 'agent',
       errorType,
-      level: 'warning'
+      level: 'warning',
     })
     return false
   }
@@ -94,7 +93,7 @@ export const useAgentNodeDefinitionRefreshStore = defineStore(
       refreshQueued = false
       if (
         await refreshNodeDefinitions(
-          'failure_refreshing_node_definitions_after_agent_restart'
+          'failure_refreshing_node_definitions_after_agent_restart',
         )
       ) {
         await reloadWorkflowWithoutRejecting()
@@ -104,7 +103,7 @@ export const useAgentNodeDefinitionRefreshStore = defineStore(
     async function refreshCatalog(): Promise<void> {
       catalogRefreshQueued = false
       await refreshNodeDefinitions(
-        'failure_refreshing_node_definitions_after_agent_catalog_refresh'
+        'failure_refreshing_node_definitions_after_agent_catalog_refresh',
       )
     }
 
@@ -114,7 +113,7 @@ export const useAgentNodeDefinitionRefreshStore = defineStore(
       queue = queue.then(refresh).catch((error: unknown) => {
         reportError(error, {
           surface: 'agent',
-          errorType: 'failure_running_agent_node_definition_refresh'
+          errorType: 'failure_running_agent_node_definition_refresh',
         })
       })
     }
@@ -125,7 +124,7 @@ export const useAgentNodeDefinitionRefreshStore = defineStore(
       queue = queue.then(refreshCatalog).catch((error: unknown) => {
         reportError(error, {
           surface: 'agent',
-          errorType: 'failure_running_agent_node_definition_refresh'
+          errorType: 'failure_running_agent_node_definition_refresh',
         })
       })
     }
@@ -158,5 +157,5 @@ export const useAgentNodeDefinitionRefreshStore = defineStore(
     })
 
     return { observeAgentEvent }
-  }
+  },
 )

@@ -1,18 +1,18 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { defineComponent, ref } from 'vue'
-import { createI18n } from 'vue-i18n'
-import { describe, expect, it, vi } from 'vitest'
-
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it, vi } from 'vitest'
+import { defineComponent, ref } from 'vue'
+import { createI18n } from 'vue-i18n'
 
-import WidgetToggleSwitch from './WidgetToggleSwitch.vue'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+
 import { registerTestWidget } from './widgetTestUtils'
+import WidgetToggleSwitch from './WidgetToggleSwitch.vue'
 
 const i18n = createI18n({
   legacy: false,
@@ -22,29 +22,29 @@ const i18n = createI18n({
       widgets: {
         boolean: {
           true: 'true',
-          false: 'false'
-        }
-      }
-    }
-  }
+          false: 'false',
+        },
+      },
+    },
+  },
 })
 
 describe('WidgetToggleSwitch Value Binding', () => {
   const createToggleWidget = (
     value: boolean = false,
-    options: IWidgetOptions = {}
+    options: IWidgetOptions = {},
   ) =>
     registerTestWidget({
       value,
       name: 'test_toggle',
       type: 'boolean',
-      options
+      options,
     })
 
   const mountComponent = (
     widgetId: WidgetId,
     modelValue: boolean,
-    onModelUpdate?: (value: boolean | undefined) => void
+    onModelUpdate?: (value: boolean | undefined) => void,
   ) => {
     const user = userEvent.setup()
     const Wrapper = defineComponent({
@@ -64,13 +64,13 @@ describe('WidgetToggleSwitch Value Binding', () => {
           :model-value="value"
           @update:model-value="updateValue"
         />
-      `
+      `,
     })
     const result = render(Wrapper, {
       global: {
         plugins: [i18n],
-        components: { ToggleGroup, ToggleGroupItem }
-      }
+        components: { ToggleGroup, ToggleGroupItem },
+      },
     })
     return { ...result, user }
   }
@@ -80,7 +80,7 @@ describe('WidgetToggleSwitch Value Binding', () => {
       value: false,
       name: 'loras.0.enabled',
       label: 'LoRA #1 enabled',
-      type: 'boolean'
+      type: 'boolean',
     })
     const onModelUpdate = vi.fn()
     const { user } = mountComponent(widget, false, onModelUpdate)
@@ -97,7 +97,7 @@ describe('WidgetToggleSwitch Value Binding', () => {
       const { user } = mountComponent(
         createToggleWidget(false, options),
         false,
-        (value) => (currentValue = value ?? currentValue)
+        (value) => (currentValue = value ?? currentValue),
       )
       const label = screen.getByText('test_toggle')
 
@@ -106,7 +106,7 @@ describe('WidgetToggleSwitch Value Binding', () => {
 
       await user.click(label)
       expect(currentValue).toBe(false)
-    }
+    },
   )
 
   it.for([
@@ -115,8 +115,8 @@ describe('WidgetToggleSwitch Value Binding', () => {
       name: 'labelled toggle',
       options: { on: 'enabled', off: 'disabled' },
       role: 'button',
-      label: 'disabled'
-    }
+      label: 'disabled',
+    },
   ])(
     'records the updated value after clicking a $name',
     async ({ options, role, label }) => {
@@ -124,22 +124,22 @@ describe('WidgetToggleSwitch Value Binding', () => {
       const recordedValues: boolean[] = []
       useWorkflowStore().activeWorkflow = fromPartial({
         changeTracker: {
-          captureCanvasState: () => recordedValues.push(currentValue)
-        }
+          captureCanvasState: () => recordedValues.push(currentValue),
+        },
       })
       const { user } = mountComponent(
         createToggleWidget(true, options),
         true,
         (value) => {
           currentValue = value ?? currentValue
-        }
+        },
       )
 
       await user.click(screen.getByRole(role, { name: label }))
 
       expect(currentValue).toBe(false)
       expect(recordedValues).toEqual([false])
-    }
+    },
   )
 
   describe('Vue Event Emission', () => {
@@ -280,7 +280,7 @@ describe('WidgetToggleSwitch Value Binding', () => {
     it('selects correct option based on boolean value (false)', () => {
       const widget = createToggleWidget(false, {
         on: 'enabled',
-        off: 'disabled'
+        off: 'disabled',
       })
       mountComponent(widget, false)
 
@@ -295,7 +295,7 @@ describe('WidgetToggleSwitch Value Binding', () => {
     it('selects correct option based on boolean value (true)', () => {
       const widget = createToggleWidget(true, {
         on: 'enabled',
-        off: 'disabled'
+        off: 'disabled',
       })
       mountComponent(widget, true)
 
@@ -310,7 +310,7 @@ describe('WidgetToggleSwitch Value Binding', () => {
     it('emits true when "on" option is clicked', async () => {
       const widget = createToggleWidget(false, {
         on: 'enabled',
-        off: 'disabled'
+        off: 'disabled',
       })
       const onModelUpdate = vi.fn()
       const { user } = mountComponent(widget, false, onModelUpdate)
@@ -323,7 +323,7 @@ describe('WidgetToggleSwitch Value Binding', () => {
     it('emits false when "off" option is clicked', async () => {
       const widget = createToggleWidget(true, {
         on: 'enabled',
-        off: 'disabled'
+        off: 'disabled',
       })
       const onModelUpdate = vi.fn()
       const { user } = mountComponent(widget, true, onModelUpdate)
@@ -361,7 +361,7 @@ describe('WidgetToggleSwitch Value Binding', () => {
         const widget = createToggleWidget(false, {
           on: 'yes',
           off: 'no',
-          ...lockOptions
+          ...lockOptions,
         })
         const onModelUpdate = vi.fn()
         const { user } = mountComponent(widget, false, onModelUpdate)
@@ -373,9 +373,9 @@ describe('WidgetToggleSwitch Value Binding', () => {
         expect(
           screen
             .getAllByRole('button')
-            .map((button) => button.hasAttribute('disabled'))
+            .map((button) => button.hasAttribute('disabled')),
         ).toEqual([true, true])
-      }
+      },
     )
 
     it('keeps an implicit switch unchanged when read_only is set', async () => {

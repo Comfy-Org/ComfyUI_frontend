@@ -1,25 +1,24 @@
-import { fromPartial } from '@total-typescript/shoehorn'
+import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
+import type { WebSessionCommandResult } from '@comfyorg/account-core/webSession'
+import type { WebSessionIdentityState } from '@comfyorg/account-core/webSessionIdentity'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
-import type { WebSessionCommandResult } from '@comfyorg/account-core/webSession'
-import type { WebSessionIdentityState } from '@comfyorg/account-core/webSessionIdentity'
-
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
-import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useDialogService } from '@/services/dialogService'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import UserPanel from './UserPanel.vue'
 
@@ -30,20 +29,20 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,
   isCloud: true,
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 vi.mock(import('@/platform/auth/firebaseIdentity'), () => ({
   firebaseIdentity: fromPartial<FirebaseIdentity>({
     onUserChanged: () => () => {},
     onTokenChanged: () => () => {},
-    currentUser: () => null
-  })
+    currentUser: () => null,
+  }),
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 const Empty = defineComponent({ render: () => null })
@@ -53,24 +52,24 @@ async function renderPanel() {
     history: createMemoryHistory(),
     routes: [
       { path: '/', component: Empty },
-      { path: '/cloud/login', name: 'cloud-login', component: Empty }
-    ]
+      { path: '/cloud/login', name: 'cloud-login', component: Empty },
+    ],
   })
   await router.push('/?tab=assets')
   render(UserPanel, {
-    global: { plugins: [i18n, router] }
+    global: { plugins: [i18n, router] },
   })
 }
 
 function signInAsEmailUser({
-  hasFirebaseLogin
+  hasFirebaseLogin,
 }: {
   hasFirebaseLogin: boolean
 }) {
   Object.assign(useCurrentUser(), {
     isLoggedIn: computed(() => true),
     isEmailProvider: computed(() => true),
-    needsFirebaseSignIn: computed(() => !hasFirebaseLogin)
+    needsFirebaseSignIn: computed(() => !hasFirebaseLogin),
   })
 }
 
@@ -84,7 +83,7 @@ describe('UserPanel update password', () => {
     await renderPanel()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Update Password' })
+      screen.getByRole('button', { name: 'Update Password' }),
     )
 
     expect(useAuthDialogs().showUpdatePasswordDialog).toHaveBeenCalledOnce()
@@ -98,18 +97,18 @@ describe('UserPanel update password', () => {
     await renderPanel()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Update Password' })
+      screen.getByRole('button', { name: 'Update Password' }),
     )
 
     expect(useDialogService().confirm).toHaveBeenCalledWith(
       expect.objectContaining({
         title: 'Re-authentication Required',
-        message: enMessages.auth.reauthRequired.message
-      })
+        message: enMessages.auth.reauthRequired.message,
+      }),
     )
     expect(useAuthDialogs().showUpdatePasswordDialog).not.toHaveBeenCalled()
     expect(location.assign).toHaveBeenCalledWith(
-      '/cloud/login?switchAccount=true&previousFullPath=%252F%253Ftab%253Dassets%2526settings%253Daccount'
+      '/cloud/login?switchAccount=true&previousFullPath=%252F%253Ftab%253Dassets%2526settings%253Daccount',
     )
   })
 
@@ -119,7 +118,7 @@ describe('UserPanel update password', () => {
     await renderPanel()
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Update Password' })
+      screen.getByRole('button', { name: 'Update Password' }),
     )
 
     expect(useAuthDialogs().showUpdatePasswordDialog).not.toHaveBeenCalled()
@@ -139,7 +138,7 @@ describe('UserPanel sign out of all devices', () => {
   function withUnsavedWorkflow() {
     const workflow = fromPartial<ComfyWorkflow>({
       path: 'a.json',
-      isModified: true
+      isModified: true,
     })
     Object.assign(useWorkflowStore(), { modifiedWorkflows: [workflow] })
   }
@@ -151,12 +150,12 @@ describe('UserPanel sign out of all devices', () => {
         id: 'user-a',
         email: 'user-a@example.com',
         emailVerified: true,
-        signInProvider: 'google.com'
+        signInProvider: 'google.com',
       },
       csrfToken: 'csrf-user-a',
       expiresAt: Date.now() + 86_400_000,
-      absoluteExpiresAt: Date.now() + 604_800_000
-    }
+      absoluteExpiresAt: Date.now() + 604_800_000,
+    },
   }
 
   function onWebSession(revokeAll: WebSessionCommandResult) {
@@ -171,8 +170,8 @@ describe('UserPanel sign out of all devices', () => {
     { name: 'the web session is off', session: { phase: 'idle' } },
     {
       name: 'the web session is signed out',
-      session: { phase: 'signed_out', outcome: 'signed_out' }
-    }
+      session: { phase: 'signed_out', outcome: 'signed_out' },
+    },
   ])('renders nothing when $name', async ({ session }) => {
     signInAsEmailUser({ hasFirebaseLogin: true })
     useCloudWebSessionStore().state = session
@@ -192,19 +191,19 @@ describe('UserPanel sign out of all devices', () => {
     expect(revokeAll).toHaveBeenCalledOnce()
     expect(useAuthStore().logout).toHaveBeenCalledOnce()
     expect(revokeAll.mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(useAuthStore().logout).mock.invocationCallOrder[0]
+      vi.mocked(useAuthStore().logout).mock.invocationCallOrder[0],
     )
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
         kind: 'success',
-        title: 'Signed out of all devices'
-      })
+        title: 'Signed out of all devices',
+      }),
     )
   })
 
   it.for([
     { tab: 'a Firebase login', hasFirebaseLogin: true },
-    { tab: 'a session-only tab', hasFirebaseLogin: false }
+    { tab: 'a session-only tab', hasFirebaseLogin: false },
   ])(
     'asks about unsaved work, then revokes once, on $tab',
     async ({ hasFirebaseLogin }) => {
@@ -217,14 +216,14 @@ describe('UserPanel sign out of all devices', () => {
       await userEvent.click(screen.getByRole('button', signOutEverywhere))
 
       expect(useDialogService().confirm).toHaveBeenCalledWith(
-        expect.objectContaining({ title: 'Unsaved Changes' })
+        expect.objectContaining({ title: 'Unsaved Changes' }),
       )
       expect(
-        vi.mocked(useDialogService().confirm).mock.invocationCallOrder[0]
+        vi.mocked(useDialogService().confirm).mock.invocationCallOrder[0],
       ).toBeLessThan(revokeAll.mock.invocationCallOrder[0])
       expect(revokeAll).toHaveBeenCalledOnce()
       expect(useAuthStore().logout).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it('sends no revoke and stays signed in when the unsaved-work prompt is cancelled', async () => {
@@ -246,7 +245,7 @@ describe('UserPanel sign out of all devices', () => {
     onWebSession({
       status: 'error',
       code: 'SESSION_UNAVAILABLE',
-      retryable: true
+      retryable: true,
     })
     await renderPanel()
 
@@ -257,8 +256,8 @@ describe('UserPanel sign out of all devices', () => {
       expect.objectContaining({
         kind: 'error',
         title: "Couldn't sign out of all devices",
-        description: enMessages.auth.webSession.token.unavailable
-      })
+        description: enMessages.auth.webSession.token.unavailable,
+      }),
     ])
     expect(screen.getByRole('button', signOutEverywhere)).toBeEnabled()
   })

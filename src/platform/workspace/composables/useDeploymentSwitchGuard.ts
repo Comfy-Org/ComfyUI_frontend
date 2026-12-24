@@ -9,11 +9,11 @@ import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitch
 import type { DeploymentSwitchOutcome } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   DEPLOYMENT_SWITCH_CANCELED,
-  useDeploymentPickStore
+  useDeploymentPickStore,
 } from '@/platform/workspace/stores/deploymentPickStore'
 
 async function withoutLeavePrompt(
-  start: () => Promise<DeploymentSwitchOutcome>
+  start: () => Promise<DeploymentSwitchOutcome>,
 ): Promise<DeploymentSwitchOutcome> {
   const keepLeavePrompt = skipLeavePromptOnce()
   const refusal = await start()
@@ -33,11 +33,11 @@ function landWhenAlreadyPicked(): void {
 
 export async function switchToDeployment(
   deploymentId: string | null,
-  label: string
+  label: string,
 ): Promise<void> {
   if (!(await confirmUnsavedWorkBeforeSwitch(label))) return
   const refusal = await withoutLeavePrompt(() =>
-    useDeploymentPickStore().pick(deploymentId)
+    useDeploymentPickStore().pick(deploymentId),
   )
   if (refusal === DEPLOYMENT_SWITCH_CANCELED) return
   if (refusal === null) {
@@ -48,7 +48,7 @@ export async function switchToDeployment(
   }
   useToast().error(t('deploymentSwitcher.failedToSwitch'), {
     description: refusal,
-    duration: 8000
+    duration: 8000,
   })
 }
 
@@ -61,13 +61,13 @@ export function useDeploymentSwitchGuard() {
   function targetLabel(deploymentId: string | null): string {
     return deploymentFullLabel(
       deployments.value.find(
-        (deployment) => deployment.deployment_id === deploymentId
-      ) ?? null
+        (deployment) => deployment.deployment_id === deploymentId,
+      ) ?? null,
     )
   }
 
   async function reloadOntoCurrent(
-    confirm: typeof confirmUnsavedWorkBeforeSwitch = confirmUnsavedWorkBeforeSwitch
+    confirm: typeof confirmUnsavedWorkBeforeSwitch = confirmUnsavedWorkBeforeSwitch,
   ) {
     if (
       !(await confirm(currentLabel.value, { reload: true })) ||
@@ -82,6 +82,6 @@ export function useDeploymentSwitchGuard() {
     targetLabel,
     withoutLeavePrompt,
     landWhenAlreadyPicked,
-    reloadOntoCurrent
+    reloadOntoCurrent,
   }
 }

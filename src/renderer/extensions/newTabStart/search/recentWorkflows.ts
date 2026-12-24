@@ -24,14 +24,14 @@ export type RecentRow = RecentWorkflowRow<ComfyWorkflow>
 
 /** Most recently edited first. */
 export function byLastEdit<T extends { editedAt: number }>(
-  rows: readonly T[]
+  rows: readonly T[],
 ): T[] {
   return [...rows].sort((a, b) => b.editedAt - a.editedAt)
 }
 
 /** Rows whose path contains every word of the query, newest edit first. */
 export function matchRecentWorkflows<
-  T extends { path: string; editedAt: number }
+  T extends { path: string; editedAt: number },
 >(rows: readonly T[], query: string, limit: number): T[] {
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean)
   if (words.length === 0) return []
@@ -39,7 +39,7 @@ export function matchRecentWorkflows<
     rows.filter((row) => {
       const path = row.path.toLocaleLowerCase()
       return words.every((word) => path.includes(word))
-    })
+    }),
   ).slice(0, limit)
 }
 
@@ -59,7 +59,7 @@ interface EditedAgoOptions {
 /** "12m ago", "yesterday", or a short date after a week. */
 export function formatEditedAgo(
   timestamp: number,
-  { now, justNow, locale = 'en', timeZone }: EditedAgoOptions
+  { now, justNow, locale = 'en', timeZone }: EditedAgoOptions,
 ): string {
   const elapsed = Math.max(0, now - timestamp)
   if (elapsed < MINUTE) return justNow
@@ -67,12 +67,12 @@ export function formatEditedAgo(
     return new Intl.DateTimeFormat(locale, {
       month: 'short',
       day: 'numeric',
-      timeZone
+      timeZone,
     }).format(timestamp)
   }
   const relative = new Intl.RelativeTimeFormat(locale, {
     style: 'narrow',
-    numeric: 'auto'
+    numeric: 'auto',
   })
   if (elapsed < HOUR)
     return relative.format(-Math.floor(elapsed / MINUTE), 'minute')
@@ -87,8 +87,8 @@ export function recentLabel(row: RecentWorkflowRow): string {
       time: formatEditedAgo(row.editedAt, {
         now: Date.now(),
         justNow: t('newTabStart.justNow'),
-        locale: i18n.global.locale.value
-      })
+        locale: i18n.global.locale.value,
+      }),
     })
   if (!row.open) return edited()
   if (row.unsaved) return t('newTabStart.openInTab')
@@ -114,9 +114,9 @@ export function useRecentWorkflows() {
     const openPaths = new Set(open.map((tab) => tab.path))
     const all = [
       ...workflowStore.persistedWorkflows.filter(
-        (w) => w.path !== active?.path
+        (w) => w.path !== active?.path,
       ),
-      ...open.filter((tab) => tab.isTemporary)
+      ...open.filter((tab) => tab.isTemporary),
     ]
     return byLastEdit(
       all.map((workflow) => ({
@@ -126,8 +126,8 @@ export function useRecentWorkflows() {
         editedAt: workflow.lastModified,
         open: openPaths.has(workflow.path),
         unsaved: workflow.isTemporary,
-        workflow
-      }))
+        workflow,
+      })),
     )
   })
 

@@ -9,7 +9,7 @@ function balanceBody(overrides: Partial<BalanceBody> = {}): BalanceBody {
   return {
     amount_micros: 12_500_000,
     currency: 'usd',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -33,7 +33,7 @@ expectTypeOf<
 describe('billing balance contract', () => {
   it('accepts a balance carrying only the required fields', () => {
     expect(zBillingBalanceResponse.safeParse(balanceBody())).toMatchObject({
-      success: true
+      success: true,
     })
   })
 
@@ -42,11 +42,11 @@ describe('billing balance contract', () => {
       cloud_credit_balance_micros: 1,
       effective_balance_micros: 2,
       pending_charges_micros: 3,
-      prepaid_balance_micros: 4
+      prepaid_balance_micros: 4,
     })
 
     expect(zBillingBalanceResponse.safeParse(breakdown)).toMatchObject({
-      success: true
+      success: true,
     })
   })
 })

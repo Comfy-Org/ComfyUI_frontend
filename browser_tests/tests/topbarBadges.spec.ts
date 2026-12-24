@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
 import {
   cloudAppFixture as test,
-  waitForCloudApp
+  waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
+import { expect } from '@playwright/test'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
@@ -16,10 +15,10 @@ test.describe('Topbar badges', { tag: ['@cloud', '@ui'] }, () => {
         server_health_alert: {
           message: 'PREVIEW ENVIRONMENT',
           badge: 'PREVIEW',
-          severity: 'warning'
-        }
+          severity: 'warning',
+        },
       },
-      settings: { 'Comfy.TutorialCompleted': true }
+      settings: { 'Comfy.TutorialCompleted': true },
     })
     await bootCloud(page)
     await page.goto(APP_URL)

@@ -4,19 +4,19 @@ import {
   PLAN_CONFIRM_CLOSED,
   reducePlanConfirm,
   resumeIntent,
-  stayIntent
+  stayIntent,
 } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planLifecycle'
 import type {
   PlanConfirmEvent,
   PlanConfirmState,
-  PlanLifecycleIntent
+  PlanLifecycleIntent,
 } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planLifecycle'
 import type { PlanRowState } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
 
 const intent: PlanLifecycleIntent = {
   kind: 'resume',
   planName: 'Pro',
-  renewsAt: '2026-10-28T00:00:00Z'
+  renewsAt: '2026-10-28T00:00:00Z',
 }
 
 const confirming: PlanConfirmState = { phase: 'confirming', intent }
@@ -24,21 +24,21 @@ const submitting: PlanConfirmState = { phase: 'submitting', intent }
 const refused: PlanConfirmState = {
   phase: 'refused',
   intent,
-  serverMessage: 'Only the original owner can change the plan.'
+  serverMessage: 'Only the original owner can change the plan.',
 }
 
 const opened: PlanConfirmEvent = { type: 'opened', intent }
 const submitted: PlanConfirmEvent = { type: 'submitted' }
 const accepted: PlanConfirmEvent = {
   type: 'settled',
-  outcome: { ok: true }
+  outcome: { ok: true },
 }
 const declined: PlanConfirmEvent = {
   type: 'settled',
   outcome: {
     ok: false,
-    serverMessage: 'Only the original owner can change the plan.'
-  }
+    serverMessage: 'Only the original owner can change the plan.',
+  },
 }
 const dismissed: PlanConfirmEvent = { type: 'dismissed' }
 
@@ -51,7 +51,7 @@ describe('reducePlanConfirm', () => {
       'closes when the server accepts',
       submitting,
       accepted,
-      PLAN_CONFIRM_CLOSED
+      PLAN_CONFIRM_CLOSED,
     ],
     ['keeps the dialog with the refusal', submitting, declined, refused],
     ['dismisses a confirmation', confirming, dismissed, PLAN_CONFIRM_CLOSED],
@@ -64,8 +64,8 @@ describe('reducePlanConfirm', () => {
       'ignores a submit while closed',
       PLAN_CONFIRM_CLOSED,
       submitted,
-      PLAN_CONFIRM_CLOSED
-    ]
+      PLAN_CONFIRM_CLOSED,
+    ],
   ])('%s', ([, state, event, expected]) => {
     expect(reducePlanConfirm(state, event)).toEqual(expected)
   })
@@ -77,13 +77,13 @@ describe('plan lifecycle intents', () => {
     planName: 'Pro',
     cadence: 'monthly',
     nextInvoice: '2026-10-28T00:00:00Z',
-    scheduledChange: null
+    scheduledChange: null,
   }
   const ending: PlanRowState = {
     kind: 'ending',
     planName: 'Pro',
     cadence: 'monthly',
-    endsAt: '2026-10-28T00:00:00Z'
+    endsAt: '2026-10-28T00:00:00Z',
   }
 
   it('offers Stay with the target and date the scheduled change carries', () => {
@@ -92,14 +92,14 @@ describe('plan lifecycle intents', () => {
         ...active,
         scheduledChange: {
           planName: 'Creator',
-          effectiveAt: '2026-10-28T00:00:00Z'
-        }
-      })
+          effectiveAt: '2026-10-28T00:00:00Z',
+        },
+      }),
     ).toEqual({
       kind: 'stay',
       planName: 'Pro',
       targetPlanName: 'Creator',
-      effectiveAt: '2026-10-28T00:00:00Z'
+      effectiveAt: '2026-10-28T00:00:00Z',
     })
   })
 
@@ -107,14 +107,14 @@ describe('plan lifecycle intents', () => {
     expect(resumeIntent(ending)).toEqual({
       kind: 'resume',
       planName: 'Pro',
-      renewsAt: '2026-10-28T00:00:00Z'
+      renewsAt: '2026-10-28T00:00:00Z',
     })
   })
 
   it.for<[string, PlanRowState]>([
     ['an active plan with no scheduled change', active],
     ['an ending plan', ending],
-    ['no plan', { kind: 'noPlan', freeRuns: null }]
+    ['no plan', { kind: 'noPlan', freeRuns: null }],
   ])('offers no Stay for %s', ([, state]) => {
     expect(stayIntent(state)).toBeNull()
   })
@@ -127,10 +127,10 @@ describe('plan lifecycle intents', () => {
         kind: 'ended',
         planName: 'Pro',
         cadence: null,
-        endedAt: '2026-10-28T00:00:00Z'
-      }
+        endedAt: '2026-10-28T00:00:00Z',
+      },
     ],
-    ['an unknown plan', { kind: 'unknown' }]
+    ['an unknown plan', { kind: 'unknown' }],
   ])('offers no Resume for %s', ([, state]) => {
     expect(resumeIntent(state)).toBeNull()
   })

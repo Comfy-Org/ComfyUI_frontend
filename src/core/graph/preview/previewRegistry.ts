@@ -45,19 +45,19 @@ export interface PreviewContext {
 
 /** Derives one output's preview purely from its node's inputs and widgets. */
 export type PreviewFunction = (
-  context: PreviewContext
+  context: PreviewContext,
 ) => PreviewValue | undefined
 
 function imageFilter(
   filter: string,
   paramNames: readonly string[],
-  inputName = 'image'
+  inputName = 'image',
 ): PreviewFunction {
   return ({ input, widget }) => {
     const source = input(inputName)
     if (!source) return undefined
     const params = Object.fromEntries(
-      paramNames.map((name) => [name, widget(name)])
+      paramNames.map((name) => [name, widget(name)]),
     )
     if (Object.values(params).includes(undefined)) return undefined
     return { kind: 'filter', filter, source, params }
@@ -80,7 +80,7 @@ function customComboIndex({ widget }: PreviewContext): PreviewValue {
 
 function boundingBox({ widget }: PreviewContext): PreviewValue | undefined {
   const box = Object.fromEntries(
-    ['x', 'y', 'width', 'height'].map((name) => [name, widget(name)])
+    ['x', 'y', 'width', 'height'].map((name) => [name, widget(name)]),
   )
   return Object.values(box).every((value) => typeof value === 'number')
     ? { kind: 'value', value: box }
@@ -116,7 +116,7 @@ function formatText({ widget }: PreviewContext): PreviewValue | undefined {
   if (typeof template !== 'string') return undefined
   let result = ''
   for (const match of template.matchAll(
-    /([^{}]+)|([{}])\2|\{([a-z])\}|[{}]/g
+    /([^{}]+)|([{}])\2|\{([a-z])\}|[{}]/g,
   )) {
     const part = formatPart(match, widget)
     if (typeof part !== 'string') return part
@@ -128,7 +128,7 @@ function formatText({ widget }: PreviewContext): PreviewValue | undefined {
 
 function formatPart(
   match: RegExpMatchArray,
-  widget: PreviewContext['widget']
+  widget: PreviewContext['widget'],
 ): string | PreviewBlock | undefined {
   const text = match.at(1) ?? match.at(2)
   if (text !== undefined) return text
@@ -153,7 +153,7 @@ function extractMatches(
   text: string,
   length: number,
   matches: Iterable<number>,
-  mode: unknown
+  mode: unknown,
 ): PreviewValue | undefined {
   if (mode === 'First Match') {
     for (const start of matches)
@@ -177,7 +177,7 @@ function replaceMatches(
   length: number,
   matches: Iterable<number>,
   replacement: string,
-  count = 0
+  count = 0,
 ): PreviewValue | undefined {
   let result = ''
   let from = 0
@@ -203,7 +203,7 @@ function replaceText({ widget }: PreviewContext): PreviewValue | undefined {
       text,
       find.length,
       matchStarts(text, find),
-      replacement
+      replacement,
     )
   if (text.length > textPreviewLimit) return textLimit
   const points = Array.from(text)
@@ -212,7 +212,7 @@ function replaceText({ widget }: PreviewContext): PreviewValue | undefined {
   return asValue(
     points.length
       ? replacement + points.join(replacement) + replacement
-      : replacement
+      : replacement,
   )
 }
 
@@ -220,7 +220,7 @@ function replaceRegex(
   text: string,
   length: number,
   matches: Iterable<number>,
-  widget: PreviewContext['widget']
+  widget: PreviewContext['widget'],
 ) {
   const replacement = widget('replace')
   const count = widget('count', 0)
@@ -231,7 +231,7 @@ function replaceRegex(
 }
 
 function literalPattern(
-  operation: 'match' | 'extract' | 'replace'
+  operation: 'match' | 'extract' | 'replace',
 ): PreviewFunction {
   return ({ widget }) => {
     const text = widget('string')
@@ -287,7 +287,7 @@ function jsonText({ widget }: PreviewContext): PreviewValue | undefined {
 
 function textsOf(
   widget: PreviewContext['widget'],
-  names: readonly string[]
+  names: readonly string[],
 ): string[] | undefined {
   const texts = names.map((name) => widget(name))
   return texts.every((text) => typeof text === 'string') ? texts : undefined
@@ -295,7 +295,7 @@ function textsOf(
 
 function textFunction(
   names: readonly string[],
-  compute: (texts: string[]) => unknown
+  compute: (texts: string[]) => unknown,
 ): PreviewFunction {
   return ({ widget }) => {
     const texts = textsOf(widget, names)
@@ -305,7 +305,7 @@ function textFunction(
 
 function caseAwareTexts(
   { widget }: PreviewContext,
-  names: readonly string[]
+  names: readonly string[],
 ): string[] | undefined {
   const caseSensitive = widget('case_sensitive')
   const texts = textsOf(widget, names)
@@ -322,15 +322,15 @@ const caseConversions = new Map<string, (text: string) => string | undefined>([
   ['lowercase', (text) => text.toLowerCase()],
   [
     'Capitalize',
-    (text) => (/\P{ASCII}/u.test(text) ? undefined : capitalized(text))
+    (text) => (/\P{ASCII}/u.test(text) ? undefined : capitalized(text)),
   ],
   [
     'Title Case',
     (text) =>
       /\P{ASCII}/u.test(text)
         ? undefined
-        : text.replace(/[a-z]+/gi, capitalized)
-  ]
+        : text.replace(/[a-z]+/gi, capitalized),
+  ],
 ])
 
 function isPythonWhitespace(char: string): boolean {
@@ -353,7 +353,7 @@ function trimText([text, mode]: string[]): string {
 const comparisons = new Map<string, (a: string, b: string) => boolean>([
   ['Equal', (a, b) => a === b],
   ['Starts With', (a, b) => a.startsWith(b)],
-  ['Ends With', (a, b) => a.endsWith(b)]
+  ['Ends With', (a, b) => a.endsWith(b)],
 ])
 
 function substring({ widget }: PreviewContext): PreviewValue | undefined {
@@ -425,7 +425,7 @@ const previewFunctions: ReadonlyMap<
   ['ImageRotate', { IMAGE: imageFilter('rotate', ['rotation']) }],
   [
     'AdjustBrightness',
-    { images: imageFilter('brightness', ['factor'], 'images') }
+    { images: imageFilter('brightness', ['factor'], 'images') },
   ],
   ['AdjustContrast', { images: imageFilter('contrast', ['factor'], 'images') }],
   ['Painter', { IMAGE: paintedImage }],
@@ -445,15 +445,15 @@ const previewFunctions: ReadonlyMap<
     {
       STRING: textFunction(
         ['string_a', 'string_b', 'delimiter'],
-        ([a, b, delimiter]) => a + delimiter + b
-      )
-    }
+        ([a, b, delimiter]) => a + delimiter + b,
+      ),
+    },
   ],
   ['StringFormat', { STRING: formatText }],
   ['StringSubstring', { STRING: substring }],
   [
     'StringLength',
-    { length: textFunction(['string'], ([text]) => Array.from(text).length) }
+    { length: textFunction(['string'], ([text]) => Array.from(text).length) },
   ],
   [
     'CaseConverter',
@@ -467,8 +467,8 @@ const previewFunctions: ReadonlyMap<
           (convert ? asValue(convert(text)) : asValue(text)) ??
           requiresRun('unicodeCaseConversion')
         )
-      }
-    }
+      },
+    },
   ],
   ['StringTrim', { STRING: textFunction(['string', 'mode'], trimText) }],
   ['StringReplace', { STRING: replaceText }],
@@ -480,16 +480,16 @@ const previewFunctions: ReadonlyMap<
   ['JsonExtractString', { STRING: jsonText }],
   [
     'ConvertDictionaryToString',
-    { STRING: () => requiresRun('pythonSerialization') }
+    { STRING: () => requiresRun('pythonSerialization') },
   ],
   [
     'ConvertArrayToString',
-    { STRING: () => requiresRun('pythonSerialization') }
+    { STRING: () => requiresRun('pythonSerialization') },
   ],
   ['ComfyNotNode', { BOOLEAN: notValue }],
   ['ComfyAndNode', { BOOLEAN: shortCircuit(false) }],
   ['ComfyOrNode', { BOOLEAN: shortCircuit(true) }],
-  ['ComfySwitchNode', { output: switched }]
+  ['ComfySwitchNode', { output: switched }],
 ])
 
 function croppedRegion(context: PreviewContext): PreviewValue | undefined {
@@ -497,13 +497,13 @@ function croppedRegion(context: PreviewContext): PreviewValue | undefined {
   if (!region || typeof region !== 'object') return undefined
   return imageFilter('crop', ['x', 'y', 'width', 'height'])({
     ...context,
-    widget: (name): unknown => Reflect.get(region, name)
+    widget: (name): unknown => Reflect.get(region, name),
   })
 }
 
 function paintedImage({
   input,
-  widgetPreview
+  widgetPreview,
 }: PreviewContext): PreviewValue | undefined {
   const base = input('image')
   const overlay = widgetPreview('mask')
@@ -515,7 +515,7 @@ const legacyPrimitiveValue = widgetAsValue('value')
 /** The registered preview function for a node type's named output slot. */
 export function previewFunctionFor(
   nodeType: string,
-  outputName: string
+  outputName: string,
 ): PreviewFunction | undefined {
   return nodeType === PRIMITIVE_NODE_TYPE
     ? legacyPrimitiveValue
@@ -524,7 +524,7 @@ export function previewFunctionFor(
 
 /** The image a recipe starts from: a filter's source, or a composite's base. */
 export function sourceImage(
-  value: Extract<PreviewValue, { kind: 'filter' | 'composite' }>
+  value: Extract<PreviewValue, { kind: 'filter' | 'composite' }>,
 ): PreviewValue {
   return value.kind === 'filter' ? value.source : value.base
 }

@@ -1,6 +1,5 @@
-import { useI18n } from 'vue-i18n'
-
 import type { SubscriptionTier } from '@comfyorg/billing-core'
+import { useI18n } from 'vue-i18n'
 
 const tierKeyMap: Record<string, string> = {
   FREE: 'free',
@@ -9,7 +8,7 @@ const tierKeyMap: Record<string, string> = {
   PRO: 'pro',
   FOUNDER: 'founder',
   FOUNDERS_EDITION: 'founder',
-  ENTERPRISE: 'enterprise'
+  ENTERPRISE: 'enterprise',
 }
 
 interface WorkspaceSubscriptionInfo {
@@ -23,7 +22,7 @@ export function useWorkspaceTierLabel() {
 
   function formatTierName(
     tier: string | null | undefined,
-    isYearly: boolean
+    isYearly: boolean,
   ): string {
     if (!tier) return ''
     // TEAM has no `tiers.*` catalog entry (it isn't a self-serve personal

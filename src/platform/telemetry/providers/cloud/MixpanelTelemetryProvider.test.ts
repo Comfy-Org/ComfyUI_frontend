@@ -7,21 +7,20 @@ const mockMixpanel = vi.hoisted(() => ({
   track: vi.fn(),
   identify: vi.fn(),
   reset: vi.fn(),
-  people: { set: vi.fn() }
+  people: { set: vi.fn() },
 }))
 
 vi.mock<unknown>(import('mixpanel-browser'), () => ({
-  default: mockMixpanel
+  default: mockMixpanel,
 }))
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 const mockNormalizeSurveyResponses = vi.hoisted(() => vi.fn())
 vi.mock(import('@/platform/telemetry/utils/surveyNormalization'), () => ({
-  normalizeSurveyResponses: mockNormalizeSurveyResponses
+  normalizeSurveyResponses: mockNormalizeSurveyResponses,
 }))
 
-import { MixpanelTelemetryProvider } from '@/platform/telemetry/providers/cloud/MixpanelTelemetryProvider'
 import type {
   AuthMetadata,
   DefaultViewSetMetadata,
@@ -37,9 +36,11 @@ import type {
   TemplateLibraryMetadata,
   TemplateMetadata,
   WorkflowImportMetadata,
-  WorkflowSavedMetadata
+  WorkflowSavedMetadata,
 } from '@comfyorg/telemetry/types'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
+
+import { MixpanelTelemetryProvider } from '@/platform/telemetry/providers/cloud/MixpanelTelemetryProvider'
 
 const waitForMixpanelInit = () =>
   vi.waitFor(() => expect(mockMixpanel.init).toHaveBeenCalled())
@@ -57,7 +58,7 @@ describe('MixpanelTelemetryProvider — without configured token', () => {
       provider.trackUserLoggedIn()
 
       expect(console.warn).toHaveBeenCalledWith(
-        expect.stringContaining('Mixpanel token')
+        expect.stringContaining('Mixpanel token'),
       )
       expect(mockMixpanel.track).not.toHaveBeenCalled()
       expect(mockMixpanel.init).not.toHaveBeenCalled()
@@ -70,7 +71,7 @@ describe('MixpanelTelemetryProvider — without configured token', () => {
 describe('MixpanelTelemetryProvider — with configured token', () => {
   beforeEach(() => {
     ;(window as unknown as ConfigWindow).__CONFIG__ = {
-      mixpanel_token: 'test-token'
+      mixpanel_token: 'test-token',
     }
     mockMixpanel.init.mockImplementation((_token, config) => {
       config?.loaded?.()
@@ -86,11 +87,11 @@ describe('MixpanelTelemetryProvider — with configured token', () => {
 
     expect(mockMixpanel.init).toHaveBeenCalledWith(
       'test-token',
-      expect.any(Object)
+      expect.any(Object),
     )
     expect(mockMixpanel.track).toHaveBeenCalledWith(
       TelemetryEvents.USER_LOGGED_IN,
-      {}
+      {},
     )
   })
 
@@ -111,11 +112,11 @@ describe('MixpanelTelemetryProvider — with configured token', () => {
 
     expect(mockMixpanel.track).toHaveBeenCalledWith(
       TelemetryEvents.USER_SIGN_UP_OPENED,
-      {}
+      {},
     )
     expect(mockMixpanel.track).toHaveBeenCalledWith(
       TelemetryEvents.USER_LOGGED_IN,
-      {}
+      {},
     )
   })
 
@@ -126,7 +127,7 @@ describe('MixpanelTelemetryProvider — with configured token', () => {
 
     const metadata: WorkflowImportMetadata = {
       missing_node_count: 0,
-      missing_node_types: []
+      missing_node_types: [],
     }
     provider.trackWorkflowOpened(metadata)
 
@@ -144,42 +145,42 @@ describe('MixpanelTelemetryProvider — with configured token', () => {
       selected_runs_on: [],
       sort_by: 'default',
       filtered_count: 1,
-      total_count: 2
+      total_count: 2,
     }
 
     provider.trackSettingChanged({ setting_id: 'theme' })
     provider.trackTemplateFilterChanged(templateFilterMetadata)
     provider.trackUiButtonClicked({
       button_id: 'sidebar_settings_button_clicked',
-      element_group: 'sidebar'
+      element_group: 'sidebar',
     })
 
     expect(mockMixpanel.track).toHaveBeenCalledWith(
       TelemetryEvents.SETTING_CHANGED,
-      { setting_id: 'theme' }
+      { setting_id: 'theme' },
     )
     expect(mockMixpanel.track).toHaveBeenCalledWith(
       TelemetryEvents.TEMPLATE_FILTER_CHANGED,
-      templateFilterMetadata
+      templateFilterMetadata,
     )
     expect(mockMixpanel.track).toHaveBeenCalledWith(
       TelemetryEvents.UI_BUTTON_CLICKED,
       {
         button_id: 'sidebar_settings_button_clicked',
-        element_group: 'sidebar'
-      }
+        element_group: 'sidebar',
+      },
     )
   })
 
   it.for<
     [
       'opened' | 'requested' | 'completed',
-      (typeof TelemetryEvents)[keyof typeof TelemetryEvents]
+      (typeof TelemetryEvents)[keyof typeof TelemetryEvents],
     ]
   >([
     ['opened' as const, TelemetryEvents.USER_EMAIL_VERIFY_OPENED],
     ['requested' as const, TelemetryEvents.USER_EMAIL_VERIFY_REQUESTED],
-    ['completed' as const, TelemetryEvents.USER_EMAIL_VERIFY_COMPLETED]
+    ['completed' as const, TelemetryEvents.USER_EMAIL_VERIFY_COMPLETED],
   ])(
     'trackEmailVerification(%s) dispatches %s',
     async ([stage, expectedEvent]) => {
@@ -190,20 +191,23 @@ describe('MixpanelTelemetryProvider — with configured token', () => {
       provider.trackEmailVerification(stage)
 
       expect(mockMixpanel.track).toHaveBeenCalledWith(expectedEvent, {})
-    }
+    },
   )
 
   it.for<
     [
       'modal_opened' | 'subscribe_clicked',
-      (typeof TelemetryEvents)[keyof typeof TelemetryEvents]
+      (typeof TelemetryEvents)[keyof typeof TelemetryEvents],
     ]
   >([
     [
       'modal_opened' as const,
-      TelemetryEvents.SUBSCRIPTION_REQUIRED_MODAL_OPENED
+      TelemetryEvents.SUBSCRIPTION_REQUIRED_MODAL_OPENED,
     ],
-    ['subscribe_clicked' as const, TelemetryEvents.SUBSCRIBE_NOW_BUTTON_CLICKED]
+    [
+      'subscribe_clicked' as const,
+      TelemetryEvents.SUBSCRIBE_NOW_BUTTON_CLICKED,
+    ],
   ])('trackSubscription(%s) dispatches %s', async ([event, expectedEvent]) => {
     const provider = new MixpanelTelemetryProvider()
     await waitForMixpanelInit()
@@ -224,7 +228,7 @@ describe('MixpanelTelemetryProvider — with configured token', () => {
       industry_raw: 'tech',
       useCase: 'fun',
       useCase_normalized: 'Personal & Hobby',
-      useCase_raw: 'fun'
+      useCase_raw: 'fun',
     }
     mockNormalizeSurveyResponses.mockReturnValueOnce(normalized)
 
@@ -260,7 +264,7 @@ describe('MixpanelTelemetryProvider — with configured token', () => {
 describe('MixpanelTelemetryProvider — direct event tracking methods', () => {
   beforeEach(() => {
     ;(window as unknown as ConfigWindow).__CONFIG__ = {
-      mixpanel_token: 'test-token'
+      mixpanel_token: 'test-token',
     }
     mockMixpanel.init.mockImplementation((_token, config) => {
       config?.loaded?.()
@@ -274,24 +278,24 @@ describe('MixpanelTelemetryProvider — direct event tracking methods', () => {
   const templateLibraryMetadata: TemplateLibraryMetadata = { source: 'menu' }
   const templateLibraryClosedMetadata: TemplateLibraryClosedMetadata = {
     template_selected: false,
-    time_spent_seconds: 0
+    time_spent_seconds: 0,
   }
   const workflowImportMetadata: WorkflowImportMetadata = {
     missing_node_count: 0,
-    missing_node_types: []
+    missing_node_types: [],
   }
   const workflowSavedMetadata: WorkflowSavedMetadata = {
     is_app: false,
-    is_new: false
+    is_new: false,
   }
   const defaultViewSetMetadata: DefaultViewSetMetadata = {
-    default_view: 'graph'
+    default_view: 'graph',
   }
   const enterLinearMetadata: EnterLinearMetadata = {}
   const shareFlowMetadata: ShareFlowMetadata = {
     step: 'dialog_opened',
     view_mode: 'graph',
-    is_app_mode: false
+    is_app_mode: false,
   }
   const shellLayoutMetadata: ShellLayoutMetadata = {
     view_mode: 'graph',
@@ -301,7 +305,7 @@ describe('MixpanelTelemetryProvider — direct event tracking methods', () => {
     active_sidebar_tab: null,
     right_side_panel_open: false,
     bottom_panel_open: false,
-    open_workflow_tabs: 1
+    open_workflow_tabs: 1,
   }
   const authMetadata: AuthMetadata = {}
 
@@ -311,78 +315,78 @@ describe('MixpanelTelemetryProvider — direct event tracking methods', () => {
     [
       'trackAddApiCreditButtonClicked',
       (p) => p.trackAddApiCreditButtonClicked(),
-      TelemetryEvents.ADD_API_CREDIT_BUTTON_CLICKED
+      TelemetryEvents.ADD_API_CREDIT_BUTTON_CLICKED,
     ],
     [
       'trackMonthlySubscriptionSucceeded',
       (p) => p.trackMonthlySubscriptionSucceeded(),
-      TelemetryEvents.MONTHLY_SUBSCRIPTION_SUCCEEDED
+      TelemetryEvents.MONTHLY_SUBSCRIPTION_SUCCEEDED,
     ],
     [
       'trackMonthlySubscriptionCancelled',
       (p) => p.trackMonthlySubscriptionCancelled(),
-      TelemetryEvents.MONTHLY_SUBSCRIPTION_CANCELLED
+      TelemetryEvents.MONTHLY_SUBSCRIPTION_CANCELLED,
     ],
     [
       'trackApiCreditTopupSucceeded',
       (p) => p.trackApiCreditTopupSucceeded(),
-      TelemetryEvents.API_CREDIT_TOPUP_SUCCEEDED
+      TelemetryEvents.API_CREDIT_TOPUP_SUCCEEDED,
     ],
     [
       'trackTemplate',
       (p) => p.trackTemplate(templateMetadata),
-      TelemetryEvents.TEMPLATE_WORKFLOW_OPENED
+      TelemetryEvents.TEMPLATE_WORKFLOW_OPENED,
     ],
     [
       'trackTemplateLibraryOpened',
       (p) => p.trackTemplateLibraryOpened(templateLibraryMetadata),
-      TelemetryEvents.TEMPLATE_LIBRARY_OPENED
+      TelemetryEvents.TEMPLATE_LIBRARY_OPENED,
     ],
     [
       'trackTemplateLibraryClosed',
       (p) => p.trackTemplateLibraryClosed(templateLibraryClosedMetadata),
-      TelemetryEvents.TEMPLATE_LIBRARY_CLOSED
+      TelemetryEvents.TEMPLATE_LIBRARY_CLOSED,
     ],
     [
       'trackWorkflowImported',
       (p) => p.trackWorkflowImported(workflowImportMetadata),
-      TelemetryEvents.WORKFLOW_IMPORTED
+      TelemetryEvents.WORKFLOW_IMPORTED,
     ],
     [
       'trackWorkflowSaved',
       (p) => p.trackWorkflowSaved(workflowSavedMetadata),
-      TelemetryEvents.WORKFLOW_SAVED
+      TelemetryEvents.WORKFLOW_SAVED,
     ],
     [
       'trackDefaultViewSet',
       (p) => p.trackDefaultViewSet(defaultViewSetMetadata),
-      TelemetryEvents.DEFAULT_VIEW_SET
+      TelemetryEvents.DEFAULT_VIEW_SET,
     ],
     [
       'trackEnterLinear',
       (p) => p.trackEnterLinear(enterLinearMetadata),
-      TelemetryEvents.ENTER_LINEAR_MODE
+      TelemetryEvents.ENTER_LINEAR_MODE,
     ],
     [
       'trackShareFlow',
       (p) => p.trackShareFlow(shareFlowMetadata),
-      TelemetryEvents.SHARE_FLOW
+      TelemetryEvents.SHARE_FLOW,
     ],
     [
       'trackShellLayout',
       (p) => p.trackShellLayout(shellLayoutMetadata),
-      TelemetryEvents.SHELL_LAYOUT
+      TelemetryEvents.SHELL_LAYOUT,
     ],
     [
       'trackAuth',
       (p) => p.trackAuth(authMetadata),
-      TelemetryEvents.USER_AUTH_COMPLETED
+      TelemetryEvents.USER_AUTH_COMPLETED,
     ],
     [
       'trackSignupOpened',
       (p) => p.trackSignupOpened(),
-      TelemetryEvents.USER_SIGN_UP_OPENED
-    ]
+      TelemetryEvents.USER_SIGN_UP_OPENED,
+    ],
   ])('%s dispatches %s', async ([_name, invoke, expectedEvent]) => {
     const provider = new MixpanelTelemetryProvider()
     await waitForMixpanelInit()
@@ -392,7 +396,7 @@ describe('MixpanelTelemetryProvider — direct event tracking methods', () => {
 
     expect(mockMixpanel.track).toHaveBeenCalledWith(
       expectedEvent,
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -405,7 +409,7 @@ describe('MixpanelTelemetryProvider — direct event tracking methods', () => {
 
     expect(mockMixpanel.track).toHaveBeenCalledWith(
       TelemetryEvents.API_CREDIT_TOPUP_BUTTON_PURCHASE_CLICKED,
-      { credit_amount: 42 }
+      { credit_amount: 42 },
     )
   })
 
@@ -429,27 +433,27 @@ describe('MixpanelTelemetryProvider — direct event tracking methods', () => {
       view_mode: 'graph',
       is_app_mode: false,
       dock_state: 'floating',
-      agent_panel_open: false
+      agent_panel_open: false,
     }
 
     provider.trackRunButton(properties)
 
     expect(mockMixpanel.track).toHaveBeenCalledWith(
       TelemetryEvents.RUN_BUTTON_CLICKED,
-      properties
+      properties,
     )
   })
 
   it.for<
     [
       OnboardingTourStage,
-      (typeof TelemetryEvents)[keyof typeof TelemetryEvents]
+      (typeof TelemetryEvents)[keyof typeof TelemetryEvents],
     ]
   >([
     ['started', TelemetryEvents.ONBOARDING_TOUR_STARTED],
     ['step_shown', TelemetryEvents.ONBOARDING_TOUR_STEP_SHOWN],
     ['completed', TelemetryEvents.ONBOARDING_TOUR_COMPLETED],
-    ['skipped', TelemetryEvents.ONBOARDING_TOUR_SKIPPED]
+    ['skipped', TelemetryEvents.ONBOARDING_TOUR_SKIPPED],
   ])(
     'trackOnboardingTour(%s) dispatches %s',
     async ([stage, expectedEvent]) => {
@@ -461,12 +465,12 @@ describe('MixpanelTelemetryProvider — direct event tracking methods', () => {
         tour: 'appMode',
         step_count: 6,
         step_number: 2,
-        coach_id: 'app-run-button'
+        coach_id: 'app-run-button',
       }
       provider.trackOnboardingTour(stage, metadata)
 
       expect(mockMixpanel.track).toHaveBeenCalledWith(expectedEvent, metadata)
-    }
+    },
   )
 
   it('omits share_id from existing Mixpanel events', async () => {
@@ -479,27 +483,27 @@ describe('MixpanelTelemetryProvider — direct event tracking methods', () => {
       missing_node_count: 0,
       missing_node_types: [],
       open_source: 'shared_url',
-      share_id: 'share-1'
+      share_id: 'share-1',
     })
     provider.trackShareFlow({
       step: 'link_copied',
       source: 'app_mode',
       view_mode: 'app',
       is_app_mode: true,
-      share_id: 'share-1'
+      share_id: 'share-1',
     })
 
     expect(mockMixpanel.track).toHaveBeenCalledWith(
       TelemetryEvents.USER_AUTH_COMPLETED,
-      { method: 'google' }
+      { method: 'google' },
     )
     expect(mockMixpanel.track).toHaveBeenCalledWith(
       TelemetryEvents.WORKFLOW_IMPORTED,
       {
         missing_node_count: 0,
         missing_node_types: [],
-        open_source: 'shared_url'
-      }
+        open_source: 'shared_url',
+      },
     )
     expect(mockMixpanel.track).toHaveBeenCalledWith(
       TelemetryEvents.SHARE_FLOW,
@@ -507,8 +511,8 @@ describe('MixpanelTelemetryProvider — direct event tracking methods', () => {
         step: 'link_copied',
         source: 'app_mode',
         view_mode: 'app',
-        is_app_mode: true
-      }
+        is_app_mode: true,
+      },
     )
   })
 })

@@ -1,21 +1,21 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { describe, expect, it, vi } from 'vitest'
 
 import { outputPreview } from '@/core/graph/preview/outputPreview'
+import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 import { sourceOf } from '@/core/graph/preview/slotSource'
 import type { InstanceSlot } from '@/core/graph/preview/slotSource'
-import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 function addImageSource(graph: LGraph, type = 'LoadImage') {
   const source = new LGraphNode(type)
@@ -34,7 +34,7 @@ function addImageConsumer(graph: LGraph, type = 'Consumer') {
 
 function imageInput(
   node: LGraphNode,
-  hosts: InstanceSlot['hosts'] = []
+  hosts: InstanceSlot['hosts'] = [],
 ): InstanceSlot {
   return { node, hosts, name: 'image' }
 }
@@ -43,7 +43,7 @@ function hostedConsumer() {
   const rootGraph = createTestRootGraph()
   const subgraph = createTestSubgraph({
     rootGraph,
-    inputs: [{ name: 'image', type: 'IMAGE' }]
+    inputs: [{ name: 'image', type: 'IMAGE' }],
   })
   const consumer = new LGraphNode('Consumer')
   const input = consumer.addInput('image', 'IMAGE')
@@ -72,7 +72,7 @@ describe('sourceOf', () => {
 
     expect([sourceThrough(first.host), sourceThrough(second.host)]).toEqual([
       first.source,
-      second.source
+      second.source,
     ])
   })
 
@@ -89,8 +89,8 @@ describe('sourceOf', () => {
     const otherHost = createTestSubgraphNode(
       createTestSubgraph({
         rootGraph,
-        inputs: [{ name: 'image', type: 'IMAGE' }]
-      })
+        inputs: [{ name: 'image', type: 'IMAGE' }],
+      }),
     )
 
     expect(sourceOf(imageInput(consumer, [otherHost]))).toBe(undefined)
@@ -100,7 +100,7 @@ describe('sourceOf', () => {
     const rootGraph = createTestRootGraph()
     const subgraph = createTestSubgraph({
       rootGraph,
-      outputs: [{ name: 'image', type: 'IMAGE' }]
+      outputs: [{ name: 'image', type: 'IMAGE' }],
     })
     const inner = addImageSource(subgraph)
     subgraph.outputNode.slots[0].connect(inner.outputs[0], inner)
@@ -116,7 +116,7 @@ describe('sourceOf', () => {
 
   it.for([
     { mode: LGraphEventMode.BYPASS, passesThrough: true },
-    { mode: LGraphEventMode.NEVER, passesThrough: false }
+    { mode: LGraphEventMode.NEVER, passesThrough: false },
   ])(
     'treats an intermediate node in mode $mode as passing through: $passesThrough',
     ({ mode, passesThrough }) => {
@@ -132,7 +132,7 @@ describe('sourceOf', () => {
       const resolved = sourceOf(imageInput(consumer))
 
       expect(resolved?.node).toBe(passesThrough ? source : undefined)
-    }
+    },
   )
 
   it('follows a virtual node to the node that feeds it', () => {
@@ -179,7 +179,7 @@ describe('sourceOf', () => {
 
     expect(sourceOf(imageInput(consumer))?.node).toBe(image)
     expect(
-      sourceOf({ node: maskConsumer, hosts: [], name: 'mask' })?.node
+      sourceOf({ node: maskConsumer, hosts: [], name: 'mask' })?.node,
     ).toBe(mask)
   })
 
@@ -200,18 +200,18 @@ describe('sourceOf', () => {
 
   it.for([
     { target: 'root graph', reachable: true },
-    { target: 'unrelated subgraph', reachable: false }
+    { target: 'unrelated subgraph', reachable: false },
   ])(
     'follows a virtual node forwarding out of its subgraph to the $target: $reachable',
     ({ target, reachable }) => {
       const rootGraph = createTestRootGraph()
       const subgraph = createTestSubgraph({
         rootGraph,
-        outputs: [{ name: 'image', type: 'IMAGE' }]
+        outputs: [{ name: 'image', type: 'IMAGE' }],
       })
       const elsewhere = createTestSubgraph({ rootGraph })
       const forwardedTo = addImageSource(
-        target === 'root graph' ? rootGraph : elsewhere
+        target === 'root graph' ? rootGraph : elsewhere,
       )
       const getNode = new LGraphNode('Get')
       getNode.isVirtualNode = true
@@ -227,9 +227,9 @@ describe('sourceOf', () => {
       const source = sourceOf(imageInput(consumer))
 
       expect(source).toEqual(
-        reachable ? { node: forwardedTo, hosts: [], name: 'IMAGE' } : undefined
+        reachable ? { node: forwardedTo, hosts: [], name: 'IMAGE' } : undefined,
       )
-    }
+    },
   )
 
   it('resolves nothing for a virtual node with nothing connected', () => {
@@ -249,7 +249,7 @@ describe('sourceOf', () => {
     const rootGraph = createTestRootGraph()
     const subgraph = createTestSubgraph({
       rootGraph,
-      outputs: [{ name: 'image', type: 'IMAGE' }]
+      outputs: [{ name: 'image', type: 'IMAGE' }],
     })
     const selfHost = createTestSubgraphNode(subgraph, { parentGraph: subgraph })
     subgraph.add(selfHost)
@@ -276,15 +276,15 @@ describe('sourceOf', () => {
         const other = addImageSource(graph)
         other.connect(0, consumer, 0)
         return other
-      }
+      },
     },
     {
       change: 'bypassing the upstream node',
       apply: ({ source, middle }: Chain) => {
         middle.mode = LGraphEventMode.BYPASS
         return source
-      }
-    }
+      },
+    },
   ])('resolves again after $change', ({ apply }) => {
     const graph = createTestRootGraph()
     const source = addImageSource(graph)
@@ -340,7 +340,7 @@ describe('outputPreview', () => {
       (node, executionId) =>
         executionId && urls.has(executionId)
           ? urls.get(executionId)
-          : urls.get(node)
+          : urls.get(node),
     )
   }
 
@@ -391,21 +391,21 @@ describe('outputPreview', () => {
       kind: 'filter',
       filter: 'invert',
       params: {},
-      source: { kind: 'image', urls: ['/view?filename=cat.png'] }
+      source: { kind: 'image', urls: ['/view?filename=cat.png'] },
     })
   })
 
   function registerNumberWidgets(
     graph: LGraph,
     node: LGraphNode,
-    values: Readonly<Record<string, number>>
+    values: Readonly<Record<string, number>>,
   ) {
     Object.entries(values).forEach(([name, value]) =>
       useWidgetValueStore().registerWidget(widgetId(graph.id, node.id, name), {
         type: 'number',
         value,
-        options: {}
-      })
+        options: {},
+      }),
     )
   }
 
@@ -416,7 +416,7 @@ describe('outputPreview', () => {
     ['ImageBlur', 'IMAGE', 'blur', blurParams],
     ['ImageBlur', 'blurred', 'blur', blurParams],
     ['ImageSharpen', 'IMAGE', 'sharpen', sharpenParams],
-    ['ImageSharpen', 'sharpened', 'sharpen', sharpenParams]
+    ['ImageSharpen', 'sharpened', 'sharpen', sharpenParams],
   ] as const)(
     'derives %s through its %s output',
     ([filterType, outputName, filter, params]) => {
@@ -424,7 +424,7 @@ describe('outputPreview', () => {
         graph,
         source,
         filter: node,
-        consumer
+        consumer,
       } = filterChain(filterType, outputName)
       stubExecutedImages(new Map([[source, ['/view?filename=cat.png']]]))
       registerNumberWidgets(graph, node, params)
@@ -435,9 +435,9 @@ describe('outputPreview', () => {
         kind: 'filter',
         filter,
         params,
-        source: { kind: 'image', urls: ['/view?filename=cat.png'] }
+        source: { kind: 'image', urls: ['/view?filename=cat.png'] },
       })
-    }
+    },
   )
 
   it('crops to the region a linked Primitive Bounding Box provides', () => {
@@ -448,8 +448,8 @@ describe('outputPreview', () => {
       {
         type: 'imagecrop',
         value: { x: 0, y: 0, width: 120, height: 80 },
-        options: {}
-      }
+        options: {},
+      },
     )
     const regionInput = filter.addInput('crop_region', 'BOUNDING_BOX')
     regionInput.widget = { name: 'crop_region' }
@@ -460,13 +460,13 @@ describe('outputPreview', () => {
     registerNumberWidgets(graph, box, { x: 5, y: 6, width: 50, height: 40 })
 
     expect(
-      outputPreview({ node: filter, hosts: [], name: 'IMAGE' })
+      outputPreview({ node: filter, hosts: [], name: 'IMAGE' }),
     ).toMatchObject({ params: { width: 120, height: 80 } })
 
     box.connect(0, filter, 1)
 
     expect(
-      outputPreview({ node: filter, hosts: [], name: 'IMAGE' })
+      outputPreview({ node: filter, hosts: [], name: 'IMAGE' }),
     ).toMatchObject({ params: { x: 5, y: 6, width: 50, height: 40 } })
   })
 
@@ -475,7 +475,7 @@ describe('outputPreview', () => {
     const subgraph = createTestSubgraph({
       rootGraph,
       inputs: [{ name: 'image', type: 'IMAGE' }],
-      outputs: [{ name: 'image', type: 'IMAGE' }]
+      outputs: [{ name: 'image', type: 'IMAGE' }],
     })
     const invert = addImageConsumer(subgraph, 'ImageInvert')
     invert.addOutput('IMAGE', 'IMAGE')
@@ -494,13 +494,13 @@ describe('outputPreview', () => {
     stubExecutedImages(new Map([[source, ['/view?filename=cat.png']]]))
     const cat: PreviewValue = {
       kind: 'image',
-      urls: ['/view?filename=cat.png']
+      urls: ['/view?filename=cat.png'],
     }
     const invertOf = (image: PreviewValue): PreviewValue => ({
       kind: 'filter',
       filter: 'invert',
       params: {},
-      source: image
+      source: image,
     })
 
     const output = sourceOf(imageInput(consumer))
@@ -522,8 +522,8 @@ describe('outputPreview', () => {
     stubExecutedImages(
       new Map([
         [`${first.id}:${source.id}`, ['/view?filename=first.png']],
-        [`${second.id}:${source.id}`, ['/view?filename=second.png']]
-      ])
+        [`${second.id}:${source.id}`, ['/view?filename=second.png']],
+      ]),
     )
 
     const urlsThrough = (host: typeof first) => {
@@ -540,15 +540,15 @@ describe('outputPreview', () => {
     stubExecutedImages(
       new Map([
         [source, ['/view?filename=cat.png']],
-        [filter, ['/view?filename=cropped.png']]
-      ])
+        [filter, ['/view?filename=cropped.png']],
+      ]),
     )
     const regionId = widgetId(graph.id, filter.id, 'crop_region')
     const store = useWidgetValueStore()
     store.registerWidget(regionId, {
       type: 'imagecrop',
       value: { x: 0, y: 0, width: 120, height: 80 },
-      options: {}
+      options: {},
     })
     const preview = () => {
       const output = sourceOf(imageInput(consumer))
@@ -563,7 +563,7 @@ describe('outputPreview', () => {
       kind: 'filter',
       filter: 'crop',
       params: { x: 0, y: 0, width: 200, height: 150 },
-      source: { kind: 'image', urls: ['/view?filename=cat.png'] }
+      source: { kind: 'image', urls: ['/view?filename=cat.png'] },
     })
   })
 
@@ -587,13 +587,13 @@ describe('outputPreview', () => {
 
     useWidgetPreviewStore().setImageUrl(
       widgetId(graph.id, filter.id, 'mask'),
-      'blob:stroke'
+      'blob:stroke',
     )
 
     expect(preview()).toEqual({
       kind: 'composite',
       base: sourceImage,
-      overlay: { kind: 'image', urls: ['blob:stroke'] }
+      overlay: { kind: 'image', urls: ['blob:stroke'] },
     })
   })
 
@@ -611,7 +611,7 @@ describe('outputPreview', () => {
     stubExecutedImages(new Map([[source, ['/view?filename=cat.png']]]))
     useWidgetValueStore().registerWidget(
       widgetId(graph.id, brightness.id, 'factor'),
-      { type: 'number', value: 1.4, options: {} }
+      { type: 'number', value: 1.4, options: {} },
     )
 
     const output = sourceOf(imageInput(consumer))
@@ -620,7 +620,7 @@ describe('outputPreview', () => {
       kind: 'filter',
       filter: 'brightness',
       params: { factor: 1.4 },
-      source: { kind: 'image', urls: ['/view?filename=cat.png'] }
+      source: { kind: 'image', urls: ['/view?filename=cat.png'] },
     })
   })
 
@@ -630,7 +630,7 @@ describe('outputPreview', () => {
     const region = { x: 10, y: 20, width: 30, height: 40 }
     useWidgetValueStore().registerWidget(
       widgetId(graph.id, filter.id, 'crop_region'),
-      { type: 'imagecrop', value: region, options: {} }
+      { type: 'imagecrop', value: region, options: {} },
     )
 
     const output = sourceOf(imageInput(consumer))
@@ -639,7 +639,7 @@ describe('outputPreview', () => {
       kind: 'filter',
       filter: 'crop',
       params: region,
-      source: { kind: 'image', urls: ['/view?filename=cat.png'] }
+      source: { kind: 'image', urls: ['/view?filename=cat.png'] },
     })
   })
 

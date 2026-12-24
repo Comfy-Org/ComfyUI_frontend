@@ -13,13 +13,13 @@ export const paymentRecoveryFixture = cloudAppFixture.extend<{
       workspace: TEAM_WORKSPACE,
       renewalInvoice: RENEWAL_INVOICE,
       paymentRecoveryFlag: true,
-      billingNewUx: true
+      billingNewUx: true,
     },
-    { option: true }
+    { option: true },
   ],
   recovery: async ({ page, scenario }, use) => {
     const recovery = new PaymentRecoveryHelper(page, scenario)
     await recovery.setup()
     await use(recovery)
-  }
+  },
 })

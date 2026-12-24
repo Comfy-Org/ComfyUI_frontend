@@ -1,27 +1,26 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import Card from '@comfyorg/design-system/card/Card'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { cn } from '@comfyorg/tailwind-utils'
-
+import AgentPaywallPlanNote from '@/workbench/extensions/agent/components/agent/message/AgentPaywallPlanNote.vue'
 import type { PausedPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { NO_FUNDS_PAUSE_REASON } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
-import AgentPaywallPlanNote from '@/workbench/extensions/agent/components/agent/message/AgentPaywallPlanNote.vue'
 import type {
   AgentPaywallPresentation,
-  AgentPaywallRemediation
+  AgentPaywallRemediation,
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 import {
   DEFAULT_AGENT_PAYWALL_PRESENTATION,
-  toAgentPaywallRemediation
+  toAgentPaywallRemediation,
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 
 const {
   part,
   presentation = DEFAULT_AGENT_PAYWALL_PRESENTATION,
-  answering = false
+  answering = false,
 } = defineProps<{
   part: PausedPart
   presentation?: AgentPaywallPresentation
@@ -37,13 +36,13 @@ const { t } = useI18n()
 
 const REMEDIATION_LABELS: Record<AgentPaywallRemediation, string> = {
   addCredits: 'agent.paywall.addCredits',
-  subscribe: 'agent.paywall.subscribe'
+  subscribe: 'agent.paywall.subscribe',
 }
 
 const outOfCredits = computed(() => part.reason === NO_FUNDS_PAUSE_REASON)
 
 const remediation = computed(() =>
-  outOfCredits.value ? toAgentPaywallRemediation(presentation) : undefined
+  outOfCredits.value ? toAgentPaywallRemediation(presentation) : undefined,
 )
 
 const body = computed(() => part.message || part.prompt)
@@ -63,7 +62,7 @@ const body = computed(() => part.message || part.prompt)
             'mt-0.5 size-5',
             outOfCredits
               ? 'icon-[lucide--gauge] text-destructive'
-              : 'icon-[lucide--pause] text-muted-foreground'
+              : 'icon-[lucide--pause] text-muted-foreground',
           )
         "
       />
@@ -85,7 +84,7 @@ const body = computed(() => part.message || part.prompt)
             t(
               'agent.paused.recheck',
               { seconds: part.recheckAfterSeconds },
-              part.recheckAfterSeconds
+              part.recheckAfterSeconds,
             )
           }}
         </p>

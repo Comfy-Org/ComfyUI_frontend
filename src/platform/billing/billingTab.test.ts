@@ -7,7 +7,7 @@ const distribution = vi.hoisted(() => ({ isDesktop: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isDesktop() {
     return distribution.isDesktop
-  }
+  },
 }))
 
 const checkoutUrl = 'https://checkout.stripe.com/c/pay/cs_test'
@@ -36,7 +36,7 @@ describe('reserveBillingTab', () => {
         opener: window,
         document: document.implementation.createHTMLDocument(''),
         location: { href: '' },
-        close: vi.fn()
+        close: vi.fn(),
       }
       vi.spyOn(window, 'open').mockReturnValue(tab as never)
 
@@ -44,7 +44,7 @@ describe('reserveBillingTab', () => {
         lang: 'ko',
         tabTitle: 'Opening checkout · Comfy',
         title: 'Opening checkout…',
-        detail: 'This takes a few seconds.'
+        detail: 'This takes a few seconds.',
       })
 
       expect(tab.document.documentElement.lang).toBe('ko')
@@ -52,10 +52,10 @@ describe('reserveBillingTab', () => {
       expect(
         tab.document
           .querySelector('[role="progressbar"]')
-          ?.getAttribute('aria-label')
+          ?.getAttribute('aria-label'),
       ).toBe('Opening checkout…')
       expect(tab.document.body.textContent).toBe(
-        'Opening checkout…This takes a few seconds.'
+        'Opening checkout…This takes a few seconds.',
       )
     })
 
@@ -71,14 +71,14 @@ describe('reserveBillingTab', () => {
       host: 'local Desktop',
       arrange: () => {
         distribution.isDesktop = true
-      }
+      },
     },
     {
       host: 'cloud Desktop',
       arrange: () => {
         vi.stubGlobal('__comfyDesktop2', {})
-      }
-    }
+      },
+    },
   ])('on $host', ({ arrange }) => {
     beforeEach(arrange)
 
@@ -106,13 +106,13 @@ describe('openBillingUrl', () => {
       host: 'the web, opened',
       arrange: () => {},
       handle: window,
-      opened: true
+      opened: true,
     },
     {
       host: 'the web, blocked',
       arrange: () => {},
       handle: null,
-      opened: false
+      opened: false,
     },
     {
       host: 'local Desktop',
@@ -120,7 +120,7 @@ describe('openBillingUrl', () => {
         distribution.isDesktop = true
       },
       handle: null,
-      opened: true
+      opened: true,
     },
     {
       host: 'cloud Desktop',
@@ -128,8 +128,8 @@ describe('openBillingUrl', () => {
         vi.stubGlobal('__comfyDesktop2', {})
       },
       handle: null,
-      opened: true
-    }
+      opened: true,
+    },
   ])('on $host reports opened=$opened', ({ arrange, handle, opened }) => {
     arrange()
     const open = vi.spyOn(window, 'open').mockReturnValue(handle)

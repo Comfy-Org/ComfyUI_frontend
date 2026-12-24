@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+
 import type { Plugin } from 'vite'
 
 const SNAPSHOT_PATH =
@@ -19,9 +20,9 @@ export function devShareSnapshots(dir: string): Plugin {
             res.setHeader('Cache-Control', 'no-cache')
             res.end(body)
           },
-          () => next()
+          () => next(),
         )
       })
-    }
+    },
   }
 }

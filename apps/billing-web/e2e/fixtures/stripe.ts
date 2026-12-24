@@ -27,11 +27,30 @@ const FAKE_STRIPE_JS = `
   }
   // A spec sets window.__e2eStripeLoadErrors before load to make that many
   // payment elements report loaderror instead of ready.
-  function fakeElement(kind) {
+  function fakeElement(kind, options) {
     const failing = kind === 'payment' && (window.__e2eStripeLoadErrors ?? 0) > 0
     if (failing) window.__e2eStripeLoadErrors -= 1
+    let onAddressChange
+    let addressInput
     return {
-      mount() {},
+      mount(target) {
+        if (kind !== 'address' || !window.__e2eStripeAddresses) return
+        const input = document.createElement('input')
+        addressInput = input
+        input.setAttribute('aria-label', 'Billing postal code')
+        input.placeholder = 'Billing postal code'
+        input.addEventListener('input', () => {
+          const address = window.__e2eStripeAddresses[input.value]
+          onAddressChange({ complete: !!address, value: { address } })
+        })
+        target.append(input)
+        const prefill = options?.defaultValues?.address
+        if (prefill?.postal_code) input.value = prefill.postal_code
+      },
+      getValue() {
+        const address = window.__e2eStripeAddresses?.[addressInput?.value]
+        return Promise.resolve({complete: !!address, value: {address}})
+      },
       unmount() {
         window.__e2eFakeStripe.unmounts += 1
       },
@@ -39,6 +58,7 @@ const FAKE_STRIPE_JS = `
         window.__e2eFakeStripe.unmounts += 1
       },
       on(event, handler) {
+        if (kind === 'address' && event === 'change') onAddressChange = handler
         if (event === (failing ? 'loaderror' : 'ready'))
           setTimeout(() => handler({ error: { code: 'e2e_load_error' } }))
       }
@@ -46,7 +66,7 @@ const FAKE_STRIPE_JS = `
   }
   function fakeElements() {
     return {
-      create: (kind) => fakeElement(kind),
+      create: (kind, options) => fakeElement(kind, options),
       update: () => Promise.resolve(),
       submit: () => Promise.resolve({})
     }
@@ -122,13 +142,13 @@ const FAKE_STRIPE_JS = `
 `
 
 export async function installFakeStripe(
-  context: BrowserContext
+  context: BrowserContext,
 ): Promise<void> {
   await context.route('https://js.stripe.com/**', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/javascript',
-      body: FAKE_STRIPE_JS
-    })
+      body: FAKE_STRIPE_JS,
+    }),
   )
 }

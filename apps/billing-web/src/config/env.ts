@@ -23,7 +23,7 @@ export type BillingWebEnv = (typeof BILLING_WEB_ENVS)[number]
 const CLOUD_BASE_URLS: Record<BillingWebEnv, string> = {
   production: 'https://cloud.comfy.org',
   staging: 'https://stagingcloud.comfy.org',
-  test: 'https://testcloud.comfy.org'
+  test: 'https://testcloud.comfy.org',
 }
 
 export function resolveBillingWebEnv(value: unknown): BillingWebEnv {
@@ -33,12 +33,12 @@ export function resolveBillingWebEnv(value: unknown): BillingWebEnv {
 const HOST_ENVS: Record<string, BillingWebEnv> = {
   'billing.comfy.org': 'production',
   'stagingbilling.comfy.org': 'staging',
-  'testbilling.comfy.org': 'test'
+  'testbilling.comfy.org': 'test',
 }
 
 /** Exact hostnames only: a suffix or substring match would let a lookalike domain claim production. */
 export function resolveHostEnv(
-  hostname: string | undefined
+  hostname: string | undefined,
 ): BillingWebEnv | undefined {
   return hostname === undefined ? undefined : HOST_ENVS[hostname]
 }
@@ -65,7 +65,7 @@ export function currentHostname(): string | undefined {
  */
 export function resolveDeployedBillingWebEnv(
   explicitValue: unknown,
-  hostname: string | undefined
+  hostname: string | undefined,
 ): BillingWebEnv {
   const explicit = BILLING_WEB_ENVS.find((env) => env === explicitValue)
   return (
@@ -80,7 +80,7 @@ export function cloudBaseUrlFor(env: BillingWebEnv): string {
 const PLATFORM_BASE_URLS: Record<BillingWebEnv, string> = {
   production: 'https://platform.comfy.org',
   staging: 'https://stagingplatform.comfy.org',
-  test: 'https://testplatform.comfy.org'
+  test: 'https://testplatform.comfy.org',
 }
 
 type EnvSource = Record<string, unknown>
@@ -93,7 +93,7 @@ function readString(source: EnvSource, name: string): string | undefined {
 /** The family named in the contract's own vocabulary, where the names coincide. */
 export const BILLING_WEB_ENV: BillingEnvironment = resolveDeployedBillingWebEnv(
   readString(import.meta.env, 'VITE_BILLING_ENV'),
-  currentHostname()
+  currentHostname(),
 )
 
 export const CLOUD_BASE_URL = cloudBaseUrlFor(BILLING_WEB_ENV)
@@ -108,7 +108,7 @@ export const PLATFORM_BASE_URL = PLATFORM_BASE_URLS[BILLING_WEB_ENV]
  */
 export const STRIPE_PUBLISHABLE_KEY = readString(
   import.meta.env,
-  'VITE_STRIPE_PUBLISHABLE_KEY'
+  'VITE_STRIPE_PUBLISHABLE_KEY',
 )
 
 /** Password recovery stays a single flow, owned by the Cloud app's own page. */

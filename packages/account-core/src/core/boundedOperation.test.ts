@@ -11,7 +11,7 @@ describe('createBoundedOperation', () => {
     operation.abandon()
     expect(
       handle.live(),
-      'a captured attempt must not survive its own abandonment'
+      'a captured attempt must not survive its own abandonment',
     ).toBe(false)
   })
 
@@ -25,7 +25,7 @@ describe('createBoundedOperation', () => {
     expect(first.live()).toBe(false)
     expect(
       second.live(),
-      'one abandonment must drop all in-flight attempts, not just the newest'
+      'one abandonment must drop all in-flight attempts, not just the newest',
     ).toBe(false)
   })
 
@@ -36,7 +36,7 @@ describe('createBoundedOperation', () => {
 
     expect(
       earlier.live(),
-      'capture alone is not invalidation; only abandon ends prior attempts'
+      'capture alone is not invalidation; only abandon ends prior attempts',
     ).toBe(true)
   })
 
@@ -55,7 +55,7 @@ describe('createBoundedOperation', () => {
 
     expect(
       second.live(),
-      'each abandonment must end its own cycle, not only the first'
+      'each abandonment must end its own cycle, not only the first',
     ).toBe(false)
     expect(third.live()).toBe(true)
   })
@@ -72,7 +72,7 @@ describe('createBoundedOperation', () => {
 
     expect(
       await pendingRead,
-      'work re-checked across an await must not publish once superseded'
+      'work re-checked across an await must not publish once superseded',
     ).toBe(false)
   })
 })

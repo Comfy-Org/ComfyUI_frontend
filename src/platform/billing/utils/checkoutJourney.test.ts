@@ -10,11 +10,11 @@ import {
   resolveCheckoutAssignment,
   resolveCheckoutJourney,
   resolveEntrySource,
-  toCheckoutJourneyContext
+  toCheckoutJourneyContext,
 } from './checkoutJourney'
 import type {
   ResolveCheckoutJourneyResult,
-  StartCheckoutJourneyInput
+  StartCheckoutJourneyInput,
 } from './checkoutJourney'
 
 const STORAGE_KEY = 'comfy.checkout.journey'
@@ -24,7 +24,7 @@ const baseInput: StartCheckoutJourneyInput = {
   workspaceId: 'ws-1',
   entryFlow: 'initial_subscription',
   entrySource: 'pricing',
-  assignment: { status: 'resolved', arm: 'treatment' }
+  assignment: { status: 'resolved', arm: 'treatment' },
 }
 
 beforeEach(() => {
@@ -35,13 +35,13 @@ beforeEach(() => {
 describe('resolveCheckoutAssignment', () => {
   it('freezes treatment when the flag resolved true', () => {
     expect(
-      resolveCheckoutAssignment({ embedded_checked_enabled: true })
+      resolveCheckoutAssignment({ embedded_checked_enabled: true }),
     ).toEqual({ status: 'resolved', arm: 'treatment' })
   })
 
   it('freezes control when the flag resolved false', () => {
     expect(
-      resolveCheckoutAssignment({ embedded_checked_enabled: false })
+      resolveCheckoutAssignment({ embedded_checked_enabled: false }),
     ).toEqual({ status: 'resolved', arm: 'control' })
   })
 
@@ -60,14 +60,14 @@ describe('createCheckoutJourneyRecord', () => {
       entry_source: 'pricing',
       assignment_status: 'resolved',
       assigned_arm: 'treatment',
-      entered_at: new Date(1_700_000_000_000).toISOString()
+      entered_at: new Date(1_700_000_000_000).toISOString(),
     })
   })
 
   it('omits the arm when assignment is unavailable', () => {
     const record = createCheckoutJourneyRecord(
       { ...baseInput, assignment: { status: 'unavailable' } },
-      1_700_000_000_000
+      1_700_000_000_000,
     )
     expect(record.assignment_status).toBe('unavailable')
     expect('assigned_arm' in record).toBe(false)
@@ -75,7 +75,7 @@ describe('createCheckoutJourneyRecord', () => {
 })
 
 function activeJourney(
-  input: StartCheckoutJourneyInput
+  input: StartCheckoutJourneyInput,
 ): Extract<ResolveCheckoutJourneyResult, { status: 'active' }> {
   const result = resolveCheckoutJourney(input)
   if (result.status !== 'active') {
@@ -136,7 +136,7 @@ describe('resolveCheckoutJourney', () => {
     { field: 'started_at_ms', value: 1e400 },
     { field: 'entered_at', value: 'not-a-timestamp' },
     // The billing entry link carries the id as its `correlation_id`.
-    { field: 'journey_id', value: 'journey/../1' }
+    { field: 'journey_id', value: 'journey/../1' },
   ])(
     'discards a persisted record with an invalid $field',
     ({ field, value }) => {
@@ -151,12 +151,12 @@ describe('resolveCheckoutJourney', () => {
           entry_flow: 'initial_subscription',
           entry_source: 'pricing',
           assignment_status: 'unavailable',
-          [field]: value
-        })
+          [field]: value,
+        }),
       )
 
       expect(getActiveCheckoutJourney()).toBeNull()
-    }
+    },
   )
 
   it('does not resurrect a journey whose removal from storage failed', () => {
@@ -181,7 +181,7 @@ describe('resolveCheckoutJourney', () => {
     // subscription record would file them under the subscription entry flow.
     expect(topup.status).toBe('blocked')
     expect(getActiveCheckoutJourney()?.journey_id).toBe(
-      subscription.record.journey_id
+      subscription.record.journey_id,
     )
     expect(getActiveCheckoutJourney()?.billing_op_id).toBe('op-1')
   })
@@ -190,14 +190,14 @@ describe('resolveCheckoutJourney', () => {
     const first = activeJourney({
       ...baseInput,
       entryFlow: 'topup',
-      intent: 'settings_billing'
+      intent: 'settings_billing',
     })
     bindOperationToCheckoutJourney('op-1')
 
     const second = resolveCheckoutJourney({
       ...baseInput,
       entryFlow: 'topup',
-      intent: 'agent_paywall'
+      intent: 'agent_paywall',
     })
 
     expect(second.status).toBe('blocked')
@@ -210,13 +210,13 @@ describe('resolveCheckoutJourney', () => {
     const first = activeJourney({
       ...baseInput,
       entryFlow: 'topup',
-      intent: 'settings_billing'
+      intent: 'settings_billing',
     })
 
     const second = activeJourney({
       ...baseInput,
       entryFlow: 'topup',
-      intent: 'agent_paywall'
+      intent: 'agent_paywall',
     })
 
     expect(second.resumed).toBe(false)
@@ -257,14 +257,14 @@ describe('toCheckoutJourneyContext', () => {
   it('maps the record to a telemetry context and omits absent fields', () => {
     const { record } = activeJourney({
       ...baseInput,
-      assignment: { status: 'unavailable' }
+      assignment: { status: 'unavailable' },
     })
     const context = toCheckoutJourneyContext(record)
     expect(context).toMatchObject({
       checkout_journey_id: record.journey_id,
       assignment_status: 'unavailable',
       entry_flow: 'initial_subscription',
-      entry_source: 'pricing'
+      entry_source: 'pricing',
     })
     expect('assigned_arm' in context).toBe(false)
     expect('billing_op_id' in context).toBe(false)
@@ -275,11 +275,11 @@ describe('purchase intent boundary', () => {
   it('starts a new journey when the intent key changes', () => {
     const first = activeJourney({
       ...baseInput,
-      intent: 'standard:monthly'
+      intent: 'standard:monthly',
     })
     const second = activeJourney({
       ...baseInput,
-      intent: 'pro:monthly'
+      intent: 'pro:monthly',
     })
     expect(second.resumed).toBe(false)
     expect(second.record.journey_id).not.toBe(first.record.journey_id)
@@ -288,11 +288,11 @@ describe('purchase intent boundary', () => {
   it('resumes when the intent key is unchanged', () => {
     const first = activeJourney({
       ...baseInput,
-      intent: 'standard:monthly'
+      intent: 'standard:monthly',
     })
     const second = activeJourney({
       ...baseInput,
-      intent: 'standard:monthly'
+      intent: 'standard:monthly',
     })
     expect(second.resumed).toBe(true)
     expect(second.record.journey_id).toBe(first.record.journey_id)
@@ -304,7 +304,7 @@ describe('assignment invariant on persisted records', () => {
     const record = createCheckoutJourneyRecord(baseInput, Date.now())
     sessionStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ ...record, assigned_arm: undefined })
+      JSON.stringify({ ...record, assigned_arm: undefined }),
     )
     expect(getActiveCheckoutJourney()).toBeNull()
   })
@@ -312,11 +312,11 @@ describe('assignment invariant on persisted records', () => {
   it('discards an unavailable record that carries an arm', () => {
     const record = createCheckoutJourneyRecord(
       { ...baseInput, assignment: { status: 'unavailable' } },
-      Date.now()
+      Date.now(),
     )
     sessionStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ ...record, assigned_arm: 'control' })
+      JSON.stringify({ ...record, assigned_arm: 'control' }),
     )
     expect(getActiveCheckoutJourney()).toBeNull()
   })
@@ -329,8 +329,8 @@ describe('resilience', () => {
       STORAGE_KEY,
       JSON.stringify({
         ...stale,
-        started_at_ms: Date.now() - 25 * 60 * 60 * 1000
-      })
+        started_at_ms: Date.now() - 25 * 60 * 60 * 1000,
+      }),
     )
     expect(getActiveCheckoutJourney()).toBeNull()
   })
@@ -384,14 +384,14 @@ describe('entry source attribution across rehydration', () => {
     'settings_billing',
     'other',
     'unknown',
-    'agent_paywall'
+    'agent_paywall',
   ]
 
   function persistHostedJourney(entrySource: CheckoutEntrySource): void {
     const { record } = activeJourney({
       ...baseInput,
       entrySource,
-      uiMode: 'hosted'
+      uiMode: 'hosted',
     })
     const persisted = sessionStorage.getItem(STORAGE_KEY)
     clearCheckoutJourney()
@@ -409,7 +409,7 @@ describe('entry source attribution across rehydration', () => {
       expect(rehydrated?.entry_source).toBe(entrySource)
       expect(toCheckoutJourneyContext(rehydrated!)).toMatchObject({
         entry_source: entrySource,
-        ui_mode: 'hosted'
+        ui_mode: 'hosted',
       })
 
       // The hop R4 joins on: binding rewrites the persisted record and every
@@ -420,7 +420,7 @@ describe('entry source attribution across rehydration', () => {
       expect(toCheckoutJourneyContext(bound!)).toMatchObject({
         entry_source: entrySource,
         billing_op_id: 'op-rehydrated',
-        ui_mode: 'hosted'
+        ui_mode: 'hosted',
       })
 
       // `saveCheckoutJourney` updates the in-memory mirror before its
@@ -428,13 +428,13 @@ describe('entry source attribution across rehydration', () => {
       // the reads above still pass when persistence silently failed. Only the
       // stored bytes prove the binding survives the reload this test is about.
       expect(
-        JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '{}')
+        JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '{}'),
       ).toMatchObject({
         entry_source: entrySource,
         billing_op_id: 'op-rehydrated',
-        ui_mode: 'hosted'
+        ui_mode: 'hosted',
       })
-    }
+    },
   )
 
   it('resumes the persisted agent-paywall journey rather than starting a new one', () => {
@@ -443,7 +443,7 @@ describe('entry source attribution across rehydration', () => {
     const resumed = activeJourney({
       ...baseInput,
       entrySource: 'agent_paywall',
-      uiMode: 'hosted'
+      uiMode: 'hosted',
     })
 
     expect(resumed.resumed).toBe(true)
@@ -461,8 +461,8 @@ describe('entry source attribution across rehydration', () => {
         workspace_id: 'ws-1',
         entry_flow: 'initial_subscription',
         entry_source: 'not_a_source',
-        assignment_status: 'unavailable'
-      })
+        assignment_status: 'unavailable',
+      }),
     )
 
     expect(getActiveCheckoutJourney()?.entry_source).toBe('unknown')
@@ -482,8 +482,8 @@ describe('payment intent source of a bound journey', () => {
         entry_flow: 'initial_subscription',
         assignment_status: 'unavailable',
         billing_op_id: 'op-1',
-        ...record
-      })
+        ...record,
+      }),
     )
   }
 
@@ -495,7 +495,7 @@ describe('payment intent source of a bound journey', () => {
     sessionStorage.setItem(STORAGE_KEY, persisted ?? '')
 
     expect(getCheckoutJourneyPaymentIntentSource('op-1')).toBe(
-      'avatar_menu_plans'
+      'avatar_menu_plans',
     )
   })
 
@@ -503,44 +503,44 @@ describe('payment intent source of a bound journey', () => {
     {
       name: 'the agent paywall',
       entry_source: 'agent_paywall',
-      reported: 'agent_paywall'
+      reported: 'agent_paywall',
     },
     {
       name: 'the settings panel',
       entry_source: 'settings_billing',
-      reported: 'settings_billing_panel'
-    }
+      reported: 'settings_billing_panel',
+    },
   ])(
     'falls back to the journey entry source for a record written without one: $name',
     ({ entry_source, reported }) => {
       persistBoundJourney({ entry_source })
 
       expect(getCheckoutJourneyPaymentIntentSource('op-1')).toBe(reported)
-    }
+    },
   )
 
   it.for([
     {
       name: 'a pricing entry that names no source',
       record: { entry_source: 'pricing' },
-      asked: 'op-1'
+      asked: 'op-1',
     },
     {
       name: 'an operation the journey is not bound to',
       record: {
         entry_source: 'pricing',
-        payment_intent_source: 'avatar_menu_plans'
+        payment_intent_source: 'avatar_menu_plans',
       },
-      asked: 'op-2'
+      asked: 'op-2',
     },
     {
       name: 'a source outside the one list',
       record: {
         entry_source: 'pricing',
-        payment_intent_source: 'not_a_source'
+        payment_intent_source: 'not_a_source',
       },
-      asked: 'op-1'
-    }
+      asked: 'op-1',
+    },
   ])('reports no source for $name', ({ record, asked }) => {
     persistBoundJourney(record)
 
@@ -556,7 +556,7 @@ describe('resolveEntrySource', () => {
   it('pins the agent paywall entry source from its payment intent source', () => {
     expect(resolveEntrySource('agent_paywall', 'pricing')).toBe('agent_paywall')
     expect(resolveEntrySource('agent_paywall', 'settings_billing')).toBe(
-      'agent_paywall'
+      'agent_paywall',
     )
   })
 
@@ -565,15 +565,15 @@ describe('resolveEntrySource', () => {
     'out_of_credits',
     'deep_link',
     'free_tier_quota',
-    undefined
+    undefined,
   ] as const)(
     'leaves the rail default in place for %s so existing attribution is unchanged',
     (paymentIntentSource) => {
       expect(resolveEntrySource(paymentIntentSource, 'pricing')).toBe('pricing')
       expect(resolveEntrySource(paymentIntentSource, 'settings_billing')).toBe(
-        'settings_billing'
+        'settings_billing',
       )
-    }
+    },
   )
 })
 
@@ -582,8 +582,8 @@ describe('resolveEntrySource prototype safety', () => {
     'falls back rather than resolving the inherited %s member',
     (key) => {
       expect(resolveEntrySource(key, 'settings_billing')).toBe(
-        'settings_billing'
+        'settings_billing',
       )
-    }
+    },
   )
 })

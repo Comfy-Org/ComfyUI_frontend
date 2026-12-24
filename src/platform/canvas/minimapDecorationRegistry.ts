@@ -1,8 +1,7 @@
-import { readonly, shallowRef } from 'vue'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { readonly, shallowRef } from 'vue'
 
 interface MinimapDecorationTarget extends GraphScope {
   readonly nodeId: NodeId
@@ -36,12 +35,12 @@ function targetKey(target: MinimapDecorationTarget): string {
 
 function copyDecoration(
   row: MinimapNodeDecoration,
-  enteredAt?: number
+  enteredAt?: number,
 ): ResolvedMinimapNodeDecoration {
   return {
     target: { ...row.target },
     enter: row.enter,
-    enteredAt
+    enteredAt,
   }
 }
 
@@ -55,7 +54,7 @@ function invalidate(): void {
  * owns projection, palette, paint order, and animation scheduling.
  */
 export function registerMinimapDecorationLayer(
-  id: string
+  id: string,
 ): MinimapDecorationLayer {
   const stale = layers.get(id)
   if (stale) {
@@ -66,7 +65,7 @@ export function registerMinimapDecorationLayer(
     // keeping its layer kept the id claimed and the decoration dead.
     reportError(new Error(`Minimap decoration layer exists: ${id}`), {
       surface: 'graph',
-      errorType: 'minimap_decoration_layer_duplicate'
+      errorType: 'minimap_decoration_layer_duplicate',
     })
     // Marking it disposed is what makes the takeover safe: the outgoing
     // producer's own `dispose()` then returns early instead of deleting the
@@ -101,14 +100,14 @@ export function registerMinimapDecorationLayer(
       layer.disposed = true
       layers.delete(id)
       invalidate()
-    }
+    },
   }
 }
 
 export const minimapDecorationRevision = readonly(revision)
 
 export function getMinimapDecorations(
-  scope: GraphScope
+  scope: GraphScope,
 ): readonly ResolvedMinimapNodeDecoration[] {
   return [...layers.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
@@ -116,7 +115,7 @@ export function getMinimapDecorations(
     .filter(
       ({ target }) =>
         target.rootGraphId === scope.rootGraphId &&
-        target.owningGraphId === scope.owningGraphId
+        target.owningGraphId === scope.owningGraphId,
     )
     .map((row) => copyDecoration(row, row.enteredAt))
 }

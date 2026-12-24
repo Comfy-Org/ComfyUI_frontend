@@ -19,24 +19,24 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, watch } from 'vue'
-
-import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
-import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
-import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
-import type {
-  IWidgetRangeOptions,
-  RangeValue
-} from '@comfyorg/graph-model/widgets'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type {
+  IWidgetRangeOptions,
+  RangeValue,
+} from '@comfyorg/graph-model/widgets'
+import { computed, nextTick, watch } from 'vue'
+
+import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
+import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
+import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
 import {
   widgetLinkedValue,
   widgetName,
   widgetNodeLocatorId,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 import RangeEditor from './RangeEditor.vue'
 import { isRangeValue } from './rangeUtils'
@@ -47,11 +47,11 @@ const { widgetId, nodeId } = defineProps<{
 }>()
 
 const rangeOptions = computed<IWidgetRangeOptions>(() =>
-  widgetOptions(widgetId)
+  widgetOptions(widgetId),
 )
 
 const modelValue = defineModel<RangeValue>({
-  default: () => ({ min: 0, max: 1 })
+  default: () => ({ min: 0, max: 1 }),
 })
 
 const isDisabled = computed(() => !!rangeOptions.value.disabled)
@@ -78,7 +78,7 @@ const { canUndo, canRedo, undo, redo, commit, discardHistory } =
     read: () => modelValue.value,
     apply: (value) => {
       if (isRangeValue(value)) modelValue.value = value
-    }
+    },
   })
 
 function commitAfterUpdate(mergeKey?: string) {
@@ -95,7 +95,7 @@ watch(upstreamValue, (upstream) => {
 const effectiveValue = computed(() =>
   isDisabled.value && upstreamValue.value
     ? upstreamValue.value
-    : modelValue.value
+    : modelValue.value,
 )
 
 function onValueChange(value: RangeValue) {

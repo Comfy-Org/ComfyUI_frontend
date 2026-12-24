@@ -23,12 +23,16 @@
       :slot-key
       class="w-3 translate-x-1/2"
       :slot-data
+      :connected
       @pointerdown="onPointerDown"
     />
   </div>
 </template>
 
 <script setup lang="ts">
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, onErrorCaptured, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -36,7 +40,6 @@ import { useErrorHandling } from '@/composables/useErrorHandling'
 import { outputPreview } from '@/core/graph/preview/outputPreview'
 import { previewFunctionFor } from '@/core/graph/preview/previewRegistry'
 import type { INodeSlot, LGraph } from '@/lib/litegraph/src/litegraph'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
@@ -46,8 +49,6 @@ import { useSlotLinkInteraction } from '@/renderer/extensions/vueNodes/composabl
 import { useSlotLinkReveal } from '@/renderer/extensions/vueNodes/composables/useSlotLinkReveal'
 import { previewBlockMessages } from '@/renderer/extensions/vueNodes/previewBlockMessages'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { cn } from '@comfyorg/tailwind-utils'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import SlotConnectionDot from './SlotConnectionDot.vue'
 
@@ -67,7 +68,7 @@ const hasNoLabel = computed(
   () =>
     !props.slotData.label &&
     !props.slotData.localized_name &&
-    props.slotData.name === ''
+    props.slotData.name === '',
 )
 const effectiveDotOnly = computed(() => props.dotOnly || hasNoLabel.value)
 // Error boundary implementation
@@ -125,13 +126,13 @@ function previewHosts(graph: LGraph) {
 const { onContextMenu } = useSlotContextMenu({
   nodeId: props.nodeId,
   index: props.index,
-  direction: 'output'
+  direction: 'output',
 })
 
 const { revealLinks, unrevealLinks } = useSlotLinkReveal({
   nodeId: props.nodeId,
   index: props.index,
-  type: 'output'
+  type: 'output',
 })
 
 function onPointerEnter() {
@@ -153,7 +154,7 @@ onErrorCaptured((error) => {
 
 const { state: dragState } = useSlotLinkDragUIState()
 const slotKey = computed(() =>
-  props.nodeId ? getSlotKey(props.nodeId, props.index, false) : undefined
+  props.nodeId ? getSlotKey(props.nodeId, props.index, false) : undefined,
 )
 const shouldDim = computed(() => {
   if (!dragState.active) return false
@@ -168,14 +169,14 @@ const slotWrapperClass = computed(() =>
     {
       'lg-slot--connected': props.connected,
       'lg-slot--compatible': props.compatible,
-      'opacity-40': shouldDim.value
-    }
-  )
+      'opacity-40': shouldDim.value,
+    },
+  ),
 )
 
 const { onPointerDown } = useSlotLinkInteraction({
   nodeId: props.nodeId,
   index: props.index,
-  type: 'output'
+  type: 'output',
 })
 </script>

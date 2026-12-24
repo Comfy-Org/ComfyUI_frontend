@@ -1,18 +1,18 @@
+import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { assert, describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 
 vi.mock(import('@/scripts/app'))
 
 const REMAPPED_ID = 'insert:0fbd38ecb13037d0b3b0ca78b8a20a5a:root:node:9'
 
 const OUTPUT: ExecutedWsMessage['output'] = {
-  images: [{ filename: 'astronaut.png', subfolder: '', type: 'output' }]
+  images: [{ filename: 'astronaut.png', subfolder: '', type: 'output' }],
 }
 
 class SaveImage extends LGraphNode {
@@ -30,7 +30,7 @@ function addRootSaveImageNode(rawNodeId: string) {
   Object.assign(app, {
     rootGraph: graph,
     nodeOutputs: {},
-    nodePreviewImages: {}
+    nodePreviewImages: {},
   })
   return node
 }
@@ -61,7 +61,7 @@ describe('nodeOutputStore: outputs for insert_workflow-remapped node ids', () =>
     Object.assign(app, {
       rootGraph: graph,
       nodeOutputs: {},
-      nodePreviewImages: {}
+      nodePreviewImages: {},
     })
 
     setOutputsByRawExecutionId(String(first.id))

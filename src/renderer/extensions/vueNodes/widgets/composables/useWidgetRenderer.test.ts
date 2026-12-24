@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   getComponent,
   isEssential,
-  FOR_TESTING
+  FOR_TESTING,
 } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 
 const {
@@ -14,7 +14,7 @@ const {
   WidgetMarkdown,
   WidgetSelect,
   WidgetTextarea,
-  WidgetToggleSwitch
+  WidgetToggleSwitch,
 } = FOR_TESTING
 
 describe('widgetRegistry', () => {
