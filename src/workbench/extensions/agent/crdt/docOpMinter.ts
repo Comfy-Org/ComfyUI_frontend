@@ -182,10 +182,10 @@ export interface DocOpMinterDeps {
   /** The bound workflow's id, or null when no workflow is bound. */
   boundWorkflowId?(): string | null
   /**
-   * Local edits on `workflowId`'s canvas were dropped before reaching its
-   * document, so the canvas holds edits the document lacks.
+   * Local link edits on `input` of `workflowId`'s canvas were dropped before
+   * reaching its document, so the canvas holds edits the document lacks.
    */
-  onWorkflowEditsDropped?(workflowId: string): void
+  onWorkflowEditsDropped?(workflowId: string, input: DeferredLinkInput): void
 }
 
 /** The grown input a deferred link edit addressed. */
@@ -850,7 +850,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function noteDroppedEdits(state: PendingGrownSlot): void {
     if (state.deferred.length > 0 && state.workflowId !== null)
-      deps.onWorkflowEditsDropped?.(state.workflowId)
+      deps.onWorkflowEditsDropped?.(state.workflowId, deferredLinkInput(state))
   }
 
   function pendingSlotKey(state: PendingGrownSlot): string {

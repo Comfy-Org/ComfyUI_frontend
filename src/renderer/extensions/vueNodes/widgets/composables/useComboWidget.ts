@@ -20,6 +20,7 @@ import { t } from '@/i18n'
 import { createAssetWidget } from '@/platform/assets/integration/createAssetWidget'
 import { assetService } from '@/platform/assets/services/assetService'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { isFullVae, LOAD_VAE_NODE } from '@/platform/assets/utils/loadVaeModels'
 import { isCloud } from '@/platform/distribution/types'
 import { useDeploymentLibraryModelsStore } from '@/platform/workspace/stores/deploymentLibraryModelsStore'
 import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
@@ -224,7 +225,8 @@ function resolveCloudDefault(
     if (inAssets) return specDefault
   }
   // empty filename → undefined (shows placeholder)
-  const filename = assets.length ? getAssetFilename(assets[0]) : undefined
+  const first = nodeType === LOAD_VAE_NODE ? assets.find(isFullVae) : assets[0]
+  const filename = first && getAssetFilename(first)
   return filename || undefined
 }
 

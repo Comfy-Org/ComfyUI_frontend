@@ -1,8 +1,10 @@
 import { createUuidv4 } from '@comfyorg/graph-model/uuid'
 import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { readonly, shallowRef, watch } from 'vue'
 import type { Ref, WatchSource } from 'vue'
 
+import { lifecycleTelemetrySink } from './lifecycleTelemetry'
 import type { MessageEnvelope } from './messageArbiter'
 import { prepareMessageDelivery } from './messageDelivery'
 import type { DeliveryRequest, DeliveryResult } from './messageDelivery'
@@ -126,14 +128,19 @@ export function gatePushedMessage(
   }
 }
 
-/** Production wiring: real locks and shared budget; events are not sent yet. */
+/** Production wiring: real locks, shared budget, lifecycle steps to telemetry. */
 export function defaultPushedMessageDeps(): PushedMessageDeps {
   return {
     locks: defaultSlotLocks(),
     store: createStorageBudgetStore(safeLocalStorage),
     tracker: createAttemptTracker(
       { installId: 'local' },
-      () => undefined,
+      lifecycleTelemetrySink(() => {
+        const telemetry = useTelemetry()
+        return telemetry
+          ? (metadata) => telemetry.trackMessageLifecycleRecorded(metadata)
+          : undefined
+      }),
       createUuidv4,
     ),
     today: () => localDay(),

@@ -9,7 +9,11 @@ import { effectScope, watch } from 'vue'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 
 import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
-import type { DocOpMinter, InteriorNodeAddress } from './crdt/docOpMinter'
+import type {
+  DeferredLinkInput,
+  DocOpMinter,
+  InteriorNodeAddress,
+} from './crdt/docOpMinter'
 import { attachDocOpMinter } from './crdt/docOpMinter'
 import { reportLostEdit } from './crdt/reportLostEdit'
 import { retainedAgentFollowerSessionRef } from './crdt/useAgentCrdtFollower'
@@ -162,8 +166,8 @@ export function retainDocOpMinterForPage(
       session()?.notifyWidgetWriteRefused(nodeId, widgetName),
     onDeferredLinkIntentEnded: (input) => session()?.replayHeldLinks(input),
     boundWorkflowId: () => owner.inputs.boundWorkflowId?.() ?? null,
-    onWorkflowEditsDropped: (workflowId: string) =>
-      session()?.noteUnboundLocalIntent(workflowId),
+    onWorkflowEditsDropped: (workflowId: string, input: DeferredLinkInput) =>
+      session()?.noteDroppedEdits(workflowId, input),
   })
   owner.minter = attached
   minters.set(transport, owner)

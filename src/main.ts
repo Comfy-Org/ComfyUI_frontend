@@ -31,7 +31,7 @@ import { useThemeStore } from '@/platform/theme/themeStore'
 
 // oxfmt-ignore
 import '@/platform/telemetry/initErrorReporter'
-import { flushErrorReports } from '@comfyorg/telemetry/reportError'
+import { flushErrorReports, reportError } from '@comfyorg/telemetry/reportError'
 
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 
@@ -94,6 +94,23 @@ async function startTelemetry(): Promise<void> {
     const { initHostTelemetry } =
       await import('@/platform/telemetry/initHostTelemetry')
     initHostTelemetry()
+  }
+}
+
+async function openMaintenanceGate() {
+  if (!isCloud) return undefined
+  try {
+    const { startMaintenanceGate } =
+      await import('@/platform/cloud/maintenance/maintenanceGate')
+    const gate = startMaintenanceGate()
+    import.meta.hot?.dispose(gate.stop)
+    return gate
+  } catch (error) {
+    reportError(error, {
+      errorType: 'failure_starting_maintenance_gate',
+      surface: 'platform',
+    })
+    return undefined
   }
 }
 
@@ -221,11 +238,13 @@ async function bootstrap(pinia: Pinia): Promise<void> {
 
   bootstrapTracer.armWatchdog()
 
+  const maintenanceGate = openMaintenanceGate()
   await loadRemoteConfigBeforeFirebase()
 
   markStoresPending()
 
   await startTelemetry()
+  void maintenanceGate.then((gate) => gate?.watchFlag())
   const localSignInFailed = await startLocalAuthSession()
   initFirebaseIdentity()
 

@@ -3394,14 +3394,6 @@
       "count": 1
     }
   },
-  "src/platform/settings/settingStore.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    },
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
   "src/platform/skills/api/skillsApi.ts": {
     "comfy/no-new-error-throw": {
       "count": 4

@@ -143,14 +143,23 @@ describe('ExportHistoryDialog', () => {
     const post = startsTask()
     const { dialog } = await openDialog()
 
+    const items = (name: string) =>
+      within(dialog.getByRole('list', { name }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent.trim())
+
     expect(
-      dialog.getAllByRole('listitem').map((item) => item.textContent.trim()),
-    ).toEqual([
+      dialog.getByText(
+        "Download this file's history as a ZIP to keep or share.",
+      ),
+    ).toBeVisible()
+    expect(items("What's included")).toEqual([
       'Every step and when it happened',
       'Workflow names and versions',
-      'File names and content hashes',
+      'Asset IDs and content hashes',
+      'Names of people who ran each step',
     ])
-    expect(dialog.getByText("Prompts aren't included.")).toBeVisible()
+    expect(items('Not included')).toEqual(['Prompts'])
     expect(post).not.toHaveBeenCalled()
   })
 

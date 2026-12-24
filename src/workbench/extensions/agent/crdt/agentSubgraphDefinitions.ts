@@ -798,6 +798,44 @@ export function readDocPromotedWidgets(
   }
 }
 
+/**
+ * The promoted input names the document gives a subgraph host that sits inside
+ * definition `definitionId` under document id `interiorNodeId`, with that
+ * node's document type. Null when the document holds no such interior node.
+ */
+export function readDocInteriorHostPromotedNames(
+  doc: Y.Doc,
+  definitionId: string,
+  interiorNodeId: string,
+): { type: string; promotedNames: string[] | null | undefined } | null {
+  const root = definitionsMap(doc)
+  const definition = root ? findDefinition(root, definitionId) : undefined
+  const nodes = definition?.get('nodes')
+  const node = nodes instanceof Y.Map ? nodes.get(interiorNodeId) : undefined
+  if (!(node instanceof Y.Map)) return null
+  const type = String(node.get('type') ?? '')
+  return { type, promotedNames: promotedInputNames(doc, node, type) }
+}
+
+function findDefinition(
+  container: Y.Map<unknown>,
+  definitionId: string,
+): Y.Map<unknown> | undefined {
+  const direct = container.get(definitionId)
+  if (direct instanceof Y.Map && plain(direct.get('id')) === definitionId)
+    return direct
+  for (const value of container.values()) {
+    if (!(value instanceof Y.Map)) continue
+    if (plain(value.get('id')) === definitionId) return value
+    const nested = value.get('definitions')
+    const subgraphs = nested instanceof Y.Map ? nested.get('subgraphs') : null
+    if (!(subgraphs instanceof Y.Map)) continue
+    const found = findDefinition(subgraphs, definitionId)
+    if (found) return found
+  }
+  return undefined
+}
+
 function namedInputs(source: unknown): Array<[string, unknown]> | null {
   const inputs =
     source instanceof Y.Array

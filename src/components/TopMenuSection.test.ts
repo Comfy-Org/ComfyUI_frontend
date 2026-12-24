@@ -49,6 +49,7 @@ import { openDeployCustomNodesDialog } from '@/platform/workspace/openCustomDepl
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useStartScreenShown } from '@/renderer/extensions/newTabStart/startScreenShell'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -590,6 +591,26 @@ describe('TopMenuSection', () => {
         ).toBe(rendered)
       },
     )
+
+    it('hides the queue progress overlay with the run bar while the start screen shows, and brings it back when it leaves', async () => {
+      const pinia = getActivePinia()!
+      configureSettings(pinia, false)
+      const { markStartScreen } = useStartScreenShown()
+      const screenId = Symbol('start screen')
+      markStartScreen(screenId, true)
+
+      const { container } = createWrapper({ pinia })
+      await nextTick()
+
+      expect(container.querySelector('queue-progress-overlay-stub')).toBeNull()
+
+      markStartScreen(screenId, false)
+      await nextTick()
+
+      expect(
+        container.querySelector('queue-progress-overlay-stub'),
+      ).not.toBeNull()
+    })
 
     it.for([
       { isActionBarsHidden: false, hidden: false },

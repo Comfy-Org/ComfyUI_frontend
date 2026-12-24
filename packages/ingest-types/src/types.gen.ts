@@ -2319,7 +2319,11 @@ export type BillingAddressSkip = {
 
 export type BillingAddressStatus = {
   /**
-   * correction_required prompts the owner to correct a reviewed location.
+   * Present only when correction_required relies on a skipped reload. Echo it when opening the editor.
+   */
+  skipped_reload_id?: string
+  /**
+   * correction_required prompts the owner to correct a location flagged by review or a skipped reload.
    * verified confirms that a previously flagged customer now has a recognized address.
    * not_required hides the prompt without confirming a correction.
    * unconfirmed retains an existing prompt for this workspace and never confirms success.
@@ -4301,6 +4305,10 @@ export type BillingProfileSessionRequest = {
    * Exact Cloud Plan and Credits URL for this workspace.
    */
   return_url: string
+  /**
+   * Send the skipped_reload_id from address-status when present. Omit for a reviewed correction. A stale or missing required ID returns 409.
+   */
+  skipped_reload_id?: string
   workspace_id: string
 }
 
@@ -4360,6 +4368,10 @@ export type BillingStatusResponse = {
    */
   billing_rail?: 'stripe'
   billing_status?: BillingStatus
+  /**
+   * Whether an administrator has blocked this workspace, so Comfy services refuse its requests. A blocked workspace also reports has_funds false; read this field to tell the two apart. Omitted by older servers and billing-disabled deployments.
+   */
+  blocked?: boolean
   /**
    * When the subscription will become inactive (if canceled)
    */
@@ -18632,7 +18644,7 @@ export type ExchangeTokenErrors = {
    */
   401: ErrorResponse
   /**
-   * A refused web session request. `code` is `origin_not_allowed`, `cross_site_request` or `csrf_invalid` (see the `WebSessionAuth` scheme). While `web_session_enabled` is off for the user, and for a credential this route does not take, the body is instead `{"error": {"message", "type": "auth_type_not_allowed"}, "accepted": [...]}`. An API key whose user is not allowed to use it, whose workspace was deleted, or whose registry account is on the free tier gets `code` `FORBIDDEN`. `sso_required`: an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not that organization's, or the target workspace is an SSO organization's and the account is not on its domains or the credential is not its SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization`: the target workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled`: the target is the account's personal workspace and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization.
+   * A refused web session request. `code` is `origin_not_allowed`, `cross_site_request` or `csrf_invalid` (see the `WebSessionAuth` scheme). While `web_session_enabled` is off for the user, and for a credential this route does not take, the body is instead `{"error": {"message", "type": "auth_type_not_allowed"}, "accepted": [...]}`. An API key whose user is not allowed to use it, whose workspace was deleted, or whose registry account is on the free tier gets `code` `FORBIDDEN`. `sso_required`: an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not that organization's, or the target workspace is an SSO organization's and the account is not on its domains or the credential is not its SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization`: the target workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled`: the target is the account's personal workspace and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `WORKSPACE_BLOCKED`: the target workspace is blocked.
    */
   403: ErrorResponse
   /**

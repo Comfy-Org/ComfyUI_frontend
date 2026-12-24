@@ -38,6 +38,10 @@ import { useAppMode } from '@/composables/useAppMode'
 import { t } from '@/i18n'
 import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import {
+  AuthStoreError,
+  NOT_AUTHENTICATED,
+} from '@/platform/auth/stores/authStore'
+import {
   graphsAwaitingNodeTypes,
   nodeTypesMayStillArrive,
 } from '@/platform/customNodes/lateLoading/lateNodeTypes'
@@ -97,6 +101,7 @@ import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
+import { UserFileRequestError } from '@/stores/userFileStore'
 import { createMockChangeTracker } from '@/utils/__tests__/workflowTestUtils'
 import { isValidUuid } from '@/utils/formatUtil'
 
@@ -4975,6 +4980,92 @@ describe('useWorkflowService', () => {
         expect(workflowStore.closeWorkflow).not.toHaveBeenCalled()
         expect(reportErrorMock).toHaveBeenCalledWith(
           bug,
+          expect.objectContaining({ errorType: 'workflow_close_save_failure' }),
+        )
+      })
+
+      it('tells the user the session ended when deleting the old file gets a 401', async () => {
+        const workflow = modifiedWritableWorkflow('workflows/delete-401.json')
+        const refused = new UserFileRequestError('delete', 401, 'Unauthorized')
+        vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(refused)
+
+        const closed = await service.closeWorkflow(workflow)
+
+        expect(closed).toBe(false)
+        expect(workflowStore.closeWorkflow).not.toHaveBeenCalled()
+        expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
+          description: t('sideToolbar.workflowTab.dirtyCloseSaveSessionEnded'),
+        })
+        expect(refused.message).toBe('Failed to delete file: 401 Unauthorized')
+        expect(reportErrorMock).toHaveBeenCalledWith(
+          refused,
+          expect.objectContaining({ errorType: 'workflow_close_save_failure' }),
+        )
+      })
+
+      it('tells the user the session ended when a project save has no auth header', async () => {
+        const workflow = modifiedWritableWorkflow('workflows/no-header.json')
+        vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(
+          new AuthStoreError('Not signed in', undefined, NOT_AUTHENTICATED),
+        )
+
+        const closed = await service.closeWorkflow(workflow)
+
+        expect(closed).toBe(false)
+        expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
+          description: t('sideToolbar.workflowTab.dirtyCloseSaveSessionEnded'),
+        })
+      })
+
+      it('names the workflow for other auth store failures', async () => {
+        const workflow = modifiedWritableWorkflow('workflows/auth-other.json')
+        vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(
+          new AuthStoreError('Server said no', 500),
+        )
+
+        await service.closeWorkflow(workflow)
+
+        expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
+          description: t('sideToolbar.workflowTab.dirtyCloseSaveFailed', {
+            workflow: workflow.path,
+          }),
+        })
+      })
+
+      it('does not report a background load failure again from the close prompt', async () => {
+        const workflow = modifiedWritableWorkflow('workflows/load-401.json')
+        const refused = new UserFileRequestError('load', 401, 'Unauthorized')
+        vi.spyOn(workflow, 'load').mockRejectedValue(refused)
+        await expect(service.loadWorkflowInBackground(workflow)).rejects.toBe(
+          refused,
+        )
+        vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(refused)
+
+        const closed = await service.closeWorkflow(workflow)
+
+        expect(closed).toBe(false)
+        expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
+          description: t('sideToolbar.workflowTab.dirtyCloseSaveSessionEnded'),
+        })
+        expect(reportErrorMock).toHaveBeenCalledExactlyOnceWith(
+          refused,
+          expect.objectContaining({ errorType: 'workflow_load_failure' }),
+        )
+      })
+
+      it('reports a load failure that no background load reported', async () => {
+        const workflow = modifiedWritableWorkflow('workflows/reload-500.json')
+        const refused = new UserFileRequestError(
+          'load',
+          500,
+          'Internal Server Error',
+        )
+        vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(refused)
+
+        await service.closeWorkflow(workflow)
+
+        expect(reportErrorMock).toHaveBeenCalledExactlyOnceWith(
+          refused,
           expect.objectContaining({ errorType: 'workflow_close_save_failure' }),
         )
       })

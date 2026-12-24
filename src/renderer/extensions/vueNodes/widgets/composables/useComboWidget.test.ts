@@ -295,6 +295,32 @@ describe('useComboWidget', () => {
       expect(getWidgetDefault(mockNode)).toBe('cloud_model.safetensors')
     })
 
+    it('defaults Load VAE to a vae file when a newer vae_approx file comes first', () => {
+      vi.mocked(useAssetsStore().getAssets).mockReturnValue([
+        createMockAssetItem({
+          name: 'taeh3.safetensors',
+          tags: ['models', 'vae_approx'],
+        }),
+        createMockAssetItem({
+          name: 'ae.safetensors',
+          tags: ['models', 'vae'],
+        }),
+      ])
+      mockDistributionState.isCloud = true
+      vi.mocked(assetService.shouldUseWidgetAssetPicker).mockReturnValue(true)
+      const mockNode = createMockNode('VAELoader')
+      vi.mocked(mockNode.addWidget).mockReturnValue(
+        createMockWidget({ type: 'asset', name: 'vae_name', value: '' }),
+      )
+
+      useComboWidget()(
+        mockNode,
+        createMockInputSpec({ name: 'vae_name', options: [] }),
+      )
+
+      expect(getWidgetDefault(mockNode)).toBe('ae.safetensors')
+    })
+
     it('should fallback to assets[0] when inputSpec.default not in cloud assets', () => {
       vi.mocked(useAssetsStore().getAssets).mockReturnValue([
         createMockAssetItem({ name: 'cloud_model.safetensors' }),
