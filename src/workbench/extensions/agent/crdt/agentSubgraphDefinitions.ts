@@ -1001,3 +1001,33 @@ export function readRemovedSubgraphInteriors(
   })
   return result
 }
+
+/** A Yjs item id, the identity of one map entry within one document history. */
+export interface DocItemId {
+  client: number
+  clock: number
+}
+
+/**
+ * The item id of the latest entry under each key of every definition's
+ * interior links, deleted entries included, nested definitions included. An
+ * item id only means something within the document history that minted it,
+ * so a pairing recorded against one is never matched in another workflow or
+ * another lineage of the same workflow.
+ */
+export function readSubgraphInteriorLinkItems(
+  doc: Y.Doc,
+): Map<string, Map<string, DocItemId>> {
+  const result = new Map<string, Map<string, DocItemId>>()
+  someDefinition(doc, (definition) => {
+    const id = plain(definition.get('id'))
+    const links = definition.get('links')
+    if (typeof id !== 'string' || !(links instanceof Y.Map)) return false
+    const items = new Map<string, DocItemId>()
+    for (const [key, item] of links._map)
+      items.set(key, { client: item.id.client, clock: item.id.clock })
+    result.set(id, items)
+    return false
+  })
+  return result
+}

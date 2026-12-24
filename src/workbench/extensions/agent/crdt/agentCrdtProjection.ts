@@ -542,6 +542,7 @@ export class AgentCrdtProjection {
           changes,
           context,
           mode,
+          target.follower.ownDeletions,
         )
       } finally {
         this.projectingWorkflowId = previous

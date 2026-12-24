@@ -308,3 +308,170 @@ describe('LiveGraphApplier.holdsEntitiesAbsentFrom over subgraph interiors', () 
     expect(applier.absenceFrom(nested(reordered))).toBe('unconfirmed')
   })
 })
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5043629518
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5048032294
+describe('LiveGraphApplier.absenceFrom over renumbered interior links', () => {
+  const LINK_ID_OFFSET = 500
+
+  beforeEach(() => {
+    LiteGraph.registerNodeType('Pipe', PipeNode)
+  })
+
+  /** Two wired interiors, and the definition with its link ids moved. */
+  function renumberedPipes() {
+    const { graph, subgraph } = rootWithHost()
+    const a = addInterior(subgraph, 1, 'Pipe')
+    const b = addInterior(subgraph, 2, 'Pipe')
+    addInterior(subgraph, 3, 'Pipe')
+    const live = a.connect(0, b, 0)!
+    const definition = subgraph.asSerialisable()
+    const move = (id: number) => id + LINK_ID_OFFSET
+    const renumbered: ExportedSubgraph = {
+      ...definition,
+      nodes: definition.nodes.map((node) => ({
+        ...node,
+        inputs: node.inputs?.map((input) => ({
+          ...input,
+          link: typeof input.link === 'number' ? move(input.link) : null,
+        })),
+      })),
+      links: definition.links?.map((entry) => ({
+        ...entry,
+        id: move(entry.id),
+      })),
+    }
+    return {
+      graph,
+      subgraph,
+      live,
+      docKey: String(move(Number(live.id))),
+      doc: () => docWith(subgraph.id, [renumbered]),
+    }
+  }
+
+  function applyFrame(
+    applier: LiveGraphApplier,
+    doc: Y.Doc,
+    definitionId: string,
+    ownDeletions?: ReturnType<typeof Y.createDeleteSet>,
+  ) {
+    applier.applyChanges(
+      doc,
+      {
+        nodes: new Map(),
+        widgets: new Map(),
+        resyncNodes: new Map(),
+        links: new Set(),
+        interiorDefinitions: new Set([definitionId]),
+      },
+      { actor: 'peer', opIds: [] },
+      'merge',
+      ownDeletions,
+    )
+  }
+
+  /** Deletes interior link `key`, returning what the deletion deleted. */
+  function deleteInteriorLink(doc: Y.Doc, definitionId: string, key: string) {
+    const definition = doc.getMap<unknown>('definitions').get(definitionId)
+    if (!(definition instanceof Y.Map)) throw new Error('no definition')
+    const links = definition.get('links')
+    if (!(links instanceof Y.Map) || !links.has(key))
+      throw new Error(`no interior link ${key}`)
+    let deleted = Y.createDeleteSet()
+    const capture = (transaction: Y.Transaction) => {
+      deleted = transaction.deleteSet
+    }
+    doc.on('afterTransaction', capture)
+    links.delete(key)
+    doc.off('afterTransaction', capture)
+    return deleted
+  }
+
+  /** A new copy of `doc` with the same history, as a reopened tab gets. */
+  function reopened(doc: Y.Doc): Y.Doc {
+    const copy = new Y.Doc()
+    Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc))
+    return copy
+  }
+
+  it('matches a renumbered link to the document before anything is deleted', () => {
+    const { graph, subgraph, live, docKey, doc } = renumberedPipes()
+    const document = doc()
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+    applyFrame(applier, document, subgraph.id)
+
+    expect(String(live.id)).not.toBe(docKey)
+    expect(applier.absenceFrom(document)).toBe('none')
+  })
+
+  it('reads a deleted document link the canvas holds under another id as removed', () => {
+    const { graph, subgraph, live, docKey, doc } = renumberedPipes()
+    const document = doc()
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+    applyFrame(applier, document, subgraph.id)
+    deleteInteriorLink(document, subgraph.id, docKey)
+
+    expect(subgraph.links.has(live.id)).toBe(true)
+    expect(applier.absenceFrom(document)).toBe('removed')
+  })
+
+  it('keeps the pairing for a reopened copy of the same document history', () => {
+    const { graph, subgraph, docKey, doc } = renumberedPipes()
+    const document = doc()
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+    applyFrame(applier, document, subgraph.id)
+    deleteInteriorLink(document, subgraph.id, docKey)
+    const copy = reopened(document)
+
+    expect(applier.absenceFrom(copy)).toBe('removed')
+    applyFrame(applier, copy, subgraph.id)
+    expect(applier.absenceFrom(copy)).toBe('removed')
+  })
+
+  it('never guesses the pairing when no frame of this document recorded it', () => {
+    const { graph, subgraph, docKey, doc } = renumberedPipes()
+    const document = doc()
+    deleteInteriorLink(document, subgraph.id, docKey)
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    expect(applier.absenceFrom(document)).toBe('unconfirmed')
+    applyFrame(applier, document, subgraph.id)
+    expect(applier.absenceFrom(document)).toBe('unconfirmed')
+  })
+
+  it('never reuses a pairing for another workflow with the same definition and link ids', () => {
+    const { graph, subgraph, docKey, doc } = renumberedPipes()
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+    applyFrame(applier, doc(), subgraph.id)
+    const unrelated = doc()
+    deleteInteriorLink(unrelated, subgraph.id, docKey)
+
+    expect(applier.absenceFrom(unrelated)).toBe('unconfirmed')
+  })
+
+  it('reads an unrelated local link as unconfirmed when the paired one is gone', () => {
+    const { graph, subgraph, live, docKey, doc } = renumberedPipes()
+    const document = doc()
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+    applyFrame(applier, document, subgraph.id)
+    subgraph.removeLink(live.id)
+    const [a, , c] = subgraph.nodes
+    a.connect(0, c, 0)
+    deleteInteriorLink(document, subgraph.id, docKey)
+
+    expect(applier.absenceFrom(document)).toBe('unconfirmed')
+  })
+
+  it("forgets the pairing when this tab's own ops deleted the link", () => {
+    const { graph, subgraph, docKey, doc } = renumberedPipes()
+    const document = doc()
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+    applyFrame(applier, document, subgraph.id)
+    const own = deleteInteriorLink(document, subgraph.id, docKey)
+    applyFrame(applier, document, subgraph.id, own)
+
+    expect(applier.absenceFrom(document, own)).toBe('unconfirmed')
+    expect(applier.absenceFrom(reopened(document))).toBe('unconfirmed')
+  })
+})

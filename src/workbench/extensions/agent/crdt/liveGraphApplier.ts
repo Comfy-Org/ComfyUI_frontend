@@ -90,6 +90,7 @@ import {
   readDocPromotedWidgets,
   readRemovedSubgraphInteriors,
   readSubgraphDefinitions,
+  readSubgraphInteriorLinkItems,
   readSubgraphInteriorLinks,
   readSubgraphInteriorNodes,
   readSubgraphInteriorSlotNames,
@@ -98,6 +99,7 @@ import {
   removedKeys,
 } from './agentSubgraphDefinitions'
 import type {
+  DocItemId,
   DocPromotedWidgets,
   InteriorLink,
   InteriorSlotNames,
@@ -1389,6 +1391,11 @@ export class LiveGraphApplier {
   private readonly deps: LiveGraphApplierDeps
   private readonly reported = new Set<string>()
   private readonly interiorIds = new Map<string, Map<string, NodeId>>()
+  /**
+   * Interior links the canvas holds under another id than the document,
+   * keyed by the document entry's item id. See {@link noteLinkPairings}.
+   */
+  private readonly linkPairings = new Map<string, LinkPairing>()
   private readonly frameFailures: FrameFailures[] = []
   private readonly frameDocs: Y.Doc[] = []
   private readonly rebuiltHostArrays = new WeakMap<
@@ -1411,6 +1418,7 @@ export class LiveGraphApplier {
     changes: FrameChanges,
     context: RemoteApplyContext,
     mode: ApplyMode = 'merge',
+    ownDeletions?: DeleteSet,
   ): ApplyResult {
     const graph = this.deps.getGraph()
     if (!graph) return { createdNodeIds: [], failureCount: 0, failureKinds: {} }
@@ -1418,7 +1426,7 @@ export class LiveGraphApplier {
     this.frameFailures.push(failures)
     this.frameDocs.push(doc)
     try {
-      return this.write(graph, context, () => {
+      const result = this.write(graph, context, () => {
         if (mode === 'replace') this.removeAbsent(graph, doc, context)
         const created: NodeId[] = []
         const touchedNodes = new Set<string>()
@@ -1485,10 +1493,123 @@ export class LiveGraphApplier {
           failureKinds: Object.fromEntries(failures.kinds),
         }
       })
+      this.noteLinkPairings(graph, doc, ownDeletions)
+      return result
     } finally {
       this.frameFailures.pop()
       this.frameDocs.pop()
     }
+  }
+
+  /**
+   * Records, after a frame, which live interior link holds each document
+   * link the canvas keeps under another id, and forgets a recorded pairing
+   * once the document deleted its link and the canvas no longer holds that
+   * link joining the same endpoints and slots, or this tab's own ops made the
+   * deletion. A pairing is recorded only while the document link is present
+   * and joins exactly the live link's endpoints and slots, with each endpoint
+   * a subgraph IO or a live node under the document node's own id and type:
+   * never from position or type alone. It is keyed by the document entry's
+   * item id, so it is read back only against the same document history.
+   * Read by {@link interiorAbsence} to tell a deleted link the canvas still
+   * holds from a new local one.
+   */
+  private noteLinkPairings(
+    graph: LGraph,
+    doc: Y.Doc,
+    ownDeletions: DeleteSet | undefined,
+  ): void {
+    const rootGraph = graph.rootGraph
+    const reachable = reachableDefinitionIds(rootGraph)
+    if (reachable.size === 0) return
+    const items = readSubgraphInteriorLinkItems(doc)
+    const docLinks = readSubgraphInteriorLinks(doc)
+    const docTypes = readSubgraphInteriorTypes(doc)
+    const slotNames = readSubgraphInteriorSlotNames(doc)
+    for (const id of reachable) {
+      const subgraph = rootGraph.subgraphs.get(id)
+      const itemIds = items.get(id)
+      if (!subgraph || !itemIds) continue
+      const present = docLinks.get(id)
+      for (const [itemKey, pairing] of this.linkPairings) {
+        // A pairing another document history recorded is left for it.
+        if (pairing.definitionId !== id || !holdsItem(doc, pairing.item))
+          continue
+        const current = itemIds.get(pairing.docKey)
+        if (!current || !sameItem(current, pairing.item)) {
+          this.linkPairings.delete(itemKey)
+          continue
+        }
+        if (present?.has(pairing.docKey)) continue
+        const live = subgraph.links.get(pairing.liveId)
+        if (
+          !live ||
+          liveJoinKey(live) !== pairing.join ||
+          (ownDeletions &&
+            Y.isDeleted(
+              ownDeletions,
+              Y.createID(pairing.item.client, pairing.item.clock),
+            ))
+        )
+          this.linkPairings.delete(itemKey)
+      }
+      const liveByJoin = new Map(
+        [...subgraph.links.values()].map((live) => [liveJoinKey(live), live]),
+      )
+      const types = docTypes.get(id)
+      const resolve = (docId: string) => {
+        const node = subgraph.getNodeById(toNodeId(docId))
+        if (!node || String(node.id) !== docId) return null
+        const type = types?.get(docId)
+        return type === undefined || type === node.type ? node : null
+      }
+      const names: DefinitionSlotNames = {
+        nodes: slotNames.get(id),
+        inputs: definitionIoNames(doc, id, 'inputs'),
+        outputs: definitionIoNames(doc, id, 'outputs'),
+      }
+      for (const [key, link] of present ?? []) {
+        const item = itemIds.get(key)
+        if (!item) continue
+        const itemKey = itemKeyOf(item)
+        const join = liveJoinOfDocLink(link, subgraph, names, resolve)
+        const live = join === undefined ? undefined : liveByJoin.get(join)
+        if (join === undefined || !live || String(live.id) === key) {
+          this.linkPairings.delete(itemKey)
+          continue
+        }
+        this.linkPairings.set(itemKey, {
+          definitionId: id,
+          docKey: key,
+          item,
+          liveId: live.id,
+          join,
+        })
+      }
+    }
+  }
+
+  /**
+   * Live link ids of definition `definitionId` recorded as holding a
+   * document link the document then deleted, each with the join it was
+   * recorded under. Only deletions in `removed` count, so this tab's own
+   * claimed deletions are left out as in {@link removedKeys}.
+   */
+  private deletedLinkPairings(
+    definitionId: string,
+    itemIds: ReadonlyMap<string, DocItemId> | undefined,
+    removed: ReadonlySet<string>,
+  ): Map<string, string> {
+    const result = new Map<string, string>()
+    if (!itemIds) return result
+    for (const pairing of this.linkPairings.values()) {
+      if (pairing.definitionId !== definitionId) continue
+      if (!removed.has(pairing.docKey)) continue
+      const current = itemIds.get(pairing.docKey)
+      if (current && sameItem(current, pairing.item))
+        result.set(String(pairing.liveId), pairing.join)
+    }
+    return result
   }
 
   private reapplyHiddenInputs(
@@ -1560,6 +1681,7 @@ export class LiveGraphApplier {
     const docLinks = readSubgraphInteriorLinks(doc)
     const slotNames = readSubgraphInteriorSlotNames(doc)
     const removed = readRemovedSubgraphInteriors(doc, ownDeletions)
+    const linkItems = readSubgraphInteriorLinkItems(doc)
     const visited = new Set<string>()
     const pending = referencedDefinitionIds(rootGraph, rootGraph.nodes)
     let absence: DocumentAbsence = 'none'
@@ -1590,6 +1712,7 @@ export class LiveGraphApplier {
             outputs: definitionIoNames(doc, id, 'outputs'),
           },
           removedHere.links,
+          this.deletedLinkPairings(id, linkItems.get(id), removedHere.links),
         ),
       )
       if (absence === 'removed') return absence
@@ -4011,7 +4134,9 @@ interface DefinitionSlotNames {
  * slots of some document link. Links are matched by what they join, not by
  * id: the canvas re-mints ids for subgraph input links and on collisions. An
  * unmatched live link counts as `removed` only when the document recorded
- * deleting a link under its id.
+ * deleting a link under its id, or deleting the document link a frame of
+ * this document recorded it as holding (`deletedPairings`, live id to join),
+ * while it still joins the same endpoints and slots.
  */
 function interiorLinkAbsence(
   subgraph: Subgraph,
@@ -4019,6 +4144,7 @@ function interiorLinkAbsence(
   docLinks: ReadonlyMap<string, InteriorLink> | undefined,
   names: DefinitionSlotNames,
   removed: ReadonlySet<string>,
+  deletedPairings: ReadonlyMap<string, string>,
 ): DocumentAbsence {
   const resolve = (docId: string) => {
     const liveId = liveIdOfDoc(mapping, docId)
@@ -4031,17 +4157,63 @@ function interiorLinkAbsence(
   }
   let absence: DocumentAbsence = 'none'
   for (const live of subgraph.links.values()) {
-    const key = joinKey(
-      live.origin_id,
-      live.origin_slot,
-      live.target_id,
-      live.target_slot,
-    )
+    const key = liveJoinKey(live)
     if (joined.has(key)) continue
-    if (removed.has(String(live.id))) return 'removed'
+    const liveId = String(live.id)
+    if (removed.has(liveId) || deletedPairings.get(liveId) === key)
+      return 'removed'
     absence = 'unconfirmed'
   }
   return absence
+}
+
+/**
+ * An interior link the canvas holds under another id than the document:
+ * the document entry `item` under `docKey`, held by live link `liveId`
+ * joining `join`.
+ */
+interface LinkPairing {
+  definitionId: string
+  docKey: string
+  item: DocItemId
+  liveId: LinkId
+  join: string
+}
+
+function itemKeyOf(item: DocItemId): string {
+  return `${item.client}:${item.clock}`
+}
+
+/** Whether `doc`'s history holds item `item`, live or deleted. */
+function holdsItem(doc: Y.Doc, item: DocItemId): boolean {
+  return Y.getState(doc.store, item.client) > item.clock
+}
+
+function sameItem(a: DocItemId, b: DocItemId): boolean {
+  return a.client === b.client && a.clock === b.clock
+}
+
+function liveJoinKey(live: LLink): string {
+  return joinKey(
+    live.origin_id,
+    live.origin_slot,
+    live.target_id,
+    live.target_slot,
+  )
+}
+
+/** Ids of every definition the root graph instances, nested ones included. */
+function reachableDefinitionIds(rootGraph: LGraph): Set<string> {
+  const visited = new Set<string>()
+  const pending = referencedDefinitionIds(rootGraph, rootGraph.nodes)
+  for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
+    if (visited.has(id)) continue
+    visited.add(id)
+    const subgraph = rootGraph.subgraphs.get(id)
+    if (subgraph)
+      pending.push(...referencedDefinitionIds(rootGraph, subgraph.nodes))
+  }
+  return visited
 }
 
 function joinKey(
