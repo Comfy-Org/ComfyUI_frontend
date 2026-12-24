@@ -26,6 +26,7 @@
     </Button>
     <CurrentUserButton v-if="showCurrentUser" compact class="shrink-0 p-1" />
     <LoginButton v-else-if="showLoginButton" class="p-1" />
+    <OutsideAssistantButton v-if="isPrototype" />
     <template v-if="showAgentEntry">
       <div
         data-testid="agent-entry-separator"
@@ -33,7 +34,7 @@
       />
       <AgentEntryButton
         :active="agentPanelStore.isVisible"
-        :inviting="!agentPanelStore.hasEverOpened"
+        :inviting="!isPrototype && !agentPanelStore.hasEverOpened"
         :comfy-agent="comfyAgentNotReady"
         @click="onAgentEntryClick"
       />
@@ -48,7 +49,7 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 
 import AgentEntryButton from '@/components/topbar/AgentEntryButton.vue'
 import TopbarBadges from '@/components/topbar/TopbarBadges.vue'
@@ -61,10 +62,16 @@ import TopbarSubscribeButton from '@/platform/billing/components/TopbarSubscribe
 import { isCloud, isNightly } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { openFeedbackDialog } from '@/platform/support/feedbackDialog'
+import { isPrototypeFrame } from '@/prototypes/des1417/protoMode'
 import { api } from '@/scripts/api'
 import { useTopbarBadgeStore } from '@/stores/topbarBadgeStore'
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+
+const isPrototype = isPrototypeFrame()
+const OutsideAssistantButton = defineAsyncComponent(
+  () => import('@/prototypes/des1417/frame/OutsideAssistantButton.vue'),
+)
 
 const settingStore = useSettingStore()
 const agentPanelStore = useAgentPanelStore()
@@ -100,7 +107,9 @@ const comfyAgentNotReady = computed(() =>
 )
 const showAgentEntry = computed(
   () =>
-    (agentPanelStore.enabled || comfyAgentNotReady.value !== undefined) &&
+    (isPrototype ||
+      agentPanelStore.enabled ||
+      comfyAgentNotReady.value !== undefined) &&
     !(agentPanelStore.isVisible && isChecking.value),
 )
 
@@ -109,6 +118,7 @@ function openFeedback() {
 }
 
 async function onAgentEntryClick(): Promise<void> {
+  if (isPrototype) return
   if (isOpeningAgent.value || comfyAgentNotReady.value) return
   isOpeningAgent.value = true
 
