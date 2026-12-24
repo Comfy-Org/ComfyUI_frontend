@@ -69,45 +69,52 @@
           :is-hidden="trail.at(-1)?.kind === 'copies'"
           @open="trail = [...trail, $event]"
         >
-          <AssetDetailsSection
-            v-if="savedIn"
-            :title="$t('assetDetails.savedIn')"
-          >
-            <p class="m-0 flex min-w-0 items-baseline gap-1.5 text-sm">
-              <span class="truncate" :title="savedIn.folder">
-                {{ savedIn.folder }}
-              </span>
-              <span class="shrink-0 text-muted-foreground" aria-hidden="true">
-                ·
-              </span>
-              <span class="shrink-0 text-muted-foreground">
-                {{ savedIn.source }}
-              </span>
-            </p>
-          </AssetDetailsSection>
+          <template #default="{ editedAsset }">
+            <AssetDetailsSection
+              v-if="savedIn"
+              :title="$t('assetDetails.savedIn')"
+            >
+              <p class="m-0 flex min-w-0 items-baseline gap-1.5 text-sm">
+                <span class="truncate" :title="savedIn.folder">
+                  {{ savedIn.folder }}
+                </span>
+                <span class="shrink-0 text-muted-foreground" aria-hidden="true">
+                  ·
+                </span>
+                <span class="shrink-0 text-muted-foreground">
+                  {{ savedIn.source }}
+                </span>
+              </p>
+            </AssetDetailsSection>
 
-          <AssetDetailsSection
-            v-if="rows.length > 0 || identityRows.length > 0"
-            :title="$t('assetDetails.assetDetails')"
-          >
-            <dl class="m-0 flex flex-col gap-1.5 text-xs">
-              <div
-                v-for="row in rows"
-                :key="row.label"
-                class="flex items-baseline justify-between gap-4"
-              >
-                <dt class="shrink-0 text-white/70">{{ row.label }}</dt>
-                <dd class="m-0 min-w-0 truncate font-normal tabular-nums">
-                  {{ row.value }}
-                </dd>
-              </div>
-              <AssetDetailsCopyRow
-                v-for="row in identityRows"
-                :key="`${row.label}:${row.value}`"
-                v-bind="row"
+            <AssetDetailsSection
+              v-if="rows.length > 0 || identityRows.length > 0"
+              :title="$t('assetDetails.assetDetails')"
+            >
+              <dl class="m-0 flex flex-col gap-1.5 text-xs">
+                <div
+                  v-for="row in rows"
+                  :key="row.label"
+                  class="flex items-baseline justify-between gap-4"
+                >
+                  <dt class="shrink-0 text-white/70">{{ row.label }}</dt>
+                  <dd class="m-0 min-w-0 truncate font-normal tabular-nums">
+                    {{ row.value }}
+                  </dd>
+                </div>
+                <AssetDetailsCopyRow
+                  v-for="row in identityRows"
+                  :key="`${row.label}:${row.value}`"
+                  v-bind="row"
+                />
+              </dl>
+              <LineageOrigin
+                v-if="editedAsset"
+                :asset="editedAsset"
+                @open-file="trail = [...trail, { kind: 'file', asset: $event }]"
               />
-            </dl>
-          </AssetDetailsSection>
+            </AssetDetailsSection>
+          </template>
         </AssetLineageSections>
       </LineageTrail>
     </div>
@@ -162,6 +169,7 @@ import { useCloudAssetIdentity } from '@/platform/assets/composables/useCloudAss
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import AssetLineageSections from '@/platform/assets/lineage/AssetLineageSections.vue'
 import ExportHistoryDialog from '@/platform/assets/lineage/ExportHistoryDialog.vue'
+import LineageOrigin from '@/platform/assets/lineage/LineageOrigin.vue'
 import type { LineageStep } from '@/platform/assets/lineage/lineageTrail'
 import LineageTrail from '@/platform/assets/lineage/LineageTrail.vue'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'

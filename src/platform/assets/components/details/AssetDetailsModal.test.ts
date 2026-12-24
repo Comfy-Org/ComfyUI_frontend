@@ -1166,40 +1166,106 @@ describe('AssetDetailsModal', () => {
         },
       )
 
-      it('names an identical file above every section, reading the lineage once', async () => {
-        const originalId = '1f8fad5b-d9cb-469f-a165-70867728950e'
-        const get = enableLineagePanel().mockImplementation(async (url) => ({
-          data: url.endsWith('/lineage')
-            ? {
-                ...runWithoutCapture,
-                asset: {
-                  ...runWithoutCapture.asset,
-                  sources: [{ asset_id: originalId, job_id: null }],
-                },
-              }
-            : asset('original.png', { id: originalId }),
-        }))
-        const open = asset('a.png', { id, hash })
-        await renderModal(open, [open])
-        const banner = await info().findByText(/^This file is identical to/)
+      const ORIGINAL_ID = '1f8fad5b-d9cb-469f-a165-70867728950e'
+      const FAILURE = "History can't load right now"
 
-        const regions = info().getAllByRole('region')
+      function openWithOrigin(
+        edit: AssetLineageResponse['asset']['edit'],
+        failedReads = 0,
+      ) {
+        let failuresLeft = failedReads
+        const get = enableLineagePanel().mockImplementation(async (url) => {
+          if (url.endsWith('/lineage')) {
+            const sources = [{ asset_id: ORIGINAL_ID, job_id: null }]
+            const opened = { ...runWithoutCapture.asset, edit, sources }
+            return { data: { ...runWithoutCapture, asset: opened } }
+          }
+          if (failuresLeft-- > 0) throw new Error('refused')
+          return { data: asset('original.png', { id: ORIGINAL_ID }) }
+        })
+        return { get, rendered: renderModal(asset('a.png', { id, hash })) }
+      }
+
+      const details = () =>
+        info().getByRole('region', { name: 'Asset details' })
+
+      it.for([
+        { state: 'loads', failedReads: 0, line: /^This file is identical to/ },
+        { state: 'fails to load', failedReads: 1, line: FAILURE },
+      ])(
+        'names an identical file above every section when it $state, reading the lineage once',
+        async ({ failedReads, line }) => {
+          const { get, rendered } = openWithOrigin(null, failedReads)
+          await rendered
+          const banner = await info().findByText(line)
+
+          const regions = info().getAllByRole('region')
+          expect(
+            regions.map((region) => region.getAttribute('aria-label')),
+          ).toEqual([
+            'Saved in',
+            'Asset details',
+            'Generation details',
+            'Sources',
+          ])
+          expect(
+            banner.compareDocumentPosition(regions[0]) &
+              Node.DOCUMENT_POSITION_FOLLOWING,
+          ).toBeTruthy()
+          expect(get.mock.calls.map(([url]) => url)).toEqual([
+            expect.stringContaining(`/assets/${id}/lineage`),
+            expect.stringMatching(new RegExp(`/assets/${ORIGINAL_ID}$`)),
+          ])
+        },
+      )
+
+      it.for([
+        {
+          edit: { via: 'edited', claimed: true },
+          note: "The uploader says they edited this in the mask editor, but we can't confirm that.",
+        },
+        {
+          edit: { via: 'stripped', claimed: false },
+          note: 'This file was uploaded without its saved workflow.',
+        },
+      ])(
+        'ends Asset details with the file an upload was $edit.via from, reading the lineage once',
+        async ({ edit, note }) => {
+          const { get, rendered } = openWithOrigin(edit)
+          await rendered
+          await info().findByRole('button', { name: 'original.png' })
+
+          expect(details()).toHaveTextContent(
+            new RegExp(
+              `Content hash.*Edited from\\s*original\\.png\\s*${note}$`,
+            ),
+          )
+          expect(info().getAllByText(/^Edited from/)).toHaveLength(1)
+          expect(get.mock.calls.map(([url]) => url)).toEqual([
+            expect.stringContaining(`/assets/${id}/lineage`),
+            expect.stringMatching(new RegExp(`/assets/${ORIGINAL_ID}$`)),
+          ])
+        },
+      )
+
+      it('retries the file it was edited from inside Asset details, then opens it', async () => {
+        const user = userEvent.setup()
+        await openWithOrigin({ via: 'edited', claimed: true }, 1).rendered
+        await info().findByText(FAILURE)
+
+        expect(within(details()).getByText(FAILURE)).toBeVisible()
+        await user.click(
+          within(details()).getByRole('button', { name: 'Try again' }),
+        )
+        await user.click(
+          await within(details()).findByRole('button', {
+            name: 'original.png',
+          }),
+        )
+
         expect(
-          regions.map((region) => region.getAttribute('aria-label')),
-        ).toEqual([
-          'Saved in',
-          'Asset details',
-          'Generation details',
-          'Sources',
-        ])
-        expect(
-          banner.compareDocumentPosition(regions[0]) &
-            Node.DOCUMENT_POSITION_FOLLOWING,
-        ).toBeTruthy()
-        expect(get.mock.calls.map(([url]) => url)).toEqual([
-          expect.stringContaining(`/assets/${id}/lineage`),
-          expect.stringMatching(new RegExp(`/assets/${originalId}$`)),
-        ])
+          screen.getByRole('dialog', { name: 'original.png' }),
+        ).toBeVisible()
       })
 
       it('leaves the focus on the dialog when the lineage arrives', async () => {

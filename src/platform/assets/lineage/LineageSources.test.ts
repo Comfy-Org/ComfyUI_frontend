@@ -290,7 +290,7 @@ describe('Sources', () => {
     },
   )
 
-  it('keeps the count of unchecked inputs when no other input matches', async () => {
+  it('lists inputs that match nothing beside the count of unchecked ones', async () => {
     renderSources(
       lineage(
         [UNMATCHED, input('extra', { reason: 'too_many_inputs' })],
@@ -301,7 +301,7 @@ describe('Sources', () => {
 
     expect(within(sources).getByText(SHORT_BANNER)).toBeInTheDocument()
     expect(within(sources).getByText('1 file')).toBeInTheDocument()
-    expect(within(sources).queryByText("Can't match")).not.toBeInTheDocument()
+    expect(within(sources).getByText("Can't match")).toBeInTheDocument()
   })
 
   it("lists a recorded input it can't match", async () => {
@@ -550,14 +550,11 @@ describe('the opened file', () => {
     "These files are identical, but that doesn't mean one was made from the other."
   const IDENTICAL_TO_ONE =
     "Being identical doesn't mean one was made from the other."
-  const CLAIMED =
-    "The uploader says they edited this in the mask editor, but we can't confirm that."
-  const STRIPPED = 'This file was uploaded without its saved workflow.'
 
   function panelLines() {
     return screen
       .queryAllByText(
-        /^(Same content as|This file is identical|Being identical|Edited from|These files|The uploader|This file was|Generation details|Ran on)/,
+        /^(Same content as|This file is identical|Being identical|These files|This file was|Generation details|Ran on)/,
       )
       .map((line) => line.textContent.trim())
   }
@@ -582,20 +579,6 @@ describe('the opened file', () => {
         'Generation details',
         UPLOADED,
       ],
-    ],
-    [
-      'an upload claimed as edited',
-      { sources: ORIGINAL, edit: { via: 'edited', claimed: true } },
-      true,
-      null,
-      ['Edited from original.png', CLAIMED, 'Generation details', UPLOADED],
-    ],
-    [
-      'an upload stripped of its workflow',
-      { sources: ORIGINAL, edit: { via: 'stripped', claimed: false } },
-      true,
-      null,
-      ['Edited from original.png', STRIPPED, 'Generation details', UPLOADED],
     ],
     [
       'more matching outputs than are listed',
@@ -693,7 +676,6 @@ describe('the opened file', () => {
       lineage([], {
         asset: {
           ...lineage([]).asset,
-          edit: { via: 'edited', claimed: true },
           sources: [{ asset_id: 'broken', job_id: null }],
         },
         job: null,
@@ -710,8 +692,8 @@ describe('the opened file', () => {
       await screen.findByRole('button', { name: 'broken.png' }),
     ).toBeInTheDocument()
     expect(panelLines()).toEqual([
-      'Edited from broken.png',
-      CLAIMED,
+      'This file is identical to broken.png.',
+      IDENTICAL_TO_ONE,
       'Generation details',
       UPLOADED,
     ])

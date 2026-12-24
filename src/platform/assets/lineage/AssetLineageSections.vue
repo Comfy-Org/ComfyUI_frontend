@@ -1,10 +1,11 @@
 <template>
   <LineageOrigin
-    v-if="lineage"
+    v-if="lineage && !editedAsset"
+    class="px-5 py-3.5"
     :asset="lineage.asset"
     @open-file="emit('open', { kind: 'file', asset: $event })"
   />
-  <slot />
+  <slot :edited-asset />
   <AssetDetailsSection
     v-if="hasGenerationDetails"
     :title="t('assetLineage.generationDetails')"
@@ -65,6 +66,10 @@ const { state, reload } = useAssetLineage(() => assetId)
 
 const lineage = computed(() =>
   state.value.phase === 'ready' ? state.value.lineage : undefined,
+)
+
+const editedAsset = computed(() =>
+  lineage.value?.asset.edit ? lineage.value.asset : undefined,
 )
 
 const run = computed(() =>
