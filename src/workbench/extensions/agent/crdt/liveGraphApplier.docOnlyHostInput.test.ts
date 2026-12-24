@@ -121,7 +121,7 @@ function promoteOnceThenThrow(
 function applyHostArray(
   graph: LGraph,
   minted: ReturnType<typeof mintHostDocWithExtraInput>,
-  values: number[],
+  values: (number | string)[],
 ) {
   const { doc, collector } = minted
   collector.take()
@@ -256,5 +256,94 @@ describe('LiveGraphApplier host value array with an input only the document prom
         errorType: 'agent_graph_host_widgets_mismatch',
       }),
     )
+  })
+
+  it('reports the value kinds and legacy proxy entries of an array longer than the names', () => {
+    vi.mocked(reportError).mockClear()
+    const { graph, host } = buildHost()
+    const minted = mintHostDocWithExtraInput(host, ['seed', 'steps'])
+    const docNode = nodesMap(minted.doc).get(String(HOST_ID))
+    assert(docNode)
+    minted.doc.transact(() =>
+      docNode.set('properties', {
+        proxyWidgets: [
+          ['10', 'seed'],
+          ['10', 'control_after_generate'],
+          ['10', 'steps'],
+        ],
+      }),
+    )
+
+    applyHostArray(graph, minted, [42, 'randomize', 35])
+
+    expect(hostValue(host, 'seed')).toBe(1)
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining(
+          'carries 3 opaque widget values for 2 promoted widgets',
+        ),
+      }),
+      expect.objectContaining({
+        errorType: 'agent_graph_host_widgets_mismatch',
+        context: expect.objectContaining({
+          docNamedRefusal: 'doc_names_length_differs',
+          docValueKinds: ['number', 'control', 'number'],
+          docProxyWidgetCount: 3,
+        }),
+      }),
+    )
+    const reported = vi
+      .mocked(reportError)
+      .mock.calls.find(
+        ([, options]) =>
+          options.errorType === 'agent_graph_host_widgets_mismatch',
+      )
+    expect(JSON.stringify(reported?.[1])).not.toContain('randomize')
+  })
+
+  it('reports why the array could not pair by document name', () => {
+    vi.mocked(reportError).mockClear()
+    const { graph, host } = buildHost()
+    host.subgraph.addInput('noise_seed', 'INT')
+    const minted = mintHostDocWithExtraInput(host, [
+      'seed',
+      'noise_seed',
+      'steps',
+    ])
+
+    applyHostArray(graph, minted, [42, 7, 35])
+
+    expect(hostValue(host, 'seed')).toBe(1)
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining(
+          'carries 3 opaque widget values for 2 promoted widgets',
+        ),
+      }),
+      expect.objectContaining({
+        errorType: 'agent_graph_host_widgets_mismatch',
+        context: expect.objectContaining({
+          docNamedRefusal: 'extra_name_declared_live',
+          hasFrameDoc: true,
+          onRootGraph: true,
+          docTypeMatches: true,
+          docNames: 'read',
+          docPromotedCount: 3,
+          livePromotedCount: 2,
+          liveDeclaredCount: 3,
+          docOnlyCount: 1,
+          docOnlyDeclaredLiveCount: 1,
+          liveMissingFromDocCount: 0,
+        }),
+      }),
+    )
+    const reported = vi
+      .mocked(reportError)
+      .mock.calls.find(
+        ([, options]) =>
+          options.errorType === 'agent_graph_host_widgets_mismatch',
+      )
+    expect(String(reported?.[0])).not.toContain('noise_seed')
+    expect(JSON.stringify(reported?.[1])).not.toContain('noise_seed')
   })
 })

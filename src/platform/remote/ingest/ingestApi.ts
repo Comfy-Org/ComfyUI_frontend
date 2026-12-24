@@ -101,9 +101,12 @@ export async function requestAuth({ inSelectedProject = true } = {}) {
 }
 
 function retryAfterSeconds(header: unknown): number | undefined {
-  return typeof header === 'string' && /^\d+$/.test(header.trim())
-    ? Number(header)
-    : undefined
+  if (typeof header !== 'string') return undefined
+  const value = header.trim()
+  if (/^\d+$/.test(value)) return Number(value)
+  const date = Date.parse(value)
+  if (Number.isNaN(date)) return undefined
+  return Math.max(0, Math.ceil((date - Date.now()) / 1000))
 }
 
 export function handleAxiosError(err: unknown, operation: string): never {

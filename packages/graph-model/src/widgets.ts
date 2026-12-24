@@ -74,6 +74,8 @@ export interface IWidgetOptions<TValues = unknown> {
   hideInPanel?: boolean
   /** Used as a temporary override for determining the asset type in vue mode*/
   nodeType?: string
+  /** Pixels a canvas-drawn widget may paint past its row on each side on Nodes 2.0, up to 16. */
+  overdraw?: number
 
   /**
    * Whether the widget value should be included in the API prompt sent to

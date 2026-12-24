@@ -14,10 +14,10 @@ import {
   resolveWorkspaceAccountChoice,
 } from '@/platform/auth/session/workspaceSignInHandoff'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import { useUserStore } from '@/platform/localUsers/userStore'
 import { USER_STYLESHEET_ID } from '@/platform/localUsers/userStylesheet'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
 

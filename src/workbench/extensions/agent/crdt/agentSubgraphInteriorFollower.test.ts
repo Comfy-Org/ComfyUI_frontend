@@ -18,6 +18,7 @@ import {
 } from 'vitest'
 import * as Y from 'yjs'
 
+import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
 import {
   LGraph,
   LGraphNode,
@@ -65,9 +66,23 @@ class FlakyConfigureNode extends LGraphNode {
   override onConfigure() {
     if (FlakyConfigureNode.failNextConfigure) {
       FlakyConfigureNode.failNextConfigure = false
+      FlakyConfigureSink.failNextConfigure = false
       throw new Error('extension not ready')
     }
     this.initialized = true
+  }
+}
+
+class FlakyConfigureSink extends LGraphNode {
+  static failNextConfigure = false
+  constructor() {
+    super('flaky-configure-sink')
+    this.addInput('value', 'NUMBER')
+  }
+  override onConfigure() {
+    if (!FlakyConfigureSink.failNextConfigure) return
+    FlakyConfigureSink.failNextConfigure = false
+    throw new Error('extension not ready')
   }
 }
 
@@ -87,6 +102,7 @@ const CATALOG: WidgetCatalog = {
     source: { widget_order: [] },
     'dual-output': { widget_order: [] },
     'flaky-configure': { widget_order: [] },
+    'flaky-configure-sink': { widget_order: [] },
   },
 }
 
@@ -204,6 +220,37 @@ function forwardDefinitionEdit(
   ).toMatchObject({ applied: true })
 }
 
+function forwardHostEdit(
+  state: ReturnType<typeof startFollower>,
+  edit: (definition: Y.Map<unknown>) => void,
+  seq: number,
+) {
+  const vector = Y.encodeStateVector(state.hostDoc)
+  state.hostDoc.transact(() => {
+    state.hostDoc.getMap<Y.Map<unknown>>('definitions').forEach(edit)
+  })
+  const update = Y.encodeStateAsUpdate(state.hostDoc, vector)
+  state.follower.applyRemoteUpdate(update)
+  const outcome = state.adapter.applyFrame({
+    workflowId: 'workflow',
+    seq: seq + 1,
+    update,
+  })
+  expect(outcome).toMatchObject({ applied: true })
+  return outcome
+}
+
+function setDocLink(
+  definition: Y.Map<unknown>,
+  fields: Record<string, unknown> & { id: number },
+) {
+  const links = definition.get('links')
+  if (!(links instanceof Y.Map)) return
+  const link = new Y.Map<unknown>()
+  links.set(String(fields.id), link)
+  for (const [key, value] of Object.entries(fields)) link.set(key, value)
+}
+
 function interiorDelete(
   state: ReturnType<typeof startFollower>,
 ): GraphOperation {
@@ -277,7 +324,9 @@ beforeEach(() => {
   LiteGraph.registerNodeType('source', SourceNode)
   LiteGraph.registerNodeType('dual-output', DualOutputNode)
   LiteGraph.registerNodeType('flaky-configure', FlakyConfigureNode)
+  LiteGraph.registerNodeType('flaky-configure-sink', FlakyConfigureSink)
   FlakyConfigureNode.failNextConfigure = false
+  FlakyConfigureSink.failNextConfigure = false
 })
 
 describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
@@ -508,6 +557,54 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(state.instance.subgraph.getNodeById(id)).toBe(original)
   })
 
+  it('creates the node a peer adds under an id a renumbered interior holds live', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const original = interiorOf(state)
+    const id = original.id
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: id,
+        class_type: 'interior-node',
+        pos: [0, 0],
+        node: {
+          id,
+          type: 'interior-node',
+          pos: [0, 0],
+          inputs: [],
+          outputs: [],
+          widgets_values: [55, 66],
+        },
+      },
+      1,
+    )
+
+    const nodes = state.instance.subgraph.nodes
+    expect(nodes).toHaveLength(2)
+    expect(nodes).toContain(original)
+    expect(interiorWidgets(state)).toEqual({ value: 1, detail: 10 })
+    const created = nodes.find((node) => node !== original)
+    expect(created?.widgets?.map((w) => w.value)).toEqual([55, 66])
+
+    deliver(
+      state,
+      {
+        op: 'set_widget',
+        node_id: id,
+        widget: 'detail',
+        value: 99,
+        path: ['1', String(id)],
+        inner_widget: 'detail',
+      },
+      2,
+    )
+
+    expect(interiorWidgets(state)).toEqual({ value: 1, detail: 10 })
+    expect(created?.widgets?.map((w) => w.value)).toEqual([55, 99])
+  })
+
   it('removes the remapped live interior node, not the root node sharing its id', () => {
     const state = startFollower({ rootIdCollidesWithInterior: true })
     const rootNode = state.graph.getNodeById(toNodeId(7))
@@ -598,6 +695,54 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
 
     expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBe(added)
     expect(state.instance.subgraph.nodes).toHaveLength(2)
+  })
+
+  it('routes an edit after the echo of a local add to that same node, with no duplicate', () => {
+    const state = startFollower()
+    const original = interiorOf(state)
+    const added = LiteGraph.createNode('interior-node')!
+    added.id = toNodeId(50)
+    state.instance.subgraph.add(added)
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'interior-node',
+        pos: [0, 0],
+        node: {
+          id: 50,
+          type: 'interior-node',
+          pos: [0, 0],
+          inputs: [],
+          outputs: [],
+          widgets_values: [55, 66],
+        },
+      },
+      1,
+    )
+    deliver(
+      state,
+      {
+        op: 'set_widget',
+        node_id: 50,
+        widget: 'detail',
+        value: 99,
+        path: ['1', '50'],
+        inner_widget: 'detail',
+      },
+      2,
+    )
+
+    expect(state.instance.subgraph.nodes).toHaveLength(2)
+    expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBe(added)
+    expect(added.widgets?.map((w) => w.value)).toEqual([55, 99])
+    expect(
+      Object.fromEntries(
+        (original.widgets ?? []).map((w) => [w.name, w.value]),
+      ),
+    ).toEqual({ value: 1, detail: 10 })
   })
 
   it('does not bring back an interior node this tab removed on an unrelated definition change', () => {
@@ -827,6 +972,384 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(built.has_errors).toBe(true)
     expect(built.serialize().widgets_values).toEqual([5, 'six'])
   })
+  it('retries a peer subgraph input link whose sink failed to build in an earlier frame', () => {
+    const state = startFollower()
+    FlakyConfigureSink.failNextConfigure = true
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'flaky-configure-sink',
+        pos: [0, 0],
+        node: {
+          id: 50,
+          type: 'flaky-configure-sink',
+          pos: [0, 0],
+          inputs: [{ name: 'value', type: 'NUMBER', link: null }],
+          outputs: [],
+        },
+      },
+      1,
+    )
+    const vector = Y.encodeStateVector(state.hostDoc)
+    state.hostDoc.transact(() => {
+      state.hostDoc
+        .getMap<Y.Map<unknown>>('definitions')
+        .forEach((definition) => {
+          const links = definition.get('links')
+          if (!(links instanceof Y.Map)) return
+          const link = new Y.Map<unknown>()
+          links.set('60', link)
+          for (const [key, value] of Object.entries({
+            id: 60,
+            origin_id: SUBGRAPH_INPUT_ID,
+            origin_slot: 0,
+            target_id: 50,
+            target_slot: 0,
+            type: 'NUMBER',
+          }))
+            link.set(key, value)
+        })
+    })
+    const update = Y.encodeStateAsUpdate(state.hostDoc, vector)
+    state.follower.applyRemoteUpdate(update)
+    state.adapter.applyFrame({ workflowId: 'workflow', seq: 3, update })
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(true)
+
+    expect(state.adapter.retryFailed('workflow')).toMatchObject({
+      failureCount: 0,
+    })
+
+    const { subgraph } = state.instance
+    const sink = subgraph.nodes.find(
+      (node) => node instanceof FlakyConfigureSink,
+    )
+    const linkId = sink?.inputs[0].link
+    assert.exists(linkId)
+    expect(subgraph.links.get(linkId)).toMatchObject({
+      origin_id: SUBGRAPH_INPUT_ID,
+      origin_slot: 0,
+    })
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
+  })
+
+  it('keeps a newer local connection when retrying a peer frame for its unfinished subgraph input link', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(30, [0, 0]), 1)
+    deliver(state, peerAdd(40, [0, 80]), 2)
+    FlakyConfigureSink.failNextConfigure = true
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'flaky-configure-sink',
+        pos: [0, 0],
+        node: {
+          id: 50,
+          type: 'flaky-configure-sink',
+          pos: [0, 0],
+          inputs: [{ name: 'value', type: 'NUMBER', link: null }],
+          outputs: [],
+        },
+      },
+      3,
+    )
+    forwardHostEdit(
+      state,
+      (definition) => {
+        setDocLink(definition, {
+          id: 61,
+          origin_id: SUBGRAPH_INPUT_ID,
+          origin_slot: 0,
+          target_id: 50,
+          target_slot: 0,
+          type: 'NUMBER',
+        })
+        setDocLink(definition, {
+          id: 62,
+          origin_id: 30,
+          origin_slot: 0,
+          target_id: 7,
+          target_slot: 1,
+          type: 'NUMBER',
+        })
+      },
+      4,
+    )
+    const { subgraph } = state.instance
+    const interior = interiorOf(state)
+    const fedBy = () => {
+      const linkId = interior.inputs[1].link
+      return linkId == null ? null : subgraph.links.get(linkId)?.origin_id
+    }
+    expect(fedBy()).toBe(toNodeId(30))
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(true)
+
+    const local = subgraph.getNodeById(toNodeId(40))
+    assert.exists(local)
+    local.connect(0, interior, 1)
+    expect(fedBy()).toBe(toNodeId(40))
+
+    expect(state.adapter.retryFailed('workflow')).toMatchObject({
+      failureCount: 0,
+    })
+
+    expect(fedBy()).toBe(toNodeId(40))
+    const sink = subgraph.nodes.find(
+      (node) => node instanceof FlakyConfigureSink,
+    )
+    const sinkLink = sink?.inputs[0].link
+    assert.exists(sinkLink)
+    expect(subgraph.links.get(sinkLink)?.origin_id).toBe(SUBGRAPH_INPUT_ID)
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
+  })
+
+  it('connects a peer subgraph input link held back by disagreeing definition copies once they agree', () => {
+    const state = startFollower()
+    const definitionId = state.instance.subgraph.id
+    forwardHostEdit(
+      state,
+      (definition) =>
+        definition.set('definitions', {
+          subgraphs: [
+            {
+              id: definitionId,
+              inputs: [{ id: 'other', name: 'other', type: 'STRING' }],
+            },
+          ],
+        }),
+      1,
+    )
+    const feed = forwardHostEdit(
+      state,
+      (definition) =>
+        setDocLink(definition, {
+          id: 61,
+          origin_id: SUBGRAPH_INPUT_ID,
+          origin_slot: 0,
+          target_id: 7,
+          target_slot: 1,
+          type: 'NUMBER',
+        }),
+      2,
+    )
+    expect(feed).toMatchObject({ failureCount: 0 })
+    const interior = interiorOf(state)
+    expect(interior.inputs[1].link).toBeNull()
+
+    const corrected = forwardHostEdit(
+      state,
+      (definition) => definition.delete('definitions'),
+      3,
+    )
+
+    expect(corrected).toMatchObject({ failureCount: 0 })
+    const linkId = interior.inputs[1].link
+    assert.exists(linkId)
+    expect(state.instance.subgraph.links.get(linkId)).toMatchObject({
+      origin_id: SUBGRAPH_INPUT_ID,
+      origin_slot: 0,
+    })
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
+  })
+
+  function holdFeedBehindDisagreeingCopies(
+    state: ReturnType<typeof startFollower>,
+  ) {
+    const definitionId = state.instance.subgraph.id
+    forwardHostEdit(
+      state,
+      (definition) =>
+        definition.set('definitions', {
+          subgraphs: [
+            {
+              id: definitionId,
+              inputs: [{ id: 'other', name: 'other', type: 'STRING' }],
+            },
+          ],
+        }),
+      10,
+    )
+    forwardHostEdit(
+      state,
+      (definition) =>
+        setDocLink(definition, {
+          id: 61,
+          origin_id: SUBGRAPH_INPUT_ID,
+          origin_slot: 0,
+          target_id: 7,
+          target_slot: 1,
+          type: 'NUMBER',
+        }),
+      11,
+    )
+    expect(interiorOf(state).inputs[1].link).toBeNull()
+  }
+
+  function throwOnNextConnect(node: LGraphNode) {
+    const calls = { count: 0 }
+    node.onConnectInput = () => {
+      calls.count++
+      if (calls.count === 1) throw new Error('extension not ready')
+      return true
+    }
+    return calls
+  }
+
+  it('connects a reselected peer subgraph input link once on retry after its connection threw', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(30, [0, 0]), 1)
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'flaky-configure-sink',
+        pos: [0, 80],
+        node: {
+          id: 50,
+          type: 'flaky-configure-sink',
+          pos: [0, 80],
+          inputs: [{ name: 'value', type: 'NUMBER', link: null }],
+          outputs: [],
+        },
+      },
+      2,
+    )
+    holdFeedBehindDisagreeingCopies(state)
+    const { subgraph } = state.instance
+    const interior = interiorOf(state)
+    const calls = throwOnNextConnect(interior)
+
+    const corrected = forwardHostEdit(
+      state,
+      (definition) => {
+        definition.delete('definitions')
+        setDocLink(definition, {
+          id: 62,
+          origin_id: 30,
+          origin_slot: 0,
+          target_id: 50,
+          target_slot: 0,
+          type: 'NUMBER',
+        })
+      },
+      12,
+    )
+    expect(corrected).toMatchObject({ failureCount: 1 })
+    expect(interior.inputs[1].link).toBeNull()
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(true)
+    const sink = subgraph.nodes.find(
+      (node) => node instanceof FlakyConfigureSink,
+    )
+    assert.exists(sink)
+    const settled = sink.inputs[0].link
+    assert.exists(settled)
+    subgraph.removeLink(settled)
+    expect(sink.inputs[0].link).toBeNull()
+    const linkCount = subgraph.links.size
+
+    expect(state.adapter.retryFailed('workflow')).toMatchObject({
+      failureCount: 0,
+    })
+
+    const feed = interior.inputs[1].link
+    assert.exists(feed)
+    expect(subgraph.links.get(feed)).toMatchObject({
+      origin_id: SUBGRAPH_INPUT_ID,
+      origin_slot: 0,
+    })
+    expect(calls.count).toBe(2)
+    expect(subgraph.links.size).toBe(linkCount + 1)
+    expect(sink.inputs[0].link).toBeNull()
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
+
+    expect(state.adapter.retryFailed('workflow')).toBeNull()
+    expect(calls.count).toBe(2)
+    expect(interior.inputs[1].link).toBe(feed)
+    expect(subgraph.links.size).toBe(linkCount + 1)
+  })
+
+  it('keeps a newer local connection into a reselected peer feed whose connection threw', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(40, [0, 80]), 1)
+    holdFeedBehindDisagreeingCopies(state)
+    const { subgraph } = state.instance
+    const interior = interiorOf(state)
+    const calls = throwOnNextConnect(interior)
+
+    const corrected = forwardHostEdit(
+      state,
+      (definition) => definition.delete('definitions'),
+      12,
+    )
+    expect(corrected).toMatchObject({ failureCount: 1 })
+    const local = subgraph.getNodeById(toNodeId(40))
+    assert.exists(local)
+    local.connect(0, interior, 1)
+    const fedBy = () => {
+      const linkId = interior.inputs[1].link
+      return linkId == null ? null : subgraph.links.get(linkId)?.origin_id
+    }
+    expect(fedBy()).toBe(toNodeId(40))
+    const connects = calls.count
+
+    expect(state.adapter.retryFailed('workflow')).toMatchObject({
+      failureCount: 0,
+    })
+
+    expect(fedBy()).toBe(toNodeId(40))
+    expect(calls.count).toBe(connects)
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
+    expect(state.adapter.retryFailed('workflow')).toBeNull()
+  })
+
+  it('settles a held-back peer subgraph input link whose sink this tab removed before the copies agree', () => {
+    const state = startFollower()
+    const definitionId = state.instance.subgraph.id
+    forwardHostEdit(
+      state,
+      (definition) =>
+        definition.set('definitions', {
+          subgraphs: [
+            {
+              id: definitionId,
+              inputs: [{ id: 'other', name: 'other', type: 'STRING' }],
+            },
+          ],
+        }),
+      1,
+    )
+    forwardHostEdit(
+      state,
+      (definition) =>
+        setDocLink(definition, {
+          id: 61,
+          origin_id: SUBGRAPH_INPUT_ID,
+          origin_slot: 0,
+          target_id: 7,
+          target_slot: 1,
+          type: 'NUMBER',
+        }),
+      2,
+    )
+    state.instance.subgraph.remove(interiorOf(state))
+
+    const corrected = forwardHostEdit(
+      state,
+      (definition) => definition.delete('definitions'),
+      3,
+    )
+
+    expect(corrected).toMatchObject({ failureCount: 0 })
+    expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
+  })
+
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25693#discussion_r4967268180
   it('configures a peer interior node and its link once on retry after configure threw', () => {
     const state = startFollower()
@@ -892,5 +1415,128 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
       ),
     ).toHaveLength(1)
     expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
+  })
+
+  describe('a refused local add while a peer sink build is pending', () => {
+    const sinkAdd: GraphOperation = {
+      op: 'add_node',
+      path: ['1'],
+      node_id: 50,
+      class_type: 'flaky-configure-sink',
+      pos: [0, 0],
+      node: {
+        id: 50,
+        type: 'flaky-configure-sink',
+        pos: [0, 0],
+        inputs: [{ name: 'value', type: 'NUMBER', link: null }],
+        outputs: [],
+      },
+    }
+
+    function addBoundaryLink(state: ReturnType<typeof startFollower>) {
+      state.hostDoc
+        .getMap<Y.Map<unknown>>('definitions')
+        .forEach((definition) => {
+          const links = definition.get('links')
+          if (!(links instanceof Y.Map)) return
+          const link = new Y.Map<unknown>()
+          links.set('60', link)
+          for (const [key, value] of Object.entries({
+            id: 60,
+            origin_id: SUBGRAPH_INPUT_ID,
+            origin_slot: 0,
+            target_id: 50,
+            target_slot: 0,
+            type: 'NUMBER',
+          }))
+            link.set(key, value)
+        })
+    }
+
+    function forward(
+      state: ReturnType<typeof startFollower>,
+      edit: () => void,
+      seq: number,
+    ) {
+      const vector = Y.encodeStateVector(state.hostDoc)
+      state.hostDoc.transact(edit)
+      const update = Y.encodeStateAsUpdate(state.hostDoc, vector)
+      state.follower.applyRemoteUpdate(update)
+      state.adapter.applyFrame({ workflowId: 'workflow', seq, update })
+    }
+
+    function boundaryFeedsOfSink(state: ReturnType<typeof startFollower>) {
+      const { subgraph } = state.instance
+      const sinks = subgraph.nodes.filter(
+        (node) => node instanceof FlakyConfigureSink,
+      )
+      const feeds = [...subgraph.links.values()].filter(
+        (link) =>
+          link.origin_id === SUBGRAPH_INPUT_ID &&
+          sinks.some((sink) => sink.id === link.target_id),
+      )
+      return { sinks, feeds }
+    }
+
+    function refuseLocalAdd(state: ReturnType<typeof startFollower>) {
+      const added = LiteGraph.createNode('source')!
+      added.id = toNodeId(80)
+      state.instance.subgraph.add(added)
+      state.adapter.revertRejected('workflow', [
+        operation('op-local-80', 9, peerAdd(80, [0, 0])),
+      ])
+      expect(state.instance.subgraph.getNodeById(toNodeId(80))).toBeFalsy()
+    }
+
+    it.for([
+      {
+        label: 'in a later peer frame',
+        arrive: (state: ReturnType<typeof startFollower>) => {
+          deliver(state, sinkAdd, 1)
+          forward(state, () => addBoundaryLink(state), 3)
+        },
+      },
+      {
+        label: 'in the same peer frame',
+        arrive: (state: ReturnType<typeof startFollower>) =>
+          forward(
+            state,
+            () => {
+              applyOps(state.hostDoc, [operation('op-1', 1, sinkAdd)], CATALOG)
+              addBoundaryLink(state)
+            },
+            2,
+          ),
+      },
+    ])(
+      'connects the boundary link into the sink exactly once on retry when it arrived $label',
+      ({ arrive }) => {
+        const state = startFollower()
+        FlakyConfigureSink.failNextConfigure = true
+        arrive(state)
+        expect(boundaryFeedsOfSink(state).sinks).toHaveLength(0)
+        expect(state.adapter.hasPendingFailure('workflow')).toBe(true)
+
+        refuseLocalAdd(state)
+
+        expect(boundaryFeedsOfSink(state).sinks).toHaveLength(0)
+        expect(state.adapter.hasPendingFailure('workflow')).toBe(true)
+
+        expect(state.adapter.retryFailed('workflow')).toMatchObject({
+          failureCount: 0,
+        })
+        const { sinks, feeds } = boundaryFeedsOfSink(state)
+        expect(sinks).toHaveLength(1)
+        expect(feeds).toHaveLength(1)
+        expect(sinks[0].inputs[0].link).toBe(feeds[0].id)
+        expect(state.adapter.hasPendingFailure('workflow')).toBe(false)
+
+        sinks[0].disconnectInput(0)
+        expect(state.adapter.retryFailed('workflow')).toBeNull()
+        deliver(state, peerAdd(51, [0, 0]), 4)
+        expect(state.adapter.retryFailed('workflow')).toBeNull()
+        expect(boundaryFeedsOfSink(state).feeds).toHaveLength(0)
+      },
+    )
   })
 })

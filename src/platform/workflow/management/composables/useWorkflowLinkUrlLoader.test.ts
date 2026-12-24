@@ -53,6 +53,7 @@ vi.mock(
   import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 vi.mock(import('@/platform/settings/composables/useSettingsDialog'))
+vi.mock(import('@/platform/assets/composables/useAssetWorkflowUrlLoader'))
 vi.mock(import('@/platform/assets/composables/useAssetsUrlLoader'))
 vi.mock(import('@/platform/openOnCloud/composables/useLocalHandoffUrlLoader'))
 

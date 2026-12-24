@@ -1,8 +1,10 @@
+import { isSurveyActive } from './surveyActivity'
 import type { FeatureSurveyConfig } from './useSurveyEligibility'
 
 /**
  * Registry of all feature surveys.
  * Add new surveys here when targeting specific features for feedback.
+ * Set `expiresAt` so a survey turns itself off once its feedback window ends.
  */
 export const FEATURE_SURVEYS: Record<string, FeatureSurveyConfig> = {
   'node-search': {
@@ -10,6 +12,7 @@ export const FEATURE_SURVEYS: Record<string, FeatureSurveyConfig> = {
     typeformId: 'goZLqjKL',
     triggerThreshold: 3,
     delayMs: 5000,
+    enabled: false,
   },
   'queue-progress-overlay': {
     featureId: 'queue-progress-overlay',
@@ -38,8 +41,8 @@ export function getSurveyConfig(
 }
 
 export function getEnabledSurveys(): FeatureSurveyConfig[] {
-  return Object.values(FEATURE_SURVEYS).filter(
-    (config) => config.enabled !== false,
+  return Object.values(FEATURE_SURVEYS).filter((config) =>
+    isSurveyActive(config),
   )
 }
 

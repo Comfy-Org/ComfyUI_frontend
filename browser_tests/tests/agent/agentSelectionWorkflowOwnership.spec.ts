@@ -1,4 +1,3 @@
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import {
   inlineReferencesTest as test,
@@ -7,6 +6,7 @@ import {
 } from '@e2e/fixtures/agentInlineReferencesFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -31,7 +31,7 @@ test(
   'attributes a staged node to the workflow it came from after navigating away',
   { tag: ['@cloud', '@ui'] },
   async ({ page, workflowSelection }, testInfo) => {
-    const turns: AgentPostMessageRequest[] = []
+    const turns: ParsedAgentPostMessageRequest[] = []
     // Registered after the fixture's broader `**/api/agent/threads**` route so
     // this one wins for the send and can answer with a real acceptance.
     await page.route('**/api/agent/threads/*/messages', (route) => {
