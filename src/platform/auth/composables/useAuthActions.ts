@@ -29,7 +29,7 @@ import {
   withSafeExtensionBootPath,
 } from '@/platform/customNodes/safeExtensionBoot'
 import { isCloud } from '@/platform/distribution/types'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { clearAllWorkspaceStorage } from '@/platform/workflow/persistence/base/storageIO'
 import { useDialogService } from '@/services/dialogService'

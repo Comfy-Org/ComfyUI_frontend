@@ -1,3 +1,4 @@
+import type { InputWidgetConfig } from '@comfyorg/graph-model/appMode'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { isWidgetId, parseWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
@@ -6,7 +7,6 @@ import { computed, shallowRef, triggerRef } from 'vue'
 
 import { promotedInputWidgets } from '@/core/graph/subgraph/promotedInputWidget'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { InputWidgetConfig } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useApp } from '@/scripts/appInstance'
 import { useAppModeStore } from '@/stores/appModeStore'
 

@@ -29,7 +29,7 @@ import {
   setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { DraftPayloadBackend } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import {

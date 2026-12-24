@@ -4,14 +4,14 @@ import { defineComponent } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type {
   ComfyWorkflow,
   LoadedComfyWorkflow,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowTabActivityStore } from '@/platform/workflow/management/stores/workflowTabActivityStore'
 import { ChangeTracker } from '@/scripts/changeTracker'
-import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentOpenChatsStore } from '@/workbench/extensions/agent/stores/agent/agentOpenChatsStore'
@@ -23,7 +23,7 @@ import {
   useAgentWorkflowOpenNotices,
 } from './useAgentWorkflowNavigation'
 
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@comfyorg/telemetry'))
 

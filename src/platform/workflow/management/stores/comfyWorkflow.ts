@@ -1,9 +1,7 @@
 import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { getLegacyWorkflowId } from '@comfyorg/graph-model/workflowId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { markRaw, shallowRef, toRaw } from 'vue'
@@ -17,12 +15,11 @@ import {
   bindCanvasTracker,
   isCanvasOwner,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
-import { getLegacyWorkflowId } from '@/platform/workflow/core/utils/workflowId'
+import { UserFile } from '@/platform/workflow/management/stores/userFile'
+import type { UserFileSaveOptions } from '@/platform/workflow/management/stores/userFile'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import { UserFile } from '@/stores/userFileStore'
-import type { UserFileSaveOptions } from '@/stores/userFileStore'
 import { generateUUID, isValidUuid } from '@/utils/formatUtil'
 
 const ownedGraphs = new WeakMap<ComfyWorkflow, ShallowRef<Raw<LGraph> | null>>()
@@ -48,20 +45,6 @@ export function disposeRootGraph(graph: LGraph): void {
       errorType: 'failure_disposing_workflow_graph',
     })
   }
-}
-
-export interface InputWidgetConfig {
-  height?: number
-  description?: string
-}
-
-type LinearInputId = WidgetId | NodeLocatorId | SerializedNodeId
-type LinearOutputNodeId = SerializedNodeId
-export type LinearInput = [LinearInputId, string, InputWidgetConfig?]
-
-export interface LinearData {
-  inputs: LinearInput[]
-  outputs: LinearOutputNodeId[]
 }
 
 export interface PendingWarnings {

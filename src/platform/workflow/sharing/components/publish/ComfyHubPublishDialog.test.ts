@@ -7,7 +7,7 @@ import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import ComfyHubPublishDialog from '@/platform/workflow/sharing/components/publish/ComfyHubPublishDialog.vue'
@@ -95,7 +95,7 @@ vi.mock<unknown>(
 )
 
 vi.mock(import('@/composables/useErrorHandling'))
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 
 function setActiveWorkflow(workflow: Partial<LoadedComfyWorkflow>) {
   useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>(workflow)

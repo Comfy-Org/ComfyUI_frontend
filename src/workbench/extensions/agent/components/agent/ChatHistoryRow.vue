@@ -8,7 +8,7 @@ import { computed, ref } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import WorkflowTabStatus from '@/components/topbar/WorkflowTabStatus.vue'
+import WorkflowTabStatus from '@/platform/workflow/management/components/tabs/WorkflowTabStatus.vue'
 import type { ChatHistoryItem } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 
 import ChatHistorySelectButton from './ChatHistorySelectButton.vue'

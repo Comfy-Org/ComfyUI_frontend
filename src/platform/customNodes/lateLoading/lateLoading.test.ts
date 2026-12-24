@@ -20,7 +20,7 @@ import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import * as workflowService from '@/platform/workflow/core/services/workflowService'
+import * as workflowService from '@/platform/workflow/management/services/workflowService'
 import {
   ComfyWorkflow,
   useWorkflowStore,

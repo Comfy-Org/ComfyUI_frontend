@@ -10,7 +10,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowReactive, shallowRef, watch } from 'vue'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import type { AgentTurnTab } from '@/stores/workflowTabActivityStore'
+import type { AgentTurnTab } from '@/platform/workflow/management/stores/workflowTabActivityStore'
 import type {
   AgentMessages,
   RenderedAskKind,

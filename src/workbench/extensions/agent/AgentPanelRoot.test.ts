@@ -102,10 +102,11 @@ import { useBillingContext } from '@/platform/billing/composables/useBillingCont
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { registerTour } from '@/platform/onboarding/onboardingTours'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowTabActivityStore } from '@/platform/workflow/management/stores/workflowTabActivityStore'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
@@ -118,7 +119,6 @@ import { useDialogStore } from '@/stores/dialogStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import {
   saveSelection,
@@ -260,7 +260,7 @@ let canvasStore: ReturnType<typeof useCanvasStore>
 let executionErrors: Mocked<ReturnType<typeof useExecutionErrorStore>>
 let errorOverlay: Mocked<ReturnType<typeof useErrorOverlayStore>>
 
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 
 vi.mock<unknown>(import('@/utils/litegraphUtil'), async () => {
   const { LGraphNode } = await import('@/lib/litegraph/src/litegraph')

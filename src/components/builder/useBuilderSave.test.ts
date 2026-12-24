@@ -5,7 +5,7 @@ import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -25,7 +25,7 @@ vi.mock(import('@/composables/useErrorHandling'))
 
 vi.mock(import('@comfyorg/telemetry'))
 
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 
 vi.mock(import('@/services/dialogService'))
 

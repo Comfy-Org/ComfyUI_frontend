@@ -83,7 +83,7 @@ const workflowServiceMocks = vi.hoisted(() => ({
 }))
 
 vi.mock<unknown>(
-  import('@/platform/workflow/core/services/workflowService'),
+  import('@/platform/workflow/management/services/workflowService'),
   () => ({
     useWorkflowService: () => workflowServiceMocks,
   }),

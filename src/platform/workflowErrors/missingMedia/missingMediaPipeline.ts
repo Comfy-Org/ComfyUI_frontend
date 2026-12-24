@@ -3,8 +3,8 @@ import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { st } from '@/i18n'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { updatePendingWarnings } from '@/platform/workflow/management/utils/pendingWarnings'
 import { findWorkflowOwningRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
 import {
   isMissingMediaCandidateActive,

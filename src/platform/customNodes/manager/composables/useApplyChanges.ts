@@ -7,7 +7,7 @@ import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comf
 import { serverReportsBootId } from '@/platform/customNodes/serverBootId'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { api } from '@/scripts/api'
 
 export const useApplyChanges = createSharedComposable(() => {

@@ -14,7 +14,7 @@ import {
   removePendingMissingNodeTypesByNodeId,
   removePendingMissingNodeTypesByType,
   updatePendingWarnings,
-} from '@/platform/workflow/core/utils/pendingWarnings'
+} from '@/platform/workflow/management/utils/pendingWarnings'
 import { findWorkflowOwningRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 

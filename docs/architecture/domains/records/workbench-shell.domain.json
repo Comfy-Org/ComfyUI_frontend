@@ -19,12 +19,6 @@
       "path": "src/components/sidebar/**"
     },
     {
-      "path": "src/components/sidebar/tabs/SidebarTabCloseButton.vue"
-    },
-    {
-      "path": "src/components/sidebar/tabs/SidebarTabTemplate.vue"
-    },
-    {
       "path": "src/components/topbar/ActionBarButtons.vue"
     },
     {

@@ -13,7 +13,7 @@ import {
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { SyncWorkflowsOutcome } from '@/platform/workflow/management/stores/workflowStoreTypes'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'

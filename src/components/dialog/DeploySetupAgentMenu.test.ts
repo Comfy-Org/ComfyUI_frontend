@@ -12,8 +12,8 @@ import type { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import DeploySetupAgentMenu from '@/platform/openOnCloud/components/DeploySetupAgentMenu.vue'
 import { openDeploySetupDialog } from '@/platform/openOnCloud/openRunOnCloudDialog'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { openAgentApp } from '@/platform/workflow/deploy/utils/agentApps'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -32,7 +32,7 @@ vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 vi.mock(import('@/base/common/downloadUtil'), () => ({
   downloadBlob: vi.fn(),
 }))

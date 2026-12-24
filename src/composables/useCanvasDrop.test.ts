@@ -6,7 +6,7 @@ import { useCanvasDrop } from '@/composables/useCanvasDrop'
 import { usePragmaticDroppable } from '@/composables/usePragmaticDragAndDrop'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
 import { useLitegraphService } from '@/services/litegraphService'
@@ -28,7 +28,7 @@ vi.mock<unknown>(
   }),
 )
 
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 vi.mock(import('@/services/litegraphService'))
 vi.mock(import('@/scripts/app'))
 

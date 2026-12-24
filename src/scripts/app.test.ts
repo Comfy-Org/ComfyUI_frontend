@@ -103,8 +103,8 @@ import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelem
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
 import { isCanvasOwner } from '@/platform/workflow/core/canvasTrackerOwnership'
-import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { getDefaultWorkflow } from '@/platform/workflow/management/services/defaultWorkflowService'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import {
   ComfyWorkflow,
@@ -241,10 +241,13 @@ vi.mock(import('./pnginfo'), () => ({
   importA1111: mockImportA1111,
 }))
 
-vi.mock(import('@/platform/workflow/core/services/defaultWorkflowService'), {
-  spy: true,
-})
-vi.mock(import('@/platform/workflow/core/services/workflowService'), {
+vi.mock(
+  import('@/platform/workflow/management/services/defaultWorkflowService'),
+  {
+    spy: true,
+  },
+)
+vi.mock(import('@/platform/workflow/management/services/workflowService'), {
   spy: true,
 })
 

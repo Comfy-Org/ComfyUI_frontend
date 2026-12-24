@@ -5,13 +5,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import AppsSidebarTab from '@/components/sidebar/tabs/AppsSidebarTab.vue'
 import NodeBookmarkTreeExplorer from '@/components/sidebar/tabs/nodeLibrary/NodeBookmarkTreeExplorer.vue'
 import NodeLibrarySidebarTab from '@/components/sidebar/tabs/NodeLibrarySidebarTab.vue'
-import WorkflowsSidebarTab from '@/components/sidebar/tabs/WorkflowsSidebarTab.vue'
 import { useAppMode } from '@/composables/useAppMode'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import AppsSidebarTab from '@/platform/workflow/management/components/sidebar/AppsSidebarTab.vue'
+import WorkflowsSidebarTab from '@/platform/workflow/management/components/sidebar/WorkflowsSidebarTab.vue'
 import { useWorkflowBookmarkStore } from '@/platform/workflow/management/stores/workflowBookmarkStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
@@ -21,7 +21,7 @@ import { useSubgraphStore } from '@/stores/subgraphStore'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/composables/useAppMode'))
-vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/platform/workflow/management/services/workflowService'))
 vi.mock(
   import('@/platform/telemetry/searchQuery/useSearchQueryTracking'),
   () => ({

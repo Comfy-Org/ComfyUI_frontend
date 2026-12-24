@@ -1,4 +1,9 @@
-import type { ViewMode } from '@comfyorg/graph-model/appMode'
+import type {
+  InputWidgetConfig,
+  LinearData,
+  LinearInput,
+  ViewMode,
+} from '@comfyorg/graph-model/appMode'
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
@@ -14,11 +19,6 @@ import { resolveSubgraphInputTarget } from '@/core/graph/subgraph/resolveSubgrap
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type {
-  InputWidgetConfig,
-  LinearData,
-  LinearInput,
-} from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'

@@ -29,7 +29,7 @@ vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@/platform/workspace/projects/projectWorkflowsApi'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
-vi.mock(import('@/platform/workflow/core/services/workflowService'), () =>
+vi.mock(import('@/platform/workflow/management/services/workflowService'), () =>
   fromPartial({
     useWorkflowService: () =>
       fromPartial({

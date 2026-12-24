@@ -49,6 +49,7 @@ import { insertItems } from '@/core/graph/clipboard/graphTransfer'
 import { deserializeAndCreate } from '@/core/graph/clipboard/vintageClipboard'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
+import { restoreDynamicGroupInputs } from '@/core/graph/widgets/restoreDynamicGroupInputs'
 import { syncPromotedComboHostOptions } from '@/core/graph/widgets/syncPromotedComboHostOptions'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { setBackendNodeText, st, t } from '@/i18n'
@@ -104,25 +105,24 @@ import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
 import {
-  getDefaultWorkflow,
-  initDefaultWorkflow,
-} from '@/platform/workflow/core/services/defaultWorkflowService'
-import { presentRootGraph } from '@/platform/workflow/core/services/presentRootGraph'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
-import { restoreDynamicGroupInputs } from '@/platform/workflow/core/utils/restoreDynamicGroupInputs'
-import {
   buildSubgraphExecutionPaths,
   collectSubgraphDefinitions,
   parseFlattenableSubgraphDefinitions,
 } from '@/platform/workflow/core/utils/workflowFlattening'
 import type { FlattenableWorkflowNode } from '@/platform/workflow/core/utils/workflowFlattening'
+import {
+  getDefaultWorkflow,
+  initDefaultWorkflow,
+} from '@/platform/workflow/management/services/defaultWorkflowService'
+import { presentRootGraph } from '@/platform/workflow/management/services/presentRootGraph'
+import { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { disposeRootGraph } from '@/platform/workflow/management/stores/comfyWorkflow'
 import {
   ComfyWorkflow,
   useWorkflowStore,
 } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { updatePendingWarnings } from '@/platform/workflow/management/utils/pendingWarnings'
 import { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
 import { resolveAccountPrecondition } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { runMissingMediaPipeline } from '@/platform/workflowErrors/missingMedia/missingMediaPipeline'

@@ -2,7 +2,7 @@ import { effectScope, watch } from 'vue'
 import type { EffectScope, Ref } from 'vue'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
+import { useWorkflowTabActivityStore } from '@/platform/workflow/management/stores/workflowTabActivityStore'
 
 import { setAgentTabTitlePrefix } from './agentTabTitlePrefix'
 

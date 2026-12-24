@@ -642,7 +642,7 @@
         "count": 1
       }
     },
-    "src/components/sidebar/tabs/BaseWorkflowsSidebarTab.vue": {
+    "src/platform/workflow/management/components/sidebar/BaseWorkflowsSidebarTab.vue": {
       "complexity_moderate": {
         "count": 1
       },
@@ -1028,7 +1028,7 @@
         "count": 1
       }
     },
-    "src/composables/useWorkflowActionsMenu.ts": {
+    "src/platform/workflow/management/composables/useWorkflowActionsMenu.ts": {
       "complexity_critical": {
         "count": 1
       },
@@ -1900,7 +1900,7 @@
         "count": 1
       }
     },
-    "src/platform/workflow/core/services/workflowService.ts": {
+    "src/platform/workflow/management/services/workflowService.ts": {
       "complexity_critical": {
         "count": 1
       },
@@ -3092,7 +3092,7 @@
     "src/composables/useTreeExpansion.ts:high impact",
     "src/platform/billing/subscription/components/CreditsTile.vue:complexity",
     "src/platform/assets/composables/useMediaAssetActions.ts:complexity",
-    "src/platform/workflow/core/services/workflowService.ts:circular dependency",
+    "src/platform/workflow/management/services/workflowService.ts:circular dependency",
     "src/services/litegraphService.ts:circular dependency",
     "src/lib/litegraph/src/subgraph/SubgraphNode.ts:circular dependency",
     "src/components/rightSidePanel/errors/MissingPackGroupRow.vue:complexity",

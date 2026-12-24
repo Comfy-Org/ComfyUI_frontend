@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import type { LinearInput } from '@comfyorg/graph-model/appMode'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
 import { remove } from 'es-toolkit'
 import { computed } from 'vue'
 
-import type { LinearInput } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useAppModeStore } from '@/stores/appModeStore'
 
 const { widgetId, name } = defineProps<{

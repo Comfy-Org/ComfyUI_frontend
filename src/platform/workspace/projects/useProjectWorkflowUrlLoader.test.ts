@@ -23,7 +23,7 @@ import {
   currentProjectId,
   setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
-import type { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import type { useWorkflowService } from '@/platform/workflow/management/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
@@ -45,7 +45,7 @@ const openWorkflowMock =
   vi.fn<ReturnType<typeof useWorkflowService>['openWorkflow']>()
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
-vi.mock(import('@/platform/workflow/core/services/workflowService'), () =>
+vi.mock(import('@/platform/workflow/management/services/workflowService'), () =>
   fromPartial({
     useWorkflowService: () => fromPartial({ openWorkflow: openWorkflowMock }),
   }),

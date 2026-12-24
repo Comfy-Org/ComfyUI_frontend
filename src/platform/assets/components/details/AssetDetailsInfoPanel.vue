@@ -169,8 +169,8 @@ import type { LineageStep } from '@/platform/assets/lineage/lineageTrail'
 import LineageTrail from '@/platform/assets/lineage/LineageTrail.vue'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import { resolveAssetViewer } from '@/platform/assets/utils/assetViewer'
+import { supportsWorkflowMetadata } from '@/platform/assets/utils/workflowExtractionUtil'
 import { isCloud } from '@/platform/distribution/types'
-import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
 
 const KIND_LABEL_KEYS: Record<AssetViewerKind, string> = {
   image: 'assetDetails.kind.image',
