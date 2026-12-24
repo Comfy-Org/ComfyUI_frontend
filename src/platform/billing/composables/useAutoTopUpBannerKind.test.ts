@@ -66,6 +66,8 @@ function arrange(scenario: Scenario) {
     isReady: computed(() => true),
     ensureRead: vi.fn(),
     retry: vi.fn(),
+    reread: vi.fn(),
+    holdReturnRefresh: vi.fn(),
   })
   const scope = effectScope()
   onTestFinished(() => scope.stop())

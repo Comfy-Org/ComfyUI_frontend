@@ -1,9 +1,12 @@
 import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { render } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { markRaw } from 'vue'
 
+import { i18n } from '@/i18n'
+import MaintenancePage from '@/platform/cloud/maintenance/MaintenancePage.vue'
 import { registerCoreKeybindingCommands } from '@/platform/keybindings/__fixtures__/registerCoreKeybindingCommands'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
@@ -148,6 +151,15 @@ describe('keybindingService - dialog gate', () => {
     } finally {
       document.body.removeChild(dialog)
     }
+  })
+
+  it('does NOT queue a job with Ctrl+Enter while the Cloud maintenance notice covers the app', async () => {
+    render(MaintenancePage, { global: { plugins: [i18n] } })
+
+    const event = createKeyboardEvent('Enter', document.body, { ctrlKey: true })
+    await keybindingService.keybindHandler(event)
+
+    expect(useCommandStore().execute).not.toHaveBeenCalled()
   })
 
   it('executes Ctrl+S while an ARIA modal is hidden', async () => {

@@ -41,6 +41,7 @@ import { createLoggedTransport } from './agentCrdtTransport'
 import type { AgentDocFrameTransport } from './agentDocFrameTransport'
 import {
   docAddsInteriorThroughHost,
+  docFeedsInteriorInputFromIo,
   docRoutesInteriorThroughHost,
   readInteriorInputNames,
   readDocPromotedWidgets,
@@ -742,6 +743,11 @@ export function useAgentCrdtFollower(
     boundDoc: () => follower.value?.boundDoc() ?? null,
     docInteriorInputNames: (address: InteriorNodeAddress) =>
       follower.value?.docInteriorInputNames(address) ?? null,
+    docFeedsInteriorInputFromIo: (
+      address: InteriorNodeAddress,
+      targetSlot: number,
+    ) =>
+      follower.value?.docFeedsInteriorInputFromIo(address, targetSlot) ?? true,
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       follower.value?.notifyWidgetWriteRefused(nodeId, widgetName),
     replayHeldLinks: (input: DeferredLinkInput) =>
@@ -1040,6 +1046,15 @@ function startAgentCrdtFollower(
         readBack:
           outcome.state === 'acknowledged' && isCurrentWorkflow(workflowId),
       })
+      if (readBack && outcome.state === 'acknowledged')
+        reportAgentProjection(
+          {
+            opIds: outcome.ops.map((op) => op.op_id),
+            seq: outcome.result.seq ?? 0,
+          },
+          'read_back',
+          readBack,
+        )
       if (readBack && readBack.failureCount > 0) markProjectionStale(workflowId)
     }
     if (outcome.state === 'acknowledged') compensateAcknowledgedOps(outcome)
@@ -1962,6 +1977,17 @@ function startAgentCrdtFollower(
             String(address.interiorNodeId),
           )
         : null,
+    docFeedsInteriorInputFromIo: (
+      address: InteriorNodeAddress,
+      targetSlot: number,
+    ) =>
+      !bridge.isSubscribeBaselineIntegrated ||
+      docFeedsInteriorInputFromIo(
+        bridge.follower.doc,
+        address.definitionId,
+        String(address.interiorNodeId),
+        targetSlot,
+      ),
     notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
       rejectedOpNotifier.notifyWidgetWriteRefused(nodeId, widgetName),
     replayHeldLinks: (input: DeferredLinkInput) => {

@@ -248,6 +248,21 @@ describe('NodeTooltip', () => {
     expect(screen.queryByText(jsonTooltip)).not.toBeInTheDocument()
   })
 
+  it('shows a touch hint from an element marked as a canvas surface', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    vi.mocked(mockIsOverNodeInput).mockReturnValue(0)
+    vi.mocked(mockCanvas.graph.getNodeOnPos).mockReturnValue(createSam3Node())
+    render(NodeTooltip)
+    const hitArea = document.body.appendChild(document.createElement('div'))
+    hitArea.dataset.canvasSurface = ''
+
+    await user.pointer({ keys: '[TouchA>]', target: hitArea })
+    await vi.advanceTimersByTimeAsync(appTooltipProviderDefaults.delayDuration)
+
+    expect(screen.getByText(jsonTooltip)).toBeVisible()
+  })
+
   it('ignores a touch drag before the graph canvas exists', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     const errors: unknown[] = []

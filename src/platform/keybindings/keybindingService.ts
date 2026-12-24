@@ -14,6 +14,15 @@ import type { ModalSource } from '@/utils/modalUtil'
 import { CORE_KEYBINDINGS } from './defaults'
 import { consultEscapeOverride } from './escapeOverride'
 
+/**
+ * Safari autofill and password managers dispatch synthetic `keydown` events
+ * with no `key`. They are not shortcuts, and a key combo cannot be built from
+ * them.
+ */
+function hasKey(event: KeyboardEvent): boolean {
+  return typeof event.key === 'string' && event.key !== ''
+}
+
 function readSavedBindings(saved: unknown[]) {
   const valid = saved.flatMap((entry) => {
     const parsed = zKeybinding.safeParse(entry)
@@ -110,7 +119,7 @@ export function useKeybindingService() {
   }
 
   function executeCanvasKeybinding(event: KeyboardEvent): boolean {
-    if (event.type !== 'keydown' || event.repeat) return false
+    if (event.type !== 'keydown' || event.repeat || !hasKey(event)) return false
     if (isModalOpen(dialogStore.dialogStack.length)) return false
 
     const keybinding = getExecutableKeybinding(KeyComboImpl.fromEvent(event))
@@ -123,6 +132,8 @@ export function useKeybindingService() {
   }
 
   async function keybindHandler(event: KeyboardEvent) {
+    if (!hasKey(event)) return
+
     const keyCombo = KeyComboImpl.fromEvent(event)
     if (keyCombo.isModifier) {
       return

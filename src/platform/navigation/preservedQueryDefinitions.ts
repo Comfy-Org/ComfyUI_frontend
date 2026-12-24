@@ -53,6 +53,11 @@ export const PRESERVED_QUERY_DEFINITIONS: PreservedQueryDefinition[] = [
     keys: ['assets'],
   },
   {
+    namespace: PRESERVED_QUERY_NAMESPACES.ASSET,
+    keys: ['asset'],
+    rejectRepeated: true,
+  },
+  {
     namespace: PRESERVED_QUERY_NAMESPACES.DESKTOP_LOGIN,
     keys: ['desktop_login_code'],
     stripAfterCapture: true,

@@ -21,6 +21,7 @@ import type {
   WidgetCallbackOptions,
 } from '@comfyorg/graph-model/widgets'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { getMediaTypeFromFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { every, filter, head, isEmpty, isEqual, map } from 'es-toolkit/compat'
 
 import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
@@ -54,7 +55,7 @@ export function isVideoNode(node: LGraphNode | undefined): node is VideoNode {
 }
 
 /**
- * Check if output data indicates animated content (animated webp/png or video).
+ * Check if output data indicates animated content (an animated image or video).
  */
 export function isAnimatedOutput(
   output: Pick<ExecutedWsMessage['output'], 'animated'> | undefined,
@@ -63,20 +64,17 @@ export function isAnimatedOutput(
 }
 
 /**
- * Check if output data indicates video content (animated but not webp/png).
+ * Check if output data indicates video content (animated, and no file is an image).
  */
 export function isVideoOutput(
   output: ExecutedWsMessage['output'] | undefined,
 ): boolean {
   if (!isAnimatedOutput(output)) return false
 
-  const isAnimatedWebp = output?.images?.some((img: ResultItem | null) =>
-    img?.filename?.endsWith('.webp'),
+  return !output?.images?.some(
+    (img: ResultItem | null) =>
+      getMediaTypeFromFilename(img?.filename) === 'image',
   )
-  const isAnimatedPng = output?.images?.some((img: ResultItem | null) =>
-    img?.filename?.endsWith('.png'),
-  )
-  return !isAnimatedWebp && !isAnimatedPng
 }
 
 export function isAudioNode(node: LGraphNode | undefined): boolean {
