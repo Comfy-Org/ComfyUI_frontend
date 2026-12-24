@@ -28,6 +28,7 @@
             v-if="showsControls"
             v-model:theme="theme"
             v-model:waiting-dot="waitingDot"
+            :loading="!isReady"
             :story
             @restart="restart"
             @hide="showsControls = false"
@@ -47,13 +48,12 @@
             allow="clipboard-read; clipboard-write"
             class="size-full border-0"
           />
-          <div
-            v-if="!isReady"
-            class="absolute inset-0 grid place-items-center bg-background text-sm text-muted-foreground"
-            role="status"
-          >
-            {{ copy.opening }}
-          </div>
+          <LoadingLayer
+            :label="copy.loading(story.scenario.value.title)"
+            :loading="!isReady"
+            :slow="isSlow"
+            @reload="reloadPage"
+          />
         </SplitterPanel>
       </SplitterGroup>
     </main>
@@ -65,7 +65,7 @@ import SplitterGroup from '@comfyorg/design-system/splitter/SplitterGroup'
 import SplitterPanel from '@comfyorg/design-system/splitter/SplitterPanel'
 import SplitterResizeHandle from '@comfyorg/design-system/splitter/SplitterResizeHandle'
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useTimeoutFn } from '@vueuse/core'
 import {
   nextTick,
   onMounted,
@@ -84,9 +84,12 @@ import { useStoryRunner } from '@/prototypes/des1417/story/useStoryRunner'
 import AssistantChat from './AssistantChat.vue'
 import { copy } from './copy'
 import DemoControls from './DemoControls.vue'
+import LoadingLayer from './LoadingLayer.vue'
 import PersonTask from './PersonTask.vue'
 
 const BRIDGE_POLL_MS = 100
+const SLOW_MS = 20_000
+const DRAW_WAIT_MS = 400
 
 const story = useStoryRunner()
 const theme = useSafeLocalStorage<'dark' | 'light'>('des1417.theme', 'dark')
@@ -95,6 +98,10 @@ const showsControls = ref(true)
 const frame = useTemplateRef<HTMLIFrameElement>('frame')
 const frameKey = ref(0)
 const isReady = ref(false)
+const isSlow = ref(false)
+const slowTimer = useTimeoutFn(() => (isSlow.value = !isReady.value), SLOW_MS, {
+  immediate: false,
+})
 
 let comfy: ComfyBridge | null = null
 let loadId = 0
@@ -108,10 +115,29 @@ function copyTheme() {
   if (source.dataset.theme) documentElement.dataset.theme = source.dataset.theme
 }
 
-async function start() {
-  const load = ++loadId
+function reloadPage() {
+  window.location.reload()
+}
+
+function nextDraw(): Promise<void> {
+  const view = frame.value?.contentWindow
+  return new Promise((resolve) => {
+    setTimeout(resolve, DRAW_WAIT_MS)
+    view?.requestAnimationFrame(() =>
+      view.requestAnimationFrame(() => resolve()),
+    )
+  })
+}
+
+function beginLoading(): number {
   isReady.value = false
+  isSlow.value = false
   comfy = null
+  slowTimer.start()
+  return ++loadId
+}
+
+async function start(load = beginLoading()) {
   for (;;) {
     if (load !== loadId) return
     const bridge = frame.value?.contentWindow?.des1417Bridge
@@ -125,16 +151,19 @@ async function start() {
   if (load !== loadId) return
   comfy.setShowWaitingDot(waitingDot.value)
   copyTheme()
+  await nextDraw()
+  if (load !== loadId) return
+  slowTimer.stop()
   isReady.value = true
   await story.play(comfy)
 }
 
 async function restart() {
   story.stop()
-  isReady.value = false
+  const load = beginLoading()
   frameKey.value++
   await nextTick()
-  await start()
+  await start(load)
 }
 
 function openNode({ nodeId, workflow, label }: NodeRef) {
@@ -154,6 +183,6 @@ useEventListener('keydown', (event: KeyboardEvent) => {
     showsControls.value = !showsControls.value
 })
 
-onMounted(start)
+onMounted(() => start())
 onUnmounted(() => loadId++)
 </script>

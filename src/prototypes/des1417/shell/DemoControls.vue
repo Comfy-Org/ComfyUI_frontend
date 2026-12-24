@@ -8,7 +8,12 @@
       <template #trigger>
         <Button variant="textonly" size="md" class="gap-1 px-2">
           {{ story.scenario.value.title }}
-          <i class="icon-[lucide--chevron-down] size-3.5" aria-hidden="true" />
+          <Spinner v-if="loading" class="size-3.5" aria-hidden="true" />
+          <i
+            v-else
+            class="icon-[lucide--chevron-down] size-3.5"
+            aria-hidden="true"
+          />
         </Button>
       </template>
     </Menu>
@@ -57,6 +62,7 @@
 import Button from '@comfyorg/design-system/button/Button'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import Menu from '@comfyorg/design-system/menu/Menu'
+import Spinner from '@comfyorg/design-system/spinner/Spinner'
 import { computed, ref } from 'vue'
 
 import { scenarios } from '@/prototypes/des1417/story/scenarios'
@@ -67,7 +73,10 @@ import type {
 
 import { copy } from './copy'
 
-const { story } = defineProps<{ story: StoryRunner }>()
+const { loading, story } = defineProps<{
+  loading: boolean
+  story: StoryRunner
+}>()
 const theme = defineModel<'dark' | 'light'>('theme', { required: true })
 const waitingDot = defineModel<boolean>('waitingDot', { required: true })
 const emit = defineEmits<{ restart: []; hide: [] }>()
