@@ -300,7 +300,6 @@ const zPartialEditOutcome = z
     failure_code: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
     requires_canvas_refresh: z.literal(true),
   })
-  .strict()
   .refine(
     (v) =>
       v.applied_count <= v.failed_index &&
