@@ -177,6 +177,41 @@ test.describe('Dropped grown-slot edit warning', () => {
       },
     )
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25877#discussion_r5043059744
+    for (const action of ['delete', 'clear'] as const) {
+      test(
+        `clears the mark after an acknowledged ${action} removes the affected node`,
+        { tag: ['@cloud', '@agent', '@vue-nodes'] },
+        async ({ autogrowHandWiredLink: ctx }) => {
+          await replaceImage2(ctx)
+          await ctx.page.clock.fastForward(GROW_CONFIRMATION_DEADLINE_MS + 1)
+          await nextFrame(ctx.page)
+          await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+          await expect(editNotSentMark(ctx)).toHaveCount(1)
+          ctx.releaseUpdates()
+          await ctx.hostSocket.waitForDelivery()
+          await ctx.page.evaluate(
+            ({ action, id }) => {
+              const graph = window.app!.graph
+              if (action === 'clear') graph.clear()
+              else graph.remove(graph.getNodeById(id)!)
+            },
+            { action, id: toNodeId(GPT_NODE_ID) },
+          )
+          await expect
+            .poll(() =>
+              ctx.host
+                .projection()
+                .nodes.some((node) => String(node.id) === String(GPT_NODE_ID)),
+            )
+            .toBe(false)
+          await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+          await nextFrame(ctx.page)
+          await expect(editNotSentMark(ctx)).toHaveCount(0)
+        },
+      )
+    }
+
     test(
       'clears the mark when the document resets',
       { tag: ['@cloud', '@agent', '@vue-nodes'] },

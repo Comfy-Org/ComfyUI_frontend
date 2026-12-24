@@ -1020,8 +1020,8 @@ function startAgentCrdtFollower(
   const workflowsWithUnsyncedOps = new Set<string>()
   // Grown inputs whose link edits were dropped, per workflow. A workflow
   // stays marked until every one of them is resolved: a later link op on the
-  // same input is applied, or the document resets.
-  const workflowsWithUnsentIntent = new Map<string, Set<string>>()
+  // same input is applied, its node is removed, or the document resets.
+  const workflowsWithUnsentIntent = new Map<string, Map<string, string>>()
   const droppedInputKey = (nodeId: string, inputName: string): string =>
     JSON.stringify([nodeId, inputName])
   const linkOpInputKey = (op: Op): string | undefined => {
@@ -1039,7 +1039,7 @@ function startAgentCrdtFollower(
       ? undefined
       : droppedInputKey(nodeId, inputName)
   }
-  const resolveRedoneInputs = (
+  const resolveDroppedInputs = (
     outcome: Extract<BatchOutcome, { state: 'acknowledged' }>,
     workflowId: string,
   ): void => {
@@ -1049,6 +1049,17 @@ function startAgentCrdtFollower(
     const overwritten = new Set(outcome.result.lwwDropped)
     for (const op of outcome.ops) {
       if (!applied.has(op.op_id) || overwritten.has(op.op_id)) continue
+      if (op.op === 'delete_node' || op.op === 'clear') {
+        const removed = new Set(
+          op.op === 'clear'
+            ? op.removed_nodes.map(String)
+            : [String(op.node_id)],
+        )
+        for (const [key, nodeId] of dropped) {
+          if (removed.has(nodeId)) dropped.delete(key)
+        }
+        continue
+      }
       const key = linkOpInputKey(op)
       if (key !== undefined) dropped.delete(key)
     }
@@ -1090,7 +1101,7 @@ function startAgentCrdtFollower(
     if (workflowId !== null && outcome.state !== 'acknowledged')
       workflowsWithUnsyncedOps.add(workflowId)
     if (workflowId !== null && outcome.state === 'acknowledged') {
-      resolveRedoneInputs(outcome, workflowId)
+      resolveDroppedInputs(outcome, workflowId)
       if (!workflowsWithUnsentIntent.has(workflowId))
         waitingEdits.acknowledged(workflowId)
       noteAcknowledgedSeq(workflowId, outcome.result.seq)
@@ -2005,8 +2016,9 @@ function startAgentCrdtFollower(
     },
     noteDroppedEdits: (target: string, input: DeferredLinkInput) => {
       workflowsWithUnsyncedOps.add(target)
-      const dropped = workflowsWithUnsentIntent.get(target) ?? new Set()
-      dropped.add(droppedInputKey(input.nodeId, input.inputName))
+      const dropped =
+        workflowsWithUnsentIntent.get(target) ?? new Map<string, string>()
+      dropped.set(droppedInputKey(input.nodeId, input.inputName), input.nodeId)
       workflowsWithUnsentIntent.set(target, dropped)
       recordUnsynced()
     },

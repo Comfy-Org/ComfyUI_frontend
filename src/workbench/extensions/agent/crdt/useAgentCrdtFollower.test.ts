@@ -4835,6 +4835,59 @@ describe('useAgentCrdtFollower', () => {
         }
       })
 
+      it.for([deleteNode('5'), { op: 'clear' as const, removed_nodes: [5] }])(
+        'HC-13f: applied $op resolves only the removed nodes’ dropped inputs',
+        async (operation) => {
+          vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+          try {
+            const workflowId = 'wf-hc-13f'
+            const writer = mountWriter(workflowId)
+            await nextTick()
+            dispatchFrame('doc_subscribed', { ok: true, workflowId })
+            writer.noteDroppedEdits(
+              workflowId,
+              grownInput(workflowId, 'images.image1'),
+            )
+            writer.noteDroppedEdits(
+              workflowId,
+              grownInput(workflowId, 'images.image2'),
+            )
+            vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS + 1)
+            expect(writer.waitingEditWorkflowIds.value.has(workflowId)).toBe(
+              true,
+            )
+
+            writer.enqueue([deleteNode('5')])
+            await Promise.resolve()
+            settleSent(0, false)
+            vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS + 1)
+            expect(writer.waitingEditWorkflowIds.value.has(workflowId)).toBe(
+              true,
+            )
+
+            writer.noteDroppedEdits(workflowId, {
+              ...grownInput(workflowId, 'images.image1'),
+              nodeId: '6',
+            })
+            writer.enqueue([operation])
+            await Promise.resolve()
+            settleSent(1, true)
+            vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS + 1)
+            expect(writer.waitingEditWorkflowIds.value.has(workflowId)).toBe(
+              true,
+            )
+
+            writer.enqueue([deleteNode('6')])
+            await Promise.resolve()
+            settleSent(2, true)
+            expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+            writer.unmount()
+          } finally {
+            vi.useRealTimers()
+          }
+        },
+      )
+
       it('HC-13b: unbound local intent that is not a drop never shows the waiting mark', async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
         try {
