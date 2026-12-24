@@ -16,6 +16,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { useWorkflowLinkUrlLoader } from '@/platform/workflow/management/composables/useWorkflowLinkUrlLoader'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -188,6 +189,11 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/composables/useFeatureFlags'))
+
+const refreshRemoteConfigMock = vi.hoisted(() => vi.fn<() => Promise<void>>())
+vi.mock(import('@/platform/remoteConfig/refreshRemoteConfig'), () => ({
+  refreshRemoteConfig: refreshRemoteConfigMock,
+}))
 
 type WorkflowPersistence = ReturnType<typeof useWorkflowPersistenceV2>
 
@@ -654,10 +660,23 @@ describe('useWorkflowPersistenceV2', () => {
   })
 
   describe('latest saved workflow fallback (BE-30101)', () => {
+    function publishWorkspaceAnswer(enabled: boolean) {
+      Object.assign(useFeatureFlags().flags, {
+        openLatestSavedWorkflowEnabled: enabled,
+      })
+      useRemoteConfigStore().acceptConfig(
+        { open_latest_saved_workflow_enabled: enabled },
+        true,
+      )
+    }
+
     beforeEach(() => {
       Object.assign(useFeatureFlags().flags, {
-        openLatestSavedWorkflowEnabled: true,
+        openLatestSavedWorkflowEnabled: false,
       })
+      refreshRemoteConfigMock.mockImplementation(async () =>
+        publishWorkspaceAnswer(true),
+      )
     })
 
     function attachSaved(name: string, modified: number) {
@@ -714,11 +733,39 @@ describe('useWorkflowPersistenceV2', () => {
       expect(openWorkflowMock).not.toHaveBeenCalled()
     })
 
-    it('stays off on Cloud while the flag is off', async () => {
+    it('decides on the workspace-scoped answer, not the startup config', async () => {
       distributionMocks.isCloud = true
       Object.assign(useFeatureFlags().flags, {
-        openLatestSavedWorkflowEnabled: false,
+        openLatestSavedWorkflowEnabled: true,
       })
+      refreshRemoteConfigMock.mockImplementation(async () =>
+        publishWorkspaceAnswer(false),
+      )
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      await initializeWorkflow()
+
+      expect(refreshRemoteConfigMock).toHaveBeenCalledOnce()
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+    })
+
+    it('skips the config refresh when there is no saved workflow', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      await initializeWorkflow()
+
+      expect(refreshRemoteConfigMock).not.toHaveBeenCalled()
+    })
+
+    it('stays off on Cloud while the flag is off', async () => {
+      distributionMocks.isCloud = true
+      refreshRemoteConfigMock.mockImplementation(async () =>
+        publishWorkspaceAnswer(false),
+      )
       vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
       attachSaved('Latest.json', 3_000)
 

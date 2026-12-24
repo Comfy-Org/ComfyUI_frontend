@@ -21,6 +21,8 @@ import {
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { LOCAL_HANDOFF_PARAM } from '@/platform/openOnCloud/localHandoffProtocol'
+import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { stringifyWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
@@ -360,13 +362,26 @@ export function useWorkflowPersistenceV2() {
   })
 
   const LATEST_SAVED_ATTEMPTS = 3
+  const WORKSPACE_CONFIG_WAIT_MS = 5_000
+
+  const latestSavedEnabledForWorkspace = async () => {
+    const remoteConfigStore = useRemoteConfigStore()
+    const startupConfig = remoteConfigStore.config
+    await refreshRemoteConfig()
+    await until(() => remoteConfigStore.config).not.toBe(startupConfig, {
+      timeout: WORKSPACE_CONFIG_WAIT_MS,
+    })
+    return flags.openLatestSavedWorkflowEnabled
+  }
 
   const openLatestSavedWorkflow = async (isCurrent: () => boolean) => {
-    if (!isCloud || !flags.openLatestSavedWorkflowEnabled) return false
+    if (!isCloud) return false
     const candidates = workflowStore.persistedWorkflows
       .filter((workflow) => workflow.path.toLowerCase().endsWith('.json'))
       .sort((a, b) => b.lastModified - a.lastModified)
       .slice(0, LATEST_SAVED_ATTEMPTS)
+    if (candidates.length === 0) return false
+    if (!(await latestSavedEnabledForWorkspace())) return false
     for (const candidate of candidates) {
       if (!isCurrent()) return false
       try {
