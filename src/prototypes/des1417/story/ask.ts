@@ -3,6 +3,7 @@ import type { EditOp } from '@/prototypes/des1417/bridge'
 import {
   POSTER,
   ask,
+  askToRun,
   change,
   firstSampler,
   howIsItGoing,
@@ -19,7 +20,7 @@ import {
   set,
   valueOf,
 } from './parts'
-import type { Message, NodeRef, Reply, Scenario } from './types'
+import type { Message, NodeRef, Reply, Scenario, Step } from './types'
 
 const askAboutIt: Scenario = {
   id: 'ask-about-it',
@@ -77,13 +78,13 @@ const askAboutIt: Scenario = {
             p: [
               'The ',
               secondSampler,
-              ' is slow too, because it works on the enlarged image. I haven’t changed anything. Want me to make it faster?',
+              ' is slow too, because it works on the enlarged image. I haven’t changed anything.',
             ],
           },
         ]
       },
     },
-    ask('No. Which node controls the style?', /\b(which|style|look|node)\b/i),
+    ask('Which node controls the style?', /\b(which|style|look|node)\b/i),
     say({
       p: [
         lora,
@@ -174,7 +175,7 @@ const upscaleModel: NodeRef = { nodeId: 22, label: 'Load Upscale Model' }
 const loadImage: NodeRef = { nodeId: 21, label: 'Load Image' }
 
 const whichSampler: Message = [
-  { p: ['“Poster” has 2 KSamplers. Which one do you mean?'] },
+  { p: ['I found 2 nodes with that name in “Poster”:'] },
   {
     list: [
       [firstSampler, ', 30 steps. It makes the first image.'],
@@ -184,6 +185,45 @@ const whichSampler: Message = [
       ],
     ],
   },
+]
+
+const lowerFirst: Step[] = [
+  ...change('Lowering the steps', 'Changed steps from 30 to 20', [
+    set(9, 'steps', 20),
+  ]),
+  say({
+    p: [
+      firstSampler,
+      ' in “Poster” now uses 20 steps instead of 30. The other KSampler is the same as before.',
+    ],
+  }),
+]
+const lowerSecond: Step[] = [
+  ...change('Lowering the steps', 'Changed steps from 12 to 8', [
+    set(13, 'steps', 8),
+  ]),
+  say({
+    p: [
+      'The ',
+      secondSampler,
+      ' in “Poster” now uses 8 steps instead of 12. The first one is the same as before.',
+    ],
+  }),
+]
+const lowerBoth: Step[] = [
+  ...change('Lowering the steps in both', 'Lowered the steps in 2 nodes', [
+    set(9, 'steps', 20),
+    set(13, 'steps', 8),
+  ]),
+  say({
+    p: [
+      'In “Poster”, ',
+      firstSampler,
+      ' now uses 20 steps instead of 30, and the ',
+      secondSampler,
+      ' uses 8 instead of 12. Undo in ComfyUI takes both back in one step.',
+    ],
+  }),
 ]
 
 const nameTheNode: Scenario = {
@@ -198,34 +238,44 @@ const nameTheNode: Scenario = {
     { do: 'say', message: whichSampler },
     {
       do: 'user',
+      prompt: {
+        kind: 'choice',
+        question: '“Poster” has 2 KSamplers. Which one do you mean?',
+      },
       replies: [
         {
-          say: 'The one that makes the first image',
+          say: 'First image, 30 steps',
+          detail: 'Makes the first image, before it’s enlarged.',
           match: /\b(first|makes|30)\b/i,
+          next: lowerFirst,
+        },
+        {
+          say: 'Added detail, 12 steps',
+          detail: 'Adds detail after the image is enlarged.',
+          match: /\b(second|detail|12)\b/i,
+          next: lowerSecond,
+        },
+        {
+          say: 'Both',
+          detail: 'Lower the steps in both KSamplers.',
+          match: /\b(both|all)\b/i,
+          next: lowerBoth,
         },
         {
           say: 'The upper left one',
+          answers: 'other',
           match: /\b(upper|left|right|top|bottom)\b/i,
           asksAgain: true,
           next: [
             say({
               p: [
-                'I don’t want to guess from the position, because nodes move. Click a link above to see each one, then tell me which.',
+                'I don’t want to guess from the position, because nodes move. Click a link above to see each one, then choose.',
               ],
             }),
           ],
         },
       ],
     },
-    ...change('Lowering the steps', 'Changed steps from 30 to 20', [
-      set(9, 'steps', 20),
-    ]),
-    say({
-      p: [
-        firstSampler,
-        ' in “Poster” now uses 20 steps instead of 30. The other KSampler is the same as before.',
-      ],
-    }),
     ask(
       'Use less memory in the node that loads the model',
       /\b(loads?|model|memory|less)\b/i,
@@ -372,10 +422,13 @@ const commentOnResult: Scenario = {
     say({
       p: [
         prompt,
-        ' now asks for “bright soft morning light”. The rest of your text is the same. It needs a run to show. It runs on this computer and uses no credits. Run it?',
+        ' now asks for “bright soft morning light”. The rest of your text is the same. A run uses this computer and no credits.',
       ],
     }),
-    ask('Yes, run it', /\b(yes|yep|sure|ok|okay|run|go)\b/i),
+    askToRun(
+      'The prompt is changed. Not run yet.',
+      'OK, I didn’t run it. The new prompt is still in “Poster”.',
+    ),
     ...runAndShow('Terracotta bottle in bright light'),
   ],
 }

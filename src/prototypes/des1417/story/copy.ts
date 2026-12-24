@@ -7,14 +7,13 @@ import {
   say,
   secondSampler,
   set,
+  upscalePoster,
+  upscalerAdded,
 } from './parts'
-import type { NodeRef, Scenario, Step } from './types'
+import type { Scenario, Step } from './types'
 
 const wasCopied: Extract<Step, { do: 'person' }>['isDone'] = (comfy) =>
   comfy.copiedText() !== null
-
-const upscaler: NodeRef = { nodeId: 16, label: 'Load Upscale Model' }
-const upscale: NodeRef = { nodeId: 17, label: 'Upscale Image (using Model)' }
 
 const copyNode: Scenario = {
   id: 'copy-node',
@@ -89,33 +88,15 @@ const copyWorkflow: Scenario = {
       pastes: true,
     }),
     read('“Upscale 4x” and “Poster”', 1100),
-    ...change('Adding the upscaler', 'Added the upscaler from “Upscale 4x”', [
-      {
-        kind: 'addNode',
-        id: 16,
-        type: 'UpscaleModelLoader',
-        pos: [1160, 690],
-        size: [300, 80],
-      },
-      set(16, 'model_name', '4x-UltraSharp.pth'),
-      {
-        kind: 'addNode',
-        id: 17,
-        type: 'ImageUpscaleWithModel',
-        pos: [1540, 550],
-        size: [320, 60],
-      },
-      { kind: 'connect', from: 16, output: 0, to: 17, input: 'upscale_model' },
-      { kind: 'connect', from: 14, output: 0, to: 17, input: 'image' },
-      { kind: 'connect', from: 17, output: 0, to: 15, input: 'images' },
-    ]),
+    ...change(
+      'Adding the upscaler',
+      'Added the upscaler from “Upscale 4x”',
+      upscalePoster,
+    ),
     say({
       p: [
-        'Added to “Poster”: ',
-        upscaler,
-        ' with 4x-UltraSharp, and ',
-        upscale,
-        '. They run just before the image is saved. I only read “Upscale 4x”, and changed nothing in it.',
+        ...upscalerAdded,
+        ' I only read “Upscale 4x”, and changed nothing in it.',
       ],
     }),
   ],
@@ -176,7 +157,7 @@ const copyErrors: Scenario = {
             ],
           },
           { list },
-          { p: ['I haven’t changed anything. Want me to fix it?'] },
+          { p: ['I haven’t changed anything. I can fix it when you ask.'] },
         ]
       },
     },

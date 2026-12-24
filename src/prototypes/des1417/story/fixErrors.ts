@@ -1,6 +1,6 @@
 import type { ScenarioSetup } from '@/prototypes/des1417/bridge'
 
-import { howIsItGoing } from './parts'
+import { askToRun, howIsItGoing, say } from './parts'
 import type { Message, NodeRef, Scenario, Step } from './types'
 
 const WORKFLOW = 'Product shot'
@@ -60,42 +60,32 @@ const fixed: Message = [
     ],
   },
   {
-    p: [
-      'I have not run it yet. It runs on this computer and uses no credits. Run it now?',
-    ],
+    p: ['A run uses this computer and no credits.'],
   },
 ]
 
-const askToRun: Step = {
-  do: 'user',
-  replies: [
-    {
-      say: 'Yes, run it',
-      match: /\b(yes|yep|sure|ok|okay|run|go)\b/i,
-    },
+const askForRun = askToRun(
+  'Both problems are fixed. Not run yet.',
+  'OK, I didn’t run it. The fixes are still in “Product shot”.',
+  [
     {
       say: 'What did you change?',
       match: /\b(what|which|change|changed)\b/i,
       asksAgain: true,
       next: [
-        {
-          do: 'say',
-          message: [
-            {
-              p: [
-                'I added 1 node (',
-                loadVae,
-                '), made 2 connections, and changed 1 value on ',
-                upscaler,
-                '. Undo in ComfyUI takes it all back in one step.',
-              ],
-            },
+        say({
+          p: [
+            'I added 1 node (',
+            loadVae,
+            '), made 2 connections, and changed 1 value on ',
+            upscaler,
+            '. Undo in ComfyUI takes it all back in one step.',
           ],
-        },
+        }),
       ],
     },
   ],
-}
+)
 
 const run: Step = {
   do: 'run',
@@ -239,7 +229,7 @@ export const fixErrors: Scenario = {
     switchUpscaler,
     { do: 'doneEditing' },
     { do: 'say', message: fixed },
-    askToRun,
+    askForRun,
     run,
     finished,
   ],
@@ -270,7 +260,7 @@ export const fixWhileAway: Scenario = {
     { do: 'wait', ms: 1500 },
     { do: 'doneEditing' },
     { do: 'say', message: fixed },
-    askToRun,
+    askForRun,
     run,
     finished,
   ],

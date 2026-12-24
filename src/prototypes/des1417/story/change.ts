@@ -3,6 +3,7 @@ import type { EditOp } from '@/prototypes/des1417/bridge'
 import {
   POSTER,
   ask,
+  askYesNo,
   change,
   guidance,
   latent,
@@ -13,6 +14,8 @@ import {
   saveImage,
   say,
   set,
+  upscalePoster,
+  upscalerAdded,
   valueOf,
 } from './parts'
 import type { NodeRef, Scenario, Step } from './types'
@@ -204,6 +207,11 @@ const buildUpscaler: Step[] = [
   }),
 ]
 
+const addToPoster: Step[] = [
+  ...change('Adding an upscaler', 'Added an upscaler', upscalePoster),
+  say({ p: upscalerAdded }),
+]
+
 const startNew: Scenario = {
   id: 'start-new',
   title: 'Start a new workflow',
@@ -218,22 +226,38 @@ const startNew: Scenario = {
           say: 'I want to upscale photos',
           match: /\b(want|need|photos)\b/i,
           next: [
-            say({
-              p: [
-                'Do you want upscaling added to “Poster”, or a new workflow for your photos?',
+            read('“Poster”', 600),
+            {
+              do: 'user',
+              prompt: {
+                kind: 'choice',
+                question: 'Where do you want the upscaling?',
+              },
+              replies: [
+                {
+                  say: 'In a new workflow',
+                  detail: 'Opens in a new tab. “Poster” stays as it is.',
+                  match: /\b(new|separate)\b/i,
+                  next: buildUpscaler,
+                },
+                {
+                  say: 'In “Poster”',
+                  detail: 'Enlarges each new image before it’s saved.',
+                  match: /\b(poster|this|here|add)\b/i,
+                  next: addToPoster,
+                },
               ],
-            }),
-            ask('A new workflow', /\b(new|separate|workflow)\b/i),
+            },
           ],
         },
         {
           say: 'Build me an upscaling workflow',
           match: /\b(build|make|create)\b/i,
+          next: buildUpscaler,
         },
       ],
     },
-    ...buildUpscaler,
-    ask('Build one for sketches too', /\b(sketch|sketches|too|another)\b/i),
+    ask('Build a new one for sketches', /\b(sketch|sketches|new|another)\b/i),
     {
       do: 'tool',
       doing: 'Opening a new workflow tab',
@@ -250,7 +274,40 @@ const startNew: Scenario = {
   ],
 }
 
+const installBoth: Step[] = [
+  {
+    do: 'tool',
+    doing: 'Installing the node pack',
+    done: 'Installed the node pack',
+    ms: 1200,
+  },
+  {
+    do: 'tool',
+    doing: 'Downloading the model',
+    done: 'Downloaded the model',
+    ms: 1800,
+  },
+  say({
+    p: [
+      'Both are installed. Restart ComfyUI when you’re ready, then ask me again. “Poster” is unchanged.',
+    ],
+  }),
+]
+
 const SECOND_PASS = [11, 12, 13, 14]
+const deleteSecondPass: Step[] = [
+  ...change('Deleting 4 nodes', 'Deleted 4 nodes', [
+    ...SECOND_PASS.map((nodeId): EditOp => ({ kind: 'removeNode', nodeId })),
+    { kind: 'connect', from: 10, output: 0, to: 15, input: 'images' },
+  ]),
+  say({
+    p: [
+      'Done. ',
+      saveImage,
+      ' now saves the first image. Undo in ComfyUI brings all 4 nodes back in one step.',
+    ],
+  }),
+]
 const askForSomethingBig: Scenario = {
   id: 'ask-for-something-big',
   title: 'Ask for something big',
@@ -268,10 +325,19 @@ const askForSomethingBig: Scenario = {
           ['Download its model, about 180 MB.'],
         ],
       },
-      { p: ['ComfyUI has to restart after that. Install both?'] },
     ),
-    ask('Not now', /\b(no|not|later|skip)\b/i),
-    say({ p: ['OK. I installed nothing, and “Poster” is unchanged.'] }),
+    askYesNo(
+      {
+        status: 'Nothing is installed yet. ComfyUI has to restart after it.',
+        question: 'Install both?',
+      },
+      {
+        say: 'Yes, install both',
+        match: /\b(yes|ok|install|sure|go)\b/i,
+        next: installBoth,
+      },
+      [say({ p: ['OK. I installed nothing, and “Poster” is unchanged.'] })],
+    ),
     ask('Remove the whole second pass', /\b(remove|delete|second|pass)\b/i),
     say({
       p: [
@@ -283,21 +349,21 @@ const askForSomethingBig: Scenario = {
         { nodeId: 13, label: 'KSampler' },
         ' and its ',
         { nodeId: 14, label: 'VAE Decode' },
-        '. Your images will be 1024 × 1024 instead of 1536 × 1536. Delete them?',
+        '. Your images will be 1024 × 1024 instead of 1536 × 1536.',
       ],
     }),
-    ask('Yes, delete them', /\b(yes|ok|delete|sure|go)\b/i),
-    ...change('Deleting 4 nodes', 'Deleted 4 nodes', [
-      ...SECOND_PASS.map((nodeId): EditOp => ({ kind: 'removeNode', nodeId })),
-      { kind: 'connect', from: 10, output: 0, to: 15, input: 'images' },
-    ]),
-    say({
-      p: [
-        'Done. ',
-        saveImage,
-        ' now saves the first image. Undo in ComfyUI brings all 4 nodes back in one step.',
-      ],
-    }),
+    askYesNo(
+      {
+        status: 'Nothing is deleted yet.',
+        question: 'Delete the 4 nodes?',
+      },
+      {
+        say: 'Yes, delete them',
+        match: /\b(yes|ok|delete|sure|go)\b/i,
+        next: deleteSecondPass,
+      },
+      [say({ p: ['OK. I deleted nothing, and “Poster” is unchanged.'] })],
+    ),
   ],
 }
 

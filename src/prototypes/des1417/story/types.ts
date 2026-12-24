@@ -34,6 +34,10 @@ export type Live<T> = T | ((context: StoryContext) => T)
 export interface Reply {
   /** The suggestion, and the text the person sends. */
   say: string
+  /** The line under it in the assistant's option picker. */
+  detail?: string
+  /** Its place in the assistant's own reply box or option picker. */
+  answers?: 'yes' | 'no' | 'other'
   /** Typed text that also counts as this reply. */
   match: RegExp
   next?: Step[]
@@ -43,8 +47,13 @@ export interface Reply {
   pastes?: boolean
 }
 
+/** A question the assistant asks with its own UI. */
+export type Prompt =
+  | { kind: 'choice'; question: string }
+  | { kind: 'yesNo'; status: string; question: string }
+
 export type Step =
-  | { do: 'user'; replies: Reply[] }
+  | { do: 'user'; replies: Reply[]; prompt?: Prompt }
   | { do: 'person'; hint: string; act: Act; isDone: IsDone }
   | { do: 'hideErrorNotice' }
   | { do: 'say'; message: Live<Message> }

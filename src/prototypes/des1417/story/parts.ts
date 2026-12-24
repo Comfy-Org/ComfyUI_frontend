@@ -4,7 +4,15 @@ import type {
   WidgetValue,
 } from '@/prototypes/des1417/bridge'
 
-import type { Live, Message, NodeRef, Reply, Step, StoryContext } from './types'
+import type {
+  Inline,
+  Live,
+  Message,
+  NodeRef,
+  Reply,
+  Step,
+  StoryContext,
+} from './types'
 
 export const POSTER = 'Poster'
 export const poster: ScenarioSetup = { open: [POSTER, 'Upscale 4x'] }
@@ -27,6 +35,39 @@ export const ask = (
   do: 'user',
   replies: [{ say, match, pastes }],
 })
+/** Asks with the assistant's own yes or no box. */
+export const askYesNo = (
+  prompt: { status: string; question: string },
+  yes: Omit<Reply, 'answers'>,
+  ifNot: Step[],
+  others: Reply[] = [],
+): Step => ({
+  do: 'user',
+  prompt: { kind: 'yesNo', ...prompt },
+  replies: [
+    { ...yes, answers: 'yes' },
+    {
+      say: 'Not now',
+      match: /\b(no|not|later|skip)\b/i,
+      answers: 'no',
+      next: ifNot,
+    },
+    ...others,
+  ],
+})
+const RUN_WORDS = /\b(yes|yep|sure|ok|okay|run|go)\b/i
+/** The steps after it only play once the person agrees to a run. */
+export const askToRun = (
+  status: string,
+  ifNot: string,
+  others: Reply[] = [],
+): Step =>
+  askYesNo(
+    { status, question: 'Run it now?' },
+    { say: 'Yes, run it', match: RUN_WORDS },
+    [say({ p: [ifNot] }), ask('Run it', RUN_WORDS)],
+    others,
+  )
 export const say = (...paragraphs: Message[number][]): Step => ({
   do: 'say',
   message: paragraphs,
@@ -59,6 +100,37 @@ export const valueOf = (
   { nodeId = 0 }: NodeRef,
   name: string,
 ): WidgetValue => comfy.widgetValue(POSTER, nodeId, name)
+
+const upscaler: NodeRef = { nodeId: 16, label: 'Load Upscale Model' }
+const upscale: NodeRef = { nodeId: 17, label: 'Upscale Image (using Model)' }
+/** Adds an upscaler to "Poster", just before the image is saved. */
+export const upscalePoster: EditOp[] = [
+  {
+    kind: 'addNode',
+    id: 16,
+    type: 'UpscaleModelLoader',
+    pos: [1160, 690],
+    size: [300, 80],
+  },
+  set(16, 'model_name', '4x-UltraSharp.pth'),
+  {
+    kind: 'addNode',
+    id: 17,
+    type: 'ImageUpscaleWithModel',
+    pos: [1540, 550],
+    size: [320, 60],
+  },
+  { kind: 'connect', from: 16, output: 0, to: 17, input: 'upscale_model' },
+  { kind: 'connect', from: 14, output: 0, to: 17, input: 'image' },
+  { kind: 'connect', from: 17, output: 0, to: 15, input: 'images' },
+]
+export const upscalerAdded: Inline[] = [
+  'Added to “Poster”: ',
+  upscaler,
+  ' with 4x-UltraSharp, and ',
+  upscale,
+  '. They run just before the image is saved.',
+]
 
 export const secondsSince = (startedAt: number): string => {
   const seconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000))

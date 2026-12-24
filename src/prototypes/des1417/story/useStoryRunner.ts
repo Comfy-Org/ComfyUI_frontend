@@ -7,6 +7,7 @@ import { scenarios } from './scenarios'
 import type {
   ApprovalAnswer,
   Message,
+  Prompt,
   Reply,
   Live,
   Step,
@@ -48,6 +49,7 @@ export function useStoryRunner() {
 
   const entries = ref<ChatEntry[]>([])
   const replies = shallowRef<Reply[]>([])
+  const prompt = shallowRef<Prompt | null>(null)
   const isAskingToEdit = ref(false)
   const isThinking = ref(false)
   const caption = ref<string | null>(null)
@@ -352,13 +354,15 @@ export function useStoryRunner() {
     for (const step of steps) {
       switch (step.do) {
         case 'user': {
-          comfy.setWaitingForAnswer(entries.value.length > 0)
           for (;;) {
+            comfy.setWaitingForAnswer(entries.value.length > 0)
+            prompt.value = step.prompt ?? null
             const chosen = await askPerson(step.replies, play)
+            prompt.value = null
+            comfy.setWaitingForAnswer(false)
             await playSteps(comfy, chosen?.next ?? [], play)
             if (!chosen?.asksAgain) break
           }
-          comfy.setWaitingForAnswer(false)
           break
         }
         case 'hideErrorNotice':
@@ -472,6 +476,7 @@ export function useStoryRunner() {
     bridge = null
     entries.value = []
     replies.value = []
+    prompt.value = null
     caption.value = null
     isAskingToEdit.value = false
     isThinking.value = false
@@ -487,6 +492,10 @@ export function useStoryRunner() {
 
   function note(text: string) {
     add({ kind: 'activity', text, state: 'stopped' })
+  }
+
+  function closePrompt() {
+    prompt.value = null
   }
 
   function setScenario(id: string) {
@@ -509,6 +518,7 @@ export function useStoryRunner() {
     speed,
     entries,
     replies,
+    prompt,
     isAskingToEdit,
     isThinking,
     caption,
@@ -521,6 +531,7 @@ export function useStoryRunner() {
     reply,
     send,
     answerApproval,
+    closePrompt,
     doPersonTask,
     setScenario,
     setMode,

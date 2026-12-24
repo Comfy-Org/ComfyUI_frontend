@@ -57,7 +57,7 @@ const notConnected: Scenario = {
     read('“Product shot”'),
     say({
       p: [
-        'I can see “Product shot” now, with the same 3 issues. Want me to fix them?',
+        'I can see “Product shot” now, with the same 3 issues. I can fix them when you ask.',
       ],
     }),
   ],

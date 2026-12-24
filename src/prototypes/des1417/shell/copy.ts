@@ -14,6 +14,8 @@ export const copy = {
   allowOnce: 'Allow once',
   alwaysAllow: 'Always allow',
   deny: 'Deny',
+  close: 'Close',
+  somethingElse: 'Something else',
   loading: (scenario: string) => `Loading “${scenario}”`,
   slow: 'This is taking longer than usual',
   reload: 'Reload',

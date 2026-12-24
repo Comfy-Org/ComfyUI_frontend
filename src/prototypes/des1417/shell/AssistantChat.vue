@@ -40,13 +40,19 @@
           />
           {{ copy.thinking }}
         </div>
+        <ReplyBox
+          v-if="yesNo"
+          v-bind="yesNo"
+          @reply="answerWith(() => story.reply($event))"
+          @close="answerWith(story.closePrompt)"
+        />
       </div>
     </div>
 
     <footer class="flex shrink-0 flex-col gap-2 px-4 pb-4">
-      <div v-if="story.replies.value.length" class="flex flex-wrap gap-2">
+      <div v-if="shortcuts.length" class="flex flex-wrap gap-2">
         <Button
-          v-for="option in story.replies.value"
+          v-for="option in shortcuts"
           :key="option.say"
           variant="outline"
           size="md"
@@ -61,6 +67,13 @@
         :workflow="story.scenario.value.workflow"
         :takes-focus="canTakeFocus()"
         @answer="answer"
+      />
+      <OptionPicker
+        v-if="choice"
+        v-bind="choice"
+        :takes-focus="canTakeFocus()"
+        @pick="answerWith(() => story.reply($event))"
+        @type="answerWith(() => story.send($event))"
       />
       <form class="relative" @submit.prevent="send">
         <Textarea
@@ -88,7 +101,7 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
-import { useResizeObserver } from '@vueuse/core'
+import { useEventListener, useResizeObserver } from '@vueuse/core'
 import { computed, ref, useTemplateRef } from 'vue'
 
 import type { ApprovalAnswer, NodeRef } from '@/prototypes/des1417/story/types'
@@ -97,6 +110,8 @@ import type { StoryRunner } from '@/prototypes/des1417/story/useStoryRunner'
 import ApprovalPrompt from './ApprovalPrompt.vue'
 import ChatMessage from './ChatMessage.vue'
 import { copy } from './copy'
+import OptionPicker from './OptionPicker.vue'
+import ReplyBox from './ReplyBox.vue'
 
 const { story, connected } = defineProps<{
   story: StoryRunner
@@ -107,6 +122,28 @@ const emit = defineEmits<{ openNode: [node: NodeRef] }>()
 const status = computed(() => {
   if (!connected) return copy.connecting
   return story.isConnected.value ? copy.connected : copy.notConnected
+})
+
+const choice = computed(() => {
+  const prompt = story.prompt.value
+  if (prompt?.kind !== 'choice') return null
+  const replies = story.replies.value
+  return {
+    question: prompt.question,
+    options: replies.filter(({ answers }) => answers !== 'other'),
+    suggestion: replies.find(({ answers }) => answers === 'other')?.say ?? '',
+  }
+})
+const yesNo = computed(() => {
+  const prompt = story.prompt.value
+  const yes = story.replies.value.find(({ answers }) => answers === 'yes')
+  const no = story.replies.value.find(({ answers }) => answers === 'no')
+  if (prompt?.kind !== 'yesNo' || !yes || !no) return null
+  return { status: prompt.status, question: prompt.question, yes, no }
+})
+const shortcuts = computed(() => {
+  if (choice.value) return []
+  return story.replies.value.filter(({ answers }) => !yesNo.value || !answers)
 })
 
 const draft = ref('')
@@ -129,11 +166,22 @@ function canTakeFocus(): boolean {
   )
 }
 
-function answer(value: ApprovalAnswer) {
+function answerWith(act: () => void) {
   const hadFocus = panel.value?.contains(document.activeElement)
-  story.answerApproval(value)
+  act()
   if (hadFocus) panel.value?.querySelector('textarea')?.focus()
 }
+
+function answer(value: ApprovalAnswer) {
+  answerWith(() => story.answerApproval(value))
+}
+
+useEventListener('keydown', (event: KeyboardEvent) => {
+  const isShortcut = event.key === 'Enter' && (event.metaKey || event.ctrlKey)
+  if (!isShortcut || !yesNo.value || draft.value.trim()) return
+  event.preventDefault()
+  story.reply(yesNo.value.yes)
+})
 
 useResizeObserver([scroller, messages], () => {
   const element = scroller.value
