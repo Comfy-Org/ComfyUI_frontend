@@ -3,7 +3,8 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 
@@ -30,6 +31,7 @@ import { testI18n } from '@/utils/__tests__/testI18n'
 
 import AgentEditsOverlay from './AgentEditsOverlay.vue'
 
+const GLOW = 'agent-highlight-glow'
 const VIEW = [0, 0, 1000, 800] as const
 const agent = {
   name: 'Comfy Agent',
@@ -191,6 +193,20 @@ function expectOutlinesOn(canvas: LGraphCanvas, ...nodes: LGraphNode[]) {
   })
 }
 
+function expectCursorOn(canvas: LGraphCanvas, node: LGraphNode) {
+  const [x, y, width, height] = node.boundingRect
+  const { offset, scale } = canvas.ds
+  const overlap = 8 * Math.min(1, scale)
+  const tip = cursorTip()
+  expect(tip?.x).toBeCloseTo((x + width + offset[0]) * scale - overlap)
+  expect(tip?.y).toBeCloseTo((y + height + offset[1]) * scale - overlap)
+}
+
+function cursorTip() {
+  const pointer = screen.queryByTestId('agent-cursor-pointer')
+  return pointer && translationOf(pointer)
+}
+
 function outlineStretch() {
   const { transform } = screen.getByTestId('agent-highlight-outlines').style
   return Number(transform.match(/scale\(([\d.]+)\)/)![1])
@@ -206,6 +222,8 @@ const announcement = () => screen.getByTestId('agent-edits-announcement')
 const outline = () => screen.queryByTestId('agent-highlight-outline')
 const outlineCount = () =>
   screen.queryAllByTestId('agent-highlight-outline').length
+const cursor = () => screen.queryByTestId('agent-cursor')
+const glowing = () => screen.queryAllByTestId(GLOW).length
 
 describe('AgentEditsOverlay', () => {
   beforeEach(() => {
@@ -220,13 +238,14 @@ describe('AgentEditsOverlay', () => {
     expect(screen.queryByTestId('agent-edits-overlay')).toBeNull()
   })
 
-  it('outlines the edited node of each update in turn, with no banner while it is in view', async () => {
+  it('outlines and names the edited node of each update in turn, with no banner while it is in view', async () => {
     const { graph, canvas, edit, settleView } = setup()
     const first = addNode(graph, 1, [200, 300])
     const second = addNode(graph, 2, [600, 300])
 
     await edit(at(1))
     expectOutlinesOn(canvas, first)
+    expect(screen.getByTestId('agent-cursor')).toHaveTextContent('Comfy Agent')
 
     await vi.advanceTimersByTimeAsync(60_000)
     expectOutlinesOn(canvas, first)
@@ -259,54 +278,289 @@ describe('AgentEditsOverlay', () => {
     expect(status).toHaveTextContent('Comfy Agent edited 2 nodes')
   })
 
-  it('outlines every node of an update at once', async () => {
-    const { graph, canvas, edit } = setup()
-    const first = addNode(graph, 1, [220, 500])
-    const second = addNode(graph, 2, [500, 220])
+  it('outlines every node of an update at once, then takes the cursor through them in reading order', async () => {
+    const { graph, canvas, edit, frame, arrive } = setup()
+    const below = addNode(graph, 1, [220, 500])
+    const right = addNode(graph, 2, [500, 220])
+    const left = addNode(graph, 3, [220, 200])
 
-    await edit(at(1), at(2))
+    await edit(at(1), at(2), at(3))
+    expectOutlinesOn(canvas, below, right, left)
+    expectCursorOn(canvas, left)
+    expect(glowing()).toBe(1)
 
-    expectOutlinesOn(canvas, first, second)
+    await vi.advanceTimersByTimeAsync(600)
+    await frame()
+    const [belowOutline, rightOutline] = screen.getAllByTestId(
+      'agent-highlight-outline',
+    )
+    expect(within(belowOutline).queryByTestId(GLOW)).toBeNull()
+    expect(within(rightOutline).getByTestId(GLOW)).toBeInTheDocument()
+
+    await arrive()
+    expectCursorOn(canvas, below)
+    expect(glowing()).toBe(3)
     expect(banner()).toBeNull()
   })
 
-  it('shows nothing after an update that only deleted, then sums up the earlier edits', async () => {
-    const { graph, canvas, edit, arrive, finishTurn } = setup()
-    const node = addNode(graph, 1, [300, 300])
-    await edit(at(1))
-    await arrive()
-    expectOutlinesOn(canvas, node)
+  describe('cursor', () => {
+    it('glides on from where it is when a new update arrives mid-trip', async () => {
+      const { graph, canvas, edit, frame, arrive } = setup()
+      addNode(graph, 1, [100, 200])
+      addNode(graph, 2, [500, 200])
+      const next = addNode(graph, 3, [300, 500])
+      await edit(at(1), at(2))
+      await vi.advanceTimersByTimeAsync(225)
+      await frame()
+      const midway = cursorTip()
+      expect(midway?.x).toBeGreaterThan(292)
+      expect(midway?.x).toBeLessThan(692)
 
-    await edit()
-    await arrive()
-    expect(outline()).toBeNull()
-    expect(banner()).toBeNull()
+      await edit(at(3))
+      expect(cursorTip()).toEqual(midway)
+      await arrive()
+      expectCursorOn(canvas, next)
+    })
 
-    await finishTurn()
-    expect(banner()).toHaveTextContent('Comfy Agent edited 1 node')
-  })
+    it('starts on the node of the chat it shows, not where it was in another chat', async () => {
+      const { graph, canvas, store, edit, editInChat, arrive } = setup()
+      addNode(graph, 1, [100, 200])
+      const other = addNode(graph, 2, [600, 500])
+      await edit(at(1))
+      await arrive()
+      await editInChat('chat-2', at(2))
 
-  it('shows only while the chat that made the edits is open', async () => {
-    const { graph, canvas, store, edit, arrive, frame, finishTurn } = setup()
-    const node = addNode(graph, 1, [300, 300])
-    await edit(at(1))
-    await arrive()
+      store.openChat('chat-2')
+      await nextTick()
 
-    store.openChat('chat-2')
-    await frame()
-    expect(outline()).toBeNull()
+      expectCursorOn(canvas, other)
+    })
 
-    store.openChat('chat-1')
-    await frame()
-    expectOutlinesOn(canvas, node)
+    it('visits at most four nodes of a large update and rests on the last', async () => {
+      const { graph, canvas, edit, arrive } = setup()
+      const nodes = [1, 2, 3, 4, 5, 6, 7].map((id) =>
+        addNode(graph, id, [id * 100, 300]),
+      )
+      await edit(...nodes.map((_, index) => at(index + 1)))
+      expect(outlineCount()).toBe(7)
 
-    store.openChat('chat-2')
-    await finishTurn()
-    expect(banner()).toBeNull()
+      await arrive()
+      expect(glowing()).toBe(4)
+      expectCursorOn(canvas, nodes[6])
+    })
 
-    store.openChat('chat-1')
-    await frame()
-    expect(banner()).toHaveTextContent('Comfy Agent edited 1 node')
+    it('brightens the outline again when the same node is edited again', async () => {
+      const { graph, edit, arrive } = setup()
+      addNode(graph, 1, [200, 300])
+      await edit(at(1))
+      const [first] = screen.getAllByTestId(GLOW)
+
+      await edit(at(1))
+      await arrive()
+
+      const [second] = screen.getAllByTestId(GLOW)
+      expect(second).not.toBe(first)
+    })
+
+    it('appears on the last node without gliding or brightening when animations are off', async () => {
+      const { graph, canvas, edit } = setup()
+      vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+      addNode(graph, 1, [200, 300])
+      const last = addNode(graph, 2, [600, 300])
+
+      await edit(at(1), at(2))
+
+      expectCursorOn(canvas, last)
+      expect(glowing()).toBe(0)
+    })
+
+    it('appears on the last node without gliding or brightening when the system asks for less motion', async () => {
+      vi.stubGlobal('matchMedia', (query: string) =>
+        fromPartial<MediaQueryList>({
+          matches: query === '(prefers-reduced-motion: reduce)',
+          media: query,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        }),
+      )
+      const { graph, canvas, edit } = setup()
+      addNode(graph, 1, [200, 300])
+      const last = addNode(graph, 2, [600, 300])
+
+      await edit(at(1), at(2))
+
+      expectCursorOn(canvas, last)
+      expect(glowing()).toBe(0)
+    })
+
+    it('stays on its node while the view moves, then goes to one in view once that node has left', async () => {
+      const { graph, canvas, edit, frame, arrive } = setup()
+      const left = addNode(graph, 1, [100, 200])
+      const right = addNode(graph, 2, [600, 200])
+      await edit(at(1), at(2))
+      await arrive()
+
+      canvas.ds.offset = [0, 200]
+      await frame()
+      expectCursorOn(canvas, right)
+
+      canvas.ds.offset = [500, 0]
+      await frame()
+      expect(cursor()).toBeNull()
+      await arrive()
+      await arrive()
+      expectCursorOn(canvas, left)
+
+      canvas.ds.offset = [0, 0]
+      await arrive()
+      expectCursorOn(canvas, left)
+    })
+
+    it('shows nothing after an update that only deleted, then sums up the earlier edits', async () => {
+      const { graph, canvas, edit, arrive, finishTurn } = setup()
+      const node = addNode(graph, 1, [300, 300])
+      await edit(at(1))
+      await arrive()
+      expectCursorOn(canvas, node)
+
+      await edit()
+      await arrive()
+      expect(outline()).toBeNull()
+      expect(cursor()).toBeNull()
+      expect(banner()).toBeNull()
+
+      await finishTurn()
+      expect(banner()).toHaveTextContent('Comfy Agent edited 1 node')
+    })
+
+    it('shows only while the chat that made the edits is open', async () => {
+      const { graph, canvas, store, edit, arrive, frame, finishTurn } = setup()
+      const node = addNode(graph, 1, [300, 300])
+      await edit(at(1))
+      await arrive()
+
+      store.openChat('chat-2')
+      await frame()
+      expect(outline()).toBeNull()
+      expect(cursor()).toBeNull()
+
+      store.openChat('chat-1')
+      await frame()
+      expectCursorOn(canvas, node)
+
+      store.openChat('chat-2')
+      await finishTurn()
+      expect(banner()).toBeNull()
+
+      store.openChat('chat-1')
+      await frame()
+      expect(banner()).toHaveTextContent('Comfy Agent edited 1 node')
+    })
+
+    it('visits a node that only partly shows, and rests on that part', async () => {
+      const { graph, edit, arrive } = setup()
+      addNode(graph, 1, [300, 300])
+      addNode(graph, 2, [940, 500])
+
+      await edit(at(1), at(2))
+      await arrive()
+
+      expect(cursorTip()!.x).toBeGreaterThan(940)
+      expect(cursorTip()!.x).toBeLessThan(984)
+      expect(banner()).toBeNull()
+    })
+
+    describe('beside the minimap', () => {
+      const minimap = { left: 700, top: 500, width: 300, height: 300 }
+
+      function setupWithMinimap() {
+        const element = document.createElement('div')
+        element.dataset.testid = 'minimap-container'
+        vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(
+          new DOMRect(minimap.left, minimap.top, minimap.width, minimap.height),
+        )
+        document.body.append(element)
+        return setup()
+      }
+
+      it('skips a node that shows only behind it', async () => {
+        const { graph, canvas, edit, arrive } = setupWithMinimap()
+        const open = addNode(graph, 1, [300, 300])
+        addNode(graph, 2, [750, 600])
+
+        await edit(at(1), at(2))
+        await arrive()
+
+        expectCursorOn(canvas, open)
+        expect(banner()).toBeNull()
+      })
+
+      it('goes away while its node is behind it and comes back after', async () => {
+        const { graph, canvas, edit, arrive, frame } = setupWithMinimap()
+        const node = addNode(graph, 1, [750, 300])
+        await edit(at(1))
+        await arrive()
+        expectCursorOn(canvas, node)
+
+        canvas.ds.offset = [0, 205]
+        await frame()
+        expect(cursor()).not.toBeNull()
+
+        canvas.ds.offset = [0, 300]
+        await frame()
+        expect(cursor()).toBeNull()
+        expect(outline()).not.toBeNull()
+
+        canvas.ds.offset = [0, 205]
+        await frame()
+        expect(cursor()).toBeNull()
+
+        canvas.ds.offset = [0, 0]
+        await frame()
+        expectCursorOn(canvas, node)
+      })
+    })
+
+    it('moves on when its node is deleted', async () => {
+      const { graph, canvas, edit, arrive } = setup()
+      const first = addNode(graph, 1, [200, 300])
+      const second = addNode(graph, 2, [500, 300])
+      await edit(at(1), at(2))
+      await arrive()
+
+      graph.remove(second)
+      await arrive()
+      await arrive()
+      expectCursorOn(canvas, first)
+    })
+
+    it('stays where it is while an update of only new nodes is being drawn', async () => {
+      const { graph, canvas, edit } = setup()
+      const shown = addNode(graph, 1, [200, 300])
+      await edit(at(1))
+      const fresh = new LGraphNode('Fresh')
+      fresh.id = toNodeId(2)
+      graph.add(fresh)
+
+      await edit(at(2))
+
+      expect(outline()).toBeNull()
+      expectCursorOn(canvas, shown)
+    })
+
+    it('waits until every new node is drawn before setting off', async () => {
+      const { graph, canvas, edit, frame } = setup()
+      addNode(graph, 1, [600, 300])
+      const fresh = new LGraphNode('Fresh')
+      fresh.id = toNodeId(2)
+      graph.add(fresh)
+      await edit(at(1), at(2))
+      expect(cursor()).toBeNull()
+
+      place(fresh, [200, 300])
+      await frame()
+      expectCursorOn(canvas, fresh)
+    })
   })
 
   it('swaps the outline for a summary of every edited node when the turn ends', async () => {
@@ -520,11 +774,13 @@ describe('AgentEditsOverlay', () => {
     canvas.ds.offset = [40, 60]
     await frame()
     expectOutlinesOn(canvas, node)
+    expectCursorOn(canvas, node)
 
     canvas.ds.scale = 0.2
     canvas.ds.offset = [400, 600]
     await frame()
     expectOutlinesOn(canvas, node)
+    expectCursorOn(canvas, node)
   })
 
   it('removes the outline when the highlighted node is deleted', async () => {
@@ -570,7 +826,7 @@ describe('AgentEditsOverlay', () => {
   })
 
   describe('work per frame', () => {
-    it('renders nothing while nothing moves', async () => {
+    it('renders nothing while the cursor rests', async () => {
       const { graph, canvas, edit, settleView, arrive, frame, updated } =
         setup()
       const node = addNode(graph, 1, [100, 100])
@@ -674,10 +930,27 @@ describe('AgentEditsOverlay', () => {
       await settleView()
       expectOutlinesOn(canvas, far)
     })
+
+    it('does not brighten a node again when it comes back into view', async () => {
+      const { graph, canvas, edit, settleView, arrive, frame } = setup()
+      addNode(graph, 1, [100, 100])
+      addNode(graph, 2, [3000, 100])
+      await edit(at(1), at(2))
+      await settleView()
+      await arrive()
+      const glow = screen.getByTestId(GLOW)
+
+      canvas.ds.offset = [-5000, 0]
+      await frame()
+      canvas.ds.offset = [0, 0]
+      await frame()
+
+      expect(screen.getByTestId(GLOW)).toBe(glow)
+    })
   })
 
   describe('off-screen edits', () => {
-    it('outlines nodes in view and shows no banner when part of an update is off screen', async () => {
+    it('keeps the cursor on nodes in view and shows no banner when part of an update is off screen', async () => {
       const { graph, canvas, edit, settleView, arrive } = setup()
       const near = addNode(graph, 1, [300, 300])
       const far = addNode(graph, 2, [3000, 300])
@@ -686,18 +959,18 @@ describe('AgentEditsOverlay', () => {
       await settleView()
 
       expectOutlinesOn(canvas, near)
+      expectCursorOn(canvas, near)
       expect(banner()).toBeNull()
 
       canvas.ds.offset = [-2700, 0]
       await settleView()
       await arrive()
-      expectOutlinesOn(canvas, far)
+      expectCursorOn(canvas, far)
       expect(banner()).toBeNull()
     })
 
     it('views every node of the update being shown', async () => {
       const { graph, canvas, edit, settleView } = setup()
-      vi.spyOn(canvas.ds, 'getViewportSize').mockReturnValue([1000, 800])
       vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       addNode(graph, 1, [3000, 300])
@@ -1097,6 +1370,169 @@ describe('AgentEditsOverlay', () => {
     })
   })
 
+  describe('cursor and edits off screen', () => {
+    async function setupOnNode() {
+      const context = setup()
+      const near = addNode(context.graph, 1, [300, 300])
+      await context.edit(at(1))
+      await context.settleView()
+      return { ...context, near }
+    }
+    type Context = Awaited<ReturnType<typeof setupOnNode>>
+
+    async function glideFor({ frame }: Context, ms: number) {
+      await vi.advanceTimersByTimeAsync(ms)
+      await frame()
+    }
+
+    it.for<{ side: string; far: [number, number]; x: number; y: number }>([
+      { side: 'right', far: [3000, 357], x: 1, y: 0 },
+      { side: 'left', far: [-3000, 357], x: -1, y: 0 },
+      { side: 'bottom', far: [392, 3000], x: 0, y: 1 },
+      { side: 'top', far: [392, -3000], x: 0, y: -1 },
+    ])('leaves past the $side edge toward the edit', async ({ far, x, y }) => {
+      const context = await setupOnNode()
+      const { graph, canvas, near, edit } = context
+      addNode(graph, 2, far)
+
+      await edit(at(2))
+      expectCursorOn(canvas, near)
+      const start = cursorTip()!
+
+      await glideFor(context, 225)
+      const midway = cursorTip()!
+      expect(Math.sign(Math.round(midway.x - start.x))).toBe(x)
+      expect(Math.sign(Math.round(midway.y - start.y))).toBe(y)
+
+      await glideFor(context, 215)
+      const last = cursorTip()!
+      expect(last.x < 0 || last.x > 1000 || last.y < 0 || last.y > 800).toBe(
+        true,
+      )
+
+      await glideFor(context, 20)
+      expect(cursor()).toBeNull()
+      expect(banner()).toHaveTextContent('off screen')
+    })
+
+    it('keeps leaving when another update lands off screen', async () => {
+      const context = await setupOnNode()
+      const { graph, edit } = context
+      addNode(graph, 2, [3000, 300])
+      addNode(graph, 3, [-3000, 300])
+      await edit(at(2))
+      await glideFor(context, 300)
+      const leaving = cursorTip()!
+
+      await edit(at(3))
+      expect(cursorTip()).toEqual(leaving)
+      await glideFor(context, 160)
+      expect(cursor()).toBeNull()
+    })
+
+    it.for<{ side: string; far: [number, number]; x: number }>([
+      { side: 'right', far: [3000, 300], x: 1 },
+      { side: 'left', far: [-3000, 300], x: -1 },
+    ])('comes back in from the $side', async ({ far, x }) => {
+      const context = await setupOnNode()
+      const { graph, canvas, edit, arrive } = context
+      addNode(graph, 2, far)
+      const next = addNode(graph, 3, [400, 500])
+      await edit(at(2))
+      await arrive()
+
+      await edit(at(3))
+      const distance = () => (cursorTip()!.x - 500) * x
+      expect(distance()).toBeGreaterThan(500)
+      await glideFor(context, 225)
+      expect(distance()).toBeLessThan(500)
+      await arrive()
+      expectCursorOn(canvas, next)
+    })
+
+    it('turns back from where it is when an update in view interrupts it', async () => {
+      const context = await setupOnNode()
+      const { graph, canvas, near, edit, arrive } = context
+      addNode(graph, 2, [3000, 300])
+      await edit(at(2))
+      await glideFor(context, 225)
+      const midway = cursorTip()
+
+      await edit(at(1))
+      expect(cursorTip()).toEqual(midway)
+      await arrive()
+      expectCursorOn(canvas, near)
+    })
+
+    it('does not appear only to leave when the first edit is off screen', async () => {
+      const { graph, edit, settleView } = setup()
+      addNode(graph, 1, [3000, 300])
+
+      await edit(at(1))
+      expect(cursor()).toBeNull()
+      await settleView()
+      expect(cursor()).toBeNull()
+      expect(banner()).toHaveTextContent('off screen')
+    })
+
+    it('goes off with its node when the user pans, without gliding', async () => {
+      const context = await setupOnNode()
+      const { canvas, near, frame, arrive } = context
+
+      canvas.ds.offset = [450, 0]
+      await frame()
+      expectCursorOn(canvas, near)
+
+      canvas.ds.offset = [3000, 0]
+      await frame()
+      expect(cursor()).toBeNull()
+      await arrive()
+      expect(cursor()).toBeNull()
+    })
+
+    it('is on the node at once when the user goes to an edit it left for', async () => {
+      const context = await setupOnNode()
+      const { graph, canvas, edit, frame, settleView, arrive } = context
+      const far = addNode(graph, 2, [3000, 300])
+      await edit(at(2))
+      await arrive()
+
+      canvas.ds.offset = [-2700, 0]
+      await settleView()
+      await frame()
+      expectCursorOn(canvas, far)
+    })
+
+    it('hides and shows without gliding when animations are off', async () => {
+      const context = await setupOnNode()
+      const { graph, canvas, near, edit } = context
+      vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
+      addNode(graph, 2, [3000, 300])
+
+      await edit(at(2))
+      expect(cursor()).toBeNull()
+      await edit(at(1))
+      expectCursorOn(canvas, near)
+    })
+
+    it('hides at once for an edit outside the open subgraph', async () => {
+      const root = createTestRootGraph()
+      const outer = createTestSubgraph({ rootGraph: root })
+      root.subgraphs.set(outer.id, outer)
+      addSubgraphHost(root, outer, 10, [300, 300])
+      addNode(outer, 21, [200, 500])
+      addNode(root, 1, [300, 600])
+      const { canvas, edit } = setup(root)
+      canvas.setGraph(outer)
+      await nextTick()
+      await edit(at(21, outer))
+      expect(cursor()).toBeInTheDocument()
+
+      await edit(at(1))
+      expect(cursor()).toBeNull()
+    })
+  })
+
   describe('subgraphs', () => {
     function nestedWorkflow() {
       const root = createTestRootGraph()
@@ -1126,6 +1562,9 @@ describe('AgentEditsOverlay', () => {
       await edit(at(21, outer))
 
       expectOutlinesOn(canvas, outerHost)
+      expect(screen.getByTestId('agent-cursor')).toHaveTextContent(
+        'Comfy Agent',
+      )
     })
 
     it('outlines a subgraph node once for several edits inside it', async () => {
@@ -1136,6 +1575,7 @@ describe('AgentEditsOverlay', () => {
       await edit(at(21, outer), at(1), at(30, inner))
 
       expectOutlinesOn(canvas, loose, outerHost)
+      expectCursorOn(canvas, outerHost)
     })
 
     it('shows no banner while part of the update is inside the open subgraph', async () => {
@@ -1149,6 +1589,7 @@ describe('AgentEditsOverlay', () => {
       await settleView()
 
       expectOutlinesOn(canvas, outerNode)
+      expectCursorOn(canvas, outerNode)
       expect(banner()).toBeNull()
     })
 

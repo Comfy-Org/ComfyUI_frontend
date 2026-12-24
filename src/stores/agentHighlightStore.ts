@@ -6,7 +6,7 @@ import { computed, ref, shallowReactive } from 'vue'
 
 const TURN_SETTLE_MS = 1000
 
-interface EditingAgent {
+export interface EditingAgent {
   name: string
   icon: string
   color: { cursor: string; label: string }
