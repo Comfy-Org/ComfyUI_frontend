@@ -1009,7 +1009,10 @@ describe('useSubgraphStore', () => {
     const nodeType = BLUEPRINT_TYPE_PREFIX + 'test'
     const path = 'subgraphs/test.json'
 
-    async function saveBlueprint(serverReply = Promise.resolve()) {
+    async function saveBlueprint(
+      serverReply = Promise.resolve(),
+      reloadFailure?: Error,
+    ) {
       const workflow = useWorkflowStore().getWorkflowByPath(path)
       assert(workflow?.activeState?.definitions)
       workflow.activeState.definitions.subgraphs[0].extra = {
@@ -1017,9 +1020,10 @@ describe('useSubgraphStore', () => {
       }
       vi.mocked(api.storeUserData).mockImplementation(async (_, content) => {
         await serverReply
-        vi.mocked(api.getUserData).mockImplementation(
-          async () => new Response(String(content)),
-        )
+        vi.mocked(api.getUserData).mockImplementation(async () => {
+          if (reloadFailure) throw reloadFailure
+          return new Response(String(content))
+        })
         return Response.json({ path, modified: Date.now(), size: 2 })
       })
       await workflow.save({ overwrite: true })
@@ -1147,6 +1151,20 @@ describe('useSubgraphStore', () => {
         expect(blueprintDescriptions()).toEqual(older)
       },
     )
+
+    it('does not publish an older load after a save succeeds but its reload fails', async () => {
+      const finishOlderLoad = await startOlderFetch()
+      const attached = useWorkflowStore().getWorkflowByPath(path)
+
+      await finishOlderLoad()
+      await expect(
+        saveBlueprint(Promise.resolve(), new Error('offline')),
+      ).rejects.toThrow('offline')
+      await vi.advanceTimersByTimeAsync(1000)
+
+      expect(blueprintDescriptions().library).toBe('original')
+      expect(useWorkflowStore().getWorkflowByPath(path)).toBe(attached)
+    })
   })
 
   describe('search_aliases support', () => {

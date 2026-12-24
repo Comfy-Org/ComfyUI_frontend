@@ -256,6 +256,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
         this.extractMetadataToWorkflowExtra()
         const live = this.changeTracker?.activeState
         const persisted = await this.persistingWithoutHiddenInputs(persist)
+        revisionByName.set(this.filename, ++latestRevision)
         registerNodeDef(await this.load({ force: true }), {
           category: 'Subgraph Blueprints/User',
         })
