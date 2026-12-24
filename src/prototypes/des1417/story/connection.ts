@@ -1,3 +1,4 @@
+import { whyItFailed } from './fixErrors'
 import {
   POSTER,
   ask,
@@ -9,9 +10,25 @@ import {
   say,
   set,
 } from './parts'
-import type { Scenario } from './types'
+import type { Inline, Message, Reply, Scenario } from './types'
 
 const PRODUCT = 'Product shot'
+
+const HOW_TO_RECONNECT: Inline[] = [
+  'type ',
+  { code: '/mcp' },
+  ', choose ComfyUI, then Reconnect.',
+]
+
+const typeMcp = (answer: Message): Reply => ({
+  say: '/mcp',
+  match: /\/mcp\b|\breconnect\b/i,
+  next: [
+    { do: 'reconnect' },
+    read('“Product shot”'),
+    { do: 'say', message: answer },
+  ],
+})
 
 const notConnected: Scenario = {
   id: 'not-connected',
@@ -24,42 +41,64 @@ const notConnected: Scenario = {
     say(
       {
         p: [
-          'I’m not connected to ComfyUI, so I can’t see your workflow or its errors.',
+          'I can’t reach ComfyUI, so I can’t see your workflow or its errors.',
         ],
       },
-      {
-        p: [
-          'You can still show me: in ComfyUI, open the errors, press the copy icon, and paste them here.',
-        ],
-      },
+      { p: ['To reconnect, ', ...HOW_TO_RECONNECT] },
+      { p: ['Or copy the errors in ComfyUI and paste them here.'] },
     ),
     {
-      do: 'person',
-      hint: 'Press “View details” in ComfyUI, then the copy icon.',
-      act: (comfy) => comfy.copyForAssistant({ kind: 'errors' }),
-      isDone: (comfy) => comfy.copiedText() !== null,
-    },
-    ask('Here you go', /\b(here|this|errors?)\b/i, { pastes: true }),
-    say(
-      { p: ['Thanks. From this text, there are 2 things to fix:'] },
-      {
-        list: [
-          ['Add a Load VAE node, and connect it to VAE Encode and VAE Decode.'],
-          [
-            'In Load Upscale Model, pick a model you have. 4x_foolhardy_Remacri is not installed.',
-          ],
-        ],
+      do: 'user',
+      orTask: {
+        hint: 'Or press “View details” in ComfyUI, then the copy icon.',
+        act: (comfy) => comfy.copyAllIssues(),
+        isDone: (comfy) => comfy.copiedText() !== null,
       },
-      { p: ['I can’t make these changes until I’m connected.'] },
-    ),
-    ask('I connected you, look again', /\b(connected|again|look|now)\b/i),
-    { do: 'connect' },
-    read('“Product shot”'),
-    say({
-      p: [
-        'I can see “Product shot” now, with the same 3 issues. I can fix them when you ask.',
+      replies: [
+        typeMcp([
+          ...whyItFailed,
+          { p: ['I haven’t changed anything. I can fix both when you ask.'] },
+        ]),
+        {
+          say: 'Here you go',
+          match: /\b(here|this|these|errors?|issues?)\b/i,
+          pastes: true,
+          next: [
+            say(
+              { p: ['Thanks. From this text, there are 2 things to fix:'] },
+              {
+                list: [
+                  [
+                    'Add a Load VAE node, and connect it to VAE Encode and VAE Decode.',
+                  ],
+                  [
+                    'In Load Upscale Model, pick a model you have. 4x_foolhardy_Remacri is not installed.',
+                  ],
+                ],
+              },
+              {
+                p: [
+                  'If you want me to make these changes, reconnect first: ',
+                  ...HOW_TO_RECONNECT,
+                ],
+              },
+            ),
+            {
+              do: 'user',
+              replies: [
+                typeMcp([
+                  {
+                    p: [
+                      'I can see “Product shot” now, with the same 3 issues. I can fix them when you ask.',
+                    ],
+                  },
+                ]),
+              ],
+            },
+          ],
+        },
       ],
-    }),
+    },
   ],
 }
 

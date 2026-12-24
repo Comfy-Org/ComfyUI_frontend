@@ -53,6 +53,14 @@ const brokenUpscale = JSON.stringify({
   .replace('product-shot.png', 'bottle-front.png')
   .replace('4x-UltraSharp.pth', '4x_foolhardy_Remacri.pth')
 
+const portrait = (id: string, guidance: number) =>
+  JSON.stringify({ ...poster, id }).replace(
+    '"widgets_values":[3.5]',
+    `"widgets_values":[${guidance}]`,
+  )
+const studioPortrait = portrait('d1417000-0000-4000-8000-000000000007', 2.5)
+const outdoorPortrait = portrait('d1417000-0000-4000-8000-000000000008', 4.5)
+
 type StoredFile = { body: string; modified: number }
 
 const defaultSettings = {
@@ -121,6 +129,8 @@ function createFakeServer() {
         'workflows/Upscale 4x.json',
         { body: JSON.stringify(upscale), modified },
       ],
+      ['workflows/Studio/Portrait.json', { body: studioPortrait, modified }],
+      ['workflows/Outdoor/Portrait.json', { body: outdoorPortrait, modified }],
     ])
     jobs = []
     progress = null

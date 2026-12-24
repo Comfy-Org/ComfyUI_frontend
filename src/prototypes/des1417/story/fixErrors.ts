@@ -15,7 +15,8 @@ const upscaler: NodeRef = { nodeId: 10, label: 'Load Upscale Model' }
 const loadVae: NodeRef = { nodeId: 13, label: 'Load VAE' }
 const saveImage: NodeRef = { nodeId: 12, label: 'Save Image' }
 
-const diagnosis: Message = [
+/** Why the last run of “Product shot” failed. */
+export const whyItFailed: Message = [
   {
     p: [
       'The last run of “Product shot” failed with 3 issues. They come from 2 problems:',
@@ -32,6 +33,10 @@ const diagnosis: Message = [
       ],
     ],
   },
+]
+
+const diagnosis: Message = [
+  ...whyItFailed,
   {
     p: [
       'I’ll add one VAE for both nodes, and switch the upscaler to 4x-UltraSharp, which you have.',

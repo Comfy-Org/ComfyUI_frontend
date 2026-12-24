@@ -13,7 +13,7 @@ export interface NodeRef {
   workflow?: string
   label: string
 }
-export type Inline = string | NodeRef
+export type Inline = string | NodeRef | { code: string }
 type Block =
   | { p: Inline[] }
   | { list: Inline[][]; ordered?: boolean }
@@ -34,6 +34,8 @@ export type Live<T> = T | ((context: StoryContext) => T)
 export interface Reply {
   /** The suggestion, and the text the person sends. */
   say: string
+  /** Its name in the assistant's option picker, when not the same. */
+  title?: string
   /** The line under it in the assistant's option picker. */
   detail?: string
   /** Its place in the assistant's own reply box or option picker. */
@@ -52,9 +54,25 @@ export type Prompt =
   | { kind: 'choice'; question: string }
   | { kind: 'yesNo'; status: string; question: string }
 
+/** Something the person does in ComfyUI. */
+export interface PersonTask {
+  hint: string
+  act: Act
+  isDone: IsDone
+}
+
+/** The connection, in the assistant's own list of servers. */
+export type ServerStatus = 'failed' | 'connecting' | 'connected'
+
 export type Step =
-  | { do: 'user'; replies: Reply[]; prompt?: Prompt }
-  | { do: 'person'; hint: string; act: Act; isDone: IsDone }
+  | {
+      do: 'user'
+      replies: Reply[]
+      prompt?: Prompt
+      /** Another way to go on. Replies that paste wait until it is done. */
+      orTask?: PersonTask
+    }
+  | ({ do: 'person' } & PersonTask)
   | { do: 'hideErrorNotice' }
   | { do: 'say'; message: Live<Message> }
   | {
@@ -82,7 +100,7 @@ export type Step =
     }
   | { do: 'followRun'; whileRunning: Reply[]; stopped: Message }
   | { do: 'openTab'; workflow: string; caption: string }
-  | { do: 'connect' }
+  | { do: 'reconnect' }
   | { do: 'wait'; ms: number }
 
 type Act = (comfy: ComfyBridge) => void | Promise<void>

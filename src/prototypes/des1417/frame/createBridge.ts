@@ -41,7 +41,6 @@ import {
 } from '@/utils/graphTraversalUtil'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 
-import { copyWorkflow } from './copyForAssistant'
 import { fakeServer } from './fakeServer'
 import { applyEdit } from './graphEdits'
 import { newWorkflows } from './newWorkflows'
@@ -442,16 +441,10 @@ export function createBridge(): ComfyBridge {
     },
     undo: async (name) => find(name)?.changeTracker?.undo(),
     startRunAsPerson: () => void useApp().queuePrompt(0),
-    async copyForAssistant(source) {
-      if (source.kind === 'errors') {
-        await clickWhenShown('[data-testid="copy-all-issues"]', () =>
-          usePropertiesPanelStore().openPanel('errors'),
-        )
-        return
-      }
-      const workflow = find(source.workflow)
-      if (workflow) await copyWorkflow(workflow)
-    },
+    copyAllIssues: () =>
+      clickWhenShown('[data-testid="copy-all-issues"]', () =>
+        usePropertiesPanelStore().openPanel('errors'),
+      ),
     copyNodes(workflow, nodeIds) {
       useApp().canvas.selectNodes(
         nodeIds.flatMap((id) => nodeIn(workflow, id) ?? []),

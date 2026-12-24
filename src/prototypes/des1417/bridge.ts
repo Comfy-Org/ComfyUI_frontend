@@ -36,11 +36,6 @@ export type AssistantId = 'claude' | 'codex'
 export type NodeButtonTarget = 'comfy' | AssistantId
 export type WidgetValue = string | number | null
 
-/** What "Do it for me" copies as text. */
-export type CopySource =
-  | { kind: 'workflow'; workflow: string }
-  | { kind: 'errors' }
-
 /** How ComfyUI looks when a scenario starts. The first workflow is in front. */
 export interface ScenarioSetup {
   open: string[]
@@ -94,7 +89,7 @@ export interface ComfyBridge {
   editAsPerson(workflow: string, ops: EditOp[]): void
   undo(workflow: string): Promise<void>
   startRunAsPerson(): void
-  copyForAssistant(source: CopySource): Promise<void>
+  copyAllIssues(): Promise<void>
   /** Selects the nodes and uses Copy from their menu. */
   copyNodes(workflow: string, nodeIds: number[]): void
   setEditingAllowed(assistant: AssistantId, allowed: boolean): void

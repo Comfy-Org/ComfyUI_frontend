@@ -26,7 +26,7 @@
     >
       <span :class="LETTER_CLASS" aria-hidden="true">{{ LETTERS[index] }}</span>
       <span class="flex min-w-0 flex-col gap-0.5">
-        <span>{{ option.say }}</span>
+        <span>{{ option.title ?? option.say }}</span>
         <span v-if="option.detail" class="text-xs text-muted-foreground">
           {{ option.detail }}
         </span>

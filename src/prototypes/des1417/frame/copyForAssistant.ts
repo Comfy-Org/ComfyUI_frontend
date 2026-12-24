@@ -5,7 +5,6 @@ import { writeClipboardText } from '@/base/common/clipboard'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { AgentErrorProblem } from '@/platform/workflowErrors/agentErrorContext'
 import { isPrototypeFrame } from '@/prototypes/des1417/protoMode'
@@ -14,9 +13,7 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
 import { useOutsideAssistantStore } from './outsideAssistantStore'
 
-export const COPY_LABEL = 'Copy for assistant'
 export const COPY_ALL_ISSUES_LABEL = 'Copy all issues'
-export const COPY_ICON = 'icon-[lucide--clipboard-copy]'
 export const canCopyForAssistant = isPrototypeFrame()
 
 const activeName = () => useWorkflowStore().activeWorkflow?.filename ?? ''
@@ -24,14 +21,6 @@ const activeName = () => useWorkflowStore().activeWorkflow?.filename ?? ''
 async function write(text: string) {
   useOutsideAssistantStore().copiedText = text
   await writeClipboardText(text)
-}
-
-async function copy(text: string) {
-  await write(text)
-  useToast().success('Copied for your assistant', {
-    description: 'Paste it in the chat.',
-    duration: 3000,
-  })
 }
 
 function errorsOf(node: LGraphNode): string[] {
@@ -63,8 +52,12 @@ function describeNodes(nodes: readonly LGraphNode[]): string {
 }
 
 /** Copies nodes with their settings and errors as text. */
-export function copyNodes(nodes: readonly LGraphNode[]): Promise<void> {
-  return copy(describeNodes(nodes))
+export async function copyNodes(nodes: readonly LGraphNode[]): Promise<void> {
+  await write(describeNodes(nodes))
+  useToast().success('Copied for your assistant', {
+    description: 'Paste it in the chat.',
+    duration: 3000,
+  })
 }
 
 /** Adds the copied nodes as readable text, next to the nodes themselves. */
@@ -96,13 +89,6 @@ export function writeMenuCopy(
   document.execCommand('copy')
   window.removeEventListener('copy', write, { capture: true })
   addReadableNodes(null, items)
-}
-
-/** Copies where the workflow's file is. The file itself stays private. */
-export function copyWorkflow(workflow: ComfyWorkflow): Promise<void> {
-  return copy(
-    `Workflow “${workflow.filename}” in ComfyUI\n~/ComfyUI/user/default/${workflow.path}`,
-  )
 }
 
 /** Copies errors as text, in the order of ComfyUI's list. */

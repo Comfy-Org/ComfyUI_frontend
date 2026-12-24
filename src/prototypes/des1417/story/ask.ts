@@ -6,6 +6,7 @@ import {
   askToRun,
   change,
   firstSampler,
+  guidance,
   howIsItGoing,
   latent,
   loadModel,
@@ -18,9 +19,13 @@ import {
   secondSampler,
   secondsSince,
   set,
+  upscalePoster,
+  upscalerAdded,
   valueOf,
 } from './parts'
 import type { Message, NodeRef, Reply, Scenario, Step } from './types'
+
+const upscaleModel: NodeRef = { nodeId: 22, label: 'Load Upscale Model' }
 
 const askAboutIt: Scenario = {
   id: 'ask-about-it',
@@ -93,6 +98,85 @@ const askAboutIt: Scenario = {
         ' matter too.',
       ],
     }),
+  ],
+}
+
+const matchGuidance = (folder: string, value: number): Step[] => [
+  read(`“Portrait” in ${folder}`),
+  ...change('Changing the guidance', `Changed guidance from 3.5 to ${value}`, [
+    set(7, 'guidance', value),
+  ]),
+  say({
+    p: [
+      guidance,
+      ` in “Poster” is now ${value}, the same as in “Portrait” in ${folder}. It was 3.5.`,
+    ],
+  }),
+]
+
+const askAboutAnother: Scenario = {
+  id: 'ask-about-another',
+  title: 'Ask about another workflow',
+  group: 'ask',
+  workflow: POSTER,
+  setup: poster,
+  steps: [
+    ask(
+      'Use the same upscaler as in “Upscale 4x”',
+      /\b(use|same|upscaler?|4x)\b/i,
+    ),
+    read('“Upscale 4x”'),
+    say({
+      p: [
+        '“Upscale 4x” enlarges its image with 4x-UltraSharp, in ',
+        { ...upscaleModel, workflow: 'Upscale 4x' },
+        '. I’ll add the same upscaler to “Poster”.',
+      ],
+    }),
+    ...change(
+      'Adding the upscaler',
+      'Added the upscaler from “Upscale 4x”',
+      upscalePoster,
+    ),
+    say({
+      p: [
+        ...upscalerAdded,
+        ' I only read “Upscale 4x”, and changed nothing in it.',
+      ],
+    }),
+    ask(
+      'Use the same guidance as in “Portrait”',
+      /\b(use|same|guidance|portrait)\b/i,
+    ),
+    {
+      do: 'tool',
+      doing: 'Looking for “Portrait”',
+      done: 'Found 2 workflows named “Portrait”',
+      ms: 700,
+    },
+    {
+      do: 'user',
+      prompt: {
+        kind: 'choice',
+        question: 'You have 2 workflows named “Portrait”. Which one?',
+      },
+      replies: [
+        {
+          title: 'Portrait',
+          detail: 'In the Studio folder',
+          say: 'The one in Studio',
+          match: /\b(studio|first)\b/i,
+          next: matchGuidance('Studio', 2.5),
+        },
+        {
+          title: 'Portrait',
+          detail: 'In the Outdoor folder',
+          say: 'The one in Outdoor',
+          match: /\b(outdoor|second)\b/i,
+          next: matchGuidance('Outdoor', 4.5),
+        },
+      ],
+    },
   ],
 }
 
@@ -171,7 +255,6 @@ const followRun: Scenario = {
   ],
 }
 
-const upscaleModel: NodeRef = { nodeId: 22, label: 'Load Upscale Model' }
 const loadImage: NodeRef = { nodeId: 21, label: 'Load Image' }
 
 const whichSampler: Message = [
@@ -436,6 +519,7 @@ const commentOnResult: Scenario = {
 /** Scenarios about what the assistant understands. */
 export const askScenarios: Scenario[] = [
   askAboutIt,
+  askAboutAnother,
   followRun,
   nameTheNode,
   selectTheSamplers,

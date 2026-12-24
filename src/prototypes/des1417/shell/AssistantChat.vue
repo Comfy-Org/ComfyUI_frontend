@@ -68,6 +68,12 @@
         :takes-focus="canTakeFocus()"
         @answer="answer"
       />
+      <ServerList
+        v-if="story.serverStatus.value"
+        :status="story.serverStatus.value"
+        :takes-focus="canTakeFocus()"
+        @reconnect="answerWith(story.pressReconnect)"
+      />
       <OptionPicker
         v-if="choice"
         v-bind="choice"
@@ -112,6 +118,7 @@ import ChatMessage from './ChatMessage.vue'
 import { copy } from './copy'
 import OptionPicker from './OptionPicker.vue'
 import ReplyBox from './ReplyBox.vue'
+import ServerList from './ServerList.vue'
 
 const { story, connected } = defineProps<{
   story: StoryRunner

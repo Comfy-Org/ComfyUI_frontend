@@ -6,10 +6,12 @@ import type { ComfyBridge, RunResult } from '@/prototypes/des1417/bridge'
 import { scenarios } from './scenarios'
 import type {
   ApprovalAnswer,
+  Live,
   Message,
+  PersonTask,
   Prompt,
   Reply,
-  Live,
+  ServerStatus,
   Step,
   StoryContext,
 } from './types'
@@ -33,12 +35,11 @@ type EntryContent = ChatEntry extends infer Entry
     : never
   : never
 
-type PersonStep = Extract<Step, { do: 'person' }>
-
 const REPLY_DELAY_MS = 1600
 const TYPING_MS = 700
 const EDIT_MS = 1100
 const PERSON_POLL_MS = 150
+const CONNECT_MS = 1100
 const HOW_TO_TURN_ON =
   'To turn it on, open the Claude Code menu in ComfyUI’s top bar and switch on “Allow editing”.'
 
@@ -53,8 +54,9 @@ export function useStoryRunner() {
   const isAskingToEdit = ref(false)
   const isThinking = ref(false)
   const caption = ref<string | null>(null)
-  const personTask = shallowRef<PersonStep | null>(null)
+  const personTask = shallowRef<PersonTask | null>(null)
   const isConnected = ref(true)
+  const serverStatus = ref<ServerStatus | null>(null)
   const isWaitingForNext = ref(false)
 
   const scenario = computed(
@@ -66,6 +68,7 @@ export function useStoryRunner() {
   let entryId = 0
   let resolveReply: ((reply: Reply) => void) | null = null
   let resolveApproval: ((answer: ApprovalAnswer) => void) | null = null
+  let resolveReconnect: (() => void) | null = null
   let resolveNext: (() => void) | null = null
   let isEditing = false
   let stoppedByPerson = false
@@ -172,9 +175,11 @@ export function useStoryRunner() {
           p: [
             isAskingToEdit.value
               ? 'Answer the question above the message box first.'
-              : replies.value.length > 0
-                ? `This demo follows a script. Try “${replies.value[0].say}”.`
-                : 'This demo follows a script. Wait for the next suggestion, or restart.',
+              : serverStatus.value === 'failed'
+                ? 'Press “Reconnect” above the message box first.'
+                : replies.value.length > 0
+                  ? `This demo follows a script. Try “${replies.value[0].say}”.`
+                  : 'This demo follows a script. Wait for the next suggestion, or restart.',
           ],
         },
       ],
@@ -332,22 +337,61 @@ export function useStoryRunner() {
 
   async function waitForPerson(
     comfy: ComfyBridge,
-    step: PersonStep,
+    task: PersonTask,
     play: number,
   ) {
     comfy.forgetCopied()
-    personTask.value = step
-    if (mode.value !== 'you')
-      void wait(REPLY_DELAY_MS, play).then(() => doPersonTask(step))
-    while (!step.isDone(comfy)) {
+    personTask.value = task
+    while (personTask.value === task && !task.isDone(comfy)) {
       await new Promise((resolve) => setTimeout(resolve, PERSON_POLL_MS))
       await checkCurrent(play)
     }
+    if (personTask.value !== task) return false
     personTask.value = null
+    return true
   }
 
-  async function doPersonTask(step = personTask.value) {
-    if (step && bridge && step === personTask.value) await step.act(bridge)
+  async function askOrWait(
+    comfy: ComfyBridge,
+    { replies: options, orTask }: Extract<Step, { do: 'user' }>,
+    play: number,
+  ): Promise<Reply | null> {
+    if (!orTask) return askPerson(options, play)
+    void waitForPerson(comfy, orTask, play).then((isDone) => {
+      if (isDone) replies.value = options
+    })
+    const chosen = await askPerson(
+      options.filter(({ pastes }) => !pastes),
+      play,
+    )
+    personTask.value = null
+    return chosen
+  }
+
+  async function reconnect(comfy: ComfyBridge, play: number) {
+    serverStatus.value = 'failed'
+    const pressed = new Promise<void>((resolve) => (resolveReconnect = resolve))
+    if (mode.value !== 'you')
+      void wait(REPLY_DELAY_MS, play).then(pressReconnect)
+    await pressed
+    await checkCurrent(play)
+    serverStatus.value = 'connecting'
+    await wait(CONNECT_MS, play)
+    comfy.setConnected(['claude'])
+    isConnected.value = true
+    serverStatus.value = 'connected'
+    await wait(CONNECT_MS, play)
+    serverStatus.value = null
+    add({ kind: 'activity', text: 'Reconnected to ComfyUI', state: 'done' })
+  }
+
+  function pressReconnect() {
+    resolveReconnect?.()
+    resolveReconnect = null
+  }
+
+  async function doPersonTask(task = personTask.value) {
+    if (task && bridge && task === personTask.value) await task.act(bridge)
   }
 
   async function playSteps(comfy: ComfyBridge, steps: Step[], play: number) {
@@ -357,7 +401,7 @@ export function useStoryRunner() {
           for (;;) {
             comfy.setWaitingForAnswer(entries.value.length > 0)
             prompt.value = step.prompt ?? null
-            const chosen = await askPerson(step.replies, play)
+            const chosen = await askOrWait(comfy, step, play)
             prompt.value = null
             comfy.setWaitingForAnswer(false)
             await playSteps(comfy, chosen?.next ?? [], play)
@@ -369,11 +413,12 @@ export function useStoryRunner() {
           comfy.hideErrorNotice(scenario.value.workflow)
           break
         case 'person':
+          if (mode.value !== 'you')
+            void wait(REPLY_DELAY_MS, play).then(() => doPersonTask(step))
           await waitForPerson(comfy, step, play)
           break
-        case 'connect':
-          comfy.setConnected(['claude'])
-          isConnected.value = true
+        case 'reconnect':
+          await reconnect(comfy, play)
           break
         case 'say':
           await gate(play)
@@ -484,6 +529,8 @@ export function useStoryRunner() {
     alwaysAllowed = false
     stoppedByPerson = false
     personTask.value = null
+    serverStatus.value = null
+    resolveReconnect = null
     context = null
     resolveReply = null
     resolveApproval = null
@@ -524,6 +571,7 @@ export function useStoryRunner() {
     caption,
     personTask,
     isConnected,
+    serverStatus,
     isWaitingForNext,
     play,
     stop,
@@ -533,6 +581,7 @@ export function useStoryRunner() {
     answerApproval,
     closePrompt,
     doPersonTask,
+    pressReconnect,
     setScenario,
     setMode,
     setSpeed,

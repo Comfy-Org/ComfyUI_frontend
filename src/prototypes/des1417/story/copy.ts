@@ -1,15 +1,4 @@
-import {
-  POSTER,
-  ask,
-  change,
-  poster,
-  read,
-  say,
-  secondSampler,
-  set,
-  upscalePoster,
-  upscalerAdded,
-} from './parts'
+import { POSTER, ask, change, poster, say, secondSampler, set } from './parts'
 import type { Scenario, Step } from './types'
 
 const wasCopied: Extract<Step, { do: 'person' }>['isDone'] = (comfy) =>
@@ -77,39 +66,6 @@ const copyNode: Scenario = {
   ],
 }
 
-const copyWorkflow: Scenario = {
-  id: 'copy-workflow',
-  title: 'Copy another workflow into the chat',
-  group: 'copy',
-  tag: 'Optional',
-  workflow: POSTER,
-  setup: poster,
-  steps: [
-    {
-      do: 'person',
-      hint: 'Right-click the “Upscale 4x” tab and choose “Copy for assistant”.',
-      act: (comfy) =>
-        comfy.copyForAssistant({ kind: 'workflow', workflow: 'Upscale 4x' }),
-      isDone: wasCopied,
-    },
-    ask('Use the upscaler from this one', /\b(use|upscaler|this)\b/i, {
-      pastes: true,
-    }),
-    read('“Upscale 4x” and “Poster”', 1100),
-    ...change(
-      'Adding the upscaler',
-      'Added the upscaler from “Upscale 4x”',
-      upscalePoster,
-    ),
-    say({
-      p: [
-        ...upscalerAdded,
-        ' I only read “Upscale 4x”, and changed nothing in it.',
-      ],
-    }),
-  ],
-}
-
 const PRODUCT = 'Product shot'
 const copyErrors: Scenario = {
   id: 'copy-errors',
@@ -122,7 +78,7 @@ const copyErrors: Scenario = {
     {
       do: 'person',
       hint: 'Press “View details” in ComfyUI, then the copy icon. Or right-click one issue to copy just that.',
-      act: (comfy) => comfy.copyForAssistant({ kind: 'errors' }),
+      act: (comfy) => comfy.copyAllIssues(),
       isDone: wasCopied,
     },
     ask('What does this mean?', /\b(what|mean|this|these|help)\b/i, {
@@ -216,9 +172,4 @@ const nodeButton: Scenario = {
 }
 
 /** Scenarios about pointing at something by copying it. */
-export const copyScenarios: Scenario[] = [
-  copyNode,
-  copyWorkflow,
-  copyErrors,
-  nodeButton,
-]
+export const copyScenarios: Scenario[] = [copyNode, copyErrors, nodeButton]
