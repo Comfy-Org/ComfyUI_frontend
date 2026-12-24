@@ -1321,7 +1321,7 @@ function widgetAcceptedValue(widget: IBaseWidget, value: WidgetValue): boolean {
 export class LiveGraphApplier {
   private readonly deps: LiveGraphApplierDeps
   private readonly reported = new Set<string>()
-  private readonly interiorIds = new Map<string, Map<string, NodeId>>()
+  private readonly interiorIds = new Map<string, InteriorMapping>()
   private readonly frameFailures: FrameFailures[] = []
   private readonly frameDocs: Y.Doc[] = []
   private readonly rebuiltHostArrays = new WeakMap<
@@ -1685,7 +1685,6 @@ export class LiveGraphApplier {
     liveNodes: readonly LGraphNode[],
     doc: Y.Doc | undefined,
   ): void {
-    if (docTypes.size !== liveNodes.length) return
     this.interiorIds.set(
       definitionId,
       pairInteriors(readDocInteriors(doc, definitionId, docTypes), liveNodes),
@@ -2252,7 +2251,9 @@ export class LiveGraphApplier {
     if (!mapping) return liveId
     for (const [docId, mapped] of mapping)
       if (String(mapped) === liveId) return docId
-    return mapping.has(liveId) ? undefined : liveId
+    return mapping.has(liveId) || mapping.unpaired.has(liveId)
+      ? undefined
+      : liveId
   }
 
   private liveInteriorId(
@@ -2407,7 +2408,7 @@ export class LiveGraphApplier {
     nodeId: string,
     liveId: NodeId,
   ): void {
-    const mapping = this.interiorIds.get(definitionId) ?? new Map()
+    const mapping = this.interiorIds.get(definitionId) ?? new InteriorMapping()
     mapping.set(nodeId, liveId)
     this.interiorIds.set(definitionId, mapping)
   }
@@ -3617,7 +3618,8 @@ function widgetsMatch(
   widgets: DocInterior['widgets'],
   node: LGraphNode,
 ): boolean {
-  const live = node.widgets ?? []
+  const live =
+    node.widgets?.filter((widget) => widget.serialize !== false) ?? []
   if (Array.isArray(widgets)) {
     return (
       widgets.length > 0 &&
@@ -3637,7 +3639,7 @@ function widgetsMatch(
  * Pairs document interiors with live nodes on evidence, never on count and
  * array position alone: an undo re-appends a node at the end of the live list,
  * and a stale canvas can still hold a node a peer has replaced with another of
- * the same type. A doc node pairs with the live node of the same id and type;
+ * the same type. Only seeds can rely on matching id and type;
  * else with the only live node its content identifies one-to-one (both
  * position and widgets for a stamped node, which may be a new peer); else, if
  * it is an unstamped seed, with the only unpaired live node of its type.
@@ -3648,18 +3650,31 @@ function pairInteriors(
   docInteriors: readonly DocInterior[],
   liveNodes: readonly LGraphNode[],
   { trustOrder = false }: { trustOrder?: boolean } = {},
-): Map<string, NodeId> {
+): InteriorMapping {
   const pairing = new InteriorPairing(docInteriors, liveNodes)
   if (trustOrder) pairing.pairInOrder()
   else {
     pairing.pairByContent()
     pairing.pairSoleSeeds()
   }
-  return pairing.mapping
+  return pairing.result()
+}
+
+// Raw ids still identify local additions after subscribe. They cannot identify
+// nodes left unmatched on the original canvas.
+class InteriorMapping extends Map<string, NodeId> {
+  readonly unpaired = new Set<string>()
 }
 
 class InteriorPairing {
-  readonly mapping = new Map<string, NodeId>()
+  private readonly mapping = new InteriorMapping()
+
+  result(): InteriorMapping {
+    const claimed = new Set(this.mapping.values())
+    for (const node of this.lives)
+      if (!claimed.has(node.id)) this.mapping.unpaired.add(String(node.id))
+    return this.mapping
+  }
   private docs: DocInterior[]
   private lives: LGraphNode[]
 
@@ -3671,7 +3686,11 @@ class InteriorPairing {
     this.docs = []
     for (const interior of docInteriors) {
       const live = liveById.get(interior.id)
-      if (live && (interior.type === undefined || live.type === interior.type))
+      if (
+        !interior.stamped &&
+        live &&
+        (interior.type === undefined || live.type === interior.type)
+      )
         this.mapping.set(interior.id, live.id)
       else this.docs.push(interior)
     }
@@ -3688,7 +3707,20 @@ class InteriorPairing {
 
   /** Pairs every doc node whose content identifies one live node, and back. */
   pairByContent(): void {
-    while (this.pairOneByContent());
+    // Resolve mutual unique matches at the strongest score first. A tie at
+    // full evidence must stay a tie when considering weaker evidence.
+    for (const minimum of [2, 1]) {
+      for (const interior of this.docs) {
+        const node = only(
+          this.lives.filter((live) => hasEvidence(interior, live, minimum)),
+        )
+        if (
+          node &&
+          only(this.docs.filter((doc) => hasEvidence(doc, node, minimum)))
+        )
+          this.pair(interior, node)
+      }
+    }
   }
 
   /** Pairs an unstamped seed that is the only unpaired node of its type. */
@@ -3702,19 +3734,6 @@ class InteriorPairing {
     }
   }
 
-  private pairOneByContent(): boolean {
-    for (const interior of this.docs) {
-      const node = only(
-        this.lives.filter((live) => hasEvidence(interior, live)),
-      )
-      if (node && only(this.docs.filter((doc) => hasEvidence(doc, node)))) {
-        this.pair(interior, node)
-        return true
-      }
-    }
-    return false
-  }
-
   private pair(interior: DocInterior, node: LGraphNode): void {
     this.mapping.set(interior.id, node.id)
     this.docs = this.docs.filter((doc) => doc !== interior)
@@ -3726,9 +3745,15 @@ class InteriorPairing {
  * A stamped node may be a new peer, so it needs every piece of evidence. With
  * no widgets on either side a position and type are all the evidence there is.
  */
-function hasEvidence(interior: DocInterior, node: LGraphNode): boolean {
-  const widgetless = !hasWidgetValues(interior.widgets) && !node.widgets?.length
-  const required = interior.stamped && !widgetless ? 2 : 1
+function hasEvidence(
+  interior: DocInterior,
+  node: LGraphNode,
+  minimum: number,
+): boolean {
+  const widgetless =
+    !hasWidgetValues(interior.widgets) &&
+    !node.widgets?.some((widget) => widget.serialize !== false)
+  const required = interior.stamped && !widgetless ? 2 : minimum
   return interiorEvidence(interior, node) >= required
 }
 
@@ -3824,9 +3849,10 @@ function inputFedBy(
 }
 
 function unclaimedLiveId(
-  mapping: ReadonlyMap<string, NodeId>,
+  mapping: InteriorMapping,
   nodeId: string,
 ): NodeId | undefined {
+  if (mapping.unpaired.has(nodeId)) return
   const liveId = toNodeId(nodeId)
   for (const claimed of mapping.values()) if (claimed === liveId) return
   return liveId

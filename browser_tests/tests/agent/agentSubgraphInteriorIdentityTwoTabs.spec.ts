@@ -189,6 +189,53 @@ test.describe(
   'Agent subgraph interior identity across reopened tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261764
+    test('remapped prompts retain their edits with identical text', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const saved = structuredClone(seed)
+      const second = saved.definitions.subgraphs[0].nodes.find(
+        (n) => n.id === 12,
+      )!
+      second.widgets_values = structuredClone(record(10).widgets_values)
+      const host = agentSubgraphHostDocFor(saved)
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        fresh.broadcast(setText(host, 12, 'edited second'))
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, 'edited second'),
+        ])
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261771
+    test('remapped prompts retain their edits with a peer ID collision', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const host = agentSubgraphHostDocFor(seed)
+      // Load remaps sampler 11 to 13 and the first prompt 10 to 14.
+      host.apply([addPrompt(14, REPLACEMENT_POS, 'peer')])
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        fresh.broadcast(setText(host, 12, 'edited second'))
+        fresh.broadcast(setText(host, 14, 'edited peer'))
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, 'edited second'),
+          at(REPLACEMENT_POS, 'edited peer'),
+        ])
+      } finally {
+        await fresh.close()
+      }
+    })
+
     for (const { label, prepare } of [
       { label: '', prepare: (_host: HostDoc) => {} },
       { label: ' when the document restored it', prepare: restoreFirstPrompt },
