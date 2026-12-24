@@ -395,6 +395,18 @@ export class AgentCrdtProjection {
     return { applied: true, createdNodeIds, failureCount }
   }
 
+  /**
+   * Whether the live canvas holds a root node, link or group the bound
+   * document of `workflowId` lacks. A catch-up applied in `merge` mode cannot
+   * remove what the document deleted while the tab was away, so this is the
+   * evidence that the canvas reflects the document. True when unbound.
+   */
+  canvasHoldsEntitiesAbsentFromDocument(workflowId: string): boolean {
+    const target = this.targets.get(workflowId)
+    if (!target) return true
+    return this.applier.holdsEntitiesAbsentFrom(target.follower.doc)
+  }
+
   hasPendingFailure(workflowId: string): boolean {
     return (this.targets.get(workflowId)?.failedProjections.length ?? 0) > 0
   }

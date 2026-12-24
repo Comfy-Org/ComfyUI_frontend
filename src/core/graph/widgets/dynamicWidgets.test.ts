@@ -24,6 +24,7 @@ import {
   addDynamicCombo,
 } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
 import { liveAutogrowGroupOf } from '@/core/graph/widgets/dynamicWidgets'
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { realignGroupWidgetChildLinks } from '@/lib/litegraph/src/linkDeduplication'
 import {
   LGraph,
@@ -72,6 +73,28 @@ function testNode() {
 }
 
 describe('Dynamic Combos', () => {
+  test('pasting another node preserves a resized node with an empty combo option', () => {
+    const graph = new LGraph()
+    const node = testNode()
+    graph.add(node)
+    addDynamicCombo(node, [[], ['INT']])
+    node.setSize([420, 360])
+    const source = createTestNode(graph)
+    const canvasElement = document.createElement('canvas')
+    canvasElement.getContext = vi
+      .fn()
+      .mockReturnValue(createMockCanvasRenderingContext2D())
+    const canvas = new LGraphCanvas(canvasElement, graph, {
+      skip_render: true,
+      skip_events: true,
+    })
+
+    canvas._deserializeItems(canvas._serializeItems([source]), {})
+
+    expect(graph.nodes).toHaveLength(3)
+    expect([...node.size]).toEqual([420, 360])
+  })
+
   test('Can add widget on selection', () => {
     const node = testNode()
     addDynamicCombo(node, [['INT'], ['INT', 'STRING']])
@@ -212,40 +235,48 @@ describe('Dynamic Combos', () => {
     )
   })
   test.for<{
-    name: string
-    options: Parameters<typeof addDynamicCombo>[1]
     selected: string
+    options: Parameters<typeof addDynamicCombo>[1]
+    value: string
     widgetCount: number
   }>([
     {
-      name: 'an option with inputs',
-      options: [['INT'], ['INT', 'STRING']],
-      selected: '1',
+      selected: 'an option with children',
+      options: [[], ['INT', 'STRING']],
+      value: '1',
       widgetCount: 3,
     },
     {
-      name: 'an option without inputs',
+      selected: 'an option without children',
+      options: [[], ['INT', 'STRING']],
+      value: '0',
+      widgetCount: 1,
+    },
+    {
+      selected: 'a non-default option without children',
       options: [['INT'], []],
-      selected: '1',
+      value: '1',
       widgetCount: 1,
     },
   ])(
-    'Restoring and graph-configuring $name preserves the saved node height',
-    ({ options, selected, widgetCount }) => {
+    'Restoring serialised state preserves the saved node height with $selected',
+    ({ options, value, widgetCount }) => {
+      const graph = new LGraph()
       const node = testNode()
       node.serialize_widgets = true
       addDynamicCombo(node, options)
-      node.widgets[0].value = selected
+      node.widgets[0].value = value
       node.setSize([node.size[0], 500])
       const data = node.serialize()
 
       const restored = testNode()
+      graph.add(restored)
       addDynamicCombo(restored, options)
       restored.configure(data)
       restored.onAfterGraphConfigured?.()
 
-      expect(restored.widgets[0].value).toBe(selected)
-      expect(restored.widgets.length).toBe(widgetCount)
+      expect(restored.widgets[0].value).toBe(value)
+      expect(restored.widgets).toHaveLength(widgetCount)
       expect(restored.size[1]).toBe(500)
     },
   )

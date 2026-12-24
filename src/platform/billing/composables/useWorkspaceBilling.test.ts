@@ -1009,6 +1009,31 @@ describe('useWorkspaceBilling', () => {
       },
     )
 
+    it.for([
+      {
+        case: 'served',
+        served: {
+          plan_cents: 0,
+          top_up_cents: 0,
+          uncovered_usage_cents: 898.1,
+        },
+      },
+      { case: 'omitted', served: undefined },
+    ])(
+      'passes the spendable split through as received when $case',
+      async ({ served }) => {
+        mockWorkspaceApi.getBillingBalance.mockResolvedValue({
+          ...positiveBalance,
+          spendable_balance: served,
+        })
+
+        const billing = setupBilling()
+        await billing.fetchBalance()
+
+        expect(billing.balance.value?.spendableBalance).toEqual(served)
+      },
+    )
+
     it('leaves low balance unset when the balance response omits it', async () => {
       mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
 

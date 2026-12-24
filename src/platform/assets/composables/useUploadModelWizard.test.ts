@@ -146,6 +146,32 @@ describe('useUploadModelWizard', () => {
     expect(assetService.deleteAsset).not.toHaveBeenCalled()
   })
 
+  it('refreshes Load VAE after a synchronous vae_approx import', async () => {
+    const { assetService } =
+      await import('@/platform/assets/services/assetService')
+    vi.mocked(assetService.uploadAssetAsync).mockResolvedValue({
+      type: 'sync',
+      asset: fromPartial({
+        id: 'asset-1',
+        name: 'taeh3.safetensors',
+        tags: ['models', 'vae_approx'],
+      }),
+    })
+    vi.spyOn(useModelToNodeStore(), 'getAllNodeProviders').mockReturnValue([])
+    const refresh = vi
+      .spyOn(useAssetsStore(), 'updateModelsForNodeType')
+      .mockResolvedValue()
+
+    const wizard = setupUploadModelWizard(
+      ref([{ name: 'VAE approx', value: 'vae_approx' }]),
+    )
+    wizard.wizardData.value.url = 'https://civitai.com/models/tae'
+    wizard.selectedModelType.value = 'vae_approx'
+    await wizard.uploadModel()
+
+    expect(refresh).toHaveBeenCalledWith('VAELoader')
+  })
+
   it('does not reopen a reset wizard after a synchronous refresh finishes', async () => {
     const { assetService } =
       await import('@/platform/assets/services/assetService')

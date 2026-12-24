@@ -121,7 +121,7 @@ describe('retainDocOpMinterForPage', () => {
     expect(minted.map((operation) => operation.op)).toEqual(['add_node'])
   })
 
-  it('keeps interior creates and links local until peers can project them', async () => {
+  it('sends interior creates and links routed through the sole host', async () => {
     const subgraph = createTestSubgraph({ rootGraph: graph })
     graph.subgraphs.set(subgraph.id, subgraph)
     const source = new TestSource()
@@ -137,6 +137,7 @@ describe('retainDocOpMinterForPage', () => {
       docAddsInteriorThroughHost: () => true,
       docRoutesInteriorThroughHost: () => true,
       docInteriorInputNames: () => ['image'],
+      docFeedsInteriorInputFromIo: () => false,
       unechoedInteriorAdd: () => false,
     }
     retainDocOpMinterForPage(transport, panelInputs())
@@ -146,14 +147,24 @@ describe('retainDocOpMinterForPage', () => {
     await afterFlush()
     await afterFlush()
 
-    expect(minted).toEqual([])
+    const host = graph.nodes.find((node) => node.isSubgraphNode())
     expect(
-      vi.mocked(reportError).mock.calls.map(([, options]) => options.errorType),
-    ).toEqual(
-      expect.arrayContaining([
-        'agent_crdt_unrepresentable_subgraph_node_create',
-        'agent_crdt_unrepresentable_subgraph_connect',
-      ]),
+      minted.map((operation) => ({
+        op: operation.op,
+        path: 'path' in operation ? operation.path : undefined,
+      })),
+    ).toEqual([
+      { op: 'add_node', path: [String(host?.id)] },
+      { op: 'connect', path: [String(host?.id)] },
+    ])
+    const reported = vi
+      .mocked(reportError)
+      .mock.calls.map(([, options]) => options.errorType)
+    expect(reported).not.toContain(
+      'agent_crdt_unrepresentable_subgraph_node_create',
+    )
+    expect(reported).not.toContain(
+      'agent_crdt_unrepresentable_subgraph_connect',
     )
   })
 

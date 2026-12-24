@@ -192,12 +192,9 @@ function dynamicComboWidget(
   function ownsChildren(): boolean {
     return !widget.connectionSuppressed || hasLinkedChildren()
   }
-  function expectsChildren(): boolean {
-    const spec = activeOption ? options[activeOption] : undefined
-    return (
-      ownsChildren() &&
-      Object.keys({ ...spec?.required, ...spec?.optional }).length > 0
-    )
+  function declaresChildren(value: string | undefined): boolean {
+    const spec = value === undefined ? undefined : options[value]
+    return Object.keys({ ...spec?.required, ...spec?.optional }).length > 0
   }
   function restoreRemovedValues(
     value: string | undefined,
@@ -341,7 +338,8 @@ function dynamicComboWidget(
     sync() {
       const hasChildren =
         node.inputs.some(isInGroup) || !!node.widgets?.some(isInGroup)
-      if (expectsChildren() === hasChildren) return
+      if (ownsChildren() === hasChildren) return
+      if (!hasChildren && !declaresChildren(activeOption)) return
       updateWidgets(activeOption)
       refitHeight(node)
     },

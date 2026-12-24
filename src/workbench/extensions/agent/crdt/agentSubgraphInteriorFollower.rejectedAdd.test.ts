@@ -9,6 +9,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
 
+import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
 import type { LGraph as LGraphType } from '@/lib/litegraph/src/litegraph'
 import {
   LGraph,
@@ -61,6 +62,8 @@ interface WorkflowOptions {
   sameNodesDocLink?: boolean
   /** A root node holds the source's id, so the source gets another live id. */
   rootIdCollidesWithSource?: boolean
+  /** The subgraph input feeds the sink's first input. */
+  ioFeed?: boolean
 }
 
 function workflow({
@@ -68,9 +71,13 @@ function workflow({
   collidingDocLink,
   sameNodesDocLink,
   rootIdCollidesWithSource,
+  ioFeed,
 }: WorkflowOptions): WorkflowJSON {
   const graph = new LGraph()
-  const subgraph = createTestSubgraph({ rootGraph: graph })
+  const subgraph = createTestSubgraph({
+    rootGraph: graph,
+    ...(ioFeed && { inputs: [{ name: 'value', type: 'INT' }] }),
+  })
   graph.subgraphs.set(subgraph.id, subgraph)
   const add = (type: string, id: number) => {
     const node = LiteGraph.createNode(type)!
@@ -82,6 +89,7 @@ function workflow({
   const sink = add('interior-sink', SINK_ID)
   add('interior-source', OTHER_SOURCE_ID)
   const otherSink = add('interior-sink', OTHER_SINK_ID)
+  if (ioFeed) subgraph.inputNode.slots[0].connect(sink.inputs[0], sink)
   if (docLink)
     source.connect(0, sink, 0, undefined, {
       requestedId: toLinkId(DOC_LINK_ID),
@@ -414,5 +422,25 @@ describe('revertRejected on a refused routed interior connect', () => {
 
     expect(subgraph.getNodeById(toNodeId(ADDED_ID))).toBeFalsy()
     expect(sinkFeed(subgraph)).toBeNull()
+  })
+
+  it('puts back the subgraph input link a refused interior add displaced', () => {
+    const { adapter, subgraph } = startFollower({ ioFeed: true })
+    const sink = liveNode(subgraph, SINK_ID)
+    expect(sink.inputs[0].link).not.toBeNull()
+    const added = LiteGraph.createNode('interior-source')!
+    added.id = toNodeId(ADDED_ID)
+    subgraph.add(added)
+    added.connect(0, sink, 0)
+    expect(subgraph.links.get(sink.inputs[0].link!)?.origin_id).toBe(
+      toNodeId(ADDED_ID),
+    )
+
+    adapter.revertRejected('workflow', [routedAdd(ADDED_ID)])
+
+    expect(subgraph.getNodeById(toNodeId(ADDED_ID))).toBeFalsy()
+    const restored = subgraph.links.get(sink.inputs[0].link!)
+    expect(restored?.origin_id).toBe(SUBGRAPH_INPUT_ID)
+    expect(restored?.origin_slot).toBe(0)
   })
 })

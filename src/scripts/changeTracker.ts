@@ -521,11 +521,12 @@ export class ChangeTracker implements WorkflowChangeTracker {
    *
    * @internal Not part of the public extension API.
    */
-  prepareForSave() {
+  prepareForSave(): boolean {
     if (isActiveTracker(this) && canCaptureCanvas(this)) {
       this.preview?.interrupt()
-      this.captureCanvasState()
+      return this.captureCanvasState()
     }
+    return false
   }
 
   restore() {
@@ -597,8 +598,13 @@ export class ChangeTracker implements WorkflowChangeTracker {
     }
   }
 
-  /** Snapshot the workflow's own graph into activeState and push undo. */
-  captureCanvasState() {
+  /**
+   * Snapshot the workflow's own graph into activeState and push undo.
+   *
+   * @returns whether activeState now reflects the live graph; false when the
+   * capture was skipped (open change transaction, restore, loading, ...).
+   */
+  captureCanvasState(): boolean {
     const graph = this.workflow.graph
     const isUndoRedoing = this._restoringState
     const isInsideChangeTransaction = this.changeCount > 0
@@ -610,16 +616,16 @@ export class ChangeTracker implements WorkflowChangeTracker {
       this.isLoadingGraph ||
       isChangeCaptureSuppressed()
     )
-      return
+      return false
 
     if (!isActiveTracker(this)) {
       reportInactiveTrackerCall('captureCanvasState', this.workflow.path)
-      return
+      return false
     }
-    if (isCanvasCaptureBlocked()) return
+    if (isCanvasCaptureBlocked()) return false
     if (!canCaptureCanvas(this)) {
       reportCanvasMismatchCall('captureCanvasState', this.workflow.path)
-      return
+      return false
     }
 
     const currentState = clone(graph.serialize()) as ComfyWorkflowJSON
@@ -645,6 +651,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       forgetRemovedNodeHistories(graph, nodeHistoryWidgets)
       void this.squashState()
     }
+    return true
   }
   squashState = useDebounceFn(() => {
     const graph = this.workflow.graph
@@ -755,6 +762,10 @@ export class ChangeTracker implements WorkflowChangeTracker {
             !ChangeTracker.graphEqual(this.activeState, previousState) &&
             matchesRestoredTarget(this.activeState, targetState, previousState)
           if (restored) {
+            this.activeState = keepingLiveRootGraphId(
+              this.activeState,
+              this.workflow.graph,
+            )
             target.push(previousState)
             if (restoresSavedState) this.initialState = clone(this.activeState)
           } else {

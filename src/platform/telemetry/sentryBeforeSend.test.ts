@@ -340,6 +340,10 @@ describe('sentryBeforeSend', () => {
         { abs_path: '<anonymous>', lineno: 1, colno: 1 },
       ],
     },
+    {
+      case: 'a top-level eval frame with no file',
+      frames: [{ function: 'eval', lineno: 1, colno: 206 }],
+    },
   ])('tags an error thrown only from evaluated code: $case', ({ frames }) => {
     expect(
       sentryBeforeSend(eventWithFrames('fetchApi is not defined', frames), {}),
@@ -350,6 +354,38 @@ describe('sentryBeforeSend', () => {
     const result = sentryBeforeSend(
       eventWithFrames('Cannot convert undefined or null to object', [
         { filename: '<anonymous>', function: 'entries' },
+      ]),
+      {},
+    )
+    expect(result).not.toBeNull()
+    expect(result?.tags?.error_origin).toBeUndefined()
+  })
+
+  it.for([
+    {
+      case: 'a fileless frame without a line number',
+      frame: { function: 'eval' },
+    },
+    {
+      case: 'a fileless frame that is not eval',
+      frame: { function: 'loadWorkflow', lineno: 1, colno: 206 },
+    },
+  ])('leaves $case untagged', ({ frame }) => {
+    const result = sentryBeforeSend(
+      eventWithFrames("Cannot read properties of undefined (reading 'up')", [
+        frame,
+      ]),
+      {},
+    )
+    expect(result).not.toBeNull()
+    expect(result?.tags?.error_origin).toBeUndefined()
+  })
+
+  it('keeps an app frame above an eval frame first-party', () => {
+    const result = sentryBeforeSend(
+      eventWithFrames('x is undefined', [
+        { function: 'eval', lineno: 1, colno: 206 },
+        { abs_path: APP_CHUNK, function: 'loadWorkflow' },
       ]),
       {},
     )

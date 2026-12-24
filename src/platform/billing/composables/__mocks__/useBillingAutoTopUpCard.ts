@@ -49,6 +49,8 @@ export function autoTopUpCard(
     isReady: computed(() => state.kind !== 'loading'),
     ensureRead: vi.fn(),
     retry: vi.fn(async () => undefined),
+    reread: vi.fn(async () => undefined),
+    holdReturnRefresh: vi.fn(),
   }
 }
 
