@@ -1,10 +1,12 @@
 import {
+  compareStampKeys,
   linksMap,
   nodesMap,
   OPAQUE_WIDGETS_KEY,
   readStamps,
   WIDGET_FORM_KEY,
 } from '@comfyorg/comfy-multi-player'
+import type { StampKey } from '@comfyorg/comfy-multi-player'
 import type { INodeFlags } from '@comfyorg/graph-model/interfaces'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { parseLinkId, toLinkId } from '@comfyorg/graph-model/linkId'
@@ -143,6 +145,15 @@ export interface FrameChanges {
 
   /** Interior link keys each definition's document `links` map gained. */
   interiorLinkAdds?: ReadonlyMap<string, ReadonlySet<string>>
+
+  /**
+   * Stamped interior node ids of a newly delivered definition. A subset of
+   * `interiorAdds` that the canvas may already hold (a saved canvas reopened).
+   */
+  interiorRecoveredAdds?: ReadonlyMap<string, ReadonlySet<string>>
+
+  /** Stamped interior link keys of a newly delivered definition; a subset of `interiorLinkAdds`. */
+  interiorRecoveredLinkAdds?: ReadonlyMap<string, ReadonlySet<string>>
 
   /** Interior link keys to drop from the canvas unless the document holds them on the same nodes. */
   interiorLinkDeletes?: ReadonlyMap<string, ReadonlySet<string>>
@@ -2416,10 +2427,15 @@ export class LiveGraphApplier {
     context: RemoteApplyContext,
     mode: ApplyMode,
   ): void {
-    if (changes.interiorAdds?.size) {
+    const { interiorAdds, interiorLinkAdds } = this.withoutHeldRecoveries(
+      graph,
+      doc,
+      changes,
+    )
+    if (interiorAdds?.size) {
       const docNodes = readSubgraphInteriorNodes(doc)
-      this.pairExistingInteriors(graph, doc, changes.interiorAdds)
-      forEachInteriorAdd(graph, changes.interiorAdds, docNodes, (add) =>
+      this.pairExistingInteriors(graph, doc, interiorAdds)
+      forEachInteriorAdd(graph, interiorAdds, docNodes, (add) =>
         this.try(context, () =>
           this.buildInteriorNode(
             add.subgraph,
@@ -2432,14 +2448,11 @@ export class LiveGraphApplier {
       )
     }
     const rollback = context.rollback === true
-    if (
-      !changes.interiorLinkAdds?.size &&
-      (rollback || !this.ambiguousFeeds.size)
-    )
+    if (!interiorLinkAdds?.size && (rollback || !this.ambiguousFeeds.size))
       return
     const boundaries = readBoundaryDeclarations(doc)
     const linkAdds = mergeInteriorKeys(
-      changes.interiorLinkAdds,
+      interiorLinkAdds,
       rollback ? new Map() : this.takeAgreedFeeds(boundaries),
     )
     if (!linkAdds.size) return
@@ -2448,9 +2461,7 @@ export class LiveGraphApplier {
     const failures = this.frameFailures.at(-1)
     forEachInteriorAdd(graph, linkAdds, docLinks, (add) => {
       const before = failures?.count
-      const reselected = !changes.interiorLinkAdds
-        ?.get(add.definitionId)
-        ?.has(add.key)
+      const reselected = !interiorLinkAdds?.get(add.definitionId)?.has(add.key)
       const finished = this.try(context, () =>
         this.buildInteriorLink({
           boundaries,
@@ -2468,6 +2479,65 @@ export class LiveGraphApplier {
       if (failures && failures.count === before)
         addInteriorKey(failures.settledInteriorLinks, add.definitionId, add.key)
     })
+  }
+
+  /**
+   * Drops the recovered additions this canvas already held. A stamp records
+   * that a key was added, not that this canvas lacks it: a saved canvas that
+   * took an addition and then lost an interior link or node locally (neither
+   * reaches the document) must not get it back on reload.
+   *
+   * A recovered node the canvas holds under its own id and type proves the
+   * canvas saw the document up to that node's stamp, so additions stamped no
+   * later are dropped, as are links to a held node. Additions stamped later
+   * were never delivered here and are still recovered. A canvas whose
+   * interiors match the document type for type has seen every addition; it
+   * is paired against the whole definition so remapped ids resolve without
+   * building another copy.
+   */
+  private withoutHeldRecoveries(
+    graph: LGraph,
+    doc: Y.Doc,
+    changes: FrameChanges,
+  ): Pick<FrameChanges, 'interiorAdds' | 'interiorLinkAdds'> {
+    const nodes = changes.interiorRecoveredAdds
+    const links = changes.interiorRecoveredLinkAdds
+    if (!nodes?.size && !links?.size) return changes
+    const docTypes = readSubgraphInteriorTypes(doc)
+    const docLinks = readSubgraphInteriorLinks(doc)
+    const stamps = doc.getMap<unknown>('__stamps')
+    const dropNodes = new Map<string, Set<string>>()
+    const dropLinks = new Map<string, Set<string>>()
+    const definitions = new Set([
+      ...(nodes?.keys() ?? []),
+      ...(links?.keys() ?? []),
+    ])
+    for (const definitionId of definitions) {
+      const subgraph = graph.rootGraph.subgraphs.get(definitionId)
+      const types = docTypes.get(definitionId)
+      if (!subgraph || !types) continue
+      const held = heldRecoveries({
+        subgraph,
+        types,
+        nodes: nodes?.get(definitionId),
+        links: links?.get(definitionId),
+        docLinks: docLinks.get(definitionId),
+        stampOf: (kind, key) =>
+          stampKeyOf(stamps.get(JSON.stringify([kind, definitionId, key]))),
+      })
+      if (held.all && !this.interiorIds.has(definitionId))
+        this.recordInteriorMapping(
+          definitionId,
+          [...types].map(([id, type]) => ({ id, type })),
+          subgraph.nodes,
+        )
+      if (held.nodes.size) dropNodes.set(definitionId, held.nodes)
+      if (held.links.size) dropLinks.set(definitionId, held.links)
+    }
+    return {
+      interiorAdds: withoutKeys(changes.interiorAdds, dropNodes),
+      interiorLinkAdds: withoutKeys(changes.interiorLinkAdds, dropLinks),
+    }
   }
 
   private takeAgreedFeeds(
@@ -3927,6 +3997,148 @@ function mergeInteriorKeys(
     for (const [definitionId, keys] of source)
       for (const key of keys) addInteriorKey(merged, definitionId, key)
   return merged
+}
+
+interface HeldRecoveryInput {
+  subgraph: LGraph
+  types: ReadonlyMap<string, string | undefined>
+  nodes: ReadonlySet<string> | undefined
+  links: ReadonlySet<string> | undefined
+  docLinks: ReadonlyMap<string, InteriorLink | null> | undefined
+  stampOf: (
+    kind: 'interior_node_order' | 'interior_link_order',
+    key: string,
+  ) => StampKey | undefined
+}
+
+/** The recovered node and link keys of one definition this canvas already saw. */
+function heldRecoveries({
+  subgraph,
+  types,
+  nodes = new Set(),
+  links = new Set(),
+  docLinks,
+  stampOf,
+}: HeldRecoveryInput): {
+  all: boolean
+  nodes: Set<string>
+  links: Set<string>
+} {
+  const seen = seenAdditions(subgraph, types, nodes, (key) =>
+    stampOf('interior_node_order', key),
+  )
+  const touchesHeld = (link: InteriorLink | null | undefined) =>
+    link != null && (seen.held.has(link.origin) || seen.held.has(link.target))
+  return {
+    all: seen.all,
+    nodes: new Set(
+      [...nodes].filter(
+        (key) =>
+          seen.held.has(key) ||
+          seen.covers(stampOf('interior_node_order', key)),
+      ),
+    ),
+    links: new Set(
+      [...links].filter(
+        (key) =>
+          seen.covers(stampOf('interior_link_order', key)) ||
+          touchesHeld(docLinks?.get(key)),
+      ),
+    ),
+  }
+}
+
+interface SeenAdditions {
+  /** The canvas matches the document interiors type for type. */
+  all: boolean
+  /** Recovered node keys the canvas holds under their own id and type. */
+  held: ReadonlySet<string>
+  /** Whether an addition with this stamp was delivered to this canvas before. */
+  covers: (stamp: StampKey | undefined) => boolean
+}
+
+/**
+ * What `subgraph` shows it has already seen of a definition's recovered
+ * additions. With no recovered node held (link additions between seed nodes
+ * only, or nothing held at all) the frontier is empty, except that a canvas
+ * matching the document type for type has seen everything: a fresh canvas and
+ * a saved one that lost a seed-to-seed link look the same, and the canvas is
+ * kept as the user left it.
+ */
+function seenAdditions(
+  subgraph: LGraph,
+  types: ReadonlyMap<string, string | undefined>,
+  recovered: ReadonlySet<string>,
+  stampOf: (key: string) => StampKey | undefined,
+): SeenAdditions {
+  const all = matchesTypes(subgraph, types)
+  const held = new Set<string>()
+  let frontier: StampKey | undefined
+  for (const key of recovered) {
+    const live = subgraph.getNodeById(toNodeId(key))
+    if (!live || live.type !== types.get(key)) continue
+    held.add(key)
+    const stamp = stampOf(key)
+    if (stamp && (!frontier || safeCompareStamps(stamp, frontier) > 0))
+      frontier = stamp
+  }
+  return {
+    all,
+    held,
+    covers: (stamp) =>
+      all ||
+      (stamp !== undefined &&
+        frontier !== undefined &&
+        safeCompareStamps(stamp, frontier) <= 0),
+  }
+}
+
+function matchesTypes(
+  subgraph: LGraph,
+  types: ReadonlyMap<string, string | undefined>,
+): boolean {
+  if (subgraph.nodes.length !== types.size) return false
+  const docTypes = [...types.values()]
+  if (docTypes.includes(undefined)) return true
+  const sorted = (values: readonly (string | undefined)[]) =>
+    values
+      .map(String)
+      .sort((a, b) => a.localeCompare(b))
+      .join('\n')
+  return sorted(docTypes) === sorted(subgraph.nodes.map((node) => node.type))
+}
+
+function stampKeyOf(value: unknown): StampKey | undefined {
+  if (!Array.isArray(value) || value.length < 3) return undefined
+  const [counter, actor, opId] = value
+  return typeof counter === 'number' &&
+    typeof actor === 'string' &&
+    typeof opId === 'string'
+    ? (value as StampKey)
+    : undefined
+}
+
+/** Orders two stamps, treating an out-of-domain counter as not after. */
+function safeCompareStamps(a: StampKey, b: StampKey): -1 | 0 | 1 {
+  try {
+    return compareStampKeys(a, b)
+  } catch {
+    return 0
+  }
+}
+
+function withoutKeys(
+  keys: ReadonlyMap<string, ReadonlySet<string>> | undefined,
+  drop: ReadonlyMap<string, ReadonlySet<string>>,
+): ReadonlyMap<string, ReadonlySet<string>> | undefined {
+  if (!keys || !drop.size) return keys
+  const kept = new Map<string, ReadonlySet<string>>()
+  for (const [definitionId, ids] of keys) {
+    const dropped = drop.get(definitionId)
+    const left = dropped ? [...ids].filter((id) => !dropped.has(id)) : [...ids]
+    if (left.length > 0) kept.set(definitionId, new Set(left))
+  }
+  return kept
 }
 
 function forEachInteriorAdd<T>(

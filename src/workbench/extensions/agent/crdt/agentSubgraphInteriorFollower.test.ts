@@ -15,6 +15,7 @@ import {
   expect,
   it,
   onTestFinished,
+  vi,
 } from 'vitest'
 import * as Y from 'yjs'
 
@@ -1538,5 +1539,139 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
         expect(boundaryFeedsOfSink(state).feeds).toHaveLength(0)
       },
     )
+  })
+})
+
+describe('FE-5428 reopening a canvas over a document with interior additions', () => {
+  function connectPeer(from: number): GraphOperation {
+    return {
+      op: 'connect',
+      path: ['1'],
+      link_id: 60,
+      from_node: from,
+      from_slot: 0,
+      to_node: 7,
+      to_slot: 1,
+      link_type: 'NUMBER',
+    }
+  }
+
+  /** Opens `saved` in a new canvas and catches it up from an empty document. */
+  function reopen(
+    hostDoc: Y.Doc,
+    saved: ReturnType<LGraph['serialize']>,
+  ): LGraph {
+    const graph = new LGraph()
+    onTestFinished(enableSubgraphNodeCreation(graph))
+    graph.configure(saved)
+    const follower = new FollowerDoc()
+    const adapter = new AgentCrdtProjection(() => graph)
+    adapter.bind('workflow', follower)
+    const update = Y.encodeStateAsUpdate(hostDoc)
+    follower.applyRemoteUpdate(update)
+    expect(
+      adapter.applyFrame({ workflowId: 'workflow', seq: 1, update }),
+    ).toMatchObject({ applied: true })
+    return graph
+  }
+
+  function interiors(graph: LGraph) {
+    const host = graph.getNodeById(toNodeId(1))
+    assert.instanceOf(host, SubgraphNode)
+    const sink = host.subgraph.getNodeById(toNodeId(7))
+    assert.exists(sink)
+    return { subgraph: host.subgraph, sink }
+  }
+
+  it('recovers the additions on the original canvas', () => {
+    const state = startFollower()
+    const original = state.graph.serialize()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(state, connectPeer(50), 2)
+
+    const { subgraph, sink } = interiors(reopen(state.hostDoc, original))
+
+    expect(subgraph.nodes).toHaveLength(2)
+    const link = subgraph.links.get(sink.inputs[1].link!)
+    expect(link?.origin_id).toBe(toNodeId(50))
+  })
+
+  it('keeps an interior input the user disconnected after the canvas is reopened', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(state, connectPeer(50), 2)
+    interiorOf(state).disconnectInput(1)
+    expect(interiorOf(state).inputs[1].link).toBeNull()
+
+    const { subgraph, sink } = interiors(
+      reopen(state.hostDoc, state.graph.serialize()),
+    )
+
+    expect(sink.inputs[1].link).toBeNull()
+    expect(subgraph.nodes).toHaveLength(2)
+    expect(reportError).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ errorType: 'agent_graph_link_unresolved' }),
+    )
+  })
+
+  it('recovers a later addition the reopened canvas never held beside one it did', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    const saved = state.graph.serialize()
+    deliver(state, peerAdd(51, [0, 200]), 2)
+    deliver(state, connectPeer(51), 3)
+
+    const { subgraph, sink } = interiors(reopen(state.hostDoc, saved))
+
+    const ids = subgraph.nodes.map((node) => String(node.id))
+    expect(ids).toHaveLength(3)
+    expect(ids).toEqual(expect.arrayContaining(['7', '50', '51']))
+    const link = subgraph.links.get(sink.inputs[1].link!)
+    expect(link?.origin_id).toBe(toNodeId(51))
+  })
+
+  it('reports no unresolved link when a remapped seed is the endpoint of an added link', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(state, connectPeer(50), 2)
+    const sinkId = interiorOf(state).id
+    expect(sinkId).not.toBe(toNodeId(7))
+    vi.mocked(reportError).mockClear()
+
+    const graph = reopen(state.hostDoc, state.graph.serialize())
+    const host = graph.getNodeById(toNodeId(1))
+    assert.instanceOf(host, SubgraphNode)
+    const sink = host.subgraph.getNodeById(sinkId)
+    assert.exists(sink)
+
+    expect(host.subgraph.nodes).toHaveLength(2)
+    expect(sink.inputs[1].link).not.toBeNull()
+    expect(reportError).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ errorType: 'agent_graph_link_unresolved' }),
+    )
+  })
+
+  it('builds no further copy of an added node whose id a root node holds on each reopen', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(2, [0, 0]), 1)
+    deliver(state, connectPeer(2), 2)
+    expect(state.instance.subgraph.nodes).toHaveLength(2)
+
+    const first = reopen(state.hostDoc, state.graph.serialize())
+    const second = reopen(state.hostDoc, first.serialize())
+    const third = reopen(state.hostDoc, second.serialize())
+
+    expect(
+      [first, second, third].map((graph) => {
+        const { subgraph, sink } = interiors(graph)
+        return [subgraph.nodes.length, sink.inputs[1].link !== null]
+      }),
+    ).toEqual([
+      [2, true],
+      [2, true],
+      [2, true],
+    ])
   })
 })

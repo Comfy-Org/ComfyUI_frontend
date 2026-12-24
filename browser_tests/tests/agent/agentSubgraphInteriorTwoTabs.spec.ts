@@ -1,3 +1,4 @@
+import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
@@ -139,6 +140,7 @@ async function openTwoTabs(
   browser: Browser,
   agentFlagEnabled: boolean,
   host: HostDoc,
+  seed: WorkflowJSON = subgraphWorkflow,
 ): Promise<{ tabs: [Tab, Tab]; close: () => Promise<void> }> {
   const contexts = [await browser.newContext(), await browser.newContext()]
   const sockets: AgentFollowerHostSocket[] = []
@@ -171,7 +173,7 @@ async function openTwoTabs(
         await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
       },
     })
-    await loadSeedIntoActiveTab(page, subgraphWorkflow)
+    await loadSeedIntoActiveTab(page, seed)
     const seedIds = await page.evaluate(
       (id) =>
         window
@@ -707,6 +709,86 @@ test.describe(
       } finally {
         await close()
       }
+    })
+
+    test('FE-5428 keeps an interior input the user disconnected after the saved canvas is reopened', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      function feed({ page }: Tab, sampler: string) {
+        return page.evaluate((id) => {
+          const graph = window.app!.canvas.graph!
+          const node = graph.rootGraph.subgraphs.get(graph.id)!.getNodeById(id)
+          return node ? node.inputs[1].link != null : 'missing'
+        }, toNodeId(sampler))
+      }
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      const [a, b] = tabs
+      let saved: WorkflowJSON
+      let sampler = ''
+      try {
+        sampler =
+          await test.step('a link added inside the subgraph on the second tab reaches the first', async () => {
+            await deliverPeerLink(b, a, 900)
+            return a.page.evaluate((seedIds) => {
+              const graph = window.app!.canvas.graph!
+              return String(
+                graph.nodes.find(
+                  (n) =>
+                    n.type === 'KSampler' && !seedIds.includes(String(n.id)),
+                )!.id,
+              )
+            }, a.seedIds)
+          })
+
+        saved =
+          await test.step('the first tab disconnects it and saves its canvas', async () => {
+            expect(await feed(a, sampler)).toBe(true)
+            await a.page.evaluate((id) => {
+              const graph = window.app!.canvas.graph!
+              graph.getNodeById(id)!.disconnectInput(1)
+            }, toNodeId(sampler))
+            drain(a)
+            expect(await feed(a, sampler)).toBe(false)
+            expect(documentShape(host).links).toEqual([
+              'new CLIPTextEncode:0->new KSampler:1',
+            ])
+            return a.page.evaluate(
+              () => window.app!.graph.serialize() as unknown as WorkflowJSON,
+            )
+          })
+      } finally {
+        await close()
+      }
+
+      await test.step('two tabs reopening the saved canvas keep the input disconnected', async () => {
+        const reopened = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+          saved,
+        )
+        try {
+          const [first, second] = reopened.tabs
+          const before = (await canvasShape(first.page, first.seedIds)).nodes
+            .length
+          await humanAdd(second.page, 'CLIPTextEncode', [100, 1200])
+          await expect
+            .poll(async () => {
+              drain(second)
+              return (await canvasShape(first.page, first.seedIds)).nodes.length
+            })
+            .toBe(before + 1)
+          await Promise.all(reopened.tabs.map(({ page }) => redraw(page)))
+          expect(
+            await Promise.all(reopened.tabs.map((tab) => feed(tab, sampler))),
+          ).toEqual([false, false])
+        } finally {
+          await reopened.close()
+        }
+      })
     })
   },
 )
