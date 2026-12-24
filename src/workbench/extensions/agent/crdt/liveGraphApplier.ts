@@ -35,7 +35,7 @@ import type {
   Rect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { isEqual, isPlainObject, omit } from 'es-toolkit'
+import { isEqual, isPlainObject, omit, partition } from 'es-toolkit'
 import * as Y from 'yjs'
 import { z } from 'zod'
 
@@ -75,6 +75,8 @@ import type { NodeConstructionResult } from '@/lib/litegraph/src/nodeConstructio
 import { HIDDEN_INPUTS_PROPERTY } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
 import { topologicalSortSubgraphs } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
 import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
+import { loadSerializedNode } from '@/platform/extensions/services/loadSerialisedNode'
+import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 
 import {
@@ -1263,11 +1265,6 @@ function isUnregisteredPlaceholder(node: LGraphNode): boolean {
   )
 }
 
-/**
- * Shells `missingNode` stood up because construction failed. A successfully
- * constructed node with execution errors also sets `has_errors`, but only a
- * shell stands in for an edit the live graph never actually applied.
- */
 const constructorFallbackShells = new WeakSet<LGraphNode>()
 const missingNodePlaceholders = new WeakSet<LGraphNode>()
 
@@ -1299,18 +1296,10 @@ function missingNode(
   return node
 }
 
-/**
- * A document may carry a size smaller than the node's widgets need (or none
- * at all). Every human path — `loadGraphData`, which the undo stack restores
- * through, and interactive resize — floors the size at `computeSize()`, so a
- * node born below that floor snapshots at one size and restores at another,
- * which the change tracker then records as a fresh edit.
- */
-function floorSizeToContent(node: LGraphNode): void {
-  const [minWidth, minHeight] = node.computeSize()
-  const [width, height] = node.size
-  if (width >= minWidth && height >= minHeight) return
-  node.setSize([Math.max(width, minWidth), Math.max(height, minHeight)])
+function placeAt(node: LGraphNode, info: ISerialisedNode): LGraphNode {
+  node.pos = [info.pos[0], info.pos[1]]
+  node.size = [info.size[0], info.size[1]]
+  return node
 }
 
 function configureRemoteNode(node: LGraphNode, info: ISerialisedNode): void {
@@ -1374,6 +1363,7 @@ export class LiveGraphApplier {
       return this.write(graph, context, () => {
         if (mode === 'replace') this.removeAbsent(graph, doc, context)
         const created: NodeId[] = []
+        const loaded: string[] = []
         const touchedNodes = new Set<string>()
         this.applyInteriorDeletes(graph, doc, changes.interiorDeletes, context)
         this.applyInteriorLinkDeletes(
@@ -1399,13 +1389,11 @@ export class LiveGraphApplier {
           this.try(context, () => {
             const result = this.upsertNode(graph, doc, id, mode, context)
             if (result === 'created') created.push(toNodeId(id))
-            if (result === 'created' || result === 'recreated') {
-              for (const link of docLinksIncident(doc, id)) {
-                this.connectLink(graph, doc, link)
-              }
-            }
+            if (result === 'created' || result === 'recreated') loaded.push(id)
           })
         }
+        this.notifyLoaded(graph, loaded, context, 'onGraphConfigured')
+        this.connectLoadedLinks(graph, doc, loaded, context)
 
         for (const [id, keys] of changes.resyncNodes) {
           if (touchedNodes.has(id)) continue
@@ -1422,6 +1410,8 @@ export class LiveGraphApplier {
 
         this.applyLinks(graph, doc, [...changes.links], context)
         this.reapplyHiddenInputs(graph, doc, changes, touchedNodes, context)
+        this.notifyLoaded(graph, loaded, context, 'onAfterGraphConfigured')
+        if (loaded.length > 0) graph.updateExecutionOrder()
         const createdGroups = this.applyGroups(
           graph,
           doc,
@@ -1766,13 +1756,15 @@ export class LiveGraphApplier {
         const preservedLayout = layoutOf(live)
         graph.remove(live)
         if (!replacement.isCurrent()) return 'skipped'
-        this.createNode(
-          graph,
-          docNode,
-          mode,
-          context,
-          preservedLayout,
-          replacement.node,
+        withGraphConfiguring(() =>
+          this.createNode(
+            graph,
+            docNode,
+            mode,
+            context,
+            preservedLayout,
+            replacement.node,
+          ),
         )
       } finally {
         if (
@@ -1783,7 +1775,7 @@ export class LiveGraphApplier {
       }
     } else {
       graph.remove(live)
-      this.createNode(graph, docNode, mode, context)
+      withGraphConfiguring(() => this.createNode(graph, docNode, mode, context))
     }
     return 'recreated'
   }
@@ -1800,7 +1792,7 @@ export class LiveGraphApplier {
     )
       return 'skipped'
     this.reported.delete(`held-by-subgraph:${docNode.id}`)
-    this.createNode(graph, docNode, mode, context)
+    withGraphConfiguring(() => this.createNode(graph, docNode, mode, context))
     return 'created'
   }
 
@@ -1898,6 +1890,39 @@ export class LiveGraphApplier {
     else this.applyWidgets(live, docNode.widgets, mode)
   }
 
+  private connectLoadedLinks(
+    graph: LGraph,
+    doc: Y.Doc,
+    ids: readonly string[],
+    context: RemoteApplyContext,
+  ): void {
+    const loaded = new Set(ids)
+    for (const id of ids) {
+      this.try(context, () => {
+        const [amongLoaded, toExisting] = partition(
+          docLinksIncident(doc, id),
+          (link) => loaded.has(link.origin) && loaded.has(link.target),
+        )
+        withGraphConfiguring(() => {
+          for (const link of amongLoaded) this.connectLink(graph, doc, link)
+        })
+        for (const link of toExisting) this.connectLink(graph, doc, link)
+      })
+    }
+  }
+
+  private notifyLoaded(
+    graph: LGraph,
+    ids: readonly string[],
+    context: RemoteApplyContext,
+    callback: 'onGraphConfigured' | 'onAfterGraphConfigured',
+  ): void {
+    for (const id of ids) {
+      const node = graph.getNodeById(toNodeId(id))
+      if (node) this.try(context, () => node[callback]?.())
+    }
+  }
+
   private createNode(
     graph: LGraph,
     docNode: DocNode,
@@ -1906,8 +1931,6 @@ export class LiveGraphApplier {
     layout?: ReturnType<typeof layoutOf>,
     built?: LGraphNode | null,
   ): LGraphNode {
-    const node = built ?? this.createNodeOrPlaceholder(graph, docNode)
-    node.id = toNodeId(docNode.id)
     const info: ISerialisedNode = {
       ...docNode.serialised,
       inputs: docNode.serialised.inputs?.map(
@@ -1924,19 +1947,29 @@ export class LiveGraphApplier {
       ? [layout.pos[0], layout.pos[1]]
       : [info.pos[0], info.pos[1]]
     info.pos = resolvedPos
-    node.pos = resolvedPos
-    if (layout) {
-      info.size = [layout.size[0], layout.size[1]]
-      node.size = info.size
-    }
-    if (isLiveAgentTurnWrite()) {
-      withNodeAddSource('agent_live_turn', () => graph.add(node))
-    } else {
-      graph.add(node)
-    }
+    if (layout) info.size = [layout.size[0], layout.size[1]]
+    const load = () =>
+      loadSerializedNode(graph, info, {
+        construct: () =>
+          placeAt(built ?? this.createNodeOrPlaceholder(graph, docNode), info),
+        configure: (node, info) =>
+          this.configureFromDocument(node, info, docNode, mode),
+      })
+    const node = isLiveAgentTurnWrite()
+      ? withNodeAddSource('agent_live_turn', load)
+      : load()
     if (node.id !== toNodeId(docNode.id)) {
       this.reportRemintedNode(graph, docNode, node, mode, context)
     }
+    return node
+  }
+
+  private configureFromDocument(
+    node: LGraphNode,
+    info: ISerialisedNode,
+    docNode: DocNode,
+    mode: ApplyMode,
+  ): void {
     if (node.has_errors) {
       node.last_serialization = info
       configureRemoteNode(node, info)
@@ -1945,8 +1978,6 @@ export class LiveGraphApplier {
     } else {
       this.configureOrdinaryNodeWidgets(node, docNode, info, mode)
     }
-    floorSizeToContent(node)
-    return node
   }
 
   private reportRemintedNode(

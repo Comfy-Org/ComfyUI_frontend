@@ -415,6 +415,7 @@
           "src/workbench/extensions/agent/crdt/liveGraphApplier.changeTracker.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.demotedHostInput.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.docOnlyHostInput.test.ts",
+          "src/workbench/extensions/agent/crdt/liveGraphApplier.load.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.malformedNode.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.nestedReorderedHostInputs.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.primitiveIntControl.test.ts",

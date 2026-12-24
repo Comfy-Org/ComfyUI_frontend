@@ -234,23 +234,44 @@ describe('Dynamic Combos', () => {
       node.inputs[1],
     )
   })
-  test.for([
-    { selected: 'an option with children', value: '1', widgetCount: 3 },
-    { selected: 'an option without children', value: '0', widgetCount: 1 },
+  test.for<{
+    selected: string
+    options: Parameters<typeof addDynamicCombo>[1]
+    value: string
+    widgetCount: number
+  }>([
+    {
+      selected: 'an option with children',
+      options: [[], ['INT', 'STRING']],
+      value: '1',
+      widgetCount: 3,
+    },
+    {
+      selected: 'an option without children',
+      options: [[], ['INT', 'STRING']],
+      value: '0',
+      widgetCount: 1,
+    },
+    {
+      selected: 'a non-default option without children',
+      options: [['INT'], []],
+      value: '1',
+      widgetCount: 1,
+    },
   ])(
     'Restoring serialised state preserves the saved node height with $selected',
-    ({ value, widgetCount }) => {
+    ({ options, value, widgetCount }) => {
       const graph = new LGraph()
       const node = testNode()
       node.serialize_widgets = true
-      addDynamicCombo(node, [[], ['INT', 'STRING']])
+      addDynamicCombo(node, options)
       node.widgets[0].value = value
       node.setSize([node.size[0], 500])
       const data = node.serialize()
 
       const restored = testNode()
       graph.add(restored)
-      addDynamicCombo(restored, [[], ['INT', 'STRING']])
+      addDynamicCombo(restored, options)
       restored.configure(data)
       restored.onAfterGraphConfigured?.()
 
