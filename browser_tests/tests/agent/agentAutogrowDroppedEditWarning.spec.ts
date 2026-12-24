@@ -5,12 +5,14 @@ import {
   GPT_NODE_ID,
   IMAGE_2_NAME,
   SOURCE_AGENT_ID,
+  WORKFLOW_ID,
 } from '@e2e/fixtures/agentAutogrowHandWiredLinkFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { DOC_PROTOCOL_VERSION } from '@/workbench/extensions/agent/crdt/docFrameClient'
 import {
   SUBSCRIBE_ACK_MAX_TIMEOUTS,
   SUBSCRIBE_ACK_TIMEOUT_MS,
@@ -87,6 +89,33 @@ test.describe('Dropped grown-slot edit warning', () => {
         await expect(editNotSentMark(ctx)).toHaveCount(0)
         await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
         await expect(editNotSentMark(ctx)).toHaveCount(1)
+      },
+    )
+
+    test(
+      'clears the mark when the document resets',
+      { tag: ['@cloud', '@agent', '@vue-nodes'] },
+      async ({ autogrowHandWiredLink: ctx }) => {
+        await replaceImage2(ctx)
+        await ctx.page.clock.fastForward(GROW_CONFIRMATION_DEADLINE_MS + 1)
+        await nextFrame(ctx.page)
+        await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+        await expect(editNotSentMark(ctx)).toHaveCount(1)
+
+        ctx.hostSocket.send({
+          type: 'doc_reset',
+          data: {
+            v: DOC_PROTOCOL_VERSION,
+            workflow_id: WORKFLOW_ID,
+            seq: 1,
+            lineage_seq: 1,
+            actor: 'system:test-reset',
+          },
+        })
+        await expect(editNotSentMark(ctx)).toHaveCount(0)
+        await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+        await nextFrame(ctx.page)
+        await expect(editNotSentMark(ctx)).toHaveCount(0)
       },
     )
   })

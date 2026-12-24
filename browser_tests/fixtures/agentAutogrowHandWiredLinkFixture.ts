@@ -412,4 +412,5 @@ export {
   SOURCE_AGENT_ID,
   SOURCE_HAND_ID,
   sendSecondTurnAndReconnectFirstSlot,
+  WORKFLOW_ID,
 }
