@@ -1,5 +1,6 @@
 /* oxlint-disable comfy/no-direct-web-storage */
 import { fakeServer } from './fakeServer'
+import { keepDrawing } from './keepDrawing'
 
 for (const storage of [localStorage, sessionStorage])
   for (const key of Object.keys(storage))
@@ -10,6 +11,7 @@ window.name = ''
 
 fakeServer.reset(localStorage.getItem('des1417.theme') ?? 'dark')
 fakeServer.install()
+keepDrawing()
 
 const { api } = await import('@/scripts/api')
 const realApiURL = api.apiURL.bind(api)

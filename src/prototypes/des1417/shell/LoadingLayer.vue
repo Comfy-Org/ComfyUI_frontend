@@ -1,6 +1,6 @@
 <template>
   <Transition
-    leave-active-class="transition-opacity duration-200 ease-out motion-reduce:transition-none"
+    leave-active-class="pointer-events-none transition-opacity duration-200 ease-out motion-reduce:transition-none"
     leave-to-class="opacity-0"
   >
     <div
