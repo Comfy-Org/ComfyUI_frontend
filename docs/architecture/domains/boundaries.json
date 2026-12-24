@@ -1011,6 +1011,7 @@
           "packages/api-client/src/ComfyApi.jobsList.test.ts",
           "packages/api-client/src/ComfyApi.onResponse.test.ts",
           "packages/api-client/src/ComfyApi.projectHeader.test.ts",
+          "packages/api-client/src/ComfyApi.queuePoll.test.ts",
           "packages/api-client/src/ComfyApi.reconnectBackoff.test.ts",
           "packages/api-client/src/ComfyApi.socketPolicy.test.ts",
           "packages/api-client/src/apiTimeouts.ts",
