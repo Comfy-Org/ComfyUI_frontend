@@ -545,13 +545,13 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
-  it('BE-29908: withholds the applied sequence while the canvas holds entities the document lacks', () => {
+  it('BE-29908: reports a sequence below the document while the canvas holds entities the document lacks', () => {
     const { unmount, appliedDocSequence } = mountFollower('wf-1')
     dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1', seq: 41 })
     bridge().isSubscribeBaselineIntegrated = true
     projectionState.canvasHoldsEntitiesAbsentFromDocument.mockReturnValue(true)
 
-    expect(appliedDocSequence('wf-1')).toBeNull()
+    expect(appliedDocSequence('wf-1')).toBe(40)
     expect(
       projectionState.canvasHoldsEntitiesAbsentFromDocument,
     ).toHaveBeenCalledWith('wf-1')

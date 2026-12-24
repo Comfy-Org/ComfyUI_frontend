@@ -854,3 +854,13 @@ export function declaredInputNames(doc: Y.Doc, definitionId: string): string[] {
   if (!(definition instanceof Y.Map)) return []
   return namedInputs(definition.get('inputs'))?.map(([name]) => name) ?? []
 }
+
+/** Output names the document's own copy of a subgraph definition declares. */
+export function declaredOutputNames(
+  doc: Y.Doc,
+  definitionId: string,
+): string[] {
+  const definition = definitionsMap(doc)?.get(definitionId)
+  if (!(definition instanceof Y.Map)) return []
+  return namedInputs(definition.get('outputs'))?.map(([name]) => name) ?? []
+}

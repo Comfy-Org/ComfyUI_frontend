@@ -1,5 +1,6 @@
 import { mint, readSchemaVersion } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import type {
   DocResetData,
   DocSubscribedData,
@@ -82,6 +83,45 @@ function mintWithInteriors(
   definition.links = definition.links?.filter((link) =>
     keepLinks.includes(link.id),
   )
+  return mint(
+    {
+      nodes: [{ id: HOST_ID, type: host.type }],
+      links: [],
+      definitions: { subgraphs: [definition] },
+    },
+    { types: {} },
+  )
+}
+
+/** `definition` with interior link `from` renamed to `to` everywhere. */
+function renumberLink(
+  definition: ExportedSubgraph,
+  from: number,
+  to: number,
+): ExportedSubgraph {
+  const rename = (id: number | null | undefined) => (id === from ? to : id)
+  return {
+    ...definition,
+    inputs: definition.inputs?.map((input) => ({
+      ...input,
+      linkIds: input.linkIds?.map((id) => rename(id) ?? id),
+    })),
+    nodes: definition.nodes?.map((node) => ({
+      ...node,
+      inputs: node.inputs?.map((input) => ({
+        ...input,
+        link: rename(input.link) ?? null,
+      })),
+      outputs: node.outputs?.map((output) => ({
+        ...output,
+        links: output.links?.map((id) => rename(id) ?? id),
+      })),
+    })),
+    links: definition.links?.map((link) => ({ ...link, id: rename(link.id)! })),
+  }
+}
+
+function mintHost(host: SubgraphNode, definition: ExportedSubgraph) {
   return mint(
     {
       nodes: [{ id: HOST_ID, type: host.type }],
@@ -339,7 +379,7 @@ describe('useAgentCrdtFollower over a live graph', () => {
       return { follower, view }
     }
 
-    it('withholds the sequence when tab B deleted a node the restored canvas still holds', () => {
+    it('reports a sequence below the document when tab B deleted a node the restored canvas still holds', () => {
       const graph = new LGraph()
       restoredNode(graph, 'Sink', 7)
       restoredNode(graph, 'Sink', 99)
@@ -358,14 +398,14 @@ describe('useAgentCrdtFollower over a live graph', () => {
       try {
         expect(liveNodeIds(graph)).toEqual([7, 99, 100])
         expect(follower.status.value.canvasMayBeStale).toBe(false)
-        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBeNull()
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBe(4)
       } finally {
         view.unmount()
         host.destroy()
       }
     })
 
-    it('withholds the sequence when tab B deleted a link the restored canvas still holds', () => {
+    it('reports a sequence below the document when tab B deleted a link the restored canvas still holds', () => {
       const graph = new LGraph()
       const source = restoredNode(graph, 'Pipe', 1)
       const target = restoredNode(graph, 'Pipe', 2)
@@ -387,14 +427,14 @@ describe('useAgentCrdtFollower over a live graph', () => {
         expect(liveNodeIds(graph)).toEqual([1, 2])
         expect(graph.links.size).toBe(1)
         expect(follower.status.value.canvasMayBeStale).toBe(false)
-        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBeNull()
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBe(4)
       } finally {
         view.unmount()
         host.destroy()
       }
     })
 
-    it('withholds the sequence when tab B deleted a subgraph interior node the restored canvas still holds', () => {
+    it('reports a sequence below the document when tab B deleted a subgraph interior node the restored canvas still holds', () => {
       const { graph, subgraph, host } = restoredSubgraphHost([
         ['Sink', 7],
         ['Sink', 99],
@@ -406,14 +446,14 @@ describe('useAgentCrdtFollower over a live graph', () => {
         expect(liveNodeIds(graph)).toEqual([HOST_ID])
         expect(liveNodeIds(subgraph)).toEqual([7, 99])
         expect(follower.status.value.canvasMayBeStale).toBe(false)
-        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBeNull()
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBe(4)
       } finally {
         view.unmount()
         doc.destroy()
       }
     })
 
-    it('withholds the sequence when tab B deleted a subgraph interior link the restored canvas still holds', () => {
+    it('reports a sequence below the document when tab B deleted a subgraph interior link the restored canvas still holds', () => {
       const { graph, subgraph, host } = restoredSubgraphHost([
         ['Pipe', 1],
         ['Pipe', 2],
@@ -429,7 +469,7 @@ describe('useAgentCrdtFollower over a live graph', () => {
         expect(liveNodeIds(subgraph)).toEqual([1, 2])
         expect(subgraph.links.size).toBe(1)
         expect(follower.status.value.canvasMayBeStale).toBe(false)
-        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBeNull()
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBe(4)
       } finally {
         view.unmount()
         doc.destroy()
@@ -450,6 +490,58 @@ describe('useAgentCrdtFollower over a live graph', () => {
       try {
         expect(liveNodeIds(subgraph)).toEqual([1, 2])
         expect(subgraph.links.size).toBe(1)
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBe(5)
+      } finally {
+        view.unmount()
+        doc.destroy()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5042574497
+    it('reports the sequence when the canvas holds a subgraph input link under another id', () => {
+      const graph = new LGraph()
+      const subgraph = createTestSubgraph({
+        rootGraph: graph,
+        inputs: [{ name: 'in', type: 'INT' }],
+      })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const pipe = restoredNode(subgraph, 'Pipe', 21)
+      subgraph.inputNode.slots[0].connect(pipe.inputs[0], pipe)
+      const host = createTestSubgraphNode(subgraph, { id: HOST_ID })
+      graph.add(host)
+      const [live] = [...subgraph.links.values()]
+      const doc = mintHost(
+        host,
+        renumberLink(subgraph.asSerialisable(), Number(live.id), 500),
+      )
+      const { follower, view } = reopen(graph, doc)
+
+      try {
+        expect([...subgraph.links.keys()]).toEqual([live.id])
+        expect(follower.appliedDocSequence(WORKFLOW_ID)).toBe(5)
+      } finally {
+        view.unmount()
+        doc.destroy()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5042574497
+    it('reports the sequence when the canvas renumbered an interior link id', () => {
+      const { graph, subgraph, host } = restoredSubgraphHost([
+        ['Pipe', 21],
+        ['Pipe', 22],
+      ])
+      const live = subgraph
+        .getNodeById(toNodeId(21))!
+        .connect(0, subgraph.getNodeById(toNodeId(22)), 0)!
+      const doc = mintHost(
+        host,
+        renumberLink(subgraph.asSerialisable(), Number(live.id), 300),
+      )
+      const { follower, view } = reopen(graph, doc)
+
+      try {
+        expect([...subgraph.links.keys()]).toEqual([live.id])
         expect(follower.appliedDocSequence(WORKFLOW_ID)).toBe(5)
       } finally {
         view.unmount()

@@ -1924,18 +1924,25 @@ function startAgentCrdtFollower(
      * sequence alone never counts; a canvas older than the ack would be
      * paired with a newer number and defeat the server's stale-draft guard.
      * Local edits not yet echoed back are in the canvas but not in the
-     * sequence, so they withhold it too.
+     * sequence, so they withhold it too. A canvas that still holds something
+     * the document removed predates that removal, so it reports one below
+     * the integrated sequence: the server then runs the turn on the stored
+     * document instead of seeding this canvas over the removal.
      */
-    appliedDocSequence: (target: string): number | null =>
-      connected.value &&
-      !canvasMayBeStale.value &&
-      bridge.subscribedWorkflowId === target &&
-      bridge.isSubscribeBaselineIntegrated &&
-      bridge.lastSequence >= 1 &&
-      !hasUnconfirmedLocalEdits(target) &&
-      !projection.canvasHoldsEntitiesAbsentFromDocument(target)
-        ? bridge.lastSequence
-        : null,
+    appliedDocSequence: (target: string): number | null => {
+      if (
+        !connected.value ||
+        canvasMayBeStale.value ||
+        bridge.subscribedWorkflowId !== target ||
+        !bridge.isSubscribeBaselineIntegrated ||
+        bridge.lastSequence < 1 ||
+        hasUnconfirmedLocalEdits(target)
+      )
+        return null
+      return projection.canvasHoldsEntitiesAbsentFromDocument(target)
+        ? bridge.lastSequence - 1
+        : bridge.lastSequence
+    },
     retrySubscription: () => {
       if (!lifecycle.retry()) return
       credentialReconnectSpent = false

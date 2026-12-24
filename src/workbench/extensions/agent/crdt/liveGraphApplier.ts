@@ -42,6 +42,7 @@ import { z } from 'zod'
 import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
 import {
+  findLiveInputSlot,
   liveOutputSlot,
   resolveLiveInputSlot,
 } from '@/core/graph/widgets/documentSlots'
@@ -65,7 +66,7 @@ import {
   LGraphNode,
   LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
-import type { LGraph, LLink } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LLink, Subgraph } from '@/lib/litegraph/src/litegraph'
 import { containsCenter } from '@/lib/litegraph/src/measure'
 import {
   nodeDefinition,
@@ -84,6 +85,7 @@ import {
 import {
   allSubgraphDefinitions,
   declaredInputNames,
+  declaredOutputNames,
   readDocPromotedWidgets,
   readSubgraphDefinitions,
   readSubgraphInteriorLinks,
@@ -1509,12 +1511,11 @@ export class LiveGraphApplier {
       const mapping = this.readInteriorMapping(id, subgraph, types)
       if (!holdsOnlyDocInteriors(subgraph, mapping, types)) return true
       if (
-        !holdsOnlyDocLinks(
-          subgraph,
-          mapping,
-          docLinks.get(id),
-          slotNames.get(id),
-        )
+        !holdsOnlyDocLinks(subgraph, mapping, docLinks.get(id), {
+          nodes: slotNames.get(id),
+          inputs: declaredInputNames(doc, id),
+          outputs: declaredOutputNames(doc, id),
+        })
       )
         return true
       pending.push(...referencedDefinitionIds(rootGraph, subgraph.nodes))
@@ -3855,7 +3856,10 @@ function joinsInteriorLink(
   )
 }
 
-/** Whether every live interior of `subgraph` pairs with a document interior. */
+/**
+ * Whether every live interior of `subgraph` pairs with a document interior of
+ * the same type.
+ */
 function holdsOnlyDocInteriors(
   subgraph: LGraph,
   mapping: ReadonlyMap<string, NodeId> | undefined,
@@ -3863,29 +3867,109 @@ function holdsOnlyDocInteriors(
 ): boolean {
   return subgraph.nodes.every((node) => {
     const docId = docIdOfLive(mapping, String(node.id))
-    return docId !== undefined && docTypes?.has(docId) === true
+    if (docId === undefined || docTypes?.has(docId) !== true) return false
+    const type = docTypes.get(docId)
+    return type === undefined || type === node.type
   })
 }
 
-/** Whether every live interior link of `subgraph` is a document link. */
+/** A definition's slot names in document order: interior nodes and its IO. */
+interface DefinitionSlotNames {
+  nodes: ReadonlyMap<string, InteriorSlotNames> | undefined
+  inputs: readonly string[]
+  outputs: readonly string[]
+}
+
+/**
+ * Whether every live interior link of `subgraph` joins the endpoints and
+ * slots of some document link. Links are matched by what they join, not by
+ * id: the canvas re-mints ids for subgraph input links and on collisions.
+ */
 function holdsOnlyDocLinks(
-  subgraph: LGraph,
+  subgraph: Subgraph,
   mapping: ReadonlyMap<string, NodeId> | undefined,
   docLinks: ReadonlyMap<string, InteriorLink> | undefined,
-  slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
+  names: DefinitionSlotNames,
 ): boolean {
   const resolve = (docId: string) => {
     const liveId = liveIdOfDoc(mapping, docId)
     return liveId === undefined ? null : (subgraph.getNodeById(liveId) ?? null)
   }
-  return [...subgraph.links.values()].every((live) => {
-    const link = docLinks?.get(String(live.id))
-    if (!link) return false
-    return (
-      isInteriorIoEndpoint(link) ||
-      joinsInteriorLink(live, link, slotNames, resolve)
-    )
-  })
+  const joined = new Set<string>()
+  for (const link of docLinks?.values() ?? []) {
+    const key = liveJoinOfDocLink(link, subgraph, names, resolve)
+    if (key !== undefined) joined.add(key)
+  }
+  return [...subgraph.links.values()].every((live) =>
+    joined.has(
+      joinKey(
+        live.origin_id,
+        live.origin_slot,
+        live.target_id,
+        live.target_slot,
+      ),
+    ),
+  )
+}
+
+function joinKey(
+  origin: NodeId,
+  originSlot: number,
+  target: NodeId,
+  targetSlot: number,
+): string {
+  return `${origin}:${originSlot}>${target}:${targetSlot}`
+}
+
+/**
+ * The live index of document IO slot `slot`, by name when the document names
+ * it, since the canvas may order a definition's IO differently.
+ */
+function liveIoSlot(
+  live: readonly { name: string }[],
+  documentNames: readonly string[],
+  slot: number,
+): number {
+  const name = documentNames.at(slot)
+  return name === undefined
+    ? slot
+    : live.findIndex((candidate) => candidate.name === name)
+}
+
+/**
+ * The live endpoints and slots document `link` names, or undefined when they
+ * do not resolve. Lookup only: a missing autogrow input is not grown.
+ */
+function liveJoinOfDocLink(
+  link: InteriorLink,
+  subgraph: Subgraph,
+  names: DefinitionSlotNames,
+  resolve: (docId: string) => LGraphNode | null,
+): string | undefined {
+  const slotNames = names.nodes
+  const fromInput = link.origin === String(SUBGRAPH_INPUT_ID)
+  const toOutput = link.target === String(SUBGRAPH_OUTPUT_ID)
+  const origin = fromInput ? null : resolve(link.origin)
+  const target = toOutput ? null : resolve(link.target)
+  const originId = fromInput ? SUBGRAPH_INPUT_ID : origin?.id
+  const targetId = toOutput ? SUBGRAPH_OUTPUT_ID : target?.id
+  const originSlot = origin
+    ? liveOutputSlot(
+        origin,
+        slotNames?.get(link.origin)?.outputs,
+        link.originSlot,
+      )
+    : liveIoSlot(subgraph.inputs, names.inputs, link.originSlot)
+  const targetSlot = target
+    ? findLiveInputSlot(
+        target,
+        slotNames?.get(link.target)?.inputs,
+        link.targetSlot,
+      )
+    : liveIoSlot(subgraph.outputs, names.outputs, link.targetSlot)
+  if (originId === undefined || targetId === undefined) return undefined
+  if (originSlot < 0 || targetSlot < 0) return undefined
+  return joinKey(originId, originSlot, targetId, targetSlot)
 }
 
 /** Ids of the subgraph definitions `nodes` instance. */

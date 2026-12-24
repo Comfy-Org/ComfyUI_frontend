@@ -127,6 +127,49 @@ describe('LiveGraphApplier.holdsEntitiesAbsentFrom over subgraph interiors', () 
     expect(subgraph.nodes.map((node) => Number(node.id))).toEqual([7, 99])
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5042574505
+  it('reports a renumbered interior whose type differs from its document pair', () => {
+    const { graph, subgraph } = rootWithHost()
+    addInterior(subgraph, 21, 'Pipe')
+    addInterior(subgraph, 22, 'Pipe')
+    const definition = subgraph.asSerialisable()
+    const [pipe] = definition.nodes
+    const doc = docWith(subgraph.id, [
+      { ...definition, nodes: [pipe, { ...pipe, id: 23, type: 'Sink' }] },
+    ])
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    expect(applier.holdsEntitiesAbsentFrom(doc)).toBe(true)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5042641861
+  it('reports a subgraph input link the document holds from another input slot', () => {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({
+      rootGraph: graph,
+      inputs: [
+        { name: 'a', type: 'INT' },
+        { name: 'b', type: 'INT' },
+      ],
+    })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    graph.add(createTestSubgraphNode(subgraph, { id: 10 }))
+    const pipe = addInterior(subgraph, 21, 'Pipe')
+    subgraph.inputNode.slots[0].connect(pipe.inputs[0], pipe)
+    const definition = subgraph.asSerialisable()
+    const matching = docWith(subgraph.id, [definition])
+    const rewired = docWith(subgraph.id, [
+      {
+        ...definition,
+        links: definition.links?.map((link) => ({ ...link, origin_slot: 1 })),
+      },
+    ])
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    expect(applier.holdsEntitiesAbsentFrom(matching)).toBe(false)
+    expect(applier.holdsEntitiesAbsentFrom(rewired)).toBe(true)
+  })
+
   it('follows a nested definition referenced from an interior host', () => {
     const { graph, subgraph: outer } = rootWithHost()
     const inner = createTestSubgraph({ rootGraph: graph })
