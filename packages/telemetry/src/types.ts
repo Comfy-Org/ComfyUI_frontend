@@ -2056,6 +2056,7 @@ export type AgentRequestErrorName =
   | 'TimeoutError'
   | 'AbortError'
   | 'TypeError'
+  | 'AuthStoreError'
   | 'other'
 
 export interface AgentErrorMetadata extends Record<string, unknown> {
