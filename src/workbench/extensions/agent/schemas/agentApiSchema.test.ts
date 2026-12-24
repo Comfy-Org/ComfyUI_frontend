@@ -99,7 +99,6 @@ describe('agentApiSchema contract subtleties', () => {
     )
     assert(toolCall)
     const generated = new Set(Object.keys(zGeneratedAgentToolCallData.shape))
-    // `args` is a client-side z.never() guard that rejects the field.
     const clientOnly = Object.keys(toolCall.shape.data.shape).filter(
       (key) => key !== 'args' && !generated.has(key),
     )

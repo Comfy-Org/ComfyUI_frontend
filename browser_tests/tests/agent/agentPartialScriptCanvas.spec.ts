@@ -16,9 +16,6 @@ import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
-// BE-28327: cloud main keeps the accepted prefix of a refused script batch,
-// broadcasts it as an ordinary doc_update, then sends one terminal run_script
-// frame with error_code edits_partial and the prefix's op_ids.
 const WORKFLOW_ID = '5d0b3a2e-7c41-4f8e-9a6d-2e1f0c9b8a71'
 const THREAD_ID = '8a1c2e3d-4b5f-4061-8273-94a5b6c7d8e9'
 const MESSAGE_ID = '3f2e1d0c-9b8a-4776-8655-44332211f0e9'

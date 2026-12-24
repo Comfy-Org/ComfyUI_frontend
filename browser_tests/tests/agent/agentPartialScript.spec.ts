@@ -14,10 +14,6 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const test = mergeTests(agentTest, webSocketFixture)
 
-// BE-28327: the terminal frame cloud main sends for a script whose batch the
-// document took only up to a refused op (runscript.go errBlock
-// "edits_partial", published by broadcast.go toolCall). Typed against the
-// generated ingest contract, which carries error_code and no outcome counts.
 const PARTIAL_SCRIPT_FRAME = {
   type: 'agent_tool_call',
   data: {
@@ -31,7 +27,6 @@ const PARTIAL_SCRIPT_FRAME = {
   },
 } satisfies AgentToolCallFrame
 
-// A script whose edits never reached the canvas is an ordinary failure.
 const NOT_APPLIED_SCRIPT_FRAME = {
   ...PARTIAL_SCRIPT_FRAME,
   data: { ...PARTIAL_SCRIPT_FRAME.data, error_code: 'edits_not_applied' },
