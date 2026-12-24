@@ -1039,6 +1039,19 @@ function startAgentCrdtFollower(
       ? undefined
       : droppedInputKey(nodeId, inputName)
   }
+  const resolveAppliedOp = (dropped: Map<string, string>, op: Op): void => {
+    if (op.op === 'delete_node' || op.op === 'clear') {
+      const removed = new Set(
+        op.op === 'clear' ? op.removed_nodes.map(String) : [String(op.node_id)],
+      )
+      for (const [key, nodeId] of dropped) {
+        if (removed.has(nodeId)) dropped.delete(key)
+      }
+      return
+    }
+    const key = linkOpInputKey(op)
+    if (key !== undefined) dropped.delete(key)
+  }
   const resolveDroppedInputs = (
     outcome: Extract<BatchOutcome, { state: 'acknowledged' }>,
     workflowId: string,
@@ -1049,19 +1062,7 @@ function startAgentCrdtFollower(
     const overwritten = new Set(outcome.result.lwwDropped)
     for (const op of outcome.ops) {
       if (!applied.has(op.op_id) || overwritten.has(op.op_id)) continue
-      if (op.op === 'delete_node' || op.op === 'clear') {
-        const removed = new Set(
-          op.op === 'clear'
-            ? op.removed_nodes.map(String)
-            : [String(op.node_id)],
-        )
-        for (const [key, nodeId] of dropped) {
-          if (removed.has(nodeId)) dropped.delete(key)
-        }
-        continue
-      }
-      const key = linkOpInputKey(op)
-      if (key !== undefined) dropped.delete(key)
+      resolveAppliedOp(dropped, op)
     }
     if (dropped.size === 0) workflowsWithUnsentIntent.delete(workflowId)
   }
