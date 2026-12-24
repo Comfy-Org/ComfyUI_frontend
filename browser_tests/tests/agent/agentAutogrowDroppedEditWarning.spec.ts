@@ -240,3 +240,232 @@ test.describe('Dropped grown-slot edit warning', () => {
     )
   })
 })
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25898
+test.describe(
+  'Delayed undo versus lost edits',
+  { tag: ['@cloud', '@agent', '@vue-nodes'] },
+  () => {
+    test.use({ controlledClock: true })
+    test.describe.configure({ timeout: 120000 })
+
+    function hostHasAgentSource(ctx: AutogrowHandWiredLinkContext): boolean {
+      return Object.keys(ctx.host.graph().nodes).includes(
+        String(SOURCE_AGENT_ID),
+      )
+    }
+
+    async function passWaitingThreshold(ctx: AutogrowHandWiredLinkContext) {
+      await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+      await nextFrame(ctx.page)
+    }
+
+    async function deleteNode(ctx: AutogrowHandWiredLinkContext, id: number) {
+      const node = ctx.vueNodes.getNodeLocator(String(id))
+      await node.click()
+      await ctx.page.keyboard.press('Delete')
+      await expect(node).toBeHidden()
+      return node
+    }
+
+    async function deliverDeletion(
+      ctx: AutogrowHandWiredLinkContext,
+      id: number,
+    ) {
+      await deleteNode(ctx, id)
+      await expect
+        .poll(() => Object.keys(ctx.host.graph().nodes))
+        .not.toContain(String(id))
+      // The host answers before the poll resolves, so this includes the ack.
+      await ctx.hostSocket.waitForDelivery()
+      await nextFrame(ctx.page)
+    }
+
+    async function undo(ctx: AutogrowHandWiredLinkContext) {
+      const { page } = ctx
+      await page.locator('#graph-canvas').focus()
+      await page.keyboard.down('Control')
+      await page.keyboard.down('KeyZ')
+      await nextFrame(page)
+      await page.keyboard.up('KeyZ')
+      await page.keyboard.up('Control')
+    }
+
+    async function returnToFirstTab(ctx: AutogrowHandWiredLinkContext) {
+      const { topbar } = ctx
+      await topbar.getTab(1).click()
+      await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+      await topbar.getTab(0).click()
+      await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+    }
+
+    /** An undo made on return to the tab while its subscribe stays unanswered. */
+    async function holdUndo(ctx: AutogrowHandWiredLinkContext) {
+      const { hostSocket, topbar, vueNodes } = ctx
+      await deliverDeletion(ctx, SOURCE_AGENT_ID)
+      await passWaitingThreshold(ctx)
+      await expect(editNotSentMark(ctx)).toHaveCount(0)
+      hostSocket.pauseSubscribes(WORKFLOW_ID)
+      await topbar.openBlankTabAndReturn()
+      await expect(vueNodes.getNodeLocator(ctx.gptNodeId)).toBeVisible()
+      await undo(ctx)
+      const node = vueNodes.getNodeLocator(String(SOURCE_AGENT_ID))
+      await expect(node).toBeVisible()
+      // One catch-up interval: a delayed undo is not yet a warning.
+      await passWaitingThreshold(ctx)
+      await expect(editNotSentMark(ctx)).toHaveCount(0)
+      expect(hostHasAgentSource(ctx)).toBe(false)
+      return node
+    }
+
+    test('warns when a first deletion waits on an unanswered subscribe', async ({
+      autogrowHandWiredLink: ctx,
+    }) => {
+      ctx.hostSocket.pauseSubscribes(WORKFLOW_ID)
+      await ctx.topbar.openBlankTabAndReturn()
+      await deleteNode(ctx, SOURCE_AGENT_ID)
+      await passWaitingThreshold(ctx)
+      await expect(editNotSentMark(ctx)).toHaveCount(0)
+      await passWaitingThreshold(ctx)
+      await expect(editNotSentMark(ctx)).toHaveCount(1)
+      expect(hostHasAgentSource(ctx)).toBe(true)
+    })
+
+    test('warns when an undo stays unanswered past the catch-up interval', async ({
+      autogrowHandWiredLink: ctx,
+    }) => {
+      const node = await holdUndo(ctx)
+      await passWaitingThreshold(ctx)
+      await expect(editNotSentMark(ctx)).toHaveCount(1)
+      await expect(node).toBeVisible()
+      expect(hostHasAgentSource(ctx)).toBe(false)
+    })
+
+    test('rapid tab changes do not hide an unanswered undo', async ({
+      autogrowHandWiredLink: ctx,
+    }) => {
+      const node = await holdUndo(ctx)
+      await returnToFirstTab(ctx)
+      await returnToFirstTab(ctx)
+      await returnToFirstTab(ctx)
+      await expect(node).toBeVisible()
+      await passWaitingThreshold(ctx)
+      await passWaitingThreshold(ctx)
+      await expect(editNotSentMark(ctx)).toHaveCount(1)
+      expect(hostHasAgentSource(ctx)).toBe(false)
+    })
+
+    test('warns when the undo resubscription is refused', async ({
+      autogrowHandWiredLink: ctx,
+    }) => {
+      const node = await holdUndo(ctx)
+      ctx.hostSocket.refuseSubscribes()
+      ctx.hostSocket.resumeSubscribe(WORKFLOW_ID)
+      await expect
+        .poll(() => ctx.hostSocket.refusedSubscribeCount())
+        .toBeGreaterThan(0)
+      await ctx.hostSocket.waitForDelivery()
+      await expect(node).toBeVisible()
+      await passWaitingThreshold(ctx)
+      await expect(editNotSentMark(ctx)).toHaveCount(1)
+      expect(hostHasAgentSource(ctx)).toBe(false)
+    })
+
+    test('warns when the undo resubscription is abandoned', async ({
+      autogrowHandWiredLink: ctx,
+    }) => {
+      const node = await holdUndo(ctx)
+      await ctx.topbar.getTab(1).click()
+      await expect(node).toBeHidden()
+      await passWaitingThreshold(ctx)
+      await expect(editNotSentMark(ctx)).toHaveCount(1)
+      expect(hostHasAgentSource(ctx)).toBe(false)
+    })
+
+    test('a deliberate document reset discards the held undo without a warning', async ({
+      autogrowHandWiredLink: ctx,
+    }) => {
+      const node = await holdUndo(ctx)
+      ctx.hostSocket.send({
+        type: 'doc_reset',
+        data: {
+          v: DOC_PROTOCOL_VERSION,
+          workflow_id: WORKFLOW_ID,
+          seq: 1,
+          lineage_seq: 1,
+          actor: 'system:test-reset',
+        },
+      })
+      await ctx.hostSocket.waitForDelivery()
+      await passWaitingThreshold(ctx)
+      await passWaitingThreshold(ctx)
+      await expect(editNotSentMark(ctx)).toHaveCount(0)
+      await expect(node).toBeVisible()
+      expect(hostHasAgentSource(ctx)).toBe(false)
+    })
+
+    test('keeps the warning clear once the delayed undo arrives, including after a tab return', async ({
+      autogrowHandWiredLink: ctx,
+    }) => {
+      const { hostSocket, topbar } = ctx
+      const node = await holdUndo(ctx)
+      hostSocket.resumeSubscribe(WORKFLOW_ID)
+      await expect.poll(() => hostHasAgentSource(ctx)).toBe(true)
+      await hostSocket.waitForDelivery()
+      await passWaitingThreshold(ctx)
+      await expect(editNotSentMark(ctx)).toHaveCount(0)
+      await topbar.getTab(1).click()
+      await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+      await expect(node).toBeHidden()
+      await topbar.getTab(0).click()
+      await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+      await expect(node).toBeVisible()
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25898#discussion_r5044572373
+      await hostSocket.waitForDelivery()
+      await passWaitingThreshold(ctx)
+      await passWaitingThreshold(ctx)
+      await expect(editNotSentMark(ctx)).toHaveCount(0)
+    })
+
+    test('warns about a deletion discarded after a refused subscription', async ({
+      autogrowHandWiredLink: ctx,
+    }) => {
+      const { hostSocket, topbar } = ctx
+      hostSocket.refuseSubscribes()
+      await topbar.openBlankTabAndReturn()
+      await expect
+        .poll(() => hostSocket.refusedSubscribeCount())
+        .toBeGreaterThan(0)
+      await hostSocket.waitForDelivery()
+      await deleteNode(ctx, SOURCE_AGENT_ID)
+      await passWaitingThreshold(ctx)
+      await expect(editNotSentMark(ctx)).toHaveCount(1)
+      expect(hostHasAgentSource(ctx)).toBe(true)
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25898#discussion_r5044572385
+    test('keeps a lost deletion visible after a later successful edit and a tab return', async ({
+      autogrowHandWiredLink: ctx,
+    }) => {
+      const { hostSocket } = ctx
+      // The send and its one resend both go unanswered.
+      hostSocket.leaveHumanBatchesUnanswered(2)
+      await deleteNode(ctx, SOURCE_AGENT_ID)
+      await passWaitingThreshold(ctx)
+      await passWaitingThreshold(ctx)
+      await expect(editNotSentMark(ctx)).toHaveCount(1)
+      expect(hostHasAgentSource(ctx)).toBe(true)
+
+      await deliverDeletion(ctx, SOURCE_HAND_ID)
+      await passWaitingThreshold(ctx)
+      await expect(editNotSentMark(ctx)).toHaveCount(1)
+      expect(hostHasAgentSource(ctx)).toBe(true)
+
+      await ctx.topbar.openBlankTabAndReturn()
+      await hostSocket.waitForDelivery()
+      await passWaitingThreshold(ctx)
+      await passWaitingThreshold(ctx)
+      await expect(editNotSentMark(ctx)).toHaveCount(1)
+    })
+  },
+)

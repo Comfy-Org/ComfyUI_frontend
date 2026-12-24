@@ -366,7 +366,7 @@
     "agentModified": "Agent updated this workflow",
     "agentFinishedUnseen": "Agent replied",
     "agentNeedsApproval": "Agent is waiting for your answer",
-    "agentEditNotSent": "The Agent hasn’t confirmed your edit",
+    "agentEditNotSent": "The Agent hasn't confirmed your edit",
     "job": "Job",
     "asset": "{count} asset | {count} assets",
     "untitled": "Untitled",
