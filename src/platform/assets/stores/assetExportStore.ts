@@ -6,7 +6,10 @@ import { computed, ref, watch } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
-import { resolveExportDownload } from '@/platform/assets/utils/exportDownload'
+import {
+  resolveExportDownload,
+  saveAttachmentInBackground,
+} from '@/platform/assets/utils/exportDownload'
 import type { TaskId, TaskResult } from '@/platform/tasks/services/taskService'
 import {
   TaskNotFoundError,
@@ -132,15 +135,7 @@ export const useAssetExportStore = defineStore('assetExport', () => {
     exp.downloadError = undefined
     const download = await resolveExportDownload(exp.exportName)
     if (download.ok) {
-      const link = document.createElement('a')
-      link.href = download.url
-      link.download = exp.exportName
-      link.style.display = 'none'
-      link.target = '_blank'
-      link.rel = 'noopener noreferrer'
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
+      saveAttachmentInBackground(download.url)
       return
     }
     exp.downloadError = download.error.message

@@ -18,6 +18,7 @@ import {
   createMockJobs,
 } from '@e2e/fixtures/helpers/AssetsHelper'
 import { expect, mergeTests } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, assetApiFixture, assetsStartupFixture)
 
@@ -917,6 +918,45 @@ test.describe('Assets sidebar - cloud exports', { tag: '@cloud' }, () => {
     )
     expect(payload.job_asset_name_filters).toBeUndefined()
     expect(payload.naming_strategy).toBe('group_by_job_time')
+  })
+
+  test('A finished export saves its ZIP without opening a new page', async ({
+    comfyPage,
+  }) => {
+    const exportName = 'assets-export.zip'
+    const context = comfyPage.page.context()
+    const openedPages: Page[] = []
+    context.on('page', (page) => openedPages.push(page))
+    const exportRequests = await comfyPage.assets.captureAssetExportRequests()
+    await comfyPage.assets.mockCrossOriginExportDownload(exportName)
+
+    const tab = comfyPage.menu.assetsTab
+    await tab.open()
+    await tab.assetCards.first().click()
+    await tab.downloadSelectedButton.click()
+    await expect.poll(() => exportRequests).toHaveLength(1)
+
+    const downloadPromise = context.waitForEvent('download')
+    await comfyPage.assets.dispatchExport({
+      task_id: 'asset-export-task',
+      export_name: exportName,
+      assets_total: 2,
+      assets_attempted: 2,
+      assets_failed: 0,
+      bytes_total: 3,
+      bytes_processed: 3,
+      progress: 1,
+      status: 'completed',
+    })
+
+    const download = await downloadPromise
+    expect(download.suggestedFilename()).toBe(exportName)
+
+    const pageOpenedAfterDownload = await context.newPage()
+    const pagesOpenedByExport = openedPages.filter(
+      (page) => page !== pageOpenedAfterDownload,
+    )
+    expect(pagesOpenedByExport, 'pages opened by the export').toHaveLength(0)
   })
 })
 

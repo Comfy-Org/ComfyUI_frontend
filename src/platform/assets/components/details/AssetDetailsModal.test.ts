@@ -1,5 +1,6 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { AssetLineageResponse, LineageInput } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -18,6 +19,7 @@ import {
   setIngestApiAuth,
 } from '@/platform/remote/ingest/ingestApi'
 
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/composables/useFeatureFlags'))
 
 setIngestApiAuth({
@@ -1026,6 +1028,37 @@ describe('AssetDetailsModal', () => {
           .mockResolvedValue({ data: runWithoutCapture })
       }
 
+      it.for([
+        { lineage: true, tag: 'input' },
+        { lineage: false, tag: 'input' },
+        { lineage: true, tag: 'output' },
+        { lineage: false, tag: 'output' },
+      ])(
+        'with the lineage flag $lineage, offers to open a PNG tagged $tag as a workflow',
+        async ({ lineage, tag }) => {
+          Object.assign(useFeatureFlags().flags, {
+            lineagePanelEnabled: lineage,
+          })
+          vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+            data: runWithoutCapture,
+          })
+          const open = asset('a.png', { id, hash, tags: [tag] })
+          await renderModal(open, [open])
+
+          expect(
+            info().getByRole('button', { name: 'Open as workflow' }),
+          ).toBeVisible()
+          await userEvent.click(
+            screen.getByRole('button', { name: 'More options' }),
+          )
+          expect(
+            ['Open as workflow in new tab', 'Export workflow'].map(
+              (name) => !!screen.queryByRole('menuitem', { name }),
+            ),
+          ).toEqual([true, true])
+        },
+      )
+
       it('reads no lineage while the flag is off', async () => {
         const get = vi.spyOn(ingestApiClient, 'get')
         const post = vi.spyOn(ingestApiClient, 'post')
@@ -1034,6 +1067,7 @@ describe('AssetDetailsModal', () => {
         await new Promise((resolve) => setTimeout(resolve))
 
         expect(get).not.toHaveBeenCalled()
+        expect(useTelemetry()!.trackLineageEvent).not.toHaveBeenCalled()
         expect(post).not.toHaveBeenCalled()
         expect(
           info().queryByRole('region', { name: 'Generation details' }),
@@ -1124,15 +1158,13 @@ describe('AssetDetailsModal', () => {
         const copies = lineageInput({
           state: 'ambiguous',
           slot: 'mask',
-          groups: [
-            {
-              asset_ids: [copyId, photoId],
-              count: 2,
-              edit: null,
-              sources: [],
-              sources_truncated: false,
-            },
-          ],
+          groups: [copyId, photoId].map((copy) => ({
+            asset_ids: [copy],
+            count: 1,
+            edit: null,
+            sources: [],
+            sources_truncated: false,
+          })),
         })
         const night = asset('night.png', { id, hash })
         const viewer = () => screen.getByTestId('asset-details-image')
@@ -1202,6 +1234,88 @@ describe('AssetDetailsModal', () => {
           ).toBeVisible()
         })
 
+        const opens = () =>
+          vi
+            .mocked(useTelemetry()!.trackLineageEvent)
+            .mock.calls.flatMap(([{ name, properties }]) =>
+              name === 'lineage:panel_opened' ? [properties] : [],
+            )
+
+        it('counts an opened source and the return as files shown', async () => {
+          const { user } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /photo-used\.png/ }),
+          )
+          await info().findByText('Made without any files')
+          await user.click(info().getByRole('button', { name: 'night.png' }))
+
+          await vi.waitFor(() =>
+            expect(opens()).toEqual([
+              { is_upload: false },
+              { is_upload: true },
+              { is_upload: false },
+            ]),
+          )
+        })
+
+        it('does not count a list of copies or a refreshed record as another file', async () => {
+          const { user, rerender } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /Same content as 2 files/ }),
+          )
+          await user.click(info().getByRole('button', { name: 'Back' }))
+          await rerender({ asset: { ...night } })
+          await nextTick()
+
+          expect(opens()).toEqual([{ is_upload: false }])
+        })
+
+        it('counts the file again only once it is back on screen after its copies', async () => {
+          const { user } = await openNight()
+          const sentNames = () =>
+            vi
+              .mocked(useTelemetry()!.trackLineageEvent)
+              .mock.calls.map(([{ name }]) => name)
+          const fileShown = ['lineage:panel_opened', 'lineage:inputs_viewed']
+          const openList = () =>
+            user.click(
+              info().getByRole('button', { name: /Same content as 2 files/ }),
+            )
+          const openCopy = async () => {
+            await user.click(
+              await info().findByRole('button', { name: /^copy/ }),
+            )
+            await info().findByText('Made without any files')
+          }
+          const goBack = () =>
+            user.click(info().getByRole('button', { name: 'Back' }))
+          const hiddenSourcesLoaded = () =>
+            info().findByRole('region', { name: 'Sources', hidden: true })
+
+          await openList()
+          await openCopy()
+          await goBack()
+          await hiddenSourcesLoaded()
+          await openCopy()
+          await goBack()
+          await hiddenSourcesLoaded()
+          expect(sentNames()).toEqual([
+            ...fileShown,
+            ...fileShown,
+            ...fileShown,
+          ])
+
+          await goBack()
+          await vi.waitFor(() =>
+            expect(sentNames()).toEqual([
+              ...fileShown,
+              ...fileShown,
+              ...fileShown,
+              ...fileShown,
+            ]),
+          )
+        })
+
         it('starts over when the dialog moves to another file', async () => {
           const { user, rerender } = await openNight()
           await user.click(
@@ -1213,6 +1327,41 @@ describe('AssetDetailsModal', () => {
           expect(
             info().queryByRole('navigation', { name: 'Files you opened' }),
           ).not.toBeInTheDocument()
+        })
+
+        it('opens the workflow of a generated source from its job', async () => {
+          const { openWorkflow } = useMediaAssetActions()
+          enableLineagePanel()
+          vi.spyOn(ingestApiClient, 'get').mockImplementation(async (url) => {
+            const at = url.replace(/^.*\/assets\//, '')
+            if (at === `${id}/lineage`)
+              return { data: { ...runWithoutCapture, inputs: [photo] } }
+            if (at.endsWith('/lineage')) return { data: runWithoutCapture }
+            return {
+              data: asset('photo-used.png', {
+                id: at,
+                tags: ['output'],
+                job_id: '3f8fad5b-d9cb-469f-a165-70867728950e',
+              }),
+            }
+          })
+          await renderModal(night, [night, image])
+          const user = userEvent.setup()
+          await user.click(
+            await info().findByRole('button', { name: /photo-used\.png/ }),
+          )
+          await user.click(
+            screen.getByRole('button', { name: 'Open as workflow' }),
+          )
+
+          expect(openWorkflow).toHaveBeenCalledWith(
+            expect.objectContaining({
+              id: photoId,
+              user_metadata: expect.objectContaining({
+                jobId: '3f8fad5b-d9cb-469f-a165-70867728950e',
+              }),
+            }),
+          )
         })
 
         it('returns to the open file when it is picked in the filmstrip', async () => {

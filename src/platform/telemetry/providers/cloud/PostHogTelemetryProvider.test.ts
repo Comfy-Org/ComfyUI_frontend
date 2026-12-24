@@ -1199,6 +1199,21 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures lineage events', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackLineageEvent({
+        name: 'lineage:export_created',
+        properties: { outcome: 'downloaded' },
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledExactlyOnceWith(
+        'lineage:export_created',
+        { outcome: 'downloaded' },
+      )
+    })
+
     it('captures reply media load failures', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()

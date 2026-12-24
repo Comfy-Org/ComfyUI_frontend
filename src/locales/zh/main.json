@@ -7423,7 +7423,8 @@
           "title": "自动充值需要你的账单地址"
         },
         "overLimit": {
-          "body": "此次充值含税费用为 {attempted}，超过了你的每月限额中剩余的 {remaining}。你未被扣费。",
+          "body": "此次充值费用为 {attempted}，超过了你的每月限额中剩余的 {remaining}。你未被扣费。",
+          "bodyWithTax": "此次充值含税费用为 {attempted}，超过了你的每月限额中剩余的 {remaining}。你未被扣费。",
           "title": "已跳过自动充值"
         }
       },

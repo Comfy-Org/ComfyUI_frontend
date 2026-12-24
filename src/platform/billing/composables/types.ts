@@ -16,6 +16,7 @@ import type {
 } from '@comfyorg/billing-core'
 import type {
   PeriodCreditGrant,
+  SpendableBalance,
   SubscriptionPaymentRecovery,
   SubscriptionState,
 } from '@comfyorg/ingest-types'
@@ -125,6 +126,8 @@ export interface BalanceInfo {
   cloudCreditBalanceMicros?: number
   /** Served display-only plan remainder in cents; absent when omitted. */
   cloudCreditDisplayBalanceCents?: number
+  /** Served split of Available; absent means show the other fields as before. */
+  spendableBalance?: SpendableBalance
   /** Server-suggested top-up that covers a negative balance; null otherwise. */
   suggestedTopupAmountCents?: number | null
   /** Served `min_topup_cents`. Absent when the balance response omits it. */
