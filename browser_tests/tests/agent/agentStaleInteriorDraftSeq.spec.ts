@@ -1,0 +1,201 @@
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
+import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
+import type { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
+import {
+  agentTest as test,
+  bootAgentApp,
+  mockAgentTurnApi,
+  mockWorkflowPersistence,
+} from '@e2e/fixtures/agentPanelFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import {
+  AGENT_SUBGRAPH_HOST_ID,
+  AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID,
+  AGENT_SUBGRAPH_WORKFLOW_ID,
+  agentSubgraphHostDoc,
+  agentSubgraphNodeDefs,
+} from '@e2e/fixtures/data/agent/agentSubgraphFollower'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
+import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+
+const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
+const INTERIOR_ID = String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)
+const THREAD_ID = '25996000-0000-4000-8000-000000000003'
+const MESSAGE_ID = '25996000-0000-4000-8000-000000000002'
+const LINK_ID_OFFSET = 500
+
+/**
+ * The seed workflow with every interior link id moved by `LINK_ID_OFFSET`:
+ * the same wiring the canvas holds, under ids the canvas never uses. The
+ * canvas re-mints interior link ids for subgraph input links and on
+ * collisions, so a matching canvas can hold its links under other ids.
+ */
+function seedWithRenumberedInteriorLinks(): typeof subgraphWorkflow {
+  const workflow = structuredClone(subgraphWorkflow)
+  const move = (id: number) => id + LINK_ID_OFFSET
+  for (const definition of workflow.definitions.subgraphs) {
+    for (const input of definition.inputs)
+      input.linkIds = input.linkIds.map(move)
+    for (const node of definition.nodes)
+      for (const input of node.inputs)
+        if (typeof input.link === 'number') input.link = move(input.link)
+    for (const link of definition.links) link.id = move(link.id)
+  }
+  return workflow
+}
+
+function documentSeq(host: HostDoc): number {
+  return Number(host.subscribed().data.seq)
+}
+
+function documentLinksOf(host: HostDoc, nodeId: string): number[] {
+  const definitions =
+    zComfyWorkflow.parse(host.projection()).definitions?.subgraphs ?? []
+  return definitions.flatMap((definition) =>
+    (definition.links ?? [])
+      .filter(
+        (link) =>
+          String(link.origin_id) === nodeId ||
+          String(link.target_id) === nodeId,
+      )
+      .map((link) => link.id),
+  )
+}
+
+/** Opens the panel on the subgraph workflow and records each message post. */
+async function openBoundWorkflow(
+  page: Page,
+  agentFlagEnabled: boolean,
+  socket: AgentFollowerHostSocket,
+): Promise<ParsedAgentPostMessageRequest[]> {
+  const posts: ParsedAgentPostMessageRequest[] = []
+  await page.setViewportSize({ width: 1920, height: 1280 })
+  await bootAgentApp(page, agentFlagEnabled, {
+    onboardingCompleted: true,
+    settings: { 'Comfy.VueNodes.Enabled': true },
+    objectInfo: agentSubgraphNodeDefs,
+    beforeNavigate: async (page) => {
+      await mockAgentTurnApi(page, {
+        message_id: MESSAGE_ID,
+        thread_id: THREAD_ID,
+        workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
+      })
+      await page.route('**/api/agent/threads/*/messages', (route) => {
+        if (route.request().method() === 'POST')
+          posts.push(
+            zAgentPostMessageRequest.parse(
+              JSON.parse(route.request().postData() ?? '{}'),
+            ),
+          )
+        return route.fallback()
+      })
+      await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
+    },
+  })
+  await loadSeedIntoActiveTab(page, subgraphWorkflow)
+  const panel = new AgentPanel(page)
+  await panel.open()
+  await panel.sendMessage('Edit inside the subgraph')
+  await socket.waitForSubscribe()
+  socket.send({
+    type: 'agent_message_done',
+    data: { thread_id: THREAD_ID, message_id: MESSAGE_ID, usage: null },
+  })
+  await expect(panel.sendButton).toBeVisible()
+  await expect(new VueNodeHelpers(page).getNodeLocator(HOST_ID)).toBeVisible()
+  return posts
+}
+
+/** The `doc_seq` the next message's draft carries, or null when absent. */
+async function nextDraftSeq(
+  page: Page,
+  posts: ParsedAgentPostMessageRequest[],
+): Promise<number | null> {
+  const before = posts.length
+  await new AgentPanel(page).sendMessage('What is on the canvas now?')
+  await expect.poll(() => posts.length).toBe(before + 1)
+  const draft = posts[before].draft
+  expect(draft?.content).toBeDefined()
+  return draft?.doc_seq === undefined ? null : Number(draft.doc_seq)
+}
+
+test.describe(
+  'Agent draft sequence over subgraph interiors',
+  { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
+  () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5042574500
+    test('a tab still showing an interior node the document deleted reports a sequence the document is ahead of', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(60_000)
+      const host = agentSubgraphHostDoc()
+      host.apply([
+        {
+          op: 'delete_node',
+          path: [HOST_ID],
+          node_id: INTERIOR_ID,
+          removed_links: documentLinksOf(host, INTERIOR_ID),
+        },
+      ])
+      const socket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host,
+      )
+      await socket.install()
+      const posts = await openBoundWorkflow(page, agentFlagEnabled, socket)
+      const nodes = new VueNodeHelpers(page)
+
+      await test.step('the canvas still shows the deleted interior node', async () => {
+        await nodes.enterSubgraph(HOST_ID)
+        await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
+      })
+
+      await test.step('the draft tells the server the document is ahead of it', async () => {
+        const seq = await nextDraftSeq(page, posts)
+        expect(seq).not.toBeNull()
+        expect(seq).toBeLessThan(documentSeq(host))
+      })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25996#discussion_r5042574497
+    test('a tab whose interior matches the document under other link ids reports its sequence', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(60_000)
+      const host = agentSubgraphHostDoc(seedWithRenumberedInteriorLinks())
+      const socket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host,
+      )
+      await socket.install()
+      const posts = await openBoundWorkflow(page, agentFlagEnabled, socket)
+      const nodes = new VueNodeHelpers(page)
+
+      await test.step('the canvas holds every interior link under its own id', async () => {
+        await nodes.enterSubgraph(HOST_ID)
+        await expect
+          .poll(() =>
+            page.evaluate(() =>
+              [...window.app!.canvas.graph!.links.keys()]
+                .map(Number)
+                .sort((a, b) => a - b),
+            ),
+          )
+          .toEqual([10, 11, 12, 13, 14, 15, 16])
+      })
+
+      await test.step('the draft carries the document sequence', async () => {
+        expect(await nextDraftSeq(page, posts)).toBe(documentSeq(host))
+      })
+    })
+  },
+)
