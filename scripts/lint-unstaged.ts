@@ -9,10 +9,10 @@ const eslintEntry = path.resolve('node_modules/eslint/bin/eslint.js')
 const changedFiles = execFileSync(
   'git',
   ['diff', '--name-only', '-z', '--diff-filter=ACMR', 'HEAD'],
-  { encoding: 'utf8' }
+  { encoding: 'utf8' },
 ).split('\0')
 const oxlintFiles = changedFiles.filter((file) =>
-  /\.(?:js|ts|tsx|vue|mts)$/.test(file)
+  /\.(?:js|ts|tsx|vue|mts)$/.test(file),
 )
 const eslintFiles = changedFiles.filter(isEslintFile)
 
@@ -32,7 +32,7 @@ if (oxlintFiles.length > 0 || eslintFiles.length > 0) {
 function run(entry: string, args: string[]): number {
   const result = spawnSync(process.execPath, [entry, ...args], {
     stdio: 'inherit',
-    windowsHide: true
+    windowsHide: true,
   })
   if (result.error) throw result.error
   return result.status ?? 1

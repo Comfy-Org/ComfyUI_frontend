@@ -15,7 +15,7 @@ const personal: WorkspaceWithRole = {
   type: 'personal',
   role: 'owner',
   created_at: '2026-01-01T00:00:00Z',
-  joined_at: '2026-01-01T00:00:00Z'
+  joined_at: '2026-01-01T00:00:00Z',
 }
 
 describe('workspace membership presentation', () => {
@@ -33,46 +33,46 @@ describe('workspace membership presentation', () => {
       type: 'personal',
       role: 'owner',
       canViewOtherMembers: false,
-      canViewPendingInvites: false
+      canViewPendingInvites: false,
     },
     {
       type: 'personal',
       role: 'member',
       canViewOtherMembers: true,
-      canViewPendingInvites: false
+      canViewPendingInvites: false,
     },
     {
       type: 'team',
       role: 'owner',
       canViewOtherMembers: true,
-      canViewPendingInvites: true
+      canViewPendingInvites: true,
     },
     {
       type: 'team',
       role: 'member',
       canViewOtherMembers: true,
-      canViewPendingInvites: false
-    }
+      canViewPendingInvites: false,
+    },
   ] as const)(
     'shows membership sections for a $type $role',
     ({ type, role, canViewOtherMembers, canViewPendingInvites }) => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: { ...personal, type, role }
+        activeWorkspace: { ...personal, type, role },
       })
 
       const ui = scope.run(useWorkspaceUI)
 
       expect(ui?.permissions.value).toEqual({
         canViewOtherMembers,
-        canViewPendingInvites
+        canViewPendingInvites,
       })
-    }
+    },
   )
 
   it('loads owner membership when the active workspace role changes', async () => {
     const store = useTeamWorkspaceStore()
     Object.assign(store, {
-      activeWorkspace: { ...personal, role: 'member' }
+      activeWorkspace: { ...personal, role: 'member' },
     })
     scope.run(useWorkspaceUI)
     expect(store.ensureMembersLoaded).not.toHaveBeenCalled()
@@ -87,7 +87,7 @@ describe('workspace membership presentation', () => {
     'uses the member credit limit layout when enabled is %s',
     (enabled) => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspace: { ...personal, type: 'team' }
+        activeWorkspace: { ...personal, type: 'team' },
       })
       vi.mocked(useFeatureFlags().flags).memberCreditLimitsEnabled = enabled
 
@@ -95,8 +95,8 @@ describe('workspace membership presentation', () => {
 
       expect(ui?.uiConfig.value.showCreditsColumn).toBe(enabled)
       expect(ui?.uiConfig.value.membersGridCols).toBe(
-        enabled ? 'grid-cols-[38%_18%_30%_14%]' : 'grid-cols-[50%_40%_10%]'
+        enabled ? 'grid-cols-[38%_18%_30%_14%]' : 'grid-cols-[50%_40%_10%]',
       )
-    }
+    },
   )
 })

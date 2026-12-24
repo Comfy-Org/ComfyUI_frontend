@@ -22,7 +22,7 @@
           'grid items-center gap-x-2 gap-y-1',
           compact
             ? 'grid-cols-[auto_minmax(0,1fr)]'
-            : 'grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)]'
+            : 'grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)]',
         )
       "
     >
@@ -58,23 +58,23 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
-import AppColorPicker from '@/components/common/AppColorPicker.vue'
 import Switch from '@comfyorg/design-system/switch/Switch'
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
+import { cn } from '@comfyorg/tailwind-utils'
 import {
   LIGHT_TYPES,
-  LIGHT_TYPE_LABEL_KEYS
+  LIGHT_TYPE_LABEL_KEYS,
 } from '@comfyorg/viewport3d/lightInfo/types'
 import type {
   LightInfoEntry,
-  LightInfoType
+  LightInfoType,
 } from '@comfyorg/viewport3d/lightInfo/types'
-import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import AppColorPicker from '@/components/common/AppColorPicker.vue'
+import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
 
 type NumberField =
   | 'intensity'
@@ -114,15 +114,15 @@ const numberFields = computed<NumberFieldSpec[]>(() => {
       labelKey: 'lightInfo.intensity',
       value: light.intensity,
       min: 0,
-      step: 0.1
+      step: 0.1,
     },
     {
       key: 'radius',
       labelKey: directional ? 'lightInfo.angle' : 'lightInfo.size',
       value: light.radius ?? 0,
       min: 0,
-      step: directional ? 0.1 : 0.05
-    }
+      step: directional ? 0.1 : 0.05,
+    },
   ]
   if (!directional) {
     fields.push({
@@ -130,7 +130,7 @@ const numberFields = computed<NumberFieldSpec[]>(() => {
       labelKey: 'lightInfo.range',
       value: light.range ?? 0,
       min: 0,
-      step: 0.5
+      step: 0.5,
     })
   }
   if (light.type === 'spot') {
@@ -141,7 +141,7 @@ const numberFields = computed<NumberFieldSpec[]>(() => {
         value: light.innerConeAngle ?? 30,
         min: 0,
         max: 90,
-        step: 1
+        step: 1,
       },
       {
         key: 'outerConeAngle',
@@ -149,8 +149,8 @@ const numberFields = computed<NumberFieldSpec[]>(() => {
         value: light.outerConeAngle ?? 45,
         min: 1,
         max: 90,
-        step: 1
-      }
+        step: 1,
+      },
     )
   }
   return fields
@@ -170,7 +170,7 @@ function fieldDecimals(field: NumberField): number {
 function formatField(field: NumberField, value: number): string {
   return new Intl.NumberFormat(locale.value, {
     maximumFractionDigits: fieldDecimals(field),
-    useGrouping: false
+    useGrouping: false,
   }).format(value)
 }
 
@@ -179,14 +179,14 @@ function setNumber(field: NumberField, raw: number) {
   const value = Number(raw.toFixed(fieldDecimals(field)))
   if (field === 'innerConeAngle') {
     emit('update', {
-      innerConeAngle: Math.min(value, light.outerConeAngle ?? 45)
+      innerConeAngle: Math.min(value, light.outerConeAngle ?? 45),
     })
     return
   }
   if (field === 'outerConeAngle') {
     emit('update', {
       outerConeAngle: value,
-      innerConeAngle: Math.min(light.innerConeAngle ?? 30, value)
+      innerConeAngle: Math.min(light.innerConeAngle ?? 30, value),
     })
     return
   }

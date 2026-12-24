@@ -575,7 +575,7 @@
   },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "Offset della spline di reroute",
-    "tooltip": "L'offset del punto di controllo bezier dal punto centrale di reroute"
+    "tooltip": "L'offset del punto di controllo della curva di Bézier rispetto al punto centrale del reroute"
   },
   "pysssss_SnapToGrid": {
     "name": "Allinea sempre alla griglia",

@@ -9,9 +9,8 @@ import type {
   ToInputRenderLink,
   SubgraphInputNode,
   SubgraphOutputNode,
-  RenderLink
+  RenderLink,
 } from './entityRegistry'
-
 import type { CanvasPointerEvent } from './events'
 import type { IWidget } from './widgets'
 

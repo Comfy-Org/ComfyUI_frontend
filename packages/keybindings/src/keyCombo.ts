@@ -7,7 +7,7 @@ const MODIFIER_KEY_LABELS: Record<string, string> = {
   Control: 'Ctrl',
   Meta: 'Ctrl',
   Alt: 'Alt',
-  Shift: 'Shift'
+  Shift: 'Shift',
 }
 
 export class KeyComboImpl implements KeyCombo {
@@ -28,7 +28,7 @@ export class KeyComboImpl implements KeyCombo {
       key: event.key,
       ctrl: event.ctrlKey || event.metaKey,
       alt: event.altKey,
-      shift: event.shiftKey
+      shift: event.shiftKey,
     })
   }
 

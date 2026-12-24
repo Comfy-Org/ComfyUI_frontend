@@ -1,5 +1,5 @@
-import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { cloudRemoteConfigImportUndefinedTest as test } from '@e2e/fixtures/cloudRemoteConfigImportUndefinedFixture'
+import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 
 test.describe(
   'Cloud startup when the cloudRemoteConfig chunk fails to fetch (production build)',
@@ -7,13 +7,13 @@ test.describe(
     tag: ['@cloud', '@canvas'],
     annotation: {
       type: 'issue',
-      description: 'https://comfy-org.sentry.io/issues/7828134479/'
-    }
+      description: 'https://comfy-org.sentry.io/issues/7828134479/',
+    },
   },
   () => {
     test('reports the failure once and keeps the graph canvas visible and interactive', async ({
       comfyPage,
-      failedCloudRemoteConfigImport
+      failedCloudRemoteConfigImport,
     }) => {
       expect(failedCloudRemoteConfigImport.requests).toBeGreaterThan(0)
       await expect
@@ -25,5 +25,5 @@ test.describe(
       await comfyPage.nextFrame()
       await expect(comfyPage.canvas).toHaveFocus()
     })
-  }
+  },
 )

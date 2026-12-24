@@ -24,7 +24,7 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
           simulacra.timerErrors.push(String(error))
         }
       }
-    }
+    },
   }
   window.__ecosystemSimulacra = simulacra
 
@@ -60,41 +60,41 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
       simulacra.lifecycle.push({
         hook: 'beforeConfigureGraph',
         configured: rootId(context?.graph),
-        active: rootId(app.graph)
+        active: rootId(app.graph),
       })
     },
     loadedGraphNode(node) {
       simulacra.lifecycle.push({
         hook: 'loadedGraphNode',
         configured: rootId(node.graph),
-        active: rootId(app.graph)
+        active: rootId(app.graph),
       })
     },
     afterConfigureGraph(_missingNodeTypes, _app, context) {
       simulacra.lifecycle.push({
         hook: 'afterConfigureGraph',
         configured: rootId(context?.graph),
-        active: rootId(app.graph)
+        active: rootId(app.graph),
       })
       simulacra.registry = {
         graph: rootId(app.graph),
-        nodes: app.graph._nodes.map((node) => String(node.id))
+        nodes: app.graph._nodes.map((node) => String(node.id)),
       }
     },
     beforeLoadGraph() {
       simulacra.lifecycle.push({
         hook: 'beforeLoadGraph',
         configured: null,
-        active: rootId(app.graph)
+        active: rootId(app.graph),
       })
     },
     afterLoadGraph() {
       simulacra.lifecycle.push({
         hook: 'afterLoadGraph',
         configured: null,
-        active: rootId(app.graph)
+        active: rootId(app.graph),
       })
-    }
+    },
   })
 
   function cloneType(nodeType) {
@@ -114,7 +114,7 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
               const target_input = target_node.inputs[link.target_slot]
               const keep = LiteGraph.isValidConnection(
                 new_type,
-                target_input.type
+                target_input.type,
               )
               if (!keep) {
                 link.disconnect(app.graph, 'input')
@@ -125,11 +125,11 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
                 link.target_slot,
                 keep,
                 link,
-                target_input
+                target_input,
               )
             }
             this.outputs[0].links = this.outputs[0].links.filter(
-              (v) => !removed_links.includes(v)
+              (v) => !removed_links.includes(v),
             )
           }
         })
@@ -152,7 +152,7 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
           }
           this.changeOutputType(new_type)
         }
-      }
+      },
     )
   }
 
@@ -181,7 +181,7 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
         'vhslatentpreview',
         'vhscanvas',
         canvasEl,
-        { serialize: false, hideOnZoom: false }
+        { serialize: false, hideOnZoom: false },
       )
       previewWidget.serialize = false
     }
@@ -207,7 +207,7 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
             for (const id of latentPreviewNodes) {
               const n = app.graph.getNodeById(id)
               const i = n?.widgets?.findIndex(
-                (w) => w.name == 'vhslatentpreview'
+                (w) => w.name == 'vhslatentpreview',
               )
               if (i >= 0) {
                 n.widgets.splice(i, 1)[0].onRemove()
@@ -215,8 +215,8 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
             }
             latentPreviewNodes = new Set()
           }
-        }
-      }
+        },
+      },
     ],
     registerCustomNodes() {
       class SimulacraUnbatch extends LiteGraph.LGraphNode {
@@ -261,7 +261,7 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
           beginLatentPreview(idParts.slice(0, i).join(':'))
         }
       })
-    }
+    },
   })
 
   const navigation = { groups: [] }
@@ -288,7 +288,7 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
         }
         return result
       }
-    }
+    },
   })
 
   app.registerExtension({
@@ -302,7 +302,7 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
           return result
         }
       }
-    }
+    },
   })
 
   app.registerExtension({
@@ -322,7 +322,7 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
         if (originalNodeRemoved) originalNodeRemoved(node)
         simulacra.removed.push(String(node.id))
       }
-    }
+    },
   })
 
   app.registerExtension({
@@ -330,7 +330,7 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
     beforeRegisterNodeDef(nodeType, nodeData) {
       const inputs = {
         ...nodeData.input?.required,
-        ...nodeData.input?.optional
+        ...nodeData.input?.optional,
       }
       if (!('width' in inputs) || !('height' in inputs)) return
       const previous = nodeType.prototype.getExtraMenuOptions
@@ -347,13 +347,13 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
               width.value = height.value
               height.value = value
               app.graph.setDirtyCanvas(true)
-            }
+            },
           },
-          null
+          null,
         )
         return result
       }
-    }
+    },
   })
 
   app.registerExtension({
@@ -364,7 +364,7 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
         const options = previous.call(this, node)
         const nodes = app.graph._nodes
         const types = [...new Set(nodes.map((target) => target.type))].sort(
-          (a, b) => a.localeCompare(b)
+          (a, b) => a.localeCompare(b),
         )
         options.push({
           content: 'Go to node',
@@ -379,15 +379,15 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
                   .toSorted((a, b) => a.pos[0] - b.pos[0])
                   .map((target) => ({
                     content: `${target.getTitle()} - #${target.id} (${target.pos[0]}, ${target.pos[1]})`,
-                    callback: () => app.canvas.centerOnNode(target)
-                  }))
-              }
-            }))
-          }
+                    callback: () => app.canvas.centerOnNode(target),
+                  })),
+              },
+            })),
+          },
         })
         return options
       }
-    }
+    },
   })
 
   app.registerExtension({
@@ -398,7 +398,7 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
       node.getExtraMenuOptions = function (canvas, options) {
         const result = previous?.call(this, canvas, options) ?? []
         const index = options.findIndex((item) =>
-          item?.content?.includes('Shape')
+          item?.content?.includes('Shape'),
         )
         options.splice(index + 1, 0, null, {
           content: 'Connections Layout',
@@ -406,7 +406,7 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
           callback: (_value, _options, event, parentMenu) => {
             new LiteGraph.ContextMenu(
               ['Left -> Right', 'Right -> Left'].map((content) => ({
-                content
+                content,
               })),
               {
                 event,
@@ -416,14 +416,14 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
                   node.properties.connections_layout =
                     value.content?.split(' -> ')
                   node.graph?.setDirtyCanvas(true, true)
-                }
-              }
+                },
+              },
             )
-          }
+          },
         })
         return result
       }
-    }
+    },
   })
 
   app.registerExtension({
@@ -433,7 +433,7 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
       node.getExtraMenuOptions = function (canvas, options) {
         const result = previous?.call(this, canvas, options) ?? []
         const outputNodes = Object.values(app.canvas.selected_nodes).filter(
-          (target) => target.constructor.nodeData?.output_node
+          (target) => target.constructor.nodeData?.output_node,
         )
         let index =
           options.findIndex((option) => option?.content === 'Outputs') + 1
@@ -445,11 +445,11 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
           callback: () => {
             for (const target of outputNodes) target.properties.queued = true
           },
-          disabled: !outputNodes.length
+          disabled: !outputNodes.length,
         })
         return result
       }
-    }
+    },
   })
 
   app.registerExtension({
@@ -471,14 +471,14 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
               options: values.slice(0, 3).map(String),
               callback(value) {
                 widget.value = String(value)
-              }
-            }
+              },
+            },
           },
-          null
+          null,
         )
         return []
       }
-    }
+    },
   })
 
   function useEverywhereInputsSubmenu(
@@ -486,7 +486,7 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
     _options,
     event,
     parentMenu,
-    node
+    node,
   ) {
     const stored = node.properties.input_ue_unconnectable
     const unconnectable = typeof stored === 'object' ? { ...stored } : {}
@@ -508,10 +508,58 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
         unconnectable[name] = !unconnectable[name]
         markConnectable(this?.parentElement)
         return true
-      }
+      },
     })
     markConnectable(submenu.root)
   }
+
+  app.registerExtension({
+    name: 'DevTools.Simulacra.SetGetNodes',
+    registerCustomNodes() {
+      function registerSetGet({ type, title, widget, auxId, setter }) {
+        class SimulacraSetGet extends LiteGraph.LGraphNode {
+          static title = title
+          serialize_widgets = true
+
+          constructor(nodeTitle) {
+            super(nodeTitle)
+            this.properties = {
+              'Node name for S&R': type,
+              aux_id: auxId,
+            }
+            this.isVirtualNode = true
+            this.addWidget(widget, 'Constant', '', () => {}, { values: [] })
+            if (setter) this.addInput('*', '*')
+            this.addOutput('*', '*')
+          }
+        }
+        LiteGraph.registerNodeType(type, SimulacraSetGet)
+      }
+      for (const { set, get, auxId } of [
+        { set: 'SetNode', get: 'GetNode', auxId: 'kijai/ComfyUI-KJNodes' },
+        {
+          set: 'easy setNode',
+          get: 'easy getNode',
+          auxId: 'yolain/ComfyUI-Easy-Use',
+        },
+      ]) {
+        registerSetGet({
+          type: set,
+          title: 'Set',
+          widget: 'text',
+          auxId,
+          setter: true,
+        })
+        registerSetGet({
+          type: get,
+          title: 'Get',
+          widget: 'combo',
+          auxId,
+          setter: false,
+        })
+      }
+    },
+  })
 
   app.registerExtension({
     name: 'DevTools.Simulacra.UseEverywhereInputs',
@@ -523,9 +571,9 @@ if (localStorage.getItem('Comfy.DevTools.EcosystemSimulacra') === 'true') {
         options.push(null, {
           content: 'UE Connectable Inputs',
           has_submenu: true,
-          callback: useEverywhereInputsSubmenu
+          callback: useEverywhereInputsSubmenu,
         })
       }
-    }
+    },
   })
 }

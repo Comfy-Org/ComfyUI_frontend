@@ -10,14 +10,14 @@ const readQueryParam = (value: unknown): string | undefined => {
   if (!Array.isArray(value)) return undefined
   return value.find(
     (entry: unknown): entry is string =>
-      typeof entry === 'string' && entry !== ''
+      typeof entry === 'string' && entry !== '',
   )
 }
 
 const getStorageKey = (namespace: string) => `${STORAGE_PREFIX}${namespace}`
 
 const isValidQueryRecord = (
-  value: unknown
+  value: unknown,
 ): value is Record<string, string> => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false
@@ -50,7 +50,7 @@ const removeFromStorage = (namespace: string) => {
 
 const writeToStorage = (
   namespace: string,
-  payload: Record<string, string> | null
+  payload: Record<string, string> | null,
 ) => {
   if (!payload || Object.keys(payload).length === 0) {
     safeSessionStorage.removeItem(getStorageKey(namespace))
@@ -58,12 +58,12 @@ const writeToStorage = (
   }
   const result = safeSessionStorage.setItem(
     getStorageKey(namespace),
-    JSON.stringify(payload)
+    JSON.stringify(payload),
   )
   if (result !== 'ok') {
     console.warn('[preservedQuery] failed to write storage', {
       namespace,
-      result
+      result,
     })
   }
 }
@@ -88,7 +88,7 @@ export const capturePreservedQuery = (
   namespace: string,
   query: LocationQuery,
   keys: string[],
-  { merge = false }: { merge?: boolean } = {}
+  { merge = false }: { merge?: boolean } = {},
 ) => {
   if (!merge) {
     const payload: Record<string, string> = {}
@@ -108,7 +108,7 @@ export const capturePreservedQuery = (
 
   hydratePreservedQuery(namespace)
   const payload: Record<string, string> = {
-    ...preservedQueries.get(namespace)
+    ...preservedQueries.get(namespace),
   }
   const state = { changed: false }
 
@@ -140,7 +140,7 @@ export const capturePreservedQuery = (
 
 export function getPreservedQueryParam(
   namespace: string,
-  key: string
+  key: string,
 ): string | undefined {
   hydratePreservedQuery(namespace)
   return preservedQueries.get(namespace)?.[key]
@@ -148,7 +148,7 @@ export function getPreservedQueryParam(
 
 export const mergePreservedQueryIntoQuery = (
   namespace: string,
-  query?: LocationQueryRaw
+  query?: LocationQueryRaw,
 ): LocationQueryRaw | undefined => {
   const payload = preservedQueries.get(namespace)
   if (!payload) return undefined

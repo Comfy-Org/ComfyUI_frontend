@@ -1,8 +1,9 @@
-import type { ComfyMetadata } from '@/types/metadataTypes'
 import type {
   ComfyApiWorkflow,
-  ComfyWorkflowJSON
+  ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
+
+import type { ComfyMetadata } from '@/types/metadataTypes'
 import { readFileAsArrayBuffer } from '@/utils/fileUtil'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 
@@ -92,7 +93,7 @@ async function readOpusTagsPacket(file: File): Promise<Uint8Array | undefined> {
 
     readLimit = Math.min(
       Math.max(readLimit * 2, scan.neededBytes),
-      MAX_READ_BYTES
+      MAX_READ_BYTES,
     )
   }
 }
@@ -108,15 +109,15 @@ function warnIncompleteScan(scan: OpusTagsScan, hitReadCap: boolean): void {
   ) {
     console.warn(
       'Ogg metadata parsing: OpusTags packet extends beyond the 16 MB read cap ' +
-        'and was truncated; prompt/workflow metadata will be unavailable.'
+        'and was truncated; prompt/workflow metadata will be unavailable.',
     )
   } else if (scan.segments.length > 0) {
     console.warn(
-      'Ogg metadata parsing failed: OpusTags packet is truncated or corrupted'
+      'Ogg metadata parsing failed: OpusTags packet is truncated or corrupted',
     )
   } else {
     console.warn(
-      'Ogg metadata parsing failed: No OpusTags found or invalid Ogg file'
+      'Ogg metadata parsing failed: No OpusTags found or invalid Ogg file',
     )
   }
 }
@@ -126,7 +127,7 @@ function warnIncompleteScan(scan: OpusTagsScan, hitReadCap: boolean): void {
  */
 function concatSegments(segments: Uint8Array[]): Uint8Array {
   const packetData = new Uint8Array(
-    segments.reduce((sum, seg) => sum + seg.length, 0)
+    segments.reduce((sum, seg) => sum + seg.length, 0),
   )
   let currentOffset = 0
   for (const seg of segments) {
@@ -148,7 +149,7 @@ interface PageSegmentsResult {
  */
 function identifyPacketType(
   segment: Uint8Array,
-  segmentLength: number
+  segmentLength: number,
 ): 'tags' | 'head' | 'audio' | 'none' {
   if (segmentLength >= 8) {
     if (compareMagic(segment, 0, OPUS_TAGS_MAGIC)) return 'tags'
@@ -165,7 +166,7 @@ function stepSegment(
   segment: Uint8Array,
   segmentLength: number,
   state: { inTags: boolean; inHead: boolean },
-  segments: Uint8Array[]
+  segments: Uint8Array[],
 ): 'complete' | 'noOpusTags' | undefined {
   if (!state.inTags && !state.inHead) {
     const packetType = identifyPacketType(segment, segmentLength)
@@ -200,7 +201,7 @@ function processPageSegments(
   pageSegmentsCount: number,
   inOpusTags: boolean,
   inOpusHead: boolean,
-  segments: Uint8Array[]
+  segments: Uint8Array[],
 ): PageSegmentsResult {
   let dataOffset = startDataOffset
   const state = { inTags: inOpusTags, inHead: inOpusHead }
@@ -215,7 +216,7 @@ function processPageSegments(
       return {
         inOpusTags: false,
         inOpusHead: false,
-        state: terminal
+        state: terminal,
       }
     }
   }
@@ -223,7 +224,7 @@ function processPageSegments(
   return {
     inOpusTags: state.inTags,
     inOpusHead: state.inHead,
-    state: 'continue'
+    state: 'continue',
   }
 }
 
@@ -233,7 +234,7 @@ function processPageSegments(
  */
 function parsePageBounds(
   data: Uint8Array,
-  offset: number
+  offset: number,
 ):
   | { fullPageSize: number; pageSegmentsCount: number; dataOffset: number }
   | number {
@@ -273,7 +274,7 @@ function extractOpusTags(data: Uint8Array): OpusTagsScan {
       return {
         status: 'needMoreData',
         segments,
-        neededBytes: bounds
+        neededBytes: bounds,
       }
     }
 
@@ -284,7 +285,7 @@ function extractOpusTags(data: Uint8Array): OpusTagsScan {
       bounds.pageSegmentsCount,
       inOpusTags,
       inOpusHead,
-      segments
+      segments,
     )
 
     inOpusTags = result.inOpusTags
@@ -301,7 +302,7 @@ function extractOpusTags(data: Uint8Array): OpusTagsScan {
     segments,
     neededBytes: inOpusTags
       ? offset + OGG_MAX_PAGE_SIZE
-      : offset + OGG_HEADER_SIZE
+      : offset + OGG_HEADER_SIZE,
   }
 }
 
@@ -310,7 +311,7 @@ function extractOpusTags(data: Uint8Array): OpusTagsScan {
  */
 function getCommentsOffset(
   packetData: Uint8Array,
-  packetView: DataView
+  packetView: DataView,
 ): number | null {
   const readIndex = 8 // Skip 'OpusTags' magic string (8 bytes)
 
@@ -357,7 +358,7 @@ function parseCommentEntry(text: string, result: ComfyMetadata): void {
  * specification and extracts ComfyUI metadata fields.
  *
  * Skips the 8-byte `OpusTags` magic string, reads the vendor string, then
- * iterates over user comments formatted as `KEY=VALUE` pairs. Recognises
+ * iterates over user comments formatted as `KEY=VALUE` pairs. Recognizes
  * `prompt` and `workflow` keys and JSON-parses their values into the
  * returned metadata object.
  *
@@ -369,12 +370,12 @@ function parseCommentEntry(text: string, result: ComfyMetadata): void {
  */
 function parseVorbisComments(
   packetData: Uint8Array,
-  decoder: TextDecoder
+  decoder: TextDecoder,
 ): ComfyMetadata {
   const packetView = new DataView(
     packetData.buffer,
     packetData.byteOffset,
-    packetData.byteLength
+    packetData.byteLength,
   )
 
   const commentsOffset = getCommentsOffset(packetData, packetView)
@@ -400,7 +401,7 @@ function parseVorbisComments(
 
     // Extract and decode the comment string (UTF-8)
     const text = decoder.decode(
-      packetData.subarray(readIndex, readIndex + commentLength)
+      packetData.subarray(readIndex, readIndex + commentLength),
     )
     readIndex += commentLength
 
@@ -417,7 +418,7 @@ function parseVorbisComments(
 function compareMagic(
   data: Uint8Array,
   offset: number,
-  magic: Uint8Array
+  magic: Uint8Array,
 ): boolean {
   for (let i = 0; i < magic.length; i++) {
     if (data[offset + i] !== magic[i]) return false

@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -7,14 +8,14 @@ import {
   EXPECTED_PROMPT_NAN_COERCED,
   EXPECTED_WORKFLOW,
   mockFileReaderAbort,
-  mockFileReaderError
+  mockFileReaderError,
 } from './__fixtures__/helpers'
 import { getOggMetadata } from './ogg'
 
 const fixturePath = path.resolve(__dirname, '__fixtures__/with_metadata.opus')
 const nanFixturePath = path.resolve(
   __dirname,
-  '__fixtures__/with_nan_metadata.opus'
+  '__fixtures__/with_nan_metadata.opus',
 )
 
 const OGG_HEADER_SIZE = 27
@@ -108,7 +109,7 @@ function packetToOggPages(packetData: Uint8Array): Uint8Array[] {
     if (dataSizeInThisPage > 0) {
       page.set(
         packetData.subarray(packetPos, packetPos + dataSizeInThisPage),
-        OGG_HEADER_SIZE + numSegments
+        OGG_HEADER_SIZE + numSegments,
       )
     }
 
@@ -136,7 +137,7 @@ function createDummyAudioPage(): Uint8Array {
   audioPage.fill(
     segmentDataSize,
     OGG_HEADER_SIZE,
-    OGG_HEADER_SIZE + numSegments
+    OGG_HEADER_SIZE + numSegments,
   )
 
   // The rest of the array remains 0x00, acting as valid empty dummy audio data
@@ -149,7 +150,7 @@ function createOggWithOpusTags(comments: {
   const packetData = buildOpusTagsPacket(comments)
   const pages: Uint8Array[] = [
     createOpusHeadPage(),
-    ...packetToOggPages(packetData)
+    ...packetToOggPages(packetData),
   ]
 
   // Append Dummy Audio Ogg Pages
@@ -176,7 +177,7 @@ function createOggWithOpusTags(comments: {
 /** Minimal single Ogg page helper for parser edge cases. */
 function createSinglePageOgg(
   payload: Uint8Array,
-  segmentLength = payload.length
+  segmentLength = payload.length,
 ): ArrayBuffer {
   const page = new Uint8Array(OGG_HEADER_SIZE + 1 + payload.length)
   page.set(new TextEncoder().encode('OggS'), 0)
@@ -184,6 +185,24 @@ function createSinglePageOgg(
   page[27] = segmentLength
   page.set(payload, OGG_HEADER_SIZE + 1)
   return page.buffer
+}
+
+/** Counts 'OggS' page capture patterns in a buffer. */
+function countOggPages(buffer: ArrayBuffer): number {
+  const view = new Uint8Array(buffer)
+  const oggMagic = new TextEncoder().encode('OggS')
+  let count = 0
+  for (let i = 0; i < view.length - 4; i++) {
+    if (
+      view[i] === oggMagic[0] &&
+      view[i + 1] === oggMagic[1] &&
+      view[i + 2] === oggMagic[2] &&
+      view[i + 3] === oggMagic[3]
+    ) {
+      count++
+    }
+  }
+  return count
 }
 
 describe('OGG/Opus metadata', () => {
@@ -209,7 +228,7 @@ describe('OGG/Opus metadata', () => {
 
   it('returns undefined fields for non-OGG data', async () => {
     const file = new File([new Uint8Array(16)], 'fake.ogg', {
-      type: 'audio/ogg'
+      type: 'audio/ogg',
     })
 
     const result = await getOggMetadata(file)
@@ -217,7 +236,7 @@ describe('OGG/Opus metadata', () => {
     expect(result.workflow).toBeUndefined()
     expect(result.prompt).toBeUndefined()
     expect(console.warn).toHaveBeenCalledWith(
-      'Ogg metadata parsing failed: No OpusTags found or invalid Ogg file'
+      'Ogg metadata parsing failed: No OpusTags found or invalid Ogg file',
     )
   })
 
@@ -238,7 +257,7 @@ describe('OGG/Opus metadata', () => {
   it('logs and skips when embedded JSON is malformed', async () => {
     const buffer = createOggWithOpusTags({
       prompt: '{not json}',
-      workflow: '{also bad}'
+      workflow: '{also bad}',
     })
     const file = new File([buffer], 'malformed.opus', { type: 'audio/ogg' })
 
@@ -248,11 +267,11 @@ describe('OGG/Opus metadata', () => {
     expect(result.workflow).toBeUndefined()
     expect(console.error).toHaveBeenCalledWith(
       'Failed to parse Ogg prompt metadata',
-      expect.any(SyntaxError)
+      expect.any(SyntaxError),
     )
     expect(console.error).toHaveBeenCalledWith(
       'Failed to parse Ogg workflow metadata',
-      expect.any(SyntaxError)
+      expect.any(SyntaxError),
     )
   })
 
@@ -261,14 +280,14 @@ describe('OGG/Opus metadata', () => {
 
     it.for([
       { mode: 'error', mock: mockFileReaderError },
-      { mode: 'abort', mock: mockFileReaderAbort }
+      { mode: 'abort', mock: mockFileReaderAbort },
     ])(
       'resolves undefined fields when the FileReader fires $mode',
       async ({ mock }) => {
         mock('readAsArrayBuffer')
         const result = await getOggMetadata(file)
         expect(result).toEqual({ prompt: undefined, workflow: undefined })
-      }
+      },
     )
   })
 
@@ -305,14 +324,14 @@ describe('OGG/Opus metadata', () => {
       expect(callLimits.length).toBeGreaterThan(1)
       expect(callLimits[0]).toBe(INITIAL_READ_BYTES)
       // Every subsequent limit should strictly grow
-      for (let i = 1; i < callLimits.length; i++) {
-        expect(callLimits[i]).toBeGreaterThan(callLimits[i - 1])
-      }
+      expect(
+        callLimits.slice(1).every((limit, i) => limit > callLimits[i]),
+      ).toBe(true)
     })
 
     it('stops growing at end of file when the OpusTags packet is cut off', async () => {
       const full = createOggWithOpusTags({
-        prompt: JSON.stringify({ data: 'd'.repeat(200_000) })
+        prompt: JSON.stringify({ data: 'd'.repeat(200_000) }),
       })
       // The file ends in the middle of the OpusTags packet (not at the read cap).
       const cutOff = full.slice(0, INITIAL_READ_BYTES + 36 * 1024)
@@ -326,7 +345,7 @@ describe('OGG/Opus metadata', () => {
       expect(callLimits[0]).toBe(INITIAL_READ_BYTES)
       expect(callLimits.length).toBeGreaterThanOrEqual(2)
       expect(console.warn).toHaveBeenCalledWith(
-        'Ogg metadata parsing failed: OpusTags packet is truncated or corrupted'
+        'Ogg metadata parsing failed: OpusTags packet is truncated or corrupted',
       )
     })
 
@@ -335,8 +354,8 @@ describe('OGG/Opus metadata', () => {
         [new Uint8Array(INITIAL_READ_BYTES * 4)],
         'junk.ogg',
         {
-          type: 'audio/ogg'
-        }
+          type: 'audio/ogg',
+        },
       )
       const sliceSpy = vi.spyOn(file, 'slice')
 
@@ -345,7 +364,7 @@ describe('OGG/Opus metadata', () => {
       expect(result).toEqual({ prompt: undefined, workflow: undefined })
       expect(sliceSpy).toHaveBeenCalledTimes(1)
       expect(console.warn).toHaveBeenCalledWith(
-        'Ogg metadata parsing failed: No OpusTags found or invalid Ogg file'
+        'Ogg metadata parsing failed: No OpusTags found or invalid Ogg file',
       )
     })
 
@@ -355,14 +374,14 @@ describe('OGG/Opus metadata', () => {
       const audioPage1 = createDummyAudioPage()
       const audioPage2 = createDummyAudioPage()
       const combined = new Uint8Array(
-        headPage.length + audioPage1.length + audioPage2.length
+        headPage.length + audioPage1.length + audioPage2.length,
       )
       combined.set(headPage, 0)
       combined.set(audioPage1, headPage.length)
       combined.set(audioPage2, headPage.length + audioPage1.length)
 
       const file = new File([combined.buffer], 'no_tags_with_audio.opus', {
-        type: 'audio/ogg'
+        type: 'audio/ogg',
       })
       const sliceSpy = vi.spyOn(file, 'slice')
 
@@ -372,14 +391,14 @@ describe('OGG/Opus metadata', () => {
       // Since OpusTags must precede audio frames, scanning should stop on the first window
       expect(sliceSpy).toHaveBeenCalledTimes(1)
       expect(console.warn).toHaveBeenCalledWith(
-        'Ogg metadata parsing failed: No OpusTags found or invalid Ogg file'
+        'Ogg metadata parsing failed: No OpusTags found or invalid Ogg file',
       )
     })
 
     it('resolves undefined when a very large OpusTags packet is truncated at the 16 MB read cap', async () => {
       // A file whose OpusTags packet runs beyond the 16 MB cap.
       const buffer = createOggWithOpusTags({
-        prompt: 'x'.repeat(MAX_READ_BYTES + 1024 * 1024)
+        prompt: 'x'.repeat(MAX_READ_BYTES + 1024 * 1024),
       })
       const file = new File([buffer], 'huge.opus', { type: 'audio/ogg' })
       const sliceSpy = vi.spyOn(file, 'slice')
@@ -395,8 +414,8 @@ describe('OGG/Opus metadata', () => {
       // A descriptive warning must be emitted so the truncation is not silent
       expect(console.warn).toHaveBeenCalledWith(
         expect.stringContaining(
-          'OpusTags packet extends beyond the 16 MB read cap'
-        )
+          'OpusTags packet extends beyond the 16 MB read cap',
+        ),
       )
     })
 
@@ -404,14 +423,14 @@ describe('OGG/Opus metadata', () => {
       it.for([
         { name: 'exactly 64KB (65,536 bytes)', delta: 0 },
         { name: '64KB - 1 byte (65,535 bytes)', delta: -1 },
-        { name: '64KB + 1 byte (65,537 bytes)', delta: 1 }
+        { name: '64KB + 1 byte (65,537 bytes)', delta: 1 },
       ])('correctly handles a file sized $name', async ({ delta }) => {
         const prompt = { test: `boundary-${delta}` }
         const buffer = createOggWithOpusTags({ prompt: JSON.stringify(prompt) })
         const size = INITIAL_READ_BYTES + delta
         const sliced = new Uint8Array(buffer).subarray(0, size)
         const file = new File([sliced.buffer], 'boundary.ogg', {
-          type: 'audio/ogg'
+          type: 'audio/ogg',
         })
         const result = await getOggMetadata(file)
         expect(result.prompt).toEqual(prompt)
@@ -432,19 +451,19 @@ describe('OGG/Opus metadata', () => {
       const prompt = { test: 'exact-window-boundary' }
       const tagsPacket = buildOpusTagsPacket({
         prompt: JSON.stringify(prompt),
-        pad: 'x'.repeat(65000)
+        pad: 'x'.repeat(65000),
       })
       const tagPages = packetToOggPages(tagsPacket)
 
       const fullFile = new Uint8Array(
-        headPage.length + tagPages[0].length + tagPages[1].length
+        headPage.length + tagPages[0].length + tagPages[1].length,
       )
       fullFile.set(headPage, 0)
       fullFile.set(tagPages[0], headPage.length)
       fullFile.set(tagPages[1], headPage.length + tagPages[0].length)
 
       const file = new File([fullFile.buffer], 'exact_window_boundary.ogg', {
-        type: 'audio/ogg'
+        type: 'audio/ogg',
       })
       const result = await getOggMetadata(file)
       expect(result.prompt).toEqual(prompt)
@@ -469,7 +488,7 @@ describe('OGG/Opus metadata', () => {
       combined.set(tagPages[0], headPage.length)
 
       const file = new File([combined.buffer], 'multi_head.opus', {
-        type: 'audio/ogg'
+        type: 'audio/ogg',
       })
       const result = await getOggMetadata(file)
       expect(result.prompt).toEqual({ head: 'multi' })
@@ -480,10 +499,10 @@ describe('OGG/Opus metadata', () => {
       const buffer = createOggWithOpusTags({
         prompt: '{"a":1}',
         workflow: '{"b":2}',
-        extra_comment_that_should_be_skipped: 'ignore_me'
+        extra_comment_that_should_be_skipped: 'ignore_me',
       })
       const file = new File([buffer], 'extra_comment.opus', {
-        type: 'audio/ogg'
+        type: 'audio/ogg',
       })
       const result = await getOggMetadata(file)
       expect(result.prompt).toEqual({ a: 1 })
@@ -497,7 +516,7 @@ describe('OGG/Opus metadata', () => {
 
     const buffer = createOggWithOpusTags({
       prompt: JSON.stringify(prompt),
-      workflow: JSON.stringify(workflow)
+      workflow: JSON.stringify(workflow),
     })
 
     const file = new File([buffer], 'test.ogg', { type: 'audio/ogg' })
@@ -515,28 +534,15 @@ describe('OGG/Opus metadata', () => {
 
     const buffer = createOggWithOpusTags({
       prompt: JSON.stringify(prompt),
-      workflow: JSON.stringify(workflow)
+      workflow: JSON.stringify(workflow),
     })
 
     // Verify: Check if the helper function actually generated a file with multiple pages (2 or more 'OggS' headers)
-    const view = new Uint8Array(buffer)
-    const oggMagic = new TextEncoder().encode('OggS')
-    let oggSCount = 0
-    for (let i = 0; i < view.length - 4; i++) {
-      if (
-        view[i] === oggMagic[0] &&
-        view[i + 1] === oggMagic[1] &&
-        view[i + 2] === oggMagic[2] &&
-        view[i + 3] === oggMagic[3]
-      ) {
-        oggSCount++
-      }
-    }
-    expect(oggSCount).toBeGreaterThan(1)
+    expect(countOggPages(buffer)).toBeGreaterThan(1)
 
     // Execute and Assert: Verify that data spanning multiple pages is correctly reconstructed into a single JSON
     const file = new File([buffer], 'huge_multi_page.ogg', {
-      type: 'audio/ogg'
+      type: 'audio/ogg',
     })
     const result = await getOggMetadata(file)
 
@@ -548,11 +554,11 @@ describe('OGG/Opus metadata', () => {
     it.for([
       {
         name: 'empty file (0 bytes)',
-        buffer: () => new ArrayBuffer(0)
+        buffer: () => new ArrayBuffer(0),
       },
       {
         name: 'file smaller than the Ogg magic number',
-        buffer: () => new Uint8Array([1, 2]).buffer
+        buffer: () => new Uint8Array([1, 2]).buffer,
       },
       {
         name: 'abruptly truncated segment table',
@@ -561,11 +567,11 @@ describe('OGG/Opus metadata', () => {
           buffer.set(new TextEncoder().encode('OggS'), 0)
           buffer[26] = 50
           return buffer.buffer
-        }
+        },
       },
       {
         name: 'segment data exceeds buffer boundary',
-        buffer: () => createSinglePageOgg(new Uint8Array(10), 200)
+        buffer: () => createSinglePageOgg(new Uint8Array(10), 200),
       },
       {
         name: 'truncated user comment in OpusTags',
@@ -575,7 +581,7 @@ describe('OGG/Opus metadata', () => {
           new DataView(packet.buffer).setUint32(12, 1, true)
           new DataView(packet.buffer).setUint32(16, 500, true)
           return createSinglePageOgg(packet)
-        }
+        },
       },
       {
         name: 'page has an invalid magic number (stop parsing)',
@@ -587,12 +593,12 @@ describe('OGG/Opus metadata', () => {
           combined.set(page1, 0)
           combined.set(page2, page1.length)
           return combined.buffer
-        }
+        },
       },
       {
         name: 'OpusTags packet truncated before vendorLength field',
         buffer: () =>
-          createSinglePageOgg(new TextEncoder().encode('OpusTags\0\0'))
+          createSinglePageOgg(new TextEncoder().encode('OpusTags\0\0')),
       },
       {
         name: 'OpusTags packet with oversized vendorLength',
@@ -601,7 +607,7 @@ describe('OGG/Opus metadata', () => {
           packet.set(new TextEncoder().encode('OpusTags'), 0)
           new DataView(packet.buffer).setUint32(8, 9999, true)
           return createSinglePageOgg(packet)
-        }
+        },
       },
       {
         name: 'OpusTags packet truncated before userCommentListLength',
@@ -609,7 +615,7 @@ describe('OGG/Opus metadata', () => {
           const packet = new Uint8Array(12)
           packet.set(new TextEncoder().encode('OpusTags'), 0)
           return createSinglePageOgg(packet)
-        }
+        },
       },
       {
         name: 'OpusTags packet truncated mid-comment-list (missing comment length field)',
@@ -622,7 +628,7 @@ describe('OGG/Opus metadata', () => {
           view.setUint32(16, commentBytes.length, true)
           packet.set(commentBytes, 20)
           return createSinglePageOgg(packet)
-        }
+        },
       },
       {
         name: 'page starting with 0-length segment before audio/tags',
@@ -633,8 +639,8 @@ describe('OGG/Opus metadata', () => {
           page[27] = 0
           page[28] = 10
           return page.buffer
-        }
-      }
+        },
+      },
     ])('should safely handle: $name', async ({ name, buffer }) => {
       const file = new File([buffer()], `test_${name.replace(/\s+/g, '_')}.ogg`)
       const result = await getOggMetadata(file)
@@ -650,15 +656,15 @@ describe('OGG/Opus metadata', () => {
         buffer: () =>
           createOggWithOpusTags({
             unrelated_key: 'unrelated_value',
-            prompt: '{"valid": true}'
+            prompt: '{"valid": true}',
           }),
-        expectedPrompt: { valid: true }
+        expectedPrompt: { valid: true },
       },
       {
         name: 'user comments without an equal sign',
         buffer: () => {
           const commentBytes = new TextEncoder().encode(
-            'invalid_comment_no_equal_sign'
+            'invalid_comment_no_equal_sign',
           )
           const packet = new Uint8Array(16 + 4 + commentBytes.length)
           packet.set(new TextEncoder().encode('OpusTags'), 0)
@@ -668,23 +674,19 @@ describe('OGG/Opus metadata', () => {
           packet.set(commentBytes, 20)
           return createSinglePageOgg(packet)
         },
-        expectedPrompt: undefined
-      }
+        expectedPrompt: undefined,
+      },
     ])(
       'should appropriately handle: $name',
       async ({ name, buffer, expectedPrompt }) => {
         const file = new File(
           [buffer()],
-          `test_${name.replace(/\s+/g, '_')}.ogg`
+          `test_${name.replace(/\s+/g, '_')}.ogg`,
         )
         const result = await getOggMetadata(file)
-        if (expectedPrompt !== undefined) {
-          expect(result.prompt).toEqual(expectedPrompt)
-        } else {
-          expect(result.prompt).toBeUndefined()
-        }
+        expect(result.prompt).toEqual(expectedPrompt)
         expect(result.workflow).toBeUndefined()
-      }
+      },
     )
   })
 })

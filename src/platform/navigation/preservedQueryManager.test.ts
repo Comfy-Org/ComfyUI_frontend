@@ -5,7 +5,7 @@ import {
   clearPreservedQuery,
   getPreservedQueryParam,
   hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 
@@ -19,7 +19,7 @@ describe('preservedQueryManager', () => {
   it('captures specified keys from the route query', () => {
     capturePreservedQuery(NAMESPACE, { template: 'flux', source: 'custom' }, [
       'template',
-      'source'
+      'source',
     ])
 
     hydratePreservedQuery(NAMESPACE)
@@ -34,14 +34,14 @@ describe('preservedQueryManager', () => {
       NAMESPACE,
       { template: 'flux' },
       ['template', 'source', 'mode'],
-      { merge: true }
+      { merge: true },
     )
 
     capturePreservedQuery(
       NAMESPACE,
       { source: 'custom' },
       ['template', 'source', 'mode'],
-      { merge: true }
+      { merge: true },
     )
 
     const merged = mergePreservedQueryIntoQuery(NAMESPACE)
@@ -52,17 +52,17 @@ describe('preservedQueryManager', () => {
     capturePreservedQuery(NAMESPACE, { template: 'flux', source: 'custom' }, [
       'template',
       'source',
-      'mode'
+      'mode',
     ])
 
     capturePreservedQuery(NAMESPACE, { template: 'sdxl' }, [
       'template',
       'source',
-      'mode'
+      'mode',
     ])
 
     expect(mergePreservedQueryIntoQuery(NAMESPACE)).toEqual({
-      template: 'sdxl'
+      template: 'sdxl',
     })
   })
 
@@ -76,7 +76,7 @@ describe('preservedQueryManager', () => {
 
   it('captures the first non-empty string element of an array-valued param', () => {
     capturePreservedQuery(NAMESPACE, { template: ['', 'flux', 'sdxl'] }, [
-      'template'
+      'template',
     ])
 
     expect(getPreservedQueryParam(NAMESPACE, 'template')).toBe('flux')
@@ -86,7 +86,7 @@ describe('preservedQueryManager', () => {
     capturePreservedQuery(
       NAMESPACE,
       { template: '', source: null, mode: ['', null] },
-      ['template', 'source', 'mode']
+      ['template', 'source', 'mode'],
     )
 
     expect(getPreservedQueryParam(NAMESPACE, 'template')).toBeUndefined()
@@ -100,16 +100,16 @@ describe('preservedQueryManager', () => {
       NAMESPACE,
       { template: 'flux', source: 'custom' },
       ['template', 'source'],
-      { merge: true }
+      { merge: true },
     )
 
     capturePreservedQuery(NAMESPACE, { template: '' }, ['template', 'source'], {
-      merge: true
+      merge: true,
     })
 
     expect(getPreservedQueryParam(NAMESPACE, 'template')).toBeUndefined()
     expect(mergePreservedQueryIntoQuery(NAMESPACE)).toEqual({
-      source: 'custom'
+      source: 'custom',
     })
   })
 
@@ -123,7 +123,7 @@ describe('preservedQueryManager', () => {
   it('hydrates from sessionStorage when reading a param', () => {
     sessionStorage.setItem(
       'Comfy.PreservedQuery.template',
-      JSON.stringify({ template: 'flux' })
+      JSON.stringify({ template: 'flux' }),
     )
 
     expect(getPreservedQueryParam(NAMESPACE, 'template')).toBe('flux')
@@ -132,7 +132,7 @@ describe('preservedQueryManager', () => {
   it('hydrates cached payload from sessionStorage once', () => {
     sessionStorage.setItem(
       'Comfy.PreservedQuery.template',
-      JSON.stringify({ template: 'flux', source: 'default' })
+      JSON.stringify({ template: 'flux', source: 'default' }),
     )
 
     hydratePreservedQuery(NAMESPACE)
@@ -145,7 +145,7 @@ describe('preservedQueryManager', () => {
     capturePreservedQuery(NAMESPACE, { template: 'flux' }, ['template'])
 
     const merged = mergePreservedQueryIntoQuery(NAMESPACE, {
-      foo: 'bar'
+      foo: 'bar',
     })
 
     expect(merged).toEqual({ foo: 'bar', template: 'flux' })
@@ -155,7 +155,7 @@ describe('preservedQueryManager', () => {
     capturePreservedQuery(NAMESPACE, { template: 'flux' }, ['template'])
 
     const merged = mergePreservedQueryIntoQuery(NAMESPACE, {
-      template: 'existing'
+      template: 'existing',
     })
 
     expect(merged).toBeUndefined()
@@ -165,7 +165,7 @@ describe('preservedQueryManager', () => {
     capturePreservedQuery(NAMESPACE, { template: 'flux' }, ['template'])
 
     const merged = mergePreservedQueryIntoQuery(NAMESPACE, {
-      template: ['existing', 'other']
+      template: ['existing', 'other'],
     })
 
     expect(merged).toEqual({ template: 'flux' })

@@ -11,7 +11,7 @@ const canvasInteractions: ReturnType<typeof realUseCanvasInteractions> = {
   handlePointerMove: vi.fn(),
   handlePointerUp: vi.fn(),
   forwardEventToCanvas: vi.fn(),
-  shouldHandleNodePointerEvents
+  shouldHandleNodePointerEvents,
 }
 
 export const useCanvasInteractions = vi.fn(() => {

@@ -1,16 +1,15 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import {
   ADDITIVE_CANVAS_CASE,
   ADDITIVE_READINESS_NODE_ID,
-  ADDITIVE_READINESS_WIDGET
+  ADDITIVE_READINESS_WIDGET,
 } from '@e2e/fixtures/data/agent/agentCanvasAdditive'
-import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const CASE = 'agent-rec-refiner-between'
 
@@ -36,10 +35,10 @@ const LINKED_INSERT: RecordedGraphOperation = {
         outputs: [
           { name: 'MODEL', type: 'MODEL', links: [] },
           { name: 'CLIP', type: 'CLIP', links: [870010] },
-          { name: 'VAE', type: 'VAE', links: [] }
+          { name: 'VAE', type: 'VAE', links: [] },
         ],
         properties: {},
-        widgets_values: ['sd_xl_base_1.0.safetensors']
+        widgets_values: ['sd_xl_base_1.0.safetensors'],
       },
       {
         id: 870002,
@@ -52,11 +51,11 @@ const LINKED_INSERT: RecordedGraphOperation = {
         inputs: [{ name: 'clip', type: 'CLIP', link: 870010 }],
         outputs: [{ name: 'CONDITIONING', type: 'CONDITIONING', links: [] }],
         properties: {},
-        widgets_values: ['a painted link']
-      }
+        widgets_values: ['a painted link'],
+      },
     ],
-    links: [[870010, 870001, 1, 870002, 0, 'CLIP']]
-  }
+    links: [[870010, 870001, 1, 870002, 0, 'CLIP']],
+  },
 }
 
 async function paintedLinkIds(page: Page): Promise<number[]> {
@@ -72,7 +71,7 @@ async function paintedLinkIds(page: Page): Promise<number[]> {
 
 async function graphLinkIds(page: Page): Promise<number[]> {
   const ids = await page.evaluate(() =>
-    [...window.app!.graph.links.keys()].map(Number)
+    [...window.app!.graph.links.keys()].map(Number),
   )
   return ids.sort((a, b) => a - b)
 }
@@ -80,18 +79,18 @@ async function graphLinkIds(page: Page): Promise<number[]> {
 async function inputSlotIndex(
   page: Page,
   nodeId: string,
-  name: string
+  name: string,
 ): Promise<number> {
   const index = await page.evaluate(
     ([id, slotName]) => {
       const node = window.app?.graph.getNodeById(id)
       return (node?.inputs ?? []).findIndex((input) => input.name === slotName)
     },
-    [toNodeId(nodeId), name] as const
+    [toNodeId(nodeId), name] as const,
   )
   expect(
     index,
-    `node ${nodeId} has no input slot named ${name}`
+    `node ${nodeId} has no input slot named ${name}`,
   ).toBeGreaterThanOrEqual(0)
   return index
 }
@@ -105,13 +104,13 @@ test.describe(
     test('PM-1495: every link the agent wires is drawn, and so is one the user then draws by hand', async ({
       agentConversation,
       comfyPage,
-      page
+      page,
     }) => {
       test.setTimeout(120_000)
 
       await test.step('replay the recorded turn that wires the refiner in', () =>
         agentConversation.runTurns({
-          beforeFirstGraphOps: () => agentConversation.fitCanvasToGraph()
+          beforeFirstGraphOps: () => agentConversation.fitCanvasToGraph(),
         }))
 
       const agentLinkIds =
@@ -134,20 +133,20 @@ test.describe(
         const negative = await inputSlotIndex(
           page,
           REFINER_ID,
-          REFINER_FREE_INPUT_NAME
+          REFINER_FREE_INPUT_NAME,
         )
 
         await comfyPage.canvasOps.dragAndDrop(
           await (
             await encoder.getOutput(PROMPT_ENCODER_CONDITIONING_OUTPUT)
           ).getPosition(),
-          await (await refiner.getInput(negative)).getPosition()
+          await (await refiner.getInput(negative)).getPosition(),
         )
 
         await expect
           .poll(
             () => graphLinkIds(page),
-            'the hand drag did not create a link, so this spec never reached the rendering question'
+            'the hand drag did not create a link, so this spec never reached the rendering question',
           )
           .toHaveLength(agentLinkIds.length + 1)
         const withHandDrawn = await graphLinkIds(page)
@@ -157,7 +156,7 @@ test.describe(
           .toEqual(withHandDrawn)
 
         const handDrawnId = withHandDrawn.find(
-          (id) => !agentLinkIds.includes(id)
+          (id) => !agentLinkIds.includes(id),
         )!
         const endpoints = await page.evaluate((id) => {
           const link = window.app!.graph.links.get(id)!
@@ -165,30 +164,30 @@ test.describe(
             fromNode: String(link.origin_id),
             fromSlot: link.origin_slot,
             toNode: String(link.target_id),
-            toSlot: link.target_slot
+            toSlot: link.target_slot,
           }
         }, toLinkId(handDrawnId))
         expect(endpoints).toEqual({
           fromNode: PROMPT_ENCODER_ID,
           fromSlot: PROMPT_ENCODER_CONDITIONING_OUTPUT,
           toNode: REFINER_ID,
-          toSlot: negative
+          toSlot: negative,
         })
         await expect(
           agentConversation.vueNodes.getOutputSlotRow(
             endpoints.fromNode,
-            endpoints.fromSlot
-          )
+            endpoints.fromSlot,
+          ),
         ).toHaveClass(/lg-slot--connected/)
         await expect(
           agentConversation.vueNodes.getInputSlotRow(
             endpoints.toNode,
-            endpoints.toSlot
-          )
+            endpoints.toSlot,
+          ),
         ).toHaveClass(/lg-slot--connected/)
       })
     })
-  }
+  },
 )
 
 test.describe(
@@ -200,7 +199,7 @@ test.describe(
     test('PM-1495: an inserted workflow does not arrive drawn unconnected', async ({
       agentConversation,
       comfyPage,
-      page
+      page,
     }) => {
       test.setTimeout(120_000)
 
@@ -219,7 +218,7 @@ test.describe(
         agentConversation.waitForPendingFrames(
           ADDITIVE_READINESS_NODE_ID,
           ADDITIVE_READINESS_WIDGET,
-          'linked insert landed'
+          'linked insert landed',
         ))
 
       await comfyPage.nextFrame()
@@ -227,7 +226,7 @@ test.describe(
       const after = await graphLinkIds(page)
       expect(
         after,
-        'the insert put no link on the graph, so this spec never reached the rendering question'
+        'the insert put no link on the graph, so this spec never reached the rendering question',
       ).toHaveLength(before.length + 1)
       const insertedLinkId = after.find((id) => !before.includes(id))
       expect(insertedLinkId).toBeDefined()
@@ -244,13 +243,13 @@ test.describe(
           fromType: graph.getNodeById(link.origin_id)?.type,
           toNode: String(link.target_id),
           toSlot: link.target_slot,
-          toType: graph.getNodeById(link.target_id)?.type
+          toType: graph.getNodeById(link.target_id)?.type,
         }
       }, toLinkId(insertedLinkId!))
       const clipInput = await inputSlotIndex(
         page,
         insertedEndpoints.toNode,
-        'clip'
+        'clip',
       )
       expect(insertedEndpoints).toEqual({
         fromNode: expect.any(String),
@@ -258,20 +257,20 @@ test.describe(
         fromType: 'CheckpointLoaderSimple',
         toNode: expect.any(String),
         toSlot: clipInput,
-        toType: 'CLIPTextEncode'
+        toType: 'CLIPTextEncode',
       })
       await expect(
         agentConversation.vueNodes.getOutputSlotRow(
           insertedEndpoints.fromNode,
-          insertedEndpoints.fromSlot
-        )
+          insertedEndpoints.fromSlot,
+        ),
       ).toHaveClass(/lg-slot--connected/)
       await expect(
         agentConversation.vueNodes.getInputSlotRow(
           insertedEndpoints.toNode,
-          insertedEndpoints.toSlot
-        )
+          insertedEndpoints.toSlot,
+        ),
       ).toHaveClass(/lg-slot--connected/)
     })
-  }
+  },
 )

@@ -2,14 +2,13 @@ import type {
   CreateSecretRequest,
   SecretListResponse,
   SecretProvidersResponse,
-  SecretResponse
+  SecretResponse,
 } from '@comfyorg/ingest-types'
+import type { SettingDialog } from '@e2e/fixtures/components/SettingDialog'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { Page, Route } from '@playwright/test'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
-
-import type { SettingDialog } from '@e2e/fixtures/components/SettingDialog'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 /**
  * Shared scaffolding for the cloud user-secrets (API keys) E2E, alongside the
@@ -21,7 +20,7 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 // `/api/features` is the remote-config source. Enabling user secrets is what
 // surfaces the Secrets settings panel for a signed-in user.
 export const SECRETS_BOOT_FEATURES = {
-  user_secrets_enabled: true
+  user_secrets_enabled: true,
 } satisfies RemoteConfig
 
 // TutorialCompleted suppresses the new-user template browser, whose modal
@@ -45,14 +44,14 @@ interface SecretsBackend {
  */
 export async function mockSecretsBackend(
   page: Page,
-  providerIds: string[]
+  providerIds: string[],
 ): Promise<SecretsBackend> {
   const backend: SecretsBackend = { createRequests: [], store: [] }
   let idSeq = 0
 
   const respondList = (route: Route) =>
     route.fulfill(
-      jsonRoute({ data: backend.store } satisfies SecretListResponse)
+      jsonRoute({ data: backend.store } satisfies SecretListResponse),
     )
 
   await page.route('**/api/secrets**', async (route) => {
@@ -74,8 +73,8 @@ export async function mockSecretsBackend(
     if (pathname.endsWith('/secrets/providers')) {
       return route.fulfill(
         jsonRoute({
-          data: providerIds.map((id) => ({ id }))
-        } satisfies SecretProvidersResponse)
+          data: providerIds.map((id) => ({ id })),
+        } satisfies SecretProvidersResponse),
       )
     }
 
@@ -100,7 +99,7 @@ export async function mockSecretsBackend(
         name: body.name,
         provider: body.provider,
         created_at: '2026-07-08T00:00:00Z',
-        updated_at: '2026-07-08T00:00:00Z'
+        updated_at: '2026-07-08T00:00:00Z',
       }
       backend.store.push(created)
       // 201 Created, echoing metadata ONLY — the schema has no secret_value
@@ -108,7 +107,7 @@ export async function mockSecretsBackend(
       return route.fulfill({
         status: 201,
         contentType: 'application/json',
-        body: JSON.stringify(created)
+        body: JSON.stringify(created),
       })
     }
 
@@ -130,11 +129,11 @@ export async function openSecretsPanel(settingDialog: SettingDialog) {
   await settingDialog.open()
 
   const providersResolved = page.waitForResponse((r) =>
-    r.url().includes('/api/secrets/providers')
+    r.url().includes('/api/secrets/providers'),
   )
   const listResolved = page.waitForResponse(
     (r) =>
-      /\/api\/secrets(\?|$)/.test(r.url()) && r.request().method() === 'GET'
+      /\/api\/secrets(\?|$)/.test(r.url()) && r.request().method() === 'GET',
   )
 
   await settingDialog.category('Secrets').click()

@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { load3dTest as test } from '@e2e/fixtures/helpers/Load3DFixtures'
+import { expect } from '@playwright/test'
 
 test.describe('Load3D LOD', { tag: '@vue-nodes' }, () => {
   test(
@@ -14,7 +13,7 @@ test.describe('Load3D LOD', { tag: '@vue-nodes' }, () => {
         .toBeGreaterThan(0)
 
       const initialWidth = await load3d.canvas.evaluate(
-        (el: HTMLCanvasElement) => el.width
+        (el: HTMLCanvasElement) => el.width,
       )
 
       await comfyPage.page.evaluate(() => {
@@ -27,6 +26,6 @@ test.describe('Load3D LOD', { tag: '@vue-nodes' }, () => {
       await expect
         .poll(() => load3d.canvas.evaluate((el: HTMLCanvasElement) => el.width))
         .toBeGreaterThan(initialWidth)
-    }
+    },
   )
 })

@@ -6,7 +6,7 @@ describe(useTextFileContent, () => {
   it('returns inline content without fetching', async () => {
     const { textContent } = useTextFileContent(() => ({
       content: 'inline text',
-      url: 'http://example.com/file.txt'
+      url: 'http://example.com/file.txt',
     }))
 
     await vi.waitFor(() => expect(textContent.value).toBe('inline text'))
@@ -16,7 +16,7 @@ describe(useTextFileContent, () => {
   it('fetches text from the url when no inline content is present', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response('fetched text'))
     const { textContent, hasError } = useTextFileContent(() => ({
-      url: 'http://example.com/file.txt'
+      url: 'http://example.com/file.txt',
     }))
 
     await vi.waitFor(() => expect(textContent.value).toBe('fetched text'))
@@ -27,7 +27,7 @@ describe(useTextFileContent, () => {
   it('flags an error for a non-ok response', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 404 }))
     const { textContent, hasError } = useTextFileContent(() => ({
-      url: 'http://example.com/missing.txt'
+      url: 'http://example.com/missing.txt',
     }))
 
     await vi.waitFor(() => expect(hasError.value).toBe(true))
@@ -37,7 +37,7 @@ describe(useTextFileContent, () => {
   it('flags an error when the fetch rejects', async () => {
     vi.mocked(fetch).mockRejectedValueOnce(new Error('network down'))
     const { hasError } = useTextFileContent(() => ({
-      url: 'http://example.com/file.txt'
+      url: 'http://example.com/file.txt',
     }))
 
     await vi.waitFor(() => expect(hasError.value).toBe(true))

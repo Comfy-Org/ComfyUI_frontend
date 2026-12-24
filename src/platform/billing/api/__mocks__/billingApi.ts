@@ -1,5 +1,6 @@
 import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
 import { vi } from 'vitest'
+
 import type { billingApi as realBillingApi } from '@/platform/billing/api/billingApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 
@@ -13,11 +14,11 @@ export const billingApi = vi.mockObject<typeof realBillingApi>(
       max_seats: 1,
       occupied_seats: 1,
       scheduled_change: null,
-      team_credit_stop: null
+      team_credit_stop: null,
     }),
     getBillingBalance: async () => ({
       amount_micros: 0,
-      currency: 'USD'
+      currency: 'USD',
     }),
     getBillingCapabilities: async (signal) => {
       throwIfAborted(signal)
@@ -51,7 +52,7 @@ export const billingApi = vi.mockObject<typeof realBillingApi>(
           can_reactivate: false,
           can_revert_scheduled_change: false,
           can_subscribe_self_serve: false,
-          can_top_up: false
+          can_top_up: false,
         },
         expires_at: '2026-01-01T00:00:00Z',
         resolved_for: { user_id: 'user-1', workspace_id: 'workspace-1' },
@@ -59,8 +60,8 @@ export const billingApi = vi.mockObject<typeof realBillingApi>(
         rollout_defaults_applied: {
           can_downgrade_to_personal: false,
           can_subscribe_self_serve: false,
-          can_top_up: false
-        }
+          can_top_up: false,
+        },
       }
     },
     getBillingAutoReload: async () => ({
@@ -86,7 +87,7 @@ export const billingApi = vi.mockObject<typeof realBillingApi>(
       spent_this_cycle_cents: 0,
       status: 'off',
       target_credits: null,
-      threshold_credits: null
+      threshold_credits: null,
     }),
     getBillingPlans: async () => ({ plans: [] }),
     listSavedPaymentMethods: async () => [],
@@ -108,75 +109,81 @@ export const billingApi = vi.mockObject<typeof realBillingApi>(
         seat_summary: {
           seat_count: 1,
           total_cost_cents: 0,
-          total_credits_cents: 0
-        }
-      }
+          total_credits_cents: 0,
+        },
+      },
     }),
     subscribe: async () => ({
       billing_op_id: 'op-1',
-      status: 'subscribed'
+      status: 'subscribed',
     }),
     cancelSubscription: async () => ({
       billing_op_id: 'op-1',
-      cancel_at: '2026-02-01T00:00:00Z'
+      cancel_at: '2026-02-01T00:00:00Z',
     }),
     prepareRetentionFlow: async () => {
       throw new WorkspaceApiError('unavailable', 503)
     },
     acceptRetentionOffer: async () => ({
       billing_op_id: 'op-retention',
-      status: 'pending'
+      status: 'pending',
     }),
     recordRetentionFlowEvent: async () => {},
     resubscribe: async () => ({
       billing_op_id: 'op-1',
-      status: 'active'
+      status: 'active',
     }),
     revertScheduledChange: async () => ({
       billing_op_id: 'op-1',
-      status: 'reverted'
+      status: 'reverted',
     }),
     getPaymentPortalUrl: async () => ({ url: '' }),
     createTopup: async (amount_cents) => ({
       amount_cents,
       billing_op_id: 'op-1',
       topup_id: 'op-1',
-      status: 'completed'
+      status: 'completed',
     }),
     createTopupCheckout: async () => ({
-      checkout_url: 'https://checkout.stripe.com/c/pay/cs_mock'
+      checkout_url: 'https://checkout.stripe.com/c/pay/cs_mock',
     }),
     createTopupPurchase: async (amount_cents) => ({
       purchase_id: 'tpp_mock',
       status: 'open',
       amount_cents,
-      expires_at: '2027-11-02T00:00:00Z'
+      expires_at: '2027-11-02T00:00:00Z',
+    }),
+    getTopupPurchase: async (purchase_id) => ({
+      purchase_id,
+      status: 'open',
+      amount_cents: 5000,
+      expires_at: '2027-11-02T00:00:00Z',
     }),
     quoteTopup: async (amount_cents) => ({
       amount_cents,
       credits: Math.round(amount_cents * 2.11),
-      expires_at: '2027-11-02T00:00:00Z'
+      expires_at: '2027-11-02T00:00:00Z',
     }),
     listTopupCheckouts: async () => ({ checkouts: [], next_cursor: null }),
     getTopupCheckout: async (sessionId) => ({
       session_id: sessionId,
       amount_cents: 0,
       payment_amount_cents: null,
-      state: 'fulfilled'
+      state: 'fulfilled',
     }),
     getBillingEvents: async () => ({
       events: [],
       limit: 20,
       page: 1,
       total: 0,
-      totalPages: 0
+      totalPages: 0,
     }),
     cancelBillingOp: async () => undefined,
     getBillingOpStatus: async (id) => ({
       id,
       started_at: '2026-01-01T00:00:00Z',
-      status: 'succeeded'
-    })
+      status: 'succeeded',
+    }),
   },
-  { spy: true }
+  { spy: true },
 )

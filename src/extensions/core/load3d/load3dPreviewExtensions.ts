@@ -1,34 +1,35 @@
-import { nextTick } from 'vue'
-
-import {
-  nodeToLoad3dMap,
-  useLoad3d
-} from '@/extensions/core/load3d/composables/useLoad3d'
-import { createNodeExportMenuItems } from '@/extensions/core/load3d/exportMenuHelper'
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type {
   CameraConfig,
   LoadFolder,
-  Model3DInfo
+  Model3DInfo,
 } from '@comfyorg/viewport3d/load3d/interfaces'
 import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
+import { nextTick } from 'vue'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import {
+  nodeToLoad3dMap,
+  onLoad3dReady,
+  waitForLoad3d,
+} from '@/extensions/core/load3d/composables/useLoad3d'
+import { createNodeExportMenuItems } from '@/extensions/core/load3d/exportMenuHelper'
 import Load3DConfiguration from '@/extensions/core/load3d/Load3DConfiguration'
 import type { Model3DOutput } from '@/extensions/core/load3d/model3dOutput'
 import { readModel3DOutput } from '@/extensions/core/load3d/model3dOutput'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
-import { useToast } from '@/components/ui/toast/toastStore'
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 function applyResultToLoad3d(
   node: LGraphNode,
   load3d: Load3d,
   reported: Model3DOutput,
-  loadFolder: LoadFolder
+  loadFolder: LoadFolder,
 ): void {
   const { cameraState, modelTransform } = reported
   const normalizedPath = reported.filePath.replaceAll('\\', '/')
@@ -43,13 +44,13 @@ function applyResultToLoad3d(
       cameraType: load3d.getCurrentCameraType(),
       fov: 75,
       ...existing,
-      state: cameraState
+      state: cameraState,
     }
   }
 
   const config = new Load3DConfiguration(load3d, node.properties)
   config.configureForSaveMesh(folder, normalizedPath, {
-    silentOnNotFound: true
+    silentOnNotFound: true,
   })
 
   const targetGeneration = load3d.currentLoadGeneration
@@ -64,13 +65,13 @@ function applyResultToLoad3d(
 function createPreview3DExtension(
   comfyClass: string,
   extensionName: string,
-  loadFolder: LoadFolder
+  loadFolder: LoadFolder,
 ): ComfyExtension {
   const applyPreviewOutput = (
     node: LGraphNode,
-    reported: Model3DOutput
+    reported: Model3DOutput,
   ): void => {
-    useLoad3d(node).waitForLoad3d((load3d) => {
+    waitForLoad3d(node, (load3d) => {
       applyResultToLoad3d(node, load3d, reported, loadFolder)
     })
   }
@@ -79,7 +80,7 @@ function createPreview3DExtension(
     name: extensionName,
 
     onNodeOutputsUpdated(
-      nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
+      nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>,
     ) {
       const rootGraph = useApp().rootGraphOrUndefined
       if (!rootGraph) return
@@ -109,9 +110,8 @@ function createPreview3DExtension(
       await nextTick()
 
       const onExecuted = node.onExecuted
-      const { onLoad3dReady, waitForLoad3d } = useLoad3d(node)
 
-      onLoad3dReady((load3d) => {
+      onLoad3dReady(node, (load3d) => {
         const lastTimeModelFile = node.properties['Last Time Model File']
         if (!lastTimeModelFile) return
 
@@ -123,7 +123,7 @@ function createPreview3DExtension(
 
         const config = new Load3DConfiguration(load3d, node.properties)
         config.configureForSaveMesh(folder, lastTimeModelFile as string, {
-          silentOnNotFound: true
+          silentOnNotFound: true,
         })
 
         const cameraConfig = node.properties['Camera Config'] as
@@ -138,11 +138,11 @@ function createPreview3DExtension(
         })
       })
 
-      waitForLoad3d((load3d) => {
+      waitForLoad3d(node, (load3d) => {
         const resolveLoad3d = () => nodeToLoad3dMap.get(node) ?? load3d
 
         const sceneWidget = node.widgets?.find(
-          (w) => w.name === 'viewport_state'
+          (w) => w.name === 'viewport_state',
         )
         const widthWidget = node.widgets?.find((w) => w.name === 'width')
         const heightWidget = node.widgets?.find((w) => w.name === 'height')
@@ -150,7 +150,7 @@ function createPreview3DExtension(
         if (widthWidget && heightWidget) {
           load3d.setTargetSize(
             widthWidget.value as number,
-            heightWidget.value as number
+            heightWidget.value as number,
           )
           widthWidget.callback = (value: number) => {
             resolveLoad3d().setTargetSize(value, heightWidget.value as number)
@@ -172,7 +172,7 @@ function createPreview3DExtension(
               'Camera Config'
             ] as CameraConfig | undefined) || {
               cameraType: currentLoad3d.getCurrentCameraType(),
-              fov: currentLoad3d.cameraManager.perspectiveCamera.fov
+              fov: currentLoad3d.cameraManager.perspectiveCamera.fov,
             }
             const cameraState = currentLoad3d.getCameraState()
             cameraConfig.state = cameraState
@@ -187,7 +187,7 @@ function createPreview3DExtension(
               normal: '',
               camera_info: cameraState,
               recording: '',
-              model_3d_info
+              model_3d_info,
             }
           }
         }
@@ -206,7 +206,7 @@ function createPreview3DExtension(
           applyResultToLoad3d(node, resolveLoad3d(), reported, loadFolder)
         }
       })
-    }
+    },
   }
 }
 
@@ -214,25 +214,25 @@ export const previewGaussianSplatExtension: ComfyExtension =
   createPreview3DExtension(
     'PreviewGaussianSplat',
     'Comfy.PreviewGaussianSplat',
-    'temp'
+    'temp',
   )
 
 export const previewPointCloudExtension: ComfyExtension =
   createPreview3DExtension(
     'PreviewPointCloud',
     'Comfy.PreviewPointCloud',
-    'temp'
+    'temp',
   )
 
 export const saveGaussianSplatExtension: ComfyExtension =
   createPreview3DExtension(
     'SaveGaussianSplat',
     'Comfy.SaveGaussianSplat',
-    'output'
+    'output',
   )
 
 export const savePointCloudExtension: ComfyExtension = createPreview3DExtension(
   'SavePointCloud',
   'Comfy.SavePointCloud',
-  'output'
+  'output',
 )

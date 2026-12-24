@@ -17,12 +17,12 @@
 import { useEventListener } from '@vueuse/core'
 import { computed } from 'vue'
 
-import ComfyQueueButton from '@/platform/queue/components/run/ComfyQueueButton.vue'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import SubscribeToRunButton from '@/platform/billing/subscription/components/SubscribeToRun.vue'
 import { isSalesManagedTier } from '@/platform/billing/subscription/constants/tierPricing'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import ComfyQueueButton from '@/platform/queue/components/run/ComfyQueueButton.vue'
 
 const { showsSubscribeToRunPrompt, subscription, fetchStatus, fetchBalance } =
   useBillingContext()
@@ -33,7 +33,7 @@ const { paymentRecoveryLock, refreshCapabilities, showPaymentRecoveryDialog } =
 // A sales-managed plan has no self-serve checkout to upsell into; the run
 // button stays a run button and lapsed access routes through sales.
 const isSalesManagedPlan = computed(() =>
-  isSalesManagedTier(subscription.value?.tier)
+  isSalesManagedTier(subscription.value?.tier),
 )
 let billingRefreshRequest: Promise<void> | null = null
 let refreshBillingOnFocus = false
@@ -55,7 +55,7 @@ function refreshStaleBillingState() {
   billingRefreshRequest = Promise.allSettled([
     fetchStatus(),
     fetchBalance(),
-    refreshCapabilities()
+    refreshCapabilities(),
   ]).then(() => undefined)
   void billingRefreshRequest.finally(() => {
     billingRefreshRequest = null

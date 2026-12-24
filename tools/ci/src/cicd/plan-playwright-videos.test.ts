@@ -9,7 +9,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, delimiter, isAbsolute, join } from 'node:path'
@@ -44,7 +44,7 @@ const bin = join(import.meta.dirname, '../../../../node_modules/.bin')
 function fixture(
   chromiumCount: number,
   cloudCount = 0,
-  extraChromiumCounts: number[] = []
+  extraChromiumCounts: number[] = [],
 ) {
   const root = mkdtempSync(join(tmpdir(), 'playwright-video-plan-'))
   const config = join(root, 'playwright.config.ts')
@@ -52,7 +52,7 @@ function fixture(
   const source = (count: number, tag = '') =>
     Array.from(
       { length: count },
-      (_, i) => `test('case ${i} ${tag}', () => {})`
+      (_, i) => `test('case ${i} ${tag}', () => {})`,
     ).join('\n')
   writeFileSync(
     config,
@@ -63,7 +63,7 @@ function fixture(
         { name: 'chromium', grepInvert: /@cloud|@audit/ },
         { name: 'cloud', grep: /@cloud/ }
       ]
-    }`
+    }`,
   )
   const imports = `import { test } from ${JSON.stringify(playwright)}\n`
   writeFileSync(
@@ -72,15 +72,15 @@ function fixture(
       [
         source(chromiumCount),
         source(cloudCount, '@cloud'),
-        source(1, '@audit')
-      ].join('\n')
+        source(1, '@audit'),
+      ].join('\n'),
   )
   writeFileSync(join(root, 'unrelated.spec.ts'), imports + source(100))
   mkdirSync(join(root, 'bin'))
   writeFileSync(
     join(root, 'bin', 'pnpm'),
     `#!/bin/sh\nshift\nexec ${JSON.stringify(bin)}/"$@"\n`,
-    { mode: 0o755 }
+    { mode: 0o755 },
   )
   const extraSpecs = extraChromiumCounts.map((count, i) => {
     const file = join(root, `extra-${i}.spec.ts`)
@@ -102,14 +102,14 @@ function fixture(
             ...process.env,
             PATH: `${join(root, 'bin')}:${process.env.PATH}`,
             PLAYWRIGHT_JSON_OUTPUT_NAME: '',
-            ...env
-          }
-        }
+            ...env,
+          },
+        },
       )
     },
     [Symbol.dispose]() {
       rmSync(root, { recursive: true, force: true })
-    }
+    },
   }
 }
 
@@ -117,7 +117,7 @@ describe('Playwright video shard planning', () => {
   it.for([
     [0, 0],
     [1, 1],
-    [801, 1]
+    [801, 1],
   ] satisfies [number, number][])(
     'plans %i discovered tests into %i shards',
     ([count, shards]) => {
@@ -130,10 +130,10 @@ describe('Playwright video shard planning', () => {
           project: 'chromium',
           shardIndex: i + 1,
           shardTotal: shards,
-          specs: [{ file: expect.any(String), key: expect.any(String) }]
-        }))
+          specs: [{ file: expect.any(String), key: expect.any(String) }],
+        })),
       })
-    }
+    },
   )
 
   it.for([
@@ -144,15 +144,15 @@ describe('Playwright video shard planning', () => {
       [
         ['changed.spec.ts'],
         ['extra-0.spec.ts', 'extra-2.spec.ts'],
-        ['extra-1.spec.ts']
-      ]
+        ['extra-1.spec.ts'],
+      ],
     ],
     [
       'plans at most one shard per spec',
       100,
       [100],
-      [['changed.spec.ts'], ['extra-0.spec.ts']]
-    ]
+      [['changed.spec.ts'], ['extra-0.spec.ts']],
+    ],
   ] satisfies [string, number, number[], string[][]][])(
     '%s',
     ([, changedCount, extraCounts, shards]) => {
@@ -163,10 +163,10 @@ describe('Playwright video shard planning', () => {
       expect(
         JSON.parse(result.stdout).matrix.include.map(
           (shard: { specs: { file: string }[] }) =>
-            shard.specs.map(({ file }) => basename(file))
-        )
+            shard.specs.map(({ file }) => basename(file)),
+        ),
       ).toEqual(shards)
-    }
+    },
   )
 
   it('routes mixed specs through Playwright and excludes audit-only tests', () => {
@@ -178,12 +178,12 @@ describe('Playwright video shard planning', () => {
       JSON.parse(result.stdout).matrix.include.map(
         ({ project, shardTotal }: { project: string; shardTotal: number }) => [
           project,
-          shardTotal
-        ]
-      )
+          shardTotal,
+        ],
+      ),
     ).toEqual([
       ['chromium', 1],
-      ['cloud', 1]
+      ['cloud', 1],
     ])
   })
 
@@ -194,16 +194,16 @@ describe('Playwright video shard planning', () => {
       using files = fixture(3, 1)
       const planned = JSON.parse(files.run({ VIDEO_CACHE_SALT: 'a' }).stdout)
       const chromium = planned.matrix.include.find(
-        (shard: { project: string }) => shard.project === 'chromium'
+        (shard: { project: string }) => shard.project === 'chromium',
       )
       const index = join(files.root, 'index.txt')
       writeFileSync(index, `${chromium.specs[0].key}\tabc1234\n`)
 
       const cached = JSON.parse(
-        files.run({ VIDEO_CACHE_SALT: 'a', VIDEO_CACHE_INDEX: index }).stdout
+        files.run({ VIDEO_CACHE_SALT: 'a', VIDEO_CACHE_INDEX: index }).stdout,
       )
       const resalted = JSON.parse(
-        files.run({ VIDEO_CACHE_SALT: 'b', VIDEO_CACHE_INDEX: index }).stdout
+        files.run({ VIDEO_CACHE_SALT: 'b', VIDEO_CACHE_INDEX: index }).stdout,
       )
 
       expect(cached.hits).toEqual([
@@ -211,22 +211,24 @@ describe('Playwright video shard planning', () => {
           key: chromium.specs[0].key,
           project: 'chromium',
           file: 'changed.spec.ts',
-          sha: 'abc1234'
-        }
+          sha: 'abc1234',
+        },
       ])
       expect(
-        cached.matrix.include.map((shard: { project: string }) => shard.project)
+        cached.matrix.include.map(
+          (shard: { project: string }) => shard.project,
+        ),
       ).toEqual(['cloud'])
       expect(resalted.hits).toEqual([])
       expect(resalted.matrix.include).toHaveLength(2)
 
       writeFileSync(files.spec, readFileSync(files.spec, 'utf8') + '\n')
       const edited = JSON.parse(
-        files.run({ VIDEO_CACHE_SALT: 'a', VIDEO_CACHE_INDEX: index }).stdout
+        files.run({ VIDEO_CACHE_SALT: 'a', VIDEO_CACHE_INDEX: index }).stdout,
       )
 
       expect(edited.hits).toEqual([])
-    }
+    },
   )
 
   it('does not discover the full suite for an empty changed-file list', () => {
@@ -235,7 +237,7 @@ describe('Playwright video shard planning', () => {
     expect(result).toMatchObject({ status: 0 })
     expect(JSON.parse(result.stdout)).toEqual({
       matrix: { include: [] },
-      hits: []
+      hits: [],
     })
   })
 
@@ -257,22 +259,22 @@ describe('independent video workflow', () => {
       [],
       [],
       0,
-      ['key0.pass', 'key0.zip', 'key1.pass', 'key1.zip']
+      ['key0.pass', 'key0.zip', 'key1.pass', 'key1.zip'],
     ],
     [
       ['first.spec.ts', 'failing.spec.ts'],
       ['failing.spec.ts'],
       [],
       1,
-      ['key0.pass', 'key0.zip', 'key1.zip']
+      ['key0.pass', 'key0.zip', 'key1.zip'],
     ],
     [
       ['first.spec.ts', 'blobless.spec.ts'],
       [],
       ['blobless.spec.ts'],
       1,
-      ['key0.pass', 'key0.zip']
-    ]
+      ['key0.pass', 'key0.zip'],
+    ],
   ] satisfies [string[], string[], string[], number, string[]][])(
     'records %j one spec at a time and marks only passing specs cacheable',
     ([files, failing, blobless, status, expectedBlobs], { skip }) => {
@@ -283,19 +285,19 @@ describe('independent video workflow', () => {
               steps: z.array(
                 z.object({
                   name: z.string().optional(),
-                  run: z.string().optional()
-                })
-              )
-            })
-          })
+                  run: z.string().optional(),
+                }),
+              ),
+            }),
+          }),
         })
         .parse(
           parse(
-            readFileSync('.github/workflows/ci-playwright-videos.yaml', 'utf8')
-          )
+            readFileSync('.github/workflows/ci-playwright-videos.yaml', 'utf8'),
+          ),
         )
       const command = workflow.jobs['playwright-video-new-tests'].steps.find(
-        (step) => step.name === 'Record changed tests'
+        (step) => step.name === 'Record changed tests',
       )?.run
       assert.exists(command)
       const root = mkdtempSync(join(tmpdir(), 'playwright-video-command-'))
@@ -321,7 +323,7 @@ if (dir && !${JSON.stringify(blobless)}.includes(args.at(-1))) {
 }
 process.exit(${JSON.stringify(failing)}.includes(args.at(-1)) ? 1 : 0)
 `,
-        { mode: 0o755 }
+        { mode: 0o755 },
       )
       const specs = files.map((file, i) => ({ file, key: `key${i}` }))
       const bash = resolveOnPath('bash', skip)
@@ -332,8 +334,8 @@ process.exit(${JSON.stringify(failing)}.includes(args.at(-1)) ? 1 : 0)
         env: {
           PATH: `${bin}:/usr/bin:/bin`,
           PROJECT: 'cloud',
-          SPECS_JSON: JSON.stringify(specs)
-        }
+          SPECS_JSON: JSON.stringify(specs),
+        },
       })
 
       expect(result.status).toBe(status)
@@ -341,7 +343,7 @@ process.exit(${JSON.stringify(failing)}.includes(args.at(-1)) ? 1 : 0)
         readFileSync(join(root, 'calls.jsonl'), 'utf8')
           .trim()
           .split('\n')
-          .map((line) => JSON.parse(line))
+          .map((line) => JSON.parse(line)),
       ).toEqual(
         files.map((file) => [
           'exec',
@@ -350,13 +352,13 @@ process.exit(${JSON.stringify(failing)}.includes(args.at(-1)) ? 1 : 0)
           '--project=cloud',
           '--timeout=180000',
           '--retries=0',
-          file
-        ])
+          file,
+        ]),
       )
       const blobs = readdirSync(join(root, 'blob-report'))
       expect(blobs).toEqual(expect.arrayContaining(expectedBlobs))
       expect(blobs).toHaveLength(expectedBlobs.length)
-    }
+    },
   )
 
   it.for([
@@ -365,15 +367,15 @@ process.exit(${JSON.stringify(failing)}.includes(args.at(-1)) ? 1 : 0)
       0,
       ['fresh.zip', 'hit.zip'],
       ['fresh.pass', 'fresh.zip', 'hit.zip'],
-      'hit\told1234\nfresh\thead567\n'
+      'hit\told1234\nfresh\thead567\n',
     ],
     [
       ['fresh.pass'],
       1,
       ['hit.zip'],
       ['fresh.pass', 'hit.zip'],
-      'hit\told1234\n'
-    ]
+      'hit\told1234\n',
+    ],
   ] satisfies [string[], number, string[], string[], string][])(
     'combines recordings %j with exit status %i',
     ([recorded, status, cached, blobs, index], { skip }) => {
@@ -384,19 +386,19 @@ process.exit(${JSON.stringify(failing)}.includes(args.at(-1)) ? 1 : 0)
               steps: z.array(
                 z.object({
                   name: z.string().optional(),
-                  run: z.string().optional()
-                })
-              )
-            })
-          })
+                  run: z.string().optional(),
+                }),
+              ),
+            }),
+          }),
         })
         .parse(
           parse(
-            readFileSync('.github/workflows/ci-playwright-videos.yaml', 'utf8')
-          )
+            readFileSync('.github/workflows/ci-playwright-videos.yaml', 'utf8'),
+          ),
         )
       const command = workflow.jobs.report.steps.find(
-        (step) => step.name === 'Combine cached and new recordings'
+        (step) => step.name === 'Combine cached and new recordings',
       )?.run
       assert.exists(command)
       const root = mkdtempSync(join(tmpdir(), 'playwright-video-combine-'))
@@ -413,8 +415,8 @@ process.exit(${JSON.stringify(failing)}.includes(args.at(-1)) ? 1 : 0)
         env: {
           ...process.env,
           HITS: '[{"key":"hit","sha":"old1234"}]',
-          HEAD_SHA: 'head567'
-        }
+          HEAD_SHA: 'head567',
+        },
       })
 
       expect(result.status).toBe(status)
@@ -425,39 +427,39 @@ process.exit(${JSON.stringify(failing)}.includes(args.at(-1)) ? 1 : 0)
       expect(merged).toEqual(expect.arrayContaining(blobs))
       expect(merged).toHaveLength(blobs.length)
       expect(readFileSync(join(root, 'video-cache-index.txt'), 'utf8')).toBe(
-        index
+        index,
       )
-    }
+    },
   )
 
   it('publishes only the triggering run from a trusted checkout for a current PR', () => {
     const workflow: unknown = parse(
-      readFileSync('.github/workflows/pr-playwright-videos.yaml', 'utf8')
+      readFileSync('.github/workflows/pr-playwright-videos.yaml', 'utf8'),
     )
 
     expect(workflow).toMatchObject({
       on: {
         workflow_run: {
           workflows: ['CI: Playwright Videos'],
-          types: ['completed']
-        }
+          types: ['completed'],
+        },
       },
       jobs: {
         publish: {
           if: expect.stringContaining(
-            'github.event.workflow_run.head_repository.full_name == github.repository'
+            'github.event.workflow_run.head_repository.full_name == github.repository',
           ),
           steps: expect.arrayContaining([
             expect.objectContaining({
               uses: expect.stringMatching(/^actions\/checkout@/),
               with: {
                 ref: '${{ github.event.repository.default_branch }}',
-                'persist-credentials': false
-              }
+                'persist-credentials': false,
+              },
             }),
             expect.objectContaining({
               id: 'pr',
-              uses: './.github/actions/resolve-pr-from-workflow-run'
+              uses: './.github/actions/resolve-pr-from-workflow-run',
             }),
             expect.objectContaining({
               uses: expect.stringMatching(/^actions\/download-artifact@/),
@@ -467,20 +469,20 @@ process.exit(${JSON.stringify(failing)}.includes(args.at(-1)) ? 1 : 0)
                 path: 'video-report',
                 'github-token': '${{ github.token }}',
                 repository: '${{ github.repository }}',
-                'run-id': '${{ github.event.workflow_run.id }}'
-              }
+                'run-id': '${{ github.event.workflow_run.id }}',
+              },
             }),
             expect.objectContaining({
               uses: './.github/actions/upsert-comment-section',
               with: expect.objectContaining({
                 'pr-number': '${{ steps.pr.outputs.number }}',
                 'section-name': 'playwright-videos',
-                'section-content-file': 'video-section.md'
-              })
-            })
-          ])
-        }
-      }
+                'section-content-file': 'video-section.md',
+              }),
+            }),
+          ]),
+        },
+      },
     })
   })
 })
