@@ -50,7 +50,7 @@
                   :class="cn('size-2 rounded-full', STATUS_DOT_CLASSES[status])"
                 />
               </span>
-              <span>{{ t(TAB_POPOVER_STATUS_I18N_KEYS[status]) }}</span>
+              <span>{{ tabPopoverStatusText(t, status, agentName) }}</span>
             </li>
           </ul>
         </div>
@@ -70,7 +70,7 @@ import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { TabPopoverStatusKind } from './workflowTabStatus'
-import { TAB_POPOVER_STATUS_I18N_KEYS } from './workflowTabStatus'
+import { tabPopoverStatusText } from './workflowTabStatus'
 
 const POPOVER_WIDTH = 250
 
@@ -98,6 +98,8 @@ interface Props {
   thumbnailUrl?: string
   isActiveTab: boolean
   statuses?: readonly TabPopoverStatusKind[]
+  /** An outside client's name for the status lines. */
+  agentName?: string
 }
 
 const {
@@ -108,6 +110,7 @@ const {
   thumbnailUrl,
   isActiveTab,
   statuses = [],
+  agentName,
 } = defineProps<Props>()
 const { t } = useI18n()
 const open = defineModel<boolean>('open', { default: false })

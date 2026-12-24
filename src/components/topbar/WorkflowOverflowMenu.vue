@@ -59,6 +59,7 @@ const statusByPath = computed(() => {
         agentWorking: tabActivity.editingPaths.has(workflow.path),
         agentReplied: tabActivity.unseenModifiedPaths.has(workflow.path),
         editWaiting: tabActivity.waitingEditPaths.has(workflow.path),
+        agentName: tabActivity.clientLabels.get(workflow.path),
         workflowStatus: isActive
           ? undefined
           : executionStore.getWorkflowStatus(workflow),
@@ -74,7 +75,7 @@ const menuItems = computed(() =>
     return {
       label: workflow.filename,
       ariaLabel: status
-        ? `${workflow.filename}, ${t(status.labelKey)}`
+        ? `${workflow.filename}, ${t(status.labelKey, status.labelParams ?? {})}`
         : undefined,
       key: workflow.path,
       icon:
