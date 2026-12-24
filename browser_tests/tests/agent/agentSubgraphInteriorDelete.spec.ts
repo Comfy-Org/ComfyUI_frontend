@@ -650,7 +650,6 @@ test.describe(
       })
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25897#discussion_r5045234213
     test('a peer seed feed whose connection fails once is connected once by the next edit', async ({
       page,
       agentFlagEnabled,

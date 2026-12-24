@@ -205,7 +205,6 @@ function drain(tab: Tab): WireOpEnvelope[] {
   return judged
 }
 
-/** The peer links a new prompt to a new sampler; waits until `to` shows it. */
 async function deliverPeerLink(from: Tab, to: Tab, y: number): Promise<void> {
   const prompt = await humanAdd(from.page, 'CLIPTextEncode', [100, y])
   const sampler = await humanAdd(from.page, 'KSampler', [500, y])

@@ -300,11 +300,6 @@ export class HostDoc {
     )
   }
 
-  /**
-   * Sets or, with `undefined`, deletes one field of a subgraph definition. A
-   * peer's nested `definitions` copy that disagrees with the stored one, and
-   * the declaration-only frame that corrects it, are written this way.
-   */
   setDefinitionField(
     definitionId: string,
     key: string,

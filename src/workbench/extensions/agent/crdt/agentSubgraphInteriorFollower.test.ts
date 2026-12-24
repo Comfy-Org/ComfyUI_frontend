@@ -1202,7 +1202,6 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     return calls
   }
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25897#discussion_r5045234213
   it('connects a reselected peer subgraph input link once on retry after its connection threw', () => {
     const state = startFollower()
     deliver(state, peerAdd(30, [0, 0]), 1)

@@ -1582,7 +1582,6 @@ export class LiveGraphApplier {
     })
   }
 
-  /** Runs `fn`; a throw is counted and reported, and returns false. */
   private try(context: RemoteApplyContext, fn: () => void): boolean {
     try {
       fn()
@@ -2390,8 +2389,6 @@ export class LiveGraphApplier {
           reselected,
         }),
       )
-      // A reselected feed is in no frame's changes, so the queued retry can
-      // reach it only if it is held again after its connection threw.
       if (!finished && reselected)
         addInteriorKey(this.ambiguousFeeds, add.definitionId, add.key)
       if (failures && failures.count === before)
