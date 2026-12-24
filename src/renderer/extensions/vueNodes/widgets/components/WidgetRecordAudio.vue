@@ -118,21 +118,27 @@ const recorder = useAudioRecorder({
       useToast().warning(t('g.micPermissionDenied'))
       return
     }
-    reportError(error, {
-      surface: 'assets',
-      errorType: 'failure_starting_audio_recorder',
-      tags: {
-        failure_kind: 'caught_unexpected',
-        feature_area: 'assets',
-        operation: 'execute',
-        outcome: 'recovered',
-        renderer: 'vue',
-      },
-      level: 'error',
-    })
-    useToast().warning(t('g.recordingFailedToStart'))
+    reportRecordingStartFailure(error)
   },
 })
+
+const RECORDING_FAILURE_TAGS = {
+  failure_kind: 'caught_unexpected',
+  feature_area: 'assets',
+  operation: 'execute',
+  outcome: 'recovered',
+  renderer: 'vue',
+} as const
+
+function reportRecordingStartFailure(error: unknown) {
+  reportError(error, {
+    surface: 'assets',
+    errorType: 'failure_starting_audio_recorder',
+    tags: RECORDING_FAILURE_TAGS,
+    level: 'error',
+  })
+  useToast().warning(t('g.recordingFailedToStart'))
+}
 
 const waveform = useAudioWaveform({
   barCount: 18,
@@ -198,23 +204,38 @@ async function handleStartRecording() {
 
   try {
     await waveform.setupAudioContext()
+  } catch (err) {
+    reportRecordingStartFailure(err)
+    return
+  }
+
+  try {
     await recorder.startRecording()
+  } catch {
+    // onError already reported the failure and told the user.
+    return
+  }
 
-    // Setup waveform visualization for recording
-    if (recorder.mediaRecorder.value) {
-      const stream = recorder.mediaRecorder.value.stream
-      if (stream) {
-        await waveform.setupRecordingVisualization(stream)
-      }
+  timer.value = 0
+  resumeTimer()
+
+  // The recording keeps going without the waveform, so a visualization
+  // failure is reported but not shown as a failed start.
+  try {
+    const stream = recorder.mediaRecorder.value?.stream
+    if (stream) {
+      await waveform.setupRecordingVisualization(stream)
     }
-
-    // Start timer
-    timer.value = 0
-    resumeTimer()
     waveform.initWaveform()
     waveform.updateWaveform(isWaveformActive)
   } catch (err) {
-    console.error('Failed to start recording:', err)
+    reportError(err, {
+      surface: 'assets',
+      errorType: 'failure_starting_audio_waveform',
+      tags: RECORDING_FAILURE_TAGS,
+      level: 'warning',
+      sentryMode: 'once_per_page',
+    })
   }
 }
 

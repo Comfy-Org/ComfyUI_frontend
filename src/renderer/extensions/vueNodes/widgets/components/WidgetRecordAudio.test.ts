@@ -226,6 +226,59 @@ describe('WidgetRecordAudio', () => {
       expect(warning).toHaveBeenCalledWith('Could not start recording')
       expect(warning).not.toHaveBeenCalledWith('Microphone permission denied')
     })
+
+    it('reports an audio context failure and does not start recording', async () => {
+      const warning = vi.spyOn(useToast(), 'warning')
+      const failure = new Error('AudioContext unavailable')
+      waveform.setupAudioContext.mockRejectedValueOnce(failure)
+      renderWidget()
+      const user = userEvent.setup()
+
+      await user.click(screen.getByRole('button', { name: /Start Recording/i }))
+
+      expect(recorder.startRecording).not.toHaveBeenCalled()
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        failure,
+        expect.objectContaining({
+          errorType: 'failure_starting_audio_recorder',
+        }),
+      )
+      expect(warning).toHaveBeenCalledWith('Could not start recording')
+    })
+
+    it('does not report a recorder failure twice', async () => {
+      recorder.startRecording.mockRejectedValueOnce(new Error('boom'))
+      renderWidget()
+      const user = userEvent.setup()
+      const waveformInits = waveform.initWaveform.mock.calls.length
+
+      await user.click(screen.getByRole('button', { name: /Start Recording/i }))
+
+      expect(reportError).not.toHaveBeenCalled()
+      expect(waveform.initWaveform).toHaveBeenCalledTimes(waveformInits)
+    })
+
+    it('reports a waveform failure without a failed-start message', async () => {
+      const warning = vi.spyOn(useToast(), 'warning')
+      const failure = new Error('analyser failed')
+      recorder.mediaRecorder.value = fromPartial<MediaRecorder>({
+        stream: fromPartial<MediaStream>({}),
+      })
+      waveform.setupRecordingVisualization.mockRejectedValueOnce(failure)
+      renderWidget()
+      const user = userEvent.setup()
+
+      await user.click(screen.getByRole('button', { name: /Start Recording/i }))
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        failure,
+        expect.objectContaining({
+          errorType: 'failure_starting_audio_waveform',
+          level: 'warning',
+        }),
+      )
+      expect(warning).not.toHaveBeenCalledWith('Could not start recording')
+    })
   })
 
   describe('Recording state', () => {
