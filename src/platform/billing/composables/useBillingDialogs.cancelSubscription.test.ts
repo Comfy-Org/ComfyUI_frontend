@@ -9,7 +9,7 @@ vi.mock(import('@/i18n'))
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: false
+  isCloud: false,
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -20,7 +20,7 @@ import { useBillingDialogs } from '@/platform/billing/composables/useBillingDial
 
 function cancelSubscriptionDialog() {
   return useDialogStore().dialogStack.find(
-    (dialog) => dialog.key === 'cancel-subscription'
+    (dialog) => dialog.key === 'cancel-subscription',
   )
 }
 
@@ -41,19 +41,19 @@ describe('showCancelSubscriptionFlow', () => {
       surveyId: 'survey-1',
       flow: null,
       workspaceId: 'workspace-1',
-      isScopeCurrent: () => true
+      isScopeCurrent: () => true,
     }
     opensFlowWith(options)
 
     await useBillingDialogs().showCancelSubscriptionFlow('2026-10-01')
 
     expect(launchCancellationFlow).toHaveBeenCalledWith(
-      expect.objectContaining({ cancelAt: '2026-10-01' })
+      expect.objectContaining({ cancelAt: '2026-10-01' }),
     )
     expect(cancelSubscriptionDialog()?.contentProps).toEqual(options)
     expect(cancelSubscriptionDialog()?.dialogComponentProps).toMatchObject({
       closable: false,
-      dismissOnPointerDownOutside: false
+      dismissOnPointerDownOutside: false,
     })
   })
 
@@ -62,7 +62,7 @@ describe('showCancelSubscriptionFlow', () => {
       surveyId: 'survey-1',
       flow: null,
       workspaceId: 'workspace-1',
-      isScopeCurrent: () => false
+      isScopeCurrent: () => false,
     })
 
     await useBillingDialogs().showCancelSubscriptionFlow()
@@ -81,8 +81,8 @@ describe('showCancelSubscriptionDialog', () => {
       props: {
         cancelAt: '2026-10-01',
         flowAlreadyOpened: true,
-        isScopeCurrent: existingGuard
-      }
+        isScopeCurrent: existingGuard,
+      },
     })
 
     const shown = await useBillingDialogs().showCancelSubscriptionDialog()
@@ -91,7 +91,7 @@ describe('showCancelSubscriptionDialog', () => {
     expect(dialogStore.dialogStack[0].contentProps).toMatchObject({
       cancelAt: '2026-10-01',
       flowAlreadyOpened: true,
-      isScopeCurrent: existingGuard
+      isScopeCurrent: existingGuard,
     })
   })
 
@@ -102,8 +102,8 @@ describe('showCancelSubscriptionDialog', () => {
       useBillingDialogs().showCancelSubscriptionDialog(
         undefined,
         true,
-        () => false
-      )
+        () => false,
+      ),
     ).resolves.toBe(false)
     expect(dialogStore.dialogStack).toHaveLength(0)
   })

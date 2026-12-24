@@ -1,14 +1,13 @@
 import { SCHEMA_VERSION } from '@comfyorg/comfy-multi-player'
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-import * as Y from 'yjs'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { assert, describe, expect, expectTypeOf, it, vi } from 'vitest'
+import * as Y from 'yjs'
 
 import type { DocFrameTransport, ServerDocFrame } from './docFrameClient'
 import {
   DocFrameClient,
   encodeBase64,
-  parseServerDocFrame
+  parseServerDocFrame,
 } from './docFrameClient'
 import type { ServerDocFrameType } from './docFrameCodes'
 import { FollowerDoc } from './followerDoc'
@@ -52,11 +51,11 @@ describe('doc frame client', () => {
         lineage_seq: 1,
         update_b64: encodeBase64(encoded),
         actor: 'agent:thread-1:turn-1',
-        op_ids: ['op-1', 'op-2']
-      }
+        op_ids: ['op-1', 'op-2'],
+      },
     })
     expect(frame?.type).toBe('doc_update')
-    if (frame?.type !== 'doc_update') throw new Error('Expected doc_update')
+    assert(frame?.type === 'doc_update', 'Expected doc_update')
     expect(frame.data.actor).toBe('agent:thread-1:turn-1')
     expect(frame.data.lineageSeq).toBe(1)
     expect(frame.data.opIds).toEqual(['op-1', 'op-2'])
@@ -65,7 +64,7 @@ describe('doc frame client', () => {
     follower.applyRemoteUpdate(frame.data.update)
     expect(follower.doc.getMap('nodes').toJSON()).toEqual({ one: { x: 10 } })
     expect(Y.encodeStateVector(follower.doc)).toEqual(
-      Y.encodeStateVector(source)
+      Y.encodeStateVector(source),
     )
   })
 
@@ -96,7 +95,7 @@ describe('doc frame client', () => {
 
     expect(follower.doc.getMap('values').toJSON()).toEqual({ a: 1, b: 2 })
     expect(Y.encodeStateVector(follower.doc)).toEqual(
-      Y.encodeStateVector(source)
+      Y.encodeStateVector(source),
     )
   })
 
@@ -107,7 +106,7 @@ describe('doc frame client', () => {
 
     client.subscribe('wf-1', stateVector)
     client.sendOps('wf-1', 'tab-a', [
-      { op_id: 'op-1', actor: 'human:user:tab-a', type: 'node.move' }
+      { op_id: 'op-1', actor: 'human:user:tab-a', type: 'node.move' },
     ])
     client.unsubscribe('wf-1')
 
@@ -120,8 +119,8 @@ describe('doc frame client', () => {
           state_vector_b64: encodeBase64(stateVector),
           known_lineage_seq: 0,
           supports_reseed: true,
-          schema_version: SCHEMA_VERSION
-        }
+          schema_version: SCHEMA_VERSION,
+        },
       },
       {
         type: 'doc_ops',
@@ -129,13 +128,15 @@ describe('doc frame client', () => {
           v: 1,
           workflow_id: 'wf-1',
           tab: 'tab-a',
-          ops: [{ op_id: 'op-1', actor: 'human:user:tab-a', type: 'node.move' }]
-        }
+          ops: [
+            { op_id: 'op-1', actor: 'human:user:tab-a', type: 'node.move' },
+          ],
+        },
       },
       {
         type: 'doc_unsubscribe',
-        data: { v: 1, workflow_id: 'wf-1' }
-      }
+        data: { v: 1, workflow_id: 'wf-1' },
+      },
     ])
   })
 
@@ -153,7 +154,7 @@ describe('doc frame client', () => {
       workflow_id: 'wf-1',
       seq: 1,
       lineage_seq: 1,
-      update_b64: encodeBase64(update)
+      update_b64: encodeBase64(update),
     })
     bridge.resubscribe()
     bridge.unsubscribe()
@@ -163,16 +164,79 @@ describe('doc frame client', () => {
       workflow_id: 'wf-1',
       seq: 1,
       lineage_seq: 1,
-      update_b64: encodeBase64(update)
+      update_b64: encodeBase64(update),
     })
 
     const frames = transport.sent.map((frame) => JSON.parse(frame))
     expect(frames.filter((frame) => frame.type === 'doc_ops')).toHaveLength(0)
     expect(
-      frames.filter((frame) => frame.type === 'doc_subscribe')
+      frames.filter((frame) => frame.type === 'doc_subscribe'),
     ).toHaveLength(3)
     expect(bridge.follower.doc.getMap('nodes').toJSON()).toEqual({ one: 1 })
   })
+
+  it('reads refused classes only from a catalog_mismatch refusal', () => {
+    const frame = (data: Record<string, unknown>) =>
+      parseServerDocFrame({
+        type: 'doc_subscribed',
+        data: { v: 1, workflow_id: 'wf-1', ok: false, ...data },
+      })
+
+    expect(
+      frame({
+        code: 'catalog_mismatch',
+        refused_classes: ['KSampler', 'LoraLoader'],
+        refused_total: 4,
+      }),
+    ).toEqual({
+      type: 'doc_subscribed',
+      data: {
+        workflowId: 'wf-1',
+        ok: false,
+        code: 'catalog_mismatch',
+        refusedClasses: ['KSampler', 'LoraLoader'],
+        refusedTotal: 4,
+      },
+    })
+    expect(
+      frame({
+        code: 'schema_version_mismatch',
+        refused_classes: ['KSampler'],
+        refused_total: 1,
+      }),
+    ).toEqual({
+      type: 'doc_subscribed',
+      data: { workflowId: 'wf-1', ok: false, code: 'schema_version_mismatch' },
+    })
+  })
+
+  it.for([
+    ['too many', Array.from({ length: 9 }, (_, i) => `N${i}`)],
+    ['empty name', ['']],
+    ['over-long name', ['a'.repeat(257)]],
+    ['non-string', [42]],
+    ['not an array', 'KSampler'],
+  ] as const)(
+    'drops a malformed refused_classes (%s) but keeps the refusal',
+    ([, refusedClasses]) => {
+      expect(
+        parseServerDocFrame({
+          type: 'doc_subscribed',
+          data: {
+            v: 1,
+            workflow_id: 'wf-1',
+            ok: false,
+            code: 'catalog_mismatch',
+            refused_classes: refusedClasses,
+            refused_total: -1,
+          },
+        }),
+      ).toEqual({
+        type: 'doc_subscribed',
+        data: { workflowId: 'wf-1', ok: false, code: 'catalog_mismatch' },
+      })
+    },
+  )
 
   it('parses subscription and operation result envelopes', () => {
     expect(
@@ -183,12 +247,12 @@ describe('doc frame client', () => {
           workflow_id: 'wf-1',
           ok: true,
           seq: 2,
-          lineage_seq: 7
-        }
-      })
+          lineage_seq: 7,
+        },
+      }),
     ).toEqual({
       type: 'doc_subscribed',
-      data: { workflowId: 'wf-1', ok: true, seq: 2, lineageSeq: 7 }
+      data: { workflowId: 'wf-1', ok: true, seq: 2, lineageSeq: 7 },
     })
     expect(
       parseServerDocFrame({
@@ -199,9 +263,9 @@ describe('doc frame client', () => {
           ok: true,
           seq: 3,
           applied: ['op-1'],
-          skipped: []
-        }
-      })
+          skipped: [],
+        },
+      }),
     ).toEqual({
       type: 'doc_ops_result',
       data: {
@@ -209,8 +273,8 @@ describe('doc frame client', () => {
         ok: true,
         seq: 3,
         applied: ['op-1'],
-        skipped: []
-      }
+        skipped: [],
+      },
     })
     expect(
       parseServerDocFrame({
@@ -220,17 +284,17 @@ describe('doc frame client', () => {
           workflow_id: 'wf-1',
           seq: 43,
           lineage_seq: 7,
-          actor: 'agent:th-1:turn-2'
-        }
-      })
+          actor: 'agent:th-1:turn-2',
+        },
+      }),
     ).toEqual({
       type: 'doc_reset',
       data: {
         workflowId: 'wf-1',
         seq: 43,
         lineageSeq: 7,
-        actor: 'agent:th-1:turn-2'
-      }
+        actor: 'agent:th-1:turn-2',
+      },
     })
     expect(
       parseServerDocFrame({
@@ -240,17 +304,17 @@ describe('doc frame client', () => {
           workflow_id: 'wf-1',
           actor: 'human:user:tab-a',
           state: { cursor: [10, 20] },
-          expires_at: 123
-        }
-      })
+          expires_at: 123,
+        },
+      }),
     ).toEqual({
       type: 'awareness',
       data: {
         workflowId: 'wf-1',
         actor: 'human:user:tab-a',
         state: { cursor: [10, 20] },
-        expiresAt: 123
-      }
+        expiresAt: 123,
+      },
     })
   })
 
@@ -269,7 +333,7 @@ describe('doc frame client', () => {
       workflow_id: 'wf-1',
       ok: true,
       seq: 9,
-      lineage_seq: 8
+      lineage_seq: 8,
     })
 
     expect(JSON.parse(transport.sent[0]).data.known_lineage_seq).toBe(4)
@@ -290,7 +354,7 @@ describe('doc frame client', () => {
       v: 1,
       workflow_id: 'wf-1',
       ok: true,
-      seq: 9
+      seq: 9,
     })
 
     expect(resets).toEqual([{ workflowId: 'wf-1', seq: 9, lineageSeq: 0 }])
@@ -300,17 +364,17 @@ describe('doc frame client', () => {
     expect(
       parseServerDocFrame({
         type: 'doc_subscribed',
-        data: { v: 1, workflow_id: 'wf-1', ok: true, lineage_seq: 'retired' }
-      })
+        data: { v: 1, workflow_id: 'wf-1', ok: true, lineage_seq: 'retired' },
+      }),
     ).toBeNull()
     expect(
       parseServerDocFrame({
         type: 'doc_subscribed',
-        data: { v: 1, workflow_id: 'wf-1', ok: false, code: 'forbidden' }
-      })
+        data: { v: 1, workflow_id: 'wf-1', ok: false, code: 'forbidden' },
+      }),
     ).toEqual({
       type: 'doc_subscribed',
-      data: { workflowId: 'wf-1', ok: false, code: 'forbidden' }
+      data: { workflowId: 'wf-1', ok: false, code: 'forbidden' },
     })
   })
 
@@ -321,19 +385,19 @@ describe('doc frame client', () => {
     expect(
       parseServerDocFrame({
         type: 'doc_subscribed',
-        data: { v: 1, workflow_id: 'wf-1', ok: true, seq: 0 }
-      })
+        data: { v: 1, workflow_id: 'wf-1', ok: true, seq: 0 },
+      }),
     ).toEqual({
       type: 'doc_subscribed',
-      data: { workflowId: 'wf-1', ok: true, seq: 0, lineageSeq: 0 }
+      data: { workflowId: 'wf-1', ok: true, seq: 0, lineageSeq: 0 },
     })
     const absent = parseServerDocFrame({
       type: 'doc_subscribed',
-      data: { v: 1, workflow_id: 'wf-1', ok: true }
+      data: { v: 1, workflow_id: 'wf-1', ok: true },
     })
     expect(absent).toEqual({
       type: 'doc_subscribed',
-      data: { workflowId: 'wf-1', ok: true, lineageSeq: 0 }
+      data: { workflowId: 'wf-1', ok: true, lineageSeq: 0 },
     })
     expect(absent?.data).not.toHaveProperty('seq')
   })
@@ -348,7 +412,7 @@ describe('doc frame client', () => {
       v: 1,
       workflow_id: 'wf-1',
       seq: 1,
-      update_b64: 'not-base64'
+      update_b64: 'not-base64',
     }
     transport.receive('doc_update', malformed)
     transport.receive('doc_update', malformed)
@@ -360,13 +424,13 @@ describe('doc frame client', () => {
       surface: 'agent',
       errorType: 'agent_crdt_invalid_server_frame',
       tags: { frame_type: 'doc_update' },
-      level: 'warning'
+      level: 'warning',
     })
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
       errorType: 'agent_crdt_invalid_server_frame',
       tags: { frame_type: 'awareness' },
-      level: 'warning'
+      level: 'warning',
     })
   })
 
@@ -380,7 +444,7 @@ describe('doc frame client', () => {
       v: 1,
       workflow_id: 'wf-1',
       seq: 1,
-      update_b64: encodeBase64(new Uint8Array([1]))
+      update_b64: encodeBase64(new Uint8Array([1])),
     })
 
     expect(listener).not.toHaveBeenCalled()
@@ -388,7 +452,7 @@ describe('doc frame client', () => {
       surface: 'agent',
       errorType: 'agent_crdt_invalid_server_frame',
       tags: { frame_type: 'doc_update' },
-      level: 'warning'
+      level: 'warning',
     })
   })
 
@@ -401,17 +465,17 @@ describe('doc frame client', () => {
           workflow_id: 'wf-1',
           seq: 0,
           lineage_seq: 1,
-          update_b64: encodeBase64(new Uint8Array([1]))
-        }
-      })
+          update_b64: encodeBase64(new Uint8Array([1])),
+        },
+      }),
     ).toEqual({
       type: 'doc_update',
       data: {
         workflowId: 'wf-1',
         seq: 0,
         lineageSeq: 1,
-        update: new Uint8Array([1])
-      }
+        update: new Uint8Array([1]),
+      },
     })
   })
 
@@ -419,8 +483,8 @@ describe('doc frame client', () => {
     expect(
       parseServerDocFrame({
         type: 'constructor',
-        data: { v: 1, workflow_id: 'wf-1' }
-      })
+        data: { v: 1, workflow_id: 'wf-1' },
+      }),
     ).toBeNull()
   })
 })

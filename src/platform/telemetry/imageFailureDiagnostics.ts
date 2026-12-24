@@ -75,19 +75,19 @@ function filenameKind(url: URL): ImageLoadFailureMetadata['filename_kind'] {
  * produce hundreds in one session.
  */
 function abandonOnUnload(
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<Pick<ImageLoadFailureMetadata, 'probe_outcome'>> {
   return new Promise((resolve) => {
     window.addEventListener(
       'pagehide',
       () => resolve({ probe_outcome: 'probe_abandoned' }),
-      { once: true, signal }
+      { once: true, signal },
     )
   })
 }
 
 async function probeStatus(
-  src: string
+  src: string,
 ): Promise<Pick<ImageLoadFailureMetadata, 'status' | 'probe_outcome'>> {
   if (probesIssued >= MAX_PROBES_PER_PAGE) {
     return { probe_outcome: 'probe_capped' }
@@ -103,7 +103,7 @@ async function probeStatus(
       // status of wherever `/api/view` sent us — a signed storage URL answering
       // 200 or 403 on its own terms — and attribute it to our endpoint.
       redirect: 'manual',
-      signal: createTimeoutSignal(PROBE_TIMEOUT_MS)
+      signal: createTimeoutSignal(PROBE_TIMEOUT_MS),
     })
     // A manual-redirect response is opaque: status reads 0 and no header is
     // legible. That the endpoint redirected is still the answer, so it gets its
@@ -124,7 +124,7 @@ async function probeStatus(
       probe_outcome:
         error instanceof DOMException && error.name === 'TimeoutError'
           ? 'probe_timeout'
-          : 'probe_failed'
+          : 'probe_failed',
     }
   }
 }
@@ -139,7 +139,7 @@ async function probeStatus(
  * cookie, which is exactly the boundary that matters.
  */
 export async function describeImageLoadFailure(
-  src: string
+  src: string,
 ): Promise<ImageLoadFailureMetadata> {
   const base: ImageLoadFailureMetadata = {
     source: 'node_image_preview',
@@ -147,7 +147,7 @@ export async function describeImageLoadFailure(
     online: navigator.onLine,
     resource_kind: 'not_api_view',
     filename_kind: 'none',
-    probe_outcome: 'probe_blocked'
+    probe_outcome: 'probe_blocked',
   }
 
   // An empty src is not a malformed URL — it resolves to the page itself, so
@@ -168,7 +168,7 @@ export async function describeImageLoadFailure(
     ...base,
     resource_kind: resourceKind(url),
     filename_kind: filenameKind(url),
-    same_origin: url.origin === window.location.origin
+    same_origin: url.origin === window.location.origin,
   }
 
   // Cross-origin images are opaque to `fetch` without CORS, so a probe would
@@ -184,8 +184,8 @@ export async function describeImageLoadFailure(
       ...shape,
       ...(await Promise.race([
         probeStatus(src),
-        abandonOnUnload(settled.signal)
-      ]))
+        abandonOnUnload(settled.signal),
+      ])),
     }
   } finally {
     // Drops the pagehide listener whichever side won.

@@ -16,13 +16,13 @@ export const SKILL_CATALOG_STATUS_LABELS = {
   empty: 'agent.noSkillsYet',
   failed: 'agent.skillsLoadError',
   refused: 'agent.skillsLoadError',
-  unavailable: 'agent.skillsUnavailable'
+  unavailable: 'agent.skillsUnavailable',
 } as const satisfies Record<SkillCatalogStatus, string>
 
 export const BUILTIN_SKILL_CATALOG_STATUS_LABELS = {
   loading: 'agent.comfySkillsLoading',
   failed: 'agent.comfySkillsLoadError',
-  refused: 'agent.comfySkillsLoadError'
+  refused: 'agent.comfySkillsLoadError',
 } as const satisfies Record<BuiltinSkillCatalogStatus, string>
 
 export function useSkillCatalogStatus() {
@@ -41,7 +41,7 @@ export function useSkillCatalogStatus() {
 
 function resolveBuiltinFailureStatus(
   loopbackRefused: boolean,
-  userCatalogRefused: boolean
+  userCatalogRefused: boolean,
 ): BuiltinSkillCatalogStatus | undefined {
   if (!loopbackRefused) return 'failed'
   return userCatalogRefused ? undefined : 'refused'
@@ -61,7 +61,7 @@ export function useBuiltinSkillCatalogStatus() {
     if (builtinSkills.loadFailed) {
       return resolveBuiltinFailureStatus(
         builtinSkills.loopbackRefused,
-        userCatalogStatus.value === 'refused'
+        userCatalogStatus.value === 'refused',
       )
     }
     return builtinSkills.catalogConfirmed || !builtinSkills.catalogRequested

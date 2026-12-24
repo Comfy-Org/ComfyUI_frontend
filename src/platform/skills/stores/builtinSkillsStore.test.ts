@@ -4,7 +4,7 @@ import { nextTick, ref } from 'vue'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   listBuiltinSkills,
-  SkillPacksApiError
+  SkillPacksApiError,
 } from '@/platform/skills/api/skillsApi'
 import type { BuiltinSkillsListResult } from '@/platform/skills/api/skillsApi'
 import type { BuiltinSkill, SkillPack } from '@/platform/skills/types'
@@ -15,7 +15,7 @@ import { useBuiltinSkillsStore } from './builtinSkillsStore'
 import { useSkillPacksStore } from './skillPacksStore'
 
 const mocks = vi.hoisted(() => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 
@@ -23,11 +23,11 @@ vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mocks.reportError
+  reportError: mocks.reportError,
 }))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
 
@@ -35,7 +35,7 @@ function makeSkill(overrides: Partial<BuiltinSkill> = {}): BuiltinSkill {
   return {
     name: 'batch-generation',
     description: 'Generate a batch of images',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -48,7 +48,7 @@ function makePack(overrides: Partial<SkillPack> = {}): SkillPack {
     body_hash: 'hash-1',
     created_at: '2026-08-22T00:00:00Z',
     updated_at: '2026-08-22T00:00:00Z',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -73,7 +73,7 @@ describe('builtinSkillsStore', () => {
     const store = useBuiltinSkillsStore()
     vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
       status: 'ok',
-      skills: [makeSkill()]
+      skills: [makeSkill()],
     })
 
     await store.ensureSkills()
@@ -118,7 +118,7 @@ describe('builtinSkillsStore', () => {
     skillPacks.flagsEnabled = true
     const store = useBuiltinSkillsStore()
     vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
-      status: 'unavailable'
+      status: 'unavailable',
     })
 
     await store.ensureSkills()
@@ -139,7 +139,7 @@ describe('builtinSkillsStore', () => {
     const store = useBuiltinSkillsStore()
     vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
       status: 'error',
-      error: new SkillPacksApiError('Server error', 500)
+      error: new SkillPacksApiError('Server error', 500),
     })
 
     await store.ensureSkills()
@@ -152,7 +152,7 @@ describe('builtinSkillsStore', () => {
 
     vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
       status: 'ok',
-      skills: [makeSkill()]
+      skills: [makeSkill()],
     })
     await store.refreshSkills()
 
@@ -170,7 +170,7 @@ describe('builtinSkillsStore', () => {
     const denied = new SkillPacksApiError('invalid session cookie', 401)
     vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
       status: 'error',
-      error: denied
+      error: denied,
     })
 
     await store.ensureSkills()
@@ -178,20 +178,20 @@ describe('builtinSkillsStore', () => {
     expect(mocks.reportError).toHaveBeenCalledWith(denied, {
       errorType: 'error_fetching_agent_builtin_skills',
       surface: 'agent',
-      sentryMode: 'never'
+      sentryMode: 'never',
     })
 
     const failure = new SkillPacksApiError('boom', 500)
     vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
       status: 'error',
-      error: failure
+      error: failure,
     })
 
     await store.refreshSkills()
 
     expect(mocks.reportError).toHaveBeenLastCalledWith(failure, {
       errorType: 'error_fetching_agent_builtin_skills',
-      surface: 'agent'
+      surface: 'agent',
     })
   })
 
@@ -202,11 +202,11 @@ describe('builtinSkillsStore', () => {
     const refused = new SkillPacksApiError(
       '  Open http://127.0.0.1:8188 in a browser on this computer.  ',
       403,
-      'agent_loopback_only'
+      'agent_loopback_only',
     )
     vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
       status: 'error',
-      error: refused
+      error: refused,
     })
 
     await store.ensureSkills()
@@ -214,17 +214,17 @@ describe('builtinSkillsStore', () => {
     expect(store.loadFailed).toBe(true)
     expect(store.loopbackRefused).toBe(true)
     expect(store.loadFailureReason).toBe(
-      'Open http://127.0.0.1:8188 in a browser on this computer.'
+      'Open http://127.0.0.1:8188 in a browser on this computer.',
     )
     expect(mocks.reportError).toHaveBeenCalledWith(refused, {
       errorType: 'error_fetching_agent_builtin_skills',
       surface: 'agent',
-      sentryMode: 'never'
+      sentryMode: 'never',
     })
 
     vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
       status: 'error',
-      error: new SkillPacksApiError('   ', 403, 'agent_loopback_only')
+      error: new SkillPacksApiError('   ', 403, 'agent_loopback_only'),
     })
     await store.refreshSkills()
 
@@ -233,7 +233,7 @@ describe('builtinSkillsStore', () => {
 
     vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
       status: 'ok',
-      skills: [makeSkill()]
+      skills: [makeSkill()],
     })
     await store.refreshSkills()
 
@@ -248,7 +248,7 @@ describe('builtinSkillsStore', () => {
     const store = useBuiltinSkillsStore()
     vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
       status: 'ok',
-      skills: [makeSkill()]
+      skills: [makeSkill()],
     })
     await store.ensureSkills()
 
@@ -259,7 +259,7 @@ describe('builtinSkillsStore', () => {
     const second = store.refreshSkills()
     pending.resolve({
       status: 'error',
-      error: new SkillPacksApiError('Server error', 500)
+      error: new SkillPacksApiError('Server error', 500),
     })
 
     await Promise.all([first, second])
@@ -295,48 +295,48 @@ describe('builtinSkillsStore', () => {
       status: 'ok',
       skills: [
         makeSkill({ name: 'batch-generation' }),
-        makeSkill({ name: 'product-ad', description: 'Built-in product ad' })
-      ]
+        makeSkill({ name: 'product-ad', description: 'Built-in product ad' }),
+      ],
     })
 
     await store.ensureSkills()
     expect(store.visibleSkills.map((skill) => skill.name)).toEqual([
       'batch-generation',
-      'product-ad'
+      'product-ad',
     ])
 
     skillPacks.upsertPack(makePack({ name: 'Product-Ad' }))
     expect(store.visibleSkills.map((skill) => skill.name)).toEqual([
       'batch-generation',
-      'product-ad'
+      'product-ad',
     ])
     expect(store.findVisibleSkill('Product-Ad')).toMatchObject({
       name: 'Product-Ad',
-      description: 'User product ad skill'
+      description: 'User product ad skill',
     })
     expect(store.findVisibleSkill('product-ad')).toMatchObject({
       name: 'product-ad',
-      description: 'Built-in product ad'
+      description: 'Built-in product ad',
     })
     expect(store.findVisibleSkill('Batch-Generation')).toBeUndefined()
 
     skillPacks.upsertPack(makePack({ name: 'product-ad' }))
     expect(store.visibleSkills.map((skill) => skill.name)).toEqual([
-      'batch-generation'
+      'batch-generation',
     ])
     expect(store.visibleUserPacks.map((pack) => pack.name)).toEqual([
       'product-ad',
-      'Product-Ad'
+      'Product-Ad',
     ])
     expect(store.skills.map((skill) => skill.name)).toEqual([
       'batch-generation',
-      'product-ad'
+      'product-ad',
     ])
 
     skillPacks.removePack('product-ad')
     expect(store.visibleSkills.map((skill) => skill.name)).toEqual([
       'batch-generation',
-      'product-ad'
+      'product-ad',
     ])
     expect(listBuiltinSkills).toHaveBeenCalledTimes(1)
   })
@@ -350,8 +350,8 @@ describe('builtinSkillsStore', () => {
       status: 'ok',
       skills: [
         makeSkill({ name: 'batch-generation' }),
-        makeSkill({ name: 'product-ad', description: 'Built-in product ad' })
-      ]
+        makeSkill({ name: 'product-ad', description: 'Built-in product ad' }),
+      ],
     })
 
     await store.ensureSkills()
@@ -361,30 +361,30 @@ describe('builtinSkillsStore', () => {
 
     expect(store.visibleSkills.map((skill) => skill.name)).toEqual([
       'batch-generation',
-      'product-ad'
+      'product-ad',
     ])
     expect(store.visibleUserPacks.map((pack) => pack.name)).toEqual([
-      'portrait'
+      'portrait',
     ])
     expect(skillPacks.packs.map((pack) => pack.name)).toEqual([
       'batch-generation',
       'portrait',
-      'Product-Ad'
+      'Product-Ad',
     ])
     expect(store.findVisibleSkill('Product-Ad')).toMatchObject({
       name: 'product-ad',
-      description: 'Built-in product ad'
+      description: 'Built-in product ad',
     })
     expect(store.resolveCatalogSkill('Product-Ad')).toMatchObject({
       name: 'product-ad',
-      description: 'Built-in product ad'
+      description: 'Built-in product ad',
     })
     expect(store.findVisibleSkill('Portrait')).toBeUndefined()
   })
 
   it('clears state and discards stale responses when workspace scope changes', async () => {
     Object.assign(useCurrentUser(), {
-      resolvedUserInfo: ref({ id: 'user-1' })
+      resolvedUserInfo: ref({ id: 'user-1' }),
     })
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
     const skillPacks = useSkillPacksStore()
@@ -405,17 +405,17 @@ describe('builtinSkillsStore', () => {
 
     first.resolve({
       status: 'ok',
-      skills: [makeSkill({ name: 'stale-skill' })]
+      skills: [makeSkill({ name: 'stale-skill' })],
     })
     await initialRequest
     expect(store.skills).toEqual([])
 
     second.resolve({
       status: 'ok',
-      skills: [makeSkill({ name: 'fresh-skill' })]
+      skills: [makeSkill({ name: 'fresh-skill' })],
     })
     await vi.waitFor(() =>
-      expect(store.skills.map((skill) => skill.name)).toEqual(['fresh-skill'])
+      expect(store.skills.map((skill) => skill.name)).toEqual(['fresh-skill']),
     )
   })
 
@@ -428,7 +428,7 @@ describe('builtinSkillsStore', () => {
     const store = useBuiltinSkillsStore()
     vi.mocked(listBuiltinSkills).mockResolvedValue({
       status: 'ok',
-      skills: [makeSkill()]
+      skills: [makeSkill()],
     })
 
     await store.ensureSkills()

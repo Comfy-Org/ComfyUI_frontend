@@ -1,7 +1,7 @@
 import {
   ComfyPage,
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.use({ initialSettings: { 'Comfy.Graph.ZoomSpeed': 1.25 } })
@@ -9,7 +9,7 @@ test.use({ initialSettings: { 'Comfy.Graph.ZoomSpeed': 1.25 } })
 test.beforeEach(async ({ page, request }, testInfo) => {
   const comfyPage = new ComfyPage(page, request)
   const userId = await comfyPage.setupUser(
-    `playwright-test-${testInfo.parallelIndex}`
+    `playwright-test-${testInfo.parallelIndex}`,
   )
   const response = await request.post(
     `${comfyPage.apiUrl}/api/devtools/set_settings`,
@@ -18,9 +18,9 @@ test.beforeEach(async ({ page, request }, testInfo) => {
         'Comfy.userId': userId,
         'Comfy.EnableTooltips': true,
         'Comfy.Graph.ZoomSpeed': 0.5,
-        'Comfy.Node.Opacity': 0.2
-      }
-    }
+        'Comfy.Node.Opacity': 0.2,
+      },
+    },
   )
   expect(response.ok()).toBe(true)
 })
@@ -31,25 +31,25 @@ test(
   async ({ comfyPage }) => {
     await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
     expect(await comfyPage.settings.getSetting('Comfy.EnableTooltips')).toBe(
-      false
+      false,
     )
     expect(await comfyPage.settings.getSetting('Comfy.Graph.ZoomSpeed')).toBe(
-      1.25
+      1.25,
     )
     expect(
-      await comfyPage.settings.getPersistedSetting('Comfy.Node.Opacity')
+      await comfyPage.settings.getPersistedSetting('Comfy.Node.Opacity'),
     ).toBeUndefined()
 
     await comfyPage.settings.setSetting('Comfy.Graph.ZoomSpeed', 1.5)
     await comfyPage.workflow.reloadAndWaitForApp()
 
     expect(await comfyPage.settings.getSetting('Comfy.Graph.ZoomSpeed')).toBe(
-      1.5
+      1.5,
     )
     expect(
-      await comfyPage.settings.getPersistedSetting('Comfy.Graph.ZoomSpeed')
+      await comfyPage.settings.getPersistedSetting('Comfy.Graph.ZoomSpeed'),
     ).toBe(1.5)
-  }
+  },
 )
 
 test(
@@ -63,21 +63,21 @@ test(
       userId: comfyPage.id,
       settings: {
         'Comfy.userId': `${comfyPage.id}-other`,
-        'Comfy.Graph.ZoomSpeed': 1.75
-      }
+        'Comfy.Graph.ZoomSpeed': 1.75,
+      },
     })
     await comfyPage.workflow.reloadAndWaitForApp()
 
     expect(await comfyPage.settings.getSetting('Comfy.EnableTooltips')).toBe(
-      false
+      false,
     )
     expect(await comfyPage.settings.getSetting('Comfy.Graph.ZoomSpeed')).toBe(
-      1.75
+      1.75,
     )
     expect(
-      await comfyPage.settings.getPersistedSetting('Comfy.Node.Opacity')
+      await comfyPage.settings.getPersistedSetting('Comfy.Node.Opacity'),
     ).toBeUndefined()
-  }
+  },
 )
 
 test(
@@ -105,5 +105,5 @@ test(
 
     await comfyPage.menu.topbar.setVueNodesEnabled(true)
     await expect(sampler).toBeVisible()
-  }
+  },
 )

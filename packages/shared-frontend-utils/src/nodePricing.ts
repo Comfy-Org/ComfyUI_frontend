@@ -1,7 +1,7 @@
 import type {
   ComfyNodeDef,
   PriceBadge,
-  WidgetDependency
+  WidgetDependency,
 } from '@comfyorg/object-info-parser'
 import { memoize } from 'es-toolkit'
 import type { Expression } from 'jsonata'
@@ -20,7 +20,7 @@ const shouldShowDecimal = (value: number): boolean => {
 
 const getNumberOptions = (credits: number): Intl.NumberFormatOptions => ({
   minimumFractionDigits: 0,
-  maximumFractionDigits: shouldShowDecimal(credits) ? 1 : 0
+  maximumFractionDigits: shouldShowDecimal(credits) ? 1 : 0,
 })
 
 type CreditFormatOptions = {
@@ -35,7 +35,7 @@ export const formatCreditsValue = (usd: number): string => {
   const rawCredits = usd * CREDITS_PER_USD
   return formatCredits({
     value: rawCredits,
-    numberOptions: getNumberOptions(rawCredits)
+    numberOptions: getNumberOptions(rawCredits),
   })
 }
 
@@ -47,13 +47,13 @@ const appendNote = (note?: string) => (note ? ` ${note}` : '')
 
 const formatCreditsLabel = (
   usd: number,
-  { suffix, note, approximate }: CreditFormatOptions = {}
+  { suffix, note, approximate }: CreditFormatOptions = {},
 ): string =>
   `${makePrefix(approximate)}${formatCreditsValue(usd)} credits${makeSuffix(suffix)}${appendNote(note)}`
 
 export const formatCreditsRangeValue = (
   minUsd: number,
-  maxUsd: number
+  maxUsd: number,
 ): string => {
   const min = formatCreditsValue(minUsd)
   const max = formatCreditsValue(maxUsd)
@@ -63,7 +63,7 @@ export const formatCreditsRangeValue = (
 const formatCreditsRangeLabel = (
   minUsd: number,
   maxUsd: number,
-  { suffix, note, approximate }: CreditFormatOptions = {}
+  { suffix, note, approximate }: CreditFormatOptions = {},
 ): string => {
   const rangeValue = formatCreditsRangeValue(minUsd, maxUsd)
   return `${makePrefix(approximate)}${rangeValue} credits${makeSuffix(suffix)}${appendNote(note)}`
@@ -71,7 +71,7 @@ const formatCreditsRangeLabel = (
 
 export const formatCreditsListValue = (
   usdValues: number[],
-  separator = '/'
+  separator = '/',
 ): string => {
   const parts = usdValues.map((value) => formatCreditsValue(value))
   return parts.join(separator)
@@ -79,7 +79,7 @@ export const formatCreditsListValue = (
 
 const formatCreditsListLabel = (
   usdValues: number[],
-  { suffix, note, approximate, separator }: CreditFormatOptions = {}
+  { suffix, note, approximate, separator }: CreditFormatOptions = {},
 ): string => {
   const value = formatCreditsListValue(usdValues, separator)
   return `${makePrefix(approximate)}${value} credits${makeSuffix(suffix)}${appendNote(note)}`
@@ -182,7 +182,7 @@ const asFiniteNumber = (v: unknown): number | null => {
  */
 export const normalizeWidgetValue = (
   raw: unknown,
-  declaredType: string
+  declaredType: string,
 ): NormalizedWidgetValue => {
   if (raw === undefined || raw === null) {
     return null
@@ -231,7 +231,7 @@ type FormatPricingResultOptions = {
  */
 export const formatPricingResult = (
   result: unknown,
-  options: FormatPricingResultOptions = {}
+  options: FormatPricingResultOptions = {},
 ): string => {
   const { valueOnly = false, defaults = {} } = options
 
@@ -325,7 +325,7 @@ const compiledRulesCache = new Map<
 const priceBadgeToRule = (priceBadge: PriceBadge): JsonataPricingRule => ({
   engine: priceBadge.engine,
   depends_on: priceBadge.depends_on,
-  expr: priceBadge.expr
+  expr: priceBadge.expr,
 })
 
 /**
@@ -333,7 +333,7 @@ const priceBadgeToRule = (priceBadge: PriceBadge): JsonataPricingRule => ({
  */
 export const getCompiledRuleForNodeType = (
   nodeName: string,
-  priceBadge: PriceBadge | undefined
+  priceBadge: PriceBadge | undefined,
 ): CompiledJsonataPricingRule | null => {
   if (!priceBadge) return null
 
@@ -351,7 +351,7 @@ export async function evaluatePricingContext(
   name: string,
   badge: PriceBadge,
   context: JsonataEvalContext,
-  options: FormatPricingResultOptions = {}
+  options: FormatPricingResultOptions = {},
 ): Promise<string> {
   const rule = getCompiledRuleForNodeType(name, badge)
   if (!rule?._compiled) return ''
@@ -422,7 +422,7 @@ export const evaluateNodeDefPricing = memoize(
       // Merge all inputs for lookup
       const allInputs = {
         ...nodeDef.input?.required,
-        ...nodeDef.input?.optional
+        ...nodeDef.input?.optional,
       }
 
       // Build widgets context using depends_on.widgets (matches buildJsonataContext)
@@ -459,8 +459,8 @@ export const evaluateNodeDefPricing = memoize(
   },
   {
     getCacheKey: (nodeDef: ComfyNodeDef) =>
-      JSON.stringify([nodeDef.name, nodeDef.price_badge, nodeDef.input])
-  }
+      JSON.stringify([nodeDef.name, nodeDef.price_badge, nodeDef.input]),
+  },
 )
 
 const PER_RUN_SUFFIX = '/Run'
@@ -502,7 +502,7 @@ function isUsableBound(usd: number | null): usd is number {
 function numericBasis(
   minUsd: number,
   maxUsd: number,
-  format: CreditFormatOptions | undefined
+  format: CreditFormatOptions | undefined,
 ): NodeRunPrice {
   const suffix = format?.suffix
   if (suffix !== undefined && typeof suffix !== 'string') return INVALID_PRICE
@@ -520,7 +520,7 @@ function numericBasis(
 
 function classifyScalar(
   usd: unknown,
-  format: CreditFormatOptions | undefined
+  format: CreditFormatOptions | undefined,
 ): NodeRunPrice {
   const value = asFiniteNumber(usd)
   if (!isUsableBound(value)) return INVALID_PRICE
@@ -528,7 +528,7 @@ function classifyScalar(
 }
 
 function classifyRange(
-  result: Extract<PricingResult, { type: 'range_usd' }>
+  result: Extract<PricingResult, { type: 'range_usd' }>,
 ): NodeRunPrice {
   const minUsd = asFiniteNumber(result.min_usd)
   const maxUsd = asFiniteNumber(result.max_usd)
@@ -536,12 +536,12 @@ function classifyRange(
   return numericBasis(
     Math.min(minUsd, maxUsd),
     Math.max(minUsd, maxUsd),
-    result.format
+    result.format,
   )
 }
 
 function classifyList(
-  result: Extract<PricingResult, { type: 'list_usd' }>
+  result: Extract<PricingResult, { type: 'list_usd' }>,
 ): NodeRunPrice {
   if (result.usd.length === 0) return INVALID_PRICE
   let minUsd = Number.POSITIVE_INFINITY
@@ -621,7 +621,7 @@ function isSummableEntry(entry: ApiNodeCostEntry): boolean {
 
 /** Sum the per-run entries and return what was excluded from the bounds. */
 export function estimateApiNodeRunCost(
-  entries: readonly ApiNodeCostEntry[]
+  entries: readonly ApiNodeCostEntry[],
 ): ApiNodeCostEstimate {
   let minUsd = 0
   let maxUsd = 0
@@ -669,7 +669,7 @@ export function estimateApiNodeRunCost(
     unpriced,
     coverage,
     isLowerBound: excluded > 0,
-    approximate
+    approximate,
   }
 }
 
@@ -680,7 +680,7 @@ export function estimateApiNodeRunCost(
 export async function evaluatePricingBasis(
   name: string,
   badge: PriceBadge | undefined,
-  context: JsonataEvalContext
+  context: JsonataEvalContext,
 ): Promise<NodeRunPrice> {
   const rule = badge ? getCompiledRuleForNodeType(name, badge) : null
   if (!rule?._compiled) return INVALID_PRICE

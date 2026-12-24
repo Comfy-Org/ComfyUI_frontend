@@ -16,7 +16,7 @@ import {
   toOrbitCameraInfoState,
   verticalTerm,
   zoomToDisplayDistance,
-  zoomToLensZoom
+  zoomToLensZoom,
 } from './cameraAngleMath'
 import {
   CAMERA_ANGLE_FOV,
@@ -26,7 +26,7 @@ import {
   MIN_LENS_ZOOM,
   ORBIT_SPHERE_RADIUS,
   SUBJECT_CENTER,
-  SUBJECT_DISTANCE
+  SUBJECT_DISTANCE,
 } from './types'
 import type { CameraAngleState } from './types'
 
@@ -41,7 +41,7 @@ describe('term buckets', () => {
     [180, 'back'],
     [270, 'left'],
     [338, 'front'],
-    [-45, 'frontLeft']
+    [-45, 'frontLeft'],
   ])('maps %d° to the %s sector', ([angle, key]) => {
     expect(horizontalTerm(angle).key).toBe(key)
   })
@@ -51,7 +51,7 @@ describe('term buckets', () => {
     [-15, 'eyeLevel'],
     [14, 'eyeLevel'],
     [15, 'elevated'],
-    [45, 'highAngle']
+    [45, 'highAngle'],
   ])('maps %d° elevation to %s', ([angle, key]) => {
     expect(verticalTerm(angle).key).toBe(key)
   })
@@ -61,14 +61,14 @@ describe('term buckets', () => {
     [1.9, 'wide'],
     [2, 'medium'],
     [6, 'closeUp'],
-    [10, 'closeUp']
+    [10, 'closeUp'],
   ])('maps zoom %d to %s', ([zoom, key]) => {
     expect(distanceTerm(zoom).key).toBe(key)
   })
 
   it('joins the three prompt phrases in order', () => {
     expect(
-      describeCameraAngle({ horizontal: 135, vertical: 50, zoom: 1 })
+      describeCameraAngle({ horizontal: 135, vertical: 50, zoom: 1 }),
     ).toBe('back-right quarter view high-angle shot wide shot')
   })
 })
@@ -84,17 +84,17 @@ describe('state normalisation', () => {
     expect(clampState({ horizontal: 400, vertical: -90, zoom: 99 })).toEqual({
       horizontal: 360,
       vertical: -30,
-      zoom: 10
+      zoom: 10,
     })
   })
 
   it('rounds angles to whole degrees and zoom to a tenth for the widgets', () => {
     expect(
-      roundState({ horizontal: 328.6, vertical: 35.4, zoom: 3.49999 })
+      roundState({ horizontal: 328.6, vertical: 35.4, zoom: 3.49999 }),
     ).toEqual({
       horizontal: 329,
       vertical: 35,
-      zoom: 3.5
+      zoom: 3.5,
     })
   })
 
@@ -118,7 +118,8 @@ describe('state normalisation', () => {
     expect(zoomToDisplayDistance(10)).toBe(MIN_DISPLAY_DISTANCE)
     expect(displayDistanceToZoom(zoomToDisplayDistance(7))).toBeCloseTo(7)
     expect(
-      toHandleOrbitState({ horizontal: 0, vertical: 0, zoom: 0 }).orbit.distance
+      toHandleOrbitState({ horizontal: 0, vertical: 0, zoom: 0 }).orbit
+        .distance,
     ).toBe(MAX_DISPLAY_DISTANCE)
   })
 
@@ -126,7 +127,7 @@ describe('state normalisation', () => {
     const state = toOrbitCameraInfoState({
       horizontal: 30,
       vertical: 10,
-      zoom: 0
+      zoom: 0,
     })
     expect(state.mode).toBe('orbit')
     expect(state.target).toEqual({ x: 0, y: 0, z: 0 })
@@ -135,7 +136,7 @@ describe('state normalisation', () => {
     expect(state.orbit).toEqual({
       yaw: 30,
       pitch: 10,
-      distance: SUBJECT_DISTANCE
+      distance: SUBJECT_DISTANCE,
     })
   })
 
@@ -143,7 +144,7 @@ describe('state normalisation', () => {
     const state = toOrbitCameraInfoState({
       horizontal: 0,
       vertical: 0,
-      zoom: 10
+      zoom: 10,
     })
     expect(state.orbit.distance).toBe(SUBJECT_DISTANCE)
     expect(state.zoom).toBe(MAX_LENS_ZOOM)
@@ -173,7 +174,7 @@ describe('handle drag', () => {
     const next = stateFromHandleDrag('yaw', FRONT, {
       x: -1,
       y: SUBJECT_CENTER.y,
-      z: 0
+      z: 0,
     })
     expect(next.horizontal).toBeCloseTo(270)
   })
@@ -182,14 +183,14 @@ describe('handle drag', () => {
     const above = stateFromHandleDrag('pitch', FRONT, {
       x: 0,
       y: SUBJECT_CENTER.y + 1,
-      z: 1
+      z: 1,
     })
     expect(above.vertical).toBeCloseTo(45)
 
     const tooHigh = stateFromHandleDrag('pitch', FRONT, {
       x: 0,
       y: SUBJECT_CENTER.y + 10,
-      z: 0.1
+      z: 0.1,
     })
     expect(tooHigh.vertical).toBe(60)
   })
@@ -198,7 +199,7 @@ describe('handle drag', () => {
     const next = stateFromHandleDrag('distance', FRONT, {
       x: 0,
       y: SUBJECT_CENTER.y,
-      z: MIN_DISPLAY_DISTANCE
+      z: MIN_DISPLAY_DISTANCE,
     })
     expect(next.zoom).toBeCloseTo(10)
   })

@@ -16,16 +16,15 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
-
 import Input from '@comfyorg/design-system/input/Input'
+import { nextTick, ref, watch } from 'vue'
 
 const {
   label,
   value,
   min,
   max,
-  step = 1
+  step = 1,
 } = defineProps<{
   label: string
   value: number
@@ -42,7 +41,7 @@ watch(
   () => value,
   (next) => {
     draft.value = next
-  }
+  },
 )
 
 function onChange(): void {

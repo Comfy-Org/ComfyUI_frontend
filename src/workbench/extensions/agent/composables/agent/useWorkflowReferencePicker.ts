@@ -4,7 +4,7 @@ import type { PromptEditor } from '@/workbench/extensions/agent/types/promptEdit
 import type {
   WorkflowReference,
   WorkflowReferenceMetadata,
-  WorkflowReferenceOption
+  WorkflowReferenceOption,
 } from '@/workbench/extensions/agent/types/workflowReference'
 
 interface WorkflowReferencePickerOptions<TCapture = unknown> {
@@ -14,18 +14,18 @@ interface WorkflowReferencePickerOptions<TCapture = unknown> {
   editableWorkflowId: () => string | undefined
   selecting: () => boolean
   resolve: (
-    workflow: WorkflowReferenceOption
+    workflow: WorkflowReferenceOption,
   ) => Promise<WorkflowReferenceMetadata | undefined>
   captureInsertion?: (from?: number, to?: number) => TCapture
   isInsertionLive?: (captured: TCapture) => boolean
   insertInBackground?: (
     captured: TCapture,
-    reference: WorkflowReferenceMetadata
+    reference: WorkflowReferenceMetadata,
   ) => void
 }
 
 export function useWorkflowReferencePicker<TCapture = unknown>(
-  options: WorkflowReferencePickerOptions<TCapture>
+  options: WorkflowReferencePickerOptions<TCapture>,
 ) {
   const eligibleWorkflows = computed(() => {
     const selectedIds = new Set(options.references().map(({ id }) => id))
@@ -34,14 +34,14 @@ export function useWorkflowReferencePicker<TCapture = unknown>(
       .filter(
         ({ id }) =>
           id === undefined ||
-          (id !== options.editableWorkflowId() && !selectedIds.has(id))
+          (id !== options.editableWorkflowId() && !selectedIds.has(id)),
       )
   })
 
   async function selectWorkflow(
     workflow: WorkflowReferenceOption,
     from?: number,
-    to?: number
+    to?: number,
   ): Promise<boolean> {
     if (options.selecting()) return false
     const insertion = options.editor()?.captureInsertion(from, to)

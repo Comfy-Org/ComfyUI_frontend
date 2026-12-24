@@ -31,10 +31,10 @@
 </template>
 
 <script setup lang="ts">
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import type { StyleValue } from 'vue'
 
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import { useIntersectionObserver } from '@/composables/useIntersectionObserver'
 import { useMediaCache } from '@/services/mediaCacheService'
 
@@ -46,7 +46,7 @@ const {
   containerClass = '',
   imageClass = '',
   imageStyle,
-  rootMargin = '300px'
+  rootMargin = '300px',
 } = defineProps<{
   src: string
   alt?: string
@@ -73,8 +73,8 @@ useIntersectionObserver(
   },
   {
     rootMargin,
-    threshold: 0.1
-  }
+    threshold: 0.1,
+  },
 )
 
 // Only start loading the image when it's in view
@@ -108,7 +108,7 @@ watch(
       hasError.value = false
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const onImageLoad = () => {

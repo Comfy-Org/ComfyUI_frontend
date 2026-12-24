@@ -76,30 +76,30 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Input from '@comfyorg/design-system/input/Input'
+import BaseModalLayout from '@comfyorg/design-system/layout/BaseModalLayout'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { useAsyncState } from '@vueuse/core'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import BaseModalLayout from '@comfyorg/design-system/layout/BaseModalLayout'
-import Button from '@comfyorg/design-system/button/Button'
-import Input from '@comfyorg/design-system/input/Input'
+import { useModalLayoutLabels } from '@/components/dialog/useModalLayoutLabels'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useErrorHandling } from '@/composables/useErrorHandling'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import ComfyHubPublishNav from '@/platform/workflow/sharing/components/publish/ComfyHubPublishNav.vue'
 import ComfyHubPublishWizardContent from '@/platform/workflow/sharing/components/publish/ComfyHubPublishWizardContent.vue'
+import { useComfyHubProfileGate } from '@/platform/workflow/sharing/composables/useComfyHubProfileGate'
 import { useComfyHubPublishSubmission } from '@/platform/workflow/sharing/composables/useComfyHubPublishSubmission'
 import {
   cachePublishPrefill,
   getCachedPrefill,
-  useComfyHubPublishWizard
+  useComfyHubPublishWizard,
 } from '@/platform/workflow/sharing/composables/useComfyHubPublishWizard'
-import { useComfyHubProfileGate } from '@/platform/workflow/sharing/composables/useComfyHubProfileGate'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyHubPublishFormData } from '@/platform/workflow/sharing/types/comfyHubTypes'
-import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
-import { appendJsonExt } from '@/utils/formatUtil'
-import { useModalLayoutLabels } from '@/components/dialog/useModalLayoutLabels'
 
 const { onClose } = defineProps<{
   onClose: () => void
@@ -107,6 +107,7 @@ const { onClose } = defineProps<{
 
 const { t } = useI18n()
 const toast = useToast()
+const { toastErrorHandler } = useErrorHandling()
 const { fetchProfile } = useComfyHubProfileGate()
 const { submitToComfyHub } = useComfyHubPublishSubmission()
 const shareService = useWorkflowShareService()
@@ -122,7 +123,7 @@ const {
   goBack,
   openProfileCreationStep,
   closeProfileCreationStep,
-  applyPrefill
+  applyPrefill,
 } = useComfyHubPublishWizard()
 const isPublishing = ref(false)
 const isAlreadyPublished = ref(false)
@@ -131,12 +132,17 @@ const workflowName = ref('')
 const nameInputRef = ref<InstanceType<typeof Input> | null>(null)
 
 const isTemporary = computed(
-  () => workflowStore.activeWorkflow?.isTemporary ?? false
+  () => workflowStore.activeWorkflow?.isTemporary ?? false,
 )
 
 function checkNeedsSave() {
   const workflow = workflowStore.activeWorkflow
   needsSave.value = !workflow || workflow.isTemporary || workflow.isModified
+  syncWorkflowName()
+}
+
+function syncWorkflowName() {
+  const workflow = workflowStore.activeWorkflow
   if (workflow) {
     workflowName.value = workflow.filename.replace(/\.json$/i, '')
   }
@@ -150,41 +156,26 @@ watch(needsSave, async (needs) => {
   }
 })
 
-function buildWorkflowPath(directory: string, filename: string): string {
-  const normalizedDirectory = directory.replace(/\/+$/, '')
-  const normalizedFilename = appendJsonExt(filename.replace(/\.json$/i, ''))
-  return normalizedDirectory
-    ? `${normalizedDirectory}/${normalizedFilename}`
-    : normalizedFilename
-}
-
 const { isLoading: isSaving, execute: handleSave } = useAsyncState(
   async () => {
     const workflow = workflowStore.activeWorkflow
     if (!workflow) return
 
-    if (workflow.isTemporary) {
-      const name = workflowName.value.trim()
-      if (!name) return
-      const newPath = buildWorkflowPath(workflow.directory, name)
-      if (!(await workflowService.renameWorkflow(workflow, newPath))) return
-      await workflowStore.saveWorkflow(workflow)
-    } else {
-      await workflowService.saveWorkflow(workflow)
-    }
+    const saved = workflow.isTemporary
+      ? await workflowService.saveWorkflowAs(workflow, {
+          filename: workflowName.value.trim(),
+        })
+      : await workflowService.saveWorkflow(workflow)
+    if (!saved) return
 
     checkNeedsSave()
+    void fetchPublishPrefill()
   },
   undefined,
   {
     immediate: false,
-    onError: (error) => {
-      console.error('Failed to save workflow:', error)
-      toast.error(t('shareWorkflow.saveFailedTitle'), {
-        description: t('shareWorkflow.saveFailedDescription')
-      })
-    }
-  }
+    onError: toastErrorHandler,
+  },
 )
 
 function handlePublishGateComplete() {
@@ -210,7 +201,7 @@ async function handlePublish(): Promise<void> {
     const outcome = await submitToComfyHub(formData.value)
     if (!outcome.ok) {
       toast.error(t('comfyHubPublish.publishFailedTitle'), {
-        description: outcome.message
+        description: outcome.message,
       })
       return
     }
@@ -220,7 +211,7 @@ async function handlePublish(): Promise<void> {
     }
     toast.success(t('comfyHubPublish.publishSuccessTitle'), {
       description: t('comfyHubPublish.publishSuccessDescription'),
-      duration: 5000
+      duration: 5000,
     })
     onClose()
   } catch (error) {
@@ -229,7 +220,7 @@ async function handlePublish(): Promise<void> {
     toast.error(t('comfyHubPublish.publishFailedTitle'), {
       description: reason
         ? t('comfyHubPublish.publishFailedDescriptionWithReason', { reason })
-        : t('comfyHubPublish.publishFailedDescription')
+        : t('comfyHubPublish.publishFailedDescription'),
     })
   } finally {
     isPublishing.value = false
@@ -241,11 +232,12 @@ function updateFormData(patch: Partial<ComfyHubPublishFormData>) {
 }
 
 async function fetchPublishPrefill() {
-  const path = workflowStore.activeWorkflow?.path
-  if (!path) {
+  const workflow = workflowStore.activeWorkflow
+  if (!workflow || workflow.isTemporary) {
     isAlreadyPublished.value = false
     return
   }
+  const { path } = workflow
 
   try {
     const status = await shareService.getPublishStatus(path)
@@ -279,8 +271,9 @@ watch(
   (newPath, oldPath) => {
     if (isPublishing.value) return
     if (!newPath || newPath === oldPath) return
+    syncWorkflowName()
     void fetchPublishPrefill()
-  }
+  },
 )
 
 onBeforeUnmount(() => {

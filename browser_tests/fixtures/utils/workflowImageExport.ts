@@ -6,7 +6,7 @@ type Region = Position & Size
 export async function alignCanvasWithExport(
   comfyPage: ComfyPage,
   exported: Buffer,
-  region?: Region
+  region?: Region,
 ) {
   const { page } = comfyPage
   const pixelRatio = await page.evaluate(() => window.devicePixelRatio)
@@ -26,21 +26,21 @@ export async function alignCanvasWithExport(
   })
   const scale = Math.min(
     width / (bounds[2] - bounds[0] + 128),
-    height / (bounds[3] - bounds[1] + 128)
+    height / (bounds[3] - bounds[1] + 128),
   )
   const crop = region
     ? {
         x: Math.floor((region.x - bounds[0] + 64) * scale),
         y: Math.floor((region.y - bounds[1] + 64) * scale),
         width: Math.floor(region.width * scale),
-        height: Math.floor(region.height * scale)
+        height: Math.floor(region.height * scale),
       }
     : { x: 0, y: 0, width, height }
 
   await comfyPage.canvasOps.setScale(scale / pixelRatio)
   await comfyPage.canvasOps.setOffset([
     64 - bounds[0] - crop.x / scale,
-    64 - bounds[1] - crop.y / scale
+    64 - bounds[1] - crop.y / scale,
   ])
 
   const canvasBox = await comfyPage.canvas.boundingBox()
@@ -49,11 +49,11 @@ export async function alignCanvasWithExport(
     x: canvasBox.x,
     y: canvasBox.y,
     width: crop.width / pixelRatio,
-    height: crop.height / pixelRatio
+    height: crop.height / pixelRatio,
   }
   const pointer = {
     x: canvasBox.x + canvasBox.width - 1,
-    y: canvasBox.y + canvasBox.height - 1
+    y: canvasBox.y + canvasBox.height - 1,
   }
   if (pointer.x < clip.x + clip.width && pointer.y < clip.y + clip.height)
     throw new Error('No room outside the framed region to park the pointer')
@@ -81,11 +81,11 @@ export async function alignCanvasWithExport(
         0,
         0,
         crop.width,
-        crop.height
+        crop.height,
       )
       return canvas.toDataURL('image/png').split(',')[1]
     },
-    { png: exported.toString('base64'), crop }
+    { png: exported.toString('base64'), crop },
   )
   return { clip, exported: Buffer.from(cropped, 'base64') }
 }

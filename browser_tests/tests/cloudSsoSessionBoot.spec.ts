@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
 import { SSO_WEB_SESSION } from '@e2e/fixtures/data/sso'
-import { webSessionTest } from '@e2e/fixtures/webSessionFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { webSessionTest } from '@e2e/fixtures/webSessionFixture'
+import { expect } from '@playwright/test'
 
 /** The session of a person who signed in through their organization's SSO. */
 const test = webSessionTest.extend({
@@ -12,7 +11,7 @@ const test = webSessionTest.extend({
       await route.fulfill(jsonRoute(SSO_WEB_SESSION))
     })
     await use(page)
-  }
+  },
 })
 
 test.describe(
@@ -23,12 +22,12 @@ test.describe(
 
     test.use({
       firebaseLogin: false,
-      serverFeatures: { sso_enabled: true }
+      serverFeatures: { sso_enabled: true },
     })
 
     test('a session-only SSO user boots into the app as the session user, with no Firebase traffic', async ({
       comfyPage,
-      firebaseRequests
+      firebaseRequests,
     }) => {
       const page = comfyPage.page
       await comfyPage.waitForAppReady()
@@ -41,11 +40,11 @@ test.describe(
 
       expect(
         await page.evaluate(() =>
-          localStorage.getItem('Comfy.WebSession.SsoHint')
+          localStorage.getItem('Comfy.WebSession.SsoHint'),
         ),
-        'the SSO session leaves its email for a later SSO re-entry'
+        'the SSO session leaves its email for a later SSO re-entry',
       ).toBe(JSON.stringify({ email: SSO_WEB_SESSION.user.email }))
       expect(firebaseRequests).toEqual([])
     })
-  }
+  },
 )

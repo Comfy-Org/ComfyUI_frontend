@@ -11,7 +11,7 @@ const oxlintEntry = path.join(repoRoot, 'node_modules/oxlint/bin/oxlint')
 
 export const SERVER_FACT_CONFIG = path.join(
   repoRoot,
-  'tools/oxlint-plugins/serverFacts.oxlintrc.json'
+  'tools/oxlint-plugins/serverFacts.oxlintrc.json',
 )
 
 export type LintOutcome =
@@ -20,32 +20,32 @@ export type LintOutcome =
 
 export function lintServerFacts(
   files: readonly string[],
-  { cwd, config }: { cwd: string; config: string }
+  { cwd, config }: { cwd: string; config: string },
 ): LintOutcome {
   if (files.length === 0) return { ok: true, diagnostics: [] }
   const result = spawnSync(
     process.execPath,
     [oxlintEntry, '-c', config, '--format', 'json', ...files],
-    { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, windowsHide: true }
+    { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, windowsHide: true },
   )
   const parsed = oxlintReportSchema.safeParse(parseJson(result.stdout))
   return parsed.success
     ? { ok: true, diagnostics: parsed.data.diagnostics }
     : {
         ok: false,
-        detail: `oxlint did not produce a report (exit ${result.status}). ${result.error?.message ?? ''}${result.stderr}${result.stdout}`
+        detail: `oxlint did not produce a report (exit ${result.status}). ${result.error?.message ?? ''}${result.stderr}${result.stdout}`,
       }
 }
 
 /** Lints file contents at their repo-relative paths without touching the checkout. */
 export function lintSnapshot(
   contents: ReadonlyMap<string, string>,
-  config: string = SERVER_FACT_CONFIG
+  config: string = SERVER_FACT_CONFIG,
 ): LintOutcome {
   const mirror = mkdtempSync(path.join(tmpdir(), 'server-facts-'))
   try {
     const escaping = [...contents.keys()].find(
-      (file) => !isInside(mirror, path.resolve(mirror, file))
+      (file) => !isInside(mirror, path.resolve(mirror, file)),
     )
     if (escaping !== undefined) {
       return { ok: false, detail: `${escaping} resolves outside the snapshot` }

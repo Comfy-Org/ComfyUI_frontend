@@ -1,20 +1,19 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { useRoute, useRouter } from 'vue-router'
 import type { LocationQueryRaw } from 'vue-router'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
-
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
 import {
   capturePreservedQuery,
   clearPreservedQuery,
   hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 
 const NAMESPACE = PRESERVED_QUERY_NAMESPACES.TOPUP
 const OUT_OF_CREDITS = 'out_of_credits'
@@ -34,7 +33,7 @@ type TopUpLinkAction = 'none' | 'strip' | 'refuse' | 'open'
 /** What a `?topup=` value asks for, given whether its workspace link was refused. */
 export function topUpLinkAction({
   param,
-  workspaceLinkRefused
+  workspaceLinkRefused,
 }: {
   param: unknown
   workspaceLinkRefused: boolean
@@ -79,7 +78,7 @@ export function useTopUpUrlLoader() {
 
     telemetry?.trackAddApiCreditButtonClicked({ source: 'deep_link' })
     void showTopUpCreditsDialog({
-      source: paymentIntentSourceForAddCreditsClick('deep_link')
+      source: paymentIntentSourceForAddCreditsClick('deep_link'),
     })
   }
 
@@ -90,7 +89,7 @@ export function useTopUpUrlLoader() {
       mergePreservedQueryIntoQuery(NAMESPACE, route.query) ?? route.query
     const action = topUpLinkAction({
       param: query.topup,
-      workspaceLinkRefused
+      workspaceLinkRefused,
     })
     if (action === 'none') return
     if (action === 'open') await initialize()
@@ -101,6 +100,6 @@ export function useTopUpUrlLoader() {
   }
 
   return {
-    loadTopUpFromUrl
+    loadTopUpFromUrl,
   }
 }

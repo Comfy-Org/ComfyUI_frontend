@@ -3,10 +3,10 @@
 </template>
 
 <script setup lang="ts">
+import { useMaskEditorStore } from '@comfyorg/mask-editor/maskEditorStore'
+import EditorToolbar from '@comfyorg/mask-editor/ui/EditorToolbar'
 import { ref } from 'vue'
 
-import EditorToolbar from '@comfyorg/mask-editor/ui/EditorToolbar'
-import { useMaskEditorStore } from '@comfyorg/mask-editor/maskEditorStore'
 import { useMaskEditorSaver } from '@/renderer/extensions/maskEditor/composables/useMaskEditorSaver'
 import { useDialogStore } from '@/stores/dialogStore'
 

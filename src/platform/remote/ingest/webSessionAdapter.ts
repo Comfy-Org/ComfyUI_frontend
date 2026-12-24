@@ -1,15 +1,14 @@
+import {
+  combineAbortSignals,
+  createTimeoutSignal,
+} from '@comfyorg/api-client/abortSignal'
+import type { WebSessionSend } from '@comfyorg/api-client/webSessionFetch'
 import type {
   AxiosAdapter,
   AxiosResponse,
-  InternalAxiosRequestConfig
+  InternalAxiosRequestConfig,
 } from 'axios'
 import axios, { AxiosError } from 'axios'
-
-import {
-  combineAbortSignals,
-  createTimeoutSignal
-} from '@comfyorg/api-client/abortSignal'
-import type { WebSessionSend } from '@comfyorg/api-client/webSessionFetch'
 
 function requestHeaders({ headers }: InternalAxiosRequestConfig): Headers {
   const result = new Headers()
@@ -21,7 +20,7 @@ function requestHeaders({ headers }: InternalAxiosRequestConfig): Headers {
 
 function requestSignal({
   signal,
-  timeout
+  timeout,
 }: InternalAxiosRequestConfig): AbortSignal {
   const signals: AbortSignal[] = []
   if (signal instanceof AbortSignal) signals.push(signal)
@@ -31,7 +30,7 @@ function requestSignal({
 
 function statusError(
   config: InternalAxiosRequestConfig,
-  response: AxiosResponse<string>
+  response: AxiosResponse<string>,
 ): AxiosError {
   return new AxiosError(
     `Request failed with status code ${response.status}`,
@@ -40,7 +39,7 @@ function statusError(
       : AxiosError.ERR_BAD_REQUEST,
     config,
     undefined,
-    response
+    response,
   )
 }
 
@@ -53,7 +52,7 @@ type RequestErrorOptions = {
 function requestError({
   error,
   signal,
-  config
+  config,
 }: RequestErrorOptions): AxiosError {
   if (!signal.aborted) {
     return AxiosError.from(error, AxiosError.ERR_NETWORK, config)
@@ -66,7 +65,7 @@ function requestError({
   }
   return new axios.CanceledError(
     signal.reason instanceof Error ? signal.reason.message : undefined,
-    config
+    config,
   )
 }
 
@@ -80,7 +79,7 @@ export function createWebSessionAdapter(send: WebSessionSend): AxiosAdapter {
         method: config.method?.toUpperCase(),
         headers: requestHeaders(config),
         body: config.data,
-        signal
+        signal,
       })
       data = await response.text()
     } catch (error) {
@@ -92,7 +91,7 @@ export function createWebSessionAdapter(send: WebSessionSend): AxiosAdapter {
       status: response.status,
       statusText: response.statusText,
       headers: Object.fromEntries(response.headers),
-      config
+      config,
     }
     if (config.validateStatus?.(result.status) === false) {
       throw statusError(config, result)

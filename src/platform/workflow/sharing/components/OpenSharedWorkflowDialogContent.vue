@@ -56,7 +56,7 @@
         :class="
           cn(
             'flex min-h-0 flex-col gap-8 overflow-y-auto px-8 pt-4 pb-6',
-            hasAssets && 'md:flex-row'
+            hasAssets && 'md:flex-row',
           )
         "
       >
@@ -109,7 +109,7 @@
                   :class="
                     cn(
                       'icon-[lucide--chevron-right] text-muted-foreground transition-transform',
-                      isWarningExpanded && 'rotate-90'
+                      isWarningExpanded && 'rotate-90',
                     )
                   "
                 />
@@ -168,21 +168,22 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useAsyncState } from '@vueuse/core'
 import {
   CollapsibleContent,
   CollapsibleRoot,
-  CollapsibleTrigger
+  CollapsibleTrigger,
 } from 'reka-ui'
 import { computed, ref } from 'vue'
 
-import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
-import AssetSectionList from '@/platform/workflow/sharing/components/AssetSectionList.vue'
-import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
-import Button from '@comfyorg/design-system/button/Button'
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
-import { cn } from '@comfyorg/tailwind-utils'
+import AssetSectionList from '@/platform/workflow/sharing/components/AssetSectionList.vue'
+import { reportSharedWorkflowLoadFailure } from '@/platform/workflow/sharing/services/sharedWorkflowLoadError'
+import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
+import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 
 type OpeningAction = 'copy-and-open' | 'open-only'
 
@@ -191,7 +192,7 @@ const {
   openingAction = null,
   onConfirm,
   onOpenWithoutImporting,
-  onCancel
+  onCancel,
 } = defineProps<{
   shareId: string
   openingAction?: OpeningAction | null
@@ -206,11 +207,18 @@ const isWarningExpanded = ref(true)
 const {
   state: sharedWorkflow,
   isLoading,
-  error
-} = useAsyncState(() => workflowShareService.getSharedWorkflow(shareId), null)
+  error,
+} = useAsyncState(() => workflowShareService.getSharedWorkflow(shareId), null, {
+  onError: (loadError) =>
+    reportSharedWorkflowLoadFailure(
+      loadError,
+      'error_loading_shared_workflow',
+      shareId,
+    ),
+})
 
 const nonOwnedAssets = computed(
-  () => sharedWorkflow.value?.assets.filter((a) => !a.in_library) ?? []
+  () => sharedWorkflow.value?.assets.filter((a) => !a.in_library) ?? [],
 )
 
 const hasAssets = computed(() => nonOwnedAssets.value.length > 0)

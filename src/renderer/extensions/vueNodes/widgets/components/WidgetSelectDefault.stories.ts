@@ -1,10 +1,10 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId as toWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, waitFor, within } from 'storybook/test'
 import { onBeforeUnmount, ref, watch } from 'vue'
 
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId as toWidgetId } from '@comfyorg/graph-model/widgetId'
 import { createUuidv4 } from '@/utils/uuid'
 
 import WidgetSelectDefault from './WidgetSelectDefault.vue'
@@ -31,9 +31,9 @@ const meta: Meta<{
       'None',
       'studio/models/portrait.safetensors',
       'studio/models/landscape.safetensors',
-      'archive/portrait.safetensors'
+      'archive/portrait.safetensors',
     ],
-    onChange: fn()
+    onChange: fn(),
   },
   render: (args) => ({
     components: { WidgetSelectDefault },
@@ -43,7 +43,7 @@ const meta: Meta<{
         () => args.value,
         (next) => {
           value.value = next
-        }
+        },
       )
       const graphId = createUuidv4()
       const widgetId = toWidgetId(graphId, toNodeId(1), 'ckpt_name')
@@ -54,14 +54,14 @@ const meta: Meta<{
           options: {
             values: args.options,
             disabled: args.disabled,
-            advanced: args.advanced
-          }
+            advanced: args.advanced,
+          },
         }),
         ({ value, options }) => {
           store.registerWidget(widgetId, { type: 'COMBO', value, options })
           store.setValue(widgetId, value)
         },
-        { immediate: true }
+        { immediate: true },
       )
       onBeforeUnmount(() => store.clearGraph(graphId))
       return { args, widgetId, value }
@@ -71,8 +71,8 @@ const meta: Meta<{
         <output aria-label="Selected model" class="break-all text-muted-foreground">{{ value }}</output>
         <WidgetSelectDefault v-model="value" :widget-id :filename-summary="args.filenameSummary" @update:model-value="args.onChange" />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export default meta
@@ -82,24 +82,24 @@ function labyrinthBranch(directory: string, depth: number): string[] {
   return [
     ...Array.from(
       { length: 3 },
-      (_, index) => `${directory}/model-${index}.safetensors`
+      (_, index) => `${directory}/model-${index}.safetensors`,
     ),
     ...(depth === 0
       ? []
       : Array.from({ length: 3 }, (_, index) =>
-          labyrinthBranch(`${directory}/door-${index}`, depth - 1)
-        ).flat())
+          labyrinthBranch(`${directory}/door-${index}`, depth - 1),
+        ).flat()),
   ]
 }
 
 const labyrinthCorridor = Array.from(
   { length: 48 },
-  (_, index) => `turn-${String(index + 1).padStart(2, '0')}`
+  (_, index) => `turn-${String(index + 1).padStart(2, '0')}`,
 )
 const labyrinthDeepFolder = [
   'Labyrinth',
   'vault',
-  ...labyrinthCorridor.slice(0, 40)
+  ...labyrinthCorridor.slice(0, 40),
 ].join('/')
 const labyrinthOptions = [
   'None',
@@ -108,17 +108,17 @@ const labyrinthOptions = [
     const directory = [
       'Labyrinth',
       'vault',
-      ...labyrinthCorridor.slice(0, index + 1)
+      ...labyrinthCorridor.slice(0, index + 1),
     ].join('/')
     return [
       `${directory}/anchor.safetensors`,
       `${directory}/exit.safetensors`,
       ...Array.from({ length: 3 }, (_, branch) => [
         `${directory}/detour-${branch}/portrait.safetensors`,
-        `${directory}/detour-${branch}/landscape.safetensors`
-      ]).flat()
+        `${directory}/detour-${branch}/landscape.safetensors`,
+      ]).flat(),
     ]
-  })
+  }),
 ]
 
 export const Default: Story = {
@@ -126,8 +126,8 @@ export const Default: Story = {
     value: 'portrait.safetensors',
     width: 300,
     filenameSummary: false,
-    options: ['portrait.safetensors', 'landscape.safetensors']
-  }
+    options: ['portrait.safetensors', 'landscape.safetensors'],
+  },
 }
 
 export const MissingModel: Story = {
@@ -137,7 +137,7 @@ export const MissingModel: Story = {
     await expect(trigger).toHaveAttribute('aria-invalid', 'true')
     await userEvent.tab()
     await expect(trigger).toHaveFocus()
-  }
+  },
 }
 
 export const Folders: Story = {
@@ -145,9 +145,9 @@ export const Folders: Story = {
     await userEvent.click(canvas.getByRole('combobox', { name: 'ckpt_name' }))
     const popup = within(canvasElement.ownerDocument.body)
     await expect(
-      popup.getByRole('option', { name: 'Folder: studio' })
+      popup.getByRole('option', { name: 'Folder: studio' }),
     ).toBeVisible()
-  }
+  },
 }
 
 export const NestedFolder: Story = {
@@ -158,30 +158,30 @@ export const NestedFolder: Story = {
     await userEvent.click(popup.getByRole('option', { name: 'Folder: studio' }))
     await userEvent.click(popup.getByRole('option', { name: 'Folder: models' }))
     await userEvent.click(
-      popup.getByRole('button', { name: 'Back: studio / models' })
+      popup.getByRole('button', { name: 'Back: studio / models' }),
     )
     await expect(
-      popup.getByRole('option', { name: 'Folder: models' })
+      popup.getByRole('option', { name: 'Folder: models' }),
     ).toBeVisible()
     await expect(canvas.getByLabelText('Selected model')).toHaveTextContent(
-      'None'
+      'None',
     )
     await userEvent.click(popup.getByRole('option', { name: 'Folder: models' }))
     await userEvent.click(
-      popup.getByRole('option', { name: 'landscape.safetensors' })
+      popup.getByRole('option', { name: 'landscape.safetensors' }),
     )
     await expect(canvas.getByLabelText('Selected model')).toHaveTextContent(
-      'studio/models/landscape.safetensors'
+      'studio/models/landscape.safetensors',
     )
     await expect(trigger).toHaveTextContent('landscape.safetensors')
     await userEvent.click(trigger)
     await expect(
       popup.getByRole('option', {
         name: 'landscape.safetensors',
-        selected: true
-      })
+        selected: true,
+      }),
     ).toBeVisible()
-  }
+  },
 }
 
 export const EmptySearch: Story = {
@@ -192,18 +192,18 @@ export const EmptySearch: Story = {
     const search = popup.getByRole('combobox', { name: 'Search' })
     await userEvent.type(search, 'missing-model')
     await expect(popup.getByRole('status', { name: '' })).toHaveTextContent(
-      'No Results Found'
+      'No Results Found',
     )
     await expect(search).not.toHaveAttribute('aria-activedescendant')
     await userEvent.clear(search)
     await expect(
-      popup.getByRole('option', { name: 'Folder: models' })
+      popup.getByRole('option', { name: 'Folder: models' }),
     ).toBeVisible()
     await userEvent.type(search, 'missing-model')
     await expect(canvas.getByLabelText('Selected model')).toHaveTextContent(
-      'None'
+      'None',
     )
-  }
+  },
 }
 
 export const WindowsPaths: Story = {
@@ -211,8 +211,8 @@ export const WindowsPaths: Story = {
     options: [
       'None',
       'studio\\models\\portrait.safetensors',
-      'studio\\models\\landscape.safetensors'
-    ]
+      'studio\\models\\landscape.safetensors',
+    ],
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
     const popup = within(canvasElement.ownerDocument.body)
@@ -221,19 +221,19 @@ export const WindowsPaths: Story = {
     await userEvent.click(popup.getByRole('option', { name: 'Folder: studio' }))
     await userEvent.click(popup.getByRole('option', { name: 'Folder: models' }))
     await userEvent.click(
-      popup.getByRole('option', { name: 'portrait.safetensors' })
+      popup.getByRole('option', { name: 'portrait.safetensors' }),
     )
     await expect(canvas.getByLabelText('Selected model')).toHaveTextContent(
-      'studio\\models\\portrait.safetensors'
+      'studio\\models\\portrait.safetensors',
     )
     await userEvent.click(trigger)
     await expect(
       popup.getByRole('option', {
         name: 'portrait.safetensors',
-        selected: true
-      })
+        selected: true,
+      }),
     ).toBeVisible()
-  }
+  },
 }
 
 export const DeepSearch: Story = {
@@ -244,15 +244,15 @@ export const DeepSearch: Story = {
     await userEvent.click(popup.getByRole('option', { name: 'Folder: models' }))
     await userEvent.type(
       popup.getByRole('combobox', { name: 'Search' }),
-      'PORTRAIT'
+      'PORTRAIT',
     )
     await expect(
-      popup.getByRole('option', { name: 'archive/portrait.safetensors' })
+      popup.getByRole('option', { name: 'archive/portrait.safetensors' }),
     ).toBeVisible()
     await expect(
-      popup.getByRole('option', { name: 'studio/models/portrait.safetensors' })
+      popup.getByRole('option', { name: 'studio/models/portrait.safetensors' }),
     ).toBeVisible()
-  }
+  },
 }
 
 export const SelectedFolder: Story = {
@@ -261,23 +261,23 @@ export const SelectedFolder: Story = {
     options: Array.from(
       { length: 1000 },
       (_, index) =>
-        `studio/models/model_${String(index).padStart(4, '0')}.safetensors`
-    )
+        `studio/models/model_${String(index).padStart(4, '0')}.safetensors`,
+    ),
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole('combobox', { name: 'ckpt_name' }))
     const popup = within(canvasElement.ownerDocument.body)
     const selected = await popup.findByRole('option', {
       name: 'model_0999.safetensors',
-      selected: true
+      selected: true,
     })
     await waitFor(() =>
       expect(popup.getByRole('combobox', { name: 'Search' })).toHaveAttribute(
         'aria-activedescendant',
-        selected.id
-      )
+        selected.id,
+      ),
     )
-  }
+  },
 }
 
 export const ManyOptions: Story = {
@@ -286,8 +286,8 @@ export const ManyOptions: Story = {
     value: 'model_00.safetensors',
     options: Array.from(
       { length: 40 },
-      (_, index) => `model_${String(index).padStart(2, '0')}.safetensors`
-    )
+      (_, index) => `model_${String(index).padStart(2, '0')}.safetensors`,
+    ),
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole('combobox', { name: 'ckpt_name' }))
@@ -300,13 +300,13 @@ export const ManyOptions: Story = {
       await expect(option.top).toBeGreaterThanOrEqual(viewport.top)
       await expect(option.bottom).toBeLessThanOrEqual(viewport.bottom)
     })
-  }
+  },
 }
 
 export const Labyrinth: Story = {
   args: {
     value: `${labyrinthDeepFolder}/anchor.safetensors`,
-    options: labyrinthOptions
+    options: labyrinthOptions,
   },
   play: async ({ canvas, canvasElement, userEvent }) => {
     const popup = within(canvasElement.ownerDocument.body)
@@ -320,34 +320,34 @@ export const Labyrinth: Story = {
     const search = popup.getByRole('combobox', { name: 'Search' })
     await userEvent.type(search, 'atrium')
     await expect(popup.getByRole('status', { name: '' })).toHaveTextContent(
-      'No Results Found'
+      'No Results Found',
     )
     await userEvent.tab()
     await expect(
-      popup.getByRole('button', { name: /^Unlock folder:/ })
+      popup.getByRole('button', { name: /^Unlock folder:/ }),
     ).toHaveFocus()
     await userEvent.keyboard(' ')
     await expect(search).toHaveFocus()
     await expect(search).toHaveValue('atrium')
     await expect(
       await popup.findByRole('option', {
-        name: 'Labyrinth/atrium/model-0.safetensors'
-      })
+        name: 'Labyrinth/atrium/model-0.safetensors',
+      }),
     ).toBeVisible()
     await userEvent.clear(search)
     await userEvent.click(popup.getByRole('button', { name: /^Lock folder:/ }))
     await userEvent.click(
-      popup.getByRole('option', { name: 'exit.safetensors' })
+      popup.getByRole('option', { name: 'exit.safetensors' }),
     )
     await userEvent.click(previous)
     await expect(canvas.getByLabelText('Selected model')).toHaveTextContent(
-      `${labyrinthDeepFolder}/anchor.safetensors`
+      `${labyrinthDeepFolder}/anchor.safetensors`,
     )
     await expect(previous).toBeDisabled()
     await userEvent.click(trigger)
     await expect(
-      popup.getByRole('option', { name: 'Folder: turn-41' })
+      popup.getByRole('option', { name: 'Folder: turn-41' }),
     ).toBeVisible()
     await expect(popup.queryByRole('button', { name: /^Back:/ })).toBeNull()
-  }
+  },
 }

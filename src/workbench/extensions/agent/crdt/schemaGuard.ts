@@ -29,7 +29,7 @@ import { assert } from '@/base/assert'
 export class FollowerSchemaError extends Error {
   constructor(
     readonly found: unknown,
-    message: string
+    message: string,
   ) {
     super(message)
     this.name = 'FollowerSchemaError'
@@ -67,7 +67,7 @@ export function assertReadableSchema(doc: Y.Doc): void {
     assert(
       false,
       'CRDT follower: doc meta.schema_version is not the layout this build reads — refusing to project it (fail-closed, keep-alive invariant KA-11)',
-      { found }
+      { found },
     )
   } catch {
     // Swallowed on purpose. `assert` throws only under DEV, so it is NOT a

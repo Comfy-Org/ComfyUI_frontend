@@ -1,15 +1,14 @@
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { createLargePng } from '@e2e/fixtures/data/largePng'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { uploadInputImage } from '@e2e/fixtures/utils/uploadInputImage'
+import { expect } from '@playwright/test'
 
 const GRID_NODE_COUNT = 12
 
 export const GRID_IMAGE_NAMES = Array.from(
   { length: GRID_NODE_COUNT },
-  (_, i) => `perf_grid_${i}.png`
+  (_, i) => `perf_grid_${i}.png`,
 )
 
 export const GRID_LOGGED_FIELDS = [
@@ -18,7 +17,7 @@ export const GRID_LOGGED_FIELDS = [
   'p95FrameDurationMs',
   'totalBlockingTimeMs',
   'taskDurationMs',
-  'heapUsedBytes'
+  'heapUsedBytes',
 ] as const
 
 export async function uploadGridImages(comfyPage: ComfyPage, size: number) {
@@ -29,18 +28,18 @@ export async function uploadGridImages(comfyPage: ComfyPage, size: number) {
 
 export async function waitForGridImagesDecoded(
   comfyPage: ComfyPage,
-  displaySize: number
+  displaySize: number,
 ) {
   await expect(comfyPage.page.getByTestId(TestIds.node.mainImage)).toHaveCount(
     GRID_NODE_COUNT,
-    { timeout: 30_000 }
+    { timeout: 30_000 },
   )
   await comfyPage.page.waitForFunction(
     async ({ count, displaySize, testId }) => {
       const imgs = [
         ...document.querySelectorAll<HTMLImageElement>(
-          `[data-testid="${testId}"]`
-        )
+          `[data-testid="${testId}"]`,
+        ),
       ]
       if (imgs.length !== count) return false
       if (
@@ -48,7 +47,7 @@ export async function waitForGridImagesDecoded(
           (img) =>
             img.complete &&
             img.naturalWidth === displaySize &&
-            img.naturalHeight === displaySize
+            img.naturalHeight === displaySize,
         )
       )
         return false
@@ -56,7 +55,7 @@ export async function waitForGridImagesDecoded(
       return true
     },
     { count: GRID_NODE_COUNT, displaySize, testId: TestIds.node.mainImage },
-    { timeout: 30_000, polling: 100 }
+    { timeout: 30_000, polling: 100 },
   )
 }
 

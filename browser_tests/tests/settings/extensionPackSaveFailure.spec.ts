@@ -1,7 +1,7 @@
 import type { GetExtensionsResponse } from '@comfyorg/ingest-types'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 const PACK_SWITCH = 'Extension folder agent-cushions'
@@ -10,12 +10,12 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/extensions', (route) =>
     route.fulfill({
       json: [
-        '/extensions/agent-cushions/main.js'
-      ] satisfies GetExtensionsResponse
-    })
+        '/extensions/agent-cushions/main.js',
+      ] satisfies GetExtensionsResponse,
+    }),
   )
   await page.route('**/extensions/agent-cushions/main.js*', (route) =>
-    route.fulfill({ contentType: 'text/javascript', body: '' })
+    route.fulfill({ contentType: 'text/javascript', body: '' }),
   )
 })
 
@@ -25,12 +25,12 @@ test.describe(
   () => {
     test('returns the switch only when the server proves it refused the save', async ({
       comfyPage,
-      page
+      page,
     }) => {
       await page.route('**/settings/Comfy.Extension.DisabledPacks', (route) =>
         route.request().method() === 'POST'
           ? route.fulfill({ status: 400, body: 'Bad Request' })
-          : route.fallback()
+          : route.fallback(),
       )
 
       const dialog = comfyPage.settingDialog
@@ -46,23 +46,23 @@ test.describe(
         await packSwitch.click()
 
         await expect(
-          comfyPage.toast.withText('The extension change was not saved')
+          comfyPage.toast.withText('The extension change was not saved'),
         ).toBeVisible()
         await expect(packSwitch).toBeChecked()
         await expect(
-          dialog.root.getByRole('button', { name: 'Reload to apply changes' })
+          dialog.root.getByRole('button', { name: 'Reload to apply changes' }),
         ).toBeHidden()
       })
     })
 
     test('keeps the switch off when the save result is indeterminate', async ({
       comfyPage,
-      page
+      page,
     }) => {
       await page.route('**/settings/Comfy.Extension.DisabledPacks', (route) =>
         route.request().method() === 'POST'
           ? route.fulfill({ status: 500, body: 'Server Error' })
-          : route.fallback()
+          : route.fallback(),
       )
 
       const dialog = comfyPage.settingDialog
@@ -79,14 +79,14 @@ test.describe(
 
         await expect(
           comfyPage.toast.withText(
-            'The extension change could not be confirmed'
-          )
+            'The extension change could not be confirmed',
+          ),
         ).toBeVisible()
         await expect(packSwitch).not.toBeChecked()
         await expect(
-          dialog.root.getByRole('button', { name: 'Reload to apply changes' })
+          dialog.root.getByRole('button', { name: 'Reload to apply changes' }),
         ).toBeVisible()
       })
     })
-  }
+  },
 )
