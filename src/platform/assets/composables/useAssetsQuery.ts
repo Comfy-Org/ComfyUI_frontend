@@ -267,9 +267,13 @@ function assetsQueryInternal(
       return
     }
 
-    const jsonresp = await resp
-      .json()
-      .catch((e) => onError('failed to decode asset json response', e))
+    let jsonresp: unknown
+    try {
+      jsonresp = await resp.json()
+    } catch (e) {
+      if (isAbortError(e)) return
+      onError('failed to decode asset json response', e)
+    }
     if (!jsonresp) {
       morePages.value = false
       return
