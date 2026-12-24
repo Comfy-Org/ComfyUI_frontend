@@ -27,20 +27,10 @@ describe('ActivityTrace', () => {
     }
     const { rerender } = renderTrace([part])
     expect(screen.getByText('Run script')).toBeTruthy()
-    await rerender({ parts: [{ ...part, partialEdits: {} }] })
+    await rerender({ parts: [{ ...part, partialEdits: true }] })
     expect(
       screen.getByText(
         'Script edits partially applied. Some edits were applied and others were not.',
-      ),
-    ).toBeTruthy()
-    await rerender({
-      parts: [
-        { ...part, partialEdits: { counts: { applied: 1, remaining: 2 } } },
-      ],
-    })
-    expect(
-      screen.getByText(
-        'Script edits partially applied. Applied 1, remaining 2.',
       ),
     ).toBeTruthy()
   })

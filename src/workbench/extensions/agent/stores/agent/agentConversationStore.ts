@@ -464,8 +464,8 @@ function preserveToolOutcomes(
       return part.ok === false &&
         live.callId === part.callId &&
         live.partialEdits &&
-        !part.partialEdits?.counts
-        ? { ...part, partialEdits: live.partialEdits }
+        !part.partialEdits
+        ? { ...part, partialEdits: true }
         : part
     }
     const canvasConfirmed = liveCanvasVerdict(live)

@@ -320,7 +320,7 @@ function parseToolCallEntry(
       ...(status === 'error' &&
       toolName === 'run_script' &&
       parsed.data.error_code === 'edits_partial'
-        ? { partialEdits: {} }
+        ? { partialEdits: true }
         : {}),
       ...(comparePairs ? { comparePairs } : {}),
     },

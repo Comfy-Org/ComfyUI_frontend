@@ -1,3 +1,4 @@
+import { zAgentToolCallData as zGeneratedAgentToolCallData } from '@comfyorg/ingest-types/zod'
 import { assert, describe, expect, it } from 'vitest'
 import type { ZodTypeAny } from 'zod'
 
@@ -92,6 +93,19 @@ function restSchemaFor(line: RestLine): ZodTypeAny {
 }
 
 describe('agentApiSchema contract subtleties', () => {
+  it('validates no tool-call field the generated ingest contract lacks (BE-28327)', () => {
+    const toolCall = zAgentWsEvent.options.find(
+      (option) => option.shape.type.value === 'agent_tool_call',
+    )
+    assert(toolCall)
+    const generated = new Set(Object.keys(zGeneratedAgentToolCallData.shape))
+    // `args` is a client-side z.never() guard that rejects the field.
+    const clientOnly = Object.keys(toolCall.shape.data.shape).filter(
+      (key) => key !== 'args' && !generated.has(key),
+    )
+    expect(clientOnly).toEqual([])
+  })
+
   const doneBase = {
     type: 'agent_message_done',
     data: { message_id: 'm1', thread_id: 't1' },

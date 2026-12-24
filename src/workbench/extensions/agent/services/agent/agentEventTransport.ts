@@ -370,24 +370,12 @@ export function createAgentEventTransport(
     )
   }
 
-  function partialEditsFor(
-    data: AgentToolCallEvent['data'],
-  ): ToolPart['partialEdits'] {
-    if (
-      data.status !== 'error' ||
-      data.tool_name !== 'run_script' ||
-      data.error_code !== 'edits_partial'
+  function isPartialEdits(data: AgentToolCallEvent['data']): boolean {
+    return (
+      data.status === 'error' &&
+      data.tool_name === 'run_script' &&
+      data.error_code === 'edits_partial'
     )
-      return undefined
-    const outcome = data.edit_outcome
-    return outcome
-      ? {
-          counts: {
-            applied: outcome.applied_count,
-            remaining: outcome.remaining_count,
-          },
-        }
-      : {}
   }
 
   function resolveToolCallState(
@@ -399,16 +387,13 @@ export function createAgentEventTransport(
     const approvalBlocked = isRunApprovalBlocked(part, status, data)
     const markedApprovalBlocked = approvalBlocked && !part.runApprovalBlocked
     if (markedApprovalBlocked) part.runApprovalBlocked = true
-    const partialEdits = partialEditsFor(data)
-    const markedPartialEdits =
-      partialEdits !== undefined &&
-      !(part.partialEdits?.counts && !partialEdits.counts) &&
-      !isEqual(part.partialEdits, partialEdits)
-    if (markedPartialEdits) part.partialEdits = partialEdits
+    const partialEdits = isPartialEdits(data)
+    const markedPartialEdits = partialEdits && !part.partialEdits
+    if (markedPartialEdits) part.partialEdits = true
     if (part.state === 'done' && part.ok === (status === 'success'))
       return markedApprovalBlocked || markedPartialEdits
     part.runApprovalBlocked = approvalBlocked || undefined
-    part.partialEdits = partialEdits
+    part.partialEdits = partialEdits || undefined
     part.ok = status === 'success'
     part.durationMs = durationMs
     clearPendingCanvasSyncTimer(part)

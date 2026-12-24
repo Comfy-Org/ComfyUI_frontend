@@ -3346,23 +3346,12 @@ describe('agent_turn_status', () => {
 })
 
 describe('partial script edits', () => {
-  const outcome = {
-    state: 'partial',
-    staged_count: 3,
-    applied_count: 1,
-    remaining_count: 2,
-    failed_index: 1,
-    failure_code: 'unknown_widget',
-    requires_canvas_refresh: true,
-  }
-
   function partialFrame(fields: Record<string, unknown>) {
     const event = zAgentWsEvent.parse({
       type: 'agent_tool_call',
       data: {
         ...toolCall('run_script', 'error').data,
         error_code: 'edits_partial',
-        edit_outcome: outcome,
         ...fields,
       },
     })
@@ -3374,40 +3363,30 @@ describe('partial script edits', () => {
     return drive([partialFrame(fields)]).parts[0]
   }
 
-  it('projects only the two counts onto the failed tool', () => {
+  it('marks the failed script partial from the error code', () => {
     expect(result({})).toMatchObject({
       ok: false,
-      partialEdits: { counts: { applied: 1, remaining: 2 } },
+      state: 'done',
+      partialEdits: true,
     })
   })
 
-  it('ignores fields the server adds to the outcome', () => {
-    expect(
-      result({ edit_outcome: { ...outcome, failure_message: 'x' } }),
-    ).toMatchObject({
-      partialEdits: { counts: { applied: 1, remaining: 2 } },
+  it('derives nothing from fields outside the generated contract', () => {
+    const part = result({
+      edit_outcome: { applied_count: 1, remaining_count: 2 },
     })
-  })
-
-  it.for([
-    { edit_outcome: undefined },
-    { edit_outcome: { ...outcome, applied_count: 0 } },
-    { edit_outcome: { ...outcome, remaining_count: 1 } },
-    { edit_outcome: { ...outcome, requires_canvas_refresh: false } },
-    { edit_outcome: { ...outcome, failure_code: undefined } },
-  ])('marks the call partial without counts for case %#', (fields) => {
-    const part = result(fields)
-    expect(part).toMatchObject({ ok: false, state: 'done', partialEdits: {} })
-    expect(part).not.toHaveProperty('partialEdits.counts')
+    expect(part).toMatchObject({ ok: false, partialEdits: true })
+    expect(part).not.toHaveProperty('edit_outcome')
   })
 
   it.for([
     { error_code: undefined },
     { error_code: 'edits_not_applied' },
     { tool_name: 'add_node' },
+    { status: 'success', error_code: undefined },
   ])('keeps generic error behavior for case %#', (fields) => {
     const part = result(fields)
-    expect(part).toMatchObject({ ok: false, state: 'done' })
+    expect(part).toMatchObject({ state: 'done' })
     expect(part).toHaveProperty('partialEdits', undefined)
   })
 
@@ -3428,17 +3407,14 @@ describe('partial script edits', () => {
     transport.ingest(partialFrame({ tool_call_id: 'call-1' }))
     expect(emit).toHaveBeenCalledTimes(1)
     expect(toolParts(message)).toEqual([
-      expect.objectContaining({
-        callId: 'call-1',
-        partialEdits: { counts: { applied: 1, remaining: 2 } },
-      }),
+      expect.objectContaining({ callId: 'call-1', partialEdits: true }),
     ])
 
     transport.ingest(partialFrame({ tool_call_id: 'call-1' }))
     expect(emit).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps known counts when a replayed frame carries no outcome', () => {
+  it('keeps the partial state when a replayed frame lacks the code', () => {
     const message = createAssistantMessage(T)
     message.parts = [
       {
@@ -3447,18 +3423,16 @@ describe('partial script edits', () => {
         name: 'run_script',
         state: 'done',
         ok: false,
-        partialEdits: { counts: { applied: 1, remaining: 2 } },
+        partialEdits: true,
       },
     ]
     const emit = vi.fn<(m: AssistantMessage) => void>()
     const transport = createAgentEventTransport(message, emit)
 
     transport.ingest(
-      partialFrame({ tool_call_id: 'call-1', edit_outcome: undefined }),
+      partialFrame({ tool_call_id: 'call-1', error_code: undefined }),
     )
     expect(emit).not.toHaveBeenCalled()
-    expect(toolParts(message)[0].partialEdits).toEqual({
-      counts: { applied: 1, remaining: 2 },
-    })
+    expect(toolParts(message)[0].partialEdits).toBe(true)
   })
 })

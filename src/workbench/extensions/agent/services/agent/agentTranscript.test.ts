@@ -667,7 +667,7 @@ describe('normalizeAgentTranscript', () => {
       expect.objectContaining({
         callId: 'script',
         ok: false,
-        partialEdits: {},
+        partialEdits: true,
       }),
     )
   })

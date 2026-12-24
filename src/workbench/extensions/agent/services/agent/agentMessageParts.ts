@@ -41,7 +41,7 @@ export interface ToolPart {
   state: PartState
   ok?: boolean
   runApprovalBlocked?: boolean
-  partialEdits?: { counts?: { applied: number; remaining: number } }
+  partialEdits?: boolean
   durationMs?: number
   comparePairs?: ComparePair[]
   /** Client clock (Date.now()) when this call was first seen running; absent on parts rebuilt from history or first seen finished. */
