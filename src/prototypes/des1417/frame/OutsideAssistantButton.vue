@@ -9,7 +9,7 @@
         :tooltip="ASSISTANT.name"
         data-testid="outside-assistant"
       >
-        <i :class="cn(ASSISTANT.icon, 'size-4')" />
+        <i :class="cn(ASSISTANT.icon, 'size-3.5')" />
         <span
           v-if="store.hasWaitingDot"
           role="img"
