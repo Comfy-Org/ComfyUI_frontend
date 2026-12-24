@@ -7,9 +7,28 @@ import {
 import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { UUID } from '@comfyorg/graph-model/uuid'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import {
+  outputKeys,
+  useOutputNameStore,
+} from '@comfyorg/graph-state/outputNameStore'
+import { usePreviewExposureStore } from '@comfyorg/graph-state/previewExposureStore'
+import { useWidgetFolderLockStore } from '@comfyorg/graph-state/widgetFolderLockStore'
+import { useWidgetHeightStore } from '@comfyorg/graph-state/widgetHeightStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { createTestLink } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import { CustomEventTarget } from '@comfyorg/litegraph/infrastructure/CustomEventTarget'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import {
+  canTransferReplacementOwnership,
+  transferReplacementOwnership,
+} from '@comfyorg/litegraph/node/nodeShell/nodeShellState'
+import { inputLink, outputLinks } from '@comfyorg/litegraph/node/slotLinks'
+import { collectAllNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { fromPartial, fromAny } from '@total-typescript/shoehorn'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
   beforeEach,
@@ -22,48 +41,32 @@ import {
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import {
-  canTransferReplacementOwnership,
-  transferReplacementOwnership,
-} from '@/core/graph/nodeShell/nodeShellState'
 import { st, t } from '@/i18n'
-import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useLinkStore } from '@/stores/linkStore'
-import { outputKeys, useOutputNameStore } from '@/stores/outputNameStore'
-import { usePreviewExposureStore } from '@/stores/previewExposureStore'
-import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
-import { useWidgetHeightStore } from '@/stores/widgetHeightStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { app } from '@/scripts/app'
 import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
-import type { UUID } from '@/utils/uuid'
 
+import { useNodeReplacementStore } from './nodeReplacementStore'
 import type { MissingNodeType, NodeReplacement } from './types'
+import { useNodeReplacement } from './useNodeReplacement'
 
-vi.mock(import('@/lib/litegraph/src/litegraph'), { spy: true })
+vi.mock(import('@comfyorg/litegraph/litegraph'), { spy: true })
 LiteGraph.createNode = vi.fn()
 LiteGraph.registered_node_types = {}
 
-vi.mock(import('@/core/graph/nodeShell/nodeShellState'), { spy: true })
+vi.mock(import('@comfyorg/litegraph/node/nodeShell/nodeShellState'), {
+  spy: true,
+})
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: { rootGraph: null },
 }))
 
-vi.mock(import('@/utils/graphTraversalUtil'), { spy: true })
+vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'), { spy: true })
 
 vi.mock(import('@/i18n'))
-
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { app } from '@/scripts/app'
-import { collectAllNodes } from '@/utils/graphTraversalUtil'
-
-import { useNodeReplacementStore } from './nodeReplacementStore'
-import { useNodeReplacement } from './useNodeReplacement'
 
 beforeEach(() => {
   vi.mocked(canTransferReplacementOwnership).mockReturnValue(true)

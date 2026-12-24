@@ -5,9 +5,9 @@ import {
   validateComfyWorkflow,
   zClipboardItems,
 } from '@comfyorg/graph-model/workflowSchema'
+import { createTestSubgraphData } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { describe, expect, it } from 'vitest'
 
-import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { defaultGraph } from '@/scripts/defaultGraph'
 
 const WORKFLOW_DIR = 'src/platform/workflow/validation/schemas/__fixtures__'

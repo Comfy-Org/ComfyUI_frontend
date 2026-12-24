@@ -3,24 +3,29 @@ import {
   toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   createNodeExecutionId,
   createNodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
-
-import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
-import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   createBoundaryLinkedSubgraph,
   createTestRootGraph,
   createTestSubgraph,
   createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+
+import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
+import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { createMissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
@@ -31,6 +36,8 @@ import {
   validationError,
 } from '@/utils/__tests__/nodeErrorHelpers'
 
+import { useExecutionErrorStore } from './executionErrorStore'
+
 beforeEach(() => {
   const settings = useSettingStore().settingValues
   settings['Comfy.RightSidePanel.ShowErrorsTab'] = false
@@ -40,15 +47,6 @@ beforeEach(() => {
 })
 
 vi.mock(import('@/i18n'))
-
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
-import { createMissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
-import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-
-import { useExecutionErrorStore } from './executionErrorStore'
 
 function showAsAppRoot(rootGraph: LGraph) {
   vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(rootGraph)

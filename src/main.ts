@@ -1,3 +1,7 @@
+import { LGraph } from '@comfyorg/litegraph/litegraph'
+import { provideThemeTokens } from '@comfyorg/litegraph/themeTokens'
+import { provideTranslator } from '@comfyorg/litegraph/translate'
+import { setAssertReporter } from '@comfyorg/shared-frontend-utils/assert'
 import { captureMessage } from '@sentry/vue'
 import { createPinia, setActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
@@ -7,10 +11,8 @@ import 'primeicons/primeicons.css'
 import { createApp } from 'vue'
 import type { App as VueApp } from 'vue'
 
-import { setAssertReporter } from '@/base/assert'
 import { flushProxyWidgetMigration } from '@/core/graph/subgraph/migration/proxyWidgetMigration'
 import { autoExposeKnownPreviewNodes } from '@/core/graph/subgraph/promotionUtils'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { installCloudApiAuth } from '@/platform/auth/cloudApiAuthProvider'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import {
@@ -25,6 +27,7 @@ import {
   markStoresPending,
   markStoresReady,
 } from '@/platform/telemetry/storeReadiness'
+import { useThemeStore } from '@/platform/theme/themeStore'
 
 // oxfmt-ignore
 import '@/platform/telemetry/initErrorReporter'
@@ -33,7 +36,7 @@ import { flushErrorReports, reportError } from '@comfyorg/telemetry/reportError'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 
 // oxfmt-ignore
-import '@/lib/litegraph/public/css/litegraph.css'
+import '@comfyorg/litegraph/litegraph.css'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { captureSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
@@ -55,7 +58,7 @@ import App from './App.vue'
 import './assets/css/style.css'
 import { installTranslationSafeDomOps } from '@/base/dom/translationSafeDomOps'
 
-import { i18n, syncDocumentLanguage, t } from './i18n'
+import { i18n, st, syncDocumentLanguage, t } from './i18n'
 
 const isCloud = __DISTRIBUTION__ === 'cloud'
 const hasHostTelemetryBridge = Boolean(window.__comfyDesktop2?.Telemetry)
@@ -267,6 +270,8 @@ async function bootstrap(pinia: Pinia): Promise<void> {
   }
 
   installSubgraphGraphHooks()
+  provideTranslator(st)
+  provideThemeTokens(() => useThemeStore(pinia).activeTheme.cssTokens)
 
   void useBootstrapStore(pinia).startStoreBootstrap()
 

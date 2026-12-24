@@ -5,6 +5,19 @@ import path from 'node:path'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type {
+  ISerialisedGraph,
+  ISerialisedNode,
+  LGraph,
+  LGraphCanvas,
+  LGraphNode,
+} from '@comfyorg/litegraph/litegraph'
+import type { WidgetFormProof } from '@comfyorg/litegraph/widgets/widgetFormProof'
+import {
+  needsFormButHasNone,
+  proveWidgetForm,
+} from '@comfyorg/litegraph/widgets/widgetFormProof'
 import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { createTestingPinia } from '@pinia/testing'
@@ -12,19 +25,6 @@ import { isEqual } from 'es-toolkit'
 import { setActivePinia } from 'pinia'
 import { vi } from 'vitest'
 
-import type {
-  ISerialisedGraph,
-  ISerialisedNode,
-  LGraph,
-  LGraphCanvas,
-  LGraphNode,
-} from '@/lib/litegraph/src/litegraph'
-import type { WidgetFormProof } from '@/lib/litegraph/src/widgets/widgetFormProof'
-import {
-  needsFormButHasNone,
-  proveWidgetForm,
-} from '@/lib/litegraph/src/widgets/widgetFormProof'
-import type { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type * as WidgetValuesForm from '@/workbench/extensions/agent/crdt/widgetValuesForm'
 
 import defaultWorkflow from '../../browser_tests/assets/default.json'
@@ -703,7 +703,7 @@ export async function censusRegistryForms(options: {
 }
 
 async function installGlobals() {
-  const lg = await import('@/lib/litegraph/src/litegraph')
+  const lg = await import('@comfyorg/litegraph/litegraph')
   const appMod = await import('@/scripts/app')
   const uiMod = await import('@/scripts/ui')
   const apiMod = await import('@/scripts/api')
@@ -1188,7 +1188,8 @@ export async function runPack(
 
   let wvStore: WidgetValueStore | undefined
   try {
-    const { useWidgetValueStore } = await import('@/stores/widgetValueStore')
+    const { useWidgetValueStore } =
+      await import('@comfyorg/graph-state/widgetValueStore')
     wvStore = useWidgetValueStore()
   } catch {
     wvStore = undefined

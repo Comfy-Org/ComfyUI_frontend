@@ -1,8 +1,8 @@
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { createApp, watch } from 'vue'
 import type { App } from 'vue'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { i18n } from '@/i18n'
 import { api } from '@/scripts/api'
 

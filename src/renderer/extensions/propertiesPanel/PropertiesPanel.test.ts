@@ -1,5 +1,11 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { getExecutionIdByNode } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
@@ -7,12 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, markRaw, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import enMessages from '@/locales/en/main.json'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
@@ -24,9 +25,9 @@ import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPane
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
-import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/workflowTestUtils'
+import '@/scripts/changeTracker' with { type: 'json' }
 
 const mockApp = vi.hoisted(() => ({
   isGraphReady: true,

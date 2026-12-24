@@ -1,6 +1,7 @@
 import { getAssetFilename } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { PromotedWidgetExecutionSource } from '@comfyorg/graph-model/promotedWidgetTypes'
 import type {
   IAssetWidget,
   IBaseWidget,
@@ -10,21 +11,25 @@ import type {
   DeclaredModelFile,
   ModelFile,
 } from '@comfyorg/graph-model/workflowSchema'
-import type { AutomaticModelReplacement } from '@comfyorg/settings-core/types'
-
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import {
   inputForWidget,
   promotedInputWidgets,
-} from '@/core/graph/subgraph/promotedInputWidget'
-import type { PromotedWidgetExecutionSource } from '@/core/graph/subgraph/promotedWidgetTypes'
+} from '@comfyorg/litegraph/subgraph/promotion/promotedInputWidget'
 import {
   buildPromotedWidgetExecutionSources,
   resolveActivePromotedWidgetConsumers,
-} from '@/core/graph/subgraph/resolveConcretePromotedWidget'
-import { resolvePromotedWidgetSource } from '@/core/graph/subgraph/resolvePromotedWidgetSource'
+} from '@comfyorg/litegraph/subgraph/promotion/resolveConcretePromotedWidget'
+import { resolvePromotedWidgetSource } from '@comfyorg/litegraph/subgraph/promotion/resolvePromotedWidgetSource'
+import {
+  collectAllNodes,
+  getExecutionIdByNode,
+  isExecutionPathActive,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
+import type { AutomaticModelReplacement } from '@comfyorg/settings-core/types'
+
 import { getComboWidgetInventory } from '@/core/graph/widgets/comboWidgetInventory'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
@@ -34,11 +39,6 @@ import {
 } from '@/platform/workflow/core/utils/modelRequirements'
 import type { FlattenableWorkflowGraph } from '@/platform/workflow/core/utils/workflowFlattening'
 import { flattenWorkflowNodes } from '@/platform/workflow/core/utils/workflowFlattening'
-import {
-  collectAllNodes,
-  getExecutionIdByNode,
-  isExecutionPathActive,
-} from '@/utils/graphTraversalUtil'
 import { resolveComboValues } from '@/utils/litegraphUtil'
 
 import { resolveModelOption } from './modelReplacements'

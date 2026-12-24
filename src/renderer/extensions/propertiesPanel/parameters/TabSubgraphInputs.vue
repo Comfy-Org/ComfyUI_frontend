@@ -1,23 +1,23 @@
 <script setup lang="ts">
 import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import {
+  deriveWidgetVisibility,
+  isWidgetVisibleOnSurface,
+} from '@comfyorg/graph-model/widgetVisibility'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { promotedInputWidgets } from '@comfyorg/litegraph/subgraph/promotion/promotedInputWidget'
+import type { SubgraphNode } from '@comfyorg/litegraph/subgraph/SubgraphNode'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { promotedInputWidgets } from '@/core/graph/subgraph/promotedInputWidget'
 import {
   isWidgetPromotedOnSubgraphNode,
   reorderSubgraphInputsByWidgetOrder,
 } from '@/core/graph/subgraph/promotionUtils'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import {
-  deriveWidgetVisibility,
-  isWidgetVisibleOnSurface,
-} from '@/types/widgetVisibility'
 
 import PanelSearchHeader from './PanelSearchHeader.vue'
 import SectionWidgets from './SectionWidgets.vue'

@@ -13,9 +13,8 @@ import {
   isFloatInputSpec,
   isIntInputSpec,
 } from '@comfyorg/object-info-parser'
+import { lcm } from '@comfyorg/shared-frontend-utils/mathUtil'
 import { intersection, isNil, keys, union } from 'es-toolkit/compat'
-
-import { lcm } from './mathUtil'
 
 const IGNORE_KEYS = new Set<string>([
   'default',

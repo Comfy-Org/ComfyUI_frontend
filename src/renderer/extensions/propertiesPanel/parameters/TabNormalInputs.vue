@@ -2,14 +2,13 @@
 import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { computed, reactive, ref, shallowRef } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   deriveWidgetVisibility,
   isWidgetVisibleOnSurface,
-} from '@/types/widgetVisibility'
+} from '@comfyorg/graph-model/widgetVisibility'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { computed, reactive, ref, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import PanelSearchHeader from './PanelSearchHeader.vue'
 import SectionWidgets from './SectionWidgets.vue'

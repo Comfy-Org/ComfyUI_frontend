@@ -14,6 +14,12 @@ import {
 } from '@comfyorg/graph-model/nodeIdentification'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
+import type {
+  LGraph,
+  LGraphNode,
+  Subgraph,
+} from '@comfyorg/litegraph/litegraph'
+import { assert } from '@comfyorg/shared-frontend-utils/assert'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { createEventHook, until } from '@vueuse/core'
 import { union } from 'es-toolkit/compat'
@@ -21,14 +27,8 @@ import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowRef, toRaw, watch } from 'vue'
 import type { Raw } from 'vue'
 
-import { assert } from '@/base/assert'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
-import type {
-  LGraph,
-  LGraphNode,
-  Subgraph,
-} from '@/lib/litegraph/src/litegraph'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -86,6 +86,7 @@ import type {
   WorkflowRenameResult,
   WorkflowStore,
 } from './workflowStoreTypes'
+
 export { ComfyWorkflow, type LoadedComfyWorkflow }
 
 export const useWorkflowStore = defineStore('workflow', () => {

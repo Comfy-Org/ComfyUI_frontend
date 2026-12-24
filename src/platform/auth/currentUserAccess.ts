@@ -1,7 +1,6 @@
 import type { AuthUserInfo } from '@comfyorg/api-client/authTypes'
+import { assert } from '@comfyorg/shared-frontend-utils/assert'
 import type { ComputedRef } from 'vue'
-
-import { assert } from '@/base/assert'
 
 interface CurrentUserAccess {
   readonly userEmail: ComputedRef<string | null | undefined>

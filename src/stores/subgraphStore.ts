@@ -7,6 +7,9 @@ import type {
   ComfyNode,
   ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
+import { serializeItems } from '@comfyorg/litegraph/clipboard/graphTransfer'
+import { SubgraphNode } from '@comfyorg/litegraph/litegraph'
+import { HIDDEN_INPUTS_PROPERTY } from '@comfyorg/litegraph/subgraph/hiddenInputsProperty'
 import type {
   ComfyNodeDef as ComfyNodeDefV1,
   InputSpec,
@@ -17,11 +20,8 @@ import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { serializeItems } from '@/core/graph/clipboard/graphTransfer'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { t } from '@/i18n'
-import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import { HIDDEN_INPUTS_PROPERTY } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'

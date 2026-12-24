@@ -3,6 +3,14 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { useWidgetPreviewStore } from '@comfyorg/graph-state/widgetPreviewStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import type { SubgraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { render } from '@testing-library/vue'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { useElementSize } from '@vueuse/core'
@@ -11,12 +19,6 @@ import { defineComponent, nextTick, ref, toRaw } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { usePainterDraftStore } from '@/renderer/extensions/painter/painterDraftStore'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
 import { api } from '@/scripts/api'
@@ -24,8 +26,6 @@ import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
 import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
-import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 import { usePainter } from './usePainter'
 

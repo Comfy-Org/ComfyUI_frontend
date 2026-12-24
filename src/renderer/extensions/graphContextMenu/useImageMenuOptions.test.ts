@@ -1,3 +1,5 @@
+import { createMockLGraphNode } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import { LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { render } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
@@ -12,10 +14,8 @@ import {
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 import { useImageMenuOptions } from './useImageMenuOptions'
 

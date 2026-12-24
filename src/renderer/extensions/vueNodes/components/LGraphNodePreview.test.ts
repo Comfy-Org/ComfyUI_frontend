@@ -1,4 +1,5 @@
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import type { ComfyNodeDef as ComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -9,7 +10,6 @@ import { computed } from 'vue'
 import LGraphNodePreview from '@/renderer/extensions/vueNodes/components/LGraphNodePreview.vue'
 import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widgetGrid'
 import { useWidgetStore } from '@/stores/widgetStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetValueBinding } from '@/utils/widgetBinding'
 
 const WidgetGridProbe = {

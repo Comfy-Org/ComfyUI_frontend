@@ -1,7 +1,7 @@
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 

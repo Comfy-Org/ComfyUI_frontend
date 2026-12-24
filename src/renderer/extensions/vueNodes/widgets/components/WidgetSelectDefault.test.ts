@@ -1,5 +1,6 @@
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { useWidgetFolderLockStore } from '@comfyorg/graph-state/widgetFolderLockStore'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,7 +8,6 @@ import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
 
 import WidgetSelectDefault from './WidgetSelectDefault.vue'
 import { registerTestWidget } from './widgetTestUtils'

@@ -1,8 +1,5 @@
 import type { ComfyApi } from '@comfyorg/api-client/ComfyApi'
-import type {
-  ExecutionErrorWsMessage,
-  NodeExecutionOutput,
-} from '@comfyorg/api-client/executionTypes'
+import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
 import type { NodeError } from '@comfyorg/api-client/types'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
@@ -13,6 +10,8 @@ import {
   tryNormalizeNodeExecutionId,
 } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeExecutionOutput } from '@comfyorg/graph-model/nodeOutput'
+import { ensureNonZeroUuid } from '@comfyorg/graph-model/uuid'
 import { isWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
 import type {
@@ -24,12 +23,43 @@ import {
   zClipboardItems,
   zNodePackMetadata,
 } from '@comfyorg/graph-model/workflowSchema'
+import { withGraphIntentSource } from '@comfyorg/graph-state/graphIntents'
+import {
+  applyViewport,
+  measureViewportFromElement,
+} from '@comfyorg/graph-state/layout/canvasViewport'
+import { isRootGraphIdHeld } from '@comfyorg/graph-state/rekeyGraphId'
+import { selectedCanvasNodes } from '@comfyorg/litegraph/canvas/selectionAdapter'
+import { insertItems } from '@comfyorg/litegraph/clipboard/graphTransfer'
+import { createMutationView } from '@comfyorg/litegraph/infrastructure/createMutationView'
+import {
+  LGraph,
+  LGraphCanvas,
+  LiteGraph,
+  SubgraphNode,
+  inputAsSerializable,
+} from '@comfyorg/litegraph/litegraph'
+import type {
+  ISerialisedGraph,
+  LGraphNode,
+  Vector2,
+} from '@comfyorg/litegraph/litegraph'
+import type { IContextMenuValue } from '@comfyorg/litegraph/types/contextMenu'
+import type { BaseDOMWidget } from '@comfyorg/litegraph/types/domWidget'
+import { getCnrIdFromProperties } from '@comfyorg/litegraph/utils/cnrIdUtil'
+import {
+  forEachNode,
+  getNodeByExecutionId,
+  isAncestorPathActive,
+  triggerCallbackOnAllNodes,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import {
   isComboInputSpecV1,
   isComboInputSpecV2,
 } from '@comfyorg/object-info-parser'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+import { anyItemOverlapsRect } from '@comfyorg/shared-frontend-utils/mathUtil'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
@@ -40,33 +70,17 @@ import type {
 import { SUPPORTED_MESH_EXTENSIONS } from '@comfyorg/viewport3d/load3d/constants'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
-import { reactive, unref, shallowRef } from 'vue'
+import { reactive, shallowRef, unref } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import { useCanvasPositionConversion } from '@/composables/element/useCanvasPositionConversion'
-import { insertItems } from '@/core/graph/clipboard/graphTransfer'
 import { deserializeAndCreate } from '@/core/graph/clipboard/vintageClipboard'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import { syncPromotedComboHostOptions } from '@/core/graph/widgets/syncPromotedComboHostOptions'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { setBackendNodeText, st, t } from '@/i18n'
-import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
-import { createMutationView } from '@/lib/litegraph/src/infrastructure/createMutationView'
-import {
-  inputAsSerializable,
-  LGraph,
-  LGraphCanvas,
-  LiteGraph,
-  SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
-import type {
-  ISerialisedGraph,
-  Vector2,
-  LGraphNode,
-} from '@/lib/litegraph/src/litegraph'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import {
   extractFilesFromDragEvent,
@@ -137,7 +151,6 @@ import type {
   MissingModelCandidate,
   MissingModelPipelineResult,
 } from '@/platform/workflowErrors/missingModel/types'
-import { getCnrIdFromProperties } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import {
   missingNodeReplacementFields,
@@ -148,12 +161,7 @@ import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplaceme
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { normalizeCameraState } from '@/renderer/core/canvas/cameraState'
-import {
-  applyViewport,
-  measureViewportFromElement,
-} from '@/renderer/core/canvas/canvasViewport'
 import { createCanvasInteractionMode } from '@/renderer/core/canvas/interaction/canvasInteractionMode'
-import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
 import {
   pasteAudioNode,
@@ -194,7 +202,6 @@ import { useJobPreviewStore } from '@/stores/jobPreviewStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { SYSTEM_NODE_DEFS, useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { isRootGraphIdHeld } from '@/stores/rekeyGraphId'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
@@ -207,7 +214,6 @@ import type {
   NodeDefsFetch,
   QueuePromptOptions,
 } from '@/types/comfy'
-import type { BaseDOMWidget } from '@/types/domWidget'
 import type { ExtensionManager } from '@/types/extensionTypes'
 import { createNode } from '@/utils/createNode'
 import {
@@ -218,15 +224,8 @@ import {
 } from '@/utils/eventUtils'
 import { graphToPrompt, unwrapExportedWidgetValue } from '@/utils/executionUtil'
 import { generateUUID, normalizeI18nKey } from '@/utils/formatUtil'
-import {
-  forEachNode,
-  getNodeByExecutionId,
-  isAncestorPathActive,
-  triggerCallbackOnAllNodes,
-} from '@/utils/graphTraversalUtil'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 import { isImageNode, isSelectOnly, isVideoNode } from '@/utils/litegraphUtil'
-import { anyItemOverlapsRect } from '@/utils/mathUtil'
 import {
   findLegacyRerouteNodes,
   migrateLegacyRerouteNodes,
@@ -238,7 +237,6 @@ import {
 } from '@/utils/objectUrlUtil'
 import { warnAboutSlowHasSelectors } from '@/utils/slowHasSelectorUtil'
 import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
-import { ensureNonZeroUuid } from '@/utils/uuid'
 import { launchYielding } from '@/utils/yieldToBrowser'
 
 import { api } from './api'
@@ -247,7 +245,7 @@ import type { ComfyUI } from './ui'
 import type { ComfyAppMenu } from './ui/menu/index'
 import { clone } from './utils'
 
-export { ANIM_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
+export { ANIM_PREVIEW_WIDGET } from '@comfyorg/graph-state/mediaPreviewName'
 
 function isMeshModelFile(file: File): boolean {
   const name = file.name.toLowerCase()

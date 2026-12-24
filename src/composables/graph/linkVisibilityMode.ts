@@ -1,4 +1,5 @@
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+
 import { useSettingStore } from '@/platform/settings/settingStore'
 
 export type LinkVisibilityMode = 'hideHidden' | 'showAll' | 'hideAll'

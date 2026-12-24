@@ -1,10 +1,10 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useMaskEditorDataStore } from '@/renderer/extensions/maskEditor/stores/maskEditorDataStore'
 import { useDialogStore } from '@/stores/dialogStore'

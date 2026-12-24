@@ -1,3 +1,6 @@
+import { createTestCanvasElement } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { runCanvasFramePhase } from '@comfyorg/litegraph/canvas/canvasFrame'
+import { LGraph, LGraphCanvas, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -5,11 +8,8 @@ import { markRaw } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import SelectionResizeHandles from '@/components/graph/selectionResize/SelectionResizeHandles.vue'
-import { runCanvasFramePhase } from '@/lib/litegraph/src/canvas/canvasFrame'
-import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import en from '@/locales/en/main.json'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
 
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en } })
 

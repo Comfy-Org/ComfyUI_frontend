@@ -179,6 +179,7 @@
 <script setup lang="ts">
 import type { ColorStop } from '@comfyorg/graph-model/interfaces'
 import type { RangeValue } from '@comfyorg/graph-model/widgets'
+import { normalize } from '@comfyorg/shared-frontend-utils/mathUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 import { clamp } from 'es-toolkit'
 import { computed, toRef, useId, useTemplateRef } from 'vue'
@@ -186,7 +187,6 @@ import { computed, toRef, useId, useTemplateRef } from 'vue'
 import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
 import { useRangeEditor } from '@/composables/useRangeEditor'
 import { histogramToPath } from '@/utils/histogramUtil'
-import { normalize } from '@/utils/mathUtil'
 
 import { gammaToPosition, positionToGamma } from './rangeUtils'
 

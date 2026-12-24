@@ -1,5 +1,50 @@
+import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
+import type { NodeError } from '@comfyorg/api-client/types'
 import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
+import type { CurveData } from '@comfyorg/graph-model/curve'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeExecutionOutput } from '@comfyorg/graph-model/nodeOutput'
+import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import type {
+  ComfyApiWorkflow,
+  ComfyWorkflowJSON,
+} from '@comfyorg/graph-model/workflowSchema'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { onGraphIntent } from '@comfyorg/graph-state/graphIntents'
+import type { GraphIntentEvent } from '@comfyorg/graph-state/graphIntents'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvas,
+  createTestCanvasElement,
+  createTestDragAndScale,
+  setCanvasVisible,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { createTestNode } from '@comfyorg/litegraph/__fixtures__/nodeHelpers'
+import {
+  LGraph,
+  LGraphCanvas,
+  LGraphEventMode,
+  LGraphNode,
+  LiteGraph,
+  SubgraphNode,
+} from '@comfyorg/litegraph/litegraph'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphData,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import { setTelemetryRegistry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
+import { TelemetryEvents } from '@comfyorg/telemetry/types'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import {
   afterEach,
@@ -14,83 +59,31 @@ import {
 import { effectScope, markRaw, nextTick, ref } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
+import { isGraphLoading } from '@/core/graph/graphLoadState'
+import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
+import { addAutogrow } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
+import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { customWidgetsExtension } from '@/extensions/core/customWidgets'
+import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
+import { t } from '@/i18n'
+import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+import { extractFilesFromDragEvent } from '@/platform/assets/integration/assetDrop'
 import {
   startDesktopHostSession,
   stopDesktopHostSession,
 } from '@/platform/auth/desktopHost/desktopHostSession'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { loadSerializedNode } from '@/platform/extensions/services/loadSerialisedNode'
-import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
-import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useLitegraphService } from '@/services/litegraphService'
-import { useSubgraphService } from '@/services/subgraphService'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-
-import { ComfyApp, app as singletonApp } from './app'
-
-vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
-
-import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
-import type { NodeError } from '@comfyorg/api-client/types'
-import type { CurveData } from '@comfyorg/graph-model/curve'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
-import { zeroUuid } from '@comfyorg/graph-model/uuid'
-import type {
-  ComfyApiWorkflow,
-  ComfyWorkflowJSON,
-} from '@comfyorg/graph-model/workflowSchema'
-import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import { setTelemetryRegistry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-import { TelemetryEvents } from '@comfyorg/telemetry/types'
-
-import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
-import { isGraphLoading } from '@/core/graph/graphLoadState'
-import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
-import { addAutogrow } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
-import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
-import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
-import { t } from '@/i18n'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
-import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
-import {
-  LGraph,
-  LGraphCanvas,
-  LGraphEventMode,
-  LGraphNode,
-  LiteGraph,
-  SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
-import {
-  createTestRootGraph,
-  createTestSubgraph,
-  createTestSubgraphData,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
-import { extractFilesFromDragEvent } from '@/platform/assets/integration/assetDrop'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import * as distribution from '@/platform/distribution/types'
 import type { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { isGraphLoadHookOrigin } from '@/platform/extensions/services/extensionService'
+import { loadSerializedNode } from '@/platform/extensions/services/loadSerialisedNode'
+import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import * as keybindingServiceModule from '@/platform/keybindings/keybindingService'
 import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
@@ -99,6 +92,7 @@ import {
   setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { HostTelemetrySink } from '@/platform/telemetry/providers/host/HostTelemetrySink'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
@@ -125,10 +119,13 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import type { NodeReplacement } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import {
   clearProjectWorkflowMeta,
   setProjectWorkflowMeta,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
 import {
@@ -144,21 +141,18 @@ import { useApp as useAppInstance } from '@/scripts/appInstance'
 import { useApp } from '@/scripts/appRegistry'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
+import { useLitegraphService } from '@/services/litegraphService'
+import { useSubgraphService } from '@/services/subgraphService'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
-import {
-  createTestCanvas,
-  createMockCanvasRenderingContext2D,
-  createTestCanvasElement,
-  createTestDragAndScale,
-  setCanvasVisible,
-} from '@/utils/__tests__/canvasTestUtils'
-import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
+import { createMockChangeTracker } from '@/utils/__tests__/workflowTestUtils'
 import { createNode } from '@/utils/createNode'
 import { graphToPrompt } from '@/utils/executionUtil'
 import * as litegraphUtil from '@/utils/litegraphUtil'
@@ -166,7 +160,10 @@ import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 import { applyTextReplacements } from '@/utils/searchAndReplace'
 
 import { markAltDropUsed, showAltDropHint } from './altDropHint'
+import { ComfyApp, app as singletonApp } from './app'
 import type { importA1111 } from './pnginfo'
+
+vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 
 type WorkflowService = ReturnType<typeof useWorkflowService>
 type WorkflowValidation = ReturnType<typeof useWorkflowValidation>

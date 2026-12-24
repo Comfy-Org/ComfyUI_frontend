@@ -109,6 +109,7 @@
 
 <script setup lang="ts">
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
+import type { LiteGraphCanvasEvent } from '@comfyorg/litegraph/litegraph'
 import { cn } from '@comfyorg/tailwind-utils'
 import type { NewTabAction } from '@comfyorg/telemetry/types'
 import {
@@ -127,7 +128,6 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { LiteGraphCanvasEvent } from '@/lib/litegraph/src/litegraph'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'

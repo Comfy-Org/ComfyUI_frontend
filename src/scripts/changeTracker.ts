@@ -1,21 +1,21 @@
 import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
 import { toGroupId } from '@comfyorg/graph-model/groupId'
+import type { LGraphState } from '@comfyorg/graph-model/lgraphState'
 import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { useDebounceFn } from '@vueuse/core'
-import _ from 'es-toolkit/compat'
-
-import { assert } from '@/base/assert'
-import { isGraphLoading } from '@/core/graph/graphLoadState'
 import {
   observeGroupId,
   observeLinkId,
   observeNodeId,
   observeRerouteId,
-} from '@/lib/litegraph/src/idAllocation'
-import type { LGraphState } from '@/lib/litegraph/src/idAllocation'
-import type { CanvasPointerEvent, LGraph } from '@/lib/litegraph/src/litegraph'
-import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/idAllocation'
+import type { CanvasPointerEvent, LGraph } from '@comfyorg/litegraph/litegraph'
+import { LGraphCanvas, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { assert } from '@comfyorg/shared-frontend-utils/assert'
+import { useDebounceFn } from '@vueuse/core'
+import _ from 'es-toolkit/compat'
+
+import { isGraphLoading } from '@/core/graph/graphLoadState'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import {
   canCaptureCanvas,

@@ -13,9 +13,8 @@
   </div>
 </template>
 <script setup lang="ts">
+import type { LGraphBadge } from '@comfyorg/litegraph/LGraphBadge'
 import { cn } from '@comfyorg/tailwind-utils'
-
-import type { LGraphBadge } from '@/lib/litegraph/src/LGraphBadge'
 
 export interface NodeBadgeProps {
   text: LGraphBadge['text']

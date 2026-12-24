@@ -1,3 +1,4 @@
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import type { LightInfoSet } from '@comfyorg/viewport3d/lightInfo/types'
 import type {
   CameraConfig,
@@ -6,8 +7,6 @@ import type {
 } from '@comfyorg/viewport3d/load3d/interfaces'
 import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import { toRaw } from 'vue'
-
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 type Load3dSerializedBase = {
   camera_info: CameraState | null

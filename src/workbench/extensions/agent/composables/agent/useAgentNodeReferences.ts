@@ -1,21 +1,21 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { storeToRefs } from 'pinia'
-import { computed, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import type {
   LGraph,
   LGraphCanvas,
   LGraphNode,
   Positionable,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
+import { getNodeByLocatorId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { storeToRefs } from 'pinia'
+import { computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useApp } from '@/scripts/appInstance'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import { isNonNullish } from '@/utils/typeGuardUtil'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'

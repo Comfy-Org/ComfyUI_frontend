@@ -38,15 +38,16 @@ import type {
   INodeInputSlot,
   INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
-import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import { createUuidv4, zeroUuid } from '@comfyorg/graph-model/uuid'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { LGraphEventMode, RenderShape } from '@comfyorg/litegraph/litegraph'
 import type { ComfyNodeDef as ComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, watch } from 'vue'
 
 import { dynamicComboOptionKeys } from '@/core/graph/nodeDef/inputSpecInterpreter'
-import { LGraphEventMode, RenderShape } from '@/lib/litegraph/src/litegraph'
 import NodeHeader from '@/renderer/extensions/vueNodes/components/NodeHeader.vue'
 import NodeSlots from '@/renderer/extensions/vueNodes/components/NodeSlots.vue'
 import WidgetGrid from '@/renderer/extensions/vueNodes/components/WidgetGrid.vue'
@@ -54,8 +55,6 @@ import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widget
 import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { useWidgetStore } from '@/stores/widgetStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { createUuidv4 } from '@/utils/uuid'
 import { matchesWidgetName } from '@/utils/widgetBinding'
 import type { WidgetValueBinding } from '@/utils/widgetBinding'
 

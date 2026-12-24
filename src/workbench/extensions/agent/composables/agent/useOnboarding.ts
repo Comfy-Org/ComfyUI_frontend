@@ -1,3 +1,4 @@
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
@@ -7,7 +8,6 @@ import type {
 import { computed, reactive, ref, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { AGENT_ONBOARDED_SCOPES_SETTING_ID } from '@/platform/settings/constants/agent'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'

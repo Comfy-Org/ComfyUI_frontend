@@ -1,7 +1,9 @@
 import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
+import { IS_CONTROL_WIDGET } from '@comfyorg/graph-model/controlWidgetMarker'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { cleanup, fireEvent, render, screen } from '@testing-library/vue'
 import type { RenderOptions } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -21,8 +23,6 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import type { Toast } from '@/components/ui/toast/toastStore'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
-import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -64,6 +64,7 @@ import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 
 import GraphCanvas from './GraphCanvas.vue'
+
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'localhost' as const,

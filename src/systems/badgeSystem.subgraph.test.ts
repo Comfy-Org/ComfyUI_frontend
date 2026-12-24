@@ -1,14 +1,14 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
-
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 import { graphCreditsBadges, nodeBadges } from './badgeSystem'
 

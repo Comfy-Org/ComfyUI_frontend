@@ -1,11 +1,11 @@
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
-import { expect, it, vi } from 'vitest'
-
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { expect, it, vi } from 'vitest'
+
 import { app } from '@/scripts/app'
 import { useSubgraphService } from '@/services/subgraphService'
 

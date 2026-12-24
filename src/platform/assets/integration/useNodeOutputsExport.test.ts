@@ -1,4 +1,6 @@
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { ResultItem } from '@comfyorg/graph-model/nodeOutput'
+import { createMockLGraphNode } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@testing-library/vue'
@@ -10,12 +12,10 @@ import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { i18n } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
 import { assetService } from '@/platform/assets/services/assetService'
 import { useAssetExportStore } from '@/platform/assets/stores/assetExportStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/assets/services/assetService'))

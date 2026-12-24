@@ -1,11 +1,11 @@
 import { mint } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { watch } from 'vue'
 
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import {

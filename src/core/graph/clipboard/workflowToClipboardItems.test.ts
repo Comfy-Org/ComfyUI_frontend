@@ -5,19 +5,18 @@ import type {
   ISerialisedGraph,
   SerialisableGraph,
 } from '@comfyorg/graph-model/serialisation'
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import {
   zComfyWorkflow,
   zComfyWorkflow1,
 } from '@comfyorg/graph-model/workflowSchema'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it } from 'vitest'
-
 import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID,
-} from '@/lib/litegraph/src/constants'
-import { createUuidv4 } from '@/utils/uuid'
+} from '@comfyorg/litegraph/constants'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it } from 'vitest'
 
 import { workflowToClipboardItems } from './workflowToClipboardItems'
 

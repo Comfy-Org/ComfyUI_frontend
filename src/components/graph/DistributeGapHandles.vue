@@ -67,20 +67,20 @@ import {
   setGap,
 } from '@comfyorg/graph-model/arrange/distributeGaps'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { useLayoutMutations } from '@comfyorg/graph-state/layout/layoutMutations'
+import { LayoutSource } from '@comfyorg/graph-state/layout/types'
+import { onCanvasFrame } from '@comfyorg/litegraph/canvas/canvasFrame'
+import type { LGraphCanvas, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { nodeBox, placementsOf } from '@comfyorg/litegraph/utils/arrange'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useEventListener } from '@vueuse/core'
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
-import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { nodeBox, placementsOf } from '@/lib/litegraph/src/utils/arrange'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { distributeSession } from '@/renderer/core/canvas/smartGuides/smartGuidesState'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
-import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
-import { LayoutSource } from '@/renderer/core/layout/types'
 
 interface GapHandle {
   gap: number

@@ -23,6 +23,8 @@
 <script setup lang="ts">
 import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import type { LGraphGroup } from '@comfyorg/litegraph/LGraphGroup'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 /**
  * If we only need to show settings for Nodes,
  * there's no need to wrap them in PropertiesAccordionItem,
@@ -34,8 +36,6 @@ import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { computed } from 'vue'
 import type { Raw } from 'vue'
 
-import type { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { isLGraphGroup, isLGraphNode } from '@/utils/litegraphUtil'
 
 import NodeSettings from './NodeSettings.vue'

@@ -1,22 +1,22 @@
-import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import {
   LGraphNode,
   LiteGraph,
   SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import '@/scripts/changeTracker'
 
-vi.mock(import('@/utils/graphTraversalUtil'), () => ({
+vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'), () => ({
   collectAllNodes: vi.fn(),
   getExecutionIdByNode: vi.fn(),
 }))
 
-vi.mock(import('@/platform/workflowErrors/nodeReplacement/cnrIdUtil'), {
+vi.mock(import('@comfyorg/litegraph/utils/cnrIdUtil'), {
   spy: true,
 })
 
@@ -33,19 +33,19 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({ app: {} }))
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { getCnrIdFromNode } from '@comfyorg/litegraph/utils/cnrIdUtil'
+import {
+  collectAllNodes,
+  getExecutionIdByNode,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
 
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { provideViewedRootGraph } from '@/platform/workflow/management/viewedRootGraph'
-import { getCnrIdFromNode } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import {
-  collectAllNodes,
-  getExecutionIdByNode,
-} from '@/utils/graphTraversalUtil'
 
 import { rescanAndSurfaceMissingNodes } from './missingNodeScan'
 

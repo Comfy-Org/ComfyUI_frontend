@@ -1,11 +1,11 @@
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   useCanvasStore,
   useTitleEditorStore,

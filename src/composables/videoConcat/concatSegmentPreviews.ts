@@ -1,9 +1,9 @@
-import { resultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import { resultItemType } from '@comfyorg/graph-model/resultItemTypeSchema'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { executionIdFromState } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { z } from 'zod'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
-import { executionIdFromState } from '@/utils/graphTraversalUtil'
 
 const zSegmentPreview = z
   .tuple([

@@ -18,7 +18,8 @@ vi.mock(import('@/services/dialogService'))
 import {
   createTestSubgraphData,
   createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   bindCanvasTracker,

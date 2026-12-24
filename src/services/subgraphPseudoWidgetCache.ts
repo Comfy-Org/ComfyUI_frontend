@@ -1,6 +1,5 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
-import type { PromotedWidgetSource } from '@/core/graph/subgraph/promotedWidgetTypes'
+import type { PromotedWidgetSource } from '@comfyorg/graph-model/promotedWidgetTypes'
 
 export interface SubgraphPseudoWidget {
   name: string

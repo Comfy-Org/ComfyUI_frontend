@@ -1,6 +1,6 @@
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   skipLeavePromptOnce,

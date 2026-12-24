@@ -1,4 +1,6 @@
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import { legacyMenuCompat } from '@comfyorg/litegraph/contextMenuCompat'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   afterEach,
   beforeEach,
@@ -11,8 +13,6 @@ import {
 import type { WatchHandle } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { legacyMenuCompat } from '@/lib/litegraph/src/contextMenuCompat'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'

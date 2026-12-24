@@ -3,10 +3,10 @@ import {
   getAssetType,
 } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { setNodeWidgetValue } from '@/core/graph/widgets/nodeWidgetValues'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
 import { getStoredOutputIdentity } from '@/platform/assets/adapters/outputAssetResolver'
 import { clearDeletedAssetWidgetValues } from '@/platform/assets/integration/clearDeletedAssetWidgetValues'

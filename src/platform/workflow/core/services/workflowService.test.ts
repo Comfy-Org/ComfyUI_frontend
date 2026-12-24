@@ -9,6 +9,15 @@ import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvas,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { createTestNode } from '@comfyorg/litegraph/__fixtures__/nodeHelpers'
+import { cancelGhostPlacement } from '@comfyorg/litegraph/canvas/ghostPlacement'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
+import { createTestSubgraph } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { encodeRgbaAsPng } from '@comfyorg/mask-editor/pngEncodeUtil'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { fromAny } from '@total-typescript/shoehorn'
@@ -27,11 +36,6 @@ import { downloadBlob } from '@/base/common/downloadUtil'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAppMode } from '@/composables/useAppMode'
 import { t } from '@/i18n'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import { cancelGhostPlacement } from '@/lib/litegraph/src/canvas/ghostPlacement'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import {
   AuthStoreError,
@@ -64,8 +68,8 @@ import type {
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import {
   ComfyWorkflow as ComfyWorkflowClass,
-  resetReportedWorkflowStateAnomaliesForTests,
   UnreadableWorkflowError,
+  resetReportedWorkflowStateAnomaliesForTests,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
@@ -98,11 +102,7 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { UserFileRequestError } from '@/stores/userFileStore'
-import {
-  createMockCanvasRenderingContext2D,
-  createTestCanvas,
-} from '@/utils/__tests__/canvasTestUtils'
-import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
+import { createMockChangeTracker } from '@/utils/__tests__/workflowTestUtils'
 import { isValidUuid } from '@/utils/formatUtil'
 
 vi.mock(import('firebase/auth'), { spy: true })
@@ -164,11 +164,11 @@ vi.mock(import('@/base/common/downloadUtil'))
 vi.mock(import('@/services/dialogService'))
 
 vi.mock(import('@/scripts/app'))
-vi.mock(import('@/lib/litegraph/src/canvas/ghostPlacement'), { spy: true })
+vi.mock(import('@comfyorg/litegraph/canvas/ghostPlacement'), { spy: true })
 
 const mockAssert = vi.hoisted(() => vi.fn())
 
-vi.mock(import('@/base/assert'), () => ({
+vi.mock(import('@comfyorg/shared-frontend-utils/assert'), () => ({
   assert: mockAssert,
 }))
 

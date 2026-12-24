@@ -1,10 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
-
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createMockLGraphNode,
   createMockNodeInputSlot,
-} from '@/utils/__tests__/litegraphTestUtils'
+} from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   shouldHideLinkedCoreLoadAudioPlayer,

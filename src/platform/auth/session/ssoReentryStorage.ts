@@ -1,10 +1,9 @@
 import type { WebSession } from '@comfyorg/account-core/webSession'
-import { z } from 'zod'
-
 import {
   safeLocalStorage,
   safeSessionStorage,
-} from '@/base/storage/safeStorage'
+} from '@comfyorg/shared-frontend-utils/safeStorage'
+import { z } from 'zod'
 
 const HINT_KEY = 'Comfy.WebSession.SsoHint'
 const ATTEMPT_KEY = 'Comfy.WebSession.SsoReentryAt'

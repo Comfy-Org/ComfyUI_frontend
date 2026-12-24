@@ -1,6 +1,8 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetPreviewStore } from '@comfyorg/graph-state/widgetPreviewStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import {
   getEffectiveBrushSize,
   getEffectiveHardness,
@@ -30,8 +32,6 @@ import { usePainterDraftStore } from '@/renderer/extensions/painter/painterDraft
 import type { PainterDraft } from '@/renderer/extensions/painter/painterDraftStore'
 import { api } from '@/scripts/api'
 import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
-import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 type PainterTool = 'brush' | 'eraser'
 

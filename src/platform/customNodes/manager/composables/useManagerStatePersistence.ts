@@ -1,6 +1,6 @@
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import type { ManagerState } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import {
   ManagerTab,

@@ -1,13 +1,13 @@
 import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, computed } from 'vue'
-import type { EffectScope } from 'vue'
-
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, effectScope } from 'vue'
+import type { EffectScope } from 'vue'
+
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'

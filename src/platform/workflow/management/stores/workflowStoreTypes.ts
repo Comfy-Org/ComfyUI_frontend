@@ -4,8 +4,7 @@ import type {
   NodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-
-import type { LGraphNode, Subgraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode, Subgraph } from '@comfyorg/litegraph/litegraph'
 
 import type {
   ChangeTrackerConstructor,

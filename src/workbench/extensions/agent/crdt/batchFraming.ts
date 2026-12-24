@@ -2,8 +2,7 @@ import type {
   PointTuple,
   ReadOnlyRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
-
-import { anyItemOverlapsRect } from '@/utils/mathUtil'
+import { anyItemOverlapsRect } from '@comfyorg/shared-frontend-utils/mathUtil'
 
 interface BatchFramingInput {
   batch: readonly { pos: Readonly<PointTuple>; size: Readonly<PointTuple> }[]

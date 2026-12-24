@@ -1,10 +1,10 @@
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
 import { shallowRef } from 'vue'
 import type { RouteLocationNormalized, Router } from 'vue-router'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 
 const consumedKey = 'workspaceRunEntryConsumed'

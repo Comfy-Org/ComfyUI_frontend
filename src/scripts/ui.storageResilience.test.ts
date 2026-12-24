@@ -1,6 +1,6 @@
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { ComfyApp } from '@/scripts/app'
 

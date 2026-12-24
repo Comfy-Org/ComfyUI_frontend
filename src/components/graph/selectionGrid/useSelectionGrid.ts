@@ -1,5 +1,8 @@
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { useLayoutMutations } from '@comfyorg/graph-state/layout/layoutMutations'
+import { LayoutSource } from '@comfyorg/graph-state/layout/types'
+import type { LGraph, LGraphNode, Reroute } from '@comfyorg/litegraph/litegraph'
 import type {
   Point2D,
   PointTuple,
@@ -19,11 +22,8 @@ import type {
   SelectionGrid,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import { useSelectionState } from '@/composables/graph/useSelectionState'
-import type { LGraph, LGraphNode, Reroute } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
-import { LayoutSource } from '@/renderer/core/layout/types'
 
 function measureDrawnBox(
   node: LGraphNode,

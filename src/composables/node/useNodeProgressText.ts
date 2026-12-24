@@ -1,10 +1,10 @@
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { resolveNodeRootGraphId } from '@comfyorg/litegraph/litegraph'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 
-import { resolveNodeRootGraphId } from '@/lib/litegraph/src/litegraph'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useTextPreviewWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useProgressTextWidget'
 import { useApp } from '@/scripts/appInstance'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 const TEXT_PREVIEW_WIDGET_NAME = '$$node-text-preview'
 

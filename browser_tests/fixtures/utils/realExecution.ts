@@ -1,5 +1,5 @@
 import { zTaskOutput } from '@comfyorg/api-client/executionTypes'
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { ResultItem } from '@comfyorg/graph-model/nodeOutput'
 import { zPromptResponse } from '@comfyorg/ingest-types/zod'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'

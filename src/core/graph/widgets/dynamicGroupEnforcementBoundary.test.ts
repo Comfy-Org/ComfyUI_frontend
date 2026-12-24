@@ -1,19 +1,19 @@
 import { MAX_OVERFLOW_WIDGETS, nodesMap } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useLitegraphService } from '@/services/litegraphService'
 import { followedDoc } from '@/workbench/extensions/agent/crdt/__fixtures__/followedDoc'
 import { LiveGraphApplier } from '@/workbench/extensions/agent/crdt/liveGraphApplier'
 
 import {
-  dynamicGroupRowAllocationBound,
   MAX_DYNAMIC_GROUP_ROWS,
   MAX_DYNAMIC_GROUP_ROW_RESOURCES,
+  dynamicGroupRowAllocationBound,
 } from './dynamicGroupDiagnostics'
 
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: false }))

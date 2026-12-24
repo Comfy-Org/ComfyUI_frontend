@@ -1,3 +1,4 @@
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
 /**
  * Vue-related feature flags composable
  * Manages local settings-driven flags and LiteGraph integration
@@ -5,7 +6,6 @@
 import { createSharedComposable } from '@vueuse/core'
 import { computed, watch } from 'vue'
 
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 
 function useVueFeatureFlagsIndividual() {

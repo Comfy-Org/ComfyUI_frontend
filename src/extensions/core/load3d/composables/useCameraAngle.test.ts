@@ -1,14 +1,16 @@
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import { createTestRootGraph } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, shallowRef } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+
+import { useCameraAngle } from './useCameraAngle'
 
 interface ViewportInstance {
   ctorArgs: unknown[]
@@ -54,8 +56,6 @@ vi.mock<unknown>(
     CameraAngleViewport: ViewportMock,
   }),
 )
-
-import { useCameraAngle } from './useCameraAngle'
 
 function makeNode(values: Record<string, number | string>): LGraphNode {
   const node = new LGraphNode('CameraAngle')

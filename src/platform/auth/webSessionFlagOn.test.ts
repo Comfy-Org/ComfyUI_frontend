@@ -17,6 +17,7 @@ import type {
   BillingStatusResponse,
   CreateTopupResponse,
 } from '@comfyorg/ingest-types'
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { respondToFetch } from '@comfyorg/test-utils/fetch'
@@ -37,7 +38,6 @@ import type { Mock } from 'vitest'
 import { defineComponent, effectScope } from 'vue'
 import type { Router } from 'vue-router'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { installCloudApiAuth } from '@/platform/auth/cloudApiAuthProvider'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'

@@ -13,13 +13,13 @@ import type {
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import { withGraphIntentSource } from '@comfyorg/graph-state/graphIntents'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import type { InputSpec } from '@comfyorg/object-info-parser'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
 
-import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useLitegraphService } from '@/services/litegraphService'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'

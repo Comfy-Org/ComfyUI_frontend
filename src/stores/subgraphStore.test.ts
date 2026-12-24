@@ -1,8 +1,25 @@
+import type { GlobalSubgraphData } from '@comfyorg/api-client/ComfyApi'
+import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type {
   ComfyNode,
   ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
+import { createCanvas } from '@comfyorg/litegraph/__fixtures__/canvasHarness'
+import { LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode,
+  enableSubgraphNodeCreation,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import {
+  hideInput,
+  isInputHidden,
+} from '@comfyorg/litegraph/subgraph/hiddenInputsProperty'
+import { ASSERTION_FAILURE_PREFIX } from '@comfyorg/shared-frontend-utils/assert'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -15,28 +32,8 @@ import {
 } from 'vitest'
 import { ref, toRaw } from 'vue'
 
-vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
-
-import type { GlobalSubgraphData } from '@comfyorg/api-client/ComfyApi'
-import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
-import type { UserDataFullInfo } from '@comfyorg/api-client/types'
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { ASSERTION_FAILURE_PREFIX } from '@/base/assert'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
-import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
-import { LiteGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  createTestRootGraph,
-  createTestSubgraph,
-  createTestSubgraphNode,
-  enableSubgraphNodeCreation,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import {
-  hideInput,
-  isInputHidden,
-} from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { resetReportedWorkflowStateAnomaliesForTests } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -51,6 +48,8 @@ import { useLitegraphService } from '@/services/litegraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { BLUEPRINT_TYPE_PREFIX } from '@/utils/blueprintUtils'
+
+vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 
 const mockDistributionTypes = vi.hoisted(() => ({
   isCloud: false,

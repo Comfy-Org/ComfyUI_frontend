@@ -1,10 +1,9 @@
 import type { WidgetSizing } from '@comfyorg/graph-model/widgets'
+import { layoutNodeBody } from '@comfyorg/litegraph/utils/nodeBodyLayout'
+import { minRowHeight } from '@comfyorg/litegraph/utils/widgetLayout'
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 import type { ThemeTokens } from '@comfyorg/theme-core/themePresetSchema'
 import { themePx } from '@comfyorg/theme-core/themePresetSchema'
-
-import { layoutNodeBody } from '@/lib/litegraph/src/utils/nodeBodyLayout'
-import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
 
 /** Vue node body constants; the CSS custom properties of the same names are set from these. */
 export const VUE_NODE_BODY = {

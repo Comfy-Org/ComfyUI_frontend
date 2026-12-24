@@ -6,6 +6,13 @@ import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { createCanvas } from '@comfyorg/litegraph/__fixtures__/canvasHarness'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import {
@@ -20,13 +27,6 @@ import {
 import { computed, nextTick, reactive, toRaw } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  createTestRootGraph,
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   bindCanvasTracker,
@@ -39,8 +39,8 @@ import {
 } from '@/platform/workflow/core/services/defaultWorkflowService'
 import type { LinearInput } from '@/platform/workflow/management/stores/comfyWorkflow'
 import {
-  resetReportedWorkflowStateAnomaliesForTests,
   UnreadableWorkflowError,
+  resetReportedWorkflowStateAnomaliesForTests,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowBookmarkStore } from '@/platform/workflow/management/stores/workflowBookmarkStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
@@ -55,8 +55,8 @@ import { ChangeTracker } from '@/scripts/changeTracker'
 import { defaultGraph, defaultGraphJSON } from '@/scripts/defaultGraph'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
-import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
+import { createMockChangeTracker } from '@/utils/__tests__/workflowTestUtils'
 import { isValidUuid } from '@/utils/formatUtil'
 import { syncEntities } from '@/utils/syncUtil'
 
@@ -76,7 +76,7 @@ vi.mock(import('@/utils/syncUtil'), { spy: true })
 
 const mockAssert = vi.hoisted(() => vi.fn())
 
-vi.mock(import('@/base/assert'), () => ({
+vi.mock(import('@comfyorg/shared-frontend-utils/assert'), () => ({
   assert: mockAssert,
 }))
 

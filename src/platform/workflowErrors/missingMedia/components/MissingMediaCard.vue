@@ -60,6 +60,7 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
+import { getNodeByExecutionId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -69,7 +70,6 @@ import { getMissingMediaReferences } from '@/platform/workflowErrors/missingMedi
 import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
 import { selectionEmphasisClass } from '@/platform/workflowErrors/panel/selectionEmphasis'
 import { useApp } from '@/scripts/appInstance'
-import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 
 const { missingMediaGroups } = defineProps<{

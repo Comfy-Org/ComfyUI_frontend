@@ -1,4 +1,5 @@
-import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { takeLeavePromptSkip } from '@/platform/workflow/management/leavePrompt'

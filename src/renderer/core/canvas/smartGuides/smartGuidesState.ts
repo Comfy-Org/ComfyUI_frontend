@@ -1,9 +1,8 @@
 import type { Axis } from '@comfyorg/graph-model/arrange/arrange'
 import type { SmartGuide } from '@comfyorg/graph-model/arrange/snapSolver'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import { shallowRef } from 'vue'
-
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 
 export const activeGuides = shallowRef<readonly SmartGuide[]>([])
 

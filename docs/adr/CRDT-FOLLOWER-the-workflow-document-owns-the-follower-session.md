@@ -277,7 +277,7 @@ its resume token with it and every recovery becomes a cold seed.
 Each stage names the invariants it is at risk of breaking and the guard that
 fails loudly if it does. The house rule is an ADR _and_ at least one
 machine-enforced guard whose message names the broken invariant and links this
-record, using the centralized `assert(cond, msg)` from `src/base/assert.ts`
+record, using the centralized `assert(cond, msg)` from `packages/shared-frontend-utils/src/assert.ts`
 (DEV throws, production reports). Stages 1-3 are landable on the current
 shared root graph. **Stage 4 is not**, and must wait for
 [#21571](https://github.com/Comfy-Org/ComfyUI_frontend/pull/21571).
@@ -431,7 +431,7 @@ cannot see that, because the count genuinely is zero at the moment of re-entry,
 so the registry **refuses a claim raised from inside the minting call**, and the
 refusal is a returned value: `acquire` is `FollowerSessionLease<T> | null`, and
 null means no claim was taken. The refusal cannot be an `assert` alone, for the
-reason this ADR already gives about repeat release — `src/base/assert.ts` throws
+reason this ADR already gives about repeat release — `packages/shared-frontend-utils/src/assert.ts` throws
 in DEV and otherwise only reports, so a production re-entry would report and
 then carry straight on into `create()`. With a factory that acquires again on
 every construction, that can continue until the call stack is exhausted. A
@@ -511,7 +511,7 @@ releasing A's handle twice reads 2 → 1 → 0 without ever going negative, so a
 below-zero assert alone would silently dispose the session while B still holds
 a lease. **Per-lease idempotency is the enforcing control here, not the
 floor**, and the distinction is load-bearing twice over: the floor cannot
-observe the case at all, and in production `src/base/assert.ts` only reports,
+observe the case at all, and in production `packages/shared-frontend-utils/src/assert.ts` only reports,
 so an invariant whose only guard is an `assert` is unenforced in the build
 users run. The repeat release must be a real no-op in the lease handle, with
 the assert as a diagnostic beside it rather than as the mechanism. Pin it

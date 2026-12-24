@@ -1,3 +1,4 @@
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { watch } from 'vue'
@@ -12,7 +13,6 @@ import { findServerPreviewUrl } from '@/platform/assets/utils/assetPreviewUtil'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { fetchDroppedFile } from '@/utils/eventUtils'
-import { createUuidv4 } from '@/utils/uuid'
 import type { createAgentRestClient } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import {

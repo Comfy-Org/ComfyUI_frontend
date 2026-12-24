@@ -1,6 +1,8 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { IWidgetResolutionPreviewOptions } from '@comfyorg/graph-model/widgets'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
@@ -8,8 +10,6 @@ import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { resolveNode } from '@/utils/litegraphUtil'
 
 import WidgetResolutionPreview from './WidgetResolutionPreview.vue'

@@ -212,6 +212,7 @@
 import SplitterGroup from '@comfyorg/design-system/splitter/SplitterGroup'
 import SplitterPanel from '@comfyorg/design-system/splitter/SplitterPanel'
 import SplitterResizeHandle from '@comfyorg/design-system/splitter/SplitterResizeHandle'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useElementSize } from '@vueuse/core'
 import { debounce } from 'es-toolkit/compat'
@@ -226,7 +227,6 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useAppMode } from '@/composables/useAppMode'
 import { usePanelSizing } from '@/composables/usePanelSizing'
 import {

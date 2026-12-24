@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process'
 
 import type { SystemStats } from '@comfyorg/api-client/types'
+import type { ISerialisedGraph } from '@comfyorg/litegraph/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import {
   REDACTED,
   sanitizeDiagnosticText,

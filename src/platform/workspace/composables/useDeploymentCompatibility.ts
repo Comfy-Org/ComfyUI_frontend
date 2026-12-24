@@ -1,4 +1,10 @@
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import type {
+  ExecutableLGraphNode,
+  ExecutionId,
+  LGraph,
+} from '@comfyorg/litegraph/litegraph'
+import { ExecutableNodeDTO } from '@comfyorg/litegraph/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   createSharedComposable,
@@ -10,12 +16,6 @@ import { storeToRefs } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import type {
-  ExecutableLGraphNode,
-  ExecutionId,
-  LGraph,
-} from '@/lib/litegraph/src/litegraph'
-import { ExecutableNodeDTO } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { DeploymentCompatibility } from '@/platform/workspace/api/workspaceApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'

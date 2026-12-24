@@ -4,8 +4,8 @@ import {
   resolveInitialLayerState,
 } from '@comfyorg/layer-editor/persistence/compositorLayerState'
 import type { LayerEditorSession } from '@comfyorg/layer-editor/vue'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { imageRefViewQuery } from '@/renderer/extensions/layerEditor/compositor/compositorPaths'
 import { getCompositorWidgetValue } from '@/renderer/extensions/layerEditor/compositor/compositorWidgets'
 import {

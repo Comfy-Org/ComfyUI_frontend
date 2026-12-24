@@ -1,4 +1,13 @@
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentationStore'
+import { createTestCanvasElement } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { createTestLink } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import {
+  LGraph,
+  LGraphCanvas,
+  LGraphGroup,
+  LGraphNode,
+} from '@comfyorg/litegraph/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
@@ -8,23 +17,14 @@ import { defineComponent, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { setBackendNodeText } from '@/i18n'
-import {
-  LGraph,
-  LGraphCanvas,
-  LGraphGroup,
-  LGraphNode,
-} from '@/lib/litegraph/src/litegraph'
 import en from '@/locales/en/main.json'
 import fr from '@/locales/fr/main.json'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
-  showGraphMenuItems,
   showNodeOptions,
   toggleNodeOptions,
+  showGraphMenuItems,
 } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
-import { createTestLink } from '@/utils/__tests__/litegraphTestUtils'
 
 import NodeContextMenu from './NodeContextMenu.vue'
 

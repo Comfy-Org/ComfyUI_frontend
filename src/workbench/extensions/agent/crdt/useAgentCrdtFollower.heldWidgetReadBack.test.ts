@@ -1,6 +1,7 @@
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import type { DocSubscribedData, DocUpdateData } from '@comfyorg/ingest-types'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { parseWireOps } from '@e2e/fixtures/agentWireFrame'
 import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
@@ -11,7 +12,6 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, ref, shallowRef } from 'vue'
 import * as Y from 'yjs'
 
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'

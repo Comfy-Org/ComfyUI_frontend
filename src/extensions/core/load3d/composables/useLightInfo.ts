@@ -1,3 +1,5 @@
+import { onGraphIntent } from '@comfyorg/graph-state/graphIntents'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { LightInfoViewport } from '@comfyorg/viewport3d/lightInfo/LightInfoViewport'
 import type { LightTransformGizmoMode } from '@comfyorg/viewport3d/lightInfo/LightInfoViewport'
@@ -24,8 +26,6 @@ import {
   useViewportNodeWiring,
 } from '@/extensions/core/load3d/composables/useViewportNodeWiring'
 import { t } from '@/i18n'
-import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
 
 const EDITOR_WIDGET_NAME = 'editor_state'

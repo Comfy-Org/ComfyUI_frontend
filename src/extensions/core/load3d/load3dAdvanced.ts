@@ -1,3 +1,5 @@
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import type { IContextMenuValue } from '@comfyorg/litegraph/types/contextMenu'
 import type { CameraConfig } from '@comfyorg/viewport3d/load3d/interfaces'
 import { nextTick } from 'vue'
 
@@ -11,8 +13,6 @@ import { findNumericWidget } from '@/extensions/core/load3d/findNumericWidget'
 import Load3DConfiguration from '@/extensions/core/load3d/Load3DConfiguration'
 import { snapshotLoad3dState } from '@/extensions/core/load3d/load3dSerialize'
 import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import type { ComfyExtension } from '@/types/comfy'
 
 export const load3dAdvancedExtension: ComfyExtension = {

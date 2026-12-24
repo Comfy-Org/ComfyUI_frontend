@@ -1,8 +1,8 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { markDeletedAssetsAsMissingMedia } from '@/platform/assets/integration/markDeletedAssetsAsMissingMedia'
 import {
   createPromotedMediaRuntime,

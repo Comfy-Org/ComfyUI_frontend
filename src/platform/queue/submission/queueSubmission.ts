@@ -5,6 +5,13 @@ import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  collectAllNodes,
+  getExecutionIdByNode,
+  isExecutionPathActive,
+  mapUniqueNodes,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { normalizeExecutionTriggerSource } from '@comfyorg/telemetry/types'
@@ -24,7 +31,6 @@ import {
 } from '@/core/graph/graphLoadState'
 import { applyPromotedWidgetControl } from '@/core/graph/subgraph/promotedWidgetControl'
 import { t } from '@/i18n'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { isDesktopHostSignedIn } from '@/platform/auth/desktopHost/desktopHostSession'
 import { queueAuthToken } from '@/platform/auth/partnerNode/partnerNodeQueueToken'
 import { partnerRunGateBlocksAutoQueue } from '@/platform/auth/partnerNode/usePartnerNodesRunGate'
@@ -62,10 +68,10 @@ import { isEmbeddedChatNode } from '@/platform/workflow/execution/embeddedChatNo
 import { promptBuildErrorFingerprint } from '@/platform/workflow/execution/promptBuildErrorFingerprint'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import {
-  promptErrorHasLockedCredits,
-  promptErrorNeedsGoogleSignIn,
   isBudgetCheckUnavailable,
   ownerBudgetRefusal,
+  promptErrorHasLockedCredits,
+  promptErrorNeedsGoogleSignIn,
   promptRefusalPrecondition,
   resolveAccountPrecondition,
   retryAfterSeconds,
@@ -90,12 +96,6 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
-import {
-  collectAllNodes,
-  getExecutionIdByNode,
-  isExecutionPathActive,
-  mapUniqueNodes,
-} from '@/utils/graphTraversalUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 
 function ordinaryRunWithoutChat(

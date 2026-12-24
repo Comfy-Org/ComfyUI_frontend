@@ -8,6 +8,18 @@ import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { createMockCanvasRenderingContext2D } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import type { LGraphCanvasEventMap } from '@comfyorg/litegraph/infrastructure/LGraphCanvasEventMap'
+import {
+  LGraph,
+  LGraphCanvas,
+  LGraphNode,
+  LiteGraph,
+} from '@comfyorg/litegraph/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
@@ -23,23 +35,11 @@ import { markRaw, ref } from 'vue'
 import * as Y from 'yjs'
 
 import { MAX_DYNAMIC_GROUP_ROWS } from '@/core/graph/widgets/dynamicGroupDiagnostics'
-import type { LGraphCanvasEventMap } from '@/lib/litegraph/src/infrastructure/LGraphCanvasEventMap'
-import {
-  LGraph,
-  LGraphCanvas,
-  LGraphNode,
-  LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
-import {
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyApp } from '@/scripts/app'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { useLitegraphService } from '@/services/litegraphService'
-import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 import { DocChangeCollector } from '@/workbench/extensions/agent/crdt/docChangeCollector'
 
 import { followedDoc } from './__fixtures__/followedDoc'

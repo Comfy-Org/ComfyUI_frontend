@@ -1,8 +1,8 @@
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { locatorIdFromState } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { GraphDiagnostics } from '@/platform/execution/diagnostics/graphDiagnostics'
-import { locatorIdFromState } from '@/utils/graphTraversalUtil'
 
 function hasNodeErrorIn(
   diagnostics: GraphDiagnostics,

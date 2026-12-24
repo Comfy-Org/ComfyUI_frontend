@@ -2,6 +2,20 @@ import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import type { NodeId as VueNodeId } from '@comfyorg/graph-state/layout/types'
+import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
+import {
+  createMockNodeInputSlot,
+  createMockNodeOutputSlot,
+} from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { render } from '@testing-library/vue'
 import type { RenderOptions } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -11,30 +25,16 @@ import { defineComponent, nextTick, shallowRef } from 'vue'
 import type { PropType } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import {
-  createTestRootGraph,
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import enMessages from '@/locales/en/main.json'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import type { NodeId as VueNodeId } from '@/renderer/core/layout/types'
 import type { VueNodeBodyContext } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
 import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { seedRequiredInputMissingNodeError } from '@/utils/__tests__/executionErrorTestUtils'
-import {
-  createMockNodeInputSlot,
-  createMockNodeOutputSlot,
-} from '@/utils/__tests__/litegraphTestUtils'
 
-import NodeSlots from './NodeSlots.vue'
+import NodeSlots from './NodeSlots.vue' with { type: 'json' }
 
 const toVueNodeId = (id: string | number): VueNodeId => toNodeId(id)
 

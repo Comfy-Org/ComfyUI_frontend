@@ -1,13 +1,13 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { getCurrentNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import {
   createMockLGraph,
   createMockLGraphNode,
-} from '@/utils/__tests__/litegraphTestUtils'
+} from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import type { LGraphCanvas, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { getCurrentNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 
 import { createNode } from './createNode'
 

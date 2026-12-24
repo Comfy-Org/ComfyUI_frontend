@@ -1,15 +1,15 @@
-import { assert, describe, expect, it, vi } from 'vitest'
-
-import {
-  promotedInputWidget,
-  promotedInputWidgets,
-} from '@/core/graph/subgraph/promotedInputWidget'
-import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import {
+  promotedInputWidget,
+  promotedInputWidgets,
+} from '@comfyorg/litegraph/subgraph/promotion/promotedInputWidget'
+import { assert, describe, expect, it, vi } from 'vitest'
+
+import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 
 vi.mock(import('@/services/litegraphService'))
 

@@ -1,12 +1,12 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it } from 'vitest'
-
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { ComfyApp } from '@/scripts/app'
 import {
   deriveWidgetVisibility,
   isWidgetVisibleOnSurface,
-} from '@/types/widgetVisibility'
+} from '@comfyorg/graph-model/widgetVisibility'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it } from 'vitest'
+
+import type { ComfyApp } from '@/scripts/app'
 import { graphToPrompt } from '@/utils/executionUtil'
 
 import { cameraAngleExtension as extension } from './cameraAngle'

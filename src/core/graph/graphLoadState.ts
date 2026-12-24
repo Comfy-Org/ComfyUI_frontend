@@ -1,6 +1,5 @@
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import { shallowReactive } from 'vue'
-
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 
 const loadingGraphs = new WeakSet<LGraph>()
 const graphLoadGenerations = shallowReactive(new WeakMap<LGraph, number>())

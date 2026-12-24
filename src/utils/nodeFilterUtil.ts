@@ -1,5 +1,5 @@
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { nodeDefinition } from '@comfyorg/litegraph/nodeConstruction'
 
 export const isOutputNode = (node: LGraphNode) =>
   nodeDefinition(node)?.output_node

@@ -1,8 +1,11 @@
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type {
   NodeExecutionOutput,
   NodeOutputWith,
-} from '@comfyorg/api-client/executionTypes'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+} from '@comfyorg/graph-model/nodeOutput'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import type { IContextMenuValue } from '@comfyorg/litegraph/types/contextMenu'
+import { getNodeByLocatorId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   CameraConfig,
@@ -35,9 +38,6 @@ import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import type { Model3DOutput } from '@/extensions/core/load3d/model3dOutput'
 import { readModel3DOutput } from '@/extensions/core/load3d/model3dOutput'
 import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 type Matrix = number[][]
 
@@ -47,8 +47,9 @@ const MAX_STALE_CAPTURE_RETRIES = 2
 type Load3dPreviewOutput = NodeOutputWith<{
   result?: [string?, CameraState?, string?, Matrix?, Matrix?]
 }>
+import { selectedCanvasNodes } from '@comfyorg/litegraph/canvas/selectionAdapter'
+
 import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
-import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { ComfyApp } from '@/scripts/app'
 import { useApp } from '@/scripts/appInstance'
 import { useDialogStore } from '@/stores/dialogStore'

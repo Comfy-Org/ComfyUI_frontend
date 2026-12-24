@@ -1,10 +1,10 @@
 import type { Op } from '@comfyorg/comfy-multi-player'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { throttle } from 'es-toolkit'
 import type { ThrottledFunction } from 'es-toolkit'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { createToastId } from '@/types/toastId'
 
 import type { DocOpFailure } from './docFrameClient'

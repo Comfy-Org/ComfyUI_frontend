@@ -1,8 +1,8 @@
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { reportError as reportErrorMock } from '@comfyorg/telemetry/reportError'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   useDOMWidgetTestNodes,
   stubWidgetValueCallbacks,

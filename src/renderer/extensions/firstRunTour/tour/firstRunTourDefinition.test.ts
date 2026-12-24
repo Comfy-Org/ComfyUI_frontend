@@ -1,9 +1,9 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { DragAndScale } from '@comfyorg/litegraph/DragAndScale'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
-import { DragAndScale } from '@/lib/litegraph/src/DragAndScale'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   clearCoachmarks,
   targetMounted,

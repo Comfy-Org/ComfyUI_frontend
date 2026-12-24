@@ -9,16 +9,14 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type { RerouteChain } from '@comfyorg/graph-model/rerouteChain'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import type { UUID } from '@comfyorg/graph-model/uuid'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
+import { useRerouteStore } from '@comfyorg/graph-state/rerouteStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { createNodeState } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
 import { assert, describe, expect, it } from 'vitest'
-
-import { createNodeState } from '@/utils/__tests__/litegraphTestUtils'
-import type { UUID } from '@/utils/uuid'
-
-import { useLinkStore } from './linkStore'
-import { useNodeDataStore } from './nodeDataStore'
-import { useRerouteStore } from './rerouteStore'
-import { useWidgetValueStore } from './widgetValueStore'
 
 /**
  * Pins the store collision contract recorded in docs/exceptions-log.md

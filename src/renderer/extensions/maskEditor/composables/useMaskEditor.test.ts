@@ -1,6 +1,6 @@
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useDialogStore } from '@/stores/dialogStore'
 
 let mockDialogStore: ReturnType<typeof useDialogStore>

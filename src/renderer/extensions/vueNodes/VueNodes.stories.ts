@@ -1,9 +1,11 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import { createUuidv4, zeroUuid } from '@comfyorg/graph-model/uuid'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { useArgs } from 'storybook/preview-api'
 import { fn } from 'storybook/test'
@@ -16,7 +18,6 @@ import {
 } from '@/core/graph/widgets/controlWidget'
 import type { ControlOptions } from '@/core/graph/widgets/controlWidget'
 import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widgetGrid'
 import WidgetColorPicker from '@/renderer/extensions/vueNodes/widgets/components/WidgetColorPicker.vue'
 import WidgetInputNumberGradientSlider from '@/renderer/extensions/vueNodes/widgets/components/WidgetInputNumberGradientSlider.vue'
@@ -28,9 +29,7 @@ import {
   ModelNodeProvider,
   useModelToNodeStore,
 } from '@/stores/modelToNodeStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { registerStorybookApp } from '@/storybook/mocks/app'
-import { createUuidv4 } from '@/utils/uuid'
 
 import NodeHeader from './components/NodeHeader.vue'
 import SlotConnectionDot from './components/SlotConnectionDot.vue'

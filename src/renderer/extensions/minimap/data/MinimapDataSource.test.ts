@@ -6,20 +6,20 @@ import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { INodeOutputSlot } from '@comfyorg/graph-model/slots'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it } from 'vitest'
-
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import {
+  createMockLGraph,
+  createMockLGraphNode,
+} from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
 import type {
   LGraph,
   LGraphGroup,
   LGraphNode,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it } from 'vitest'
+
 import { MinimapDataSource } from '@/renderer/extensions/minimap/data/MinimapDataSource'
-import { useLinkStore } from '@/stores/linkStore'
-import {
-  createMockLGraph,
-  createMockLGraphNode,
-} from '@/utils/__tests__/litegraphTestUtils'
 
 const ROOT_GRAPH_ID = '00000000-0000-0000-0000-000000000001'
 const SUBGRAPH_ID = '00000000-0000-0000-0000-000000000002'

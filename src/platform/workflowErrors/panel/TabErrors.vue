@@ -54,10 +54,10 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { defineAsyncComponent, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { isCloud, isDesktop, isNightly } from '@/platform/distribution/types'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 

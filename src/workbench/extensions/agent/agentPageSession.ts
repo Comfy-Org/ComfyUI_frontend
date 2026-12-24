@@ -1,8 +1,8 @@
+import { assert } from '@comfyorg/shared-frontend-utils/assert'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { computed, effectScope, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 
-import { assert } from '@/base/assert'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
 

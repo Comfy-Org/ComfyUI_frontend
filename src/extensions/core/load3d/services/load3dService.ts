@@ -1,4 +1,5 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type {
   AnimationItem,
   BackgroundRenderModeType,
@@ -21,7 +22,6 @@ import {
   getNodeToLoad3dMapSync,
   removeLoad3d,
 } from '@/extensions/core/load3d/load3dInstances'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 // Type for the useLoad3dViewer composable function
 // Using explicit type to avoid import() type annotations (lint rule)

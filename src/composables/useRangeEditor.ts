@@ -1,9 +1,11 @@
 import type { RangeValue } from '@comfyorg/graph-model/widgets'
+import {
+  denormalize,
+  normalize,
+} from '@comfyorg/shared-frontend-utils/mathUtil'
 import { clamp } from 'es-toolkit'
 import { onBeforeUnmount, ref } from 'vue'
 import type { Ref } from 'vue'
-
-import { denormalize, normalize } from '@/utils/mathUtil'
 
 type HandleType = 'min' | 'max' | 'midpoint'
 

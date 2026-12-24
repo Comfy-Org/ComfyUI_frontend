@@ -1,9 +1,9 @@
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { InputSpec } from '@comfyorg/object-info-parser'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { describe, expect, it } from 'vitest'
 
 import { revealDynamicInputSlot } from '@/core/graph/widgets/revealDynamicInputSlot'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useLitegraphService } from '@/services/litegraphService'
 
 const defaultOptions = [

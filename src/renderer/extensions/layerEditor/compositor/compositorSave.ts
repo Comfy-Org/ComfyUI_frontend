@@ -1,8 +1,8 @@
 import type { SceneNode } from '@comfyorg/layer-editor/node'
 import { extractLayerState } from '@comfyorg/layer-editor/persistence/compositorLayerState'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import type { CompactSize } from '@comfyorg/shared-frontend-utils/geometry'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { setCompositorWidgetValue } from '@/renderer/extensions/layerEditor/compositor/compositorWidgets'
 import {
   getCompositorInputsFingerprint,

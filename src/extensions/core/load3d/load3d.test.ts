@@ -1,5 +1,7 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import * as graphTraversal from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import type { CameraState } from '@comfyorg/viewport3d/load3d/interfaces'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,10 +15,8 @@ import {
   save3DAdvancedExtension,
 } from '@/extensions/core/load3d/load3d'
 import type { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { ComfyApp } from '@/scripts/app'
 import { app } from '@/scripts/app'
-import * as graphTraversal from '@/utils/graphTraversalUtil'
 
 const {
   waitForLoad3dMock,
@@ -110,7 +110,7 @@ vi.mock(import('@/scripts/app'), () => ({
   ComfyApp: fromAny({ copyToClipspace: vi.fn(), clipspace_return_node: null }),
 }))
 
-vi.mock(import('@/utils/graphTraversalUtil'))
+vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'))
 
 vi.mock(import('@/i18n'))
 

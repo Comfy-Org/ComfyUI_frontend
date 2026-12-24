@@ -58,6 +58,7 @@
 </template>
 
 <script setup lang="ts">
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useElementBounding, useEventListener, useRafFn } from '@vueuse/core'
 import { isEqual } from 'es-toolkit'
@@ -80,7 +81,6 @@ import type { useTidySession } from '@/components/graph/selectionGrid/useTidySes
 import { registerEscapeOverride } from '@/platform/keybindings/escapeOverride'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 
 interface Viewport {
   scale: number

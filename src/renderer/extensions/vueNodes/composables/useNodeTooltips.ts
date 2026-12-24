@@ -1,10 +1,10 @@
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
+import type { INodeSlot } from '@comfyorg/litegraph/litegraph'
 import { computed, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { resolveNodeDefSlotText, resolveNodeDefText, t } from '@/i18n'
-import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 

@@ -1,3 +1,7 @@
+import {
+  ASSERTION_FAILURE_PREFIX,
+  hasRumAssertReporter,
+} from '@comfyorg/shared-frontend-utils/assert'
 import { isRumErrorNoise } from '@comfyorg/shared-frontend-utils/telemetry'
 import {
   redactTelemetryUrls,
@@ -10,8 +14,6 @@ import type {
   RumLongTaskEvent,
   RumViewEvent,
 } from '@datadog/browser-rum'
-
-import { ASSERTION_FAILURE_PREFIX, hasRumAssertReporter } from '@/base/assert'
 
 import {
   CUSTOM_NODE_FAILURES_TRUNCATED_FIELD,

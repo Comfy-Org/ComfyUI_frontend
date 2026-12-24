@@ -1,10 +1,9 @@
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { slotId } from '@comfyorg/graph-model/slotId'
+import type { INodeSlot } from '@comfyorg/litegraph/litegraph'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
-
-import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 
 import SlotConnectionDot from './SlotConnectionDot.vue'
 

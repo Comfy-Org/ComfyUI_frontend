@@ -1,8 +1,13 @@
 import type { NodeProgressState } from '@comfyorg/api-client/executionTypes'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   createNodeExecutionId,
   createNodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
+import { createMockLGraphNode } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import { LGraph } from '@comfyorg/litegraph/litegraph'
+import { executionIdToNodeLocatorId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -26,7 +31,6 @@ import { useDialogStore } from '@/stores/dialogStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { MAX_PROGRESS_JOBS, useExecutionStore } from '@/stores/executionStore'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
-import { executionIdToNodeLocatorId } from '@/utils/graphTraversalUtil'
 
 const apiEvents: EventTarget = api
 
@@ -35,12 +39,6 @@ const defaultWorkflowExecutionIntent = {
 } as const
 
 vi.mock(import('@/composables/useAppMode'))
-
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
-import { LGraph } from '@/lib/litegraph/src/litegraph'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,

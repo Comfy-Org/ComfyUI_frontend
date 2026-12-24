@@ -4,23 +4,23 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import {
+  emitGraphIntent,
+  withGraphIntentSource,
+} from '@comfyorg/graph-state/graphIntents'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EffectScope, shallowRef } from 'vue'
 
-import {
-  emitGraphIntent,
-  withGraphIntentSource,
-} from '@/lib/litegraph/src/graphIntents'
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import {
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { emitGraphRestored } from '@/scripts/graphRestore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 import type { AgentPanelOpMinterInputs } from './agentPageOpMinter'
 import {

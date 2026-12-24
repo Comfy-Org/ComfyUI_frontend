@@ -55,15 +55,19 @@
 </template>
 
 <script setup lang="ts">
-import type {
-  NodeOutputWith,
-  ResultItem,
-} from '@comfyorg/api-client/executionTypes'
 import Button from '@comfyorg/design-system/button/Button'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  NodeOutputWith,
+  ResultItem,
+} from '@comfyorg/graph-model/nodeOutput'
 import { widgetId as toWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import {
+  stripGraphPrefix,
+  useWidgetValueStore,
+} from '@comfyorg/graph-state/widgetValueStore'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -76,10 +80,6 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { widgetName } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { api } from '@/scripts/api'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import {
-  stripGraphPrefix,
-  useWidgetValueStore,
-} from '@/stores/widgetValueStore'
 import { resolveNode } from '@/utils/litegraphUtil'
 
 import { WidgetInputBaseClass } from './layout'

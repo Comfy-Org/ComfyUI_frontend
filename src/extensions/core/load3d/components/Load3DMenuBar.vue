@@ -197,6 +197,7 @@ import {
   selectedMenuButtonClass,
 } from '@comfyorg/design-system/lib/menu/menuStyles'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { cn } from '@comfyorg/tailwind-utils'
 import { getExportFormatOptions } from '@comfyorg/viewport3d/load3d/constants'
 import type {
@@ -230,7 +231,6 @@ import ModelStatsOverlay from '@/extensions/core/load3d/components/menubar/Model
 import RecordMenuControl from '@/extensions/core/load3d/components/menubar/RecordMenuControl.vue'
 import SceneMenuGroup from '@/extensions/core/load3d/components/menubar/SceneMenuGroup.vue'
 import { usePopoverExclusivity } from '@/extensions/core/load3d/components/menubar/usePopoverExclusivity'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 const {
   animations = [],

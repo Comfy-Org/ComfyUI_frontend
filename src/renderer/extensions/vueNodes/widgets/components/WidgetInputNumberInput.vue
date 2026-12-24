@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import {
+  formatNumericWidgetValue,
+  precisionOption,
+  snapSteppedValue,
+} from '@comfyorg/litegraph/utils/numericWidget'
+import { evaluateInput } from '@comfyorg/litegraph/utils/widget'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
-import {
-  formatNumericWidgetValue,
-  precisionOption,
-  snapSteppedValue,
-} from '@/lib/litegraph/src/utils/numericWidget'
-import { evaluateInput } from '@/lib/litegraph/src/utils/widget'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
 import {

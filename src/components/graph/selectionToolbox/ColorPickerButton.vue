@@ -57,21 +57,21 @@ import {
   nodeColorChoiceName,
   nodeColorChoices,
 } from '@comfyorg/graph-model/nodeColorChoices'
+import type {
+  ColorOption as CanvasColorOption,
+  LiteGraphCanvasEvent,
+  Positionable,
+} from '@comfyorg/litegraph/litegraph'
+import {
+  LGraphCanvas,
+  LiteGraph,
+  isColorable,
+} from '@comfyorg/litegraph/litegraph'
 import { useEventListener } from '@vueuse/core'
 import type { Raw } from 'vue'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type {
-  ColorOption as CanvasColorOption,
-  LiteGraphCanvasEvent,
-  Positionable,
-} from '@/lib/litegraph/src/litegraph'
-import {
-  LGraphCanvas,
-  LiteGraph,
-  isColorable,
-} from '@/lib/litegraph/src/litegraph'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'

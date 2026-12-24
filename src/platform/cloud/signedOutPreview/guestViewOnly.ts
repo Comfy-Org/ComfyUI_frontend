@@ -1,4 +1,5 @@
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
+
 import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useApp } from '@/scripts/appInstance'

@@ -18,12 +18,16 @@ import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 let setupScope: EffectScope
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvas,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { createTestSubgraph } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { AgentConsentTrigger } from '@comfyorg/telemetry/types'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { useExtensionService } from '@/platform/extensions/services/extensionService'
 import type { EntryPath } from '@/platform/onboarding/onboardingTours'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
@@ -35,11 +39,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { useFirstRunEntry } from '@/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry'
 import { useDialogStore } from '@/stores/dialogStore'
 import type { ComfyExtension } from '@/types/comfy'
-import {
-  createMockCanvasRenderingContext2D,
-  createTestCanvas,
-} from '@/utils/__tests__/canvasTestUtils'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/workflowTestUtils'
 import {
   CONSENT_DIALOG_KEY,
   useAgentConsent,

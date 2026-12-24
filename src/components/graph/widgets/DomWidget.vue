@@ -22,14 +22,14 @@
 </template>
 
 <script setup lang="ts">
+import { nodeDefinition } from '@comfyorg/litegraph/nodeConstruction'
+import { findFirstNode } from '@comfyorg/litegraph/utils/collections'
 import { useElementBounding, useEventListener, whenever } from '@vueuse/core'
 import type { CSSProperties } from 'vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import { useAbsolutePosition } from '@/composables/element/useAbsolutePosition'
 import { useDomClipping } from '@/composables/element/useDomClipping'
-import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
-import { findFirstNode } from '@/lib/litegraph/src/utils/collections'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { isComponentWidget, isDOMWidget } from '@/scripts/domWidget'

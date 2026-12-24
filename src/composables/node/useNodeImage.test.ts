@@ -1,3 +1,4 @@
+import { LGraph } from '@comfyorg/litegraph/litegraph'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -6,7 +7,6 @@ import {
   useNodeVideo,
   videoFailureMessageKey,
 } from '@/composables/node/useNodeImage'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useDOMWidgetTestNodes } from '@/renderer/extensions/vueNodes/widgets/composables/domWidgetTestUtils'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'

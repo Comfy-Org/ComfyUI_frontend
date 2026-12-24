@@ -137,6 +137,7 @@ import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { isBoundsObject } from '@comfyorg/graph-state/layout/geometry'
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, nextTick, useTemplateRef } from 'vue'
@@ -150,7 +151,6 @@ import {
 } from '@/composables/useUpstreamValue'
 import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
 import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
-import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
 import {
   widgetLinkedUpstream,
   widgetOptions,

@@ -1,6 +1,5 @@
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { describe, expect, it } from 'vitest'
-
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { useVideoConcatWidget } from './useVideoConcatWidget'
 

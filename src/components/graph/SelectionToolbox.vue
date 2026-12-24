@@ -173,7 +173,19 @@
 <script setup lang="ts">
 import VerticalDivider from '@comfyorg/design-system/common/VerticalDivider'
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import { useLinkSelectionStore } from '@comfyorg/graph-state/linkSelectionStore'
+import { useNameFieldStore } from '@comfyorg/graph-state/nameFieldStore'
 import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
+import {
+  areSelectedLinksHidden,
+  getSelectedLinkIds,
+  getSelectedSocket,
+} from '@comfyorg/litegraph/canvas/linkSelection'
+import {
+  closeNameField,
+  nameFieldValue,
+  submitNameField,
+} from '@comfyorg/litegraph/namedOutputs/nameField'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, ref, watch } from 'vue'
 
@@ -195,18 +207,7 @@ import {
 import { useFrameNodes } from '@/composables/graph/useFrameNodes'
 import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
-import {
-  closeNameField,
-  nameFieldValue,
-  submitNameField,
-} from '@/core/graph/namedOutputs/nameField'
-import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
 import { st } from '@/i18n'
-import {
-  areSelectedLinksHidden,
-  getSelectedLinkIds,
-  getSelectedSocket,
-} from '@/lib/litegraph/src/canvas/linkSelection'
 import { isCloud } from '@/platform/distribution/types'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
@@ -217,7 +218,6 @@ import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteracti
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import { toggleNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
-import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'

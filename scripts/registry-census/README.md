@@ -187,7 +187,7 @@ metric existed skip that delta.
 
 ## The widget-form census (telemetry rung)
 
-`proveWidgetForm` (`src/lib/litegraph/src/widgets/widgetFormProof.ts`) gates
+`proveWidgetForm` (`packages/litegraph/src/widgets/widgetFormProof.ts`) gates
 emitting `widgets_values_form` — a per-node declaration of which widgets
 serialize and in what order. A node carrying one is addressed through that form
 and consults no widget catalog on any leg, so a **wrong form is authoritative**

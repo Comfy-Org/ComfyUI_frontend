@@ -1,15 +1,15 @@
 import {
+  OPAQUE_WIDGETS_KEY,
+  WIDGET_FORM_KEY,
   linksMap,
   nodesMap,
-  OPAQUE_WIDGETS_KEY,
   readStamps,
-  WIDGET_FORM_KEY,
 } from '@comfyorg/comfy-multi-player'
 import type { INodeFlags } from '@comfyorg/graph-model/interfaces'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { parseLinkId, toLinkId } from '@comfyorg/graph-model/linkId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { toNodeId, UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   ExportedSubgraph,
   ISerialisableNodeInput,
@@ -22,6 +22,28 @@ import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { isWidgetValue } from '@comfyorg/graph-model/widgets'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { zComfyNode, zGroup } from '@comfyorg/graph-model/workflowSchema'
+import { withGraphIntentSource } from '@comfyorg/graph-state/graphIntents'
+import {
+  SUBGRAPH_INPUT_ID,
+  SUBGRAPH_OUTPUT_ID,
+} from '@comfyorg/litegraph/constants'
+import { LGraphCanvas } from '@comfyorg/litegraph/LGraphCanvas'
+import { detachSerializedLinks } from '@comfyorg/litegraph/linkDeduplication'
+import {
+  LGraphGroup,
+  LGraphNode,
+  LiteGraph,
+} from '@comfyorg/litegraph/litegraph'
+import type { LGraph, LLink } from '@comfyorg/litegraph/litegraph'
+import { containsCenter } from '@comfyorg/litegraph/measure'
+import {
+  nodeDefinition,
+  prepareNodeConstruction,
+} from '@comfyorg/litegraph/nodeConstruction'
+import type { NodeConstructionResult } from '@comfyorg/litegraph/nodeConstruction'
+import { HIDDEN_INPUTS_PROPERTY } from '@comfyorg/litegraph/subgraph/hiddenInputsProperty'
+import { topologicalSortSubgraphs } from '@comfyorg/litegraph/subgraph/subgraphDeduplication'
+import { BaseWidget } from '@comfyorg/litegraph/widgets/BaseWidget'
 import type { ComfyInputsSpec } from '@comfyorg/object-info-parser'
 import {
   zDynamicComboOption,
@@ -53,28 +75,6 @@ import {
   reportRemoteDynamicGroupRowMismatch,
 } from '@/core/graph/widgets/dynamicGroupDiagnostics'
 import { isValueControlWidget } from '@/core/graph/widgets/valueControl'
-import {
-  SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID,
-} from '@/lib/litegraph/src/constants'
-import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
-import { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
-import { detachSerializedLinks } from '@/lib/litegraph/src/linkDeduplication'
-import {
-  LGraphGroup,
-  LGraphNode,
-  LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
-import type { LGraph, LLink } from '@/lib/litegraph/src/litegraph'
-import { containsCenter } from '@/lib/litegraph/src/measure'
-import {
-  nodeDefinition,
-  prepareNodeConstruction,
-} from '@/lib/litegraph/src/nodeConstruction'
-import type { NodeConstructionResult } from '@/lib/litegraph/src/nodeConstruction'
-import { HIDDEN_INPUTS_PROPERTY } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
-import { topologicalSortSubgraphs } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
-import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 
 import {

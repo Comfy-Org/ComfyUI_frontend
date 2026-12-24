@@ -1,10 +1,11 @@
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { reduceAllNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { until, useEventListener, useIntervalFn } from '@vueuse/core'
 import { delay } from 'es-toolkit'
 import { getCurrentScope, watch } from 'vue'
 import type { ComputedRef } from 'vue'
 
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { isCloud } from '@/platform/distribution/types'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
@@ -14,7 +15,6 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { reduceAllNodes } from '@/utils/graphTraversalUtil'
 
 import { bootIdOf, serverReportsBootId } from './serverBootId'
 import { useUserBusy } from './useUserBusy'

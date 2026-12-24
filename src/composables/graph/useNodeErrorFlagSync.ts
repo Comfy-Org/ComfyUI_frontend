@@ -1,11 +1,14 @@
 import type { NodeError } from '@comfyorg/api-client/types'
 import { getParentExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  forEachNode,
+  getNodeByExecutionId,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { computed, watch } from 'vue'
 
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { hasErrorForSlot } from '@/utils/executionErrorUtil'
-import { forEachNode, getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 
 function setNodeHasErrors(node: LGraphNode, hasErrors: boolean): void {
   if (node.has_errors === hasErrors) return

@@ -7,6 +7,13 @@ import type {
 } from '@comfyorg/graph-model/workflowSchema'
 
 import '@/scripts/changeTracker'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
+import { LGraphEventMode, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import * as graphTraversal from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,12 +22,6 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { t } from '@/i18n'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { LGraphNode, LGraphEventMode } from '@/lib/litegraph/src/litegraph'
-import {
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
@@ -33,11 +34,10 @@ import type { MissingModelCandidate } from '@/platform/workflowErrors/missingMod
 import { api } from '@/scripts/api'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
-import * as graphTraversal from '@/utils/graphTraversalUtil'
 
 import { useMissingModelStore } from './missingModelStore'
 
-vi.mock(import('@/utils/graphTraversalUtil'), { spy: true })
+vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'), { spy: true })
 
 const { mockHandles } = vi.hoisted(() => {
   const state = {

@@ -1,6 +1,20 @@
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import { createMockCanvasRenderingContext2D } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { createTestNode } from '@comfyorg/litegraph/__fixtures__/nodeHelpers'
+import { realignGroupWidgetChildLinks } from '@comfyorg/litegraph/linkDeduplication'
+import {
+  LGraph,
+  LGraphCanvas,
+  LGraphNode,
+  LiteGraph,
+} from '@comfyorg/litegraph/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import type {
   ComfyInputsSpec,
   ComfyNodeDef as ComfyNodeDefV1,
@@ -24,22 +38,8 @@ import {
   addDynamicCombo,
 } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
 import { liveAutogrowGroupOf } from '@/core/graph/widgets/dynamicWidgets'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import { realignGroupWidgetChildLinks } from '@/lib/litegraph/src/linkDeduplication'
-import {
-  LGraph,
-  LGraphCanvas,
-  LGraphNode,
-  LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
-import {
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { app } from '@/scripts/app'
 import { useLitegraphService } from '@/services/litegraphService'
-import { useLinkStore } from '@/stores/linkStore'
-import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
 const originalNamedValuesRestore = LiteGraph.namedValuesRestore
 afterEach(() => {

@@ -1,9 +1,10 @@
-import { t } from '@/i18n'
 import type {
   IContextMenuValue,
   LGraphCanvas,
-} from '@/lib/litegraph/src/litegraph'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
+
+import { t } from '@/i18n'
 import {
   canvasRerouteRepair,
   nodeRerouteRepair,

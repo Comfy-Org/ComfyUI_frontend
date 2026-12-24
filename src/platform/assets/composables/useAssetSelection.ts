@@ -1,4 +1,5 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { findLastIndex } from '@comfyorg/shared-frontend-utils/arrayUtil'
 import { useKeyModifier } from '@vueuse/core'
 import { computed, ref } from 'vue'
 
@@ -7,7 +8,6 @@ import {
   getAssetOutputCount,
   getTotalAssetOutputCount,
 } from '@/platform/assets/utils/outputAssetCountUtil'
-import { findLastIndex } from '@/utils/arrayUtil'
 
 export function useAssetSelection() {
   const selectionStore = useAssetSelectionStore()

@@ -1,7 +1,7 @@
 import { Dirty } from '@comfyorg/layer-editor/history'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { debounce } from 'es-toolkit'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { CompositorLayerStateSession } from '@/renderer/extensions/layerEditor/compositor/compositorSave'
 import { saveCompositorLayerState } from '@/renderer/extensions/layerEditor/compositor/compositorSave'
 

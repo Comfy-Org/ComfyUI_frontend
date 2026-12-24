@@ -1,4 +1,4 @@
-import { zResultItem } from '@comfyorg/api-client/executionTypes'
+import { zResultItem } from '@comfyorg/graph-model/nodeOutput'
 import { z } from 'zod'
 
 import { api } from '@/scripts/api'

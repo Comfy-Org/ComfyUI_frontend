@@ -1,3 +1,4 @@
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { createLoad3d } from '@comfyorg/viewport3d/load3d/createLoad3d'
 import type {
@@ -12,8 +13,8 @@ import type {
   MaterialMode,
   Model3DInfo,
   ModelConfig,
-  StoredModelConfig,
   SceneConfig,
+  StoredModelConfig,
   UpDirection,
 } from '@comfyorg/viewport3d/load3d/interfaces'
 import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
@@ -33,7 +34,6 @@ import { isLoad3dResultViewerNode } from '@/extensions/core/load3d/nodeTypes'
 import { recordModelChange } from '@/extensions/core/load3d/recordModelChange'
 import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
 import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import {
   isAssetPreviewSupported,
   persistThumbnail,

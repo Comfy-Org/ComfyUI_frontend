@@ -1,8 +1,7 @@
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
-
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import TabNormalInputs from './TabNormalInputs.vue'
 

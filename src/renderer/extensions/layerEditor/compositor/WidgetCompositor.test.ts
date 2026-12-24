@@ -1,11 +1,11 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   clearCompositorLayers,

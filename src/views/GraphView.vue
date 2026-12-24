@@ -41,6 +41,7 @@
 <script setup lang="ts">
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
 import ToastDock from '@comfyorg/design-system/toast/ToastDock'
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
 import type { ServerConfigValue } from '@comfyorg/settings-core/types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -132,7 +133,6 @@ import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 import { useServerConfigStore } from '@/stores/serverConfigStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { electronAPI, isLocalDesktopHost } from '@/utils/envUtil'
-import { createUuidv4 } from '@/utils/uuid'
 import LinearView from '@/views/LinearView.vue'
 import { getPageVisibilityMetadata } from '@/workbench/extensions/agent/utils/getPageVisibilityMetadata'
 

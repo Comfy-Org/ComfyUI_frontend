@@ -1,10 +1,8 @@
-import type {
-  ExecutedWsMessage,
-  ResultItem,
-} from '@comfyorg/api-client/executionTypes'
+import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { UNASSIGNED_NODE_ID, parseNodeId } from '@comfyorg/graph-model/nodeId'
 import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { ResultItem } from '@comfyorg/graph-model/nodeOutput'
 import type {
   ExportedSubgraph,
   ISerialisableNodeInput,
@@ -20,19 +18,19 @@ import type {
   IComboWidget,
   WidgetCallbackOptions,
 } from '@comfyorg/graph-model/widgets'
-import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { getMediaTypeFromFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
-import { every, filter, head, isEmpty, isEqual, map } from 'es-toolkit/compat'
-
-import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
-import type { ColorOption, LGraph } from '@/lib/litegraph/src/litegraph'
+import type { ColorOption, LGraph } from '@comfyorg/litegraph/litegraph'
 import {
   LGraphCanvas,
   LGraphGroup,
   LGraphNode,
   LiteGraph,
   isColorable,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { getMediaTypeFromFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { every, filter, head, isEmpty, isEqual, map } from 'es-toolkit/compat'
+
+import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import { useApp } from '@/scripts/appInstance'
 
 type ImageNode = LGraphNode & { imgs: HTMLImageElement[] | undefined }

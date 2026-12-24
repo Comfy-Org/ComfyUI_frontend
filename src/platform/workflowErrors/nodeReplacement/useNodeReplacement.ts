@@ -1,35 +1,46 @@
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
-import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
+import type {
+  EndpointPatch,
+  LinkTopology,
+} from '@comfyorg/graph-model/linkTopology'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { holdsWidgetValue } from '@comfyorg/graph-model/widgetValue'
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { useToast } from '@/components/ui/toast/toastStore'
+import { clearNodeOwnedStoreState } from '@comfyorg/graph-state/clearNodeOwnedStoreState'
+import type { EndpointUpdate } from '@comfyorg/graph-state/linkStore'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import { useWidgetComponents } from '@comfyorg/graph-state/widgetComponents'
+import { graphNodeEvents } from '@comfyorg/litegraph/graphNodeEvents'
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import type { LLink } from '@comfyorg/litegraph/LLink'
 import {
   claimOutputNames,
   followOutputMoves,
   readOutputNames,
-} from '@/core/graph/namedOutputs/namedOutputs'
+} from '@comfyorg/litegraph/namedOutputs/namedOutputs'
 import {
   canTransferReplacementOwnership,
   transferReplacementOwnership,
-} from '@/core/graph/nodeShell/nodeShellState'
-import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
-import { t } from '@/i18n'
-import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { LLink } from '@/lib/litegraph/src/LLink'
+} from '@comfyorg/litegraph/node/nodeShell/nodeShellState'
 import {
   inputLink,
   inputLinkId,
   outputLinks,
-} from '@/lib/litegraph/src/node/slotLinks'
-import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
-import { isNodeBindable } from '@/lib/litegraph/src/utils/type'
+} from '@comfyorg/litegraph/node/slotLinks'
+import { nodeDefinition } from '@comfyorg/litegraph/nodeConstruction'
+import {
+  collectAllNodes,
+  getExecutionIdByNode,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
+import { isNodeBindable } from '@comfyorg/litegraph/utils/type'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
+import { t } from '@/i18n'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { viewedRootGraph } from '@/platform/workflow/management/viewedRootGraph'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
@@ -40,15 +51,7 @@ import type {
   NodeReplacement,
 } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useApp } from '@/scripts/appInstance'
-import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import type { EndpointPatch, EndpointUpdate } from '@/stores/linkStore'
-import { useLinkStore } from '@/stores/linkStore'
-import { useWidgetComponents } from '@/stores/widgetComponents'
-import {
-  collectAllNodes,
-  getExecutionIdByNode,
-} from '@/utils/graphTraversalUtil'
 import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
 
 interface WidgetAssignment {

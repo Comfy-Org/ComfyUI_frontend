@@ -10,19 +10,19 @@ import type {
   CompatibilityModel,
 } from '@comfyorg/ingest-types'
 import { zCheckCloudCompatibilityResponse } from '@comfyorg/ingest-types/zod'
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type {
   ExecutableLGraphNode,
   ExecutionId,
   LGraph,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
 import {
   ExecutableNodeDTO,
-  isComboWidget,
   LGraphEventMode,
-} from '@/lib/litegraph/src/litegraph'
+  isComboWidget,
+} from '@comfyorg/litegraph/litegraph'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import type {

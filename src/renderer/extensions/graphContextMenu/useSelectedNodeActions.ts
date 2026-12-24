@@ -1,5 +1,6 @@
+import { LGraphEventMode } from '@comfyorg/litegraph/litegraph'
+
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
-import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { fitNodeHeight } from '@/renderer/extensions/vueNodes/layout/nodeHeightFit'

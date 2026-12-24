@@ -1,6 +1,6 @@
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { shallowRef } from 'vue'
 
-import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { isCloud } from '@/platform/distribution/types'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'

@@ -1,13 +1,14 @@
-import { resolveNodeDefText, st, t, te } from '@/i18n'
-import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
-import { legacyMenuCompat } from '@/lib/litegraph/src/contextMenuCompat'
+import { graphMenuHooks } from '@comfyorg/litegraph/canvas/graphMenuHooks'
+import { legacyMenuCompat } from '@comfyorg/litegraph/contextMenuCompat'
 import type {
   IContextMenuOptions,
   IContextMenuValue,
   INodeInputSlot,
   IWidget,
-} from '@/lib/litegraph/src/litegraph'
-import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
+import { LGraphCanvas, LGraphNode } from '@comfyorg/litegraph/litegraph'
+
+import { resolveNodeDefText, st, t, te } from '@/i18n'
 import {
   getCanvasRepairItems,
   getNodeRepairItems,

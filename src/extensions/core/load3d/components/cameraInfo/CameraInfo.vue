@@ -69,6 +69,7 @@
 import Button from '@comfyorg/design-system/button/Button'
 import ViewportWidgetShell from '@comfyorg/design-system/common/ViewportWidgetShell'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComponentWidget } from '@comfyorg/litegraph/types/domWidget'
 import { cn } from '@comfyorg/tailwind-utils'
 import type { TransformGizmoMode } from '@comfyorg/viewport3d/cameraInfo/CameraInfoViewport'
 import { useElementSize } from '@vueuse/core'
@@ -86,7 +87,6 @@ import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import { resolveSubjectModelFile } from '@/extensions/core/load3d/cameraInfo/subjectModelFile'
 import { actionClass } from '@/extensions/core/load3d/components/menubar/menuBarStyles'
 import { useCameraInfo } from '@/extensions/core/load3d/composables/useCameraInfo'
-import type { ComponentWidget } from '@/types/domWidget'
 import { resolveNode } from '@/utils/litegraphUtil'
 
 const { widget, nodeId } = defineProps<{

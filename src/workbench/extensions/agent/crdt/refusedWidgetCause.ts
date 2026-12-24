@@ -1,4 +1,5 @@
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 export type RefusedWidgetCause =

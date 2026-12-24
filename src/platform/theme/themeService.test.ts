@@ -1,12 +1,12 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
 import { themeSchema } from '@comfyorg/theme-core/themePresetSchema'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   useLegacyColorPaletteService,
   useThemeService,

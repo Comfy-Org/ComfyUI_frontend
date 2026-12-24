@@ -1,9 +1,8 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { SUBGRAPH_OUTPUT_ID } from '@comfyorg/litegraph/constants'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
 import { expect } from '@playwright/test'
-
-import { SUBGRAPH_OUTPUT_ID } from '@/lib/litegraph/src/constants'
 
 test.describe('Subgraph Operations', { tag: ['@slow', '@subgraph'] }, () => {
   test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })

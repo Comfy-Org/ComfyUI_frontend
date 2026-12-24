@@ -1,3 +1,4 @@
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import type { LightInfoSet } from '@comfyorg/viewport3d/lightInfo/types'
 import type {
   CameraState,
@@ -8,7 +9,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { nextTick, reactive, toRaw, watch } from 'vue'
 
 import { snapshotLoad3dState } from '@/extensions/core/load3d/load3dSerialize'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 function makeNode(props: Record<string, unknown> = {}): LGraphNode {
   return { properties: { ...props } } as unknown as LGraphNode

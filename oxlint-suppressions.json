@@ -1177,9 +1177,32 @@
       "count": 8
     }
   },
+  "packages/graph-model/src/widgetVisibility.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
   "packages/graph-model/src/workflowJsonSchema.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
+    }
+  },
+  "packages/graph-state/src/layout/QuadTree.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
+  "packages/graph-state/src/layout/layoutStore.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 11
+    },
+    "vitest/no-conditional-expect": {
+      "count": 2
+    }
+  },
+  "packages/graph-state/src/widgetValueStore.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
     }
   },
   "packages/layer-editor/src/compositor/modeCodes.test.ts": {
@@ -1219,6 +1242,495 @@
   },
   "packages/layer-editor/src/vue/useLayerEditorSession.test.ts": {
     "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/CanvasPointer.deviceDetection.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 20
+    }
+  },
+  "packages/litegraph/src/ContextMenu.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/CurveEditor.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/DragAndScale.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/LGraph.deepCollision.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 9
+    }
+  },
+  "packages/litegraph/src/LGraph.inputSlotRealign.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
+  "packages/litegraph/src/LGraph.linkPresentation.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
+  "packages/litegraph/src/LGraph.linkPresentationTransfer.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 11
+    }
+  },
+  "packages/litegraph/src/LGraph.roundTrip.test.ts": {
+    "vitest/prefer-each": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/LGraph.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 26
+    },
+    "vitest/no-conditional-expect": {
+      "count": 2
+    }
+  },
+  "packages/litegraph/src/LGraph.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 16
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 6
+    }
+  },
+  "packages/litegraph/src/LGraphCanvas.drawConnections.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 11
+    }
+  },
+  "packages/litegraph/src/LGraphCanvas.gesture.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/LGraphCanvas.groupSelection.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 8
+    }
+  },
+  "packages/litegraph/src/LGraphCanvas.invalidation.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
+  "packages/litegraph/src/LGraphCanvas.linkVisibility.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 4
+    }
+  },
+  "packages/litegraph/src/LGraphCanvas.selectOnly.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/LGraphCanvas.selection.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 8
+    }
+  },
+  "packages/litegraph/src/LGraphCanvas.setGraph.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/LGraphCanvas.titleButtons.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/LGraphCanvas.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 64
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 13
+    }
+  },
+  "packages/litegraph/src/LGraphGroup.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/LGraphNode.connectById.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    },
+    "vitest/no-conditional-expect": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/LGraphNode.nodeState.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 4
+    }
+  },
+  "packages/litegraph/src/LGraphNode.ownCollectionFields.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 4
+    }
+  },
+  "packages/litegraph/src/LGraphNode.reactivity.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/LGraphNode.titleButtons.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 12
+    }
+  },
+  "packages/litegraph/src/LGraphNode.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 18
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 22
+    }
+  },
+  "packages/litegraph/src/LLink.spreadCopy.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
+    }
+  },
+  "packages/litegraph/src/LLink.store.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
+    },
+    "vitest/no-conditional-expect": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/LiteGraphGlobal.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 2
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 3
+    }
+  },
+  "packages/litegraph/src/Reroute.store.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/Reroute.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/canvas/FloatingRenderLink.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 4
+    }
+  },
+  "packages/litegraph/src/canvas/LinkConnector.integration.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 25
+    }
+  },
+  "packages/litegraph/src/canvas/MovingInputLink.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 3
+    }
+  },
+  "packages/litegraph/src/canvas/MovingLinkBase.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 4
+    }
+  },
+  "packages/litegraph/src/canvas/MovingOutputLink.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 3
+    }
+  },
+  "packages/litegraph/src/canvas/ToInputFromIoNodeLink.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 5
+    }
+  },
+  "packages/litegraph/src/canvas/ToInputRenderLink.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 4
+    }
+  },
+  "packages/litegraph/src/canvas/ToOutputFromIoNodeLink.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 5
+    }
+  },
+  "packages/litegraph/src/canvas/ToOutputRenderLink.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 4
+    }
+  },
+  "packages/litegraph/src/canvas/captureGesture.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/canvas/linkSelection.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
+  "packages/litegraph/src/canvas/litegraphLinkAdapter.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/canvas/selectionAdapter.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 2
+    }
+  },
+  "packages/litegraph/src/canvas/slotCalculations.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/canvas/slotCalculations.ts": {
+    "comfy/no-positional-boolean-params": {
+      "count": 3
+    }
+  },
+  "packages/litegraph/src/clipboard/graphTransfer.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 6
+    }
+  },
+  "packages/litegraph/src/connectivitySystem.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 4
+    }
+  },
+  "packages/litegraph/src/extensionPersistence.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/infrastructure/Rectangle.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/layout/graphLayoutAttachment.perf.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/linkDeduplication.conflictingOrigins.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/linkDeduplication.remapReferences.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 6
+    }
+  },
+  "packages/litegraph/src/litegraph.publicApi.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/litegraph.ts": {
+    "comfy/no-reexports": {
+      "count": 41
+    }
+  },
+  "packages/litegraph/src/litegraphInstance.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/measure.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/node/cleanExtensionCompatFixture.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 4
+    },
+    "vitest/no-conditional-expect": {
+      "count": 3
+    }
+  },
+  "packages/litegraph/src/node/legacySlotLinkMutations.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
+  "packages/litegraph/src/node/rgthreeLifecycleCompatFixture.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/node/slotEcosystemPatterns.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/node/slotLinks.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 4
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 2
+    }
+  },
+  "packages/litegraph/src/node/widgetsView.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/nodeConstruction.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/subgraph/ExecutableNodeDTO.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
+    }
+  },
+  "packages/litegraph/src/subgraph/ExecutableNodeDTO.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 12
+    }
+  },
+  "packages/litegraph/src/subgraph/Subgraph.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/subgraph/Subgraph.ts": {
+    "comfy/no-reexports": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/subgraph/SubgraphConversion.nestedDefinitions.test.ts": {
+    "comfy/prefer-array-containing": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/subgraph/SubgraphConversion.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 7
+    }
+  },
+  "packages/litegraph/src/subgraph/SubgraphDuplicateDeleteOrder.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/subgraph/SubgraphEdgeCases.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
+    }
+  },
+  "packages/litegraph/src/subgraph/SubgraphEvents.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 2
+    }
+  },
+  "packages/litegraph/src/subgraph/SubgraphIO.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/subgraph/SubgraphInputNode.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/subgraph/SubgraphMemory.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 10
+    }
+  },
+  "packages/litegraph/src/subgraph/SubgraphNode.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 6
+    }
+  },
+  "packages/litegraph/src/subgraph/SubgraphNode.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 2
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/subgraph/SubgraphOutput.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/subgraph/SubgraphSerialization.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 11
+    }
+  },
+  "packages/litegraph/src/subgraph/promotion/resolveConcretePromotedWidget.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
+    }
+  },
+  "packages/litegraph/src/subgraph/subgraphUtils.ts": {
+    "comfy/no-reexports": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/utils/__mocks__/graphTraversalUtil.ts": {
+    "comfy/no-reexports": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/utils/graphTraversalUtil.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 3
+    }
+  },
+  "packages/litegraph/src/widgetConnectionSuppression.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/widgets/BaseWidget.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/widgets/NumericWidgetRendering.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "packages/litegraph/src/widgets/widgetMap.ts": {
+    "comfy/no-positional-boolean-params": {
       "count": 1
     }
   },
@@ -1414,11 +1926,6 @@
   },
   "scripts/sdk-release-plan.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/base/assert.ts": {
-    "comfy/no-new-error-throw": {
       "count": 1
     }
   },
@@ -1674,11 +2181,6 @@
       "count": 1
     }
   },
-  "src/core/graph/clipboard/graphTransfer.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 6
-    }
-  },
   "src/core/graph/clipboard/subgraphDefinitionCopy.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -1704,6 +2206,22 @@
       "count": 3
     }
   },
+  "src/core/graph/subgraph/LGraphCanvas.clipboard.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 5
+    },
+    "vitest/no-conditional-expect": {
+      "count": 2
+    }
+  },
+  "src/core/graph/subgraph/SubgraphWidgetPromotion.test.ts": {
+    "comfy/no-conditional-test-logic": {
+      "count": 16
+    },
+    "vitest/no-conditional-expect": {
+      "count": 6
+    }
+  },
   "src/core/graph/subgraph/migration/proxyWidgetMigration.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 3
@@ -1722,16 +2240,6 @@
   "src/core/graph/subgraph/promotionUtils.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 4
-    }
-  },
-  "src/core/graph/subgraph/promotionUtils.ts": {
-    "comfy/no-reexports": {
-      "count": 1
-    }
-  },
-  "src/core/graph/subgraph/resolveConcretePromotedWidget.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 3
     }
   },
   "src/core/graph/widgets/dynamicGroupWidget.test.ts": {
@@ -1756,11 +2264,6 @@
   },
   "src/core/graph/widgets/revealDynamicInputSlot.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/core/selection/selectionStore.ts": {
-    "comfy/no-positional-boolean-params": {
       "count": 1
     }
   },
@@ -1897,469 +2400,6 @@
       "count": 2
     },
     "comfy/no-reexports": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/CanvasPointer.deviceDetection.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 20
-    }
-  },
-  "src/lib/litegraph/src/ContextMenu.ts": {
-    "comfy/no-positional-boolean-params": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/CurveEditor.ts": {
-    "comfy/no-positional-boolean-params": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/DragAndScale.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    },
-    "comfy/no-positional-boolean-params": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/LGraph.deepCollision.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 9
-    }
-  },
-  "src/lib/litegraph/src/LGraph.inputSlotRealign.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
-  "src/lib/litegraph/src/LGraph.linkPresentation.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
-  "src/lib/litegraph/src/LGraph.linkPresentationTransfer.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 11
-    }
-  },
-  "src/lib/litegraph/src/LGraph.roundTrip.test.ts": {
-    "vitest/prefer-each": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/LGraph.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 26
-    },
-    "vitest/no-conditional-expect": {
-      "count": 2
-    }
-  },
-  "src/lib/litegraph/src/LGraph.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 16
-    },
-    "comfy/no-positional-boolean-params": {
-      "count": 6
-    },
-    "comfy/no-reexports": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/LGraphCanvas.clipboard.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 5
-    },
-    "vitest/no-conditional-expect": {
-      "count": 2
-    }
-  },
-  "src/lib/litegraph/src/LGraphCanvas.drawConnections.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 11
-    }
-  },
-  "src/lib/litegraph/src/LGraphCanvas.gesture.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/LGraphCanvas.groupSelection.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 8
-    }
-  },
-  "src/lib/litegraph/src/LGraphCanvas.invalidation.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
-  "src/lib/litegraph/src/LGraphCanvas.linkVisibility.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 4
-    }
-  },
-  "src/lib/litegraph/src/LGraphCanvas.selectOnly.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/LGraphCanvas.selection.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 8
-    }
-  },
-  "src/lib/litegraph/src/LGraphCanvas.setGraph.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/LGraphCanvas.titleButtons.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/LGraphCanvas.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 64
-    },
-    "comfy/no-positional-boolean-params": {
-      "count": 13
-    }
-  },
-  "src/lib/litegraph/src/LGraphGroup.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    },
-    "comfy/no-positional-boolean-params": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/LGraphNode.connectById.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    },
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/LGraphNode.nodeState.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 4
-    }
-  },
-  "src/lib/litegraph/src/LGraphNode.ownCollectionFields.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 4
-    }
-  },
-  "src/lib/litegraph/src/LGraphNode.reactivity.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/LGraphNode.titleButtons.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 12
-    }
-  },
-  "src/lib/litegraph/src/LGraphNode.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 18
-    },
-    "comfy/no-positional-boolean-params": {
-      "count": 22
-    }
-  },
-  "src/lib/litegraph/src/LLink.spreadCopy.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 3
-    }
-  },
-  "src/lib/litegraph/src/LLink.store.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 3
-    },
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/LiteGraphGlobal.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 2
-    },
-    "comfy/no-positional-boolean-params": {
-      "count": 3
-    }
-  },
-  "src/lib/litegraph/src/Reroute.store.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/Reroute.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    },
-    "comfy/no-positional-boolean-params": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/canvas/FloatingRenderLink.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 4
-    }
-  },
-  "src/lib/litegraph/src/canvas/LinkConnector.integration.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 25
-    }
-  },
-  "src/lib/litegraph/src/canvas/MovingInputLink.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 3
-    }
-  },
-  "src/lib/litegraph/src/canvas/MovingLinkBase.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 4
-    }
-  },
-  "src/lib/litegraph/src/canvas/MovingOutputLink.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 3
-    }
-  },
-  "src/lib/litegraph/src/canvas/ToInputFromIoNodeLink.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 5
-    }
-  },
-  "src/lib/litegraph/src/canvas/ToInputRenderLink.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 4
-    }
-  },
-  "src/lib/litegraph/src/canvas/ToOutputFromIoNodeLink.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 5
-    }
-  },
-  "src/lib/litegraph/src/canvas/ToOutputRenderLink.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 4
-    }
-  },
-  "src/lib/litegraph/src/canvas/captureGesture.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/canvas/linkSelection.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
-  "src/lib/litegraph/src/connectivitySystem.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 4
-    }
-  },
-  "src/lib/litegraph/src/extensionPersistence.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/infrastructure/Rectangle.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/linkDeduplication.conflictingOrigins.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/linkDeduplication.remapReferences.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 6
-    }
-  },
-  "src/lib/litegraph/src/litegraph.publicApi.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/litegraph.ts": {
-    "comfy/no-reexports": {
-      "count": 43
-    }
-  },
-  "src/lib/litegraph/src/litegraphInstance.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/measure.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/node/cleanExtensionCompatFixture.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 4
-    },
-    "vitest/no-conditional-expect": {
-      "count": 3
-    }
-  },
-  "src/lib/litegraph/src/node/legacySlotLinkMutations.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
-  "src/lib/litegraph/src/node/rgthreeLifecycleCompatFixture.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/node/slotEcosystemPatterns.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/node/slotLinks.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 4
-    },
-    "comfy/no-positional-boolean-params": {
-      "count": 2
-    }
-  },
-  "src/lib/litegraph/src/node/widgetsView.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/nodeConstruction.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/subgraph/ExecutableNodeDTO.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 3
-    }
-  },
-  "src/lib/litegraph/src/subgraph/ExecutableNodeDTO.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 12
-    }
-  },
-  "src/lib/litegraph/src/subgraph/Subgraph.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/subgraph/Subgraph.ts": {
-    "comfy/no-reexports": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/subgraph/SubgraphConversion.nestedDefinitions.test.ts": {
-    "comfy/prefer-array-containing": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/subgraph/SubgraphConversion.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 7
-    }
-  },
-  "src/lib/litegraph/src/subgraph/SubgraphDuplicateDeleteOrder.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/subgraph/SubgraphEdgeCases.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 3
-    }
-  },
-  "src/lib/litegraph/src/subgraph/SubgraphEvents.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
-  "src/lib/litegraph/src/subgraph/SubgraphIO.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/subgraph/SubgraphInputNode.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/subgraph/SubgraphMemory.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 10
-    }
-  },
-  "src/lib/litegraph/src/subgraph/SubgraphNode.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 6
-    }
-  },
-  "src/lib/litegraph/src/subgraph/SubgraphNode.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 2
-    },
-    "comfy/no-positional-boolean-params": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/subgraph/SubgraphOutput.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/subgraph/SubgraphSerialization.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 11
-    }
-  },
-  "src/lib/litegraph/src/subgraph/SubgraphWidgetPromotion.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 16
-    },
-    "vitest/no-conditional-expect": {
-      "count": 6
-    }
-  },
-  "src/lib/litegraph/src/subgraph/subgraphUtils.ts": {
-    "comfy/no-reexports": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/widgetConnectionSuppression.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/widgets/BaseWidget.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/widgets/NumericWidgetRendering.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/lib/litegraph/src/widgets/widgetMap.ts": {
-    "comfy/no-positional-boolean-params": {
       "count": 1
     }
   },
@@ -3919,26 +3959,6 @@
       "count": 1
     }
   },
-  "src/renderer/core/canvas/litegraph/litegraphLinkAdapter.ts": {
-    "comfy/no-positional-boolean-params": {
-      "count": 1
-    }
-  },
-  "src/renderer/core/canvas/litegraph/selectionAdapter.ts": {
-    "comfy/no-positional-boolean-params": {
-      "count": 2
-    }
-  },
-  "src/renderer/core/canvas/litegraph/slotCalculations.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/renderer/core/canvas/litegraph/slotCalculations.ts": {
-    "comfy/no-positional-boolean-params": {
-      "count": 3
-    }
-  },
   "src/renderer/core/canvas/smartGuides/dragSnapSession.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 4
@@ -3954,11 +3974,6 @@
       "count": 2
     }
   },
-  "src/renderer/core/layout/operations/graphLayoutAttachment.perf.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
   "src/renderer/core/layout/operations/layoutMutations.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -3970,19 +3985,6 @@
   "src/renderer/core/layout/slots/slotIdentifier.ts": {
     "comfy/no-positional-boolean-params": {
       "count": 1
-    }
-  },
-  "src/renderer/core/layout/store/layoutStore.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 12
-    },
-    "vitest/no-conditional-expect": {
-      "count": 2
-    }
-  },
-  "src/renderer/core/spatial/QuadTree.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
     }
   },
   "src/renderer/extensions/embeddedChat/chatSessionStore.test.ts": {
@@ -4376,9 +4378,6 @@
     },
     "comfy/no-positional-boolean-params": {
       "count": 2
-    },
-    "comfy/no-reexports": {
-      "count": 1
     }
   },
   "src/scripts/appInstance.ts": {
@@ -4561,11 +4560,6 @@
       "count": 3
     }
   },
-  "src/stores/widgetValueStore.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 3
-    }
-  },
   "src/types/extensionTypes.ts": {
     "comfy/no-reexports": {
       "count": 2
@@ -4573,7 +4567,7 @@
   },
   "src/types/index.ts": {
     "comfy/no-reexports": {
-      "count": 35
+      "count": 12
     }
   },
   "src/types/nodeIdentification.test.ts": {
@@ -4583,21 +4577,6 @@
   },
   "src/types/slotId.test.ts": {
     "comfy/prefer-array-containing": {
-      "count": 1
-    }
-  },
-  "src/types/widgetVisibility.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/types/widgetVisibility.ts": {
-    "comfy/no-positional-boolean-params": {
-      "count": 5
-    }
-  },
-  "src/utils/__mocks__/graphTraversalUtil.ts": {
-    "comfy/no-reexports": {
       "count": 1
     }
   },
@@ -4614,11 +4593,6 @@
   "src/utils/executionUtil.stability.test.ts": {
     "comfy/prefer-array-containing": {
       "count": 1
-    }
-  },
-  "src/utils/graphTraversalUtil.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 3
     }
   },
   "src/utils/histogramUtil.test.ts": {
@@ -4659,11 +4633,6 @@
   "src/utils/sessionFeatureFlagOverride.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
-    }
-  },
-  "src/utils/uuid.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
     }
   },
   "src/utils/videoMetadataUtil.ts": {

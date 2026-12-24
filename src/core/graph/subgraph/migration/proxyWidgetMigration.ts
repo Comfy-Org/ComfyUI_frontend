@@ -2,43 +2,43 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { PromotedWidgetSource } from '@comfyorg/graph-model/promotedWidgetTypes'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { isWidgetValue } from '@comfyorg/graph-model/widgets'
-import { isEqual } from 'es-toolkit/compat'
-
-import { PRIMITIVE_NODE_TYPE } from '@/constants/primitiveNodeConstants'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
 import {
   isMediaPreviewWidgetName,
   previewSourceName,
-} from '@/core/graph/subgraph/preview/mediaPreviewName'
-import { promotedInputWidget } from '@/core/graph/subgraph/promotedInputWidget'
-import type { PromotedWidgetSource } from '@/core/graph/subgraph/promotedWidgetTypes'
+} from '@comfyorg/graph-state/mediaPreviewName'
+import {
+  getPreviewExposureHostLocator,
+  usePreviewExposureStore,
+} from '@comfyorg/graph-state/previewExposureStore'
+import { nextUniqueName } from '@comfyorg/graph-state/strings'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { promotedInputWidget } from '@comfyorg/litegraph/subgraph/promotion/promotedInputWidget'
+import type { SerializedProxyWidgetTuple } from '@comfyorg/litegraph/subgraph/promotion/promotionSchema'
+import { parseProxyWidgets } from '@comfyorg/litegraph/subgraph/promotion/promotionSchema'
+import type {
+  ProxyWidgetErrorQuarantineEntry,
+  ProxyWidgetQuarantineReason,
+} from '@comfyorg/litegraph/subgraph/promotion/proxyWidgetQuarantineSchema'
+import { parseProxyWidgetErrorQuarantine } from '@comfyorg/litegraph/subgraph/promotion/proxyWidgetQuarantineSchema'
+import { resolveConcretePromotedWidget } from '@comfyorg/litegraph/subgraph/promotion/resolveConcretePromotedWidget'
+import { resolveSubgraphInputTarget } from '@comfyorg/litegraph/subgraph/promotion/resolveSubgraphInputTarget'
+import type { Subgraph } from '@comfyorg/litegraph/subgraph/Subgraph'
+import type { SubgraphInput } from '@comfyorg/litegraph/subgraph/SubgraphInput'
+import type { SubgraphNode } from '@comfyorg/litegraph/subgraph/SubgraphNode'
+import { isEqual } from 'es-toolkit/compat'
+
+import { PRIMITIVE_NODE_TYPE } from '@/constants/primitiveNodeConstants'
 import {
   findHostInputForPromotion,
   getPromotableWidgets,
   isPreviewPseudoWidget,
 } from '@/core/graph/subgraph/promotionUtils'
-import { resolveConcretePromotedWidget } from '@/core/graph/subgraph/resolveConcretePromotedWidget'
-import { resolveSubgraphInputTarget } from '@/core/graph/subgraph/resolveSubgraphInputTarget'
-import type { SerializedProxyWidgetTuple } from '@/core/schemas/promotionSchema'
-import { parseProxyWidgets } from '@/core/schemas/promotionSchema'
-import type {
-  ProxyWidgetErrorQuarantineEntry,
-  ProxyWidgetQuarantineReason,
-} from '@/core/schemas/proxyWidgetQuarantineSchema'
-import { parseProxyWidgetErrorQuarantine } from '@/core/schemas/proxyWidgetQuarantineSchema'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { nextUniqueName } from '@/lib/litegraph/src/strings'
-import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
-import type { SubgraphInput } from '@/lib/litegraph/src/subgraph/SubgraphInput'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import { useLinkStore } from '@/stores/linkStore'
-import {
-  getPreviewExposureHostLocator,
-  usePreviewExposureStore,
-} from '@/stores/previewExposureStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 interface LegacyProxyEntrySource extends PromotedWidgetSource {
   disambiguatingSourceNodeId?: NodeId

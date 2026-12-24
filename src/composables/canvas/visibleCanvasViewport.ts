@@ -1,8 +1,7 @@
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { useMutationObserver, useResizeObserver } from '@vueuse/core'
 import { shallowRef, watch } from 'vue'
-
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 
 const leftPanel = '#first-side-panel'
 const rightPanels = ['#last-side-panel', '[data-testid="docked-agent-panel"]']

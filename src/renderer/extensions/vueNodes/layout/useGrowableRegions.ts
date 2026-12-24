@@ -1,11 +1,11 @@
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetHeightStore } from '@comfyorg/graph-state/widgetHeightStore'
 import { useEventListener } from '@vueuse/core'
 import { clamp } from 'es-toolkit'
 import type { ComputedRef, InjectionKey } from 'vue'
 
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import { fitImageGridHeight } from '@/renderer/extensions/vueNodes/components/imagePreviewLayout'
-import { useWidgetHeightStore } from '@/stores/widgetHeightStore'
 
 const USER_HEIGHT_PROBE = '--user-height-probe'
 const NODE_FLOOR = ['--node-height']

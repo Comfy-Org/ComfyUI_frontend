@@ -1,13 +1,13 @@
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import { resolveNodeRootGraphId } from '@comfyorg/litegraph/litegraph'
 import type { CustomInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { resolveNodeRootGraphId } from '@/lib/litegraph/src/litegraph'
 import WidgetTextPreview from '@/renderer/extensions/vueNodes/widgets/components/WidgetTextPreview.vue'
 import { useApp } from '@/scripts/appInstance'
 import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
 import { ComfyWidgets } from '@/scripts/widgets'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 const PREVIEW_WIDGET_NAME = 'preview_text'
 const MODE_WIDGET_NAME = 'preview_mode'

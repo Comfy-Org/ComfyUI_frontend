@@ -1,4 +1,6 @@
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { nodeDefinition } from '@comfyorg/litegraph/nodeConstruction'
 import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { isEqual } from 'es-toolkit'
 
@@ -6,8 +8,6 @@ import {
   dynamicComboOptionTypes,
   inputSpecTree,
 } from '@/core/graph/nodeDef/inputSpecInterpreter'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 
 /**
  * Select DynamicCombo options so that `node` exposes a socket of `wantedType`.

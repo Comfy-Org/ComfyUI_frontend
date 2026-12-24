@@ -6,6 +6,9 @@ import type {
   VideoEditFeature,
   VideoEditValue,
 } from '@comfyorg/graph-model/widgets'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { createTestSubgraph } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
@@ -16,12 +19,9 @@ import { createI18n } from 'vue-i18n'
 
 import type { MediaSrcStatus } from '@/composables/media/useRetryableMediaSrc'
 import type { FilmstripError } from '@/composables/video/useVideoFilmstrip'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
 import { app } from '@/scripts/app'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 import WidgetVideoEdit from './WidgetVideoEdit.vue'
 

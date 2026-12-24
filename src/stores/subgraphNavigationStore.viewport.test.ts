@@ -1,8 +1,12 @@
+import {
+  createTestCanvasElement,
+  setCanvasVisible,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import type { LGraph, Subgraph } from '@comfyorg/litegraph/litegraph'
+import { createTestSubgraph } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { LGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -13,10 +17,6 @@ import {
   useSubgraphNavigationStore,
   VIEWPORT_CACHE_MAX_SIZE,
 } from '@/stores/subgraphNavigationStore'
-import {
-  createTestCanvasElement,
-  setCanvasVisible,
-} from '@/utils/__tests__/canvasTestUtils'
 
 vi.mock<unknown>(import('@/scripts/app'), () => {
   const mockCanvas = {

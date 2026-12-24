@@ -1,5 +1,5 @@
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ResultItem } from '@comfyorg/graph-model/nodeOutput'
 import {
   getMediaTypeFromFilename,
   isHdrImageFilename,

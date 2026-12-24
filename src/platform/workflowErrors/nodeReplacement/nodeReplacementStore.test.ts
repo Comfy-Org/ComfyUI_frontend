@@ -1,9 +1,9 @@
+import { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import { LGraph, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'

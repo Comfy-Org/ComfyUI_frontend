@@ -13,22 +13,22 @@ import type {
   NodeExecutionId,
   NodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  executionIdFromState,
+  executionIdToNodeLocatorId,
+  getExecutionIdByNode,
+  getNodeByExecutionId,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { computed } from 'vue'
 
 import { liftNodeErrorsToBoundary } from '@/core/graph/subgraph/liftNodeErrorsToBoundary'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { classifyPanelErrors } from '@/utils/errorSeverityClassification'
 import { hasErrorForSlot } from '@/utils/executionErrorUtil'
-import {
-  executionIdFromState,
-  executionIdToNodeLocatorId,
-  getExecutionIdByNode,
-  getNodeByExecutionId,
-} from '@/utils/graphTraversalUtil'
 
 /** The run-error records a projection reads, by root graph. */
 export interface RunErrorReads {

@@ -1,16 +1,16 @@
 import type { CurveData } from '@comfyorg/graph-model/curve'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { UUID } from '@comfyorg/graph-model/uuid'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { describe, expect, it } from 'vitest'
 import { computed } from 'vue'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { GLSLRendererConfig } from '@/renderer/glsl/useGLSLRenderer'
 import type { extractUniformSources } from '@/renderer/glsl/useGLSLUniforms'
 import { useGLSLUniforms } from '@/renderer/glsl/useGLSLUniforms'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { UUID } from '@/utils/uuid'
 
 /**
  * Regression guard for the GLSL live preview breaking on *promoted* subgraph

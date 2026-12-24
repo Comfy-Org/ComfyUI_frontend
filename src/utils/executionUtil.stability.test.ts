@@ -1,10 +1,9 @@
-import { describe, expect, it } from 'vitest'
-
 import {
   LGraph,
   LGraphEventMode,
   LGraphNode,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
+import { describe, expect, it } from 'vitest'
 
 import { graphToPrompt } from './executionUtil'
 

@@ -10,9 +10,8 @@ import {
   zComfyLink,
   zSparseSubgraphDefinition,
 } from '@comfyorg/graph-model/workflowSchema'
+import { SUBGRAPH_INPUT_ID } from '@comfyorg/litegraph/constants'
 import * as Y from 'yjs'
-
-import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
 
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 

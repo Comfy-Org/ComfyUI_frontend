@@ -1,20 +1,20 @@
-import { reportError } from '@comfyorg/telemetry/reportError'
-
 import type {
   SafeStorage,
   StorageWriteOutcome,
-} from '@/base/storage/safeStorage'
+} from '@comfyorg/shared-frontend-utils/safeStorage'
 import {
   safeLocalStorage,
   safeSessionStorage,
-} from '@/base/storage/safeStorage'
+} from '@comfyorg/shared-frontend-utils/safeStorage'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { KEPT_BUILD_KEY } from '@/platform/workspace/platformFrame/platformFrameBuild'
 
 import {
   clearMirroredPayloads,
+  decodeDraftPayload,
   deleteMirroredPayload,
   deleteMirroredPayloads,
-  decodeDraftPayload,
   draftIndexKey,
   draftPayloadStorage,
   encodeDraftPayload,

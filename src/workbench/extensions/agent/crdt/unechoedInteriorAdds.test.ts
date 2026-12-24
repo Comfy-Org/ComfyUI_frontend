@@ -4,9 +4,8 @@ import type {
   WidgetCatalog,
   WorkflowNode,
 } from '@comfyorg/comfy-multi-player'
+import { createTestSubgraphData } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { describe, expect, it } from 'vitest'
-
-import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 import type { GraphOperation } from './graphOperations'
 import type { BatchOutcome } from './opSender'

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { computed, reactive, ref, shallowRef } from 'vue'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 import PanelSearchHeader from './PanelSearchHeader.vue'

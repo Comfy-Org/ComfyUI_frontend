@@ -1,3 +1,7 @@
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { onCanvasFrame } from '@comfyorg/litegraph/canvas/canvasFrame'
+import type { SubgraphInputNode } from '@comfyorg/litegraph/subgraph/SubgraphInputNode'
+import type { SubgraphOutputNode } from '@comfyorg/litegraph/subgraph/SubgraphOutputNode'
 import type {
   Bounds,
   PointTuple,
@@ -8,11 +12,7 @@ import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
-import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
-import type { SubgraphInputNode } from '@/lib/litegraph/src/subgraph/SubgraphInputNode'
-import type { SubgraphOutputNode } from '@/lib/litegraph/src/subgraph/SubgraphOutputNode'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'

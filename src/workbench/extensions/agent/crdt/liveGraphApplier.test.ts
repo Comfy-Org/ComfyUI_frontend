@@ -1,8 +1,8 @@
 import {
+  OPAQUE_WIDGETS_KEY,
   applyOps,
   linksMap,
   nodesMap,
-  OPAQUE_WIDGETS_KEY,
 } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
@@ -14,6 +14,30 @@ import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { onGraphIntent } from '@comfyorg/graph-state/graphIntents'
+import type { GraphIntentEvent } from '@comfyorg/graph-state/graphIntents'
+import {
+  LGraph,
+  LGraphNode,
+  LiteGraph,
+  SubgraphNode,
+} from '@comfyorg/litegraph/litegraph'
+import type {
+  ISerialisedNode,
+  LGraphCanvas,
+} from '@comfyorg/litegraph/litegraph'
+import { NODE_CREATION_GRAPH_FACTORY } from '@comfyorg/litegraph/nodeConstruction'
+import type { NodeConstructionCapability } from '@comfyorg/litegraph/nodeConstruction'
+import {
+  createTestSubgraph,
+  createTestSubgraphData,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import {
+  hideInput,
+  isInputHidden,
+  showInput,
+} from '@comfyorg/litegraph/subgraph/hiddenInputsProperty'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { NodeAddSource } from '@comfyorg/telemetry/types'
@@ -31,30 +55,6 @@ import {
 import * as Y from 'yjs'
 
 import { markDynamicGroupController } from '@/core/graph/widgets/dynamicGroupDiagnostics'
-import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
-import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
-import {
-  LGraph,
-  LGraphNode,
-  LiteGraph,
-  SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
-import type {
-  ISerialisedNode,
-  LGraphCanvas,
-} from '@/lib/litegraph/src/litegraph'
-import { NODE_CREATION_GRAPH_FACTORY } from '@/lib/litegraph/src/nodeConstruction'
-import type { NodeConstructionCapability } from '@/lib/litegraph/src/nodeConstruction'
-import {
-  createTestSubgraph,
-  createTestSubgraphData,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import {
-  hideInput,
-  isInputHidden,
-  showInput,
-} from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
 import { getCurrentNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import { useLitegraphService } from '@/services/litegraphService'
 

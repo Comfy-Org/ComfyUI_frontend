@@ -1,16 +1,16 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
-
+import { createMockLGraphNode } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
 import type {
   LGraph,
   LGraphCanvas,
   LGraphNode,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+
 import { installGuestViewOnly } from '@/platform/cloud/signedOutPreview/guestViewOnly'
 import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useApp } from '@/scripts/appInstance'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/platform/cloud/signedOutPreview/signUpGate'), () => ({
   blockForSignUp: vi.fn(() => true),

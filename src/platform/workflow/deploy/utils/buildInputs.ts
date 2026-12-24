@@ -1,3 +1,4 @@
+import { getCnrIdFromProperties } from '@comfyorg/litegraph/utils/cnrIdUtil'
 import { z } from 'zod'
 
 import {
@@ -9,7 +10,6 @@ import type {
   FlattenableWorkflowNode,
 } from '@/platform/workflow/core/utils/workflowFlattening'
 import { isModelFileName } from '@/platform/workflowErrors/missingModel/missingModelScan'
-import { getCnrIdFromProperties } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { matchesWidgetName } from '@/utils/widgetBinding'
 
 export interface NodePack {

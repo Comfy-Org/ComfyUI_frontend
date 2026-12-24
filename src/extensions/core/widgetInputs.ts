@@ -2,6 +2,19 @@ import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 import type { IBaseWidget, IWidgetLocator } from '@comfyorg/graph-model/widgets'
 import { CONFIG, GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { createWidgetRestorationState } from '@comfyorg/litegraph/LGraphNode'
+import { LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import type {
+  INodeInputSlot,
+  INodeOutputSlot,
+  ISerialisedNode,
+  ISlotType,
+  LLink,
+} from '@comfyorg/litegraph/litegraph'
+import { NodeSlot } from '@comfyorg/litegraph/node/NodeSlot'
+import { outputHasLinks, outputLinks } from '@comfyorg/litegraph/node/slotLinks'
+import { nodeDefinition } from '@comfyorg/litegraph/nodeConstruction'
 import {
   getComboSpecComboOptions,
   isComboInputSpec,
@@ -11,23 +24,10 @@ import { intersection } from 'es-toolkit/compat'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
-import { createWidgetRestorationState } from '@/lib/litegraph/src/LGraphNode'
-import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type {
-  INodeInputSlot,
-  INodeOutputSlot,
-  ISerialisedNode,
-  ISlotType,
-  LLink,
-} from '@/lib/litegraph/src/litegraph'
-import { NodeSlot } from '@/lib/litegraph/src/node/NodeSlot'
-import { outputHasLinks, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
-import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { createAssetWidget } from '@/platform/assets/integration/createAssetWidget'
 import { assetService } from '@/platform/assets/services/assetService'
 import { useApp } from '@/scripts/appInstance'
 import { ComfyWidgets, isValidWidgetType } from '@/scripts/widgets'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { ComfyExtension } from '@/types/comfy'
 import { mergeInputSpec } from '@/utils/nodeDefUtil'
 import { applyTextReplacements } from '@/utils/searchAndReplace'

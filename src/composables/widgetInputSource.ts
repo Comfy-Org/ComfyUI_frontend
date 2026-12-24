@@ -1,4 +1,7 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { SUBGRAPH_INPUT_ID } from '@comfyorg/litegraph/constants'
+import type { LGraphNode, SubgraphNode } from '@comfyorg/litegraph/litegraph'
+import { getNodeByState } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { computed, toValue } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 
@@ -7,12 +10,9 @@ import { usePreviewImageUrls } from '@/core/graph/preview/previewImageUrls'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 import { sourceOf } from '@/core/graph/preview/slotSource'
 import type { InstanceSlot } from '@/core/graph/preview/slotSource'
-import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
-import type { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { getNodeByState } from '@/utils/graphTraversalUtil'
 import { isSubgraph } from '@/utils/typeGuardUtil'
 
 function viewedSubgraphHost(

@@ -1,5 +1,8 @@
 import type { Dictionary } from '@comfyorg/graph-model/interfaces'
 import type { IBaseWidget, INumericWidget } from '@comfyorg/graph-model/widgets'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { NodeProperty } from '@comfyorg/litegraph/LGraphNode'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { Settings } from '@comfyorg/settings-core/types'
 import type {
   CameraConfig,
@@ -19,10 +22,7 @@ import Load3DConfiguration from '@/extensions/core/load3d/Load3DConfiguration'
 import { keepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
-import type { NodeProperty } from '@/lib/litegraph/src/LGraphNode'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
 
 vi.mock(import('@/scripts/api'), () => ({

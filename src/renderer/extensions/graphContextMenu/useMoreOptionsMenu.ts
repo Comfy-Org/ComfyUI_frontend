@@ -1,6 +1,12 @@
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
+import { LGraphNode, SubgraphNode } from '@comfyorg/litegraph/litegraph'
+import type { LGraph, LGraphGroup } from '@comfyorg/litegraph/litegraph'
+import {
+  canHoldOutputName,
+  convertOutputsToNamedLinks,
+} from '@comfyorg/litegraph/namedOutputs/namedOutputs'
 import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -8,12 +14,6 @@ import { useI18n } from 'vue-i18n'
 import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
 import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
-import {
-  canHoldOutputName,
-  convertOutputsToNamedLinks,
-} from '@/core/graph/namedOutputs/namedOutputs'
-import { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import type { LGraph, LGraphGroup } from '@/lib/litegraph/src/litegraph'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'

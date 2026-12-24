@@ -1,4 +1,3 @@
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import {
@@ -7,6 +6,7 @@ import {
   isVideoResult,
 } from '@comfyorg/api-client/results/resultItem'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import type { ResultItem } from '@comfyorg/graph-model/nodeOutput'
 import { computed } from 'vue'
 
 import { downloadFile } from '@/base/common/downloadUtil'

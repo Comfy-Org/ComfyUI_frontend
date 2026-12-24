@@ -1,10 +1,9 @@
 import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import { snapSteppedValue } from '@comfyorg/litegraph/utils/numericWidget'
+import { evaluateInput } from '@comfyorg/litegraph/utils/widget'
 import { toValue } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { snapSteppedValue } from '@/lib/litegraph/src/utils/numericWidget'
-import { evaluateInput } from '@/lib/litegraph/src/utils/widget'
 
 const KEY_STEPS: Partial<Record<string, number>> = {
   ArrowUp: 1,

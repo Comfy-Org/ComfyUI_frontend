@@ -1,11 +1,11 @@
+import {
+  DEFAULT_MAX_SCALE,
+  DEFAULT_MIN_SCALE,
+} from '@comfyorg/litegraph/DragAndScale'
 import type { MinBounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { ref } from 'vue'
 import type { Ref, ShallowRef } from 'vue'
 
-import {
-  DEFAULT_MAX_SCALE,
-  DEFAULT_MIN_SCALE,
-} from '@/lib/litegraph/src/DragAndScale'
 import type { MinimapCanvas } from '@/renderer/extensions/minimap/types'
 
 export function useMinimapInteraction(

@@ -1,6 +1,7 @@
+import type { LGraphCanvas, Rectangle } from '@comfyorg/litegraph/litegraph'
+import { createBounds } from '@comfyorg/litegraph/litegraph'
+
 import { SELECTION_BOUNDS_PADDING } from '@/base/common/selectionBounds'
-import type { LGraphCanvas, Rectangle } from '@/lib/litegraph/src/litegraph'
-import { createBounds } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'
 

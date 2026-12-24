@@ -1,4 +1,11 @@
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
+import {
+  LGraphCanvas,
+  LGraphNode,
+  LiteGraph,
+} from '@comfyorg/litegraph/litegraph'
+import { createTestSubgraphData } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -11,13 +18,6 @@ import {
 } from 'vitest'
 import { effectScope, markRaw, nextTick, ref } from 'vue'
 
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import {
-  LGraphCanvas,
-  LGraphNode,
-  LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import {
   bindCanvasTracker,

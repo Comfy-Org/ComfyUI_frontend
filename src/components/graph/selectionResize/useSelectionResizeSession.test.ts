@@ -1,4 +1,17 @@
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { bindMountedNodeSize } from '@comfyorg/graph-state/layout/mountedNodeSizes'
+import type { NodeResizeContract } from '@comfyorg/graph-state/layout/mountedNodeSizes'
+import type {
+  LGraph,
+  LGraphCanvas,
+  Positionable,
+} from '@comfyorg/litegraph/litegraph'
+import {
+  LGraphGroup,
+  LGraphNode,
+  LiteGraph,
+} from '@comfyorg/litegraph/litegraph'
+import { createTestSubgraphData } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { noop } from 'es-toolkit'
 import {
@@ -13,22 +26,9 @@ import {
 import { effectScope, markRaw } from 'vue'
 import type { EffectScope } from 'vue'
 
-import type {
-  LGraph,
-  LGraphCanvas,
-  Positionable,
-} from '@/lib/litegraph/src/litegraph'
-import {
-  LGraphGroup,
-  LGraphNode,
-  LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
-import { bindMountedNodeSize } from '@/renderer/core/layout/store/mountedNodeSizes'
-import type { NodeResizeContract } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { app } from '@/scripts/app'
 import { ChangeTracker } from '@/scripts/changeTracker'
 

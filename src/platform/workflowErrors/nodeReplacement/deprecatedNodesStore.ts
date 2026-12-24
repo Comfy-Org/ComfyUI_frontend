@@ -1,9 +1,14 @@
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { nodeDefinition } from '@comfyorg/litegraph/nodeConstruction'
+import {
+  getExecutionIdByNode,
+  isExecutionPathActive,
+  mapUniqueNodes,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import {
   dedupeMissingNodeTypes,
   removePendingMissingNodeTypesByExecutionIdPrefix,
@@ -12,11 +17,6 @@ import {
 } from '@/platform/workflow/core/utils/pendingWarnings'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-import {
-  getExecutionIdByNode,
-  isExecutionPathActive,
-  mapUniqueNodes,
-} from '@/utils/graphTraversalUtil'
 
 /** Installed nodes whose definition is deprecated and whose registered replacement can be created. */
 export const useDeprecatedNodesStore = defineStore('deprecatedNodes', () => {

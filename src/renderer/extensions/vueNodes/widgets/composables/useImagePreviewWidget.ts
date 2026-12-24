@@ -1,9 +1,9 @@
 import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import { BaseWidget, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import type { CanvasPointer, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import type { DrawWidgetOptions } from '@comfyorg/litegraph/widgets/BaseWidget'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 
-import { BaseWidget, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { CanvasPointer, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { DrawWidgetOptions } from '@/lib/litegraph/src/widgets/BaseWidget'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'

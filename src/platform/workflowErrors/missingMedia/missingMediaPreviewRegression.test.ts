@@ -1,17 +1,18 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { getNodeByExecutionId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import '@/scripts/changeTracker'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 
 vi.mock(import('@/scripts/app'))
 
-vi.mock(import('@/utils/graphTraversalUtil'), { spy: true })
+vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'), { spy: true })
 
 vi.mock(import('@/i18n'))
 
@@ -21,8 +22,6 @@ vi.mock<unknown>(
   import('@/platform/workflowErrors/missingModel/composables/useMissingModelInteractions'),
   () => ({ clearMissingModelState: vi.fn() }),
 )
-
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
 function makeNodeWithPreview(id: number): LGraphNode {
   return {

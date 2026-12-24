@@ -5,13 +5,12 @@ import type {
   ISerialisedGraph,
   ISerialisedNode,
 } from '@comfyorg/graph-model/serialisation'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import { LGraph, LGraphNode, LLink } from '@comfyorg/litegraph/litegraph'
+import type { SerializedLLinkArray } from '@comfyorg/litegraph/LLink'
+import { NodeOutputSlot } from '@comfyorg/litegraph/node/NodeOutputSlot'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
-
-import { LGraph, LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
-import type { SerializedLLinkArray } from '@/lib/litegraph/src/LLink'
-import { NodeOutputSlot } from '@/lib/litegraph/src/node/NodeOutputSlot'
-import { useLinkStore } from '@/stores/linkStore'
 
 import { fixBadLinks } from './linkFixer'
 

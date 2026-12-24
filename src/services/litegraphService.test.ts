@@ -1,17 +1,11 @@
-import { cloneDeep } from 'es-toolkit'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
-
-vi.mock(import('@/scripts/app'))
-
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { zComfyWorkflow1 } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { fromPartial } from '@total-typescript/shoehorn'
-
-import { i18n, mergeCustomNodesI18n } from '@/i18n'
+import {
+  createMockCanvasRenderingContext2D,
+  stubCanvasGetContext,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
 import type {
   ExportedSubgraph,
   ExportedSubgraphInstance,
@@ -19,17 +13,24 @@ import type {
   ISerialisedGraph,
   ISerialisedNode,
   LGraphCanvas,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
 import {
   LGraphNode,
   LiteGraph,
   SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
-import { prepareNodeConstruction } from '@/lib/litegraph/src/nodeConstruction'
+} from '@comfyorg/litegraph/litegraph'
+import { prepareNodeConstruction } from '@comfyorg/litegraph/nodeConstruction'
 import {
   createTestRootGraph,
   createTestSubgraphData,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { cloneDeep } from 'es-toolkit'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { i18n, mergeCustomNodesI18n } from '@/i18n'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
@@ -40,10 +41,8 @@ import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetStore } from '@/stores/widgetStore'
-import {
-  createMockCanvasRenderingContext2D,
-  stubCanvasGetContext,
-} from '@/utils/__tests__/canvasTestUtils'
+
+vi.mock(import('@/scripts/app'))
 
 const enMessages = cloneDeep(i18n.global.getLocaleMessage('en'))
 const zhMessages = cloneDeep(i18n.global.getLocaleMessage('zh'))

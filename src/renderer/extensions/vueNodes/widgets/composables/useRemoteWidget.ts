@@ -1,11 +1,11 @@
 import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
+import type { IWidget, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { RemoteWidgetConfig } from '@comfyorg/object-info-parser'
 import axios from 'axios'
 import { shallowReactive } from 'vue'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import type { ComboWidgetInventoryStatus } from '@/core/graph/widgets/comboWidgetInventory'
-import type { IWidget, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'

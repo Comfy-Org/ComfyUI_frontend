@@ -1,0 +1,24 @@
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+
+import type { OwnedNode } from './graphOwner'
+import { usePreviewExposureStore } from './previewExposureStore'
+import { useWidgetComponents } from './widgetComponents'
+import { useWidgetValueStore } from './widgetValueStore'
+
+export function clearNodeOwnedStoreState(node: OwnedNode): void {
+  const graph = node.graph
+  if (!graph) return
+
+  const rootGraphId = graph.isRootGraph ? graph.id : graph.rootGraph.id
+  const nodeId = parseNodeId(node.id) ?? node.id
+  useWidgetComponents().detachNode(rootGraphId, nodeId, node.properties)
+  useWidgetValueStore().clearNode(rootGraphId, nodeId)
+  usePreviewExposureStore().clearHost(
+    rootGraphId,
+    createNodeLocatorId(
+      graph.isRootGraph || graph.id === rootGraphId ? null : graph.id,
+      nodeId,
+    ),
+  )
+}

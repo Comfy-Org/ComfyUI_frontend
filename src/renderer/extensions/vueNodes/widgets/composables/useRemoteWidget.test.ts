@@ -5,23 +5,23 @@ import type {
   WebSessionRequests,
 } from '@comfyorg/api-client/webSessionFetch'
 import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import { createMockLGraphNode } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import type { IWidget } from '@comfyorg/litegraph/litegraph'
+import {
+  LGraph,
+  LGraphNode,
+  isComboWidget,
+} from '@comfyorg/litegraph/litegraph'
 import type { RemoteWidgetConfig } from '@comfyorg/object-info-parser'
 import { fromPartial } from '@total-typescript/shoehorn'
 import axios, { AxiosHeaders } from 'axios'
 import type { AxiosResponse } from 'axios'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { IWidget } from '@/lib/litegraph/src/litegraph'
-import {
-  LGraph,
-  LGraphNode,
-  isComboWidget,
-} from '@/lib/litegraph/src/litegraph'
 import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useRemoteWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useRemoteWidget'
 import { api } from '@/scripts/api'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 function createMockWidget(overrides: Partial<IWidget> = {}): IWidget {
   const widget = fromPartial<IWidget>({

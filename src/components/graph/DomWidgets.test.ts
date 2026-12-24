@@ -1,16 +1,16 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { Rectangle } from '@comfyorg/litegraph/infrastructure/Rectangle'
+import type { LGraphCanvas } from '@comfyorg/litegraph/LGraphCanvas'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import type { BaseDOMWidget } from '@comfyorg/litegraph/types/domWidget'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { watch } from 'vue'
 
 import DomWidgets from '@/components/graph/DomWidgets.vue'
-import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
-import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
-import type { BaseDOMWidget } from '@/types/domWidget'
 
 type TestWidget = BaseDOMWidget
 

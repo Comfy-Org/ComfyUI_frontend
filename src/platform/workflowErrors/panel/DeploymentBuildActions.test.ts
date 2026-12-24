@@ -1,11 +1,11 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { WorkspaceDeploymentList } from '@comfyorg/ingest-types'
+import { LGraph } from '@comfyorg/litegraph/litegraph'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import type { MissingPackGroup } from '@/platform/workflowErrors/panel/useErrorGroups'

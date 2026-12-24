@@ -1,3 +1,7 @@
+import {
+  executionIdToNodeLocatorId,
+  getNodeByLocatorId,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -5,10 +9,6 @@ import { getExecutionStatusMessage } from '@/renderer/extensions/linearMode/getE
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import {
-  executionIdToNodeLocatorId,
-  getNodeByLocatorId,
-} from '@/utils/graphTraversalUtil'
 
 function resolveStatus(
   t: (key: string) => string,

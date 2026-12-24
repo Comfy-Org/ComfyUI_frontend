@@ -1,9 +1,9 @@
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { app } from '@/scripts/app'
 

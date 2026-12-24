@@ -1,19 +1,17 @@
-import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
-
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { createTestNode } from '@comfyorg/litegraph/__fixtures__/nodeHelpers'
+import { setNodePosition } from '@comfyorg/litegraph/layout/graphLayoutAttachment'
 import type {
   LGraph,
   Positionable,
   Subgraph,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
 import {
   createTestRootGraph,
   enableSubgraphNodeCreation,
   resetSubgraphFixtureState,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-
-import { setNodePosition } from './graphLayoutAttachment'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 
 beforeEach(() => {
   resetSubgraphFixtureState()

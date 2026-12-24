@@ -1,7 +1,7 @@
+import { LGraphEventMode } from '@comfyorg/litegraph/litegraph'
+import type { LGraphGroup } from '@comfyorg/litegraph/litegraph'
 import { useI18n } from 'vue-i18n'
 
-import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
-import type { LGraphGroup } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'

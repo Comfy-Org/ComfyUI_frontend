@@ -71,6 +71,15 @@ export default {
       from: { path: '^src/platform/remote/ingest/', pathNot: testFile },
       to: { path: '^src/platform/(workspace|billing|account)/' },
     },
+    {
+      name: 'litegraph-does-not-import-the-app',
+      severity: 'error',
+      from: {
+        path: '^packages/litegraph/',
+        pathNot: '/__(fixtures|mocks)__/',
+      },
+      to: { path: '^src/' },
+    },
   ],
   options: {
     tsConfig: { fileName: 'tsconfig.json' },

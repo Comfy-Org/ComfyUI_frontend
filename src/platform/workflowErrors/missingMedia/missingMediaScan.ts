@@ -1,35 +1,35 @@
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
-import { isComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { groupBy } from 'es-toolkit'
-
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import {
   buildPromotedWidgetExecutionSources,
   hasActivePromotedWidgetConsumer,
   resolveActivePromotedWidgetConsumers,
-} from '@/core/graph/subgraph/resolveConcretePromotedWidget'
-import { resolvePromotedWidgetSource } from '@/core/graph/subgraph/resolvePromotedWidgetSource'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { resolveWidgetValueAsset } from '@/platform/assets/integration/resolveWidgetValueAsset'
-import { guestShareFileUrl } from '@/platform/cloud/signedOutPreview/signedOutPreview'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
+} from '@comfyorg/litegraph/subgraph/promotion/resolveConcretePromotedWidget'
+import { resolvePromotedWidgetSource } from '@comfyorg/litegraph/subgraph/promotion/resolvePromotedWidgetSource'
 import {
   collectAllNodes,
   getExecutionIdByNode,
   getNodeByExecutionId,
   isExecutionPathActive,
-} from '@/utils/graphTraversalUtil'
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
+import { isComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { groupBy } from 'es-toolkit'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { resolveWidgetValueAsset } from '@/platform/assets/integration/resolveWidgetValueAsset'
+import { guestShareFileUrl } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { resolveComboValues } from '@/utils/litegraphUtil'
 
 import type {
-  MissingMediaCandidate,
-  MissingMediaViewModel,
-  MissingMediaGroup,
   MediaType,
+  MissingMediaCandidate,
+  MissingMediaGroup,
+  MissingMediaViewModel,
 } from './types'
 
 function isComboWidget(widget: IBaseWidget): widget is IComboWidget {

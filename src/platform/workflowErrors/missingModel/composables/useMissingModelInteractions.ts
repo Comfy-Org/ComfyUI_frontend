@@ -1,4 +1,5 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { getNodeByExecutionId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
@@ -8,7 +9,6 @@ import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/mis
 import type { MissingModelViewModel } from '@/platform/workflowErrors/missingModel/types'
 import { useApp } from '@/scripts/appInstance'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
-import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 
 export function getModelStateKey(

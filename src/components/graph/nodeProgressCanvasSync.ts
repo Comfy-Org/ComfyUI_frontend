@@ -1,10 +1,10 @@
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-
 import type {
   LGraph,
   LGraphCanvas,
   LGraphNode,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
+
 import type { useExecutionStore } from '@/stores/executionStore'
 
 type ProgressStates = Readonly<

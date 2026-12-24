@@ -1,12 +1,17 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
+import {
+  getNodeByExecutionId,
+  isCandidateScopeActive,
+  isMissingCandidateActive,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import type { AutomaticModelReplacement } from '@comfyorg/settings-core/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { st } from '@/i18n'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { assetService } from '@/platform/assets/services/assetService'
 import { isCloud } from '@/platform/distribution/types'
 import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
@@ -30,11 +35,6 @@ import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/
 import { api } from '@/scripts/api'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
-import {
-  getNodeByExecutionId,
-  isCandidateScopeActive,
-  isMissingCandidateActive,
-} from '@/utils/graphTraversalUtil'
 
 function endOnAbort(work: Promise<void>, signal: AbortSignal): Promise<void> {
   const aborted = new Promise<void>((resolve) => {

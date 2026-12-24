@@ -1,17 +1,17 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createTestDragAndScale } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { createMockLGraphNode } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
+import type { LGraphCanvas } from '@comfyorg/litegraph/LGraphCanvas'
+import { getNodeByLocatorId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { markRaw, nextTick } from 'vue'
 
 import { i18n } from '@/i18n'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import type { ComfyApp } from '@/scripts/app'
-import { createTestDragAndScale } from '@/utils/__tests__/canvasTestUtils'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { useAgentGraphActivityStore } from '@/workbench/extensions/agent/stores/agent/agentGraphActivityStore'
 
@@ -74,7 +74,7 @@ vi.mock(import('@/scripts/app'), () => ({
     rootGraphOrUndefined: fromPartial<LGraph>({ id: 'graph-1' }),
   }),
 }))
-vi.mock(import('@/utils/graphTraversalUtil'))
+vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'))
 function mount(displayedGraph: LGraph = graph) {
   return render(AgentGraphActivityBar, {
     props: { canvas, graph: displayedGraph },

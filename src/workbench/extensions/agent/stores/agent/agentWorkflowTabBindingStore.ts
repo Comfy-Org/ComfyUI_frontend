@@ -1,9 +1,9 @@
+import type { LGraph } from '@comfyorg/litegraph/LGraph'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, shallowReactive, toRaw, watch } from 'vue'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import {
   lenientJsonSerializer,
   useSafeLocalStorage,
@@ -13,8 +13,8 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyW
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
 import {
-  getAccountStorageScope,
   StorageKeys,
+  getAccountStorageScope,
 } from '@/platform/workflow/persistence/base/storageKeys'
 
 const BINDING_TTL_MS = 30 * 24 * 60 * 60 * 1000

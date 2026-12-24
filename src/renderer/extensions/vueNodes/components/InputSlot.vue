@@ -74,13 +74,13 @@
 <script setup lang="ts">
 import EditableText from '@comfyorg/design-system/common/EditableText'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { INodeSlot } from '@comfyorg/litegraph/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { activeSubgraphInputDragType } from '@comfyorg/litegraph/node/autogrowGroupInput'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, onErrorCaptured, ref } from 'vue'
 
 import { useErrorHandling } from '@/composables/useErrorHandling'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
-import { activeSubgraphInputDragType } from '@/lib/litegraph/src/node/autogrowGroupInput'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'

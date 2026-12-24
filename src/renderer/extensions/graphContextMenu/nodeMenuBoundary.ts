@@ -5,15 +5,14 @@ import type {
   MenuItemRadioGroup,
   MenuItemSubmenu,
 } from '@comfyorg/design-system/lib/menu/types'
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { isHtmlMenuLabel, menuLabelText } from '@/base/dom/menuLabel'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { isHtmlMenuLabel, menuLabelText } from '@comfyorg/litegraph/menuLabel'
 import type {
   ContextMenuDivElement,
   IContextMenuOptions,
   IContextMenuValue,
-} from '@/lib/litegraph/src/types/contextMenu'
+} from '@comfyorg/litegraph/types/contextMenu'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { MenuOption } from './menuOption'
 

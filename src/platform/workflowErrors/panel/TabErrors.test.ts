@@ -1,6 +1,7 @@
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
 import { fromAny } from '@total-typescript/shoehorn'
@@ -10,8 +11,7 @@ import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import enMessages from '@/locales/en/main.json'
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
@@ -29,7 +29,8 @@ import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 
 import { useErrorsTabRequestStore } from './errorsTabRequestStore'
-import TabErrors from './TabErrors.vue'
+import TabErrors from './TabErrors.vue' with { type: 'json' }
+
 vi.mock(import('@/services/comfyRegistryService'), () => ({
   useComfyRegistryService: () =>
     fromAny<ReturnType<typeof useComfyRegistryService>, unknown>({
@@ -52,7 +53,7 @@ vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@/scripts/app'))
 
-vi.mock(import('@/utils/graphTraversalUtil'), () => ({
+vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'), () => ({
   collectAllNodes: vi.fn(() => []),
   getNodeByExecutionId: vi.fn(),
   getRootParentNode: vi.fn(() => null),
@@ -280,7 +281,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('renders node validation errors grouped by catalog copy', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockImplementation((_, nodeId) => {
       const titles: Record<string, string> = {
         '1': 'KSampler',
@@ -394,7 +396,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('inserts a card chip and an all-issues chip from the panel buttons', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockReturnValue(
       Object.assign(new LGraphNode('KSampler'), { id: toNodeId(10) }),
     )
@@ -435,7 +438,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('keeps the footer on every issue while search narrows the list', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockImplementation((_, nodeId) =>
       Object.assign(
         new LGraphNode(nodeId === '1' ? 'KSampler' : 'CLIPTextEncode'),
@@ -495,7 +499,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('renders runtime execution errors from WebSocket', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('KSampler'))
 
     const { user } = renderComponent((pinia) => {
@@ -525,7 +530,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('filters errors based on search query', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockReturnValue(null)
 
     const { user } = renderComponent((pinia) => {
@@ -597,7 +603,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('renders a single runtime error in the normal execution group', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('KSampler'))
 
     renderComponent((pinia) => {
@@ -847,7 +854,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('renders one missing media item per referencing node and locates the selected node', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockImplementation((_, nodeId) => {
       const titles: Record<string, string> = {
         '3': 'First Loader',
@@ -893,7 +901,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('totals mixed severities in the hero and splits them into filter chips', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('Node'))
 
     renderComponent((pinia) => {
@@ -969,7 +978,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('releases the filter when a hidden issue is replaced by another', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('Node'))
 
     let executionErrorStore!: ReturnType<typeof useExecutionErrorStore>
@@ -1033,7 +1043,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('releases the filter when a hidden file gains another referencing node', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('Node'))
 
     let mediaStore!: ReturnType<typeof useMissingMediaStore>
@@ -1097,7 +1108,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('shows only the chosen severity while its filter chip is pressed', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('Node'))
 
     renderComponent((pinia) => {
@@ -1151,7 +1163,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('releases the filter when the hidden severity gains a new entry', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('Node'))
 
     let mediaStore!: ReturnType<typeof useMissingMediaStore>
@@ -1215,7 +1228,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('releases the filter when the selection carries the hidden severity', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockImplementation((_, executionId) => {
       const node = new LGraphNode('Node')
       node.id = toNodeId(executionId)
@@ -1276,7 +1290,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('holds an engaged filter until the selection membership changes', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockImplementation((_, executionId) => {
       const node = new LGraphNode('Node')
       node.id = toNodeId(executionId)
@@ -1357,7 +1372,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('releases the filter when its own severity empties', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('Node'))
 
     let executionErrorStore!: ReturnType<typeof useExecutionErrorStore>
@@ -1420,7 +1436,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('keeps the engaged filter through a search that empties it', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('Node'))
 
     renderComponent((pinia) => {
@@ -1601,7 +1618,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('opens a closed runtime error log when view details is requested', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('KSampler'))
 
     const { user } = renderComponent((pinia) => {
@@ -1636,7 +1654,8 @@ describe('TabErrors.vue', () => {
   })
 
   it('opens closed issue details when view details is requested', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockImplementation(
       (_, nodeId) =>
         new LGraphNode(nodeId === '1' ? 'KSampler' : 'CLIP Text Encode'),
@@ -1679,7 +1698,8 @@ describe('TabErrors.vue', () => {
     ).toBeInTheDocument()
   })
   it('clears an active search so the requested group is shown', async () => {
-    const { getNodeByExecutionId } = await import('@/utils/graphTraversalUtil')
+    const { getNodeByExecutionId } =
+      await import('@comfyorg/litegraph/utils/graphTraversalUtil')
     vi.mocked(getNodeByExecutionId).mockReturnValue(new LGraphNode('KSampler'))
     const { user } = renderComponent((pinia) => {
       useExecutionErrorStore(pinia).recordNodeErrors(ROOT, {

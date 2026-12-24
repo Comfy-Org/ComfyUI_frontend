@@ -1,7 +1,8 @@
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
-import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { ResultItem } from '@comfyorg/graph-model/nodeOutput'
+import type { ResultItemType } from '@comfyorg/graph-model/resultItemTypeSchema'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { toValue } from 'vue'
@@ -19,7 +20,6 @@ import type { FormDropdownItem } from '@/renderer/extensions/vueNodes/widgets/co
 import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { api } from '@/scripts/api'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { parseImageWidgetValue } from '@/utils/imageUtil'
 import {
   isExtensionlessVideo,

@@ -13,6 +13,18 @@ import type {
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { getParentExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
+import { LiteGraph, Subgraph } from '@comfyorg/litegraph/litegraph'
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { resolvePromotedWidgetSource } from '@comfyorg/litegraph/subgraph/promotion/resolvePromotedWidgetSource'
+import { getCnrIdFromNode } from '@comfyorg/litegraph/utils/cnrIdUtil'
+import {
+  collectAllNodes,
+  getExecutionIdByNode,
+  getExecutionIdForNodeInGraph,
+  getNodeByExecutionId,
+  isExecutionPathActive,
+  isMissingCandidateActive,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
 
 /**
  * Installs per-node error-clearing callbacks (onConnectionsChange,
@@ -25,9 +37,6 @@ import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { isGraphLoading } from '@/core/graph/graphLoadState'
 import { onRootGraphReleased } from '@/core/graph/rootGraphRelease'
 import { createPromotionErrorReconciler } from '@/core/graph/subgraph/createPromotionErrorReconciler'
-import { resolvePromotedWidgetSource } from '@/core/graph/subgraph/resolvePromotedWidgetSource'
-import { LiteGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { assetService } from '@/platform/assets/services/assetService'
 import { findWorkflowOwningRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
 import {
@@ -46,21 +55,12 @@ import {
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { cloudReleaseModelOptions } from '@/platform/workflowErrors/missingModel/releaseModelOptions'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
-import { getCnrIdFromNode } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
-import {
-  collectAllNodes,
-  getExecutionIdByNode,
-  getExecutionIdForNodeInGraph,
-  getNodeByExecutionId,
-  isExecutionPathActive,
-  isMissingCandidateActive,
-} from '@/utils/graphTraversalUtil'
 
 const hookedNodes = new WeakSet<LGraphNode>()
 

@@ -1,6 +1,6 @@
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { nextTick } from 'vue'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { ComfyExtension } from '@/types/comfy'
 
 export const cameraInfoExtension: ComfyExtension = {

@@ -1,5 +1,6 @@
 import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -8,8 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import enMessages from '@/locales/en/main.json'
 import type {
   UploadModelDialogContext,
   UploadModelSuccess,
@@ -30,6 +30,8 @@ import type {
 } from '@/platform/workflowErrors/missingModel/types'
 import { api } from '@/scripts/api'
 import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
+
+import MissingModelRow from './MissingModelRow.vue' with { type: 'json' }
 
 const ROOT_GRAPH_ID = toRootGraphId('2e8c5a1f-6b3d-4f9e-a0c7-5d1b8e4f2a9c')
 const mockIsCloud = vi.hoisted(() => ({ value: true }))
@@ -69,9 +71,12 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
 
 vi.mock(import('@/scripts/api'))
 
-vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => ({
-  getNodeByExecutionId: mockGetNodeByExecutionId,
-}))
+vi.mock<unknown>(
+  import('@comfyorg/litegraph/utils/graphTraversalUtil'),
+  () => ({
+    getNodeByExecutionId: mockGetNodeByExecutionId,
+  }),
+)
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
@@ -112,8 +117,6 @@ vi.mock(import('@/composables/useCopyToClipboard'), () => ({
 vi.mock(import('@/platform/workflowErrors/missingModel/missingModelDownload'), {
   spy: true,
 })
-
-import MissingModelRow from './MissingModelRow.vue'
 
 const i18n = createI18n({
   legacy: false,

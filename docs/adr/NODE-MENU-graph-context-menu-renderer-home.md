@@ -41,7 +41,7 @@ Shared menu policy moves out of litegraph:
 
 - `menuActionNodes` in the canvas selection adapter returns the nodes a node
   menu action applies to. Every native node menu callback uses it.
-- `src/base/dom/menuLabel.ts` detects, sanitizes, and reads the text of markup
+- `packages/litegraph/src/menuLabel.ts` detects, sanitizes, and reads the text of markup
   labels for both the native menu and the Vue projection.
 - `@comfyorg/graph-model/nodeColorChoices` builds the node colour list and
   names an item's colour for every colour picker.

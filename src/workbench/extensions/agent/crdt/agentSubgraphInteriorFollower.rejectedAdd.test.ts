@@ -6,22 +6,21 @@ import type {
 } from '@comfyorg/comfy-multi-player'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
-import * as Y from 'yjs'
-
-import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
-import type { LGraph as LGraphType } from '@/lib/litegraph/src/litegraph'
+import { SUBGRAPH_INPUT_ID } from '@comfyorg/litegraph/constants'
+import type { LGraph as LGraphType } from '@comfyorg/litegraph/litegraph'
 import {
   LGraph,
   LGraphNode,
   LiteGraph,
   SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
   enableSubgraphNodeCreation,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
+import * as Y from 'yjs'
 
 import { AgentCrdtProjection } from './agentCrdtProjection'
 import { FollowerDoc } from './followerDoc'

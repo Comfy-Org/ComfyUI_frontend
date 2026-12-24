@@ -1,27 +1,27 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
-
-import { resolveNodeDefText } from '@/i18n'
-import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
-import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvas,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { graphMenuHooks } from '@comfyorg/litegraph/canvas/graphMenuHooks'
+import { withNodeMenuSource } from '@comfyorg/litegraph/canvas/nodeMenuSource'
 import type {
   IContextMenuOptions,
   IContextMenuValue,
   INodeInputSlot,
   IWidget,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
 import {
   LGraph,
   LGraphCanvas,
   LGraphNode,
   LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/litegraph'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
+
+import { resolveNodeDefText } from '@/i18n'
 import { getNodeRepairItems } from '@/platform/graphRepair/repairMenu'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import {
-  createMockCanvasRenderingContext2D,
-  createTestCanvas,
-} from '@/utils/__tests__/canvasTestUtils'
 
 import {
   translateContextMenuItems,

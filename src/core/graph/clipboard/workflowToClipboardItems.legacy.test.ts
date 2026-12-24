@@ -2,14 +2,13 @@ import type {
   ExportedSubgraph,
   ISerialisedGraph,
 } from '@comfyorg/graph-model/serialisation'
-import { fromAny } from '@total-typescript/shoehorn'
-import { describe, expect, it } from 'vitest'
-
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
 import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID,
-} from '@/lib/litegraph/src/constants'
-import { createUuidv4 } from '@/utils/uuid'
+} from '@comfyorg/litegraph/constants'
+import { fromAny } from '@total-typescript/shoehorn'
+import { describe, expect, it } from 'vitest'
 
 import { workflowToClipboardItems } from './workflowToClipboardItems'
 

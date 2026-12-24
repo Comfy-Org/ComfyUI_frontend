@@ -1,13 +1,13 @@
 import type { INumericWidget } from '@comfyorg/graph-model/widgets'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import { snapSteppedValue } from '@comfyorg/litegraph/utils/numericWidget'
+import { getWidgetStep } from '@comfyorg/litegraph/utils/widget'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type { Settings } from '@comfyorg/settings-core/types'
 import { getActivePinia } from 'pinia'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { snapSteppedValue } from '@/lib/litegraph/src/utils/numericWidget'
-import { getWidgetStep } from '@/lib/litegraph/src/utils/widget'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { app } from '@/scripts/app'
 

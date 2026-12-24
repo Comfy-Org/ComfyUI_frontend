@@ -1,12 +1,12 @@
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import type { ComfyInputsSpec } from '@comfyorg/object-info-parser'
 import {
   zDynamicComboInputSpec,
   zDynamicGroupInputSpec,
 } from '@comfyorg/object-info-parser'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 export function restoreDynamicGroupInputs(

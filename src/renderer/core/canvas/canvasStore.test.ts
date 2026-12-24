@@ -1,4 +1,13 @@
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { useSelectionStore } from '@comfyorg/graph-state/selection/selectionStore'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvas,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { selectableKeyOf } from '@comfyorg/litegraph/canvas/selectionAdapter'
+import { LGraphGroup } from '@comfyorg/litegraph/LGraphGroup'
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -11,18 +20,9 @@ import {
 } from 'vitest'
 import { nextTick, watch } from 'vue'
 
-import { useSelectionStore } from '@/core/selection/selectionStore'
-import { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { viewedRootGraph } from '@/platform/workflow/management/viewedRootGraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { selectableKeyOf } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { app } from '@/scripts/app'
-import {
-  createMockCanvasRenderingContext2D,
-  createTestCanvas,
-} from '@/utils/__tests__/canvasTestUtils'
 
 function createMockCanvas(readOnly = false): LGraphCanvas {
   return fromPartial<LGraphCanvas>({

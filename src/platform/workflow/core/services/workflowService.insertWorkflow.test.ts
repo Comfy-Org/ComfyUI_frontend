@@ -3,8 +3,14 @@ import type {
   ISerialisedNode,
   SerialisableGraph,
 } from '@comfyorg/graph-model/serialisation'
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
+import type { UUID } from '@comfyorg/graph-model/uuid'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { zComfyWorkflow1 } from '@comfyorg/graph-model/workflowSchema'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { createCanvas } from '@comfyorg/litegraph/__fixtures__/canvasHarness'
+import { createMockCanvasRenderingContext2D } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -16,8 +22,6 @@ import {
   vi,
 } from 'vitest'
 
-import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
@@ -25,10 +29,6 @@ import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/
 import { app } from '@/scripts/app'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
-import { createUuidv4 } from '@/utils/uuid'
-import type { UUID } from '@/utils/uuid'
 
 vi.mock(import('@/scripts/app'))
 

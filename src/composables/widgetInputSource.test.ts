@@ -1,18 +1,18 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
-
-import type { Subgraph } from '@/lib/litegraph/src/litegraph'
-import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { stubCanvasGetContext } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import type { Subgraph } from '@comfyorg/litegraph/litegraph'
+import { LGraphCanvas, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
 
 import {
   isWidgetInputConnected,

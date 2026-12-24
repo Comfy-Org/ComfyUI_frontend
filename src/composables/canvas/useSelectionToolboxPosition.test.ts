@@ -1,3 +1,16 @@
+import { useLinkSelectionStore } from '@comfyorg/graph-state/linkSelectionStore'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvas,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { runCanvasFramePhase } from '@comfyorg/litegraph/canvas/canvasFrame'
+import {
+  LGraph,
+  LGraphGroup,
+  LGraphNode,
+  LiteGraph,
+} from '@comfyorg/litegraph/litegraph'
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import { render } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -6,20 +19,7 @@ import { defineComponent, h, markRaw, nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
 
 import { useSelectionToolboxPosition } from '@/composables/canvas/useSelectionToolboxPosition'
-import { runCanvasFramePhase } from '@/lib/litegraph/src/canvas/canvasFrame'
-import {
-  LGraph,
-  LGraphGroup,
-  LGraphNode,
-  LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
-import {
-  createMockCanvasRenderingContext2D,
-  createTestCanvas,
-} from '@/utils/__tests__/canvasTestUtils'
 
 vi.mock(import('@/scripts/app'))
 

@@ -73,7 +73,7 @@ and not sufficient — the base post-hook is not always the last writer.
    the contract; the list below is the normative text and the assertion
    messages name the broken entry.
 4. **Suppression is the gate; `assert` is the channel.** `assert` from
-   `src/base/assert.ts` throws under DEV only, so it cannot be the mechanism
+   `packages/shared-frontend-utils/src/assert.ts` throws under DEV only, so it cannot be the mechanism
    that keeps a wrong form off the wire. Returning no form is. The DEV throw
    is deliberately swallowed at this seam, because every one of these
    invariants is breakable by a third-party pack: a pack must not be able to

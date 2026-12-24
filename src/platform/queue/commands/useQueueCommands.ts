@@ -1,4 +1,5 @@
 import type { ComfyCommand } from '@comfyorg/keybindings/commandStore'
+import { getExecutionIdsForSelectedNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { ExecutionTriggerSource } from '@comfyorg/telemetry/types'
 
@@ -24,7 +25,6 @@ import { useProjectPermissions } from '@/platform/workspace/projects/useProjectP
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionStore } from '@/stores/executionStore'
-import { getExecutionIdsForSelectedNodes } from '@/utils/graphTraversalUtil'
 import { filterOutputNodes } from '@/utils/nodeFilterUtil'
 
 export function useQueueCommands(

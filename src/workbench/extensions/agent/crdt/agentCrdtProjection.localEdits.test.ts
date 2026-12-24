@@ -3,11 +3,10 @@ import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { beforeEach, describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
-
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { useNodeDataStore } from '@/stores/nodeDataStore'
 
 import { toWorkflowJson } from './__fixtures__/workflowJson'
 import { AgentCrdtProjection } from './agentCrdtProjection'

@@ -4,20 +4,20 @@ import {
 } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { useLinkPresentationStore } from '@comfyorg/graph-state/linkPresentationStore'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import {
+  clearRootLinkReveals,
+  isLinkRevealed,
+} from '@comfyorg/litegraph/canvas/linkRevealState'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import {
-  clearRootLinkReveals,
-  isLinkRevealed,
-} from '@/lib/litegraph/src/canvas/linkRevealState'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { app } from '@/scripts/app'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useLinkStore } from '@/stores/linkStore'
 
 import InputSlot from './InputSlot.vue'
 import OutputSlot from './OutputSlot.vue'

@@ -7,10 +7,10 @@
 
 <script setup lang="ts">
 import type { SmartGuide } from '@comfyorg/graph-model/arrange/snapSolver'
+import { onCanvasFrame } from '@comfyorg/litegraph/canvas/canvasFrame'
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 import { useTemplateRef, watch } from 'vue'
 
-import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { drawSmartGuides } from '@/renderer/core/canvas/smartGuides/drawSmartGuides'
 import { activeGuides } from '@/renderer/core/canvas/smartGuides/smartGuidesState'

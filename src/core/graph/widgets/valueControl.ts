@@ -1,13 +1,12 @@
+import { IS_CONTROL_WIDGET } from '@comfyorg/graph-model/controlWidgetMarker'
 import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
+import { isComboWidget } from '@comfyorg/litegraph/litegraph'
+import { snapSteppedValue } from '@comfyorg/litegraph/utils/numericWidget'
+import { findComboValueIndex } from '@comfyorg/litegraph/utils/widget'
 
 import { sortFilenamesCaseInsensitive } from '@/core/graph/widgets/comboValueOrder'
 import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
-import { isComboWidget } from '@/lib/litegraph/src/litegraph'
-import { snapSteppedValue } from '@/lib/litegraph/src/utils/numericWidget'
-import { findComboValueIndex } from '@/lib/litegraph/src/utils/widget'
 import { useSettingStore } from '@/platform/settings/settingStore'
-
-import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
 
 export function nextValueForLinkedTarget(params: {
   target: IBaseWidget

@@ -1,8 +1,8 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { LayerEditorSession } from '@comfyorg/layer-editor/vue'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
+import { collectAllNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { cn } from '@comfyorg/tailwind-utils'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
@@ -16,7 +18,6 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
@@ -26,18 +27,17 @@ import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { collectAllNodes } from '@/utils/graphTraversalUtil'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
 import type { AgentCrdtStatus } from './agentCrdtStatus'
+import {
+  DEFAULT_REPORT_SOURCES,
+  collectCrdtDebugReport,
+} from './crdtDebugReport'
 import type {
   CrdtDebugReportInput,
   ReportIdentifiers,
   ReportSources,
-} from './crdtDebugReport'
-import {
-  DEFAULT_REPORT_SOURCES,
-  collectCrdtDebugReport,
 } from './crdtDebugReport'
 import type { CrdtLogScope, DevEvent, DevEventKind } from './crdtLog'
 import {

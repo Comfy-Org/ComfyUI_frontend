@@ -1,12 +1,12 @@
 import { buildSessionPsdBlob } from '@comfyorg/layer-editor/export/psdExport'
 import type { LayerEditorSession } from '@comfyorg/layer-editor/vue'
 import { useLayerEditorSession } from '@comfyorg/layer-editor/vue'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { downloadBlob } from '@/base/common/downloadUtil'
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { psdExportFilename } from '@/renderer/extensions/layerEditor/composables/useLayerEditorExport'
 import { loadCompositorSession } from '@/renderer/extensions/layerEditor/compositor/compositorSession'
 

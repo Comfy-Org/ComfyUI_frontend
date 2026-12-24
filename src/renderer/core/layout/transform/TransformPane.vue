@@ -15,10 +15,10 @@
 
 <script setup lang="ts">
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import { onCanvasFrame } from '@comfyorg/litegraph/canvas/canvasFrame'
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 import { computed, useTemplateRef, watch } from 'vue'
 
-import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
 import { useTransformSettling } from '@/renderer/core/layout/transform/useTransformSettling'

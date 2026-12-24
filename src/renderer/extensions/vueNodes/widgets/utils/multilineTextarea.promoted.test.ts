@@ -6,11 +6,11 @@ vi.mock(import('@/scripts/app'))
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId as makeWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import type { DOMWidget } from '@comfyorg/litegraph/types/domWidget'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { DOMWidget } from '@/types/domWidget'
 
 import { createPromotedMultilineWidget } from './multilineTextarea'
 

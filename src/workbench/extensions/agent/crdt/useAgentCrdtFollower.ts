@@ -6,6 +6,9 @@ import {
 import type { Op } from '@comfyorg/comfy-multi-player'
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
+import { assert } from '@comfyorg/shared-frontend-utils/assert'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { AgentGraphProjectionStage } from '@comfyorg/telemetry/types'
@@ -21,10 +24,7 @@ import {
 } from 'vue'
 import type { EffectScope, Ref, ShallowRef } from 'vue'
 
-import { assert } from '@/base/assert'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { createUuidv4 } from '@/utils/uuid'
 import { reportAgentSocketCredentialRefused } from '@/workbench/extensions/agent/services/agent/agentAuth'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 

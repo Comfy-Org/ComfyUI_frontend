@@ -2,18 +2,18 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
-import { omit } from 'es-toolkit'
-
-import { resolvePromotedWidgetSource } from '@/core/graph/subgraph/resolvePromotedWidgetSource'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useLinkStore } from '@/stores/linkStore'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
 import {
   stripGraphPrefix,
   useWidgetValueStore,
-} from '@/stores/widgetValueStore'
-import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
+} from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { resolvePromotedWidgetSource } from '@comfyorg/litegraph/subgraph/promotion/resolvePromotedWidgetSource'
+import { getExecutionIdByNode } from '@comfyorg/litegraph/utils/graphTraversalUtil'
+import { omit } from 'es-toolkit'
+
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import {
   INPUT_EXCLUDED_PROPS,
   filterWidgetProps,

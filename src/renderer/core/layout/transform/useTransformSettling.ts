@@ -1,8 +1,7 @@
+import { isMiddleButtonEvent } from '@comfyorg/shared-frontend-utils/pointerUtils'
 import { useDebounceFn, useEventListener } from '@vueuse/core'
 import { ref } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
-
-import { isMiddleButtonEvent } from '@/base/pointerUtils'
 
 interface TransformSettlingOptions {
   /**

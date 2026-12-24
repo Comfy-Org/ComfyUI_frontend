@@ -1,3 +1,4 @@
+import { reduceAllNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import type { ExecutionContext } from '@comfyorg/telemetry/types'
 
 import { TOOLKIT_NODES } from '@/constants/essentialsNodes'
@@ -6,7 +7,6 @@ import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/reposit
 import { useApp } from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { NodeSourceType } from '@/types/nodeSource'
-import { reduceAllNodes } from '@/utils/graphTraversalUtil'
 
 type NodeMetrics = {
   custom_node_count: number

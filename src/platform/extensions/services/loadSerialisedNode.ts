@@ -1,11 +1,11 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
+import { snapPoint } from '@comfyorg/litegraph/measure'
+import { captureWidgetRestorationSlots } from '@comfyorg/litegraph/node/widgetsView'
 
-import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { snapPoint } from '@/lib/litegraph/src/measure'
-import { captureWidgetRestorationSlots } from '@/lib/litegraph/src/node/widgetsView'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { isModelFileName } from '@/platform/workflowErrors/missingModel/missingModelScan'
 

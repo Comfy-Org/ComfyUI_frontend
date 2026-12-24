@@ -1,3 +1,4 @@
+import { findLast } from '@comfyorg/shared-frontend-utils/arrayUtil'
 import type { AgentInputMethod } from '@comfyorg/telemetry/types'
 import { createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
@@ -22,7 +23,6 @@ import {
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
-import { findLast } from '@/utils/arrayUtil'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'

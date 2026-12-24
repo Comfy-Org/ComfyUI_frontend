@@ -1,16 +1,15 @@
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { toGroupId } from '@comfyorg/graph-model/groupId'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { assert, describe, expect, it, vi } from 'vitest'
-
+import { createTestCanvasElement } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
 import {
   LGraph,
   LGraphCanvas,
   LGraphGroup,
   LGraphNode,
-} from '@/lib/litegraph/src/litegraph'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
-import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
+} from '@comfyorg/litegraph/litegraph'
+import type { IContextMenuValue } from '@comfyorg/litegraph/types/contextMenu'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import {
   projectLegacyMenu,

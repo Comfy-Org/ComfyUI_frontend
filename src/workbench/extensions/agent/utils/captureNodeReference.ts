@@ -1,7 +1,7 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 
 export function captureNodeReference({

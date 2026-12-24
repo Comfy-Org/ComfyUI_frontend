@@ -1,9 +1,9 @@
 import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { assert, describe, expect, it, vi } from 'vitest'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 

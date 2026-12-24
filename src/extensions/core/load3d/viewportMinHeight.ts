@@ -1,4 +1,4 @@
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 
 const VIEWPORT_MIN_HEIGHT = 280
 const ANIMATION_STRIP_HEIGHT = 40

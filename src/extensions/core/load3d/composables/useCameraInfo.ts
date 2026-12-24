@@ -1,3 +1,4 @@
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { CameraInfoViewport } from '@comfyorg/viewport3d/cameraInfo/CameraInfoViewport'
 import type { TransformGizmoMode } from '@comfyorg/viewport3d/cameraInfo/CameraInfoViewport'
@@ -20,7 +21,6 @@ import {
 import { load3dHost } from '@/extensions/core/load3d/load3dHost'
 import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
 import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 const WIDGET_NAMES = [
   'mode',

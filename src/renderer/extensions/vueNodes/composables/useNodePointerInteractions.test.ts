@@ -1,29 +1,29 @@
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { computed, effectScope, nextTick, ref } from 'vue'
-
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
 import {
   addNode,
   createCanvas,
   pointerEvent,
   selectedTitles,
-} from '@/lib/litegraph/src/__fixtures__/canvasHarness'
+} from '@comfyorg/litegraph/__fixtures__/canvasHarness'
 import type {
   PointerEventOptions,
   PointerEventType,
-} from '@/lib/litegraph/src/__fixtures__/canvasHarness'
-import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
-import { LGraph, LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/__fixtures__/canvasHarness'
+import { createNodeState } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import { CanvasPointer } from '@comfyorg/litegraph/CanvasPointer'
+import { LGraph, LGraphCanvas, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { computed, effectScope, nextTick, ref } from 'vue'
+
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useNodeMouseCallbacks } from '@/renderer/extensions/vueNodes/composables/useNodeMouseCallbacks'
 import { useNodePointerInteractions } from '@/renderer/extensions/vueNodes/composables/useNodePointerInteractions'
 import { useNodeZIndex } from '@/renderer/extensions/vueNodes/composables/useNodeZIndex'
 import { useNodeDrag } from '@/renderer/extensions/vueNodes/layout/useNodeDrag'
-import { createNodeState } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/renderer/core/canvas/useCanvasInteractions'))
 

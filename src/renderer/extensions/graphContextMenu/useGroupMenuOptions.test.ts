@@ -1,9 +1,9 @@
+import { LGraphCanvas, LGraphGroup } from '@comfyorg/litegraph/litegraph'
 import { render } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { LGraphCanvas, LGraphGroup } from '@/lib/litegraph/src/litegraph'
 import type { SubMenuOption } from '@/renderer/extensions/graphContextMenu/menuOption'
 import { useGroupMenuOptions } from '@/renderer/extensions/graphContextMenu/useGroupMenuOptions'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'

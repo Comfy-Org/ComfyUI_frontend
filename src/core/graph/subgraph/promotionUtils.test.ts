@@ -3,21 +3,21 @@ import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { assert, describe, expect, it, vi } from 'vitest'
-
-import { promotedInputWidget } from '@/core/graph/subgraph/promotedInputWidget'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import { usePreviewExposureStore } from '@comfyorg/graph-state/previewExposureStore'
+import { useWidgetHeightStore } from '@comfyorg/graph-state/widgetHeightStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import { useLinkStore } from '@/stores/linkStore'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { promotedInputWidget } from '@comfyorg/litegraph/subgraph/promotion/promotedInputWidget'
+import type { SubgraphNode } from '@comfyorg/litegraph/subgraph/SubgraphNode'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { assert, describe, expect, it, vi } from 'vitest'
+
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { usePreviewExposureStore } from '@/stores/previewExposureStore'
-import { useWidgetHeightStore } from '@/stores/widgetHeightStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 function promotedInputNames(host: {
   inputs: Array<{ widgetId?: unknown; name: string }>

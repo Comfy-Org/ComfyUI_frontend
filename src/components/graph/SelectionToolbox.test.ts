@@ -1,4 +1,6 @@
 import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
+import { createMockCanvas } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
@@ -8,7 +10,6 @@ import { createI18n } from 'vue-i18n'
 
 import SelectionToolbox from '@/components/graph/SelectionToolbox.vue'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import commands from '@/locales/en/commands.json'
 import en from '@/locales/en/main.json'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
@@ -27,7 +28,6 @@ import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteracti
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
-import { createMockCanvas } from '@/utils/__tests__/canvasTestUtils'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 vi.mock(import('@/renderer/core/canvas/useCanvasInteractions'))

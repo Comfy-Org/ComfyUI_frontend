@@ -1,11 +1,11 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { Positionable } from '@comfyorg/litegraph/litegraph'
+import { LGraphEventMode, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { render } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { Positionable } from '@/lib/litegraph/src/litegraph'
-import { LGraphEventMode, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useNodeMenuOptions } from '@/renderer/extensions/graphContextMenu/useNodeMenuOptions'
 

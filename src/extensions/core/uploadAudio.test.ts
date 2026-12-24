@@ -1,4 +1,7 @@
 import type { IStringComboWidget } from '@comfyorg/graph-model/widgets'
+import { createTestNode } from '@comfyorg/litegraph/__fixtures__/nodeHelpers'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { LGraph } from '@comfyorg/litegraph/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromAny } from '@total-typescript/shoehorn'
 import {
@@ -13,10 +16,7 @@ import {
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import '@/scripts/domWidget'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
@@ -85,7 +85,7 @@ vi.mock(import('@/scripts/api'))
 
 vi.mock(import('@/scripts/app'))
 
-vi.mock(import('@/utils/graphTraversalUtil'))
+vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'))
 
 vi.mock(import('@/services/audioService'), () => ({
   useAudioService: () => ({

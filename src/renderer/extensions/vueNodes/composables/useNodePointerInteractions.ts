@@ -1,29 +1,29 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import { nextTick, onScopeDispose, ref, toValue } from 'vue'
-import type { MaybeRefOrGetter } from 'vue'
-
-import {
-  isMiddleButtonEvent,
-  isMiddleButtonHeld,
-  isMiddlePointerInput,
-} from '@/base/pointerUtils'
-import { captureGesture } from '@/lib/litegraph/src/canvas/captureGesture'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { captureGesture } from '@comfyorg/litegraph/canvas/captureGesture'
 import type {
   GestureEffect,
   GestureEvent,
   GestureState,
-} from '@/lib/litegraph/src/canvas/reduceGesture'
+} from '@comfyorg/litegraph/canvas/reduceGesture'
 import {
   idleGesture,
   reduceGesture,
-} from '@/lib/litegraph/src/canvas/reduceGesture'
-import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
-import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
+} from '@comfyorg/litegraph/canvas/reduceGesture'
+import { CanvasPointer } from '@comfyorg/litegraph/CanvasPointer'
+import { LGraphCanvas, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import {
+  isMiddleButtonEvent,
+  isMiddleButtonHeld,
+  isMiddlePointerInput,
+} from '@comfyorg/shared-frontend-utils/pointerUtils'
+import { nextTick, onScopeDispose, ref, toValue } from 'vue'
+import type { MaybeRefOrGetter } from 'vue'
+
 import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useNodeZIndex } from '@/renderer/extensions/vueNodes/composables/useNodeZIndex'
 import { useNodeDrag } from '@/renderer/extensions/vueNodes/layout/useNodeDrag'
 import { isLGraphNode } from '@/utils/litegraphUtil'

@@ -1,18 +1,18 @@
 import { toGroupId } from '@comfyorg/graph-model/groupId'
+import {
+  createMockLGraphNode,
+  createMockPositionable,
+} from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import { LGraphEventMode } from '@comfyorg/litegraph/litegraph'
 import type { Settings } from '@comfyorg/settings-core/types'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { useSelectionState } from '@/composables/graph/useSelectionState'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
-import {
-  createMockLGraphNode,
-  createMockPositionable,
-} from '@/utils/__tests__/litegraphTestUtils'
 import { isImageNode, isLGraphNode } from '@/utils/litegraphUtil'
 import { filterOutputNodes } from '@/utils/nodeFilterUtil'
 

@@ -1,21 +1,21 @@
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetPreviewStore } from '@comfyorg/graph-state/widgetPreviewStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import { describe, expect, it, vi } from 'vitest'
 
 import { outputPreview } from '@/core/graph/preview/outputPreview'
 import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 import { sourceOf } from '@/core/graph/preview/slotSource'
 import type { InstanceSlot } from '@/core/graph/preview/slotSource'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  createTestRootGraph,
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 function addImageSource(graph: LGraph, type = 'LoadImage') {
   const source = new LGraphNode(type)

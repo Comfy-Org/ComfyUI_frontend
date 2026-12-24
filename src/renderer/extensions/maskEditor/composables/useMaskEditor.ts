@@ -1,6 +1,6 @@
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { defineAsyncComponent } from 'vue'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const TopBarHeader = defineAsyncComponent(

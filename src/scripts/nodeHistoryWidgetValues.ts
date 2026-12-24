@@ -2,10 +2,10 @@ import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import { cloneDeep, groupBy, isEqual, omit } from 'es-toolkit'
 
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   collectSubgraphDefinitions,
   parseFlattenableSubgraphDefinitions,

@@ -1,15 +1,15 @@
 import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
-
-import { safeLocalStorage } from '@/base/storage/safeStorage'
-import type { IContextMenuValue, LGraph } from '@/lib/litegraph/src/litegraph'
+import type { IContextMenuValue, LGraph } from '@comfyorg/litegraph/litegraph'
 import {
   LGraphCanvas,
   LGraphNode,
   LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
-import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
-import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
+} from '@comfyorg/litegraph/litegraph'
+import { outputLinks } from '@comfyorg/litegraph/node/slotLinks'
+import { slotTypeKey } from '@comfyorg/litegraph/utils/type'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
+
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'

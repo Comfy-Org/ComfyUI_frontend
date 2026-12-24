@@ -1,3 +1,10 @@
+import { LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import type { LGraph, Positionable } from '@comfyorg/litegraph/litegraph'
+import {
+  createTestRootGraph,
+  enableSubgraphNodeCreation,
+  resetSubgraphFixtureState,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import {
   assert,
@@ -8,13 +15,6 @@ import {
   test,
 } from 'vitest'
 
-import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { LGraph, Positionable } from '@/lib/litegraph/src/litegraph'
-import {
-  createTestRootGraph,
-  enableSubgraphNodeCreation,
-  resetSubgraphFixtureState,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useLitegraphService } from '@/services/litegraphService'
 
 const GPT_IMAGE_TYPE = 'test/FE3463GPTImage'

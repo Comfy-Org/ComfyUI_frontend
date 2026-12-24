@@ -1,6 +1,7 @@
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   convertRerouteNodes,
   isRerouteNode,

@@ -1,7 +1,8 @@
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import type { SizedExtents as MinimapBounds } from '@comfyorg/shared-frontend-utils/geometry'
 
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { calculateNodeBounds } from '@/renderer/core/spatial/boundsCalculator'
 import { getMinimapExecutionStates } from '@/renderer/extensions/minimap/data/minimapExecutionState'
 import type {
@@ -10,7 +11,6 @@ import type {
   MinimapNodeData,
   MinimapNodeProgressStates,
 } from '@/renderer/extensions/minimap/types'
-import { useLinkStore } from '@/stores/linkStore'
 
 export class MinimapDataSource {
   constructor(

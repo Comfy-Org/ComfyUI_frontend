@@ -4,6 +4,7 @@ import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import { omit } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import type { EffectScope } from 'vue'
@@ -13,7 +14,6 @@ import { useNodeErrorFlagSync } from '@/composables/graph/useNodeErrorFlagSync'
 import { isGraphLoading } from '@/core/graph/graphLoadState'
 import { onRootGraphReleased } from '@/core/graph/rootGraphRelease'
 import { liftNodeErrorsToBoundary } from '@/core/graph/subgraph/liftNodeErrorsToBoundary'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   ancestorsOf,
   createGraphDiagnostics,

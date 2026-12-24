@@ -1,11 +1,11 @@
+import { createLGraphState } from '@comfyorg/graph-model/lgraphState'
+import type { UUID } from '@comfyorg/graph-model/uuid'
+import { useEntityIdStore } from '@comfyorg/graph-state/entityIdStore'
+import { mintNodeId } from '@comfyorg/litegraph/idAllocation'
 import { describe } from 'vitest'
 import { computed } from 'vue'
 
-import { createLGraphState, mintNodeId } from '@/lib/litegraph/src/idAllocation'
 import { test } from '@/testing/pinia'
-import type { UUID } from '@/utils/uuid'
-
-import { useEntityIdStore } from './entityIdStore'
 
 describe(useEntityIdStore, { tags: ['concurrent-safe'] }, () => {
   const first = '00000000-0000-4000-8000-000000000001' as UUID

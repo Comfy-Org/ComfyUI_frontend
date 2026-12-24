@@ -1,4 +1,10 @@
 import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
+import {
+  LGraphNode,
+  isOverNodeInput,
+  isOverNodeOutput,
+} from '@comfyorg/litegraph/litegraph'
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import type { Settings } from '@comfyorg/settings-core/types'
 import userEvent from '@testing-library/user-event'
@@ -8,12 +14,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { i18n, mergeCustomNodesI18n } from '@/i18n'
-import {
-  LGraphNode,
-  isOverNodeInput,
-  isOverNodeOutput,
-} from '@/lib/litegraph/src/litegraph'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
@@ -71,7 +71,7 @@ const mockApp = vi.hoisted(() => ({
   },
 }))
 
-vi.mock(import('@/lib/litegraph/src/litegraph'), { spy: true })
+vi.mock(import('@comfyorg/litegraph/litegraph'), { spy: true })
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: mockApp,

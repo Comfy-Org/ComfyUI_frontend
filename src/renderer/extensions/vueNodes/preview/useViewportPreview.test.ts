@@ -2,19 +2,19 @@ import type { NodeLayout } from '@comfyorg/graph-model/layout'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import type { LGraph, LGraphCanvas } from '@comfyorg/litegraph/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 
-import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import { useImagePreviewStore } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
 
 import { useViewportPreview } from './useViewportPreview'
 
-vi.mock(import('@/renderer/core/layout/store/layoutStore'))
+vi.mock(import('@comfyorg/graph-state/layout/layoutStore'))
 vi.mock(import('@/composables/canvas/visibleCanvasViewport'), () => ({
   useCanvasViewportObserver: vi.fn(),
   visibleCanvasViewport: () => [0, 0, 1200, 800],

@@ -11,18 +11,22 @@ import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { fromAny } from '@total-typescript/shoehorn'
-import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, effectScope, watchSyncEffect } from 'vue'
-
-import { LGraph, LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import { useWidgetFolderLockStore } from '@comfyorg/graph-state/widgetFolderLockStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { WidgetRenderState } from '@comfyorg/graph-state/widgetValueStore'
+import { LGraph, LGraphNode, SubgraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   cleanupComplexPromotionFixtureNodeType,
   createTestSubgraph,
   resetSubgraphFixtureState,
   setupComplexPromotionFixture,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromAny } from '@total-typescript/shoehorn'
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, effectScope, watchSyncEffect } from 'vue'
+
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { WidgetUiCallbacks } from '@/renderer/extensions/vueNodes/composables/processedWidgetRenderModel'
@@ -35,10 +39,6 @@ import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/wi
 import { app } from '@/scripts/app'
 import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useLinkStore } from '@/stores/linkStore'
-import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { WidgetRenderState } from '@/stores/widgetValueStore'
 
 vi.mock(import('@/scripts/app'))
 

@@ -1,21 +1,21 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
-/**
- * Tests for NodeHeader subgraph functionality
- */
-import { render, screen, fireEvent } from '@testing-library/vue'
+import { createMockLGraphNode } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import { LGraph } from '@comfyorg/litegraph/litegraph'
+import type { SubgraphNode } from '@comfyorg/litegraph/litegraph'
+import { getNodeByLocatorId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import type { Pinia } from 'pinia'
 import { getActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { LGraph } from '@/lib/litegraph/src/litegraph'
-import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
+/**
+ * Tests for NodeHeader subgraph functionality
+ */
 
 const SUBGRAPH_ID = '00000000-0000-4000-8000-000000000002'
 const mockApp: {
@@ -29,7 +29,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: mockApp,
 }))
 
-vi.mock(import('@/utils/graphTraversalUtil'), { spy: true })
+vi.mock(import('@comfyorg/litegraph/utils/graphTraversalUtil'), { spy: true })
 
 vi.mock(import('@/composables/useErrorHandling'))
 

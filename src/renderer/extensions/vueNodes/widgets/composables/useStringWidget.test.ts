@@ -1,10 +1,11 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { LGraph } from '@comfyorg/litegraph/litegraph'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   useDOMWidgetTestNodes,
   stubWidgetValueCallbacks,
@@ -12,7 +13,6 @@ import {
 import { useStringWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useStringWidget'
 import { app } from '@/scripts/app'
 import { isDOMWidget } from '@/scripts/domWidget'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 const createDOMWidgetNode = useDOMWidgetTestNodes()
 

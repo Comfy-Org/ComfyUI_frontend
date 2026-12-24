@@ -4,6 +4,7 @@ import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
@@ -16,7 +17,6 @@ import {
   onTestFinished,
 } from 'vitest'
 
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { emitGraphRestored } from '@/scripts/graphRestore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'

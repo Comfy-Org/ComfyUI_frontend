@@ -6,17 +6,25 @@ import type {
   ISubgraphInput,
 } from '@comfyorg/graph-model/slots'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { deriveWidgetVisibility } from '@comfyorg/graph-model/widgetVisibility'
+import type { PreviewExposure } from '@comfyorg/graph-state/previewExposureSchema'
+import {
+  getPreviewExposureHostLocator,
+  usePreviewExposureStore,
+} from '@comfyorg/graph-state/previewExposureStore'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  promotedInputSource,
+  promotedInputWidget,
+} from '@comfyorg/litegraph/subgraph/promotion/promotedInputWidget'
+import type { PromotedSource } from '@comfyorg/litegraph/subgraph/promotion/promotedInputWidget'
+import { SubgraphNode } from '@comfyorg/litegraph/subgraph/SubgraphNode'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useEventListener } from '@vueuse/core'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 
 import DraggableList from '@/components/common/DraggableList.vue'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
-import {
-  promotedInputSource,
-  promotedInputWidget,
-} from '@/core/graph/subgraph/promotedInputWidget'
-import type { PromotedSource } from '@/core/graph/subgraph/promotedInputWidget'
 import {
   demoteWidget,
   getPromotableWidgets,
@@ -28,17 +36,9 @@ import {
   reorderSubgraphInputsByWidgetOrder,
 } from '@/core/graph/subgraph/promotionUtils'
 import type { WidgetItem } from '@/core/graph/subgraph/promotionUtils'
-import type { PreviewExposure } from '@/core/schemas/previewExposureSchema'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useLitegraphService } from '@/services/litegraphService'
-import {
-  getPreviewExposureHostLocator,
-  usePreviewExposureStore,
-} from '@/stores/previewExposureStore'
-import { deriveWidgetVisibility } from '@/types/widgetVisibility'
 
 import SubgraphNodeWidget from './SubgraphNodeWidget.vue'
 

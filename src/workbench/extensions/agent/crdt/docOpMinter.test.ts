@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs'
 
 import {
+  NODE_INCARNATION_KEY,
+  OPAQUE_WIDGETS_KEY,
+  WIDGET_FORM_KEY,
   applyOps,
   mint,
   nodesMap,
-  NODE_INCARNATION_KEY,
-  OPAQUE_WIDGETS_KEY,
   project,
-  WIDGET_FORM_KEY,
 } from '@comfyorg/comfy-multi-player'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
@@ -15,9 +15,26 @@ import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import {
+  emitGraphIntent,
+  withGraphIntentSource,
+} from '@comfyorg/graph-state/graphIntents'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { isRootGraphDocBound } from '@comfyorg/litegraph/docBoundGraphs'
+import {
+  LGraph,
+  LGraphEventMode,
+  LGraphNode,
+  LiteGraph,
+} from '@comfyorg/litegraph/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -26,28 +43,11 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
 import { asAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
-import { isRootGraphDocBound } from '@/lib/litegraph/src/docBoundGraphs'
-import {
-  emitGraphIntent,
-  withGraphIntentSource,
-} from '@/lib/litegraph/src/graphIntents'
-import {
-  LGraph,
-  LGraphEventMode,
-  LGraphNode,
-  LiteGraph,
-} from '@/lib/litegraph/src/litegraph'
-import {
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { emitGraphRestored } from '@/scripts/graphRestore'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { createUuidv4 } from '@/utils/uuid'
 
 import { followedDoc } from './__fixtures__/followedDoc'
 import { readDocPromotedWidgets } from './agentSubgraphDefinitions'

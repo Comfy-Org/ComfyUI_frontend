@@ -1,12 +1,12 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { LayerEditorSession } from '@comfyorg/layer-editor/vue'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { App } from 'vue'
 import { createApp, defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 import { useCompositorPsdDownload } from './useCompositorPsdDownload'
 

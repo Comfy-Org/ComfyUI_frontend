@@ -1,12 +1,12 @@
 import type { SubscriptionCheckoutType } from '@comfyorg/account-core/billing'
 import type { SubscriptionDuration } from '@comfyorg/ingest-types'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import type {
   PaymentIntentSource,
   ResubscribeClickMetadata,
   SubscriptionSuccessMetadata,
 } from '@comfyorg/telemetry/types'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import {
   getTierPrice,
   toTierKey,

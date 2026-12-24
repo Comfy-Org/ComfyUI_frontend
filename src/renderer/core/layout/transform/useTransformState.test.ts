@@ -1,6 +1,6 @@
+import type { LGraphCanvas } from '@comfyorg/litegraph/LGraphCanvas'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 
 // Create a mock canvas context for transform testing

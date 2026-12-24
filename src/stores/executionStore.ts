@@ -27,6 +27,8 @@ import type {
 import { zComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { zPromptOutputsSkippedData } from '@comfyorg/ingest-types/zod'
 import { zQueueInfo } from '@comfyorg/ingest-types/zod'
+import { executionIdToNodeLocatorId } from '@comfyorg/litegraph/utils/graphTraversalUtil'
+import { findLast } from '@comfyorg/shared-frontend-utils/arrayUtil'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
@@ -56,12 +58,10 @@ import { useApp } from '@/scripts/appInstance'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useJobPreviewStore } from '@/stores/jobPreviewStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { findLast } from '@/utils/arrayUtil'
 import {
   classifyCloudValidationError,
   normalizeRelayedNodeErrors,
 } from '@/utils/executionErrorUtil'
-import { executionIdToNodeLocatorId } from '@/utils/graphTraversalUtil'
 import { mergeNodeOutput } from '@/utils/nodeOutputUtil'
 import { createRafCoalescer } from '@/utils/rafBatch'
 

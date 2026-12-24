@@ -1,18 +1,18 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { render } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, nextTick } from 'vue'
-
-import { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { LayoutSource } from '@/renderer/core/layout/types'
+import type { UUID } from '@comfyorg/graph-model/uuid'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { LayoutSource } from '@comfyorg/graph-state/layout/types'
 import {
   createMockCanvasRenderingContext2D,
   createTestCanvasElement,
   stubCanvasGetContext,
-} from '@/utils/__tests__/canvasTestUtils'
-import type { UUID } from '@/utils/uuid'
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { LGraph, LGraphCanvas } from '@comfyorg/litegraph/litegraph'
+import { render } from '@testing-library/vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, nextTick } from 'vue'
+
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 import { useNodeLayout } from './useNodeLayout'
 

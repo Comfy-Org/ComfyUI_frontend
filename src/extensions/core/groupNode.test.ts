@@ -3,17 +3,17 @@ import { join } from 'node:path'
 
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { ComfyNode } from '@comfyorg/graph-model/workflowSchema'
+import { LGraph, LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, test, vi } from 'vitest'
 
 import { t } from '@/i18n'
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import {
-  createTestRootGraph,
-  createTestSubgraph,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import { app } from '@/scripts/app'

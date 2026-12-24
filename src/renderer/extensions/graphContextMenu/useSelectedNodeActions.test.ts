@@ -1,15 +1,15 @@
-import { describe, expect, it, vi } from 'vitest'
-
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { createTestCanvasElement } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
+import { LGraphCanvas, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+} from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { describe, expect, it, vi } from 'vitest'
+
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useSelectedNodeActions } from '@/renderer/extensions/graphContextMenu/useSelectedNodeActions'
 import { registerNodeHeightFit } from '@/renderer/extensions/vueNodes/layout/nodeHeightFit'
-import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
 
 vi.mock(import('@/scripts/app'))
 

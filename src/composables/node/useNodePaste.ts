@@ -1,7 +1,7 @@
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { partition } from 'es-toolkit'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 type PasteHandler<T> = (files: File[]) => Promise<T>
 

@@ -2,8 +2,19 @@ import { zJobDetail } from '@comfyorg/api-client/jobTypes'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useLinkStore } from '@comfyorg/graph-state/linkStore'
+import { useNodeDataStore } from '@comfyorg/graph-state/nodeDataStore'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
+import { graphNodeEvents } from '@comfyorg/litegraph/graphNodeEvents'
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  getExecutionIdByNode,
+  getNodeByExecutionId,
+  getNodeByState,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import {
@@ -22,21 +33,10 @@ import {
   isGraphLoading,
 } from '@/core/graph/graphLoadState'
 import { t } from '@/i18n'
-import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { isEmbeddedChatNode } from '@/platform/workflow/execution/embeddedChatNode'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
-import { useLinkStore } from '@/stores/linkStore'
-import { useNodeDataStore } from '@/stores/nodeDataStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { QueuePromptOptions } from '@/types/comfy'
-import {
-  getExecutionIdByNode,
-  getNodeByExecutionId,
-  getNodeByState,
-} from '@/utils/graphTraversalUtil'
-import { createUuidv4 } from '@/utils/uuid'
 
 import { chatTurn, connectChat } from './chatGraph'
 import type { ChatMessage, ChatWaiter } from './chatSchema'

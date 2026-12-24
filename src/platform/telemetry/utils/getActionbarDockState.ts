@@ -1,6 +1,5 @@
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import type { ActionbarDockState } from '@comfyorg/telemetry/types'
-
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 
 export function getActionbarDockState(): ActionbarDockState {
   return safeLocalStorage.getItem('Comfy.MenuPosition.Docked') === 'false'

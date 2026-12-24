@@ -152,7 +152,7 @@ Follows the shipped trio convention (`LLink` / `Reroute`):
   on every node id by design. Catching duplicate-id regressions needs bucket
   identity to be per-instance rather than per-id — a separate change.
 - The lifecycle coordination itself is app-owned and lives in
-  `src/core/graph/nodeShell/`: `nodeShellState.ts` (`createNodeShellState`,
+  `packages/litegraph/src/node/nodeShell/`: `nodeShellState.ts` (`createNodeShellState`,
   `setTrackedNodeState`, `registerNodeState`, `unregisterNodeState`,
   `unregisterAllNodeStates`) and `nodeShellLifecycle.ts`
   (`attachNodeToStores`, `releaseGraphStores` — the single calls `LGraph.add`

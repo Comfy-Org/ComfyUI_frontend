@@ -56,6 +56,7 @@
 <script setup lang="ts">
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { isBoundsObject } from '@comfyorg/graph-state/layout/geometry'
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { computed, nextTick } from 'vue'
 
@@ -63,7 +64,6 @@ import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
 import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
 import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
 import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
-import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
 
 const {
   disabled = false,

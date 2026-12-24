@@ -1,10 +1,10 @@
+import { VIDEO_PREVIEW_WIDGET } from '@comfyorg/graph-state/mediaPreviewName'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { ImageLoadFailureMetadata } from '@comfyorg/telemetry/types'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
-import { VIDEO_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagnostics'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'

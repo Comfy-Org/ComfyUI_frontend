@@ -1,5 +1,19 @@
 import { setImmediate } from 'node:timers/promises'
 
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import {
+  toOwningGraphId,
+  toRootGraphId,
+} from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import {
+  emitGraphIntent,
+  withGraphIntentSource,
+} from '@comfyorg/graph-state/graphIntents'
 import type {
   AgentThreadListResponse,
   AgentThreadSummary,
@@ -9,6 +23,17 @@ import type {
   SubscriptionState,
   SubscriptionTier,
 } from '@comfyorg/ingest-types'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestDragAndScale,
+} from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
+import { createMockLGraphNode } from '@comfyorg/litegraph/__fixtures__/litegraphTestUtils'
+import type { Subgraph } from '@comfyorg/litegraph/litegraph'
+import { LGraph, LGraphCanvas, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import { createTestSubgraph } from '@comfyorg/litegraph/subgraph/__fixtures__/subgraphHelpers'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { AgentConsentTrigger } from '@comfyorg/telemetry/types'
 import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
 import userEvent from '@testing-library/user-event'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/vue'
@@ -39,74 +64,35 @@ import {
 import type { Ref } from 'vue'
 import { z } from 'zod'
 
+import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
+import NodeSelectionModeBanner from '@/components/graph/NodeSelectionModeBanner.vue'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { i18n } from '@/i18n'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import type { DesktopHostAuthState } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import {
   startDesktopHostSession,
   stopDesktopHostSession,
 } from '@/platform/auth/desktopHost/desktopHostSession'
-
-vi.mock(import('firebase/auth'))
-vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
-vi.mock(import('@vueuse/router'), async () => {
-  const { ref } = await import('vue')
-  return { useRouteHash: () => ref('') }
-})
-
-import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
-import { i18n } from '@/i18n'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
-import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
-import { ChangeTracker } from '@/scripts/changeTracker'
-import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
-import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
-
-import { setupInlinePromptEditorDom } from './components/agent/composer/inlinePromptEditorTestSetup'
-import { useAgentConsent } from './composables/agent/useAgentConsent'
-import type { ConsentOfferHooks } from './composables/agent/useAgentConsent'
-import { useAskAgentAboutIssues } from './composables/agent/useAskAgentAboutIssues'
-import { useFreeUsePlacement } from './experiments/freeUsePlacement'
-
-setupInlinePromptEditorDom()
-
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import {
-  toOwningGraphId,
-  toRootGraphId,
-} from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { AgentConsentTrigger } from '@comfyorg/telemetry/types'
-
-import NodeSelectionModeBanner from '@/components/graph/NodeSelectionModeBanner.vue'
-import { useToast } from '@/components/ui/toast/toastStore'
-import {
-  emitGraphIntent,
-  withGraphIntentSource,
-} from '@/lib/litegraph/src/graphIntents'
-import type { Subgraph } from '@/lib/litegraph/src/litegraph'
-import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
-import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { getMinimapDecorations } from '@/platform/canvas/minimapDecorationRegistry'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { registerTour } from '@/platform/onboarding/onboardingTours'
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -114,6 +100,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
+import { ChangeTracker } from '@/scripts/changeTracker'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
@@ -126,18 +113,66 @@ import {
   setCanvasSelection,
 } from '@/utils/__tests__/canvasSelectionTestUtils'
 import {
-  createMockCanvasRenderingContext2D,
-  createTestDragAndScale,
-} from '@/utils/__tests__/canvasTestUtils'
-import {
-  createMockLoadedWorkflow,
   createMockChangeTracker,
-  createMockLGraphNode,
-} from '@/utils/__tests__/litegraphTestUtils'
+  createMockLoadedWorkflow,
+} from '@/utils/__tests__/workflowTestUtils'
 import { getDevOverride } from '@/utils/devFeatureFlagOverride'
 import { getFilenameDetails } from '@/utils/formatUtil'
+import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
+import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
 
+import { destroyAgentPageSession } from './agentPageSession'
+import AgentPanelRoot from './AgentPanelRoot.vue'
+import { setupInlinePromptEditorDom } from './components/agent/composer/inlinePromptEditorTestSetup'
+import DockedAgentPanel from './components/agent/DockedAgentPanel.vue'
+import { useAgentConsent } from './composables/agent/useAgentConsent'
+import type { ConsentOfferHooks } from './composables/agent/useAgentConsent'
+import { pendingAssetOwnerKey } from './composables/agent/useAgentDraftSubmission'
+import { useAgentSession } from './composables/agent/useAgentSession'
+import { useAskAgentAboutIssues } from './composables/agent/useAskAgentAboutIssues'
+import {
+  MAX_ATTACHMENT_BYTES,
+  MAX_TURN_ATTACHMENTS,
+} from './composables/agent/useAttachment'
+import { useBillingIdentity } from './composables/useBillingIdentity'
+import { createFakeAgentSocket } from './crdt/__fixtures__/agentSocket'
+import { attachDocOpMinter } from './crdt/docOpMinter'
+import type { DocOpMinter, DocOpMinterDeps } from './crdt/docOpMinter'
+import {
+  hasUnsyncedHumanOps,
+  recordUnsyncedHumanOps,
+} from './crdt/unsyncedHumanOps'
+import { useFreeUsePlacement } from './experiments/freeUsePlacement'
+import type { AgentMessages, TurnId } from './schemas/agentApiSchema'
+import { toTurnId, zAgentWsEvent } from './schemas/agentApiSchema'
+import { withAgentAuth } from './services/agent/agentAuth'
+import { createAgentEventSource } from './services/agent/agentEventSource'
+import type { AgentChatEvent } from './services/agent/agentEventTransport'
+import { resolveAgentIdentity } from './services/agent/agentIdentity'
+import type { AgentIdentityState } from './services/agent/agentIdentity'
+import {
+  rememberPreviousCredentialForHandoff,
+  takePendingPreviousCredential,
+} from './services/agent/agentOwnerHandoff'
+import { useAgentChatHistoryStore } from './stores/agent/agentChatHistoryStore'
+import { useAgentComposerStore } from './stores/agent/agentComposerStore'
+import { useAgentConversationStore } from './stores/agent/agentConversationStore'
+import { useAgentGraphActivityStore } from './stores/agent/agentGraphActivityStore'
+import { useAgentOpenChatsStore } from './stores/agent/agentOpenChatsStore'
+import { useAgentPanelStore } from './stores/agent/agentPanelStore'
+import { useAgentPromptQueueStore } from './stores/agent/agentPromptQueueStore'
+import { useAgentWorkflowTabBindingStore } from './stores/agent/agentWorkflowTabBindingStore'
+import type { ComposerReference } from './types/composerPrompt'
 import * as derivedWorkflowAttachment from './utils/derivedWorkflowAttachment'
+
+vi.mock(import('firebase/auth'))
+vi.mock(import('@/platform/auth/composables/useAuthDialogs'))
+vi.mock(import('@vueuse/router'), async () => {
+  const { ref } = await import('vue')
+  return { useRouteHash: () => ref('') }
+})
+
+setupInlinePromptEditorDom()
 
 const getServerFeature = vi.hoisted(() =>
   vi.fn((_name: string, defaultValue?: unknown) => defaultValue),
@@ -263,7 +298,7 @@ let errorOverlay: Mocked<ReturnType<typeof useErrorOverlayStore>>
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
 
 vi.mock<unknown>(import('@/utils/litegraphUtil'), async () => {
-  const { LGraphNode } = await import('@/lib/litegraph/src/litegraph')
+  const { LGraphNode } = await import('@comfyorg/litegraph/litegraph')
   return {
     isLGraphNode: (item: unknown): item is LGraphNode =>
       item instanceof LGraphNode ||
@@ -337,44 +372,6 @@ vi.mock(import('@/platform/billing/composables/useBillingCapabilities'), {
   spy: true,
 })
 
-import { getMinimapDecorations } from '@/platform/canvas/minimapDecorationRegistry'
-
-import { destroyAgentPageSession } from './agentPageSession'
-import { pendingAssetOwnerKey } from './composables/agent/useAgentDraftSubmission'
-import { useAgentSession } from './composables/agent/useAgentSession'
-import {
-  MAX_ATTACHMENT_BYTES,
-  MAX_TURN_ATTACHMENTS,
-} from './composables/agent/useAttachment'
-import { useBillingIdentity } from './composables/useBillingIdentity'
-import { createFakeAgentSocket } from './crdt/__fixtures__/agentSocket'
-import { attachDocOpMinter } from './crdt/docOpMinter'
-import type { DocOpMinter, DocOpMinterDeps } from './crdt/docOpMinter'
-import {
-  hasUnsyncedHumanOps,
-  recordUnsyncedHumanOps,
-} from './crdt/unsyncedHumanOps'
-import type { AgentMessages, TurnId } from './schemas/agentApiSchema'
-import { toTurnId, zAgentWsEvent } from './schemas/agentApiSchema'
-import { withAgentAuth } from './services/agent/agentAuth'
-import { createAgentEventSource } from './services/agent/agentEventSource'
-import type { AgentChatEvent } from './services/agent/agentEventTransport'
-import { resolveAgentIdentity } from './services/agent/agentIdentity'
-import type { AgentIdentityState } from './services/agent/agentIdentity'
-import {
-  rememberPreviousCredentialForHandoff,
-  takePendingPreviousCredential,
-} from './services/agent/agentOwnerHandoff'
-import { useAgentChatHistoryStore } from './stores/agent/agentChatHistoryStore'
-import { useAgentComposerStore } from './stores/agent/agentComposerStore'
-import { useAgentConversationStore } from './stores/agent/agentConversationStore'
-import { useAgentGraphActivityStore } from './stores/agent/agentGraphActivityStore'
-import { useAgentOpenChatsStore } from './stores/agent/agentOpenChatsStore'
-import { useAgentPanelStore } from './stores/agent/agentPanelStore'
-import { useAgentPromptQueueStore } from './stores/agent/agentPromptQueueStore'
-import { useAgentWorkflowTabBindingStore } from './stores/agent/agentWorkflowTabBindingStore'
-import type { ComposerReference } from './types/composerPrompt'
-
 const docOpMinterDeps = vi.hoisted(() => ({
   current: null as DocOpMinterDeps | null,
 }))
@@ -394,11 +391,6 @@ function stubAttachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   })
 }
 vi.mocked(attachDocOpMinter).mockImplementation(stubAttachDocOpMinter)
-
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-
-import AgentPanelRoot from './AgentPanelRoot.vue'
-import DockedAgentPanel from './components/agent/DockedAgentPanel.vue'
 
 function syncFakeSelection() {
   setCanvasSelection([...(canvasStore.canvas?.selectedItems ?? [])])

@@ -1,7 +1,7 @@
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { describe, expect, test, vi } from 'vitest'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { addWidget, DOMWidgetImpl } from '@/scripts/domWidget'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 

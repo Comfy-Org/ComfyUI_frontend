@@ -1,10 +1,10 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   CARD_GLIDE_MS,
   CARD_WIDTH,

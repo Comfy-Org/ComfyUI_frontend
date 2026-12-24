@@ -1,3 +1,4 @@
+import { createMockCanvas } from '@comfyorg/litegraph/__fixtures__/canvasTestUtils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, ref } from 'vue'
 import type { EffectScope } from 'vue'
@@ -5,7 +6,6 @@ import type { EffectScope } from 'vue'
 import { useAppMode } from '@/composables/useAppMode'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useChromeZoomForwarding } from '@/renderer/core/canvas/useChromeZoomForwarding'
-import { createMockCanvas } from '@/utils/__tests__/canvasTestUtils'
 
 type WheelOnOptions = WheelEventInit
 type ChromeOptions = { html?: string }

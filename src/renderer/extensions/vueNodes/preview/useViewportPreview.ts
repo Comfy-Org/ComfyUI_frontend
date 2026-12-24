@@ -1,4 +1,11 @@
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import {
+  mountedNodeSizeRevision,
+  readMountedNodeSize,
+} from '@comfyorg/graph-state/layout/mountedNodeSizes'
+import { nodesInRenderOrder } from '@comfyorg/litegraph/canvas/arrangeForLegacyRender'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { watchDebounced } from '@vueuse/core'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 
@@ -6,14 +13,7 @@ import {
   useCanvasViewportObserver,
   visibleCanvasViewport,
 } from '@/composables/canvas/visibleCanvasViewport'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import {
-  mountedNodeSizeRevision,
-  readMountedNodeSize,
-} from '@/renderer/core/layout/store/mountedNodeSizes'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import { useImagePreviewStore } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
 

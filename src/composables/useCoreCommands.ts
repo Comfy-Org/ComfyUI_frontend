@@ -1,4 +1,21 @@
 import type { ComfyCommand } from '@comfyorg/keybindings/commandStore'
+import {
+  deleteSelectedLinks,
+  hideSelectedLinks,
+  showSelectedLinks,
+  toggleNodeLinks,
+} from '@comfyorg/litegraph/canvas/linkSelection'
+import {
+  copyToCanvasClipboard,
+  pasteFromCanvasClipboard,
+} from '@comfyorg/litegraph/clipboard/canvasClipboard'
+import {
+  LGraphEventMode,
+  LGraphGroup,
+  LGraphNode,
+} from '@comfyorg/litegraph/litegraph'
+import { convertOutputsToNamedLinks } from '@comfyorg/litegraph/namedOutputs/namedOutputs'
+import { getAllNonIoNodesInSubgraph } from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { useMaskEditorStore } from '@comfyorg/mask-editor/maskEditorStore'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -19,25 +36,9 @@ import {
 import { useSubgraphOperations } from '@/composables/graph/useSubgraphOperations'
 import { useExternalLink } from '@/composables/useExternalLink'
 import { useModelSelectorDialog } from '@/composables/useModelSelectorDialog'
-import {
-  copyToCanvasClipboard,
-  pasteFromCanvasClipboard,
-} from '@/core/graph/clipboard/canvasClipboard'
-import { convertOutputsToNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
 import { convertSetGetNodesToNamedLinks } from '@/core/graph/namedOutputs/setGetMigration'
 import { tryToggleWidgetPromotion } from '@/core/graph/subgraph/promotionUtils'
 import { t } from '@/i18n'
-import {
-  deleteSelectedLinks,
-  hideSelectedLinks,
-  showSelectedLinks,
-  toggleNodeLinks,
-} from '@/lib/litegraph/src/canvas/linkSelection'
-import {
-  LGraphEventMode,
-  LGraphGroup,
-  LGraphNode,
-} from '@/lib/litegraph/src/litegraph'
 import { openModelLibraryBrowser } from '@/platform/assets/integration/openModelLibraryBrowser'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
@@ -82,7 +83,6 @@ import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { ensureWorkflowSuffix, getWorkflowSuffix } from '@/utils/formatUtil'
-import { getAllNonIoNodesInSubgraph } from '@/utils/graphTraversalUtil'
 
 const moveSelectedNodesVersionAdded = '1.22.2'
 let onboardingReplayInProgress: Promise<void> | undefined

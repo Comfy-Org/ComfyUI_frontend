@@ -3,19 +3,19 @@ import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { CanvasPointer } from '@comfyorg/litegraph/CanvasPointer'
+import type { LGraphCanvas } from '@comfyorg/litegraph/LGraphCanvas'
+import type { LGraphNode } from '@comfyorg/litegraph/LGraphNode'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import {
+  getWidgetSizing,
+  minRowHeight,
+} from '@comfyorg/litegraph/utils/widgetLayout'
 import { useResizeObserver, whenever } from '@vueuse/core'
 import { clamp } from 'es-toolkit'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
-import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
-import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import {
-  getWidgetSizing,
-  minRowHeight,
-} from '@/lib/litegraph/src/utils/widgetLayout'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { augmentToCanvasPointerEvent } from '@/renderer/extensions/vueNodes/utils/eventUtils'

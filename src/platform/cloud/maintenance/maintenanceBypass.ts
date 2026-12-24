@@ -1,4 +1,4 @@
-import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 
 const BYPASS_PARAM = 'maintenance'
 const BYPASS_STORAGE_KEY = 'Comfy.Cloud.MaintenancePageSkipped'

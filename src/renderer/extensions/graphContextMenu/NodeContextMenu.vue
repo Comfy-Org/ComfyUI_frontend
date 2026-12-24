@@ -17,14 +17,14 @@ import { getMenuAnchorPosition } from '@comfyorg/design-system/lib/menu/menuAnch
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import Menu from '@comfyorg/design-system/menu/Menu'
+import { withNodeMenuSource } from '@comfyorg/litegraph/canvas/nodeMenuSource'
+import { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
+import type { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 import { resolveNodeDefText } from '@/i18n'
-import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
-import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {

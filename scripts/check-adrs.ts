@@ -21,6 +21,7 @@ const CITED_PROPOSALS_AWAITING_OWNER_STATUS = new Set([
   'GRAPH-DOCUMENT-frontend-document-model',
   'GRAPH-DOCUMENT-graph-activation-and-document-objects-for-in-app-agent-targets',
   'GRAPH-DOCUMENT-per-workflow-lgraph-instances',
+  'MODULES-ACCESSORS-late-bound-accessors-break-import-cycles',
   'PACKAGES-ACCOUNT-UI-payment-ui-belongs-to-the-shared-account-ui-package',
   'PERF-BENCHMARKS-performance-evidence-and-regression-framework',
   'RELEASES-one-label-requests-core-backports',

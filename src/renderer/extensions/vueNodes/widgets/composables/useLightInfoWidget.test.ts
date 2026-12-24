@@ -1,7 +1,6 @@
+import { LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { createDefaultLight } from '@comfyorg/viewport3d/lightInfo/types'
 import { describe, expect, it } from 'vitest'
-
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { useLightInfoWidget } from './useLightInfoWidget'
 

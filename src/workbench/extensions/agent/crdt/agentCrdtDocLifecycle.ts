@@ -1,8 +1,7 @@
+import { createUuidv4 } from '@comfyorg/graph-model/uuid'
+import { safeSessionStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { once } from 'es-toolkit'
-
-import { safeSessionStorage } from '@/base/storage/safeStorage'
-import { createUuidv4 } from '@/utils/uuid'
 
 import { recordDevEvent } from './crdtLog'
 import type {

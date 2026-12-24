@@ -1,3 +1,4 @@
+import { LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 import { render } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, defineComponent, ref } from 'vue'
@@ -8,7 +9,6 @@ import type {
   useSelectionState,
 } from '@/composables/graph/useSelectionState'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useNodeOutputDetailsStore } from '@/platform/assets/stores/nodeOutputDetailsStore'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'

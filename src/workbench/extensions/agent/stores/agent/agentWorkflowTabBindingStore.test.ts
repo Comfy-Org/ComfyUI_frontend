@@ -1,7 +1,7 @@
+import { LGraph } from '@comfyorg/litegraph/LGraph'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 
-import { LGraph } from '@/lib/litegraph/src/LGraph'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {

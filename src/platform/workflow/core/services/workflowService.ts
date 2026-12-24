@@ -8,8 +8,11 @@ import type {
   ClipboardItems,
   SerialisableGraph,
 } from '@comfyorg/graph-model/serialisation'
-import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import { ensureNonZeroUuid, zeroUuid } from '@comfyorg/graph-model/uuid'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { cancelGhostPlacement } from '@comfyorg/litegraph/canvas/ghostPlacement'
+import { insertItems } from '@comfyorg/litegraph/clipboard/graphTransfer'
+import type { LGraph } from '@comfyorg/litegraph/litegraph'
 import { insertPngTextChunk } from '@comfyorg/mask-editor/pngEncodeUtil'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -20,11 +23,8 @@ import { downloadBlob } from '@/base/common/downloadUtil'
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAppMode } from '@/composables/useAppMode'
-import { insertItems } from '@/core/graph/clipboard/graphTransfer'
 import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
 import { t } from '@/i18n'
-import { cancelGhostPlacement } from '@/lib/litegraph/src/canvas/ghostPlacement'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   AuthStoreError,
   NOT_AUTHENTICATED,
@@ -58,8 +58,8 @@ import {
 } from '@/platform/workflow/core/utils/workflowId'
 import { normalizeWorkflowSaveName } from '@/platform/workflow/core/utils/workflowSaveName'
 import {
-  reportWorkflowStateAnomaly,
   UnreadableWorkflowError,
+  reportWorkflowStateAnomaly,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import {
@@ -106,7 +106,6 @@ import {
   appendWorkflowJsonExt,
   generateUUID,
 } from '@/utils/formatUtil'
-import { ensureNonZeroUuid } from '@/utils/uuid'
 
 export type WorkflowImageRender =
   | { ok: true; image: Blob; omittedMedia?: number }

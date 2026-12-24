@@ -1,11 +1,11 @@
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import enMessages from '@/locales/en/main.json'
 import { resolveWidgetValueAsset } from '@/platform/assets/integration/resolveWidgetValueAsset'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'

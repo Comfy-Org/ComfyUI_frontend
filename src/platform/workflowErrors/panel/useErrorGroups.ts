@@ -4,13 +4,17 @@ import {
   compareExecutionId,
   tryNormalizeNodeExecutionId,
 } from '@comfyorg/graph-model/nodeIdentification'
+import { SubgraphNode } from '@comfyorg/litegraph/litegraph'
+import type { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
+import {
+  getExecutionIdByNode,
+  getNodeByExecutionId,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { isString } from 'es-toolkit'
 import { computed, reactive, ref, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
 import { t } from '@/i18n'
-import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { isCloud } from '@/platform/distribution/types'
 import { createTermMatcher } from '@/platform/searchRanking/termSearch'
 import {
@@ -38,10 +42,6 @@ import {
 import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { createCancelToken } from '@/utils/createCancelToken'
-import {
-  getNodeByExecutionId,
-  getExecutionIdByNode,
-} from '@/utils/graphTraversalUtil'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import type { MissingResourceAbsorption } from '@/utils/missingResourceAbsorption'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'

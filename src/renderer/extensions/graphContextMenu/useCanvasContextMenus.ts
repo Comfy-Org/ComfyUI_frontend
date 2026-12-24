@@ -1,9 +1,9 @@
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import { getCanvasContextMenuTarget } from '@comfyorg/litegraph/canvas/getCanvasContextMenuTarget'
+import { graphMenuHooks } from '@comfyorg/litegraph/canvas/graphMenuHooks'
+import type { LGraphCanvas } from '@comfyorg/litegraph/litegraph'
+import { LGraphNode, LiteGraph } from '@comfyorg/litegraph/litegraph'
 
-import { getCanvasContextMenuTarget } from '@/lib/litegraph/src/canvas/getCanvasContextMenuTarget'
-import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 
 function shouldUseLegacyGroupMenu(canvas: LGraphCanvas) {

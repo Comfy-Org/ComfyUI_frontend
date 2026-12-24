@@ -1,8 +1,4 @@
-import type {
-  ExecutedWsMessage,
-  ResultItem,
-} from '@comfyorg/api-client/executionTypes'
-import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
+import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
 import { parseNodeOutput } from '@comfyorg/api-client/results/resultItemParsing'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
@@ -13,18 +9,24 @@ import type {
   NodeExecutionId,
   NodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
+import type { ResultItem } from '@comfyorg/graph-model/nodeOutput'
+import type { ResultItemType } from '@comfyorg/graph-model/resultItemTypeSchema'
+import type {
+  LGraph,
+  LGraphNode,
+  SubgraphNode,
+} from '@comfyorg/litegraph/litegraph'
+import { LiteGraph } from '@comfyorg/litegraph/litegraph'
+import {
+  executionIdToNodeLocatorId,
+  getNodeByLocatorId,
+} from '@comfyorg/litegraph/utils/graphTraversalUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useTimeoutFn } from '@vueuse/core'
 import { mapKeys } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { ref, toRaw } from 'vue'
 
-import type {
-  LGraph,
-  LGraphNode,
-  SubgraphNode,
-} from '@/lib/litegraph/src/litegraph'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
@@ -32,10 +34,6 @@ import { useApp } from '@/scripts/appInstance'
 import { clone } from '@/scripts/utils'
 import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { parseFilePath } from '@/utils/formatUtil'
-import {
-  executionIdToNodeLocatorId,
-  getNodeByLocatorId,
-} from '@/utils/graphTraversalUtil'
 import { parseImageWidgetValue } from '@/utils/imageUtil'
 import {
   isAnimatedOutput,

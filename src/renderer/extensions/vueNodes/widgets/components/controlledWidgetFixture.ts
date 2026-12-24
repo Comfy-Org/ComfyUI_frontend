@@ -1,9 +1,9 @@
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import { LGraph, LGraphNode } from '@comfyorg/litegraph/litegraph'
 
 import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
 import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 export function addControlledWidget({
   type = 'number',

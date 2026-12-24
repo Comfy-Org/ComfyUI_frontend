@@ -1,12 +1,12 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { isBoundsObject } from '@comfyorg/graph-state/layout/geometry'
+import { useWidgetValueStore } from '@comfyorg/graph-state/widgetValueStore'
 import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { computed } from 'vue'
 
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 export interface LinkedUpstreamInfo {
   nodeId: NodeId

@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { layoutStore } from '@comfyorg/graph-state/layout/layoutStore'
+import { findLast } from '@comfyorg/shared-frontend-utils/arrayUtil'
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { AgentPaywallSurface } from '@comfyorg/telemetry/types'
@@ -22,7 +25,6 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAppMode } from '@/composables/useAppMode'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -48,10 +50,6 @@ import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-// The composition root injects the renderer-owned layout port; follower core
-// stays independent of renderer and LiteGraph runtime values.
-// oxlint-disable-next-line comfy/no-restricted-paths
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { api } from '@/scripts/api'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
@@ -59,7 +57,6 @@ import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
-import { findLast } from '@/utils/arrayUtil'
 import type { AgentNodeAsk } from '@/workbench/extensions/agent/types/agentNodeAsk'
 import {
   entryPointAskDistribution,

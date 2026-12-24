@@ -1,11 +1,10 @@
-import { useStorage } from '@vueuse/core'
-import type { RemovableRef, Serializer, UseStorageOptions } from '@vueuse/core'
-import type { MaybeRefOrGetter } from 'vue'
-
 import {
   safeLocalStorage,
   safeSessionStorage,
-} from '@/base/storage/safeStorage'
+} from '@comfyorg/shared-frontend-utils/safeStorage'
+import { useStorage } from '@vueuse/core'
+import type { RemovableRef, Serializer, UseStorageOptions } from '@vueuse/core'
+import type { MaybeRefOrGetter } from 'vue'
 
 /** VueUse `useStorage` bound to `safeLocalStorage`; never throws when storage is blocked. */
 export function useSafeLocalStorage<T>(

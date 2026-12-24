@@ -1,13 +1,13 @@
-import { unref } from 'vue'
-import type { MaybeRef } from 'vue'
-
-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type {
   LGraph,
   LGraphNode,
   Subgraph,
-} from '@/lib/litegraph/src/litegraph'
-import { collectAllNodes } from '@/utils/graphTraversalUtil'
+} from '@comfyorg/litegraph/litegraph'
+import { collectAllNodes } from '@comfyorg/litegraph/utils/graphTraversalUtil'
+import { unref } from 'vue'
+import type { MaybeRef } from 'vue'
+
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 
 export type NodeDefLookup = Record<string, ComfyNodeDefImpl | undefined>
 

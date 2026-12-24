@@ -1,4 +1,5 @@
 import { createFirebaseIdentity } from '@comfyorg/account-core/firebase'
+import { SafeStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import type { FirebaseOptions } from 'firebase/app'
 import {
   browserLocalPersistence,
@@ -6,7 +7,6 @@ import {
   indexedDBLocalPersistence,
 } from 'firebase/auth'
 
-import { SafeStorage } from '@/base/storage/safeStorage'
 import { getFirebaseConfig } from '@/platform/auth/config/firebase'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 

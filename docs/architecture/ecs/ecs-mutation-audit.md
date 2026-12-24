@@ -168,18 +168,18 @@ mutation as a whole remains legacy-orchestrated and snapshot-undone.
 
 ## Implementation and test references
 
-- `src/renderer/core/layout/store/layoutStore.ts`: `applyOperation`,
+- `packages/graph-state/src/layout/layoutStore.ts`: `applyOperation`,
   `applyOperations`, `applyOperationInTransaction`, operation handlers,
   `clearGraph`, `clearViewGeometry`
-- `src/renderer/core/layout/operations/graphLayoutAttachment.ts`: layout
+- `packages/litegraph/src/layout/graphLayoutAttachment.ts`: layout
   operation producers and `detachGraphLayouts`
-- `src/stores/linkStore.ts`: `replaceLink`, `validateEndpointUpdates`,
+- `packages/graph-state/src/linkStore.ts`: `replaceLink`, `validateEndpointUpdates`,
   `updateEndpoints`, ownership and index maintenance
-- `src/stores/nodeDataStore.ts`, `rerouteStore.ts`, `widgetValueStore.ts`:
+- `packages/graph-state/src/nodeDataStore.ts`, `rerouteStore.ts`, `widgetValueStore.ts`:
   registration, proxy adoption, clear, and direct mutable state
-- `src/lib/litegraph/src/LGraph.ts`: graph orchestration, configure ordering,
+- `packages/litegraph/src/LGraph.ts`: graph orchestration, configure ordering,
   clear, connect/remove helpers, and reroute rewiring
-- `src/lib/litegraph/src/LGraphNode.ts`, `LLink.ts`, `Reroute.ts`, and
+- `packages/litegraph/src/LGraphNode.ts`, `LLink.ts`, `Reroute.ts`, and
   `widgets/BaseWidget.ts`: proxy-backed setters and compatibility shells
 - `src/platform/workflowErrors/nodeReplacement/useNodeReplacement.ts`: in-place replacement
 - Tests: `layoutStore.test.ts`, `linkStore.test.ts`, `LLink.store.test.ts`,

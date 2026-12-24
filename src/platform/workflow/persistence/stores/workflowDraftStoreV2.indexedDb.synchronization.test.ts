@@ -1,6 +1,6 @@
+import { safeLocalStorage } from '@comfyorg/shared-frontend-utils/safeStorage'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import type { DraftPayloadStorage } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import {
   clearMirroredPayloads,

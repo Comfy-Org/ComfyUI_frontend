@@ -7,10 +7,22 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { INodeSlot } from '@comfyorg/graph-model/interfaces'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
-import { groupBy, partition } from 'es-toolkit'
-import { truncate } from 'es-toolkit/compat'
-
-import { useToast } from '@/components/ui/toast/toastStore'
+import type { LinkEnd } from '@comfyorg/litegraph/canvas/linkGeometry'
+import {
+  clearLinkSelection,
+  deleteSocketLinks,
+  getLinkDestinations,
+} from '@comfyorg/litegraph/canvas/linkSelection'
+import {
+  getSlotLinksToHide,
+  hideLinks,
+  showLinks,
+} from '@comfyorg/litegraph/canvas/linkVisibility'
+import type { LinkMutationHost } from '@comfyorg/litegraph/canvas/linkVisibility'
+import type {
+  SlotMenuSections,
+  SlotMenuTarget,
+} from '@comfyorg/litegraph/canvas/slotMenuSource'
 import {
   canConnect,
   canHoldName,
@@ -22,49 +34,37 @@ import {
   getterLabel,
   removeOutputName,
   makeSetter,
-} from '@/core/graph/namedOutputs/namedOutputs'
+} from '@comfyorg/litegraph/namedOutputs/namedOutputs'
 import type {
   NamedSource,
   NameTakeover,
   SourceRef,
   TargetRef,
-} from '@/core/graph/namedOutputs/namedOutputs'
-import { openOutputNameField } from '@/core/graph/namedOutputs/nameField'
-import type { NameFieldHost } from '@/core/graph/namedOutputs/nameField'
-import { t } from '@/i18n'
-import type { LinkEnd } from '@/lib/litegraph/src/canvas/linkGeometry'
-import {
-  clearLinkSelection,
-  deleteSocketLinks,
-  getLinkDestinations,
-} from '@/lib/litegraph/src/canvas/linkSelection'
-import {
-  getSlotLinksToHide,
-  hideLinks,
-  showLinks,
-} from '@/lib/litegraph/src/canvas/linkVisibility'
-import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
-import type {
-  SlotMenuSections,
-  SlotMenuTarget,
-} from '@/lib/litegraph/src/canvas/slotMenuSource'
+} from '@comfyorg/litegraph/namedOutputs/namedOutputs'
+import { openOutputNameField } from '@comfyorg/litegraph/namedOutputs/nameField'
+import type { NameFieldHost } from '@comfyorg/litegraph/namedOutputs/nameField'
 import {
   inputHasLink,
   slotLinkIds,
   slotLinks,
-} from '@/lib/litegraph/src/node/slotLinks'
+} from '@comfyorg/litegraph/node/slotLinks'
 import {
   isSubgraphInputNode,
   isSubgraphOutputNode,
   sourceSlots,
   targetSlots,
-} from '@/lib/litegraph/src/subgraph/linkEndNodes'
+} from '@comfyorg/litegraph/subgraph/linkEndNodes'
 import type {
   SourceNode,
   TargetNode,
-} from '@/lib/litegraph/src/subgraph/linkEndNodes'
-import { isSubgraph } from '@/lib/litegraph/src/subgraph/subgraphTypeGuards'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
+} from '@comfyorg/litegraph/subgraph/linkEndNodes'
+import { isSubgraph } from '@comfyorg/litegraph/subgraph/subgraphTypeGuards'
+import type { IContextMenuValue } from '@comfyorg/litegraph/types/contextMenu'
+import { groupBy, partition } from 'es-toolkit'
+import { truncate } from 'es-toolkit/compat'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
 import type {
   MenuOption,
   SubMenuOption,
