@@ -2118,6 +2118,7 @@ export type {
   SetWorkspaceDefaultDeploymentResponse,
   SetWorkspaceDefaultDeploymentResponses,
   SkippedAutoReload,
+  SpendableBalance,
   SpendBudgetDetail,
   SsoDiscoverResponse,
   StageCccChangesData,

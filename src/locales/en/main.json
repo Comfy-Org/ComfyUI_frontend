@@ -759,6 +759,7 @@
     "alpha": "Alpha"
   },
   "contextMenu": {
+    "How it was made": "How it was made",
     "Inputs": "Inputs",
     "Outputs": "Outputs",
     "Properties": "Properties",
@@ -2460,6 +2461,11 @@
       "action": "Use the \"Base path\" maintenance task below to move ComfyUI to a safe location."
     }
   },
+  "cloudMaintenance": {
+    "title": "Comfy Cloud is down for scheduled maintenance",
+    "message": "We'll be back shortly. This page updates on its own when maintenance is over.",
+    "statusLink": "Check the status page"
+  },
   "missingModelsDialog": {
     "doNotAskAgain": "Don't show this again",
     "reEnableInSettings": "Re-enable in {link}",
@@ -3327,6 +3333,7 @@
     "lastUpdated": "Last updated",
     "topUp": {
       "deniedTopupsPaused": "Credit top-ups are paused for this workspace right now.",
+      "dialogLoadFailed": "Couldn't open this dialog. Reload the page and try again.",
       "deniedCreatorOnly": "Only the person who created this workspace can finish setting up its billing.",
       "insufficientTitle": "Insufficient Credits",
       "insufficientMessage": "You don't have enough credits to run this workflow.",
@@ -3426,6 +3433,8 @@
     "model": "Model",
     "api": "API",
     "added": "Added",
+    "coveredEarlierUsage": "${amount} covered earlier usage",
+    "becameAvailable": "${amount} became available",
     "accountInitialized": "Account initialized",
     "loadEventsError": "Failed to load activity. Please try again.",
     "loadEventsUnknownError": "Something went wrong while loading activity. Please refresh and try again.",
@@ -4271,6 +4280,7 @@
       "billingAddress": {
         "title": "Update your billing address",
         "body": "We need a valid billing address to calculate tax on your next invoice.",
+        "autoTopUpSkippedBody": "We need a valid billing address to calculate tax. We skipped your auto top-up, so you weren’t charged.",
         "action": "Update billing address",
         "updated": "Your billing address is updated.",
         "openFailed": "Couldn't open your billing profile. Try again."
@@ -4302,7 +4312,8 @@
       "autoTopUpSkipped": {
         "overLimit": {
           "title": "Auto top-up skipped",
-          "body": "This top-up would cost {attempted} with tax, which is more than the {remaining} left in your monthly limit. You weren’t charged."
+          "body": "This top-up would cost {attempted}, which is more than the {remaining} left in your monthly limit. You weren’t charged.",
+          "bodyWithTax": "This top-up would cost {attempted} with tax, which is more than the {remaining} left in your monthly limit. You weren’t charged."
         },
         "noAddress": {
           "title": "Auto top-up needs your billing address",
@@ -4797,6 +4808,7 @@
     "billingSettings": "Billing settings",
     "planCredits": "Plan credits",
     "topUpCredits": "Top-up credits",
+    "uncoveredUsage": "Uncovered usage",
     "paymentProcessing": "Payment processing…",
     "purchasesStopped": "Buying credits isn't available right now",
     "planStatus": {
@@ -5693,12 +5705,15 @@
       "description": "Download this file's history as a ZIP to keep or share.",
       "downloaded": "History downloaded",
       "failed": "Couldn't export the history. Try again.",
-      "files": "File names and content hashes",
+      "limited": "You've reached the hourly export limit.",
       "included": "What's included",
-      "noPrompts": "Prompts aren't included.",
       "steps": "Every step and when it happened",
       "title": "Export history",
-      "workflows": "Workflow names and versions"
+      "workflows": "Workflow names and versions",
+      "ids": "Asset IDs and content hashes",
+      "people": "Names of people who ran each step",
+      "excluded": "Not included",
+      "prompts": "Prompts"
     },
     "filesCount": "{count} file | {count} files",
     "generationDetails": "Generation details",
@@ -5707,15 +5722,18 @@
       "deleted": "A project member deleted this file in the last 30 days.",
       "editClaimed": "The uploader says they edited this in the mask editor, but we can't confirm that.",
       "editStripped": "This file was uploaded without its saved workflow.",
-      "notCaptured": "Comfy didn't record which files made this one, so these are our best guess from the workflow.",
+      "identical": "These files are identical, but that doesn't mean one was made from the other.",
       "partial": "Some files used to make this one might be missing from this list.",
+      "sourcesGuessed": "Comfy didn't record the sources for this file, so these are our best guess from the workflow.",
+      "sourcesNotRecorded": "Comfy didn't record the sources for this file.",
       "tooMany": "This file was made from more files than we can check at once. Any we couldn't check show as Unavailable.",
       "workflowGone": "This run used the files below, but its workflow is gone, so we can't tell which of them made this file."
     },
     "noInputs": "Made without any files",
-    "notCaptured": "Not captured",
+    "notChecked": "Not checked",
     "openedFiles": "Files you opened",
     "ranOn": "Ran on",
+    "runBy": "Run by",
     "sameContentAs": "Same content as {file}",
     "sameContentAsFiles": "Same content as {count} files",
     "showing": "Showing {shown} of {total}",
@@ -5723,11 +5741,13 @@
     "sources": "Sources",
     "tryAgain": "Try again",
     "tryAgainIn": "Try again in {seconds} second. | Try again in {seconds} seconds.",
+    "tryAgainInMinutes": "Try again in {minutes} minute. | Try again in {minutes} minutes.",
     "unavailable": "Unavailable",
     "unsavedWorkflow": "Unsaved workflow",
     "uploaded": "This file was uploaded, not made in Comfy, so there's no run to show.",
     "version": "v{version}",
     "versionEdited": "Version {version}, edited",
+    "versionNotChecked": "Version {version}, not checked",
     "workflow": "Workflow"
   },
   "nodeOutputsExport": {

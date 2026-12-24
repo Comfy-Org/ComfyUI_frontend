@@ -1,4 +1,5 @@
 import type { TaskResponse } from '@comfyorg/api-client/taskSchema'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
@@ -9,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import ExportHistoryDialog from '@/platform/assets/lineage/ExportHistoryDialog.vue'
 import {
@@ -18,7 +20,9 @@ import {
 import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
+vi.mock(import('@/composables/useFeatureFlags'))
 
 setIngestApiAuth({
   getWorkspaceAuthHeader: async () => ({ Authorization: 'Bearer token' }),
@@ -28,6 +32,7 @@ setIngestApiAuth({
 
 const TASK_ID = '1396cc07-bab2-4f12-9b54-741f83f9224c'
 const FAILED = "Couldn't export the history. Try again."
+const LIMITED = "You've reached the hourly export limit."
 
 const running: Partial<TaskResponse> = { status: 'running' }
 const completed: Partial<TaskResponse> = {
@@ -48,13 +53,16 @@ function task(fields: Partial<TaskResponse>): TaskResponse {
   }
 }
 
-function refusal(status: number) {
+function refusal(
+  status: number,
+  headers: Partial<Record<string, string>> = {},
+) {
   return new AxiosError(
     'refused',
     undefined,
     undefined,
     undefined,
-    fromPartial<AxiosResponse>({ status, data: {}, headers: {} }),
+    fromPartial<AxiosResponse>({ status, data: {}, headers }),
   )
 }
 
@@ -115,8 +123,19 @@ async function openDialog() {
 const shownToasts = () =>
   useToast().toasts.map(({ kind, title }) => ({ kind, title }))
 
+const sentEvents = () =>
+  vi
+    .mocked(useTelemetry()!.trackLineageEvent)
+    .mock.calls.map(([event]) => event)
+
+const ended = (outcome: string) => ({
+  name: 'lineage:export_created',
+  properties: { outcome },
+})
+
 beforeEach(() => {
   vi.useFakeTimers()
+  Object.assign(useFeatureFlags().flags, { lineagePanelEnabled: true })
 })
 
 describe('ExportHistoryDialog', () => {
@@ -124,14 +143,23 @@ describe('ExportHistoryDialog', () => {
     const post = startsTask()
     const { dialog } = await openDialog()
 
+    const items = (name: string) =>
+      within(dialog.getByRole('list', { name }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent.trim())
+
     expect(
-      dialog.getAllByRole('listitem').map((item) => item.textContent.trim()),
-    ).toEqual([
+      dialog.getByText(
+        "Download this file's history as a ZIP to keep or share.",
+      ),
+    ).toBeVisible()
+    expect(items("What's included")).toEqual([
       'Every step and when it happened',
       'Workflow names and versions',
-      'File names and content hashes',
+      'Asset IDs and content hashes',
+      'Names of people who ran each step',
     ])
-    expect(dialog.getByText("Prompts aren't included.")).toBeVisible()
+    expect(items('Not included')).toEqual(['Prompts'])
     expect(post).not.toHaveBeenCalled()
   })
 
@@ -158,6 +186,7 @@ describe('ExportHistoryDialog', () => {
       ],
     ])
     expect(downloads).toEqual(['https://files.test/trace-1.zip'])
+    expect(sentEvents()).toEqual([ended('downloaded')])
     expect(shownToasts()).toEqual([
       { kind: 'success', title: 'History downloaded' },
     ])
@@ -165,18 +194,50 @@ describe('ExportHistoryDialog', () => {
   })
 
   it.for([
-    { why: 'the hourly limit is reached', status: 429, reports: 0 },
-    { why: 'the workspace cannot export', status: 404, reports: 0 },
-    { why: 'the server fails', status: 500, reports: 1 },
+    {
+      why: 'the hourly limit is reached for a while',
+      status: 429,
+      headers: { 'retry-after': '2700' },
+      shown: `${LIMITED} Try again in 45 minutes.`,
+      reports: 0,
+    },
+    {
+      why: 'the hourly limit ends within a minute',
+      status: 429,
+      headers: { 'retry-after': '30' },
+      shown: `${LIMITED} Try again in 30 seconds.`,
+      reports: 0,
+    },
+    {
+      why: 'the hourly limit is reached without a wait',
+      status: 429,
+      headers: {},
+      shown: LIMITED,
+      reports: 0,
+    },
+    {
+      why: 'the workspace cannot export',
+      status: 404,
+      headers: {},
+      shown: FAILED,
+      reports: 0,
+    },
+    {
+      why: 'the server fails',
+      status: 500,
+      headers: {},
+      shown: FAILED,
+      reports: 1,
+    },
   ])(
     'keeps the dialog open for another try when $why',
-    async ({ status, reports }) => {
-      const post = startsTask().mockRejectedValue(refusal(status))
+    async ({ status, headers, shown, reports }) => {
+      const post = startsTask().mockRejectedValue(refusal(status, headers))
       const { dialog, confirm } = await openDialog()
 
       await confirm()
 
-      expect(shownToasts()).toEqual([{ kind: 'error', title: FAILED }])
+      expect(shownToasts()).toEqual([{ kind: 'error', title: shown }])
       expect(
         dialog.getByRole('button', { name: 'Export history' }),
       ).toBeEnabled()
@@ -205,6 +266,7 @@ describe('ExportHistoryDialog', () => {
     await vi.advanceTimersByTimeAsync(60_000)
 
     expect(shownToasts()).toEqual([{ kind: 'error', title: FAILED }])
+    expect(sentEvents()).toEqual([ended('failed')])
     expect(downloads).toEqual([])
     expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
       surface: 'assets',
@@ -234,9 +296,27 @@ describe('ExportHistoryDialog', () => {
     await confirm()
     await vi.advanceTimersByTimeAsync(2_000)
 
+    expect(sentEvents()).toEqual([ended('limited'), ended('downloaded')])
     expect(shownToasts()).toEqual([
       { kind: 'success', title: 'History downloaded' },
     ])
+  })
+
+  it('stops the task poll in flight when the dialog closes', async () => {
+    startsTask()
+    const polls: AbortSignal[] = []
+    vi.mocked(api.fetchApi).mockImplementation(async (_route, options) => {
+      polls.push(options?.signal ?? new AbortController().signal)
+      return new Promise<Response>(() => {})
+    })
+    const { confirm, cancel } = await openDialog()
+
+    await confirm()
+    await vi.advanceTimersByTimeAsync(2_000)
+    await cancel()
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(polls.map((signal) => signal.aborted)).toEqual([true])
   })
 
   it('downloads nothing after Cancel', async () => {
@@ -251,6 +331,7 @@ describe('ExportHistoryDialog', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(downloads).toEqual([])
+    expect(sentEvents()).toEqual([])
     expect(shownToasts()).toEqual([])
   })
 })

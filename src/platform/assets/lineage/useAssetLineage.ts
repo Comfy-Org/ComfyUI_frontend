@@ -3,29 +3,18 @@ import type { MaybeRefOrGetter } from 'vue'
 import { onScopeDispose, shallowRef, toValue, watch } from 'vue'
 
 import { readAssetLineage } from '@/platform/assets/lineage/assetLineageApi'
-import type { RanWorkflow } from '@/platform/assets/lineage/ranWorkflow'
-import { readRanWorkflow } from '@/platform/assets/lineage/ranWorkflow'
 
 type AssetLineageState =
   | { phase: 'hidden' }
   | { phase: 'loading' }
   | { phase: 'limited'; retryAt: number }
   | { phase: 'failed' }
-  | { phase: 'ready'; lineage: AssetLineageResponse; workflow?: RanWorkflow }
+  | { phase: 'ready'; lineage: AssetLineageResponse }
 
 /** Reads the lineage of the asset with this id; nothing is requested while there is none. */
 export function useAssetLineage(assetId: MaybeRefOrGetter<string | undefined>) {
   const state = shallowRef<AssetLineageState>({ phase: 'hidden' })
   let request = new AbortController()
-
-  async function loadWorkflow(
-    lineage: AssetLineageResponse,
-    signal: AbortSignal,
-  ) {
-    if (!lineage.capture) return
-    const workflow = await readRanWorkflow(lineage.capture)
-    if (!signal.aborted) state.value = { phase: 'ready', lineage, workflow }
-  }
 
   async function load() {
     request.abort()
@@ -51,7 +40,6 @@ export function useAssetLineage(assetId: MaybeRefOrGetter<string | undefined>) {
     }
 
     state.value = { phase: 'ready', lineage: read.data }
-    await loadWorkflow(read.data, signal)
   }
 
   watch(() => toValue(assetId), load, { immediate: true })
