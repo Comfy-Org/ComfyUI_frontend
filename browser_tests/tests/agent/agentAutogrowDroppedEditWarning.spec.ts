@@ -3,8 +3,10 @@ import type { AutogrowHandWiredLinkContext } from '@e2e/fixtures/agentAutogrowHa
 import {
   autogrowHandWiredLinkTest as test,
   GPT_NODE_ID,
+  IMAGE_1_NAME,
   IMAGE_2_NAME,
   SOURCE_AGENT_ID,
+  SOURCE_HAND_ID,
   WORKFLOW_ID,
 } from '@e2e/fixtures/agentAutogrowHandWiredLinkFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -20,6 +22,14 @@ import {
 import { WAITING_EDIT_THRESHOLD_MS } from '@/workbench/extensions/agent/crdt/waitingEditTracker'
 
 async function replaceImage2(ctx: AutogrowHandWiredLinkContext) {
+  await connectInput(ctx, SOURCE_AGENT_ID, IMAGE_2_NAME)
+}
+
+async function connectInput(
+  ctx: AutogrowHandWiredLinkContext,
+  sourceId: number,
+  inputName: string,
+) {
   await ctx.page.evaluate(
     ({ source, target, name }) => {
       const graph = window.app!.graph
@@ -31,12 +41,39 @@ async function replaceImage2(ctx: AutogrowHandWiredLinkContext) {
       )
     },
     {
-      source: toNodeId(SOURCE_AGENT_ID),
+      source: toNodeId(sourceId),
       target: toNodeId(GPT_NODE_ID),
-      name: IMAGE_2_NAME,
+      name: inputName,
     },
   )
   await nextFrame(ctx.page)
+}
+
+/** Whether the host's document links `sourceId` into the GPT node's `inputName`. */
+function hostLinkInto(
+  ctx: AutogrowHandWiredLinkContext,
+  sourceId: number,
+  inputName: string,
+): boolean {
+  const workflow = ctx.host.projection()
+  const target = workflow.nodes.find(
+    (node) => String(node.id) === String(GPT_NODE_ID),
+  )
+  const inputs: unknown[] = Array.isArray(target?.inputs) ? target.inputs : []
+  const slot = inputs.findIndex(
+    (input) =>
+      typeof input === 'object' &&
+      input !== null &&
+      'name' in input &&
+      input.name === inputName,
+  )
+  return workflow.links.some(
+    (link: unknown) =>
+      Array.isArray(link) &&
+      String(link[1]) === String(sourceId) &&
+      String(link[3]) === String(GPT_NODE_ID) &&
+      link[4] === slot,
+  )
 }
 
 const GROW_CONFIRMATION_DEADLINE_MS =
@@ -89,6 +126,54 @@ test.describe('Dropped grown-slot edit warning', () => {
         await expect(editNotSentMark(ctx)).toHaveCount(0)
         await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
         await expect(editNotSentMark(ctx)).toHaveCount(1)
+      },
+    )
+
+    test(
+      'keeps the mark through a refused redo and an unrelated edit, and clears it once the redo reaches the Agent',
+      { tag: ['@cloud', '@agent', '@vue-nodes'] },
+      async ({ autogrowHandWiredLink: ctx }) => {
+        // Review: https://github.com/Comfy-Org/ComfyUI_frontend/pull/25877#discussion_r5042359131
+        await replaceImage2(ctx)
+        await ctx.page.clock.fastForward(GROW_CONFIRMATION_DEADLINE_MS + 1)
+        await nextFrame(ctx.page)
+        await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+        await expect(editNotSentMark(ctx)).toHaveCount(1)
+
+        // The host catches up, so the grown slot is now in the document.
+        ctx.releaseUpdates()
+        await ctx.hostSocket.waitForDelivery()
+
+        await test.step('a redo the host refuses keeps the mark', async () => {
+          ctx.hostSocket.rejectHumanBatches(1, { held: true })
+          await connectInput(ctx, SOURCE_HAND_ID, IMAGE_2_NAME)
+          await expect.poll(() => ctx.hostSocket.heldRejectionCount()).toBe(1)
+          ctx.hostSocket.releaseRejections()
+          await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+          await nextFrame(ctx.page)
+          await expect(editNotSentMark(ctx)).toHaveCount(1)
+        })
+
+        await test.step('an acknowledged edit on another input keeps the mark', async () => {
+          await connectInput(ctx, SOURCE_AGENT_ID, IMAGE_1_NAME)
+          await expect
+            .poll(() => hostLinkInto(ctx, SOURCE_AGENT_ID, IMAGE_1_NAME))
+            .toBe(true)
+          await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+          await nextFrame(ctx.page)
+          await expect(editNotSentMark(ctx)).toHaveCount(1)
+        })
+
+        await test.step('an acknowledged redo on the dropped input clears it', async () => {
+          await replaceImage2(ctx)
+          await expect
+            .poll(() => hostLinkInto(ctx, SOURCE_AGENT_ID, IMAGE_2_NAME))
+            .toBe(true)
+          await expect(editNotSentMark(ctx)).toHaveCount(0)
+          await ctx.page.clock.fastForward(WAITING_EDIT_THRESHOLD_MS + 1)
+          await nextFrame(ctx.page)
+          await expect(editNotSentMark(ctx)).toHaveCount(0)
+        })
       },
     )
 

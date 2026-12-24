@@ -25,6 +25,7 @@ import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/ag
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import type { DocNodeDelta, FrameOutcome } from './agentCrdtProjection'
 import type { DocFrameTransport, DocOpsResult } from './docFrameClient'
+import type { DeferredLinkInput } from './docOpMinter'
 import type { GraphOperation } from './graphOperations'
 import { LayoutFollowerBridge } from './layoutFollowerBridge'
 import type { BatchOutcome, OpSenderDeps } from './opSender'
@@ -73,7 +74,10 @@ const bridgeState = (() => {
       updatesApplied: 0,
       doc: {
         share: new Map(),
-        getMap: () => ({ toJSON: () => ({}), get: () => undefined }),
+        getMap: (): { toJSON: () => object; get: (id: string) => unknown } => ({
+          toJSON: () => ({}),
+          get: () => undefined,
+        }),
       },
     }
   }
@@ -4318,7 +4322,7 @@ describe('useAgentCrdtFollower', () => {
       holdsWorkflow: (workflowId: string) => boolean
       canResumeHeldWorkflow: (workflowId: string) => boolean
       noteUnboundLocalIntent: (target?: string) => void
-      noteDroppedEdits: (target: string) => void
+      noteDroppedEdits: (target: string, input: DeferredLinkInput) => void
       waitingEditWorkflowIds: Readonly<Ref<ReadonlySet<string>>>
     } {
       const workflowId = ref<string | null>(initial)
@@ -4327,7 +4331,7 @@ describe('useAgentCrdtFollower', () => {
       let holdsWorkflow!: (workflowId: string) => boolean
       let canResumeHeldWorkflow!: (workflowId: string) => boolean
       let noteUnboundLocalIntent!: (target?: string) => void
-      let noteDroppedEdits!: (target: string) => void
+      let noteDroppedEdits!: (target: string, input: DeferredLinkInput) => void
       let waitingEditWorkflowIds!: Readonly<Ref<ReadonlySet<string>>>
       const host = defineComponent({
         setup() {
@@ -4694,7 +4698,10 @@ describe('useAgentCrdtFollower', () => {
           const writer = mountWriter('wf-hc-13')
           await nextTick()
           dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-hc-13' })
-          writer.noteDroppedEdits('wf-hc-13')
+          writer.noteDroppedEdits(
+            'wf-hc-13',
+            grownInput('wf-hc-13', 'images.image1'),
+          )
           expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
 
           vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
@@ -4703,6 +4710,124 @@ describe('useAgentCrdtFollower', () => {
           dispatchFrame('doc_reset', { workflowId: 'wf-hc-13', seq: 2 })
           expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
           vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          writer.unmount()
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
+      function grownInput(
+        rootGraphId: string,
+        inputName: string,
+      ): DeferredLinkInput {
+        return { rootGraphId, nodeId: '5', inputName }
+      }
+
+      // The document holds node 5 with its grown inputs, as it does once the
+      // host has caught up with the grow.
+      function seedGrownInputs(...names: string[]): void {
+        const node = new Map([['inputs', names.map((name) => ({ name }))]])
+        bridge().follower.doc.getMap = () => ({
+          toJSON: () => ({}),
+          get: (id: string) => (id === '5' ? node : undefined),
+        })
+      }
+
+      function connectTo(slot: number, linkId = 70 + slot) {
+        return {
+          op: 'connect' as const,
+          link_id: linkId,
+          from_node: '1',
+          from_slot: 0,
+          to_node: '5',
+          to_slot: slot,
+          link_type: 'IMAGE',
+        }
+      }
+
+      function settleSent(index: number, ok: boolean): void {
+        const [workflowId, , ops] = clientState.sendOps.mock.calls[index]
+        dispatchFrame('doc_ops_result', {
+          workflowId,
+          ok,
+          applied: ok ? ops.map((op) => op.op_id) : [],
+          skipped: [],
+          ...(ok ? {} : { code: 'rejected' }),
+        })
+      }
+
+      it('HC-13d: keeps the dropped-edit mark through a failed redo and an unrelated ack, and clears it once the redo is acknowledged', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+        try {
+          const writer = mountWriter('wf-hc-13d')
+          await nextTick()
+          dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-hc-13d' })
+          seedGrownInputs('images.image0', 'images.image1')
+          writer.noteDroppedEdits(
+            'wf-hc-13d',
+            grownInput('wf-hc-13d', 'images.image1'),
+          )
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual([
+            'wf-hc-13d',
+          ])
+
+          writer.enqueue([connectTo(1)])
+          await Promise.resolve()
+          settleSent(0, false)
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual([
+            'wf-hc-13d',
+          ])
+
+          writer.enqueue([connectTo(0)])
+          await Promise.resolve()
+          settleSent(1, true)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual([
+            'wf-hc-13d',
+          ])
+
+          writer.enqueue([connectTo(1, 90)])
+          await Promise.resolve()
+          settleSent(2, true)
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS * 6)
+          expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
+          writer.unmount()
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
+      it('HC-13e: redoing one dropped input leaves the workflow marked while another dropped input is still unsent', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+        try {
+          const writer = mountWriter('wf-hc-13e')
+          await nextTick()
+          dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-hc-13e' })
+          seedGrownInputs('images.image0', 'images.image1', 'images.image2')
+          writer.noteDroppedEdits(
+            'wf-hc-13e',
+            grownInput('wf-hc-13e', 'images.image1'),
+          )
+          writer.noteDroppedEdits(
+            'wf-hc-13e',
+            grownInput('wf-hc-13e', 'images.image2'),
+          )
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+
+          writer.enqueue([connectTo(1)])
+          await Promise.resolve()
+          settleSent(0, true)
+          vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
+          expect([...writer.waitingEditWorkflowIds.value]).toEqual([
+            'wf-hc-13e',
+          ])
+
+          writer.enqueue([connectTo(2)])
+          await Promise.resolve()
+          settleSent(1, true)
           expect(writer.waitingEditWorkflowIds.value.size).toBe(0)
           writer.unmount()
         } finally {
@@ -4737,7 +4862,10 @@ describe('useAgentCrdtFollower', () => {
             ok: true,
             workflowId: 'wf-hc-13c',
           })
-          writer.noteDroppedEdits('wf-hc-13c-other')
+          writer.noteDroppedEdits(
+            'wf-hc-13c-other',
+            grownInput('wf-hc-13c-other', 'images.image1'),
+          )
           vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
           expect([...writer.waitingEditWorkflowIds.value]).toEqual([
             'wf-hc-13c-other',

@@ -714,8 +714,8 @@ export function useAgentCrdtFollower(
       follower.value?.enqueueHumanOperations(operations),
     noteUnboundLocalIntent: (target?: string) =>
       follower.value?.noteUnboundLocalIntent(target),
-    noteDroppedEdits: (target: string) =>
-      follower.value?.noteDroppedEdits(target),
+    noteDroppedEdits: (target: string, input: DeferredLinkInput) =>
+      follower.value?.noteDroppedEdits(target, input),
     retrySubscription: () => follower.value?.retrySubscription(),
     docInputNames: (nodeId: NodeId) =>
       follower.value?.docInputNames(nodeId) ?? null,
@@ -1018,13 +1018,51 @@ function startAgentCrdtFollower(
   }
 
   const workflowsWithUnsyncedOps = new Set<string>()
-  const workflowsWithUnsentIntent = new Set<string>()
+  // Grown inputs whose link edits were dropped, per workflow. A workflow
+  // stays marked until every one of them is resolved: a later link op on the
+  // same input is applied, or the document resets.
+  const workflowsWithUnsentIntent = new Map<string, Set<string>>()
+  const droppedInputKey = (nodeId: string, inputName: string): string =>
+    JSON.stringify([nodeId, inputName])
+  const linkOpInputKey = (op: Op): string | undefined => {
+    if (op.op !== 'connect' && op.op !== 'disconnect') return undefined
+    const nodeId = String(op.to_node)
+    const inputName =
+      op.op === 'connect' && op.grow
+        ? op.grow.name
+        : typeof op.to_slot === 'number'
+          ? readDocSlotNames(bridge.follower.doc, nodeId, 'inputs')?.[
+              op.to_slot
+            ]
+          : undefined
+    return inputName === undefined
+      ? undefined
+      : droppedInputKey(nodeId, inputName)
+  }
+  const resolveRedoneInputs = (
+    outcome: Extract<BatchOutcome, { state: 'acknowledged' }>,
+    workflowId: string,
+  ): void => {
+    const dropped = workflowsWithUnsentIntent.get(workflowId)
+    if (!dropped) return
+    const applied = new Set(outcome.result.applied)
+    const overwritten = new Set(outcome.result.lwwDropped)
+    for (const op of outcome.ops) {
+      if (!applied.has(op.op_id) || overwritten.has(op.op_id)) continue
+      const key = linkOpInputKey(op)
+      if (key !== undefined) dropped.delete(key)
+    }
+    if (dropped.size === 0) workflowsWithUnsentIntent.delete(workflowId)
+  }
   const waitingEdits = createWaitingEditTracker()
   const recordUnsynced = (): void => {
     const pendingWorkflowIds = [...senders].flatMap(([workflowId, sender]) =>
       workflowId !== null && sender.pending() > 0 ? [workflowId] : [],
     )
-    waitingEdits.update([...pendingWorkflowIds, ...workflowsWithUnsentIntent])
+    waitingEdits.update([
+      ...pendingWorkflowIds,
+      ...workflowsWithUnsentIntent.keys(),
+    ])
     recordUnsyncedHumanOps(tabId, workflowsWithUnsyncedOps, pendingWorkflowIds)
   }
   // Highest sequence the host acknowledged for this tab's own ops, per
@@ -1052,6 +1090,7 @@ function startAgentCrdtFollower(
     if (workflowId !== null && outcome.state !== 'acknowledged')
       workflowsWithUnsyncedOps.add(workflowId)
     if (workflowId !== null && outcome.state === 'acknowledged') {
+      resolveRedoneInputs(outcome, workflowId)
       if (!workflowsWithUnsentIntent.has(workflowId))
         waitingEdits.acknowledged(workflowId)
       noteAcknowledgedSeq(workflowId, outcome.result.seq)
@@ -1964,9 +2003,11 @@ function startAgentCrdtFollower(
       workflowsWithUnsyncedOps.add(target)
       recordUnsynced()
     },
-    noteDroppedEdits: (target: string) => {
+    noteDroppedEdits: (target: string, input: DeferredLinkInput) => {
       workflowsWithUnsyncedOps.add(target)
-      workflowsWithUnsentIntent.add(target)
+      const dropped = workflowsWithUnsentIntent.get(target) ?? new Set()
+      dropped.add(droppedInputKey(input.nodeId, input.inputName))
+      workflowsWithUnsentIntent.set(target, dropped)
       recordUnsynced()
     },
     docInputNames: (nodeId: NodeId) =>
