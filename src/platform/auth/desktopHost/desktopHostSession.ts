@@ -139,11 +139,14 @@ export async function desktopHostWorkspaceToken(
   if (
     token === undefined &&
     rejectedToken !== undefined &&
-    revision === before &&
-    refusedWorkspaceToken === undefined
+    revision === before
   )
-    refusedWorkspaceToken = rejectedToken
+    keepRefusalForRetry(rejectedToken)
   return token
+}
+
+function keepRefusalForRetry(token: string): void {
+  refusedWorkspaceToken ??= token
 }
 
 /**
