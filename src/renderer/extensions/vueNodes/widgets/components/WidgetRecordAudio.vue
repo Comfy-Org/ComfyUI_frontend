@@ -82,6 +82,7 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useIntervalFn } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -112,8 +113,24 @@ const recorder = useAudioRecorder({
     waveform.stopWaveform()
     waveform.dispose()
   },
-  onError: () => {
-    useToast().warning(t('g.micPermissionDenied'))
+  onError: (error) => {
+    if (error instanceof DOMException && error.name === 'NotAllowedError') {
+      useToast().warning(t('g.micPermissionDenied'))
+      return
+    }
+    reportError(error, {
+      surface: 'assets',
+      errorType: 'failure_starting_audio_recorder',
+      tags: {
+        failure_kind: 'caught_unexpected',
+        feature_area: 'assets',
+        operation: 'execute',
+        outcome: 'recovered',
+        renderer: 'vue',
+      },
+      level: 'error',
+    })
+    useToast().warning(t('g.recordingFailedToStart'))
   },
 })
 

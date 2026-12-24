@@ -1,6 +1,7 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -9,6 +10,7 @@ import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 const { useAudioRecorderMock, useAudioPlaybackMock, useAudioWaveformMock } =
@@ -103,6 +105,7 @@ const i18n = createI18n({
         playing: 'Playing...',
         ready: 'Ready',
         micPermissionDenied: 'Microphone permission denied',
+        recordingFailedToStart: 'Could not start recording',
       },
     },
   },
@@ -189,6 +192,39 @@ describe('WidgetRecordAudio', () => {
       const btn = screen.getByRole('button', { name: /Start Recording/i })
       await user.click(btn)
       expect(recorder.startRecording).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Recording start failures', () => {
+    it('warns about microphone permission without reporting it', () => {
+      const warning = vi.spyOn(useToast(), 'warning')
+      renderWidget()
+
+      getRecorderOptions().onError?.(
+        new DOMException('Permission denied', 'NotAllowedError'),
+      )
+
+      expect(warning).toHaveBeenCalledWith('Microphone permission denied')
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('reports other start failures and says recording could not start', () => {
+      const warning = vi.spyOn(useToast(), 'warning')
+      const failure = new DOMException('Not allowed by CSP', 'SecurityError')
+      renderWidget()
+
+      getRecorderOptions().onError?.(failure)
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        failure,
+        expect.objectContaining({
+          surface: 'assets',
+          errorType: 'failure_starting_audio_recorder',
+          tags: expect.objectContaining({ renderer: 'vue' }),
+        }),
+      )
+      expect(warning).toHaveBeenCalledWith('Could not start recording')
+      expect(warning).not.toHaveBeenCalledWith('Microphone permission denied')
     })
   })
 
