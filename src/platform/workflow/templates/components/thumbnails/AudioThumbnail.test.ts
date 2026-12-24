@@ -8,9 +8,9 @@ vi.mock<unknown>(
   () => ({
     default: {
       name: 'BaseThumbnail',
-      template: '<div class="base-thumbnail"><slot /></div>'
-    }
-  })
+      template: '<div class="base-thumbnail"><slot /></div>',
+    },
+  }),
 )
 
 describe('AudioThumbnail', () => {
@@ -18,8 +18,8 @@ describe('AudioThumbnail', () => {
     return render(AudioThumbnail, {
       props: {
         src: '/test-audio.mp3',
-        ...props
-      }
+        ...props,
+      },
     })
   }
 

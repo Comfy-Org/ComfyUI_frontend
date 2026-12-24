@@ -3,7 +3,7 @@
     :class="
       cn(
         'pointer-events-none absolute inset-y-0 left-0 -z-10 bg-primary/20 transition-[width] duration-500',
-        pulse && 'animate-pulse'
+        pulse && 'animate-pulse',
       )
     "
     :style="{ width: `${percent}%` }"

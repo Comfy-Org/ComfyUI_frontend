@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { expect } from '@playwright/test'
 
 test.describe('Zoom Controls', { tag: '@canvas' }, () => {
   test.use({ initialSettings: { 'Comfy.Graph.CanvasMenu': true } })
@@ -15,20 +14,20 @@ test.describe('Zoom Controls', { tag: '@canvas' }, () => {
     await expect
       .poll(() =>
         comfyPage.page.evaluate(
-          () => window.app!.graph.nodes[0]?.size?.[0] ?? 0
-        )
+          () => window.app!.graph.nodes[0]?.size?.[0] ?? 0,
+        ),
       )
       .toBeGreaterThan(0)
     await expect
       .poll(() =>
         comfyPage.page.evaluate(
-          () => window.app!.graph.nodes[0]?.size?.[1] ?? 0
-        )
+          () => window.app!.graph.nodes[0]?.size?.[1] ?? 0,
+        ),
       )
       .toBeGreaterThan(0)
 
     const zoomButton = comfyPage.page.getByTestId(
-      TestIds.canvas.zoomControlsButton
+      TestIds.canvas.zoomControlsButton,
     )
     await expect(zoomButton).toContainText('100%')
 
@@ -36,18 +35,18 @@ test.describe('Zoom Controls', { tag: '@canvas' }, () => {
   })
 
   test('Zoom percentage keeps its width while the digit count is the same', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const zoomButton = comfyPage.page.getByTestId(
-      TestIds.canvas.zoomControlsButton
+      TestIds.canvas.zoomControlsButton,
     )
     const labelWidthAt = async (scale: number) => {
       await comfyPage.canvasOps.setScale(scale)
       await comfyPage.page.evaluate(() =>
-        window.app!.canvas.setDirty(true, true)
+        window.app!.canvas.setDirty(true, true),
       )
       const label = zoomButton.getByText(`${Math.round(scale * 100)}%`, {
-        exact: true
+        exact: true,
       })
       await expect(label).toBeVisible()
       return (await label.boundingBox())?.width
@@ -61,7 +60,7 @@ test.describe('Zoom Controls', { tag: '@canvas' }, () => {
 
   test('Zoom to fit reduces percentage', async ({ comfyPage }) => {
     const zoomButton = comfyPage.page.getByTestId(
-      TestIds.canvas.zoomControlsButton
+      TestIds.canvas.zoomControlsButton,
     )
     await zoomButton.click()
     await comfyPage.nextFrame()
@@ -79,7 +78,7 @@ test.describe('Zoom Controls', { tag: '@canvas' }, () => {
     const initialScale = await comfyPage.canvasOps.getScale()
 
     const zoomButton = comfyPage.page.getByTestId(
-      TestIds.canvas.zoomControlsButton
+      TestIds.canvas.zoomControlsButton,
     )
     await zoomButton.click()
     await comfyPage.nextFrame()
@@ -95,7 +94,7 @@ test.describe('Zoom Controls', { tag: '@canvas' }, () => {
 
   test('Zoom out clamps at 1% minimum', async ({ comfyPage }) => {
     const zoomButton = comfyPage.page.getByTestId(
-      TestIds.canvas.zoomControlsButton
+      TestIds.canvas.zoomControlsButton,
     )
     await zoomButton.click()
     await comfyPage.nextFrame()
@@ -112,10 +111,10 @@ test.describe('Zoom Controls', { tag: '@canvas' }, () => {
   })
 
   test('Manual percentage entry allows zoom in and zoom out', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const zoomButton = comfyPage.page.getByTestId(
-      TestIds.canvas.zoomControlsButton
+      TestIds.canvas.zoomControlsButton,
     )
     await zoomButton.click()
     await comfyPage.nextFrame()
@@ -146,10 +145,10 @@ test.describe('Zoom Controls', { tag: '@canvas' }, () => {
   })
 
   test('Clicking zoom button toggles zoom controls visibility', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const zoomButton = comfyPage.page.getByTestId(
-      TestIds.canvas.zoomControlsButton
+      TestIds.canvas.zoomControlsButton,
     )
     await zoomButton.click()
     await comfyPage.nextFrame()

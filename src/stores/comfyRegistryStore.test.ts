@@ -6,7 +6,7 @@ import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import type { components, operations } from '@/types/comfyRegistryTypes'
 
 vi.mock(import('@/services/comfyRegistryService'), () => ({
-  useComfyRegistryService: vi.fn()
+  useComfyRegistryService: vi.fn(),
 }))
 
 const mockNodePack: components['schemas']['Node'] = {
@@ -16,13 +16,13 @@ const mockNodePack: components['schemas']['Node'] = {
   downloads: 1000,
   publisher: {
     id: 'test-publisher',
-    name: 'Test Publisher'
+    name: 'Test Publisher',
   },
   latest_version: {
     id: 'test-version',
     version: '1.0.0',
-    createdAt: '2023-01-01T00:00:00Z'
-  }
+    createdAt: '2023-01-01T00:00:00Z',
+  },
 }
 
 const mockNodePack2: components['schemas']['Node'] = {
@@ -32,13 +32,13 @@ const mockNodePack2: components['schemas']['Node'] = {
   downloads: 1000,
   publisher: {
     id: 'test-publisher',
-    name: 'Test Publisher'
+    name: 'Test Publisher',
   },
   latest_version: {
     id: 'test-version',
     version: '1.0.0',
-    createdAt: '2023-01-01T00:00:00Z'
-  }
+    createdAt: '2023-01-01T00:00:00Z',
+  },
 }
 
 const mockNodePack3: components['schemas']['Node'] = {
@@ -48,13 +48,13 @@ const mockNodePack3: components['schemas']['Node'] = {
   downloads: 1000,
   publisher: {
     id: 'test-publisher',
-    name: 'Test Publisher'
+    name: 'Test Publisher',
   },
   latest_version: {
     id: 'test-version',
     version: '1.0.0',
-    createdAt: '2023-01-01T00:00:00Z'
-  }
+    createdAt: '2023-01-01T00:00:00Z',
+  },
 }
 
 const mockListResult: operations['listAllNodes']['responses'][200]['content']['application/json'] =
@@ -62,7 +62,7 @@ const mockListResult: operations['listAllNodes']['responses'][200]['content']['a
     nodes: [mockNodePack],
     total: 1,
     page: 1,
-    limit: 10
+    limit: 10,
   }
 
 describe('useComfyRegistryStore', () => {
@@ -105,7 +105,7 @@ describe('useComfyRegistryStore', () => {
               .filter(Boolean),
             total: params.node_id.length,
             page: 1,
-            limit: 10
+            limit: 10,
           })
         }
         // Otherwise return paginated results
@@ -119,13 +119,13 @@ describe('useComfyRegistryStore', () => {
       getPublisherById: vi.fn().mockResolvedValue({}),
       listPacksForPublisher: vi.fn().mockResolvedValue([]),
       getNodeDefs: vi.fn().mockResolvedValue({}),
-      postPackReview: vi.fn().mockResolvedValue({})
+      postPackReview: vi.fn().mockResolvedValue({}),
     }
 
     vi.mocked(useComfyRegistryService).mockReturnValue(
       mockRegistryService as Partial<
         ReturnType<typeof useComfyRegistryService>
-      > as ReturnType<typeof useComfyRegistryService>
+      > as ReturnType<typeof useComfyRegistryService>,
     )
   })
 
@@ -142,7 +142,7 @@ describe('useComfyRegistryStore', () => {
     expect(result).toEqual(mockListResult)
     expect(mockRegistryService.listAllPacks).toHaveBeenCalledWith(
       params,
-      expect.any(Object) // abort signal
+      expect.any(Object), // abort signal
     )
   })
 
@@ -151,7 +151,7 @@ describe('useComfyRegistryStore', () => {
       nodes: undefined,
       total: 0,
       page: 1,
-      limit: 10
+      limit: 10,
     }
     mockRegistryService.listAllPacks.mockResolvedValueOnce(emptyResult)
 
@@ -198,8 +198,76 @@ describe('useComfyRegistryStore', () => {
     expect(result).toEqual([mockNodePack, mockNodePack2, mockNodePack3])
     expect(mockRegistryService.listAllPacks).toHaveBeenCalledWith(
       { node_id: packIds },
-      expect.any(Object) // abort signal
+      expect.any(Object), // abort signal
     )
+  })
+
+  describe('getPackByVersion', () => {
+    const packVersion: components['schemas']['NodeVersion'] = {
+      node_id: 'test-pack-id',
+      version: '1.0.0',
+      status: 'NodeVersionStatusActive',
+    }
+    const requestedVersions = () =>
+      mockRegistryService.getPackByVersion.mock.calls.map(
+        ([nodeId, versionId]) => `${nodeId}@${versionId}`,
+      )
+
+    it('requests each pack version once and serves repeats from the cache', async () => {
+      mockRegistryService.getPackByVersion.mockResolvedValue(packVersion)
+      const store = useComfyRegistryStore()
+
+      await store.getPackByVersion.call({
+        nodeId: 'test-pack-id',
+        versionId: '1.0.0',
+      })
+      const repeated = await store.getPackByVersion.call({
+        nodeId: 'test-pack-id',
+        versionId: '1.0.0',
+      })
+      await store.getPackByVersion.call({
+        nodeId: 'test-pack-id',
+        versionId: '1.1.0',
+      })
+
+      expect(repeated).toEqual(packVersion)
+      expect(requestedVersions()).toEqual([
+        'test-pack-id@1.0.0',
+        'test-pack-id@1.1.0',
+      ])
+    })
+
+    it('requests the version again after clearCache', async () => {
+      mockRegistryService.getPackByVersion.mockResolvedValue(packVersion)
+      const store = useComfyRegistryStore()
+      const path = { nodeId: 'test-pack-id', versionId: '1.0.0' }
+
+      await store.getPackByVersion.call(path)
+      store.clearCache()
+      await store.getPackByVersion.call(path)
+
+      expect(requestedVersions()).toEqual([
+        'test-pack-id@1.0.0',
+        'test-pack-id@1.0.0',
+      ])
+    })
+
+    it('aborts an in-flight version request on cancelRequests', () => {
+      mockRegistryService.getPackByVersion.mockReturnValue(
+        new Promise(() => {}),
+      )
+      const store = useComfyRegistryStore()
+
+      void store.getPackByVersion.call({
+        nodeId: 'test-pack-id',
+        versionId: '1.0.0',
+      })
+      store.cancelRequests()
+
+      const [, , signal] = mockRegistryService.getPackByVersion.mock.calls[0]
+      expect(signal).toBeInstanceOf(AbortSignal)
+      expect(signal.aborted).toBe(true)
+    })
   })
 
   describe('inferPackFromNodeName', () => {
@@ -212,7 +280,7 @@ describe('useComfyRegistryStore', () => {
       expect(result).toEqual(mockNodePack)
       expect(mockRegistryService.inferPackFromNodeName).toHaveBeenCalledWith(
         nodeName,
-        expect.any(Object) // abort signal
+        expect.any(Object), // abort signal
       )
     })
 

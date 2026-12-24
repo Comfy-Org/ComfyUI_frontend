@@ -56,7 +56,7 @@ export function capturePromptResponse(
     status: number
     body: unknown
     promptId?: string
-  }
+  },
 ): PromptCapture {
   if (response.sequence < current.sequence) return current
   return {
@@ -67,9 +67,9 @@ export function capturePromptResponse(
         ? {
             status: response.status,
             summary: summarizePromptError(response.body),
-            errorType: extractPromptErrorType(response.body)
+            errorType: extractPromptErrorType(response.body),
           }
-        : undefined
+        : undefined,
   }
 }
 
@@ -89,5 +89,5 @@ export const serverSideFault = (rejection: PromptRejection): Error =>
     `${SERVER_SIDE_FAULT_PREFIX} (HTTP ${rejection.status} POST /prompt)` +
       (rejection.summary ? ` - ${rejection.summary}` : '') +
       (rejection.errorType ? ` [type: ${rejection.errorType}]` : '') +
-      ' - backend/environment fault, not a pack validation reject'
+      ' - backend/environment fault, not a pack validation reject',
   )

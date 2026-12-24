@@ -10,7 +10,7 @@ import { useSafeExtensionBootNotice } from './useSafeExtensionBootNotice'
 function renderNotice() {
   return render(
     { setup: useSafeExtensionBootNotice, template: '<div />' },
-    { global: { plugins: [testI18n] } }
+    { global: { plugins: [testI18n] } },
   )
 }
 
@@ -39,15 +39,15 @@ describe('useSafeExtensionBootNotice', () => {
     expect(toast).toMatchObject({
       kind: 'info',
       title: 'Safe mode: custom extensions are off',
-      description: 'Only this load skips them. Reload to turn them back on.'
+      description: 'Only this load skips them. Reload to turn them back on.',
     })
     expect(toast.actions.map(({ label }) => label)).toEqual([
-      'Reload with extensions'
+      'Reload with extensions',
     ])
 
     toast.actions[0].onClick()
     expect(window.location.href).toBe(
-      `${window.location.origin}/?workflow=a#graph`
+      `${window.location.origin}/?workflow=a#graph`,
     )
     expect(window.history.state).toEqual({ tab: 1 })
     expect(reload).toHaveBeenCalledOnce()
@@ -61,7 +61,7 @@ describe('useSafeExtensionBootNotice', () => {
     useToast().toasts[0].actions[0].onClick()
 
     expect(window.location.href).toBe(
-      `${window.location.origin}/?workflow=a#graph`
+      `${window.location.origin}/?workflow=a#graph`,
     )
     expect(reload).toHaveBeenCalledOnce()
   })

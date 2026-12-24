@@ -1,25 +1,25 @@
 import type {
   ComfyDesktop2Bridge,
   ComfyTemplateInputAsset,
-  ComfyTemplateInputAssetDownloadResult
+  ComfyTemplateInputAssetDownloadResult,
 } from '@comfyorg/comfyui-desktop-bridge-types'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
   resolveTemplateInputAssets,
-  startMissingTemplateInputDownloads
+  startMissingTemplateInputDownloads,
 } from '@/platform/workflow/templates/utils/templateInputAssets'
 
 function asset(
   assetId: string,
-  availability: ComfyTemplateInputAsset['availability']
+  availability: ComfyTemplateInputAsset['availability'],
 ): ComfyTemplateInputAsset {
   return {
     assetId,
     filename: `${assetId}.png`,
     mediaType: 'image',
     previewUrl: `/previews/${assetId}.png`,
-    availability
+    availability,
   }
 }
 
@@ -37,12 +37,12 @@ const accepted: ComfyTemplateInputAssetDownloadResult = {
     downloadId: 'd1',
     filename: 'a.png',
     progress: 0,
-    status: 'pending'
-  }
+    status: 'pending',
+  },
 }
 
 function downloadStub(
-  impl?: Parameters<typeof vi.fn<DownloadInput>>[0]
+  impl?: Parameters<typeof vi.fn<DownloadInput>>[0],
 ): ReturnType<typeof vi.fn<DownloadInput>> {
   return vi.fn<DownloadInput>(impl ?? (async () => accepted))
 }
@@ -56,12 +56,12 @@ describe('resolveTemplateInputAssets', () => {
       getBridge: () =>
         bridge({
           getTemplateInputAssets: vi.fn(async () => [asset('a', 'missing')]),
-          isRemote: () => true
-        })
-    }
+          isRemote: () => true,
+        }),
+    },
   ])('answers nothing for $name', async ({ getBridge }) => {
     await expect(resolveTemplateInputAssets('t1', getBridge)).resolves.toEqual(
-      []
+      [],
     )
   })
 
@@ -73,9 +73,9 @@ describe('resolveTemplateInputAssets', () => {
       const pending = resolveTemplateInputAssets('t1', () =>
         bridge({
           getTemplateInputAssets: vi.fn(
-            (): Promise<ComfyTemplateInputAsset[]> => new Promise(() => {})
-          )
-        })
+            (): Promise<ComfyTemplateInputAsset[]> => new Promise(() => {}),
+          ),
+        }),
       )
       await vi.advanceTimersByTimeAsync(10_000)
       await expect(pending).resolves.toEqual([])
@@ -89,7 +89,9 @@ describe('resolveTemplateInputAssets', () => {
       throw new Error('bridge down')
     })
     await expect(
-      resolveTemplateInputAssets('t1', () => bridge({ getTemplateInputAssets }))
+      resolveTemplateInputAssets('t1', () =>
+        bridge({ getTemplateInputAssets }),
+      ),
     ).resolves.toEqual([])
     expect(getTemplateInputAssets).toHaveBeenCalledWith('t1')
   })
@@ -98,9 +100,9 @@ describe('resolveTemplateInputAssets', () => {
     await expect(
       resolveTemplateInputAssets('t1', () =>
         bridge({
-          getTemplateInputAssets: vi.fn(async () => null)
-        })
-      )
+          getTemplateInputAssets: vi.fn(async () => null),
+        }),
+      ),
     ).resolves.toEqual([])
   })
 
@@ -108,8 +110,8 @@ describe('resolveTemplateInputAssets', () => {
     const assets = [asset('a', 'missing'), asset('b', 'present')]
     await expect(
       resolveTemplateInputAssets('t1', () =>
-        bridge({ getTemplateInputAssets: vi.fn(async () => assets) })
-      )
+        bridge({ getTemplateInputAssets: vi.fn(async () => assets) }),
+      ),
     ).resolves.toEqual(assets)
   })
 })
@@ -121,25 +123,25 @@ describe('startMissingTemplateInputDownloads', () => {
     startMissingTemplateInputDownloads(
       't1',
       [asset('a', 'missing'), asset('b', 'present'), asset('c', 'missing')],
-      { getBridge: () => bridge({ downloadTemplateInputAsset }), reportError }
+      { getBridge: () => bridge({ downloadTemplateInputAsset }), reportError },
     )
 
     expect(downloadTemplateInputAsset.mock.calls).toEqual([
       ['t1', 'a'],
-      ['t1', 'c']
+      ['t1', 'c'],
     ])
     expect(reportError).not.toHaveBeenCalled()
   })
 
   it.for([
     { name: 'nothing is missing', assets: [asset('b', 'present')] },
-    { name: 'there are no assets', assets: [] }
+    { name: 'there are no assets', assets: [] },
   ])('does nothing when $name', ({ assets }) => {
     const downloadTemplateInputAsset = downloadStub()
     const reportError = vi.fn()
     startMissingTemplateInputDownloads('t1', assets, {
       getBridge: () => bridge({ downloadTemplateInputAsset }),
-      reportError
+      reportError,
     })
 
     expect(downloadTemplateInputAsset).not.toHaveBeenCalled()
@@ -153,14 +155,14 @@ describe('startMissingTemplateInputDownloads', () => {
       getBridge: () =>
         bridge({
           downloadTemplateInputAsset: downloadStub(),
-          isRemote: () => true
-        })
-    }
+          isRemote: () => true,
+        }),
+    },
   ])('reports when $name', ({ getBridge }) => {
     const reportError = vi.fn()
     startMissingTemplateInputDownloads('t1', [asset('a', 'missing')], {
       getBridge,
-      reportError
+      reportError,
     })
 
     expect(reportError).toHaveBeenCalledOnce()
@@ -171,7 +173,7 @@ describe('startMissingTemplateInputDownloads', () => {
     const downloadTemplateInputAsset = downloadStub()
       .mockResolvedValueOnce({
         status: 'not-started',
-        reason: 'unavailable'
+        reason: 'unavailable',
       })
       .mockRejectedValueOnce(new Error('second failed'))
     const reportError = vi.fn()
@@ -179,7 +181,7 @@ describe('startMissingTemplateInputDownloads', () => {
     startMissingTemplateInputDownloads(
       't1',
       [asset('a', 'missing'), asset('b', 'missing')],
-      { getBridge: () => bridge({ downloadTemplateInputAsset }), reportError }
+      { getBridge: () => bridge({ downloadTemplateInputAsset }), reportError },
     )
 
     await vi.waitFor(() => expect(reportError).toHaveBeenCalledOnce())

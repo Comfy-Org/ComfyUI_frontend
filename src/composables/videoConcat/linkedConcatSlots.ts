@@ -1,7 +1,8 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+
 import type { ConcatClipSlot } from '@/composables/videoConcat/videoConcatOrder'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 interface LinkedSlot extends ConcatClipSlot {
   inputName: string
@@ -9,7 +10,7 @@ interface LinkedSlot extends ConcatClipSlot {
 
 export function linkedConcatSlots(
   node: LGraphNode,
-  source: string
+  source: string,
 ): LinkedSlot[] {
   const graph = node.graph
   if (!graph) return []
@@ -24,8 +25,8 @@ export function linkedConcatSlots(
       {
         name: input.name.slice(prefix.length),
         linkId: link.id,
-        inputName: input.name
-      }
+        inputName: input.name,
+      },
     ]
   })
 }

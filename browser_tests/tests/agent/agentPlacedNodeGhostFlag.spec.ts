@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { expect } from '@playwright/test'
 
 test.describe(
   'A node placed through the search box stays interactive with Agent bound',
@@ -8,11 +7,11 @@ test.describe(
   () => {
     test.use({
       conversationCase: 'agent-rec-text-only-answer',
-      humanOpsHost: 'apply'
+      humanOpsHost: 'apply',
     })
 
     test('stays clickable and selectable after a workflow tab switch', async ({
-      agentConversation
+      agentConversation,
     }, testInfo) => {
       test.setTimeout(90_000)
 
@@ -25,17 +24,17 @@ test.describe(
         await test.step('place a node through the search box and let the host judge it', async () => {
           const addedNodeId = await agentConversation.addNoteThroughSearchBox({
             x: 400,
-            y: 400
+            y: 400,
           })
           await expect(
-            agentConversation.vueNodes.getNodeLocator(addedNodeId)
+            agentConversation.vueNodes.getNodeLocator(addedNodeId),
           ).toBeVisible()
           const outcomes = await agentConversation.waitForHumanOps(1)
           expect(
-            outcomes.filter((outcome) => outcome.outcome === 'rejected')
+            outcomes.filter((outcome) => outcome.outcome === 'rejected'),
           ).toEqual([])
           expect(
-            outcomes.some((outcome) => outcome.outcome === 'applied')
+            outcomes.some((outcome) => outcome.outcome === 'applied'),
           ).toBe(true)
           expect(agentConversation.placementWasGhosted).toBe(true)
           return addedNodeId
@@ -43,7 +42,7 @@ test.describe(
 
       await test.step('the placement flag is already clear locally', async () => {
         await expect(
-          agentConversation.vueNodes.getNodeLocator(nodeId)
+          agentConversation.vueNodes.getNodeLocator(nodeId),
         ).not.toHaveAttribute('data-ghost')
       })
 
@@ -62,9 +61,9 @@ test.describe(
         await agentConversation.vueNodes.selectNode(nodeId)
         await expect(agentConversation.vueNodes.emphasizedNodes).toHaveCount(1)
         await expect(
-          agentConversation.vueNodes.getNodeLocator(nodeId)
+          agentConversation.vueNodes.getNodeLocator(nodeId),
         ).toHaveAttribute('data-emphasized', 'true')
       })
     })
-  }
+  },
 )

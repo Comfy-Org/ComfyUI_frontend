@@ -1,8 +1,12 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { delay } from 'es-toolkit'
 
-import { getFirebaseConfigSource } from '@/config/firebase'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { isLoopbackHost } from '@/utils/hostWhitelist'
+import { getFirebaseConfigSource } from '@/platform/auth/config/firebase'
+import {
+  reportBackendResponse,
+  useMaintenanceStore,
+} from '@/platform/cloud/maintenance/maintenanceStore'
+import { isLoopbackHost } from '@/utils/loopbackHost'
 
 import { useRemoteConfigStore } from './remoteConfigStore'
 
@@ -34,17 +38,16 @@ export function invalidateRemoteConfig(): void {
 
 async function fetchRemoteConfig(
   useAuth: boolean,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<{ response: Response; authenticated: boolean }> {
   const { api } = await import('@/scripts/api')
   if (!useAuth) {
-    return {
-      response: await fetch(api.apiURL('/features'), {
-        cache: 'no-store',
-        signal
-      }),
-      authenticated: false
-    }
+    const response = await fetch(api.apiURL('/features'), {
+      cache: 'no-store',
+      signal,
+    })
+    reportBackendResponse(response)
+    return { response, authenticated: false }
   }
   let authenticated = false
   const response = await api.fetchApi('/features', {
@@ -52,14 +55,14 @@ async function fetchRemoteConfig(
     signal,
     onAuthHeader: (attached) => {
       authenticated = attached
-    }
+    },
   })
   return { response, authenticated }
 }
 
 /** Loads `/features` into the remote config store, anonymously or with auth. */
 export async function refreshRemoteConfig(
-  options: RefreshRemoteConfigOptions = {}
+  options: RefreshRemoteConfigOptions = {},
 ): Promise<void> {
   const { useAuth = true, signal } = options
   const generation = ++refreshGeneration
@@ -77,13 +80,13 @@ export async function refreshRemoteConfig(
 
   const timeoutId = setTimeout(
     () => controller.abort(),
-    FEATURES_FETCH_TIMEOUT_MS
+    FEATURES_FETCH_TIMEOUT_MS,
   )
 
   try {
     const { response, authenticated } = await fetchRemoteConfig(
       useAuth,
-      controller.signal
+      controller.signal,
     )
     if (generation !== refreshGeneration) return
     if (signal?.aborted) return
@@ -94,7 +97,7 @@ export async function refreshRemoteConfig(
       if (signal?.aborted) return
       if (useAuth && !authenticated) {
         console.warn(
-          'Rejected authenticated remote config response without credentials'
+          'Rejected authenticated remote config response without credentials',
         )
         authenticatedLoadingGeneration = undefined
         store.failLoad(true)
@@ -113,7 +116,7 @@ export async function refreshRemoteConfig(
     console.error('Failed to fetch remote config:', error)
     if (useAuth) authenticatedLoadingGeneration = undefined
     store.failLoad(useAuth, {
-      reason: controller.signal.aborted ? 'timeout' : 'network'
+      reason: controller.signal.aborted ? 'timeout' : 'network',
     })
   } finally {
     if (authenticatedLoadingGeneration === generation) {
@@ -148,14 +151,14 @@ export async function loadRemoteConfigUntilReady(): Promise<void> {
       if (unnamedProjectReads === 1) {
         reportError(
           new Error(
-            'Startup read answered without naming the Firebase project'
+            'Startup read answered without naming the Firebase project',
           ),
           {
             surface: 'workspace',
             errorType: 'startup_remote_config_without_firebase_project',
             level: 'warning',
-            context: { localCloud: servesLocalCloud() }
-          }
+            context: { localCloud: servesLocalCloud() },
+          },
         )
       }
       if (
@@ -164,8 +167,14 @@ export async function loadRemoteConfigUntilReady(): Promise<void> {
       )
         return
     }
+    const maintenance = useMaintenanceStore()
     await delay(
-      Math.min(BOOTSTRAP_RETRY_BASE_MS * 2 ** attempt, BOOTSTRAP_RETRY_MAX_MS)
+      maintenance.backendUnderMaintenance
+        ? maintenance.pollDelayMs
+        : Math.min(
+            BOOTSTRAP_RETRY_BASE_MS * 2 ** attempt,
+            BOOTSTRAP_RETRY_MAX_MS,
+          ),
     )
   }
 }

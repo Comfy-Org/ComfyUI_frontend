@@ -1,25 +1,24 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, useId } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Input from '@comfyorg/design-system/input/Input'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { computed, nextTick, onMounted, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { useSkillDraft } from '@/platform/skills/composables/useSkillDraft'
 import { useSkillPackForm } from '@/platform/skills/composables/useSkillPackForm'
 import type { SkillPack } from '@/platform/skills/types'
-import { CONTROL_CHARACTERS, MAX_NAME_LENGTH } from '@/platform/skills/types'
+import { CONTROL_CHARACTERS } from '@/platform/skills/types'
 
 const CONTROL_RUN = `${CONTROL_CHARACTERS.source}+`
 const CONTROL_RUNS = new RegExp(CONTROL_RUN, 'gu')
 const CONTROL_RUNS_AT_EDGES = new RegExp(
   `^${CONTROL_RUN}|${CONTROL_RUN}$`,
-  'gu'
+  'gu',
 )
 
-const { skill } = defineProps<{ skill?: SkillPack }>()
+const { skill } = defineProps<{ skill: SkillPack }>()
 
 const emit = defineEmits<{ close: [savedName?: string] }>()
 
@@ -36,7 +35,7 @@ const {
   fieldError,
   budgetError,
   bodyBytes,
-  handleSubmit
+  handleSubmit,
 } = useSkillPackForm({
   pack: () => skill,
   onSaved: (saved, submitted, mode) => {
@@ -47,15 +46,13 @@ const {
   onFailed: (outcome, mode) => {
     useTelemetry()?.trackAgentSkillSaved({ mode, outcome })
   },
-  onUnavailable: () => emit('close')
+  onUnavailable: () => emit('close'),
 })
 
 const draft = useSkillDraft({ pack: skill, form })
 
-const isEditing = computed(() => skill !== undefined)
-
 const bodySizeLabel = computed(() =>
-  t('agent.skillSize', { bytes: bodyBytes.value })
+  t('agent.skillSize', { bytes: bodyBytes.value }),
 )
 
 function focusElement(id: string | undefined): void {
@@ -63,7 +60,6 @@ function focusElement(id: string | undefined): void {
 }
 
 function firstInvalidFieldId(): string | undefined {
-  if (errors.name) return nameId
   if (errors.description) return descriptionId
   if (errors.body) return bodyId
   return undefined
@@ -75,7 +71,7 @@ async function onSubmit(): Promise<void> {
   await nextTick()
   const serverRefused = fieldError.value || budgetError.value
   focusElement(
-    firstInvalidFieldId() ?? (serverRefused ? saveButtonId : undefined)
+    firstInvalidFieldId() ?? (serverRefused ? saveButtonId : undefined),
   )
 }
 
@@ -85,7 +81,7 @@ const description = computed({
     form.description = String(value ?? '')
       .replace(CONTROL_RUNS_AT_EDGES, '')
       .replace(CONTROL_RUNS, ' ')
-  }
+  },
 })
 
 function onDescriptionBeforeInput(event: InputEvent): void {
@@ -100,7 +96,7 @@ function keepShortcutEnterInForm(event: KeyboardEvent): void {
 
 onMounted(async () => {
   await nextTick()
-  focusElement(isEditing.value ? descriptionId : nameId)
+  focusElement(descriptionId)
 })
 </script>
 
@@ -125,7 +121,7 @@ onMounted(async () => {
         <i aria-hidden="true" class="icon-[lucide--chevron-left]" />
       </Button>
       <h2 class="m-0 text-xs font-normal text-muted-foreground">
-        {{ isEditing ? t('agent.editSkill') : t('agent.addSkill') }}
+        {{ t('agent.editSkill') }}
       </h2>
     </div>
 
@@ -137,28 +133,11 @@ onMounted(async () => {
         <Input
           :id="nameId"
           v-model="form.name"
-          :placeholder="t('agent.skillNamePlaceholder')"
-          :disabled="isEditing || loading"
-          :aria-invalid="!!errors.name || undefined"
+          disabled
           :aria-describedby="`${nameId}-help`"
-          :maxlength="MAX_NAME_LENGTH"
         />
-        <small
-          v-if="errors.name"
-          :id="`${nameId}-help`"
-          role="alert"
-          class="text-xs text-destructive"
-        >
-          {{ errors.name }}
-        </small>
-        <small
-          v-else
-          :id="`${nameId}-help`"
-          class="text-xs text-muted-foreground"
-        >
-          {{
-            isEditing ? t('agent.skillNameLocked') : t('agent.skillNameHint')
-          }}
+        <small :id="`${nameId}-help`" class="text-xs text-muted-foreground">
+          {{ t('agent.skillNameLocked') }}
         </small>
       </div>
 
@@ -200,7 +179,7 @@ onMounted(async () => {
         <Textarea
           :id="bodyId"
           v-model="form.body"
-          class="min-h-40 flex-1 resize-none font-mono"
+          class="min-h-24 flex-1 resize-none font-mono"
           :placeholder="t('agent.skillInstructionsPlaceholder')"
           :disabled="loading"
           :aria-invalid="!!errors.body || undefined"

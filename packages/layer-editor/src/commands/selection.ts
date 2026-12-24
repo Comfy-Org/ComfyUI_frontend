@@ -15,10 +15,10 @@ export function snapshotSelection(doc: Document): SelectionSnapshot {
     channel: channel
       ? {
           ...channel,
-          bounds: channel.bounds ? { ...channel.bounds } : undefined
+          bounds: channel.bounds ? { ...channel.bounds } : undefined,
         }
       : null,
-    selectionId: channel ? channel.id : undefined
+    selectionId: channel ? channel.id : undefined,
   }
 }
 
@@ -36,7 +36,7 @@ export class SetSelectionCommand implements Command {
     private readonly doc: Document,
     private readonly before: SelectionSnapshot,
     private readonly after: SelectionSnapshot,
-    private readonly store: ContentStore
+    private readonly store: ContentStore,
   ) {}
 
   apply(dir: Direction): void {
