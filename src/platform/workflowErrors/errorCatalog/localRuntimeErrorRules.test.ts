@@ -183,13 +183,13 @@ const LOCAL_CORPUS: {
     expected: 'content_blocked',
     exceptionType: 'Exception',
     exceptionMessage:
-      'API Error: The request failed because the input image may contain sensitive information. Request id: 1 (Type: BadRequest)',
+      'Polling aborted due to error: Task failed: {"asset_type": "Image", "error": {"code": "InputImageSensitiveContentDetected", "message": "The request failed because the input image may contain sensitive information."}}',
   },
   {
     expected: 'content_blocked',
     exceptionType: 'Exception',
     exceptionMessage:
-      'Polling aborted due to error: Task failed: {"status": "failed", "error": {"code": "OutputVideoSensitiveContentDetected", "message": "The request failed because the output video may contain sensitive information."}}',
+      'The request failed because the output video may contain sensitive information.',
   },
   {
     expected: 'gpu_error',
