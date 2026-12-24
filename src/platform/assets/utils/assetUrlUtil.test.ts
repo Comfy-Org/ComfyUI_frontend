@@ -130,7 +130,7 @@ describe('local Media Assets routing model', () => {
             file,
             mediaType: cloud ? kind.cloud : kind.local,
             preview:
-              !cloud && kind.localPreview
+              !cloud && nested && kind.localPreview
                 ? { ...file, preview: 'webp', prefer_original: 'jxl' }
                 : undefined,
           }
@@ -148,6 +148,83 @@ describe('local Media Assets routing model', () => {
       expect(queryParams(getLocalJxlPreviewUrl(asset))).toEqual(preview)
     },
   )
+})
+
+describe('verified local JXL file bindings', () => {
+  const cases: {
+    name: string
+    asset: Partial<AssetItem>
+    expected?: Record<string, string>
+  }[] = [
+    {
+      name: 'the server path and temp root override a friendly name and output tag',
+      asset: {
+        preview_url:
+          '/api/view?filename=real.JXL&type=temp&subfolder=nested%20folder&rand=42',
+      },
+      expected: {
+        preview: 'webp',
+        prefer_original: 'jxl',
+        filename: 'real.JXL',
+        type: 'temp',
+        subfolder: 'nested folder',
+        rand: '42',
+      },
+    },
+    {
+      name: 'the server root overrides an output tag even with a loader path',
+      asset: {
+        loader_path: 'nested folder/real.JXL',
+        preview_url:
+          '/view?type=temp&filename=real.JXL&subfolder=nested%20folder',
+      },
+      expected: {
+        preview: 'webp',
+        prefer_original: 'jxl',
+        type: 'temp',
+        filename: 'real.JXL',
+        subfolder: 'nested folder',
+      },
+    },
+    {
+      name: 'does not use an explicitly nominated preview as the original',
+      asset: {
+        preview_id: 'thumbnail-id',
+        preview_url: '/api/view?filename=other.jxl&type=output',
+      },
+    },
+    {
+      name: 'does not use a thumbnail URL as the original',
+      asset: { thumbnail_url: '/api/view?filename=other.jxl&type=output' },
+    },
+    {
+      name: 'does not use an off-origin view',
+      asset: {
+        preview_url:
+          'https://cdn.example/api/view?filename=other.jxl&type=output',
+      },
+    },
+    {
+      name: 'does not use an unsupported root',
+      asset: { preview_url: '/api/view?filename=other.jxl&type=models' },
+    },
+    {
+      name: 'does not guess between two roots for a loader path',
+      asset: { loader_path: 'real.JXL', tags: ['temp', 'output'] },
+    },
+    {
+      name: 'does not guess a root for a loader path without a root tag',
+      asset: { loader_path: 'real.JXL', tags: ['gallery'] },
+    },
+  ]
+
+  it.for(cases)('$name', ({ asset, expected }) => {
+    expect(
+      queryParams(
+        getLocalJxlPreviewUrl(createAsset({ name: 'Friendly.JXL', ...asset })),
+      ),
+    ).toEqual(expected)
+  })
 })
 
 describe('getAssetViewUrl', () => {

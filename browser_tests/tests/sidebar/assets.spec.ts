@@ -17,6 +17,7 @@ import {
   createMockJob,
   createMockJobs,
 } from '@e2e/fixtures/helpers/AssetsHelper'
+import { transparentPng } from '@e2e/fixtures/utils/viewFileMocks'
 import { expect, mergeTests } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
@@ -963,6 +964,67 @@ test.describe('Assets sidebar - cloud exports', { tag: '@cloud' }, () => {
 // ==========================================================================
 // 9. Pagination
 // ==========================================================================
+
+test.describe('Pathless JPEG XL Media Assets', () => {
+  const fileId = '00000000-0000-4000-a000-000000000010'
+  const thumbId = '00000000-0000-4000-a000-000000000011'
+  const name = 'Friendly.JXL'
+  const thumbnailUrl = `/api/assets/${thumbId}/content`
+  const fileUrl = `/api/assets/${fileId}/content`
+
+  test.use({
+    assetMocks: {},
+    modelLibraryOptions: {
+      operators: [
+        withOutputAssets([
+          {
+            ...makeCloudAsset(fileId, name, JOB_IDS.alpha, 1000),
+            loader_path: null,
+            mime_type: 'image/jxl',
+            preview_id: thumbId,
+            preview_url: thumbnailUrl,
+          },
+        ]),
+      ],
+    },
+  })
+
+  test('keeps the nominated thumbnail and inspects the original by file ID', async ({
+    assetApi: _,
+    comfyPage,
+    page,
+  }) => {
+    await comfyPage.featureFlags.setServerFlagsPersistent({
+      assets: true,
+      asset_management: true,
+    })
+    await page.route(`**${thumbnailUrl}`, (route) =>
+      route.fulfill({ contentType: 'image/png', body: transparentPng }),
+    )
+    await page.route(`**${fileUrl}?disposition=inline`, (route) =>
+      route.fulfill({ contentType: 'image/png', body: transparentPng }),
+    )
+    const guessed: URL[] = []
+    await page.route('**/api/view?**', (route) => {
+      const url = new URL(route.request().url())
+      if (url.searchParams.get('filename') !== name) return route.fallback()
+      guessed.push(url)
+      return route.fulfill({ status: 404 })
+    })
+
+    const tab = comfyPage.menu.assetsTab
+    await tab.open()
+    const card = tab.getAssetCardByName('Friendly')
+    const thumbnail = card.getByRole('img', { name })
+    await expect(thumbnail).toHaveAttribute('src', thumbnailUrl)
+    await expect(thumbnail).toHaveJSProperty('naturalWidth', 1)
+    await card.dblclick()
+    const detail = page.getByTestId('asset-details-image')
+    await expect(detail).toHaveAttribute('src', `${fileUrl}?disposition=inline`)
+    await expect(detail).toHaveJSProperty('naturalWidth', 1)
+    expect(guessed).toEqual([])
+  })
+})
 
 test.describe('Assets sidebar - pagination', () => {
   test.use({
