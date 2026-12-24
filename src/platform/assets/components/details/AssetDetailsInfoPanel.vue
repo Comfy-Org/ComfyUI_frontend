@@ -62,57 +62,59 @@
           </ul>
         </header>
 
-        <section
-          v-if="savedIn"
-          class="flex flex-col gap-2.5 px-5 py-3.5"
-          :aria-label="$t('assetDetails.savedIn')"
-        >
-          <h3 :class="SECTION_LABEL">{{ $t('assetDetails.savedIn') }}</h3>
-          <p class="m-0 flex min-w-0 items-baseline gap-1.5 text-sm">
-            <span class="truncate" :title="savedIn.folder">
-              {{ savedIn.folder }}
-            </span>
-            <span class="shrink-0 text-muted-foreground" aria-hidden="true">
-              ·
-            </span>
-            <span class="shrink-0 text-muted-foreground">
-              {{ savedIn.source }}
-            </span>
-          </p>
-        </section>
-
-        <section
-          v-if="rows.length > 0 || identityRows.length > 0"
-          class="flex flex-col gap-2.5 px-5 py-3.5"
-          :aria-label="$t('assetDetails.assetDetails')"
-        >
-          <h3 :class="SECTION_LABEL">{{ $t('assetDetails.assetDetails') }}</h3>
-          <dl class="m-0 flex flex-col gap-1.5 text-xs">
-            <div
-              v-for="row in rows"
-              :key="row.label"
-              class="flex items-baseline justify-between gap-4"
-            >
-              <dt class="shrink-0 text-white/70">{{ row.label }}</dt>
-              <dd class="m-0 min-w-0 truncate font-normal tabular-nums">
-                {{ row.value }}
-              </dd>
-            </div>
-            <AssetDetailsCopyRow
-              v-for="row in identityRows"
-              :key="`${row.label}:${row.value}`"
-              v-bind="row"
-            />
-          </dl>
-        </section>
-
         <AssetLineageSections
           :key="asset.id"
           :asset-id="identity?.id"
           :is-upload
           :is-hidden="trail.at(-1)?.kind === 'copies'"
           @open="trail = [...trail, $event]"
-        />
+        >
+          <section
+            v-if="savedIn"
+            class="flex flex-col gap-2.5 px-5 py-3.5"
+            :aria-label="$t('assetDetails.savedIn')"
+          >
+            <h3 :class="SECTION_LABEL">{{ $t('assetDetails.savedIn') }}</h3>
+            <p class="m-0 flex min-w-0 items-baseline gap-1.5 text-sm">
+              <span class="truncate" :title="savedIn.folder">
+                {{ savedIn.folder }}
+              </span>
+              <span class="shrink-0 text-muted-foreground" aria-hidden="true">
+                ·
+              </span>
+              <span class="shrink-0 text-muted-foreground">
+                {{ savedIn.source }}
+              </span>
+            </p>
+          </section>
+
+          <section
+            v-if="rows.length > 0 || identityRows.length > 0"
+            class="flex flex-col gap-2.5 px-5 py-3.5"
+            :aria-label="$t('assetDetails.assetDetails')"
+          >
+            <h3 :class="SECTION_LABEL">
+              {{ $t('assetDetails.assetDetails') }}
+            </h3>
+            <dl class="m-0 flex flex-col gap-1.5 text-xs">
+              <div
+                v-for="row in rows"
+                :key="row.label"
+                class="flex items-baseline justify-between gap-4"
+              >
+                <dt class="shrink-0 text-white/70">{{ row.label }}</dt>
+                <dd class="m-0 min-w-0 truncate font-normal tabular-nums">
+                  {{ row.value }}
+                </dd>
+              </div>
+              <AssetDetailsCopyRow
+                v-for="row in identityRows"
+                :key="`${row.label}:${row.value}`"
+                v-bind="row"
+              />
+            </dl>
+          </section>
+        </AssetLineageSections>
       </LineageTrail>
     </div>
 

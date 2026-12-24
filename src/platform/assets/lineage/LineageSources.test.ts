@@ -202,7 +202,7 @@ describe('Sources', () => {
     [
       'unrecorded inputs',
       lineage([], { inputs_recorded: false, inputs_complete: false }),
-      "Comfy didn't record the sources for this file.",
+      "Sources weren't recorded for this file.",
     ],
     [
       'unrecorded inputs that only have files it could not check',
@@ -210,15 +210,15 @@ describe('Sources', () => {
         inputs_recorded: false,
         inputs_complete: false,
       }),
-      "Comfy didn't record the sources for this file.",
+      "Sources weren't recorded for this file.",
     ],
     [
-      'unrecorded inputs guessed from the workflow',
+      'unrecorded inputs that match nothing',
       lineage([input('image', { reason: 'not_recorded' })], {
         inputs_recorded: false,
         inputs_complete: false,
       }),
-      "Comfy didn't record the sources for this file, so these are our best guess from the workflow.",
+      "Sources weren't recorded for this file.",
     ],
     [
       'a partial list',
@@ -231,6 +231,84 @@ describe('Sources', () => {
 
     expect(screen.getByText(help)).toBeInTheDocument()
     expect(screen.queryByText('Not captured')).not.toBeInTheDocument()
+  })
+
+  const UNRECORDED = { inputs_recorded: false, inputs_complete: false }
+  const UNMATCHED = input('unmatched', { reason: 'not_recorded' })
+  const SHORT_BANNER = "Sources weren't recorded for this file."
+  const LONG_BANNER =
+    "Sources weren't recorded for this file, so these are our best guess from the workflow."
+
+  it.for<[string, LineageInput[], string, string[]]>([
+    ['only inputs that match nothing', [UNMATCHED], SHORT_BANNER, []],
+    [
+      'a matched file',
+      [input('image', { state: 'ok', asset_id: 'photo' }), UNMATCHED],
+      LONG_BANNER,
+      ['photo.png', "Can't match"],
+    ],
+    [
+      'several matching copies',
+      [
+        input('image', {
+          state: 'ambiguous',
+          groups: [group(['a']), group(['b'])],
+        }),
+        UNMATCHED,
+      ],
+      LONG_BANNER,
+      ['Same content as 2 files', "Can't match"],
+    ],
+    [
+      'a deleted match',
+      [input('image', { state: 'deleted' }), UNMATCHED],
+      LONG_BANNER,
+      ['Deleted', "Can't match"],
+    ],
+    [
+      'an input that could not be checked',
+      [input('image'), UNMATCHED],
+      SHORT_BANNER,
+      ['Unavailable', "Can't match"],
+    ],
+  ])(
+    'calls unrecorded sources a guess only for a match: %s',
+    async ([, inputs, banner, labels]) => {
+      renderSources(lineage(inputs, UNRECORDED))
+      const sources = await screen.findByRole('region', { name: 'Sources' })
+
+      expect(within(sources).getByText(banner)).toBeInTheDocument()
+      await vi.waitFor(() =>
+        expect(
+          within(sources)
+            .queryAllByText(
+              /^(photo\.png|Same content as|Deleted|Unavailable|Can't match)/,
+            )
+            .map((label) => label.textContent.trim()),
+        ).toEqual(labels),
+      )
+    },
+  )
+
+  it('keeps the count of unchecked inputs when no other input matches', async () => {
+    renderSources(
+      lineage(
+        [UNMATCHED, input('extra', { reason: 'too_many_inputs' })],
+        UNRECORDED,
+      ),
+    )
+    const sources = await screen.findByRole('region', { name: 'Sources' })
+
+    expect(within(sources).getByText(SHORT_BANNER)).toBeInTheDocument()
+    expect(within(sources).getByText('1 file')).toBeInTheDocument()
+    expect(within(sources).queryByText("Can't match")).not.toBeInTheDocument()
+  })
+
+  it("lists a recorded input it can't match", async () => {
+    renderSources(lineage([UNMATCHED]))
+
+    expect(await screen.findByText("Can't match")).toBeInTheDocument()
+    expect(screen.queryByText(SHORT_BANNER)).not.toBeInTheDocument()
   })
 
   it('shows copies of one upload as a single file that opens', async () => {
@@ -470,6 +548,8 @@ describe('the opened file', () => {
     "This file was uploaded, not made in Comfy, so there's no run to show."
   const IDENTICAL =
     "These files are identical, but that doesn't mean one was made from the other."
+  const IDENTICAL_TO_ONE =
+    "Being identical doesn't mean one was made from the other."
   const CLAIMED =
     "The uploader says they edited this in the mask editor, but we can't confirm that."
   const STRIPPED = 'This file was uploaded without its saved workflow.'
@@ -477,7 +557,7 @@ describe('the opened file', () => {
   function panelLines() {
     return screen
       .queryAllByText(
-        /^(Same content as|Edited from|These files|The uploader|This file was|Generation details|Ran on)/,
+        /^(Same content as|This file is identical|Being identical|Edited from|These files|The uploader|This file was|Generation details|Ran on)/,
       )
       .map((line) => line.textContent.trim())
   }
@@ -497,8 +577,8 @@ describe('the opened file', () => {
       true,
       null,
       [
-        'Same content as original.png',
-        IDENTICAL,
+        'This file is identical to original.png.',
+        IDENTICAL_TO_ONE,
         'Generation details',
         UPLOADED,
       ],
@@ -561,8 +641,8 @@ describe('the opened file', () => {
       false,
       RUN,
       [
-        'Same content as original.png',
-        IDENTICAL,
+        'This file is identical to original.png.',
+        IDENTICAL_TO_ONE,
         'Generation details',
         'Ran on',
       ],
@@ -572,7 +652,7 @@ describe('the opened file', () => {
       { sources: ORIGINAL },
       false,
       null,
-      ['Same content as original.png', IDENTICAL],
+      ['This file is identical to original.png.', IDENTICAL_TO_ONE],
     ],
   ])(
     'shows where %s came from above its generation details',

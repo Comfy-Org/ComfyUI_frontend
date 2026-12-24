@@ -4,6 +4,7 @@
     :asset="lineage.asset"
     @open-file="emit('open', { kind: 'file', asset: $event })"
   />
+  <slot />
   <section
     v-if="hasGenerationDetails"
     class="flex flex-col gap-2.5 px-5 py-3.5"
