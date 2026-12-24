@@ -1,4 +1,5 @@
 import { readSsoError, ssoStartUrl } from '@comfyorg/account-core/sso'
+import { stripUrlQuery } from '@comfyorg/shared-frontend-utils/telemetry'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { until } from '@vueuse/core'
@@ -81,7 +82,7 @@ function getBasePath(): string {
 
 function trackPageView(): void {
   useTelemetry()?.trackPageView(document.title, {
-    path: window.location.href,
+    path: stripUrlQuery(window.location.href),
   })
 }
 

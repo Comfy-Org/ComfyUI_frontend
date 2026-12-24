@@ -13,7 +13,10 @@ import type {
   SsoTelemetryEvent,
   WebSessionTelemetryEvent,
 } from '@comfyorg/account-core/telemetry'
-import { createPostHogBeforeSend } from '@comfyorg/shared-frontend-utils/piiUtil'
+import {
+  createPostHogBeforeSend,
+  createPostHogUrlQueryScrub,
+} from '@comfyorg/shared-frontend-utils/piiUtil'
 import {
   COMFY_POSTHOG_OPTIONS,
   DEFAULT_POSTHOG_API_HOST,
@@ -332,6 +335,7 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
                 stripRetiredStarterPromptFlag,
                 filterProactiveGreetingExposure,
                 createPostHogBeforeSend(),
+                createPostHogUrlQueryScrub(),
               ],
             })
             this.isInitialized = true
