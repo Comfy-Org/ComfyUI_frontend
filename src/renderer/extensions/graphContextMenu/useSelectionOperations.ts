@@ -10,10 +10,7 @@ import {
 import { t } from '@/i18n'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import {
-  menuCopyHint,
-  writeMenuCopy,
-} from '@/prototypes/des1417/frame/copyForAssistant'
+import { writeMenuCopy } from '@/prototypes/des1417/frame/copyForAssistant'
 import {
   useCanvasStore,
   useTitleEditorStore,
@@ -49,7 +46,7 @@ export function useSelectionOperations() {
       return
     }
     toast.success(t('g.copied'), {
-      description: menuCopyHint() ?? t('g.itemsCopiedToClipboard'),
+      description: t('g.itemsCopiedToClipboard'),
       duration: 2000,
     })
   }

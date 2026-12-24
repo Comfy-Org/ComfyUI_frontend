@@ -93,13 +93,6 @@ export function writeMenuCopy(
   addReadableNodes(null, items)
 }
 
-/** Where a copy from the menu can go while an assistant is connected. */
-export function menuCopyHint(): string | undefined {
-  return isPrototypeFrame() && useOutsideAssistantStore().connected.length > 0
-    ? 'Paste it on the canvas or in your assistant’s chat.'
-    : undefined
-}
-
 /** Copies where the workflow's file is. The file itself stays private. */
 export function copyWorkflow(workflow: ComfyWorkflow): Promise<void> {
   return copy(

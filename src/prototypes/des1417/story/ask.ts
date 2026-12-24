@@ -310,7 +310,7 @@ const selectTheSamplers: Scenario = {
     read('your selection', 600),
     say({
       p: [
-        'Nothing is selected in “Poster”, so I changed nothing. Select the nodes in ComfyUI, then ask again.',
+        'Nothing is selected in “Poster”. Select the nodes, or copy them and paste them here.',
       ],
     }),
     {
