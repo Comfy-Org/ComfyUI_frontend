@@ -71,7 +71,7 @@ function mintDoc(
   host: SubgraphNode,
 ) {
   const outerDefinition = outer.asSerialisable()
-  outerDefinition.nodes = (outerDefinition.nodes ?? []).map((node) =>
+  outerDefinition.nodes = outerDefinition.nodes.map((node) =>
     node.id === INNER_LIVE_ID ? { ...node, id: INNER_DOC_ID } : node,
   )
   return followedDoc(

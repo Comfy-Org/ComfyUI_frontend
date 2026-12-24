@@ -3036,7 +3036,7 @@ export class LiveGraphApplier {
     graph: LGraph,
     node: LGraphNode,
   ): readonly string[] | null | undefined {
-    const definitionId = String(graph.id)
+    const definitionId = graph.id
     if (graph.rootGraph.subgraphs.get(definitionId) !== graph) return null
     const docId = this.docInteriorId(definitionId, String(node.id), undefined)
     if (docId === undefined) return null
