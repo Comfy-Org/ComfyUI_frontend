@@ -894,6 +894,7 @@ function startAgentCrdtFollower(
   }
 
   function clearProjectionStaleness(workflowId: string): void {
+    if (projection.hasFailedRepair(workflowId)) return
     if (projectionFailureFor.value === workflowId)
       projectionFailureFor.value = null
   }
@@ -1567,6 +1568,7 @@ function startAgentCrdtFollower(
     if (outcome === null) {
       const pending =
         projection.hasPendingFailure(workflowId) ||
+        projection.hasFailedRepair(workflowId) ||
         (getGraph() === null && projectionFailureFor.value === workflowId)
       if (!pending) clearProjectionStaleness(workflowId)
       return !pending
@@ -1587,7 +1589,8 @@ function startAgentCrdtFollower(
       )
       reportPendingFrames(workflowId, 'applied_deferred', recovered)
       clearProjectionStaleness(workflowId)
-      return true
+      if (catchUpAwaitingProjectionFor === workflowId) clearSyncStaleness()
+      return !projection.hasFailedRepair(workflowId)
     }
     markProjectionStale(workflowId)
     return false
@@ -1892,10 +1895,14 @@ function startAgentCrdtFollower(
     if (blocked) return
     const bound = subscribedWorkflowId.value
     if (bound === null) return
+    const repairWasHeld = projection.hasFailedRepair(bound)
     const outcome = projection.reconcileLinks(bound, pendingLinkInputs(bound))
-    if (outcome.applied) {
-      if (outcome.failureCount > 0 || projection.hasPendingFailure(bound))
-        markProjectionStale(bound)
+    if (outcome.applied || repairWasHeld) {
+      const stale =
+        (outcome.applied && outcome.failureCount > 0) ||
+        projection.hasFailedRepair(bound) ||
+        projection.hasPendingFailure(bound)
+      if (stale) markProjectionStale(bound)
       else clearProjectionStaleness(bound)
     }
     drainRejectedOps(bound)

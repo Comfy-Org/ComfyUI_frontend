@@ -199,6 +199,7 @@ async function setUpFixture(
   page: Page,
   holdUpdates: boolean,
   controlledClock: boolean,
+  crdtDebugEnabled: boolean,
 ) {
   if (controlledClock) await page.clock.install()
   await page.route('**/api/object_info', (route) =>
@@ -245,6 +246,7 @@ async function setUpFixture(
   })
 
   await bootAgentApp(page, true, {
+    features: { 'Comfy.Agent.CrdtDebug': crdtDebugEnabled },
     objectInfo: 'server',
     settings: {
       'Comfy.VueNodes.Enabled': true,
@@ -406,10 +408,17 @@ export const autogrowHandWiredLinkTest = test.extend<{
   holdImageUpdates: [false, { option: true }],
   controlledClock: [false, { option: true }],
   autogrowHandWiredLink: async (
-    { page, holdImageUpdates, controlledClock },
+    { page, holdImageUpdates, controlledClock, crdtDebugEnabled },
     use,
   ) => {
-    await use(await setUpFixture(page, holdImageUpdates, controlledClock))
+    await use(
+      await setUpFixture(
+        page,
+        holdImageUpdates,
+        controlledClock,
+        crdtDebugEnabled,
+      ),
+    )
   },
 })
 

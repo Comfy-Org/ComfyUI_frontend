@@ -52,8 +52,15 @@ interface BoundTarget {
   collector: DocChangeCollector
   reportedPendingNodes: Map<string, NodeChange>
   failedProjections: FailedProjection[]
+  failedRepair: FailedRepair | null
   unreportedCreatedNodeIds: NodeId[]
   deferred: 'none' | 'catch-up' | 'stored' | 'mixed'
+}
+
+/** Document links a configure repair could not put on the graph it ran on. */
+interface FailedRepair {
+  graph: LGraph
+  links: ReadonlySet<string>
 }
 
 interface FailedProjection {
@@ -404,6 +411,7 @@ export class AgentCrdtProjection {
       collector: new DocChangeCollector(follower.doc),
       reportedPendingNodes: new Map(),
       failedProjections: [],
+      failedRepair: null,
       unreportedCreatedNodeIds: [],
       deferred: 'none',
     })
@@ -498,11 +506,9 @@ export class AgentCrdtProjection {
       ),
       ownsInput,
     )
+    target.failedRepair = null
     if (links.size === 0) return { applied: false, nodes: EMPTY_DELTA }
-    // Configure repair is valid only at this verified reload boundary. A
-    // failed repair must not enter the ordinary frame retry queue and replay
-    // against a later graph without repeating those eligibility checks.
-    return this.project(
+    const { outcome } = this.project(
       workflowId,
       target,
       linkChanges(links),
@@ -511,7 +517,32 @@ export class AgentCrdtProjection {
         opIds: [],
       },
       'merge',
-    ).outcome
+    )
+    if (outcome.failureCount > 0) target.failedRepair = { graph, links }
+    return outcome
+  }
+
+  /**
+   * Whether a failed configure repair still leaves a document link off the
+   * graph it ran on. Read-only: it is never replayed, and it ends once the
+   * links are present or gone from the document, or the graph is replaced.
+   */
+  hasFailedRepair(workflowId: string): boolean {
+    const target = this.targets.get(workflowId)
+    const repair = target?.failedRepair
+    if (!target || !repair) return false
+    const graph = this.getGraph()
+    const doc = target.follower.doc
+    if (graph === null || !hasReadableSchema(doc)) return true
+    const docLinks = linksMap(doc)
+    const unresolved =
+      graph === repair.graph &&
+      [...repair.links].some(
+        (key) =>
+          docLinks.has(key) && !this.applier.documentLinkIsPresent(doc, key),
+      )
+    if (!unresolved) target.failedRepair = null
+    return unresolved
   }
 
   /** Replays every failed frame oldest first; frames that fail again stay queued. */
@@ -636,6 +667,7 @@ export class AgentCrdtProjection {
     target?.reportedPendingNodes.clear()
     if (target) {
       target.failedProjections.length = 0
+      target.failedRepair = null
       target.unreportedCreatedNodeIds.length = 0
       target.deferred = 'none'
     }

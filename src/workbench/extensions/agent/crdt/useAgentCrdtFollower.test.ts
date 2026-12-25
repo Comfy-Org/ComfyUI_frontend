@@ -14,7 +14,15 @@ import { fromPartial } from '@total-typescript/shoehorn'
  * the FE-1901 bounded subscribe retry, the FE-1902 sessionStorage rebind,
  * the frame-handler status surface, and total teardown.
  */
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { defineComponent, nextTick, ref, shallowRef } from 'vue'
 import type { Ref } from 'vue'
 
@@ -146,6 +154,7 @@ const projectionState = vi.hoisted(() => {
         null,
     ),
     hasPendingFailure: vi.fn((_workflowId: string) => false),
+    hasFailedRepair: vi.fn((_workflowId: string) => false),
     canvasAbsenceFromDocument: vi.fn(
       (_workflowId: string): DocumentAbsence => 'none',
     ),
@@ -186,6 +195,7 @@ vi.mock<unknown>(import('./agentCrdtProjection'), () => ({
     reconcileLinks = projectionState.reconcileLinks
     retryFailed = projectionState.retryFailed
     hasPendingFailure = projectionState.hasPendingFailure
+    hasFailedRepair = projectionState.hasFailedRepair
     canvasAbsenceFromDocument = projectionState.canvasAbsenceFromDocument
     revertRejected = projectionState.revertRejected
     replaceOnNextFrame = projectionState.replaceOnNextFrame
@@ -217,6 +227,9 @@ import { SUBSCRIBE_ACK_TIMEOUT_MS } from './lifecycleTiming'
 import {
   STALE_AFTER_MS,
   SUBSCRIBE_CATCHUP_GRACE_MS,
+  destroyAgentFollowerSessions,
+  reconcileRetainedAgentFollowerGraphs,
+  retainAgentFollowerSessionsForPage,
   useAgentCrdtFollower,
 } from './useAgentCrdtFollower'
 import type { AgentCrdtFollowerOptions } from './useAgentCrdtFollower'
@@ -356,6 +369,7 @@ describe('useAgentCrdtFollower', () => {
         projectionState.applied([], projectionState.NO_NODES, 0, true),
       )
     projectionState.hasPendingFailure.mockReset().mockReturnValue(false)
+    projectionState.hasFailedRepair.mockReset().mockReturnValue(false)
     projectionState.noteLocalWrites.mockReset()
     projectionState.settleLocalWrites.mockReset()
     projectionState.canvasAbsenceFromDocument
@@ -1046,6 +1060,91 @@ describe('useAgentCrdtFollower', () => {
       await nextTick()
       graph.value = fromPartial<LGraph>({})
       await nextTick()
+
+      expect(status().canvasMayBeStale).toBe(false)
+      unmount()
+    })
+
+    it('settles a deferred catch-up when a live frame retries its failed projection', async () => {
+      const graph = shallowRef<LGraph | null>(null)
+      const { unmount, status } = mountFollower('wf-1', true, () => graph.value)
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 1,
+      })
+      agentSocket.drop()
+      agentSocket.open()
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 2,
+      })
+      projectionState.applyFrame.mockReturnValueOnce(
+        projectionState.notApplied(),
+      )
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 2,
+        catchUp: true,
+      })
+      projectionState.applyCollected.mockReturnValueOnce(
+        projectionState.applied([], projectionState.NO_NODES, 1),
+      )
+      projectionState.hasPendingFailure.mockReturnValue(true)
+      graph.value = fromPartial<LGraph>({})
+      await nextTick()
+
+      expect(status().canvasMayBeStale).toBe(true)
+
+      projectionState.retryFailed.mockReturnValueOnce(
+        projectionState.applied([], projectionState.NO_NODES, 1),
+      )
+      dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 3 })
+
+      expect(status().canvasMayBeStale).toBe(true)
+
+      projectionState.hasPendingFailure.mockReturnValue(false)
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 4 })
+
+      expect(status().canvasMayBeStale).toBe(false)
+      expect(status().canvasStaleCause).toBeNull()
+      unmount()
+    })
+
+    it('keeps a failed configure repair stale until a later repair reconnects the link', async () => {
+      const graph = fromPartial<LGraph>({})
+      const { unmount, status } = mountFollower('wf-1', true, () => graph)
+      retainAgentFollowerSessionsForPage(agentSocket.transport)
+      onTestFinished(destroyAgentFollowerSessions)
+      dispatchFrame('doc_subscribed', {
+        ok: true,
+        workflow_id: 'wf-1',
+        seq: 0,
+      })
+      bridge().isSubscribeBaselineIntegrated = true
+      await nextTick()
+      expect(status().canvasMayBeStale).toBe(false)
+
+      projectionState.reconcileLinks.mockReturnValueOnce(
+        projectionState.applied([], projectionState.NO_NODES, 1),
+      )
+      projectionState.hasFailedRepair.mockReturnValue(true)
+      reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
+
+      expect(status().canvasMayBeStale).toBe(true)
+
+      dispatchFrame('doc_update', { workflowId: 'wf-1', seq: 1 })
+
+      expect(status().canvasMayBeStale).toBe(true)
+      expect(status().canvasStaleCause).toBe('projection_failed')
+
+      projectionState.reconcileLinks.mockImplementationOnce(() => {
+        projectionState.hasFailedRepair.mockReturnValue(false)
+        return projectionState.applied()
+      })
+      reconcileRetainedAgentFollowerGraphs({ graph, restoreHistory: false })
 
       expect(status().canvasMayBeStale).toBe(false)
       unmount()

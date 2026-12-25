@@ -164,10 +164,11 @@ function bindAndCatchUp(
   graph: LGraph,
   saved: ISerialisedGraph,
   deps: ConstructorParameters<typeof AgentCrdtProjection>[1] = {},
+  getGraph: () => LGraph = () => graph,
 ) {
   const host = mint(toWorkflowJson(saved), CATALOG)
   const follower = new FollowerDoc()
-  const projection = new AgentCrdtProjection(() => graph, deps)
+  const projection = new AgentCrdtProjection(getGraph, deps)
   projection.bind(WORKFLOW_ID, follower)
   let seq = 0
   const deliver = (update: Uint8Array, classification: FrameClassification) => {
@@ -273,6 +274,67 @@ describe('AgentCrdtProjection graph reconfiguration', () => {
       failureCount: 1,
     })
     expect(projection.hasPendingFailure(WORKFLOW_ID)).toBe(false)
+  })
+
+  it('keeps a failed configure repair as evidence until a later repair reconnects the link', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+    const linkId = note.getInputLink(0)?.id
+
+    note.disconnectInput(0)
+    vi.spyOn(source, 'connect').mockImplementationOnce(() => {
+      throw new Error('configure repair failed')
+    })
+    projection.reconcileLinks(WORKFLOW_ID)
+
+    expect(note.getInputLink(0)).toBeNull()
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+    expect(projection.retryFailed(WORKFLOW_ID)).toBeNull()
+    expect(note.getInputLink(0)).toBeNull()
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: true,
+      failureCount: 0,
+    })
+    expect(note.getInputLink(0)?.id).toBe(linkId)
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(false)
+  })
+
+  it('ends failed configure repair evidence once the document drops the link or the graph is replaced', () => {
+    const { graph, source, note } = buildLiveGraph()
+    let liveGraph: LGraph = graph
+    const { host, hostEdit, projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+      {},
+      () => liveGraph,
+    )
+    onTestFinished(destroy)
+    const failRepair = () => {
+      note.disconnectInput(0)
+      vi.spyOn(source, 'connect').mockImplementationOnce(() => {
+        throw new Error('configure repair failed')
+      })
+      projection.reconcileLinks(WORKFLOW_ID)
+    }
+
+    failRepair()
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+    liveGraph = buildLiveGraph().graph
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(false)
+
+    liveGraph = graph
+    failRepair()
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+    hostEdit(() => {
+      for (const key of [...linksMap(host).keys()]) linksMap(host).delete(key)
+    })
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(false)
   })
 
   it('does not reapply matching links or an unreadable document', () => {
