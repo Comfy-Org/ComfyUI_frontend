@@ -277,6 +277,7 @@ function handleSearch(query: string) {
   handleSearchBase(query.trim(), searchableNavItems.value)
   if (query) {
     activeCategoryKey.value = null
+    layoutRef.value?.closeLeftPanel?.()
   } else if (!activeCategoryKey.value) {
     activeCategoryKey.value = defaultCategory.value?.key ?? null
   }
@@ -284,7 +285,7 @@ function handleSearch(query: string) {
 
 function onNavItemClick(id: string) {
   activeCategoryKey.value = id
-  layoutRef.value?.closeLeftPanel()
+  layoutRef.value?.closeLeftPanel?.()
 }
 
 const searchResults = computed<ISettingGroup[]>(() => getSearchResults(null))

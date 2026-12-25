@@ -1666,6 +1666,7 @@ function onSelectNavItem(value: string | null) {
   invalidateDetailWork()
   activeDetail.value = null
   selectedNavItem.value = value
+  modalLayout.value?.closeLeftPanel?.()
 }
 
 const onOpenTemplate = async () => {

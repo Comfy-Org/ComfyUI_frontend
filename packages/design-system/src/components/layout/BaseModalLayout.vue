@@ -41,7 +41,11 @@
         <slot name="leftPanel" />
       </nav>
 
-      <div class="flex flex-col overflow-hidden bg-background">
+      <div
+        :inert="mainContentInert"
+        :aria-hidden="mainContentInert || undefined"
+        class="flex flex-col overflow-hidden bg-background"
+      >
         <header v-if="$slots.header" :class="headerClass">
           <div :class="headerContentClass">
             <Button
@@ -273,6 +277,10 @@ const gridStyle = computed(() => {
   }
 })
 
+const mainContentInert = computed(
+  () => !notMobile.value && (showLeftPanel.value || isRightPanelOpen.value),
+)
+
 const toggleLeftPanel = () => {
   if (notMobile.value) {
     isLeftPanelOpen.value = !isLeftPanelOpen.value
@@ -299,6 +307,11 @@ function handleEscape(event: KeyboardEvent) {
   if (isRightPanelOpen.value) {
     event.stopPropagation()
     isRightPanelOpen.value = false
+    return
+  }
+  if (!notMobile.value && mobileMenuOpen.value) {
+    event.stopPropagation()
+    mobileMenuOpen.value = false
   }
 }
 
