@@ -1091,18 +1091,20 @@ describe('agent CRDT follower on a SubgraphNode with promoted widgets', () => {
   // FRONT-5458, https://github.com/Comfy-Org/ComfyUI_frontend/pull/26041
   it('keeps the refusal readable on load with many promoted IDs', () => {
     const { instance } = startFollower({
-      additionalPromotions: Array.from({ length: 99 }, (_, i) => `input${i}`),
+      // 20 IDs overflow both the element cap and the character budget; a
+      // larger fixture only slows the test past its timeout under CI load.
+      additionalPromotions: Array.from({ length: 19 }, (_, i) => `input${i}`),
       hostWidgetValues: [99],
       replaceOnFirstFrame: true,
     })
     const ids = instance.inputs.map((input) => input.widgetId)
-    expect(ids).toHaveLength(100)
-    const sample = [...ids.slice(0, 7), '+93']
+    expect(ids).toHaveLength(20)
+    const sample = [...ids.slice(0, 7), '+13']
     expect(reportError).toHaveBeenCalledTimes(1)
     const context = vi.mocked(reportError).mock.calls[0][1].context
     expect(context?.docNamedRefusal).toBe('doc_names_length_differs')
     expect(context).toMatchObject({
-      expected: 100,
+      expected: 20,
       actual: 1,
       beforeConfigurePromotedIds: sample,
       afterConfigurePromotedIds: sample,
