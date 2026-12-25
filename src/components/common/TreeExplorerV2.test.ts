@@ -241,7 +241,12 @@ describe('TreeExplorerV2 context menu order', () => {
 
     const menu = await openContextMenu()
 
-    expect(readMenuEntries(menu)).toEqual(['Add to favorites', '---', 'Delete'])
+    expect(readMenuEntries(menu)).toEqual([
+      'Add to favorites',
+      '---',
+      'Edit',
+      'Delete',
+    ])
   })
 
   it('omits the separator when Delete is hidden', async () => {

@@ -126,6 +126,12 @@ const menuItems = computed<MenuItem[]>(() => {
       visible: hasDelete && hasPrecedingVisibleItem,
     },
     {
+      label: t('g.edit'),
+      icon: 'icon-[lucide--square-pen]',
+      visible: hasDelete,
+      command: handleEditBlueprint,
+    },
+    {
       label: t('g.delete'),
       icon: 'icon-[lucide--trash-2]',
       visible: hasDelete,
@@ -143,6 +149,13 @@ function handleToggleBookmark() {
   const node = contextMenuNode.value
   if (node?.data) {
     nodeBookmarkStore.toggleBookmark(node.data)
+  }
+}
+
+function handleEditBlueprint() {
+  const name = contextMenuNode.value?.data?.name
+  if (name) {
+    void subgraphStore.editBlueprint(name)
   }
 }
 
