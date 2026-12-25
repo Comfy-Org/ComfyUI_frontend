@@ -2676,6 +2676,7 @@
   "imageCrop": {
     "loading": "Loading...",
     "noInputImage": "No input image connected",
+    "runToSeeInputImage": "Run the workflow to see the input image",
     "cropPreviewAlt": "Crop preview",
     "ratio": "Ratio",
     "lockRatio": "Lock aspect ratio",
@@ -2994,6 +2995,21 @@
       "switchAccount": "Switch account"
     },
     "scopes": {
+      "comfy-cloud:user:read": {
+        "label": "View your account details"
+      },
+      "comfy-cloud:jobs:write": {
+        "label": "Manage jobs and run partner models using your credits"
+      },
+      "comfy-cloud:workspace-token:mint": {
+        "label": "Access the selected workspace and others when allowed"
+      },
+      "comfy-cloud:billing:write": {
+        "label": "Manage billing, change subscriptions and buy credits"
+      },
+      "comfy-cloud:web-session:mint": {
+        "label": "Sign you in to Comfy Cloud inside Desktop"
+      },
       "mcp:tools:read": {
         "label": "View available workflow tools"
       },
@@ -7744,6 +7760,7 @@
     "recoveredTurnFailed": "The agent could not complete this response.",
     "sendBusy": "A message is already being sent",
     "sendTurnInProgress": "This chat still has a response running. Wait for it to finish, or stop it, then send again.",
+    "sendAwaitingRunApproval": "Approve the card above to run, or cancel it to send a new message.",
     "retryAfterSeconds": "You can try again in {seconds}s.",
     "malformedEvent": "The agent sent an event this panel could not read",
     "coachProgress": "{current} of {total}",

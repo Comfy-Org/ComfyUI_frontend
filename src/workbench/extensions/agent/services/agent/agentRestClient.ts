@@ -24,6 +24,7 @@ import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 import { markErrorReported, reportError } from '@comfyorg/telemetry/reportError'
 import { z } from 'zod'
 
+import { withAgentAuth } from '@/platform/auth/agentAuth'
 import type {
   AuthRejectionStatus,
   AuthRejectionTags,
@@ -70,7 +71,6 @@ import type {
 } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 import { refusedAttachmentsMessage } from '@/workbench/extensions/agent/utils/attachmentMessages'
 
-import { withAgentAuth } from './agentAuth'
 import { takePendingPreviousCredential } from './agentOwnerHandoff'
 import {
   agentRequestFailureFingerprint,

@@ -200,6 +200,11 @@ export interface LiveGraphApplierDeps {
    * register is not rewound under the edit.
    */
   holdsLocalWrite?(nodeId: string, widget: string, docValue: unknown): boolean
+  holdsLocalInteriorWrite?(
+    node: LGraphNode,
+    widget: string,
+    docValue: unknown,
+  ): boolean
   /**
    * True while a local link edit on this input has not reached the document
    * yet; a document link into the input is then left unapplied so the edit
@@ -466,14 +471,22 @@ function valueShape(value: unknown): string {
 }
 
 function diagnosticWidgetNames(widgets: readonly IBaseWidget[]): string[] {
+  return diagnosticList(widgets, (widget) => widget.name)
+}
+
+function diagnosticList<T>(
+  values: readonly T[],
+  describe: (value: T) => string,
+): string[] {
   const names: string[] = []
   let usedChars = 0
-  for (const widget of widgets.slice(0, MAX_SHAPED_ELEMENTS)) {
-    if (usedChars + widget.name.length > MAX_DIAGNOSTIC_LIST_CHARS) break
-    names.push(widget.name)
-    usedChars += widget.name.length
+  for (const value of values.slice(0, MAX_SHAPED_ELEMENTS)) {
+    const name = describe(value)
+    if (usedChars + name.length > MAX_DIAGNOSTIC_LIST_CHARS) break
+    names.push(name)
+    usedChars += name.length
   }
-  const omitted = widgets.length - names.length
+  const omitted = values.length - names.length
   if (omitted > 0) names.push(`+${omitted}`)
   return names
 }
@@ -1141,6 +1154,29 @@ function removedValueControl(node: LGraphNode, name: string): boolean {
     widget.linkedWidgets?.some(
       (linked) => linked.name === name && isValueControlWidget(linked),
     ),
+  )
+}
+
+/**
+ * Whether an overflow alias past a dynamic combo node's last serializable
+ * widget carries a value-control mode the node already has a widget for.
+ * Before #25605, switching a dynamic combo option left the seed's
+ * `control_after_generate` behind on every switch, so workflows and templates
+ * saved then end with an orphan `"randomize"`/`"fixed"`. Nothing reads it;
+ * dropping it is the intended load, not a missing widget.
+ */
+function leakedValueControlTail(
+  node: LGraphNode,
+  name: string,
+  value: WidgetValue,
+): boolean {
+  const index = overflowWidgetIndex(name)
+  if (index === null || !isValueControlMode(value)) return false
+  const serializable = serializableWidgets(node)
+  return (
+    index >= serializable.length &&
+    supportsDynamicWidgetOverflow(node) &&
+    serializable.some(isValueControlWidget)
   )
 }
 
@@ -3276,11 +3312,13 @@ export class LiveGraphApplier {
       if (!target || target.nodeId !== liveInterior.id) continue
       if (!names.has(target.widgetName)) continue
       if (!Object.hasOwn(record, target.widgetName)) continue
-      this.applyHostWidgets(
-        host,
-        { [input.name]: record[target.widgetName] },
-        mode,
+      const value = record[target.widgetName]
+      if (
+        isWidgetValue(value) &&
+        this.holdsLocalWrite(liveInterior, target.widgetName, value)
       )
+        continue
+      this.applyHostWidgets(host, { [input.name]: value }, mode)
     }
   }
 
@@ -3412,8 +3450,9 @@ export class LiveGraphApplier {
   ): void {
     const placeholder =
       isUnregisteredPlaceholder(node) || isConstructorFallbackShell(node)
-    for (const [name] of unresolved) {
+    for (const [name, value] of unresolved) {
       if (explainedWidgetAbsence(node, name, placeholder)) continue
+      if (leakedValueControlTail(node, name, value)) continue
       if (!reportMissing && overflowWidgetIndex(name) === null) continue
       if (undeclaredByNodeDefinition(node, name)) {
         this.incrementFailureCount('widget_undeclared_by_node_definition')
@@ -3507,7 +3546,16 @@ export class LiveGraphApplier {
         expected,
         actual,
         mode,
-        ...identity,
+        ...(identity && {
+          beforeConfigurePromotedIds: diagnosticList(
+            identity.beforeConfigurePromotedIds,
+            (id) => id,
+          ),
+          afterConfigurePromotedIds: diagnosticList(
+            identity.afterConfigurePromotedIds,
+            (id) => id,
+          ),
+        }),
         ...(docNamedRefusal === null
           ? {}
           : {
@@ -3698,7 +3746,7 @@ export class LiveGraphApplier {
       onRootGraph,
       docTypeMatches:
         docNode instanceof Y.Map && docNode.get('type') === node.type,
-      docValueKinds: Array.isArray(widgets) ? widgets.map(hostValueKind) : null,
+      docValueKinds: Array.isArray(widgets) ? hostValueKinds(widgets) : null,
       docProxyWidgetCount:
         docNode instanceof Y.Map ? legacyProxyWidgetCount(docNode) : null,
       ...hostNameCounts(
@@ -3821,6 +3869,10 @@ export class LiveGraphApplier {
     widget: string,
     docValue: WidgetValue,
   ): boolean {
+    if (node.graph && !node.graph.isRootGraph)
+      return (
+        this.deps.holdsLocalInteriorWrite?.(node, widget, docValue) ?? false
+      )
     return (
       this.deps.holdsLocalWrite?.(String(node.id), widget, docValue) ?? false
     )
@@ -5087,6 +5139,14 @@ function docNamesState(shape: DocPromotedWidgets | null): string {
   if (shape === null) return 'no_doc_node'
   if (shape.promotedNames === undefined) return 'no_definition'
   return shape.promotedNames === null ? 'unreadable' : 'read'
+}
+
+/** The first kinds and a `+N` omitted count, so a long array cannot exhaust the diagnostic budget. */
+function hostValueKinds(values: readonly unknown[]): string[] {
+  const kinds = values.slice(0, MAX_SHAPED_ELEMENTS).map(hostValueKind)
+  const omitted = values.length - kinds.length
+  if (omitted > 0) kinds.push(`+${omitted}`)
+  return kinds
 }
 
 /** The shape of one opaque host value, never the value itself. */
