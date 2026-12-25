@@ -156,6 +156,7 @@
         :inert="isChromeHiddenByStartScreen"
       />
       <NodeSelectionModeBanner />
+      <AgentConsentMini v-if="comfyAppReady && !linearMode" />
       <NewTabStartScreen v-if="comfyAppReady" />
     </template>
   </LiteGraphCanvasSplitterOverlay>
@@ -304,6 +305,7 @@ import { useTextPreviewSystem } from '@/systems/textPreviewSystem'
 import { forEachNode } from '@/utils/graphTraversalUtil'
 import { isSubgraph } from '@/utils/typeGuardUtil'
 import { collapseOutsideSelectionOnPrimaryPointerDown } from '@/workbench/eventHelpers'
+import AgentConsentMini from '@/workbench/extensions/agent/components/agent/AgentConsentMini.vue'
 import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useAgentDockMount'
 
 import DistributeGapHandles from './DistributeGapHandles.vue'

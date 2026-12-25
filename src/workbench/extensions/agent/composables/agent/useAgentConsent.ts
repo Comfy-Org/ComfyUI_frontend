@@ -26,6 +26,7 @@ import {
 import type { PendingSignInAccept } from '@/workbench/extensions/agent/services/agent/pendingSignInAccept'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
+import { useAgentConsentMiniStore } from '@/workbench/extensions/agent/stores/agent/agentConsentMiniStore'
 import {
   agentConsentFailureReport,
   useAgentConsentStore,
@@ -39,7 +40,7 @@ export const CONSENT_DIALOG_KEY = 'agent-consent'
 const ERROR_WORKFLOW_RESTORE_TIMEOUT_MS = 10_000
 const SIGNED_IN_USER_TIMEOUT_MS = 10_000
 const CONSENT_MEDIA_BASE = 'https://media.comfy.org/website/comfy-agent'
-const CONSENT_VIDEO_SOURCES = [
+export const CONSENT_VIDEO_SOURCES = [
   {
     src: `${CONSENT_MEDIA_BASE}/agent-consent-v2-1280.webm`,
     type: 'video/webm',
@@ -49,7 +50,7 @@ const CONSENT_VIDEO_SOURCES = [
     type: 'video/mp4',
   },
 ]
-const CONSENT_POSTER_SRC = `${CONSENT_MEDIA_BASE}/agent-consent-v2-poster.jpg`
+export const CONSENT_POSTER_SRC = `${CONSENT_MEDIA_BASE}/agent-consent-v2-poster.jpg`
 
 const AgentConsentCard = defineAsyncComponent(
   () =>
@@ -63,6 +64,11 @@ export interface ConsentOfferHooks {
   onExit?: (exit: 'declined' | 'dismissed') => void
   /** Kept with a signed-out Agree so the chip comes back after a sign-in reload. */
   errorContext?: AgentErrorContext
+  /**
+   * Prototype: 'mini' shows the card in the canvas corner instead of the
+   * modal dialog. No scrim, and nothing opens until the user accepts.
+   */
+  presentation?: 'dialog' | 'mini'
 }
 
 const CARD_ERROR_TYPE = {
@@ -73,6 +79,7 @@ const CARD_ERROR_TYPE = {
 
 export function useAgentConsent() {
   const dialogStore = useDialogStore()
+  const miniStore = useAgentConsentMiniStore()
   const { showSignInDialog } = useAuthDialogs()
   const consentStore = useAgentConsentStore()
   const introductionStore = useAgentConsentIntroductionStore()
@@ -99,11 +106,37 @@ export function useAgentConsent() {
     trigger: AgentConsentTrigger,
     persistOnAccept = true,
     expectedIdentity?: string,
-    { canShow, onExit }: ConsentOfferHooks = {},
+    { canShow, onExit, presentation = 'dialog' }: ConsentOfferHooks = {},
     initialError: ConsentCardError | '' = '',
   ): Promise<boolean> {
-    if ((canShow && !canShow()) || dialogStore.isDialogOpen(CONSENT_DIALOG_KEY))
+    if (
+      (canShow && !canShow()) ||
+      dialogStore.isDialogOpen(CONSENT_DIALOG_KEY) ||
+      miniStore.isOpen
+    )
       return Promise.resolve(false)
+    const mini = presentation === 'mini'
+    const closeCard = (): void => {
+      if (mini) miniStore.close()
+      else dialogStore.closeDialog({ key: CONSENT_DIALOG_KEY })
+    }
+    const updateCard = (
+      contentProps: { accepting: boolean; error: ConsentCardError | '' },
+      closable: boolean,
+    ): void => {
+      if (mini) {
+        miniStore.update(contentProps, closable)
+        return
+      }
+      dialogStore.updateDialog({
+        key: CONSENT_DIALOG_KEY,
+        contentProps,
+        dialogComponentProps: {
+          closable,
+          dismissOnPointerDownOutside: closable,
+        },
+      })
+    }
     return new Promise<boolean>((resolve) => {
       let settled = false
       let saving = false
@@ -123,7 +156,7 @@ export function useAgentConsent() {
         [identity, isLoggedIn],
         () => {
           scopeChanged = true
-          dialogStore.closeDialog({ key: CONSENT_DIALOG_KEY })
+          closeCard()
         },
         { flush: 'sync' },
       )
@@ -133,7 +166,7 @@ export function useAgentConsent() {
         settled = true
         clearPendingSignInAccept()
         stopScopeWatch()
-        dialogStore.closeDialog({ key: CONSENT_DIALOG_KEY })
+        closeCard()
         resolve(result)
       }
 
@@ -152,17 +185,7 @@ export function useAgentConsent() {
           ...agentConsentFailureReport(error, CARD_ERROR_TYPE[kind]),
           ...(kind === 'load' && rateLimitedReadReporting(error)),
         })
-        dialogStore.updateDialog({
-          key: CONSENT_DIALOG_KEY,
-          contentProps: {
-            accepting: false,
-            error: kind,
-          },
-          dialogComponentProps: {
-            closable: true,
-            dismissOnPointerDownOutside: true,
-          },
-        })
+        updateCard({ accepting: false, error: kind }, true)
       }
 
       function finishAcceptance(saved: boolean): void {
@@ -175,14 +198,7 @@ export function useAgentConsent() {
       function unlockCard(): void {
         if (settled) return
         saving = false
-        dialogStore.updateDialog({
-          key: CONSENT_DIALOG_KEY,
-          contentProps: { accepting: false, error: '' },
-          dialogComponentProps: {
-            closable: true,
-            dismissOnPointerDownOutside: true,
-          },
-        })
+        updateCard({ accepting: false, error: '' }, true)
       }
 
       async function retryFailedLoad(): Promise<void> {
@@ -204,14 +220,7 @@ export function useAgentConsent() {
         if (retrying !== 'load') markIntroductionResponded()
         saving = true
         cardError = ''
-        dialogStore.updateDialog({
-          key: CONSENT_DIALOG_KEY,
-          contentProps: { accepting: true, error: '' },
-          dialogComponentProps: {
-            closable: false,
-            dismissOnPointerDownOutside: false,
-          },
-        })
+        updateCard({ accepting: true, error: '' }, false)
 
         try {
           if (retrying === 'load') {
@@ -227,53 +236,72 @@ export function useAgentConsent() {
         }
       }
 
+      const cardProps = {
+        title: t('agent.consent.title'),
+        paragraphs: [
+          t('agent.consent.body1'),
+          t(
+            persistOnAccept
+              ? 'agent.consent.body2'
+              : 'agent.consent.body2BeforeSignIn',
+          ),
+        ],
+        videoSources: CONSENT_VIDEO_SOURCES,
+        posterSrc: CONSENT_POSTER_SRC,
+        docsUrl: AGENT_DOCS_URL,
+        requiresSignIn: !persistOnAccept,
+        accepting: false,
+        error: initialError,
+      }
+      const onShown = (): void => {
+        shown = true
+        useTelemetry()?.trackAgentConsentShown({ trigger })
+      }
+      const onReject = (): void => {
+        if (settled) return
+        markIntroductionResponded()
+        endAutomaticActivationVisits()
+        reportOutcome('rejected')
+        onExit?.('declined')
+        closeWith(false)
+      }
+      const onClose = (): void => {
+        if (settled) return
+        settled = true
+        stopScopeWatch()
+        if (shown) {
+          clearPendingSignInAccept()
+          reportOutcome('dismissed')
+          if (!scopeChanged) onExit?.('dismissed')
+        } else reportRequestExit('card_closed_before_mount', trigger)
+        resolve(false)
+      }
+
+      if (mini) {
+        miniStore.show({
+          props: cardProps,
+          closable: true,
+          onShown,
+          onAccept: () => void accept(),
+          onReject,
+          onClose,
+        })
+        return
+      }
+
       dialogStore.showDialog({
         key: CONSENT_DIALOG_KEY,
         component: AgentConsentCard,
         props: {
-          title: t('agent.consent.title'),
-          paragraphs: [
-            t('agent.consent.body1'),
-            t(
-              persistOnAccept
-                ? 'agent.consent.body2'
-                : 'agent.consent.body2BeforeSignIn',
-            ),
-          ],
-          videoSources: CONSENT_VIDEO_SOURCES,
-          posterSrc: CONSENT_POSTER_SRC,
-          docsUrl: AGENT_DOCS_URL,
-          requiresSignIn: !persistOnAccept,
-          accepting: false,
-          error: initialError,
-          onVnodeMounted: () => {
-            shown = true
-            useTelemetry()?.trackAgentConsentShown({ trigger })
-          },
+          ...cardProps,
+          onVnodeMounted: onShown,
           onAccept: () => void accept(),
-          onReject: () => {
-            if (settled) return
-            markIntroductionResponded()
-            endAutomaticActivationVisits()
-            reportOutcome('rejected')
-            onExit?.('declined')
-            closeWith(false)
-          },
+          onReject,
         },
         dialogComponentProps: {
           dismissOnPointerDownOutside: true,
           headless: true,
-          onClose: () => {
-            if (settled) return
-            settled = true
-            stopScopeWatch()
-            if (shown) {
-              clearPendingSignInAccept()
-              reportOutcome('dismissed')
-              if (!scopeChanged) onExit?.('dismissed')
-            } else reportRequestExit('card_closed_before_mount', trigger)
-            resolve(false)
-          },
+          onClose,
         },
       })
     })
