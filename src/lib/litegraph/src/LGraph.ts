@@ -68,6 +68,7 @@ import {
   detachAllNodesFromStores,
   detachNodeFromStores,
 } from '@/core/graph/nodeShell/nodeShellLifecycle'
+import { restoreShadowedNodeId } from '@/core/graph/nodeShell/nodeShellState'
 import {
   GRAPH_SCHEMA_VERSION,
   serializeGraphDocument,
@@ -1289,6 +1290,7 @@ export class LGraph
       return
     }
 
+    restoreShadowedNodeId(node)
     node.id = parseNodeId(node.id) ?? UNASSIGNED_NODE_ID
 
     const nodeWithSameId = this._nodes_by_id[node.id]

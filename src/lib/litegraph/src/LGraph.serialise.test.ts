@@ -11,6 +11,7 @@ import {
 import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useLinkStore } from '@/stores/linkStore'
+import { useNodeDataStore } from '@/stores/nodeDataStore'
 
 import { test } from './__fixtures__/testExtensions'
 
@@ -700,5 +701,52 @@ describe('LGraph Serialisation', () => {
     expect(console.warn).toHaveBeenCalledWith(
       'LiteGraph: ignoring non-serializable extension payload',
     )
+  })
+
+  describe('a node subclass whose own id property shadows the accessor', () => {
+    // Mirrors a custom node class field named `id` under define semantics:
+    // the instance gets its own data property, so writes skip shell state.
+    class ShadowedIdNode extends LGraphNode {
+      constructor(title: string) {
+        super(title)
+        Object.defineProperty(this, 'id', {
+          value: -1,
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        })
+      }
+    }
+
+    test('registers the node in the store under its assigned id', ({
+      expect,
+    }) => {
+      const graph = new LGraph()
+      const node = new ShadowedIdNode('Shadowed')
+      graph.add(node)
+
+      expect(node.id).not.toBe(toNodeId(-1))
+      expect(node._state.id).toBe(node.id)
+      expect(
+        useNodeDataStore()
+          .getGraphNodesFor(graph.rootGraph.id, graph.id)
+          .map(({ id }) => id),
+      ).toEqual([node.id])
+    })
+
+    test('serialises from stored state without reporting a mismatch', ({
+      expect,
+    }) => {
+      const graph = new LGraph()
+      graph.add(new LGraphNode('Plain'))
+      const node = new ShadowedIdNode('Shadowed')
+      node.id = toNodeId(503)
+      graph.add(node)
+
+      const serialized = graph.serialize()
+
+      expect(serialized.nodes.map(({ id }) => String(id))).toContain('503')
+      expect(mockReportError).not.toHaveBeenCalled()
+    })
   })
 })
