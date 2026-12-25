@@ -1918,6 +1918,25 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
   })
 })
 
+type ProjectedDefinition = Extract<
+  GraphOperation,
+  { op: 'define_subgraph' }
+>['subgraph_definition']
+
+interface InteriorLinkRecord {
+  origin_id: unknown
+  target_id: unknown
+}
+
+/** `definition` with its interior links narrowed to those `keep` accepts. */
+function keepingLinks(
+  definition: ProjectedDefinition,
+  keep: (link: InteriorLinkRecord) => boolean,
+): ProjectedDefinition {
+  const links = definition.links as InteriorLinkRecord[]
+  return { ...definition, links: links.filter(keep) }
+}
+
 describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
   function deliverBatch(
     state: ReturnType<typeof startFollower>,
@@ -1948,17 +1967,16 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
   /** A `define_subgraph` the applier accepts as a replacement of the tab's definition. */
   function replaceDefinition(
     state: ReturnType<typeof startFollower>,
+    edit: (definition: ProjectedDefinition) => ProjectedDefinition = (d) => d,
   ): GraphOperation {
-    type Definition = Extract<
-      GraphOperation,
-      { op: 'define_subgraph' }
-    >['subgraph_definition']
     const projected = project(state.hostDoc, CATALOG) as unknown as {
-      definitions: { subgraphs: Definition[] }
+      definitions: { subgraphs: ProjectedDefinition[] }
     }
-    const base = JSON.parse(
-      JSON.stringify(projected.definitions.subgraphs[0]),
-    ) as Definition
+    const base = edit(
+      JSON.parse(
+        JSON.stringify(projected.definitions.subgraphs[0]),
+      ) as ProjectedDefinition,
+    )
     // The applier accepts a replacement only when its digest sorts after the
     // stored one, so each attempt succeeds with probability (1 - stored). 64
     // attempts failed about one call in 65, more often for a second replacement.
@@ -2132,6 +2150,73 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     deliverBatch(state, [replaceDefinition(state), peerAdd(53, [0, 200])], 4)
 
     expect(state.instance.subgraph.getNodeById(toNodeId(53))).toBeDefined()
+    expect(originInto(state, 52, 0)).toBeNull()
+  })
+
+  /** Drops interior `nodeId` and every interior link touching it. */
+  function withoutInterior(nodeId: number) {
+    return (definition: ProjectedDefinition): ProjectedDefinition => {
+      const nodes = definition.nodes as { id: unknown }[]
+      return keepingLinks(
+        {
+          ...definition,
+          nodes: nodes.filter((node) => String(node.id) !== String(nodeId)),
+        },
+        (link) =>
+          String(link.origin_id) !== String(nodeId) &&
+          String(link.target_id) !== String(nodeId),
+      )
+    }
+  }
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198689
+  it('removes an interior node and its link that a peer replacement of the definition drops, keeping the retained node', () => {
+    const state = startFollower({ seedSource: true })
+    expect(originInto(state, 7, 1)).toBe(toNodeId(8))
+
+    deliverBatch(state, [replaceDefinition(state, withoutInterior(8))], 1)
+
+    const ids = state.instance.subgraph.nodes.map((node) => String(node.id))
+    expect(ids).toEqual(['7'])
+    expect(originInto(state, 7, 1)).toBeNull()
+    expect(originInto(state, 7, 0)).toBe(SUBGRAPH_INPUT_ID)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198689
+  it('removes an interior link a peer replacement drops between two nodes it keeps', () => {
+    const state = startFollower({ seedSource: true })
+    expect(originInto(state, 7, 1)).toBe(toNodeId(8))
+
+    deliverBatch(
+      state,
+      [
+        replaceDefinition(state, (definition) =>
+          keepingLinks(definition, (link) => String(link.origin_id) !== '8'),
+        ),
+      ],
+      1,
+    )
+
+    const ids = state.instance.subgraph.nodes.map((node) => String(node.id))
+    expect(ids).toEqual(expect.arrayContaining(['7', '8']))
+    expect(ids).toHaveLength(2)
+    expect(originInto(state, 7, 1)).toBeNull()
+    expect(originInto(state, 7, 0)).toBe(SUBGRAPH_INPUT_ID)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198689
+  it('removes a peer-added interior node and link a later replacement drops', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(state, sinkAdd(52), 2)
+    deliver(state, connectInterior(50, 52, 0, 61), 3)
+    expect(originInto(state, 52, 0)).toBe(toNodeId(50))
+
+    deliverBatch(state, [replaceDefinition(state, withoutInterior(50))], 4)
+
+    const ids = state.instance.subgraph.nodes.map((node) => String(node.id))
+    expect(ids).toHaveLength(2)
+    expect(ids).toEqual(expect.arrayContaining(['7', '52']))
     expect(originInto(state, 52, 0)).toBeNull()
   })
 })

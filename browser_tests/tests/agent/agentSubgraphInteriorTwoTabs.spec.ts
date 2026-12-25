@@ -286,15 +286,40 @@ function interiorTypeCounts(page: Page): Promise<Record<string, number>> {
   })
 }
 
+interface SeedDefinition {
+  id: string
+  name: string
+  nodes: { id: string | number }[]
+  links?: { origin_id: string | number; target_id: string | number }[]
+}
+
+/** `definition` without interior node `nodeId` and the links that touch it. */
+function withoutInterior(nodeId: number) {
+  return (definition: SeedDefinition): SeedDefinition => ({
+    ...definition,
+    nodes: definition.nodes.filter(
+      (node) => String(node.id) !== String(nodeId),
+    ),
+    links: definition.links?.filter(
+      (link) =>
+        String(link.origin_id) !== String(nodeId) &&
+        String(link.target_id) !== String(nodeId),
+    ),
+  })
+}
+
 /** A `define_subgraph` `host` accepts as a replacement of its stored definition. */
 function replaceSeedDefinition(
   host: HostDoc,
+  edit: (definition: SeedDefinition) => SeedDefinition = (d) => d,
 ): Parameters<HostDoc['apply']>[0][number] {
-  const definition = JSON.parse(
-    JSON.stringify(
-      zComfyWorkflow.parse(host.projection()).definitions?.subgraphs[0],
-    ),
-  ) as { id: string; name: string }
+  const definition = edit(
+    JSON.parse(
+      JSON.stringify(
+        zComfyWorkflow.parse(host.projection()).definitions?.subgraphs[0],
+      ),
+    ) as SeedDefinition,
+  )
   // A replacement applies only when its digest sorts after the stored one; 64
   // attempts failed about one call in 65.
   for (let attempt = 0; attempt < 4096; attempt++) {
@@ -1268,6 +1293,55 @@ test.describe(
           )
           await redraw(a.page)
           expect(await linkedOn(tabs)).toEqual([false, true])
+        })
+      } finally {
+        await close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198689
+    test('FE-5428 removes a node and its link from both tabs when the Agent redefines the subgraph without them', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await test.step('the Agent adds an encoder and a sampler, then links them', async () => {
+          await addHeldPair(host, tabs)
+          sendToAll(tabs, host.apply([heldLinkConnect]))
+          await expect.poll(() => linkedOn(tabs)).toEqual([true, true])
+        })
+
+        await test.step('one update redefines the subgraph without the encoder', async () => {
+          sendToAll(
+            tabs,
+            host.apply([replaceSeedDefinition(host, withoutInterior(50))]),
+          )
+          const expected = documentShape(host)
+          expect(expected.nodes).not.toContain('new CLIPTextEncode')
+          expect(expected.nodes).toContain('new KSampler')
+          expect(expected.links).not.toContain(HELD_LINK)
+          await Promise.all(
+            tabs.map(({ nodes }) =>
+              expect(nodes.getNodeLocator('50')).toBeHidden(),
+            ),
+          )
+          await Promise.all(
+            tabs.map(({ nodes }) =>
+              expect(nodes.getNodeLocator('52')).toBeVisible(),
+            ),
+          )
+          await expect
+            .poll(
+              () =>
+                Promise.all(
+                  tabs.map(({ page, seedIds }) => canvasShape(page, seedIds)),
+                ),
+              { timeout: 15_000 },
+            )
+            .toEqual([expected, expected])
         })
       } finally {
         await close()

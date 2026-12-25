@@ -979,6 +979,100 @@ export function removedKeys(
   return removed
 }
 
+/** Interior node keys and links a definition replacement dropped. */
+export interface DroppedInteriors {
+  nodes: Set<string>
+  links: Map<string, InteriorLink>
+}
+
+/**
+ * The interior node keys and links that definition `replaced` held until
+ * `transaction` replaced it with `current`, and that `current` does not hold.
+ * Replacing a map key deletes the old value and every entry under it in the
+ * replacing transaction, and Yjs keeps those items readable until the
+ * transaction's observers have run. So this reads what the replacement itself
+ * removed: an entry deleted in an earlier transaction is not counted.
+ */
+export function droppedByReplacement(
+  replaced: unknown,
+  current: unknown,
+  transaction: Y.Transaction,
+): DroppedInteriors {
+  const dropped: DroppedInteriors = { nodes: new Set(), links: new Map() }
+  if (!(replaced instanceof Y.Map)) return dropped
+  const before = entriesBefore(replaced, transaction)
+  const now = current instanceof Y.Map ? current : undefined
+  for (const [key] of droppedEntries(
+    before.get('nodes'),
+    now?.get('nodes'),
+    transaction,
+  ))
+    dropped.nodes.add(key)
+  for (const [key, value] of droppedEntries(
+    before.get('links'),
+    now?.get('links'),
+    transaction,
+  )) {
+    const link = readInteriorLink(key, valueBefore(value, transaction))
+    if (link) dropped.links.set(key, link)
+  }
+  return dropped
+}
+
+/** Entries `replaced` held before `transaction` that `current` lacks. */
+function droppedEntries(
+  replaced: unknown,
+  current: unknown,
+  transaction: Y.Transaction,
+): [string, unknown][] {
+  if (!(replaced instanceof Y.Map)) return []
+  const kept = current instanceof Y.Map ? current : undefined
+  return [...entriesBefore(replaced, transaction)].filter(
+    ([key]) => !kept?.has(key),
+  )
+}
+
+/** The entries `map` held immediately before `transaction`. */
+function entriesBefore(
+  map: Y.Map<unknown>,
+  transaction: Y.Transaction,
+): Map<string, unknown> {
+  const entries = new Map<string, unknown>()
+  for (const [key, item] of map._map)
+    if (liveBefore(item, transaction))
+      entries.set(key, item.content.getContent().at(-1))
+  return entries
+}
+
+/** Whether `item` existed, undeleted, immediately before `transaction`. */
+function liveBefore(item: Y.Item, transaction: Y.Transaction): boolean {
+  const existed =
+    item.id.clock < (transaction.beforeState.get(item.id.client) ?? 0)
+  return (
+    existed && (!item.deleted || Y.isDeleted(transaction.deleteSet, item.id))
+  )
+}
+
+/** The plain value `value` held immediately before `transaction`. */
+function valueBefore(value: unknown, transaction: Y.Transaction): unknown {
+  if (value instanceof Y.Map)
+    return Object.fromEntries(
+      [...entriesBefore(value, transaction)].map(([key, entry]) => [
+        key,
+        valueBefore(entry, transaction),
+      ]),
+    )
+  if (value instanceof Y.Array) {
+    const items: unknown[] = []
+    for (let item = value._start; item; item = item.right)
+      if (liveBefore(item, transaction))
+        for (const entry of item.content.getContent())
+          items.push(valueBefore(entry, transaction))
+    return items
+  }
+  return value
+}
+
 /** Interior node and link keys a definition held and then deleted. */
 export interface RemovedInteriors {
   nodes: ReadonlySet<string>

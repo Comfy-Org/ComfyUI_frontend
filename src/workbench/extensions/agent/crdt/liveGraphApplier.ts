@@ -166,6 +166,12 @@ export interface FrameChanges {
   /** Interior link keys to drop from the canvas unless the document holds them on the same nodes. */
   interiorLinkDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
+  /**
+   * Interior links a definition replacement dropped, by document link key, as
+   * the replaced definition recorded them.
+   */
+  interiorDroppedLinks?: ReadonlyMap<string, ReadonlyMap<string, InteriorLink>>
+
   /** Live interior node ids to drop when no document node is paired to them. */
   interiorUnpairedDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
@@ -1544,6 +1550,12 @@ export class LiveGraphApplier {
         if (mode === 'replace') this.removeAbsent(graph, doc, context)
         const created: NodeId[] = []
         const touchedNodes = new Set<string>()
+        this.applyInteriorDroppedLinks(
+          graph,
+          doc,
+          changes.interiorDroppedLinks,
+          context,
+        )
         this.applyInteriorDeletes(graph, doc, changes.interiorDeletes, context)
         this.applyInteriorLinkDeletes(
           graph,
@@ -2588,6 +2600,40 @@ export class LiveGraphApplier {
         if (
           !live ||
           this.joinsDocLink(subgraph, definitionId, live, kept?.get(key), names)
+        )
+          continue
+        this.try(context, () => subgraph.removeLink(live.id))
+      }
+    }
+  }
+
+  /**
+   * Removes the live link that joins each link a definition replacement
+   * dropped, unless a link the document still holds joins it.
+   */
+  private applyInteriorDroppedLinks(
+    graph: LGraph,
+    doc: Y.Doc,
+    dropped: FrameChanges['interiorDroppedLinks'],
+    context: RemoteApplyContext,
+  ): void {
+    if (!dropped || dropped.size === 0) return
+    const docLinks = readSubgraphInteriorLinks(doc)
+    const slotNames = readSubgraphInteriorSlotNames(doc)
+    for (const [definitionId, links] of dropped) {
+      const subgraph = graph.rootGraph.subgraphs.get(definitionId)
+      if (!subgraph) continue
+      const kept = [...(docLinks.get(definitionId)?.values() ?? [])]
+      const names = slotNames.get(definitionId)
+      for (const link of links.values()) {
+        const live = [...subgraph.links.values()].find((candidate) =>
+          this.joinsDocLink(subgraph, definitionId, candidate, link, names),
+        )
+        if (
+          !live ||
+          kept.some((docLink) =>
+            this.joinsDocLink(subgraph, definitionId, live, docLink, names),
+          )
         )
           continue
         this.try(context, () => subgraph.removeLink(live.id))

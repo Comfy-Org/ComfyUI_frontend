@@ -5,7 +5,11 @@ import {
 } from '@comfyorg/comfy-multi-player'
 import * as Y from 'yjs'
 
-import { definitionsObserverRoot } from './agentSubgraphDefinitions'
+import type { InteriorLink } from './agentSubgraphDefinitions'
+import {
+  definitionsObserverRoot,
+  droppedByReplacement,
+} from './agentSubgraphDefinitions'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { readDocGroups, SYNCED_NODE_FIELDS } from './liveGraphApplier'
 
@@ -32,6 +36,10 @@ export class DocChangeCollector {
   private readonly interiorLinkAdds = new Map<string, Set<string>>()
   private readonly interiorRecoveredAdds = new Map<string, Set<string>>()
   private readonly interiorRecoveredLinkAdds = new Map<string, Set<string>>()
+  private readonly interiorDroppedLinks = new Map<
+    string,
+    Map<string, InteriorLink>
+  >()
   private readonly groups = new Set<string>()
   private readonly nodesMap: Y.Map<Y.Map<unknown>>
   private readonly linksMap: Y.Map<unknown>
@@ -77,6 +85,12 @@ export class DocChangeCollector {
       interiorLinkAdds: copyKeyed(this.interiorLinkAdds),
       interiorRecoveredAdds: copyKeyed(this.interiorRecoveredAdds),
       interiorRecoveredLinkAdds: copyKeyed(this.interiorRecoveredLinkAdds),
+      interiorDroppedLinks: new Map(
+        [...this.interiorDroppedLinks].map(([definitionId, links]) => [
+          definitionId,
+          new Map(links),
+        ]),
+      ),
       groups: new Set(this.groups),
     }
   }
@@ -100,6 +114,7 @@ export class DocChangeCollector {
     this.interiorLinkAdds.clear()
     this.interiorRecoveredAdds.clear()
     this.interiorRecoveredLinkAdds.clear()
+    this.interiorDroppedLinks.clear()
     this.groups.clear()
   }
 
@@ -181,8 +196,10 @@ export class DocChangeCollector {
       for (const [id, change] of event.changes.keys) {
         this.interiorDefinitions.add(id)
         if (change.action === 'add') this.collectInitialAdditions(id)
-        else if (change.action === 'update')
+        else if (change.action === 'update') {
           this.collectInitialAdditions(id, event.transaction)
+          this.collectReplacementDrops(id, change.oldValue, event.transaction)
+        }
       }
     }
   }
@@ -225,6 +242,28 @@ export class DocChangeCollector {
         if (!stampedNow?.has(stampKey)) addKeyed(recovered, id, key)
       }
     }
+  }
+
+  /**
+   * Yjs reports a replaced definition only at the definitions map, with no
+   * nested delete events, so the interiors the replacement dropped are read
+   * from the replaced value.
+   */
+  private collectReplacementDrops(
+    id: string,
+    replaced: unknown,
+    transaction: Y.Transaction,
+  ): void {
+    const dropped = droppedByReplacement(
+      replaced,
+      this.definitionsMap.get(id),
+      transaction,
+    )
+    for (const key of dropped.nodes) addKeyed(this.interiorDeletes, id, key)
+    if (dropped.links.size === 0) return
+    const links = this.interiorDroppedLinks.get(id) ?? new Map()
+    for (const [key, link] of dropped.links) links.set(key, link)
+    this.interiorDroppedLinks.set(id, links)
   }
 
   private collectInteriorKeys(
