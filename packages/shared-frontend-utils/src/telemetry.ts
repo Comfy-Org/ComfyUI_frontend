@@ -90,8 +90,8 @@ export function stripUrlQuery(url: string): string {
  */
 export function redactInviteToken(url: string): string {
   return url.replace(
-    /((?:[?&]|%(?:25)?(?:3F|26))invite(?:=|%(?:25)?3D))[^&#%\s]+/gi,
-    '$1[redacted]',
+    /(?<plain>[?&]invite(?:=|%(?:25)*3D))[^&#\s]+|(?<nested>%(?<depth>(?:25)*)(?:3F|26)invite(?:=|%(?:25)*3D))(?:(?!%(?!\k<depth>25)(?:25)*2[36])[^&#\s])+/gi,
+    '$<plain>$<nested>[redacted]',
   )
 }
 
