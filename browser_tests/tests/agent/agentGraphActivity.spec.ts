@@ -166,7 +166,6 @@ test.describe(
         })
         .toBe(false)
 
-      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25936#discussion_r5052163019
       await page.setViewportSize({ width: 1150, height: 600 })
       await toast.evaluate((element) => (element.style.height = '520px'))
       await expect(toast).toHaveCSS('height', '520px')
