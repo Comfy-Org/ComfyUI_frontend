@@ -91,7 +91,6 @@ async function dropRoutesInFlight(
 ) {
   const block = blockAndRecord(networkPolicy)
   const pages = context.pages()
-  // Close pages while their mocks still answer, so no late request misses one.
   await Promise.all(pages.map((page) => page.close()))
   for (const page of pages) await blockPage(page, block)
   await context.unrouteAll({ behavior: 'ignoreErrors' })

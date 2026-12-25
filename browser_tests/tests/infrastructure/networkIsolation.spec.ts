@@ -98,10 +98,11 @@ test.describe('Network isolation', { tag: '@smoke' }, () => {
       'https://network-test.invalid/**',
     )
     await page.evaluate(() => {
-      const poll = (): Promise<void> =>
-        fetch('https://network-test.invalid/data')
+      function poll(): Promise<void> {
+        return fetch('https://network-test.invalid/data')
           .catch(() => {})
           .then(poll)
+      }
       for (let i = 0; i < 50; i++) void poll()
     })
     expect((await firstResponse).ok()).toBe(true)
