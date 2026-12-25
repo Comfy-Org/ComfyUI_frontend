@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
-import { toRef } from 'vue'
+import { onBeforeUnmount, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useWaveAudioPlayer } from '@/composables/useWaveAudioPlayer'
-import { playReplyAudioExclusively } from '@/workbench/extensions/agent/utils/exclusiveReplyAudio'
+import {
+  playReplyAudioExclusively,
+  releaseReplyAudio,
+} from '@/workbench/extensions/agent/utils/exclusiveReplyAudio'
 import type { ReplyAudioAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 import { reportReplyMediaLoadFailure } from '@/workbench/extensions/agent/utils/reportReplyMediaLoadFailure'
 
@@ -17,6 +20,8 @@ const { audioRef, isPlaying, togglePlayPause } = useWaveAudioPlayer({
   surface: 'agent',
   waveform: false,
 })
+
+onBeforeUnmount(() => releaseReplyAudio(audioRef.value))
 
 function onPlay(event: Event): void {
   if (event.currentTarget instanceof HTMLAudioElement) {
@@ -50,11 +55,12 @@ function reportLoadError(event: Event): void {
     size="icon-sm"
     class="me-1.5 size-6 shrink-0 rounded-full align-middle"
     :aria-label="
-      isPlaying
-        ? t('agent.pauseAudio', { name })
-        : t('agent.playAudio', { name })
+      t(
+        isPlaying ? 'agent.pauseAudio' : 'agent.playAudio',
+        { name },
+        { escapeParameter: false },
+      )
     "
-    :aria-pressed="isPlaying"
     @click="togglePlayPause"
   >
     <i
