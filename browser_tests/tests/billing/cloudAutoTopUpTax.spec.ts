@@ -17,6 +17,7 @@ import {
   recordOpenedUrl,
 } from '@e2e/fixtures/utils/recordOpenedUrl'
 import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const TAX_TOOLTIP = /^Counts only auto top-up charges, including tax\./
 
@@ -53,6 +54,59 @@ const SKIPPED_NO_ADDRESS: SkippedAutoReload = {
   skipped_at: '2027-01-14T08:00:00Z',
   reason: 'billing_address_missing',
   action: 'update_billing_address',
+}
+
+interface SkipCorrectionServer {
+  address: { status: string; skipped_reload_id?: string }
+  skip: SkippedAutoReload | null
+  session: { status: number; body: object }
+}
+
+async function serveSkipCorrection(page: Page, server: SkipCorrectionServer) {
+  await recordOpenedUrl(page)
+  const requests: string[] = []
+  const sessionBodies: unknown[] = []
+  await page.route('**/api/billing/address-status', (route) => {
+    requests.push('address-status')
+    return route.fulfill(
+      jsonRoute({ workspace_id: TEAM_WORKSPACE.id, ...server.address }),
+    )
+  })
+  await page.route('**/api/billing/auto-reload', (route) => {
+    requests.push('auto-reload')
+    return route.fulfill(
+      jsonRoute({
+        ...AUTO_TOP_UP_ON,
+        monthly_limit_includes_tax: true,
+        last_skipped_reload: server.skip,
+      }),
+    )
+  })
+  await page.route('**/api/billing/billing-profile-session', (route) => {
+    sessionBodies.push(route.request().postDataJSON())
+    return route.fulfill({
+      status: server.session.status,
+      contentType: 'application/json',
+      body: JSON.stringify(server.session.body),
+    })
+  })
+  return { requests, sessionBodies }
+}
+
+async function returnFromStripe(page: Page) {
+  await page.evaluate(async () => {
+    let visibility: DocumentVisibilityState = 'hidden'
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => visibility,
+    })
+    window.dispatchEvent(new Event('blur'))
+    document.dispatchEvent(new Event('visibilitychange'))
+    await new Promise(requestAnimationFrame)
+    visibility = 'visible'
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('focus'))
+  })
 }
 
 type AutoReloadAnswer = 'settings' | 'forbidden'
@@ -189,7 +243,7 @@ test.describe('Auto top-up tax notice', { tag: '@cloud' }, () => {
       )
       await expect(
         banner.getByRole('link', { name: 'Change monthly limit' }),
-      ).toHaveAttribute('href', /\/profile\/billing/)
+      ).toHaveAttribute('href', /\/profile\/billing\?auto_top_up=manage&/)
       await expect(
         content.getByTestId('billing-banner-billingAddress'),
       ).toContainText(
@@ -257,6 +311,149 @@ test.describe('Auto top-up tax notice', { tag: '@cloud' }, () => {
         })
       })
     }
+  })
+
+  test.describe('when only a missing-address skip authorizes the correction', () => {
+    const SKIP_ONLY = {
+      status: 'correction_required',
+      skipped_reload_id: SKIPPED_NO_ADDRESS.id,
+    }
+    const SESSION_OPENS = { status: 200, body: { url: PROFILE_SESSION_URL } }
+
+    test('sends the skip on screen, then clears the notice once the return read is verified', async ({
+      billing,
+      page,
+    }) => {
+      const server: SkipCorrectionServer = {
+        address: SKIP_ONLY,
+        skip: SKIPPED_NO_ADDRESS,
+        session: SESSION_OPENS,
+      }
+      const { requests, sessionBodies } = await serveSkipCorrection(
+        page,
+        server,
+      )
+      const content = await billing.openPlanAndCreditsSettings('Billing')
+      const banner = content.getByTestId('billing-banner-billingAddress')
+      await expect(banner).toContainText(COMBINED_ADDRESS_BODY)
+
+      await banner
+        .getByRole('button', { name: 'Update billing address' })
+        .click()
+
+      await expect.poll(() => openedUrls(page)).toEqual([PROFILE_SESSION_URL])
+      expect(sessionBodies).toEqual([
+        {
+          workspace_id: TEAM_WORKSPACE.id,
+          return_url: expect.stringContaining(TEAM_WORKSPACE.id),
+          skipped_reload_id: SKIPPED_NO_ADDRESS.id,
+        },
+      ])
+
+      server.address = { status: 'verified' }
+      server.skip = null
+      const beforeReturn = requests.length
+      await returnFromStripe(page)
+
+      await expect(
+        page.getByTestId('toast').getByText('Your billing address is updated.'),
+      ).toBeVisible()
+      await expect
+        .poll(() => requests.slice(beforeReturn))
+        .toEqual(['address-status', 'auto-reload'])
+      await expect(banner).toHaveCount(0)
+      await expect(
+        content.getByTestId('billing-banner-autoTopUpSkipped'),
+      ).toHaveCount(0)
+    })
+
+    test('sends no skip when a review authorizes the correction', async ({
+      billing,
+      page,
+    }) => {
+      const { sessionBodies } = await serveSkipCorrection(page, {
+        address: { status: 'correction_required' },
+        skip: SKIPPED_NO_ADDRESS,
+        session: SESSION_OPENS,
+      })
+      const content = await billing.openPlanAndCreditsSettings('Billing')
+
+      await content
+        .getByRole('button', { name: 'Update billing address' })
+        .click()
+
+      await expect.poll(() => openedUrls(page)).toEqual([PROFILE_SESSION_URL])
+      expect(sessionBodies).toEqual([
+        {
+          workspace_id: TEAM_WORKSPACE.id,
+          return_url: expect.stringContaining(TEAM_WORKSPACE.id),
+        },
+      ])
+    })
+
+    test('offers no button for a different skip and catches up on the next return', async ({
+      billing,
+      page,
+    }) => {
+      const server: SkipCorrectionServer = {
+        address: { ...SKIP_ONLY, skipped_reload_id: 'skip_other' },
+        skip: SKIPPED_NO_ADDRESS,
+        session: SESSION_OPENS,
+      }
+      const { requests } = await serveSkipCorrection(page, server)
+      const content = await billing.openPlanAndCreditsSettings('Billing')
+      const notice = content.getByTestId('billing-banner-autoTopUpSkipped')
+
+      await expect(notice).toContainText(
+        'Auto top-up needs your billing address',
+      )
+      await expect
+        .poll(() => requests.filter((name) => name === 'auto-reload').length)
+        .toBeGreaterThan(1)
+      await expect(notice.getByRole('button')).toHaveCount(0)
+      const banner = content.getByTestId('billing-banner-billingAddress')
+      await expect(banner).toHaveCount(0)
+
+      server.address = SKIP_ONLY
+      await returnFromStripe(page)
+
+      await expect(banner).toContainText(COMBINED_ADDRESS_BODY)
+      await expect(notice).toHaveCount(0)
+    })
+
+    test('re-reads the address status and the settings after a 409 refusal', async ({
+      billing,
+      page,
+    }) => {
+      const server: SkipCorrectionServer = {
+        address: SKIP_ONLY,
+        skip: SKIPPED_NO_ADDRESS,
+        session: {
+          status: 409,
+          body: { code: 'ELIGIBILITY_CHANGED', message: 'Refresh' },
+        },
+      }
+      const { requests } = await serveSkipCorrection(page, server)
+      const content = await billing.openPlanAndCreditsSettings('Billing')
+      const fix = content.getByRole('button', {
+        name: 'Update billing address',
+      })
+      await expect(fix).toBeVisible()
+
+      server.address = { status: 'not_required' }
+      server.skip = null
+      const beforeClick = requests.length
+      await fix.click()
+
+      await expect
+        .poll(() => requests.slice(beforeClick))
+        .toEqual(['address-status', 'auto-reload'])
+      await expect(fix).toHaveCount(0)
+      await expect(
+        content.getByTestId('billing-banner-autoTopUpSkipped'),
+      ).toHaveCount(0)
+      expect(await openedUrls(page)).toEqual([])
+    })
   })
 
   test.describe('after a missing-address skip that offers no fix', () => {

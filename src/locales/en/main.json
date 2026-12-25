@@ -366,7 +366,7 @@
     "agentModified": "Agent updated this workflow",
     "agentFinishedUnseen": "Agent replied",
     "agentNeedsApproval": "Agent is waiting for your answer",
-    "agentEditNotSent": "Your edit has not reached the Agent yet",
+    "agentEditNotSent": "The Agent hasn't confirmed your edit",
     "job": "Job",
     "asset": "{count} asset | {count} assets",
     "untitled": "Untitled",
@@ -1236,7 +1236,7 @@
       "status": {
         "waitingForAnswer": "Agent is waiting for your answer",
         "runFailed": "Run failed",
-        "editNotSent": "Edit not sent to Agent yet",
+        "editNotSent": "Edit not confirmed by the Agent",
         "agentWorking": "Agent working",
         "workflowRunning": "Workflow running",
         "agentReplied": "Agent replied",
@@ -2461,6 +2461,11 @@
       "action": "Use the \"Base path\" maintenance task below to move ComfyUI to a safe location."
     }
   },
+  "cloudMaintenance": {
+    "title": "Comfy Cloud is down for scheduled maintenance",
+    "message": "We'll be back shortly. This page updates on its own when maintenance is over.",
+    "statusLink": "Check the status page"
+  },
   "missingModelsDialog": {
     "doNotAskAgain": "Don't show this again",
     "reEnableInSettings": "Re-enable in {link}",
@@ -2671,6 +2676,7 @@
   "imageCrop": {
     "loading": "Loading...",
     "noInputImage": "No input image connected",
+    "runToSeeInputImage": "Run the workflow to see the input image",
     "cropPreviewAlt": "Crop preview",
     "ratio": "Ratio",
     "lockRatio": "Lock aspect ratio",
@@ -2989,6 +2995,21 @@
       "switchAccount": "Switch account"
     },
     "scopes": {
+      "comfy-cloud:user:read": {
+        "label": "View your account details"
+      },
+      "comfy-cloud:jobs:write": {
+        "label": "Manage jobs and run partner models using your credits"
+      },
+      "comfy-cloud:workspace-token:mint": {
+        "label": "Access the selected workspace and others when allowed"
+      },
+      "comfy-cloud:billing:write": {
+        "label": "Manage billing, change subscriptions and buy credits"
+      },
+      "comfy-cloud:web-session:mint": {
+        "label": "Sign you in to Comfy Cloud inside Desktop"
+      },
       "mcp:tools:read": {
         "label": "View available workflow tools"
       },
@@ -3328,6 +3349,7 @@
     "lastUpdated": "Last updated",
     "topUp": {
       "deniedTopupsPaused": "Credit top-ups are paused for this workspace right now.",
+      "dialogLoadFailed": "Couldn't open this dialog. Reload the page and try again.",
       "deniedCreatorOnly": "Only the person who created this workspace can finish setting up its billing.",
       "insufficientTitle": "Insufficient Credits",
       "insufficientMessage": "You don't have enough credits to run this workflow.",
@@ -4306,7 +4328,8 @@
       "autoTopUpSkipped": {
         "overLimit": {
           "title": "Auto top-up skipped",
-          "body": "This top-up would cost {attempted} with tax, which is more than the {remaining} left in your monthly limit. You weren’t charged."
+          "body": "This top-up would cost {attempted}, which is more than the {remaining} left in your monthly limit. You weren’t charged.",
+          "bodyWithTax": "This top-up would cost {attempted} with tax, which is more than the {remaining} left in your monthly limit. You weren’t charged."
         },
         "noAddress": {
           "title": "Auto top-up needs your billing address",
@@ -4818,7 +4841,7 @@
     "deployment": "{build} v{version}",
     "unnamedDeployment": "Deployment {id}",
     "namedDeployment": "{name}",
-    "fullLabel": "{build} · {deployment}",
+    "titleWithQualifier": "{title} · {qualifier}",
     "version": "v{version}",
     "labelWithDetail": "{label} · {detail}",
     "updatingVersion": "v{version}, updating to v{next}",
@@ -4852,7 +4875,11 @@
     "defaultProjectPickGone": "Defaulting to Comfy Cloud because the previous environment is not available.",
     "pickNeeded": "Pick where to run your workflows in this project.",
     "projectNoDeployments": "No deployment is available for this project. Ask a workspace admin to add one.",
+    "projectNoDeploymentsCanAdd": "No deployments in this project yet. Add one with Create a custom build below.",
+    "projectEmpty": "No deployments in this project yet.",
     "projectNoTargets": "{project} has no places to run yet. Ask a workspace admin to add one.",
+    "projectNoTargetsCanAdd": "{project} has no places to run yet. Add a custom build from the Run on menu.",
+    "projectNoTargetsCanAddNoMenu": "{project} has no places to run yet. Add a custom build to this project to run here.",
     "projectSwitchDialog": {
       "title": "Choose where to run",
       "body": "{project} runs workflows in different places than your last project. Pick one to keep going.",
@@ -4965,7 +4992,8 @@
       "failed": "This deployment failed. Click to switch.",
       "notReady": "This deployment isn't ready. Click to switch.",
       "noPick": "Pick where to run your workflows in this project.",
-      "noTargets": "No deployment is available for this project. Ask a workspace admin to add one."
+      "noTargets": "No deployment is available for this project. Ask a workspace admin to add one.",
+      "noTargetsCanAdd": "No deployment is available for this project. Add a custom build to this project to run here."
     }
   },
   "platformFrame": {
@@ -5699,12 +5727,14 @@
       "downloaded": "History downloaded",
       "failed": "Couldn't export the history. Try again.",
       "limited": "You've reached the hourly export limit.",
-      "files": "File names and content hashes",
       "included": "What's included",
-      "noPrompts": "Prompts aren't included.",
       "steps": "Every step and when it happened",
       "title": "Export history",
-      "workflows": "Workflow names and versions"
+      "workflows": "Workflow names and versions",
+      "ids": "Asset IDs and content hashes",
+      "people": "Names of people who ran each step",
+      "excluded": "Not included",
+      "prompts": "Prompts"
     },
     "filesCount": "{count} file | {count} files",
     "generationDetails": "Generation details",
@@ -5713,16 +5743,20 @@
       "deleted": "A project member deleted this file in the last 30 days.",
       "editClaimed": "The uploader says they edited this in the mask editor, but we can't confirm that.",
       "editStripped": "This file was uploaded without its saved workflow.",
-      "notCaptured": "Comfy didn't record which files made this one, so these are our best guess from the workflow.",
+      "identical": "These files are identical, but that doesn't mean one was made from the other.",
+      "identicalToOne": "Being identical doesn't mean one was made from the other.",
       "partial": "Some files used to make this one might be missing from this list.",
+      "sourcesGuessed": "Sources weren't recorded for this file, so these are our best guess from the workflow.",
+      "sourcesNotRecorded": "Sources weren't recorded for this file.",
       "tooMany": "This file was made from more files than we can check at once. Any we couldn't check show as Unavailable.",
       "workflowGone": "This run used the files below, but its workflow is gone, so we can't tell which of them made this file."
     },
+    "identicalTo": "This file is identical to {file}.",
     "noInputs": "Made without any files",
-    "notCaptured": "Not captured",
     "notChecked": "Not checked",
     "openedFiles": "Files you opened",
     "ranOn": "Ran on",
+    "runBy": "Run by",
     "sameContentAs": "Same content as {file}",
     "sameContentAsFiles": "Same content as {count} files",
     "showing": "Showing {shown} of {total}",
@@ -7347,6 +7381,16 @@
     "entryFailedReason": "ComfyUI could not start the agent: {reason}",
     "entryStartingReason": "ComfyUI is starting the agent: {reason}",
     "feedbackCaption": "Share feedback",
+    "npsSurvey": {
+      "label": "Agent feedback question",
+      "question": "How likely are you to recommend Comfy Agent to a friend or colleague?",
+      "scoreGroup": "Score from 0 to 10",
+      "scoreLabel": "{score} out of 10",
+      "low": "Not likely",
+      "high": "Very likely",
+      "reasonLabel": "What is the main reason for your score? (optional)",
+      "send": "Send"
+    },
     "creditsUsed": "Agent used {credits} credit | Agent used {credits} credits",
     "freeUseNoticeLabel": "Free use notice",
     "firstChatFreeNotice": "Try your first chat for free!",
@@ -7687,6 +7731,7 @@
     "workedNotConfirmedOnCanvas": "Changes not confirmed on your canvas",
     "toolNotConfirmedOnCanvas": "{tool} — not confirmed on your canvas",
     "toolOutcomeUnknown": "{tool} — outcome unknown",
+    "toolPartialScript": "Script edits partially applied. Some edits were applied and others were not.",
     "toolRunApprovalBlocked": "Workflow run blocked because approval could not be verified",
     "toolFailed": "{tool} failed",
     "workedForSeconds": "Worked for {seconds} seconds",
@@ -7715,6 +7760,7 @@
     "recoveredTurnFailed": "The agent could not complete this response.",
     "sendBusy": "A message is already being sent",
     "sendTurnInProgress": "This chat still has a response running. Wait for it to finish, or stop it, then send again.",
+    "sendAwaitingRunApproval": "Approve the card above to run, or cancel it to send a new message.",
     "retryAfterSeconds": "You can try again in {seconds}s.",
     "malformedEvent": "The agent sent an event this panel could not read",
     "coachProgress": "{current} of {total}",

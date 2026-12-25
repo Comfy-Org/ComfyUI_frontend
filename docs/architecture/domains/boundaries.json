@@ -38,6 +38,7 @@
           "src/platform/assets/composables/useAssetDownload.ts",
           "src/platform/assets/composables/useAssetFilterOptions.ts",
           "src/platform/assets/composables/useAssetWidgetData.ts",
+          "src/platform/assets/composables/useAssetWorkflowUrlLoader.ts",
           "src/platform/assets/composables/useAssetsUrlLoader.ts",
           "src/platform/assets/composables/useMediaAssetActions.ts",
           "src/platform/assets/composables/useModelUpload.ts",
@@ -65,6 +66,14 @@
           "src/platform/assets/utils/assetUrlUtil.ts",
           "src/platform/assets/utils/categoryLabel.ts",
           "src/platform/assets/utils/mediaIconUtil.ts"
+        ]
+      },
+      {
+        "name": "bootstrap/public",
+        "patterns": [
+          "src/platform/bootstrap/bootstrapTracer.ts",
+          "src/platform/bootstrap/bootstrapStore.ts",
+          "src/platform/bootstrap/yieldToBrowser.ts"
         ]
       },
       {
@@ -406,7 +415,9 @@
           "src/workbench/extensions/agent/crdt/liveGraphApplier.changeTracker.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.demotedHostInput.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.docOnlyHostInput.test.ts",
+          "src/workbench/extensions/agent/crdt/liveGraphApplier.interiorDivergence.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.malformedNode.test.ts",
+          "src/workbench/extensions/agent/crdt/liveGraphApplier.nestedReorderedHostInputs.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.primitiveIntControl.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.removedSeedControl.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.reorderedHostInputs.test.ts",
@@ -498,9 +509,11 @@
           "src/workbench/extensions/agent/utils/workflowReferenceParts.test.ts",
           "src/workbench/extensions/agent/utils/workflowReferenceText.ts",
           "src/workbench/extensions/agent/utils/workflowReferenceText.test.ts",
-          "src/workbench/extensions/agent/services/agent/agentAuth.ts",
-          "src/workbench/extensions/agent/services/agent/agentAuth.test.ts",
-          "src/workbench/extensions/agent/services/agent/__mocks__/agentAuth.ts",
+          "src/platform/auth/agentAuth.ts",
+          "src/platform/auth/agentAuth.test.ts",
+          "src/platform/auth/agentPartnerNodeToken.ts",
+          "src/platform/auth/agentPartnerNodeToken.test.ts",
+          "src/platform/auth/__mocks__/agentAuth.ts",
           "src/workbench/extensions/agent/services/agent/agentIdentity.ts",
           "src/workbench/extensions/agent/services/agent/agentIdentity.test.ts",
           "src/workbench/extensions/agent/crdt/agentDocFrameTransport.ts",
@@ -539,8 +552,6 @@
           "src/router.desktopLoginReroute.test.ts",
           "src/router.signedOutReroute.test.ts",
           "src/router.test.ts",
-          "src/stores/bootstrapStore.ts",
-          "src/stores/bootstrapStore.test.ts",
           "src/utils/electronMirrorCheck.ts",
           "src/utils/envUtil.ts",
           "src/vite-env.d.ts",
@@ -587,8 +598,10 @@
           "src/platform/billing/composables/useBillingDialogs.ts",
           "src/platform/billing/composables/useBillingDialogs.cancelSubscription.test.ts",
           "src/platform/billing/composables/useBillingDialogs.comingSoon.test.ts",
+          "src/platform/billing/composables/useBillingDialogs.dialogLoadFailure.test.ts",
           "src/platform/billing/composables/useBillingDialogs.downgrade.test.ts",
           "src/platform/billing/composables/useBillingDialogs.localBillingHandoff.test.ts",
+          "src/platform/billing/composables/useBillingDialogs.pendingDialogChunk.test.ts",
           "src/platform/billing/composables/useBillingDialogs.subscriptionRequired.test.ts",
           "src/platform/billing/composables/useBillingDialogs.topUpCredits.test.ts",
           "src/platform/billing/composables/useBillingRouting.ts",
@@ -1005,7 +1018,9 @@
           "packages/api-client/src/ComfyApi.eventListeners.test.ts",
           "packages/api-client/src/ComfyApi.globalSubgraphs.test.ts",
           "packages/api-client/src/ComfyApi.jobsList.test.ts",
+          "packages/api-client/src/ComfyApi.onResponse.test.ts",
           "packages/api-client/src/ComfyApi.projectHeader.test.ts",
+          "packages/api-client/src/ComfyApi.queuePoll.test.ts",
           "packages/api-client/src/ComfyApi.reconnectBackoff.test.ts",
           "packages/api-client/src/ComfyApi.socketPolicy.test.ts",
           "packages/api-client/src/apiTimeouts.ts",
@@ -1073,6 +1088,7 @@
           "src/lib/litegraph/src/canvas/getCanvasContextMenuTarget.test.ts",
           "src/lib/litegraph/src/canvas/hitTesting.ts",
           "src/lib/litegraph/src/canvas/measureSlots.ts",
+          "src/lib/litegraph/src/canvas/measureSlots.test.ts",
           "src/lib/litegraph/src/canvas/reduceGesture.ts",
           "src/lib/litegraph/src/canvas/reduceGesture.test.ts",
           "src/lib/litegraph/src/canvas/resolvePointerTarget.ts",
@@ -1604,7 +1620,6 @@
           "packages/settings-core/src/settingStore.ts",
           "packages/settings-core/src/types.ts",
           "src/platform/skills/**",
-          "src/platform/telemetry/perf/**",
           "src/stores/subgraphStore.ts",
           "src/stores/subgraphStore.test.ts",
           "src/renderer/extensions/propertiesPanel/subgraph/**",
@@ -1958,6 +1973,10 @@
         "patterns": ["packages/assets-core/src/**", "src/platform/assets/**"]
       },
       {
+        "name": "bootstrap",
+        "patterns": ["src/platform/bootstrap/**"]
+      },
+      {
         "name": "embedded-chat",
         "patterns": ["src/renderer/extensions/embeddedChat/**"]
       },
@@ -2120,6 +2139,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2149,6 +2169,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2174,10 +2195,41 @@
         ]
       },
       {
+        "from": "bootstrap/public",
+        "allow": [
+          "account/public",
+          "assets/public",
+          "bootstrap/public",
+          "comfyui-api/public",
+          "embedded-chat/public",
+          "graph-clipboard/public",
+          "graph-context-menu/public",
+          "image-compare/public",
+          "image-compositor/public",
+          "image-crop/public",
+          "ingest-api/public",
+          "job-queue/public",
+          "keybindings/public",
+          "mask-editor/public",
+          "painter/public",
+          "properties-panel/public",
+          "remote-config/public",
+          "search-ranking/public",
+          "server-facts/public",
+          "webcam-capture/public",
+          "_inventory",
+          "bootstrap",
+          "_inventory/outer-1",
+          "_inventory/outer-2",
+          "unclassified"
+        ]
+      },
+      {
         "from": "comfyui-api/public",
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2206,6 +2258,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2235,6 +2288,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2264,6 +2318,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2293,6 +2348,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2322,6 +2378,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2351,6 +2408,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2380,6 +2438,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2409,6 +2468,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2438,6 +2498,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2466,6 +2527,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2495,6 +2557,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2524,6 +2587,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2553,6 +2617,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2581,6 +2646,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2610,6 +2676,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2639,6 +2706,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2667,6 +2735,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2696,6 +2765,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2724,6 +2794,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2749,10 +2820,41 @@
         ]
       },
       {
+        "from": "bootstrap",
+        "allow": [
+          "account/public",
+          "assets/public",
+          "bootstrap/public",
+          "comfyui-api/public",
+          "embedded-chat/public",
+          "graph-clipboard/public",
+          "graph-context-menu/public",
+          "image-compare/public",
+          "image-compositor/public",
+          "image-crop/public",
+          "ingest-api/public",
+          "job-queue/public",
+          "keybindings/public",
+          "mask-editor/public",
+          "painter/public",
+          "properties-panel/public",
+          "remote-config/public",
+          "search-ranking/public",
+          "server-facts/public",
+          "webcam-capture/public",
+          "_inventory",
+          "bootstrap",
+          "_inventory/outer-1",
+          "_inventory/outer-2",
+          "unclassified"
+        ]
+      },
+      {
         "from": "embedded-chat",
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2782,6 +2884,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2811,6 +2914,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2840,6 +2944,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2869,6 +2974,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2898,6 +3004,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2927,6 +3034,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2956,6 +3064,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -2985,6 +3094,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -3014,6 +3124,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -3043,6 +3154,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -3072,6 +3184,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -3101,6 +3214,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -3129,6 +3243,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -3158,6 +3273,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",
@@ -3186,6 +3302,7 @@
         "allow": [
           "account/public",
           "assets/public",
+          "bootstrap/public",
           "comfyui-api/public",
           "embedded-chat/public",
           "graph-clipboard/public",

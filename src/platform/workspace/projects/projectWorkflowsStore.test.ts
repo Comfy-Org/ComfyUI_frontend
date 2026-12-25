@@ -1159,7 +1159,7 @@ describe('project workflows panel integration', () => {
       const edit = (name: string) => {
         assert.exists(workflow.changeTracker)
         vi.spyOn(workflow.changeTracker, 'prepareForSave').mockImplementation(
-          () => {},
+          () => true,
         )
         workflow.changeTracker.activeState = graphWithEdit(name)
         workflow.isModified = true

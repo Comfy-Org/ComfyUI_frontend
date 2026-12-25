@@ -5,9 +5,11 @@ import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
-import type { DetachedWindowAPI } from 'happy-dom'
 /* oxlint-disable testing-library/no-container */
 /* oxlint-disable testing-library/no-node-access */
+import { fromPartial } from '@total-typescript/shoehorn'
+import { useResizeObserver } from '@vueuse/core'
+import type { DetachedWindowAPI } from 'happy-dom'
 import { getActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
 import {
@@ -49,11 +51,13 @@ import { openDeployCustomNodesDialog } from '@/platform/workspace/openCustomDepl
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useStartScreenShown } from '@/renderer/extensions/newTabStart/startScreenShell'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
+vi.mock(import('@vueuse/core'), { spy: true })
 vi.mock(import('firebase/auth'))
 
 const mockData = vi.hoisted(() => ({
@@ -240,6 +244,12 @@ function createComfyActionbarStub(actionbarTarget: HTMLElement) {
   })
 }
 
+function emitObservedWidth(
+  callbacks: readonly ((observedWidth: number) => void)[],
+  width: number,
+) {
+  for (const emitWidth of callbacks) emitWidth(width)
+}
 describe('TopMenuSection', () => {
   beforeEach(() => {
     mockData.setShowConflictRedDot(false)
@@ -590,6 +600,26 @@ describe('TopMenuSection', () => {
         ).toBe(rendered)
       },
     )
+
+    it('hides the queue progress overlay with the run bar while the start screen shows, and brings it back when it leaves', async () => {
+      const pinia = getActivePinia()!
+      configureSettings(pinia, false)
+      const { markStartScreen } = useStartScreenShown()
+      const screenId = Symbol('start screen')
+      markStartScreen(screenId, true)
+
+      const { container } = createWrapper({ pinia })
+      await nextTick()
+
+      expect(container.querySelector('queue-progress-overlay-stub')).toBeNull()
+
+      markStartScreen(screenId, false)
+      await nextTick()
+
+      expect(
+        container.querySelector('queue-progress-overlay-stub'),
+      ).not.toBeNull()
+    })
 
     it.for([
       { isActionBarsHidden: false, hidden: false },
@@ -1148,5 +1178,78 @@ describe('TopMenuSection', () => {
       unmount()
       vi.unstubAllGlobals()
     }
+  })
+
+  describe('narrow top menu width', () => {
+    it.for([
+      { width: 0, expectedNarrow: true, narrowAttribute: 'true' },
+      { width: 200, expectedNarrow: true, narrowAttribute: 'true' },
+      { width: 301, expectedNarrow: false, narrowAttribute: null },
+    ])(
+      'marks the docked top menu narrow=$expectedNarrow at observed width $width',
+      async ({ width, narrowAttribute }) => {
+        const callbacks: ((observedWidth: number) => void)[] = []
+        vi.mocked(useResizeObserver).mockImplementation((_target, callback) => {
+          callbacks.push((observedWidth) =>
+            callback(
+              [fromPartial({ contentRect: { width: observedWidth } })],
+              fromPartial({}),
+            ),
+          )
+          return fromPartial({
+            stop: vi.fn(),
+            isSupported: computed(() => true),
+          })
+        })
+        onTestFinished(() => {
+          vi.mocked(useResizeObserver).mockRestore()
+          localStorage.removeItem('Comfy.MenuPosition.Docked')
+        })
+
+        localStorage.setItem('Comfy.MenuPosition.Docked', 'true')
+        const { container } = createWrapper()
+        const topMenu = container.firstElementChild
+        const actionbarCard = screen.getByTestId('action-bar-card')
+        assert.exists(topMenu)
+
+        expect(topMenu).toHaveAttribute('data-narrow', 'true')
+        expect(actionbarCard).toHaveAttribute('data-narrow', 'true')
+
+        emitObservedWidth(callbacks, width)
+        await nextTick()
+
+        expect(topMenu.getAttribute('data-narrow')).toBe(narrowAttribute)
+        expect(actionbarCard.getAttribute('data-narrow')).toBe(narrowAttribute)
+      },
+    )
+
+    it('drops the narrow action bar height cap during node picking so the hidden bar collapses to zero height', async () => {
+      const pinia = getActivePinia()!
+      const canvasStore = useCanvasStore(pinia)
+      createWrapper({ pinia })
+
+      const actionbars = screen.getByTestId('top-menu-actionbars')
+      expect(actionbars).toHaveClass(
+        'max-h-24',
+        'group-data-narrow/topmenu:max-h-48',
+      )
+      expect(actionbars).not.toHaveClass('max-h-0')
+
+      canvasStore.isPickingNodes = true
+      await nextTick()
+
+      expect(actionbars).toHaveClass('max-h-0')
+      expect(actionbars).not.toHaveClass('max-h-24')
+      expect(actionbars).not.toHaveClass('group-data-narrow/topmenu:max-h-48')
+
+      canvasStore.isPickingNodes = false
+      await nextTick()
+
+      expect(actionbars).toHaveClass(
+        'max-h-24',
+        'group-data-narrow/topmenu:max-h-48',
+      )
+      expect(actionbars).not.toHaveClass('max-h-0')
+    })
   })
 })

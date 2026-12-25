@@ -1,50 +1,83 @@
-import { describe, expect, it, vi } from 'vitest'
-import { effectScope } from 'vue'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { effectScope, watchSyncEffect } from 'vue'
 
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { createBoundaryLinkedSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { app } from '@/scripts/app'
-import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 import { useLiveGraphNode } from './useLiveGraphNode'
 
 vi.mock(import('@/scripts/app'))
 
-function configureRootGraph() {
-  app.rootGraph.events.dispatch('configured')
+function graphWithSubgraph() {
+  const fixture = createBoundaryLinkedSubgraph()
+  fixture.rootGraph.subgraphs.set(fixture.subgraph.id, fixture.subgraph)
+  vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(
+    fixture.rootGraph,
+  )
+  const interiorAtId = () =>
+    fixture.rootGraph.subgraphs
+      .get(fixture.subgraph.id)
+      ?.getNodeById(fixture.interior.id)
+  return { ...fixture, interiorAtId }
+}
+
+function liveNode(resolve: () => LGraphNode | null | undefined) {
+  const scope = effectScope()
+  onTestFinished(() => scope.stop())
+  const live = scope.run(() => useLiveGraphNode(resolve))
+  assert.exists(live)
+  return { live, scope }
 }
 
 describe(useLiveGraphNode, () => {
-  it('resolves the node immediately', () => {
-    const node = createMockLGraphNode({ id: 1 })
-    const live = effectScope().run(() => useLiveGraphNode(() => node))
+  it('follows an unlinked node replaced under its id in its own subgraph, even when read mid-remove', () => {
+    const { rootGraph, subgraph } = graphWithSubgraph()
+    const node = new LGraphNode('Node')
+    subgraph.add(node)
+    const { live, scope } = liveNode(() =>
+      rootGraph.subgraphs.get(subgraph.id)?.getNodeById(node.id),
+    )
+    scope.run(() => watchSyncEffect(() => void live.value))
+    expect(live.value).toBe(node)
 
-    expect(live?.value).toBe(node)
+    subgraph.remove(node)
+    const replacement = new LGraphNode('Node')
+    replacement.id = node.id
+    subgraph.add(replacement)
+
+    expect(live.value).toBe(replacement)
   })
 
-  it('resolves again after the root graph is configured', () => {
-    let current: LGraphNode | undefined = createMockLGraphNode({ id: 1 })
-    const live = effectScope().run(() => useLiveGraphNode(() => current))
+  it('drops a node removed from its graph', () => {
+    const { rootGraph } = graphWithSubgraph()
+    const node = new LGraphNode('Node')
+    rootGraph.add(node)
+    const { live } = liveNode(() => rootGraph.getNodeById(node.id))
+    expect(live.value).toBe(node)
 
-    const replacement = createMockLGraphNode({ id: 1 })
-    current = replacement
-    configureRootGraph()
-    expect(live?.value).toBe(replacement)
+    rootGraph.remove(node)
 
-    current = undefined
-    configureRootGraph()
-    expect(live?.value).toBeUndefined()
+    expect(live.value).toBeUndefined()
   })
 
-  it('stops following the graph once its scope is disposed', () => {
-    const original = createMockLGraphNode({ id: 1 })
-    let current = original
-    const scope = effectScope()
-    const live = scope.run(() => useLiveGraphNode(() => current))
+  it('resolves again once the root graph is configured, even when read mid-configure, then follows the rebuilt subgraph', () => {
+    const { rootGraph, interior, interiorAtId } = graphWithSubgraph()
+    const { live, scope } = liveNode(interiorAtId)
+    scope.run(() => watchSyncEffect(() => void live.value))
 
-    scope.stop()
-    current = createMockLGraphNode({ id: 1 })
-    configureRootGraph()
+    rootGraph.configure(rootGraph.serialize())
 
-    expect(live?.value).toBe(original)
+    const reloaded = interiorAtId()
+    assert.exists(reloaded)
+    expect(reloaded).not.toBe(interior)
+    expect(live.value).toBe(reloaded)
+    const rebuiltGraph = reloaded.graph
+    assert.exists(rebuiltGraph)
+    rebuiltGraph.remove(reloaded)
+    const replacement = new LGraphNode('Replacement')
+    replacement.id = reloaded.id
+    rebuiltGraph.add(replacement)
+    expect(live.value).toBe(replacement)
   })
 })

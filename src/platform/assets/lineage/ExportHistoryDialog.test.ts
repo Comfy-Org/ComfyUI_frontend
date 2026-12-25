@@ -1,4 +1,5 @@
 import type { TaskResponse } from '@comfyorg/api-client/taskSchema'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
@@ -9,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import ExportHistoryDialog from '@/platform/assets/lineage/ExportHistoryDialog.vue'
 import {
@@ -18,7 +20,9 @@ import {
 import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
+vi.mock(import('@/composables/useFeatureFlags'))
 
 setIngestApiAuth({
   getWorkspaceAuthHeader: async () => ({ Authorization: 'Bearer token' }),
@@ -119,8 +123,19 @@ async function openDialog() {
 const shownToasts = () =>
   useToast().toasts.map(({ kind, title }) => ({ kind, title }))
 
+const sentEvents = () =>
+  vi
+    .mocked(useTelemetry()!.trackLineageEvent)
+    .mock.calls.map(([event]) => event)
+
+const ended = (outcome: string) => ({
+  name: 'lineage:export_created',
+  properties: { outcome },
+})
+
 beforeEach(() => {
   vi.useFakeTimers()
+  Object.assign(useFeatureFlags().flags, { lineagePanelEnabled: true })
 })
 
 describe('ExportHistoryDialog', () => {
@@ -128,14 +143,23 @@ describe('ExportHistoryDialog', () => {
     const post = startsTask()
     const { dialog } = await openDialog()
 
+    const items = (name: string) =>
+      within(dialog.getByRole('list', { name }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent.trim())
+
     expect(
-      dialog.getAllByRole('listitem').map((item) => item.textContent.trim()),
-    ).toEqual([
+      dialog.getByText(
+        "Download this file's history as a ZIP to keep or share.",
+      ),
+    ).toBeVisible()
+    expect(items("What's included")).toEqual([
       'Every step and when it happened',
       'Workflow names and versions',
-      'File names and content hashes',
+      'Asset IDs and content hashes',
+      'Names of people who ran each step',
     ])
-    expect(dialog.getByText("Prompts aren't included.")).toBeVisible()
+    expect(items('Not included')).toEqual(['Prompts'])
     expect(post).not.toHaveBeenCalled()
   })
 
@@ -162,6 +186,7 @@ describe('ExportHistoryDialog', () => {
       ],
     ])
     expect(downloads).toEqual(['https://files.test/trace-1.zip'])
+    expect(sentEvents()).toEqual([ended('downloaded')])
     expect(shownToasts()).toEqual([
       { kind: 'success', title: 'History downloaded' },
     ])
@@ -241,6 +266,7 @@ describe('ExportHistoryDialog', () => {
     await vi.advanceTimersByTimeAsync(60_000)
 
     expect(shownToasts()).toEqual([{ kind: 'error', title: FAILED }])
+    expect(sentEvents()).toEqual([ended('failed')])
     expect(downloads).toEqual([])
     expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
       surface: 'assets',
@@ -270,6 +296,7 @@ describe('ExportHistoryDialog', () => {
     await confirm()
     await vi.advanceTimersByTimeAsync(2_000)
 
+    expect(sentEvents()).toEqual([ended('limited'), ended('downloaded')])
     expect(shownToasts()).toEqual([
       { kind: 'success', title: 'History downloaded' },
     ])
@@ -304,6 +331,7 @@ describe('ExportHistoryDialog', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(downloads).toEqual([])
+    expect(sentEvents()).toEqual([])
     expect(shownToasts()).toEqual([])
   })
 })

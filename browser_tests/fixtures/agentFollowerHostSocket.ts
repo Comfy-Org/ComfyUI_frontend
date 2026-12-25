@@ -158,6 +158,7 @@ export class AgentFollowerHostSocket {
   private comfySocket: WebSocketRoute | null = null
   private comfyConnections = 0
   private connections = 0
+  private readonly socketTokens: Array<string | null> = []
   private unansweredHumanBatches = 0
   private rejectedHumanBatches = 0
   private holdRejections = false
@@ -264,6 +265,7 @@ export class AgentFollowerHostSocket {
         return
       }
       this.connections += 1
+      this.socketTokens.push(new URL(socket.url()).searchParams.get('token'))
       this.socket = socket
       socket.onMessage((raw) => this.onClientFrame(raw))
     })
@@ -651,6 +653,11 @@ export class AgentFollowerHostSocket {
 
   connectionCount(): number {
     return this.connections
+  }
+
+  /** The `token` query value each agent socket connection opened with, oldest first. */
+  connectionTokens(): Array<string | null> {
+    return [...this.socketTokens]
   }
 
   async disconnect(): Promise<void> {

@@ -100,13 +100,13 @@ export function resolveLiveInputSlot(
   documentSlot: number,
 ): number {
   const documentName = documentNames?.[documentSlot]
-  const slot = liveInputSlot(node, documentNames, documentSlot)
+  const slot = findLiveInputSlot(node, documentNames, documentSlot)
   if (slot >= 0 || documentName === undefined) return slot
   return growAutogrowInput(node, documentName) ?? slot
 }
 
-/** The live input a document slot names, without growing a missing input. */
-export function liveInputSlot(
+/** {@link resolveLiveInputSlot} without growing a missing input. */
+export function findLiveInputSlot(
   node: LGraphNode,
   documentNames: DocumentSlotNames | null | undefined,
   documentSlot: number,

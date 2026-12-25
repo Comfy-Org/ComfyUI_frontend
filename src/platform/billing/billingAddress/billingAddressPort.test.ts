@@ -24,11 +24,32 @@ describe('httpBillingAddressPort', () => {
 
       await expect(
         httpBillingAddressPort.readStatus(WORKSPACE_ID),
-      ).resolves.toBe('verified')
+      ).resolves.toEqual({ status: 'verified' })
       expect(api.fetchApi).toHaveBeenCalledWith('/billing/address-status', {
         cache: 'no-store',
       })
       expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it.for<{ name: string; served: object; read: object }>([
+      {
+        name: 'the skipped reload that authorizes a correction',
+        served: { status: 'correction_required', skipped_reload_id: 'skip-1' },
+        read: { status: 'correction_required', skippedReloadId: 'skip-1' },
+      },
+      {
+        name: 'no skipped reload for a review-based correction',
+        served: { status: 'correction_required' },
+        read: { status: 'correction_required' },
+      },
+    ])('reads $name', async ({ served, read }) => {
+      vi.mocked(api.fetchApi).mockResolvedValue(
+        jsonResponse({ workspace_id: WORKSPACE_ID, ...served }),
+      )
+
+      await expect(
+        httpBillingAddressPort.readStatus(WORKSPACE_ID),
+      ).resolves.toEqual(read)
     })
 
     it.for<{
@@ -36,6 +57,16 @@ describe('httpBillingAddressPort', () => {
       respond: () => Promise<Response>
       report: { sentryMode?: 'never' } | null
     }>([
+      {
+        name: 'a skipped reload ID the contract does not allow',
+        respond: async () =>
+          jsonResponse({
+            workspace_id: WORKSPACE_ID,
+            status: 'correction_required',
+            skipped_reload_id: '',
+          }),
+        report: {},
+      },
       {
         name: 'a non-200 response',
         respond: async () => jsonResponse({ detail: 'nope' }, 500),
@@ -79,7 +110,7 @@ describe('httpBillingAddressPort', () => {
 
         await expect(
           httpBillingAddressPort.readStatus(WORKSPACE_ID),
-        ).resolves.toBe('unavailable')
+        ).resolves.toEqual({ status: 'unavailable' })
         if (report === null) expect(reportError).not.toHaveBeenCalled()
         else
           expect(reportError).toHaveBeenCalledExactlyOnceWith(
@@ -114,6 +145,25 @@ describe('httpBillingAddressPort', () => {
           }),
         },
       )
+    })
+
+    it('posts the skipped reload that authorizes the correction', async () => {
+      vi.mocked(api.fetchApi).mockResolvedValue(
+        jsonResponse({ url: SESSION_URL }),
+      )
+
+      await httpBillingAddressPort.createProfileSession(
+        WORKSPACE_ID,
+        RETURN_URL,
+        'skip-1',
+      )
+
+      const [, request] = vi.mocked(api.fetchApi).mock.calls[0]
+      expect(JSON.parse(String(request?.body))).toEqual({
+        workspace_id: WORKSPACE_ID,
+        return_url: RETURN_URL,
+        skipped_reload_id: 'skip-1',
+      })
     })
 
     it.for<{
