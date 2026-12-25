@@ -121,9 +121,20 @@ test.describe(
           .toContain('doc_unsubscribe')
       })
 
+      await test.step('a second workflow keeps its matching interior node', async () => {
+        await loadSeedIntoActiveTab(page, {
+          ...subgraphWorkflow,
+          id: '26003000-0000-4000-8000-000000000004',
+        })
+        await nodes.enterSubgraph(HOST_ID)
+        await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
+      })
+
       await test.step('the refusal names the lost binding', async () => {
         expect(findErrorEvent(await envelope).tags?.reason).toBe('doc_unbound')
       })
+
+      await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
 
       await test.step('nothing was written to the shared document', () => {
         expect(

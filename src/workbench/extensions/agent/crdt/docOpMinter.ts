@@ -303,6 +303,7 @@ type InteriorRefusal =
   | 'doc_unbound'
   | 'doc_unread'
   | 'doc_replaced'
+  | 'root_switched'
   | 'catch_up_timeout'
 
 type InteriorConnect = {
@@ -1387,16 +1388,19 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   function routeRefusal(graph: LGraph, doc: BoundDoc | null): InteriorRefusal {
     if (!soleRootHost(graph)) return 'no_sole_host'
     if (!doc) return 'doc_unbound'
-    return doc.integrated ? 'doc_refused' : 'doc_unread'
+    return doc.integrated && deps.docRoutesInteriorThroughHost
+      ? 'doc_refused'
+      : 'doc_unread'
   }
 
   function heldDeleteRefusal(
     graph: LGraph,
     doc: BoundDoc | null,
-    sameDoc: boolean,
+    held: HeldInteriorDelete,
   ): InteriorRefusal {
     if (!doc) return 'doc_unbound'
-    if (!sameDoc) return 'doc_replaced'
+    if (doc.identity !== held.doc) return 'doc_replaced'
+    if (deps.boundRootGraphId() !== held.rootGraphId) return 'root_switched'
     return doc.caughtUp ? routeRefusal(graph, doc) : 'catch_up_timeout'
   }
 
@@ -1467,7 +1471,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         graph,
         'node_delete',
         nodeId,
-        heldDeleteRefusal(graph, doc ?? null, sameDoc),
+        heldDeleteRefusal(graph, doc ?? null, entry),
       )
       return
     }

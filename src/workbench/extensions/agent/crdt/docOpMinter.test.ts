@@ -373,6 +373,7 @@ describe('attachDocOpMinter', () => {
   let minted: GraphOperation[]
   let minter: DocOpMinter
   let enabled: boolean
+  let deps: DocOpMinterDeps
   let bound: boolean
   let docInputNames: DocOpMinterDeps['docInputNames']
   let docWidgetValue: DocOpMinterDeps['docWidgetValue']
@@ -450,7 +451,7 @@ describe('attachDocOpMinter', () => {
     boundWorkflowIdValue = 'workflow-bound'
     droppedWorkflowEdits = []
     boundDoc = null
-    minter = attachDocOpMinter({
+    deps = {
       isEnabled: () => enabled,
       isDocBound: () => bound,
       isBoundWorkflow: (workflow) => workflow === boundWorkflow,
@@ -498,7 +499,8 @@ describe('attachDocOpMinter', () => {
       boundWorkflowId: () => boundWorkflowIdValue,
       onWorkflowEditsDropped: (workflowId) =>
         droppedWorkflowEdits.push(workflowId),
-    })
+    }
+    minter = attachDocOpMinter(deps)
   })
 
   afterEach(() => {
@@ -1527,11 +1529,21 @@ describe('attachDocOpMinter', () => {
     })
 
     it.for([
-      { label: 'a declared input', declares: true },
-      { label: 'an input the definition does not declare', declares: false },
+      {
+        label: 'a declared input',
+        declares: true,
+        divergence: 'declared',
+        inputs: ['mask', 'basic_pipe'],
+      },
+      {
+        label: 'an input the definition does not declare',
+        declares: false,
+        divergence: 'undeclared',
+        inputs: ['mask'],
+      },
     ])(
       'names the class and both input lists when the document lacks $label',
-      async ({ declares }) => {
+      async ({ declares, divergence, inputs }) => {
         useNodeDefStore().addNodeDef({
           name: 'PipeSink',
           display_name: 'Pipe Sink',
@@ -1539,9 +1551,9 @@ describe('attachDocOpMinter', () => {
           python_module: 'custom_nodes.test',
           description: '',
           input: {
-            required: declares
-              ? { mask: ['MASK', {}], basic_pipe: ['BASIC_PIPE', {}] }
-              : { mask: ['MASK', {}] },
+            required: Object.fromEntries(
+              inputs.map((name) => [name, [name.toUpperCase(), {}]]),
+            ),
           },
           output: [],
           output_name: [],
@@ -1577,7 +1589,7 @@ describe('attachDocOpMinter', () => {
               liveInputs: ['mask', 'basic_pipe'],
               docInputs: ['mask'],
             },
-            tags: { slot_divergence: declares ? 'declared' : 'undeclared' },
+            tags: { slot_divergence: divergence },
           }),
         )
       },
@@ -5426,6 +5438,34 @@ describe('attachDocOpMinter', () => {
 
       expect(minted).toEqual([])
       expect(reportedErrorTypes()).toEqual([])
+    })
+
+    it.for([true, false])(
+      'reports an unchecked route as unread (initially caught up: %s)',
+      async (caughtUp) => {
+        delete deps.docRoutesInteriorThroughHost
+        boundDoc = { identity: doc, caughtUp, integrated: true }
+        removeUnechoedInterior()
+        await afterFlush()
+        boundDoc = { identity: doc, caughtUp: true, integrated: true }
+        await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+        await afterFlush()
+        expect(minted).toEqual([])
+        expect(reportedReasons()).toEqual(['doc_unread'])
+      },
+    )
+
+    it('reports a root switch under the same document without routing the delete', async () => {
+      removeUnechoedInterior()
+      await afterFlush()
+      rootGraphId = toRootGraphId('other-root-graph')
+      boundDoc = { identity: doc, caughtUp: true, integrated: true }
+      docRoutesInterior = () => true
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedReasons()).toEqual(['root_switched'])
     })
 
     it('is dropped and surfaced when the document is replaced', async () => {
