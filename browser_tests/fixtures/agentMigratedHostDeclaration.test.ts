@@ -7,19 +7,56 @@
 // host is the real shared-document library at the Cloud pin. Both cases are
 // expected to fail until the writer sends the resolved declaration and the
 // library applies it together with the values.
+import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
+import completeHostWrite from '@e2e/assets/agent/migrated-host-value/agent-host-write-complete.json' with { type: 'json' }
+import incrementalHostWrite from '@e2e/assets/agent/migrated-host-value/agent-host-write-incremental.json' with { type: 'json' }
+import attachedWorkflow from '@e2e/assets/agent/migrated-host-value/attached-workflow.json' with { type: 'json' }
+import workflow from '@e2e/assets/agent/migrated-host-value/workflow.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
-import {
-  attachedHostWorkflow,
-  migratedHostAgentWrite,
-  migratedHostCatalog,
-  migratedHostInsertOp,
-  migratedHostWorkflow,
-} from '@e2e/fixtures/data/agent/agentMigratedHostValue'
 import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 import { z } from 'zod'
 
 import { readDocPromotedWidgets } from '@/workbench/extensions/agent/crdt/agentSubgraphDefinitions'
+
+// Same catalog and op stamping as #25638's
+// browser_tests/fixtures/data/agent/agentMigratedHostValue.ts.
+const catalog: WidgetCatalog = {
+  types: {
+    CLIPLoader: { widget_order: ['clip_name', 'type', 'device'] },
+    CLIPTextEncode: { widget_order: ['text'] },
+    ImageScaleToTotalPixels: {
+      widget_order: ['upscale_method', 'megapixels', 'resolution_steps'],
+    },
+    LoadImage: { widget_order: ['image', 'upload'] },
+    LoraLoaderModelOnly: { widget_order: ['lora_name', 'strength_model'] },
+    PrimitiveBoolean: { widget_order: ['value'] },
+    RandomNoise: { widget_order: ['noise_seed', 'control_after_generate'] },
+    UNETLoader: { widget_order: ['unet_name', 'weight_dtype'] },
+    VAELoader: { widget_order: ['vae_name'] },
+  },
+}
+const AGENT_ACTOR = 'agent:probe:turn-1'
+
+function insertOp() {
+  return {
+    op_id: 'a'.repeat(32),
+    actor: AGENT_ACTOR,
+    base_version: 1,
+    stamp: [1, AGENT_ACTOR],
+    op: 'insert_workflow',
+    workflow: structuredClone<WorkflowJSON>(workflow),
+  }
+}
+
+// The comfy-cli host write as the agent service sends it: only `stamp` and
+// `base_version` are assigned.
+function agentWrite(arrival: 'complete' | 'incremental') {
+  const op = structuredClone(
+    arrival === 'complete' ? completeHostWrite : incrementalHostWrite,
+  )
+  return { ...op, base_version: 2, stamp: [2, op.actor] }
+}
 
 const zRepair = z.object({
   promoted: z.object({
@@ -91,12 +128,11 @@ describe('FRONT-5168: the first Agent write migrates a legacy promoted seed', ()
     function applyArrival() {
       const host = new HostDoc(
         'workflow-front5168',
-        arrival === 'complete' ? migratedHostWorkflow : attachedHostWorkflow,
-        migratedHostCatalog,
+        arrival === 'complete' ? workflow : attachedWorkflow,
+        catalog,
       )
-      const write = migratedHostAgentWrite(arrival)
-      const ops =
-        arrival === 'incremental' ? [migratedHostInsertOp(), write] : [write]
+      const write = agentWrite(arrival)
+      const ops = arrival === 'incremental' ? [insertOp(), write] : [write]
       const outcomes = ops.flatMap((op) => host.applyWire([op]).outcomes)
       expect(outcomes.map((o) => o.outcome)).toEqual(ops.map(() => 'applied'))
       const { promoted } = zRepair.parse(write)
