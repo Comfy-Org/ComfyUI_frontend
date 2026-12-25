@@ -709,11 +709,12 @@ export class LGraph
       this.id,
     ).config
   }
-  set config(value: LGraphConfig) {
+  /** Workflows saved with `"config": null` load as an empty config, so readers never see null. */
+  set config(value: LGraphConfig | null | undefined) {
     useGraphMetadataStore().get(
       getRuntimeRootGraph(this)?.id ?? this.id,
       this.id,
-    ).config = value
+    ).config = value ?? {}
   }
   vars: Dictionary<unknown> = {}
   nodes_executing = nodeStatusArray<boolean>()
