@@ -15,7 +15,7 @@
             :class="{ 'more-item': menuItem.key === 'more' }"
             :data-testid="`help-menu-item-${menuItem.key}`"
             role="menuitem"
-            @click="menuItem.action"
+            @click="onMenuItemClick(menuItem)"
             @mouseenter="onMenuItemHover(menuItem.key, $event)"
             @mouseleave="onMenuItemLeave(menuItem.key)"
           >
@@ -50,37 +50,16 @@
       </div>
     </div>
 
-    <Teleport :to="config.teleportTo ?? 'body'">
-      <div
-        v-if="isSubmenuVisible"
-        ref="submenuRef"
-        class="more-submenu"
-        :style="submenuStyle"
-        @mouseenter="onSubmenuHover"
-        @mouseleave="onSubmenuLeave"
-      >
-        <template
-          v-for="submenuItem in moreMenuItem?.items"
-          :key="submenuItem.key"
-        >
-          <div
-            v-if="submenuItem.type === 'divider'"
-            v-show="submenuItem.visible !== false"
-            class="submenu-divider"
-          />
-          <button
-            v-else
-            v-show="submenuItem.visible !== false"
-            type="button"
-            class="help-menu-item submenu-item"
-            role="menuitem"
-            @click="submenuItem.action"
-          >
-            <span class="menu-label">{{ submenuItem.label }}</span>
-          </button>
-        </template>
-      </div>
-    </Teleport>
+    <HelpCenterMoreSubmenu
+      ref="submenuRef"
+      :visible="isSubmenuVisible"
+      :items="moreMenuItem?.items ?? []"
+      :style="submenuStyle"
+      :teleport-to="config.teleportTo ?? 'body'"
+      :disabled="isMobile"
+      @hover="onSubmenuHover"
+      @leave="onSubmenuLeave"
+    />
 
     <!-- What's New Section -->
     <section
@@ -162,6 +141,7 @@ import PuzzleIcon from '@comfyorg/design-system/icon/PuzzleIcon'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { useMediaQuery } from '@vueuse/core'
 import { injectConfigProviderContext } from 'reka-ui'
 import {
   computed,
@@ -175,6 +155,7 @@ import {
 import type { CSSProperties, Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import HelpCenterMoreSubmenu from '@/components/helpcenter/HelpCenterMoreSubmenu.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useExternalLink } from '@/composables/useExternalLink'
 import { useManagerDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerDialog'
@@ -224,6 +205,7 @@ const SUBMENU_CONFIG = {
 
 // Composables
 const config = reactive(injectConfigProviderContext(null) ?? {})
+const isMobile = useMediaQuery('(max-width: 639px)')
 const { t } = useI18n()
 const toast = useToast()
 const { staticUrls, buildDocsUrl } = useExternalLink()
@@ -251,8 +233,8 @@ const emit = defineEmits<{
 
 // State
 const isSubmenuVisible = ref(false)
-const submenuRef = ref<HTMLElement | null>(null)
-const submenuStyle = ref<CSSProperties>({})
+const submenuRef = ref<InstanceType<typeof HelpCenterMoreSubmenu> | null>(null)
+const submenuStyle = ref<CSSProperties>()
 let hoverTimeout: number | null = null
 
 // Computed
@@ -537,7 +519,7 @@ const calculateSubmenuPosition = (button: HTMLElement): CSSProperties => {
     moreMenuItem.value?.items?.filter((item) => item.visible !== false)
       .length || 0
   const estimatedHeight = visibleItemCount * 48 + 16
-  const submenuHeight = submenuRef.value?.offsetHeight || estimatedHeight
+  const submenuHeight = submenuRef.value?.getHeight() || estimatedHeight
 
   const viewportWidth = window.innerWidth
   const viewportHeight = window.innerHeight
@@ -548,6 +530,14 @@ const calculateSubmenuPosition = (button: HTMLElement): CSSProperties => {
   if (left + submenuWidth > viewportWidth) {
     left = rect.left - submenuWidth - SUBMENU_CONFIG.OFFSET_PX
   }
+
+  left = Math.min(
+    Math.max(SUBMENU_CONFIG.OFFSET_PX, left),
+    Math.max(
+      SUBMENU_CONFIG.OFFSET_PX,
+      viewportWidth - submenuWidth - SUBMENU_CONFIG.OFFSET_PX,
+    ),
+  )
 
   if (top + submenuHeight > viewportHeight) {
     top = Math.max(SUBMENU_CONFIG.OFFSET_PX, rect.bottom - submenuHeight)
@@ -593,10 +583,21 @@ const formatReleaseDate = (dateString?: string): string => {
 }
 
 // Event Handlers
+const onMenuItemClick = (item: MenuItem): void => {
+  if (item.key === 'more') {
+    if (!isMobile.value) return
+    submenuStyle.value = undefined
+    isSubmenuVisible.value = !isSubmenuVisible.value
+    return
+  }
+  item.action?.()
+}
+
 const onMenuItemHover = async (
   key: string,
   event: MouseEvent,
 ): Promise<void> => {
+  if (isMobile.value) return
   if (key !== 'more' || !moreMenuItem.value?.items) return
 
   // Don't show submenu if all items are hidden
@@ -623,6 +624,7 @@ const onMenuItemHover = async (
 }
 
 const onMenuItemLeave = (key: string): void => {
+  if (isMobile.value) return
   if (key !== 'more') return
 
   hoverTimeout = window.setTimeout(() => {
@@ -631,10 +633,12 @@ const onMenuItemLeave = (key: string): void => {
 }
 
 const onSubmenuHover = (): void => {
+  if (isMobile.value) return
   clearHoverTimeout()
 }
 
 const onSubmenuLeave = (): void => {
+  if (isMobile.value) return
   isSubmenuVisible.value = false
 }
 
@@ -709,6 +713,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .help-center-menu {
   width: 256px;
+  max-width: 100%;
   max-height: 500px;
   overflow-y: auto;
   background: var(--popover);
@@ -849,45 +854,6 @@ onBeforeUnmount(() => {
 .release-menu-item:hover .release-date .hover-state,
 .release-menu-item:focus-within .release-date .hover-state {
   display: inline;
-}
-
-/* Submenu Styles */
-.more-submenu {
-  width: 210px;
-  padding: 12px 8px;
-  background: var(--popover);
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
-  overflow: hidden;
-  transition: opacity 0.15s ease-out;
-}
-
-.submenu-item {
-  padding: 8px;
-  height: 32px;
-  min-height: 24px;
-  border-radius: 4px;
-  color: var(--foreground);
-  font-size: 0.9rem;
-  font-weight: inherit;
-  line-height: inherit;
-}
-
-.submenu-item:hover {
-  background-color: var(--accent);
-}
-
-.submenu-item:focus,
-.submenu-item:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
-.submenu-divider {
-  height: 1px;
-  background: var(--border);
-  margin: 4px 0;
 }
 
 /* Scrollbar Styling */
