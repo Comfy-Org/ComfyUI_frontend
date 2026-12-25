@@ -430,6 +430,33 @@ describe('subgraph interior identity on reopen', () => {
     expect(state.subgraph.nodes).toContain(lower)
   })
 
+  it('keeps a renumbered seed when a peer adds a sink at its position', () => {
+    const state = start(['prompt', 'sink'])
+    const seed = state.subgraph.nodes.find((n) => n.type === 'sink')!
+    apply(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'sink',
+        pos: [100, 300],
+        node: {
+          id: 50,
+          type: 'sink',
+          pos: [100, 300],
+          inputs: [{ name: 'in', type: 'NUMBER', link: null }],
+          outputs: [],
+        },
+      },
+      1,
+    )
+    reopen(state)
+    const sinks = state.subgraph.nodes.filter((n) => n.type === 'sink')
+    expect(sinks).toHaveLength(2)
+    expect(sinks).toContain(seed)
+  })
+
   it('builds a widgetless peer replacement elsewhere instead of adopting the stale node', () => {
     const state = start(['prompt', 'sink'])
     const stale = state.subgraph.nodes.find((n) => n.type === 'sink')!
