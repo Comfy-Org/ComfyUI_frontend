@@ -180,14 +180,23 @@ export class DocChangeCollector {
     if (event.target === this.definitionsMap && event instanceof Y.YMapEvent) {
       for (const [id, change] of event.changes.keys) {
         this.interiorDefinitions.add(id)
-        if (change.action !== 'delete') this.collectInitialAdditions(id)
+        if (change.action === 'add') this.collectInitialAdditions(id)
+        else if (change.action === 'update')
+          this.collectInitialAdditions(id, event.transaction)
       }
     }
   }
 
-  private collectInitialAdditions(id: string): void {
+  /**
+   * `replacing` is the transaction that replaced a definition this document
+   * already held. A key it stamps was never in this document, so this canvas
+   * cannot hold it or have removed it, and it is not reported as recovered.
+   */
+  private collectInitialAdditions(id: string, replacing?: Y.Transaction): void {
     const definition = this.definitionsMap.get(id)
     if (!(definition instanceof Y.Map)) return
+    const stampsType = replacing?.doc.share.get('__stamps')
+    const stampedNow = stampsType && replacing?.changed.get(stampsType)
     // Only post-mint additions have order stamps. Seed ids may have
     // been remapped by LiteGraph and must go through existing pairing.
     // A stamp does not prove this canvas never held the key, so these are
@@ -210,9 +219,10 @@ export class DocChangeCollector {
       const entries = definition.get(container)
       if (!(entries instanceof Y.Map)) continue
       for (const key of entries.keys()) {
-        if (!this.stamps.has(JSON.stringify([stamp, id, key]))) continue
+        const stampKey = JSON.stringify([stamp, id, key])
+        if (!this.stamps.has(stampKey)) continue
         addKeyed(into, id, key)
-        addKeyed(recovered, id, key)
+        if (!stampedNow?.has(stampKey)) addKeyed(recovered, id, key)
       }
     }
   }

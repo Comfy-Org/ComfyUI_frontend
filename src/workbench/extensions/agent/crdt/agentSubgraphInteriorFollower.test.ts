@@ -2104,10 +2104,10 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     expect(originInto(state, 52, 0)).toBeNull()
   })
 
-  // Still open on https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052007628:
-  // with both endpoints held, nothing tells a new link from one this canvas
-  // saw and the user disconnected (the case below) without a per-link record.
-  it.fails('wires two held added nodes a peer linked inside a definition it replaced in the same frame', () => {
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052007628
+  // The frame stamps the link, so this document never held it; the case below
+  // is the same two held nodes with a link the user disconnected.
+  it('wires two held added nodes a peer linked inside a definition it replaced in the same frame', () => {
     const state = startFollower()
     deliver(state, peerAdd(50, [0, 0]), 1)
     deliver(state, sinkAdd(52), 2)

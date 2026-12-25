@@ -286,7 +286,7 @@ function interiorTypeCounts(page: Page): Promise<Record<string, number>> {
   })
 }
 
-/** A `define_subgraph` a host minted from the seed accepts as a replacement. */
+/** A `define_subgraph` `host` accepts as a replacement of its stored definition. */
 function replaceSeedDefinition(
   host: HostDoc,
 ): Parameters<HostDoc['apply']>[0][number] {
@@ -303,12 +303,7 @@ function replaceSeedDefinition(
       subgraph_id: definition.id,
       subgraph_definition: { ...definition, name: `replacement ${attempt}` },
     } as Parameters<HostDoc['apply']>[0][number]
-    try {
-      agentSubgraphHostDoc().apply([define])
-      return define
-    } catch {
-      continue
-    }
+    if (host.wouldApply([define])) return define
   }
   throw new Error('No replacement digest ordered after the stored one')
 }
@@ -1166,5 +1161,117 @@ test.describe(
           await close()
         }
       })
+
+    const HELD_LINK = 'new CLIPTextEncode:0->new KSampler:1'
+    const heldLinkConnect = {
+      op: 'connect',
+      path: [HOST_ID],
+      link_id: 61,
+      from_node: 50,
+      from_slot: 0,
+      to_node: 52,
+      to_slot: 1,
+      link_type: 'CONDITIONING',
+    } as const
+
+    function linkedOn(tabs: Tab[]): Promise<boolean[]> {
+      return Promise.all(
+        tabs.map(async ({ page, seedIds }) =>
+          (await canvasShape(page, seedIds)).links.includes(HELD_LINK),
+        ),
+      )
+    }
+
+    async function addHeldPair(host: HostDoc, tabs: Tab[]): Promise<void> {
+      for (const [type, id, pos] of [
+        ['CLIPTextEncode', 50, [100, 900]],
+        ['KSampler', 52, [500, 900]],
+      ] as const) {
+        sendToAll(
+          tabs,
+          host.apply([interiorSeedCopyAdd(host, type, id, [...pos])]),
+        )
+        await Promise.all(
+          tabs.map(({ nodes }) =>
+            expect(nodes.getNodeLocator(String(id))).toBeVisible(),
+          ),
+        )
+      }
+    }
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052007628
+    test('FE-5428 wires two nodes the Agent added earlier when it links them in the update that redefines their subgraph', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await test.step('the Agent adds an encoder and a sampler inside the subgraph, one update each', async () => {
+          await addHeldPair(host, tabs)
+          expect(await linkedOn(tabs)).toEqual([false, false])
+        })
+
+        await test.step('one update redefines the subgraph and links the encoder to the sampler', async () => {
+          sendToAll(
+            tabs,
+            host.apply([replaceSeedDefinition(host), heldLinkConnect]),
+          )
+          expect(documentShape(host).links).toContain(HELD_LINK)
+          await expect
+            .poll(() => linkedOn(tabs), { timeout: 15_000 })
+            .toEqual([true, true])
+        })
+      } finally {
+        await close()
+      }
+    })
+
+    test('FE-5428 keeps a link between two Agent-added nodes disconnected on the tab that disconnected it when the subgraph is redefined', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      const [a] = tabs
+      try {
+        await test.step('the Agent adds an encoder and a sampler, then links them', async () => {
+          await addHeldPair(host, tabs)
+          sendToAll(tabs, host.apply([heldLinkConnect]))
+          await expect.poll(() => linkedOn(tabs)).toEqual([true, true])
+        })
+
+        await test.step('the first tab disconnects the sampler input', async () => {
+          await a.page.evaluate((id) => {
+            const graph = window.app!.canvas.graph!
+            graph.getNodeById(id)!.disconnectInput(1)
+          }, toNodeId(52))
+          drain(a)
+          expect(await linkedOn(tabs)).toEqual([false, true])
+          expect(documentShape(host).links).toContain(HELD_LINK)
+        })
+
+        await test.step('a redefinition that adds a node leaves the first tab disconnected', async () => {
+          sendToAll(
+            tabs,
+            host.apply([
+              replaceSeedDefinition(host),
+              interiorSeedCopyAdd(host, 'CLIPTextEncode', 53, [100, 1200]),
+            ]),
+          )
+          await Promise.all(
+            tabs.map(({ nodes }) =>
+              expect(nodes.getNodeLocator('53')).toBeVisible(),
+            ),
+          )
+          await redraw(a.page)
+          expect(await linkedOn(tabs)).toEqual([false, true])
+        })
+      } finally {
+        await close()
+      }
+    })
   },
 )
