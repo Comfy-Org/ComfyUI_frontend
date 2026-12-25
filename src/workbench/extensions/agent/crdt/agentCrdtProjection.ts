@@ -480,7 +480,7 @@ export class AgentCrdtProjection {
     const rejected = changesForRejectedOps(doc, ops, ownsInput, {
       newer,
       docInteriorId: (definitionId, liveId, docTypes) =>
-        this.applier.docInteriorId(definitionId, liveId, docTypes),
+        this.applier.docInteriorId(definitionId, liveId, docTypes, doc),
     })
     const addressed = addressedLinkInputs(ops)
     const held = this.takeHeldLinks(workflowId, doc, (key) => {

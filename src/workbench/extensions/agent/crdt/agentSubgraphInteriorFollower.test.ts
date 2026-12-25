@@ -690,9 +690,13 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     const state = startFollower({ rootIdCollidesWithInterior: true })
     const seed = interiorOf(state)
     expect(seed.id).not.toBe(toNodeId(7))
+    // The local node differs from the seed in position and widgets. A node
+    // identical to the seed in both is a tie and stays unpaired.
     const local = LiteGraph.createNode('interior-node')!
     local.id = toNodeId(13)
+    local.pos = [400, 300]
     state.instance.subgraph.add(local)
+    local.widgets![1].value = 20
     const fresh = new AgentCrdtProjection(() => state.graph)
     fresh.bind('workflow', state.follower)
     freshDelivery(state, fresh, [sinkAdd(51)], 20)
