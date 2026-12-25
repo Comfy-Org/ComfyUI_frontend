@@ -1452,12 +1452,15 @@ export class ComfyApp implements IComfyApp {
   }
 
   private async enqueueImport<T>(operation: () => Promise<T>): Promise<T> {
+    let result: T
     try {
-      return await this.enqueueGraphLoad(operation)
+      result = await this.enqueueGraphLoad(operation)
     } catch (error) {
       await useWorkflowService().restoreRetainedWorkflow()
       throw error
     }
+    if (result === false) await useWorkflowService().restoreRetainedWorkflow()
+    return result
   }
 
   private async loadGraphDataNow(

@@ -8728,6 +8728,34 @@ describe('ComfyApp', () => {
           )
         },
       },
+      {
+        source: 'an API JSON import whose activation fails',
+        load: (app: ComfyApp) => {
+          mockWorkflowService.afterLoadNewGraph.mockResolvedValueOnce(false)
+          return expect(app.loadApiJson({}, 'unopened.json')).resolves.toBe(
+            false,
+          )
+        },
+      },
+      {
+        source: 'an A1111 import whose activation fails',
+        load: (app: ComfyApp) => {
+          mockWorkflowService.afterLoadNewGraph.mockResolvedValueOnce(false)
+          vi.mocked(getWorkflowDataFromFile).mockResolvedValueOnce({
+            parameters: 'positive\nNegative prompt: negative\nSteps: 20',
+          })
+          mockImportA1111.mockImplementationOnce(
+            async (_graph, _parameters, beginLoad) => {
+              assert.exists(beginLoad)
+              await beginLoad()
+              return 'imported'
+            },
+          )
+          return expect(
+            app.handleFile(createTestFile('unopened.png', 'image/png')),
+          ).resolves.toBe(false)
+        },
+      },
     ])('shows the open workflow again after $source', async ({ load }) => {
       await useRealWorkflowService()
       const workflowStore = useWorkflowStore()
