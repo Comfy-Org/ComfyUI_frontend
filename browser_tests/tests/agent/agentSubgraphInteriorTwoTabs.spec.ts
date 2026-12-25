@@ -894,6 +894,110 @@ test.describe(
       }
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5051938229
+    test('FE-5428 recovers the link from a saved added node to a sink added after the save when fresh tabs reopen it', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const recovered = {
+        nodes: [
+          'CLIPTextEncode',
+          'KSampler',
+          'new CLIPTextEncode',
+          'new KSampler',
+        ],
+        links: ['new CLIPTextEncode:0->new KSampler:1'],
+      }
+      // A reopened tab counts the saved encoder among its seed nodes.
+      const reopenedShape = {
+        nodes: ['CLIPTextEncode', 'CLIPTextEncode', 'KSampler', 'new KSampler'],
+        links: ['CLIPTextEncode:0->new KSampler:1'],
+      }
+      function feedOf(page: Page, sink: string) {
+        return page.evaluate((id) => {
+          const graph = window.app!.canvas.graph!
+          const node = graph.getNodeById(id)
+          const link = node?.inputs[1].link
+          return link == null
+            ? null
+            : String(graph.links.get(link)?.origin_id ?? 'dangling')
+        }, toNodeId(sink))
+      }
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      const [a, b] = tabs
+      let saved: WorkflowJSON
+      let sampler = ''
+      let encoder = ''
+      try {
+        encoder =
+          await test.step('a node added inside the subgraph on the second tab reaches the first, which saves', async () => {
+            const before = (await canvasShape(a.page, a.seedIds)).nodes.length
+            const id = await humanAdd(b.page, 'CLIPTextEncode', [100, 900])
+            await expect
+              .poll(async () => {
+                drain(b)
+                return (await canvasShape(a.page, a.seedIds)).nodes.length
+              })
+              .toBe(before + 1)
+            return id
+          })
+        saved = await a.page.evaluate(
+          () => window.app!.graph.serialize() as unknown as WorkflowJSON,
+        )
+
+        sampler =
+          await test.step('the second tab then adds a sink and connects the saved node to it', async () => {
+            const id = await humanAdd(b.page, 'KSampler', [500, 900])
+            await humanConnect(b.page, encoder, id, 1)
+            await expect
+              .poll(() => {
+                drain(b)
+                return documentShape(host)
+              })
+              .toEqual(recovered)
+            return id
+          })
+      } finally {
+        await close()
+      }
+
+      await test.step('two tabs reopening the saved canvas show the sink and its link', async () => {
+        const reopened = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+          saved,
+        )
+        try {
+          await expect
+            .poll(
+              () =>
+                Promise.all(
+                  reopened.tabs.map(({ page, seedIds }) =>
+                    canvasShape(page, seedIds),
+                  ),
+                ),
+              { timeout: 15_000 },
+            )
+            .toEqual([reopenedShape, reopenedShape])
+          await Promise.all(
+            reopened.tabs.map(async ({ page }) =>
+              expect(await feedOf(page, sampler)).toBe(encoder),
+            ),
+          )
+          await Promise.all(
+            reopened.tabs.map(({ nodes }) =>
+              expect(nodes.getNodeLocator(sampler)).toBeVisible(),
+            ),
+          )
+        } finally {
+          await reopened.close()
+        }
+      })
+    })
+
     test('FE-5428 keeps an interior input the user disconnected after the saved canvas is reopened', async ({
       browser,
       agentFlagEnabled,

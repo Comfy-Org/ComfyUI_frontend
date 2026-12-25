@@ -1859,6 +1859,122 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
     expect(adapter.canvasAbsenceFromDocument('workflow')).toBe('removed')
   })
 
+  function peerAddSink(id: number, pos: [number, number]): GraphOperation {
+    return {
+      op: 'add_node',
+      path: ['1'],
+      node_id: id,
+      class_type: 'interior-node',
+      pos,
+      node: {
+        id,
+        type: 'interior-node',
+        pos,
+        inputs: [
+          { name: 'value', type: 'NUMBER', link: null },
+          { name: 'detail', type: 'NUMBER', link: null },
+        ],
+        outputs: [],
+      },
+    }
+  }
+
+  function connectInto(
+    linkId: number,
+    from: number,
+    to: number,
+    toSlot: number,
+  ): GraphOperation {
+    return {
+      op: 'connect',
+      path: ['1'],
+      link_id: linkId,
+      from_node: from,
+      from_slot: 0,
+      to_node: to,
+      to_slot: toSlot,
+      link_type: 'NUMBER',
+    }
+  }
+
+  function inputOrigin(subgraph: LGraph, nodeId: number, slot: number) {
+    const node = subgraph.getNodeById(toNodeId(nodeId))
+    assert.exists(node)
+    const linkId = node.inputs[slot].link
+    return linkId == null
+      ? null
+      : String(subgraph.links.get(linkId)?.origin_id ?? 'dangling')
+  }
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5051938229
+  it('recovers a link from a saved added source to a sink a peer added after the save', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    const saved = state.graph.serialize()
+    deliver(state, peerAddSink(51, [0, 200]), 2)
+    deliver(state, connectInto(61, 50, 51, 1), 3)
+
+    const { subgraph } = interiors(reopen(state.hostDoc, saved))
+
+    const ids = subgraph.nodes.map((node) => String(node.id)).sort()
+    expect(ids).toEqual(['50', '51', '7'])
+    expect(inputOrigin(subgraph, 51, 1)).toBe('50')
+    expect(reportError).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ errorType: 'agent_graph_link_unresolved' }),
+    )
+  })
+
+  it('recovers a link from a saved added source to a later sink and keeps the input the user disconnected', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(state, connectPeer(50), 2)
+    interiorOf(state).disconnectInput(1)
+    const saved = state.graph.serialize()
+    deliver(state, peerAddSink(51, [0, 200]), 3)
+    deliver(state, connectInto(61, 50, 51, 1), 4)
+
+    const { subgraph, sink } = interiors(reopen(state.hostDoc, saved))
+
+    expect(subgraph.nodes).toHaveLength(3)
+    expect(sink.inputs[1].link).toBeNull()
+    expect(inputOrigin(subgraph, 51, 1)).toBe('50')
+  })
+
+  it('recovers a later replacement feed and a later sink of a saved added source', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(state, connectPeer(50), 2)
+    const saved = state.graph.serialize()
+    deliver(state, peerAdd(52, [0, 400]), 3)
+    deliver(state, connectInto(61, 52, 7, 1), 4)
+    deliver(state, peerAddSink(51, [0, 200]), 5)
+    deliver(state, connectInto(62, 50, 51, 1), 6)
+
+    const { subgraph } = interiors(reopen(state.hostDoc, saved))
+
+    const ids = subgraph.nodes.map((node) => String(node.id)).sort()
+    expect(ids).toEqual(['50', '51', '52', '7'])
+    expect(inputOrigin(subgraph, 7, 1)).toBe('52')
+    expect(inputOrigin(subgraph, 51, 1)).toBe('50')
+  })
+
+  it('keeps a link the user disconnected between two saved added nodes', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(state, peerAddSink(51, [0, 200]), 2)
+    deliver(state, connectInto(61, 50, 51, 1), 3)
+    const local = state.instance.subgraph.getNodeById(toNodeId(51))
+    assert.exists(local)
+    local.disconnectInput(1)
+    const saved = state.graph.serialize()
+
+    const { subgraph } = interiors(reopen(state.hostDoc, saved))
+
+    expect(subgraph.nodes).toHaveLength(3)
+    expect(inputOrigin(subgraph, 51, 1)).toBeNull()
+  })
+
   it('builds no further copy of an added node whose id a root node holds on each reopen', () => {
     const state = startFollower()
     deliver(state, peerAdd(2, [0, 0]), 1)
