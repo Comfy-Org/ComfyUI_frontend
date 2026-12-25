@@ -59,6 +59,9 @@ describe('Menu', () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 })
 
     const trigger = await screen.findByTestId('menu-inline-submenu-trigger')
+    expect(trigger).toHaveAttribute('role', 'menuitem')
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu')
+    expect(trigger).toHaveAttribute('aria-controls')
     await user.click(trigger)
 
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
@@ -111,9 +114,8 @@ describe('Menu', () => {
       slots: { trigger: '<button>Open</button>' },
     })
     const user = userEvent.setup({ pointerEventsCheck: 0 })
-
     await screen.findByRole('button', { name: 'Close' })
-    await user.click(document.body)
+    await user.click(screen.getByRole('menu'))
 
     expect(onUpdateOpen).toHaveBeenCalledWith(false)
   })

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
-import { computed, toValue } from 'vue'
+import { DropdownMenuItem } from 'reka-ui'
+import { computed, toValue, useId } from 'vue'
 
 import MenuRadioGroup from './MenuRadioGroup.vue'
 import { menuItemClass } from './menuStyles'
@@ -21,30 +22,40 @@ const isDisabled = computed(
     toValue(item.disabled) ||
     (item.items ?? item.radioGroup.options).length === 0,
 )
+
+const submenuId = useId()
 </script>
 
 <template>
-  <button
-    type="button"
-    data-part="menu-item"
-    data-testid="menu-inline-submenu-trigger"
-    :data-disabled="isDisabled ? '' : undefined"
+  <DropdownMenuItem
+    as-child
     :disabled="isDisabled"
-    :aria-expanded="expanded"
-    :class="
-      cn(
-        menuItemClass,
-        'w-full text-left [&[aria-expanded=true]_[data-part=menu-submenu-indicator]]:rotate-90',
-        expanded && 'bg-accent',
-        toValue(item.class),
-      )
-    "
-    @click="emit('toggle')"
+    @select.prevent="emit('toggle')"
   >
-    <slot />
-  </button>
+    <button
+      type="button"
+      data-part="menu-item"
+      data-testid="menu-inline-submenu-trigger"
+      :data-disabled="isDisabled ? '' : undefined"
+      :disabled="isDisabled"
+      :aria-expanded="expanded"
+      aria-haspopup="menu"
+      :aria-controls="submenuId"
+      :class="
+        cn(
+          menuItemClass,
+          'w-full text-left [&[aria-expanded=true]_[data-part=menu-submenu-indicator]]:rotate-90',
+          expanded && 'bg-accent',
+          toValue(item.class),
+        )
+      "
+    >
+      <slot />
+    </button>
+  </DropdownMenuItem>
   <div
     v-if="expanded"
+    :id="submenuId"
     data-testid="menu-inline-submenu"
     class="ml-3 border-l border-border pl-2"
   >
