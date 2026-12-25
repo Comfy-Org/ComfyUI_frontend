@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
@@ -794,13 +796,15 @@ test.describe(
       const STEPS_SLOT = 2
       const REMOTE = 30
       const LOCAL = 42
-      const docDefinition = () =>
-        zComfyWorkflow.parse(host.projection()).definitions!.subgraphs[0]
-      const docSteps = () =>
+      const definitionOf = (workflow: unknown) =>
+        zComfyWorkflow.parse(workflow).definitions!.subgraphs[0]
+      const stepsIn = (workflow: unknown) =>
         (
-          docDefinition().nodes.find((n) => String(n.id) === SAMPLER_ID)
+          definitionOf(workflow).nodes.find((n) => String(n.id) === SAMPLER_ID)
             ?.widgets_values as unknown[] | undefined
         )?.[STEPS_SLOT]
+      const docDefinition = () => definitionOf(host.projection())
+      const docSteps = () => stepsIn(host.projection())
       const redefine = (steps?: number) => {
         const definition = structuredClone(docDefinition())
         const sampler = definition.nodes.find(
@@ -891,12 +895,21 @@ test.describe(
         await close()
       }
 
+      assert(saved, 'The edited workflow was not saved')
+      const savedWorkflow = saved
+
+      await test.step('the saved workflow itself carries the typed steps', async () => {
+        expect(stepsIn(savedWorkflow)).toBe(LOCAL)
+      })
+
       await test.step('two fresh tabs reopening the saved canvas show the typed steps', async () => {
+        // A host minted from the saved workflow alone, so catch-up from the
+        // host that received the edit cannot repair a bad save.
         const reopened = await openTwoTabs(
           browser,
           agentFlagEnabled,
-          host,
-          saved,
+          agentSubgraphHostDoc(savedWorkflow),
+          savedWorkflow,
         )
         try {
           await expectSteps(reopened.tabs, [LOCAL, LOCAL])
