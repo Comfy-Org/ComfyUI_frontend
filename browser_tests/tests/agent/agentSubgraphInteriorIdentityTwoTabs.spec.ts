@@ -25,7 +25,7 @@ import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Browser, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
-import type { Subgraph } from '@/lib/litegraph/src/LGraph'
+import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
@@ -333,11 +333,6 @@ interface MutableOutputSlot {
   pos: [number, number]
 }
 
-/**
- * The seed with a subgraph LATENT output fed by the sampler over boundary
- * link 30, and a root CLIP link that also holds id 30, so load renumbers the
- * output boundary link. The input boundary is unchanged.
- */
 function seedWithCollidingOutputLinkId(): typeof seed {
   const saved = structuredClone(seed)
   const workflow = saved as unknown as MutableWorkflow
@@ -377,23 +372,94 @@ function seedWithCollidingOutputLinkId(): typeof seed {
   return saved
 }
 
-/** Read both ends as well as the canvas wire, including stale slot IDs. */
-function outputWires(page: Page, reconnect = false) {
-  return page.evaluate((reconnect) => {
+const SUBGRAPH_OUTPUT_NODE_ID = -20
+
+interface OutputWires {
+  source: number[]
+  boundary: number[]
+  wires: number[]
+  rootClip: number | null
+}
+
+function outputWires(page: Page): Promise<OutputWires> {
+  return page.evaluate(
+    ({ hostId, outputNodeId }) => {
+      const graph = window.app!.canvas.graph! as Subgraph
+      const sampler = graph.nodes.find((n) => n.type === 'KSampler')!
+      const root = graph.rootGraph
+      const host = root.nodes.find((n) => String(n.id) === String(hostId))
+      const clipId = host?.inputs.find((i) => i.name === 'clip')?.link
+      const clip = clipId == null ? undefined : root.links.get(clipId)
+      const feedsHostClip =
+        clip !== undefined &&
+        String(clip.origin_id) === '10' &&
+        clip.origin_slot === 0 &&
+        String(clip.target_id) === String(hostId) &&
+        clip.target_slot === 0
+      return {
+        source: (sampler.outputs[0].links ?? []).map(Number),
+        boundary: graph.outputs[0].linkIds.map(Number),
+        wires: [...graph.links.values()]
+          .filter(
+            (link) =>
+              String(link.origin_id) === String(sampler.id) &&
+              link.origin_slot === 0 &&
+              String(link.target_id) === String(outputNodeId) &&
+              link.target_slot === 0,
+          )
+          .map((link) => Number(link.id)),
+        rootClip: feedsHostClip ? Number(clip.id) : null,
+      }
+    },
+    { hostId: AGENT_SUBGRAPH_HOST_ID, outputNodeId: SUBGRAPH_OUTPUT_NODE_ID },
+  )
+}
+
+const BOUNDARY_OUTPUT_CONNECTED = {
+  wireCount: 1,
+  sourceMatches: true,
+  boundaryMatches: true,
+  avoidsRootLinkId: true,
+  rootClip: PEER_LINK_ID,
+}
+
+async function boundaryOutputConnection(page: Page) {
+  const { source, boundary, wires, rootClip } = await outputWires(page)
+  const sameIds = (ids: number[]) => ids.join() === wires.join()
+  return {
+    wireCount: wires.length,
+    sourceMatches: sameIds(source),
+    boundaryMatches: sameIds(boundary),
+    avoidsRootLinkId: wires.length === 1 && wires[0] !== PEER_LINK_ID,
+    rootClip,
+  }
+}
+
+function expectBoundaryOutputConnected(tabs: Tab[]): Promise<unknown> {
+  return Promise.all(
+    tabs.map(({ page }) =>
+      expect
+        .poll(() => boundaryOutputConnection(page), { timeout: 15_000 })
+        .toEqual(BOUNDARY_OUTPUT_CONNECTED),
+    ),
+  )
+}
+
+function connectBoundaryOutput(page: Page): Promise<void> {
+  return page.evaluate(() => {
     const graph = window.app!.canvas.graph! as Subgraph
     const sampler = graph.nodes.find((n) => n.type === 'KSampler')!
-    const slot = graph.outputs[0]
-    if (reconnect) slot.connect(sampler.outputs[0], sampler)
-    return {
-      source: [...(sampler.outputs[0].links ?? [])],
-      boundary: [...slot.linkIds],
-      wires: [...graph.links.values()]
-        .filter(
-          (link) => link.origin_id === sampler.id && link.origin_slot === 0,
-        )
-        .map((link) => link.id),
-    }
-  }, reconnect)
+    graph.outputs[0].connect(sampler.outputs[0], sampler)
+  })
+}
+
+function nextRenderedFrame(page: Page): Promise<void> {
+  return page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  )
 }
 
 test.describe(
@@ -657,6 +723,7 @@ test.describe(
     })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261785
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26045#pullrequestreview-6506101676
     test('a peer removes a renumbered boundary output in both tabs', async ({
       browser,
       agentFlagEnabled,
@@ -666,34 +733,27 @@ test.describe(
       const host = agentSubgraphHostDocFor(saved)
       const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
       try {
-        await Promise.all(
-          fresh.tabs.map(async ({ page }) => {
-            const { wires, source, boundary } = await outputWires(page)
-            expect(wires).toHaveLength(1)
-            expect(Number(wires[0])).not.toBe(PEER_LINK_ID)
-            expect(source).toEqual(wires)
-            expect(boundary).toEqual(wires)
-            expect(await rootClipLinked(page)).toBe(true)
-          }),
-        )
+        await expectBoundaryOutputConnected(fresh.tabs)
         fresh.broadcast(host.seedDefinition(withoutPeerLink(saved)))
         await Promise.all(
           fresh.tabs.map(({ page }) =>
             expect
-              .poll(() => outputWires(page), { timeout: 15000 })
-              .toEqual({ source: [], boundary: [], wires: [] }),
+              .poll(() => outputWires(page), { timeout: 15_000 })
+              .toEqual({
+                source: [],
+                boundary: [],
+                wires: [],
+                rootClip: PEER_LINK_ID,
+              }),
           ),
         )
         await Promise.all(
           fresh.tabs.map(async ({ page }) => {
-            expect(await rootClipLinked(page)).toBe(true)
-            const { wires, source, boundary } = await outputWires(page, true)
-            expect(wires).toHaveLength(1)
-            expect(source).toEqual(wires)
-            expect(boundary).toEqual(wires)
-            expect(await rootClipLinked(page)).toBe(true)
+            await connectBoundaryOutput(page)
+            await nextRenderedFrame(page)
           }),
         )
+        await expectBoundaryOutputConnected(fresh.tabs)
       } finally {
         await fresh.close()
       }
