@@ -4971,7 +4971,6 @@ function docIdOfLive(
     : liveId
 }
 
-/** Load can renumber boundary and interior links. Only fall back to an ID without a record. */
 function pruneBoundaryLinkIds(subgraph: Subgraph, live: LLink): void {
   const prune = (linkIds: number[]) => {
     const at = linkIds.indexOf(live.id)
