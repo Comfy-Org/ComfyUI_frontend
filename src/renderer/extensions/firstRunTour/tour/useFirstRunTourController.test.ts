@@ -220,6 +220,10 @@ function deferRendererEnable(): () => void {
 }
 
 beforeEach(() => {
+  // These tests assert one millisecond either side of the preview and grace
+  // deadlines. The global clock also advances with wall time, so a slow runner
+  // crosses the deadline between the advance and the assertion.
+  vi.useFakeTimers({ shouldAdvanceTime: false })
   const billing = useBillingContext()
   billing.canRunWorkflows = computed(() => mocks.canRunWorkflows.value)
   vi.mocked(useBillingContext).mockReturnValue(billing)
