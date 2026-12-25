@@ -200,6 +200,11 @@ export interface LiveGraphApplierDeps {
    * register is not rewound under the edit.
    */
   holdsLocalWrite?(nodeId: string, widget: string, docValue: unknown): boolean
+  holdsLocalInteriorWrite?(
+    node: LGraphNode,
+    widget: string,
+    docValue: unknown,
+  ): boolean
   /**
    * True while a local link edit on this input has not reached the document
    * yet; a document link into the input is then left unapplied so the edit
@@ -3206,11 +3211,13 @@ export class LiveGraphApplier {
       if (!target || target.nodeId !== liveInterior.id) continue
       if (!names.has(target.widgetName)) continue
       if (!Object.hasOwn(record, target.widgetName)) continue
-      this.applyHostWidgets(
-        host,
-        { [input.name]: record[target.widgetName] },
-        mode,
+      const value = record[target.widgetName]
+      if (
+        isWidgetValue(value) &&
+        this.holdsLocalWrite(liveInterior, target.widgetName, value)
       )
+        continue
+      this.applyHostWidgets(host, { [input.name]: value }, mode)
     }
   }
 
@@ -3760,6 +3767,10 @@ export class LiveGraphApplier {
     widget: string,
     docValue: WidgetValue,
   ): boolean {
+    if (node.graph && !node.graph.isRootGraph)
+      return (
+        this.deps.holdsLocalInteriorWrite?.(node, widget, docValue) ?? false
+      )
     return (
       this.deps.holdsLocalWrite?.(String(node.id), widget, docValue) ?? false
     )
