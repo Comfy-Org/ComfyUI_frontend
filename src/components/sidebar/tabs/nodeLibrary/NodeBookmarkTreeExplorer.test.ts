@@ -221,21 +221,19 @@ describe('NodeBookmarkTreeExplorer', () => {
     })
 
     it.for([
-      { userBlueprint: false, deletes: false },
-      { userBlueprint: true, deletes: true },
+      { userBlueprint: false, deletes: false, result: undefined },
+      { userBlueprint: true, deletes: true, result: false },
     ])(
       'offers blueprint delete on a leaf when user blueprint is $userBlueprint',
-      async ({ userBlueprint, deletes }) => {
-        vi.mocked(useSubgraphStore().deleteBlueprint).mockResolvedValue(
-          undefined,
-        )
+      async ({ userBlueprint, deletes, result }) => {
+        vi.mocked(useSubgraphStore().deleteBlueprint).mockResolvedValue(false)
         vi.mocked(useSubgraphStore().isUserBlueprint).mockReturnValue(
           userBlueprint,
         )
         const root = await renderAndGetRoot()
         const leafNode = root.children?.[0]?.children?.[0]
 
-        await leafNode?.handleDelete?.call(leafNode)
+        expect(await leafNode?.handleDelete?.call(leafNode)).toBe(result)
 
         expect(
           vi.mocked(useSubgraphStore().deleteBlueprint).mock.calls,

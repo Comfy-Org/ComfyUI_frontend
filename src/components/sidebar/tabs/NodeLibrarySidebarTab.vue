@@ -443,7 +443,8 @@ const renderedRoot = computed<TreeExplorerNode<ComfyNodeDefImpl>>(() => {
       subgraphStore.isUserBlueprint(node.data.name)
         ? {
             async handleDelete() {
-              if (this.data) await subgraphStore.deleteBlueprint(this.data.name)
+              if (this.data)
+                return await subgraphStore.deleteBlueprint(this.data.name)
             },
           }
         : {}),

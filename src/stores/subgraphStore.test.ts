@@ -573,6 +573,22 @@ describe('useSubgraphStore', () => {
     expect(api.deleteUserData).toHaveBeenCalledWith('subgraphs/test.json')
     expect(userBlueprintNames()).toEqual([])
   })
+  it('keeps the blueprint and reports a refused deletion', async () => {
+    await mockFetch({ 'test.json': mockGraph })
+    vi.mocked(api.deleteUserData).mockResolvedValueOnce(
+      new Response(null, { status: 500 }),
+    )
+
+    expect(await store.deleteBlueprint('SubgraphBlueprint.test')).toBe(false)
+
+    expect(userBlueprintNames()).toEqual(['SubgraphBlueprint.test'])
+    expect(useToast().toasts).toContainEqual(
+      expect.objectContaining({
+        kind: 'error',
+        title: 'Failed to delete blueprint. Please try again.',
+      }),
+    )
+  })
   it('should allow subgraphs to be edited', async () => {
     await mockFetch({ 'test.json': mockGraph })
     await store.editBlueprint(BLUEPRINT_TYPE_PREFIX + 'test')
@@ -807,6 +823,58 @@ describe('useSubgraphStore', () => {
       expect.any(Error),
     )
     expect(useNodeDefStore().blueprintNodeDefsByName.size).toBe(0)
+    expect(useToast().toasts).toContainEqual(
+      expect.objectContaining({ kind: 'error' }),
+    )
+  })
+
+  it.for([
+    { name: 'empty', nodes: [] },
+    {
+      name: 'missing definition',
+      nodes: [{ ...mockGraph.nodes[0], type: 'absent' }],
+    },
+  ])('reports a blueprint with $name without throwing', async ({ nodes }) => {
+    await mockFetch({ 'broken.json': { ...mockGraph, nodes } })
+
+    expect(userBlueprintNames()).toEqual([])
+    expect(useToast().toasts).toContainEqual(
+      expect.objectContaining({ kind: 'error' }),
+    )
+  })
+
+  it('retains loaded blueprint content when a reload has no root node', async () => {
+    await mockFetch({ 'test.json': mockGraph })
+    const blueprint = useWorkflowStore().getWorkflowByPath(
+      'subgraphs/test.json',
+    )
+    assert(blueprint)
+    const previousContent = blueprint.content
+    vi.mocked(api.getUserData).mockResolvedValueOnce(
+      Response.json({ ...mockGraph, nodes: [] }),
+    )
+
+    await expect(blueprint.load({ force: true })).resolves.toBeUndefined()
+
+    expect(blueprint.content).toBe(previousContent)
+    expect(userBlueprintNames()).toEqual(['SubgraphBlueprint.test'])
+  })
+
+  it('reports a user blueprint whose fetch fails', async () => {
+    vi.mocked(api.listUserDataFullInfo).mockResolvedValue([
+      { path: 'unavailable.json', modified: 1, size: 1 },
+    ])
+    vi.mocked(api.getGlobalSubgraphs).mockResolvedValue({})
+    vi.mocked(api.getUserData).mockResolvedValueOnce(
+      new Response(null, { status: 503 }),
+    )
+
+    await store.fetchSubgraphs()
+
+    expect(userBlueprintNames()).toEqual([])
+    expect(useToast().toasts).toContainEqual(
+      expect.objectContaining({ kind: 'error' }),
+    )
   })
 
   it.for([

@@ -263,7 +263,7 @@ const renderedBookmarkedRoot = computed<TreeExplorerNode<ComfyNodeDefImpl>>(
             ? {
                 async handleDelete() {
                   if (this.data) {
-                    await subgraphStore.deleteBlueprint(this.data.name)
+                    return await subgraphStore.deleteBlueprint(this.data.name)
                   }
                 },
               }

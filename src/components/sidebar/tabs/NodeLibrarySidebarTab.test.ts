@@ -160,7 +160,7 @@ describe('NodeLibrarySidebarTab', () => {
       name: 'SubgraphBlueprint.Mine',
       display_name: 'Mine',
     })
-    vi.mocked(useSubgraphStore().deleteBlueprint).mockResolvedValue(undefined)
+    vi.mocked(useSubgraphStore().deleteBlueprint).mockResolvedValue(false)
     vi.mocked(useSubgraphStore().isUserBlueprint).mockImplementation(
       (name) => name === blueprint.name,
     )
@@ -180,7 +180,7 @@ describe('NodeLibrarySidebarTab', () => {
     const blueprintRow = root.children?.[0]
     const nodeRow = root.children?.[1]
     expect(nodeRow?.handleDelete).toBeUndefined()
-    await blueprintRow?.handleDelete?.call(blueprintRow)
+    expect(await blueprintRow?.handleDelete?.call(blueprintRow)).toBe(false)
     expect(useSubgraphStore().deleteBlueprint).toHaveBeenCalledWith(
       blueprint.name,
     )

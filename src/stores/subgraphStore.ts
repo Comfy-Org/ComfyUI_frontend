@@ -305,10 +305,11 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       const loaded = await super.load({ force })
       if (!loaded) return
       const st = loaded.activeState
+      const rootNode = st.nodes.at(0)
       const sg = (st.definitions?.subgraphs ?? []).find(
-        (sg) => sg.id == st.nodes[0].type,
+        (sg) => sg.id == rootNode?.type,
       )
-      if (!sg) {
+      if (!rootNode || !sg) {
         console.error(
           new Error(
             'Loaded subgraph blueprint does not contain valid subgraph',
@@ -319,10 +320,8 @@ export const useSubgraphStore = defineStore('subgraph', () => {
         this.originalContent = previousOriginalContent
         return
       }
-      sg.name = st.nodes[0].title = this.filename
+      sg.name = rootNode.title = this.filename
 
-      // Copy blueprint metadata from workflow extra to subgraph extra
-      // so it's available when editing via canvas.subgraph.extra
       if (st.extra) {
         const sgExtra = (sg.extra ??= {}) as Record<string, unknown>
         for (const [key, value] of Object.entries(st.extra)) {
@@ -350,10 +349,10 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       path: string
       modified: number
       size: number
-    }): Promise<void> {
+    }) {
       options.path = SubgraphBlueprint.basePath + options.path
       const bp = await new SubgraphBlueprint(options, true).load()
-      if (!bp) return
+      if (!bp) return new Error(`Failed to load blueprint '${options.path}'`)
       useWorkflowStore().attachWorkflow(bp)
       registerNodeDef(bp, { category: 'Subgraph Blueprints/User' })
     }
@@ -361,13 +360,9 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       async function loadGlobalBlueprint([k, v]: [string, GlobalSubgraphData]) {
         const data = await v.data
         if (typeof data !== 'string' || data.trim().length === 0) {
-          console.error(
-            'Failed to load subgraph blueprint',
-            new Error(
-              `Global blueprint '${v.name}' (${k}) returned empty content`,
-            ),
+          return new Error(
+            `Global blueprint '${v.name}' (${k}) returned empty content`,
           )
-          return
         }
         const path = SubgraphBlueprint.basePath + v.name + '.json'
         const blueprint = new SubgraphBlueprint({
@@ -379,7 +374,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
         blueprint.filename = v.name
         useWorkflowStore().attachWorkflow(blueprint)
         const loaded = await blueprint.load()
-        if (!loaded) return
+        if (!loaded) return new Error(`Failed to load blueprint '${v.name}'`)
         const category = v.info.category
           ? `Subgraph Blueprints/${v.info.category}`
           : undefined
@@ -437,7 +432,13 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       result.status === 'fulfilled' ? result.value : [result],
     )
 
-    const errors = settled.filter((i) => 'reason' in i).map((i) => i.reason)
+    const errors = settled.flatMap((result) =>
+      result.status === 'rejected'
+        ? [result.reason]
+        : result.value instanceof Error
+          ? [result.value]
+          : [],
+    )
     errors.forEach((e) => console.error('Failed to load subgraph blueprint', e))
     if (errors.length > 0) {
       useToast().error(t('subgraphStore.loadFailure'), {
@@ -624,7 +625,10 @@ export const useSubgraphStore = defineStore('subgraph', () => {
     )
       return
 
-    if (!(await blueprint.delete())) return false
+    if (!(await blueprint.delete())) {
+      useToast().error(t('subgraphStore.deleteFailure'))
+      return false
+    }
     delete subgraphCache[name]
     nodeDefStore.removeBlueprintNodeDef(nodeType)
   }
