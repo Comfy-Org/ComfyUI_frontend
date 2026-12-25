@@ -2618,7 +2618,10 @@ export class LiveGraphApplier {
           join,
         )
         if (!live || keptJoins.has(liveJoinKey(live))) continue
-        this.try(context, () => subgraph.removeLink(live.id))
+        this.try(context, () => {
+          subgraph.removeLink(live.id)
+          pruneBoundaryLinkIds(subgraph, live)
+        })
       }
     }
   }
@@ -2700,7 +2703,10 @@ export class LiveGraphApplier {
     )
       frame.recoveredAdditions = { interiorAdds, interiorLinkAdds }
     if (interiorAdds?.size || interiorLinkAdds?.size)
-      this.pairExistingInteriors(graph, doc, { interiorAdds, interiorLinkAdds })
+      this.pairExistingInteriors(graph, doc, {
+        interiorAdds,
+        interiorLinkAdds,
+      })
     if (interiorAdds?.size) {
       const docNodes = readSubgraphInteriorNodes(doc)
       forEachInteriorAdd(graph, interiorAdds, docNodes, (add) =>
@@ -4966,6 +4972,17 @@ function docIdOfLive(
 }
 
 /** Load can renumber boundary and interior links. Only fall back to an ID without a record. */
+function pruneBoundaryLinkIds(subgraph: Subgraph, live: LLink): void {
+  const prune = (linkIds: number[]) => {
+    const at = linkIds.indexOf(live.id)
+    if (at >= 0) linkIds.splice(at, 1)
+  }
+  if (live.target_id === SUBGRAPH_OUTPUT_ID)
+    prune(subgraph.outputs[live.target_slot]?.linkIds ?? [])
+  if (live.origin_id === SUBGRAPH_INPUT_ID)
+    prune(subgraph.inputs[live.origin_slot]?.linkIds ?? [])
+}
+
 function liveLinkOfDeleted(
   subgraph: Subgraph,
   key: string,

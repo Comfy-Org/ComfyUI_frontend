@@ -475,3 +475,41 @@ describe('LiveGraphApplier.absenceFrom over renumbered interior links', () => {
     expect(applier.absenceFrom(reopened(document))).toBe('unconfirmed')
   })
 })
+
+describe('LiveGraphApplier.applyChanges over a deleted boundary link', () => {
+  beforeEach(() => {
+    LiteGraph.registerNodeType('Pipe', PipeNode)
+  })
+
+  it('leaves the subgraph output with no stale link id', () => {
+    const { graph, subgraph } = rootWithHost()
+    const pipe = addInterior(subgraph, 1, 'Pipe')
+    subgraph.addOutput('out', 'INT')
+    subgraph.outputs[0].connect(pipe.outputs[0], pipe)
+    const live = subgraph.links.get(subgraph.outputs[0].linkIds[0])!
+    const emptied = subgraph.asSerialisable()
+    emptied.links = []
+    const doc = docWith(subgraph.id, [emptied])
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    applier.applyChanges(
+      doc,
+      {
+        nodes: new Map(),
+        widgets: new Map(),
+        resyncNodes: new Map(),
+        links: new Set(),
+        interiorDefinitions: new Set([subgraph.id]),
+        interiorLinkDeletes: new Map([
+          [subgraph.id, new Set([String(live.id)])],
+        ]),
+      },
+      { actor: 'peer', opIds: [] },
+      'merge',
+    )
+
+    expect(subgraph.links.has(live.id)).toBe(false)
+    expect(subgraph.outputs[0].linkIds).toEqual([])
+    expect(subgraph.outputs[0].isConnected).toBe(false)
+  })
+})
