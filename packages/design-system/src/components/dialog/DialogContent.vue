@@ -8,7 +8,7 @@ import {
 import type { DialogContentEmits, DialogContentProps } from 'reka-ui'
 import { DialogContent, useForwardPropsEmits } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 import type { DialogContentSize, DialogContentSurface } from './dialog.variants'
 import { dialogContentVariants } from './dialog.variants'
@@ -53,13 +53,6 @@ const pinnedTop = computed(() => {
   return Math.min(openedTop.value, centeredTop(openedHeight.value))
 })
 
-onMounted(() => {
-  const element: unknown = content.value?.$el
-  if (!growsDown || !(element instanceof HTMLElement)) return
-  openedHeight.value = element.offsetHeight
-  openedTop.value = centeredTop(element.offsetHeight)
-})
-
 const fullscreenOnMobile = computed(
   () => mobileFullscreen ?? surface !== 'none',
 )
@@ -69,6 +62,28 @@ const showPinnedGeometry = computed(
     pinnedTop.value !== undefined &&
     !(fullscreenOnMobile.value && isMobile.value),
 )
+
+function measurePinnedHeight() {
+  const element: unknown = content.value?.$el
+  if (!growsDown || !(element instanceof HTMLElement)) return
+  openedHeight.value = element.offsetHeight
+  openedTop.value = centeredTop(element.offsetHeight)
+}
+
+onMounted(() => {
+  if (!(fullscreenOnMobile.value && isMobile.value)) measurePinnedHeight()
+})
+
+watch([isMobile, fullscreenOnMobile], async ([mobile, fullscreen]) => {
+  if (!growsDown) return
+  if (mobile && fullscreen) {
+    openedHeight.value = undefined
+    openedTop.value = undefined
+    return
+  }
+  await nextTick()
+  measurePinnedHeight()
+})
 
 function focusAutofocusTarget(event: Event) {
   if (event.defaultPrevented || !(event.target instanceof HTMLElement)) return

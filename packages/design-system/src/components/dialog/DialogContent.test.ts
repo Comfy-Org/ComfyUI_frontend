@@ -53,6 +53,29 @@ const OmittedMobileFullscreenDialog = defineComponent({
   `,
 })
 
+type MediaListener = {
+  query: string
+  callback: (event: MediaQueryListEvent) => void
+}
+
+function notifyMediaListeners(listeners: Set<MediaListener>, mobile: boolean) {
+  for (const { query, callback } of listeners) {
+    callback({
+      matches: mobile && query.includes('max-width: 639'),
+      media: query,
+    } as MediaQueryListEvent)
+  }
+}
+
+function removeMediaListener(
+  listeners: Set<MediaListener>,
+  callback: (event: MediaQueryListEvent) => void,
+) {
+  for (const entry of listeners) {
+    if (entry.callback === callback) listeners.delete(entry)
+  }
+}
+
 const GrowingDialog = defineComponent({
   components: { Dialog, DialogContent, DialogTitle },
   props: { growsDown: Boolean },
@@ -154,6 +177,62 @@ describe('DialogContent', () => {
     expect(dialog).toHaveClass('max-sm:inset-0')
     expect(dialog.style.top).toBe('')
     expect(dialog.style.maxHeight).toBe('')
+  })
+
+  it('re-measures a growsDown dialog after leaving mobile fullscreen', async () => {
+    let mobile = true
+    const listeners = new Set<MediaListener>()
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+      const mql = {
+        get matches() {
+          return mobile && query.includes('max-width: 639')
+        },
+        media: query,
+        onchange: null,
+        addListener: (cb: (event: MediaQueryListEvent) => void) => {
+          listeners.add({ query, callback: cb })
+        },
+        removeListener: (cb: (event: MediaQueryListEvent) => void) => {
+          removeMediaListener(listeners, cb)
+        },
+        addEventListener: (
+          _type: string,
+          cb: (event: MediaQueryListEvent) => void,
+        ) => {
+          listeners.add({ query, callback: cb })
+        },
+        removeEventListener: (
+          _type: string,
+          cb: (event: MediaQueryListEvent) => void,
+        ) => {
+          removeMediaListener(listeners, cb)
+        },
+        dispatchEvent: vi.fn(),
+      } as unknown as MediaQueryList
+      return mql
+    })
+    vi.stubGlobal('innerHeight', 800)
+    let height = 800
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(
+      () => height,
+    )
+    render(GrowingDialog, { props: { growsDown: true } })
+    await nextTick()
+
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.style.top).toBe('')
+    expect(dialog.style.maxHeight).toBe('')
+
+    mobile = false
+    height = 300
+    notifyMediaListeners(listeners, mobile)
+
+    await waitFor(() =>
+      expect(dialog.style).toMatchObject({
+        top: '250px',
+        maxHeight: 'calc(100dvh - 266px)',
+      }),
+    )
   })
 
   it('keeps surface none dialogs floating unless mobileFullscreen is set', async () => {
