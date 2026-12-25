@@ -42,6 +42,17 @@ const SurfaceDialog = defineComponent({
   `,
 })
 
+const OmittedMobileFullscreenDialog = defineComponent({
+  components: { Dialog, DialogContent, DialogTitle },
+  template: `
+    <Dialog open>
+      <DialogContent surface="card" :aria-describedby="undefined">
+        <DialogTitle>Omitted prop dialog</DialogTitle>
+      </DialogContent>
+    </Dialog>
+  `,
+})
+
 const GrowingDialog = defineComponent({
   components: { Dialog, DialogContent, DialogTitle },
   props: { growsDown: Boolean },
@@ -107,6 +118,42 @@ describe('DialogContent', () => {
       'max-sm:rounded-none',
       'max-sm:border-0',
     )
+  })
+
+  it('fills the viewport when a surfaced dialog omits mobileFullscreen', async () => {
+    render(OmittedMobileFullscreenDialog)
+    await nextTick()
+
+    expect(screen.getByRole('dialog')).toHaveClass(
+      'max-sm:inset-0',
+      'max-sm:h-dvh',
+      'max-sm:w-screen',
+    )
+  })
+
+  it('suppresses pinned geometry for fullscreen growsDown dialogs on mobile', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          media: query,
+          matches: query.includes('max-width: 639'),
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as MediaQueryList,
+    )
+    vi.stubGlobal('innerHeight', 800)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300)
+    render(GrowingDialog, { props: { growsDown: true } })
+    await nextTick()
+
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveClass('max-sm:inset-0')
+    expect(dialog.style.top).toBe('')
+    expect(dialog.style.maxHeight).toBe('')
   })
 
   it('keeps surface none dialogs floating unless mobileFullscreen is set', async () => {

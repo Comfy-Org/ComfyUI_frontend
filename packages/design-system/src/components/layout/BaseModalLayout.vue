@@ -152,7 +152,7 @@ import { computed, ref, useSlots, watch } from 'vue'
 
 const SIZE_CLASSES = {
   md: 'h-[80vh] w-[90vw] max-w-[1400px]',
-  lg: 'h-[80vh] max-h-[1026px] w-[90vw] max-w-[1280px] min-[1450px]:max-w-[1724px] min-[3000px]:max-h-[1320px] min-[3000px]:max-w-[2200px]',
+  lg: 'h-[80vh] max-h-[1026px] w-[90vw] max-w-[1280px] min-[1450px]:max-w-[1724px] min-[3000px]:max-h-[1320px] min-[3000px]:max-w-[2200px] max-sm:max-h-none',
 } as const
 
 type ModalSize = keyof typeof SIZE_CLASSES

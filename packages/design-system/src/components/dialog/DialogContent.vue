@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
-import { useWindowSize } from '@vueuse/core'
+import {
+  breakpointsTailwind,
+  useBreakpoints,
+  useWindowSize,
+} from '@vueuse/core'
 import type { DialogContentEmits, DialogContentProps } from 'reka-ui'
 import { DialogContent, useForwardPropsEmits } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
@@ -13,7 +17,7 @@ const {
   class: customClass = '',
   maximized = false,
   growsDown = false,
-  mobileFullscreen,
+  mobileFullscreen = undefined,
   size,
   surface,
   ...restProps
@@ -59,6 +63,12 @@ onMounted(() => {
 const fullscreenOnMobile = computed(
   () => mobileFullscreen ?? surface !== 'none',
 )
+const isMobile = useBreakpoints(breakpointsTailwind).smaller('sm')
+const showPinnedGeometry = computed(
+  () =>
+    pinnedTop.value !== undefined &&
+    !(fullscreenOnMobile.value && isMobile.value),
+)
 
 function focusAutofocusTarget(event: Event) {
   if (event.defaultPrevented || !(event.target instanceof HTMLElement)) return
@@ -83,16 +93,16 @@ function focusAutofocusTarget(event: Event) {
           'top-2 left-2 size-auto max-h-none max-w-none sm:max-w-none',
         fullscreenOnMobile &&
           'max-sm:inset-0 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0',
-        pinnedTop !== undefined && 'translate-y-0',
+        showPinnedGeometry && 'translate-y-0',
       )
     "
     :style="
-      pinnedTop === undefined
-        ? undefined
-        : {
+      showPinnedGeometry && pinnedTop !== undefined
+        ? {
             top: `${pinnedTop}px`,
             maxHeight: `calc(100dvh - ${pinnedTop + VIEWPORT_GUTTER_PX}px)`,
           }
+        : undefined
     "
     @open-auto-focus="focusAutofocusTarget"
     @focus="focusAutofocusTarget"
