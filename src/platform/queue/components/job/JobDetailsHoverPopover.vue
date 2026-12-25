@@ -29,6 +29,7 @@
 
 <script setup lang="ts">
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import { useMediaQuery } from '@vueuse/core'
 import { PopoverRoot } from 'reka-ui'
 import { computed } from 'vue'
 
@@ -52,7 +53,8 @@ const emit = defineEmits<{
   (e: 'update:open', open: boolean): void
 }>()
 
-const isOpen = computed(() => open && !!jobId)
+const canHover = useMediaQuery('(hover: hover)')
+const isOpen = computed(() => open && canHover.value && !!jobId)
 const hasReference = computed(() => !!jobId && !!referenceElement)
 
 function onOpenChange(nextOpen: boolean) {
