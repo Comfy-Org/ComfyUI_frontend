@@ -6,6 +6,7 @@ export interface CanvasBannerInsets {
 
 interface CanvasBannerObstacles {
   panel: DOMRectReadOnly
+  bannerHeight: number
   minimap?: DOMRectReadOnly
   toastStack?: DOMRectReadOnly
 }
@@ -35,8 +36,12 @@ function minimapReserve(
 function toastClearance(
   panel: DOMRectReadOnly,
   toastStack: DOMRectReadOnly | undefined,
+  bannerHeight: number,
 ): number {
-  if (!isRendered(toastStack) || toastStack.top >= panel.bottom)
+  if (
+    !isRendered(toastStack) ||
+    toastStack.top - GAP - bannerHeight < panel.top
+  )
     return BOTTOM_INSET
   return Math.max(BOTTOM_INSET, panel.bottom - toastStack.top + GAP)
 }
@@ -44,10 +49,11 @@ function toastClearance(
 /** Insets inside the graph canvas panel that keep a bottom canvas banner clear of the minimap and the bottom toast stack. */
 export function canvasBannerInsets({
   panel,
+  bannerHeight,
   minimap,
   toastStack,
 }: CanvasBannerObstacles): CanvasBannerInsets {
-  const bottom = toastClearance(panel, toastStack)
+  const bottom = toastClearance(panel, toastStack, bannerHeight)
   const reserve = minimapReserve(panel, minimap)
   if (panel.width - 2 * reserve >= MIN_CENTERED_WIDTH)
     return { left: reserve, right: reserve, bottom }
