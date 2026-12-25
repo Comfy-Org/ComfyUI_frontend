@@ -706,6 +706,18 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     return removeOutputsByLocatorId(nodeToNodeLocatorId(node))
   }
 
+  function removeNodeOutputEntry(node: LGraphNode, key: string) {
+    const nodeLocatorId = nodeToNodeLocatorId(node)
+    const outputs = nodeOutputs.value[nodeLocatorId]
+    if (!outputs || !(key in outputs)) return
+
+    const remaining = { ...outputs }
+    delete remaining[key]
+    const generation = generationOf.get(toRaw(outputs))
+    if (generation) generationOf.set(remaining, generation)
+    writeLocatorOutput(nodeLocatorId, remaining)
+  }
+
   function snapshotOutputs(): Record<string, ExecutedWsMessage['output']> {
     return Object.fromEntries(
       Object.entries(nodeOutputs.value).flatMap(([id, output]) =>
@@ -812,6 +824,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     discardPreviewsForWorkflow,
     removeNodeOutputs,
     removeNodeOutputsForNode,
+    removeNodeOutputEntry,
     snapshotOutputs,
     replaceOutputsFromLegacy,
     setOutputFromLegacy,

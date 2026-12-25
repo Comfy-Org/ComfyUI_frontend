@@ -7,6 +7,24 @@ function setWidget(value: unknown, widget = 'text'): GraphOperation {
   return { op: 'set_widget', node_id: 7, widget, value }
 }
 
+function setInteriorWidget(
+  value: unknown,
+  path: [string, ...string[]] = ['3', '7'],
+): GraphOperation {
+  return {
+    op: 'set_widget',
+    node_id: Number(path.at(-1)),
+    widget: 'steps',
+    value,
+    path,
+    inner_widget: 'steps',
+  }
+}
+
+const SAMPLER = { definitionId: 'def', nodeId: '7' }
+const resolveSampler = (path: readonly string[]) =>
+  path.at(-1) === '7' ? SAMPLER : null
+
 describe('LocalWidgetWrites', () => {
   it.for([
     {
@@ -40,7 +58,7 @@ describe('LocalWidgetWrites', () => {
       held: false,
     },
     {
-      name: 'ignores interior writes',
+      name: 'keeps interior writes off top-level registers',
       noted: [
         {
           op: 'set_widget',
@@ -113,10 +131,79 @@ describe('LocalWidgetWrites', () => {
     expect(writes.holds('7', 'text', 'agent')).toBe(true)
   })
 
+  it('holds an interior register for its definition and interior node', () => {
+    const writes = new LocalWidgetWrites()
+    writes.note([setInteriorWidget(42)], resolveSampler)
+    expect(writes.holdsInterior(SAMPLER, 'steps', 30)).toBe(true)
+    expect(writes.holdsInterior(SAMPLER, 'cfg', 30)).toBe(false)
+    expect(
+      writes.holdsInterior({ definitionId: 'other', nodeId: '7' }, 'steps', 30),
+    ).toBe(false)
+    expect(writes.holds('7', 'steps', 30)).toBe(false)
+  })
+
+  it('does not track an interior write whose path reaches no live interior', () => {
+    const writes = new LocalWidgetWrites()
+    writes.note([setInteriorWidget(42)], () => null)
+    writes.note([setInteriorWidget(42)])
+    expect(writes.holdsInterior(SAMPLER, 'steps', 30)).toBe(false)
+  })
+
+  it('keeps one register for writes routed through different hosts', () => {
+    const writes = new LocalWidgetWrites()
+    writes.note(
+      [setInteriorWidget(41, ['3', '7']), setInteriorWidget(42, ['4', '7'])],
+      resolveSampler,
+    )
+    expect(writes.settle([setInteriorWidget(41, ['3', '7'])])).toEqual([])
+    expect(writes.holdsInterior(SAMPLER, 'steps', 41)).toBe(true)
+    writes.settle([setInteriorWidget(42, ['4', '7'])])
+    expect(writes.holdsInterior(SAMPLER, 'steps', 30)).toBe(false)
+  })
+
+  it('lifts an interior hold when a frame carries the local value', () => {
+    const writes = new LocalWidgetWrites()
+    writes.note([setInteriorWidget(42)], resolveSampler)
+    expect(writes.holdsInterior(SAMPLER, 'steps', 42)).toBe(false)
+    expect(writes.holdsInterior(SAMPLER, 'steps', 30)).toBe(false)
+  })
+
+  it('settles an interior write against its own register, not top-level values', () => {
+    const writes = new LocalWidgetWrites()
+    writes.note([setInteriorWidget(42)], resolveSampler)
+    writes.settleAgainst(() => 42)
+    expect(writes.holdsInterior(SAMPLER, 'steps', 30)).toBe(true)
+    writes.settleAgainst(
+      () => undefined,
+      (register) => (register.nodeId === '7' ? 42 : undefined),
+    )
+    expect(writes.holdsInterior(SAMPLER, 'steps', 30)).toBe(false)
+  })
+
+  it('settles an interior write by its op', () => {
+    const writes = new LocalWidgetWrites()
+    writes.note([setInteriorWidget(42)], resolveSampler)
+    expect(writes.holdsInterior(SAMPLER, 'steps', 30)).toBe(true)
+    expect(writes.settle([setInteriorWidget(42)])).toEqual([
+      setInteriorWidget(42),
+    ])
+    expect(writes.holdsInterior(SAMPLER, 'steps', 30)).toBe(false)
+  })
+
+  it('remembers the definition an interior write reached after it settles', () => {
+    const writes = new LocalWidgetWrites()
+    writes.note([setInteriorWidget(42)], resolveSampler)
+    writes.settle([setInteriorWidget(42)])
+    expect(writes.notedDefinition(setInteriorWidget(42))).toBe('def')
+    expect(writes.notedDefinition(setWidget('hello'))).toBeUndefined()
+  })
+
   it('forgets every register on clear', () => {
     const writes = new LocalWidgetWrites()
-    writes.note([setWidget('hello')])
+    writes.note([setWidget('hello'), setInteriorWidget(42)], resolveSampler)
     writes.clear()
     expect(writes.holds('7', 'text', 'agent')).toBe(false)
+    expect(writes.holdsInterior(SAMPLER, 'steps', 30)).toBe(false)
+    expect(writes.notedDefinition(setInteriorWidget(42))).toBeUndefined()
   })
 })

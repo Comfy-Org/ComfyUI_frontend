@@ -3,7 +3,16 @@ import Button from '@comfyorg/design-system/button/Button'
 import CanvasBanner from '@comfyorg/design-system/common/CanvasBanner'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useMutationObserver, useResizeObserver } from '@vueuse/core'
+import {
+  computed,
+  onMounted,
+  onUnmounted,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { measuredVisibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
@@ -14,6 +23,8 @@ import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import { createPositionBounds } from '@/utils/positionBounds'
 import { shouldFrameAgentBatch } from '@/workbench/extensions/agent/crdt/batchFraming'
 import { useAgentGraphActivityStore } from '@/workbench/extensions/agent/stores/agent/agentGraphActivityStore'
+import type { CanvasBannerInsets } from '@/workbench/extensions/agent/utils/canvasBannerInsets'
+import { canvasBannerInsets } from '@/workbench/extensions/agent/utils/canvasBannerInsets'
 
 const { t } = useI18n()
 const { canvas, graph } = defineProps<{
@@ -38,6 +49,55 @@ const visibleState = computed(() => {
     return null
   return state
 })
+const BANNER_OBSTACLES = '.minimap-main-container, [data-toast-stack]'
+const bannerSlot = useTemplateRef<HTMLDivElement>('bannerSlot')
+const insets = shallowRef<CanvasBannerInsets | null>(null)
+const obstacleElements = shallowRef<HTMLElement[]>([])
+const isShown = computed(() => visibleState.value !== null)
+
+function measureInsets() {
+  const panel = teleportTarget.value
+  if (!panel) return
+  insets.value = canvasBannerInsets({
+    panel: panel.getBoundingClientRect(),
+    bannerHeight: bannerSlot.value?.getBoundingClientRect().height ?? 0,
+    minimap: document
+      .querySelector('.minimap-main-container')
+      ?.getBoundingClientRect(),
+    toastStack: document
+      .querySelector('[data-toast-stack]')
+      ?.getBoundingClientRect(),
+  })
+}
+
+function refreshObstacles() {
+  const panel = teleportTarget.value
+  obstacleElements.value =
+    isShown.value && panel
+      ? [panel, ...document.querySelectorAll<HTMLElement>(BANNER_OBSTACLES)]
+      : []
+  measureInsets()
+}
+
+useResizeObserver(bannerSlot, measureInsets)
+useResizeObserver(() => obstacleElements.value, measureInsets)
+useMutationObserver(
+  () => (isShown.value ? document.body : null),
+  refreshObstacles,
+  { childList: true, subtree: true },
+)
+watch([isShown, teleportTarget], refreshObstacles, { flush: 'post' })
+
+const insetStyle = computed(() => {
+  const value = insets.value
+  if (!value) return undefined
+  return {
+    left: `${value.left}px`,
+    right: `${value.right}px`,
+    bottom: `${value.bottom}px`,
+  }
+})
+
 const isComplete = computed(() => visibleState.value?.phase === 'complete')
 const presentation = computed(() => ({
   testId: isComplete.value
@@ -172,7 +232,10 @@ onUnmounted(() => {
   <Teleport v-if="teleportTarget" :to="teleportTarget">
     <div
       v-if="visibleState"
+      ref="bannerSlot"
+      data-testid="agent-graph-banner-slot"
       class="pointer-events-none absolute inset-x-2 bottom-8 flex justify-center"
+      :style="insetStyle"
     >
       <CanvasBanner
         :data-testid="presentation.testId"
