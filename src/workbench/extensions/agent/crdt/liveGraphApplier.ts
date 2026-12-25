@@ -1688,6 +1688,7 @@ export class LiveGraphApplier {
         }
       })
       this.noteLinkPairings(graph, doc, ownDeletions)
+      if (mode === 'replace') this.repairInteriorIds(graph.rootGraph, doc)
       return result
     } finally {
       this.frameFailures.pop()
@@ -2910,17 +2911,50 @@ export class LiveGraphApplier {
     if (docId === undefined) return undefined
     if (!docTypes || liveType === undefined || docTypes.get(docId) !== liveType)
       return undefined
+    // LiteGraph renumbers an interior only when a node outside the definition
+    // holds its id. Without that collision, or a pairing proven by links or by
+    // the load that renumbered it, the pairing may be a positional guess.
+    if (
+      pairedWithoutProof(mapping, docId) &&
+      !heldOutsideDefinition(rootGraph, definitionId, docId)
+    )
+      return undefined
+    const subgraph = rootGraph.subgraphs.get(definitionId)
     for (const [otherId, type] of docTypes) {
       if (otherId === docId || type !== liveType) continue
-      const paired = liveIdOfDoc(mapping, otherId)
-      if (paired === undefined || String(paired) !== otherId) return undefined
+      if (!keepsOwnId(mapping, subgraph, otherId, type)) return undefined
     }
     return docId
+  }
+
+  /** The live interior document interior `docId` of `definitionId` pairs with. */
+  liveInteriorIdOf(definitionId: string, docId: string): NodeId | undefined {
+    return this.liveInteriorId(definitionId, docId)
   }
 
   /** Stops outbound ops trusting pairings recorded before a lineage reset. */
   forgetInteriorPairingScopes(): void {
     this.interiorPairingRoots.clear()
+  }
+
+  /**
+   * After a replacement frame, discards every pairing recorded before the
+   * lineage reset and pairs its definition again against the replacement
+   * document and the graph it built.
+   */
+  private repairInteriorIds(rootGraph: LGraph, doc: Y.Doc): void {
+    const docTypes = readSubgraphInteriorTypes(doc)
+    const stale = [...this.interiorIds.keys()].filter(
+      (definitionId) =>
+        this.interiorPairingRoots.get(definitionId) !== rootGraph,
+    )
+    for (const definitionId of stale) {
+      this.interiorIds.delete(definitionId)
+      const subgraph = rootGraph.subgraphs.get(definitionId)
+      const types = docTypes.get(definitionId)
+      if (subgraph && types)
+        this.recordInteriorMapping(definitionId, types, subgraph.nodes, doc)
+    }
   }
 
   private setInteriorIds(definitionId: string, mapping: InteriorMapping): void {
@@ -5561,6 +5595,44 @@ function liveIdOfDoc(
   // A peer reusing an unclaimed live id for a different node would break the
   // contract; edits still type-check against the live node.
   return mapping.get(nodeId) ?? unclaimedLiveId(mapping, nodeId)
+}
+
+/**
+ * Whether document interior `docId` is held under its own id: recorded so, or
+ * unrecorded (an echo of this tab's own add) with a live node of `type` under
+ * that id that no recorded pairing claims.
+ */
+function keepsOwnId(
+  mapping: InteriorMapping,
+  subgraph: LGraph | undefined,
+  docId: string,
+  type: string | undefined,
+): boolean {
+  const paired = mapping.get(docId)
+  if (paired !== undefined) return String(paired) === docId
+  const liveId = unclaimedLiveId(mapping, docId)
+  return (
+    liveId !== undefined &&
+    type !== undefined &&
+    subgraph?.getNodeById(liveId)?.type === type
+  )
+}
+
+/**
+ * Whether a node outside definition `definitionId` holds live id `id`. Node
+ * ids are unique across the root graph and every definition, so that is the
+ * collision that makes LiteGraph renumber an interior on load.
+ */
+function heldOutsideDefinition(
+  rootGraph: LGraph,
+  definitionId: string,
+  id: string,
+): boolean {
+  const nodeId = toNodeId(id)
+  if (rootGraph.getNodeById(nodeId)) return true
+  for (const [otherId, subgraph] of rootGraph.subgraphs)
+    if (otherId !== definitionId && subgraph.getNodeById(nodeId)) return true
+  return false
 }
 
 /** The document id of live interior `liveId` under `mapping`. */

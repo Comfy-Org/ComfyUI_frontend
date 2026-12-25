@@ -3459,5 +3459,99 @@ test.describe(
           reloadSteps: LOCAL,
         })
       })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5057294253
+    // The local edit stays on the editing canvas while a conflicting host
+    // edit to the same sampler arrives ahead of it, then every tab settles on
+    // the value the document holds once the held edit is judged.
+    test('a held steps edit on the renumbered seed sampler outlasts a conflicting host edit', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(180000)
+      const CONFLICT = 7
+      const samplerDocId = '11'
+      const workflow = structuredClone(subgraphWorkflow)
+      const definitionId = workflow.definitions.subgraphs[0].id
+      const host = agentSubgraphHostDoc(workflow)
+      const docSteps = () =>
+        (
+          zComfyWorkflow
+            .parse(host.projection())
+            .definitions!.subgraphs[0].nodes.find(
+              (n) => String(n.id) === samplerDocId,
+            )?.widgets_values as unknown[] | undefined
+        )?.[STEPS_SLOT]
+      const liveSampler = (tab: Tab) =>
+        tab.page.evaluate((definitionId) => {
+          const sampler = window
+            .app!.canvas.graph!.rootGraph.subgraphs.get(definitionId)
+            ?.nodes.find((node) => node.type === 'KSampler')
+          return {
+            id: String(sampler?.id),
+            steps: sampler?.widgets?.find((w) => w.name === 'steps')?.value,
+          }
+        }, definitionId)
+      const sockets: AgentFollowerHostSocket[] = []
+      const closes: (() => Promise<void>)[] = []
+      const open = async () => {
+        const opened = await openTab(
+          browser,
+          agentFlagEnabled,
+          host,
+          sockets,
+          workflow,
+        )
+        closes.push(opened.close)
+        return opened.tab
+      }
+      try {
+        const a = await open()
+        const b = await open()
+        const before = await liveSampler(a)
+        expect(before.id).not.toBe(samplerDocId)
+
+        const box = a.nodes
+          .getNodeLocator(before.id)
+          .getByRole('spinbutton', { name: 'steps' })
+        await box.fill(String(LOCAL))
+        await box.press('Enter')
+        await expect.poll(() => a.socket.heldClientOps().length).toBe(1)
+
+        sendToAll(
+          [a, b],
+          host.apply([
+            {
+              op: 'set_widget',
+              node_id: Number(samplerDocId),
+              widget: 'steps',
+              value: CONFLICT,
+              path: [HOST_ID, samplerDocId],
+              inner_widget: 'steps',
+            },
+          ]),
+        )
+        await expect
+          .poll(async () => (await liveSampler(b)).steps)
+          .toBe(CONFLICT)
+        await redraw(a.page)
+        expect((await liveSampler(a)).steps).toBe(LOCAL)
+        await expect(box).toHaveValue(String(LOCAL))
+
+        drain(a)
+        await expect
+          .poll(() => a.socket.humanOpOutcomes().length, { timeout: 15_000 })
+          .toBeGreaterThan(0)
+        const settled = docSteps()
+        await expect
+          .poll(async () => [
+            (await liveSampler(a)).steps,
+            (await liveSampler(b)).steps,
+          ])
+          .toEqual([settled, settled])
+      } finally {
+        await Promise.all(closes.map((close) => close()))
+      }
+    })
   },
 )

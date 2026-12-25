@@ -451,7 +451,15 @@ function interiorWidget(
     )
   if (definitionId === undefined) return null
   const types = readTypes().get(definitionId)
-  const nodeId = docInteriorId(definitionId, interiorId, types)
+  // A local write to a direct interior of a root host addresses its node by
+  // document id, which differs from the live id when LiteGraph renumbered
+  // the node (see docOpMinter). Deeper routes still carry live ids.
+  const nodeId =
+    route.length === 0
+      ? types?.has(interiorId)
+        ? interiorId
+        : undefined
+      : docInteriorId(definitionId, interiorId, types)
   if (nodeId === undefined) return null
   return { definitionId, nodeId, widget: op.inner_widget }
 }
