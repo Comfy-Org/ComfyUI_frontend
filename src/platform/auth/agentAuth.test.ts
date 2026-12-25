@@ -20,6 +20,11 @@ import type { User } from 'firebase/auth'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
+import {
+  startDesktopHostSession,
+  stopDesktopHostSession,
+} from '@/platform/auth/desktopHost/desktopHostSession'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { AuthStoreError, useAuthStore } from '@/platform/auth/stores/authStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -32,6 +37,7 @@ import {
   agentSettingsCredentialRail,
   hasAgentCredential,
   peekLastAgentCredential,
+  reportAgentSocketCredentialRefused,
   withAgentAuth,
 } from './agentAuth'
 import { agentPartnerNodeToken } from './agentPartnerNodeToken'
@@ -373,6 +379,91 @@ describe('withAgentAuth', () => {
   })
 })
 
+describe('reportAgentSocketCredentialRefused', () => {
+  it('has Desktop replace the token the socket was refused with', async () => {
+    const getWorkspaceToken = vi
+      .fn<DesktopHostAuthBridge['getWorkspaceToken']>()
+      .mockResolvedValueOnce('refused-token')
+      .mockResolvedValueOnce('renewed-token')
+    await startDesktopHostSession(
+      fromPartial<DesktopHostAuthBridge>({
+        getState: async () => ({
+          status: 'signed_in',
+          userId: 'host-a',
+          workspaceId: 'ws-a',
+        }),
+        getWorkspaceToken,
+        onChanged: () => () => {},
+      }),
+    )
+    try {
+      expect((await agentSocketAuthParams())?.get('token')).toBe(
+        'refused-token',
+      )
+
+      reportAgentSocketCredentialRefused()
+
+      expect((await agentSocketAuthParams())?.get('token')).toBe(
+        'renewed-token',
+      )
+      expect(getWorkspaceToken.mock.calls).toEqual([
+        ['ws-a'],
+        ['ws-a', { rejectedToken: 'refused-token' }],
+      ])
+    } finally {
+      stopDesktopHostSession()
+    }
+  })
+
+  it('reports the credential of the newest socket read, not a superseded one', async () => {
+    let finishSupersededRead: (token: string) => void = () => {}
+    const getWorkspaceToken = vi
+      .fn<DesktopHostAuthBridge['getWorkspaceToken']>()
+      .mockReturnValueOnce(
+        new Promise<string | null>((resolve) => {
+          finishSupersededRead = resolve
+        }),
+      )
+      .mockResolvedValueOnce('active-token')
+      .mockResolvedValueOnce('renewed-token')
+    await startDesktopHostSession(
+      fromPartial<DesktopHostAuthBridge>({
+        getState: async () => ({
+          status: 'signed_in',
+          userId: 'host-a',
+          workspaceId: 'ws-a',
+        }),
+        getWorkspaceToken,
+        onChanged: () => () => {},
+      }),
+    )
+    try {
+      const superseded = agentSocketAuthParams()
+      expect((await agentSocketAuthParams())?.get('token')).toBe('active-token')
+      finishSupersededRead('stale-token')
+      await superseded
+
+      reportAgentSocketCredentialRefused()
+      await agentSocketAuthParams()
+
+      expect(getWorkspaceToken.mock.calls.at(-1)).toEqual([
+        'ws-a',
+        { rejectedToken: 'active-token' },
+      ])
+    } finally {
+      stopDesktopHostSession()
+    }
+  })
+
+  it('leaves an API key session alone', async () => {
+    storedApiKey('comfyui-key')
+    await agentSocketAuthParams()
+
+    expect(() => reportAgentSocketCredentialRefused()).not.toThrow()
+    expect((await agentSocketAuthParams())?.get('token')).toBe('comfyui-key')
+  })
+})
+
 describe('agentSocketAuthParams', () => {
   it.for<{ label: string; signIn: () => void; token: string }>([
     {
@@ -613,12 +704,12 @@ describe('ensureSignedIn', () => {
   })
 
   it.for([
-    { mode: 'development', proxyCredential: 'true', asks: false },
-    { mode: 'development', proxyCredential: '', asks: true },
-    { mode: 'production', proxyCredential: 'true', asks: true },
+    { mode: 'development', proxyCredential: 'true', expectedDialogCalls: 0 },
+    { mode: 'development', proxyCredential: '', expectedDialogCalls: 1 },
+    { mode: 'production', proxyCredential: 'true', expectedDialogCalls: 1 },
   ])(
-    'asks a signed-out user to sign in: $asks (mode $mode, proxy credential "$proxyCredential")',
-    async ({ mode, proxyCredential, asks }) => {
+    'calls the sign-in dialog $expectedDialogCalls times (mode $mode, proxy credential "$proxyCredential")',
+    async ({ mode, proxyCredential, expectedDialogCalls }) => {
       vi.stubEnv('MODE', mode)
       vi.stubEnv('VITE_DEV_AGENT_PROXY_CREDENTIAL', proxyCredential)
       userHeader(null)
@@ -626,7 +717,7 @@ describe('ensureSignedIn', () => {
       await ensureSignedIn()
 
       expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledTimes(
-        asks ? 1 : 0,
+        expectedDialogCalls,
       )
     },
   )

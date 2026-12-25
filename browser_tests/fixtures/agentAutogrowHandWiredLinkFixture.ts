@@ -195,7 +195,12 @@ async function readImageInputs(page: Page) {
   }, toNodeId(GPT_NODE_ID))
 }
 
-async function setUpFixture(page: Page, holdUpdates: boolean) {
+async function setUpFixture(
+  page: Page,
+  holdUpdates: boolean,
+  controlledClock: boolean,
+) {
+  if (controlledClock) await page.clock.install()
   await page.route('**/api/object_info', (route) =>
     route.fulfill(
       jsonRoute({
@@ -333,6 +338,17 @@ async function setUpFixture(page: Page, holdUpdates: boolean) {
       for (const send of queued.splice(0)) send()
     },
     readImageInputs: () => readImageInputs(page),
+    /** Serves an empty second document the agent can open as another tab. */
+    serveEmptyWorkflow(workflowId: string) {
+      hostSocket.addWorkflow(
+        workflowId,
+        new HostDoc(
+          workflowId,
+          { ...structuredClone(seed), nodes: [], links: [], groups: [] },
+          catalog,
+        ),
+      )
+    },
   }
 }
 
@@ -384,11 +400,16 @@ async function sendSecondTurnAndReconnectFirstSlot(
 
 export const autogrowHandWiredLinkTest = test.extend<{
   holdImageUpdates: boolean
+  controlledClock: boolean
   autogrowHandWiredLink: AutogrowHandWiredLinkContext
 }>({
   holdImageUpdates: [false, { option: true }],
-  autogrowHandWiredLink: async ({ page, holdImageUpdates }, use) => {
-    await use(await setUpFixture(page, holdImageUpdates))
+  controlledClock: [false, { option: true }],
+  autogrowHandWiredLink: async (
+    { page, holdImageUpdates, controlledClock },
+    use,
+  ) => {
+    await use(await setUpFixture(page, holdImageUpdates, controlledClock))
   },
 })
 
@@ -402,4 +423,5 @@ export {
   SOURCE_AGENT_ID,
   SOURCE_HAND_ID,
   sendSecondTurnAndReconnectFirstSlot,
+  WORKFLOW_ID,
 }

@@ -90,10 +90,7 @@ test.describe(
 
       await expect(panel).toBeVisible()
       await expect(panel).toHaveAttribute('role', 'complementary')
-      await expect(panel).toHaveAttribute(
-        'aria-labelledby',
-        'agent-panel-title',
-      )
+      await expect(panel).toHaveAccessibleName(enMessages.agent.title)
       await expect(page.locator('#agent-panel-title')).toHaveCount(1)
       await expect(page.getByRole('complementary')).toHaveCount(1)
 
@@ -102,6 +99,53 @@ test.describe(
         .press('Enter')
       await expect(panel).toHaveCount(0)
       await expect(openButton).toBeVisible()
+    })
+
+    test('shows delayed loading feedback until the Agent root loads', async ({
+      page,
+    }) => {
+      let rootRequestHeld = false
+      let releaseRootRequest = (): void => undefined
+      const rootRequestRelease = new Promise<void>((resolve) => {
+        releaseRootRequest = resolve
+      })
+
+      await bootAgentApp(page, true, {
+        beforeNavigate: async (page) => {
+          await page.route(
+            /\/(?:src\/workbench\/extensions\/agent\/AgentPanelRoot\.vue|assets\/AgentPanelRoot-[^/]+\.js)(?:\?.*)?$/,
+            async (route) => {
+              rootRequestHeld = true
+              await rootRequestRelease
+              await route.fallback()
+            },
+          )
+        },
+      })
+
+      const agentPanel = new AgentPanel(page)
+      const loading = agentPanel.dockedPanel.getByRole('progressbar', {
+        name: enMessages.g.loading,
+      })
+
+      await agentPanel.openDock()
+      await expect.poll(() => rootRequestHeld).toBe(true)
+      await expect(agentPanel.dockedPanel).toHaveAccessibleName(
+        enMessages.agent.title,
+      )
+      await expect(loading).toBeVisible()
+      await expect(agentPanel.root).toHaveCount(0)
+
+      releaseRootRequest()
+
+      await expect(agentPanel.root).toBeVisible()
+      await expect(loading).toHaveCount(0)
+
+      await agentPanel.closeButton.click()
+      await expect(agentPanel.dockedPanel).toHaveCount(0)
+      await agentPanel.open()
+      await expect(agentPanel.root).toHaveCount(1)
+      await expect(loading).toHaveCount(0)
     })
 
     test.describe('opening from a user-closed panel', () => {

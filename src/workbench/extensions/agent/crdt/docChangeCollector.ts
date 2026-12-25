@@ -30,13 +30,17 @@ export class DocChangeCollector {
   private readonly interiorDeletes = new Map<string, Set<string>>()
   private readonly interiorAdds = new Map<string, Set<string>>()
   private readonly interiorLinkAdds = new Map<string, Set<string>>()
+  private readonly interiorRecoveredAdds = new Map<string, Set<string>>()
+  private readonly interiorRecoveredLinkAdds = new Map<string, Set<string>>()
   private readonly groups = new Set<string>()
   private readonly nodesMap: Y.Map<Y.Map<unknown>>
   private readonly linksMap: Y.Map<unknown>
   private readonly definitionsMap: Y.Map<unknown>
   private readonly metaMap: Y.Map<unknown>
+  private readonly stamps: Y.Map<unknown>
 
   constructor(doc: Y.Doc) {
+    this.stamps = doc.getMap('__stamps')
     this.nodesMap = nodesMap(doc)
     this.linksMap = linksMap(doc)
     this.definitionsMap = definitionsObserverRoot(doc)
@@ -71,6 +75,8 @@ export class DocChangeCollector {
       ),
       interiorAdds: copyKeyed(this.interiorAdds),
       interiorLinkAdds: copyKeyed(this.interiorLinkAdds),
+      interiorRecoveredAdds: copyKeyed(this.interiorRecoveredAdds),
+      interiorRecoveredLinkAdds: copyKeyed(this.interiorRecoveredLinkAdds),
       groups: new Set(this.groups),
     }
   }
@@ -92,6 +98,8 @@ export class DocChangeCollector {
     this.interiorDeletes.clear()
     this.interiorAdds.clear()
     this.interiorLinkAdds.clear()
+    this.interiorRecoveredAdds.clear()
+    this.interiorRecoveredLinkAdds.clear()
     this.groups.clear()
   }
 
@@ -170,7 +178,43 @@ export class DocChangeCollector {
       this.collectInteriorKeys(event, definitionId, path.at(-1))
     }
     if (event.target === this.definitionsMap && event instanceof Y.YMapEvent) {
-      for (const id of event.keysChanged) this.interiorDefinitions.add(id)
+      for (const [id, change] of event.changes.keys) {
+        this.interiorDefinitions.add(id)
+        // Yjs reports a newly delivered definition only at its parent.
+        if (change.action === 'add') this.collectInitialAdditions(id)
+      }
+    }
+  }
+
+  private collectInitialAdditions(id: string): void {
+    const definition = this.definitionsMap.get(id)
+    if (!(definition instanceof Y.Map)) return
+    // Only post-mint additions have order stamps. Seed ids may have
+    // been remapped by LiteGraph and must go through existing pairing.
+    // A stamp does not prove this canvas never held the key, so these are
+    // also reported as recovered; the applier drops them on a canvas that
+    // already holds the definition's additions.
+    for (const [container, stamp, into, recovered] of [
+      [
+        'nodes',
+        'interior_node_order',
+        this.interiorAdds,
+        this.interiorRecoveredAdds,
+      ],
+      [
+        'links',
+        'interior_link_order',
+        this.interiorLinkAdds,
+        this.interiorRecoveredLinkAdds,
+      ],
+    ] as const) {
+      const entries = definition.get(container)
+      if (!(entries instanceof Y.Map)) continue
+      for (const key of entries.keys()) {
+        if (!this.stamps.has(JSON.stringify([stamp, id, key]))) continue
+        addKeyed(into, id, key)
+        addKeyed(recovered, id, key)
+      }
     }
   }
 

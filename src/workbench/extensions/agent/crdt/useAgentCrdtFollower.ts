@@ -24,6 +24,7 @@ import type { EffectScope, Ref, ShallowRef } from 'vue'
 import { assert } from '@/base/assert'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { reportAgentSocketCredentialRefused } from '@/platform/auth/agentAuth'
 import { createUuidv4 } from '@/utils/uuid'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
@@ -92,7 +93,10 @@ import {
   recordUnsyncedHumanOps,
   releaseUnsyncedHumanOpsRecorder,
 } from './unsyncedHumanOps'
-import { createWaitingEditTracker } from './waitingEditTracker'
+import {
+  createWaitingEditTracker,
+  WAITING_EDIT_THRESHOLD_MS,
+} from './waitingEditTracker'
 
 export { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS }
 
@@ -712,8 +716,10 @@ export function useAgentCrdtFollower(
       follower.value?.appliedDocSequence(target) ?? null,
     enqueueHumanOperations: (operations: GraphOperation[]) =>
       follower.value?.enqueueHumanOperations(operations),
-    noteUnboundLocalIntent: (target?: string) =>
-      follower.value?.noteUnboundLocalIntent(target),
+    noteUnboundLocalIntent: (target?: string, reason?: 'dropped' | 'held') =>
+      follower.value?.noteUnboundLocalIntent(target, reason),
+    noteDroppedEdits: (target: string, input: DeferredLinkInput) =>
+      follower.value?.noteDroppedEdits(target, input),
     retrySubscription: () => follower.value?.retrySubscription(),
     docInputNames: (nodeId: NodeId) =>
       follower.value?.docInputNames(nodeId) ?? null,
@@ -823,6 +829,7 @@ function startAgentCrdtFollower(
     () => bridge.resubscribe(),
     (reason, report) => {
       connected.value = false
+      finishRebind()
       terminal.value = reason
       if (report !== undefined && reason !== 'refused')
         events.onSyncGaveUp?.({ reason, ...report })
@@ -1016,13 +1023,81 @@ function startAgentCrdtFollower(
   }
 
   const workflowsWithUnsyncedOps = new Set<string>()
+  // Grown inputs whose link edits were dropped, per workflow. A workflow
+  // stays marked until every one of them is resolved: a later link op on the
+  // same input is applied, its node is removed, or the document resets.
+  const workflowsWithUnsentIntent = new Map<string, Map<string, string>>()
+  const droppedInputKey = (nodeId: string, inputName: string): string =>
+    JSON.stringify([nodeId, inputName])
+  const linkOpInputKey = (op: Op): string | undefined => {
+    if (op.op !== 'connect' && op.op !== 'disconnect') return undefined
+    const nodeId = String(op.to_node)
+    const inputName =
+      op.op === 'connect' && op.grow
+        ? op.grow.name
+        : typeof op.to_slot === 'number'
+          ? readDocSlotNames(bridge.follower.doc, nodeId, 'inputs')?.[
+              op.to_slot
+            ]
+          : undefined
+    return inputName === undefined
+      ? undefined
+      : droppedInputKey(nodeId, inputName)
+  }
+  const resolveAppliedOp = (dropped: Map<string, string>, op: Op): void => {
+    if (op.op === 'delete_node' || op.op === 'clear') {
+      const removed = new Set(
+        op.op === 'clear' ? op.removed_nodes.map(String) : [String(op.node_id)],
+      )
+      for (const [key, nodeId] of dropped) {
+        if (removed.has(nodeId)) dropped.delete(key)
+      }
+      return
+    }
+    const key = linkOpInputKey(op)
+    if (key !== undefined) dropped.delete(key)
+  }
+  const resolveDroppedInputs = (
+    outcome: Extract<BatchOutcome, { state: 'acknowledged' }>,
+    workflowId: string,
+  ): void => {
+    const dropped = workflowsWithUnsentIntent.get(workflowId)
+    if (!dropped) return
+    const applied = new Set(outcome.result.applied)
+    const overwritten = new Set(outcome.result.lwwDropped)
+    for (const op of outcome.ops) {
+      if (!applied.has(op.op_id) || overwritten.has(op.op_id)) continue
+      resolveAppliedOp(dropped, op)
+    }
+    if (dropped.size === 0) workflowsWithUnsentIntent.delete(workflowId)
+  }
+  // Workflows whose edits left the sender without an acknowledgement: lost
+  // outright, or sent without a result. Only a reset, an identity change or a
+  // canvas replacement retires them; a later acknowledgement does not.
+  const unresolvedEdits = new Map<string, 'dropped' | 'uncertain'>()
+  const hasUnresolvedEdits = (workflowId: string): boolean =>
+    unresolvedEdits.has(workflowId) || workflowsWithUnsentIntent.has(workflowId)
+  let rebindingWorkflowId: string | null = null
   const waitingEdits = createWaitingEditTracker()
   const recordUnsynced = (): void => {
     const pendingWorkflowIds = [...senders].flatMap(([workflowId, sender]) =>
       workflowId !== null && sender.pending() > 0 ? [workflowId] : [],
     )
-    waitingEdits.update(pendingWorkflowIds)
+    const waitingWorkflowIds = pendingWorkflowIds.filter(
+      (id) => id !== rebindingWorkflowId,
+    )
+    waitingEdits.update([
+      ...waitingWorkflowIds,
+      ...workflowsWithUnsentIntent.keys(),
+      ...unresolvedEdits.keys(),
+    ])
     recordUnsyncedHumanOps(tabId, workflowsWithUnsyncedOps, pendingWorkflowIds)
+  }
+  let rebindTimer: ReturnType<typeof setTimeout> | undefined
+  function finishRebind() {
+    clearTimeout(rebindTimer)
+    rebindingWorkflowId = null
+    recordUnsynced()
   }
   // Highest sequence the host acknowledged for this tab's own ops, per
   // document. The canvas already holds those edits; until their echo
@@ -1046,16 +1121,26 @@ function startAgentCrdtFollower(
     outcome: BatchOutcome,
     workflowId: string | null,
   ): void => {
-    if (workflowId !== null && outcome.state !== 'acknowledged')
-      workflowsWithUnsyncedOps.add(workflowId)
-    if (workflowId !== null && outcome.state === 'acknowledged') {
-      waitingEdits.acknowledged(workflowId)
+    if (workflowId === null) return
+    if (outcome.state === 'acknowledged') {
+      resolveDroppedInputs(outcome, workflowId)
+      if (!hasUnresolvedEdits(workflowId)) waitingEdits.acknowledged(workflowId)
       noteAcknowledgedSeq(workflowId, outcome.result.seq)
+    } else {
+      workflowsWithUnsyncedOps.add(workflowId)
+      if (outcome.state === 'undeliverable')
+        unresolvedEdits.set(workflowId, 'dropped')
+      else if (!unresolvedEdits.has(workflowId))
+        unresolvedEdits.set(workflowId, 'uncertain')
     }
     recordUnsynced()
   }
 
-  const settleHumanOps = (outcome: BatchOutcome, workflowId: string | null) => {
+  const settleHumanOps = (
+    outcome: BatchOutcome,
+    workflowId: string | null,
+    disposition?: 'discarded',
+  ) => {
     unechoedInteriorAdds.settle(bridge.follower.doc, outcome)
     if (outcome.state === 'acknowledged') {
       trackAcknowledgedDeletes(outcome)
@@ -1080,7 +1165,8 @@ function startAgentCrdtFollower(
       if (readBack && readBack.failureCount > 0) markProjectionStale(workflowId)
     }
     if (outcome.state === 'acknowledged') compensateAcknowledgedOps(outcome)
-    noteSettledHumanOps(outcome, workflowId)
+    if (disposition === 'discarded') recordUnsynced()
+    else noteSettledHumanOps(outcome, workflowId)
   }
 
   let counterReadFailureReported = false
@@ -1173,8 +1259,15 @@ function startAgentCrdtFollower(
     const unproven = unprovenHeldOps.get(workflowId)
     if (heldSenders.get(workflowId) === null && unproven) {
       pendingRejected.delete(workflowId)
-      if (senders.get(workflowId)?.abortOps(unproven))
+      if (
+        senders.get(workflowId)?.abortOps(unproven, 'doc_reset', 'discarded')
+      ) {
+        unresolvedEdits.delete(workflowId)
+        workflowsWithUnsentIntent.delete(workflowId)
+        workflowsWithUnsyncedOps.delete(workflowId)
+        recordUnsynced()
         projection.replaceOnNextFrame(workflowId)
+      }
     }
     drainRejectedOps(workflowId)
     releaseHeldSender(workflowId)
@@ -1206,6 +1299,10 @@ function startAgentCrdtFollower(
       if (previous === null || next === previous) return
       for (const sender of senders.values()) sender.abortForIdentityChange()
       for (const workflowId of heldSenders.keys()) releaseHeldSender(workflowId)
+      unresolvedEdits.clear()
+      workflowsWithUnsentIntent.clear()
+      workflowsWithUnsyncedOps.clear()
+      finishRebind()
     },
     { flush: 'sync' },
   )
@@ -1393,6 +1490,7 @@ function startAgentCrdtFollower(
     recordDevEvent('subscribe_credential_reconnect', {
       workflowId: subscribedWorkflowId.value,
     })
+    reportAgentSocketCredentialRefused()
     transport.reconnect()
     abortRefusedSender()
     return true
@@ -1468,6 +1566,7 @@ function startAgentCrdtFollower(
     } | null
     const ok = detail?.ok === true
     if (!ok && lifecycle.isLateSubscribeRefusal(detail?.code)) return
+    if (detail?.workflowId === rebindingWorkflowId) finishRebind()
     connected.value = ok
     lastFrameType.value = event.type
     recordDevEvent('doc_subscribed', event.detail ?? null)
@@ -1493,6 +1592,7 @@ function startAgentCrdtFollower(
     } else {
       answerRefusedSubscription(detail)
     }
+    recordUnsynced()
   }
   function settleCatchUpProjection(
     update: ClassifiedDocUpdate,
@@ -1515,6 +1615,9 @@ function startAgentCrdtFollower(
     if (!(event instanceof CustomEvent)) return
     const update = event.detail as ClassifiedDocUpdate
     incrementOutcome('received')
+    // What this tab deleted itself it may restore by undo, so the canvas
+    // holding it again is a local edit, not a canvas older than the delete.
+    if (isOwnEcho(update)) bridge.follower.claimLatestDeletions()
     if (!isCurrentWorkflow(update.workflowId)) {
       incrementOutcome('skipped')
       return
@@ -1576,6 +1679,9 @@ function startAgentCrdtFollower(
         : undefined
     incrementOutcome('reset')
     if (typeof detail?.workflowId !== 'string') return
+    const retiredDropped = workflowsWithUnsentIntent.delete(detail.workflowId)
+    if (unresolvedEdits.delete(detail.workflowId) || retiredDropped)
+      recordUnsynced()
     if (detail.workflowId !== subscribedWorkflowId.value) return
     acknowledgedSeqs.delete(detail.workflowId)
     lifecycle.clearForNewDocument()
@@ -1691,6 +1797,7 @@ function startAgentCrdtFollower(
     if (!live) {
       if (connected.value) markCanvasStale('socket_closed')
       connected.value = false
+      finishRebind()
       lifecycle.onSocketClosed()
       return
     }
@@ -1751,6 +1858,13 @@ function startAgentCrdtFollower(
     subscribedWorkflowId.value = next
   }
   const retarget = (next: string | null): void => {
+    clearTimeout(rebindTimer)
+    rebindingWorkflowId =
+      next !== null && (senders.get(next)?.pending() ?? 0) === 0 ? next : null
+    // Allow one waiting interval for catch-up before timing pending edits.
+    if (rebindingWorkflowId !== null)
+      rebindTimer = setTimeout(finishRebind, WAITING_EDIT_THRESHOLD_MS)
+    recordUnsynced()
     if (next === null) bridge.unsubscribe()
     else {
       const knownLineage = heldSenders.get(next) ?? knownLineageFor(next)
@@ -1862,6 +1976,7 @@ function startAgentCrdtFollower(
     // update twice after a remount.
     runFollowerTeardown([
       () => lifecycle.destroy(),
+      () => clearTimeout(rebindTimer),
       () => waitingEdits.destroy(),
       () => stopTransportStatus(),
       () => bridge.removeEventListener('doc_subscribed', onSubscribed),
@@ -1924,18 +2039,31 @@ function startAgentCrdtFollower(
      * sequence alone never counts; a canvas older than the ack would be
      * paired with a newer number and defeat the server's stale-draft guard.
      * Local edits not yet echoed back are in the canvas but not in the
-     * sequence, so they withhold it too.
+     * sequence, so they withhold it too. A canvas that still holds something
+     * the document recorded deleting predates that deletion, so it reports
+     * one below the integrated sequence: the server then runs the turn on the
+     * stored document instead of seeding this canvas over the deletion, even
+     * when the canvas also holds a local edit. A canvas holding only
+     * entities the document never recorded deleting may hold a local edit
+     * that has no op (a group, an interior add with no route); it withholds
+     * the sequence so the server seeds it and the Agent sees that edit. A
+     * deletion this tab's own ops made counts as such an edit once the
+     * canvas holds the entity again: undo cannot always re-send it.
      */
-    appliedDocSequence: (target: string): number | null =>
-      connected.value &&
-      !canvasMayBeStale.value &&
-      bridge.subscribedWorkflowId === target &&
-      bridge.isSubscribeBaselineIntegrated &&
-      bridge.lastSequence >= 1 &&
-      !hasUnconfirmedLocalEdits(target) &&
-      !projection.canvasHoldsEntitiesAbsentFromDocument(target)
-        ? bridge.lastSequence
-        : null,
+    appliedDocSequence: (target: string): number | null => {
+      if (
+        !connected.value ||
+        canvasMayBeStale.value ||
+        bridge.subscribedWorkflowId !== target ||
+        !bridge.isSubscribeBaselineIntegrated ||
+        bridge.lastSequence < 1 ||
+        hasUnconfirmedLocalEdits(target)
+      )
+        return null
+      const absence = projection.canvasAbsenceFromDocument(target)
+      if (absence === 'removed') return bridge.lastSequence - 1
+      return absence === 'none' ? bridge.lastSequence : null
+    },
     retrySubscription: () => {
       if (!lifecycle.retry()) return
       credentialReconnectSpent = false
@@ -1954,9 +2082,21 @@ function startAgentCrdtFollower(
       if (target !== null) projection.noteLocalWrites(operations, target)
       coalescer.enqueue(operations)
     },
-    noteUnboundLocalIntent: (target = workflowId.value) => {
+    noteUnboundLocalIntent: (
+      target = workflowId.value,
+      reason?: 'dropped' | 'held',
+    ) => {
       if (target === null) return
       workflowsWithUnsyncedOps.add(target)
+      if (reason === 'dropped') unresolvedEdits.set(target, 'dropped')
+      recordUnsynced()
+    },
+    noteDroppedEdits: (target: string, input: DeferredLinkInput) => {
+      workflowsWithUnsyncedOps.add(target)
+      const dropped =
+        workflowsWithUnsentIntent.get(target) ?? new Map<string, string>()
+      dropped.set(droppedInputKey(input.nodeId, input.inputName), input.nodeId)
+      workflowsWithUnsentIntent.set(target, dropped)
       recordUnsynced()
     },
     docInputNames: (nodeId: NodeId) =>
@@ -2003,6 +2143,7 @@ function startAgentCrdtFollower(
               bridge.isSubscribeBaselineIntegrated ||
               bridge.isPreMintBaseline ||
               bridge.lastSchemaError !== null,
+            integrated: bridge.isSubscribeBaselineIntegrated,
           },
     unechoedInteriorAdd: (address: InteriorNodeAddress, take = false) => {
       if (!bridge.isSubscribeBaselineIntegrated) return false
