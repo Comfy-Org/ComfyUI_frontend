@@ -213,12 +213,26 @@ export interface ApplyResult {
   failureKinds: Readonly<Record<string, number>>
   /** Interior link keys per definition the frame finished; a retry skips them. */
   settledInteriorLinks: ReadonlyMap<string, ReadonlySet<string>>
+  /**
+   * The frame's interior additions once recovery decided which of its
+   * recovered keys the canvas already held. A retry replays these instead of
+   * the recovered keys, so what a failed attempt built is never read back as
+   * saved-canvas history.
+   */
+  recoveredAdditions?: RecoveredAdditions
 }
+
+/** A frame's interior additions after recovered keys were decided. */
+export type RecoveredAdditions = Pick<
+  FrameChanges,
+  'interiorAdds' | 'interiorLinkAdds'
+>
 
 interface FrameFailures {
   count: number
   kinds: Map<string, number>
   settledInteriorLinks: Map<string, Set<string>>
+  recoveredAdditions?: RecoveredAdditions
 }
 
 /**
@@ -1537,6 +1551,9 @@ export class LiveGraphApplier {
           failureCount: failures.count,
           failureKinds: Object.fromEntries(failures.kinds),
           settledInteriorLinks: failures.settledInteriorLinks,
+          ...(failures.recoveredAdditions && {
+            recoveredAdditions: failures.recoveredAdditions,
+          }),
         }
       })
     } finally {
@@ -2432,6 +2449,13 @@ export class LiveGraphApplier {
       doc,
       changes,
     )
+    const frame = this.frameFailures.at(-1)
+    if (
+      frame &&
+      (changes.interiorRecoveredAdds?.size ||
+        changes.interiorRecoveredLinkAdds?.size)
+    )
+      frame.recoveredAdditions = { interiorAdds, interiorLinkAdds }
     if (interiorAdds?.size) {
       const docNodes = readSubgraphInteriorNodes(doc)
       this.pairExistingInteriors(graph, doc, interiorAdds)
@@ -2491,9 +2515,11 @@ export class LiveGraphApplier {
    * canvas saw the document up to that node's stamp, so additions stamped no
    * later are dropped, as are links to a held node. Additions stamped later
    * were never delivered here and are still recovered. A canvas whose
-   * interiors match the document type for type has seen every addition; it
-   * is paired against the whole definition so remapped ids resolve without
-   * building another copy.
+   * interiors match the document type for type has seen every addition.
+   *
+   * The definition is paired against the canvas first, so a recovered node
+   * LiteGraph remapped on a root-id collision counts as held and is not built
+   * again, even when a later addition makes the node counts differ.
    */
   private withoutHeldRecoveries(
     graph: LGraph,
@@ -2516,21 +2542,33 @@ export class LiveGraphApplier {
       const subgraph = graph.rootGraph.subgraphs.get(definitionId)
       const types = docTypes.get(definitionId)
       if (!subgraph || !types) continue
+      const stampOf = (
+        kind: 'interior_node_order' | 'interior_link_order',
+        key: string,
+      ) => stampKeyOf(stamps.get(JSON.stringify([kind, definitionId, key])))
+      const recovered = nodes?.get(definitionId) ?? new Set<string>()
+      if (!this.interiorIds.has(definitionId))
+        this.interiorIds.set(
+          definitionId,
+          pairRecoveredInteriors(types, recovered, subgraph.nodes, (key) =>
+            stampOf('interior_node_order', key),
+          ),
+        )
+      const mapping = this.interiorIds.get(definitionId)
       const held = heldRecoveries({
         subgraph,
         types,
-        nodes: nodes?.get(definitionId),
+        nodes: recovered,
         links: links?.get(definitionId),
         docLinks: docLinks.get(definitionId),
-        stampOf: (kind, key) =>
-          stampKeyOf(stamps.get(JSON.stringify([kind, definitionId, key]))),
+        stampOf,
+        liveOf: (key) => {
+          const liveId = mapping?.get(key)
+          return liveId === undefined
+            ? undefined
+            : (subgraph.getNodeById(liveId) ?? undefined)
+        },
       })
-      if (held.all && !this.interiorIds.has(definitionId))
-        this.recordInteriorMapping(
-          definitionId,
-          [...types].map(([id, type]) => ({ id, type })),
-          subgraph.nodes,
-        )
       if (held.nodes.size) dropNodes.set(definitionId, held.nodes)
       if (held.links.size) dropLinks.set(definitionId, held.links)
     }
@@ -4009,6 +4047,8 @@ interface HeldRecoveryInput {
     kind: 'interior_node_order' | 'interior_link_order',
     key: string,
   ) => StampKey | undefined
+  /** The live node the canvas holds for document interior `key`, if any. */
+  liveOf: (key: string) => LGraphNode | undefined
 }
 
 /** The recovered node and link keys of one definition this canvas already saw. */
@@ -4019,13 +4059,18 @@ function heldRecoveries({
   links = new Set(),
   docLinks,
   stampOf,
+  liveOf,
 }: HeldRecoveryInput): {
   all: boolean
   nodes: Set<string>
   links: Set<string>
 } {
-  const seen = seenAdditions(subgraph, types, nodes, (key) =>
-    stampOf('interior_node_order', key),
+  const seen = seenAdditions(
+    subgraph,
+    types,
+    nodes,
+    (key) => stampOf('interior_node_order', key),
+    liveOf,
   )
   const touchesHeld = (link: InteriorLink | null | undefined) =>
     link != null && (seen.held.has(link.origin) || seen.held.has(link.target))
@@ -4070,12 +4115,13 @@ function seenAdditions(
   types: ReadonlyMap<string, string | undefined>,
   recovered: ReadonlySet<string>,
   stampOf: (key: string) => StampKey | undefined,
+  liveOf: (key: string) => LGraphNode | undefined,
 ): SeenAdditions {
   const all = matchesTypes(subgraph, types)
   const held = new Set<string>()
   let frontier: StampKey | undefined
   for (const key of recovered) {
-    const live = subgraph.getNodeById(toNodeId(key))
+    const live = liveOf(key)
     if (!live || live.type !== types.get(key)) continue
     held.add(key)
     const stamp = stampOf(key)
@@ -4091,6 +4137,60 @@ function seenAdditions(
         frontier !== undefined &&
         safeCompareStamps(stamp, frontier) <= 0),
   }
+}
+
+/**
+ * Pairs a definition's document interiors with the live nodes a reopened
+ * canvas holds. A node held under its own id and type pairs with itself. The
+ * rest pair by type with the live nodes no id claimed: seeds first, then
+ * recovered additions oldest stamp first, since a saved canvas holds the
+ * additions it was delivered before it was saved. A document node with no
+ * live counterpart stays unpaired and is built if it is still recovered.
+ */
+function pairRecoveredInteriors(
+  types: ReadonlyMap<string, string | undefined>,
+  recovered: ReadonlySet<string>,
+  liveNodes: readonly LGraphNode[],
+  stampOf: (key: string) => StampKey | undefined,
+): Map<string, NodeId> {
+  const liveById = new Map(liveNodes.map((node) => [String(node.id), node]))
+  const mapping = new Map<string, NodeId>()
+  const claimed = new Set<NodeId>()
+  const unpaired: string[] = []
+  for (const [id, type] of types) {
+    const live = liveById.get(id)
+    if (live && (type === undefined || live.type === type)) {
+      mapping.set(id, live.id)
+      claimed.add(live.id)
+    } else {
+      unpaired.push(id)
+    }
+  }
+  const seeds = unpaired.filter((id) => !recovered.has(id))
+  const additions = unpaired
+    .filter((id) => recovered.has(id))
+    .sort((a, b) => compareOptionalStamps(stampOf(a), stampOf(b)))
+  for (const id of [...seeds, ...additions]) {
+    const type = types.get(id)
+    const live = liveNodes.find(
+      (node) =>
+        !claimed.has(node.id) && (type === undefined || node.type === type),
+    )
+    if (!live) continue
+    mapping.set(id, live.id)
+    claimed.add(live.id)
+  }
+  return mapping
+}
+
+/** Orders two optional stamps, an unstamped key last. */
+function compareOptionalStamps(
+  a: StampKey | undefined,
+  b: StampKey | undefined,
+): number {
+  if (a === undefined || b === undefined)
+    return Number(a === undefined) - Number(b === undefined)
+  return safeCompareStamps(a, b)
 }
 
 function matchesTypes(

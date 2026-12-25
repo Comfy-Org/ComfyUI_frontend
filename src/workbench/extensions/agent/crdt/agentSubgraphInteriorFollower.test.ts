@@ -1561,6 +1561,13 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
     hostDoc: Y.Doc,
     saved: ReturnType<LGraph['serialize']>,
   ): LGraph {
+    return reopenWithAdapter(hostDoc, saved).graph
+  }
+
+  function reopenWithAdapter(
+    hostDoc: Y.Doc,
+    saved: ReturnType<LGraph['serialize']>,
+  ): { graph: LGraph; adapter: AgentCrdtProjection } {
     const graph = new LGraph()
     onTestFinished(enableSubgraphNodeCreation(graph))
     graph.configure(saved)
@@ -1572,7 +1579,7 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
     expect(
       adapter.applyFrame({ workflowId: 'workflow', seq: 1, update }),
     ).toMatchObject({ applied: true })
-    return graph
+    return { graph, adapter }
   }
 
   function interiors(graph: LGraph) {
@@ -1651,6 +1658,61 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
       expect.anything(),
       expect.objectContaining({ errorType: 'agent_graph_link_unresolved' }),
     )
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051009344
+  it('builds one copy of a saved added node whose id a root node holds when a later addition arrived after the save', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(2, [0, 0]), 1)
+    const saved = state.graph.serialize()
+    deliver(state, peerAdd(51, [0, 200]), 2)
+    deliver(state, connectPeer(51), 3)
+
+    const { subgraph, sink } = interiors(reopen(state.hostDoc, saved))
+
+    expect(subgraph.nodes).toHaveLength(3)
+    expect(
+      subgraph.nodes.filter((node) => node.type === 'source'),
+    ).toHaveLength(2)
+    const link = subgraph.links.get(sink.inputs[1].link!)
+    expect(link?.origin_id).toBe(toNodeId(51))
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051009346
+  it('rebuilds a recovered node whose configure failed on the fresh subscription when the retry runs', () => {
+    const state = startFollower()
+    const original = state.graph.serialize()
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'flaky-configure',
+        pos: [0, 0],
+        node: {
+          id: 50,
+          type: 'flaky-configure',
+          pos: [0, 0],
+          inputs: [],
+          outputs: [{ name: 'value', type: 'NUMBER', links: [] }],
+        },
+      },
+      1,
+    )
+    deliver(state, peerAdd(51, [0, 200]), 2)
+
+    FlakyConfigureNode.failNextConfigure = true
+    const { graph, adapter } = reopenWithAdapter(state.hostDoc, original)
+    expect(adapter.hasPendingFailure('workflow')).toBe(true)
+    expect(interiors(graph).subgraph.nodes).toHaveLength(2)
+
+    expect(adapter.retryFailed('workflow')).toMatchObject({ failureCount: 0 })
+
+    const ids = interiors(graph).subgraph.nodes.map((node) => String(node.id))
+    expect(ids).toHaveLength(3)
+    expect(ids).toEqual(expect.arrayContaining(['7', '50', '51']))
+    expect(adapter.hasPendingFailure('workflow')).toBe(false)
   })
 
   it('builds no further copy of an added node whose id a root node holds on each reopen', () => {
