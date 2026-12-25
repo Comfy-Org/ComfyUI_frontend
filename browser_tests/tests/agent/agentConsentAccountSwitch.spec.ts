@@ -1,8 +1,11 @@
 import { agentConsentAccountSwitchTest as test } from '@e2e/fixtures/agentConsentAccountSwitchFixture'
+import { ACCEPTED_AGENT_CONSENT } from '@e2e/fixtures/data/agentConsent'
 import {
   closePanelInAnotherTab,
   inAnotherTab,
 } from '@e2e/fixtures/utils/agentPanelOtherTab'
+import { deferred } from '@e2e/fixtures/utils/deferred'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { Route } from '@playwright/test'
 import { expect } from '@playwright/test'
 
@@ -78,10 +81,15 @@ test.describe(
   },
 )
 
-// https://linear.app/comfyorg/issue/FRONT-5421
 test.describe(
   'Sign-out during consent lookup',
-  { tag: ['@cloud', '@ui'] },
+  {
+    tag: ['@cloud', '@ui'],
+    annotation: {
+      type: 'issue',
+      description: 'https://linear.app/comfyorg/issue/FRONT-5421',
+    },
+  },
   () => {
     test.use({ agentConsentWebSession: true })
     for (const next of ['A', 'B'] as const)
@@ -91,114 +99,127 @@ test.describe(
         agentPanel,
       }) => {
         const page = comfyPage.page
-        await comfyPage.featureFlags.setServerFlagsPersistent({
-          agent: { state: 'ready' },
+        const consentRoute = `**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`
+        const heldRead = deferred<void>()
+        const releaseHeldRead = deferred<void>()
+        const identityConfirmed = deferred<void>()
+        const removedUser = deferred<{ key: string; value: string }>()
+        const workspaceInSession = () =>
+          page.evaluate(() => sessionStorage.getItem('Comfy.Workspace.Current'))
+
+        await test.step('Account A signs in and its consent read is held', async () => {
+          await comfyPage.featureFlags.setServerFlagsPersistent({
+            agent: { state: 'ready' },
+          })
+          await page.route(
+            consentRoute,
+            async (route) => {
+              heldRead.resolve()
+              await releaseHeldRead.promise
+              await route.fulfill(jsonRoute(ACCEPTED_AGENT_CONSENT))
+            },
+            { times: 1 },
+          )
+          await accountSwitch.signInInAnotherTab('A')
+          await comfyPage.currentUserPopover.open()
+          await expect(
+            comfyPage.currentUserPopover.root.getByText(
+              'account-a@test.comfy.org',
+            ),
+          ).toBeVisible()
+          await comfyPage.currentUserPopover.close()
+          await comfyPage.featureFlags.setServerFlags({
+            agent: { state: 'ready' },
+          })
+          await heldRead.promise
+          await page.route(consentRoute, async (route) => {
+            await identityConfirmed.promise
+            await route.fallback()
+          })
+          await expect(agentPanel.consentDialog).toHaveCount(0)
+          await expect.poll(workspaceInSession).not.toBeNull()
         })
-        const held = deferred<void>()
-        const release = deferred<void>()
-        await page.route(
-          `**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`,
-          async (route) => {
-            held.resolve()
-            await release.promise
-            await route.fulfill({
-              json: {
-                key: AGENT_CONSENT_SETTING_ID,
-                value: true,
-                updated_at: '2026-09-09T00:00:00Z',
-              },
-            })
-          },
-          { times: 1 },
-        )
-        await accountSwitch.signInInAnotherTab('A')
-        await comfyPage.currentUserPopover.open()
-        await expect(
-          comfyPage.currentUserPopover.root.getByText(
-            'account-a@test.comfy.org',
-          ),
-        ).toBeVisible()
-        await comfyPage.currentUserPopover.close()
-        await comfyPage.featureFlags.setServerFlags({
-          agent: { state: 'ready' },
+
+        await test.step('Another tab signs out while the read is pending', async () => {
+          const signedOut = (route: Route) => route.fulfill({ status: 401 })
+          await page.route('**/api/auth/session', signedOut)
+          const revoked = page.waitForResponse(
+            (r) => r.url().endsWith('/api/auth/session') && r.status() === 401,
+          )
+          await inAnotherTab(page, async (tab) => {
+            removedUser.resolve(
+              await tab.evaluate(() => {
+                const key = Object.keys(localStorage).find((k) =>
+                  k.startsWith('firebase:authUser:'),
+                )
+                if (!key) throw new Error('Missing Firebase user')
+                const value = localStorage.getItem(key)
+                if (!value) throw new Error('No user record')
+                localStorage.removeItem(key)
+                return { key, value }
+              }),
+            )
+          })
+          await page.evaluate(() =>
+            document.dispatchEvent(new Event('visibilitychange')),
+          )
+          await expect.poll(workspaceInSession).toBeNull()
+          expect(await (await revoked).finished()).toBeNull()
+          await page.unroute('**/api/auth/session', signedOut)
+          await expect(agentPanel.consentDialog).toHaveCount(0)
         })
-        await held.promise
-        await expect(agentPanel.consentDialog).toHaveCount(0)
-        const signedOut = (route: Route) => route.fulfill({ status: 401 })
-        await page.route('**/api/auth/session', signedOut)
-        const revoked = page.waitForResponse(
-          (r) => r.url().endsWith('/api/auth/session') && r.status() === 401,
-        )
-        await expect
-          .poll(() =>
-            page.evaluate(() =>
-              sessionStorage.getItem('Comfy.Workspace.Current'),
+
+        await test.step(`Another tab signs account ${next} in`, async () => {
+          const restored = page.waitForResponse(
+            (r) => r.url().endsWith('/api/auth/session') && r.status() === 200,
+          )
+          const user = await removedUser.promise
+          await inAnotherTab(page, (tab) =>
+            tab.evaluate(
+              ({ key, value }) => localStorage.setItem(key, value),
+              user,
             ),
           )
-          .not.toBeNull()
-        const previousUser = deferred<{
-          key: string
-          value: string
-        }>()
-        await inAnotherTab(page, async (tab) => {
-          previousUser.resolve(
-            await tab.evaluate(() => {
-              const key = Object.keys(localStorage).find((k) =>
-                k.startsWith('firebase:authUser:'),
-              )
-              if (!key) throw new Error('Missing Firebase user')
-              const value = localStorage.getItem(key)
-              if (!value) throw new Error('No user record')
-              localStorage.removeItem(key)
-              return { key, value }
-            }),
-          )
-        })
-        await page.evaluate(() =>
-          document.dispatchEvent(new Event('visibilitychange')),
-        )
-        await expect
-          .poll(() =>
-            page.evaluate(() =>
-              sessionStorage.getItem('Comfy.Workspace.Current'),
+          await accountSwitch.signInInAnotherTab(next)
+          await restored
+          await comfyPage.currentUserPopover.open()
+          await expect(
+            comfyPage.currentUserPopover.root.getByText(
+              `account-${next.toLowerCase()}@test.comfy.org`,
             ),
-          )
-          .toBeNull()
-        await (await revoked).finished()
-        await page.unroute('**/api/auth/session', signedOut)
-        await expect(agentPanel.consentDialog).toHaveCount(0)
-        // Seed the switch helper in this tab without sending a cross-tab sign-in.
-        await page.evaluate(
-          ({ key, value }) => localStorage.setItem(key, value),
-          await previousUser.promise,
-        )
-        await accountSwitch.signInInAnotherTab(next)
-        await comfyPage.currentUserPopover.open()
-        await expect(
-          comfyPage.currentUserPopover.root.getByText(
-            `account-${next.toLowerCase()}@test.comfy.org`,
-          ),
-        ).toBeVisible()
-        await comfyPage.currentUserPopover.close()
-        await comfyPage.featureFlags.setServerFlags({
-          agent: { state: 'ready' },
+          ).toBeVisible()
+          await comfyPage.currentUserPopover.close()
+          await expect(agentPanel.consentDialog).toHaveCount(0)
         })
-        await expect(agentPanel.consentDialog).toBeVisible()
-        const response = page.waitForResponse(
-          (r) =>
-            r.url().endsWith(AGENT_CONSENT_SETTING_ID) && r.status() === 200,
-        )
-        release.resolve()
-        await (await response).finished()
-        await expect(agentPanel.consentDialog).toBeVisible()
+
+        await test.step(`Account ${next} is offered consent`, async () => {
+          identityConfirmed.resolve()
+          await comfyPage.featureFlags.setServerFlags({
+            agent: { state: 'ready' },
+          })
+          await expect(agentPanel.consentDialog).toBeVisible()
+        })
+
+        await test.step("A's earlier acceptance arrives and is ignored", async () => {
+          const staleRead = page.waitForResponse(
+            (r) =>
+              r.url().endsWith(AGENT_CONSENT_SETTING_ID) && r.status() === 200,
+          )
+          releaseHeldRead.resolve()
+          expect(await (await staleRead).finished()).toBeNull()
+          await expect(agentPanel.consentDialog).toBeVisible()
+        })
+
+        await test.step(`Declining leaves account ${next} without consent`, async () => {
+          await agentPanel.consentRejectButton.click()
+          await expect(agentPanel.consentDialog).toHaveCount(0)
+          await expect(
+            page.getByTestId('agent-coach-scrim'),
+            'a declined offer must not start the Agent tour',
+          ).toHaveCount(0)
+          await agentPanel.sendMessage('Build a text-to-image workflow')
+          await expect(agentPanel.consentDialog).toBeVisible()
+        })
       })
   },
 )
-
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  const promise = new Promise<T>((done) => {
-    resolve = done
-  })
-  return { promise, resolve }
-}
