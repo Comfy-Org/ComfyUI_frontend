@@ -218,7 +218,8 @@ test.describe(
         await expectEveryTab([local], original)
         await expectEveryTab([peer], before)
         saved = await local.page.evaluate(
-          ([seed]) => window.app!.graph.serialize() as unknown as typeof seed, [seed],
+          ([seed]) => window.app!.graph.serialize() as unknown as typeof seed,
+          [seed],
         )
       } finally {
         await live.close()
