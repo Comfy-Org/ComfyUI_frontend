@@ -2952,6 +2952,7 @@ export class LiveGraphApplier {
     const docTypes = readSubgraphInteriorTypes(doc)
     const removed = readRemovedSubgraphInteriors(doc)
     const stamps = doc.getMap<unknown>('__stamps')
+    const linkIndex = indexInteriorLinks(readSubgraphInteriorLinks(doc))
     for (const definitionId of unpaired) {
       const subgraph = graph.rootGraph.subgraphs.get(definitionId)
       const types = docTypes.get(definitionId)
@@ -2962,6 +2963,7 @@ export class LiveGraphApplier {
           stamps.has(JSON.stringify(['interior_node_order', definitionId, id])),
         added,
         removed: removed.get(definitionId)?.nodes ?? NOTHING_REMOVED.nodes,
+        linksById: linkIndex(definitionId),
       })
       if (whole) {
         this.interiorIds.set(definitionId, whole)
@@ -4849,6 +4851,11 @@ function survivingClaims(
  * paired first. Pairs refused by {@link refusedPositionalPairs} are left out,
  * so their nodes are built while the rest, such as a renumbered seed, keep
  * their pairing.
+ * A refused pair means a live node the document lacks filled a slot, so the
+ * matching counts no longer show the set is the same. A remaining pair under
+ * another id is then kept only when the live node holds that interior's
+ * document link, which renumbering keeps. An unlinked one would be paired by
+ * position alone and could be an unrelated node of the same type.
  */
 function pairWholeSet(
   subgraph: LGraph,
@@ -4857,6 +4864,7 @@ function pairWholeSet(
     isStamped: (id: string) => boolean
     added: ReadonlySet<string> | undefined
     removed: ReadonlySet<string>
+    linksById: ReadonlyMap<string, InteriorLink> | undefined
   },
 ): Map<string, NodeId> | undefined {
   const all = [...types].map(([id, type]) => ({ id, type }))
@@ -4866,13 +4874,27 @@ function pairWholeSet(
     ({ id, type }) => subgraph.getNodeById(mapping.get(id))?.type === type,
   )
   if (!typed) return undefined
-  for (const id of refusedPositionalPairs(
+  const refused = refusedPositionalPairs(
     mapping,
     evidence.isStamped,
     evidence.added,
     evidence.removed,
-  ))
-    mapping.delete(id)
+  )
+  if (refused.length === 0) return mapping
+  for (const id of refused) mapping.delete(id)
+  const unproven = [...mapping].filter(([docId, liveId]) => {
+    if (String(liveId) === docId) return false
+    const live = liveNodeOf(subgraph, liveId)
+    return (
+      !live ||
+      !linkedInteriors(subgraph, live, {
+        linksById: evidence.linksById,
+        slotNames: undefined,
+        resolve: (id) => liveNodeOf(subgraph, mapping.get(id)) ?? null,
+      }).has(docId)
+    )
+  })
+  for (const [docId] of unproven) mapping.delete(docId)
   return mapping
 }
 
