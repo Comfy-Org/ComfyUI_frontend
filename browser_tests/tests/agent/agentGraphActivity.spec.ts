@@ -167,12 +167,20 @@ test.describe(
         .toBe(false)
 
       await page.setViewportSize({ width: 1150, height: 600 })
-      await toast.evaluate((element) => (element.style.height = '520px'))
-      await expect(toast).toHaveCSS('height', '520px')
-      await expect(report).toBeInViewport({ ratio: 1 })
-      await expect(
-        report.getByText('The agent added 3 nodes to the graph'),
-      ).toBeInViewport({ ratio: 1 })
+      async function expectReportInViewport(height: string) {
+        await toast.evaluate(
+          (element, value) => (element.style.height = value),
+          height,
+        )
+        await expect(toast).toHaveCSS('height', height)
+        await expect(report).toBeInViewport({ ratio: 1 })
+        await expect(
+          report.getByText('The agent added 3 nodes to the graph'),
+        ).toBeInViewport({ ratio: 1 })
+      }
+
+      await expectReportInViewport('400px')
+      await expectReportInViewport('520px')
 
       await toast.evaluate((element) => (element.style.height = '56px'))
       await expect.poll(() => locatorsOverlap(report, toast)).toBe(false)
