@@ -807,9 +807,13 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     const state = startFollower({ rootIdCollidesWithInterior: true })
     const seed = interiorOf(state)
     expect(seed.id).not.toBe(toNodeId(7))
+    // The local node differs from the seed in position and widgets. A node
+    // identical to the seed in both is a tie and stays unpaired.
     const local = LiteGraph.createNode('interior-node')!
     local.id = toNodeId(13)
+    local.pos = [400, 300]
     state.instance.subgraph.add(local)
+    local.widgets![1].value = 20
     const fresh = new AgentCrdtProjection(() => state.graph)
     fresh.bind('workflow', state.follower)
     freshDelivery(state, fresh, [sinkAdd(51)], 20)
@@ -2256,5 +2260,105 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
       [2, true],
       [2, true],
     ])
+  })
+})
+
+describe('FE-5428 pending interior widget edit', () => {
+  const LOCAL = 42
+  const STALE = 30
+  const localEdit = (host = '1', value = LOCAL): GraphOperation => ({
+    op: 'set_widget',
+    node_id: 7,
+    widget: 'value',
+    value,
+    path: [host, '7'],
+    inner_widget: 'value',
+  })
+  const typeLocally = (
+    state: ReturnType<typeof startFollower>,
+    edit: GraphOperation,
+  ) => {
+    interiorOf(state).widgets!.find((w) => w.name === 'value')!.value = LOCAL
+    state.instance.widgets[0].value = LOCAL
+    state.adapter.noteLocalWrites([edit], 'workflow')
+  }
+  const echo = (
+    state: ReturnType<typeof startFollower>,
+    edit: GraphOperation,
+  ) => {
+    const vector = Y.encodeStateVector(state.hostDoc)
+    const result = applyOps(state.hostDoc, [operation('own', 9, edit)], CATALOG)
+    expect(result.outcomes).toEqual([{ op_id: 'own', outcome: 'applied' }])
+    state.follower.applyRemoteUpdate(
+      Y.encodeStateAsUpdate(state.hostDoc, vector),
+    )
+    state.adapter.discardPending('workflow')
+  }
+
+  it('keeps the promoted host widget with the held interior, pending and after the own echo', () => {
+    const state = startFollower()
+    const edit = localEdit()
+    typeLocally(state, edit)
+
+    deliver(state, localEdit('1', STALE), 1)
+    expect(interiorWidgets(state)).toMatchObject({ value: LOCAL })
+    expect(surfaceWidgets(state)).toEqual({ value: LOCAL })
+
+    echo(state, edit)
+    expect(interiorWidgets(state)).toMatchObject({ value: LOCAL })
+    expect(surfaceWidgets(state)).toEqual({ value: LOCAL })
+
+    deliver(state, localEdit('1', 37), 10)
+    expect(interiorWidgets(state)).toMatchObject({ value: 37 })
+    expect(surfaceWidgets(state)).toEqual({ value: 37 })
+  })
+
+  it('keeps holding after the host the edit was routed through is removed', () => {
+    const state = startFollower({ secondHost: true })
+    typeLocally(state, localEdit('1'))
+    const second = state.graph.getNodeById(toNodeId(4)) as SubgraphNode
+
+    deliver(state, { op: 'delete_node', node_id: 1, removed_links: [] }, 1)
+    expect(state.graph.getNodeById(toNodeId(1))).toBeNull()
+    forwardDefinitionEdit(state, 'value', STALE, 2)
+
+    const interior = second.subgraph.nodes.find((n) => String(n.id) === '7')
+    expect(interior?.widgets?.find((w) => w.name === 'value')?.value).toBe(
+      LOCAL,
+    )
+  })
+
+  it('puts the document value back when the host refuses an edit routed through a removed host', () => {
+    const state = startFollower({ secondHost: true })
+    const edit = localEdit('1')
+    typeLocally(state, edit)
+    const second = state.graph.getNodeById(toNodeId(4)) as SubgraphNode
+    const value = () =>
+      second.subgraph.nodes
+        .find((n) => String(n.id) === '7')
+        ?.widgets?.find((w) => w.name === 'value')?.value
+
+    deliver(state, { op: 'delete_node', node_id: 1, removed_links: [] }, 1)
+    forwardDefinitionEdit(state, 'value', STALE, 2)
+    expect(value()).toBe(LOCAL)
+
+    const refused = operation('own', 9, edit)
+    state.adapter.settleLocalWrites({
+      operations: [refused],
+      workflowId: 'workflow',
+    })
+    state.adapter.revertRejected('workflow', [refused])
+    expect(value()).toBe(STALE)
+  })
+
+  it('lets the definition value through once the hold settles against the document', () => {
+    const state = startFollower({ secondHost: true })
+    const edit = localEdit('4')
+    typeLocally(state, edit)
+    forwardDefinitionEdit(state, 'value', STALE, 1)
+    expect(interiorWidgets(state)).toMatchObject({ value: LOCAL })
+    forwardDefinitionEdit(state, 'value', LOCAL, 2)
+    forwardDefinitionEdit(state, 'value', STALE, 3)
+    expect(interiorWidgets(state)).toMatchObject({ value: STALE })
   })
 })
