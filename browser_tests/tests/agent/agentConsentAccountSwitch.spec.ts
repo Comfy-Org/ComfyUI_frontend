@@ -13,10 +13,27 @@ import {
 } from '@e2e/fixtures/utils/agentPanelOtherTab'
 import { deferred } from '@e2e/fixtures/utils/deferred'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import type { Route } from '@playwright/test'
+import type { Request, Route } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
+
+async function settleConsentRead(route: Route, outcome: 'delayed' | 'aborted') {
+  const request = route.request()
+  try {
+    if (outcome === 'aborted') await route.abort('aborted')
+    else await route.fulfill(jsonRoute(ACCEPTED_AGENT_CONSENT))
+  } catch (error) {
+    if (!request.failure()) throw error
+  }
+  const response = await request.response()
+  if (response) {
+    expect(response.status()).toBe(200)
+    expect(await response.finished()).toBeNull()
+  } else {
+    expect(request.failure()?.errorText).toMatch(/aborted/i)
+  }
+}
 
 test.describe(
   'Startup consent card after an account switch',
@@ -99,16 +116,20 @@ test.describe(
   },
   () => {
     test.use({ agentConsentWebSession: true })
-    for (const next of ['A', 'B'] as const)
-      test(`discards the previous session decision for ${next}`, async ({
+    for (const [next, outcome] of [
+      ['A', 'delayed'],
+      ['A', 'aborted'],
+      ['B', 'delayed'],
+      ['B', 'aborted'],
+    ] as const)
+      test(`discards the previous session decision for ${next} (${outcome})`, async ({
         comfyPage,
         accountSwitch,
         agentPanel,
       }) => {
         const page = comfyPage.page
         const consentRoute = `**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`
-        const heldRead = deferred<void>()
-        const releaseHeldRead = deferred<void>()
+        const heldRead = deferred<Route>()
         const identityConfirmed = deferred<void>()
         const workspaceInSession = () =>
           page.evaluate(() => sessionStorage.getItem('Comfy.Workspace.Current'))
@@ -129,9 +150,7 @@ test.describe(
               return route.fallback()
             }
             pending = true
-            heldRead.resolve()
-            await releaseHeldRead.promise
-            await route.fulfill(jsonRoute(ACCEPTED_AGENT_CONSENT))
+            heldRead.resolve(route)
           })
           await accountSwitch.signInInAnotherTab('A')
           await comfyPage.currentUserPopover.open()
@@ -150,20 +169,6 @@ test.describe(
         })
 
         await test.step('Another tab signs out while the read is pending', async () => {
-          const signedOut = (route: Route) => {
-            if (route.request().method() !== 'GET') return route.fallback()
-            return route.fulfill({
-              ...jsonRoute(NO_WEB_SESSION),
-              status: 401,
-              headers: {
-                'set-cookie': `${WEB_SESSION_COOKIE.name}=; Path=/; Max-Age=0; HttpOnly`,
-              },
-            })
-          }
-          await page.route('**/api/auth/session', signedOut)
-          const sessionEnded = page.waitForResponse(
-            (r) => r.url().endsWith('/api/auth/session') && r.status() === 401,
-          )
           await inAnotherTab(page, async (tab) => {
             await tab.evaluate(() => {
               const key = Object.keys(localStorage).find((k) =>
@@ -173,11 +178,26 @@ test.describe(
               localStorage.removeItem(key)
             })
           })
+          const poll = deferred<Request>()
+          const signedOut = (route: Route) => {
+            if (route.request().method() !== 'GET') return route.fallback()
+            poll.resolve(route.request())
+            return route.fulfill({
+              ...jsonRoute(NO_WEB_SESSION),
+              status: 401,
+              headers: {
+                'set-cookie': `${WEB_SESSION_COOKIE.name}=; Path=/; Max-Age=0; HttpOnly`,
+              },
+            })
+          }
+          await page.route('**/api/auth/session', signedOut)
           await page.evaluate(() =>
             document.dispatchEvent(new Event('visibilitychange')),
           )
           await expect.poll(workspaceInSession).toBeNull()
-          expect(await (await sessionEnded).finished()).toBeNull()
+          const ended = await (await poll.promise).response()
+          expect(ended?.status()).toBe(401)
+          expect(await ended?.finished()).toBeNull()
           await expect(
             page.getByRole('heading', { name: 'Log in to your account' }),
           ).toBeVisible()
@@ -200,7 +220,11 @@ test.describe(
           await page
             .getByLabel('Password', { exact: true })
             .fill('test-password')
-          const freshRead = page.waitForRequest(consentRoute)
+          const freshRead = page.waitForRequest(
+            (request) =>
+              request.method() === 'GET' &&
+              request.url().endsWith(AGENT_CONSENT_SETTING_ID),
+          )
           await page
             .getByRole('button', { name: 'Sign in', exact: true })
             .click()
@@ -232,15 +256,9 @@ test.describe(
           await expect(agentPanel.consentDialog).toBeVisible()
         })
 
-        await test.step("A's earlier acceptance arrives and is ignored", async () => {
-          const staleRead = page.waitForResponse(
-            (r) =>
-              r.url().endsWith(AGENT_CONSENT_SETTING_ID) &&
-              r.request().method() === 'GET' &&
-              r.status() === 200,
-          )
-          releaseHeldRead.resolve()
-          expect(await (await staleRead).finished()).toBeNull()
+        await test.step(`A's ${outcome} lookup cannot grant consent`, async () => {
+          await settleConsentRead(await heldRead.promise, outcome)
+          await comfyPage.nextFrame()
           await expect(agentPanel.consentDialog).toBeVisible()
         })
 
