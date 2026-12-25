@@ -1740,8 +1740,11 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
     expect(adapter.hasPendingFailure('workflow')).toBe(false)
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051306484
-  it('never pairs a same-type replacement with the seed the document deleted', () => {
+  /**
+   * Saves a canvas whose seed source 8 feeds node 7, then has the Agent
+   * delete 8 and add a same-type replacement 50 feeding 7.
+   */
+  function replaceSeedSource() {
     const state = startFollower({ seedSource: true })
     const saved = state.graph.serialize()
     const seedLinks = interiorLinksFrom(state, 8)
@@ -1753,6 +1756,27 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
     )
     deliver(state, peerAdd(50, [0, 0]), 2)
     deliver(state, connectPeer(50), 3)
+    return { state, saved }
+  }
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051306484
+  it('builds a same-type replacement of a deleted seed when the canvas matches the document type for type', () => {
+    const { state, saved } = replaceSeedSource()
+
+    const { graph, adapter } = reopenWithAdapter(state.hostDoc, saved)
+    const { subgraph, sink } = interiors(graph)
+
+    const ids = subgraph.nodes.map((node) => String(node.id)).sort()
+    expect(ids).toEqual(['50', '7', '8'])
+    expect(subgraph.links.get(sink.inputs[1].link!)?.origin_id).toBe(
+      toNodeId(50),
+    )
+    expect(adapter.canvasAbsenceFromDocument('workflow')).toBe('removed')
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051306484
+  it('never pairs a same-type replacement with the seed the document deleted', () => {
+    const { state, saved } = replaceSeedSource()
     deliver(
       state,
       {

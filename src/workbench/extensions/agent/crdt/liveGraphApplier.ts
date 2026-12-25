@@ -2747,7 +2747,7 @@ export class LiveGraphApplier {
    * canvas saw the document up to that node's stamp, so additions stamped no
    * later are dropped, as are links to a held node. Additions stamped later
    * were never delivered here and are still recovered. A canvas whose
-   * interiors match the document type for type has seen every addition.
+   * interiors pair one to one with the document's has seen every addition.
    *
    * The definition is paired against the canvas first, so a recovered node
    * LiteGraph remapped on a root-id collision counts as held and is not built
@@ -4332,7 +4332,7 @@ function heldRecoveries({
 }
 
 interface SeenAdditions {
-  /** The canvas matches the document interiors type for type. */
+  /** Every document interior pairs one to one with a live node. */
   all: boolean
   /** Recovered node keys the canvas holds under their own id and type. */
   held: ReadonlySet<string>
@@ -4344,7 +4344,8 @@ interface SeenAdditions {
  * What `subgraph` shows it has already seen of a definition's recovered
  * additions. With no recovered node held (link additions between seed nodes
  * only, or nothing held at all) the frontier is empty, except that a canvas
- * matching the document type for type has seen everything: a fresh canvas and
+ * whose interiors pair one to one with the document's has seen everything
+ * ({@link pairsEveryInterior}): a fresh canvas and
  * a saved one that lost a seed-to-seed link look the same, and the canvas is
  * kept as the user left it.
  */
@@ -4355,7 +4356,7 @@ function seenAdditions(
   stampOf: (key: string) => StampKey | undefined,
   liveOf: (key: string) => LGraphNode | undefined,
 ): SeenAdditions {
-  const all = matchesTypes(subgraph, types)
+  const all = pairsEveryInterior(subgraph, types, liveOf)
   const held = new Set<string>()
   let frontier: StampKey | undefined
   for (const key of recovered) {
@@ -4461,19 +4462,25 @@ function compareOptionalStamps(
   return safeCompareStamps(a, b)
 }
 
-function matchesTypes(
+/**
+ * Whether every document interior of the definition pairs with a live node
+ * of its type and no live node is left unpaired. Pairing, not a type count,
+ * decides this: a same-type replacement of a node the document deleted
+ * matches type for type, yet the canvas never saw it.
+ */
+function pairsEveryInterior(
   subgraph: LGraph,
   types: ReadonlyMap<string, string | undefined>,
+  liveOf: (key: string) => LGraphNode | undefined,
 ): boolean {
   if (subgraph.nodes.length !== types.size) return false
-  const docTypes = [...types.values()]
-  if (docTypes.includes(undefined)) return true
-  const sorted = (values: readonly (string | undefined)[]) =>
-    values
-      .map(String)
-      .sort((a, b) => a.localeCompare(b))
-      .join('\n')
-  return sorted(docTypes) === sorted(subgraph.nodes.map((node) => node.type))
+  const paired = new Set<NodeId>()
+  for (const [key, type] of types) {
+    const live = liveOf(key)
+    if (!live || (type !== undefined && live.type !== type)) return false
+    paired.add(live.id)
+  }
+  return paired.size === subgraph.nodes.length
 }
 
 function stampKeyOf(value: unknown): StampKey | undefined {

@@ -242,6 +242,62 @@ async function expectConverged(host: HostDoc, tabs: Tab[]): Promise<void> {
     .toBe('converged')
 }
 
+const REPLACEMENT_ENCODER_ID = 50
+
+/**
+ * Has the host delete the seed text encoder and add a same-type replacement
+ * that feeds the sampler's positive input, as an Agent replacing a node does.
+ */
+function replaceSeedEncoder(host: HostDoc): void {
+  const definition = zComfyWorkflow.parse(host.projection()).definitions
+    ?.subgraphs[0]
+  const encoder = definition?.nodes.find(
+    (node) => String(node.id) === INTERIOR_ID,
+  )
+  const sampler = definition?.nodes.find((node) => node.type === 'KSampler')
+  if (!definition || !encoder || !sampler)
+    throw new Error('Missing seed encoder or sampler')
+  const id = REPLACEMENT_ENCODER_ID
+  host.apply([
+    {
+      op: 'delete_node',
+      path: [HOST_ID],
+      node_id: INTERIOR_ID,
+      removed_links: (definition.links ?? [])
+        .filter(
+          (link) =>
+            String(link.origin_id) === INTERIOR_ID ||
+            String(link.target_id) === INTERIOR_ID,
+        )
+        .map((link) => link.id),
+    },
+    {
+      op: 'add_node',
+      path: [HOST_ID],
+      node_id: id,
+      class_type: encoder.type,
+      pos: [100, 900],
+      node: {
+        ...encoder,
+        id,
+        pos: [100, 900],
+        inputs: encoder.inputs?.map((input) => ({ ...input, link: null })),
+        outputs: encoder.outputs?.map((output) => ({ ...output, links: [] })),
+      },
+    },
+    {
+      op: 'connect',
+      path: [HOST_ID],
+      link_id: 60,
+      from_node: id,
+      from_slot: 0,
+      to_node: Number(sampler.id),
+      to_slot: 1,
+      link_type: 'CONDITIONING',
+    },
+  ])
+}
+
 test.describe(
   'Agent subgraph-interior creates and links across two tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
@@ -706,6 +762,51 @@ test.describe(
             [positiveId, negativeId],
           ])
         })
+      } finally {
+        await close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051306484
+    test('FE-5428 builds a same-type replacement the Agent added after deleting a seed node when fresh tabs open the saved workflow', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      replaceSeedEncoder(host)
+      expect(documentShape(host)).toEqual({
+        nodes: ['KSampler', 'new CLIPTextEncode'],
+        links: ['new CLIPTextEncode:0->KSampler:1'],
+      })
+
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await expect
+          .poll(
+            () =>
+              Promise.all(
+                tabs.map(({ page, seedIds }) => canvasShape(page, seedIds)),
+              ),
+            { timeout: 15_000 },
+          )
+          .toEqual([
+            {
+              nodes: ['CLIPTextEncode', 'KSampler', 'new CLIPTextEncode'],
+              links: ['new CLIPTextEncode:0->KSampler:1'],
+            },
+            {
+              nodes: ['CLIPTextEncode', 'KSampler', 'new CLIPTextEncode'],
+              links: ['new CLIPTextEncode:0->KSampler:1'],
+            },
+          ])
+        await Promise.all(
+          tabs.map(({ nodes }) =>
+            expect(
+              nodes.getNodeLocator(String(REPLACEMENT_ENCODER_ID)),
+            ).toBeVisible(),
+          ),
+        )
       } finally {
         await close()
       }
