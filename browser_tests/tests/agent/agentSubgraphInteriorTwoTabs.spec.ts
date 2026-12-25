@@ -642,11 +642,17 @@ test.describe(
               ['KSampler', 37],
               ['KSampler', 37],
             ])
-          // The seed sampler may still be on the canvas; it must not take the edit.
+          // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5052662431
+          // The deleted seed sampler is gone from both canvases, not just ignored.
+          await Promise.all(
+            tabs.map(({ nodes }, index) =>
+              expect(nodes.getNodeLocator(seedSamplers[index])).toHaveCount(0),
+            ),
+          )
           const held = await Promise.all(
             tabs.map(({ page }, index) => steps(page, seedSamplers[index])),
           )
-          expect(held.flat()).not.toContain(37)
+          expect(held).toEqual([null, null])
         })
       } finally {
         await close()

@@ -148,6 +148,12 @@ export interface FrameChanges {
   /** Interior node ids each definition's document `nodes` map deleted. */
   interiorDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
+  /** The last document type of each deleted interior node, where known. */
+  interiorDeletedTypes?: ReadonlyMap<
+    string,
+    ReadonlyMap<string, string | undefined>
+  >
+
   /** Interior node ids each definition's document `nodes` map gained. */
   interiorAdds?: ReadonlyMap<string, ReadonlySet<string>>
 
@@ -1544,7 +1550,7 @@ export class LiveGraphApplier {
         if (mode === 'replace') this.removeAbsent(graph, doc, context)
         const created: NodeId[] = []
         const touchedNodes = new Set<string>()
-        this.applyInteriorDeletes(graph, doc, changes.interiorDeletes, context)
+        this.applyInteriorDeletes(graph, doc, changes, context)
         this.applyInteriorLinkDeletes(
           graph,
           doc,
@@ -2550,21 +2556,101 @@ export class LiveGraphApplier {
   private applyInteriorDeletes(
     graph: LGraph,
     doc: Y.Doc,
-    deletes: FrameChanges['interiorDeletes'],
+    changes: FrameChanges,
     context: RemoteApplyContext,
   ): void {
+    const deletes = changes.interiorDeletes
     if (!deletes || deletes.size === 0) return
     const docTypes = readSubgraphInteriorTypes(doc)
     for (const [definitionId, nodeIds] of deletes) {
       const subgraph = graph.rootGraph.subgraphs.get(definitionId)
       const kept = docTypes.get(definitionId)
+      const seeds = subgraph
+        ? this.deletedRenumberedSeeds(graph, subgraph, definitionId, {
+            nodeIds,
+            kept,
+            types: changes.interiorDeletedTypes?.get(definitionId),
+            added: changes.interiorAdds?.get(definitionId),
+            recovered: changes.interiorRecoveredAdds?.get(definitionId),
+          })
+        : new Map<string, LGraphNode>()
       for (const nodeId of nodeIds) {
         if (kept?.has(nodeId)) continue
-        const live = this.takeInteriorNode(subgraph, definitionId, nodeId)
+        const live =
+          this.takeInteriorNode(subgraph, definitionId, nodeId) ??
+          seeds.get(nodeId)
         if (live)
           this.try(context, () => subgraph?.remove(live, { force: true }))
       }
     }
+  }
+
+  /**
+   * The live node of each deleted seed LiteGraph renumbered on load (a node
+   * outside the definition holds its id) that no recorded pairing reaches.
+   * Like the sole-seed pairing, type is the only evidence left: a seed is
+   * taken only when it is the one deleted renumbered node of its type, one
+   * live node of that type is unclaimed, and no surviving document node of
+   * that type could own it. A node added in this frame is new and is built
+   * later, so it claims nothing; a recovered addition might be the live node,
+   * so it refuses the match.
+   */
+  private deletedRenumberedSeeds(
+    graph: LGraph,
+    subgraph: LGraph,
+    definitionId: string,
+    {
+      nodeIds,
+      kept,
+      types,
+      added,
+      recovered,
+    }: {
+      nodeIds: ReadonlySet<string>
+      kept: ReadonlyMap<string, string | undefined> | undefined
+      types: ReadonlyMap<string, string | undefined> | undefined
+      added: ReadonlySet<string> | undefined
+      recovered: ReadonlySet<string> | undefined
+    },
+  ): Map<string, LGraphNode> {
+    const seeds = new Map<string, LGraphNode>()
+    if (!types?.size) return seeds
+    const mapping = this.interiorIds.get(definitionId)
+    const outside = nodeIdsOutside(graph.rootGraph, definitionId)
+    const unreached = [...nodeIds].filter(
+      (id) =>
+        !kept?.has(id) &&
+        types.get(id) !== undefined &&
+        mapping?.get(id) === undefined &&
+        outside.has(id) &&
+        !subgraph.getNodeById(toNodeId(id)),
+    )
+    if (!unreached.length) return seeds
+    const claimed = new Set(
+      [...(mapping?.values() ?? [])].map((liveId) => String(liveId)),
+    )
+    const owners: string[] = []
+    for (const [id, type] of kept ?? []) {
+      const live = subgraph.getNodeById(toNodeId(id))
+      if (live && (type === undefined || live.type === type))
+        claimed.add(String(live.id))
+      else if (
+        mapping?.get(id) === undefined &&
+        (!added?.has(id) || recovered?.has(id))
+      )
+        owners.push(id)
+    }
+    for (const id of unreached) {
+      const type = types.get(id)
+      const sameType = (other: string) => types.get(other) === type
+      if (unreached.filter(sameType).length !== 1) continue
+      if (owners.some((owner) => kept?.get(owner) === type)) continue
+      const live = subgraph.nodes.filter(
+        (node) => node.type === type && !claimed.has(String(node.id)),
+      )
+      if (live.length === 1) seeds.set(id, live[0])
+    }
+    return seeds
   }
 
   private applyInteriorLinkDeletes(

@@ -623,9 +623,40 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
       expect(added.type).toBe('interior-node')
       expect(detail(added)).toBe(77)
       expect(detail(seed)).toBe(10)
-      expect(fresh.canvasAbsenceFromDocument('workflow')).toBe('removed')
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5052662431
+      expect(state.instance.subgraph.nodes).not.toContain(seed)
+      expect(state.instance.subgraph.nodes).toEqual([added])
     },
   )
+
+  it('keeps a renumbered seed when the document deletes a different interior node', () => {
+    const state = startFollower({
+      rootIdCollidesWithInterior: true,
+      seedSource: true,
+    })
+    const seed = state.instance.subgraph.nodes.find(
+      (node) => node.type === 'interior-node',
+    )
+    assert.exists(seed)
+    expect(seed.id).not.toBe(toNodeId(7))
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    fresh.bind('workflow', state.follower)
+    freshDelivery(
+      state,
+      fresh,
+      [
+        {
+          op: 'delete_node',
+          path: ['1'],
+          node_id: 8,
+          removed_links: interiorLinksFrom(state, 8),
+        },
+      ],
+      20,
+    )
+
+    expect(state.instance.subgraph.nodes).toEqual([seed])
+  })
 
   it('removes a live interior node the document deleted', () => {
     const state = startFollower()

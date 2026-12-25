@@ -5,7 +5,10 @@ import {
 } from '@comfyorg/comfy-multi-player'
 import * as Y from 'yjs'
 
-import { definitionsObserverRoot } from './agentSubgraphDefinitions'
+import {
+  definitionsObserverRoot,
+  readSubgraphInteriorTypes,
+} from './agentSubgraphDefinitions'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { readDocGroups, SYNCED_NODE_FIELDS } from './liveGraphApplier'
 
@@ -28,6 +31,10 @@ export class DocChangeCollector {
   >()
   private readonly interiorDefinitions = new Set<string>()
   private readonly interiorDeletes = new Map<string, Set<string>>()
+  private readonly interiorDeletedTypes = new Map<
+    string,
+    Map<string, string | undefined>
+  >()
   private readonly interiorAdds = new Map<string, Set<string>>()
   private readonly interiorLinkAdds = new Map<string, Set<string>>()
   private readonly interiorRecoveredAdds = new Map<string, Set<string>>()
@@ -38,8 +45,16 @@ export class DocChangeCollector {
   private readonly definitionsMap: Y.Map<unknown>
   private readonly metaMap: Y.Map<unknown>
   private readonly stamps: Y.Map<unknown>
+  private readonly doc: Y.Doc
+  /**
+   * Interior node types per definition as of the last definitions event. A
+   * deleted entry is unreadable once Yjs reports it, so its type comes from here.
+   */
+  private knownInteriorTypes: Map<string, Map<string, string | undefined>>
 
   constructor(doc: Y.Doc) {
+    this.doc = doc
+    this.knownInteriorTypes = readSubgraphInteriorTypes(doc)
     this.stamps = doc.getMap('__stamps')
     this.nodesMap = nodesMap(doc)
     this.linksMap = linksMap(doc)
@@ -73,6 +88,12 @@ export class DocChangeCollector {
           new Set(nodeIds),
         ]),
       ),
+      interiorDeletedTypes: new Map(
+        [...this.interiorDeletedTypes].map(([definitionId, types]) => [
+          definitionId,
+          new Map(types),
+        ]),
+      ),
       interiorAdds: copyKeyed(this.interiorAdds),
       interiorLinkAdds: copyKeyed(this.interiorLinkAdds),
       interiorRecoveredAdds: copyKeyed(this.interiorRecoveredAdds),
@@ -96,6 +117,7 @@ export class DocChangeCollector {
     this.interiors.clear()
     this.interiorDefinitions.clear()
     this.interiorDeletes.clear()
+    this.interiorDeletedTypes.clear()
     this.interiorAdds.clear()
     this.interiorLinkAdds.clear()
     this.interiorRecoveredAdds.clear()
@@ -135,6 +157,7 @@ export class DocChangeCollector {
     events: Y.YEvent<Y.AbstractType<unknown>>[],
   ): void => {
     for (const event of events) this.collectDefinitionEvent(event)
+    this.knownInteriorTypes = readSubgraphInteriorTypes(this.doc)
   }
 
   private collectDefinitionEvent(
@@ -242,6 +265,12 @@ export class DocChangeCollector {
       const into =
         change.action === 'delete' ? this.interiorDeletes : this.interiorAdds
       addKeyed(into, definitionId, nodeId)
+      if (change.action !== 'delete') continue
+      const known = this.knownInteriorTypes.get(definitionId)
+      if (!known?.has(nodeId)) continue
+      const types = this.interiorDeletedTypes.get(definitionId) ?? new Map()
+      types.set(nodeId, known.get(nodeId))
+      this.interiorDeletedTypes.set(definitionId, types)
     }
   }
 
