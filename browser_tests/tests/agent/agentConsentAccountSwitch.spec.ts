@@ -11,7 +11,7 @@ import {
   closePanelInAnotherTab,
   inAnotherTab,
 } from '@e2e/fixtures/utils/agentPanelOtherTab'
-import { deferred } from '@e2e/fixtures/utils/deferred'
+import { deferred } from '@e2e/fixtures/utils/agentDeferred'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { Request, Route } from '@playwright/test'
 import { expect } from '@playwright/test'
