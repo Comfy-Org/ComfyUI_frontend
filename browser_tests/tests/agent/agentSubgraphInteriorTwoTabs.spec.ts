@@ -298,6 +298,23 @@ function replaceSeedEncoder(host: HostDoc): void {
   ])
 }
 
+/** The host's seed definition with its sampler and text encoder. */
+function seedNodes(host: HostDoc) {
+  const definition = zComfyWorkflow.parse(host.projection()).definitions
+    ?.subgraphs[0]
+  const sampler = definition?.nodes.find((node) => node.type === 'KSampler')
+  const encoder = definition?.nodes.find(
+    (node) => String(node.id) === INTERIOR_ID,
+  )
+  if (!definition || !sampler || !encoder)
+    throw new Error('Missing seed sampler or encoder')
+  return { definition, sampler, encoder }
+}
+
+function sendToAll(tabs: readonly Tab[], frame: HostFrame): void {
+  for (const { socket } of tabs) socket.send(frame)
+}
+
 test.describe(
   'Agent subgraph-interior creates and links across two tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
@@ -507,6 +524,132 @@ test.describe(
         expect(shapes).toEqual([documentShape(host), documentShape(host)])
       } finally {
         await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5052277999
+    test('FE-5428 sends a later edit to the same-type sampler the Agent added in place of the renumbered seed sampler', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const { definition, sampler, encoder } = seedNodes(host)
+      const replacement = 60
+      const unlinked = (node: typeof encoder, id: number) => ({
+        ...node,
+        id,
+        pos: [500, 900 + id] as [number, number],
+        inputs: node.inputs?.map((input) => ({ ...input, link: null })),
+        outputs: node.outputs?.map((output) => ({ ...output, links: [] })),
+      })
+      // The canvas holds one encoder the document lacks, so the tab records
+      // no pairing for the definition until the counts line up again.
+      const seed = structuredClone(subgraphWorkflow) as WorkflowJSON & {
+        definitions: { subgraphs: { nodes: unknown[] }[] }
+      }
+      seed.definitions.subgraphs[0].nodes.push(unlinked(encoder, 13))
+      function steps(page: Page, id: string) {
+        return page.evaluate((id) => {
+          const node = window.app!.canvas.graph!.getNodeById(id)
+          return node
+            ? [node.type, node.widgets?.find((w) => w.name === 'steps')?.value]
+            : null
+        }, toNodeId(id))
+      }
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        seed,
+      )
+      try {
+        const seeds = tabs.map(({ page, seedIds }) =>
+          page.evaluate(
+            (seedIds) =>
+              String(
+                window.app!.canvas.graph!.nodes.find(
+                  (node) =>
+                    node.type === 'KSampler' &&
+                    seedIds.includes(String(node.id)),
+                )?.id,
+              ),
+            seedIds,
+          ),
+        )
+        const seedSamplers = await Promise.all(seeds)
+        // The interior sampler shares id 11 with its host, so it is renumbered.
+        expect(seedSamplers).not.toContain(String(sampler.id))
+        const seedSteps = await Promise.all(
+          tabs.map(({ page }, index) => steps(page, seedSamplers[index])),
+        )
+        expect(seedSteps.flat()).not.toContain(37)
+
+        await test.step('the Agent replaces the seed sampler with a same-type sampler', async () => {
+          const frame = host.apply([
+            {
+              op: 'delete_node',
+              path: [HOST_ID],
+              node_id: Number(sampler.id),
+              removed_links: (definition.links ?? [])
+                .filter((link) => String(link.target_id) === String(sampler.id))
+                .map((link) => link.id),
+            },
+            {
+              op: 'add_node',
+              path: [HOST_ID],
+              node_id: replacement,
+              class_type: sampler.type,
+              pos: [500, 900 + replacement],
+              node: unlinked(sampler, replacement),
+            },
+            {
+              op: 'add_node',
+              path: [HOST_ID],
+              node_id: replacement + 1,
+              class_type: encoder.type,
+              pos: [500, 900 + replacement + 1],
+              node: unlinked(encoder, replacement + 1),
+            },
+          ])
+          sendToAll(tabs, frame)
+          await Promise.all(
+            tabs.map(({ nodes }) =>
+              expect(nodes.getNodeLocator(String(replacement))).toBeVisible(),
+            ),
+          )
+        })
+
+        await test.step('a later edit to the new sampler reaches it and leaves the seed alone', async () => {
+          const frame = host.apply([
+            {
+              op: 'set_widget',
+              node_id: replacement,
+              widget: 'steps',
+              value: 37,
+              path: [HOST_ID, String(replacement)],
+              inner_widget: 'steps',
+            },
+          ])
+          sendToAll(tabs, frame)
+          await expect
+            .poll(() =>
+              Promise.all(
+                tabs.map(({ page }) => steps(page, String(replacement))),
+              ),
+            )
+            .toEqual([
+              ['KSampler', 37],
+              ['KSampler', 37],
+            ])
+          // The seed sampler may still be on the canvas; it must not take the edit.
+          const held = await Promise.all(
+            tabs.map(({ page }, index) => steps(page, seedSamplers[index])),
+          )
+          expect(held.flat()).not.toContain(37)
+        })
+      } finally {
+        await close()
       }
     })
 

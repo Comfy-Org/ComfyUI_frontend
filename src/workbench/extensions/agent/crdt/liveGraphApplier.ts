@@ -2843,10 +2843,12 @@ export class LiveGraphApplier {
     const unpaired = [...ids].filter((id) => !this.interiorIds.has(id))
     if (unpaired.length === 0) return
     const docTypes = readSubgraphInteriorTypes(doc)
+    const removed = readRemovedSubgraphInteriors(doc)
     for (const definitionId of unpaired) {
       const subgraph = graph.rootGraph.subgraphs.get(definitionId)
       const types = docTypes.get(definitionId)
       if (!subgraph || !types) continue
+      const added = changes.interiorAdds?.get(definitionId)
       // An undo or autosave can leave stamped nodes on the canvas.
       // Pair the complete set first when all typed counterparts exist.
       const all = [...types].map(([id, type]) => ({ id, type }))
@@ -2856,13 +2858,17 @@ export class LiveGraphApplier {
           all.every(
             ({ id, type }) =>
               subgraph.getNodeById(mapping.get(id))?.type === type,
+          ) &&
+          !mayHideRemoval(
+            mapping,
+            added,
+            removed.get(definitionId)?.nodes ?? NOTHING_REMOVED.nodes,
           )
         ) {
           this.interiorIds.set(definitionId, mapping)
           continue
         }
       }
-      const added = changes.interiorAdds?.get(definitionId)
       const existing = [...types]
         .filter(([id]) => !added?.has(id))
         .map(([id, type]) => ({ id, type }))
@@ -4501,6 +4507,25 @@ function pairRecoveredInteriors({
     claimed.add(live.id)
   }
   return mapping
+}
+
+/**
+ * Whether `mapping` pairs a node `added` in this frame with a live node under
+ * another id while the document has `removed` interiors of the definition.
+ * That live node may be a deleted node the canvas still holds, such as a
+ * renumbered seed whose deletion found no recorded pairing. Pairing them
+ * would send the addition's edits to the deleted node and hide its deletion
+ * from {@link LiveGraphApplier.absenceFrom}.
+ */
+function mayHideRemoval(
+  mapping: ReadonlyMap<string, NodeId>,
+  added: ReadonlySet<string> | undefined,
+  removed: ReadonlySet<string>,
+): boolean {
+  if (!added?.size || !removed.size) return false
+  for (const [docId, liveId] of mapping)
+    if (added.has(docId) && String(liveId) !== docId) return true
+  return false
 }
 
 /** The live node of `subgraph` under `liveId`, if any. */

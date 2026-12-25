@@ -528,6 +528,105 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(interiorWidgets(state)).toEqual({ value: 1, detail: 88 })
   })
 
+  function freshDelivery(
+    state: ReturnType<typeof startFollower>,
+    fresh: AgentCrdtProjection,
+    payloads: GraphOperation[],
+    seq: number,
+  ) {
+    const vector = Y.encodeStateVector(state.hostDoc)
+    const ops = payloads.map((payload, index) =>
+      operation(`op-${seq}-${index}`, seq + index, payload),
+    )
+    const result = applyOps(state.hostDoc, ops, CATALOG)
+    expect(result.outcomes.every((o) => o.outcome === 'applied')).toBe(true)
+    const update = Y.encodeStateAsUpdate(state.hostDoc, vector)
+    state.follower.applyRemoteUpdate(update)
+    expect(
+      fresh.applyFrame({ workflowId: 'workflow', seq, update }),
+    ).toMatchObject({ applied: true })
+  }
+
+  function freshDeliveries(
+    state: ReturnType<typeof startFollower>,
+    fresh: AgentCrdtProjection,
+    frames: GraphOperation[][],
+    seq: number,
+  ) {
+    for (const [index, payloads] of frames.entries())
+      freshDelivery(state, fresh, payloads, seq + 2 * index)
+  }
+
+  function sinkAdd(id: number): GraphOperation {
+    return {
+      op: 'add_node',
+      path: ['1'],
+      node_id: id,
+      class_type: 'interior-node',
+      pos: [0, 200],
+      node: {
+        id,
+        type: 'interior-node',
+        pos: [0, 200],
+        inputs: [
+          { name: 'value', type: 'NUMBER', link: null },
+          { name: 'detail', type: 'NUMBER', link: null },
+        ],
+        outputs: [],
+        widgets_values: [1, 10],
+      },
+    }
+  }
+
+  function setDetail(id: number, value: number): GraphOperation {
+    return {
+      op: 'set_widget',
+      node_id: id,
+      widget: 'detail',
+      value,
+      path: ['1', String(id)],
+      inner_widget: 'detail',
+    }
+  }
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5052277999
+  it.for([
+    {
+      delivery: 'in separate frames',
+      frames: (state: ReturnType<typeof startFollower>) => [
+        [interiorDelete(state)],
+        [sinkAdd(51)],
+      ],
+    },
+    {
+      delivery: 'in one frame',
+      frames: (state: ReturnType<typeof startFollower>) => [
+        [interiorDelete(state), sinkAdd(51)],
+      ],
+    },
+  ])(
+    'sends a later edit to a same-type peer node, not the renumbered seed the document deleted, $delivery',
+    ({ frames }) => {
+      const state = startFollower({ rootIdCollidesWithInterior: true })
+      const seed = interiorOf(state)
+      expect(seed.id).not.toBe(toNodeId(7))
+      const fresh = new AgentCrdtProjection(() => state.graph)
+      fresh.bind('workflow', state.follower)
+      freshDeliveries(state, fresh, frames(state), 20)
+      freshDelivery(state, fresh, [setDetail(51, 77)], 30)
+
+      const detail = (node: LGraphNode) =>
+        node.widgets?.find((widget) => widget.name === 'detail')?.value
+      const added = state.instance.subgraph.getNodeById(toNodeId(51))
+      assert.exists(added)
+      expect(added).not.toBe(seed)
+      expect(added.type).toBe('interior-node')
+      expect(detail(added)).toBe(77)
+      expect(detail(seed)).toBe(10)
+      expect(fresh.canvasAbsenceFromDocument('workflow')).toBe('removed')
+    },
+  )
+
   it('removes a live interior node the document deleted', () => {
     const state = startFollower()
     deliver(state, interiorDelete(state), 1)
