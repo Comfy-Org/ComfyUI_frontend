@@ -23,6 +23,7 @@ const {
   mobileSheet = false,
   mobileSheetCloseLabel = 'Close',
   mobileSheetLeftOffset = '0px',
+  mobileSheetSide = 'left',
   to,
   width = 'default',
   maxHeight = 'available',
@@ -33,6 +34,7 @@ const {
     mobileSheet?: boolean
     mobileSheetCloseLabel?: string
     mobileSheetLeftOffset?: string
+    mobileSheetSide?: 'left' | 'right'
     to?: string | HTMLElement
     width?: 'default' | 'trigger' | 'compact'
     maxHeight?: 'available' | 'compact' | 'viewport'
@@ -61,7 +63,11 @@ provide(menuLevelKey, {
       :data-menu-mobile-sheet="mobileSheet ? '' : undefined"
       :style="
         mobileSheet
-          ? { '--menu-mobile-sheet-left': mobileSheetLeftOffset }
+          ? {
+              '--menu-mobile-sheet-offset': mobileSheetLeftOffset,
+              '--menu-mobile-sheet-left':
+                mobileSheetSide === 'left' ? mobileSheetLeftOffset : '0px',
+            }
           : undefined
       "
       :class="
@@ -76,7 +82,7 @@ provide(menuLevelKey, {
           maxHeight === 'viewport' &&
             'max-h-[min(40vh,var(--reka-dropdown-menu-content-available-height))]',
           mobileSheet &&
-            'max-sm:pointer-events-auto max-sm:inset-0! max-sm:top-0! max-sm:ml-[var(--menu-mobile-sheet-left,0px)]! max-sm:h-dvh! max-sm:max-h-none! max-sm:w-[calc(100vw-var(--menu-mobile-sheet-left,0px))]! max-sm:max-w-none! max-sm:min-w-0! max-sm:translate-x-0! max-sm:translate-y-0! max-sm:overflow-y-auto max-sm:rounded-none! max-sm:border-0! max-sm:p-2',
+            'max-sm:pointer-events-auto max-sm:inset-0! max-sm:top-0! max-sm:ml-[var(--menu-mobile-sheet-left,0px)]! max-sm:h-dvh! max-sm:max-h-none! max-sm:w-[calc(100vw-var(--menu-mobile-sheet-offset,0px))]! max-sm:max-w-none! max-sm:min-w-0! max-sm:translate-x-0! max-sm:translate-y-0! max-sm:overflow-y-auto max-sm:rounded-none! max-sm:border-0! max-sm:p-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]',
           className,
         )
       "
@@ -84,11 +90,11 @@ provide(menuLevelKey, {
       <div @vue:mounted="trackContent" @vue:unmounted="releaseContent">
         <div
           v-if="mobileSheet"
-          class="sticky top-0 z-10 -mx-2 -mt-2 mb-1 flex justify-end border-b border-border/50 bg-background px-2 py-1 sm:hidden"
+          class="sticky top-0 z-10 -mx-2 -mt-2 mb-1 flex justify-end border-b border-border/50 bg-background px-2 py-1 max-sm:pt-[calc(0.25rem+env(safe-area-inset-top))] sm:hidden"
         >
           <button
             type="button"
-            class="inline-flex size-10 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:outline-none"
+            class="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:outline-none"
             :aria-label="mobileSheetCloseLabel"
             @click="rootContext.onOpenChange(false)"
           >

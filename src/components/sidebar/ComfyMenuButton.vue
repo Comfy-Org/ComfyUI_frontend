@@ -4,6 +4,7 @@
     mobile-sheet
     :mobile-sheet-close-label="t('g.close')"
     mobile-sheet-left-offset="var(--sidebar-default-connected-width)"
+    :mobile-sheet-side="sidebarLocation"
     class="comfy-command-menu"
     @activate="onMenuItemActivate"
   >
@@ -73,6 +74,10 @@ const settingStore = useSettingStore()
 
 const nodes2Enabled = computed(
   () => settingStore.get('Comfy.VueNodes.Enabled') ?? false,
+)
+
+const sidebarLocation = computed(() =>
+  settingStore.get('Comfy.Sidebar.Location'),
 )
 
 const telemetry = useTelemetry()

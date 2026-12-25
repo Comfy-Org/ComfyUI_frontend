@@ -85,6 +85,27 @@ describe('Menu', () => {
     expect(onUpdateOpen).toHaveBeenCalledWith(false)
   })
 
+  it('keeps the sheet on the left when the sidebar rail is on the right', async () => {
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        mobileSheetLeftOffset: '56px',
+        mobileSheetSide: 'right',
+        items: [{ label: 'Run' }],
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+
+    await screen.findByRole('button', { name: 'Close' })
+    const sheet = screen.getByRole('menu')
+    expect(sheet).toHaveAttribute('data-menu-mobile-sheet')
+    expect(sheet).toHaveStyle({
+      '--menu-mobile-sheet-offset': '56px',
+      '--menu-mobile-sheet-left': '0px',
+    })
+  })
+
   it('keeps submenus as flyouts on desktop when mobileSheet is enabled', async () => {
     vi.stubGlobal(
       'matchMedia',

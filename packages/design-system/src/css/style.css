@@ -11,10 +11,14 @@
     inset: 0 !important;
     width: 100vw;
     height: 100dvh;
-    pointer-events: none;
+    pointer-events: auto;
     /* stylelint-disable-next-line declaration-no-important */
     min-width: 0 !important;
     /* stylelint-disable-next-line declaration-no-important */
     transform: none !important;
+  }
+
+  [data-menu-mobile-sheet] [data-part='menu-item'] {
+    min-height: 44px;
   }
 }
