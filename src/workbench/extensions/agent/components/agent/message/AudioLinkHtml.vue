@@ -10,11 +10,6 @@ import {
 
 import ReplyAudioInlineButton from './ReplyAudioInlineButton.vue'
 
-/**
- * Sanitized reply HTML where every audio link (e.g. a "play" link in a table
- * cell) gets an inline play button in front of it. The link stays, so the
- * file can still be opened or downloaded.
- */
 const { html } = defineProps<{ html: string }>()
 
 interface AudioSlot {
@@ -27,6 +22,10 @@ const root = useTemplateRef('root')
 const slots = shallowRef<AudioSlot[]>([])
 
 function scan(): void {
+  for (const stale of root.value?.querySelectorAll('[data-agent-audio-slot]') ??
+    []) {
+    stale.remove()
+  }
   const found: AudioSlot[] = []
   for (const link of root.value?.querySelectorAll<HTMLAnchorElement>(
     'a[href]',
@@ -37,8 +36,6 @@ function scan(): void {
     host.dataset.agentAudioSlot = ''
     host.className = 'inline-flex align-middle'
     link.before(host)
-    // Agents often label every row's link the same ("play"), so the file
-    // name is what tells the buttons apart for screen readers.
     found.push({ host, asset, name: asset.filename })
   }
   slots.value = found

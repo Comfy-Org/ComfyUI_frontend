@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
-import { toRef } from 'vue'
+import { onBeforeUnmount, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useWaveAudioPlayer } from '@/composables/useWaveAudioPlayer'
-import { playReplyAudioExclusively } from '@/workbench/extensions/agent/utils/exclusiveReplyAudio'
+import {
+  playReplyAudioExclusively,
+  releaseReplyAudio,
+} from '@/workbench/extensions/agent/utils/exclusiveReplyAudio'
 import type { ReplyAudioAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 import { reportReplyMediaLoadFailure } from '@/workbench/extensions/agent/utils/reportReplyMediaLoadFailure'
 
@@ -17,6 +20,8 @@ const { audioRef, isPlaying, togglePlayPause } = useWaveAudioPlayer({
   surface: 'agent',
   waveform: false,
 })
+
+onBeforeUnmount(() => releaseReplyAudio(audioRef.value))
 
 function onPlay(event: Event): void {
   if (event.currentTarget instanceof HTMLAudioElement) {
@@ -41,6 +46,7 @@ function reportLoadError(event: Event): void {
     class="hidden"
     :src="asset.url"
     preload="none"
+    referrerpolicy="no-referrer"
     @play="onPlay"
     @error="reportLoadError"
   />

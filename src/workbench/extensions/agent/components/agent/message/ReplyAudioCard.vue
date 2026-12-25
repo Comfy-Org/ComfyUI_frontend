@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import Slider from '@comfyorg/design-system/slider/Slider'
-import { toRef } from 'vue'
+import { onBeforeUnmount, toRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useWaveAudioPlayer } from '@/composables/useWaveAudioPlayer'
 import { useAssetDownload } from '@/platform/assets/composables/useAssetDownload'
-import { playReplyAudioExclusively } from '@/workbench/extensions/agent/utils/exclusiveReplyAudio'
+import {
+  playReplyAudioExclusively,
+  releaseReplyAudio,
+} from '@/workbench/extensions/agent/utils/exclusiveReplyAudio'
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 import { reportReplyMediaLoadFailure } from '@/workbench/extensions/agent/utils/reportReplyMediaLoadFailure'
 import { resolveReplyAssetDownload } from '@/workbench/extensions/agent/utils/resolveReplyAssetDownload'
@@ -41,6 +44,8 @@ function reportLoadError(event: Event): void {
     )
   }
 }
+
+onBeforeUnmount(() => releaseReplyAudio(audioRef.value))
 
 function onPlay(event: Event): void {
   if (event.currentTarget instanceof HTMLAudioElement) {
