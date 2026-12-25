@@ -2,13 +2,10 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { storeToRefs } from 'pinia'
 import { watch } from 'vue'
 
+import { ensureSignedIn, hasAgentCredential } from '@/platform/auth/agentAuth'
 import { transientReadReporting } from '@/platform/billing/composables/transientReadReporting'
 import type { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import type { useAgentSendGates } from '@/workbench/extensions/agent/composables/agent/useAgentSendGates'
-import {
-  ensureSignedIn,
-  hasAgentCredential,
-} from '@/workbench/extensions/agent/services/agent/agentAuth'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'

@@ -122,6 +122,17 @@ vi.mock(import('./crdtLog'), () => ({
   recordDevEvent: devLogState.recordDevEvent,
 }))
 
+const heldState = vi.hoisted(() => ({
+  take: vi.fn<(workflowId: string) => unknown>(() => undefined),
+  record: vi.fn(),
+}))
+
+vi.mock<unknown>(import('./heldHumanOps'), () => ({
+  takeHeldHumanOpsAtLoad: heldState.take,
+  recordHeldHumanOps: heldState.record,
+  forgetHeldHumanOpsRecorder: vi.fn(),
+}))
+
 vi.mock(import('@/scripts/api'))
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: { graph: null, canvas: null },
@@ -203,6 +214,8 @@ beforeEach(() => {
   clientState.sent = []
   clientState.sendOps.mockClear()
   devLogState.recordDevEvent.mockClear()
+  heldState.take.mockReset()
+  heldState.record.mockClear()
   vi.useFakeTimers()
 })
 
@@ -598,4 +611,77 @@ describe('a human edit made while the document connection is down', () => {
 
     expect(clientState.sent).toHaveLength(1)
   })
+})
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
+describe('a held edit across a reload of the same tab', () => {
+  const EARLIER_ACTOR = 'human:anonymous:tab-before-reload'
+  const heldDelete = {
+    op: 'delete_node',
+    path: [],
+    node_id: 'held-delete',
+    removed_links: [],
+    op_id: 'held-delete-op',
+    actor: EARLIER_ACTOR,
+    base_version: 4,
+    stamp: [4, EARLIER_ACTOR],
+  }
+
+  it('records the unacknowledged edit and its lineage when the page hides', async () => {
+    const { enqueue } = mountFollower('wf-a')
+    bridge().subscribedWorkflowId = 'wf-a'
+    bridge().currentLineageSeq = 7
+    await enqueue([deleteNode('a-held')])
+    expect(clientState.sent).toHaveLength(1)
+
+    window.dispatchEvent(new Event('pagehide'))
+
+    const [, held] = heldState.record.mock.lastCall as [
+      string,
+      Map<string, { lineageSeq: number | null; ops: DocOp[] }>,
+    ]
+    expect(held.get('wf-a')).toEqual({
+      lineageSeq: 7,
+      ops: [
+        expect.objectContaining({
+          node_id: 'a-held',
+          op_id: clientState.sent[0].ops[0].op_id,
+        }),
+      ],
+    })
+  })
+
+  it("resends the earlier page's edit verbatim once the host confirms its lineage", () => {
+    heldState.take.mockReturnValueOnce({ lineageSeq: 7, ops: [heldDelete] })
+    mountFollower('wf-a')
+    ackResubscribe('wf-a', 7)
+
+    expect(heldState.take).toHaveBeenCalledWith('wf-a')
+    expect(clientState.sent).toEqual([
+      {
+        workflowId: 'wf-a',
+        tab: 'tab-before-reload',
+        ops: [expect.objectContaining(heldDelete)],
+      },
+    ])
+  })
+
+  it.for([
+    { stored: 6, acknowledged: 7 },
+    { stored: null, acknowledged: 7 },
+    { stored: 7, acknowledged: undefined },
+  ])(
+    "drops the earlier page's edit minted in lineage $stored when the host answers $acknowledged",
+    ({ stored, acknowledged }) => {
+      heldState.take.mockReturnValueOnce({
+        lineageSeq: stored,
+        ops: [heldDelete],
+      })
+      mountFollower('wf-a')
+      ackResubscribe('wf-a', acknowledged)
+
+      expect(heldState.take).toHaveBeenCalledWith('wf-a')
+      expect(clientState.sent).toHaveLength(0)
+    },
+  )
 })
