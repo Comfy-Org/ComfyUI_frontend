@@ -2859,24 +2859,37 @@ test.describe(
     })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198685
-    test('FE-5428 shows an Agent-added interior node the saved workflow never had beside the user’s own node of that type after the root node holding its id is deleted', async ({
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5057141175
+    test('FE-5428 shows an Agent-added interior node the saved workflow never had beside the user’s own node of that type and text after the root node holding its id is deleted', async ({
       browser,
       agentFlagEnabled,
     }) => {
       test.setTimeout(180000)
       const collidingId = 30
       const host = agentSubgraphHostDoc()
+      const seedText = seedNodes(host).encoder.widgets_values
+      assert(Array.isArray(seedText) && typeof seedText[0] === 'string')
+      const agentText = seedText[0]
       const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
       const [a] = tabs
       let saved: WorkflowJSON
       let localId = ''
+      const localText = (tab: Tab) =>
+        tab.nodes.getNodeLocator(localId).getByRole('textbox')
       try {
         saved =
-          await test.step('the user adds an encoder of their own inside the subgraph and saves before the Agent adds anything', async () => {
+          await test.step('the user adds an encoder of their own inside the subgraph, types the text the Agent will use, and saves before the Agent adds anything', async () => {
             localId = await humanAdd(a.page, 'CLIPTextEncode', [100, 1700])
             await expect
               .poll(() => interiorTypeCounts(a.page))
               .toMatchObject({ CLIPTextEncode: 2, KSampler: 1 })
+            await a.page.evaluate((id) => {
+              const canvas = window.app!.canvas
+              canvas.centerOnNode(canvas.graph!.getNodeById(id)!)
+              canvas.setDirty(true, true)
+            }, toNodeId(localId))
+            await localText(a).fill(agentText)
+            await expect(localText(a)).toHaveValue(agentText)
             return a.page.evaluate(
               () => window.app!.graph.serialize() as unknown as WorkflowJSON,
             )
@@ -2925,6 +2938,11 @@ test.describe(
           await Promise.all(
             reopened.tabs.map(({ nodes }) =>
               expect(nodes.getNodeLocator(localId)).toBeVisible(),
+            ),
+          )
+          await Promise.all(
+            reopened.tabs.map((tab) =>
+              expect(localText(tab)).toHaveValue(agentText),
             ),
           )
           await expectInteriorTypes(reopened.tabs, localId, {

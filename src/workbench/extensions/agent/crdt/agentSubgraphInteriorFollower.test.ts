@@ -2457,6 +2457,83 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
       expectSources(reopened.graph, [...renumbered, reopened.localId])
       expect(localStillThere(reopened.graph, reopened.localId)).toBe(true)
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5057141175
+    it('builds an added node a canvas saved before the addition never received, beside a local node holding its widget values, and deletes only the added node', () => {
+      const VALUES = [3, 4]
+      const state = startFollower()
+      const saved = state.graph.serialize()
+      hostApply(state.hostDoc, [rootAdd(30)], 1)
+      hostApply(
+        state.hostDoc,
+        [
+          {
+            op: 'add_node',
+            path: ['1'],
+            node_id: 30,
+            class_type: 'interior-node',
+            pos: [0, 0],
+            node: {
+              id: 30,
+              type: 'interior-node',
+              pos: [0, 0],
+              inputs: [
+                { name: 'value', type: 'NUMBER', link: null },
+                { name: 'detail', type: 'NUMBER', link: null },
+              ],
+              outputs: [],
+              widgets_values: VALUES,
+            },
+          },
+        ],
+        2,
+      )
+      hostApply(state.hostDoc, [rootDelete(30)], 3)
+
+      const graph = new LGraph()
+      onTestFinished(enableSubgraphNodeCreation(graph))
+      graph.configure(saved)
+      const local = LiteGraph.createNode('interior-node')!
+      local.pos = [...LOCAL_POS]
+      const [valueWidget, detailWidget] = local.widgets ?? []
+      assert.exists(valueWidget)
+      assert.exists(detailWidget)
+      valueWidget.value = VALUES[0]
+      detailWidget.value = VALUES[1]
+      interiors(graph).subgraph.add(local)
+      const localId = String(local.id)
+      const follower = new FollowerDoc()
+      const adapter = new AgentCrdtProjection(() => graph)
+      adapter.bind('workflow', follower)
+      const update = Y.encodeStateAsUpdate(state.hostDoc)
+      follower.applyRemoteUpdate(update)
+      expect(
+        adapter.applyFrame({ workflowId: 'workflow', seq: 1, update }),
+      ).toMatchObject({ applied: true })
+      const added = () =>
+        interiors(graph).subgraph.nodes.filter(
+          (node) =>
+            node.type === 'interior-node' &&
+            String(node.id) !== '7' &&
+            String(node.id) !== localId,
+        )
+      expect(added()).toHaveLength(1)
+
+      const delta = hostApply(
+        state.hostDoc,
+        [{ op: 'delete_node', path: ['1'], node_id: 30, removed_links: [] }],
+        4,
+      )
+      follower.applyRemoteUpdate(delta)
+      expect(
+        adapter.applyFrame({ workflowId: 'workflow', seq: 2, update: delta }),
+      ).toMatchObject({ applied: true })
+
+      expect(added()).toHaveLength(0)
+      const kept = interiors(graph).subgraph.getNodeById(toNodeId(localId))
+      expect(kept && [...kept.pos]).toEqual(LOCAL_POS)
+      expect(kept?.widgets?.map((widget) => widget.value)).toEqual(VALUES)
+    })
   })
   it('builds an added node whose id a root node the document deleted earlier held, beside a local node of its type', () => {
     const state = startFollower()
