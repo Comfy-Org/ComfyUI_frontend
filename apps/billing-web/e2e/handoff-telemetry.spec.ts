@@ -226,11 +226,13 @@ test.describe('a handoff tab', () => {
   test('opens billing when PostHog is blocked', async ({ page, cloud }) => {
     serveTelemetryConfig(cloud)
     serveExchange(cloud)
+    const { requests } = await recordPostHogInAnotherAccountsBrowser(page)
     await page.route(`${POSTHOG_HOST}/**`, (route) => route.abort())
 
     await page.goto(`${LINK}#token=one-time-token`)
 
     await expect(page).toHaveURL(/\/v1\/subscription/)
+    await expect.poll(() => requests.length).toBeGreaterThan(0)
     await expect(page.getByRole('heading').first()).toBeVisible()
   })
 })
