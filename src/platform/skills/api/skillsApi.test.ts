@@ -6,19 +6,20 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { api } from '@/scripts/api'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { AuthStoreError, useAuthStore } from '@/platform/auth/stores/authStore'
-
 import type {
   SkillPack,
-  SkillPackPublishRequest
+  SkillPackPublishRequest,
 } from '@/platform/skills/types'
+import { api } from '@/scripts/api'
+
 import {
   deleteSkillPack,
+  isClientHeaderMissingRefusal,
   listBuiltinSkills,
   listSkillPacks,
-  publishSkillPack
+  publishSkillPack,
 } from './skillsApi'
 
 vi.mock(import('@/scripts/api'))
@@ -30,13 +31,13 @@ const pack: SkillPack = {
   body: 'do the thing',
   body_hash: 'abc',
   created_at: '2026-08-22T00:00:00Z',
-  updated_at: '2026-08-22T00:00:00Z'
+  updated_at: '2026-08-22T00:00:00Z',
 }
 
 const payload: SkillPackPublishRequest = {
   name: pack.name,
   description: pack.description,
-  body: pack.body
+  body: pack.body,
 }
 
 function workspaceSession(token: string | Error): void {
@@ -49,14 +50,14 @@ function workspaceSession(token: string | Error): void {
 function apiKeySession(key: string): void {
   Object.assign(useApiKeyAuthStore(), { isAuthenticated: true })
   vi.spyOn(useApiKeyAuthStore(), 'getAuthHeader').mockReturnValue({
-    'X-API-KEY': key
+    'X-API-KEY': key,
   })
 }
 
 function unvalidatedStoredApiKey(key: string): void {
   Object.assign(useApiKeyAuthStore(), { isAuthenticated: false })
   vi.spyOn(useApiKeyAuthStore(), 'getAuthHeader').mockReturnValue({
-    'X-API-KEY': key
+    'X-API-KEY': key,
   })
 }
 
@@ -78,7 +79,7 @@ describe('skill pack request authentication', () => {
 
     expect(api.fetchApi).toHaveBeenCalledExactlyOnceWith(
       '/agent/skills',
-      expect.objectContaining({ redirect: 'error' })
+      expect.objectContaining({ redirect: 'error' }),
     )
     expect(requestHeaders().get('Authorization')).toBe('Bearer workspace-token')
   })
@@ -94,8 +95,8 @@ describe('skill pack request authentication', () => {
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify(payload),
-        redirect: 'error'
-      })
+        redirect: 'error',
+      }),
     )
     expect(requestHeaders().get('Content-Type')).toBe('application/json')
     expect(requestHeaders().get('X-API-KEY')).toBe('comfyui-key')
@@ -104,14 +105,14 @@ describe('skill pack request authentication', () => {
   it('deletes the encoded name once with the local workspace credential', async () => {
     workspaceSession('workspace-token')
     vi.mocked(api.fetchApi).mockResolvedValue(
-      new Response(null, { status: 204 })
+      new Response(null, { status: 204 }),
     )
 
     await deleteSkillPack('my-pack')
 
     expect(api.fetchApi).toHaveBeenCalledExactlyOnceWith(
       '/agent/skills/my-pack',
-      expect.objectContaining({ method: 'DELETE', redirect: 'error' })
+      expect.objectContaining({ method: 'DELETE', redirect: 'error' }),
     )
   })
 
@@ -123,11 +124,11 @@ describe('skill pack request authentication', () => {
     await expect(publishSkillPack(payload)).rejects.toMatchObject({
       name: 'SkillPacksApiError',
       status: 401,
-      message: 'token exchange failed'
+      message: 'token exchange failed',
     })
     await expect(deleteSkillPack('my-pack')).rejects.toMatchObject({
       name: 'SkillPacksApiError',
-      status: 401
+      status: 401,
     })
 
     expect(api.fetchApi).not.toHaveBeenCalled()
@@ -166,14 +167,14 @@ describe('skill pack request authentication', () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       Response.json(
         { error: "this action requires the signed-in user's credential" },
-        { status: 403 }
-      )
+        { status: 403 },
+      ),
     )
 
     await expect(publishSkillPack(payload)).rejects.toMatchObject({
       name: 'SkillPacksApiError',
       status: 403,
-      message: "this action requires the signed-in user's credential"
+      message: "this action requires the signed-in user's credential",
     })
 
     expect(requestHeaders().has('Authorization')).toBe(false)
@@ -192,7 +193,7 @@ describe('skill pack request authentication', () => {
     expect(api.fetchApi).toHaveBeenCalledExactlyOnceWith('/agent/skills', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
     })
   })
 })
@@ -200,13 +201,13 @@ describe('skill pack request authentication', () => {
 describe('skill pack error responses', () => {
   it('preserves plain-text proxy failure messages', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
-      new Response('Upstream service unavailable', { status: 502 })
+      new Response('Upstream service unavailable', { status: 502 }),
     )
 
     await expect(listSkillPacks()).rejects.toMatchObject({
       name: 'SkillPacksApiError',
       status: 502,
-      message: 'Upstream service unavailable'
+      message: 'Upstream service unavailable',
     })
   })
 
@@ -215,17 +216,17 @@ describe('skill pack error responses', () => {
       Response.json(
         {
           error: 'Open http://127.0.0.1:8188 to use the agent.',
-          code: 'agent_loopback_only'
+          code: 'agent_loopback_only',
         },
-        { status: 403 }
-      )
+        { status: 403 },
+      ),
     )
 
     await expect(listSkillPacks()).rejects.toMatchObject({
       name: 'SkillPacksApiError',
       status: 403,
       code: 'agent_loopback_only',
-      message: 'Open http://127.0.0.1:8188 to use the agent.'
+      message: 'Open http://127.0.0.1:8188 to use the agent.',
     })
   })
 
@@ -234,40 +235,74 @@ describe('skill pack error responses', () => {
       case: 'the error field',
       status: 400,
       body: { error: 'Instructions are required' },
-      message: 'Instructions are required'
+      message: 'Instructions are required',
     },
     {
       case: 'the error field',
       status: 409,
       body: { error: 'Total size exceeds the configured budget' },
-      message: 'Total size exceeds the configured budget'
+      message: 'Total size exceeds the configured budget',
     },
     {
       case: 'a message with a code',
       status: 404,
       body: { code: 'NOT_FOUND', message: 'Skills are unavailable' },
-      message: 'Skills are unavailable'
+      message: 'Skills are unavailable',
     },
     {
       case: 'a message with an error code',
       status: 404,
       body: { error: 'NOT_FOUND', message: 'Skills are unavailable' },
-      message: 'Skills are unavailable'
-    }
+      message: 'Skills are unavailable',
+    },
   ])(
     'preserves HTTP $status and the corrective message from $case',
     async (testCase) => {
       vi.mocked(api.fetchApi).mockResolvedValue(
-        Response.json(testCase.body, { status: testCase.status })
+        Response.json(testCase.body, { status: testCase.status }),
       )
 
       await expect(listSkillPacks()).rejects.toMatchObject({
         name: 'SkillPacksApiError',
         status: testCase.status,
-        message: testCase.message
+        message: testCase.message,
       })
-    }
+    },
   )
+})
+
+describe('listSkillPacks ingest refusals', () => {
+  it('keeps the ingest code on a canonical error body', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      Response.json(
+        {
+          code: 'origin_not_allowed',
+          message: 'Session requests to the API must send X-Comfy-Client',
+        },
+        { status: 403 },
+      ),
+    )
+
+    const error = await listSkillPacks().catch((e: unknown) => e)
+
+    expect(error).toMatchObject({
+      name: 'SkillPacksApiError',
+      status: 403,
+      code: 'origin_not_allowed',
+    })
+    expect(isClientHeaderMissingRefusal(error)).toBe(true)
+  })
+
+  it('leaves the code unset when the body carries none', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      Response.json({ message: 'nope' }, { status: 403 }),
+    )
+
+    await expect(listSkillPacks()).rejects.toMatchObject({
+      status: 403,
+      code: undefined,
+    })
+  })
 })
 
 describe('listBuiltinSkills', () => {
@@ -275,16 +310,16 @@ describe('listBuiltinSkills', () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       Response.json({
         skills: [
-          { name: 'batch-generation', description: 'Run a batch of images' }
-        ]
-      })
+          { name: 'batch-generation', description: 'Run a batch of images' },
+        ],
+      }),
     )
 
     await expect(listBuiltinSkills()).resolves.toEqual({
       status: 'ok',
       skills: [
-        { name: 'batch-generation', description: 'Run a batch of images' }
-      ]
+        { name: 'batch-generation', description: 'Run a batch of images' },
+      ],
     })
     expect(api.fetchApi).toHaveBeenCalledWith('/agent/skills/builtin')
   })
@@ -293,18 +328,18 @@ describe('listBuiltinSkills', () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       Response.json(
         { code: 'NOT_FOUND', message: 'Skills are unavailable' },
-        { status: 404 }
-      )
+        { status: 404 },
+      ),
     )
 
     await expect(listBuiltinSkills()).resolves.toEqual({
-      status: 'unavailable'
+      status: 'unavailable',
     })
   })
 
   it('returns an error outcome with SkillPacksApiError on non-404 HTTP failures', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
-      Response.json({ error: 'Upstream unavailable' }, { status: 502 })
+      Response.json({ error: 'Upstream unavailable' }, { status: 502 }),
     )
 
     await expect(listBuiltinSkills()).resolves.toMatchObject({
@@ -312,8 +347,8 @@ describe('listBuiltinSkills', () => {
       error: {
         name: 'SkillPacksApiError',
         status: 502,
-        message: 'Upstream unavailable'
-      }
+        message: 'Upstream unavailable',
+      },
     })
   })
 
@@ -322,23 +357,23 @@ describe('listBuiltinSkills', () => {
     vi.mocked(api.fetchApi).mockRejectedValueOnce(networkError)
     await expect(listBuiltinSkills()).resolves.toEqual({
       status: 'error',
-      error: networkError
+      error: networkError,
     })
 
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
-      new Response('not json', { status: 200 })
+      new Response('not json', { status: 200 }),
     )
     await expect(listBuiltinSkills()).resolves.toMatchObject({
       status: 'error',
-      error: expect.any(Error)
+      error: expect.any(Error),
     })
 
     vi.mocked(api.fetchApi).mockResolvedValueOnce(
-      Response.json({ skills: [{ name: 42 }] })
+      Response.json({ skills: [{ name: 42 }] }),
     )
     await expect(listBuiltinSkills()).resolves.toMatchObject({
       status: 'error',
-      error: expect.any(Error)
+      error: expect.any(Error),
     })
   })
 })

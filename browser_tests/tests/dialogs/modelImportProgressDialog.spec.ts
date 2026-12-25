@@ -1,41 +1,40 @@
-import { mergeTests } from '@playwright/test'
-
 import type { TaskResponse } from '@comfyorg/api-client/taskSchema'
 import {
   comfyPageFixture,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { modelImportProgressFixture } from '@e2e/fixtures/modelImportProgressFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, modelImportProgressFixture)
 
 test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
   test('filters failed imports through the popover above the expanded toast', async ({
-    modelImportProgress
+    modelImportProgress,
   }) => {
     await modelImportProgress.expand()
     await expect(
-      modelImportProgress.job('completed-model.safetensors')
+      modelImportProgress.job('completed-model.safetensors'),
     ).toBeVisible()
     await expect(
-      modelImportProgress.job('failed-model.safetensors')
+      modelImportProgress.job('failed-model.safetensors'),
     ).toBeVisible()
 
     await modelImportProgress.filterBy('Failed')
 
     await expect(
-      modelImportProgress.job('completed-model.safetensors')
+      modelImportProgress.job('completed-model.safetensors'),
     ).toBeHidden()
     await expect(
-      modelImportProgress.job('failed-model.safetensors')
+      modelImportProgress.job('failed-model.safetensors'),
     ).toBeVisible()
   })
 
   test('keeps a panel reachable when expanded panels outgrow a short viewport', async ({
     comfyPage,
-    modelImportProgress
+    modelImportProgress,
   }) => {
     await comfyPage.page.setViewportSize({ width: 1280, height: 360 })
     await comfyPage.assets.dispatchExport({
@@ -47,7 +46,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       bytes_total: 1000,
       bytes_processed: 250,
       progress: 0.25,
-      status: 'running'
+      status: 'running',
     })
     const exportPanel = comfyPage.page
       .getByTestId(TestIds.toast.panel)
@@ -57,7 +56,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
     await exportPanel.getByRole('button', { name: 'Expand' }).click()
     await modelImportProgress.filterBy('Failed')
     await expect(
-      modelImportProgress.job('completed-model.safetensors')
+      modelImportProgress.job('completed-model.safetensors'),
     ).toBeHidden()
 
     const panelBounds = await modelImportProgress.root.boundingBox()
@@ -68,12 +67,12 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
     expect(collapseBounds).not.toBeNull()
     expect(
       collapseBounds!.y + collapseBounds!.height,
-      'the footer must not be clipped by a squashed panel'
+      'the footer must not be clipped by a squashed panel',
     ).toBeLessThanOrEqual(panelBounds!.y + panelBounds!.height)
   })
 
   test('recovers from a premature failed status once the backend silently retries and completes it (PM-1302)', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { page } = comfyPage
     const taskId = 'pm-1302-repro-task'
@@ -86,17 +85,17 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         bytes_total: 1000,
         bytes_downloaded: 200,
         progress: 0.2,
-        status: 'running'
+        status: 'running',
       })
 
       await expect(
-        comfyPage.toast.panels.getByText('Importing Models', { exact: true })
+        comfyPage.toast.panels.getByText('Importing Models', { exact: true }),
       ).toBeVisible()
     })
 
     const failedFooterText = comfyPage.toast.panels.getByText(
       '1 download failed',
-      { exact: true }
+      { exact: true },
     )
 
     await test.step('show the retryable failure reported by the backend', async () => {
@@ -107,7 +106,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         bytes_downloaded: 200,
         progress: 0.2,
         status: 'failed',
-        error: 'Source server error'
+        error: 'Source server error',
       })
 
       await expect(failedFooterText).toBeVisible()
@@ -121,15 +120,15 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         bytes_total: 1000,
         bytes_downloaded: 1000,
         progress: 1,
-        status: 'completed'
+        status: 'completed',
       })
       await comfyPage.nextFrame()
 
       await expect(failedFooterText).toBeHidden()
       await expect(
         comfyPage.toast.panels.getByText('All downloads completed', {
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
     })
 
@@ -140,12 +139,12 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
     await expectElementScreenshot(
       toast,
       'model-import-progress-toast-recovered-completed.png',
-      { mask: [toast.locator('.timestamp')] }
+      { mask: [toast.locator('.timestamp')] },
     )
   })
 
   test('a failed download toast can still be manually dismissed when no later recovery message arrives (PM-1302)', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { page } = comfyPage
     const taskId = 'pm-1302-dismiss-task'
@@ -158,7 +157,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         bytes_total: 1000,
         bytes_downloaded: 200,
         progress: 0.2,
-        status: 'running'
+        status: 'running',
       })
       await comfyPage.assets.dispatchDownload({
         task_id: taskId,
@@ -167,7 +166,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         bytes_downloaded: 200,
         progress: 0.2,
         status: 'failed',
-        error: 'Source server error'
+        error: 'Source server error',
       })
     })
 
@@ -176,7 +175,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       .filter({ hasText: '1 download failed' })
     await expect(toast).toBeVisible()
     await expect(
-      comfyPage.toast.panels.getByText('1 download failed', { exact: true })
+      comfyPage.toast.panels.getByText('1 download failed', { exact: true }),
     ).toBeVisible()
 
     await test.step('dismiss the failed model import', async () => {
@@ -186,7 +185,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
   })
 
   test('cancels a running download and renders the backend terminal state (PM-1309)', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { page } = comfyPage
     const taskId = '1396cc07-bab2-4f12-9b54-741f83f9224c'
@@ -194,7 +193,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
     const cancellationResponse = page.waitForResponse(
       (response) =>
         response.url().endsWith(`/tasks/${taskId}`) &&
-        response.request().method() === 'DELETE'
+        response.request().method() === 'DELETE',
     )
     await page.route(`**/tasks/${taskId}`, async (route) => {
       if (route.request().method() === 'DELETE') {
@@ -210,8 +209,8 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
           payload: {},
           status: 'running',
           create_time: new Date().toISOString(),
-          update_time: new Date().toISOString()
-        } satisfies TaskResponse
+          update_time: new Date().toISOString(),
+        } satisfies TaskResponse,
       })
     })
 
@@ -222,7 +221,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         bytes_total: 1000,
         bytes_downloaded: 200,
         progress: 0.2,
-        status: 'running'
+        status: 'running',
       })
     })
 
@@ -234,10 +233,10 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
     await test.step('cancel from the keyboard and keep focus in the toast', async () => {
       await toast.getByRole('button', { name: 'Expand' }).click()
       await expect(
-        toast.getByRole('button', { name: 'Collapse' })
+        toast.getByRole('button', { name: 'Collapse' }),
       ).toBeVisible()
       const cancelButton = toast.getByRole('button', {
-        name: 'Cancel Download'
+        name: 'Cancel Download',
       })
       await expect(cancelButton).toBeVisible()
       await cancelButton.press('Enter')
@@ -245,11 +244,11 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       const response = await cancellationResponse
       expect(response.status()).toBe(204)
       await expect(
-        toast.getByText('Cancelled', { exact: true }).first()
+        toast.getByText('Canceled', { exact: true }).first(),
       ).toBeVisible()
       await expect(toast.getByRole('button', { name: 'Close' })).toBeVisible()
       await expect(
-        toast.getByRole('button', { name: 'Collapse' })
+        toast.getByRole('button', { name: 'Collapse' }),
       ).toBeFocused()
     })
 
@@ -260,21 +259,21 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         bytes_total: 1000,
         bytes_downloaded: 200,
         progress: 0.2,
-        status: 'cancelled'
+        status: 'cancelled',
       })
 
       await expect(
-        toast.getByText('Cancelled', { exact: true }).first()
+        toast.getByText('Canceled', { exact: true }).first(),
       ).toBeVisible()
       await expect(
-        toast.getByRole('button', { name: 'Cancel Download' })
+        toast.getByRole('button', { name: 'Cancel Download' }),
       ).toBeHidden()
       await expect(toast.getByRole('button', { name: 'Close' })).toBeVisible()
     })
   })
 
   test('a cancelled download whose task row is purged can still be dismissed', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.setTimeout(60_000)
 
@@ -300,7 +299,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         bytes_total: 1000,
         bytes_downloaded: 200,
         progress: 0.2,
-        status: 'running'
+        status: 'running',
       })
 
       await expect(toast).toBeVisible()
@@ -308,7 +307,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       await toast.getByRole('button', { name: 'Cancel Download' }).click()
 
       await expect(
-        toast.getByText('Cancelled', { exact: true }).first()
+        toast.getByText('Canceled', { exact: true }).first(),
       ).toBeVisible()
       await expect(toast.getByRole('button', { name: 'Close' })).toBeVisible()
     })
@@ -318,7 +317,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         (response) =>
           response.url().endsWith(`/tasks/${taskId}`) &&
           response.request().method() === 'GET',
-        { timeout: 30_000 }
+        { timeout: 30_000 },
       )
 
       await expect(toast.getByRole('button', { name: 'Close' })).toBeVisible()
@@ -331,7 +330,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
   })
 
   test('a dismissed unconfirmed cancellation stays hidden from late progress', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.setTimeout(30_000)
     const { page } = comfyPage
@@ -350,8 +349,8 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
           payload: {},
           status: 'running',
           create_time: new Date().toISOString(),
-          update_time: new Date().toISOString()
-        } satisfies TaskResponse
+          update_time: new Date().toISOString(),
+        } satisfies TaskResponse,
       })
     })
 
@@ -361,7 +360,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       bytes_total: 1000,
       bytes_downloaded: 200,
       progress: 0.2,
-      status: 'running'
+      status: 'running',
     })
 
     const toast = page
@@ -372,25 +371,25 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
     const cancellation = page.waitForResponse(
       (candidate) =>
         candidate.url().endsWith(`/tasks/${taskId}`) &&
-        candidate.request().method() === 'DELETE'
+        candidate.request().method() === 'DELETE',
     )
     await toast.getByRole('button', { name: 'Cancel Download' }).click()
     await cancellation
     await expect(
-      toast.getByText('Cancelled', { exact: true }).first()
+      toast.getByText('Canceled', { exact: true }).first(),
     ).toBeVisible()
 
     const advanceReconciliation = async () => {
       const response = page.waitForResponse(
         (candidate) =>
           candidate.url().endsWith(`/tasks/${taskId}`) &&
-          candidate.request().method() === 'GET'
+          candidate.request().method() === 'GET',
       )
       await (await response).finished()
     }
     await advanceReconciliation()
     await expect(
-      toast.getByText('Cancelled', { exact: true }).first()
+      toast.getByText('Canceled', { exact: true }).first(),
     ).toBeVisible()
     await toast.getByRole('button', { name: 'Close' }).click()
     await expect(toast).toBeHidden()
@@ -401,13 +400,13 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       bytes_total: 1000,
       bytes_downloaded: 750,
       progress: 0.75,
-      status: 'running'
+      status: 'running',
     })
     await expect(toast).toBeHidden()
   })
 
   test('closing a failed download while polling does not reopen its toast', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { page } = comfyPage
     const taskId = '1396cc07-bab2-4f12-9b54-741f83f9224b'
@@ -424,7 +423,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       status: 'failed',
       error_message: 'Download failed',
       create_time: new Date().toISOString(),
-      update_time: new Date().toISOString()
+      update_time: new Date().toISOString(),
     }
     await page.route(`**/tasks/${taskId}`, async (route) => {
       await responseReady
@@ -440,7 +439,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         bytes_downloaded: 200,
         progress: 0.2,
         status: 'failed',
-        error: 'Source server error'
+        error: 'Source server error',
       })
       const request = page.waitForRequest(`**/tasks/${taskId}`)
       await page.clock.runFor(10_000)

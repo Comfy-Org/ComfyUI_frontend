@@ -1,3 +1,18 @@
+import type {
+  NodeId as WireNodeId,
+  PromotedHostWrite,
+  SubgraphDefinition,
+  WorkflowNode,
+} from '@comfyorg/comfy-multi-player'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { isWidgetValue } from '@comfyorg/graph-model/widgets'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { isEqual } from 'es-toolkit'
 /**
  * Mints the bound document's semantic operations from graph intents: the
  * commands litegraph announces at its own API funnels (`graphIntents.ts`),
@@ -11,65 +26,64 @@
  * nothing, and neither do the links it was wired with in between; a widget
  * write on a node whose add is still pending is already in that snapshot.
  */
-import type {
-  NodeId as WireNodeId,
-  PromotedHostWrite,
-  SubgraphDefinition,
-  WorkflowNode
-} from '@comfyorg/comfy-multi-player'
-import { isEqual } from 'es-toolkit'
+import { toRaw } from 'vue'
 
+import { isAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import type { DocumentSlotNames } from '@/core/graph/widgets/documentSlots'
 import {
   documentInputIndex,
-  documentInputSlot
+  documentInputSlot,
 } from '@/core/graph/widgets/documentSlots'
+import {
+  getNodeWidgetValue,
+  setNodeWidgetValue,
+} from '@/core/graph/widgets/nodeWidgetValues'
+import {
+  SUBGRAPH_INPUT_ID,
+  SUBGRAPH_OUTPUT_ID,
+} from '@/lib/litegraph/src/constants'
 import { registerDocBoundRootGraphProbe } from '@/lib/litegraph/src/docBoundGraphs'
-import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
+import {
+  onGraphIntent,
+  withGraphIntentSource,
+} from '@/lib/litegraph/src/graphIntents'
 import type {
   GraphIntentEvent,
-  NodeFieldWrite
+  NodeFieldWrite,
 } from '@/lib/litegraph/src/graphIntents'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LLink } from '@/lib/litegraph/src/LLink'
 import type { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
-import { isWidgetValue } from '@comfyorg/graph-model/widgets'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { onGraphRestored } from '@/scripts/graphRestore'
 import type { GraphRestore } from '@/scripts/graphRestore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { DynamicComboSelection } from '@/stores/nodeDefStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 import {
   findNodeInHierarchy,
   findSubgraphByUuid,
   findSubgraphNodePathById,
-  traverseSubgraphPath
+  traverseSubgraphPath,
 } from '@/utils/graphTraversalUtil'
 
-import type { GraphOperation } from './graphOperations'
 import type { DocPromotedWidgets } from './agentSubgraphDefinitions'
-import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
+import type { GraphOperation } from './graphOperations'
 import {
   SUBSCRIBE_ACK_MAX_TIMEOUTS,
-  SUBSCRIBE_ACK_TIMEOUT_MS
+  SUBSCRIBE_ACK_TIMEOUT_MS,
 } from './lifecycleTiming'
+import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
+import { isReplicatedValueWidget } from './replicatedValueWidget'
 import { reportLostEdit } from './reportLostEdit'
 import {
   isValueWidget,
   provenWidgetValuesForm,
-  replicatedWidgetValues
+  replicatedWidgetValues,
 } from './widgetValuesForm'
-import { isReplicatedValueWidget } from './replicatedValueWidget'
 
 export interface DocOpMinterDeps {
   /** Slice 00's product gate. */
@@ -77,9 +91,9 @@ export interface DocOpMinterDeps {
   /** A semantic doc is bound for the active workflow. */
   isDocBound(): boolean
   /** Records a local edit that cannot yet enter the semantic document. */
-  onUnboundLocalIntent?(): void
+  onUnboundLocalIntent?(reason?: 'held' | 'dropped'): void
   /** Records a local edit to the visible workflow while another one, or none, is bound. */
-  onUnboundVisibleIntent?(rootGraph: LGraph): void
+  onUnboundVisibleIntent?(rootGraph: LGraph, reason?: 'dropped'): void
   /** Whether `workflow` is the one whose document the panel is bound to. */
   isBoundWorkflow(workflow: ComfyWorkflow): boolean
   /** Receives minted semantic operations (the sender's inbox). */
@@ -138,9 +152,54 @@ export interface DocOpMinterDeps {
     hostId: NodeId,
     definitionId: string,
     interiorNodeId: NodeId | string,
-    interiorLinkIds?: readonly WireNodeId[]
+    interiorLinkIds?: readonly WireNodeId[],
   ): boolean
+  /** See `docAddsInteriorThroughHost`; absent mints no interior add. */
+  docAddsInteriorThroughHost?(address: InteriorNodeAddress): boolean
+  /**
+   * Whether the bound document is still owed the echo of this tab's routed
+   * `add_node` for that node; `take` also forgets it.
+   */
+  unechoedInteriorAdd?(address: InteriorNodeAddress, take?: boolean): boolean
+  /** The bound document's input names for an interior node, or null when it holds none. */
+  docInteriorInputNames?(
+    address: InteriorNodeAddress,
+  ): readonly (string | undefined)[] | null
+  /** Whether the bound document feeds that interior input slot from the definition's input node. */
+  docFeedsInteriorInputFromIo?(
+    address: InteriorNodeAddress,
+    targetSlot: number,
+  ): boolean
+  /** The bound document's identity and whether its subscribe baseline is integrated, or null when none is subscribed. */
+  boundDoc?(): { identity: object; caughtUp: boolean } | null
   onWidgetWriteRefused(nodeId: NodeId, widgetName: string): void
+  /**
+   * A deferred link edit on a grown input ended without reaching the host:
+   * dropped, or minted nothing once released. Document links held back for
+   * that input must be read again.
+   */
+  onDeferredLinkIntentEnded?(input: DeferredLinkInput): void
+  /** The bound workflow's id, or null when no workflow is bound. */
+  boundWorkflowId?(): string | null
+  /**
+   * Local link edits on `input` of `workflowId`'s canvas were dropped before
+   * reaching its document, so the canvas holds edits the document lacks.
+   */
+  onWorkflowEditsDropped?(workflowId: string, input: DeferredLinkInput): void
+}
+
+/** The grown input a deferred link edit addressed. */
+export interface DeferredLinkInput {
+  rootGraphId: string
+  nodeId: string
+  inputName: string
+}
+
+/** An interior node addressed through a root host of its definition. */
+export interface InteriorNodeAddress {
+  hostId: NodeId
+  definitionId: string
+  interiorNodeId: NodeId | string
 }
 
 /**
@@ -170,6 +229,17 @@ type PromotedWriteRefusal =
 export interface DocOpMinter {
   /** Sends held undo/redo restore operations once the document can receive them; drops them if the binding moved. */
   deliverHeldRestores(): void
+  /**
+   * True while a local connect or disconnect on this input of root graph
+   * `graphId` waits for the bound document to learn the grown slot. The live
+   * graph already shows that edit, so a remote frame must not rewrite the
+   * input before it mints.
+   */
+  defersLinkIntent(
+    graphId: string,
+    nodeId: NodeId | string,
+    inputName: string,
+  ): boolean
   detach(): void
 }
 
@@ -207,6 +277,7 @@ type PendingLinkOp =
         'to_slot' | 'grow'
       >
       target: LinkTarget
+      interior?: InteriorConnect
     }
   | {
       kind: 'disconnect'
@@ -214,8 +285,44 @@ type PendingLinkOp =
       target: DisconnectTarget
     }
 
+/** Why an interior add or link stays local; sent as the report's `reason` tag. */
+type InteriorRefusal =
+  | 'subgraph_io_endpoint'
+  | 'no_sole_host'
+  | 'missing_endpoint'
+  | 'nested_subgraph'
+  | 'endpoint_not_in_doc'
+  | 'input_not_in_doc'
+  | 'input_fed_from_io'
+  | 'doc_refused'
+
+type InteriorConnect = {
+  path: [string]
+  toSlot: number
+  graphId: string
+  link: LLink
+  sourcePending: boolean
+  targetPending: boolean
+}
+
+type HeldInteriorDelete = {
+  graph: LGraph
+  rootGraphId: string
+  nodeId: NodeId | string
+  removedLinks: readonly WireNodeId[]
+  doc: object
+  heldSince: number
+}
+
+type PendingAdd = {
+  kind: 'add_node'
+  graph: LGraph
+  node: LGraphNode
+  route: string[]
+}
+
 type PendingOp =
-  | { kind: 'add_node'; graph: LGraph; node: LGraphNode }
+  | PendingAdd
   | { kind: 'op'; operation: GraphOperation }
   | PendingPromotedWrite
   | PendingLinkOp
@@ -225,7 +332,7 @@ type PromotedSetWidget = Extract<GraphOperation, { op: 'set_widget' }> & {
 }
 
 function isPromotedSetWidget(
-  operation: GraphOperation
+  operation: GraphOperation,
 ): operation is PromotedSetWidget {
   return operation.op === 'set_widget' && 'promoted' in operation
 }
@@ -244,9 +351,12 @@ interface PendingGrownSlot {
   nodeId: NodeId
   inputName: string
   growLinkId: WireNodeId
+  /** The link's source; a document without it applies the grow as a no-op. */
+  sourceNodeId: NodeId
   since: number
   sent: boolean
   deferred: PendingLinkOp[]
+  workflowId: string | null
 }
 
 interface PendingWidgetValue {
@@ -258,7 +368,7 @@ interface PendingWidgetValue {
 
 export function wireNodeSnapshot(
   node: LGraphNode,
-  onPositionalDropped?: (counts: { positional: number; named: number }) => void
+  onPositionalDropped?: (counts: { positional: number; named: number }) => void,
 ): WorkflowNode | null {
   let serialized: ISerialisedNode
   try {
@@ -294,18 +404,18 @@ export function wireNodeSnapshot(
 function hasDynamicComboInput(node: LGraphNode): boolean {
   const definition = useNodeDefStore().fromLGraphNode(node)
   return Object.values(definition?.inputs ?? {}).some(
-    (spec) => spec.type === 'COMFY_DYNAMICCOMBO_V3'
+    (spec) => spec.type === 'COMFY_DYNAMICCOMBO_V3',
   )
 }
 
-function nodeKey(graphId: string, nodeId: NodeId): string {
+function nodeKey(graphId: string, nodeId: NodeId | string): string {
   return `${graphId}:${String(nodeId)}`
 }
 
 function slotDivergenceShape(
   node: LGraphNode | undefined,
   input: Pick<INodeInputSlot, 'name'>,
-  docInputNames: readonly (string | undefined)[] | null
+  docInputNames: readonly (string | undefined)[] | null,
 ): Record<string, unknown> {
   const store = useNodeDefStore()
   const definition = node ? store.fromLGraphNode(node) : null
@@ -316,13 +426,51 @@ function slotDivergenceShape(
         ? store.getInputSpecForWidget(node, input.name) !== undefined
         : null,
     liveInputs: node?.inputs.map((slot) => slot.name) ?? null,
-    docInputs: docInputNames ? [...docInputNames] : null
+    docInputs: docInputNames ? [...docInputNames] : null,
   }
+}
+
+/**
+ * Coarse, privacy-safe class of a slot-not-in-doc divergence. Sent as a tag so
+ * Desktop, which forwards only allowlisted token-valued keys, can still say
+ * which case fired. `any_type_rename` means the document carries an any-type
+ * (`*`) slot that the live node no longer has, and the missing undeclared input
+ * is named otherwise; it is a heuristic for the extension rename case.
+ */
+export type SlotDivergenceKind =
+  | 'subgraph_host'
+  | 'grow_timeout'
+  | 'any_type_rename'
+  | 'declared'
+  | 'undeclared'
+  | 'unknown'
+
+export function slotDivergenceKind(
+  node: LGraphNode | undefined,
+  input: Pick<INodeInputSlot, 'name'>,
+  shape: Record<string, unknown>,
+): SlotDivergenceKind {
+  if (!node) return 'unknown'
+  if (node.isSubgraphNode()) return 'subgraph_host'
+  if (shape.declared === true) return 'declared'
+  if (isAnyTypeRename(input, shape)) return 'any_type_rename'
+  if (shape.declared === false) return 'undeclared'
+  return 'unknown'
+}
+
+function isAnyTypeRename(
+  input: Pick<INodeInputSlot, 'name'>,
+  shape: Record<string, unknown>,
+): boolean {
+  const { docInputs, liveInputs } = shape
+  if (input.name === '*' || !Array.isArray(docInputs)) return false
+  if (Array.isArray(liveInputs) && liveInputs.includes('*')) return false
+  return docInputs.includes('*')
 }
 
 function reachableIntentGraph(
   graph: LGraph,
-  graphId: string
+  graphId: string,
 ): LGraph | Subgraph | null {
   if (graphId === graph.id) return graph
   const registered = findSubgraphByUuid(graph, graphId)
@@ -333,14 +481,14 @@ function reachableIntentGraph(
 
 function isValueWidgetWrite(
   owner: LGraphNode | null,
-  event: IntentOf<'set_widget'>
+  event: IntentOf<'set_widget'>,
 ): boolean {
   const rootGraphId = owner?.graph?.rootGraph.id ?? event.graphId
   const stored = useWidgetValueStore().getWidget(
-    widgetId(rootGraphId, event.nodeId, event.name)
+    widgetId(rootGraphId, event.nodeId, event.name),
   )
   const widget = owner?.widgets?.find(
-    (candidate) => candidate.name === event.name
+    (candidate) => candidate.name === event.name,
   )
   if (owner?.isSubgraphNode()) return isValueWidget(widget, stored)
   return isReplicatedValueWidget(widget, stored)
@@ -349,11 +497,11 @@ function isValueWidgetWrite(
 function promotedHostWrite(
   node: LGraphNode,
   event: IntentOf<'set_widget'>,
-  deps: Pick<DocOpMinterDeps, 'docPromotedWidgets' | 'mayWritePromotedHost'>
+  deps: Pick<DocOpMinterDeps, 'docPromotedWidgets' | 'mayWritePromotedHost'>,
 ): PromotedHostWrite | PromotedWriteRefusal {
   const hostInputs = promotedHostInputs(node)
   const valueIndex = hostInputs.findIndex(
-    ({ input }) => input.name === event.name
+    ({ input }) => input.name === event.name,
   )
   const liveNames = hostInputs.map(({ input }) => input.name)
   if (valueIndex === -1) return { reason: 'unpromoted_widget', liveNames }
@@ -368,7 +516,7 @@ function promotedHostWrite(
 function promotedHostPayload(
   node: LGraphNode,
   nodeId: NodeId,
-  valueIndex: number
+  valueIndex: number,
 ): PromotedHostWrite {
   return {
     value_index: valueIndex,
@@ -377,7 +525,7 @@ function promotedHostPayload(
       if (index === valueIndex) return undefined
       const value = input.readValue()
       return isWidgetValue(value) ? value : undefined
-    })
+    }),
   }
 }
 
@@ -399,7 +547,7 @@ function promotedHostPayload(
  * in live order, and a reload reads it back in the DEFINITION's order
  * (`_applyPromotedWidgetValues`). A reorder permutes the live definition
  * without minting, so the document's copy still holds the old order — seeding
- * against it would land every value on a neighbour. Only a document that
+ * against it would land every value on a neighbor. Only a document that
  * declares no definition at all leaves the live order unopposed.
  *
  * A refused write is dropped before enqueue so its `opaque_widgets` rejection
@@ -407,7 +555,7 @@ function promotedHostPayload(
  */
 function documentAcceptsLiveIndex(
   doc: DocPromotedWidgets | null,
-  liveNames: readonly string[]
+  liveNames: readonly string[],
 ): boolean {
   if (doc === null) return true
   const namesMatch =
@@ -431,13 +579,13 @@ function routedWidgetOperation(
   rootGraphId: string,
   event: IntentOf<'set_widget'>,
   node: LGraphNode | null,
-  deps: Pick<DocOpMinterDeps, 'docPromotedWidgets' | 'mayWritePromotedHost'>
+  deps: Pick<DocOpMinterDeps, 'docPromotedWidgets' | 'mayWritePromotedHost'>,
 ): GraphOperation | PromotedWriteRefusal | { unresolvedGraphId: string } {
   const operation = {
     op: 'set_widget',
     node_id: event.nodeId,
     widget: event.name,
-    value: event.value
+    value: event.value,
   } as const
   const owningGraphId = node?.graph?.id ?? event.graphId
   if (owningGraphId === rootGraphId) {
@@ -452,7 +600,7 @@ function routedWidgetOperation(
   return {
     ...operation,
     path: [head, ...rest, String(event.nodeId)],
-    inner_widget: event.name
+    inner_widget: event.name,
   }
 }
 
@@ -460,27 +608,30 @@ function isInteriorRoute(route: string[]): route is [string, ...string[]] {
   return route.length > 0
 }
 
-function withoutCancelledAdd<Op extends PendingOp>(
+function withoutCanceledAdd<Op extends PendingOp>(
   pending: Op[],
-  nodeId: NodeId
+  nodeId: NodeId,
+  interior = false,
 ): Op[] {
-  const cancelledLinkIds = new Set<WireNodeId>()
+  const canceledLinkIds = new Set<WireNodeId>()
   for (const entry of pending) {
-    if (entry.kind !== 'connect') continue
+    if (entry.kind !== 'connect' || !!entry.interior !== interior) continue
     const { from_node, to_node, link_id } = entry.operation
-    if (from_node === nodeId || to_node === nodeId)
-      cancelledLinkIds.add(link_id)
+    if (from_node === nodeId || to_node === nodeId) canceledLinkIds.add(link_id)
   }
   return pending.filter((entry) => {
     switch (entry.kind) {
       case 'add_node':
-        return entry.node.id !== nodeId
+        return (
+          entry.node.id !== nodeId || isInteriorRoute(entry.route) !== interior
+        )
       case 'connect':
-        return !cancelledLinkIds.has(entry.operation.link_id)
+        return !canceledLinkIds.has(entry.operation.link_id)
       case 'disconnect':
         return (
-          entry.operation.to_node !== nodeId &&
-          !cancelledLinkIds.has(entry.operation.link_id)
+          interior ||
+          (entry.operation.to_node !== nodeId &&
+            !canceledLinkIds.has(entry.operation.link_id))
         )
       case 'op':
       case 'promoted_write':
@@ -528,12 +679,12 @@ function serializedGraph(state: RestoredScope): SerializedGraph {
       id,
       origin_id: String(originId),
       target_id: String(targetId),
-      target_slot: targetSlot
+      target_slot: targetSlot,
     }
   })
   return {
     nodes: new Map(state.nodes.map((node) => [String(node.id), node])),
-    links: new Map(links.map((link) => [link.id, link]))
+    links: new Map(links.map((link) => [link.id, link])),
   }
 }
 
@@ -541,20 +692,20 @@ function subgraphInteriors(state: RestoredGraph): Map<string, RestoredScope> {
   return new Map(
     (state.definitions?.subgraphs ?? []).flatMap(
       (definition): [string, RestoredScope][] =>
-        hasRestoredScope(definition) ? [[definition.id, definition]] : []
-    )
+        hasRestoredScope(definition) ? [[definition.id, definition]] : [],
+    ),
   )
 }
 
 function hasRestoredScope<T extends object>(
-  definition: T
+  definition: T,
 ): definition is T & RestoredScope {
   return 'nodes' in definition && Array.isArray(definition.nodes)
 }
 
 function sameLinkEnds(
   link: SerializedLink,
-  other: SerializedLink | undefined
+  other: SerializedLink | undefined,
 ): boolean {
   return (
     other !== undefined &&
@@ -566,7 +717,7 @@ function sameLinkEnds(
 
 function serializedInput(
   graph: SerializedGraph,
-  link: SerializedLink
+  link: SerializedLink,
 ): Pick<INodeInputSlot, 'name'> | undefined {
   return graph.nodes.get(link.target_id)?.inputs?.[link.target_slot]
 }
@@ -574,7 +725,7 @@ function serializedInput(
 function nodeFieldWrites(
   previous: SerializedNode,
   next: SerializedNode,
-  liveTitle: string
+  liveTitle: string,
 ): NodeFieldWrite[] {
   const writes: NodeFieldWrite[] = []
   if (previous.title !== next.title)
@@ -592,7 +743,7 @@ function nodeFieldWrites(
 function namedWidgetValues(node: SerializedNode): ReadonlyMap<string, unknown> {
   const named: unknown = node.widgets_values_named
   return new Map(
-    named !== null && typeof named === 'object' ? Object.entries(named) : []
+    named !== null && typeof named === 'object' ? Object.entries(named) : [],
   )
 }
 
@@ -604,12 +755,15 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   } | null = null
   const pendingAdds = new Map<string, LGraphNode>()
   const pendingGrownSlots = new Map<string, PendingGrownSlot>()
+  const releasedLinkOps = new WeakMap<PendingLinkOp, DeferredLinkInput>()
   const pendingWidgetValues = new Map<string, PendingWidgetValue>()
   const reported = new Set<string>()
   const reportedRefusals = new Set<string>()
   const reportedPositionalDrops = new Set<string>()
   const heldPromotedWrites = new Map<string, HeldPromotedWrite>()
   let heldRetryTimer: ReturnType<typeof setTimeout> | null = null
+  let heldInteriorDeletes: HeldInteriorDelete[] = []
+  let heldDeleteRetryTimer: ReturnType<typeof setTimeout> | null = null
   let grownSlotRetryTimer: ReturnType<typeof setTimeout> | null = null
   let flushScheduled = false
   let detached = false
@@ -617,7 +771,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   function grownSlotKey(
     rootGraphId: string,
     nodeId: NodeId,
-    inputName: string
+    inputName: string,
   ): string {
     return JSON.stringify([rootGraphId, String(nodeId), inputName])
   }
@@ -635,7 +789,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   function widgetWriteInFlight(pending: PendingWidgetValue): boolean {
     const documentValue = deps.docWidgetValue(
       pending.nodeId,
-      pending.widgetName
+      pending.widgetName,
     )
     return (
       isEqual(documentValue, pending.documentValueAtWrite) &&
@@ -656,7 +810,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
    */
   function documentMatchesSelection(
     nodeId: NodeId,
-    selection: DynamicComboSelection
+    selection: DynamicComboSelection,
   ): boolean {
     const key = widgetValueKey(nodeId, selection.widget)
     const pending = pendingWidgetValues.get(key)
@@ -666,7 +820,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (inFlight) return isEqual(inFlight.value, selection.value)
     return isEqual(
       deps.docWidgetValue(nodeId, selection.widget),
-      selection.value
+      selection.value,
     )
   }
 
@@ -674,8 +828,29 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (!deps.docInputNames(state.nodeId)?.includes(state.inputName))
       return false
     pendingGrownSlots.delete(pendingSlotKey(state))
-    for (const deferred of state.deferred) schedule(deferred)
+    for (const deferred of state.deferred) {
+      releasedLinkOps.set(deferred, deferredLinkInput(state))
+      schedule(deferred)
+    }
     return true
+  }
+
+  function deferredLinkInput(state: PendingGrownSlot): DeferredLinkInput {
+    return {
+      rootGraphId: state.rootGraphId,
+      nodeId: String(state.nodeId),
+      inputName: state.inputName,
+    }
+  }
+
+  function endDeferredLinkIntent(state: PendingGrownSlot): void {
+    if (state.deferred.length > 0)
+      deps.onDeferredLinkIntentEnded?.(deferredLinkInput(state))
+  }
+
+  function noteDroppedEdits(state: PendingGrownSlot): void {
+    if (state.deferred.length > 0 && state.workflowId !== null)
+      deps.onWorkflowEditsDropped?.(state.workflowId, deferredLinkInput(state))
   }
 
   function pendingSlotKey(state: PendingGrownSlot): string {
@@ -689,6 +864,11 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       return false
     const key = pendingSlotKey(state)
     pendingGrownSlots.delete(key)
+    endDeferredLinkIntent(state)
+    const sameWorkflow =
+      state.workflowId !== null &&
+      state.workflowId === (deps.boundWorkflowId?.() ?? null)
+    if (sameWorkflow) noteDroppedEdits(state)
     reportOnce(
       `dynamic_slot_workflow_changed:${key}`,
       `Grown input ${state.inputName} of node ${String(state.nodeId)} belongs to graph ${state.rootGraphId}, which is no longer bound; dropping its deferred link operations rather than replaying them into ${boundRootGraphId}`,
@@ -698,8 +878,14 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         input: state.inputName,
         rootGraphId: state.rootGraphId,
         boundRootGraphId,
-        operations: state.deferred.map(({ kind }) => kind)
-      }
+        operations: state.deferred.map(({ kind }) => kind),
+      },
+      reported,
+      {
+        slot_divergence: 'workflow_changed',
+        same_workflow:
+          state.workflowId === null ? 'unknown' : String(sameWorkflow),
+      },
     )
     return true
   }
@@ -709,6 +895,11 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       return false
     const key = pendingSlotKey(state)
     pendingGrownSlots.delete(key)
+    endDeferredLinkIntent(state)
+    noteDroppedEdits(state)
+    // The host applies a grow whose source it lacks as a delete-wins no-op,
+    // so the slot never appears; that differs from a grow still in transit.
+    const sourceInDocument = deps.docInputNames(state.sourceNodeId) !== null
     reportOnce(
       `dynamic_slot_timeout:${key}`,
       `Grown input ${state.inputName} of node ${String(state.nodeId)} never reached the bound document; dropping its deferred link operations`,
@@ -716,8 +907,16 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       {
         nodeId: state.nodeId,
         input: state.inputName,
-        operations: state.deferred.map(({ kind }) => kind)
-      }
+        sourceNodeId: state.sourceNodeId,
+        sent: state.sent,
+        operations: state.deferred.map(({ kind }) => kind),
+      },
+      reported,
+      {
+        slot_divergence: 'grow_timeout',
+        grow_source: sourceInDocument ? 'in_document' : 'missing',
+        grow_followups: state.deferred.length > 0 ? 'dropped' : 'none',
+      },
     )
     return true
   }
@@ -761,10 +960,11 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     queueMicrotask(flush)
   }
 
-  function mintAddNodeOperation(
-    graph: LGraph,
-    node: LGraphNode
-  ): GraphOperation | null {
+  function mintAddNodeOperation({
+    graph,
+    node,
+    route,
+  }: PendingAdd): GraphOperation | null {
     if (node.graph !== graph) return null
     const snapshot = wireNodeSnapshot(node, (counts) =>
       reportOnce(
@@ -772,8 +972,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         'agent_wire_positional_values_dropped',
         'agent_wire_positional_values_dropped',
         { nodeType: node.type, ...counts },
-        reportedPositionalDrops
-      )
+        reportedPositionalDrops,
+      ),
     )
     if (!snapshot) {
       const key = `snapshot:${nodeKey(graph.id, node.id)}`
@@ -783,44 +983,45 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         code: 'missing_node_snapshot',
         errorType: 'agent_crdt_node_snapshot_missing',
         graphId: graph.id,
-        nodeId: node.id
+        nodeId: node.id,
       })
       return null
     }
     return {
       op: 'add_node',
+      ...(isInteriorRoute(route) ? { path: route } : {}),
       node_id: node.id,
       class_type: snapshot.type,
       pos: [node.pos[0], node.pos[1]],
-      node: snapshot
+      node: snapshot,
     }
   }
 
-  function serialisedDefinition(subgraph: Subgraph): SubgraphDefinition | null {
+  function serializedDefinition(subgraph: Subgraph): SubgraphDefinition | null {
     try {
       const definition: SubgraphDefinition = JSON.parse(
-        JSON.stringify(subgraph.asSerialisable())
+        JSON.stringify(subgraph.asSerialisable()),
       )
       return {
         ...definition,
         nodes: definition.nodes.map((node) =>
           typeof node === 'object' && node !== null
             ? omitDocumentBookkeeping(node)
-            : node
-        )
+            : node,
+        ),
       }
     } catch (error) {
       reportError(error, {
         surface: 'agent',
         errorType: 'agent_crdt_subgraph_definition_unserializable',
-        context: { definitionId: subgraph.id }
+        context: { definitionId: subgraph.id },
       })
       return null
     }
   }
 
   function mintMissingDefinitions(
-    hosts: readonly SubgraphNode[]
+    hosts: readonly SubgraphNode[],
   ): GraphOperation[] {
     const operations: GraphOperation[] = []
     const available = new Map<string, boolean>()
@@ -837,13 +1038,13 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         return true
       }
       const definition = dependenciesAvailable
-        ? serialisedDefinition(subgraph)
+        ? serializedDefinition(subgraph)
         : null
       if (!definition) return false
       operations.push({
         op: 'define_subgraph',
         subgraph_id: subgraph.id,
-        subgraph_definition: definition
+        subgraph_definition: definition,
       })
       available.set(subgraph.id, true)
       return true
@@ -859,21 +1060,46 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     pending = []
     pendingAdds.clear()
     if (detached) return
-    const operations = resolvePendingOps(batch)
+    const unminted = new Map<string, DeferredLinkInput>()
+    const operations = resolvePendingOps(batch, unminted)
     for (const state of pendingGrownSlots.values()) {
       if (state.sent) continue
       state.sent = operations.some(
         (operation) =>
           operation.op === 'connect' &&
           operation.link_id === state.growLinkId &&
-          'grow' in operation
+          'grow' in operation,
       )
     }
     if (operations.length > 0) deps.enqueue(operations)
+    for (const input of unminted.values())
+      deps.onDeferredLinkIntentEnded?.(input)
   }
 
-  function resolvePendingOps(batch: readonly PendingOp[]): GraphOperation[] {
+  function addressReleasedLinkOperation(
+    entry: PendingLinkOp,
+    unminted: Map<string, DeferredLinkInput> | undefined,
+  ): GraphOperation[] {
+    const minted = addressLinkOperation(entry)
+    const released = releasedLinkOps.get(entry)
+    if (minted.length === 0 && released !== undefined)
+      unminted?.set(
+        JSON.stringify([
+          released.rootGraphId,
+          released.nodeId,
+          released.inputName,
+        ]),
+        released,
+      )
+    return minted
+  }
+
+  function resolvePendingOps(
+    batch: readonly PendingOp[],
+    unminted?: Map<string, DeferredLinkInput>,
+  ): GraphOperation[] {
     const hosts: SubgraphNode[] = []
+    const unmintedAdds = new Set<string>()
     const operations = batch.flatMap((entry): GraphOperation[] => {
       switch (entry.kind) {
         case 'op':
@@ -881,11 +1107,17 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         case 'promoted_write':
           return settledPromotedWrite(entry)
         case 'connect':
-        case 'disconnect':
+          if (entry.interior && dependsOnUnmintedAdd(entry, unmintedAdds))
+            return []
           return addressLinkOperation(entry)
+        case 'disconnect':
+          return addressReleasedLinkOperation(entry, unminted)
         case 'add_node': {
-          const operation = mintAddNodeOperation(entry.graph, entry.node)
-          if (!operation) return []
+          const operation = mintAddNodeOperation(entry)
+          if (!operation) {
+            unmintedAdds.add(nodeKey(entry.graph.id, entry.node.id))
+            return []
+          }
           if (entry.node.isSubgraphNode()) hosts.push(entry.node)
           return [operation]
         }
@@ -895,16 +1127,32 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return operations
   }
 
+  function dependsOnUnmintedAdd(
+    { operation, interior }: Extract<PendingLinkOp, { kind: 'connect' }>,
+    unmintedAdds: ReadonlySet<string>,
+  ): boolean {
+    if (!interior) return false
+    return [operation.from_node, operation.to_node].some((nodeId) =>
+      unmintedAdds.has(nodeKey(interior.graphId, String(nodeId))),
+    )
+  }
+
   function reportOnce(
     key: string,
     message: string,
     errorType: string,
     context: Record<string, unknown>,
-    budget: Set<string> = reported
+    budget: Set<string> = reported,
+    tags?: Record<string, string>,
   ): void {
     if (budget.has(key)) return
     budget.add(key)
-    reportError(new Error(message), { surface: 'agent', errorType, context })
+    reportError(new Error(message), {
+      surface: 'agent',
+      errorType,
+      context,
+      ...(tags ? { tags } : {}),
+    })
   }
 
   function noteVisibleUnboundEdit(eventRootGraphId: string): void {
@@ -916,7 +1164,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   function isBoundRootGraph(
     graph: LGraph,
     action: string,
-    entityId: NodeId | string | number
+    entityId: NodeId | string | number,
   ): boolean {
     const boundRootGraphId = deps.boundRootGraphId()
     const rootGraphId = graph.rootGraph.id
@@ -927,7 +1175,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       `${action}:${rootGraphId}:${boundRootGraphId}`,
       `${action} targets graph ${rootGraphId}, not the bound document's root graph ${boundRootGraphId}; refusing to mint`,
       'agent_crdt_op_for_unbound_graph',
-      { graphId: rootGraphId, boundRootGraphId, entityId }
+      { graphId: rootGraphId, boundRootGraphId, entityId },
     )
     return false
   }
@@ -935,13 +1183,16 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   function reportUnrepresentableInterior(
     graph: LGraph,
     action: string,
-    entityId: NodeId | string | number
+    entityId: NodeId | string | number,
+    reason?: InteriorRefusal,
   ): void {
     reportOnce(
       `${action}:${graph.id}:interior`,
       `Subgraph-interior ${action} has no wire op; the bound doc diverges from the local graph`,
       `agent_crdt_unrepresentable_subgraph_${action}`,
-      { graphId: graph.rootGraph.id, ownerGraphId: graph.id, entityId }
+      { graphId: graph.rootGraph.id, ownerGraphId: graph.id, entityId },
+      reported,
+      reason ? { reason } : undefined,
     )
   }
 
@@ -949,7 +1200,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   function isMintableRootScope(
     graph: LGraph,
     action: string,
-    entityId: NodeId | string | number
+    entityId: NodeId | string | number,
   ): boolean {
     if (!isBoundRootGraph(graph, action, entityId)) return false
     if (graph.isRootGraph) return true
@@ -957,11 +1208,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return false
   }
 
-  function soleInteriorRoute(
-    graph: LGraph,
-    interiorNodeId: NodeId | string,
-    interiorLinkIds: readonly WireNodeId[]
-  ): [string] | null {
+  function hostsOfDefinition(graph: LGraph): LGraphNode[] {
     const definitionId = graph.id
     const rootGraph = graph.rootGraph
     const hosts: LGraphNode[] = []
@@ -972,47 +1219,259 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     }
     count(rootGraph)
     for (const subgraph of rootGraph.subgraphs.values()) count(subgraph)
-    const [host] = hosts
-    if (hosts.length !== 1 || host.graph !== rootGraph) return null
+    return hosts
+  }
+
+  const pendingRefusedRestores = new Map<
+    string,
+    { previous: unknown; value: unknown; timer: ReturnType<typeof setTimeout> }
+  >()
+  let restoringIntents = false
+
+  function refusedRestoreKey(event: IntentOf<'set_widget'>): string {
+    return `${event.graphId}:${event.nodeId}:${event.name}`
+  }
+
+  function rebaseRefusedRestore(event: IntentOf<'set_widget'>): void {
+    const key = refusedRestoreKey(event)
+    const queued = pendingRefusedRestores.get(key)
+    if (!queued) return
+    if (isWidgetValue(event.value)) {
+      queued.previous = event.value
+      return
+    }
+    clearTimeout(queued.timer)
+    pendingRefusedRestores.delete(key)
+  }
+
+  function scheduleRefusedRestore(
+    owner: LGraphNode,
+    event: IntentOf<'set_widget'>,
+  ): void {
+    const { name, value, previous } = event
+    if (previous === undefined || !isWidgetValue(previous)) return
+    const graph = owner.graph
+    const key = refusedRestoreKey(event)
+    const queued = pendingRefusedRestores.get(key)
+    if (queued) {
+      queued.value = value
+      return
+    }
+    const entry = {
+      previous,
+      value,
+      timer: setTimeout(() => {
+        pendingRefusedRestores.delete(key)
+        if (detached || !deps.isEnabled() || !deps.isDocBound()) return
+        if (owner.graph !== graph) return
+        if (
+          !Object.is(toRaw(getNodeWidgetValue(owner, name)), toRaw(entry.value))
+        )
+          return
+        try {
+          withGraphIntentSource('agent-remote', () =>
+            setNodeWidgetValue(owner, name, entry.previous),
+          )
+        } catch (error) {
+          reportError(error, {
+            surface: 'agent',
+            errorType: 'agent_crdt_refused_widget_restore_failed',
+            context: { nodeId: owner.id, name },
+          })
+        }
+      }),
+    }
+    pendingRefusedRestores.set(key, entry)
+  }
+
+  function refusedSharedInteriorWrite(
+    routed: GraphOperation,
+    owner: LGraphNode | null,
+    event: IntentOf<'set_widget'>,
+  ): boolean {
+    if (!('path' in routed) || !owner?.graph) return false
+    if (hostsOfDefinition(owner.graph).length < 2) return false
+    reportUnrepresentableInterior(owner.graph, 'set_widget', event.nodeId)
+    if (!isAutomaticWidgetWrite()) {
+      if (!restoringIntents) scheduleRefusedRestore(owner, event)
+      deps.onWidgetWriteRefused(event.nodeId, event.name)
+    }
+    return true
+  }
+
+  function soleRootHost(graph: LGraph): LGraphNode | null {
+    const hosts = hostsOfDefinition(graph)
+    return hosts.length === 1 && hosts[0].graph === graph.rootGraph
+      ? hosts[0]
+      : null
+  }
+
+  function soleInteriorRoute(
+    graph: LGraph,
+    interiorNodeId: NodeId | string,
+    interiorLinkIds: readonly WireNodeId[],
+  ): [string] | null {
+    const host = soleRootHost(graph)
+    if (!host) return null
     const accepts = deps.docRoutesInteriorThroughHost?.(
       host.id,
-      definitionId,
+      graph.id,
       interiorNodeId,
-      interiorLinkIds
+      interiorLinkIds,
     )
     return accepts ? [String(host.id)] : null
+  }
+
+  function addNodeRoute(graph: LGraph, node: LGraphNode): string[] | null {
+    if (!isBoundRootGraph(graph, 'node_create', node.id)) return null
+    if (graph.isRootGraph) return []
+    const host = node.isSubgraphNode() ? null : soleRootHost(graph)
+    if (
+      host &&
+      deps.docAddsInteriorThroughHost?.({
+        hostId: host.id,
+        definitionId: graph.id,
+        interiorNodeId: node.id,
+      }) === true
+    )
+      return [String(host.id)]
+    const reason: InteriorRefusal = node.isSubgraphNode()
+      ? 'nested_subgraph'
+      : host
+        ? 'doc_refused'
+        : 'no_sole_host'
+    reportUnrepresentableInterior(graph, 'node_create', node.id, reason)
+    return null
   }
 
   function deleteNodeRoute(
     graph: LGraph,
     nodeId: NodeId | string,
-    removedLinks: readonly WireNodeId[]
+    removedLinks: readonly WireNodeId[],
   ): string[] | null {
     if (!isBoundRootGraph(graph, 'node_delete', nodeId)) return null
     if (graph.isRootGraph) return []
-    const route = soleInteriorRoute(graph, nodeId, removedLinks)
+    const route = interiorDeleteRoute(graph, nodeId, removedLinks)
     if (route) return route
+    const doc = deps.boundDoc?.()
+    if (doc && !doc.caughtUp) {
+      holdInteriorDelete({
+        graph,
+        rootGraphId: graph.rootGraph.id,
+        nodeId,
+        removedLinks,
+        doc: doc.identity,
+        heldSince: performance.now(),
+      })
+      return null
+    }
     reportUnrepresentableInterior(graph, 'node_delete', nodeId)
     return null
+  }
+
+  function interiorDeleteRoute(
+    graph: LGraph,
+    nodeId: NodeId | string,
+    removedLinks: readonly WireNodeId[],
+  ): [string] | null {
+    return (
+      soleInteriorRoute(graph, nodeId, removedLinks) ??
+      unechoedAddRoute(graph, nodeId, true)
+    )
+  }
+
+  function holdInteriorDelete(held: HeldInteriorDelete): void {
+    heldInteriorDeletes.push(held)
+    if (heldDeleteRetryTimer !== null) return
+    heldDeleteRetryTimer = setTimeout(
+      retryHeldInteriorDeletes,
+      PROMOTED_WRITE_RETRY_MS,
+    )
+  }
+
+  function supersedeHeldInteriorDelete(
+    graph: LGraph,
+    nodeId: NodeId | string,
+  ): void {
+    heldInteriorDeletes = heldInteriorDeletes.filter(
+      (held) =>
+        held.rootGraphId !== graph.rootGraph.id ||
+        held.graph.id !== graph.id ||
+        String(held.nodeId) !== String(nodeId),
+    )
+  }
+
+  function retryHeldInteriorDeletes(): void {
+    heldDeleteRetryTimer = null
+    if (detached) return
+    const held = heldInteriorDeletes
+    heldInteriorDeletes = []
+    for (const entry of held) retryHeldInteriorDelete(entry)
+  }
+
+  function retryHeldInteriorDelete(entry: HeldInteriorDelete): void {
+    const { nodeId, removedLinks } = entry
+    const graph =
+      entry.graph.rootGraph.subgraphs.get(entry.graph.id) ?? entry.graph
+    if (graph.getNodeById(toNodeId(String(nodeId)))) return
+    const doc = deps.boundDoc?.()
+    const sameDoc =
+      doc?.identity === entry.doc &&
+      deps.boundRootGraphId() === entry.rootGraphId
+    if (sameDoc && !doc.caughtUp) {
+      if (
+        performance.now() - entry.heldSince <
+        PROMOTED_WRITE_CATCH_UP_DEADLINE_MS
+      ) {
+        holdInteriorDelete(entry)
+        return
+      }
+    }
+    const route =
+      sameDoc && doc.caughtUp
+        ? interiorDeleteRoute(graph, nodeId, removedLinks)
+        : null
+    if (!route) {
+      reportUnrepresentableInterior(graph, 'node_delete', nodeId)
+      return
+    }
+    schedule({
+      kind: 'op',
+      operation: deleteNodeOperation(route, nodeId, removedLinks),
+    })
+  }
+
+  function unechoedAddRoute(
+    graph: LGraph,
+    nodeId: NodeId | string,
+    take = false,
+  ): [string] | null {
+    const host = soleRootHost(graph)
+    if (!host) return null
+    const unechoed = deps.unechoedInteriorAdd?.(
+      { hostId: host.id, definitionId: graph.id, interiorNodeId: nodeId },
+      take,
+    )
+    return unechoed ? [String(host.id)] : null
   }
 
   function deleteNodeOperation(
     route: string[],
     nodeId: WireNodeId,
-    removedLinks: readonly WireNodeId[]
+    removedLinks: readonly WireNodeId[],
   ): GraphOperation {
     return {
       op: 'delete_node',
       ...(isInteriorRoute(route) ? { path: route } : {}),
       node_id: nodeId,
-      removed_links: [...removedLinks]
+      removed_links: [...removedLinks],
     }
   }
 
   function rootGraphIdForWidgetWrite(
     owner: LGraphNode | null,
     eventGraph: LGraph | Subgraph | null,
-    graph: LGraph
+    graph: LGraph,
   ) {
     const visibleRootGraphId = graph.rootGraph.id
     const rootGraphId = deps.boundRootGraphId() ?? visibleRootGraphId
@@ -1029,7 +1488,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function widgetIntentScope(
     graph: LGraph,
-    event: IntentOf<'set_widget'>
+    event: IntentOf<'set_widget'>,
   ): { ownerRoot: LGraph; eventGraph: LGraph | Subgraph | null } {
     const visible = reachableIntentGraph(graph, event.graphId)
     if (visible) return { ownerRoot: graph, eventGraph: visible }
@@ -1046,7 +1505,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function routeSetWidget(
     event: IntentOf<'set_widget'>,
-    retried: HeldPromotedWrite | null
+    retried: HeldPromotedWrite | null,
   ): void {
     const held = retried ?? takeHeldWrite(event)
     if (pendingAdds.has(nodeKey(event.graphId, event.nodeId))) return
@@ -1064,7 +1523,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       rootGraphId,
       event,
       owner,
-      deps
+      deps,
     )
     if ('unresolvedGraphId' in routed) {
       if (
@@ -1079,7 +1538,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
           owner?.graph?.rootGraph.id ?? eventGraph?.rootGraph.id ?? null,
         ownerResolved: owner !== null,
         intentGraphRegistered:
-          findSubgraphByUuid(ownerRoot, event.graphId) !== null
+          findSubgraphByUuid(ownerRoot, event.graphId) !== null,
       })
       return
     }
@@ -1087,6 +1546,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       holdOrRefuseWidgetWrite(rootGraphId, event, routed, held)
       return
     }
+    if (refusedSharedInteriorWrite(routed, owner, event)) return
     rememberPendingWidgetValue(routed, event)
     schedule(scheduledWidgetOperation(routed, owner, rootGraphId, event))
   }
@@ -1095,7 +1555,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     operation: GraphOperation,
     owner: LGraphNode | null,
     rootGraphId: string,
-    event: IntentOf<'set_widget'>
+    event: IntentOf<'set_widget'>,
   ): PendingOp {
     if (!isPromotedSetWidget(operation) || !owner)
       return { kind: 'op', operation }
@@ -1105,13 +1565,13 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       host: owner,
       mintedNames: promotedHostInputs(owner).map(({ input }) => input.name),
       rootGraphId,
-      event
+      event,
     }
   }
 
   function settledPromotedWrite(entry: PendingPromotedWrite): GraphOperation[] {
     const liveNames = promotedHostInputs(entry.host).map(
-      ({ input }) => input.name
+      ({ input }) => input.name,
     )
     if (isEqual(liveNames, [...entry.mintedNames]))
       return [
@@ -1120,21 +1580,21 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
           promoted: promotedHostPayload(
             entry.host,
             entry.event.nodeId,
-            liveNames.indexOf(entry.event.name)
-          )
-        }
+            liveNames.indexOf(entry.event.name),
+          ),
+        },
       ]
     refuseWidgetWrite(entry.rootGraphId, entry.event, {
       reason: 'layout_changed',
       mintedNames: entry.mintedNames,
-      liveNames
+      liveNames,
     })
     return []
   }
 
   function rememberPendingWidgetValue(
     operation: GraphOperation,
-    event: IntentOf<'set_widget'>
+    event: IntentOf<'set_widget'>,
   ): void {
     if (
       operation.op !== 'set_widget' ||
@@ -1147,14 +1607,14 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       nodeId: event.nodeId,
       widgetName: event.name,
       value: event.value,
-      documentValueAtWrite: deps.docWidgetValue(event.nodeId, event.name)
+      documentValueAtWrite: deps.docWidgetValue(event.nodeId, event.name),
     })
   }
 
   function reportUnresolvedWidgetOwner(
     graphId: string,
     event: IntentOf<'set_widget'>,
-    roots: UnresolvedOwnerRoots
+    roots: UnresolvedOwnerRoots,
   ): void {
     const key = `owner:${nodeKey(graphId, event.nodeId)}:${event.name}`
     if (reportedRefusals.has(key)) return
@@ -1166,12 +1626,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       nodeId: event.nodeId,
       widget: event.name,
       intentSource: event.source,
-      ...roots
+      ...roots,
     })
   }
 
   function takeHeldWrite(
-    event: IntentOf<'set_widget'>
+    event: IntentOf<'set_widget'>,
   ): HeldPromotedWrite | null {
     const key = heldWriteKey(event)
     const held = heldPromotedWrites.get(key) ?? null
@@ -1183,7 +1643,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     rootGraphId: string,
     event: IntentOf<'set_widget'>,
     refusal: PromotedWriteRefusal,
-    held: HeldPromotedWrite | null
+    held: HeldPromotedWrite | null,
   ): void {
     const heldSince = held?.heldSince ?? performance.now()
     const mayWait =
@@ -1197,7 +1657,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function giveUpUnsynced(
     rootGraphId: string,
-    event: IntentOf<'set_widget'>
+    event: IntentOf<'set_widget'>,
   ): void {
     if (deps.isPreMintBinding?.()) {
       deps.onUnboundLocalIntent?.()
@@ -1209,7 +1669,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   function refuseWidgetWrite(
     rootGraphId: string,
     event: IntentOf<'set_widget'>,
-    refusal: PromotedWriteRefusal
+    refusal: PromotedWriteRefusal,
   ): void {
     reportRefusal(rootGraphId, event, refusal)
     deps.onWidgetWriteRefused(event.nodeId, event.name)
@@ -1220,7 +1680,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (heldRetryTimer !== null) return
     heldRetryTimer = setTimeout(
       retryHeldPromotedWrites,
-      PROMOTED_WRITE_RETRY_MS
+      PROMOTED_WRITE_RETRY_MS,
     )
   }
 
@@ -1254,7 +1714,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (canvasReplaced(graph, entry.event)) return
     if ((deps.boundRootGraphId() ?? graph.id) !== entry.rootGraphId) {
       refuseWidgetWrite(entry.rootGraphId, entry.event, {
-        reason: 'workflow_changed'
+        reason: 'workflow_changed',
       })
       return
     }
@@ -1264,7 +1724,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   function reportRefusal(
     rootGraphId: string,
     event: IntentOf<'set_widget'>,
-    refusal: PromotedWriteRefusal
+    refusal: PromotedWriteRefusal,
   ): void {
     const host = String(event.nodeId)
     switch (refusal.reason) {
@@ -1279,9 +1739,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
             liveNames,
             docValueCount: doc.valueCount,
             docDeclaredNames: doc.declaredNames,
-            docPromotedNames: doc.promotedNames
+            docPromotedNames: doc.promotedNames,
           },
-          reportedRefusals
+          reportedRefusals,
         )
         return
       }
@@ -1293,9 +1753,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
           {
             nodeId: event.nodeId,
             widget: event.name,
-            liveNames: refusal.liveNames
+            liveNames: refusal.liveNames,
           },
-          reportedRefusals
+          reportedRefusals,
         )
         return
       case 'layout_changed': {
@@ -1308,9 +1768,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
             nodeId: event.nodeId,
             widget: event.name,
             mintedNames,
-            liveNames
+            liveNames,
           },
-          reportedRefusals
+          reportedRefusals,
         )
         return
       }
@@ -1320,7 +1780,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
           `Subgraph host ${host} was edited while the bound document caught up, and the bound workflow changed before it did; refusing to mint a promoted write`,
           'agent_crdt_promoted_widget_workflow_changed',
           { nodeId: event.nodeId, widget: event.name },
-          reportedRefusals
+          reportedRefusals,
         )
         return
       case 'doc_not_synced':
@@ -1329,7 +1789,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
           `Subgraph host ${host} was edited before the bound document caught up; refusing to mint a promoted write`,
           'agent_crdt_promoted_widget_doc_not_synced',
           { nodeId: event.nodeId, widget: event.name },
-          reportedRefusals
+          reportedRefusals,
         )
         return
       default: {
@@ -1352,19 +1812,19 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     } = event
     schedule({
       kind: 'op',
-      operation: { op: 'set_node_field', node_id: nodeId, ...write }
+      operation: { op: 'set_node_field', node_id: nodeId, ...write },
     })
   }
 
-  function dropCancelledGrownSlots(removedNodeId: NodeId): void {
-    const cancelled = [...pendingGrownSlots].filter(
+  function dropCanceledGrownSlots(removedNodeId: NodeId): void {
+    const canceled = [...pendingGrownSlots].filter(
       ([, state]) =>
         !state.sent &&
-        !pending.some((entry) => isQueuedConnect(entry, state.growLinkId))
+        !pending.some((entry) => isQueuedConnect(entry, state.growLinkId)),
     )
-    for (const [key] of cancelled) pendingGrownSlots.delete(key)
-    for (const [, state] of cancelled)
-      for (const entry of withoutCancelledAdd(state.deferred, removedNodeId))
+    for (const [key] of canceled) pendingGrownSlots.delete(key)
+    for (const [, state] of canceled)
+      for (const entry of withoutCanceledAdd(state.deferred, removedNodeId))
         routeLinkOp(state.rootGraphId, entry)
   }
 
@@ -1376,52 +1836,59 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   }
 
   function mintRemoveNode(event: IntentOf<'remove_node'>): void {
+    const key = nodeKey(event.graph.id, event.node.id)
+    const interior = !event.graph.isRootGraph
+    if (
+      pendingAdds.get(key) === event.node &&
+      isBoundRootGraph(event.graph, 'node_delete', event.node.id)
+    ) {
+      pendingAdds.delete(key)
+      pending = withoutCanceledAdd(pending, event.node.id, interior)
+      if (interior) return
+      forgetPendingNodeState(event.node.id)
+      dropCanceledGrownSlots(event.node.id)
+      return
+    }
     const route = deleteNodeRoute(
       event.graph,
       event.node.id,
-      event.removedLinkIds
+      event.removedLinkIds,
     )
     if (route === null) return
-    forgetPendingNodeState(event.node.id)
-    const key = nodeKey(event.graph.id, event.node.id)
-    if (pendingAdds.get(key) === event.node) {
-      pendingAdds.delete(key)
-      pending = withoutCancelledAdd(pending, event.node.id)
-      dropCancelledGrownSlots(event.node.id)
-      return
-    }
+    if (!interior) forgetPendingNodeState(event.node.id)
     schedule({
       kind: 'op',
-      operation: deleteNodeOperation(route, event.node.id, event.removedLinkIds)
+      operation: deleteNodeOperation(
+        route,
+        event.node.id,
+        event.removedLinkIds,
+      ),
     })
   }
 
   function reportSlotNotInDoc(
     { kind: action, operation, target }: PendingLinkOp,
-    input: Pick<INodeInputSlot, 'name'>
+    input: Pick<INodeInputSlot, 'name'>,
   ): void {
     const { link_id: linkId, to_node: nodeId } = operation
+    const shape = slotDivergenceShape(
+      target.node,
+      input,
+      deps.docInputNames(target.nodeId),
+    )
     reportOnce(
       `${action}:${nodeId}:${input.name}`,
       `${action} targets input ${input.name} of node ${String(nodeId)}, which the bound document does not carry; the bound doc diverges from the local graph`,
       'agent_crdt_link_slot_not_in_doc',
-      {
-        action,
-        linkId,
-        nodeId,
-        input: input.name,
-        ...slotDivergenceShape(
-          target.node,
-          input,
-          deps.docInputNames(target.nodeId)
-        )
-      }
+      { action, linkId, nodeId, input: input.name, ...shape },
+      reported,
+      { slot_divergence: slotDivergenceKind(target.node, input, shape) },
     )
   }
 
   function addressConnectInput(
     target: LinkTarget,
-    docNames: DocumentSlotNames | null
+    docNames: DocumentSlotNames | null,
   ) {
     return documentInputSlot(
       docNames,
@@ -1430,11 +1897,25 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       target.liveSlot,
       (name) =>
         deps.docPromotedWidgets(target.nodeId)?.declaredNames.includes(name) ??
-        false
+        false,
     )
   }
 
   function addressLinkOperation(entry: PendingLinkOp): GraphOperation[] {
+    if (entry.kind === 'connect' && entry.interior) {
+      const { path, toSlot, link, sourcePending, targetPending } =
+        entry.interior
+      return [
+        {
+          ...entry.operation,
+          path,
+          from_slot: sourcePending
+            ? link.origin_slot
+            : entry.operation.from_slot,
+          to_slot: targetPending ? link.target_slot : toSlot,
+        },
+      ]
+    }
     const { target } = entry
     const docNames = deps.docInputNames(target.nodeId)
     if (entry.kind === 'disconnect') {
@@ -1457,24 +1938,24 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       nodeId: link.target_id,
       node,
       input: node?.inputs[link.target_slot],
-      liveSlot: link.target_slot
+      liveSlot: link.target_slot,
     }
   }
 
   function pendingGrownSlotOf(
     rootGraphId: string,
-    { target }: PendingLinkOp
+    { target }: PendingLinkOp,
   ): PendingGrownSlot | undefined {
     if (!target.input) return undefined
     const state = pendingGrownSlots.get(
-      grownSlotKey(rootGraphId, target.nodeId, target.input.name)
+      grownSlotKey(rootGraphId, target.nodeId, target.input.name),
     )
     return state && !releaseGrownSlot(state) ? state : undefined
   }
 
   function deferToGrownSlot(
     state: PendingGrownSlot,
-    entry: PendingLinkOp
+    entry: PendingLinkOp,
   ): true {
     state.deferred.push(entry)
     retryGrownSlotsSoon()
@@ -1483,13 +1964,13 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function holdGrowConnect(
     rootGraphId: string,
-    entry: Extract<PendingLinkOp, { kind: 'connect' }>
+    entry: Extract<PendingLinkOp, { kind: 'connect' }>,
   ): boolean {
     const { target, operation } = entry
     const state = pendingGrownSlotOf(rootGraphId, entry)
     const address = addressConnectInput(
       target,
-      deps.docInputNames(target.nodeId)
+      deps.docInputNames(target.nodeId),
     )
     if (address.kind !== 'grow' || !target.input) return false
     if (
@@ -1508,10 +1989,15 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         nodeId: target.nodeId,
         inputName: target.input.name,
         growLinkId: operation.link_id,
+        sourceNodeId: toNodeId(String(operation.from_node)),
         since: performance.now(),
         sent: false,
-        deferred: []
-      }
+        deferred: [],
+        workflowId:
+          deps.boundRootGraphId() === rootGraphId
+            ? (deps.boundWorkflowId?.() ?? null)
+            : null,
+      },
     )
     retryGrownSlotsSoon()
     return true
@@ -1519,7 +2005,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function holdGrowDisconnect(
     rootGraphId: string,
-    entry: Extract<PendingLinkOp, { kind: 'disconnect' }>
+    entry: Extract<PendingLinkOp, { kind: 'disconnect' }>,
   ): boolean {
     const state = pendingGrownSlotOf(rootGraphId, entry)
     if (!state) return false
@@ -1532,9 +2018,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   }
 
   function mintConnect(event: IntentOf<'connect'>): void {
-    if (!isMintableRootScope(event.graph, 'connect', event.link.id)) return
-    const { link } = event
-    const entry: PendingLinkOp = {
+    const { graph, link } = event
+    if (!isBoundRootGraph(graph, 'connect', link.id)) return
+    const entry: Extract<PendingLinkOp, { kind: 'connect' }> = {
       kind: 'connect',
       operation: {
         op: 'connect',
@@ -1542,14 +2028,90 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         from_node: link.origin_id,
         from_slot: link.origin_slot,
         to_node: link.target_id,
-        link_type: String(link.type)
+        link_type: String(link.type),
       },
-      target: linkTarget(event.graph, link)
+      target: linkTarget(graph, link),
     }
-    routeLinkOp(event.graph.rootGraph.id, entry)
+    if (graph.isRootGraph) {
+      routeLinkOp(graph.rootGraph.id, entry)
+      return
+    }
+    const interior = interiorConnectRoute(graph, link, entry.target)
+    if (typeof interior === 'string') {
+      reportUnrepresentableInterior(graph, 'connect', link.id, interior)
+      return
+    }
+    schedule({ ...entry, interior })
+  }
+
+  function interiorConnectRoute(
+    graph: LGraph,
+    link: LLink,
+    target: LinkTarget,
+  ): InteriorConnect | InteriorRefusal {
+    if (link.origin_id === SUBGRAPH_INPUT_ID) return 'subgraph_io_endpoint'
+    if (link.target_id === SUBGRAPH_OUTPUT_ID) return 'subgraph_io_endpoint'
+    const host = soleRootHost(graph)
+    if (!host) return 'no_sole_host'
+    const source = graph.getNodeById(link.origin_id)
+    if (!source || !target.node || !target.input) return 'missing_endpoint'
+    if (source.isSubgraphNode() || target.node.isSubgraphNode())
+      return 'nested_subgraph'
+    const path: [string] = [String(host.id)]
+    const isPending = (node: LGraphNode) =>
+      pendingAdds.get(nodeKey(graph.id, node.id)) === node
+    const isInFlight = (node: LGraphNode) =>
+      isPending(node) || unechoedAddRoute(graph, node.id) !== null
+    const isSettled = (node: LGraphNode) =>
+      soleInteriorRoute(graph, node.id, []) !== null
+    if (
+      ![source, target.node].every(
+        (node) => isInFlight(node) || isSettled(node),
+      )
+    )
+      return 'endpoint_not_in_doc'
+    const route = {
+      path,
+      graphId: graph.id,
+      link,
+      sourcePending: isPending(source),
+      targetPending: isPending(target.node),
+    }
+    const address = {
+      hostId: host.id,
+      definitionId: graph.id,
+      interiorNodeId: target.nodeId,
+    }
+    const docNames = deps.docInteriorInputNames?.(address)
+    const toSlot = isInFlight(target.node)
+      ? target.liveSlot
+      : docNames
+        ? documentInputIndex(docNames, target.input, target.liveSlot)
+        : undefined
+    if (toSlot === undefined) return 'input_not_in_doc'
+    if (deps.docFeedsInteriorInputFromIo?.(address, toSlot) !== false)
+      return 'input_fed_from_io'
+    return { ...route, toSlot }
+  }
+
+  function cancelQueuedInteriorConnect(graph: LGraph, link: LLink): boolean {
+    const remaining = pending.filter(
+      (entry) =>
+        entry.kind !== 'connect' ||
+        entry.interior?.graphId !== graph.id ||
+        entry.interior.link !== link,
+    )
+    if (remaining.length === pending.length) return false
+    pending = remaining
+    return true
   }
 
   function mintDisconnect(event: IntentOf<'disconnect'>): void {
+    if (
+      !event.graph.isRootGraph &&
+      cancelQueuedInteriorConnect(event.graph, event.link)
+    )
+      return
     if (!isMintableRootScope(event.graph, 'disconnect', event.link.id)) return
     const { link } = event
     const entry: PendingLinkOp = {
@@ -1557,9 +2119,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       operation: {
         op: 'disconnect',
         link_id: link.id,
-        to_node: link.target_id
+        to_node: link.target_id,
       },
-      target: linkTarget(event.graph, link)
+      target: linkTarget(event.graph, link),
     }
     routeLinkOp(event.graph.rootGraph.id, entry)
   }
@@ -1581,7 +2143,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         `clear:${event.graphId}:${boundRootGraphId}`,
         `clear targets graph ${event.graphId}, not the bound document's root graph ${boundRootGraphId}; refusing to mint`,
         'agent_crdt_op_for_unbound_graph',
-        { graphId: event.graphId, boundRootGraphId }
+        { graphId: event.graphId, boundRootGraphId },
       )
       return
     }
@@ -1589,14 +2151,16 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       if (event.nodeIds.includes(state.nodeId)) pendingGrownSlots.delete(key)
     schedule({
       kind: 'op',
-      operation: { op: 'clear', removed_nodes: [...event.nodeIds] }
+      operation: { op: 'clear', removed_nodes: [...event.nodeIds] },
     })
   }
 
   function mintAddNode(event: IntentOf<'add_node'>): void {
-    if (!isMintableRootScope(event.graph, 'node_create', event.node.id)) return
+    supersedeHeldInteriorDelete(event.graph, event.node.id)
+    const route = addNodeRoute(event.graph, event.node)
+    if (route === null) return
     pendingAdds.set(nodeKey(event.graph.id, event.node.id), event.node)
-    schedule({ kind: 'add_node', graph: event.graph, node: event.node })
+    schedule({ kind: 'add_node', graph: event.graph, node: event.node, route })
   }
 
   function onRestore(restore: GraphRestore): void {
@@ -1610,10 +2174,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       heldRestores?.workflow === restore.workflow
         ? {
             workflow: restore.workflow,
-            operations: [...heldRestores.operations, ...operations]
+            operations: [...heldRestores.operations, ...operations],
           }
         : { workflow: restore.workflow, operations }
-    deps.onUnboundLocalIntent?.()
+    deps.onUnboundLocalIntent?.('held')
   }
 
   function restoreOperationsAtAccept(restore: GraphRestore): GraphOperation[] {
@@ -1651,12 +2215,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   function mintRestoredScope(
     graph: LGraph,
     previous: RestoredScope,
-    next: RestoredScope
+    next: RestoredScope,
   ): void {
     const before = serializedGraph(previous)
     const after = serializedGraph(next)
     const liveNodes = new Map(
-      graph.nodes.map((node) => [String(node.id), node])
+      graph.nodes.map((node) => [String(node.id), node]),
     )
     mintRestoredRemovals(graph, liveNodes, before, after)
     mintRestoredChanges(graph, liveNodes, before, after)
@@ -1667,7 +2231,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     graph: LGraph,
     liveNodes: ReadonlyMap<string, LGraphNode>,
     before: SerializedGraph,
-    after: SerializedGraph
+    after: SerializedGraph,
   ): void {
     for (const id of before.nodes.keys()) {
       if (after.nodes.has(id)) continue
@@ -1676,10 +2240,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         .map((link) => link.id)
       const route = deleteNodeRoute(graph, id, removedLinks)
       if (route === null) continue
-      forgetPendingNodeState(id)
+      if (graph.isRootGraph) forgetPendingNodeState(id)
       schedule({
         kind: 'op',
-        operation: deleteNodeOperation(route, id, removedLinks)
+        operation: deleteNodeOperation(route, id, removedLinks),
       })
     }
     for (const link of before.links.values()) {
@@ -1694,8 +2258,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
           nodeId: target.id,
           node: target,
           input: serializedInput(before, link),
-          liveSlot: link.target_slot
-        }
+          liveSlot: link.target_slot,
+        },
       })
     }
   }
@@ -1704,7 +2268,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     graph: LGraph,
     liveNodes: ReadonlyMap<string, LGraphNode>,
     before: SerializedGraph,
-    after: SerializedGraph
+    after: SerializedGraph,
   ): void {
     for (const [id, node] of liveNodes) {
       if (after.nodes.has(id) && !before.nodes.has(id))
@@ -1721,7 +2285,21 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     graph: LGraph,
     liveNodes: ReadonlyMap<string, LGraphNode>,
     before: SerializedGraph,
-    after: SerializedGraph
+    after: SerializedGraph,
+  ): void {
+    restoringIntents = true
+    try {
+      mintRestoredChangesUnflagged(graph, liveNodes, before, after)
+    } finally {
+      restoringIntents = false
+    }
+  }
+
+  function mintRestoredChangesUnflagged(
+    graph: LGraph,
+    liveNodes: ReadonlyMap<string, LGraphNode>,
+    before: SerializedGraph,
+    after: SerializedGraph,
   ): void {
     for (const [id, node] of liveNodes) {
       const prior = before.nodes.get(id)
@@ -1733,7 +2311,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
           graph,
           nodeId: node.id,
           source: 'local',
-          ...write
+          ...write,
         })
       const priorValues = namedWidgetValues(prior)
       for (const [name, value] of namedWidgetValues(restored)) {
@@ -1746,7 +2324,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
             name,
             value,
             previous: old,
-            source: 'local'
+            source: 'local',
           })
       }
     }
@@ -1759,7 +2337,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function intentRootGraphId(
     event: GraphIntentEvent,
-    graph: LGraph | null
+    graph: LGraph | null,
   ): string | null {
     if ('graph' in event) return event.graph.rootGraph.id
     return graph !== null && reachableIntentGraph(graph, event.graphId) !== null
@@ -1771,14 +2349,24 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const graph = deps.getGraph()
     const eventRootGraphId = intentRootGraphId(event, graph)
     if (eventRootGraphId === null) return
+    if (event.type === 'set_widget' && graph) {
+      const { eventGraph } = widgetIntentScope(graph, event)
+      const owner = eventGraph
+        ? findNodeInHierarchy(eventGraph, event.nodeId)
+        : null
+      if (!isValueWidgetWrite(owner, event)) return
+    }
     if (eventRootGraphId === deps.boundRootGraphId())
-      deps.onUnboundLocalIntent?.()
+      deps.onUnboundLocalIntent?.('dropped')
     else if (eventRootGraphId === graph?.rootGraph.id)
-      deps.onUnboundVisibleIntent?.(graph.rootGraph)
+      deps.onUnboundVisibleIntent?.(graph.rootGraph, 'dropped')
   }
 
   function onIntent(event: GraphIntentEvent): void {
-    if (event.source !== 'local') return
+    if (event.source !== 'local') {
+      if (event.type === 'set_widget') rebaseRefusedRestore(event)
+      return
+    }
     if (deps.isEnabled() && deps.isDocBound()) {
       mintIntent(event)
       return
@@ -1826,8 +2414,26 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return graph.rootGraph.id
   })
 
+  function defersLinkIntent(
+    graphId: string,
+    nodeId: NodeId | string,
+    inputName: string,
+  ): boolean {
+    for (const state of pendingGrownSlots.values()) {
+      if (
+        state.deferred.length > 0 &&
+        state.rootGraphId === graphId &&
+        String(state.nodeId) === String(nodeId) &&
+        state.inputName === inputName
+      )
+        return true
+    }
+    return false
+  }
+
   return {
     deliverHeldRestores,
+    defersLinkIntent,
     detach() {
       detached = true
       pending = []
@@ -1836,13 +2442,19 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       pendingGrownSlots.clear()
       pendingWidgetValues.clear()
       heldPromotedWrites.clear()
+      for (const { timer } of pendingRefusedRestores.values())
+        clearTimeout(timer)
+      pendingRefusedRestores.clear()
       if (heldRetryTimer !== null) clearTimeout(heldRetryTimer)
       heldRetryTimer = null
       if (grownSlotRetryTimer !== null) clearTimeout(grownSlotRetryTimer)
       grownSlotRetryTimer = null
+      heldInteriorDeletes = []
+      if (heldDeleteRetryTimer !== null) clearTimeout(heldDeleteRetryTimer)
+      heldDeleteRetryTimer = null
       detachIntents()
       detachRestores()
       unregisterDocBoundProbe()
-    }
+    },
   }
 }

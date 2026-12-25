@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+
 import {
   fetchDroppedFile,
   getDroppedFiles,
@@ -6,7 +7,7 @@ import {
   hasImageType,
   hasVideoType,
   isMediaFile,
-  withHdrImageType
+  withHdrImageType,
 } from './eventUtils'
 
 describe('hasImageType', () => {
@@ -61,7 +62,7 @@ describe('isMediaFile', () => {
 describe('withHdrImageType', () => {
   it.for([
     ['sky.exr', 'image/x-exr'],
-    ['SKY.HDR', 'image/vnd.radiance']
+    ['SKY.HDR', 'image/vnd.radiance'],
   ])('types an untyped %s as %s', ([name, type]) => {
     const typed = withHdrImageType(new File(['data'], name))
 
@@ -100,24 +101,40 @@ describe('fetchDroppedFile', () => {
     [
       'a dotted content hash must not outrank the ref',
       'https://storage/bucket/0123456789abcdef0123456789abcdef.png',
-      'cat.png'
+      'cat.png',
     ],
     [
       'nor must an extensionless storage key',
       'https://storage/bucket/0123456789abcdef0123456789abcdef',
-      'cat.png'
-    ]
+      'cat.png',
+    ],
   ] as const)('%s', async ([, resolvedUrl, want]) => {
     stubFetch(resolvedUrl)
     const file = await fetchDroppedFile(
       {
         name: 'display label',
         uri: 'https://api/assets/abc/content',
-        ref: 'cat.png'
+        ref: 'cat.png',
       },
-      { nameFromSource: true }
+      { nameFromSource: true },
     )
     expect(file?.name).toBe(want)
+  })
+
+  it('skips the body when Content-Length exceeds maxBytes', async () => {
+    const response = new Response(new Blob(['x']), {
+      headers: { 'content-length': '100' },
+    })
+    const cancel = vi.spyOn(response.body!, 'cancel')
+    const blob = vi.spyOn(response, 'blob')
+    vi.mocked(fetch).mockResolvedValue(response)
+    const file = await fetchDroppedFile(
+      { name: 'big.png', uri: '/api/view?filename=big.png' },
+      { maxBytes: 10 },
+    )
+    expect(file).toEqual({ exceedsLimit: 10 })
+    expect(cancel).toHaveBeenCalledOnce()
+    expect(blob).not.toHaveBeenCalled()
   })
 
   it('still prefers an explicit filename parameter over everything', async () => {
@@ -126,9 +143,9 @@ describe('fetchDroppedFile', () => {
       {
         name: 'display label',
         uri: 'https://api/assets/abc/content',
-        ref: 'cat.png'
+        ref: 'cat.png',
       },
-      { nameFromSource: true }
+      { nameFromSource: true },
     )
     expect(file?.name).toBe('real name.png')
   })
@@ -139,9 +156,9 @@ describe('fetchDroppedFile', () => {
       {
         name: 'display label',
         uri: 'https://api/assets/abc/content',
-        ref: 'cat.png'
+        ref: 'cat.png',
       },
-      { nameFromSource: true }
+      { nameFromSource: true },
     )
     expect(file?.name).toBe('cat.png')
   })
@@ -152,9 +169,9 @@ describe('fetchDroppedFile', () => {
       {
         name: 'fallback.bin',
         uri: 'https://api/assets/abc/content',
-        ref: 'bare-ref'
+        ref: 'bare-ref',
       },
-      { nameFromSource: true }
+      { nameFromSource: true },
     )
     expect(file?.name).toBe('%E0%A4%A.png')
   })
@@ -165,9 +182,9 @@ describe('fetchDroppedFile', () => {
       {
         name: 'fallback.png',
         uri: 'https://api/assets/abc/content',
-        ref: 'bare-ref'
+        ref: 'bare-ref',
       },
-      { nameFromSource: true }
+      { nameFromSource: true },
     )
     expect(file?.name).toBe('fallback.png')
   })
@@ -177,7 +194,7 @@ describe('fetchDroppedFile', () => {
     const file = await fetchDroppedFile({
       name: 'display label',
       uri: 'https://api/assets/abc/content',
-      ref: 'cat.png'
+      ref: 'cat.png',
     })
     expect(file?.name).toBe('display label')
   })

@@ -1,25 +1,24 @@
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import type { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
-import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
-
-import { fromPartial } from '@total-typescript/shoehorn'
-
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
 
 import { useAskAgentAboutIssues } from './useAskAgentAboutIssues'
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const consent = vi.hoisted(() => ({
-  withConsent: vi.fn<ReturnType<typeof useAgentConsent>['withConsent']>()
+  withConsent: vi.fn<ReturnType<typeof useAgentConsent>['withConsent']>(),
 }))
 
 vi.mock(
@@ -29,9 +28,9 @@ vi.mock(
       accepted: computed(() => true),
       isChecking: computed(() => false),
       withConsent: consent.withConsent,
-      resumeAcceptAfterReload: vi.fn(() => Promise.resolve())
-    })
-  })
+      resumeAcceptAfterReload: vi.fn(() => Promise.resolve()),
+    }),
+  }),
 )
 
 const CONTEXT: AgentErrorContext = {
@@ -39,7 +38,7 @@ const CONTEXT: AgentErrorContext = {
   count: 1,
   label: 'Missing media',
   severity: 'warning',
-  problems: [{ category: 'missing_media', message: 'image missing' }]
+  problems: [{ category: 'missing_media', message: 'image missing' }],
 }
 
 describe('useAskAgentAboutIssues', () => {
@@ -70,7 +69,7 @@ describe('useAskAgentAboutIssues', () => {
 
     expect(panel.pendingErrorContext).toMatchObject({
       ...CONTEXT,
-      entryPoint: 'workflow_issues'
+      entryPoint: 'workflow_issues',
     })
   })
 
@@ -93,14 +92,14 @@ describe('useAskAgentAboutIssues', () => {
       name: 'an entry point ask',
       context: buildEntryPointContext('job_failure', {
         label: 'Failed job',
-        problems: [{ message: 'boom' }]
+        problems: [{ message: 'boom' }],
       }),
-      source: 'job_failure'
-    }
+      source: 'job_failure',
+    },
   ])('logs $name as opened from its source', async ({ context, source }) => {
     const trackAgentPanelOpened = vi.fn()
     vi.mocked(useTelemetry).mockReturnValue(
-      fromPartial({ trackAgentPanelOpened })
+      fromPartial({ trackAgentPanelOpened }),
     )
     const panel = useAgentPanelStore()
     panel.enabled = true
@@ -108,7 +107,10 @@ describe('useAskAgentAboutIssues', () => {
 
     await askAgentAboutIssues(context)
 
-    expect(trackAgentPanelOpened).toHaveBeenCalledWith({ source })
+    expect(trackAgentPanelOpened).toHaveBeenCalledWith({
+      source,
+      auth_state: 'signed_out',
+    })
   })
 
   it('does nothing when the agent is unavailable', async () => {
@@ -136,7 +138,7 @@ describe('useAskAgentAboutIssues', () => {
     expect(consent.withConsent).toHaveBeenCalledWith(
       'button_click',
       expect.any(Function),
-      { errorContext: expect.objectContaining(CONTEXT) }
+      { errorContext: expect.objectContaining(CONTEXT) },
     )
     expect(panel.isOpen).toBe(false)
     expect(panel.pendingErrorContext).toBeNull()
@@ -192,7 +194,7 @@ describe('useAskAgentAboutIssues', () => {
     const workflowStore = useWorkflowStore()
     Object.defineProperty(workflowStore, 'activeWorkflow', {
       configurable: true,
-      value: createMockLoadedWorkflow({ path: 'workflows/broken.json' })
+      value: createMockLoadedWorkflow({ path: 'workflows/broken.json' }),
     })
     let accept = () => {}
     consent.withConsent.mockImplementation(async (_trigger, onAccept) => {
@@ -203,13 +205,13 @@ describe('useAskAgentAboutIssues', () => {
     await askAgentAboutIssues(CONTEXT)
     Object.defineProperty(workflowStore, 'activeWorkflow', {
       configurable: true,
-      value: createMockLoadedWorkflow({ path: 'workflows/other.json' })
+      value: createMockLoadedWorkflow({ path: 'workflows/other.json' }),
     })
     accept()
 
     expect(panel.isOpen).toBe(true)
     expect(panel.pendingErrorContext).toMatchObject({
-      workflowPath: 'workflows/broken.json'
+      workflowPath: 'workflows/broken.json',
     })
   })
 
@@ -219,7 +221,7 @@ describe('useAskAgentAboutIssues', () => {
     const workflowStore = useWorkflowStore()
     Object.defineProperty(workflowStore, 'activeWorkflow', {
       configurable: true,
-      value: createMockLoadedWorkflow({ path: 'workflows/current.json' })
+      value: createMockLoadedWorkflow({ path: 'workflows/current.json' }),
     })
     let accept = () => {}
     consent.withConsent.mockImplementation(async (_trigger, onAccept) => {
@@ -228,7 +230,7 @@ describe('useAskAgentAboutIssues', () => {
     const beforeAttach = vi.fn(async () => {
       Object.defineProperty(workflowStore, 'activeWorkflow', {
         configurable: true,
-        value: createMockLoadedWorkflow({ path: 'workflows/job.json' })
+        value: createMockLoadedWorkflow({ path: 'workflows/job.json' }),
       })
       return true
     })
@@ -239,7 +241,9 @@ describe('useAskAgentAboutIssues', () => {
 
     accept()
     await vi.waitFor(() =>
-      expect(panel.pendingErrorContext?.workflowPath).toBe('workflows/job.json')
+      expect(panel.pendingErrorContext?.workflowPath).toBe(
+        'workflows/job.json',
+      ),
     )
     expect(beforeAttach).toHaveBeenCalledOnce()
   })
@@ -268,7 +272,7 @@ describe('useAskAgentAboutIssues', () => {
     expect(consent.withConsent).toHaveBeenCalledWith(
       'button_click',
       expect.any(Function),
-      { errorContext: undefined }
+      { errorContext: undefined },
     )
   })
 
@@ -286,8 +290,8 @@ describe('useAskAgentAboutIssues', () => {
     await vi.waitFor(() =>
       expect(reportError).toHaveBeenCalledWith(failure, {
         surface: 'agent',
-        errorType: 'agent_ask_attach_failure'
-      })
+        errorType: 'agent_ask_attach_failure',
+      }),
     )
   })
 
@@ -306,14 +310,14 @@ describe('useAskAgentAboutIssues', () => {
     panel.enabled = true
     Object.defineProperty(useWorkflowStore(), 'activeWorkflow', {
       configurable: true,
-      value: createMockLoadedWorkflow({ path: 'workflows/broken.json' })
+      value: createMockLoadedWorkflow({ path: 'workflows/broken.json' }),
     })
     const { askAgentAboutIssues } = useAskAgentAboutIssues()
 
     await askAgentAboutIssues(CONTEXT)
 
     expect(panel.pendingErrorContext?.workflowPath).toBe(
-      'workflows/broken.json'
+      'workflows/broken.json',
     )
   })
 
@@ -322,7 +326,7 @@ describe('useAskAgentAboutIssues', () => {
     panel.enabled = true
     Object.defineProperty(useWorkflowStore(), 'activeWorkflow', {
       configurable: true,
-      value: null
+      value: null,
     })
     const { askAgentAboutIssues } = useAskAgentAboutIssues()
 

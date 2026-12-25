@@ -4,7 +4,7 @@
  * shown in the merge lab become wrong — which is worse than showing nothing —
  * so the vectors fail here rather than misinform someone in the UI.
  */
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 import { reactive } from 'vue'
 
 import { getMergeScenarios, runScenario } from './mergeScenarios'
@@ -26,7 +26,7 @@ describe('merge scenarios', () => {
     expect(simulation.entries.map((entry) => entry.verdict)).toEqual([
       { kind: 'applied' },
       { kind: 'no-op', because: 'delete-wins' },
-      { kind: 'applied' }
+      { kind: 'applied' },
     ])
     // The whole point of the scenario: the widget edit made while the node was
     // deleted is gone, and the re-added node carries the add's own payload.
@@ -40,7 +40,7 @@ describe('merge scenarios', () => {
     expect(winner.verdict).toEqual({ kind: 'applied' })
     expect(loser.verdict.kind).toBe('lww-dropped')
     expect(
-      loser.verdict.kind === 'lww-dropped' && loser.verdict.incumbent?.[2]
+      loser.verdict.kind === 'lww-dropped' && loser.verdict.incumbent?.[2],
     ).toBe(winner.opId)
     expect(loser.explanation).toContain('Last-writer-wins')
   })
@@ -49,31 +49,32 @@ describe('merge scenarios', () => {
     const source = scenario('stale-write-loses')
     const winnerOp = source.batches.flat().at(0)
     const loserOp = source.batches.flat().at(1)
-    if (!winnerOp || !loserOp) throw new Error('scenario needs two writes')
+    assert.exists(winnerOp, 'scenario needs two writes')
+    assert.exists(loserOp, 'scenario needs two writes')
     const laterOp = {
       ...winnerOp,
       op_id: crypto.randomUUID().replaceAll('-', ''),
-      base_version: winnerOp.base_version + 1
+      base_version: winnerOp.base_version + 1,
     }
     const [winner, loser, later] = runScenario({
       ...source,
-      batches: [[winnerOp, loserOp, laterOp]]
+      batches: [[winnerOp, loserOp, laterOp]],
     }).entries
 
     expect(loser.verdict).toEqual({
       kind: 'lww-dropped',
-      incumbent: winner.stamp
+      incumbent: winner.stamp,
     })
     expect(loser.verdict).not.toEqual({
       kind: 'lww-dropped',
-      incumbent: later.stamp
+      incumbent: later.stamp,
     })
   })
 
   it('distinguishes an idempotent resend from a conflict', () => {
     expect(verdicts('idempotent-resend')).toEqual([
       { kind: 'applied' },
-      { kind: 'no-op', because: 'duplicate-op-id' }
+      { kind: 'no-op', because: 'duplicate-op-id' },
     ])
   })
 
@@ -113,7 +114,7 @@ describe('merge scenarios', () => {
     // Regression: a deep reactive proxy reaching mint()'s structuredClone
     // threw DataCloneError and took the whole merge lab down.
     const proxied = reactive({
-      ...scenario('delete-then-write-then-add')
+      ...scenario('delete-then-write-then-add'),
     })
 
     expect(() => runScenario(proxied)).not.toThrow()

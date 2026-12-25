@@ -56,13 +56,13 @@
 </template>
 
 <script setup lang="ts">
+import MarkdownText from '@comfyorg/design-system/common/MarkdownText'
+import ModelInfoField from '@comfyorg/design-system/field/ModelInfoField'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import ModelInfoField from '@comfyorg/design-system/field/ModelInfoField'
 import type { components } from '@/types/comfyRegistryTypes'
 import { isSafeExternalUrl } from '@/utils/urlSafety'
-import MarkdownText from '@comfyorg/design-system/common/MarkdownText'
 
 const { t } = useI18n()
 
@@ -78,7 +78,7 @@ const { nodePack } = defineProps<{
 const safeRepositoryHref = computed<string | undefined>(() =>
   nodePack.repository && isSafeExternalUrl(nodePack.repository)
     ? nodePack.repository
-    : undefined
+    : undefined,
 )
 
 const isGitHubLink = (url: string): boolean => url.includes('github.com')
@@ -109,7 +109,7 @@ interface LicenseObject {
 }
 
 const parseLicenseObject = (
-  licenseObj: LicenseObject
+  licenseObj: LicenseObject,
 ): { text: string; isUrl: boolean } => {
   const licenseFile = licenseObj.file || licenseObj.text
 
@@ -121,28 +121,28 @@ const parseLicenseObject = (
     const url = createLicenseUrl(licenseFile, nodePack.repository)
     return {
       text: url,
-      isUrl: !!url && isSafeExternalUrl(url)
+      isUrl: !!url && isSafeExternalUrl(url),
     }
   } else if (licenseObj.text) {
     return {
       text: licenseObj.text,
-      isUrl: false
+      isUrl: false,
     }
   } else if (typeof licenseFile === 'string') {
     // Return the license file name if repository is missing
     return {
       text: licenseFile,
-      isUrl: false
+      isUrl: false,
     }
   }
   return {
     text: JSON.stringify(licenseObj),
-    isUrl: false
+    isUrl: false,
   }
 }
 
 const formatLicense = (
-  license: string
+  license: string,
 ): { text: string; isUrl: boolean } | null => {
   // Treat "{}" JSON string as undefined
   if (license === '{}') return null
@@ -159,12 +159,12 @@ const formatLicense = (
       const url = createLicenseUrl(license, nodePack.repository)
       return {
         text: url,
-        isUrl: !!url && isSafeExternalUrl(url)
+        isUrl: !!url && isSafeExternalUrl(url),
       }
     }
     return {
       text: license,
-      isUrl: false
+      isUrl: false,
     }
   }
 }
@@ -180,6 +180,6 @@ const licenseInfo = computed(() => {
  * clickable `href`.
  */
 const safeLicenseHref = computed<string | undefined>(() =>
-  licenseInfo.value?.isUrl ? licenseInfo.value.text : undefined
+  licenseInfo.value?.isUrl ? licenseInfo.value.text : undefined,
 )
 </script>

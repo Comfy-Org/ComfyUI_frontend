@@ -30,7 +30,7 @@
               'group relative mr-3 grid grid-cols-[min-content_minmax(0,1fr)] items-stretch',
               row.flexClass,
               rowSpacingClass(row.showsControl),
-              rowEdgeClass(sectionIndex, rowIndex)
+              rowEdgeClass(sectionIndex, rowIndex),
             )
           "
         >
@@ -47,7 +47,7 @@
                 label: row.widget.label,
                 type: row.widget.slotMetadata.type,
                 shape: row.widget.slotMetadata.shape,
-                boundingRect: [0, 0, 0, 0]
+                boundingRect: [0, 0, 0, 0],
               }"
               :node-id
               :has-error="row.widget.hasError"
@@ -94,9 +94,9 @@
               $t(
                 'g.resizeWidgetHeight',
                 {
-                  name: row.widget.label || row.widget.name
+                  name: row.widget.label || row.widget.name,
                 },
-                { escapeParameter: false }
+                { escapeParameter: false },
               )
             "
             :min-height="row.floorHeight"
@@ -109,6 +109,9 @@
 </template>
 
 <script setup lang="ts">
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useResizeObserver } from '@vueuse/core'
 import {
   computed,
   inject,
@@ -118,25 +121,21 @@ import {
   provide,
   shallowRef,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import type { FunctionalComponent } from 'vue'
-
-import { useResizeObserver } from '@vueuse/core'
 
 import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
 import AppInput from '@/renderer/extensions/linearMode/AppInput.vue'
 import {
   growableRegionsKey,
-  userHeightTrack
+  userHeightTrack,
 } from '@/renderer/extensions/vueNodes/layout/useGrowableRegions'
 import type { BodyItem } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
 import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
 import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widgetGrid'
 import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { cn } from '@comfyorg/tailwind-utils'
 import { AdvancedWidgetRingKey } from '@/types/widgetTypes'
 
 import GrowableRegionHandle from './GrowableRegionHandle.vue'
@@ -165,14 +164,14 @@ function rowEdgeClass(sectionIndex: number, rowIndex: number) {
     sectionIndex === 0 && rowIndex === 0 && 'mt-0',
     sectionIndex === lastSection &&
       rowIndex === sections.value[lastSection].rows.length - 1 &&
-      'mb-0'
+      'mb-0',
   )
 }
 
 function rowSizing(
   name: string,
   growable: boolean,
-  sizing: WidgetGridItem['sizing']
+  sizing: WidgetGridItem['sizing'],
 ) {
   const minHeight = sizing ? `${minRowHeight(sizing)}px` : undefined
   if (!growable)
@@ -183,7 +182,7 @@ function rowSizing(
       fills: false,
       flexClass: 'flex-none',
       style: { minHeight },
-      controlClass: 'grid min-w-0 grid-cols-1 self-center'
+      controlClass: 'grid min-w-0 grid-cols-1 self-center',
     }
   const maxHeight = sizing?.kind === 'growable' ? sizing.maxHeight : undefined
   const userHeight = growableRegions?.heightOf(name)
@@ -199,10 +198,10 @@ function rowSizing(
     style: fills
       ? {
           minHeight,
-          maxHeight: maxHeight === undefined ? undefined : `${maxHeight}px`
+          maxHeight: maxHeight === undefined ? undefined : `${maxHeight}px`,
         }
       : { minHeight, gridTemplateRows: userHeightTrack(userHeight) },
-    controlClass: 'grid min-w-0 grid-cols-1'
+    controlClass: 'grid min-w-0 grid-cols-1',
   }
 }
 
@@ -212,7 +211,7 @@ const {
   canSelectInputs = false,
   nodeId,
   nodeTitle,
-  syncLayout = true
+  syncLayout = true,
 } = defineProps<{
   processedWidgets: WidgetGridItem[]
   nodeType: string
@@ -228,7 +227,7 @@ const socketRow = {
   showsControl: false,
   part: 'socket-row',
   testId: undefined,
-  slotClass: 'col-span-full'
+  slotClass: 'col-span-full',
 }
 const rowKinds = {
   control: {
@@ -237,10 +236,10 @@ const rowKinds = {
     standalone: false,
     testId: 'node-widget',
     slotClass:
-      'h-(--node-widget-height) min-h-full w-3 **:data-[part=slot-dot]:after:inset-[0_-6px_0_-9px] **:data-[part=slot-dot]:after:w-auto opacity-0 transition-opacity duration-150 group-hover:opacity-100 has-[.lg-slot--compatible,.lg-slot--connected]:opacity-100'
+      'h-(--node-widget-height) min-h-full w-3 **:data-[part=slot-dot]:after:inset-[0_-6px_0_-9px] **:data-[part=slot-dot]:after:w-auto opacity-0 transition-opacity duration-150 group-hover:opacity-100 has-[.lg-slot--compatible,.lg-slot--connected]:opacity-100',
   },
   socket: { ...socketRow, standalone: true },
-  convertedSocket: { ...socketRow, standalone: false }
+  convertedSocket: { ...socketRow, standalone: false },
 }
 
 function rowKind(widget: WidgetGridItem) {
@@ -270,7 +269,7 @@ function bodyItem(row: RawRow): BodyItem {
     input,
     growable: fillsSpace(row),
     sizing: row.sizing,
-    userHeight: row.userHeight
+    userHeight: row.userHeight,
   }
 }
 
@@ -285,7 +284,7 @@ function contentKeys(key: string, measure: ReturnType<typeof measureOf>) {
     key,
     measure,
     rowContentKey: measure === 'row' ? key : undefined,
-    controlContentKey: measure === 'control' ? key : undefined
+    controlContentKey: measure === 'control' ? key : undefined,
   }
 }
 
@@ -306,12 +305,12 @@ function placed(row: RawRow) {
     controlClass:
       row.growable || row.widget.vueComponent === WidgetLegacy
         ? 'grid min-w-0 grid-cols-1'
-        : 'grid min-w-0 grid-cols-1 self-center'
+        : 'grid min-w-0 grid-cols-1 self-center',
   }
 }
 
 const renderedRows = computed(() =>
-  fillWithLastLegacyRow(rawRows.value).map(placed)
+  fillWithLastLegacyRow(rawRows.value).map(placed),
 )
 
 function widgetItems() {
@@ -336,8 +335,8 @@ function fillWithLastLegacyRow(rows: typeof rawRows.value) {
     {
       ...last,
       flexClass: 'grow shrink-0',
-      controlClass: 'grid min-w-0 grid-cols-1'
-    }
+      controlClass: 'grid min-w-0 grid-cols-1',
+    },
   ]
 }
 
@@ -356,17 +355,17 @@ const rawRows = computed(() =>
         ...rowSizing(
           widget.name,
           showsControl && shouldExpand(widget.type, sizing),
-          sizing
-        )
-      }
+          sizing,
+        ),
+      },
     ]
-  })
+  }),
 )
 
 function shortFieldLabel(
   widget: WidgetGridItem,
   groupName: string,
-  groupLabel?: string
+  groupLabel?: string,
 ) {
   const field =
     widget.spec?.display_name ?? widget.name.slice(groupName.length + 1)
@@ -391,7 +390,7 @@ const sections = computed(() => {
         name,
         label,
         role: label ? 'group' : undefined,
-        rows: [row]
+        rows: [row],
       })
       continue
     }
@@ -400,13 +399,13 @@ const sections = computed(() => {
       result.push({
         key: row.widget.renderKey,
         element: SectionContents,
-        rows: [row]
+        rows: [row],
       })
       continue
     }
     section.rows.push({
       ...row,
-      displayLabel: shortFieldLabel(row.widget, section.name, section.label)
+      displayLabel: shortFieldLabel(row.widget, section.name, section.label),
     })
   }
   return result
@@ -416,17 +415,17 @@ async function restoreRowFocus(name: string) {
   const group = name.slice(0, name.lastIndexOf('.'))
   await nextTick()
   const remaining = sections.value.filter((section) =>
-    section.name?.startsWith(`${group}.`)
+    section.name?.startsWith(`${group}.`),
   )
   const candidates = [
     name,
     ...remaining.map((section) => section.name).reverse(),
-    `${group}.$add`
+    `${group}.$add`,
   ]
   for (const candidate of candidates) {
     if (!candidate) continue
     const button = grid.value?.querySelector<HTMLButtonElement>(
-      `[data-widget-name="${CSS.escape(candidate)}"] button:not(:disabled)`
+      `[data-widget-name="${CSS.escape(candidate)}"] button:not(:disabled)`,
     )
     if (button) {
       button.focus()
@@ -436,11 +435,11 @@ async function restoreRowFocus(name: string) {
 }
 
 const expands = computed(
-  () => renderedRows.value.some((row) => row.fills) || undefined
+  () => renderedRows.value.some((row) => row.fills) || undefined,
 )
 
 const layoutKey = computed(() =>
-  renderedRows.value.map(({ key, measure }) => `${key}:${measure}`).join('|')
+  renderedRows.value.map(({ key, measure }) => `${key}:${measure}`).join('|'),
 )
 
 const measured = shallowRef<HTMLElement[]>([])

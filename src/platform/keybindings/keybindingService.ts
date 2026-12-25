@@ -1,17 +1,27 @@
+import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
+import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import { KeyComboImpl } from '@comfyorg/keybindings/keyCombo'
+import { zKeybinding } from '@comfyorg/keybindings/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { isCloud } from '@/platform/distribution/types'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { isModalOpen } from '@/utils/modalUtil'
+import { isModalOpen, openModalSource } from '@/utils/modalUtil'
+import type { ModalSource } from '@/utils/modalUtil'
 
 import { CORE_KEYBINDINGS } from './defaults'
 import { consultEscapeOverride } from './escapeOverride'
-import { KeyComboImpl } from '@comfyorg/keybindings/keyCombo'
-import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
-import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
-import { zKeybinding } from '@comfyorg/keybindings/types'
+
+/**
+ * Safari autofill and password managers dispatch synthetic `keydown` events
+ * with no `key`. They are not shortcuts, and a key combo cannot be built from
+ * them.
+ */
+function hasKey(event: KeyboardEvent): boolean {
+  return typeof event.key === 'string' && event.key !== ''
+}
 
 function readSavedBindings(saved: unknown[]) {
   const valid = saved.flatMap((entry) => {
@@ -22,19 +32,52 @@ function readSavedBindings(saved: unknown[]) {
     bindings: valid
       .filter((binding) => !isExcludedFromDistribution(binding))
       .map((binding) => new KeybindingImpl(binding)),
-    invalidCount: saved.length - valid.length
+    invalidCount: saved.length - valid.length,
   }
 }
 
 function reportDegradedRestore(
   message: string,
-  context: Record<string, unknown>
+  context: Record<string, unknown>,
 ) {
   reportError(new Error(message), {
     errorType: 'failure_restoring_user_keybindings',
     surface: 'platform',
     tags: { outcome: 'degraded' },
-    context
+    context,
+  })
+}
+
+const SAVE_COMMAND_IDS = new Set([
+  'Comfy.SaveWorkflow',
+  'Comfy.SaveWorkflowAs',
+  'Comfy.ExportWorkflow',
+])
+
+const GENERATED_DIALOG_KEY = /^dialog-[a-z0-9]+$/
+
+function toDialogKeyTag(key: string) {
+  if (GENERATED_DIALOG_KEY.test(key)) return 'generated'
+  if (key.startsWith('extension-')) return 'extension'
+  return 'other'
+}
+
+function reportBlockedSave(
+  commandId: string,
+  source: ModalSource,
+  dialogKey: string | undefined,
+) {
+  reportError(new Error('Save shortcut blocked by an open modal'), {
+    errorType: 'keybinding_blocked_by_modal',
+    surface: 'workspace',
+    level: 'warning',
+    sentryMode: 'never',
+    logToConsole: false,
+    tags: {
+      command_id: commandId,
+      modal_source: source,
+      ...(dialogKey && { dialog_key: toDialogKeyTag(dialogKey) }),
+    },
   })
 }
 
@@ -50,6 +93,23 @@ export function useKeybindingService() {
   const commandStore = useCommandStore()
   const settingStore = useSettingStore()
   const dialogStore = useDialogStore()
+  const reportedBlockedSaves = new Set<string>()
+
+  function reportBlockedSaveOnce(
+    event: KeyboardEvent,
+    commandId: string,
+    source: ModalSource,
+  ) {
+    if (event.repeat || !SAVE_COMMAND_IDS.has(commandId)) return
+    const key = `${commandId}:${source}`
+    if (reportedBlockedSaves.has(key)) return
+    reportedBlockedSaves.add(key)
+    reportBlockedSave(
+      commandId,
+      source,
+      source === 'managed_dialog' ? dialogStore.dialogStack[0]?.key : undefined,
+    )
+  }
 
   function getExecutableKeybinding(keyCombo: KeyComboImpl) {
     const keybinding = keybindingStore.getKeybinding(keyCombo)
@@ -59,7 +119,7 @@ export function useKeybindingService() {
   }
 
   function executeCanvasKeybinding(event: KeyboardEvent): boolean {
-    if (event.type !== 'keydown' || event.repeat) return false
+    if (event.type !== 'keydown' || event.repeat || !hasKey(event)) return false
     if (isModalOpen(dialogStore.dialogStack.length)) return false
 
     const keybinding = getExecutableKeybinding(KeyComboImpl.fromEvent(event))
@@ -72,6 +132,8 @@ export function useKeybindingService() {
   }
 
   async function keybindHandler(event: KeyboardEvent) {
+    if (!hasKey(event)) return
+
     const keyCombo = KeyComboImpl.fromEvent(event)
     if (keyCombo.isModifier) {
       return
@@ -109,10 +171,12 @@ export function useKeybindingService() {
           return
         }
       }
-      if (isModalOpen(dialogStore.dialogStack.length)) {
+      const modalSource = openModalSource(dialogStore.dialogStack.length)
+      if (modalSource) {
         if (keyCombo.ctrl) {
           event.preventDefault()
         }
+        reportBlockedSaveOnce(event, keybinding.commandId, modalSource)
         return
       }
 
@@ -131,13 +195,13 @@ export function useKeybindingService() {
       const runCommandIds = new Set([
         'Comfy.QueuePrompt',
         'Comfy.QueuePromptFront',
-        'Comfy.QueueSelectedOutputNodes'
+        'Comfy.QueueSelectedOutputNodes',
       ])
       if (runCommandIds.has(keybinding.commandId)) {
         await commandStore.execute(keybinding.commandId, {
           metadata: {
-            trigger_source: 'keybinding'
-          }
+            trigger_source: 'keybinding',
+          },
         })
       } else {
         await commandStore.execute(keybinding.commandId)
@@ -175,20 +239,20 @@ export function useKeybindingService() {
 
   function registerUserKeybindings() {
     const unset = readSavedBindings(
-      settingStore.get('Comfy.Keybinding.UnsetBindings')
+      settingStore.get('Comfy.Keybinding.UnsetBindings'),
     )
     const added = readSavedBindings(
-      settingStore.get('Comfy.Keybinding.NewBindings')
+      settingStore.get('Comfy.Keybinding.NewBindings'),
     )
     const conflicts = keybindingStore.restoreSavedChoices({
       unsetBindings: unset.bindings,
-      newBindings: added.bindings
+      newBindings: added.bindings,
     })
 
     const invalidCount = unset.invalidCount + added.invalidCount
     if (invalidCount > 0) {
       reportDegradedRestore('Saved keybindings contain malformed entries', {
-        invalidCount
+        invalidCount,
       })
     }
     const conflict = conflicts.at(0)
@@ -197,7 +261,7 @@ export function useKeybindingService() {
         combo: conflict.incoming.combo.serialize(),
         existingCommandId: conflict.existing.commandId,
         incomingCommandId: conflict.incoming.commandId,
-        conflictCount: conflicts.length
+        conflictCount: conflicts.length,
       })
     }
   }
@@ -206,7 +270,7 @@ export function useKeybindingService() {
     await settingStore.setMany({
       'Comfy.Keybinding.NewBindings': keybindingStore.getUserKeybindingValues(),
       'Comfy.Keybinding.UnsetBindings':
-        keybindingStore.getUserUnsetKeybindingValues()
+        keybindingStore.getUserUnsetKeybindingValues(),
     })
   }
 
@@ -215,6 +279,6 @@ export function useKeybindingService() {
     keybindHandler,
     registerCoreKeybindings,
     registerUserKeybindings,
-    persistUserKeybindings
+    persistUserKeybindings,
   }
 }

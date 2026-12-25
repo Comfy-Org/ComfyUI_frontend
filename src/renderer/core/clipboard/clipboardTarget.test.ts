@@ -18,32 +18,32 @@ describe('shouldIgnoreCopyPaste', () => {
   it.for([
     {
       name: 'a textarea',
-      make: () => document.createElement('textarea')
+      make: () => document.createElement('textarea'),
     },
     {
       name: 'a text input',
       make: () =>
-        Object.assign(document.createElement('input'), { type: 'text' })
+        Object.assign(document.createElement('input'), { type: 'text' }),
     },
     {
       name: 'a search input',
       make: () =>
-        Object.assign(document.createElement('input'), { type: 'search' })
+        Object.assign(document.createElement('input'), { type: 'search' }),
     },
     {
       name: 'a contenteditable element',
       make: () =>
         Object.assign(document.createElement('div'), {
-          contentEditable: 'true'
-        })
-    }
+          contentEditable: 'true',
+        }),
+    },
   ])('ignores events targeting $name', ({ make }) => {
     expect(shouldIgnoreCopyPaste(mount(make()))).toBe(true)
   })
 
   it('handles events targeting a button input', () => {
     const button = mount(
-      Object.assign(document.createElement('input'), { type: 'button' })
+      Object.assign(document.createElement('input'), { type: 'button' }),
     )
     expect(shouldIgnoreCopyPaste(button)).toBe(false)
   })
@@ -61,7 +61,7 @@ describe('shouldIgnoreCopyPaste', () => {
 
   it('handles events without a text selection', () => {
     expect(shouldIgnoreCopyPaste(mount(document.createElement('canvas')))).toBe(
-      false
+      false,
     )
   })
 

@@ -1,17 +1,21 @@
-import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { authCredentialOf } from '@comfyorg/api-client/authCredential'
+import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 import { webSessionRequests } from '@comfyorg/api-client/webSessionFetch'
-import { isDesktopHostSignedIn } from '@/platform/auth/desktopHost/desktopHostSession'
-import { isCloud } from '@/platform/distribution/types'
-import { api } from '@/scripts/api'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import {
+  isDesktopHostSignedIn,
+  reportDesktopHostWorkspaceTokenRefused,
+} from '@/platform/auth/desktopHost/desktopHostSession'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-import type { AuthHeader } from '@comfyorg/api-client/authTypes'
+import { isCloud } from '@/platform/distribution/types'
+import { api } from '@/scripts/api'
 
 import {
   PARTNER_NODE_TOKEN_HEADER,
-  agentPartnerNodeToken
+  agentPartnerNodeToken,
 } from './agentPartnerNodeToken'
 
 type AgentAuthRequestInit = NonNullable<Parameters<typeof api.fetchApi>[1]>
@@ -48,7 +52,7 @@ async function agentAuthHeader(): Promise<AuthHeader | null> {
   const authStore = useAuthStore()
   if (!authStore.isAuthenticated) return null
   return {
-    Authorization: `Bearer ${await authStore.getWorkspaceAuthTokenOrThrow()}`
+    Authorization: `Bearer ${await authStore.getWorkspaceAuthTokenOrThrow()}`,
   }
 }
 
@@ -83,7 +87,7 @@ export function agentSettingsCredentialRail(): AgentCredentialRail {
 }
 
 export async function withAgentAuth(
-  init: AgentAuthRequestInit
+  init: AgentAuthRequestInit,
 ): Promise<AgentAuthRequestInit> {
   if (isCloud) return init
   const header = await agentAuthHeader()
@@ -99,16 +103,31 @@ export async function withAgentAuth(
     headers,
     redirect: 'error',
     onAuthScheme: () => init.onAuthScheme?.('cloud-auth-header'),
-    onAuthCredential: () => init.onAuthCredential?.(attached)
+    onAuthCredential: () => init.onAuthCredential?.(attached),
   }
 }
 
+let lastSocketCredential: string | null = null
+let socketAuthReads = 0
+
 export async function agentSocketAuthParams(): Promise<URLSearchParams | null> {
   if (isCloud) return api.socketAuthParams()
+  const read = ++socketAuthReads
   const params = new URLSearchParams()
   const header = await agentAuthHeader()
-  if (header) params.set('token', credentialValue(header))
+  const credential = header ? credentialValue(header) : null
+  if (read === socketAuthReads) lastSocketCredential = credential
+  if (credential !== null) params.set('token', credential)
   return params
+}
+
+/**
+ * The events socket refused the credential it connected with. On Desktop, the
+ * next connect asks Desktop for a new token instead of resending that one.
+ */
+export function reportAgentSocketCredentialRefused(): void {
+  if (lastSocketCredential !== null && isDesktopHostSignedIn())
+    reportDesktopHostWorkspaceTokenRefused(lastSocketCredential)
 }
 
 export function hasAgentCredential(): boolean {
@@ -167,7 +186,7 @@ async function settledUserAuthHeader(): Promise<AuthHeader | null> {
       useApiKeyAuthStore().whenValidated(),
       new Promise<void>((resolve) => {
         expiry = setTimeout(resolve, KEY_VALIDATION_TIMEOUT_MS)
-      })
+      }),
     ])
   } finally {
     // The losing branch of a race stays pending; without this a send leaves a
@@ -188,7 +207,7 @@ export async function ensureSignedIn(): Promise<boolean> {
     reportError(error, {
       surface: 'agent',
       errorType: 'failure_opening_agent_sign_in_dialog',
-      level: 'warning'
+      level: 'warning',
     })
     return false
   }

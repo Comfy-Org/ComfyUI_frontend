@@ -1,22 +1,21 @@
+import Spinner from '@comfyorg/design-system/spinner/Spinner'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { render, screen } from '@testing-library/vue'
-
-import Spinner from '@comfyorg/design-system/spinner/Spinner'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { useSystemStatsStore } from '@/stores/systemStatsStore'
-import { useThemeStore } from '@/platform/theme/themeStore'
 import PackCard from '@/platform/customNodes/manager/components/manager/packCard/PackCard.vue'
 import type {
   MergedNodePack,
-  RegistryPack
+  RegistryPack,
 } from '@/platform/customNodes/manager/types/comfyManagerTypes'
+import { useThemeStore } from '@/platform/theme/themeStore'
+import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 vi.mock<unknown>(import('@/config'), () => ({
   default: {
-    app_version: '1.24.0-1'
-  }
+    app_version: '1.24.0-1',
+  },
 }))
 
 describe('PackCard', () => {
@@ -30,7 +29,7 @@ describe('PackCard', () => {
         python_version: '3.11',
         pytorch_version: '2.1',
         embedded_python: false,
-        argv: []
+        argv: [],
       },
       devices: [
         {
@@ -40,9 +39,9 @@ describe('PackCard', () => {
           vram_total: 0,
           vram_free: 0,
           torch_vram_total: 0,
-          torch_vram_free: 0
-        }
-      ]
+          torch_vram_free: 0,
+        },
+      ],
     }
     useThemeStore().activePresetId = 'light'
   })
@@ -54,7 +53,7 @@ describe('PackCard', () => {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: enMessages }
+      messages: { en: enMessages },
     })
 
     return render(PackCard, {
@@ -62,14 +61,14 @@ describe('PackCard', () => {
       global: {
         plugins: [i18n],
         components: {
-          Spinner
+          Spinner,
         },
         stubs: {
           PackBanner: true,
           PackVersionBadge: true,
-          PackCardFooter: true
-        }
-      }
+          PackCardFooter: true,
+        },
+      },
     })
   }
 
@@ -79,8 +78,8 @@ describe('PackCard', () => {
     description: 'Test package description',
     author: 'Test Author',
     latest_version: {
-      createdAt: '2024-01-01T00:00:00Z'
-    }
+      createdAt: '2024-01-01T00:00:00Z',
+    },
   }
 
   describe('basic rendering', () => {
@@ -101,7 +100,7 @@ describe('PackCard', () => {
     it('should apply selected ring when isSelected is true', () => {
       const { container } = renderComponent({
         nodePack: mockNodePack,
-        isSelected: true
+        isSelected: true,
       })
 
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- CSS class has no ARIA role
@@ -111,7 +110,7 @@ describe('PackCard', () => {
     it('should not apply selected ring when isSelected is false', () => {
       const { container } = renderComponent({
         nodePack: mockNodePack,
-        isSelected: false
+        isSelected: false,
       })
 
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- CSS class has no ARIA role
@@ -152,10 +151,10 @@ describe('PackCard', () => {
     it('should handle missing description', () => {
       const packWithoutDescription = {
         ...mockNodePack,
-        description: undefined
+        description: undefined,
       }
       const { container } = renderComponent({
-        nodePack: packWithoutDescription
+        nodePack: packWithoutDescription,
       })
 
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <p> has no implicit ARIA role
@@ -173,7 +172,7 @@ describe('PackCard', () => {
     it('should use localized singular/plural nodes label', () => {
       const packWithNodes = {
         ...mockNodePack,
-        comfy_nodes: ['node-a']
+        comfy_nodes: ['node-a'],
       } as MergedNodePack
 
       renderComponent({ nodePack: packWithNodes })

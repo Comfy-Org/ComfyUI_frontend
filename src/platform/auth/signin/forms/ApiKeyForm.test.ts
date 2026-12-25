@@ -23,16 +23,16 @@ const i18n = createI18n({
           helpText: 'Need an API key?',
           generateKey: 'Get one here',
           whitelistInfo: 'About non-whitelisted sites',
-          description: 'Use your Comfy API key to enable API Nodes'
-        }
+          description: 'Use your Comfy API key to enable API Nodes',
+        },
       },
       g: {
         back: 'Back',
         save: 'Save',
-        learnMore: 'Learn more'
-      }
-    }
-  }
+        learnMore: 'Learn more',
+      },
+    },
+  },
 })
 
 describe('ApiKeyForm', () => {
@@ -44,7 +44,7 @@ describe('ApiKeyForm', () => {
     const user = userEvent.setup()
     const result = render(ApiKeyForm, {
       global: { plugins: [i18n] },
-      props
+      props,
     })
     return { ...result, user }
   }
@@ -79,17 +79,17 @@ describe('ApiKeyForm', () => {
     renderComponent()
 
     expect(
-      screen.getByText('Need an API key?', { exact: false })
+      screen.getByText('Need an API key?', { exact: false }),
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Get one here' })).toHaveAttribute(
       'href',
-      `${getComfyPlatformBaseUrl()}/profile/api-keys?utm_source=comfyui&utm_medium=app&utm_content=api-key-form`
+      `${getComfyPlatformBaseUrl()}/profile/api-keys?utm_source=comfyui&utm_medium=app&utm_content=api-key-form`,
     )
     expect(
-      screen.getByRole('link', { name: 'About non-whitelisted sites' })
+      screen.getByRole('link', { name: 'About non-whitelisted sites' }),
     ).toHaveAttribute(
       'href',
-      'https://docs.comfy.org/tutorials/partner-nodes/overview?utm_source=comfyui_local&utm_medium=product&utm_campaign=api_key_sign_in#log-in-with-comfyui-account-api-key-on-non-whitelisted-websites'
+      'https://docs.comfy.org/tutorials/partner-nodes/overview?utm_source=comfyui_local&utm_medium=product&utm_campaign=api_key_sign_in#log-in-with-comfyui-account-api-key-on-non-whitelisted-websites',
     )
   })
 })

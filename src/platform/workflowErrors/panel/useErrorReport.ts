@@ -1,18 +1,15 @@
+import type { SystemStats } from '@comfyorg/api-client/types'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { until } from '@vueuse/core'
 import { computed, reactive, toValue, watch } from 'vue'
-
 import type { MaybeRefOrGetter } from 'vue'
 
-import { until } from '@vueuse/core'
-
+import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import { createCancelToken } from '@/utils/createCancelToken'
 import { generateErrorReport } from '@/utils/errorReportUtil'
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
-import type { SystemStats } from '@comfyorg/api-client/types'
 
 import { FALLBACK_EXCEPTION_TYPE } from './fallbackExceptionType'
 import type { ErrorCardData } from './types'
@@ -52,7 +49,7 @@ function reportMissingInput(input: ReportInput): void {
     surface: 'platform',
     errorType: `error_report_${input}_unavailable`,
     level: 'warning',
-    sentryMode: 'once_per_page'
+    sentryMode: 'once_per_page',
   })
 }
 
@@ -71,15 +68,15 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
     return Object.fromEntries(
       card.errors.map((error, idx) => [
         idx,
-        enrichedDetails[idx] ?? error.displayDetails ?? error.details
-      ])
+        enrichedDetails[idx] ?? error.displayDetails ?? error.details,
+      ]),
     )
   })
 
   watch(
     () => toValue(cardSource),
     async (card, _, onCleanup) => {
-      const { cancel, isCancelled } = createCancelToken()
+      const { cancel, isCancelled: isCanceled } = createCancelToken()
       onCleanup(cancel)
 
       for (const key of Object.keys(enrichedDetails)) {
@@ -93,9 +90,9 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
       if (runtimeErrors.length === 0) return
 
       const { systemStats, workflow } = await collectReportInputs()
-      if (isCancelled()) return
+      if (isCanceled()) return
       const logs = await fetchServerLogs()
-      if (isCancelled()) return
+      if (isCanceled()) return
 
       for (const { error, idx } of runtimeErrors) {
         try {
@@ -108,7 +105,7 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
             nodeType: card.title,
             systemStats,
             serverLogs: logs,
-            workflow
+            workflow,
           })
           enrichedDetails[idx] = report
         } catch (e) {
@@ -116,7 +113,7 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
         }
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return { displayedDetailsMap }

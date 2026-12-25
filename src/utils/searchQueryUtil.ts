@@ -22,7 +22,7 @@ function endsWithGitSuffix(input: string, end: number): boolean {
 
 function stripTrailingRun(
   input: string,
-  { stripGit }: { stripGit: boolean }
+  { stripGit }: { stripGit: boolean },
 ): string {
   let end = input.length
   while (end > 0) {
@@ -59,7 +59,7 @@ export function splitOnSeparators(input: string): string {
 function toComparableQuery(input: string): string {
   return stripTrailingRun(input.trim(), { stripGit: false }).replace(
     WHITESPACE_RUN,
-    ' '
+    ' ',
   )
 }
 
@@ -68,6 +68,6 @@ export function buildPackSearchFallbacks(query: string): string[] {
   const repoName = toRepoName(query)
   return uniq([repoName, splitOnSeparators(repoName)]).filter(
     (candidate) =>
-      candidate.length > 0 && toComparableQuery(candidate) !== comparableQuery
+      candidate.length > 0 && toComparableQuery(candidate) !== comparableQuery,
   )
 }

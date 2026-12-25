@@ -1,39 +1,41 @@
+import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { LGraph } from '@/lib/litegraph/src/litegraph'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import {
+  createWorkspaceRunEntry,
+  workspaceRunEntry,
+} from '@/platform/telemetry/workspaceRunEntry'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import {
-  createWorkspaceRunEntry,
-  workspaceRunEntry
-} from '@/platform/telemetry/workspaceRunEntry'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 
 import ComfyQueueButton from './ComfyQueueButton.vue'
 vi.mock(import('firebase/auth'))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: false
+  isCloud: false,
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
 
 const unreadyDeployment = vi.hoisted(() => ({
-  reason: null as 'stopped' | 'starting' | 'failed' | 'notReady' | null
+  reason: null as 'stopped' | 'starting' | 'failed' | 'notReady' | null,
 }))
 vi.mock(
   import('@/platform/workspace/composables/useUnreadyDeploymentRun'),
@@ -43,14 +45,14 @@ vi.mock(
       useUnreadyDeploymentRun: () => ({
         isSwitcherOnScreen: computed(() => true),
         unreadyReason: computed(() => unreadyDeployment.reason),
-        openSwitcherInsteadOfRun: async () => unreadyDeployment.reason !== null
-      })
+        openSwitcherInsteadOfRun: async () => unreadyDeployment.reason !== null,
+      }),
     }
-  }
+  },
 )
 
 const BatchCountEditStub = {
-  template: '<div data-testid="batch-count-edit" />'
+  template: '<div data-testid="batch-count-edit" />',
 }
 
 const i18n = createI18n({
@@ -70,15 +72,15 @@ const i18n = createI18n({
         stopRunInstantTooltip: 'Stop running',
         runWorkflow: 'Run workflow',
         runWorkflowFront: 'Run workflow front',
-        runWorkflowMissingResources: 'Workflow contains missing resources'
+        runWorkflowMissingResources: 'Workflow contains missing resources',
       },
       deploymentSwitcher: {
         runBlocked: {
           stopped: 'This deployment is stopped. Click to switch.',
           starting: 'This deployment is starting. Click to switch.',
           failed: 'This deployment failed. Click to switch.',
-          notReady: "This deployment isn't ready. Click to switch."
-        }
+          notReady: "This deployment isn't ready. Click to switch.",
+        },
       },
       subscription: {
         paymentRecovery: {
@@ -86,11 +88,11 @@ const i18n = createI18n({
           memberRunLabel: 'Run',
           ownerRunTooltip: 'Update payment to restore this subscription',
           memberRunTooltip:
-            'Ask your workspace owner to restore this subscription'
-        }
-      }
-    }
-  }
+            'Ask your workspace owner to restore this subscription',
+        },
+      },
+    },
+  },
 })
 
 function createTask(id: string, status: JobStatus): TaskItemImpl {
@@ -98,7 +100,7 @@ function createTask(id: string, status: JobStatus): TaskItemImpl {
     id,
     status,
     create_time: Date.now(),
-    priority: 1
+    priority: 1,
   }
 
   return new TaskItemImpl(job)
@@ -112,21 +114,21 @@ it('runs normally without Workspace attribution before launch settles', async ()
   const entry = createWorkspaceRunEntry()
   entry.capture(
     new URL(
-      'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace'
-    )
+      'https://cloud.comfy.org/?utm_source=comfy_platform&utm_medium=product&utm_campaign=workspace',
+    ),
   )
   vi.spyOn(workspaceRunEntry, 'isPending', 'get').mockImplementation(
-    () => entry.isPending
+    () => entry.isPending,
   )
   const { user } = renderQueueButton()
   const commands = useCommandStore()
   const startupWorkflow = {
     workflowId: 'startup-workflow',
     graph: new LGraph(),
-    graphGeneration: 0
+    graphGeneration: 0,
   }
   const runTarget = vi.fn(() =>
-    entry.forRun(startupWorkflow.workflowId, startupWorkflow.graph)
+    entry.forRun(startupWorkflow.workflowId, startupWorkflow.graph),
   )
   vi.mocked(commands.execute).mockImplementation(async () => {
     runTarget()
@@ -139,15 +141,17 @@ it('runs normally without Workspace attribution before launch settles', async ()
   expect(commands.execute).toHaveBeenCalledExactlyOnceWith(
     'Comfy.QueuePrompt',
     {
-      metadata: { subscribe_to_run: false, trigger_source: 'button' }
-    }
+      metadata: { subscribe_to_run: false, trigger_source: 'button' },
+    },
   )
   expect(runTarget).toHaveReturnedWith(undefined)
   expect(entry.bind({ ...startupWorkflow, deploymentConfirmed: true })).toBe(
-    true
+    true,
   )
   expect(runTarget()).toEqual({ workspace_target: 'workspace_web' })
 })
+
+const ROOT = toRootGraphId('7f6e5d4c-3b2a-4c1d-9e8f-7a6b5c4d3e2f')
 
 const missingModelCandidate: MissingModelCandidate = {
   nodeId: '1',
@@ -155,7 +159,7 @@ const missingModelCandidate: MissingModelCandidate = {
   widgetName: 'ckpt_name',
   isAssetSupported: false,
   name: 'missing.safetensors',
-  isMissing: true
+  isMissing: true,
 }
 
 const missingMediaCandidate: MissingMediaCandidate = {
@@ -164,50 +168,50 @@ const missingMediaCandidate: MissingMediaCandidate = {
   widgetName: 'image',
   mediaType: 'image',
   name: 'missing.png',
-  isMissing: true
+  isMissing: true,
 }
 
 const missingResourceCases = [
   {
     label: 'nodes',
     setMissing: () => {
-      useMissingNodesErrorStore().missingNodesError = {
-        message: 'Missing nodes',
-        nodeTypes: ['MissingNode']
-      }
+      useMissingNodesErrorStore().setMissingNodeTypes(ROOT, ['MissingNode'])
     },
     clearMissing: () => {
-      useMissingNodesErrorStore().missingNodesError = null
-    }
+      useMissingNodesErrorStore().setMissingNodeTypes(ROOT, [])
+    },
   },
   {
     label: 'models',
     setMissing: () => {
-      useMissingModelStore().missingModelCandidates = [missingModelCandidate]
+      useMissingModelStore().setMissingModels(ROOT, [missingModelCandidate])
     },
     clearMissing: () => {
-      useMissingModelStore().missingModelCandidates = null
-    }
+      useMissingModelStore().setMissingModels(ROOT, [])
+    },
   },
   {
     label: 'media',
     setMissing: () => {
-      useMissingMediaStore().missingMediaCandidates = [missingMediaCandidate]
+      useMissingMediaStore().setMissingMedia(ROOT, [missingMediaCandidate])
     },
     clearMissing: () => {
-      useMissingMediaStore().missingMediaCandidates = null
-    }
-  }
+      useMissingMediaStore().setMissingMedia(ROOT, [])
+    },
+  },
 ]
 
 const stubs = {
-  BatchCountEdit: BatchCountEditStub
+  BatchCountEdit: BatchCountEditStub,
 }
 
 function renderQueueButton(
-  props: { paymentRecoveryLock?: 'owner' | 'member' } = {}
+  props: { paymentRecoveryLock?: 'owner' | 'member' } = {},
 ) {
   const pinia = getActivePinia()!
+  const root = new LGraph()
+  root.id = ROOT
+  showGraphOnCanvas(root)
   vi.mocked(useCommandStore().execute).mockResolvedValue(undefined)
   const user = userEvent.setup()
 
@@ -215,8 +219,8 @@ function renderQueueButton(
     props,
     global: {
       plugins: [pinia, i18n],
-      stubs
-    }
+      stubs,
+    },
   })
 
   return { ...result, user }
@@ -235,9 +239,9 @@ describe('ComfyQueueButton', () => {
     {
       paymentRecoveryLock: 'owner',
       label: 'Update payment to run',
-      variant: 'subscribe'
+      variant: 'subscribe',
     },
-    { paymentRecoveryLock: 'member', label: 'Run', variant: 'secondary' }
+    { paymentRecoveryLock: 'member', label: 'Run', variant: 'secondary' },
   ] as const)(
     'keeps the queue group mounted for a paused $paymentRecoveryLock and blocks execution',
     async ({ paymentRecoveryLock, label, variant }) => {
@@ -258,7 +262,7 @@ describe('ComfyQueueButton', () => {
 
       expect(commandStore.execute).not.toHaveBeenCalled()
       expect(emitted()).toHaveProperty('paymentRecoveryClick')
-    }
+    },
   )
 
   it.for(missingResourceCases)(
@@ -275,23 +279,36 @@ describe('ComfyQueueButton', () => {
       await nextTick()
 
       expect(getQueueButtonIcon()).toHaveClass('icon-[lucide--play]')
-    }
+    },
+  )
+
+  it.for(missingResourceCases)(
+    'keeps the play icon when missing $label are on a graph not on screen',
+    async ({ setMissing }) => {
+      renderQueueButton()
+      showGraphOnCanvas(new LGraph())
+
+      setMissing()
+      await nextTick()
+
+      expect(getQueueButtonIcon()).toHaveClass('icon-[lucide--play]')
+    },
   )
 
   it.for([
     {
       reason: 'stopped',
-      tooltip: 'This deployment is stopped. Click to switch.'
+      tooltip: 'This deployment is stopped. Click to switch.',
     },
     {
       reason: 'starting',
-      tooltip: 'This deployment is starting. Click to switch.'
+      tooltip: 'This deployment is starting. Click to switch.',
     },
     { reason: 'failed', tooltip: 'This deployment failed. Click to switch.' },
     {
       reason: 'notReady',
-      tooltip: "This deployment isn't ready. Click to switch."
-    }
+      tooltip: "This deployment isn't ready. Click to switch.",
+    },
   ] as const)(
     'says the deployment is $reason and still takes the click',
     async ({ reason, tooltip }) => {
@@ -309,9 +326,9 @@ describe('ComfyQueueButton', () => {
       await user.click(queueButton)
       expect(useCommandStore().execute).toHaveBeenCalledWith(
         'Comfy.QueuePrompt',
-        expect.anything()
+        expect.anything(),
       )
-    }
+    },
   )
 
   it('turns Run on change off from the run options while the deployment is stopped', async () => {
@@ -338,13 +355,13 @@ describe('ComfyQueueButton', () => {
     await user.hover(screen.getByTestId('queue-button'))
 
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Update payment to restore this subscription'
+      'Update payment to restore this subscription',
     )
   })
 
   it('keeps Run enabled with the missing-resource warning and tooltip', async () => {
     const { user } = renderQueueButton()
-    useMissingModelStore().missingModelCandidates = [missingModelCandidate]
+    useMissingModelStore().setMissingModels(ROOT, [missingModelCandidate])
     await nextTick()
 
     const queueButton = screen.getByTestId('queue-button')
@@ -353,16 +370,16 @@ describe('ComfyQueueButton', () => {
     await user.hover(queueButton)
 
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Workflow contains missing resources'
+      'Workflow contains missing resources',
     )
   })
 
   it('keeps the play icon for non-missing errors', async () => {
     renderQueueButton()
-    useExecutionErrorStore().recordPromptError({
+    useExecutionErrorStore().recordPromptError(ROOT, {
       type: 'execution',
       message: 'Failed to queue',
-      details: ''
+      details: '',
     })
     await nextTick()
 
@@ -374,16 +391,16 @@ describe('ComfyQueueButton', () => {
 
     await user.click(screen.getByTestId('queue-mode-menu-trigger'))
     await user.click(
-      screen.getByRole('menuitemradio', { name: 'Run (On Change)' })
+      screen.getByRole('menuitemradio', { name: 'Run (On Change)' }),
     )
 
     expect(useQueueSettingsStore().mode).toBe('change')
     expect(screen.getByRole('menu')).toBeVisible()
     expect(
-      useTelemetry()?.trackUiButtonClicked
+      useTelemetry()?.trackUiButtonClicked,
     ).toHaveBeenCalledExactlyOnceWith({
       button_id: 'queue_mode_option_run_on_change_selected',
-      element_group: 'queue'
+      element_group: 'queue',
     })
   })
 
@@ -402,7 +419,7 @@ describe('ComfyQueueButton', () => {
     expect(queueButton).toHaveAttribute('data-variant', 'primary')
     expect(screen.getByTestId('queue-mode-menu-trigger')).toHaveAttribute(
       'data-variant',
-      'primary'
+      'primary',
     )
   })
 
@@ -419,7 +436,7 @@ describe('ComfyQueueButton', () => {
     expect(queueButton).toHaveAttribute('data-variant', 'destructive')
     expect(screen.getByTestId('queue-mode-menu-trigger')).toHaveAttribute(
       'data-variant',
-      'destructive'
+      'destructive',
     )
   })
 
@@ -459,8 +476,8 @@ describe('ComfyQueueButton', () => {
     expect(commandStore.execute).toHaveBeenCalledWith('Comfy.QueuePrompt', {
       metadata: {
         subscribe_to_run: false,
-        trigger_source: 'button'
-      }
+        trigger_source: 'button',
+      },
     })
   })
 })

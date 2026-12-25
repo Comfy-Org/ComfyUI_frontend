@@ -14,27 +14,27 @@ describe(savedPanelPercent, () => {
     { state: '[]', edge: 'first', expected: null },
     { state: '["30",70]', edge: 'first', expected: null },
     { state: '[0,100]', edge: 'first', expected: null },
-    { state: '[100,0]', edge: 'first', expected: null }
+    { state: '[100,0]', edge: 'first', expected: null },
   ] as const)(
     'reads $state for the $edge panel as $expected',
     ({ state, edge, expected }) => {
       expect(savedPanelPercent(() => state, ['key'], edge)).toBe(expected)
-    }
+    },
   )
 
   it('returns the first usable state among the keys', () => {
     const states: Record<string, string> = {
       broken: 'not json',
       'with-offside': '[35,45,20]',
-      plain: '[25,75]'
+      plain: '[25,75]',
     }
 
     expect(
       savedPanelPercent(
         (key) => states[key] ?? null,
         ['missing', 'broken', 'with-offside', 'plain'],
-        'first'
-      )
+        'first',
+      ),
     ).toBe(35)
   })
 

@@ -19,7 +19,7 @@ export const BUILT_IN_THEME_PRESETS: ThemePresets = {
   nord,
   github,
   fennec,
-  [morningClass.id]: themePresetSchema.parse(morningClass)
+  [morningClass.id]: themePresetSchema.parse(morningClass),
 }
 
 export const DEFAULT_THEME_PRESET: CompletedThemePreset = dark

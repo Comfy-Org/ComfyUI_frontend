@@ -1,16 +1,16 @@
+import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { cloneDeep, groupBy, isEqual, omit } from 'es-toolkit'
 
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import {
   collectSubgraphDefinitions,
-  parseFlattenableSubgraphDefinitions
+  parseFlattenableSubgraphDefinitions,
 } from '@/platform/workflow/core/utils/workflowFlattening'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { ownsNodeHistory } from '@/stores/widgetHistoryStore'
-import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 interface SerializedWidgetValues {
   id?: unknown
@@ -31,7 +31,7 @@ function nodeHistoryOwnedWidgets(widgets: readonly IBaseWidget[]) {
 }
 
 export function collectNodeHistoryWidgets(
-  rootGraph: LGraph
+  rootGraph: LGraph,
 ): Map<WidgetId, number> {
   return new Map(
     [rootGraph, ...rootGraph.subgraphs.values()].flatMap((graph) =>
@@ -43,10 +43,10 @@ export function collectNodeHistoryWidgets(
           .flatMap((widget, slot): [WidgetId, number][] =>
             owned.has(widget)
               ? [[widgetId(graph.id, node.id, widget.name), slot]]
-              : []
+              : [],
           )
-      })
-    )
+      }),
+    ),
   )
 }
 
@@ -56,32 +56,32 @@ function nodeKey(graphId: string, nodeId: unknown): string {
 
 function serializedNodes(
   state: ComfyWorkflowJSON,
-  rootGraphId: string
+  rootGraphId: string,
 ): Map<string, SerializedWidgetValues> {
   const subgraphs = collectSubgraphDefinitions(
-    parseFlattenableSubgraphDefinitions(state.definitions?.subgraphs ?? [])
+    parseFlattenableSubgraphDefinitions(state.definitions?.subgraphs ?? []),
   )
   const graphs: [string, readonly SerializedWidgetValues[]][] = [
     [rootGraphId, state.nodes],
     ...subgraphs.map(
       (subgraph): [string, readonly SerializedWidgetValues[]] => [
         subgraph.id,
-        subgraph.nodes
-      ]
-    )
+        subgraph.nodes,
+      ],
+    ),
   ]
   return new Map(
     graphs.flatMap(([graphId, nodes]) =>
       nodes.map((node): [string, SerializedWidgetValues] => [
         nodeKey(graphId, node.id),
-        node
-      ])
-    )
+        node,
+      ]),
+    ),
   )
 }
 
 function namedValues(
-  node: SerializedWidgetValues
+  node: SerializedWidgetValues,
 ): Record<string, unknown> | undefined {
   return isRecord(node.widgets_values_named)
     ? node.widgets_values_named
@@ -90,7 +90,7 @@ function namedValues(
 
 function serializedWidgetValue(
   nodes: Map<string, SerializedWidgetValues>,
-  widget: WidgetId
+  widget: WidgetId,
 ): unknown {
   const { graphId, nodeId, name } = parseWidgetId(widget)
   const node = nodes.get(nodeKey(graphId, nodeId))
@@ -108,9 +108,9 @@ function writeWidgetValue(
   {
     name,
     slot,
-    liveSlotCount
+    liveSlotCount,
   }: { name: string; slot: number; liveSlotCount?: number },
-  value: unknown
+  value: unknown,
 ): void {
   const named = namedValues(node)
   const positional = node.widgets_values
@@ -124,7 +124,7 @@ export function nodeHistoryValuesChanged(
   previous: ComfyWorkflowJSON,
   current: ComfyWorkflowJSON,
   widgets: ReadonlyMap<WidgetId, number>,
-  rootGraphId: string
+  rootGraphId: string,
 ): boolean {
   const previousNodes = serializedNodes(previous, rootGraphId)
   const currentNodes = serializedNodes(current, rootGraphId)
@@ -132,8 +132,8 @@ export function nodeHistoryValuesChanged(
     (widget) =>
       !isEqual(
         serializedWidgetValue(previousNodes, widget),
-        serializedWidgetValue(currentNodes, widget)
-      )
+        serializedWidgetValue(currentNodes, widget),
+      ),
   )
 }
 
@@ -141,7 +141,7 @@ export function withNodeHistoryValuesFrom(
   target: ComfyWorkflowJSON,
   source: ComfyWorkflowJSON,
   widgets: ReadonlyMap<WidgetId, number>,
-  rootGraphId: string
+  rootGraphId: string,
 ): ComfyWorkflowJSON {
   if (!widgets.size) return target
   const result = cloneDeep(target)
@@ -149,7 +149,7 @@ export function withNodeHistoryValuesFrom(
   const sourceNodes = serializedNodes(source, rootGraphId)
   const ownedByNode = groupBy(
     [...widgets].map(([widget, slot]) => ({ ...parseWidgetId(widget), slot })),
-    ({ graphId, nodeId }) => nodeKey(graphId, nodeId)
+    ({ graphId, nodeId }) => nodeKey(graphId, nodeId),
   )
 
   for (const [key, nodeWidgets] of Object.entries(ownedByNode)) {
@@ -162,7 +162,7 @@ export function withNodeHistoryValuesFrom(
     if (
       !isEqual(
         omit(namedValues(targetNode) ?? {}, owned),
-        omit(sourceValues, owned)
+        omit(sourceValues, owned),
       )
     ) {
       continue
@@ -173,7 +173,7 @@ export function withNodeHistoryValuesFrom(
         writeWidgetValue(
           targetNode,
           { name, slot, liveSlotCount },
-          sourceValues[name]
+          sourceValues[name],
         )
     }
   }

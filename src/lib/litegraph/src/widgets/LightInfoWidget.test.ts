@@ -18,15 +18,15 @@ describe('LightInfoWidget', () => {
         restore: vi.fn(),
         fillRect: vi.fn(),
         strokeRect: vi.fn(),
-        fillText
+        fillText,
       }),
-      { width: 200 }
+      { width: 200 },
     )
 
     expect(fillText).toHaveBeenCalledWith(
       expect.stringContaining('Light Info'),
       100,
-      expect.any(Number)
+      expect.any(Number),
     )
   })
 })

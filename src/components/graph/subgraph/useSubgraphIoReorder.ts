@@ -6,7 +6,7 @@ import type { CSSProperties, Ref } from 'vue'
 const DRAG_THRESHOLD_PX = 4
 const REORDER_STEPS: Partial<Record<string, number>> = {
   ArrowUp: -1,
-  ArrowDown: 1
+  ArrowDown: 1,
 }
 
 interface Section {
@@ -35,7 +35,7 @@ function dropIndex(rows: readonly RowBox[], from: number, offset: number) {
   const dragged = rows[from]
   const center = dragged.top + offset + dragged.height / 2
   return rows.filter(
-    (row, index) => index !== from && row.top + row.height / 2 < center
+    (row, index) => index !== from && row.top + row.height / 2 < center,
   ).length
 }
 
@@ -55,7 +55,7 @@ function sectionOffset({ rows, from, section, offset }: ReorderDrag): number {
   return clamp(
     offset,
     first.top - dragged.top,
-    last.top + last.height - dragged.top - dragged.height
+    last.top + last.height - dragged.top - dragged.height,
   )
 }
 
@@ -64,7 +64,7 @@ export function useSubgraphIoReorder(
   rowElements: () => readonly HTMLElement[],
   panel: Readonly<Ref<HTMLElement | null>>,
   sectionOf: (index: number) => Section,
-  onReorder: (from: number, to: number) => void
+  onReorder: (from: number, to: number) => void,
 ) {
   const drag = shallowRef<ReorderDrag>()
 
@@ -84,9 +84,9 @@ export function useSubgraphIoReorder(
       moved: false,
       rows: rowElements().map((row) => ({
         top: row.offsetTop,
-        height: row.offsetHeight
+        height: row.offsetHeight,
       })),
-      section: sectionOf(index)
+      section: sectionOf(index),
     }
   }
 
@@ -101,7 +101,7 @@ export function useSubgraphIoReorder(
       ...current,
       moved: true,
       offset,
-      to: clamp(dropIndex(current.rows, current.from, offset), first, last)
+      to: clamp(dropIndex(current.rows, current.from, offset), first, last),
     }
   }
 
@@ -115,7 +115,7 @@ export function useSubgraphIoReorder(
 
   useEventListener(window, 'pointermove', moveDrag, { capture: true })
   useEventListener(window, ['pointerup', 'pointercancel'], endDrag, {
-    capture: true
+    capture: true,
   })
 
   function stepWithKeyboard(event: KeyboardEvent, index: number): boolean {
@@ -131,7 +131,7 @@ export function useSubgraphIoReorder(
   }
 
   const draggingIndex = computed(() =>
-    drag.value?.moved ? drag.value.from : undefined
+    drag.value?.moved ? drag.value.from : undefined,
   )
 
   function rowStyle(index: number): CSSProperties | undefined {

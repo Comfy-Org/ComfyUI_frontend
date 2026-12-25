@@ -1,6 +1,7 @@
 import {
   combineAbortSignals,
-  createTimeoutSignal
+  createTimeoutSignal,
+  throwIfAborted,
 } from '@comfyorg/api-client/abortSignal'
 import { FETCH_RESPONSE_HEADERS_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
@@ -9,6 +10,12 @@ import { ref } from 'vue'
 import type { LocationQuery } from 'vue-router'
 
 import { safeSessionStorage } from '@/base/storage/safeStorage'
+import {
+  captureGuestCampaign,
+  clearGuestCampaign,
+  guestCampaign,
+  takeHubReturn,
+} from '@/platform/cloud/signedOutPreview/guestReturn'
 import { api } from '@/scripts/api'
 
 const PREVIEW_MARKER = 'preview'
@@ -16,7 +23,9 @@ const ADMISSION_TIMEOUT_MS = 10_000
 const ADMITTED_SHARE_KEY = 'Comfy.SignedOutPreview.ShareId'
 const SIGNED_IN_RETURN_KEY = 'Comfy.SignedOutPreview.ReturnShareId'
 
-type ProbeOutcome = 'listed' | 'unlisted' | 'failed'
+type ProbeOutcome = { body: ArrayBuffer } | 'unlisted' | 'failed'
+
+let admittedBody: ArrayBuffer | undefined
 
 const admittedShareId = ref<string | null>(null)
 const probes = new Map<string, Promise<ProbeOutcome>>()
@@ -43,9 +52,13 @@ export function previewShareIdFromQuery(query: LocationQuery): string | null {
   return share
 }
 
-function probeOutcome(response: Response): ProbeOutcome {
-  if (response.ok) return 'listed'
-  return response.status === 404 ? 'unlisted' : 'failed'
+async function probeOutcome(response: Response): Promise<ProbeOutcome> {
+  if (!response.ok) return response.status === 404 ? 'unlisted' : 'failed'
+  try {
+    return { body: await response.arrayBuffer() }
+  } catch {
+    return 'failed'
+  }
 }
 
 function takeEarlyAdmission(shareId: string): Promise<Response> | undefined {
@@ -61,8 +74,8 @@ function askServer(shareId: string): Promise<ProbeOutcome> {
     api.apiURL(`/signed_out/shares/${encodeURIComponent(shareId)}`),
     {
       credentials: 'omit',
-      signal: createTimeoutSignal(ADMISSION_TIMEOUT_MS)
-    }
+      signal: createTimeoutSignal(ADMISSION_TIMEOUT_MS),
+    },
   ).then(probeOutcome, (): ProbeOutcome => 'failed')
 }
 
@@ -78,7 +91,7 @@ function probeShare(shareId: string): Promise<ProbeOutcome> {
   let probe = probes.get(shareId)
   if (!probe) {
     probe = admissionOutcome(shareId).then((outcome) => {
-      if (outcome === 'failed') probes.delete(shareId)
+      if (outcome !== 'unlisted') probes.delete(shareId)
       return outcome
     })
     probes.set(shareId, probe)
@@ -92,7 +105,7 @@ function rememberedShareId(query: LocationQuery): string | null {
 }
 
 export async function admitSignedOutPreview(
-  query: LocationQuery
+  query: LocationQuery,
 ): Promise<boolean> {
   const admission = ++latestAdmission
   const shareId = previewShareIdFromQuery(query) ?? rememberedShareId(query)
@@ -101,7 +114,11 @@ export async function admitSignedOutPreview(
   const outcome = await probeShare(shareId)
   if (admission !== latestAdmission) return false
   if (outcome === 'unlisted') safeSessionStorage.removeItem(ADMITTED_SHARE_KEY)
-  if (outcome !== 'listed') return false
+  if (typeof outcome === 'string') return false
+  admittedBody = outcome.body
+  const served = window.__SHARE_SNAPSHOT__
+  if (served?.shareId === shareId) served.managed = true
+  if (query.share === shareId) captureGuestCampaign(shareId, query)
   installGuestApi()
   admittedShareId.value = shareId
   safeSessionStorage.setItem(ADMITTED_SHARE_KEY, shareId)
@@ -118,14 +135,14 @@ function storedFileName(url: string): string | undefined {
 
 function guestFileEntries({
   name,
-  preview_url: url
+  preview_url: url,
 }: AssetInfo): [string, string][] {
   if (!url) return []
   const stored = storedFileName(url)
   return stored
     ? [
         [name, url],
-        [stored, url]
+        [stored, url],
       ]
     : [[name, url]]
 }
@@ -143,15 +160,17 @@ function sharePath(shareId: string): string {
 }
 
 export function signUpPath(shareId: string): string {
-  return `/cloud/signup?previousFullPath=${encodeURIComponent(encodeURIComponent(sharePath(shareId)))}`
+  const params = guestCampaign(shareId)
+  params.set('previousFullPath', encodeURIComponent(sharePath(shareId)))
+  return `/cloud/signup?${params}`
 }
 
 export function opensAsAppForGuest(
   workflow: ComfyWorkflowJSON,
   {
     narrowScreen,
-    returningGuest = false
-  }: { narrowScreen: boolean; returningGuest?: boolean }
+    returningGuest = false,
+  }: { narrowScreen: boolean; returningGuest?: boolean },
 ): boolean {
   if (!(isSignedOutPreview() || returningGuest) || !narrowScreen) return false
   return (workflow.extra?.linearData?.outputs?.length ?? 0) > 0
@@ -160,9 +179,11 @@ export function opensAsAppForGuest(
 function leaveGuestViewFor(path: (shareId: string) => string): boolean {
   const shareId = admittedShareId.value
   if (!shareId) return false
+  const destination = path(shareId)
+  clearGuestCampaign()
   safeSessionStorage.removeItem(ADMITTED_SHARE_KEY)
   safeSessionStorage.setItem(SIGNED_IN_RETURN_KEY, shareId)
-  window.location.assign(path(shareId))
+  window.location.assign(destination)
   return true
 }
 
@@ -176,7 +197,9 @@ export function leaveForSignedInShare(): boolean {
 
 export function takeGuestReturn(shareId: string): boolean {
   if (isSignedOutPreview()) return false
-  if (safeSessionStorage.getItem(SIGNED_IN_RETURN_KEY) !== shareId) return false
+  const fromHub = takeHubReturn(shareId)
+  if (safeSessionStorage.getItem(SIGNED_IN_RETURN_KEY) !== shareId)
+    return fromHub
   safeSessionStorage.removeItem(SIGNED_IN_RETURN_KEY)
   return true
 }
@@ -186,7 +209,7 @@ const GUEST_SETTINGS = {
   'Comfy.TutorialCompleted': true,
   'Comfy.OnboardingCoachmarks.Seen': ['appMode', 'firstRun'],
   'Comfy.Notification.ShowVersionUpdates': false,
-  'Comfy.Workflow.Persist': false
+  'Comfy.Workflow.Persist': false,
 }
 
 const GUEST_STUBS: Record<string, unknown> = {
@@ -196,9 +219,9 @@ const GUEST_STUBS: Record<string, unknown> = {
   '/userdata': [],
   '/jobs': {
     jobs: [],
-    pagination: { offset: 0, limit: 0, total: 0, has_more: false }
+    pagination: { offset: 0, limit: 0, total: 0, has_more: false },
   },
-  '/assets': { assets: [], total: 0, has_more: false }
+  '/assets': { assets: [], total: 0, has_more: false },
 }
 
 export function guestRoute(route: string, shareId: string): string {
@@ -213,7 +236,7 @@ export function guestRoute(route: string, shareId: string): string {
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
@@ -228,23 +251,36 @@ export const guestFetchApi: typeof api.fetchApi = async (route, options) => {
     blockedHandler()
     return jsonResponse(
       { code: 'SIGN_UP_REQUIRED', message: 'Sign up to continue' },
-      401
+      401,
     )
   }
   const path = route.split('?')[0]
   if (path in GUEST_STUBS) return jsonResponse(GUEST_STUBS[path])
+  const shareId = admittedShareId.value
+  if (
+    shareId &&
+    admittedBody &&
+    path === `/workflows/published/${encodeURIComponent(shareId)}`
+  ) {
+    throwIfAborted(options?.signal ?? undefined)
+    const body = admittedBody
+    admittedBody = undefined
+    return new Response(body, {
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
   const headersDeadline = new AbortController()
   const timer = setTimeout(
     () =>
       headersDeadline.abort(new DOMException('Fetch timeout', 'TimeoutError')),
-    FETCH_RESPONSE_HEADERS_TIMEOUT_MS
+    FETCH_RESPONSE_HEADERS_TIMEOUT_MS,
   )
   const signal = options?.signal
     ? combineAbortSignals([options.signal, headersDeadline.signal])
     : headersDeadline.signal
   return fetch(api.apiURL(guestRoute(route, admittedShareId.value ?? '')), {
     credentials: 'omit',
-    signal
+    signal,
   }).finally(() => clearTimeout(timer))
 }
 

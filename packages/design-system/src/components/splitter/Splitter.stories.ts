@@ -7,7 +7,7 @@ import SplitterResizeHandle from './SplitterResizeHandle.vue'
 const meta: Meta<typeof SplitterGroup> = {
   title: 'Components/Splitter',
   component: SplitterGroup,
-  tags: ['autodocs']
+  tags: ['autodocs'],
 }
 
 export default meta
@@ -22,8 +22,8 @@ export const Default: Story = {
         <SplitterResizeHandle />
         <SplitterPanel :default-size="70" class="p-4">Content</SplitterPanel>
       </SplitterGroup>
-    `
-  })
+    `,
+  }),
 }
 
 export const Disabled: Story = {
@@ -35,8 +35,8 @@ export const Disabled: Story = {
         <SplitterResizeHandle disabled />
         <SplitterPanel :default-size="70" class="p-4">Content</SplitterPanel>
       </SplitterGroup>
-    `
-  })
+    `,
+  }),
 }
 
 export const Vertical: Story = {
@@ -48,6 +48,6 @@ export const Vertical: Story = {
         <SplitterResizeHandle />
         <SplitterPanel :default-size="60" class="p-4">Bottom</SplitterPanel>
       </SplitterGroup>
-    `
-  })
+    `,
+  }),
 }

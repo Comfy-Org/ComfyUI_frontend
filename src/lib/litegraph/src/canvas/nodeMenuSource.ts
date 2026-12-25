@@ -1,4 +1,5 @@
 import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
+
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
 type MenuSource = () => (IContextMenuValue | null)[]
@@ -12,7 +13,7 @@ export function getNodeMenuSource(canvas: LGraphCanvas) {
 export function withNodeMenuSource<T>(
   canvas: LGraphCanvas,
   source: MenuSource,
-  collect: () => T
+  collect: () => T,
 ): T {
   const previous = sources.get(canvas)
   sources.set(canvas, source)

@@ -1,10 +1,14 @@
 import { SCHEMA_VERSION } from '@comfyorg/comfy-multi-player'
 import type { DocOpsResultData, DocResetData } from '@comfyorg/ingest-types'
 import { zDocSubscribedData, zDocUpdateData } from '@comfyorg/ingest-types/zod'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { SERVER_DOC_FRAME_TYPES } from './docFrameCodes'
+import type { CatalogRefusalDetail } from './docFrameCodes'
+import {
+  MAX_REFUSED_CLASS_LENGTH,
+  MAX_REFUSED_CLASSES,
+  SERVER_DOC_FRAME_TYPES,
+} from './docFrameCodes'
 
 export const DOC_PROTOCOL_VERSION = 1
 /** Keep this encoded-field cap aligned with cloud's `MaxDocFrameB64Len`. */
@@ -36,7 +40,7 @@ export interface DocUpdate {
   opIds?: string[]
 }
 
-export interface DocSubscribed {
+export interface DocSubscribed extends CatalogRefusalDetail {
   workflowId: string
   ok: boolean
   seq?: number
@@ -144,6 +148,8 @@ interface WireData {
   op_id?: unknown
   outcome?: unknown
   lineage_seq?: unknown
+  refused_classes?: unknown
+  refused_total?: unknown
 }
 
 function decodeBase64(value: string): Uint8Array | null {
@@ -252,7 +258,7 @@ function isStringArray(value: unknown): value is string[] {
 
 function parseBoundedString(
   value: unknown,
-  maxBytes: number
+  maxBytes: number,
 ): string | undefined {
   return typeof value === 'string' && hasBoundedUtf8Length(value, maxBytes)
     ? value
@@ -260,7 +266,7 @@ function parseBoundedString(
 }
 
 /**
- * The relay serialises `applied`/`skipped` with `omitempty`, so an empty list
+ * The relay serializes `applied`/`skipped` with `omitempty`, so an empty list
  * arrives as an absent field. Absent means empty; present-but-malformed is a
  * protocol violation.
  */
@@ -286,11 +292,11 @@ function parseDocOpFailure(value: unknown): DocOpFailure | null {
     index: failure.index,
     ...(!isAbsent(failure.op_id) && { op_id: failure.op_id }),
     code: failure.code,
-    message: failure.message
+    message: failure.message,
   }
 }
 
-// Defence in depth behind the server's identical cap. The counts are not
+// Defense in depth behind the server's identical cap. The counts are not
 // byte-identical: Go's json.Marshal HTML-escapes `<`, `>` and `&`, so the
 // server always counts >= this and is the stricter of the two.
 function encodedJsonSize(value: Record<string, unknown>): number | null {
@@ -306,7 +312,7 @@ function encodedJsonSize(value: Record<string, unknown>): number | null {
 function parseDocReseedResult(
   workflowId: string,
   ok: boolean,
-  data: WireData
+  data: WireData,
 ): DocReseedResult {
   const outcome = parseBoundedString(data.outcome, MAX_ERROR_CODE_LENGTH)
   const code = parseBoundedString(data.code, MAX_ERROR_CODE_LENGTH)
@@ -317,7 +323,7 @@ function parseDocReseedResult(
     ...(isSequence(data.seq) && { seq: data.seq }),
     ...(outcome !== undefined && { outcome }),
     ...(code !== undefined && { code }),
-    ...(message !== undefined && { message })
+    ...(message !== undefined && { message }),
   }
 }
 
@@ -333,7 +339,7 @@ function parseSubscribedLineage(value: unknown): number | null {
 function parseDocSubscribed(
   workflowId: string,
   ok: boolean,
-  data: WireData
+  data: WireData,
 ): DocSubscribed | null {
   const lineageSeq = ok ? parseSubscribedLineage(data.lineage_seq) : undefined
   if (lineageSeq === null) return null
@@ -346,14 +352,41 @@ function parseDocSubscribed(
     ...(lineageSeq !== undefined && { lineageSeq }),
     ...(isSequence(data.expected_seq) && { expectedSeq: data.expected_seq }),
     ...(code !== undefined && { code }),
-    ...(message !== undefined && { message })
+    ...(message !== undefined && { message }),
+    ...(!ok && code === 'catalog_mismatch' && parseCatalogRefusal(data)),
+  }
+}
+
+function isRefusedClassName(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= MAX_REFUSED_CLASS_LENGTH
+  )
+}
+
+function parseRefusedClasses(value: unknown): string[] | undefined {
+  if (!Array.isArray(value) || value.length > MAX_REFUSED_CLASSES)
+    return undefined
+  const names: unknown[] = value
+  return names.every(isRefusedClassName) ? [...names] : undefined
+}
+
+function parseCatalogRefusal(data: WireData): CatalogRefusalDetail {
+  const refusedClasses = parseRefusedClasses(data.refused_classes)
+  const total = data.refused_total
+  const validTotal =
+    typeof total === 'number' && Number.isSafeInteger(total) && total >= 0
+  return {
+    ...(refusedClasses !== undefined && { refusedClasses }),
+    ...(validTotal && { refusedTotal: total }),
   }
 }
 
 type ServerFrameParsers = {
   [K in ServerDocFrame['type']]: (
     workflowId: string,
-    data: WireData
+    data: WireData,
   ) => Extract<ServerDocFrame, { type: K }> | null
 }
 
@@ -364,7 +397,7 @@ function parseResultMetadata(data: WireData) {
   return {
     ...(seq !== null && { seq }),
     ...(code !== undefined && { code }),
-    ...(message !== undefined && { message })
+    ...(message !== undefined && { message }),
   }
 }
 
@@ -396,7 +429,7 @@ function parseDocUpdateBytes(value: unknown): Uint8Array | null {
 
 function parseDocUpdateFrame(
   workflowId: string,
-  data: WireData
+  data: WireData,
 ): Extract<ServerDocFrame, { type: 'doc_update' }> | null {
   const seq = parseSequence(data.seq)
   const lineageSeq = parseDocUpdateLineage(data.lineage_seq)
@@ -412,8 +445,8 @@ function parseDocUpdateFrame(
       lineageSeq,
       update,
       ...(actor !== undefined && { actor }),
-      ...(isStringArray(data.op_ids) && { opIds: data.op_ids })
-    }
+      ...(isStringArray(data.op_ids) && { opIds: data.op_ids }),
+    },
   }
 }
 
@@ -442,8 +475,8 @@ const serverFrameParsers: ServerFrameParsers = {
         skipped,
         ...(lwwDropped.length > 0 && { lwwDropped }),
         ...parseResultMetadata(data),
-        ...(failed !== undefined && { failed })
-      }
+        ...(failed !== undefined && { failed }),
+      },
     }
   },
   doc_reset: (workflowId, data) => {
@@ -458,15 +491,15 @@ const serverFrameParsers: ServerFrameParsers = {
         workflowId,
         seq,
         lineageSeq,
-        ...(actor !== undefined && { actor })
-      }
+        ...(actor !== undefined && { actor }),
+      },
     }
   },
   doc_reseed_result: (workflowId, data) =>
     typeof data.ok === 'boolean'
       ? {
           type: 'doc_reseed_result',
-          data: parseDocReseedResult(workflowId, data.ok, data)
+          data: parseDocReseedResult(workflowId, data.ok, data),
         }
       : null,
   awareness: (workflowId, data) => {
@@ -480,10 +513,10 @@ const serverFrameParsers: ServerFrameParsers = {
         workflowId,
         actor: data.actor,
         ...(parsed.kind === 'present' && { state: parsed.state }),
-        ...(isSequence(data.expires_at) && { expiresAt: data.expires_at })
-      }
+        ...(isSequence(data.expires_at) && { expiresAt: data.expires_at }),
+      },
     }
-  }
+  },
 }
 
 export function parseServerDocFrame(value: unknown): ServerDocFrame | null {
@@ -527,7 +560,7 @@ export class DocFrameClient extends EventTarget {
           surface: 'agent',
           errorType: 'agent_crdt_invalid_server_frame',
           tags: { frame_type: type },
-          level: 'warning'
+          level: 'warning',
         })
       }
       this.listeners.set(type, listener)
@@ -539,7 +572,7 @@ export class DocFrameClient extends EventTarget {
   subscribe(
     workflowId: string,
     stateVector: Uint8Array,
-    knownLineageSeq = 0
+    knownLineageSeq = 0,
   ): boolean {
     return this.send('doc_subscribe', {
       v: DOC_PROTOCOL_VERSION,
@@ -547,20 +580,20 @@ export class DocFrameClient extends EventTarget {
       state_vector_b64: encodeBase64(stateVector),
       known_lineage_seq: knownLineageSeq,
       supports_reseed: true,
-      schema_version: SCHEMA_VERSION
+      schema_version: SCHEMA_VERSION,
     })
   }
 
   reseed(
     workflowId: string,
     expectedSeq: number,
-    workflow: Record<string, unknown>
+    workflow: Record<string, unknown>,
   ): boolean {
     return this.send('doc_reseed', {
       v: DOC_PROTOCOL_VERSION,
       workflow_id: workflowId,
       expected_seq: expectedSeq,
-      workflow
+      workflow,
     })
   }
 
@@ -568,7 +601,7 @@ export class DocFrameClient extends EventTarget {
   unsubscribe(workflowId: string): boolean {
     return this.send('doc_unsubscribe', {
       v: DOC_PROTOCOL_VERSION,
-      workflow_id: workflowId
+      workflow_id: workflowId,
     })
   }
 
@@ -578,7 +611,7 @@ export class DocFrameClient extends EventTarget {
       v: DOC_PROTOCOL_VERSION,
       workflow_id: workflowId,
       tab,
-      ops
+      ops,
     })
   }
 
