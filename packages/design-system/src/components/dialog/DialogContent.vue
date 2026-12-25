@@ -13,6 +13,7 @@ const {
   class: customClass = '',
   maximized = false,
   growsDown = false,
+  mobileFullscreen,
   size,
   surface,
   ...restProps
@@ -22,6 +23,7 @@ const {
     maximized?: boolean
     /** Keeps the top where the dialog opened, so taller content grows downward. */
     growsDown?: boolean
+    mobileFullscreen?: boolean
     size?: DialogContentSize
     surface?: DialogContentSurface
   }
@@ -54,6 +56,10 @@ onMounted(() => {
   openedTop.value = centeredTop(element.offsetHeight)
 })
 
+const fullscreenOnMobile = computed(
+  () => mobileFullscreen ?? surface !== 'none',
+)
+
 function focusAutofocusTarget(event: Event) {
   if (event.defaultPrevented || !(event.target instanceof HTMLElement)) return
   const target = event.target.querySelector<HTMLElement>('[autofocus]')
@@ -75,6 +81,8 @@ function focusAutofocusTarget(event: Event) {
         customClass,
         maximized &&
           'top-2 left-2 size-auto max-h-none max-w-none sm:max-w-none',
+        fullscreenOnMobile &&
+          'max-sm:inset-0 max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0',
         pinnedTop !== undefined && 'translate-y-0',
       )
     "

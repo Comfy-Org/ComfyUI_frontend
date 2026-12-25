@@ -2,7 +2,7 @@
   <div
     :class="
       cn(
-        'relative overflow-hidden rounded-2xl border bg-background shadow-lg',
+        'relative overflow-hidden rounded-2xl border bg-background shadow-lg max-sm:size-full max-sm:h-dvh max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0',
         sizeClasses,
       )
     "

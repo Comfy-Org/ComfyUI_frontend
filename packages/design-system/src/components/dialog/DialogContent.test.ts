@@ -20,6 +20,28 @@ const TestDialog = defineComponent({
   `,
 })
 
+const SurfaceDialog = defineComponent({
+  components: { Dialog, DialogContent, DialogTitle },
+  props: {
+    surface: {
+      type: String as () => 'card' | 'none',
+      default: 'card',
+    },
+    mobileFullscreen: { type: Boolean, default: undefined },
+  },
+  template: `
+    <Dialog open>
+      <DialogContent
+        :surface="surface"
+        :mobile-fullscreen="mobileFullscreen"
+        :aria-describedby="undefined"
+      >
+        <DialogTitle>Surface dialog</DialogTitle>
+      </DialogContent>
+    </Dialog>
+  `,
+})
+
 const GrowingDialog = defineComponent({
   components: { Dialog, DialogContent, DialogTitle },
   props: { growsDown: Boolean },
@@ -70,6 +92,40 @@ describe('DialogContent', () => {
         top: '100px',
         maxHeight: 'calc(100dvh - 116px)',
       }),
+    )
+  })
+
+  it('fills the viewport on mobile for card dialogs', async () => {
+    render(SurfaceDialog)
+    await nextTick()
+
+    expect(screen.getByRole('dialog')).toHaveClass(
+      'max-sm:inset-0',
+      'max-sm:h-dvh',
+      'max-sm:w-screen',
+      'max-sm:max-w-none',
+      'max-sm:rounded-none',
+      'max-sm:border-0',
+    )
+  })
+
+  it('keeps surface none dialogs floating unless mobileFullscreen is set', async () => {
+    render(SurfaceDialog, { props: { surface: 'none' } })
+    await nextTick()
+
+    expect(screen.getByRole('dialog')).not.toHaveClass('max-sm:inset-0')
+  })
+
+  it('fills the viewport for surface none dialogs when mobileFullscreen is set', async () => {
+    render(SurfaceDialog, {
+      props: { surface: 'none', mobileFullscreen: true },
+    })
+    await nextTick()
+
+    expect(screen.getByRole('dialog')).toHaveClass(
+      'max-sm:inset-0',
+      'max-sm:h-dvh',
+      'max-sm:w-screen',
     )
   })
 
