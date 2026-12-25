@@ -1,3 +1,4 @@
+import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
@@ -139,6 +140,7 @@ async function openTwoTabs(
   browser: Browser,
   agentFlagEnabled: boolean,
   host: HostDoc,
+  seed: WorkflowJSON = subgraphWorkflow,
 ): Promise<{ tabs: [Tab, Tab]; close: () => Promise<void> }> {
   const contexts = [await browser.newContext(), await browser.newContext()]
   const sockets: AgentFollowerHostSocket[] = []
@@ -171,7 +173,14 @@ async function openTwoTabs(
         await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
       },
     })
-    await loadSeedIntoActiveTab(page, subgraphWorkflow)
+    await loadSeedIntoActiveTab(page, seed)
+    const seedIds = await page.evaluate(
+      (id) =>
+        window
+          .app!.canvas.graph!.rootGraph.subgraphs.get(id)!
+          .nodes.map((node) => String(node.id)),
+      subgraphWorkflow.definitions.subgraphs[0].id,
+    )
     const agentPanel = new AgentPanel(page)
     await agentPanel.open()
     await agentPanel.sendMessage('Edit inside the subgraph')
@@ -180,9 +189,6 @@ async function openTwoTabs(
     await expect(nodes.getNodeLocator(HOST_ID)).toBeVisible()
     await nodes.enterSubgraph(HOST_ID)
     await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
-    const seedIds = await page.evaluate(() =>
-      window.app!.canvas.graph!.nodes.map((node) => String(node.id)),
-    )
     tabs.push({ page, socket, nodes, seedIds })
   }
   return {
@@ -234,6 +240,62 @@ async function expectConverged(host: HostDoc, tabs: Tab[]): Promise<void> {
       { timeout: 15_000 },
     )
     .toBe('converged')
+}
+
+const REPLACEMENT_ENCODER_ID = 50
+
+/**
+ * Has the host delete the seed text encoder and add a same-type replacement
+ * that feeds the sampler's positive input, as an Agent replacing a node does.
+ */
+function replaceSeedEncoder(host: HostDoc): void {
+  const definition = zComfyWorkflow.parse(host.projection()).definitions
+    ?.subgraphs[0]
+  const encoder = definition?.nodes.find(
+    (node) => String(node.id) === INTERIOR_ID,
+  )
+  const sampler = definition?.nodes.find((node) => node.type === 'KSampler')
+  if (!definition || !encoder || !sampler)
+    throw new Error('Missing seed encoder or sampler')
+  const id = REPLACEMENT_ENCODER_ID
+  host.apply([
+    {
+      op: 'delete_node',
+      path: [HOST_ID],
+      node_id: INTERIOR_ID,
+      removed_links: (definition.links ?? [])
+        .filter(
+          (link) =>
+            String(link.origin_id) === INTERIOR_ID ||
+            String(link.target_id) === INTERIOR_ID,
+        )
+        .map((link) => link.id),
+    },
+    {
+      op: 'add_node',
+      path: [HOST_ID],
+      node_id: id,
+      class_type: encoder.type,
+      pos: [100, 900],
+      node: {
+        ...encoder,
+        id,
+        pos: [100, 900],
+        inputs: encoder.inputs?.map((input) => ({ ...input, link: null })),
+        outputs: encoder.outputs?.map((output) => ({ ...output, links: [] })),
+      },
+    },
+    {
+      op: 'connect',
+      path: [HOST_ID],
+      link_id: 60,
+      from_node: id,
+      from_slot: 0,
+      to_node: Number(sampler.id),
+      to_slot: 1,
+      link_type: 'CONDITIONING',
+    },
+  ])
 }
 
 test.describe(
@@ -336,6 +398,33 @@ test.describe(
           } finally {
             await close()
           }
+
+          await test.step('two fresh tabs subscribing from the original workflow show the accepted additions', async () => {
+            const accepted = documentShape(host)
+            expect(accepted.links).toEqual([
+              'new CLIPTextEncode:0->new KSampler:1',
+            ])
+            const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
+            try {
+              await expect
+                .poll(
+                  () =>
+                    Promise.all(
+                      fresh.tabs.map(({ page, seedIds }) =>
+                        canvasShape(page, seedIds),
+                      ),
+                    ),
+                  { timeout: 15_000 },
+                )
+                .toEqual([accepted, accepted])
+              expect(await Promise.all(fresh.tabs.map(source))).toEqual([
+                [-10, 6, 'seed', 'INT', 'INT'],
+                [-10, 6, 'seed', 'INT', 'INT'],
+              ])
+            } finally {
+              await fresh.close()
+            }
+          })
         },
       )
 
@@ -676,6 +765,131 @@ test.describe(
       } finally {
         await close()
       }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051306484
+    test('FE-5428 builds a same-type replacement the Agent added after deleting a seed node when fresh tabs open the saved workflow', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      replaceSeedEncoder(host)
+      expect(documentShape(host)).toEqual({
+        nodes: ['KSampler', 'new CLIPTextEncode'],
+        links: ['new CLIPTextEncode:0->KSampler:1'],
+      })
+
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await expect
+          .poll(
+            () =>
+              Promise.all(
+                tabs.map(({ page, seedIds }) => canvasShape(page, seedIds)),
+              ),
+            { timeout: 15_000 },
+          )
+          .toEqual([
+            {
+              nodes: ['CLIPTextEncode', 'KSampler', 'new CLIPTextEncode'],
+              links: ['new CLIPTextEncode:0->KSampler:1'],
+            },
+            {
+              nodes: ['CLIPTextEncode', 'KSampler', 'new CLIPTextEncode'],
+              links: ['new CLIPTextEncode:0->KSampler:1'],
+            },
+          ])
+        await Promise.all(
+          tabs.map(({ nodes }) =>
+            expect(
+              nodes.getNodeLocator(String(REPLACEMENT_ENCODER_ID)),
+            ).toBeVisible(),
+          ),
+        )
+      } finally {
+        await close()
+      }
+    })
+
+    test('FE-5428 keeps an interior input the user disconnected after the saved canvas is reopened', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      function feed({ page }: Tab, sampler: string) {
+        return page.evaluate((id) => {
+          const graph = window.app!.canvas.graph!
+          const node = graph.rootGraph.subgraphs.get(graph.id)!.getNodeById(id)
+          return node ? node.inputs[1].link != null : 'missing'
+        }, toNodeId(sampler))
+      }
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      const [a, b] = tabs
+      let saved: WorkflowJSON
+      let sampler = ''
+      try {
+        sampler =
+          await test.step('a link added inside the subgraph on the second tab reaches the first', async () => {
+            await deliverPeerLink(b, a, 900)
+            return a.page.evaluate((seedIds) => {
+              const graph = window.app!.canvas.graph!
+              return String(
+                graph.nodes.find(
+                  (n) =>
+                    n.type === 'KSampler' && !seedIds.includes(String(n.id)),
+                )!.id,
+              )
+            }, a.seedIds)
+          })
+
+        saved =
+          await test.step('the first tab disconnects it and saves its canvas', async () => {
+            expect(await feed(a, sampler)).toBe(true)
+            await a.page.evaluate((id) => {
+              const graph = window.app!.canvas.graph!
+              graph.getNodeById(id)!.disconnectInput(1)
+            }, toNodeId(sampler))
+            drain(a)
+            expect(await feed(a, sampler)).toBe(false)
+            expect(documentShape(host).links).toEqual([
+              'new CLIPTextEncode:0->new KSampler:1',
+            ])
+            return a.page.evaluate(
+              () => window.app!.graph.serialize() as unknown as WorkflowJSON,
+            )
+          })
+      } finally {
+        await close()
+      }
+
+      await test.step('two tabs reopening the saved canvas keep the input disconnected', async () => {
+        const reopened = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+          saved,
+        )
+        try {
+          const [first, second] = reopened.tabs
+          const before = (await canvasShape(first.page, first.seedIds)).nodes
+            .length
+          await humanAdd(second.page, 'CLIPTextEncode', [100, 1200])
+          await expect
+            .poll(async () => {
+              drain(second)
+              return (await canvasShape(first.page, first.seedIds)).nodes.length
+            })
+            .toBe(before + 1)
+          await Promise.all(reopened.tabs.map(({ page }) => redraw(page)))
+          expect(
+            await Promise.all(reopened.tabs.map((tab) => feed(tab, sampler))),
+          ).toEqual([false, false])
+        } finally {
+          await reopened.close()
+        }
+      })
     })
   },
 )
