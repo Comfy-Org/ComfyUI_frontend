@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   assert,
   afterEach,
@@ -189,6 +190,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const refreshRemoteConfigMock = vi.hoisted(() => vi.fn<() => Promise<void>>())
 vi.mock(import('@/platform/remoteConfig/refreshRemoteConfig'), () => ({
@@ -671,6 +673,7 @@ describe('useWorkflowPersistenceV2', () => {
     }
 
     beforeEach(() => {
+      useRemoteConfigStore().invalidate()
       Object.assign(useFeatureFlags().flags, {
         openLatestSavedWorkflowEnabled: false,
       })
@@ -765,6 +768,40 @@ describe('useWorkflowPersistenceV2', () => {
       expect(outcome).toBe('fresh')
     })
 
+    it('joins the authenticated config load already in progress', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      const latest = attachSaved('Latest.json', 3_000)
+      useRemoteConfigStore().beginAuthenticatedLoad()
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      const pending = initializeWorkflow()
+      await vi.waitFor(() =>
+        expect(useRemoteConfigStore().authenticatedLoadState).toBe('loading'),
+      )
+
+      expect(refreshRemoteConfigMock).not.toHaveBeenCalled()
+      publishWorkspaceAnswer(true)
+
+      await expect(pending).resolves.toBe('restored')
+      expect(openWorkflowMock).toHaveBeenCalledWith(latest, {
+        isCurrent: expect.any(Function),
+      })
+    })
+
+    it('preserves first-run onboarding when a new user can see saved workflows', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useNewUserService(), 'isNewUser').mockReturnValue(true)
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('TeamWorkflow.json', 3_000)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+
+      await expect(initializeWorkflow()).resolves.toBe('fresh')
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+      expect(refreshRemoteConfigMock).not.toHaveBeenCalled()
+    })
+
     it('does not open a saved workflow after the composable is disposed', async () => {
       distributionMocks.isCloud = true
       vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
@@ -835,6 +872,11 @@ describe('useWorkflowPersistenceV2', () => {
       expect(
         openWorkflowMock.mock.calls.map(([workflow]) => workflow.path),
       ).toEqual([newest.path, next.path])
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+        surface: 'graph',
+        errorType: 'failure_opening_latest_saved_workflow',
+        level: 'warning',
+      })
       expect(outcome).toBe('restored')
     })
 

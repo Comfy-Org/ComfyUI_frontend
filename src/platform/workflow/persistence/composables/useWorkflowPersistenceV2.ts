@@ -7,6 +7,7 @@
  * - Adds 512ms debounce on graph change persistence
  */
 
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { tryOnScopeDispose, until, whenever } from '@vueuse/core'
 import { debounce } from 'es-toolkit'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -363,23 +364,31 @@ export function useWorkflowPersistenceV2() {
 
   const LATEST_SAVED_ATTEMPTS = 3
 
-  const latestSavedEnabledForWorkspace = async () => {
+  async function latestSavedEnabledForWorkspace(): Promise<boolean> {
     const remoteConfigStore = useRemoteConfigStore()
-    const startupConfig = remoteConfigStore.config
-    await refreshRemoteConfig()
+    if (remoteConfigStore.authenticatedLoadState === 'loading') {
+      await until(
+        () => remoteConfigStore.authenticatedLoadState !== 'loading',
+      ).toBe(true)
+    } else if (!remoteConfigStore.isAuthenticatedConfigLoaded) {
+      await refreshRemoteConfig()
+    }
     return (
-      remoteConfigStore.config !== startupConfig &&
+      remoteConfigStore.isAuthenticatedConfigLoaded &&
       flags.openLatestSavedWorkflowEnabled
     )
   }
 
-  const openLatestSavedWorkflow = async (isCurrent: () => boolean) => {
+  async function openLatestSavedWorkflow(
+    isCurrent: () => boolean,
+  ): Promise<boolean> {
     if (!isCloud) return false
     const candidates = workflowStore.persistedWorkflows
       .filter((workflow) => workflow.path.toLowerCase().endsWith('.json'))
       .sort((a, b) => b.lastModified - a.lastModified)
       .slice(0, LATEST_SAVED_ATTEMPTS)
     if (candidates.length === 0) return false
+    if (useNewUserService().isNewUser() === true) return false
     if (!(await latestSavedEnabledForWorkspace())) return false
     for (const candidate of candidates) {
       if (!isCurrent()) return false
@@ -388,7 +397,11 @@ export function useWorkflowPersistenceV2() {
           return true
       } catch (error) {
         if (!isCurrent()) return false
-        console.warn('Could not open latest saved workflow', error)
+        reportError(error, {
+          surface: 'graph',
+          errorType: 'failure_opening_latest_saved_workflow',
+          level: 'warning',
+        })
       }
     }
     return false
