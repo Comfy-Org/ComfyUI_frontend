@@ -172,15 +172,20 @@ describe('usePlatformPlansLink', () => {
 
     expect(link.href.value).toBeUndefined()
     expect(link.button.value).toEqual({ as: 'button' })
-    expect(openPlatformBillingHandoff).toHaveBeenCalledExactlyOnceWith(
-      { target: 'plans', correlationId: expect.any(String) },
-      'plans',
-    )
     expect(useTelemetry()?.trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         operation: 'platform_handoff',
         target: 'plans',
+        correlation_id: expect.any(String),
       }),
+    )
+    const [[event]] = vi.mocked(useTelemetry()!.trackBillingEvent).mock.calls
+    expect(openPlatformBillingHandoff).toHaveBeenCalledExactlyOnceWith(
+      {
+        target: 'plans',
+        correlationId: 'correlation_id' in event && event.correlation_id,
+      },
+      'plans',
     )
   })
 })
