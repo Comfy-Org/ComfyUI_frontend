@@ -2844,6 +2844,7 @@ export class LiveGraphApplier {
     if (unpaired.length === 0) return
     const docTypes = readSubgraphInteriorTypes(doc)
     const removed = readRemovedSubgraphInteriors(doc)
+    const stamps = doc.getMap<unknown>('__stamps')
     for (const definitionId of unpaired) {
       const subgraph = graph.rootGraph.subgraphs.get(definitionId)
       const types = docTypes.get(definitionId)
@@ -2858,6 +2859,11 @@ export class LiveGraphApplier {
           all.every(
             ({ id, type }) =>
               subgraph.getNodeById(mapping.get(id))?.type === type,
+          ) &&
+          !pairsStampedByPosition(all, mapping, (id) =>
+            stamps.has(
+              JSON.stringify(['interior_node_order', definitionId, id]),
+            ),
           ) &&
           !mayHideRemoval(
             mapping,
@@ -4507,6 +4513,23 @@ function pairRecoveredInteriors({
     claimed.add(live.id)
   }
   return mapping
+}
+
+/**
+ * Whether `mapping` pairs a stamped document interior with a live node under
+ * another id. A stamp marks a post-mint addition, which may be a new peer
+ * node rather than the live node that matching counts and array position put
+ * in its slot, such as a node the document lacks. Pairing them would skip
+ * building the addition and send its edits to that live node.
+ */
+function pairsStampedByPosition(
+  interiors: readonly DocInterior[],
+  mapping: ReadonlyMap<string, NodeId>,
+  isStamped: (id: string) => boolean,
+): boolean {
+  return interiors.some(
+    ({ id }) => String(mapping.get(id)) !== id && isStamped(id),
+  )
 }
 
 /**
