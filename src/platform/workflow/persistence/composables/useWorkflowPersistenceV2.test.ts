@@ -751,6 +751,20 @@ describe('useWorkflowPersistenceV2', () => {
       expect(openWorkflowMock).not.toHaveBeenCalled()
     })
 
+    it('does not wait again when the config refresh leaves the answer unchanged', async () => {
+      distributionMocks.isCloud = true
+      refreshRemoteConfigMock.mockResolvedValue()
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      const outcome = await initializeWorkflow()
+
+      expect(refreshRemoteConfigMock).toHaveBeenCalledOnce()
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+      expect(outcome).toBe('fresh')
+    })
+
     it('skips the config refresh when there is no saved workflow', async () => {
       distributionMocks.isCloud = true
       vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()

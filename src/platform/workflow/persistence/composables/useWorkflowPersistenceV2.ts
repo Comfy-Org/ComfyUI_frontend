@@ -362,16 +362,15 @@ export function useWorkflowPersistenceV2() {
   })
 
   const LATEST_SAVED_ATTEMPTS = 3
-  const WORKSPACE_CONFIG_WAIT_MS = 5_000
 
   const latestSavedEnabledForWorkspace = async () => {
     const remoteConfigStore = useRemoteConfigStore()
     const startupConfig = remoteConfigStore.config
     await refreshRemoteConfig()
-    await until(() => remoteConfigStore.config).not.toBe(startupConfig, {
-      timeout: WORKSPACE_CONFIG_WAIT_MS,
-    })
-    return flags.openLatestSavedWorkflowEnabled
+    return (
+      remoteConfigStore.config !== startupConfig &&
+      flags.openLatestSavedWorkflowEnabled
+    )
   }
 
   const openLatestSavedWorkflow = async (isCurrent: () => boolean) => {
