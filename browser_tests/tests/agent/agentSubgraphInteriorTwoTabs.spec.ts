@@ -248,6 +248,91 @@ const REPLACEMENT_ENCODER_ID = 50
  * Has the host delete the seed text encoder and add a same-type replacement
  * that feeds the sampler's positive input, as an Agent replacing a node does.
  */
+/** An encoder like the seed one under `id`, inside the subgraph or at the root. */
+function encoderAdd(
+  host: HostDoc,
+  id: number,
+  pos: [number, number],
+  inSubgraph: boolean,
+): Parameters<HostDoc['apply']>[0][number] {
+  const encoder = zComfyWorkflow
+    .parse(host.projection())
+    .definitions?.subgraphs[0].nodes.find(
+      (node) => String(node.id) === INTERIOR_ID,
+    )
+  if (!encoder) throw new Error('Missing seed encoder')
+  return {
+    op: 'add_node',
+    ...(inSubgraph ? { path: [HOST_ID] } : {}),
+    node_id: id,
+    class_type: encoder.type,
+    pos,
+    node: {
+      ...encoder,
+      id,
+      pos,
+      inputs: encoder.inputs?.map((input) => ({ ...input, link: null })),
+      outputs: encoder.outputs?.map((output) => ({ ...output, links: [] })),
+    },
+  }
+}
+
+function interiorTypeCounts(page: Page): Promise<Record<string, number>> {
+  return page.evaluate(() => {
+    const counts: Record<string, number> = {}
+    for (const node of window.app!.canvas.graph!.nodes)
+      counts[node.type] = (counts[node.type] ?? 0) + 1
+    return counts
+  })
+}
+
+/** A `define_subgraph` a host minted from the seed accepts as a replacement. */
+function replaceSeedDefinition(
+  host: HostDoc,
+): Parameters<HostDoc['apply']>[0][number] {
+  const definition = JSON.parse(
+    JSON.stringify(
+      zComfyWorkflow.parse(host.projection()).definitions?.subgraphs[0],
+    ),
+  ) as { id: string; name: string }
+  for (let attempt = 0; attempt < 64; attempt++) {
+    const define = {
+      op: 'define_subgraph',
+      subgraph_id: definition.id,
+      subgraph_definition: { ...definition, name: `replacement ${attempt}` },
+    } as Parameters<HostDoc['apply']>[0][number]
+    try {
+      agentSubgraphHostDoc().apply([define])
+      return define
+    } catch {
+      continue
+    }
+  }
+  throw new Error('No replacement digest ordered after the stored one')
+}
+
+function sendToAll(tabs: Tab[], frame: HostFrame): void {
+  for (const tab of tabs) tab.socket.send(frame)
+}
+
+/** Each tab shows node `visibleId` and exactly `counts` nodes per type. */
+async function expectInteriorTypes(
+  tabs: Tab[],
+  visibleId: string,
+  counts: Record<string, number>,
+): Promise<void> {
+  await Promise.all(
+    tabs.map(({ nodes }) =>
+      expect(nodes.getNodeLocator(visibleId)).toBeVisible(),
+    ),
+  )
+  await Promise.all(
+    tabs.map(({ page }) =>
+      expect.poll(() => interiorTypeCounts(page)).toEqual(counts),
+    ),
+  )
+}
+
 function replaceSeedEncoder(host: HostDoc): void {
   const definition = zComfyWorkflow.parse(host.projection()).definitions
     ?.subgraphs[0]
@@ -890,6 +975,93 @@ test.describe(
           await reopened.close()
         }
       })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051634003
+    test('FE-5428 shows one copy of an Agent-added interior node renumbered on a root id collision after that root node is deleted and the saved workflow is reopened', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(180000)
+      const collidingId = 30
+      const host = agentSubgraphHostDoc()
+      host.apply([encoderAdd(host, collidingId, [100, 1400], false)])
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      const [a] = tabs
+      let saved: WorkflowJSON
+      try {
+        await test.step('the Agent adds an interior encoder under the root encoder id, then deletes the root encoder', async () => {
+          sendToAll(
+            tabs,
+            host.apply([encoderAdd(host, collidingId, [100, 900], true)]),
+          )
+          await expect
+            .poll(() => interiorTypeCounts(a.page))
+            .toMatchObject({ CLIPTextEncode: 2, KSampler: 1 })
+          sendToAll(
+            tabs,
+            host.apply([
+              { op: 'delete_node', node_id: collidingId, removed_links: [] },
+            ]),
+          )
+          await expect
+            .poll(() =>
+              a.page.evaluate(
+                (id) => window.app!.graph.getNodeById(id) === null,
+                toNodeId(collidingId),
+              ),
+            )
+            .toBe(true)
+        })
+
+        saved = await a.page.evaluate(
+          () => window.app!.graph.serialize() as unknown as WorkflowJSON,
+        )
+      } finally {
+        await close()
+      }
+      host.apply([encoderAdd(host, 51, [100, 1200], true)])
+
+      await test.step('two tabs reopening the saved workflow show each encoder once', async () => {
+        const reopened = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+          saved,
+        )
+        try {
+          await expectInteriorTypes(reopened.tabs, '51', {
+            CLIPTextEncode: 3,
+            KSampler: 1,
+          })
+        } finally {
+          await reopened.close()
+        }
+      })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5025242931
+    test('FE-5428 shows a node the Agent added inside a subgraph it redefined in the same update', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const redefine = replaceSeedDefinition(host)
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        const frame = host.apply([
+          redefine,
+          encoderAdd(host, REPLACEMENT_ENCODER_ID, [100, 900], true),
+        ])
+        sendToAll(tabs, frame)
+        await expectInteriorTypes(tabs, String(REPLACEMENT_ENCODER_ID), {
+          CLIPTextEncode: 2,
+          KSampler: 1,
+        })
+      } finally {
+        await close()
+      }
     })
   },
 )

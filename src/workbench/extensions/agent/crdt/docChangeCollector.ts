@@ -180,8 +180,7 @@ export class DocChangeCollector {
     if (event.target === this.definitionsMap && event instanceof Y.YMapEvent) {
       for (const [id, change] of event.changes.keys) {
         this.interiorDefinitions.add(id)
-        // Yjs reports a newly delivered definition only at its parent.
-        if (change.action === 'add') this.collectInitialAdditions(id)
+        if (change.action !== 'delete') this.collectInitialAdditions(id)
       }
     }
   }

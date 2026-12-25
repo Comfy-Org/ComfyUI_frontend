@@ -1,4 +1,4 @@
-import { applyOps, mint } from '@comfyorg/comfy-multi-player'
+import { applyOps, mint, project } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
   WidgetCatalog,
@@ -1854,5 +1854,138 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
       [2, true],
       [2, true],
     ])
+  })
+
+  /** A root delete of node `id`, as a peer or the user sends it. */
+  function rootDelete(id: number): GraphOperation {
+    return { op: 'delete_node', node_id: id, removed_links: [] }
+  }
+
+  function sourceIds(graph: LGraph): string[] {
+    return interiors(graph)
+      .subgraph.nodes.filter((node) => node.type === 'source')
+      .map((node) => String(node.id))
+  }
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051634003
+  it('builds one copy of a saved added node LiteGraph renumbered after the root node it collided with is deleted', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(2, [0, 0]), 1)
+    const renumbered = sourceIds(state.graph)
+    expect(renumbered).toHaveLength(1)
+    expect(renumbered[0]).not.toBe('2')
+    deliver(state, rootDelete(2), 2)
+    const saved = state.graph.serialize()
+    deliver(state, peerAdd(51, [0, 200]), 3)
+    deliver(state, connectPeer(51), 4)
+
+    const graph = reopen(state.hostDoc, saved)
+
+    const ids = sourceIds(graph)
+    expect(ids).toHaveLength(2)
+    expect(ids).toEqual(expect.arrayContaining([...renumbered, '51']))
+    const { sink, subgraph } = interiors(graph)
+    expect(subgraph.links.get(sink.inputs[1].link!)?.origin_id).toBe(
+      toNodeId(51),
+    )
+  })
+
+  it('builds an added node whose id a root node the document deleted earlier held, beside a local node of its type', () => {
+    const state = startFollower()
+    deliver(state, rootDelete(2), 1)
+    const saved = state.graph.serialize()
+    deliver(state, peerAdd(2, [0, 0]), 2)
+
+    const graph = new LGraph()
+    onTestFinished(enableSubgraphNodeCreation(graph))
+    graph.configure(saved)
+    const local = LiteGraph.createNode('source')!
+    interiors(graph).subgraph.add(local)
+    const localId = String(local.id)
+    expect(localId).not.toBe('2')
+    const follower = new FollowerDoc()
+    const adapter = new AgentCrdtProjection(() => graph)
+    adapter.bind('workflow', follower)
+    const update = Y.encodeStateAsUpdate(state.hostDoc)
+    follower.applyRemoteUpdate(update)
+    expect(
+      adapter.applyFrame({ workflowId: 'workflow', seq: 1, update }),
+    ).toMatchObject({ applied: true })
+
+    const ids = sourceIds(graph)
+    expect(ids).toHaveLength(2)
+    expect(ids).toEqual(expect.arrayContaining(['2', localId]))
+  })
+})
+
+describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
+  function deliverBatch(
+    state: ReturnType<typeof startFollower>,
+    payloads: GraphOperation[],
+    seq: number,
+  ) {
+    const vector = Y.encodeStateVector(state.hostDoc)
+    const ops = payloads.map((payload, index) =>
+      operation(`op-${seq}-${index}`, seq, payload),
+    )
+    const result = applyOps(state.hostDoc, ops, CATALOG)
+    expect(result.outcomes.map(({ outcome }) => outcome)).toEqual(
+      ops.map(() => 'applied'),
+    )
+    const update = Y.encodeStateAsUpdate(state.hostDoc, vector)
+    state.follower.applyRemoteUpdate(update)
+    expect(
+      state.adapter.applyFrame({
+        workflowId: 'workflow',
+        seq: seq + 1,
+        update,
+        actor: 'agent:test',
+        opIds: ops.map((op) => op.op_id),
+      }),
+    ).toMatchObject({ applied: true })
+  }
+
+  /** A `define_subgraph` the applier accepts as a replacement of the tab's definition. */
+  function replaceDefinition(
+    state: ReturnType<typeof startFollower>,
+  ): GraphOperation {
+    type Definition = Extract<
+      GraphOperation,
+      { op: 'define_subgraph' }
+    >['subgraph_definition']
+    const projected = project(state.hostDoc, CATALOG) as unknown as {
+      definitions: { subgraphs: Definition[] }
+    }
+    const base = JSON.parse(
+      JSON.stringify(projected.definitions.subgraphs[0]),
+    ) as Definition
+    for (let attempt = 0; attempt < 64; attempt++) {
+      const define: GraphOperation = {
+        op: 'define_subgraph',
+        subgraph_id: base.id,
+        subgraph_definition: { ...base, name: `replacement ${attempt}` },
+      }
+      const probe = new Y.Doc()
+      Y.applyUpdate(probe, Y.encodeStateAsUpdate(state.hostDoc))
+      const { outcomes } = applyOps(
+        probe,
+        [operation('probe', 99, define)],
+        CATALOG,
+      )
+      probe.destroy()
+      if (outcomes[0]?.outcome === 'applied') return define
+    }
+    throw new Error('No replacement digest ordered after the stored one')
+  }
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5025242931
+  it('builds a node a peer added inside a definition it replaced in the same frame', () => {
+    const state = startFollower()
+
+    deliverBatch(state, [replaceDefinition(state), peerAdd(50, [0, 0])], 1)
+
+    const ids = state.instance.subgraph.nodes.map((node) => String(node.id))
+    expect(ids).toHaveLength(2)
+    expect(ids).toEqual(expect.arrayContaining(['50', '7']))
   })
 })
