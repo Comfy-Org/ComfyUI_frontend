@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
@@ -197,6 +199,111 @@ async function openTwoTabs(
       for (const context of contexts) await context.close()
     },
   }
+}
+
+function pendingEditWorkflow(samplerId: string) {
+  const seed = structuredClone(subgraphWorkflow)
+  const definition = seed.definitions.subgraphs[0]
+  const renumber = (id: number) => (id === 11 ? Number(samplerId) : id)
+  definition.nodes = definition.nodes.map((node) => ({
+    ...node,
+    id: renumber(node.id),
+  }))
+  definition.links = definition.links.map((link) => ({
+    ...link,
+    target_id: renumber(link.target_id),
+  }))
+  definition.state.lastNodeId = Number(samplerId)
+  return seed
+}
+
+const SAMPLER_SLOTS = { steps: 2, cfg: 3 } as const
+type SamplerWidget = keyof typeof SAMPLER_SLOTS
+
+function pendingInterior(host: HostDoc, samplerId: string) {
+  const definitions = () =>
+    zComfyWorkflow.parse(host.projection()).definitions!.subgraphs
+  const definitionId = definitions()[0].id
+  const definitionOf = () => {
+    const definition = definitions().find(({ id }) => id === definitionId)
+    assert(definition)
+    return definition
+  }
+  const docSampler = () => {
+    const sampler = definitionOf().nodes.find((n) => String(n.id) === samplerId)
+    assert(Array.isArray(sampler?.widgets_values))
+    return { sampler, values: sampler.widgets_values }
+  }
+  const live = (tab: Tab, widget: SamplerWidget) =>
+    tab.page.evaluate(
+      ({ definitionId, widget }) =>
+        window
+          .app!.canvas.graph!.rootGraph.subgraphs.get(definitionId)
+          ?.nodes.find((node) => node.type === 'KSampler')
+          ?.widgets?.find((w) => w.name === widget)?.value,
+      { definitionId: definitionOf().id, widget },
+    )
+  return {
+    live,
+    doc: (widget: SamplerWidget) => docSampler().values[SAMPLER_SLOTS[widget]],
+    async type(tab: Tab, widget: SamplerWidget, value: number) {
+      const box = tab.nodes
+        .getNodeLocator(samplerId)
+        .getByRole('spinbutton', { name: widget })
+      await box.fill(String(value))
+      await box.press('Enter')
+      await expect.poll(() => tab.socket.heldClientOps().length).toBe(1)
+    },
+    async expect(tabs: Tab[], widget: SamplerWidget, values: number[]) {
+      await expect
+        .poll(() => Promise.all(tabs.map((tab) => live(tab, widget))), {
+          timeout: 15_000,
+        })
+        .toEqual(values)
+    },
+    redefine(changes: Partial<Record<SamplerWidget, number>>) {
+      const definition = structuredClone(definitionOf())
+      const sampler = definition.nodes.find((n) => String(n.id) === samplerId)
+      assert(Array.isArray(sampler?.widgets_values))
+      for (const [widget, value] of Object.entries(changes))
+        sampler.widgets_values[SAMPLER_SLOTS[widget as SamplerWidget]] = value
+      for (let attempt = 0; attempt < 4096; attempt++) {
+        const frame = host.applyIfAccepted([
+          {
+            op: 'define_subgraph',
+            subgraph_id: definition.id,
+            subgraph_definition: {
+              ...definition,
+              name: `${definition.name} ${attempt}`,
+            },
+          },
+        ])
+        if (frame) return frame
+      }
+      throw new Error('No replacement ordered after the stored definition')
+    },
+  }
+}
+
+function applyOrdered(
+  host: HostDoc,
+  operations: Parameters<HostDoc['applyIfAccepted']>[0],
+): HostFrame {
+  for (let attempt = 0; attempt < 4096; attempt++) {
+    const frame = host.applyIfAccepted(operations)
+    if (frame) return frame
+  }
+  throw new Error('No mint of these ops applied in full')
+}
+
+function hostIds(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    window
+      .app!.canvas.graph!.rootGraph.nodes.filter((node) =>
+        node.isSubgraphNode(),
+      )
+      .map((node) => String(node.id)),
+  )
 }
 
 async function redraw(page: Page): Promise<void> {
@@ -580,9 +687,22 @@ test.describe(
         const seedSamplers = await Promise.all(seeds)
         // The interior sampler shares id 11 with its host, so it is renumbered.
         expect(seedSamplers).not.toContain(String(sampler.id))
+        // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26036#discussion_r5053114929
+        // A missed lookup would yield "undefined" and the removal checks below
+        // would then pass without testing anything, so the seed must be live.
+        expect(seedSamplers).not.toContain('undefined')
+        await Promise.all(
+          tabs.map(({ nodes }, index) =>
+            expect(nodes.getNodeLocator(seedSamplers[index])).toBeVisible(),
+          ),
+        )
         const seedSteps = await Promise.all(
           tabs.map(({ page }, index) => steps(page, seedSamplers[index])),
         )
+        expect(seedSteps.map((entry) => entry?.[0])).toEqual([
+          'KSampler',
+          'KSampler',
+        ])
         expect(seedSteps.flat()).not.toContain(37)
 
         await test.step('the Agent replaces the seed sampler with a same-type sampler', async () => {
@@ -642,16 +762,603 @@ test.describe(
               ['KSampler', 37],
               ['KSampler', 37],
             ])
-          // The seed sampler may still be on the canvas; it must not take the edit.
+          // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5052662431
+          // The deleted seed sampler is gone from both canvases, not just ignored.
+          await Promise.all(
+            tabs.map(({ nodes }, index) =>
+              expect(nodes.getNodeLocator(seedSamplers[index])).toHaveCount(0),
+            ),
+          )
           const held = await Promise.all(
             tabs.map(({ page }, index) => steps(page, seedSamplers[index])),
           )
-          expect(held.flat()).not.toContain(37)
+          expect(held).toEqual([null, null])
         })
       } finally {
         await close()
       }
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26036#discussion_r5053114897
+    // The seed sampler shares id 11 with its host, so it loads as live 12.
+    // A peer then adds an unrelated sampler under document id 12, with steps
+    // 33. The linked seed must keep its links, and the peer's sampler must be
+    // a separate node that receives the later edit. When the peer reuses the
+    // seed's live id, that id's links prove the live node is the seed, so it
+    // is paired with document 11 and shows the document's steps (20), never
+    // the peer's; with a free id (60, the control) it stays unpaired and keeps
+    // its local steps. The delete case removes the seed in the same frame.
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26048#discussion_r5054361558
+    type PeerDefinition = ReturnType<typeof seedNodes>['definition']
+    type PeerSampler = ReturnType<typeof seedNodes>['sampler']
+    const deleteSeed = (definition: PeerDefinition, sampler: PeerSampler) => [
+      {
+        op: 'delete_node' as const,
+        path: [HOST_ID],
+        node_id: Number(sampler.id),
+        removed_links: (definition.links ?? [])
+          .filter((link) => String(link.target_id) === String(sampler.id))
+          .map((link) => link.id),
+      },
+    ]
+    type SeedLinks = (number | null)[]
+    const peerCases = [
+      {
+        mode: 'reuses the seed live id',
+        addedId: (seedId: number) => seedId,
+        before: () => [],
+        // The seed's unsent local edit is held, as with a free id: the peer
+        // node under the seed's live id must not rewind it.
+        survivors: (peer: number, links: SeedLinks, local: number) => [
+          [[], peer],
+          [links, local],
+        ],
+      },
+      {
+        mode: 'uses a free id',
+        addedId: () => 60,
+        before: () => [],
+        survivors: (peer: number, links: SeedLinks, local: number) => [
+          [[], peer],
+          [links, local],
+        ],
+      },
+      {
+        mode: 'deletes the seed and reuses its live id',
+        addedId: (seedId: number) => seedId,
+        before: deleteSeed,
+        survivors: (peer: number) => [[[], peer]],
+      },
+    ]
+    for (const { mode, addedId, before: seedOps, survivors } of peerCases)
+      test(`FE-5428 keeps the linked seed sampler when a peer adds a sampler that ${mode}`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(120000)
+        const host = agentSubgraphHostDoc()
+        const { definition, sampler, encoder } = seedNodes(host)
+        const unlinked = (node: typeof encoder, id: number) => ({
+          ...node,
+          id,
+          pos: [500, 900 + id] as [number, number],
+          inputs: node.inputs?.map((input) => ({ ...input, link: null })),
+          outputs: node.outputs?.map((output) => ({ ...output, links: [] })),
+        })
+        // A canvas-only encoder keeps the definition unpaired, as in the
+        // later-edit case above.
+        const seed = structuredClone(subgraphWorkflow) as WorkflowJSON & {
+          definitions: { subgraphs: { nodes: unknown[] }[] }
+        }
+        seed.definitions.subgraphs[0].nodes.push(unlinked(encoder, 13))
+        const samplers = (page: Page) =>
+          page.evaluate(() =>
+            window
+              .app!.canvas.graph!.nodes.filter((n) => n.type === 'KSampler')
+              .map((n) => ({
+                id: String(n.id),
+                steps: n.widgets!.find((w) => w.name === 'steps')!.value,
+                links: n.inputs
+                  .map((input) => input.link)
+                  .filter((link) => link != null)
+                  .map((link) => {
+                    const live = n.graph!.links.get(link)
+                    return live && String(live.target_id) === String(n.id)
+                      ? live.id
+                      : null
+                  }),
+              }))
+              .sort((a, b) => a.links.length - b.links.length),
+          )
+        const { tabs, close } = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+          seed,
+        )
+        try {
+          const before = await Promise.all(
+            tabs.map(({ page }) => samplers(page)),
+          )
+          // One linked seed sampler per tab, renumbered off its host's id.
+          expect(before.map((list) => list.length)).toEqual([1, 1])
+          const seedSampler = before[0][0]
+          expect(before[1][0].id).toBe(seedSampler.id)
+          expect(seedSampler.id).not.toBe(String(sampler.id))
+          expect(seedSampler.links.length).toBeGreaterThan(0)
+          expect(seedSampler.links).not.toContain(null)
+          // Local values the document never saw, one per tab.
+          await Promise.all(
+            tabs.map(({ page }, index) =>
+              page.evaluate(
+                ({ id, value }) => {
+                  window
+                    .app!.canvas.graph!.getNodeById(id)!
+                    .widgets!.find((w) => w.name === 'steps')!.value = value
+                },
+                { id: toNodeId(seedSampler.id), value: 91 + index },
+              ),
+            ),
+          )
+          const added = addedId(Number(seedSampler.id))
+          const rows = (peer: number) =>
+            tabs.map((_, index) =>
+              survivors(peer, seedSampler.links, 91 + index),
+            )
+
+          await test.step('the peer adds an unlinked sampler', async () => {
+            const frame = host.apply([
+              ...seedOps(definition, sampler),
+              {
+                op: 'add_node',
+                path: [HOST_ID],
+                node_id: added,
+                class_type: sampler.type,
+                pos: [500, 900 + added],
+                node: {
+                  ...unlinked(sampler, added),
+                  // The seed's values with steps 33.
+                  widgets_values: [0, 'randomize', 33, 8, 'euler', 'simple', 1],
+                },
+              },
+            ])
+            sendToAll(tabs, frame)
+            await expect
+              .poll(() =>
+                Promise.all(
+                  tabs.map(async ({ page }) =>
+                    (await samplers(page)).map(({ links, steps }) => [
+                      links,
+                      steps,
+                    ]),
+                  ),
+                ),
+              )
+              .toEqual(rows(33))
+          })
+
+          await test.step('a later edit reaches the peer sampler only', async () => {
+            const frame = host.apply([
+              {
+                op: 'set_widget',
+                node_id: added,
+                widget: 'steps',
+                value: 37,
+                path: [HOST_ID, String(added)],
+                inner_widget: 'steps',
+              },
+            ])
+            sendToAll(tabs, frame)
+            await expect
+              .poll(() =>
+                Promise.all(
+                  tabs.map(async ({ page }) =>
+                    (await samplers(page)).map(({ links, steps }) => [
+                      links,
+                      steps,
+                    ]),
+                  ),
+                ),
+              )
+              .toEqual(rows(37))
+          })
+        } finally {
+          await close()
+        }
+      })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26048#discussion_r5054361558
+    // After a peer's sampler reuses the renumbered seed's live id, later
+    // frames that edit and then delete the seed must still reach the seed,
+    // and never the peer's sampler.
+    test('FE-5428 later frames edit and delete the linked seed after a peer reuses its live id', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const { definition, sampler, encoder } = seedNodes(host)
+      const unlinked = (node: typeof encoder, id: number) => ({
+        ...node,
+        id,
+        pos: [500, 900 + id] as [number, number],
+        inputs: node.inputs?.map((input) => ({ ...input, link: null })),
+        outputs: node.outputs?.map((output) => ({ ...output, links: [] })),
+      })
+      const seed = structuredClone(subgraphWorkflow) as WorkflowJSON & {
+        definitions: { subgraphs: { nodes: unknown[] }[] }
+      }
+      seed.definitions.subgraphs[0].nodes.push(unlinked(encoder, 13))
+      const samplers = (page: Page) =>
+        page.evaluate(() =>
+          window
+            .app!.canvas.graph!.nodes.filter((n) => n.type === 'KSampler')
+            .map((n) => ({
+              id: String(n.id),
+              steps: n.widgets!.find((w) => w.name === 'steps')!.value,
+              links: n.inputs.filter((input) => input.link != null).length,
+            }))
+            .sort((a, b) => a.links - b.links),
+        )
+      const shown = (tab: Tab) =>
+        samplers(tab.page).then((list) =>
+          Promise.all(
+            list.map(async ({ id, steps, links }) => ({
+              links,
+              steps,
+              visible: await tab.nodes.getNodeLocator(id).isVisible(),
+            })),
+          ),
+        )
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        seed,
+      )
+      try {
+        const [seedSampler] = await samplers(tabs[0].page)
+        expect(seedSampler.id).not.toBe(String(sampler.id))
+        expect(seedSampler.links).toBeGreaterThan(0)
+        const added = Number(seedSampler.id)
+        const links = seedSampler.links
+        // The steps the document records on the seed.
+        const steps = 20
+        sendToAll(
+          tabs,
+          host.apply([
+            {
+              op: 'add_node',
+              path: [HOST_ID],
+              node_id: added,
+              class_type: sampler.type,
+              pos: [500, 900 + added],
+              node: unlinked(sampler, added),
+            },
+          ]),
+        )
+        await expect
+          .poll(() => Promise.all(tabs.map(shown)))
+          .toEqual(
+            tabs.map(() => [
+              { links: 0, steps, visible: true },
+              { links, steps, visible: true },
+            ]),
+          )
+
+        await test.step('a later edit of the seed reaches the seed only', async () => {
+          sendToAll(
+            tabs,
+            host.apply([
+              {
+                op: 'set_widget',
+                node_id: Number(sampler.id),
+                widget: 'steps',
+                value: 44,
+                path: [HOST_ID, String(sampler.id)],
+                inner_widget: 'steps',
+              },
+            ]),
+          )
+          await expect
+            .poll(() => Promise.all(tabs.map(shown)))
+            .toEqual(
+              tabs.map(() => [
+                { links: 0, steps, visible: true },
+                { links, steps: 44, visible: true },
+              ]),
+            )
+        })
+
+        await test.step('a later delete of the seed removes the seed only', async () => {
+          sendToAll(
+            tabs,
+            host.apply([
+              {
+                op: 'delete_node',
+                path: [HOST_ID],
+                node_id: Number(sampler.id),
+                removed_links: (definition.links ?? [])
+                  .filter(
+                    (link) => String(link.target_id) === String(sampler.id),
+                  )
+                  .map((link) => link.id),
+              },
+            ]),
+          )
+          await expect
+            .poll(() => Promise.all(tabs.map(shown)))
+            .toEqual(tabs.map(() => [{ links: 0, steps, visible: true }]))
+          await expect(
+            tabs[0].nodes.getNodeLocator(seedSampler.id),
+          ).toBeHidden()
+        })
+      } finally {
+        await close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26048#discussion_r5054361569
+    // A canvas saved after the seed sampler was renumbered to live 12 is
+    // reopened after a peer added an unrelated sampler under document id 12.
+    // The reopened tabs must pair the seed with its links and build the
+    // peer's sampler as a separate node that receives the peer's edits.
+    test('FE-5428 a reopened canvas keeps the linked seed apart from a peer sampler under its live id', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const unlinked = (
+        node: (typeof subgraphWorkflow.definitions.subgraphs)[0]['nodes'][number],
+        id: number,
+      ) => ({
+        ...structuredClone(node),
+        id,
+        pos: [500, 900 + id] as [number, number],
+        inputs: node.inputs.map((input) => ({
+          ...input,
+          link: null as unknown as number,
+        })),
+        outputs: node.outputs.map((output) => ({
+          ...output,
+          links: [] as unknown as null,
+        })),
+      })
+      const seed = structuredClone(subgraphWorkflow)
+      const [encoder, sampler] = seed.definitions.subgraphs[0].nodes
+      seed.definitions.subgraphs[0].nodes.push(unlinked(encoder, 13))
+      const host = agentSubgraphHostDoc(seed)
+      const liveId = 14
+      host.apply([
+        {
+          op: 'add_node',
+          path: [HOST_ID],
+          node_id: liveId,
+          class_type: sampler.type,
+          pos: [500, 900 + liveId],
+          node: unlinked(sampler, liveId),
+        },
+      ])
+      // The save of a tab that loaded the seed: the sampler sits under the
+      // live id LiteGraph gave it, with the same link ids.
+      const saved = structuredClone(seed)
+      const savedDefinition = saved.definitions.subgraphs[0]
+      savedDefinition.nodes[1].id = liveId
+      retargetLinks(savedDefinition.links, sampler.id, liveId)
+      const samplers = (tab: Tab) =>
+        tab.page
+          .evaluate(() =>
+            window
+              .app!.canvas.graph!.nodes.filter((n) => n.type === 'KSampler')
+              .map((n) => ({
+                id: String(n.id),
+                steps: n.widgets!.find((w) => w.name === 'steps')!.value,
+                links: n.inputs.filter((input) => input.link != null).length,
+              }))
+              .sort((a, b) => a.links - b.links),
+          )
+          .then((list) =>
+            Promise.all(
+              list.map(async ({ id, steps, links }) => ({
+                links,
+                steps,
+                visible: await tab.nodes.getNodeLocator(id).isVisible(),
+              })),
+            ),
+          )
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
+      try {
+        const steps = sampler.widgets_values[2]
+        // Every input of the seed sampler is linked.
+        const links = sampler.inputs.length
+        await expect
+          .poll(() => Promise.all(tabs.map(samplers)))
+          .toEqual(
+            tabs.map(() => [
+              { links: 0, steps, visible: true },
+              { links, steps, visible: true },
+            ]),
+          )
+        sendToAll(
+          tabs,
+          host.apply([
+            {
+              op: 'set_widget',
+              node_id: liveId,
+              widget: 'steps',
+              value: 37,
+              path: [HOST_ID, String(liveId)],
+              inner_widget: 'steps',
+            },
+          ]),
+        )
+        await expect
+          .poll(() => Promise.all(tabs.map(samplers)))
+          .toEqual(
+            tabs.map(() => [
+              { links: 0, steps: 37, visible: true },
+              { links, steps, visible: true },
+            ]),
+          )
+      } finally {
+        await close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26036#discussion_r5053114892
+    // The Agent deletes the renumbered seed sampler while it is not on the
+    // canvas. The one KSampler left is the user's own, and it must survive.
+    type SeedWorkflow = WorkflowJSON & {
+      definitions: {
+        subgraphs: {
+          nodes: Record<string, unknown>[]
+          links?: Record<string, unknown>[]
+        }[]
+      }
+    }
+    type SeedSampler = ReturnType<typeof seedNodes>['sampler']
+    const LOCAL_STEPS = 99
+    const unlinkedNode = (node: SeedSampler, id: number) => ({
+      ...node,
+      id,
+      pos: [500, 900 + id] as [number, number],
+      inputs: node.inputs?.map((input) => ({ ...input, link: null })),
+      outputs: node.outputs?.map((output) => ({ ...output, links: [] })),
+    })
+    const withoutSeedSampler = (
+      workflow: SeedWorkflow,
+      sampler: SeedSampler,
+    ) => {
+      const interior = workflow.definitions.subgraphs[0]
+      const id = String(sampler.id)
+      interior.nodes = interior.nodes.filter((node) => String(node.id) !== id)
+      interior.links = (interior.links ?? []).filter(
+        (link) =>
+          String(link.target_id) !== id && String(link.origin_id) !== id,
+      )
+      // A sampler of the user's own that the document has never seen.
+      interior.nodes.push(unlinkedNode(sampler, 14))
+    }
+    const replaceSeedSampler = (page: Page, seedIds: string[]) =>
+      page.evaluate((seedIds) => {
+        const graph = window.app!.canvas.graph!
+        const seedSampler = graph.nodes.find(
+          (node) =>
+            node.type === 'KSampler' && seedIds.includes(String(node.id)),
+        )
+        if (seedSampler) graph.remove(seedSampler)
+        const node = window.LiteGraph!.createNode('KSampler')!
+        node.pos = [800, 300]
+        graph.add(node)
+      }, seedIds)
+    const variants = [
+      {
+        variant: 'the seed never loaded on this canvas',
+        prepareWorkflow: withoutSeedSampler,
+        prepareTab: async () => {},
+      },
+      {
+        variant: 'the user replaced the seed with their own sampler',
+        prepareWorkflow: () => {},
+        prepareTab: replaceSeedSampler,
+      },
+    ]
+    for (const { variant, prepareWorkflow, prepareTab } of variants)
+      test(`FE-5428 keeps an unrelated local sampler when the Agent deletes a renumbered seed sampler that is not on the canvas: ${variant}`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(120000)
+        const host = agentSubgraphHostDoc()
+        const { definition, sampler, encoder } = seedNodes(host)
+        const replacement = 60
+        const seed = structuredClone(subgraphWorkflow) as SeedWorkflow
+        // Extra encoder: the counts differ, so no pairing is recorded.
+        seed.definitions.subgraphs[0].nodes.push(unlinkedNode(encoder, 13))
+        prepareWorkflow(seed, sampler)
+        function steps(page: Page, id: string) {
+          return page.evaluate((id) => {
+            const node = window.app!.canvas.graph!.getNodeById(id)
+            return node
+              ? [
+                  node.type,
+                  node.widgets?.find((w) => w.name === 'steps')?.value,
+                ]
+              : null
+          }, toNodeId(id))
+        }
+        const { tabs, close } = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+          seed,
+        )
+        try {
+          await Promise.all(
+            tabs.map(({ page, seedIds }) => prepareTab(page, seedIds)),
+          )
+          const localIds = await Promise.all(
+            tabs.map(({ page }) =>
+              page.evaluate((steps) => {
+                const graph = window.app!.canvas.graph!
+                const local = graph.nodes.find(
+                  (node) => node.type === 'KSampler',
+                )!
+                local.widgets!.find((w) => w.name === 'steps')!.value = steps
+                return String(local.id)
+              }, LOCAL_STEPS),
+            ),
+          )
+          expect(
+            await Promise.all(
+              tabs.map(({ page }, index) => steps(page, localIds[index])),
+            ),
+          ).toEqual([
+            ['KSampler', LOCAL_STEPS],
+            ['KSampler', LOCAL_STEPS],
+          ])
+
+          const frame = host.apply([
+            {
+              op: 'delete_node',
+              path: [HOST_ID],
+              node_id: Number(sampler.id),
+              removed_links: (definition.links ?? [])
+                .filter((link) => String(link.target_id) === String(sampler.id))
+                .map((link) => link.id),
+            },
+            {
+              op: 'add_node',
+              path: [HOST_ID],
+              node_id: replacement,
+              class_type: sampler.type,
+              pos: [500, 900 + replacement],
+              node: unlinkedNode(sampler, replacement),
+            },
+          ])
+          sendToAll(tabs, frame)
+          await Promise.all(
+            tabs.map(({ nodes }) =>
+              expect(nodes.getNodeLocator(String(replacement))).toBeVisible(),
+            ),
+          )
+          await Promise.all(tabs.map(({ page }) => redraw(page)))
+          const survivors = await Promise.all(
+            tabs.map(({ page }, index) => steps(page, localIds[index])),
+          )
+          expect(survivors).toEqual([
+            ['KSampler', LOCAL_STEPS],
+            ['KSampler', LOCAL_STEPS],
+          ])
+        } finally {
+          await close()
+        }
+      })
 
     test('a node pair and link added inside the subgraph on one tab reach the other tab', async ({
       browser,
@@ -1178,6 +1885,358 @@ test.describe(
       }
     })
 
+    test('FE-5428 keeps sampler steps typed inside the subgraph when the Agent redefines the subgraph before the edit lands', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      await expectPendingSteps(browser, agentFlagEnabled, 'save')
+    })
+
+    for (const outcome of [
+      'echo without acknowledgment',
+      'rejection',
+      'acknowledgment after a competing update',
+    ] as const) {
+      test(`FE-5428 remapped sampler accepts remote steps after ${outcome}`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        await expectPendingSteps(browser, agentFlagEnabled, outcome)
+      })
+    }
+
+    test('FE-5428 keeps sampler steps typed inside the subgraph when the Agent replaces the host the edit went through', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const SAMPLER_ID = '20'
+      const REPLACEMENT_HOST_ID = 12
+      const workflow = pendingEditWorkflow(SAMPLER_ID)
+      const host = agentSubgraphHostDoc(workflow)
+      const interior = pendingInterior(host, SAMPLER_ID)
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        workflow,
+      )
+      const [a] = tabs
+      try {
+        await test.step('the first tab types steps through the first host', async () => {
+          await interior.type(a, 'steps', 42)
+          await interior.expect(tabs, 'steps', [42, 20])
+        })
+
+        await test.step('the Agent replaces that host, then redefines the subgraph with older steps', async () => {
+          const replacement = {
+            ...structuredClone(workflow.nodes[0]),
+            id: REPLACEMENT_HOST_ID,
+            pos: [800, 300] as [number, number],
+          }
+          sendToAll(
+            tabs,
+            host.apply([
+              { op: 'delete_node', node_id: HOST_ID, removed_links: [] },
+              {
+                op: 'add_node',
+                node_id: REPLACEMENT_HOST_ID,
+                class_type: replacement.type,
+                pos: replacement.pos,
+                node: replacement,
+              },
+            ]),
+          )
+          await expect
+            .poll(() => Promise.all(tabs.map((tab) => hostIds(tab.page))))
+            .toEqual([
+              [String(REPLACEMENT_HOST_ID)],
+              [String(REPLACEMENT_HOST_ID)],
+            ])
+          sendToAll(tabs, interior.redefine({ steps: 30, cfg: 9 }))
+          await expect.poll(() => interior.live(a, 'cfg')).toBe(9)
+          await interior.expect(tabs, 'steps', [42, 30])
+        })
+
+        await test.step('the host refuses the edit routed through the replaced host, and both tabs show the document', async () => {
+          drain(a)
+          await interior.expect(tabs, 'steps', [30, 30])
+          expect(interior.doc('steps')).toBe(30)
+        })
+      } finally {
+        await close()
+      }
+    })
+
+    test('FE-5428 puts sampler steps back in the subgraph they were typed in when the host refuses them after the Agent rebinds that host to another subgraph', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const SAMPLER_ID = '20'
+      const workflow = pendingEditWorkflow(SAMPLER_ID)
+      const host = agentSubgraphHostDoc(workflow)
+      const interior = pendingInterior(host, SAMPLER_ID)
+      const original = zComfyWorkflow.parse(host.projection()).definitions!
+        .subgraphs[0]
+      const rebound = {
+        ...structuredClone(original),
+        id: 'a5428b00-0000-4000-8000-000000000001',
+        name: `${original.name} rebound`,
+      }
+      const hostNode = (id: number, type: string, x: number) => ({
+        ...structuredClone(workflow.nodes[0]),
+        id,
+        type,
+        pos: [x, 300] as [number, number],
+      })
+      const addHost = (node: ReturnType<typeof hostNode>) => ({
+        op: 'add_node' as const,
+        node_id: node.id,
+        class_type: node.type,
+        pos: node.pos,
+        node,
+      })
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        workflow,
+      )
+      const [a] = tabs
+      const steps = (tab: Tab, definitionId: string) =>
+        tab.page.evaluate(
+          (definitionId) =>
+            window
+              .app!.canvas.graph!.rootGraph.subgraphs.get(definitionId)
+              ?.nodes.find((node) => node.type === 'KSampler')
+              ?.widgets?.find((w) => w.name === 'steps')?.value,
+          definitionId,
+        )
+      const expectSteps = (definitionId: string, values: number[]) =>
+        expect
+          .poll(
+            () => Promise.all(tabs.map((tab) => steps(tab, definitionId))),
+            { timeout: 15_000 },
+          )
+          .toEqual(values)
+      try {
+        await test.step('the first tab types steps through the first host', async () => {
+          await interior.type(a, 'steps', 42)
+          await expectSteps(original.id, [42, 20])
+        })
+
+        await test.step('the Agent adds a second host of that subgraph, then rebinds the first host to a new subgraph shared by two hosts', async () => {
+          sendToAll(tabs, host.apply([addHost(hostNode(12, original.id, 800))]))
+          sendToAll(
+            tabs,
+            applyOrdered(host, [
+              { op: 'delete_node', node_id: HOST_ID, removed_links: [] },
+              {
+                op: 'define_subgraph',
+                subgraph_id: rebound.id,
+                subgraph_definition: rebound,
+              },
+              addHost(hostNode(Number(HOST_ID), rebound.id, 100)),
+              addHost(hostNode(13, rebound.id, 1400)),
+            ]),
+          )
+          await expect
+            .poll(async () =>
+              (await Promise.all(tabs.map((tab) => hostIds(tab.page)))).map(
+                (ids) => ids.toSorted(),
+              ),
+            )
+            .toEqual([
+              [HOST_ID, '12', '13'],
+              [HOST_ID, '12', '13'],
+            ])
+          await expectSteps(original.id, [42, 20])
+          await expectSteps(rebound.id, [20, 20])
+        })
+
+        await test.step('the host refuses the edit, and both tabs show the document in both subgraphs', async () => {
+          drain(a)
+          await expectSteps(original.id, [20, 20])
+          await expectSteps(rebound.id, [20, 20])
+          expect(interior.doc('steps')).toBe(20)
+        })
+      } finally {
+        await close()
+      }
+    })
+
+    async function expectPendingSteps(
+      browser: Browser,
+      agentFlagEnabled: boolean,
+      outcome:
+        | 'save'
+        | 'echo without acknowledgment'
+        | 'rejection'
+        | 'acknowledgment after a competing update',
+    ) {
+      test.setTimeout(240000)
+      const SAMPLER_ID = outcome === 'save' ? '20' : '11'
+      const workflow = pendingEditWorkflow(SAMPLER_ID)
+      const host = agentSubgraphHostDoc(workflow)
+      const definitionId = workflow.definitions.subgraphs[0].id
+      const interior = pendingInterior(host, SAMPLER_ID)
+      const REMOTE = 30
+      const LOCAL = 42
+      const stepsIn = (workflow: unknown) =>
+        (
+          zComfyWorkflow
+            .parse(workflow)
+            .definitions!.subgraphs[0].nodes.find(
+              (n) => String(n.id) === SAMPLER_ID,
+            )?.widgets_values as unknown[] | undefined
+        )?.[SAMPLER_SLOTS.steps]
+      const docSteps = () => interior.doc('steps')
+      const redefine = (steps: number, cfg = 8) =>
+        interior.redefine({ steps, cfg })
+      const liveSampler = (tab: Tab) =>
+        tab.page.evaluate((definitionId) => {
+          const sampler = window
+            .app!.canvas.graph!.rootGraph.subgraphs.get(definitionId)
+            ?.nodes.find((node) => node.type === 'KSampler')
+          return {
+            id: String(sampler?.id),
+            cfg: sampler?.widgets?.find((w) => w.name === 'cfg')?.value,
+            steps: sampler?.widgets?.find((w) => w.name === 'steps')?.value,
+          }
+        }, definitionId)
+      const liveSteps = async (tab: Tab) => (await liveSampler(tab)).steps
+      const stepsBox = async (tab: Tab) =>
+        tab.nodes
+          .getNodeLocator((await liveSampler(tab)).id)
+          .getByRole('spinbutton', { name: 'steps' })
+      const expectSteps = async (tabs: Tab[], values: number[]) => {
+        await expect
+          .poll(() => Promise.all(tabs.map(liveSteps)), { timeout: 15_000 })
+          .toEqual(values)
+        for (const [i, tab] of tabs.entries())
+          await expect(await stepsBox(tab)).toHaveValue(String(values[i]))
+      }
+
+      let saved: WorkflowJSON | undefined
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        workflow,
+      )
+      const [a] = tabs
+      try {
+        await test.step('a redefinition with new sampler steps reaches both tabs', async () => {
+          sendToAll(tabs, redefine(REMOTE))
+          await expectSteps(tabs, [REMOTE, REMOTE])
+        })
+
+        await test.step('the first tab types steps the host has not received yet', async () => {
+          if (outcome !== 'save')
+            expect((await liveSampler(a)).id).not.toBe(SAMPLER_ID)
+          if (outcome === 'rejection')
+            a.socket.rejectHumanBatches(1, { held: true })
+          const box = await stepsBox(a)
+          await box.fill(String(LOCAL))
+          await box.press('Enter')
+          await expect
+            .poll(
+              () =>
+                a.socket.heldClientOps().length + a.socket.heldRejectionCount(),
+            )
+            .toBe(1)
+          await expectSteps(tabs, [LOCAL, REMOTE])
+        })
+
+        await test.step('a redefinition that predates the edit leaves the typed steps', async () => {
+          sendToAll(tabs, redefine(REMOTE, 9))
+          await expect.poll(async () => (await liveSampler(a)).cfg).toBe(9)
+          expect(docSteps()).toBe(REMOTE)
+          await Promise.all(tabs.map(({ page }) => redraw(page)))
+          await expectSteps(tabs, [LOCAL, REMOTE])
+        })
+
+        if (outcome === 'rejection') {
+          a.socket.releaseRejections()
+          await expectSteps(tabs, [REMOTE, REMOTE])
+          return
+        }
+        if (outcome !== 'save') {
+          const ops = a.socket.heldClientOps().map((op) => ({
+            ...op,
+            node_id: SAMPLER_ID,
+            path: [HOST_ID, SAMPLER_ID],
+          }))
+          const remoteSteps = () =>
+            host.apply([
+              {
+                op: 'set_widget',
+                node_id: SAMPLER_ID,
+                widget: 'steps',
+                value: 37,
+                path: [HOST_ID, SAMPLER_ID],
+                inner_widget: 'steps',
+              },
+            ])
+          if (outcome === 'echo without acknowledgment') {
+            const { update } = host.applyWire(ops)
+            assert(update)
+            sendToAll(tabs, update)
+            await expectSteps(tabs, [LOCAL, LOCAL])
+            sendToAll(tabs, remoteSteps())
+          } else {
+            const { value: result, update } = host.coalesce(() => {
+              const judged = host.applyWire(ops)
+              assert(judged.update)
+              remoteSteps()
+              return judged.result
+            })
+            sendToAll(tabs, update)
+            await expectSteps(tabs, [LOCAL, 37])
+            a.socket.send(result)
+          }
+          expect(docSteps()).toBe(37)
+          await expectSteps(tabs, [37, 37])
+          return
+        }
+
+        await test.step('once the edit lands, both tabs and the document agree', async () => {
+          drain(a)
+          await expect.poll(docSteps, { timeout: 15_000 }).toBe(LOCAL)
+          expect(rejectedHumanOps(a)).toHaveLength(0)
+          await expectSteps(tabs, [LOCAL, LOCAL])
+        })
+
+        saved = await a.page.evaluate(
+          () => window.app!.graph.serialize() as unknown as WorkflowJSON,
+        )
+      } finally {
+        await close()
+      }
+
+      assert(saved, 'The edited workflow was not saved')
+      const savedWorkflow = saved
+
+      await test.step('the saved workflow itself carries the typed steps', async () => {
+        expect(stepsIn(savedWorkflow)).toBe(LOCAL)
+      })
+
+      await test.step('two fresh tabs reopening the saved canvas show the typed steps', async () => {
+        const reopened = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          agentSubgraphHostDoc(savedWorkflow),
+          savedWorkflow,
+        )
+        try {
+          await expectSteps(reopened.tabs, [LOCAL, LOCAL])
+        } finally {
+          await reopened.close()
+        }
+      })
+    }
+
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051306484
     test('FE-5428 builds a same-type replacement the Agent added after deleting a seed node when fresh tabs open the saved workflow', async ({
       browser,
@@ -1405,6 +2464,473 @@ test.describe(
           await reopened.close()
         }
       })
+    })
+  },
+)
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26036#discussion_r5053114917
+// Two seed samplers both load renumbered: doc 11 shares its host's id and doc
+// 9 shares a root encoder's id. Canvas-only encoder 30 keeps the definition
+// unpaired. The host deletes both samplers, together or one frame at a time,
+// in either order. `unlinked` names the sampler that holds no link, if any.
+// Every tab must drop exactly the deleted samplers after each frame, keep a
+// surviving sampler with its links, and keep every encoder. A tab that also
+// holds an unsent local sampler keeps it. An unlinked seed leaves too: its
+// position and widget values together identify it, which a sampler of the
+// user's own does not match (the "keeps an unrelated local sampler" cases).
+interface DualCase {
+  unlinked: 0 | 9 | 11
+  first: 9 | 11
+  split: boolean
+  local: boolean
+}
+
+type DualSeedNode =
+  (typeof subgraphWorkflow.definitions.subgraphs)[0]['nodes'][number]
+
+interface LiveSampler {
+  id: string
+  links: number[]
+}
+
+/** Points the links that end at node `from` at node `to` instead. */
+function retargetLinks(
+  links: { target_id: number }[],
+  from: number,
+  to: number,
+): void {
+  for (const link of links) if (link.target_id === from) link.target_id = to
+}
+
+function unlinkedCopy(node: DualSeedNode, id: number): DualSeedNode {
+  return {
+    ...structuredClone(node),
+    id,
+    inputs: node.inputs.map((input) => ({
+      ...input,
+      link: null as unknown as number,
+    })),
+    outputs: node.outputs.map((output) => ({
+      ...output,
+      links: [] as unknown as null,
+    })),
+  }
+}
+
+/** The seed with two renumbered samplers, linked as `unlinked` says. */
+function dualSamplerSeed({ unlinked }: DualCase) {
+  const seed = structuredClone(subgraphWorkflow)
+  const definition = seed.definitions.subgraphs[0]
+  const [encoder, sampler] = definition.nodes
+  seed.nodes.push(
+    unlinkedCopy(encoder, 9) as unknown as (typeof seed.nodes)[number],
+  )
+  const second = unlinkedCopy(sampler, 9)
+  second.pos = [second.pos[0], second.pos[1] + 360]
+  definition.nodes.push(second)
+  if (unlinked === 0) {
+    definition.links.find((link) => link.id === 13)!.target_id = 9
+    sampler.inputs[1].link = null as unknown as number
+    second.inputs[1].link = 13
+  } else if (unlinked === 11) {
+    sampler.id = 9
+    second.id = 11
+    for (const link of definition.links)
+      if (link.target_id === 11) link.target_id = 9
+  }
+  const host = agentSubgraphHostDoc(seed)
+  const extra = unlinkedCopy(encoder, 30)
+  extra.pos = [extra.pos[0], extra.pos[1] + 300]
+  definition.nodes.push(extra)
+  return { seed: seed as WorkflowJSON, host, definition, encoder }
+}
+
+/** The document id a live seed sampler had, from the links it kept. */
+function dualDocId({ unlinked }: DualCase, sampler: LiveSampler): number {
+  if (unlinked) return sampler.links.length ? 20 - unlinked : unlinked
+  return sampler.links.includes(13) ? 9 : 11
+}
+
+function liveSamplers(page: Page, localId?: string): Promise<LiveSampler[]> {
+  return page.evaluate(
+    (localId) =>
+      window
+        .app!.canvas.graph!.nodes.filter(
+          (node) => node.type === 'KSampler' && String(node.id) !== localId,
+        )
+        .map((node) => ({
+          id: String(node.id),
+          links: node.inputs
+            .map((input) => input.link)
+            .filter((link) => link != null)
+            .map(Number),
+        })),
+    localId,
+  )
+}
+
+/** The ids among `ids` that the canvas does not show. */
+async function hiddenNodes(
+  tab: Tab,
+  ids: readonly string[],
+): Promise<string[]> {
+  const shown = await Promise.all(
+    ids.map((id) => tab.nodes.getNodeLocator(id).isVisible()),
+  )
+  return ids.filter((_, index) => !shown[index])
+}
+
+/** Which seed samplers a tab shows, by document id, with their links. */
+async function shownSamplers(
+  tab: Tab,
+  testCase: DualCase,
+  before: readonly LiveSampler[],
+): Promise<[number, number[]][]> {
+  const hidden = new Set(
+    await hiddenNodes(
+      tab,
+      before.map(({ id }) => id),
+    ),
+  )
+  const live = new Map(
+    (await liveSamplers(tab.page)).map((sampler) => [sampler.id, sampler]),
+  )
+  return before
+    .filter(({ id }) => !hidden.has(id) && live.has(id))
+    .map((sampler): [number, number[]] => [
+      dualDocId(testCase, sampler),
+      live.get(sampler.id)!.links,
+    ])
+    .sort(([a], [b]) => a - b)
+}
+
+function expectedSamplers(
+  testCase: DualCase,
+  before: readonly LiveSampler[],
+  deleted: ReadonlySet<number>,
+): [number, number[]][] {
+  return (
+    before
+      .map((sampler): [number, number[]] => [
+        dualDocId(testCase, sampler),
+        sampler.links,
+      ])
+      // An unlinked seed is still identified by its position and widget
+      // values together, so it leaves too. A same-type node of the user's own
+      // carries at most one of them and stays (see the local sampler cases).
+      .filter(([docId]) => !deleted.has(docId))
+      .sort(([a], [b]) => a - b)
+  )
+}
+
+interface DualRun {
+  tabs: readonly Tab[]
+  host: HostDoc
+  testCase: DualCase
+  definition: ReturnType<typeof dualSamplerSeed>['definition']
+  encoder: DualSeedNode
+  before: readonly (readonly LiveSampler[])[]
+  kept: readonly (readonly string[])[]
+}
+
+/**
+ * The host deletes both samplers, in one frame or one per frame. After each
+ * frame every tab shows exactly the samplers expected and keeps `kept`.
+ */
+async function deliverDualDeletes(run: DualRun): Promise<void> {
+  const { tabs, host, testCase, definition, encoder, before, kept } = run
+  const deletes = [testCase.first, 20 - testCase.first].map((nodeId) => ({
+    op: 'delete_node' as const,
+    path: [HOST_ID],
+    node_id: nodeId,
+    removed_links: definition.links
+      .filter((link) => link.target_id === nodeId)
+      .map((link) => link.id),
+  }))
+  const deleted = new Set<number>()
+  for (const ops of testCase.split ? deletes.map((op) => [op]) : [deletes]) {
+    for (const op of ops) deleted.add(op.node_id)
+
+    await test.step(`the host deletes ${ops.map((op) => op.node_id).join(' and ')}`, async () => {
+      // A distinct encoder marks this frame as delivered on each tab.
+      const markerId = 50 + ops[0].node_id
+      const marker = unlinkedCopy(encoder, markerId)
+      marker.pos = [400, markerId * 10]
+      sendToAll(
+        tabs,
+        host.apply([
+          ...ops,
+          {
+            op: 'add_node',
+            path: [HOST_ID],
+            node_id: markerId,
+            class_type: marker.type,
+            pos: marker.pos,
+            node: marker,
+          },
+        ]),
+      )
+      await Promise.all(
+        tabs.map(async (tab) => {
+          await expect(tab.nodes.getNodeLocator(String(markerId))).toBeVisible({
+            timeout: 15_000,
+          })
+          await redraw(tab.page)
+        }),
+      )
+      expect(
+        zComfyWorkflow
+          .parse(host.projection())
+          .definitions!.subgraphs[0].nodes.map((node) => Number(node.id))
+          .filter((id) => deleted.has(id)),
+      ).toEqual([])
+      expect(
+        await Promise.all(
+          tabs.map((tab, index) => shownSamplers(tab, testCase, before[index])),
+        ),
+      ).toEqual(
+        tabs.map((_, index) =>
+          expectedSamplers(testCase, before[index], deleted),
+        ),
+      )
+      expect(
+        await Promise.all(
+          tabs.map((tab, index) => hiddenNodes(tab, kept[index])),
+        ),
+      ).toEqual(tabs.map(() => []))
+    })
+  }
+}
+
+/** Tab A's unsent local sampler, when the case has one. */
+async function addLocalSampler(
+  tab: Tab,
+  { local }: DualCase,
+): Promise<string | undefined> {
+  if (!local) return undefined
+  return humanAdd(tab.page, 'KSampler', [900, 900])
+}
+
+const DUAL_CASES: DualCase[] = [
+  ...([0, 9, 11] as const).flatMap((unlinked) =>
+    ([9, 11] as const).flatMap((first) =>
+      [false, true].map((split) => ({ unlinked, first, split, local: false })),
+    ),
+  ),
+  { unlinked: 0, first: 9, split: false, local: true },
+  { unlinked: 0, first: 11, split: true, local: true },
+]
+
+test.describe(
+  'Agent subgraph-interior deletes two renumbered samplers across two tabs',
+  { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
+  () => {
+    for (const testCase of DUAL_CASES)
+      test(`FE-5428 removes both samplers (unlinked ${testCase.unlinked || 'none'}, ${testCase.first} first, ${testCase.split ? 'split' : 'together'}${testCase.local ? ', local sampler kept' : ''})`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(120_000)
+        const { seed, host, definition, encoder } = dualSamplerSeed(testCase)
+        const { tabs, close } = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+          seed,
+        )
+        try {
+          const localId = await addLocalSampler(tabs[0], testCase)
+          const before = await Promise.all(
+            tabs.map(({ page }) => liveSamplers(page, localId)),
+          )
+          const kept = await Promise.all(
+            tabs.map(({ page }) =>
+              page.evaluate(
+                (localId) =>
+                  window
+                    .app!.canvas.graph!.nodes.filter(
+                      (node) =>
+                        node.type !== 'KSampler' || String(node.id) === localId,
+                    )
+                    .map((node) => String(node.id)),
+                localId,
+              ),
+            ),
+          )
+          // Both samplers load renumbered and are shown on both tabs.
+          expect(
+            before.map((list) =>
+              list
+                .map((sampler) => dualDocId(testCase, sampler))
+                .sort((a, b) => a - b),
+            ),
+          ).toEqual([
+            [9, 11],
+            [9, 11],
+          ])
+          expect(
+            before.flat().filter(({ id }) => id === '9' || id === '11'),
+          ).toEqual([])
+          expect(
+            await Promise.all(
+              tabs.map((tab, index) =>
+                shownSamplers(tab, testCase, before[index]),
+              ),
+            ),
+          ).toEqual(
+            tabs.map((_, index) =>
+              expectedSamplers(testCase, before[index], new Set()),
+            ),
+          )
+          await deliverDualDeletes({
+            tabs,
+            host,
+            testCase,
+            definition,
+            encoder,
+            before,
+            kept,
+          })
+        } finally {
+          await close()
+        }
+      })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26036#discussion_r5053114911
+    // The root encoder 9 that made LiteGraph renumber interior sampler 9 is
+    // deleted first. The sampler is still a renumbered seed, and its link
+    // still identifies it, so deleting it later must remove it.
+    test('FE-5428 removes a renumbered sampler after the root node that collided with it is gone', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120_000)
+      const testCase: DualCase = {
+        unlinked: 0,
+        first: 9,
+        split: true,
+        local: false,
+      }
+      const { seed, host, definition, encoder } = dualSamplerSeed(testCase)
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        seed,
+      )
+      const delivered = async (markerId: number) => {
+        await Promise.all(
+          tabs.map(async (tab) => {
+            await expect(
+              tab.nodes.getNodeLocator(String(markerId)),
+            ).toBeVisible({ timeout: 15_000 })
+            await redraw(tab.page)
+          }),
+        )
+      }
+      const marker = (markerId: number) => {
+        const node = unlinkedCopy(encoder, markerId)
+        node.pos = [400, markerId * 10]
+        return {
+          op: 'add_node' as const,
+          path: [HOST_ID],
+          node_id: markerId,
+          class_type: node.type,
+          pos: node.pos,
+          node,
+        }
+      }
+      try {
+        const before = await Promise.all(
+          tabs.map(({ page }) => liveSamplers(page)),
+        )
+        const seedOf = (list: readonly LiveSampler[]) =>
+          list.find((sampler) => sampler.links.includes(13))
+        const survivorOf = (list: readonly LiveSampler[]) =>
+          list.find((sampler) => sampler.links.includes(12))
+        // Both tabs show the renumbered seed (link 13) and the survivor
+        // (link 12), and the seed no longer holds id 9.
+        expect(
+          before.map((list) => [
+            seedOf(list)?.id ?? null,
+            survivorOf(list)?.id ?? null,
+          ]),
+        ).toEqual(
+          before.map(() => [
+            expect.not.stringMatching(/^9$/),
+            expect.any(String),
+          ]),
+        )
+        await Promise.all(
+          tabs.map(({ nodes }, index) =>
+            expect(
+              nodes.getNodeLocator(seedOf(before[index])!.id),
+            ).toBeVisible(),
+          ),
+        )
+
+        await test.step('the host deletes root encoder 9', async () => {
+          sendToAll(
+            tabs,
+            host.apply([{ op: 'delete_node', node_id: 9, removed_links: [] }]),
+          )
+          await expect
+            .poll(() =>
+              Promise.all(
+                tabs.map(({ page }) =>
+                  page.evaluate(
+                    (id) =>
+                      window.app!.canvas.graph!.rootGraph.getNodeById(id)
+                        ?.type ?? null,
+                    toNodeId(9),
+                  ),
+                ),
+              ),
+            )
+            .toEqual([null, null])
+        })
+
+        await test.step('the host deletes interior sampler 9', async () => {
+          sendToAll(
+            tabs,
+            host.apply([
+              {
+                op: 'delete_node',
+                path: [HOST_ID],
+                node_id: 9,
+                removed_links: definition.links
+                  .filter((link) => link.target_id === 9)
+                  .map((link) => link.id),
+              },
+              marker(72),
+            ]),
+          )
+          await delivered(72)
+          expect(
+            zComfyWorkflow
+              .parse(host.projection())
+              .definitions!.subgraphs[0].nodes.map((node) => Number(node.id)),
+          ).not.toContain(9)
+          await Promise.all(
+            tabs.map(({ nodes }, index) =>
+              expect(
+                nodes.getNodeLocator(seedOf(before[index])!.id),
+              ).toHaveCount(0),
+            ),
+          )
+          const after = await Promise.all(
+            tabs.map(({ page }) => liveSamplers(page)),
+          )
+          expect(after).toEqual(before.map((list) => [survivorOf(list)]))
+          await Promise.all(
+            tabs.map(({ nodes }) =>
+              expect(nodes.getNodeLocator('30')).toBeVisible(),
+            ),
+          )
+        })
+      } finally {
+        await close()
+      }
     })
   },
 )

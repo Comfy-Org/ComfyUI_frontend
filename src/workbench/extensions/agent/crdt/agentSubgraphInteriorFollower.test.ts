@@ -623,9 +623,126 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
       expect(added.type).toBe('interior-node')
       expect(detail(added)).toBe(77)
       expect(detail(seed)).toBe(10)
-      expect(fresh.canvasAbsenceFromDocument('workflow')).toBe('removed')
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5052662431
+      expect(state.instance.subgraph.nodes).not.toContain(seed)
+      expect(state.instance.subgraph.nodes).toEqual([added])
     },
   )
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26036#discussion_r5053114892
+  describe('never removes an unrelated local node of the deleted seed type', () => {
+    const detailOf = (node: LGraphNode) =>
+      node.widgets?.find((widget) => widget.name === 'detail')?.value
+
+    function localNode(
+      state: ReturnType<typeof startFollower>,
+      detail: number,
+    ) {
+      const local = LiteGraph.createNode('interior-node')!
+      state.instance.subgraph.add(local)
+      const widget = local.widgets?.find((w) => w.name === 'detail')
+      assert.exists(widget)
+      widget.value = detail
+      return local
+    }
+
+    type State = ReturnType<typeof startFollower>
+    const freshProjection = (state: State) => {
+      const fresh = new AgentCrdtProjection(() => state.graph)
+      fresh.bind('workflow', state.follower)
+      return fresh
+    }
+    const separateFrames = (state: State) => [
+      [interiorDelete(state)],
+      [sinkAdd(51)],
+    ]
+
+    it.for([
+      {
+        delivery: 'in separate frames',
+        projection: freshProjection,
+        frames: separateFrames,
+      },
+      {
+        delivery: 'in one frame',
+        projection: freshProjection,
+        frames: (state: State) => [[interiorDelete(state), sinkAdd(51)]],
+      },
+      {
+        delivery: 'in separate frames to a bound projection',
+        projection: (state: State) => state.adapter,
+        frames: separateFrames,
+      },
+    ])(
+      'keeps a local node when the seed is already gone and the document deletes it, $delivery',
+      ({ projection, frames }) => {
+        const state = startFollower({ rootIdCollidesWithInterior: true })
+        const seed = interiorOf(state)
+        expect(seed.id).not.toBe(toNodeId(7))
+        state.instance.subgraph.remove(seed)
+        const local = localNode(state, 4242)
+        freshDeliveries(state, projection(state), frames(state), 20)
+
+        assert.exists(state.instance.subgraph.getNodeById(toNodeId(51)))
+        expect(state.instance.subgraph.nodes).toContain(local)
+        expect(detailOf(local)).toBe(4242)
+      },
+    )
+
+    it.for([
+      { widgets: 'different widget values', detail: () => 4242 },
+      { widgets: 'the same widget values', detail: () => 10 },
+    ])(
+      'removes the linked seed and keeps an unlinked local node with $widgets',
+      ({ detail }) => {
+        const state = startFollower({ rootIdCollidesWithInterior: true })
+        const seed = interiorOf(state)
+        expect(detailOf(seed)).toBe(10)
+        const local = localNode(state, detail())
+        const fresh = new AgentCrdtProjection(() => state.graph)
+        fresh.bind('workflow', state.follower)
+        freshDeliveries(
+          state,
+          fresh,
+          [[interiorDelete(state)], [sinkAdd(51)]],
+          20,
+        )
+
+        expect(state.instance.subgraph.nodes).toContain(local)
+        expect(detailOf(local)).toBe(detail())
+        expect(state.instance.subgraph.nodes).not.toContain(seed)
+      },
+    )
+  })
+
+  it('keeps a renumbered seed when the document deletes a different interior node', () => {
+    const state = startFollower({
+      rootIdCollidesWithInterior: true,
+      seedSource: true,
+    })
+    const seed = state.instance.subgraph.nodes.find(
+      (node) => node.type === 'interior-node',
+    )
+    assert.exists(seed)
+    expect(seed.id).not.toBe(toNodeId(7))
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    fresh.bind('workflow', state.follower)
+    freshDelivery(
+      state,
+      fresh,
+      [
+        {
+          op: 'delete_node',
+          path: ['1'],
+          node_id: 8,
+          removed_links: interiorLinksFrom(state, 8),
+        },
+      ],
+      20,
+    )
+
+    expect(state.instance.subgraph.nodes).toEqual([seed])
+  })
 
   it('removes a live interior node the document deleted', () => {
     const state = startFollower()
@@ -2143,5 +2260,105 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
       [2, true],
       [2, true],
     ])
+  })
+})
+
+describe('FE-5428 pending interior widget edit', () => {
+  const LOCAL = 42
+  const STALE = 30
+  const localEdit = (host = '1', value = LOCAL): GraphOperation => ({
+    op: 'set_widget',
+    node_id: 7,
+    widget: 'value',
+    value,
+    path: [host, '7'],
+    inner_widget: 'value',
+  })
+  const typeLocally = (
+    state: ReturnType<typeof startFollower>,
+    edit: GraphOperation,
+  ) => {
+    interiorOf(state).widgets!.find((w) => w.name === 'value')!.value = LOCAL
+    state.instance.widgets[0].value = LOCAL
+    state.adapter.noteLocalWrites([edit], 'workflow')
+  }
+  const echo = (
+    state: ReturnType<typeof startFollower>,
+    edit: GraphOperation,
+  ) => {
+    const vector = Y.encodeStateVector(state.hostDoc)
+    const result = applyOps(state.hostDoc, [operation('own', 9, edit)], CATALOG)
+    expect(result.outcomes).toEqual([{ op_id: 'own', outcome: 'applied' }])
+    state.follower.applyRemoteUpdate(
+      Y.encodeStateAsUpdate(state.hostDoc, vector),
+    )
+    state.adapter.discardPending('workflow')
+  }
+
+  it('keeps the promoted host widget with the held interior, pending and after the own echo', () => {
+    const state = startFollower()
+    const edit = localEdit()
+    typeLocally(state, edit)
+
+    deliver(state, localEdit('1', STALE), 1)
+    expect(interiorWidgets(state)).toMatchObject({ value: LOCAL })
+    expect(surfaceWidgets(state)).toEqual({ value: LOCAL })
+
+    echo(state, edit)
+    expect(interiorWidgets(state)).toMatchObject({ value: LOCAL })
+    expect(surfaceWidgets(state)).toEqual({ value: LOCAL })
+
+    deliver(state, localEdit('1', 37), 10)
+    expect(interiorWidgets(state)).toMatchObject({ value: 37 })
+    expect(surfaceWidgets(state)).toEqual({ value: 37 })
+  })
+
+  it('keeps holding after the host the edit was routed through is removed', () => {
+    const state = startFollower({ secondHost: true })
+    typeLocally(state, localEdit('1'))
+    const second = state.graph.getNodeById(toNodeId(4)) as SubgraphNode
+
+    deliver(state, { op: 'delete_node', node_id: 1, removed_links: [] }, 1)
+    expect(state.graph.getNodeById(toNodeId(1))).toBeNull()
+    forwardDefinitionEdit(state, 'value', STALE, 2)
+
+    const interior = second.subgraph.nodes.find((n) => String(n.id) === '7')
+    expect(interior?.widgets?.find((w) => w.name === 'value')?.value).toBe(
+      LOCAL,
+    )
+  })
+
+  it('puts the document value back when the host refuses an edit routed through a removed host', () => {
+    const state = startFollower({ secondHost: true })
+    const edit = localEdit('1')
+    typeLocally(state, edit)
+    const second = state.graph.getNodeById(toNodeId(4)) as SubgraphNode
+    const value = () =>
+      second.subgraph.nodes
+        .find((n) => String(n.id) === '7')
+        ?.widgets?.find((w) => w.name === 'value')?.value
+
+    deliver(state, { op: 'delete_node', node_id: 1, removed_links: [] }, 1)
+    forwardDefinitionEdit(state, 'value', STALE, 2)
+    expect(value()).toBe(LOCAL)
+
+    const refused = operation('own', 9, edit)
+    state.adapter.settleLocalWrites({
+      operations: [refused],
+      workflowId: 'workflow',
+    })
+    state.adapter.revertRejected('workflow', [refused])
+    expect(value()).toBe(STALE)
+  })
+
+  it('lets the definition value through once the hold settles against the document', () => {
+    const state = startFollower({ secondHost: true })
+    const edit = localEdit('4')
+    typeLocally(state, edit)
+    forwardDefinitionEdit(state, 'value', STALE, 1)
+    expect(interiorWidgets(state)).toMatchObject({ value: LOCAL })
+    forwardDefinitionEdit(state, 'value', LOCAL, 2)
+    forwardDefinitionEdit(state, 'value', STALE, 3)
+    expect(interiorWidgets(state)).toMatchObject({ value: STALE })
   })
 })

@@ -24,6 +24,7 @@ vi.mock(import('@/scripts/app'))
 function createDefaultCropState() {
   return {
     imageUrl: ref<string | null>(null),
+    isInputConnected: ref(false),
     isLoading: ref(false),
     selectedRatio: ref('1:1'),
     isLockEnabled: ref(false),
