@@ -47,3 +47,30 @@ test.describe('Actionbar on mobile', { tag: ['@mobile'] }, () => {
     ).toBeLessThanOrEqual(COMPACT_VIEWPORT_WIDTH + 0.5)
   })
 })
+
+test.describe(
+  'stored floating actionbar on mobile',
+  { tag: ['@mobile'] },
+  () => {
+    test.use({
+      initialLocalStorage: { 'Comfy.MenuPosition.Docked': 'false' },
+    })
+
+    test('starts floating above the bottom toolbar with a drag handle', async ({
+      comfyPage,
+    }) => {
+      const viewport = comfyPage.page.viewportSize()
+      expect(viewport, 'Viewport size is not set').not.toBeNull()
+      await expect.poll(() => comfyPage.actionbar.isDocked()).toBe(false)
+      await expect(comfyPage.actionbar.dragHandle).toBeVisible()
+      const panel = comfyPage.page.getByTestId('actionbar-panel')
+      await expect(panel).toBeVisible()
+      const box = await panel.boundingBox()
+      expect(box, 'Floating actionbar has no bounding box').not.toBeNull()
+      expect(box!.x).toBeGreaterThanOrEqual(0)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(viewport!.width + 1)
+      expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height - 50)
+      await expect(comfyPage.page.getByTestId('queue-button')).toBeVisible()
+    })
+  },
+)
