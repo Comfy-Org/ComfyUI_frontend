@@ -70,6 +70,12 @@ import type {
   FollowerSessionRegistry,
 } from './followerSessionRegistry'
 import type { GraphOperation } from './graphOperations'
+import {
+  forgetHeldHumanOpsRecorder,
+  recordHeldHumanOps,
+  takeHeldHumanOpsAtLoad,
+} from './heldHumanOps'
+import type { HeldHumanOps } from './heldHumanOps'
 import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
 import { LayoutFollowerBridge, isLiveAgentUpdate } from './layoutFollowerBridge'
 import { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS } from './lifecycleTiming'
@@ -1117,11 +1123,67 @@ function startAgentCrdtFollower(
     workflowsWithUnsyncedOps.has(target) ||
     (senders.get(target)?.pending() ?? 0) > 0 ||
     bridge.lastSequence < (acknowledgedSeqs.get(target) ?? 0)
+  // Ops the host never acknowledged, per document, with the lineage they were
+  // minted against. A reload of this tab resends them verbatim; only a host
+  // judgement, a lineage break, an identity change or a deliberate discard
+  // retires them.
+  const unacknowledgedOps = new Map<string, HeldHumanOps>()
+  const mintedLineages = new Map<string, number | null>()
+  const forgetUnacknowledgedOps = (workflowId: string | null): void => {
+    if (workflowId === null) unacknowledgedOps.clear()
+    else unacknowledgedOps.delete(workflowId)
+  }
+  const trackUnacknowledgedOps = (
+    outcome: BatchOutcome,
+    workflowId: string,
+  ): void => {
+    const held = unacknowledgedOps.get(workflowId)
+    if (outcome.state === 'acknowledged') {
+      if (!held) return
+      const judged = new Set(outcome.ops.map((op) => op.op_id))
+      const ops = held.ops.filter((op) => !judged.has(op.op_id))
+      if (ops.length === 0) unacknowledgedOps.delete(workflowId)
+      else unacknowledgedOps.set(workflowId, { ...held, ops })
+      return
+    }
+    unacknowledgedOps.set(workflowId, {
+      lineageSeq: mintedLineages.get(workflowId) ?? null,
+      ops: [...(held?.ops ?? []), ...outcome.ops],
+    })
+  }
+  const heldHumanOps = (): Map<string, HeldHumanOps> => {
+    const held = new Map<string, HeldHumanOps>()
+    const add = (workflowId: string, ops: readonly Op[]): void => {
+      const lineageSeq = mintedLineages.get(workflowId) ?? null
+      const entry = held.get(workflowId) ?? { lineageSeq, ops: [] }
+      const known = new Set(entry.ops.map((op) => op.op_id))
+      entry.ops.push(...ops.filter((op) => !known.has(op.op_id)))
+      held.set(workflowId, entry)
+    }
+    for (const [workflowId, entry] of unacknowledgedOps)
+      add(workflowId, entry.ops)
+    for (const sender of senders.values())
+      for (const group of sender.pendingOps()) add(group.workflowId, group.ops)
+    return held
+  }
+  const recordHeldOps = (): void => recordHeldHumanOps(tabId, heldHumanOps())
+  const restoreHeldOps = (
+    workflowId: string | null,
+    acknowledged: { workflowId?: string; lineageSeq?: number },
+  ): void => {
+    if (workflowId === null || acknowledged.workflowId !== workflowId) return
+    const held = takeHeldHumanOpsAtLoad(workflowId)
+    const lineageSeq = acknowledged.lineageSeq
+    if (lineageSeq === undefined || held?.lineageSeq !== lineageSeq) return
+    mintedLineages.set(workflowId, lineageSeq)
+    senderFor(workflowId).restore(workflowId, held.ops)
+  }
   const noteSettledHumanOps = (
     outcome: BatchOutcome,
     workflowId: string | null,
   ): void => {
     if (workflowId === null) return
+    trackUnacknowledgedOps(outcome, workflowId)
     if (outcome.state === 'acknowledged') {
       resolveDroppedInputs(outcome, workflowId)
       if (!hasUnresolvedEdits(workflowId)) waitingEdits.acknowledged(workflowId)
@@ -1263,6 +1325,7 @@ function startAgentCrdtFollower(
         senders.get(workflowId)?.abortOps(unproven, 'doc_reset', 'discarded')
       ) {
         unresolvedEdits.delete(workflowId)
+        forgetUnacknowledgedOps(workflowId)
         workflowsWithUnsentIntent.delete(workflowId)
         workflowsWithUnsyncedOps.delete(workflowId)
         recordUnsynced()
@@ -1300,6 +1363,7 @@ function startAgentCrdtFollower(
       for (const sender of senders.values()) sender.abortForIdentityChange()
       for (const workflowId of heldSenders.keys()) releaseHeldSender(workflowId)
       unresolvedEdits.clear()
+      forgetUnacknowledgedOps(null)
       workflowsWithUnsentIntent.clear()
       workflowsWithUnsyncedOps.clear()
       finishRebind()
@@ -1310,6 +1374,11 @@ function startAgentCrdtFollower(
   const coalescer = createOpCoalescer(
     (operations) => {
       const sender = senderFor(bridge.subscribedWorkflowId)
+      if (bridge.subscribedWorkflowId !== null)
+        mintedLineages.set(
+          bridge.subscribedWorkflowId,
+          bridge.currentLineageSeq,
+        )
       admittedSenders.add(sender)
       unechoedInteriorAdds.noteSent(
         bridge.follower.doc,
@@ -1587,6 +1656,7 @@ function startAgentCrdtFollower(
       credentialReconnectSpent = false
       lifecycle.onSubscribeConfirmed()
       forgetUnsyncedAtLoad(subscribedWorkflowId.value)
+      restoreHeldOps(workflowId, detail)
       confirmSenderSubscription(workflowId, detail.workflowId)
       activeSender()?.retryTransport()
     } else {
@@ -1680,6 +1750,7 @@ function startAgentCrdtFollower(
     incrementOutcome('reset')
     if (typeof detail?.workflowId !== 'string') return
     const retiredDropped = workflowsWithUnsentIntent.delete(detail.workflowId)
+    forgetUnacknowledgedOps(detail.workflowId)
     if (unresolvedEdits.delete(detail.workflowId) || retiredDropped)
       recordUnsynced()
     if (detail.workflowId !== subscribedWorkflowId.value) return
@@ -1690,6 +1761,7 @@ function startAgentCrdtFollower(
     reportPendingFrames(detail.workflowId, 'discarded', NOTHING_APPLIED)
     pendingRejected.delete(detail.workflowId)
     senders.get(detail.workflowId)?.abortAll()
+    forgetUnacknowledgedOps(detail.workflowId)
     unprovenHeldOps.delete(detail.workflowId)
     if (heldSenders.has(detail.workflowId))
       heldSenders.set(detail.workflowId, detail.lineageSeq ?? null)
@@ -1809,6 +1881,7 @@ function startAgentCrdtFollower(
   }
 
   bridge.addEventListener('doc_subscribed', onSubscribed)
+  window.addEventListener('pagehide', recordHeldOps)
   bridge.addEventListener('doc_update', onUpdate)
   bridge.addEventListener('doc_ops_result', onOpsResult)
   bridge.addEventListener('doc_ops_result', routeSenderResult)
@@ -2005,6 +2078,8 @@ function startAgentCrdtFollower(
       () => bridge.destroy(),
       () => client.destroy(),
     ])
+    window.removeEventListener('pagehide', recordHeldOps)
+    forgetHeldHumanOpsRecorder(tabId)
     releaseUnsyncedHumanOpsRecorder(tabId)
   })
 
