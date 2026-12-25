@@ -34,11 +34,11 @@
           :aria-hidden="isActionBarsHidden || isChromeHiddenByStartScreen"
           :class="
             cn(
-              'flex max-h-24 max-w-full flex-wrap items-start justify-end gap-2 transition-all duration-300 ease-in-out max-sm:max-h-40 group-data-narrow/topmenu:max-w-full group-data-narrow/topmenu:min-w-0',
+              'flex max-h-24 max-w-full flex-wrap items-start justify-end gap-2 transition-all duration-300 ease-in-out group-data-narrow/topmenu:max-w-full group-data-narrow/topmenu:min-w-0',
               startScreenChromeClass,
               isActionBarsHidden
                 ? 'max-h-0 translate-x-8 overflow-hidden opacity-0'
-                : 'max-h-24 group-data-narrow/topmenu:max-h-48',
+                : 'max-h-24 group-data-narrow/topmenu:max-h-48 max-sm:max-h-40',
             )
           "
         >
