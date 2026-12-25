@@ -1,3 +1,4 @@
+import { isApiWorkflow } from './apiWorkflow'
 import { getFromLegacyComment } from './legacyComment'
 
 function parseExifData(exifData: Uint8Array) {
@@ -45,22 +46,41 @@ function parseExifData(exifData: Uint8Array) {
   return ifdData
 }
 
+function readEmbeddedFields(value: string): Record<string, object> {
+  const { workflow, prompt } = getFromLegacyComment(value)
+  return {
+    ...(Array.isArray(workflow?.nodes) && { workflow }),
+    ...(isApiWorkflow(prompt) && { prompt }),
+  }
+}
+
+function serializeField(key: string, field: object): string | undefined {
+  try {
+    return JSON.stringify(field)
+  } catch (error) {
+    console.error(`Failed to serialize embedded ${key}`, error)
+    return undefined
+  }
+}
+
 function readExifMetadata(data: Record<number, string | undefined>) {
   const explicit: Record<string, string> = {}
-  const embedded: Record<string, string> = {}
+  const embedded: Record<string, object> = {}
   for (const value of Object.values(data)) {
     if (typeof value !== 'string') continue
-    const fields = Object.entries(getFromLegacyComment(value))
-    if (fields.length) {
-      for (const [key, field] of fields) embedded[key] = JSON.stringify(field)
+    const fields = readEmbeddedFields(value)
+    if (Object.keys(fields).length) {
+      Object.assign(embedded, fields)
       continue
     }
     const index = value.indexOf(':')
     explicit[value.slice(0, index)] = value.slice(index + 1)
   }
-  for (const [key, value] of Object.entries(embedded)) {
+  for (const [key, field] of Object.entries(embedded)) {
     const legacyKey = key === 'workflow' ? 'Workflow' : 'Prompt'
-    if (!explicit[key] && !explicit[legacyKey]) explicit[key] = value
+    if (explicit[key] || explicit[legacyKey]) continue
+    const serialized = serializeField(key, field)
+    if (serialized) explicit[key] = serialized
   }
   return explicit
 }
