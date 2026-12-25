@@ -4,7 +4,7 @@ export const treeItemClass =
 export function treeItemIndent(level: number) {
   const depth = Math.max(0, level - 1)
   const min = depth * 12
-  const fluid = depth * 3
+  const fluid = depth * 3.75
   const max = depth * 24
   return {
     paddingLeft: `calc(8px + clamp(${min}px, ${fluid}vw, ${max}px))`,
