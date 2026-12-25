@@ -27,7 +27,7 @@
               </div>
             </div>
 
-            <div class="keybinding-display shrink-0">
+            <div class="keybinding-display min-w-0 shrink">
               <div
                 class="keybinding-combo flex flex-wrap justify-end gap-1"
                 :aria-label="`Keyboard shortcut: ${command.keybinding!.combo.getKeySequences().join(' + ')}`"
