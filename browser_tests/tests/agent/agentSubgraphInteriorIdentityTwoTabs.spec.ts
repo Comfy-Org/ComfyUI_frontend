@@ -190,19 +190,64 @@ test.describe(
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
-    test('reopening a renumbered canvas keeps a local deletion and adds the later peer prompt once', async ({
-      browser,
-      agentFlagEnabled,
-    }) => {
-      test.setTimeout(120000)
-      const host = agentSubgraphHostDocFor(seed)
-      host.apply([addPrompt(50, REPLACEMENT_POS, 'older peer')])
+    // Document IDs do not advance lastNodeId. The saved counter cannot
+    // tell a held local deletion from an addition missed while offline.
+    const olderId = 2 ** 41 + 50
+    const laterId = 2 ** 41 + 51
+    function addOlderAndRestoreSeed(host: HostDoc) {
+      host.apply([addPrompt(olderId, REPLACEMENT_POS, 'older peer')])
       // The restored seed is newer than the older addition, but loading
       // the workflow remaps its ID because the root also owns ID 12.
       host.apply([
         { op: 'delete_node', path: [HOST_ID], node_id: 12, removed_links: [] },
       ])
       host.apply([addPrompt(12, SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT)])
+    }
+
+    test('reopening a renumbered canvas adds both unseen peer prompts once', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDocFor(seed)
+      const original = [
+        at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+      ]
+      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      let saved: typeof seed
+      try {
+        await expectEveryTab(live.tabs, original)
+        saved = await live.tabs[0].page.evaluate(
+          ([seed]) => window.app!.graph.serialize() as unknown as typeof seed,
+          [seed],
+        )
+      } finally {
+        await live.close()
+      }
+
+      addOlderAndRestoreSeed(host)
+      const later = [1300, 1300]
+      host.apply([addPrompt(laterId, later, 'later peer')])
+      const reopened = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        await expectEveryTab(reopened.tabs, [
+          ...original,
+          at(REPLACEMENT_POS, 'older peer'),
+          at(later, 'later peer'),
+        ])
+      } finally {
+        await reopened.close()
+      }
+    })
+
+    test('reopening a renumbered canvas keeps a local deletion and adds the later peer prompt once', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDocFor(seed)
+      addOlderAndRestoreSeed(host)
       const original = [
         at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
         at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
@@ -214,7 +259,7 @@ test.describe(
         await expectEveryTab(live.tabs, before)
         const [local, peer] = live.tabs
         // The socket holds local operations, so the peer still has this prompt.
-        await local.nodes.deleteNode('50')
+        await local.nodes.deleteNode(String(olderId))
         await expectEveryTab([local], original)
         await expectEveryTab([peer], before)
         saved = await local.page.evaluate(
@@ -226,7 +271,7 @@ test.describe(
       }
 
       const later = [1300, 1300]
-      host.apply([addPrompt(51, later, 'later peer')])
+      host.apply([addPrompt(laterId, later, 'later peer')])
       const reopened = await openTwoTabs(browser, agentFlagEnabled, host, saved)
       try {
         await expectEveryTab(reopened.tabs, [
