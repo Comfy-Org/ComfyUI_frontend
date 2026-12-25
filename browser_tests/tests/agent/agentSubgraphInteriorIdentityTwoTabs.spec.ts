@@ -25,6 +25,7 @@ import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Browser, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
+import type { Subgraph } from '@/lib/litegraph/src/LGraph'
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
@@ -196,10 +197,11 @@ const PEER_LINK_ID = 30
 interface MutableNode {
   id: number
   inputs: { name: string; link: number | null }[]
-  outputs: { links: number[] | null }[]
+  outputs: { name?: string; type?: string; links: number[] | null }[]
 }
 
 interface MutableDefinition {
+  outputs: MutableOutputSlot[]
   inputs: { name: string; linkIds: number[] }[]
   links: { id: number }[]
   nodes: MutableNode[]
@@ -290,7 +292,7 @@ function expectEveryTabLinks(
 function withoutPeerLink(saved: typeof seed): ExportedSubgraph {
   const replaced = structuredClone(saved.definitions.subgraphs[0])
   const inner = replaced as unknown as MutableDefinition
-  for (const input of inner.inputs)
+  for (const input of [...inner.inputs, ...inner.outputs])
     input.linkIds = input.linkIds.filter((id) => id !== PEER_LINK_ID)
   inner.links = inner.links.filter((link) => link.id !== PEER_LINK_ID)
   for (const node of inner.nodes) {
@@ -321,6 +323,77 @@ function rootClipLinked(page: Page): Promise<boolean> {
       ?.inputs.find((i) => i.name === 'clip')?.link
     return link != null && root.links.get(link) !== undefined
   }, AGENT_SUBGRAPH_HOST_ID)
+}
+
+interface MutableOutputSlot {
+  id: string
+  name: string
+  type: string
+  linkIds: number[]
+  pos: [number, number]
+}
+
+/**
+ * The seed with a subgraph LATENT output fed by the sampler over boundary
+ * link 30, and a root CLIP link that also holds id 30, so load renumbers the
+ * output boundary link. The input boundary is unchanged.
+ */
+function seedWithCollidingOutputLinkId(): typeof seed {
+  const saved = structuredClone(seed)
+  const workflow = saved as unknown as MutableWorkflow
+  const inner = workflow.definitions.subgraphs[0]
+  const byId = (nodes: MutableNode[], id: number) => {
+    const node = nodes.find((n) => n.id === id)
+    if (!node) throw new Error(`Missing node ${id}`)
+    return node
+  }
+  inner.outputs = [
+    {
+      id: '9bd488b9-e907-4c95-a7a4-85c5597a8790',
+      name: 'LATENT',
+      type: 'LATENT',
+      linkIds: [PEER_LINK_ID],
+      pos: [1141, 389],
+    },
+  ]
+  inner.links.push({
+    id: PEER_LINK_ID,
+    origin_id: 11,
+    origin_slot: 0,
+    target_id: -20,
+    target_slot: 0,
+    type: 'LATENT',
+  } as { id: number })
+  byId(inner.nodes, 11).outputs[0].links = [PEER_LINK_ID]
+  inner.state.lastLinkId = PEER_LINK_ID
+  const hostNode = byId(workflow.nodes, AGENT_SUBGRAPH_HOST_ID)
+  hostNode.outputs = [{ name: 'LATENT', type: 'LATENT', links: null }]
+  byId(workflow.nodes, 10).outputs[0].links = [PEER_LINK_ID]
+  const clip = hostNode.inputs.find((i) => i.name === 'clip')
+  if (!clip) throw new Error('Missing host clip input')
+  clip.link = PEER_LINK_ID
+  workflow.links.push([PEER_LINK_ID, 10, 0, AGENT_SUBGRAPH_HOST_ID, 0, 'CLIP'])
+  workflow.last_link_id = PEER_LINK_ID
+  return saved
+}
+
+/** Read both ends as well as the canvas wire, including stale slot IDs. */
+function outputWires(page: Page, reconnect = false) {
+  return page.evaluate((reconnect) => {
+    const graph = window.app!.canvas.graph! as Subgraph
+    const sampler = graph.nodes.find((n) => n.type === 'KSampler')!
+    const slot = graph.outputs[0]
+    if (reconnect) slot.connect(sampler.outputs[0], sampler)
+    return {
+      source: [...(sampler.outputs[0].links ?? [])],
+      boundary: [...slot.linkIds],
+      wires: [...graph.links.values()]
+        .filter(
+          (link) => link.origin_id === sampler.id && link.origin_slot === 0,
+        )
+        .map((link) => link.id),
+    }
+  }, reconnect)
 }
 
 test.describe(
@@ -578,6 +651,49 @@ test.describe(
           renumbered: false,
           rootClipLinked: true,
         })
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261785
+    test('a peer removes a renumbered boundary output in both tabs', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const saved = seedWithCollidingOutputLinkId()
+      const host = agentSubgraphHostDocFor(saved)
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        await Promise.all(
+          fresh.tabs.map(async ({ page }) => {
+            const { wires, source, boundary } = await outputWires(page)
+            expect(wires).toHaveLength(1)
+            expect(Number(wires[0])).not.toBe(PEER_LINK_ID)
+            expect(source).toEqual(wires)
+            expect(boundary).toEqual(wires)
+            expect(await rootClipLinked(page)).toBe(true)
+          }),
+        )
+        fresh.broadcast(host.seedDefinition(withoutPeerLink(saved)))
+        await Promise.all(
+          fresh.tabs.map(({ page }) =>
+            expect
+              .poll(() => outputWires(page), { timeout: 15000 })
+              .toEqual({ source: [], boundary: [], wires: [] }),
+          ),
+        )
+        await Promise.all(
+          fresh.tabs.map(async ({ page }) => {
+            expect(await rootClipLinked(page)).toBe(true)
+            const { wires, source, boundary } = await outputWires(page, true)
+            expect(wires).toHaveLength(1)
+            expect(source).toEqual(wires)
+            expect(boundary).toEqual(wires)
+            expect(await rootClipLinked(page)).toBe(true)
+          }),
+        )
       } finally {
         await fresh.close()
       }
