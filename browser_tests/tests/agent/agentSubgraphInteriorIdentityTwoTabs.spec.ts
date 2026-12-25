@@ -1,3 +1,4 @@
+import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5026302160
 // A reopened tab pairs document interiors with its live nodes. Matching
 // counts and array position must not decide which node an edit lands on.
@@ -185,6 +186,134 @@ function restoreFirstPrompt(host: HostDoc): void {
   host.apply([addPrompt(10, FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT)])
 }
 
+const PEER_LINK_ID = 30
+
+/**
+ * The seed with the second prompt feeding the sampler's positive input over
+ * interior link 30, and a root link that also holds id 30, so LiteGraph
+ * renumbers the interior link on load.
+ */
+interface MutableNode {
+  id: number
+  inputs: { name: string; link: number | null }[]
+  outputs: { links: number[] | null }[]
+}
+
+interface MutableDefinition {
+  inputs: { name: string; linkIds: number[] }[]
+  links: { id: number }[]
+  nodes: MutableNode[]
+  state: { lastLinkId: number }
+}
+
+interface MutableWorkflow {
+  nodes: MutableNode[]
+  links: unknown[]
+  last_link_id: number
+  definitions: { subgraphs: MutableDefinition[] }
+}
+
+function seedWithCollidingLinkId(): typeof seed {
+  const saved = structuredClone(seed)
+  const workflow = saved as unknown as MutableWorkflow
+  const inner = workflow.definitions.subgraphs[0]
+  const byId = (nodes: MutableNode[], id: number) => {
+    const node = nodes.find((n) => n.id === id)
+    if (!node) throw new Error(`Missing node ${id}`)
+    return node
+  }
+  const input = (node: MutableNode, name: string) => {
+    const slot = node.inputs.find((i) => i.name === name)
+    if (!slot) throw new Error(`Missing input ${name}`)
+    return slot
+  }
+  const positive = inner.inputs.find((i) => i.name === 'positive')
+  if (!positive) throw new Error('Missing positive subgraph input')
+  positive.linkIds = []
+  inner.links = inner.links.filter((link) => link.id !== 13)
+  inner.links.push({
+    id: PEER_LINK_ID,
+    origin_id: 12,
+    origin_slot: 0,
+    target_id: 11,
+    target_slot: 1,
+    type: 'CONDITIONING',
+  } as { id: number })
+  input(byId(inner.nodes, 11), 'positive').link = PEER_LINK_ID
+  byId(inner.nodes, 12).outputs[0].links = [PEER_LINK_ID]
+  inner.state.lastLinkId = PEER_LINK_ID
+  byId(workflow.nodes, 10).outputs[0].links = [PEER_LINK_ID]
+  input(byId(workflow.nodes, AGENT_SUBGRAPH_HOST_ID), 'clip').link =
+    PEER_LINK_ID
+  workflow.links.push([PEER_LINK_ID, 10, 0, AGENT_SUBGRAPH_HOST_ID, 0, 'CLIP'])
+  workflow.last_link_id = PEER_LINK_ID
+  return saved
+}
+
+/**
+ * In every tab, whether the sampler's positive input is fed under a live
+ * link id other than 30, and whether the root still feeds the host's CLIP.
+ */
+function expectEveryTabLinks(
+  tabs: Tab[],
+  expected: { renumbered: boolean; rootClipLinked: boolean },
+): Promise<unknown> {
+  return Promise.all(
+    tabs.map(({ page }) =>
+      expect
+        .poll(
+          async () => {
+            const id = await positiveLinkId(page)
+            return {
+              renumbered: id !== null && id !== PEER_LINK_ID,
+              rootClipLinked: await rootClipLinked(page),
+            }
+          },
+          { timeout: 15_000 },
+        )
+        .toEqual(expected),
+    ),
+  )
+}
+
+/**
+ * The definition of `saved` after a peer removed interior link 30, as a
+ * whole-definition replacement delivers it.
+ */
+function withoutPeerLink(saved: typeof seed): ExportedSubgraph {
+  const replaced = structuredClone(saved.definitions.subgraphs[0])
+  const inner = replaced as unknown as MutableDefinition
+  inner.links = inner.links.filter((link) => link.id !== PEER_LINK_ID)
+  for (const node of inner.nodes) {
+    for (const input of node.inputs)
+      if (input.link === PEER_LINK_ID) input.link = null
+    for (const output of node.outputs)
+      output.links = output.links?.filter((id) => id !== PEER_LINK_ID) ?? null
+  }
+  return replaced as unknown as ExportedSubgraph
+}
+
+/** The live id of the subgraph link feeding the sampler's positive input. */
+function positiveLinkId(page: Page): Promise<number | null> {
+  return page.evaluate(() => {
+    const graph = window.app!.canvas.graph!
+    const sampler = graph.nodes.find((n) => n.type === 'KSampler')
+    const id = sampler?.inputs.find((i) => i.name === 'positive')?.link
+    return id == null ? null : Number(id)
+  })
+}
+
+/** Whether the root graph still feeds the subgraph host's CLIP input. */
+function rootClipLinked(page: Page): Promise<boolean> {
+  return page.evaluate((hostId) => {
+    const root = window.app!.canvas.graph!.rootGraph
+    const link = root.nodes
+      .find((n) => String(n.id) === String(hostId))
+      ?.inputs.find((i) => i.name === 'clip')?.link
+    return link != null && root.links.get(link) !== undefined
+  }, AGENT_SUBGRAPH_HOST_ID)
+}
+
 test.describe(
   'Agent subgraph interior identity across reopened tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
@@ -297,6 +426,39 @@ test.describe(
         await expectEveryTab(fresh.tabs, expected('replacement prompt'))
         fresh.broadcast(setText(host, 50, 'edited replacement'))
         await expectEveryTab(fresh.tabs, expected('edited replacement'))
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261785
+    test('a peer link deletion removes the intended link after load renumbers it', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const saved = seedWithCollidingLinkId()
+      const host = agentSubgraphHostDocFor(saved)
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT, true),
+        ])
+        // The root link kept id 30, so load renumbered the interior link.
+        await expectEveryTabLinks(fresh.tabs, {
+          renumbered: true,
+          rootClipLinked: true,
+        })
+        fresh.broadcast(host.seedDefinition(withoutPeerLink(saved)))
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+        ])
+        await expectEveryTabLinks(fresh.tabs, {
+          renumbered: false,
+          rootClipLinked: true,
+        })
       } finally {
         await fresh.close()
       }
