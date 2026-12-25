@@ -380,6 +380,7 @@ export function useAgentWorkflowResolver({
   }
 
   function boundToAnotherTab(workflow: ComfyWorkflow, id: string): boolean {
+    if (bindings.followsSaveAs(id)) return false
     const path = bindings.tabPathFor(id)
     if (path === undefined || path === workflow.path) return false
     const other = workflows.getWorkflowByPath(path)

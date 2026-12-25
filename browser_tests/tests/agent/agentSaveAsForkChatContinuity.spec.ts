@@ -24,11 +24,12 @@ const TURN = {
 } satisfies AgentTurnAccepted
 const PROMPT = 'Help me refine this workflow'
 const FOLLOW_UP = 'Now make the copy brighter'
+const ORIGINAL_FOLLOW_UP = 'Keep the original as it is'
 const SAVED_NAME = 'Portrait Study'
 const COPY_NAME = 'Portrait Study v2'
 
 test(
-  'keeps the Agent chat on the copy Save As makes of a saved workflow and sends under the copy id',
+  'keeps the Agent chat on the copy Save As makes of a saved workflow, and each tab sends under its own id',
   { tag: ['@cloud', '@agent'] },
   async ({ page, workflowSelection }) => {
     let socket: WebSocketRoute | undefined
@@ -129,5 +130,20 @@ test(
     await expect.poll(() => postedWorkflowIds.at(-1)).toBe(copyId)
     expect(postedWorkflowIds).toHaveLength(2)
     await expect(copyTab.and(topbar.getActiveTab())).toBeVisible()
+    socket.send(
+      JSON.stringify({
+        type: 'agent_message_done',
+        data: { message_id: TURN.message_id, thread_id: TURN.thread_id },
+      }),
+    )
+    await expect(panel.stopButton).toHaveCount(0)
+
+    const originalId = workflowSelection.savedWorkflowId(SAVED_NAME)
+    expect(originalId).toBeDefined()
+    await savedTab.click()
+    await expect(savedTab.and(topbar.getActiveTab())).toBeVisible()
+    await panel.sendMessage(ORIGINAL_FOLLOW_UP)
+    await expect.poll(() => postedWorkflowIds.at(-1)).toBe(originalId)
+    expect(postedWorkflowIds).toHaveLength(3)
   },
 )
