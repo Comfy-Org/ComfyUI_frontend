@@ -372,6 +372,10 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   const pendingCaret = shallowRef<ComposerCaretRequest | null>(null)
   const prefill = shallowRef<PrefillState>(NO_PREFILL)
   const retiredAssets = new Set<string>()
+  // Where a removed file sat in the tray, as the id of the attachment that
+  // followed it. Attaching the same file again puts it back there, so a prompt
+  // written around "the first image" keeps meaning the same image (BE-30191).
+  const removedSlots = new Map<string, string>()
   const thumbnailJobs = new Map<
     string,
     { source: string; controller: AbortController }
@@ -809,10 +813,21 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     )
       return false
     assetsById.set(attachment.id, { ...attachment })
-    attachmentIds.value = [...attachmentIds.value, attachment.id]
+    attachmentIds.value = insertAtRemovedSlot(attachment)
     ++revision.value
     ensureThumbnail(attachment)
     return true
+  }
+
+  function insertAtRemovedSlot(attachment: ComposerAttachment): string[] {
+    const ids = attachmentIds.value
+    const before = attachment.sourceKey
+      ? removedSlots.get(attachment.sourceKey)
+      : undefined
+    if (attachment.sourceKey) removedSlots.delete(attachment.sourceKey)
+    const at = before ? ids.indexOf(before) : -1
+    if (at < 0) return [...ids, attachment.id]
+    return [...ids.slice(0, at), attachment.id, ...ids.slice(at)]
   }
 
   function attachmentsOwning(
@@ -909,6 +924,12 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   }
 
   function removeAttachment(id: string): void {
+    const sourceKey = assetsById.get(id)?.sourceKey
+    const next = attachmentIds.value[attachmentIds.value.indexOf(id) + 1]
+    if (sourceKey && attachmentIds.value.includes(id)) {
+      if (next) removedSlots.set(sourceKey, next)
+      else removedSlots.delete(sourceKey)
+    }
     if (!isAssetRetained(id)) {
       cancelThumbnail(id)
       const attachment = assetsById.get(id)
@@ -1049,6 +1070,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     starterPrompt.value = null
     prefill.value = NO_PREFILL
     attachmentIds.value = []
+    removedSlots.clear()
     updateDraft({ text: '', references: [] })
     insertionPoint.value = { textOffset: 0, referenceIndex: 0 }
     releaseUnusedAssets()

@@ -133,6 +133,51 @@ describe('useAttachment', () => {
     },
   )
 
+  it('keeps different files that share name, size and time, and still rejects a copy (BE-30191)', async () => {
+    const store = useAgentComposerStore()
+    const upload = vi.fn(async (file: File) => ({ ref: await file.text() }))
+    const onDuplicate = vi.fn()
+    const { addFiles } = useAttachment({
+      upload,
+      onDuplicate,
+      staged: () => store.attachments,
+      stage: store.addAttachment,
+      update: store.updateAttachment,
+      remove: store.removeAttachment,
+    })
+    const twin = (body: string) =>
+      new File([body], 'frame.png', { type: 'image/png', lastModified: 1 })
+    await expect(addFiles([twin('red!'), twin('blue')])).resolves.toBe(true)
+    expect(store.attachments.map(({ ref }) => ref)).toEqual(['red!', 'blue'])
+    await expect(addFiles([twin('blue')])).resolves.toBe(false)
+    await expect(addFiles([twin('gold')])).resolves.toBe(true)
+    expect(store.attachments.map(({ ref }) => ref)).toEqual([
+      'red!',
+      'blue',
+      'gold',
+    ])
+    expect(upload).toHaveBeenCalledTimes(3)
+    expect(onDuplicate).toHaveBeenCalledExactlyOnceWith(['frame.png'])
+  })
+
+  it('returns a removed file to its place when it is attached again (BE-30191)', async () => {
+    const store = useAgentComposerStore()
+    const upload = vi.fn(async (file: File) => ({ ref: await file.text() }))
+    const { addFiles } = useAttachment({
+      upload,
+      staged: () => store.attachments,
+      stage: store.addAttachment,
+      update: store.updateAttachment,
+      remove: store.removeAttachment,
+    })
+    const first = new File(['first'], 'frame.png', { lastModified: 1 })
+    const second = new File(['second'], 'frame.png', { lastModified: 1 })
+    await addFiles([first, second])
+    store.removeAttachment(store.attachments[0].id)
+    await addFiles([new File(['first'], 'frame.png', { lastModified: 1 })])
+    expect(store.attachments.map(({ ref }) => ref)).toEqual(['first', 'second'])
+  })
+
   it('allows a failed file upload to be retried', async () => {
     const store = useAgentComposerStore()
     const upload = vi.fn(async (file: File) => ({ ref: file.name }))

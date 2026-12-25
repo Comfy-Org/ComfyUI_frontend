@@ -214,6 +214,10 @@ function fileSourceKey(file: File): string {
   return `file:${JSON.stringify([file.name, file.size, file.lastModified, file.type])}`
 }
 
+function sharesFileMetadata(key: string, other: string | undefined): boolean {
+  return other === key || other?.startsWith(`${key}#`) === true
+}
+
 async function fileContentHash(file: File): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
   return Array.from(new Uint8Array(digest))
@@ -260,6 +264,7 @@ export function useAttachment(options: UseAttachmentOptions) {
   const uploadQueues = new Map<string, UploadQueue>()
   const uploaded = new Map<string, Map<string, UploadResult>>()
   const contentHashes = new WeakMap<File, Promise<string>>()
+  const stagedFiles = new Map<string, File>()
   let uploadGeneration = 0
   let extractionFinished = Promise.resolve()
 
@@ -724,22 +729,76 @@ export function useAttachment(options: UseAttachmentOptions) {
     return 'duplicate'
   }
 
-  function stageFile(file: File): FileStaging {
+  function stageFile(file: File, sourceKey: string): FileStaging {
     const supported = isAgentAttachable(file)
     if (supported && hasUnacceptableSize(file))
       return { file, outcome: 'skipped' }
-    const sourceKey = fileSourceKey(file)
     const admission = admit(sourceKey)
     if (admission !== 'admitted') return { file, outcome: admission }
-    if (!supported)
-      return {
-        file,
-        outcome: stageUnsupported(file.name, sourceKey)
-          ? 'staged'
-          : 'duplicate',
-      }
+    if (!supported) {
+      const id = stageUnsupported(file.name, sourceKey)
+      if (id) stagedFiles.set(id, file)
+      return { file, outcome: id ? 'staged' : 'duplicate' }
+    }
     const id = stage(file.name, sourceKey)
+    if (id) stagedFiles.set(id, file)
     return id ? { file, outcome: 'upload', id } : { file, outcome: 'duplicate' }
+  }
+
+  // Name, size, mtime and type identify a file cheaply, but two different
+  // files can share all four (copied or extracted batches). Only when they
+  // collide, compare content: a different file gets its own key, the same file
+  // keeps the existing one and is still reported as a duplicate (BE-30191).
+  function sourceKeysFor(files: readonly File[]): string[] | Promise<string[]> {
+    const keys = files.map(fileSourceKey)
+    const staged = options.staged()
+    for (const id of stagedFiles.keys())
+      if (!staged.some((item) => item.id === id)) stagedFiles.delete(id)
+    const known = staged.flatMap((item) => {
+      const file = stagedFiles.get(item.id)
+      return file && item.sourceKey ? [{ key: item.sourceKey, file }] : []
+    })
+    const needsContent = (file: File, index: number) =>
+      known.some(
+        (other) =>
+          sharesFileMetadata(keys[index], other.key) && other.file !== file,
+      ) ||
+      files.some(
+        (other, j) => j < index && keys[j] === keys[index] && other !== file,
+      )
+    if (!files.some(needsContent)) return keys
+    return contentAwareSourceKeys(files, keys, known)
+  }
+
+  async function contentAwareSourceKeys(
+    files: readonly File[],
+    keys: readonly string[],
+    known: { key: string; file: File }[],
+  ): Promise<string[]> {
+    const hashOf = (file: File) => contentHashFor(file).catch(() => undefined)
+    const result: string[] = []
+    for (const [index, file] of files.entries()) {
+      const key = keys[index]
+      const rivals = known.filter((other) => sharesFileMetadata(key, other.key))
+      let assigned = rivals.find((other) => other.file === file)?.key
+      if (assigned === undefined && rivals.length > 0) {
+        const hash = await hashOf(file)
+        if (hash !== undefined)
+          for (const other of rivals)
+            if ((await hashOf(other.file)) === hash) {
+              assigned = other.key
+              break
+            }
+        if (assigned === undefined && hash !== undefined)
+          assigned = rivals.some((other) => other.key === key)
+            ? `${key}#${hash}`
+            : key
+      }
+      assigned ??= key
+      result.push(assigned)
+      known.push({ key: assigned, file })
+    }
+    return result
   }
 
   function sourceStaged(id: string): readonly ComposerAttachment[] | undefined {
@@ -831,8 +890,13 @@ export function useAttachment(options: UseAttachmentOptions) {
   }
 
   async function uploadFiles(files: Iterable<File>): Promise<string[]> {
+    const picked = Array.from(files)
+    const keys = sourceKeysFor(picked)
+    const sourceKeys = Array.isArray(keys) ? keys : await keys
     const scope = currentDraftScope()
-    const staged = Array.from(files, stageFile)
+    const staged = picked.map((file, index) =>
+      stageFile(file, sourceKeys[index]),
+    )
     const duplicates = staged.flatMap(({ file, outcome }) =>
       outcome === 'duplicate' ? [file.name] : [],
     )

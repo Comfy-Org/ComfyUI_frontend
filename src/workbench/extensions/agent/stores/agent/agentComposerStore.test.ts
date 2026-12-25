@@ -230,6 +230,27 @@ describe('composer reference ownership', () => {
     expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:first')
   })
 
+  it('puts a re-added source back where it was removed from (BE-30191)', () => {
+    const store = useAgentComposerStore()
+    const add = (id: string, sourceKey: string) =>
+      store.addAttachment({ id, name: 'frame.png', ref: id, sourceKey })
+    add('a', 'file:a')
+    add('b', 'file:b')
+    add('c', 'file:c')
+    store.removeAttachment('a')
+    add('a2', 'file:a')
+    expect(store.attachments.map(({ id }) => id)).toEqual(['a2', 'b', 'c'])
+    store.removeAttachment('c')
+    add('c2', 'file:c')
+    expect(store.attachments.map(({ id }) => id)).toEqual(['a2', 'b', 'c2'])
+    store.removeAttachment('a2')
+    store.removeAttachment('b')
+    add('a3', 'file:a')
+    expect(store.attachments.map(({ id }) => id)).toEqual(['c2', 'a3'])
+    add('d', 'file:d')
+    expect(store.attachments.map(({ id }) => id)).toEqual(['c2', 'a3', 'd'])
+  })
+
   it('releases excluded previews when replacing the tray and rejects late updates', () => {
     const store = useAgentComposerStore()
     const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
