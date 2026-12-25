@@ -905,7 +905,7 @@ const isSending = computed(
 useAgentSaveAsTargetFollow({
   boundWorkflowId: () => boundWorkflowId.value,
   turnRunning: () => isSending.value || isStreaming.value,
-  showsOpenChat: (workflow) => showsRememberedChatOf(workflow),
+  showsOpenChat: (workflow) => remembersOpenChat(workflow),
 })
 
 conversationStore.adoptInitialBlankTab(
@@ -1668,6 +1668,15 @@ async function openChatForErroredWorkflow(
   }
   onNewChat('new_chat_button')
   return errorAttachRun
+}
+
+function remembersOpenChat(workflow: ComfyWorkflow): boolean {
+  const workflowId = followedCloudIdFor(workflow)
+  return (
+    workflowId !== undefined &&
+    threadId.value !== null &&
+    openChats.recall(workflowId) === threadId.value
+  )
 }
 
 function showsRememberedChatOf(workflow: ComfyWorkflow): boolean {

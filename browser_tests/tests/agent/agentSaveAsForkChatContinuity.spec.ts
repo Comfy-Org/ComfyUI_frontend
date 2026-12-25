@@ -225,6 +225,39 @@ test.describe(
       await sendFromOriginal(page, chat)
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26017#discussion_r5055625606
+    test('sends the copy graph and id after reload, visiting the original and going back', async ({
+      page,
+      workflowSelection,
+    }) => {
+      const chat = await chatOnSavedWorkflow(page, workflowSelection, true)
+      const { panel, topbar, posted, originalId } = chat
+      await chat.saveAs(COPY_NAME)
+      const copyId = workflowSelection.savedWorkflowId(COPY_NAME)
+      expect(copyId).toBeDefined()
+      expect(copyId).not.toBe(originalId)
+      await panel.reload()
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+      const sidebar = new WorkflowsSidebarTab(page)
+      await sidebar.open()
+      await sidebar
+        .getPersistedItem(SAVED_NAME)
+        .filter({ hasText: /^Portrait Study$/ })
+        .click()
+      await sidebar.close()
+      await expect(chat.savedTab.and(topbar.getActiveTab())).toBeVisible()
+
+      const copyTab = topbar.getWorkflowTab(COPY_NAME)
+      await copyTab.click()
+      await expect(copyTab.and(topbar.getActiveTab())).toBeVisible()
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+      await markVisibleGraph(page, 'Copy only')
+      await panel.sendMessage(FOLLOW_UP)
+      await expect.poll(() => posted.length).toBe(2)
+      expect.soft(posted[1].workflowId).toBe(copyId)
+      expect(posted[1].nodeTitles).toContain('Copy only')
+    })
+
     test('sends the original graph and id after a second Save As', async ({
       page,
       workflowSelection,
