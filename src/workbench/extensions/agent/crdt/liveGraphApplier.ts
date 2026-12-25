@@ -466,14 +466,22 @@ function valueShape(value: unknown): string {
 }
 
 function diagnosticWidgetNames(widgets: readonly IBaseWidget[]): string[] {
+  return diagnosticList(widgets, (widget) => widget.name)
+}
+
+function diagnosticList<T>(
+  values: readonly T[],
+  describe: (value: T) => string,
+): string[] {
   const names: string[] = []
   let usedChars = 0
-  for (const widget of widgets.slice(0, MAX_SHAPED_ELEMENTS)) {
-    if (usedChars + widget.name.length > MAX_DIAGNOSTIC_LIST_CHARS) break
-    names.push(widget.name)
-    usedChars += widget.name.length
+  for (const value of values.slice(0, MAX_SHAPED_ELEMENTS)) {
+    const name = describe(value)
+    if (usedChars + name.length > MAX_DIAGNOSTIC_LIST_CHARS) break
+    names.push(name)
+    usedChars += name.length
   }
-  const omitted = widgets.length - names.length
+  const omitted = values.length - names.length
   if (omitted > 0) names.push(`+${omitted}`)
   return names
 }
@@ -3429,7 +3437,16 @@ export class LiveGraphApplier {
         expected,
         actual,
         mode,
-        ...identity,
+        ...(identity && {
+          beforeConfigurePromotedIds: diagnosticList(
+            identity.beforeConfigurePromotedIds,
+            (id) => id,
+          ),
+          afterConfigurePromotedIds: diagnosticList(
+            identity.afterConfigurePromotedIds,
+            (id) => id,
+          ),
+        }),
         ...(docNamedRefusal === null
           ? {}
           : {

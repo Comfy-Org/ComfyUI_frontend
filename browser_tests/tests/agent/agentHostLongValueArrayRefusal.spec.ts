@@ -124,6 +124,7 @@ test.describe(
             ['seed', EDITED_SEED],
           ],
         )
+        expect(mismatchReports).toHaveLength(1)
       })
     })
   },
