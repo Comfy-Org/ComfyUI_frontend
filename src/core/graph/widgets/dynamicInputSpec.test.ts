@@ -124,3 +124,13 @@ describe('DynamicGroup input specifications', () => {
     },
   )
 })
+
+describe('Malformed input names', () => {
+  it('returns undefined for an input slot saved without a name', () => {
+    const name = undefined as unknown as string
+
+    expect(resolveDynamicInputSpec(inputs, name, () => undefined)).toBe(
+      undefined,
+    )
+  })
+})

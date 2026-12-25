@@ -19,8 +19,11 @@ export function getNodeInputOnPos(
     if (isHiddenInputSlot(node, input)) continue
     const pos = node.getInputPos(index)
 
+    // Saved workflows can carry input slots without a name.
     const nameLength =
-      input.label?.length ?? input.localized_name?.length ?? input.name.length
+      input.label?.length ??
+      input.localized_name?.length ??
+      (input.name as string | undefined)?.length
     const width = 20 + (nameLength || 3) * 7
 
     if (isInRectangle(x, y, pos[0] - 10, pos[1] - 10, width, 20)) {
