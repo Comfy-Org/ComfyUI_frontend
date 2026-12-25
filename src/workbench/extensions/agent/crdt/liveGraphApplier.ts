@@ -2611,18 +2611,12 @@ export class LiveGraphApplier {
       const keptJoins = new Set([...(kept?.values() ?? [])].map(join))
       const removedLinks = records?.get(definitionId)
       for (const key of linkKeys) {
-        // Load can renumber boundary links as well as interior links.
-        // Only a deletion without a record needs the legacy numeric lookup.
-        const record = removedLinks?.get(key)
-        const expected = record && join(record)
-        const id = parseLinkId(key)
-        const live = record
-          ? [...subgraph.links.values()].find(
-              (link) => liveJoinKey(link) === expected,
-            )
-          : id === undefined
-            ? undefined
-            : subgraph.links.get(id)
+        const live = liveLinkOfDeleted(
+          subgraph,
+          key,
+          removedLinks?.get(key),
+          join,
+        )
         if (!live || keptJoins.has(liveJoinKey(live))) continue
         this.try(context, () => subgraph.removeLink(live.id))
       }
@@ -4969,6 +4963,24 @@ function docIdOfLive(
   return mapping.has(liveId) || mapping.unpaired.has(liveId)
     ? undefined
     : liveId
+}
+
+/** Load can renumber boundary and interior links. Only fall back to an ID without a record. */
+function liveLinkOfDeleted(
+  subgraph: Subgraph,
+  key: string,
+  record: InteriorLink | undefined,
+  join: (link: InteriorLink) => string | undefined,
+): LLink | undefined {
+  if (!record) {
+    const id = parseLinkId(key)
+    return id === undefined ? undefined : subgraph.links.get(id)
+  }
+  const expected = join(record)
+  if (expected === undefined) return undefined
+  return [...subgraph.links.values()].find(
+    (link) => liveJoinKey(link) === expected,
+  )
 }
 
 /** A definition's document-to-live pairing, and whether a frame recorded it. */
