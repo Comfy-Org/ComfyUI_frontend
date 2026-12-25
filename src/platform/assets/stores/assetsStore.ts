@@ -800,6 +800,10 @@ export const useAssetsStore = defineStore('assets', () => {
           updateAssetInCache(asset.id, result.asset, cacheKey)
           return true
         }
+        reportError(new Error('Failed to update asset metadata'), {
+          surface: 'assets',
+          errorType: 'error_updating_asset_metadata',
+        })
         updateAssetInCache(
           asset.id,
           { user_metadata: originalMetadata },

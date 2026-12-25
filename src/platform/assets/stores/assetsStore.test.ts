@@ -1234,6 +1234,13 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
 
       const cached = store.getAssets('CheckpointLoaderSimple')[0]
       expect(cached.user_metadata).toEqual({ note: 'before' })
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        new Error('Failed to update asset metadata'),
+        {
+          surface: 'assets',
+          errorType: 'error_updating_asset_metadata',
+        },
+      )
     })
 
     it('rolls back when the server confirms the update was rejected', async () => {
