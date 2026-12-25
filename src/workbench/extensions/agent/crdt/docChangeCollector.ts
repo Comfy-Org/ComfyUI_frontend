@@ -9,6 +9,7 @@ import type { InteriorLink } from './agentSubgraphDefinitions'
 import {
   definitionsObserverRoot,
   droppedByReplacement,
+  heldBeforeReplacement,
 } from './agentSubgraphDefinitions'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { readDocGroups, SYNCED_NODE_FIELDS } from './liveGraphApplier'
@@ -207,7 +208,10 @@ export class DocChangeCollector {
         if (change.action === 'add') this.collectInitialAdditions(id)
         else if (change.action === 'update') {
           this.definitionNames.add(id)
-          this.collectInitialAdditions(id, event.transaction)
+          this.collectInitialAdditions(id, {
+            transaction: event.transaction,
+            held: heldBeforeReplacement(change.oldValue, event.transaction),
+          })
           this.collectReplacementDrops(id, change.oldValue, event.transaction)
         }
       }
@@ -215,15 +219,23 @@ export class DocChangeCollector {
   }
 
   /**
-   * `replacing` is the transaction that replaced a definition this document
-   * already held. A key it stamps was never in this document, so this canvas
-   * cannot hold it or have removed it, and it is not reported as recovered.
+   * `replacing` describes a replacement of a definition this document already
+   * held. A key its transaction stamps was never in this document, so this
+   * canvas cannot hold it or have removed it, and it is not reported as
+   * recovered. A key the replaced definition held was already delivered here,
+   * so it is not reported at all: the canvas may have removed it, and the
+   * replacement must not bring it back.
    */
-  private collectInitialAdditions(id: string, replacing?: Y.Transaction): void {
+  private collectInitialAdditions(
+    id: string,
+    replacing?: {
+      transaction: Y.Transaction
+      held: { nodes: ReadonlySet<string>; links: ReadonlySet<string> }
+    },
+  ): void {
     const definition = this.definitionsMap.get(id)
     if (!(definition instanceof Y.Map)) return
-    const stampsType = replacing?.doc.share.get('__stamps')
-    const stampedNow = stampsType && replacing?.changed.get(stampsType)
+    const stampedNow = stampedIn(replacing?.transaction)
     // Only post-mint additions have order stamps. Seed ids may have
     // been remapped by LiteGraph and must go through existing pairing.
     // A stamp does not prove this canvas never held the key, so these are
@@ -247,11 +259,32 @@ export class DocChangeCollector {
       if (!(entries instanceof Y.Map)) continue
       for (const key of entries.keys()) {
         const stampKey = JSON.stringify([stamp, id, key])
-        if (!this.stamps.has(stampKey)) continue
+        const added = this.additionOf(
+          stampKey,
+          stampedNow,
+          replacing?.held[container].has(key) ?? false,
+        )
+        if (added === 'none') continue
         addKeyed(into, id, key)
-        if (!stampedNow?.has(stampKey)) addKeyed(recovered, id, key)
+        if (added === 'recovered') addKeyed(recovered, id, key)
       }
     }
+  }
+
+  /**
+   * How an interior key stamped `stampKey` is reported: not at all when it is
+   * unstamped (a seed) or when the replaced definition already held it, as a
+   * new addition when the delivering transaction stamped it, and otherwise as
+   * a recovered addition.
+   */
+  private additionOf(
+    stampKey: string,
+    stampedNow: ReadonlySet<string> | undefined,
+    heldBefore: boolean,
+  ): 'none' | 'new' | 'recovered' {
+    if (!this.stamps.has(stampKey)) return 'none'
+    if (stampedNow?.has(stampKey)) return 'new'
+    return heldBefore ? 'none' : 'recovered'
   }
 
   /**
@@ -396,4 +429,15 @@ function copyKeyed(
   source: ReadonlyMap<string, ReadonlySet<string>>,
 ): Map<string, Set<string>> {
   return new Map([...source].map(([key, values]) => [key, new Set(values)]))
+}
+
+/** The `__stamps` keys `transaction` wrote, if it is given. */
+function stampedIn(
+  transaction: Y.Transaction | undefined,
+): ReadonlySet<string> | undefined {
+  const stamps = transaction?.doc.share.get('__stamps')
+  const changed = stamps && transaction?.changed.get(stamps)
+  return changed
+    ? new Set([...changed].filter((key) => key !== null))
+    : undefined
 }

@@ -1019,6 +1019,27 @@ export function droppedByReplacement(
   return dropped
 }
 
+/**
+ * The interior node and link keys definition `replaced` held immediately
+ * before `transaction` replaced it. This document already delivered them, so
+ * the replacement is not their addition.
+ */
+export function heldBeforeReplacement(
+  replaced: unknown,
+  transaction: Y.Transaction,
+): { nodes: Set<string>; links: Set<string> } {
+  const held = { nodes: new Set<string>(), links: new Set<string>() }
+  if (!(replaced instanceof Y.Map)) return held
+  const before = entriesBefore(replaced, transaction)
+  for (const container of ['nodes', 'links'] as const) {
+    const entries = before.get(container)
+    if (entries instanceof Y.Map)
+      for (const [key] of entriesBefore(entries, transaction))
+        held[container].add(key)
+  }
+  return held
+}
+
 /** Entries `replaced` held before `transaction` that `current` lacks. */
 function droppedEntries(
   replaced: unknown,

@@ -2365,6 +2365,18 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     expect(originInto(state, 52, 0)).toBeNull()
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198701
+  it('keeps removed a peer-added node the user deleted when a peer replacement that still holds it renames the definition', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    const subgraph = state.instance.subgraph
+    subgraph.remove(subgraph.getNodeById(toNodeId(50))!)
+
+    deliverBatch(state, [replaceDefinition(state)], 2)
+
+    expect(subgraph.getNodeById(toNodeId(50))).toBeNull()
+  })
+
   /** Drops interior `nodeId` and every interior link touching it. */
   function withoutInterior(nodeId: number) {
     return (definition: ProjectedDefinition): ProjectedDefinition => {

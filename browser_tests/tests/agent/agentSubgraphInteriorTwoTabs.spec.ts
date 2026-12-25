@@ -1591,6 +1591,74 @@ test.describe(
       }
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198701
+    test('FE-5428 keeps an Agent-added node the user deleted off that tab when the Agent renames the subgraph before the deletion reaches it', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      const [a, b] = tabs
+      try {
+        await test.step('the Agent adds an encoder inside the subgraph', async () => {
+          sendToAll(
+            tabs,
+            host.apply([
+              interiorSeedCopyAdd(host, 'CLIPTextEncode', 50, [100, 900]),
+            ]),
+          )
+          await Promise.all(
+            tabs.map(({ nodes }) =>
+              expect(nodes.getNodeLocator('50')).toBeVisible(),
+            ),
+          )
+        })
+
+        await test.step('the first tab deletes the encoder, and the deletion is still on its way', async () => {
+          await a.page.evaluate((id) => {
+            const graph = window.app!.canvas.graph!
+            graph.remove(graph.getNodeById(id)!)
+          }, toNodeId(50))
+          await expect(a.nodes.getNodeLocator('50')).toBeHidden()
+          await expect.poll(() => a.socket.heldClientOps().length).toBe(1)
+          expect(documentShape(host).nodes).toContain('new CLIPTextEncode')
+        })
+
+        await test.step('the Agent renames the subgraph, and the first tab still shows the encoder deleted', async () => {
+          sendToAll(tabs, host.apply([replaceSeedDefinition(host)]))
+          await expect
+            .poll(() =>
+              b.page.evaluate(
+                () =>
+                  window.app!.canvas.graph!.rootGraph.subgraphs.values().next()
+                    .value!.name,
+              ),
+            )
+            .toMatch(/^replacement /)
+          await expect
+            .poll(() =>
+              a.page.evaluate(
+                () =>
+                  window.app!.canvas.graph!.rootGraph.subgraphs.values().next()
+                    .value!.name,
+              ),
+            )
+            .toMatch(/^replacement /)
+          await redraw(a.page)
+          await expect(a.nodes.getNodeLocator('50')).toBeHidden()
+          await expect(b.nodes.getNodeLocator('50')).toBeVisible()
+        })
+
+        await test.step('the deletion arrives and both tabs match the document', async () => {
+          await expectConverged(host, tabs)
+          expect(documentShape(host).nodes).not.toContain('new CLIPTextEncode')
+        })
+      } finally {
+        await close()
+      }
+    })
+
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198689
     test('FE-5428 removes a node and its link from both tabs when the Agent redefines the subgraph without them', async ({
       browser,
