@@ -4282,18 +4282,31 @@ function pairInteriors(
 ): Map<string, NodeId> {
   const liveById = new Map(liveNodes.map((node) => [String(node.id), node]))
   const mapping = new Map<string, NodeId>()
-  const unpaired: string[] = []
-  for (const { id, type } of docInteriors) {
-    const live = liveById.get(id)
-    if (live && (type === undefined || live.type === type)) {
-      mapping.set(id, live.id)
+  const unpaired: DocInterior[] = []
+  for (const interior of docInteriors) {
+    const live = liveById.get(interior.id)
+    if (live && (interior.type === undefined || live.type === interior.type)) {
+      mapping.set(interior.id, live.id)
     } else {
-      unpaired.push(id)
+      unpaired.push(interior)
     }
   }
   const claimed = new Set(mapping.values())
   const remaining = liveNodes.filter((node) => !claimed.has(node.id))
-  for (const [index, id] of unpaired.entries()) {
+  const unmatched: string[] = []
+  for (const { id, type } of unpaired) {
+    const index =
+      type === undefined
+        ? -1
+        : remaining.findIndex((node) => node.type === type)
+    if (index === -1) {
+      unmatched.push(id)
+      continue
+    }
+    mapping.set(id, remaining[index].id)
+    remaining.splice(index, 1)
+  }
+  for (const [index, id] of unmatched.entries()) {
     mapping.set(id, remaining[index].id)
   }
   return mapping
