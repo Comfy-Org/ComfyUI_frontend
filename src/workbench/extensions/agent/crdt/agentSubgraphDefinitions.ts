@@ -954,7 +954,14 @@ export function definitionIoNames(
   const definition =
     definitionsMap(doc)?.get(definitionId) ??
     findDefinitionInDoc(doc, definitionId)
-  if (!(definition instanceof Y.Map)) return []
+  return definition instanceof Y.Map ? ioNamesOf(definition, kind) : []
+}
+
+/** Input or output names `definition` declares, in document order. */
+export function ioNamesOf(
+  definition: Y.Map<unknown>,
+  kind: 'inputs' | 'outputs',
+): string[] {
   return namedInputs(definition.get(kind))?.map(([name]) => name) ?? []
 }
 

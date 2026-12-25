@@ -11,6 +11,7 @@ import {
   mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   AGENT_SUBGRAPH_HOST_ID,
   AGENT_SUBGRAPH_INITIAL_TEXT,
@@ -462,6 +463,140 @@ function nextRenderedFrame(page: Page): Promise<void> {
   )
 }
 
+// Two boundary outputs fed by one sampler fan-out. Output `first` uses the
+// colliding id 30 and is the one a peer deletes; output `second` is retained
+// and feeds two root samplers. Source: #26043 head f9e3d165fe.
+const RETAINED_LINK_ID = 31
+const ROOT_FANOUT_IDS = [40, 41]
+const FIRST_OUTPUT_ID = '9bd488b9-e907-4c95-a7a4-85c5597a8791'
+const SECOND_OUTPUT_ID = '9bd488b9-e907-4c95-a7a4-85c5597a8792'
+
+interface SlotState {
+  /** Live boundary output linkIds, by output id, so slot order is free. */
+  outputLinkIds: Record<string, number[]>
+  /** linkIds on either boundary that name no live interior link. */
+  dangling: number[]
+  /** Output ids the interior sampler's LATENT feeds. */
+  samplerTargets: string[]
+  /** Root consumers of the host's `second` output, by node id. */
+  rootFanOut: number[]
+  rootClip: boolean
+}
+
+function seedWithTwoOutputsAndFanOut(): typeof seed {
+  const saved = structuredClone(seed)
+  const workflow = saved as unknown as MutableWorkflow & {
+    nodes: (MutableNode & Record<string, unknown>)[]
+  }
+  const inner = workflow.definitions.subgraphs[0] as MutableDefinition & {
+    outputs: MutableOutputSlot[]
+  }
+  const byId = <T extends MutableNode>(nodes: T[], id: number) => {
+    const node = nodes.find((n) => n.id === id)
+    if (!node) throw new Error(`Missing node ${id}`)
+    return node
+  }
+  inner.outputs = [
+    {
+      id: FIRST_OUTPUT_ID,
+      name: 'first',
+      type: 'LATENT',
+      linkIds: [PEER_LINK_ID],
+      pos: [1141, 389],
+    },
+    {
+      id: SECOND_OUTPUT_ID,
+      name: 'second',
+      type: 'LATENT',
+      linkIds: [RETAINED_LINK_ID],
+      pos: [1141, 409],
+    },
+  ]
+  for (const [id, slot] of [
+    [PEER_LINK_ID, 0],
+    [RETAINED_LINK_ID, 1],
+  ])
+    inner.links.push({
+      id,
+      origin_id: 11,
+      origin_slot: 0,
+      target_id: -20,
+      target_slot: slot,
+      type: 'LATENT',
+    } as { id: number })
+  const interiorSampler = byId(inner.nodes, 11)
+  interiorSampler.outputs[0].links = [PEER_LINK_ID, RETAINED_LINK_ID]
+  inner.state.lastLinkId = RETAINED_LINK_ID
+  const hostNode = byId(workflow.nodes, AGENT_SUBGRAPH_HOST_ID)
+  hostNode.outputs = [
+    { name: 'first', type: 'LATENT', links: null },
+    { name: 'second', type: 'LATENT', links: [...ROOT_FANOUT_IDS] },
+  ] as never
+  for (const [index, linkId] of ROOT_FANOUT_IDS.entries()) {
+    const id = 20 + index
+    const node = structuredClone(interiorSampler) as unknown as MutableNode &
+      Record<string, unknown>
+    node.id = id
+    node.pos = [900, 100 + index * 300]
+    node.inputs = node.inputs.map((i) => ({
+      ...i,
+      link: i.name === 'latent_image' ? linkId : null,
+    }))
+    node.outputs = node.outputs.map((o) => ({ ...o, links: [] }))
+    workflow.nodes.push(node)
+    workflow.links.push([linkId, AGENT_SUBGRAPH_HOST_ID, 1, id, 3, 'LATENT'])
+  }
+  byId(workflow.nodes, 10).outputs[0].links = [PEER_LINK_ID]
+  const clip = hostNode.inputs.find((i) => i.name === 'clip')
+  if (!clip) throw new Error('Missing host clip input')
+  clip.link = PEER_LINK_ID
+  workflow.links.push([PEER_LINK_ID, 10, 0, AGENT_SUBGRAPH_HOST_ID, 0, 'CLIP'])
+  workflow.last_link_id = Math.max(...ROOT_FANOUT_IDS)
+  ;(workflow as unknown as { last_node_id: number }).last_node_id = 21
+  return saved
+}
+
+/** The fields of a replacement definition a peer reshapes. */
+interface ReshapedDefinition {
+  outputs: { name: string }[]
+  links: { id: number; target_slot: number }[]
+}
+
+function slotState(page: Page): Promise<SlotState> {
+  return page.evaluate((hostId) => {
+    const root = window.app!.rootGraph
+    const host = root.nodes.find((n) => String(n.id) === String(hostId))!
+    const subgraph = [...root.subgraphs.values()][0]
+    const sampler = subgraph.nodes.find((n) => n.type === 'KSampler')!
+    const boundaryIds = [
+      ...subgraph.inputs.flatMap((s) => s.linkIds),
+      ...subgraph.outputs.flatMap((s) => s.linkIds),
+    ]
+    const second = host.outputs[1]?.links ?? []
+    const clip = host.inputs.find((i) => i.name === 'clip')?.link
+    return {
+      outputLinkIds: Object.fromEntries(
+        subgraph.outputs.map((s) => [s.id, s.linkIds.map(Number)]),
+      ),
+      dangling: boundaryIds.filter((id) => !subgraph.links.get(id)).map(Number),
+      samplerTargets: [...subgraph.links.values()]
+        .filter((l) => l.origin_id === sampler.id && l.origin_slot === 0)
+        .map((l) =>
+          String(l.target_id) === '-20'
+            ? subgraph.outputs[l.target_slot].id
+            : `${l.target_id}:${l.target_slot}`,
+        )
+        .sort((a, b) => a.localeCompare(b)),
+      rootFanOut: second
+        .map((id) => root.links.get(id))
+        .filter((l) => l !== undefined && l.origin_slot === 1)
+        .map((l) => Number(l!.target_id))
+        .sort((a, b) => a - b),
+      rootClip: clip != null && root.links.get(clip) !== undefined,
+    }
+  }, AGENT_SUBGRAPH_HOST_ID)
+}
+
 test.describe(
   'Agent subgraph interior identity across reopened tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
@@ -758,5 +893,133 @@ test.describe(
         await fresh.close()
       }
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043 (oploop1591-slot-1)
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5053765437
+    const reshapes: {
+      mode: string
+      reshape: (next: ReshapedDefinition) => void
+    }[] = [
+      { mode: 'unchanged', reshape: () => {} },
+      {
+        mode: 'rename',
+        reshape: (next) => {
+          next.outputs[0].name = 'renamed'
+        },
+      },
+      {
+        mode: 'reorder',
+        reshape: (next) => {
+          next.outputs.reverse()
+          next.links.find((l) => l.id === RETAINED_LINK_ID)!.target_slot = 0
+        },
+      },
+    ]
+    for (const { mode, reshape } of reshapes) {
+      test(`boundary delete with ${mode} after save and reopen`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(150000)
+        const saved = seedWithTwoOutputsAndFanOut()
+        const host = agentSubgraphHostDocFor(saved)
+        const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+        const retained: SlotState = {
+          outputLinkIds: {
+            [FIRST_OUTPUT_ID]: [],
+            [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+          },
+          samplerTargets: [SECOND_OUTPUT_ID],
+          rootFanOut: [20, 21],
+          rootClip: true,
+          dangling: [],
+        }
+        let savedJson: unknown
+        try {
+          const before = await Promise.all(
+            fresh.tabs.map(async ({ page }) => {
+              await expect
+                .poll(async () => (await slotState(page)).samplerTargets, {
+                  timeout: 15_000,
+                })
+                .toEqual([FIRST_OUTPUT_ID, SECOND_OUTPUT_ID])
+              return slotState(page)
+            }),
+          )
+          // Root CLIP kept 30, so load renumbered the deleted output's link.
+          expect(
+            before.map((state) => ({
+              first: state.outputLinkIds[FIRST_OUTPUT_ID].map(
+                (id) => id !== PEER_LINK_ID,
+              ),
+              second: state.outputLinkIds[SECOND_OUTPUT_ID],
+              rootFanOut: state.rootFanOut,
+            })),
+          ).toEqual(
+            fresh.tabs.map(() => ({
+              first: [true],
+              second: [RETAINED_LINK_ID],
+              rootFanOut: [20, 21],
+            })),
+          )
+          const replacement = withoutPeerLink(saved)
+          reshape(replacement as unknown as ReshapedDefinition)
+          fresh.broadcast(host.seedDefinition(replacement))
+          await Promise.all(
+            fresh.tabs.map(({ page }) =>
+              expect
+                .poll(() => slotState(page), { timeout: 5000 })
+                .toEqual(retained),
+            ),
+          )
+          const page = fresh.tabs[0].page
+          const request = page.waitForRequest(
+            (r) =>
+              r.method() === 'POST' &&
+              decodeURIComponent(r.url()).includes('/userdata/workflows/'),
+          )
+          await new Topbar(page).saveWorkflow('slot-reopen')
+          savedJson = (await request).postDataJSON()
+        } finally {
+          await fresh.close()
+        }
+
+        const persisted = savedJson as {
+          definitions: {
+            subgraphs: {
+              outputs: { id: string; linkIds: number[] }[]
+              inputs: { linkIds: number[] }[]
+              links: { id: number }[]
+            }[]
+          }
+        }
+        const def = persisted.definitions.subgraphs[0]
+        const persistedIds = new Set(def.links.map((l) => l.id))
+        expect(
+          Object.fromEntries(def.outputs.map((o) => [o.id, o.linkIds])),
+        ).toEqual(retained.outputLinkIds)
+        expect(
+          [...def.inputs, ...def.outputs]
+            .flatMap((s) => s.linkIds)
+            .filter((id) => !persistedIds.has(id)),
+        ).toEqual([])
+
+        const context = await browser.newContext()
+        try {
+          const page = await context.newPage()
+          await page.setViewportSize({ width: 1920, height: 1280 })
+          await bootAgentApp(page, agentFlagEnabled, {
+            onboardingCompleted: true,
+            settings: { 'Comfy.VueNodes.Enabled': true },
+            objectInfo: agentSubgraphNodeDefs,
+          })
+          await loadSeedIntoActiveTab(page, savedJson as typeof seed)
+          await new VueNodeHelpers(page).enterSubgraph(HOST_ID)
+          expect(await slotState(page)).toEqual(retained)
+        } finally {
+          await context.close()
+        }
+      })
+    }
   },
 )

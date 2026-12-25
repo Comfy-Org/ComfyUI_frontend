@@ -8,9 +8,14 @@ import * as Y from 'yjs'
 import type { InteriorLink } from './agentSubgraphDefinitions'
 import {
   definitionsObserverRoot,
+  ioNamesOf,
   readInteriorLink,
 } from './agentSubgraphDefinitions'
-import type { FrameChanges, NodeChange } from './liveGraphApplier'
+import type {
+  DefinitionIoNames,
+  FrameChanges,
+  NodeChange,
+} from './liveGraphApplier'
 import { readDocGroups, SYNCED_NODE_FIELDS } from './liveGraphApplier'
 
 /**
@@ -36,6 +41,10 @@ export class DocChangeCollector {
   private readonly interiorLinkDeleteRecords = new Map<
     string,
     Map<string, InteriorLink>
+  >()
+  private readonly interiorLinkDeleteIoNames = new Map<
+    string,
+    DefinitionIoNames
   >()
   private readonly interiorAdds = new Map<string, Set<string>>()
   private readonly interiorLinkAdds = new Map<string, Set<string>>()
@@ -96,6 +105,7 @@ export class DocChangeCollector {
           new Map(links),
         ]),
       ),
+      interiorLinkDeleteIoNames: new Map(this.interiorLinkDeleteIoNames),
       interiorAdds: copyKeyed(this.interiorAdds),
       interiorLinkAdds: copyKeyed(this.interiorLinkAdds),
       interiorRecoveredAdds: copyKeyed(this.interiorRecoveredAdds),
@@ -121,6 +131,7 @@ export class DocChangeCollector {
     this.interiorDeletes.clear()
     this.interiorLinkDeletes.clear()
     this.interiorLinkDeleteRecords.clear()
+    this.interiorLinkDeleteIoNames.clear()
     this.interiorAdds.clear()
     this.interiorLinkAdds.clear()
     this.interiorRecoveredAdds.clear()
@@ -302,6 +313,9 @@ export class DocChangeCollector {
       const records = this.interiorLinkDeleteRecords.get(id) ?? new Map()
       records.set(key, link)
       this.interiorLinkDeleteRecords.set(id, records)
+      // The canvas still holds the slots of the first replacement's base.
+      if (!this.interiorLinkDeleteIoNames.has(id))
+        this.interiorLinkDeleteIoNames.set(id, before.io)
     }
   }
 
@@ -432,6 +446,8 @@ interface InteriorKeys {
   nodes: Set<string>
   /** Each link key with its record, kept so a replacement can name its endpoints. */
   links: Map<string, InteriorLink | null>
+  /** Boundary slot names, so a replacement's dropped records keep their slots. */
+  io: DefinitionIoNames
 }
 
 function definitionKeys(
@@ -451,6 +467,10 @@ function definitionKeys(
           ])
         : [],
     ),
+    io: {
+      inputs: ioNamesOf(definition, 'inputs'),
+      outputs: ioNamesOf(definition, 'outputs'),
+    },
   }
 }
 
