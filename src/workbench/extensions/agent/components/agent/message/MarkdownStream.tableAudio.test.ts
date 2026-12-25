@@ -90,6 +90,19 @@ describe('MarkdownStream audio links in tables', () => {
     expect(playing).toHaveLength(1)
   })
 
+  it('labels the button with the raw file name', async () => {
+    renderReply(
+      [
+        '| Link |',
+        '| --- |',
+        "| [play](/api/view?filename=it's%20%3Cmine%3E.flac&type=output) |",
+      ].join('\n'),
+    )
+    expect(
+      await screen.findByRole('button', { name: "Play it's <mine>.flac" }),
+    ).toBeVisible()
+  })
+
   it('stops the playing take when the reply unmounts', async () => {
     const user = userEvent.setup()
     const { unmount } = renderReply()

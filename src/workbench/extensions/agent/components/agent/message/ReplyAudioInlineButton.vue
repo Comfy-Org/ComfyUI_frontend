@@ -56,11 +56,12 @@ function reportLoadError(event: Event): void {
     size="icon-sm"
     class="me-1.5 size-6 shrink-0 rounded-full align-middle"
     :aria-label="
-      isPlaying
-        ? t('agent.pauseAudio', { name })
-        : t('agent.playAudio', { name })
+      t(
+        isPlaying ? 'agent.pauseAudio' : 'agent.playAudio',
+        { name },
+        { escapeParameter: false },
+      )
     "
-    :aria-pressed="isPlaying"
     @click="togglePlayPause"
   >
     <i
