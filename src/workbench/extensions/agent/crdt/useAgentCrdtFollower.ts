@@ -24,8 +24,8 @@ import type { EffectScope, Ref, ShallowRef } from 'vue'
 import { assert } from '@/base/assert'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { reportAgentSocketCredentialRefused } from '@/platform/auth/agentAuth'
 import { createUuidv4 } from '@/utils/uuid'
-import { reportAgentSocketCredentialRefused } from '@/workbench/extensions/agent/services/agent/agentAuth'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import { AgentCrdtDocLifecycle } from './agentCrdtDocLifecycle'
@@ -2218,6 +2218,7 @@ function startAgentCrdtFollower(
               bridge.isSubscribeBaselineIntegrated ||
               bridge.isPreMintBaseline ||
               bridge.lastSchemaError !== null,
+            integrated: bridge.isSubscribeBaselineIntegrated,
           },
     unechoedInteriorAdd: (address: InteriorNodeAddress, take = false) => {
       if (!bridge.isSubscribeBaselineIntegrated) return false
