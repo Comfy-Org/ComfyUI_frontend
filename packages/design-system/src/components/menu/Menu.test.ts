@@ -67,6 +67,24 @@ describe('Menu', () => {
     expect(command).toHaveBeenCalledOnce()
   })
 
+  it('closes a mobile sheet from its close button', async () => {
+    const onUpdateOpen = vi.fn()
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [{ label: 'Run' }],
+        'onUpdate:open': onUpdateOpen,
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(await screen.findByRole('button', { name: 'Close' }))
+
+    expect(onUpdateOpen).toHaveBeenCalledWith(false)
+  })
+
   it('keeps submenus as flyouts on desktop when mobileSheet is enabled', async () => {
     vi.stubGlobal(
       'matchMedia',
