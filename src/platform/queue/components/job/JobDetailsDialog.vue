@@ -6,7 +6,7 @@
         surface="none"
         size="fit"
         data-testid="job-details-dialog"
-        class="max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0"
+        class="max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-h-[85dvh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:overflow-y-auto"
       >
         <VisuallyHidden>
           <DialogTitle>{{ t('queue.jobDetails.header') }}</DialogTitle>

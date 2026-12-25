@@ -75,6 +75,7 @@
             :tooltip="$t('g.edit')"
             variant="textonly"
             size="icon"
+            class="max-sm:size-11"
             :aria-label="$t('g.edit')"
             @click="emit('edit', command.keybindings[0])"
           >
@@ -84,6 +85,7 @@
             :tooltip="$t('g.addNewKeybinding')"
             variant="textonly"
             size="icon"
+            class="max-sm:size-11"
             :aria-label="$t('g.addNewKeybinding')"
             @click="emit('add')"
           >
@@ -93,6 +95,7 @@
             :tooltip="$t('g.reset')"
             variant="textonly"
             size="icon"
+            class="max-sm:size-11"
             :aria-label="$t('g.reset')"
             :disabled="!command.isModified"
             @click="emit('reset')"
@@ -103,6 +106,7 @@
             :tooltip="$t('g.delete')"
             variant="textonly"
             size="icon"
+            class="max-sm:size-11"
             :aria-label="$t('g.delete')"
             :disabled="command.keybindings.length === 0"
             @click="emit('remove')"
@@ -142,6 +146,7 @@
               :tooltip="$t('g.edit')"
               variant="textonly"
               size="icon"
+              class="max-sm:size-11"
               :aria-label="$t('g.edit')"
               @click="emit('edit', binding)"
             >
@@ -151,6 +156,7 @@
               :tooltip="$t('g.removeKeybinding')"
               variant="textonly"
               size="icon"
+              class="max-sm:size-11"
               :aria-label="$t('g.removeKeybinding')"
               @click="emit('removeSingle', index)"
             >

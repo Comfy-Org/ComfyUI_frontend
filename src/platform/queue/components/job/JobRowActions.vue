@@ -3,6 +3,7 @@
     <Button
       variant="muted-textonly"
       size="icon"
+      class="max-sm:size-11"
       :aria-label="t('g.details')"
       @click.stop="emit('details')"
     >
@@ -11,6 +12,7 @@
     <Button
       variant="secondary"
       size="icon"
+      class="max-sm:size-11"
       :aria-label="t('g.more')"
       @click.stop="emit('menu', $event)"
     >
