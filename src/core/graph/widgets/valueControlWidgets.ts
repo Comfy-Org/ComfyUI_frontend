@@ -1,17 +1,22 @@
-import { t } from '@/i18n'
-import { isComboWidget } from '@/lib/litegraph/src/litegraph'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   IBaseWidget,
   IComboWidget,
-  IStringWidget
+  IStringWidget,
 } from '@comfyorg/graph-model/widgets'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import type { InputSpec } from '@comfyorg/object-info-parser'
-import { CONTROL_OPTIONS } from '@/core/graph/widgets/controlWidget'
+
+import { asAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
+import {
+  CONTROL_OPTIONS,
+  isValueControlMode,
+} from '@/core/graph/widgets/controlWidget'
+import { t } from '@/i18n'
+import { isComboWidget } from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useSettingStore } from '@/platform/settings/settingStore'
 
 import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
-import { isValueControlMode, nextValueForLinkedTarget } from './valueControl'
+import { nextValueForLinkedTarget } from './valueControl'
 
 function controlValueRunBefore() {
   return useSettingStore().get('Comfy.WidgetControlMode') === 'before'
@@ -29,7 +34,7 @@ const HAS_EXECUTED = Symbol()
 
 /**
  * `control_after_generate` is either a group-node widget name override or a
- * control mode that core's `io.ControlAfterGenerate` enum serialises into
+ * control mode that core's `io.ControlAfterGenerate` enum serializes into
  * `object_info`. Only a non-blank string that is not a mode is a name.
  */
 function controlAfterGenerateNameOverride(value: unknown): string | undefined {
@@ -43,7 +48,7 @@ export function addValueControlWidget(
   defaultValue?: string,
   _values?: unknown,
   widgetName?: string,
-  inputData?: InputSpec
+  inputData?: InputSpec,
 ): IComboWidget {
   const name =
     controlAfterGenerateNameOverride(inputData?.[1]?.control_after_generate) ??
@@ -54,9 +59,9 @@ export function addValueControlWidget(
     defaultValue ?? 'randomize',
     {
       addFilterList: false,
-      controlAfterGenerateName: name
+      controlAfterGenerateName: name,
     },
-    inputData
+    inputData,
   )
   return widgets[0]
 }
@@ -72,11 +77,11 @@ export function addValueControlWidgets(
   targetWidget: IBaseWidget,
   defaultValue?: string,
   options: ValueControlWidgetOptions = {},
-  inputData?: InputSpec
+  inputData?: InputSpec,
 ): [IComboWidget, ...IStringWidget[]] {
   // `useIntWidget` forwards a group-node name override here as the mode.
   const specNameOverride = controlAfterGenerateNameOverride(
-    inputData?.[1]?.control_after_generate
+    inputData?.[1]?.control_after_generate,
   )
   if (!defaultValue || defaultValue === specNameOverride) {
     defaultValue = 'randomize'
@@ -84,7 +89,7 @@ export function addValueControlWidgets(
 
   const getName = (
     defaultName: 'control_after_generate' | 'control_filter_list',
-    optionName: 'controlAfterGenerateName' | 'controlFilterListName'
+    optionName: 'controlAfterGenerateName' | 'controlFilterListName',
   ) => {
     const nameOverride = options[optionName]
     if (nameOverride) return nameOverride
@@ -111,8 +116,8 @@ export function addValueControlWidgets(
     {
       values: [...CONTROL_OPTIONS],
       serialize: false, // Don't include this in prompt.
-      surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' }
-    }
+      surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' },
+    },
   ) as IComboWidget
 
   valueControl.tooltip =
@@ -120,7 +125,7 @@ export function addValueControlWidgets(
   valueControl[IS_CONTROL_WIDGET] = true
   updateControlWidgetLabel(valueControl)
   Object.defineProperty(valueControl, 'disabled', {
-    get: () => targetWidget.computedDisabled
+    get: () => targetWidget.computedDisabled,
   })
   const widgets: [IComboWidget, ...IStringWidget[]] = [valueControl]
 
@@ -137,14 +142,14 @@ export function addValueControlWidgets(
       '',
       function () {},
       {
-        serialize: false // Don't include this in prompt.
-      }
+        serialize: false, // Don't include this in prompt.
+      },
     ) as IStringWidget
     updateControlWidgetLabel(comboFilter)
     comboFilter.tooltip =
       "Allows for filtering the list of values when changing the value via the control generate mode. Allows for RegEx matches in the format /abc/ to only filter to values containing 'abc'."
     Object.defineProperty(comboFilter, 'disabled', {
-      get: () => targetWidget.computedDisabled
+      get: () => targetWidget.computedDisabled,
     })
 
     widgets.push(comboFilter)
@@ -155,7 +160,7 @@ export function addValueControlWidgets(
       node.inputs.some(
         (input, index) =>
           input.widget?.name === targetWidget.name &&
-          node.isInputConnected(index)
+          node.isInputConnected(index),
       )
     )
       return
@@ -163,12 +168,14 @@ export function addValueControlWidgets(
     const next = nextValueForLinkedTarget({
       target: targetWidget,
       linkedWidgets: targetWidget.linkedWidgets,
-      nodeId: node.id
+      nodeId: node.id,
     })
     if (next === undefined) return
 
-    targetWidget.value = next
-    targetWidget.callback?.(next)
+    asAutomaticWidgetWrite(() => {
+      targetWidget.value = next
+      targetWidget.callback?.(next)
+    })
   }
 
   valueControl.beforeQueued = () => {

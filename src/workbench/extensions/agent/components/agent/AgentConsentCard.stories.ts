@@ -2,20 +2,19 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { fn } from 'storybook/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import AgentConsentCard from '@/workbench/extensions/agent/components/agent/AgentConsentCard.vue'
 import { AGENT_DOCS_URL } from '@/workbench/extensions/agent/agentDocs'
+import AgentConsentCard from '@/workbench/extensions/agent/components/agent/AgentConsentCard.vue'
 
 const MEDIA_BASE = 'https://media.comfy.org/website/comfy-agent'
 const VIDEO_SOURCES = [
   { src: `${MEDIA_BASE}/agent-consent-v2-1280.webm`, type: 'video/webm' },
-  { src: `${MEDIA_BASE}/agent-consent-v2-1280.mp4`, type: 'video/mp4' }
+  { src: `${MEDIA_BASE}/agent-consent-v2-1280.mp4`, type: 'video/mp4' },
 ]
 const POSTER_SRC = `${MEDIA_BASE}/agent-consent-v2-poster.jpg`
 
 const paragraphs = [
   enMessages.agent.consent.body1,
-  enMessages.agent.consent.body2
+  enMessages.agent.consent.body2,
 ]
 
 const meta: Meta<typeof AgentConsentCard> = {
@@ -35,20 +34,20 @@ const meta: Meta<typeof AgentConsentCard> = {
     accepting: false,
     error: '',
     onAccept: fn(),
-    onReject: fn()
+    onReject: fn(),
   },
   argTypes: {
     error: {
       control: 'select',
-      options: ['', 'save', 'load', 'signIn']
-    }
+      options: ['', 'save', 'load', 'signIn'],
+    },
   },
   decorators: [
     () => ({
       template:
-        '<div class="grid min-h-dvh place-items-center bg-background p-4"><story /></div>'
-    })
-  ]
+        '<div class="grid min-h-dvh place-items-center bg-background p-4"><story /></div>',
+    }),
+  ],
 }
 export default meta
 type Story = StoryObj<typeof meta>
@@ -60,55 +59,55 @@ export const SignedOut: Story = {
     requiresSignIn: true,
     paragraphs: [
       enMessages.agent.consent.body1,
-      enMessages.agent.consent.body2BeforeSignIn
-    ]
-  }
+      enMessages.agent.consent.body2BeforeSignIn,
+    ],
+  },
 }
 
 export const Loading: Story = {
-  args: { accepting: true }
+  args: { accepting: true },
 }
 
 export const Error: Story = {
-  args: { error: 'save' }
+  args: { error: 'save' },
 }
 
 export const SignInError: Story = {
   ...SignedOut,
-  args: { ...SignedOut.args, error: 'signIn' }
+  args: { ...SignedOut.args, error: 'signIn' },
 }
 
 export const InLightApp: Story = {
-  globals: { theme: 'light' }
+  globals: { theme: 'light' },
 }
 
 export const WithoutVideo: Story = {
-  args: { videoSources: [] }
+  args: { videoSources: [] },
 }
 
 export const SingleParagraph: Story = {
-  args: { paragraphs: [paragraphs[0]] }
+  args: { paragraphs: [paragraphs[0]] },
 }
 
 export const LongCopy: Story = {
-  args: { paragraphs: [...paragraphs, ...paragraphs] }
+  args: { paragraphs: [...paragraphs, ...paragraphs] },
 }
 
 const narrowPanel = () => ({
   template:
-    '<div class="grid place-items-center bg-background p-8"><div class="w-[380px]"><story /></div></div>'
+    '<div class="grid place-items-center bg-background p-8"><div class="w-[380px]"><story /></div></div>',
 })
 
 export const InNarrowPanel: Story = {
-  decorators: [narrowPanel]
+  decorators: [narrowPanel],
 }
 
 export const SignedOutInNarrowPanel: Story = {
   ...SignedOut,
-  decorators: [narrowPanel]
+  decorators: [narrowPanel],
 }
 
 export const ErrorInNarrowPanel: Story = {
   ...Error,
-  decorators: [narrowPanel]
+  decorators: [narrowPanel],
 }

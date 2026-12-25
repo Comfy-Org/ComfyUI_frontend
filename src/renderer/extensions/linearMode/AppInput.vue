@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { cn } from '@comfyorg/tailwind-utils'
 import { remove } from 'es-toolkit'
 import { computed } from 'vue'
 
 import type { LinearInput } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useAppModeStore } from '@/stores/appModeStore'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { widgetId, name } = defineProps<{
   widgetId?: WidgetId
@@ -39,7 +39,7 @@ function togglePromotion() {
       :class="
         cn(
           'm-1 size-4 self-center rounded-sm border border-primary',
-          isPromoted && 'flex items-center bg-primary'
+          isPromoted && 'flex items-center bg-primary',
         )
       "
     >
@@ -52,7 +52,7 @@ function togglePromotion() {
       :class="
         cn(
           'pointer-events-none grid min-w-0 flex-1 grid-cols-1 items-stretch rounded-lg ring-primary',
-          isPromoted && 'ring-2'
+          isPromoted && 'ring-2',
         )
       "
     >

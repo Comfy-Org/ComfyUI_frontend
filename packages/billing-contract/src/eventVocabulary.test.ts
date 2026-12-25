@@ -3,7 +3,7 @@ import type {
   PaymentIntentSource,
   WebEntryBounceTarget,
   WebEntryErrorCode,
-  WebEntryProduct
+  WebEntryProduct,
 } from '@comfyorg/account-core/billing'
 import { describe, expectTypeOf, it } from 'vitest'
 

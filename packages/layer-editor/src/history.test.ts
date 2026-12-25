@@ -9,7 +9,7 @@ class TestCommand implements Command {
     readonly label: string,
     readonly dirtyMask: number = Dirty.DRAWABLE,
     private readonly bytes: number = 8,
-    private readonly refs: string[] = []
+    private readonly refs: string[] = [],
   ) {}
 
   apply(dir: Direction): void {
@@ -106,7 +106,7 @@ describe('History — grouping', () => {
       label,
       dirtyMask: Dirty.STRUCTURE,
       apply: (dir) => order.push(`${label}:${dir}`),
-      sizeBytes: () => 4
+      sizeBytes: () => 4,
     })
     h.beginGroup('batch')
     h.push(cmd('first'))
@@ -121,7 +121,7 @@ describe('History — grouping', () => {
       'second:undo',
       'first:undo',
       'first:redo',
-      'second:redo'
+      'second:redo',
     ])
   })
 

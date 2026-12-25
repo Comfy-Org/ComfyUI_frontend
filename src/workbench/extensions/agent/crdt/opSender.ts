@@ -10,7 +10,6 @@
  * time from the follower's last observed sequence.
  */
 import type { Op } from '@comfyorg/comfy-multi-player'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { DocOp, DocOpsResult } from './docFrameClient'
@@ -19,7 +18,7 @@ import {
   chunkWireOps,
   measureWireOp,
   mintWireOps,
-  WIRE_MAX_OPS_PER_BATCH
+  WIRE_MAX_OPS_PER_BATCH,
 } from './opEnvelope'
 import type { SizedOp } from './opEnvelope'
 import { reportLostEdit } from './reportLostEdit'
@@ -27,7 +26,7 @@ import type { UnboundAbortReason } from './reportLostEdit'
 
 const SEND_RETRY_LIMIT = 5
 const SEND_RETRY_INTERVAL_MS = 500
-const RESULT_TIMEOUT_MS = 10_000
+export const RESULT_TIMEOUT_MS = 10_000
 const FAILURE_REPORT_WINDOW_MS = 60_000
 const MAX_FAILURE_REPORTS_PER_WINDOW = 3
 
@@ -90,7 +89,8 @@ export interface OpSenderDeps {
   observedCounter(): number | undefined
   onBatchSettled(
     outcome: BatchOutcome,
-    admissionWorkflowId: string | null
+    admissionWorkflowId: string | null,
+    disposition?: 'discarded',
   ): void
 }
 
@@ -113,19 +113,7 @@ interface AdmissionGroup {
 
 export interface OpSender {
   enqueue(operations: GraphOperation[]): void
-  /**
-   * Mint and target-pin operations into the open admission group without
-   * starting transport delivery. Consecutive admissions for one workflow
-   * share the group until `flush()` seals it.
-   *
-   * Each op is serialized once here; a malformed op settles `undeliverable`
-   * at once and the rest of the admission is still admitted. Mint order is
-   * preserved per document, not across documents, including when a
-   * serializer or settlement listener re-enters `admit()` or `enqueue()`:
-   * the re-entrant admission lands behind the one in progress, and a flush
-   * requested meanwhile runs once every pending admission is committed.
-   */
-  admit(operations: GraphOperation[]): void
+  admit(operations: GraphOperation[]): readonly Op[]
   /** Seal the open admission group into wire batches and start delivery. */
   flush(): void
   /** Unsettled batch count for observability; 0 = drained. */
@@ -179,6 +167,25 @@ export interface OpSender {
    * re-addressing them to the new lineage would apply them twice.
    */
   abortAll(): void
+  /**
+   * Seal the open admission group and return the op ids of every unsettled
+   * op. Ops admitted afterwards land in later batches, so `abortOps` with
+   * this set settles exactly the work that was pending now.
+   */
+  sealPendingOpIds(): ReadonlySet<string>
+  /**
+   * Settle, as `abortAll` would, every unsettled batch carrying one of
+   * `opIds`. Later batches stay queued in mint order and the Lamport cursors
+   * are kept, because those batches were minted above them. Returns whether
+   * any batch was settled. Pass `'discarded'` only when the caller retires
+   * the edits deliberately and clears its own markers; without it the
+   * settlement reports the edits as unsynced, as a hold expiry must.
+   */
+  abortOps(
+    opIds: ReadonlySet<string>,
+    code?: string,
+    disposition?: 'discarded',
+  ): boolean
   /** Settle outstanding work, unsubscribe, and permanently stop this sender. */
   detach(): void
 }
@@ -198,7 +205,7 @@ function toWireBatch(workflowId: string, chunk: readonly SizedOp[]): WireBatch {
   return {
     workflowId,
     ops: chunk.map((sized) => sized.op),
-    wire: chunk.map((sized) => sized.wire)
+    wire: chunk.map((sized) => sized.wire),
   }
 }
 
@@ -285,17 +292,18 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     reportError(cause, {
       errorType,
       surface: 'agent',
-      tags: { feature_area: 'agent', operation: 'sync', outcome: 'degraded' }
+      tags: { feature_area: 'agent', operation: 'sync', outcome: 'degraded' },
     })
   }
 
   function guardedSettlementNotifier(
     errorType: string,
-    code: string
+    code: string,
+    disposition?: 'discarded',
   ): (
     outcome: BatchOutcome,
     workflowId: string | null,
-    reason?: UnboundAbortReason
+    reason?: UnboundAbortReason,
   ) => void {
     let reportedFailure = false
     return (outcome, workflowId, reason) => {
@@ -306,12 +314,13 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
           {
             code,
             workflowId: workflowId ?? undefined,
-            reason
+            reason,
           },
-          { shouldReport: mayReportLostEdit() }
+          { shouldReport: mayReportLostEdit() },
         )
       try {
-        deps.onBatchSettled(outcome, workflowId)
+        if (disposition) deps.onBatchSettled(outcome, workflowId, disposition)
+        else deps.onBatchSettled(outcome, workflowId)
       } catch (cause) {
         if (reportedFailure || !mayReportSettlementFailure()) return
         reportedFailure = true
@@ -322,12 +331,12 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
 
   const notifyDetachSettlement = guardedSettlementNotifier(
     'failure_settling_agent_op_sender_detach',
-    'detached'
+    'detached',
   )
   function settle(
     outcome: BatchOutcome,
     code: string,
-    reason?: UnboundAbortReason
+    reason?: UnboundAbortReason,
   ): void {
     const workflowId = inFlight?.workflowId ?? null
     if (inFlight?.timer) clearTimeout(inFlight.timer)
@@ -335,7 +344,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     guardedSettlementNotifier('failure_settling_agent_op_sender', code)(
       outcome,
       workflowId,
-      reason
+      reason,
     )
     pump()
   }
@@ -365,7 +374,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
         'unbound',
         pendingAbortReason?.workflowId === batch.workflowId
           ? pendingAbortReason.reason
-          : undefined
+          : undefined,
       )
       return
     }
@@ -373,7 +382,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       if (attempt < SEND_RETRY_LIMIT) {
         batch.timer = setTimeout(
           () => transmit(batch, attempt + 1),
-          SEND_RETRY_INTERVAL_MS
+          SEND_RETRY_INTERVAL_MS,
         )
       } else {
         batch.awaitingTransport = true
@@ -391,7 +400,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     const counters = batch.ops.map((op) => op.base_version)
     const floor = Math.max(
       observedFloor(),
-      (lastSentVersions.get(batch.workflowId) ?? -1) + 1
+      (lastSentVersions.get(batch.workflowId) ?? -1) + 1,
     )
     const shift = floor - Math.min(...counters)
     if (shift > 0 && Number.isSafeInteger(Math.max(...counters) + shift)) {
@@ -399,7 +408,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       batch.wire = batch.wire.map((wire, index) => ({
         ...wire,
         base_version: batch.ops[index].base_version,
-        stamp: batch.ops[index].stamp
+        stamp: batch.ops[index].stamp,
       }))
     }
   }
@@ -428,9 +437,9 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
             failure_kind: 'caught_unexpected',
             feature_area: 'agent',
             operation: 'sync',
-            outcome: 'recovered'
+            outcome: 'recovered',
           },
-          level: 'error'
+          level: 'error',
         })
       }
       return false
@@ -445,17 +454,17 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
   function settleUnbound(
     batch: InFlight,
     code: string,
-    reason?: UnboundAbortReason
+    reason?: UnboundAbortReason,
   ): void {
     if (inFlight !== batch) return
     retire(batch, 0)
     settle(
       {
         state: batch.sends > 0 ? 'unconfirmed' : 'undeliverable',
-        ops: batch.ops
+        ops: batch.ops,
       },
       code,
-      reason
+      reason,
     )
   }
 
@@ -468,6 +477,10 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
         settle({ state: 'unacknowledged', ops: batch.ops }, 'result_timeout')
         return
       }
+      if (shouldPark(batch)) {
+        batch.parked = true
+        return
+      }
       batch.resent = true
       batch.reportedThrow = false
       transmit(batch, 0)
@@ -475,7 +488,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
   }
 
   function drainOutstanding(
-    notify: (outcome: BatchOutcome, workflowId: string | null) => void
+    notify: (outcome: BatchOutcome, workflowId: string | null) => void,
   ): void {
     const unsealed = open
     open = null
@@ -491,9 +504,9 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       notify(
         {
           state: batch.sends > 0 ? 'unconfirmed' : 'undeliverable',
-          ops: batch.ops
+          ops: batch.ops,
         },
-        batch.workflowId
+        batch.workflowId,
       )
     }
     for (const batch of queued) {
@@ -503,7 +516,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       for (const chunk of chunkWireOps(unsealed.ops)) {
         notify(
           { state: 'undeliverable', ops: chunk.map((sized) => sized.op) },
-          unsealed.workflowId
+          unsealed.workflowId,
         )
       }
     }
@@ -513,7 +526,10 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     if (queueHead >= queue.length) return
     const queued = queue[queueHead]
     queueHead++
-    if (queueHead >= 1_024 && queueHead * 2 >= queue.length) {
+    if (queueHead === queue.length) {
+      queue.length = 0
+      queueHead = 0
+    } else if (queueHead >= 1_024 && queueHead * 2 >= queue.length) {
       queue.splice(0, queueHead)
       queueHead = 0
     }
@@ -536,7 +552,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
           parked: false,
           awaitingTransport: false,
           sendMayHaveLeft: false,
-          timer: null
+          timer: null,
         }
         transmit(inFlight, 0)
       }
@@ -548,15 +564,15 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
   function settleUndeliverableInBoundedGroups(
     ops: Op[],
     notify: (outcome: BatchOutcome, workflowId: string | null) => void,
-    workflowId: string | null
+    workflowId: string | null,
   ): void {
     for (let index = 0; index < ops.length; index += WIRE_MAX_OPS_PER_BATCH) {
       notify(
         {
           state: 'undeliverable',
-          ops: ops.slice(index, index + WIRE_MAX_OPS_PER_BATCH)
+          ops: ops.slice(index, index + WIRE_MAX_OPS_PER_BATCH),
         },
-        workflowId
+        workflowId,
       )
     }
   }
@@ -570,16 +586,16 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     const rejections = measured.filter((result) => !result.admitted)
     return {
       admitted: measured.flatMap((result) =>
-        result.admitted ? [result.sized] : []
+        result.admitted ? [result.sized] : [],
       ),
       rejected: rejections.map((rejection) => rejection.op),
-      cause: rejections[0]?.cause
+      cause: rejections[0]?.cause,
     }
   }
 
   function mintAdmission(
     operations: GraphOperation[],
-    workflowId: string | null
+    workflowId: string | null,
   ): { minted: Op[]; exhausted: boolean } {
     const baseVersion = mintBaseVersion(workflowId)
     const actor = deps.actor()
@@ -588,12 +604,12 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       return {
         minted: mintWireOps(operations, {
           actor,
-          baseVersion: Number.MAX_SAFE_INTEGER
+          baseVersion: Number.MAX_SAFE_INTEGER,
         }),
-        exhausted: true
+        exhausted: true,
       }
     const minted = operations.flatMap((operation, index) =>
-      mintWireOps([operation], { actor, baseVersion: baseVersion + index })
+      mintWireOps([operation], { actor, baseVersion: baseVersion + index }),
     )
     if (workflowId !== null) lastMintedVersions.set(workflowId, highest)
     return { minted, exhausted: false }
@@ -614,8 +630,8 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
   const admitting: Admission[] = []
   let flushDeferred = false
 
-  function admit(operations: GraphOperation[]): void {
-    if (operations.length === 0) return
+  function admit(operations: GraphOperation[]): readonly Op[] {
+    if (operations.length === 0) return []
     const workflowId = deps.workflowId()
     const { minted, exhausted } = mintAdmission(operations, workflowId)
     const admission: Admission = {
@@ -624,13 +640,13 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       admitted: [],
       rejected: [],
       cause: undefined,
-      exhausted
+      exhausted,
     }
     const nested = admitting.length > 0
     admitting.push(admission)
     if (!exhausted) Object.assign(admission, measureMintedOps(minted))
-    if (nested) return
-    commitAdmissions()
+    if (!nested) commitAdmissions()
+    return minted
   }
 
   function commitAdmissions(): void {
@@ -650,19 +666,19 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     admitted,
     rejected,
     cause,
-    exhausted
+    exhausted,
   }: Admission): void {
     if (detached) {
       settleUndeliverableInBoundedGroups(
         minted,
         notifyDetachSettlement,
-        workflowId
+        workflowId,
       )
       return
     }
     const notifyFailure = guardedSettlementNotifier(
       'failure_settling_agent_op_sender',
-      workflowId === null ? 'unbound' : 'serialization_failed'
+      workflowId === null ? 'unbound' : 'serialization_failed',
     )
     if (workflowId === null) {
       settleUndeliverableInBoundedGroups(minted, notifyFailure, workflowId)
@@ -672,18 +688,18 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       if (mayReportCounterExhaustion()) {
         reportDegraded(
           new RangeError(
-            'Agent human op counters left the safe integers; the edit was not sent'
+            'Agent human op counters left the safe integers; the edit was not sent',
           ),
-          'failure_minting_agent_op_counter'
+          'failure_minting_agent_op_counter',
         )
       }
       settleUndeliverableInBoundedGroups(
         minted,
         guardedSettlementNotifier(
           'failure_settling_agent_op_sender',
-          'counter_exhausted'
+          'counter_exhausted',
         ),
-        workflowId
+        workflowId,
       )
       return
     }
@@ -724,7 +740,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     return [
       ...result.applied,
       ...result.skipped,
-      ...(result.failed?.op_id ? [result.failed.op_id] : [])
+      ...(result.failed?.op_id ? [result.failed.op_id] : []),
     ]
   }
 
@@ -735,16 +751,16 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
         state: 'acknowledged',
         ops: batch.ops,
         result,
-        ...(batch.sends > 1 && { resent: true })
+        ...(batch.sends > 1 && { resent: true }),
       },
-      'host_result'
+      'host_result',
     )
   }
 
   function settleIdentifiedResult(
     batch: InFlight | null,
     result: OpsResultView,
-    opIds: readonly string[]
+    opIds: readonly string[],
   ): void {
     if (batch && opIds.some((opId) => batch.opIds.has(opId))) {
       settleResult(batch, result)
@@ -799,6 +815,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       suspended = false
       if (inFlight?.parked) {
         inFlight.parked = false
+        inFlight.resent = inFlight.sends > 0
         transmit(inFlight, 0)
       }
     },
@@ -822,8 +839,9 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       drainOutstanding(
         guardedSettlementNotifier(
           'failure_settling_agent_op_sender_identity_change',
-          'identity_changed'
-        )
+          'identity_changed',
+          'discarded',
+        ),
       )
     },
     abortAll() {
@@ -835,9 +853,55 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       drainOutstanding(
         guardedSettlementNotifier(
           'failure_settling_agent_op_sender_abort',
-          'doc_reset'
-        )
+          'doc_reset',
+          'discarded',
+        ),
       )
+    },
+    sealPendingOpIds() {
+      seal()
+      pump()
+      const ids = new Set<string>()
+      if (inFlight) for (const opId of inFlight.opIds) ids.add(opId)
+      for (const batch of queue.slice(queueHead))
+        for (const op of batch.ops) ids.add(op.op_id)
+      return ids
+    },
+    abortOps(opIds, code = 'doc_reset', disposition) {
+      if (opIds.size === 0) return false
+      const carries = (ops: readonly Op[]) =>
+        ops.some((op) => opIds.has(op.op_id))
+      const notify = guardedSettlementNotifier(
+        'failure_settling_agent_op_sender_abort',
+        code,
+        disposition,
+      )
+      let settled = false
+      const queued = queue.slice(queueHead)
+      queue.length = 0
+      queueHead = 0
+      for (const batch of queued) if (!carries(batch.ops)) queue.push(batch)
+      const active = inFlight
+      if (active && carries(active.ops)) {
+        if (active.timer) clearTimeout(active.timer)
+        inFlight = null
+        retire(active, 0)
+        settled = true
+        notify(
+          {
+            state: active.sends > 0 ? 'unconfirmed' : 'undeliverable',
+            ops: active.ops,
+          },
+          active.workflowId,
+        )
+      }
+      for (const batch of queued) {
+        if (!carries(batch.ops)) continue
+        settled = true
+        notify({ state: 'undeliverable', ops: batch.ops }, batch.workflowId)
+      }
+      pump()
+      return settled
     },
     detach() {
       if (detached) return
@@ -855,6 +919,6 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
           reportDegraded(cause, 'failure_unsubscribing_agent_op_sender')
         }
       }
-    }
+    },
   }
 }

@@ -1,12 +1,12 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { describe, expect, it } from 'vitest'
 
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   alignBoxes,
   arrangePlacements,
   laneBox,
   lanesAlong,
-  placeBox
+  placeBox,
 } from './arrange'
 import type { AlignAction } from './arrange'
 
@@ -23,7 +23,7 @@ describe('alignBoxes', () => {
     { action: 'center', axis: 'x', expected: [75, 105] },
     { action: 'right', axis: 'x', expected: [140, 200] },
     { action: 'middle', axis: 'y', expected: [40, 25] },
-    { action: 'bottom', axis: 'y', expected: [80, 50] }
+    { action: 'bottom', axis: 'y', expected: [80, 50] },
   ])('$action moves only along $axis', ({ action, axis, expected }) => {
     const [first, second] = alignBoxes([a, b], action)
     expect([first[axis], second[axis]]).toEqual(expected)
@@ -33,7 +33,7 @@ describe('alignBoxes', () => {
     const [first, second] = alignBoxes([a, b], 'top')
     expect([
       first.y + first.titleHeight,
-      second.y + second.titleHeight
+      second.y + second.titleHeight,
     ]).toEqual([30, 30])
   })
 
@@ -51,10 +51,10 @@ describe('alignBoxes', () => {
     const column = [
       { x: 0, y: 0, width: 10, height: 100, titleHeight: 0 },
       { x: 0, y: 130, width: 10, height: 20, titleHeight: 0 },
-      { x: 0, y: 500, width: 10, height: 50, titleHeight: 0 }
+      { x: 0, y: 500, width: 10, height: 50, titleHeight: 0 },
     ]
     expect(alignBoxes(column, 'distributeY').map((box) => box.y)).toEqual([
-      0, 290, 500
+      0, 290, 500,
     ])
   })
 
@@ -65,7 +65,7 @@ describe('alignBoxes', () => {
         y,
         width: 100,
         height: 50,
-        titleHeight: 0
+        titleHeight: 0,
       }
     }
     const grid = [
@@ -74,10 +74,10 @@ describe('alignBoxes', () => {
       cell(400, 0),
       cell(0, 100),
       cell(150, 100),
-      cell(400, 100)
+      cell(400, 100),
     ]
     expect(alignBoxes(grid, 'distributeX').map((box) => box.x)).toEqual([
-      0, 200, 400, 0, 200, 400
+      0, 200, 400, 0, 200, 400,
     ])
   })
 
@@ -85,10 +85,10 @@ describe('alignBoxes', () => {
     const column = [
       { x: 0, y: 0, width: 10, height: 100, titleHeight: 0 },
       { x: 0, y: 90, width: 10, height: 40, titleHeight: 0 },
-      { x: 0, y: 300, width: 10, height: 50, titleHeight: 0 }
+      { x: 0, y: 300, width: 10, height: 50, titleHeight: 0 },
     ]
     expect(alignBoxes(column, 'distributeY').map((box) => box.y)).toEqual([
-      0, 180, 300
+      0, 180, 300,
     ])
   })
 
@@ -96,7 +96,7 @@ describe('alignBoxes', () => {
     const crowded = [
       { x: 0, y: 0, width: 100, height: 10, titleHeight: 0 },
       { x: 60, y: 0, width: 100, height: 10, titleHeight: 0 },
-      { x: 130, y: 0, width: 100, height: 10, titleHeight: 0 }
+      { x: 130, y: 0, width: 100, height: 10, titleHeight: 0 },
     ]
     expect(alignBoxes(crowded, 'distributeX')).toEqual(crowded)
   })
@@ -105,7 +105,7 @@ describe('alignBoxes', () => {
     const crowded = [
       { x: 0, y: 0, width: 300, height: 10, titleHeight: 0 },
       { x: 50, y: 20, width: 50, height: 10, titleHeight: 0 },
-      { x: 100, y: 40, width: 50, height: 10, titleHeight: 0 }
+      { x: 100, y: 40, width: 50, height: 10, titleHeight: 0 },
     ]
     expect(alignBoxes(crowded, 'distributeX')).toEqual(crowded)
   })
@@ -114,10 +114,10 @@ describe('alignBoxes', () => {
     const boxes = [
       { x: 0, y: 0, width: 100, height: 10, titleHeight: 0 },
       { x: 500, y: 0, width: 50, height: 10, titleHeight: 0 },
-      { x: 130, y: 0, width: 20, height: 10, titleHeight: 0 }
+      { x: 130, y: 0, width: 20, height: 10, titleHeight: 0 },
     ]
     expect(alignBoxes(boxes, 'distributeX').map((box) => box.x)).toEqual([
-      0, 500, 290
+      0, 500, 290,
     ])
   })
 })
@@ -126,7 +126,7 @@ describe('placeBox', () => {
   it('keeps the offset between position and box when the box moves', () => {
     const placement = {
       position: { x: 100, y: 200 },
-      box: { x: 90, y: 170, width: 150, height: 90, titleHeight: 30 }
+      box: { x: 90, y: 170, width: 150, height: 90, titleHeight: 30 },
     }
     const moved = { ...placement.box, x: 120, y: 175 }
     expect(placeBox(placement, moved).position).toEqual({ x: 130, y: 205 })
@@ -137,7 +137,7 @@ describe('arrangePlacements', () => {
   it('returns each new placement under its own node id', () => {
     const placements = new Map([
       [toNodeId(7), { position: { x: 210, y: 80 }, box: { ...b, x: 200 } }],
-      [toNodeId(3), { position: { x: 10, y: 30 }, box: a }]
+      [toNodeId(3), { position: { x: 10, y: 30 }, box: a }],
     ])
     const after = arrangePlacements(placements, 'left')
     expect(after.get(toNodeId(7))?.position).toEqual({ x: 20, y: 80 })
@@ -152,7 +152,7 @@ describe('lanesAlong', () => {
       y: i * 20,
       width: 100,
       height: 10,
-      titleHeight: 0
+      titleHeight: 0,
     }))
     const after = alignBoxes(boxes, 'distributeX')
     const ids = ['a', 'b', 'c', 'd'].map(toNodeId)
@@ -164,14 +164,14 @@ describe('lanesAlong', () => {
       lanes.map((lane) => {
         const { x, width } = laneBox(
           lane.flatMap((id) => byId.get(id) ?? []),
-          'x'
+          'x',
         )
         return [x, width]
-      })
+      }),
     ).toEqual([
       [0, 100],
       [240, 120],
-      [500, 100]
+      [500, 100],
     ])
   })
 })

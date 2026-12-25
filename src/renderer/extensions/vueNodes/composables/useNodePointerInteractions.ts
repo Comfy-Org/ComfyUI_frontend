@@ -1,30 +1,31 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { nextTick, onScopeDispose, ref, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
 import {
   isMiddleButtonEvent,
   isMiddleButtonHeld,
-  isMiddlePointerInput
+  isMiddlePointerInput,
 } from '@/base/pointerUtils'
-import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { captureGesture } from '@/lib/litegraph/src/canvas/captureGesture'
 import type {
   GestureEffect,
   GestureEvent,
-  GestureState
+  GestureState,
 } from '@/lib/litegraph/src/canvas/reduceGesture'
 import {
   idleGesture,
-  reduceGesture
+  reduceGesture,
 } from '@/lib/litegraph/src/canvas/reduceGesture'
+import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useNodeZIndex } from '@/renderer/extensions/vueNodes/composables/useNodeZIndex'
 import { useNodeDrag } from '@/renderer/extensions/vueNodes/layout/useNodeDrag'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 
 interface Press {
@@ -42,7 +43,7 @@ export function cancelNodePress(pointerId: number) {
 }
 
 export function useNodePointerInteractions(
-  nodeStateRef: MaybeRefOrGetter<NodeState>
+  nodeStateRef: MaybeRefOrGetter<NodeState>,
 ) {
   const canvasStore = useCanvasStore()
   const { startDrag, endDrag, handleDrag, cancelDrag } = useNodeDrag()
@@ -55,9 +56,10 @@ export function useNodePointerInteractions(
   const isDragging = ref(false)
 
   function allowsInteraction() {
-    const { canvas } = canvasStore
-    const node = canvasStore.currentGraph?.getNodeById(toValue(nodeStateRef).id)
-    return !!(canvas?.allow_interaction || node?.flags.allow_interaction)
+    return allowsNodeInteraction(
+      canvasStore.canvas,
+      canvasStore.currentGraph?.getNodeById(toValue(nodeStateRef).id),
+    )
   }
 
   function handlesPress() {
@@ -128,7 +130,7 @@ export function useNodePointerInteractions(
     },
     cancelDrag: (activePress) => {
       if (activePress.movingNode) cancelDrag()
-    }
+    },
   }
 
   function runEffect(effect: GestureEffect, event: PointerEvent) {
@@ -137,7 +139,7 @@ export function useNodePointerInteractions(
 
   const forwardMiddlePointerIfNeeded = (
     event: PointerEvent,
-    isMiddleInput: (event: PointerEvent) => boolean
+    isMiddleInput: (event: PointerEvent) => boolean,
   ) => {
     if (!isMiddleInput(event)) return false
     forwardEventToCanvas(event)
@@ -193,16 +195,17 @@ export function useNodePointerInteractions(
       releaseCapture:
         canDrag() && captureTarget
           ? captureGesture(captureTarget, event.pointerId, cancelPress)
-          : undefined
+          : undefined,
     }
     dispatch(
       {
         type: 'down',
         position: { x: event.clientX, y: event.clientY },
         timeStamp: event.timeStamp,
-        policy: CanvasPointer.gesturePolicy()
+        button: event.button,
+        policy: CanvasPointer.gesturePolicy(),
       },
-      event
+      event,
     )
   }
 
@@ -211,9 +214,9 @@ export function useNodePointerInteractions(
       {
         type: 'up',
         position: { x: event.clientX, y: event.clientY },
-        acceptsDoubleClick: false
+        acceptsDoubleClick: false,
       },
-      event
+      event,
     )
   }
 
@@ -231,9 +234,9 @@ export function useNodePointerInteractions(
     dispatch(
       {
         type: 'move',
-        position: { x: event.clientX, y: event.clientY }
+        position: { x: event.clientX, y: event.clientY },
       },
-      event
+      event,
     )
   }
 
@@ -268,11 +271,11 @@ export function useNodePointerInteractions(
     onPointermove,
     onPointerup,
     onPointercancel,
-    onContextmenu
+    onContextmenu,
   } as const
 
   return {
     pointerHandlers,
-    isDragging
+    isDragging,
   }
 }

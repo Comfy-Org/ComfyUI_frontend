@@ -1,9 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
+import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, watch } from 'vue'
-
-import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 
 vi.mock(import('@vueuse/core'), () => ({
   watchDebounced: vi.fn((source, cb, opts) => {
@@ -12,7 +11,7 @@ vi.mock(import('@vueuse/core'), () => ({
       if (timer) clearTimeout(timer)
       timer = setTimeout(() => cb(val), opts?.debounce ?? 300)
     })
-  })
+  }),
 }))
 
 describe('SearchInput', () => {
@@ -22,11 +21,11 @@ describe('SearchInput', () => {
         modelValue: 'abc',
         accessibleLabel: 'Rechercher',
         clearLabel: 'Effacer',
-        placeholder: 'Rechercher...'
-      }
+        placeholder: 'Rechercher...',
+      },
     })
     expect(
-      screen.getByRole('combobox', { name: 'Rechercher' })
+      screen.getByRole('combobox', { name: 'Rechercher' }),
     ).toHaveAttribute('placeholder', 'Rechercher...')
     expect(screen.getByRole('button', { name: 'Effacer' })).toBeVisible()
   })
@@ -36,26 +35,26 @@ describe('SearchInput', () => {
       global: {
         stubs: {
           ComboboxRoot: {
-            template: '<div><slot /></div>'
+            template: '<div><slot /></div>',
           },
           ComboboxAnchor: {
             template: '<div @click="$emit(\'click\')"><slot /></div>',
-            emits: ['click']
+            emits: ['click'],
           },
           ComboboxInput: {
             template:
               '<input :placeholder="placeholder" :value="modelValue" :autofocus="autoFocus || undefined" @input="$emit(\'update:modelValue\', $event.target.value)" />',
-            props: ['placeholder', 'modelValue', 'autoFocus']
-          }
-        }
+            props: ['placeholder', 'modelValue', 'autoFocus'],
+          },
+        },
       },
       props: {
         accessibleLabel: 'Search',
         clearLabel: 'Clear',
         placeholder: 'Search...',
         modelValue: '',
-        ...props
-      }
+        ...props,
+      },
     })
 
     return result
@@ -147,7 +146,7 @@ describe('SearchInput', () => {
     it('should use custom placeholder when provided', () => {
       renderComponent({ placeholder: 'Custom search...' })
       expect(
-        screen.getByPlaceholderText('Custom search...')
+        screen.getByPlaceholderText('Custom search...'),
       ).toBeInTheDocument()
     })
   })
@@ -170,7 +169,7 @@ describe('SearchInput', () => {
     it('shows search icon when value is empty', () => {
       renderComponent({ modelValue: '' })
       expect(
-        screen.queryByRole('button', { name: 'Clear' })
+        screen.queryByRole('button', { name: 'Clear' }),
       ).not.toBeInTheDocument()
     })
 
@@ -184,7 +183,7 @@ describe('SearchInput', () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       renderComponent({
         modelValue: 'test',
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       })
       await user.click(screen.getByRole('button', { name: 'Clear' }))
       expect(onUpdate).toHaveBeenCalledWith('')
@@ -196,7 +195,7 @@ describe('SearchInput', () => {
       renderComponent({
         modelValue: 'test',
         disabled: true,
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       })
       const clearButton = screen.getByRole('button', { name: 'Clear' })
 
@@ -206,6 +205,34 @@ describe('SearchInput', () => {
       await user.keyboard('{Enter}')
 
       expect(onUpdate).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('focus', () => {
+    it('does not throw when the input renders no element', async () => {
+      render(SearchInput, {
+        global: {
+          stubs: {
+            ComboboxRoot: { template: '<div><slot /></div>' },
+            ComboboxAnchor: {
+              template:
+                '<div data-testid="anchor" @click="$emit(\'click\')"><slot /></div>',
+              emits: ['click'],
+            },
+            ComboboxInput: { template: '<template v-if="false" />' },
+          },
+        },
+        props: {
+          accessibleLabel: 'Search',
+          clearLabel: 'Clear',
+          modelValue: 'abc',
+        },
+      })
+
+      await userEvent.click(screen.getByTestId('anchor'))
+      await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+
+      expect(screen.queryByRole('textbox')).toBeNull()
     })
   })
 })

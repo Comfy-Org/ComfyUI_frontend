@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -9,19 +9,19 @@ const i18n = createI18n({
   legacy: false,
   locale: 'en',
   messages: {
-    en: { load3d: { exportModel: 'Export model' } }
-  }
+    en: { load3d: { exportModel: 'Export model' } },
+  },
 })
 
 function renderComponent(
   onExportModel?: (format: string) => void,
-  sourceFormat: string | null = null
+  sourceFormat: string | null = null,
 ) {
   const utils = render(ExportControls, {
     props: { onExportModel, sourceFormat },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
   return { ...utils, user: userEvent.setup() }
 }
@@ -31,10 +31,10 @@ describe('ExportControls', () => {
     renderComponent()
 
     expect(
-      screen.getByRole('button', { name: 'Export model' })
+      screen.getByRole('button', { name: 'Export model' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'GLB' })
+      screen.queryByRole('button', { name: 'GLB' }),
     ).not.toBeInTheDocument()
   })
 
@@ -57,7 +57,7 @@ describe('ExportControls', () => {
 
     expect(onExportModel).toHaveBeenCalledWith('obj')
     expect(
-      screen.queryByRole('button', { name: 'GLB' })
+      screen.queryByRole('button', { name: 'GLB' }),
     ).not.toBeInTheDocument()
   })
 
@@ -70,7 +70,7 @@ describe('ExportControls', () => {
     expect(screen.getByRole('button', { name: 'PLY' })).toBeVisible()
     for (const label of ['GLB', 'OBJ', 'STL', 'FBX']) {
       expect(
-        screen.queryByRole('button', { name: label })
+        screen.queryByRole('button', { name: label }),
       ).not.toBeInTheDocument()
     }
 
@@ -87,7 +87,7 @@ describe('ExportControls', () => {
     await user.click(document.body)
 
     expect(
-      screen.queryByRole('button', { name: 'GLB' })
+      screen.queryByRole('button', { name: 'GLB' }),
     ).not.toBeInTheDocument()
   })
 })

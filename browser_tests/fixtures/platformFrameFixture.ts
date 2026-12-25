@@ -1,9 +1,8 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
 import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const PLATFORM_ORIGIN = 'https://platform.e2e.test'
 
@@ -12,7 +11,8 @@ export const PLATFORM_FRAME_SIZE = {
   maxWidth: 1120,
   maxHeight: 1024,
   preinstallWidth: 720,
-  preinstallHeight: 520
+  preinstallOpeningHeight: 192,
+  preinstallMaxHeight: 520,
 } as const
 
 type PlatformFrameRequest =
@@ -32,6 +32,7 @@ interface PlatformFrame {
   openPreinstall: () => Promise<void>
   openReviewAndUpdate: () => Promise<void>
   askForHeight: (height: number | null) => Promise<void>
+  showLimit: (shown: boolean) => Promise<void>
   dialogBox: () => Promise<DialogBox | null>
 }
 
@@ -40,15 +41,15 @@ async function bootCloudWithPlatformFrame(page: Page) {
     workspace: workspace('personal', 'owner'),
     features: {
       comfy_platform_base_url: PLATFORM_ORIGIN,
-      custom_deployments_editor_enabled: true
-    }
+      custom_deployments_editor_enabled: true,
+    },
   })
   await page.route(`${PLATFORM_ORIGIN}/**`, (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
   )
   await page.goto(APP_URL)
   await page.waitForFunction(() => window.app?.isGraphReady === true, null, {
-    timeout: 45_000
+    timeout: 45_000,
   })
 }
 
@@ -59,7 +60,7 @@ function dialogOf(page: Page) {
 async function openFrame(
   page: Page,
   request: PlatformFrameRequest,
-  wayIn: string
+  wayIn: string,
 ) {
   await page.evaluate(
     ([frameRequest, frameWayIn]) => {
@@ -71,28 +72,27 @@ async function openFrame(
       if (!frames) throw new Error('The platform frame store is not created')
       frames.open(frameRequest, frameWayIn)
     },
-    [request, wayIn] as const
+    [request, wayIn] as const,
   )
   const dialog = dialogOf(page)
   await expect(dialog).toBeVisible()
   await dialog.evaluate((element) =>
-    Promise.all(element.getAnimations().map((animation) => animation.finished))
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
   )
 }
 
-async function askForHeight(page: Page, height: number | null) {
+async function postFromPlatform(page: Page, message: Record<string, unknown>) {
   const platformUrl = /^https:\/\/platform\.e2e\.test\//
   await expect
     .poll(() => page.frame({ url: platformUrl }) !== null, {
-      message: 'The Platform frame loads its page'
+      message: 'The Platform frame loads its page',
     })
     .toBe(true)
   const platformPage = page.frame({ url: platformUrl })
   if (!platformPage) throw new Error('The Platform frame is not loaded')
   await platformPage.evaluate(
-    (asked) =>
-      window.parent.postMessage({ type: 'content-height', height: asked }, '*'),
-    height
+    (sent) => window.parent.postMessage(sent, '*'),
+    message,
   )
 }
 
@@ -103,7 +103,7 @@ async function roundedDialogBox(page: Page): Promise<DialogBox | null> {
     x: Math.round(box.x),
     y: Math.round(box.y),
     width: Math.round(box.width),
-    height: Math.round(box.height)
+    height: Math.round(box.height),
   }
 }
 
@@ -119,16 +119,19 @@ export const platformFrameTest = base.extend<{
         openFrame(
           page,
           { step: 'preinstall', deploymentId: 'dep-1' },
-          'preinstall'
+          'preinstall',
         ),
       openReviewAndUpdate: () =>
         openFrame(
           page,
           { step: 'update', deploymentId: 'dep-1', handsOverWorkflow: true },
-          'errors_panel'
+          'errors_panel',
         ),
-      askForHeight: (height) => askForHeight(page, height),
-      dialogBox: () => roundedDialogBox(page)
+      askForHeight: (height) =>
+        postFromPlatform(page, { type: 'content-height', height }),
+      showLimit: (shown) =>
+        postFromPlatform(page, { type: 'limit-shown', shown }),
+      dialogBox: () => roundedDialogBox(page),
     })
-  }
+  },
 })

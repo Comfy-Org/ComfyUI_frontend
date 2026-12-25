@@ -10,7 +10,7 @@ import {
   buildZodSchema,
   hasNonEmptyValue,
   prepareSurvey,
-  visibleFields
+  visibleFields,
 } from './surveySchema'
 
 const baseSurvey: OnboardingSurvey = {
@@ -22,15 +22,15 @@ const baseSurvey: OnboardingSurvey = {
       required: true,
       options: [
         { value: 'work', label: 'Work' },
-        { value: 'personal', label: 'Personal' }
-      ]
+        { value: 'personal', label: 'Personal' },
+      ],
     },
     {
       id: 'role',
       type: 'single',
       required: true,
       showWhen: { field: 'usage', equals: 'work' },
-      options: [{ value: 'engineer', label: 'Engineer' }]
+      options: [{ value: 'engineer', label: 'Engineer' }],
     },
     {
       id: 'industry',
@@ -41,8 +41,8 @@ const baseSurvey: OnboardingSurvey = {
       showWhen: { field: 'usage', equals: 'work' },
       options: [
         { value: 'tech', label: 'Tech' },
-        { value: 'other', label: 'Other' }
-      ]
+        { value: 'other', label: 'Other' },
+      ],
     },
     {
       id: 'making',
@@ -50,10 +50,10 @@ const baseSurvey: OnboardingSurvey = {
       required: true,
       options: [
         { value: 'video', label: 'Video' },
-        { value: 'images', label: 'Images' }
-      ]
-    }
-  ]
+        { value: 'images', label: 'Images' },
+      ],
+    },
+  ],
 }
 
 describe('visibleFields', () => {
@@ -68,7 +68,7 @@ describe('visibleFields', () => {
       'usage',
       'role',
       'industry',
-      'making'
+      'making',
     ])
   })
 
@@ -79,9 +79,9 @@ describe('visibleFields', () => {
         {
           id: 'role',
           type: 'single',
-          showWhen: { field: 'usage', equals: ['work', 'education'] }
-        }
-      ]
+          showWhen: { field: 'usage', equals: ['work', 'education'] },
+        },
+      ],
     }
     expect(visibleFields(survey, { usage: 'education' })).toHaveLength(1)
     expect(visibleFields(survey, { usage: 'personal' })).toHaveLength(0)
@@ -94,14 +94,14 @@ describe('visibleFields', () => {
         {
           id: 'follow_up',
           type: 'single',
-          showWhen: { field: 'making', equals: ['video', '3d'] }
-        }
-      ]
+          showWhen: { field: 'making', equals: ['video', '3d'] },
+        },
+      ],
     }
     expect(visibleFields(survey, { making: [] })).toHaveLength(0)
     expect(visibleFields(survey, { making: ['images'] })).toHaveLength(0)
     expect(visibleFields(survey, { making: ['images', 'video'] })).toHaveLength(
-      1
+      1,
     )
   })
 })
@@ -113,7 +113,7 @@ describe('buildInitialValues', () => {
       role: '',
       industry: '',
       industryOther: '',
-      making: []
+      making: [],
     })
   })
 })
@@ -136,7 +136,7 @@ describe('buildZodSchema', () => {
       usage: 'work',
       role: 'engineer',
       industry: 'other',
-      making: ['video']
+      making: ['video'],
     })
     expect(
       schema.safeParse({
@@ -144,8 +144,8 @@ describe('buildZodSchema', () => {
         role: 'engineer',
         industry: 'other',
         industryOther: '',
-        making: ['video']
-      }).success
+        making: ['video'],
+      }).success,
     ).toBe(false)
     expect(
       schema.safeParse({
@@ -153,8 +153,8 @@ describe('buildZodSchema', () => {
         role: 'engineer',
         industry: 'other',
         industryOther: 'Aerospace',
-        making: ['video']
-      }).success
+        making: ['video'],
+      }).success,
     ).toBe(true)
   })
 })
@@ -166,13 +166,13 @@ describe('buildSubmissionPayload', () => {
       role: 'engineer',
       industry: 'other',
       industryOther: '  Aerospace ',
-      making: ['video']
+      making: ['video'],
     })
     expect(payload).toEqual({
       usage: 'work',
       role: 'engineer',
       industry: 'Aerospace',
-      making: ['video']
+      making: ['video'],
     })
   })
 
@@ -182,7 +182,7 @@ describe('buildSubmissionPayload', () => {
       role: 'engineer',
       industry: 'other',
       industryOther: '',
-      making: ['video']
+      making: ['video'],
     })
     expect(payload.industry).toBe('other')
   })
@@ -191,13 +191,13 @@ describe('buildSubmissionPayload', () => {
     const payload = buildSubmissionPayload(baseSurvey, {
       usage: 'personal',
       role: 'engineer',
-      making: ['video']
+      making: ['video'],
     })
     expect(payload).toMatchObject({
       usage: 'personal',
       role: '',
       industry: '',
-      making: ['video']
+      making: ['video'],
     })
   })
 })
@@ -214,10 +214,10 @@ describe('prepareSurvey', () => {
           options: [
             { value: 'a', label: 'A' },
             { value: 'b', label: 'B' },
-            { value: 'other', label: 'Other' }
-          ]
-        }
-      ]
+            { value: 'other', label: 'Other' },
+          ],
+        },
+      ],
     }
     const prepared = prepareSurvey(survey)
     const values = prepared.fields[0].options!.map((o) => o.value)
@@ -238,10 +238,10 @@ describe('prepareSurvey', () => {
             { value: 'a', label: 'A' },
             { value: 'b', label: 'B' },
             { value: 'other', label: 'Other' },
-            { value: 'not_sure', label: 'Not sure' }
-          ]
-        }
-      ]
+            { value: 'not_sure', label: 'Not sure' },
+          ],
+        },
+      ],
     }
     const prepared = prepareSurvey(survey)
     const values = prepared.fields[0].options!.map((o) => o.value)
@@ -258,7 +258,7 @@ describe('defaultOnboardingSurvey branching', () => {
     expect(idsFor({ intent: 'images', source: 'friend' })).toEqual([
       'intent',
       'experience',
-      'source'
+      'source',
     ])
   })
 
@@ -268,7 +268,7 @@ describe('defaultOnboardingSurvey branching', () => {
       'experience',
       'focus',
       'source',
-      'source_social'
+      'source_social',
     ])
   })
 
@@ -288,14 +288,14 @@ describe('defaultOnboardingSurvey branching', () => {
     const payload = buildSubmissionPayload(defaultOnboardingSurvey, {
       intent: 'images',
       experience: 'new',
-      source: 'friend'
+      source: 'friend',
     })
     expect(payload).toMatchObject({
       intent: 'images',
       experience: 'new',
       source: 'friend',
       focus: '',
-      source_social: ''
+      source_social: '',
     })
   })
 
@@ -305,7 +305,7 @@ describe('defaultOnboardingSurvey branching', () => {
       intentOther: '  Comics  ',
       experience: 'pro',
       source: 'other',
-      sourceOther: 'A podcast'
+      sourceOther: 'A podcast',
     })
     expect(payload.intent).toBe('Comics')
     expect(payload.source).toBe('A podcast')
@@ -319,7 +319,7 @@ describe('hasNonEmptyValue', () => {
     [[], false],
     ['a', true],
     [['a'], true],
-    [['a', 'b'], true]
+    [['a', 'b'], true],
   ]
   it.for(cases)('treats %o as non-empty=%o', ([value, expected]) => {
     expect(hasNonEmptyValue(value)).toBe(expected)
@@ -338,40 +338,40 @@ describe('multi-select allowOther', () => {
         otherFieldId: 'makingOther',
         options: [
           { value: 'a', labelKey: 'a' },
-          { value: 'other', labelKey: 'other' }
-        ]
-      }
-    ]
+          { value: 'other', labelKey: 'other' },
+        ],
+      },
+    ],
   }
 
   it('requires the free-text when a multi field includes "other"', () => {
     const schema = buildZodSchema(multiOtherSurvey, {
       making: ['a', 'other'],
-      makingOther: ''
+      makingOther: '',
     })
     expect(
-      schema.safeParse({ making: ['a', 'other'], makingOther: '' }).success
+      schema.safeParse({ making: ['a', 'other'], makingOther: '' }).success,
     ).toBe(false)
     expect(
       schema.safeParse({ making: ['a', 'other'], makingOther: 'Comics' })
-        .success
+        .success,
     ).toBe(true)
   })
 
   it('does not require the free-text when "other" is not among the choices', () => {
     const schema = buildZodSchema(multiOtherSurvey, {
       making: ['a'],
-      makingOther: ''
+      makingOther: '',
     })
     expect(schema.safeParse({ making: ['a'], makingOther: '' }).success).toBe(
-      true
+      true,
     )
   })
 
   it('keeps the array and surfaces the trimmed free-text separately', () => {
     const payload = buildSubmissionPayload(multiOtherSurvey, {
       making: ['a', 'other'],
-      makingOther: '  Comics  '
+      makingOther: '  Comics  ',
     })
     expect(payload.making).toEqual(['a', 'other'])
     expect(payload.makingOther).toBe('Comics')
@@ -390,38 +390,38 @@ describe('other free-text validation', () => {
         otherFieldId: 'sourceOther',
         options: [
           { value: 'search', labelKey: 'search' },
-          { value: 'other', labelKey: 'other' }
-        ]
-      }
-    ]
+          { value: 'other', labelKey: 'other' },
+        ],
+      },
+    ],
   }
 
   it('rejects a whitespace-only "other" answer', () => {
     const schema = buildZodSchema(otherSurvey, {
       source: 'other',
-      sourceOther: '   '
+      sourceOther: '   ',
     })
     expect(
-      schema.safeParse({ source: 'other', sourceOther: '   ' }).success
+      schema.safeParse({ source: 'other', sourceOther: '   ' }).success,
     ).toBe(false)
   })
 
   it('rejects an "other" answer longer than the max length', () => {
     const schema = buildZodSchema(otherSurvey, {
       source: 'other',
-      sourceOther: 'x'.repeat(OTHER_TEXT_MAX_LENGTH + 1)
+      sourceOther: 'x'.repeat(OTHER_TEXT_MAX_LENGTH + 1),
     })
     expect(
       schema.safeParse({
         source: 'other',
-        sourceOther: 'x'.repeat(OTHER_TEXT_MAX_LENGTH + 1)
-      }).success
+        sourceOther: 'x'.repeat(OTHER_TEXT_MAX_LENGTH + 1),
+      }).success,
     ).toBe(false)
     expect(
       schema.safeParse({
         source: 'other',
-        sourceOther: 'x'.repeat(OTHER_TEXT_MAX_LENGTH)
-      }).success
+        sourceOther: 'x'.repeat(OTHER_TEXT_MAX_LENGTH),
+      }).success,
     ).toBe(true)
   })
 })

@@ -8,7 +8,7 @@ import InputGroupInput from './InputGroupInput.vue'
 const meta: Meta<typeof InputGroup> = {
   title: 'Components/InputGroup',
   component: InputGroup,
-  tags: ['autodocs']
+  tags: ['autodocs'],
 }
 
 export default meta
@@ -18,7 +18,7 @@ const components = {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
-  InputGroupInput
+  InputGroupInput,
 }
 
 export const LeadingIcon: Story = {
@@ -30,8 +30,8 @@ export const LeadingIcon: Story = {
           <i class="icon-[lucide--search]" />
         </InputGroupAddon>
         <InputGroupInput placeholder="Search nodes" />
-      </InputGroup>`
-  })
+      </InputGroup>`,
+  }),
 }
 
 export const TrailingButton: Story = {
@@ -45,8 +45,8 @@ export const TrailingButton: Story = {
             <i class="icon-[lucide--eye]" />
           </InputGroupButton>
         </InputGroupAddon>
-      </InputGroup>`
-  })
+      </InputGroup>`,
+  }),
 }
 
 export const TextAddon: Story = {
@@ -59,8 +59,8 @@ export const TextAddon: Story = {
         <InputGroupAddon align="inline-end">
           <InputGroupButton>Validate</InputGroupButton>
         </InputGroupAddon>
-      </InputGroup>`
-  })
+      </InputGroup>`,
+  }),
 }
 
 export const Invalid: Story = {
@@ -72,8 +72,8 @@ export const Invalid: Story = {
         <InputGroupAddon align="inline-end">
           <i class="icon-[lucide--x] text-destructive" />
         </InputGroupAddon>
-      </InputGroup>`
-  })
+      </InputGroup>`,
+  }),
 }
 
 export const Disabled: Story = {
@@ -87,6 +87,6 @@ export const Disabled: Story = {
             <i class="icon-[lucide--copy]" />
           </InputGroupButton>
         </InputGroupAddon>
-      </InputGroup>`
-  })
+      </InputGroup>`,
+  }),
 }

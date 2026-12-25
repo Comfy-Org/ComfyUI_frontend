@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { expect } from '@playwright/test'
 
 // Production source: https://linear.app/comfyorg/issue/PM-1931
 // An imported missing-node snapshot may carry the document's private
@@ -12,12 +11,12 @@ test.describe(
   () => {
     test.use({
       conversationCase: 'agent-rec-text-only-answer',
-      humanOpsHost: 'apply'
+      humanOpsHost: 'apply',
     })
 
     test('adding the node creates a host-accepted visible node', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
       await agentConversation.runTurns()
@@ -29,7 +28,7 @@ test.describe(
         node.serialize = () => ({
           ...serialize(),
           __incarnation: '0',
-          extension_payload: { owner: 'custom-node' }
+          extension_payload: { owner: 'custom-node' },
         })
         node.pos = [420, 320]
         window.app!.graph.add(node)
@@ -37,14 +36,14 @@ test.describe(
       })
 
       await expect(
-        agentConversation.vueNodes.getNodeLocator(addedNodeId)
+        agentConversation.vueNodes.getNodeLocator(addedNodeId),
       ).toBeVisible()
       await expect
         .poll(() => agentConversation.hostNodeIds())
         .toContain(addedNodeId)
       expect(agentConversation.humanOpOutcomes()).toContainEqual(
-        expect.objectContaining({ outcome: 'applied' })
+        expect.objectContaining({ outcome: 'applied' }),
       )
     })
-  }
+  },
 )

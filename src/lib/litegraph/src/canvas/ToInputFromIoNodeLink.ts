@@ -3,22 +3,21 @@ import type {
   LLink,
   Reroute,
   SubgraphInput,
-  SubgraphInputNode
+  SubgraphInputNode,
 } from '@comfyorg/graph-model/entityRegistry'
-import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
-
-import type { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
-import type { LinkConnectorEventMap } from '@comfyorg/graph-model/LinkConnectorEventMap'
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import type { SlotIndex } from '@comfyorg/graph-model/interfaces'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
-
-import type { NodeLike } from '@/lib/litegraph/src/types/NodeLike'
 import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { SlotIndex } from '@comfyorg/graph-model/interfaces'
+import type { LinkConnectorEventMap } from '@comfyorg/graph-model/LinkConnectorEventMap'
+import type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
+import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+
+import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
+import type { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
+import type { NodeLike } from '@/lib/litegraph/src/types/NodeLike'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 
 import type { RenderLink } from './RenderLink'
 
@@ -41,12 +40,12 @@ export class ToInputFromIoNodeLink implements RenderLink {
     readonly fromSlot: SubgraphInput,
     readonly fromReroute?: Reroute,
     public dragDirection: LinkDirection = LinkDirection.CENTER,
-    existingLink?: LLink
+    existingLink?: LLink,
   ) {
     const outputIndex = node.slots.indexOf(fromSlot)
     if (outputIndex === -1 && fromSlot !== node.emptySlot) {
       throw new Error(
-        `Creating render link for node [${this.node.id}] failed: Slot index not found.`
+        `Creating render link for node [${this.node.id}] failed: Slot index not found.`,
       )
     }
 
@@ -57,7 +56,7 @@ export class ToInputFromIoNodeLink implements RenderLink {
     this.presentation = existingLink
       ? useLinkPresentationStore().getPresentation(
           graphScopeOf(node.subgraph),
-          existingLink.id
+          existingLink.id,
         )
       : undefined
 
@@ -77,7 +76,7 @@ export class ToInputFromIoNodeLink implements RenderLink {
   connectToInput(
     node: LGraphNode,
     input: INodeInputSlot,
-    events: CustomEventTarget<LinkConnectorEventMap>
+    events: CustomEventTarget<LinkConnectorEventMap>,
   ) {
     const { fromSlot, fromReroute, existingLink } = this
     if (
@@ -113,10 +112,10 @@ export class ToInputFromIoNodeLink implements RenderLink {
     {
       node: inputNode,
       input,
-      link
+      link,
     }: { node: LGraphNode; input: INodeInputSlot; link: LLink },
     events: CustomEventTarget<LinkConnectorEventMap>,
-    originalReroutes: Reroute[]
+    originalReroutes: Reroute[],
   ) {
     const { fromSlot, fromReroute } = this
 
@@ -174,14 +173,14 @@ export class ToInputFromIoNodeLink implements RenderLink {
   disconnect(): boolean {
     if (!this.existingLink) return false
     const { input, inputNode, subgraphInput } = this.existingLink.resolve(
-      this.network
+      this.network,
     )
     if (!inputNode || !input) return false
     this.node._disconnectNodeInput(inputNode, input, this.existingLink)
 
     if (subgraphInput)
       subgraphInput.events.dispatch('input-disconnected', {
-        input: subgraphInput
+        input: subgraphInput,
       })
 
     return true

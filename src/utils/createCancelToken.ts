@@ -1,10 +1,10 @@
 export function createCancelToken() {
-  let cancelled = false
+  let canceled = false
 
   return {
     cancel: () => {
-      cancelled = true
+      canceled = true
     },
-    isCancelled: () => cancelled
+    isCancelled: () => canceled,
   }
 }

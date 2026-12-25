@@ -1,13 +1,12 @@
 <script setup lang="ts" generic="T extends WidgetValue">
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { PopoverArrow, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { computed } from 'vue'
 import type { Component } from 'vue'
 
-import { PopoverArrow, PopoverRoot, PopoverTrigger } from 'reka-ui'
-
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { widgetControl } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import ValueControlButton from './ValueControlButton.vue'
 import ValueControlPopover from './ValueControlPopover.vue'
@@ -20,9 +19,11 @@ const { widgetId, displayLabel, component } = defineProps<{
 
 const modelValue = defineModel<T>()
 
+const controlModes = computed(() => widgetControl(widgetId)?.modes ?? [])
+
 const controlModel = computed({
   get: () => widgetControl(widgetId)?.value,
-  set: (mode) => widgetControl(widgetId)?.update(mode)
+  set: (mode) => widgetControl(widgetId)?.update(mode),
 })
 </script>
 <template>
@@ -50,7 +51,7 @@ const controlModel = computed({
           dismiss-on-viewport-change
           class="w-auto overflow-visible rounded-lg border-border/50 p-2 shadow-sm"
         >
-          <ValueControlPopover v-model="controlModel" />
+          <ValueControlPopover v-model="controlModel" :modes="controlModes" />
           <PopoverArrow class="fill-background stroke-border/50" />
         </PopoverContent>
       </PopoverRoot>

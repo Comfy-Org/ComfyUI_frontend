@@ -1,31 +1,39 @@
-import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type {
+  AgentPanelAuthState,
+  AgentPanelCloseSource,
+  AgentPanelOpenedMetadata,
+  AgentTargetUnavailableMetadata,
+} from '@comfyorg/telemetry/types'
 import { useEventListener, useWindowSize } from '@vueuse/core'
 import { clamp } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, toRaw, watch } from 'vue'
 
-import { readComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature'
 import {
   SIDEBAR_MIN_WIDTH,
-  SIDE_TOOLBAR_WIDTH
+  SIDE_TOOLBAR_WIDTH,
 } from '@/constants/splitterConstants'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type {
-  AgentPanelCloseSource,
-  AgentPanelOpenedMetadata,
-  AgentTargetUnavailableMetadata
-} from '@comfyorg/telemetry/types'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { isCloud } from '@/platform/distribution/types'
+import { readComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { api } from '@/scripts/api'
+import type { HeldGate } from '@/workbench/extensions/agent/composables/agent/useAgentSendGates'
+import { endAutomaticActivationVisits } from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
+import type { AgentNodeAsk } from '@/workbench/extensions/agent/types/agentNodeAsk'
+import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 
 import type {
   CreditTransitionNoticeEvent,
-  CreditTransitionNoticeState
+  CreditTransitionNoticeState,
 } from './creditTransitionNoticeState'
 import { reduceCreditTransitionNotice } from './creditTransitionNoticeState'
-import type { HeldGate } from '@/workbench/extensions/agent/composables/agent/useAgentSendGates'
 
 const PANEL_MIN_WIDTH = 420
 const PANEL_MAX_WIDTH = 960
@@ -79,11 +87,11 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   const enabled = ref(false)
   const consentAccepted = ref(false)
   const isOpen = useSafeLocalStorage(OPEN_STORAGE_KEY, false, {
-    writeDefaults: false
+    writeDefaults: false,
   })
   /** Whether the panel has ever been shown to this user, on any visit. */
   const hasEverOpened = useSafeLocalStorage(DISCOVERED_STORAGE_KEY, false, {
-    writeDefaults: false
+    writeDefaults: false,
   })
   const gateSettled = ref(false)
   const heldSendGate = ref<HeldGate | null>(null)
@@ -91,10 +99,14 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   const flagsSettled = computed(() => api.serverFeatureFlagsSettled.value)
   /** The server's `agent` feature; undefined unless its state is known. */
   const comfyAgent = computed(readComfyAgentFeature)
+  const deploymentPick = isCloud ? useDeploymentPickStore() : null
+  const onCustomDeployment = computed(() => !!deploymentPick?.bootDeployment)
   const maximized = ref(false)
   const draggedWidth = ref(PANEL_MIN_WIDTH)
   const reservedWorkspaceWidth = ref(SIDE_TOOLBAR_WIDTH + SIDEBAR_MIN_WIDTH)
   const reportedExhaustionIdentity = ref<string | null>(null)
+  const dismissedLowAllowanceIdentities = ref(new Set<string>())
+  const reportedLowAllowanceIdentities = ref(new Set<string>())
   const billingRefreshedAcceptances = ref(0)
   const reportedFreeUseImpression = ref(false)
   const reportedCreditUsageExposure = ref(false)
@@ -103,7 +115,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   const fundsRecheckFinished = new Map<number, () => void>()
   let nextFundsRecheckId = 0
   const creditTransitionNotice = shallowRef<CreditTransitionNoticeState | null>(
-    null
+    null,
   )
   const creditTransitionRefresh = shallowRef<{
     identity: string
@@ -117,6 +129,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     openEpoch: number
     recordedAt: number
     read: Promise<boolean>
+    settle: () => void
   } | null>(null)
   const panelOpenEpoch = ref(0)
   let latestBillingRefresh: Promise<void> | undefined
@@ -125,12 +138,26 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     if (open && !wasOpen) panelOpenEpoch.value += 1
   })
   const pendingCloudHandoff = ref<string | null>(null)
+  const pendingSendPrompt = shallowRef<
+    (AgentPromptDraft & { tab: object | null }) | null
+  >(null)
   const pendingErrorContext = shallowRef<AgentErrorContext | null>(null)
+  const pendingErrorReport = shallowRef<AgentErrorReportProducer | null>(null)
+  const pendingNodeAsk = shallowRef<AgentNodeAsk | null>(null)
   const dismissedSelectionSignature = ref<string | null>(null)
+  const dismissedTurnWaitKeys = ref(new Set<string>())
+
+  function dismissTurnWait(key: string): void {
+    dismissedTurnWaitKeys.value.add(key)
+  }
+
+  function isTurnWaitDismissed(key: string): boolean {
+    return dismissedTurnWaitKeys.value.has(key)
+  }
   const workflowStore = useWorkflowStore()
   const targetTracking = ref<TargetTracking>({ mode: 'uninitialized' })
   const followsVisibleWorkflow = computed(
-    () => targetTracking.value.mode === 'following'
+    () => targetTracking.value.mode === 'following',
   )
   const selectedWorkflow = computed(() => {
     const target = targetTracking.value
@@ -141,10 +168,10 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     () =>
       targetTracking.value.mode === 'retained' &&
       targetTracking.value.workflow === null &&
-      targetTracking.value.unavailable === true
+      targetTracking.value.unavailable === true,
   )
   const canRestoreWorkflow = computed(
-    () => targetTracking.value.mode === 'restoring'
+    () => targetTracking.value.mode === 'restoring',
   )
 
   function beginWorkflowRestoration(): void {
@@ -158,7 +185,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     )
       view.value = {
         ...view.value,
-        selection: { status: 'failed', id: view.value.selection.id }
+        selection: { status: 'failed', id: view.value.selection.id },
       }
   }
 
@@ -184,13 +211,13 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   }
 
   function markWorkflowTargetUnavailable(
-    report: AgentTargetUnavailableMetadata
+    report: AgentTargetUnavailableMetadata,
   ): void {
     useTelemetry()?.trackAgentTargetUnavailable(report)
     targetTracking.value = {
       mode: 'retained',
       workflow: null,
-      unavailable: true
+      unavailable: true,
     }
   }
 
@@ -210,11 +237,11 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
           detachClosedTarget(target.workflow)
       } else if (
         workflowStore.openWorkflows.some(
-          ({ path }) => path === target.closedPath
+          ({ path }) => path === target.closedPath,
         )
       )
         setWorkflowTarget(null)
-    }
+    },
   )
 
   function isRetainedTarget(workflow: ComfyWorkflow): boolean {
@@ -235,7 +262,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
       targetTracking.value = {
         mode: 'retained',
         workflow: null,
-        closedPath: newPath
+        closedPath: newPath,
       }
   }
 
@@ -248,7 +275,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
             markWorkflowTargetUnavailable({
               cause: 'workflow_deleted',
               workflow_id: null,
-              startup_tab_restore_settled: null
+              startup_tab_restore_settled: null,
             })
         })
     } else if (name === 'renameWorkflow') {
@@ -268,9 +295,15 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     reportedCreditUsageExposure.value = false
   }
 
+  function currentAuthState(): AgentPanelAuthState {
+    const { isAuthInitialized, isLoggedIn } = useCurrentUser()
+    if (isLoggedIn.value) return 'signed_in'
+    return isAuthInitialized.value ? 'signed_out' : 'unknown'
+  }
+
   const restoredOpenHeld = ref(false)
   const isVisible = computed(
-    () => enabled.value && isOpen.value && !restoredOpenHeld.value
+    () => enabled.value && isOpen.value && !restoredOpenHeld.value,
   )
 
   watch(isVisible, (visible) => {
@@ -281,13 +314,16 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     hasEverOpened.value = true
     if (openedAt !== null) return
     startOpenEpoch()
-    useTelemetry()?.trackAgentPanelOpened({ source: 'restored' })
+    useTelemetry()?.trackAgentPanelOpened({
+      source: 'restored',
+      auth_state: currentAuthState(),
+    })
   })
 
   const { width: windowWidth } = useWindowSize()
 
   const maxWidth = computed(() =>
-    clamp(windowWidth.value - reservedWorkspaceWidth.value, 0, PANEL_MAX_WIDTH)
+    clamp(windowWidth.value - reservedWorkspaceWidth.value, 0, PANEL_MAX_WIDTH),
   )
 
   /**
@@ -297,38 +333,42 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   const width = computed(() =>
     Math.min(
       maxWidth.value,
-      maximized.value ? PANEL_MAX_WIDTH : draggedWidth.value
-    )
+      maximized.value ? PANEL_MAX_WIDTH : draggedWidth.value,
+    ),
   )
   const requestedWidth = computed(() =>
-    maximized.value ? PANEL_MAX_WIDTH : draggedWidth.value
+    maximized.value ? PANEL_MAX_WIDTH : draggedWidth.value,
   )
   const isOverlay = computed(
     () =>
-      windowWidth.value <= requestedWidth.value + reservedWorkspaceWidth.value
+      windowWidth.value <= requestedWidth.value + reservedWorkspaceWidth.value,
   )
 
   const isMaximized = computed(() => maximized.value)
 
   function open(
-    source: AgentPanelOpenedMetadata['source'] = 'topbar_button'
+    source: AgentPanelOpenedMetadata['source'] = 'topbar_button',
   ): void {
     const wasHeld = restoredOpenHeld.value
     restoredOpenHeld.value = false
     if (isOpen.value && !wasHeld) return
     isOpen.value = true
     startOpenEpoch()
-    useTelemetry()?.trackAgentPanelOpened({ source })
+    useTelemetry()?.trackAgentPanelOpened({
+      source,
+      auth_state: currentAuthState(),
+    })
   }
 
   function close(source: AgentPanelCloseSource): void {
     if (!isOpen.value) return
     isOpen.value = false
+    endAutomaticActivationVisits()
     const openDurationMs = openedAt === null ? null : Date.now() - openedAt
     openedAt = null
     useTelemetry()?.trackAgentPanelClosed({
       source,
-      open_duration_ms: openDurationMs
+      open_duration_ms: openDurationMs,
     })
   }
 
@@ -352,7 +392,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     teardownReported = true
     useTelemetry()?.trackAgentPanelClosed({
       source: 'pagehide',
-      open_duration_ms: Date.now() - openedAt
+      open_duration_ms: Date.now() - openedAt,
     })
   })
 
@@ -382,7 +422,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   }
 
   function dispatchCreditTransitionNotice(
-    event: CreditTransitionNoticeEvent
+    event: CreditTransitionNoticeEvent,
   ): boolean {
     const before = creditTransitionNotice.value
     creditTransitionNotice.value = reduceCreditTransitionNotice(before, event)
@@ -391,19 +431,19 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
 
   function observeAgentScopedFunds(
     identity: string,
-    scopedHasFunds: boolean
+    scopedHasFunds: boolean,
   ): void {
     dispatchCreditTransitionNotice({
       type: 'scopedRead',
       identity,
-      scopedHasFunds
+      scopedHasFunds,
     })
   }
 
   function claimCreditTransitionNoticeImpression(identity: string): boolean {
     return dispatchCreditTransitionNotice({
       type: 'shown',
-      identity
+      identity,
     })
   }
 
@@ -421,7 +461,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
 
   function completeCreditTransitionRefresh(
     identity: string,
-    epoch: number
+    epoch: number,
   ): boolean {
     const current = creditTransitionRefresh.value
     if (current?.identity !== identity || current.epoch !== epoch) return false
@@ -439,7 +479,8 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   function recordAcceptanceBillingRefresh(
     billingType: string,
     identity: string,
-    read: Promise<boolean>
+    read: Promise<boolean>,
+    settle: () => void,
   ): void {
     if (isOpen.value) return
     acceptanceBillingRefresh.value = {
@@ -447,14 +488,15 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
       identity,
       openEpoch: panelOpenEpoch.value + 1,
       recordedAt: Date.now(),
-      read
+      read,
+      settle,
     }
   }
 
   function acceptanceBillingRefreshForOpen(
     billingType: string,
-    identity: string
-  ): Promise<boolean> | null {
+    identity: string,
+  ): { read: Promise<boolean>; settle: () => void } | null {
     const current = acceptanceBillingRefresh.value
     if (current === null) return null
     if (current.openEpoch < panelOpenEpoch.value) {
@@ -468,7 +510,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
       Date.now() - current.recordedAt > ACCEPTANCE_BILLING_REFRESH_WINDOW_MS
     )
       return null
-    return current.read
+    return { read: current.read, settle: current.settle }
   }
 
   function refreshBillingStatus(
@@ -476,7 +518,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     fetchStatus: () => Promise<boolean>,
     afterCurrent = false,
     onLateError?: (error: unknown) => void,
-    onLateSuccess?: () => void
+    onLateSuccess?: () => void,
   ): Promise<boolean> {
     const existing = billingRefreshes.get(key)
     if (existing) {
@@ -522,14 +564,14 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
         (error: unknown) => {
           if (!timedOut) reject(error)
           else notifyLateErrors(error)
-        }
+        },
       )
     })
     const entry = { result, lateErrors, lateSuccesses }
     const settled = fetchPromise
       .then(
         () => undefined,
-        () => undefined
+        () => undefined,
       )
       .finally(() => {
         if (timeoutId !== undefined) clearTimeout(timeoutId)
@@ -545,14 +587,15 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
 
   function beginFundsRecheck(
     identity: string,
-    onFinished?: () => void
+    onFinished?: () => void,
+    timeoutMs = FUNDS_RECHECK_TIMEOUT_MS,
   ): number {
     const id = ++nextFundsRecheckId
     fundsRechecks.value.set(id, identity)
     if (onFinished) fundsRecheckFinished.set(id, onFinished)
     fundsRecheckTimeouts.set(
       id,
-      setTimeout(() => finishFundsRecheck(id), FUNDS_RECHECK_TIMEOUT_MS)
+      setTimeout(() => finishFundsRecheck(id), timeoutMs),
     )
     return id
   }
@@ -587,13 +630,16 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     interruptHistorySelection,
     flagsSettled,
     comfyAgent,
+    onCustomDeployment,
     reportedExhaustionIdentity,
+    dismissedLowAllowanceIdentities,
+    reportedLowAllowanceIdentities,
     billingRefreshedAcceptances,
     reportedFreeUseImpression,
     reportedCreditUsageExposure,
     creditTransitionNotice:
       computed<Readonly<CreditTransitionNoticeState> | null>(
-        () => creditTransitionNotice.value
+        () => creditTransitionNotice.value,
       ),
     creditTransitionRefresh: computed<Readonly<{
       identity: string
@@ -619,16 +665,22 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     isOverlay,
     isMaximized,
     dismissedSelectionSignature,
+    dismissTurnWait,
+    isTurnWaitDismissed,
     open,
     targetTracking,
     followsVisibleWorkflow,
     pendingErrorContext,
+    pendingErrorReport,
+    pendingNodeAsk,
     pendingCloudHandoff,
+    pendingSendPrompt,
     initializeTargetTracking,
     retainWorkflowTarget,
     startFollowingVisibleWorkflow,
     selectedWorkflow,
     targetUnavailable,
+    isRetainedTarget,
     markWorkflowTargetUnavailable,
     canRestoreWorkflow,
     beginWorkflowRestoration,
@@ -640,6 +692,6 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     releaseRestoredOpen,
     setWidth,
     setReservedWorkspaceWidth,
-    toggleMaximize
+    toggleMaximize,
   }
 })

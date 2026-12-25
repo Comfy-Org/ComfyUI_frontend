@@ -1,10 +1,9 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { defineComponent, ref } from 'vue'
-
 import type { TableSortDirection } from '@comfyorg/design-system/lib/table/tableUtils'
 import TableSortHead from '@comfyorg/design-system/table/TableSortHead'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it } from 'vitest'
+import { defineComponent, ref } from 'vue'
 
 function renderHead(initial: TableSortDirection | null) {
   const direction = ref(initial)
@@ -16,8 +15,8 @@ function renderHead(initial: TableSortDirection | null) {
         <table><thead><tr>
           <TableSortHead v-model:direction="direction">Name</TableSortHead>
         </tr></thead></table>
-      `
-    })
+      `,
+    }),
   )
   return direction
 }
@@ -25,7 +24,10 @@ function renderHead(initial: TableSortDirection | null) {
 describe('TableSortHead', () => {
   it.for([
     { initial: null, sequence: ['none', 'ascending', 'descending'] },
-    { initial: 'ascending', sequence: ['ascending', 'descending', 'ascending'] }
+    {
+      initial: 'ascending',
+      sequence: ['ascending', 'descending', 'ascending'],
+    },
   ] as const)(
     'cycles aria-sort from $initial by click and keyboard',
     async ({ initial, sequence }) => {
@@ -39,6 +41,6 @@ describe('TableSortHead', () => {
       await user.keyboard('{Enter}')
       expect(header).toHaveAttribute('aria-sort', sequence[2])
       expect(direction.value).toBe(sequence[2])
-    }
+    },
   )
 })

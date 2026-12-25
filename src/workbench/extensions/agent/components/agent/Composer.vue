@@ -1,4 +1,11 @@
 <script setup lang="ts">
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type {
+  AgentSkillSelectionSource,
+  AgentStopMethod,
+} from '@comfyorg/telemetry/types'
 import {
   computed,
   nextTick,
@@ -6,53 +13,50 @@ import {
   onUnmounted,
   ref,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type {
-  AgentSkillSelectionSource,
-  AgentStopMethod
-} from '@comfyorg/telemetry/types'
 import { registerEscapeOverride } from '@/platform/keybindings/escapeOverride'
-import { useSkillCatalogStatus } from '@/platform/skills/composables/useSkillCatalogStatus'
+import {
+  useBuiltinSkillCatalogStatus,
+  useSkillCatalogStatus,
+} from '@/platform/skills/composables/useSkillCatalogStatus'
+import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { useNodeEmphasisSource } from '@/systems/nodeEmphasisSystem'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
-import InlinePromptEditor from './composer/InlinePromptEditor.vue'
-import PromptQueue from './composer/PromptQueue.vue'
-import { composerPromptForSubmission } from '@/workbench/extensions/agent/utils/composerPrompt'
-import { formatAgentErrorContext } from '@/workbench/extensions/agent/utils/formatAgentErrorContext'
-import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
+import type { MentionSection } from '@/workbench/extensions/agent/composables/agent/mentionPickerState'
 import { useAgentMentionPicker } from '@/workbench/extensions/agent/composables/agent/useAgentMentionPicker'
+import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
+import { useComposer } from '@/workbench/extensions/agent/composables/agent/useComposer'
 import { useSkillMenuDescription } from '@/workbench/extensions/agent/composables/agent/useSkillMenuDescription'
 import { useWorkflowReferencePicker } from '@/workbench/extensions/agent/composables/agent/useWorkflowReferencePicker'
+import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
 import type {
   AttachmentValidationError,
-  ComposerAttachment
+  ComposerAttachment,
 } from '@/workbench/extensions/agent/types/composerAttachment'
-import type { MentionSection } from '@/workbench/extensions/agent/composables/agent/mentionPickerState'
-import { useComposer } from '@/workbench/extensions/agent/composables/agent/useComposer'
-import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
-import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
 import type {
   PromptSnapshot,
   WorkflowReference,
   WorkflowReferenceMetadata,
-  WorkflowReferenceOption
+  WorkflowReferenceOption,
 } from '@/workbench/extensions/agent/types/workflowReference'
-import { cn } from '@comfyorg/tailwind-utils'
+import { composerPromptForSubmission } from '@/workbench/extensions/agent/utils/composerPrompt'
+import { formatAgentErrorContext } from '@/workbench/extensions/agent/utils/formatAgentErrorContext'
+import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
 
 import AssetTray from './composer/AssetTray.vue'
 import ComposerAddMenu from './composer/ComposerAddMenu.vue'
+import { COMPOSER_FRAME_CLASS } from './composer/composerFrame'
 import ComposerPlaceholder from './composer/ComposerPlaceholder.vue'
-import MentionMenuItem from './composer/MentionMenuItem.vue'
-import MentionMenuStatus from './composer/MentionMenuStatus.vue'
 import ComposerSendCluster from './composer/ComposerSendCluster.vue'
+import ComposerSkillsMenu from './composer/ComposerSkillsMenu.vue'
+import InlinePromptEditor from './composer/InlinePromptEditor.vue'
+import MentionMenuList from './composer/MentionMenuList.vue'
+import MentionMenuStatus from './composer/MentionMenuStatus.vue'
+import PromptQueue from './composer/PromptQueue.vue'
 
 const {
   streaming = false,
@@ -68,7 +72,9 @@ const {
   workflowSelecting = false,
   derivingWorkflow = false,
   openingChat = false,
-  getMentionNodes = () => []
+  getMentionNodes = () => [],
+  framed = true,
+  inputClass,
 } = defineProps<{
   streaming?: boolean
   submitting?: boolean
@@ -78,7 +84,7 @@ const {
   nodeReferenceDisabledReason?: string
   availableWorkflows?: WorkflowReferenceOption[]
   selectWorkflowReference?: (
-    workflow: WorkflowReferenceOption
+    workflow: WorkflowReferenceOption,
   ) => Promise<WorkflowReferenceMetadata | undefined>
   editableWorkflowId?: string
   hasWorkflowTarget?: boolean
@@ -86,12 +92,14 @@ const {
   derivingWorkflow?: boolean
   openingChat?: boolean
   getMentionNodes?: () => SelectedNode[]
+  framed?: boolean
+  inputClass?: string
 }>()
 const emit = defineEmits<{
   send: [
     text: string,
     attachments: ComposerAttachment[],
-    workflowReferences?: WorkflowReference[]
+    workflowReferences?: WorkflowReference[],
   ]
   stop: [method: AgentStopMethod]
   attach: []
@@ -108,6 +116,8 @@ const emit = defineEmits<{
 }>()
 const { t } = useI18n()
 const skills = useSkillPacksStore()
+const builtinSkills = useBuiltinSkillsStore()
+const comfySkillsMenuStatus = useBuiltinSkillCatalogStatus()
 
 const running = computed(() => streaming || submitting)
 const promptQueue = useAgentPromptQueueStore()
@@ -118,8 +128,8 @@ const queueRows = computed(() =>
     .map((item) => ({
       id: item.id,
       text: item.text,
-      status: 'waiting' as const
-    }))
+      status: 'waiting' as const,
+    })),
 )
 
 const composer = useComposer({
@@ -131,7 +141,7 @@ const composer = useComposer({
       const offsets = references.map((reference) => reference.textOffset)
       const start = Math.min(
         draft.length - draft.trimStart().length,
-        ...offsets
+        ...offsets,
       )
       const end = Math.max(draft.trimEnd().length, ...offsets)
       emit(
@@ -142,16 +152,16 @@ const composer = useComposer({
           ...reference,
           textOffset: Math.min(
             end - start,
-            Math.max(0, reference.textOffset - start)
-          )
-        }))
+            Math.max(0, reference.textOffset - start),
+          ),
+        })),
       )
     } else emit('send', withErrorContext(prepared.text.trim()), attachments)
   },
   isRunning: () => running.value,
-  onStop: () => emit('stop', 'button')
+  onStop: () => emit('stop', 'button'),
 })
-const showStop = computed(
+const hideSend = computed(
   () =>
     running.value &&
     !editing.value &&
@@ -159,7 +169,11 @@ const showStop = computed(
       !hasWorkflowTarget ||
       workflowSelecting ||
       derivingWorkflow ||
-      openingChat)
+      openingChat),
+)
+
+const showStop = computed(
+  () => running.value && (!openingChat || !editing.value),
 )
 
 const editorRef =
@@ -167,13 +181,16 @@ const editorRef =
 watch(
   () => skills.scope,
   (scope) => composer.setSkillScope(scope),
-  { immediate: true, flush: 'sync' }
+  { immediate: true, flush: 'sync' },
 )
 const { workflowReferences } = composer
 
 function withErrorContext(text: string): string {
   const context = composer.errorContext.value
-  return context ? formatAgentErrorContext(context, text) : text
+  if (!context) return text
+  return formatAgentErrorContext(context, text, {
+    reportAttached: composer.errorReportAttached.value,
+  })
 }
 
 const placeholderLabel = computed(() =>
@@ -182,16 +199,31 @@ const placeholderLabel = computed(() =>
       ? 'agent.openingChat'
       : skills.enabled
         ? 'agent.placeholder'
-        : 'agent.placeholderWithoutSkills'
-  )
+        : 'agent.placeholderWithoutSkills',
+  ),
+)
+const frameClass = computed(() =>
+  cn('relative', framed && 'rounded-lg border border-border/50 bg-background'),
+)
+const inputBoxClass = computed(() =>
+  cn(
+    'relative flex max-h-[50dvh] min-w-0 flex-col',
+    framed && cn('-m-px min-h-28', COMPOSER_FRAME_CLASS),
+  ),
+)
+const inputAreaClass = computed(() =>
+  cn(
+    'flex max-h-100 min-h-16 flex-col overflow-x-hidden overflow-y-auto',
+    inputClass,
+  ),
 )
 const showPlaceholderHint = computed(
-  () => !composer.draft.value && !composer.prompt.value.references.length
+  () => !composer.draft.value && !composer.prompt.value.references.length,
 )
 
 const highlightedAssetIds = ref<string[]>([])
 const uploadingAttachmentCount = computed(
-  () => composer.attachments.value.filter((item) => item.uploading).length
+  () => composer.attachments.value.filter((item) => item.uploading).length,
 )
 
 const { eligibleWorkflows, selectWorkflow } = useWorkflowReferencePicker({
@@ -205,20 +237,25 @@ const { eligibleWorkflows, selectWorkflow } = useWorkflowReferencePicker({
     composer.captureReferenceTarget(
       from,
       to,
-      editorRef.value?.insertionPoint()
+      editorRef.value?.insertionPoint(),
     ),
   isInsertionLive: (target) => target.isLive(),
-  insertInBackground: (target, reference) => target.insert(reference)
+  insertInBackground: (target, reference) => target.insert(reference),
 })
 
 function pickSkill(
   skill: SkillReferenceMetadata,
   source: AgentSkillSelectionSource,
   from?: number,
-  to?: number
+  to?: number,
 ): void {
   if (!editorRef.value?.selectSkill(skill, from, to)) return
-  useTelemetry()?.trackAgentSkillSelected({ source })
+  const skillKind = builtinSkills.visibleSkills.some(
+    (builtin) => builtin.name === skill.name,
+  )
+    ? 'built_in'
+    : 'user'
+  useTelemetry()?.trackAgentSkillSelected({ source, skill_kind: skillKind })
 }
 
 const {
@@ -236,13 +273,14 @@ const {
   onComposerKeydown: handleMentionKeydown,
   onComposerKeyup,
   close: closeMention,
-  highlight: highlightMention
+  highlight: highlightMention,
 } = useAgentMentionPicker({
   draft: () => composer.draft.value,
   editor: () => editorRef.value,
   selectionTags: () => selectionTags,
   workflows: () => eligibleWorkflows.value,
   skills: () => skills.packs,
+  comfySkills: () => builtinSkills.visibleSkills,
   skillsEnabled: () => skills.enabled,
   assets: () =>
     composer.attachments.value.filter((item) => !item.validationError),
@@ -253,7 +291,7 @@ const {
   selectSkill: (skill, from, to) => pickSkill(skill, 'slash_picker', from, to),
   pickNode: (node) => emit('mentionPick', node),
   pickAsset: (asset) => composer.referenceAttachment(asset.id),
-  requestWorkflows: () => emit('requestWorkflowReferences')
+  requestWorkflows: () => emit('requestWorkflowReferences'),
 })
 useNodeEmphasisSource(() => {
   const node = mentionActiveNode.value
@@ -269,19 +307,21 @@ function onSelectNodes(event: Event): void {
 }
 
 watch(mentionSection, (section) => {
-  if (section === 'skills') void skills.refreshPacks()
+  if (section !== 'skills') return
+  void skills.refreshPacks()
+  void builtinSkills.ensureSkills()
 })
 
 type DraftSkillSnapshot = [
   name: string | undefined,
   epoch: number,
   enabled: boolean,
-  section: MentionSection
+  section: MentionSection,
 ]
 
 function draftSkillNeedsRefresh(
   [name, epoch, enabled]: DraftSkillSnapshot,
-  [oldName, oldEpoch, oldEnabled, oldSection]: Partial<DraftSkillSnapshot>
+  [oldName, oldEpoch, oldEnabled, oldSection]: Partial<DraftSkillSnapshot>,
 ): boolean {
   if (!name || !enabled) return false
   if (epoch !== oldEpoch || enabled !== oldEnabled) return true
@@ -293,17 +333,17 @@ watch(
   [
     () =>
       composer.prompt.value.references.find(
-        (reference) => reference.kind === 'skill'
+        (reference) => reference.kind === 'skill',
       )?.name,
     () => composer.promptEpoch.value,
     () => skills.enabled,
-    mentionSection
+    mentionSection,
   ],
   (next, previous) => {
     if (draftSkillNeedsRefresh(next, previous))
       void skills.refreshPacksInBackground()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function onEditorSelectionChange(): void {
@@ -319,7 +359,7 @@ const {
   requestDescription,
   dismissDescription,
   leaveDescription,
-  keepDescriptionOpen
+  keepDescriptionOpen,
 } = useSkillMenuDescription(() => {
   const match = mentionMatches.value[mentionActive.value]
   return match?.kind === 'skill' ? match.skill : undefined
@@ -407,18 +447,63 @@ watch(mentionActive, async () => {
 })
 
 const mentionMenuLabel = computed(() =>
-  t(mentionSection.value === 'skills' ? 'agent.skills' : 'agent.addToPrompt')
+  t(mentionSection.value === 'skills' ? 'agent.skills' : 'agent.addToPrompt'),
+)
+const groupedSkillsInMention = computed(
+  () =>
+    mentionSection.value === 'skills' && builtinSkills.visibleSkills.length > 0,
 )
 const mentionMenuHeading = computed(() => {
-  if (mentionSection.value === 'skills') return t('agent.skills')
+  if (mentionSection.value === 'skills') {
+    return groupedSkillsInMention.value && mentionHasResults.value
+      ? undefined
+      : t('agent.skills')
+  }
   return mentionSection.value === 'root' ? t('agent.reference') : undefined
 })
-const skillsRetryVisible = computed(
-  () => mentionSection.value === 'skills' && skills.loadFailed
-)
 const skillsMenuStatus = useSkillCatalogStatus()
 const skillsMenuStatusMessage = computed(() =>
-  skillsMenuStatus.value === 'failed' ? skills.loadFailureReason : undefined
+  skillsMenuStatus.value === 'failed' ? skills.loadFailureReason : undefined,
+)
+const comfySkillsMenuStatusMessage = computed(() =>
+  comfySkillsMenuStatus.value === 'refused'
+    ? builtinSkills.loadFailureReason
+    : undefined,
+)
+const userSkillMentionStatus = computed(() => {
+  if (mentionSection.value !== 'skills') return undefined
+  if (skills.packs.length === 0 && skills.loading) {
+    return { label: t('agent.skillsLoading'), retryable: false }
+  }
+  if (skillsMenuStatus.value === 'failed') {
+    return {
+      label: skills.loadFailureReason ?? t('agent.skillsLoadError'),
+      retryable: true,
+    }
+  }
+  return undefined
+})
+const comfySkillMentionStatus = computed(() => {
+  if (mentionSection.value !== 'skills') return undefined
+  if (comfySkillsMenuStatus.value === 'loading') {
+    return { label: t('agent.comfySkillsLoading'), retryable: false }
+  }
+  if (comfySkillsMenuStatus.value === 'refused') {
+    return {
+      label: builtinSkills.loadFailureReason ?? t('agent.comfySkillsLoadError'),
+      retryable: false,
+    }
+  }
+  if (comfySkillsMenuStatus.value === 'failed') {
+    return { label: t('agent.comfySkillsLoadError'), retryable: true }
+  }
+  return undefined
+})
+const showEmptyMentionStatus = computed(
+  () =>
+    !mentionHasResults.value &&
+    !userSkillMentionStatus.value &&
+    !comfySkillMentionStatus.value,
 )
 const emptyMentionLabel = computed(() =>
   mentionSection.value === 'skills'
@@ -426,93 +511,83 @@ const emptyMentionLabel = computed(() =>
     : t(
         mentionSection.value === 'workflows'
           ? 'agent.noWorkflowsToReference'
-          : 'agent.noNodesToReference'
-      )
+          : 'agent.noNodesToReference',
+      ),
 )
 
 function skillsEmptyLabel(): string {
-  if (skills.loading) return t('agent.skillsLoading')
-  if (skills.loadFailed)
-    return skills.loadFailureReason ?? t('agent.skillsLoadError')
   if (skills.catalogUnavailable) return t('agent.skillsUnavailable')
   return t('agent.noSkillsFound')
-}
-
-function openReferenceMenu(): void {
-  const editor = editorRef.value
-  if (!editor) return
-  const { start } = editor.selection()
-  const needsSeparator =
-    start > 0 && !/\s/.test(composer.draft.value[start - 1] ?? '')
-  editor.insertText(needsSeparator ? ' @' : '@')
-  editor.focus()
-  syncMention()
 }
 
 function onEnter(event: KeyboardEvent): void {
   if (event.isComposing || event.shiftKey) return
   event.preventDefault()
-  if (showStop.value || !composer.canSend.value) return
+  if (hideSend.value || !composer.canSend.value) return
   composer.submit('keyboard')
 }
 
-const primaryActionLabel = computed(() =>
-  showStop.value ? t('agent.stop') : t('agent.send')
-)
 const SEND_BLOCKED_MESSAGES = {
   'invalid-video': 'agent.sendBlockedByInvalidVideo',
-  'unsupported-type': 'agent.sendBlockedByUnsupportedType'
+  'unsupported-type': 'agent.sendBlockedByUnsupportedType',
 } as const satisfies Record<AttachmentValidationError, string>
 
 const sendBlockedReason = computed(() => {
   const invalid = composer.attachments.value.flatMap(
     ({ name, validationError }) =>
-      validationError ? [{ name, validationError }] : []
+      validationError ? [{ name, validationError }] : [],
   )
-  if (showStop.value || invalid.length === 0) return undefined
+  if (invalid.length === 0) return undefined
   if (invalid.length > 1)
     return t('agent.sendBlockedByInvalidAttachments', {
-      count: invalid.length
+      count: invalid.length,
     })
   const [{ name, validationError }] = invalid
   return t(SEND_BLOCKED_MESSAGES[validationError], { name })
 })
 const primaryActionTooltip = computed(
-  () => sendBlockedReason.value ?? primaryActionLabel.value
+  () => sendBlockedReason.value ?? t('agent.send'),
 )
 const primaryActionAriaDisabled = computed(() =>
-  sendBlockedReason.value ? true : undefined
+  sendBlockedReason.value ? true : undefined,
 )
 const primaryActionDisabled = computed(
   () =>
     openingChat ||
-    (!showStop.value &&
-      !sendBlockedReason.value &&
+    (!sendBlockedReason.value &&
       (!hasWorkflowTarget ||
         workflowSelecting ||
         derivingWorkflow ||
-        !composer.canSend.value))
+        !composer.canSend.value)),
 )
 const skillSearchHint = computed(() =>
-  skillQueryEmpty.value ? t('agent.typeToSearch') : undefined
+  skillQueryEmpty.value ? t('agent.typeToSearch') : undefined,
 )
 const activeMentionDescendant = computed(() =>
   mentionVisible.value && mentionActive.value >= 0
     ? `agent-reference-item-${mentionActive.value}`
-    : undefined
+    : undefined,
 )
-const primaryActionShortcut = computed(() =>
-  showStop.value ? t('agent.stopShortcut') : undefined
-)
+function onStopButton(): void {
+  if (openingChat || !running.value) return
+  emit('stop', 'button')
+  editorRef.value?.focusAtEnd()
+}
 
-function onPrimaryAction(): void {
+function onPrimaryAction(event: MouseEvent): void {
   if (openingChat) return
-  if (showStop.value) emit('stop', 'button')
-  else composer.submit('explicit')
+  if (
+    event.currentTarget === document.activeElement &&
+    !primaryActionDisabled.value &&
+    !primaryActionAriaDisabled.value
+  ) {
+    focusEditor()
+  }
+  composer.submit('explicit')
 }
 
 const composerContainerRef = useTemplateRef<HTMLDivElement>(
-  'composerContainerRef'
+  'composerContainerRef',
 )
 
 function focusIsWithinComposerOrUnset(): boolean {
@@ -543,15 +618,22 @@ function handleEscapeOverride(event: KeyboardEvent): boolean {
 }
 
 function preloadSkillCatalog(enabled: boolean): void {
-  if (enabled) void skills.ensurePacks()
+  if (!enabled) return
+  void skills.ensurePacks()
+  void builtinSkills.ensureSkills()
+}
+
+function requestSkills(): void {
+  void skills.refreshPacks()
+  void builtinSkills.ensureSkills()
 }
 
 watch(
   [() => skills.enabled, () => skills.scope],
   ([enabled]) => preloadSkillCatalog(enabled),
   {
-    immediate: true
-  }
+    immediate: true,
+  },
 )
 
 let unregisterEscapeOverride: (() => void) | undefined
@@ -569,8 +651,8 @@ const prefillFade = computed(() =>
     ? {}
     : {
         class: 'agent-talk-fade',
-        style: { '--talk-delay': `${prefillFadeMs.value}ms` }
-      }
+        style: { '--talk-delay': `${prefillFadeMs.value}ms` },
+      },
 )
 
 function focusIsWithinEditorOrUnset(): boolean {
@@ -594,7 +676,7 @@ async function focusPrefill(delayMs: number): Promise<void> {
 
 function insert(
   text: string,
-  starterPrompt?: AgentStarterPromptAttribution
+  starterPrompt?: AgentStarterPromptAttribution,
 ): void {
   composer.insert(text, starterPrompt)
   editorRef.value?.focus()
@@ -610,14 +692,23 @@ function removeAttachment(id: string): void {
   emit('removeAttachment', id)
 }
 
+/** Anything in the draft: typed text, a reference chip or an attachment. */
+const hasContent = computed(
+  () =>
+    composer.draft.value.length > 0 ||
+    composer.prompt.value.references.length > 0 ||
+    composer.attachments.value.length > 0,
+)
+
 defineExpose({
   focus: focusEditor,
+  hasContent,
   insert,
   focusPrefill,
   replaceDraft,
   addAttachment: composer.addAttachment,
   updateAttachment: composer.updateAttachment,
-  removeAttachment: composer.removeAttachment
+  removeAttachment: composer.removeAttachment,
 })
 </script>
 
@@ -637,7 +728,7 @@ defineExpose({
       @delete="promptQueue.deleteItem"
     />
 
-    <div class="relative rounded-lg border border-border/50 bg-background">
+    <div :class="frameClass">
       <div
         v-if="mentionVisible"
         :id="REFERENCE_MENU_ID"
@@ -655,19 +746,17 @@ defineExpose({
         >
           {{ mentionMenuHeading }}
         </div>
-        <MentionMenuItem
-          v-for="(match, index) in mentionMatches"
-          :key="`${match.kind}:${match.id}`"
-          :match
-          :index
-          :active="index === mentionActive"
-          :disabled="isMentionDisabled(match)"
+        <MentionMenuList
+          :matches="mentionMatches"
+          :grouped-skills="groupedSkillsInMention"
+          :active-index="mentionActive"
+          :is-disabled="isMentionDisabled"
           :node-reference-disabled-reason
           :duplicate-node-titles="graphDupes"
           :described-skill="describedSkill"
           :description-id="SKILL_DESCRIPTION_ID"
-          @highlight="onMentionHover(index)"
-          @pick="pickMention(match)"
+          @highlight="onMentionHover"
+          @pick="pickMention"
           @description-enter="keepDescriptionOpen"
           @description-leave="leaveDescription"
           @description-focusout="onDescriptionFocusOut"
@@ -675,10 +764,20 @@ defineExpose({
           @description-dismiss="onDescriptionDismiss"
         />
         <MentionMenuStatus
-          v-if="!mentionHasResults"
+          v-if="showEmptyMentionStatus"
           :label="emptyMentionLabel"
-          :retryable="skillsRetryVisible"
+        />
+        <MentionMenuStatus
+          v-if="userSkillMentionStatus"
+          :label="userSkillMentionStatus.label"
+          :retryable="userSkillMentionStatus.retryable"
           @retry="skills.ensurePacks()"
+        />
+        <MentionMenuStatus
+          v-if="comfySkillMentionStatus"
+          :label="comfySkillMentionStatus.label"
+          :retryable="comfySkillMentionStatus.retryable"
+          @retry="builtinSkills.refreshSkills()"
         />
       </div>
 
@@ -691,10 +790,7 @@ defineExpose({
 
       <slot name="aboveInput" />
 
-      <div
-        data-testid="composer-input-box"
-        class="relative -m-px flex max-h-[50dvh] min-h-28 min-w-0 flex-col rounded-lg border border-border/50 bg-secondary transition-colors focus-within:border-muted-foreground"
-      >
+      <div data-testid="composer-input-box" :class="inputBoxClass">
         <slot name="insideInput" />
         <AssetTray
           v-if="composer.attachments.value.length"
@@ -710,7 +806,7 @@ defineExpose({
           :class="
             cn(
               'flex shrink-0 items-center gap-1 text-xs text-muted-foreground',
-              uploadingAttachmentCount > 0 && 'px-3 pb-2'
+              uploadingAttachmentCount > 0 && 'px-3 pb-2',
             )
           "
         >
@@ -723,10 +819,7 @@ defineExpose({
           </template>
         </div>
 
-        <div
-          data-testid="composer-inline-input"
-          class="flex max-h-100 min-h-16 flex-col overflow-x-hidden overflow-y-auto"
-        >
+        <div data-testid="composer-inline-input" :class="inputAreaClass">
           <div
             v-if="workflowSelecting"
             role="status"
@@ -787,7 +880,7 @@ defineExpose({
           </div>
         </div>
 
-        <div class="flex shrink-0 items-center justify-between px-3 py-2">
+        <div class="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
           <div class="flex items-center gap-1">
             <ComposerAddMenu
               :can-attach
@@ -800,40 +893,50 @@ defineExpose({
               :skills="skills.packs"
               :skills-status="skillsMenuStatus"
               :skills-status-message="skillsMenuStatusMessage"
+              :comfy-skills="builtinSkills.visibleSkills"
+              :comfy-skills-status="comfySkillsMenuStatus"
+              :comfy-skills-status-message="comfySkillsMenuStatusMessage"
               @select-nodes="onSelectNodes"
               @attach="emit('attach')"
               @open-assets="emit('openAssets')"
               @request-workflow-references="emit('requestWorkflowReferences')"
-              @request-skills="skills.refreshPacks()"
+              @request-skills="requestSkills"
               @retry-skills="skills.ensurePacks()"
+              @retry-comfy-skills="builtinSkills.refreshSkills()"
               @select-skill="pickSkill($event, 'add_menu')"
               @manage-skills="emit('manageSkills')"
               @focus-prompt="focusEditor"
             />
-            <Button
-              :tooltip="t('agent.reference')"
-              type="button"
-              variant="muted-textonly"
-              size="icon"
-              :aria-label="t('agent.reference')"
-              @click="openReferenceMenu"
-            >
-              <span class="text-base/4 font-medium">@</span>
-            </Button>
+            <ComposerSkillsMenu
+              v-if="skills.enabled"
+              :skills="skills.packs"
+              :status="skillsMenuStatus"
+              :status-message="skillsMenuStatusMessage"
+              :comfy-skills="builtinSkills.visibleSkills"
+              :comfy-status="comfySkillsMenuStatus"
+              :comfy-status-message="comfySkillsMenuStatusMessage"
+              @opened="requestSkills"
+              @retry="skills.ensurePacks()"
+              @retry-comfy="builtinSkills.refreshSkills()"
+              @pick="pickSkill($event, 'skills_button')"
+              @manage="emit('manageSkills')"
+              @focus-prompt="focusEditor"
+            />
           </div>
 
           <ComposerSendCluster
             :editing
             :show-stop="showStop"
+            :hide-send="hideSend"
+            :stop-disabled="openingChat"
             :tooltip="primaryActionTooltip"
-            :label="primaryActionLabel"
-            :shortcut="primaryActionShortcut"
             :blocked-reason="sendBlockedReason"
             :aria-disabled="primaryActionAriaDisabled"
             :cancel-edit-disabled="derivingWorkflow"
             :disabled="primaryActionDisabled"
             @cancel-edit="promptQueue.cancelEdit()"
             @primary="onPrimaryAction"
+            @stop="onStopButton"
           />
         </div>
       </div>
