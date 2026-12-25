@@ -2,7 +2,7 @@
   <Tabs v-model="bottomPanelStore.activeBottomPanelTabId" class="h-full gap-0">
     <TabsList variant="panel" class="w-full shrink-0">
       <div class="flex w-full justify-between">
-        <div class="tabs-container">
+        <div class="tabs-container flex min-w-0 flex-1 gap-1 overflow-x-auto">
           <TabsTrigger
             v-for="tab in bottomPanelStore.bottomPanelTabs"
             :key="tab.id"
@@ -10,6 +10,7 @@
             variant="panel"
             :class="
               cn(
+                'shrink-0',
                 bottomPanelStore.bottomPanelTabs.length === 1 &&
                   'pointer-events-none data-[state=active]:bg-transparent data-[state=active]:text-muted-foreground',
               )
@@ -20,15 +21,18 @@
             </span>
           </TabsTrigger>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex shrink-0 items-center gap-2">
           <Button
             v-if="isShortcutsTabActive"
             variant="muted-textonly"
             size="sm"
+            :aria-label="t('shortcuts.manageShortcuts')"
             @click="openKeybindingSettings"
           >
             <i class="icon-[lucide--settings]" />
-            {{ $t('shortcuts.manageShortcuts') }}
+            <span class="max-sm:hidden">{{
+              $t('shortcuts.manageShortcuts')
+            }}</span>
           </Button>
           <Button
             class="justify-self-end"

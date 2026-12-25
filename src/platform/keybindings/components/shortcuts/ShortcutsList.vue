@@ -2,7 +2,7 @@
   <div class="shortcuts-list flex justify-center">
     <div
       data-testid="shortcuts-columns"
-      class="grid h-full w-[90%] grid-cols-1 gap-4 md:grid-cols-3 md:gap-24"
+      class="grid h-full w-full grid-cols-1 gap-4 sm:w-[90%] md:grid-cols-3 md:gap-24"
     >
       <div
         v-for="(subcategoryCommands, subcategory) in filteredSubcategories"
@@ -21,15 +21,15 @@
             :key="command.id"
             class="shortcut-item flex items-center justify-between rounded-sm py-2 transition-colors duration-200"
           >
-            <div class="shortcut-info grow pr-4">
-              <div class="shortcut-name text-sm font-medium">
+            <div class="shortcut-info min-w-0 grow pr-4">
+              <div class="shortcut-name text-sm font-medium break-words">
                 {{ t(`commands.${normalizeI18nKey(command.id)}.label`) }}
               </div>
             </div>
 
             <div class="keybinding-display shrink-0">
               <div
-                class="keybinding-combo flex gap-1"
+                class="keybinding-combo flex flex-wrap justify-end gap-1"
                 :aria-label="`Keyboard shortcut: ${command.keybinding!.combo.getKeySequences().join(' + ')}`"
               >
                 <span

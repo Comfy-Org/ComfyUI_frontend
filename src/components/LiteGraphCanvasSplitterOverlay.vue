@@ -129,7 +129,7 @@
                       :tabindex="bottomPanelRendered ? 0 : -1"
                       :class="
                         cn(
-                          'pointer-events-auto translate-y-1 rounded-t-lg',
+                          'pointer-events-auto translate-y-1 rounded-t-lg max-sm:hidden',
                           !bottomPanelRendered && 'hidden',
                         )
                       "
@@ -140,7 +140,7 @@
                       id="bottom-panel"
                       :order="2"
                       :default-size="bottomPanelDefaultSizes[1]"
-                      class="bottom-panel pointer-events-auto max-w-full overflow-x-auto rounded-lg border bg-background focus-visible:outline-hidden"
+                      class="bottom-panel pointer-events-auto max-w-full overflow-x-auto rounded-lg border bg-background focus-visible:outline-hidden max-sm:fixed max-sm:inset-0 max-sm:z-overlay max-sm:h-dvh max-sm:rounded-none max-sm:border-0"
                     >
                       <slot name="bottom-panel" />
                     </SplitterPanel>
