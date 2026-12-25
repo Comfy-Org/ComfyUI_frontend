@@ -4274,6 +4274,10 @@ function interiorEvidence(interior: DocInterior, node: LGraphNode): number {
   return evidence
 }
 
+/**
+ * Compares against the widgets `LGraphNode.serialize` saves, so a display-only
+ * preview mounted ahead of a saved widget does not shift positional values.
+ */
 function widgetsMatch(
   widgets: DocInterior['widgets'],
   node: LGraphNode,
