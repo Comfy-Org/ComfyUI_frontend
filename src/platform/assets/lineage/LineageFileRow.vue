@@ -6,7 +6,12 @@
       :label="t('assetLineage.unavailable')"
     />
     <div v-else-if="file.phase === 'failed'">
-      <Button variant="secondary" size="sm" @click="reload">
+      <Button
+        variant="secondary"
+        size="sm"
+        class="bg-white/7 text-white hover:bg-white/11"
+        @click="reload"
+      >
         {{ t('assetLineage.tryAgain') }}
       </Button>
     </div>
@@ -65,6 +70,7 @@ import AssetFileTile from '@/platform/assets/components/AssetFileTile.vue'
 import LineageMissingRow from '@/platform/assets/lineage/LineageMissingRow.vue'
 import LineageNote from '@/platform/assets/lineage/LineageNote.vue'
 import { useLineageFile } from '@/platform/assets/lineage/useLineageFile'
+import { useLineageOrigin } from '@/platform/assets/lineage/useLineageOrigin'
 import { resolveMediaSrc } from '@/platform/assets/utils/assetUrlUtil'
 import { resolveAssetViewer } from '@/platform/assets/utils/assetViewer'
 
@@ -77,7 +83,6 @@ const emit = defineEmits<{ open: [asset: AssetItem] }>()
 
 const { t, d } = useI18n()
 const { file, reload } = useLineageFile(() => assetId)
-const { file: source } = useLineageFile(() => group?.sources.at(0)?.asset_id)
 
 const thumbnailFailed = ref(false)
 const thumbnail = computed(() => {
@@ -96,23 +101,5 @@ const createdOn = computed(() => {
   return d(created, { month: 'short', day: 'numeric' })
 })
 
-const origin = computed(() => {
-  if (!group || source.value.phase !== 'ready') return undefined
-  const line = t(
-    group.edit ? 'assetLineage.editedFrom' : 'assetLineage.sameContentAs',
-    { file: getAssetDisplayName(source.value.asset) },
-    { escapeParameter: false },
-  )
-  const hasMore = group.sources.length > 1 || group.sources_truncated
-  return hasMore ? `${line} ${t('assetLineage.andMore')}` : line
-})
-
-const editNote = computed(() => {
-  if (group?.edit?.via === 'edited' && group.edit.claimed) {
-    return t('assetLineage.help.editClaimed')
-  }
-  return group?.edit?.via === 'stripped'
-    ? t('assetLineage.help.editStripped')
-    : undefined
-})
+const { line: origin, editNote } = useLineageOrigin(() => group)
 </script>

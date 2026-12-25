@@ -69,6 +69,22 @@ function shouldLoadFullOutputs(
   )
 }
 
+function unresolvedOutputId(jobId: string, outputKey: string) {
+  return `${jobId}-${outputKey}`
+}
+
+export function isUnresolvedOutput(
+  asset: AssetItem,
+  metadata: OutputAssetMetadata,
+) {
+  const key = getOutputKey({
+    nodeId: metadata.nodeId,
+    subfolder: metadata.subfolder,
+    filename: asset.name,
+  })
+  return key !== null && asset.id === unresolvedOutputId(metadata.jobId, key)
+}
+
 /**
  * Maps a job's outputs to AssetItems with ids derived from the composite
  * `[nodeId, subfolder, filename]` key. Records sharing a composite key are
@@ -108,7 +124,7 @@ function mapOutputsToAssetItems({
     seenOutputKeys.add(outputKey)
 
     const item: AssetItem = {
-      id: output.assetId || `${jobId}-${outputKey}`,
+      id: output.assetId || unresolvedOutputId(jobId, outputKey),
       name: output.filename,
       display_name: output.display_name,
       size: 0,
@@ -205,6 +221,22 @@ function createUniquePairing(
   }
 }
 
+/**
+ * Resolves persisted job outputs to real asset entities via
+ * GET /api/jobs/{job_id}/assets, matching by filename (the stable identifier
+ * across the history and asset id spaces). Cloud-only; degrades to the
+ * unresolved items when the endpoint returns nothing (e.g. not yet deployed).
+ *
+ * An output that already carries an asset ID is matched only on that ID.
+ *
+ * A filename duplicated on either side — among the outputs or among the
+ * returned assets — falls back to `(filename, node_id)`, which separates the
+ * common collision of one filename written by two different nodes. An output
+ * still ambiguous under that pair, or whose asset carries no `node_id`, is
+ * left unresolved: `zJobOutputAsset` carries no subfolder and the endpoint's
+ * ordering is unspecified, so nothing else pairs duplicates reliably, and a
+ * wrong pairing would render one file's preview under another's identity.
+ */
 async function enrichWithJobAssets(
   jobId: string,
   items: AssetItem[],

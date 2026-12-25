@@ -35,6 +35,7 @@ const zWorkspaceReply = z.discriminatedUnion('type', [
 ])
 
 let requested = false
+let launchAccountId: string | null = null
 interface ActiveHandoff {
   controller: AbortController
   promoting: boolean
@@ -116,6 +117,7 @@ export function needsWorkspaceAccountChoice(): boolean {
 /** Waits for a promotion and reports whether another sign-in can proceed. */
 export function cancelWorkspaceSignInHandoff(): Promise<boolean> | undefined {
   requested = false
+  launchAccountId = null
   if (isWorkspaceAccountPromotionStalled()) return Promise.resolve(false)
   if (activeHandoff?.promoting) {
     return activeHandoff.boot?.then(() => !isWorkspaceAccountPromotionStalled())
@@ -150,10 +152,16 @@ export function requireWorkspaceAccountChoice(): void {
   safeSessionStorage.setItem(ACCOUNT_CHOICE_KEY, '1')
 }
 
+/** Whether the Comfy Workspace launch named this Cloud user as the account that started it. */
+export function isWorkspaceLaunchAccount(userId: string | undefined): boolean {
+  return userId !== undefined && userId === launchAccountId
+}
+
 /** Takes the Comfy Workspace sign-in request off the URL before routing. */
 export function captureSignInHandoff(): void {
   const url = new URL(globalThis.location.href)
-  const markedLaunch = url.searchParams.has(START_PARAM)
+  launchAccountId = url.searchParams.get(START_PARAM)
+  const markedLaunch = launchAccountId !== null
   if (markedLaunch) {
     url.searchParams.delete(START_PARAM)
     globalThis.history.replaceState(globalThis.history.state, '', url)
