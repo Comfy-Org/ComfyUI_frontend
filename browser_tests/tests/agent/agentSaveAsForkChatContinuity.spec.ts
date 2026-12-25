@@ -6,6 +6,7 @@ import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { workflowSelectionTest as test } from '@e2e/fixtures/agentWorkflowSelectionFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { WorkflowsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   agentThreadPage,
@@ -13,6 +14,7 @@ import {
   agentUserTranscript,
 } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { WorkspaceStore } from '@e2e/types/globals'
 import { expect } from '@playwright/test'
 import type { Page, WebSocketRoute } from '@playwright/test'
 
@@ -35,9 +37,35 @@ type WorkflowSelection = Parameters<
   Parameters<typeof test>[2]
 >[0]['workflowSelection']
 
+function nodeTitlesOf(graph: Record<string, unknown> | undefined): string[] {
+  const nodes = graph?.nodes
+  if (!Array.isArray(nodes)) return []
+  return nodes.flatMap((node: unknown) =>
+    typeof node === 'object' &&
+    node !== null &&
+    'title' in node &&
+    typeof node.title === 'string'
+      ? [node.title]
+      : [],
+  )
+}
+
+/** Adds a titled note to the visible tab's graph, so its sent graph can be recognized. */
+async function markVisibleGraph(page: Page, title: string) {
+  await page.evaluate((noteTitle) => {
+    const workflow = (window.app!.extensionManager as WorkspaceStore).workflow
+      .activeWorkflow!
+    const note = window.LiteGraph!.createNode('Note')!
+    note.title = noteTitle
+    window.app!.graph.add(note)
+    workflow.changeTracker.captureCanvasState()
+  }, title)
+}
+
 interface PostedMessage {
   content: string
   workflowId: string | undefined
+  nodeTitles: string[]
 }
 
 /**
@@ -47,6 +75,7 @@ interface PostedMessage {
 async function chatOnSavedWorkflow(
   page: Page,
   workflowSelection: WorkflowSelection,
+  saveFirst = false,
 ) {
   let socket: WebSocketRoute | undefined
   let transcript: AgentMessage[] = []
@@ -62,38 +91,45 @@ async function chatOnSavedWorkflow(
   await page.route('**/api/agent/run-mode', (route) =>
     route.fulfill(jsonRoute(runMode)),
   )
-  const thread = agentThreadSummary(TURN.thread_id, PROMPT, {
-    workflow_id: TURN.workflow_id,
-  })
+  const chatId = () =>
+    saveFirst
+      ? (workflowSelection.savedWorkflowId(SAVED_NAME) ?? TURN.workflow_id)
+      : TURN.workflow_id
+  const thread = () =>
+    agentThreadSummary(TURN.thread_id, PROMPT, {
+      workflow_id: chatId(),
+    })
   await page.route('**/api/agent/threads{,?*}', (route) => {
     const workflowId = new URL(route.request().url()).searchParams.get(
       'workflow_id',
     )
     const hasChat =
-      transcript.length > 0 && (!workflowId || workflowId === TURN.workflow_id)
-    return route.fulfill(jsonRoute(agentThreadPage(hasChat ? [thread] : [])))
+      transcript.length > 0 && (!workflowId || workflowId === chatId())
+    return route.fulfill(jsonRoute(agentThreadPage(hasChat ? [thread()] : [])))
   })
   await page.route('**/api/agent/threads/*/messages', (route) => {
     const request = route.request()
     if (request.method() === 'GET') return route.fulfill(jsonRoute(transcript))
-    const { client_message_id, workflow_id, content } =
+    const { client_message_id, workflow_id, content, draft } =
       zAgentPostMessageRequest.parse(request.postDataJSON())
-    posted.push({ content, workflowId: workflow_id })
+    posted.push({
+      content,
+      workflowId: workflow_id,
+      nodeTitles: nodeTitlesOf(draft?.content),
+    })
     if (transcript.length === 0)
-      transcript = agentUserTranscript(
-        TURN.thread_id,
-        TURN.workflow_id,
-        PROMPT,
-      ).map((message) => ({
-        ...message,
-        content: { text: PROMPT, client_message_id },
-      }))
+      transcript = agentUserTranscript(TURN.thread_id, chatId(), PROMPT).map(
+        (message) => ({
+          ...message,
+          content: { text: PROMPT, client_message_id },
+        }),
+      )
     if (posted.length > 1) messageId = randomUUID()
     return route.fulfill({
       ...jsonRoute({
         ...TURN,
         message_id: messageId,
-        workflow_id: workflow_id ?? TURN.workflow_id,
+        workflow_id: workflow_id ?? chatId(),
       }),
       status: 202,
     })
@@ -128,13 +164,14 @@ async function chatOnSavedWorkflow(
     enMessages.agent.viewingDifferentWorkflow,
   )
 
+  const existingTab = saveFirst ? await saveAs(SAVED_NAME) : undefined
   await panel.open()
   await panel.sendMessage(PROMPT)
   await expect(panel.stopButton).toBeVisible()
   await finishTurn()
   await expect(panel.userMessageBubbles).toHaveText([PROMPT])
 
-  const savedTab = await saveAs(SAVED_NAME)
+  const savedTab = existingTab ?? (await saveAs(SAVED_NAME))
   await expect(panel.userMessageBubbles).toHaveText([PROMPT])
   const originalId = workflowSelection.savedWorkflowId(SAVED_NAME)
   expect(originalId).toBeDefined()
@@ -151,10 +188,55 @@ async function chatOnSavedWorkflow(
   }
 }
 
+async function sendFromOriginal(
+  page: Page,
+  chat: Awaited<ReturnType<typeof chatOnSavedWorkflow>>,
+) {
+  const { panel, topbar, posted, savedTab, originalId } = chat
+  await expect(savedTab.and(topbar.getActiveTab())).toBeVisible()
+  await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+  await markVisibleGraph(page, 'Original only')
+  await panel.sendMessage(ORIGINAL_FOLLOW_UP)
+  await expect.poll(() => posted.length).toBe(2)
+  expect.soft(posted[1].workflowId).toBe(originalId)
+  expect(posted[1].nodeTitles).toContain('Original only')
+}
+
 test.describe(
   'Agent chat follows Save As of a saved workflow',
   { tag: ['@cloud', '@agent'] },
   () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26017#discussion_r5053001555
+    test('sends the original graph and id after reopening from the sidebar on reload', async ({
+      page,
+      workflowSelection,
+    }) => {
+      const chat = await chatOnSavedWorkflow(page, workflowSelection, true)
+      await chat.saveAs(COPY_NAME)
+      await chat.panel.reload()
+      await expect(chat.panel.userMessageBubbles).toHaveText([PROMPT])
+      const sidebar = new WorkflowsSidebarTab(page)
+      await sidebar.open()
+      await sidebar
+        .getPersistedItem(SAVED_NAME)
+        .filter({ hasText: /^Portrait Study$/ })
+        .click()
+      await sidebar.close()
+      await sendFromOriginal(page, chat)
+    })
+
+    test('sends the original graph and id after a second Save As', async ({
+      page,
+      workflowSelection,
+    }) => {
+      const chat = await chatOnSavedWorkflow(page, workflowSelection, true)
+      await chat.saveAs(COPY_NAME)
+      await chat.saveAs('Portrait Study v3')
+      await expect(chat.topbar.tabs).toHaveCount(3)
+      await chat.savedTab.click()
+      await sendFromOriginal(page, chat)
+    })
+
     test('keeps the chat on the copy, and each tab sends under its own id', async ({
       page,
       workflowSelection,
