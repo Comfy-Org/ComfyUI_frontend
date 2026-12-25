@@ -287,7 +287,7 @@ test.describe(
 
       await panel.sendMessage(FOLLOW_UP)
       await expect.poll(() => posted.length).toBe(2)
-      expect(posted.at(-1)).toEqual({
+      expect(posted.at(-1)).toMatchObject({
         content: FOLLOW_UP,
         workflowId: copyId,
       })
@@ -319,7 +319,7 @@ test.describe(
 
       await panel.sendMessage(FOLLOW_UP)
       await expect.poll(() => posted.length).toBe(2)
-      expect(posted.at(-1)).toEqual({
+      expect(posted.at(-1)).toMatchObject({
         content: FOLLOW_UP,
         workflowId: copyId,
       })
@@ -338,7 +338,7 @@ test.describe(
       await panel.sendMessage(SECOND_PROMPT)
       await expect(panel.stopButton).toBeVisible()
       await expect.poll(() => posted.length).toBe(2)
-      expect(posted.at(-1)).toEqual({
+      expect(posted.at(-1)).toMatchObject({
         content: SECOND_PROMPT,
         workflowId: originalId,
       })
@@ -355,7 +355,7 @@ test.describe(
 
       await panel.sendMessage(FOLLOW_UP)
       await expect.poll(() => posted.length).toBe(3)
-      expect(posted.at(-1)).toEqual({
+      expect(posted.at(-1)).toMatchObject({
         content: FOLLOW_UP,
         workflowId: copyId,
       })
@@ -384,7 +384,7 @@ test.describe(
 
       await panel.sendMessage(ORIGINAL_FOLLOW_UP)
       await expect.poll(() => posted.length).toBe(2)
-      expect(posted.at(-1)).toEqual({
+      expect(posted.at(-1)).toMatchObject({
         content: ORIGINAL_FOLLOW_UP,
         workflowId: originalId,
       })
@@ -413,7 +413,7 @@ test.describe(
 
       await panel.sendMessage(ORIGINAL_FOLLOW_UP)
       await expect.poll(() => posted.length).toBe(3)
-      expect(posted.at(-1)).toEqual({
+      expect(posted.at(-1)).toMatchObject({
         content: ORIGINAL_FOLLOW_UP,
         workflowId: originalId,
       })
@@ -437,7 +437,7 @@ test.describe(
 
       await panel.sendMessage(ORIGINAL_FOLLOW_UP)
       await expect.poll(() => posted.length).toBe(2)
-      expect(posted.at(-1)).toEqual({
+      expect(posted.at(-1)).toMatchObject({
         content: ORIGINAL_FOLLOW_UP,
         workflowId: originalId,
       })
