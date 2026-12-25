@@ -11,6 +11,8 @@ interface AgentSaveAsTargetFollowOptions {
   boundWorkflowId: () => string | null
   /** A turn is still being sent or streamed. */
   turnRunning: () => boolean
+  /** The tab remembers the chat that is open in the panel. */
+  showsOpenChat: (workflow: ComfyWorkflow) => boolean
 }
 
 /**
@@ -24,10 +26,16 @@ interface AgentSaveAsTargetFollowOptions {
  * it to the copy again. Closing the copy returns the target to the original
  * (closing the original sends it to the copy). A turn already running keeps
  * its target until it settles; the target then follows the visible side.
+ *
+ * The pair lives in memory only: a reload drops it, and closing a side or a
+ * later Save As replaces it. Both sides still remember the moved chat, so
+ * whenever the visible tab remembers the open chat and the retained target is
+ * another tab, the target moves to the visible tab once no turn is running.
  */
 export function useAgentSaveAsTargetFollow({
   boundWorkflowId,
   turnRunning,
+  showsOpenChat,
 }: AgentSaveAsTargetFollowOptions) {
   const workflowStore = useWorkflowStore()
   const panelStore = useAgentPanelStore()
@@ -109,5 +117,28 @@ export function useAgentSaveAsTargetFollow({
       workflowStore.openWorkflows.length,
     ],
     align,
+  )
+
+  // A visible tab that remembers the open chat is where that chat lives, even
+  // after the in-memory pair is gone (reload, close and reopen, a second
+  // Save As). A retained target left on another tab would send there.
+  watch(
+    () => {
+      if (turnRunning()) return null
+      const visible = workflowStore.activeWorkflow
+      const target = panelStore.selectedWorkflow
+      if (
+        visible === null ||
+        target === null ||
+        target.instanceId === visible.instanceId ||
+        !panelStore.isRetainedTarget(target) ||
+        !showsOpenChat(visible)
+      )
+        return null
+      return visible
+    },
+    (visible) => {
+      if (visible !== null) panelStore.setWorkflowTarget(visible)
+    },
   )
 }

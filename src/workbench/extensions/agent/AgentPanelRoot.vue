@@ -905,6 +905,7 @@ const isSending = computed(
 useAgentSaveAsTargetFollow({
   boundWorkflowId: () => boundWorkflowId.value,
   turnRunning: () => isSending.value || isStreaming.value,
+  showsOpenChat: (workflow) => showsRememberedChatOf(workflow),
 })
 
 conversationStore.adoptInitialBlankTab(

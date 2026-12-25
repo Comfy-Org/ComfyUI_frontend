@@ -32,11 +32,15 @@ async function chatRetainedOnSource(boundWorkflowId = 'wf-source') {
   panel.setWorkflowTarget(source)
 
   const turnRunning = ref(false)
+  // Tabs whose remembered chat is the open chat (none unless a case says so).
+  const showingOpenChat = ref(new Set<string>())
   const scope = effectScope()
   scope.run(() =>
     useAgentSaveAsTargetFollow({
       boundWorkflowId: () => boundWorkflowId,
       turnRunning: () => turnRunning.value,
+      showsOpenChat: (workflow) =>
+        showingOpenChat.value.has(workflow.instanceId),
     }),
   )
   onTestFinished(() => scope.stop())
@@ -49,7 +53,18 @@ async function chatRetainedOnSource(boundWorkflowId = 'wf-source') {
     await nextTick()
   }
   await show(copy)
-  return { workflows, panel, source, copy, turnRunning, show }
+  const showOpenChatOn = (...tabs: ComfyWorkflow[]) => {
+    showingOpenChat.value = new Set(tabs.map((tab) => tab.instanceId))
+  }
+  return {
+    workflows,
+    panel,
+    source,
+    copy,
+    turnRunning,
+    show,
+    showOpenChatOn,
+  }
 }
 
 describe('useAgentSaveAsTargetFollow', () => {
@@ -183,5 +198,109 @@ describe('useAgentSaveAsTargetFollow', () => {
     await nextTick()
 
     expect(panel.selectedWorkflow?.instanceId).toBe(second.instanceId)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26017#discussion_r5053001555
+  it('targets the original when it is shown with the open chat after a reload dropped the Save As pair', async () => {
+    const { panel, source, copy, show, showOpenChatOn } =
+      await chatRetainedOnSource()
+    // After a reload no Save As event is replayed: the restored chat is
+    // retained on the copy, and both tabs remember it.
+    panel.setWorkflowTarget(copy)
+    showOpenChatOn(source, copy)
+    await nextTick()
+
+    await show(source)
+
+    expect(panel.selectedWorkflow?.instanceId).toBe(source.instanceId)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26017#discussion_r5053001555
+  it('targets the original when the user goes back to it after a second Save As', async () => {
+    const { workflows, panel, source, copy, show, showOpenChatOn } =
+      await chatRetainedOnSource()
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+    const second = savedTab(
+      'workflows/Portrait Study v3.json',
+      '5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f',
+    )
+    workflows.attachWorkflow(second, 2)
+    await show(second)
+    workflows.reportSavedAs(copy, second)
+    await nextTick()
+    expect(panel.selectedWorkflow?.instanceId).not.toBe(source.instanceId)
+    showOpenChatOn(source, copy, second)
+
+    await show(source)
+
+    expect(panel.selectedWorkflow?.instanceId).toBe(source.instanceId)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26017#discussion_r5053001555
+  it('targets the original again when it is closed and reopened', async () => {
+    const { workflows, panel, source, copy, show, showOpenChatOn } =
+      await chatRetainedOnSource()
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+    await workflows.closeWorkflow(source)
+    await nextTick()
+    expect(panel.selectedWorkflow?.instanceId).toBe(copy.instanceId)
+
+    const reopened = savedTab(
+      SOURCE_PATH,
+      '3d4d7f1e-3c8b-4a0a-9a3c-1d2e3f4a5b6c',
+    )
+    workflows.attachWorkflow(reopened, 0)
+    showOpenChatOn(reopened, copy)
+    await show(reopened)
+
+    expect(panel.selectedWorkflow?.instanceId).toBe(reopened.instanceId)
+  })
+
+  it('retargets a tab only once it shows the open chat', async () => {
+    const { panel, source, copy, show, showOpenChatOn } =
+      await chatRetainedOnSource()
+    panel.setWorkflowTarget(copy)
+    await show(source)
+    expect(panel.selectedWorkflow?.instanceId).toBe(copy.instanceId)
+
+    showOpenChatOn(source, copy)
+    await nextTick()
+
+    expect(panel.selectedWorkflow?.instanceId).toBe(source.instanceId)
+  })
+
+  it('keeps a running turn on its target while another tab shows the open chat', async () => {
+    const { panel, source, copy, turnRunning, show, showOpenChatOn } =
+      await chatRetainedOnSource()
+    panel.setWorkflowTarget(copy)
+    showOpenChatOn(source, copy)
+    turnRunning.value = true
+    await nextTick()
+
+    await show(source)
+    expect(panel.selectedWorkflow?.instanceId).toBe(copy.instanceId)
+
+    turnRunning.value = false
+    await nextTick()
+
+    expect(panel.selectedWorkflow?.instanceId).toBe(source.instanceId)
+  })
+
+  it('does not retarget a tab that shows another chat', async () => {
+    const { workflows, panel, source, copy, show, showOpenChatOn } =
+      await chatRetainedOnSource()
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+    showOpenChatOn(copy)
+    const other = savedTab(
+      'workflows/Elsewhere.json',
+      '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d',
+    )
+    workflows.attachWorkflow(other, 2)
+    await show(other)
+
+    expect(panel.selectedWorkflow?.instanceId).toBe(copy.instanceId)
   })
 })
