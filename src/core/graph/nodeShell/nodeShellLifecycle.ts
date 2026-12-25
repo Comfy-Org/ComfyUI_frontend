@@ -95,6 +95,17 @@ export function adoptNodeComponents(
 }
 
 /**
+ * Keeps an unregistered node's shell-state id equal to the id it reads back.
+ * An own `id` property that `restoreShadowedNodeId` cannot remove would
+ * otherwise register the node under a stale id, and every remint after a
+ * collision would miss shell state and retry forever.
+ */
+function syncUnregisteredStateId(node: LGraphNode): void {
+  if (node._graphScope || node._state.id === node.id) return
+  node._state = { ...node._state, id: node.id }
+}
+
+/**
  * Registers a node's shell state and its widget bindings with the app
  * stores. Call once the node has a valid id and graph reference. Retries
  * with a freshly minted id on a registration collision.
@@ -104,9 +115,11 @@ export function attachNodeToStores(
   node: LGraphNode,
   mintId: () => NodeId,
 ): void {
+  syncUnregisteredStateId(node)
   while (!registerNodeState(graph, node)) {
     const collidedId = node.id
     node.id = mintId()
+    syncUnregisteredStateId(node)
     console.warn(
       `[nodeShell] Node id ${collidedId} is already registered in root graph ${graph.rootGraph.id}; reminted as ${node.id}.`,
     )

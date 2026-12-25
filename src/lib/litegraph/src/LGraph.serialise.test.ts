@@ -734,6 +734,23 @@ describe('LGraph Serialisation', () => {
       ).toEqual([node.id])
     })
 
+    test('registers under the assigned id when the own id cannot be removed', ({
+      expect,
+    }) => {
+      const graph = new LGraph()
+      const node = new LGraphNode('Locked shadow')
+      Object.defineProperty(node, 'id', {
+        value: -1,
+        writable: true,
+        enumerable: true,
+        configurable: false,
+      })
+      graph.add(node)
+
+      expect(node.id).not.toBe(toNodeId(-1))
+      expect(node._state.id).toBe(node.id)
+    })
+
     test('serialises from stored state without reporting a mismatch', ({
       expect,
     }) => {
