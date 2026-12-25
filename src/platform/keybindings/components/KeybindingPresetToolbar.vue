@@ -1,10 +1,10 @@
 <template>
-  <div class="flex items-center gap-2">
+  <div :class="cn('flex items-center gap-2', className)">
     <Button v-if="showSaveButton" size="lg" @click="handleSavePreset">
       {{ $t('g.keybindingPresets.saveChanges') }}
     </Button>
     <Select v-model="selectedPreset">
-      <SelectTrigger class="w-64">
+      <SelectTrigger class="w-64 max-w-full">
         <SelectValue :placeholder="$t('g.keybindingPresets.default')">
           {{ displayLabel }}
         </SelectValue>
@@ -52,13 +52,15 @@ import SelectItem from '@comfyorg/design-system/select/SelectItem'
 import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useKeybindingPresetService } from '@/platform/keybindings/presetService'
 
-const { presetNames } = defineProps<{
+const { presetNames, class: className } = defineProps<{
   presetNames: string[]
+  class?: string
 }>()
 
 const emit = defineEmits<{

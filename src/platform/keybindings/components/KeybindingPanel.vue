@@ -1,6 +1,6 @@
 <template>
   <div class="keybinding-panel flex min-w-0 flex-col gap-2 overflow-x-hidden">
-    <Teleport defer to="#keybinding-panel-header">
+    <Teleport v-if="isDesktop" defer to="#keybinding-panel-header">
       <SearchInput
         v-model="searchQuery"
         :clear-label="$t('g.clear')"
@@ -15,8 +15,20 @@
         "
       />
     </Teleport>
+    <SearchInput
+      v-else
+      v-model="searchQuery"
+      :clear-label="$t('g.clear')"
+      :accessible-label="
+        $t('g.searchPlaceholder', { subject: $t('g.keybindings') })
+      "
+      class="w-full"
+      size="lg"
+      autofocus
+      :placeholder="$t('g.searchPlaceholder', { subject: $t('g.keybindings') })"
+    />
 
-    <Teleport defer to="#keybinding-panel-actions">
+    <Teleport v-if="isDesktop" defer to="#keybinding-panel-actions">
       <div class="flex items-center gap-2">
         <KeybindingPresetToolbar
           :preset-names
@@ -34,6 +46,23 @@
         </Menu>
       </div>
     </Teleport>
+    <div v-else class="flex items-center gap-2">
+      <KeybindingPresetToolbar
+        :preset-names
+        class="min-w-0 flex-1"
+        @presets-changed="refreshPresetList"
+      />
+      <Menu :items="menuEntries" align="end">
+        <template #trigger>
+          <Button
+            size="icon-lg"
+            data-testid="keybinding-preset-menu"
+            icon="icon-[lucide--ellipsis]"
+            :aria-label="$t('g.more')"
+          />
+        </template>
+      </Menu>
+    </div>
 
     <ContextMenu :model="rowMenuItems" @close-auto-focus="restoreRowFocus">
       <Table
@@ -125,6 +154,7 @@ import TableRow from '@comfyorg/design-system/table/TableRow'
 import TableSortHead from '@comfyorg/design-system/table/TableSortHead'
 import type { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import { useMediaQuery } from '@vueuse/core'
 import { RovingFocusGroup } from 'reka-ui'
 import { computed, onMounted, ref, watch } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
@@ -156,6 +186,7 @@ const commandStore = useCommandStore()
 const dialogStore = useDialogStore()
 const { t } = useI18n()
 const toast = useToast()
+const isDesktop = useMediaQuery('(min-width: 640px)')
 
 const presetNames = ref<string[]>([])
 
