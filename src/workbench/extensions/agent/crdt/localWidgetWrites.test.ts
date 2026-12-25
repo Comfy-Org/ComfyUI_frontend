@@ -7,6 +7,22 @@ function setWidget(value: unknown, widget = 'text'): GraphOperation {
   return { op: 'set_widget', node_id: 7, widget, value }
 }
 
+function setInteriorWidget(
+  value: unknown,
+  path: [string, ...string[]] = ['3', '7'],
+): GraphOperation {
+  return {
+    op: 'set_widget',
+    node_id: Number(path.at(-1)),
+    widget: 'steps',
+    value,
+    path,
+    inner_widget: 'steps',
+  }
+}
+
+const reachesSampler = (path: readonly string[]) => path.join(':') === '3:7'
+
 describe('LocalWidgetWrites', () => {
   it.for([
     {
@@ -40,7 +56,7 @@ describe('LocalWidgetWrites', () => {
       held: false,
     },
     {
-      name: 'ignores interior writes',
+      name: 'keeps interior writes off top-level registers',
       noted: [
         {
           op: 'set_widget',
@@ -113,10 +129,38 @@ describe('LocalWidgetWrites', () => {
     expect(writes.holds('7', 'text', 'agent')).toBe(true)
   })
 
+  it('holds an interior register only for the node its path reaches', () => {
+    const writes = new LocalWidgetWrites()
+    writes.note([setInteriorWidget(42), setInteriorWidget(9, ['4', '7'])])
+    expect(writes.holdsInterior(reachesSampler, 'steps', 30)).toBe(true)
+    expect(writes.holdsInterior(reachesSampler, 'cfg', 30)).toBe(false)
+    expect(writes.holdsInterior(() => false, 'steps', 30)).toBe(false)
+    expect(writes.holds('7', 'steps', 30)).toBe(false)
+  })
+
+  it('lifts an interior hold when a frame carries the local value', () => {
+    const writes = new LocalWidgetWrites()
+    writes.note([setInteriorWidget(42)])
+    expect(writes.holdsInterior(reachesSampler, 'steps', 42)).toBe(false)
+    expect(writes.holdsInterior(reachesSampler, 'steps', 30)).toBe(false)
+  })
+
+  it('settles an interior write by its op, not against top-level document values', () => {
+    const writes = new LocalWidgetWrites()
+    writes.note([setInteriorWidget(42)])
+    writes.settleAgainst(() => 42)
+    expect(writes.holdsInterior(reachesSampler, 'steps', 30)).toBe(true)
+    expect(writes.settle([setInteriorWidget(42)])).toEqual([
+      setInteriorWidget(42),
+    ])
+    expect(writes.holdsInterior(reachesSampler, 'steps', 30)).toBe(false)
+  })
+
   it('forgets every register on clear', () => {
     const writes = new LocalWidgetWrites()
-    writes.note([setWidget('hello')])
+    writes.note([setWidget('hello'), setInteriorWidget(42)])
     writes.clear()
     expect(writes.holds('7', 'text', 'agent')).toBe(false)
+    expect(writes.holdsInterior(reachesSampler, 'steps', 30)).toBe(false)
   })
 })

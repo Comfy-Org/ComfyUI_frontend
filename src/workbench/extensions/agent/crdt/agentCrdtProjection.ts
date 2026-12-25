@@ -3,7 +3,8 @@ import type { Op } from '@comfyorg/comfy-multi-player'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type * as Y from 'yjs'
 
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 
 import { recordDevEvent } from './crdtLog'
 import { DocChangeCollector } from './docChangeCollector'
@@ -151,6 +152,14 @@ function linkChanges(links: ReadonlySet<string>): FrameChanges {
   return { nodes: new Map(), widgets: new Map(), resyncNodes: new Map(), links }
 }
 
+function interiorPathReaches(
+  path: readonly string[],
+  node: LGraphNode,
+): boolean {
+  const root = node.graph?.rootGraph
+  return !!root && getNodeByExecutionId(root, path.join(':')) === node
+}
+
 function hasFrameChanges(changes: FrameChanges): boolean {
   const collections = [
     changes.nodes,
@@ -200,7 +209,10 @@ export class AgentCrdtProjection {
 
   constructor(
     private readonly getGraph: () => LGraph | null,
-    deps: Omit<LiveGraphApplierDeps, 'getGraph' | 'holdsLocalWrite'> = {},
+    deps: Omit<
+      LiveGraphApplierDeps,
+      'getGraph' | 'holdsLocalWrite' | 'holdsLocalInteriorWrite'
+    > = {},
   ) {
     this.applier = new LiveGraphApplier({
       ...deps,
@@ -213,6 +225,25 @@ export class AgentCrdtProjection {
         if (held) {
           recordDevEvent('local_widget_write_held', {
             node_id: nodeId,
+            name: widget,
+          })
+        }
+        return held ?? false
+      },
+      holdsLocalInteriorWrite: (node, widget, docValue) => {
+        const workflowId = this.projectingWorkflowId
+        const held =
+          workflowId !== null &&
+          this.localWrites
+            .get(workflowId)
+            ?.holdsInterior(
+              (path) => interiorPathReaches(path, node),
+              widget,
+              docValue,
+            )
+        if (held) {
+          recordDevEvent('local_widget_write_held', {
+            node_id: node.id,
             name: widget,
           })
         }

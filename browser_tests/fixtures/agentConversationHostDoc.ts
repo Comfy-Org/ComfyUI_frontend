@@ -176,6 +176,19 @@ export class HostDoc {
     return this.updateFrame(update, HOST_ACTOR, [])
   }
 
+  /** Whether `apply(operations)` would apply every op, leaving this doc unchanged. */
+  wouldApply(operations: RecordedGraphOperation[]): boolean {
+    const probe = new Y.Doc()
+    Y.applyUpdate(probe, Y.encodeStateAsUpdate(this.doc))
+    const ops = mintWireOps(operations as GraphOperation[], {
+      actor: HOST_ACTOR,
+      baseVersion: this.seq,
+    })
+    const { outcomes } = applyOps(probe, ops, this.catalog)
+    probe.destroy()
+    return outcomes.every(({ outcome }) => outcome === 'applied')
+  }
+
   // The applier below is the only judge of a recorded op; the cast hands it
   // the structural record and nothing reads the ops as typed before it runs.
   apply(operations: RecordedGraphOperation[]): HostFrame {

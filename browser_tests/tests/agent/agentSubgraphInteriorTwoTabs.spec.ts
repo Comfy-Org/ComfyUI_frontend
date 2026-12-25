@@ -767,6 +767,145 @@ test.describe(
       }
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198689
+    test('FE-5428 keeps sampler steps typed inside the subgraph when the Agent redefines the subgraph before the edit lands', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const SAMPLER_ID = '20'
+      const workflow = ((seed = structuredClone(subgraphWorkflow)) => {
+        const definition = seed.definitions.subgraphs[0]
+        const renumber = (id: number) => (id === 11 ? Number(SAMPLER_ID) : id)
+        definition.nodes = definition.nodes.map((node) => ({
+          ...node,
+          id: renumber(node.id),
+        }))
+        definition.links = definition.links.map((link) => ({
+          ...link,
+          target_id: renumber(link.target_id),
+        }))
+        definition.state.lastNodeId = Number(SAMPLER_ID)
+        return seed
+      })()
+      const seedDefinition = workflow.definitions.subgraphs[0]
+      const host = agentSubgraphHostDoc(workflow)
+      const definitionId = seedDefinition.id
+      const STEPS_SLOT = 2
+      const REMOTE = 30
+      const LOCAL = 42
+      const docDefinition = () =>
+        zComfyWorkflow.parse(host.projection()).definitions!.subgraphs[0]
+      const docSteps = () =>
+        (
+          docDefinition().nodes.find((n) => String(n.id) === SAMPLER_ID)
+            ?.widgets_values as unknown[] | undefined
+        )?.[STEPS_SLOT]
+      const redefine = (steps?: number) => {
+        const definition = structuredClone(docDefinition())
+        const sampler = definition.nodes.find(
+          (n) => String(n.id) === SAMPLER_ID,
+        )
+        if (steps !== undefined && Array.isArray(sampler?.widgets_values))
+          sampler.widgets_values[STEPS_SLOT] = steps
+        for (let attempt = 0; attempt < 4096; attempt++) {
+          const define = {
+            op: 'define_subgraph',
+            subgraph_id: definition.id,
+            subgraph_definition: {
+              ...definition,
+              name: `${definition.name} ${attempt}`,
+            },
+          } as Parameters<HostDoc['apply']>[0][number]
+          if (host.wouldApply([define])) return host.apply([define])
+        }
+        throw new Error('No replacement ordered after the stored definition')
+      }
+      const liveSampler = (tab: Tab) =>
+        tab.page.evaluate((definitionId) => {
+          const sampler = window
+            .app!.canvas.graph!.rootGraph.subgraphs.get(definitionId)
+            ?.nodes.find((node) => node.type === 'KSampler')
+          return {
+            id: String(sampler?.id),
+            steps: sampler?.widgets?.find((w) => w.name === 'steps')?.value,
+          }
+        }, definitionId)
+      const liveSteps = async (tab: Tab) => (await liveSampler(tab)).steps
+      const stepsBox = async (tab: Tab) =>
+        tab.nodes
+          .getNodeLocator((await liveSampler(tab)).id)
+          .getByRole('spinbutton', { name: 'steps' })
+      const expectSteps = async (tabs: Tab[], values: number[]) => {
+        await expect
+          .poll(() => Promise.all(tabs.map(liveSteps)), { timeout: 15_000 })
+          .toEqual(values)
+        for (const [i, tab] of tabs.entries())
+          await expect(await stepsBox(tab)).toHaveValue(String(values[i]))
+      }
+
+      const sendToAll = (tabs: Tab[], frame: HostFrame) => {
+        for (const tab of tabs) tab.socket.send(frame)
+      }
+
+      let saved: WorkflowJSON | undefined
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        workflow,
+      )
+      const [a] = tabs
+      try {
+        await test.step('a redefinition with new sampler steps reaches both tabs', async () => {
+          sendToAll(tabs, redefine(REMOTE))
+          await expectSteps(tabs, [REMOTE, REMOTE])
+        })
+
+        await test.step('the first tab types steps the host has not received yet', async () => {
+          const box = await stepsBox(a)
+          await box.fill(String(LOCAL))
+          await box.press('Enter')
+          await expect.poll(() => a.socket.heldClientOps().length).toBe(1)
+          await expectSteps(tabs, [LOCAL, REMOTE])
+        })
+
+        await test.step('a redefinition that predates the edit leaves the typed steps', async () => {
+          sendToAll(tabs, redefine())
+          expect(docSteps()).toBe(REMOTE)
+          await Promise.all(tabs.map(({ page }) => redraw(page)))
+          await expectSteps(tabs, [LOCAL, REMOTE])
+        })
+
+        await test.step('once the edit lands, both tabs and the document agree', async () => {
+          drain(a)
+          await expect.poll(docSteps, { timeout: 15_000 }).toBe(LOCAL)
+          expect(rejectedHumanOps(a)).toHaveLength(0)
+          await expectSteps(tabs, [LOCAL, LOCAL])
+        })
+
+        saved = await a.page.evaluate(
+          () => window.app!.graph.serialize() as unknown as WorkflowJSON,
+        )
+      } finally {
+        await close()
+      }
+
+      await test.step('two fresh tabs reopening the saved canvas show the typed steps', async () => {
+        const reopened = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+          saved,
+        )
+        try {
+          await expectSteps(reopened.tabs, [LOCAL, LOCAL])
+        } finally {
+          await reopened.close()
+        }
+      })
+    })
+
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051306484
     test('FE-5428 builds a same-type replacement the Agent added after deleting a seed node when fresh tabs open the saved workflow', async ({
       browser,

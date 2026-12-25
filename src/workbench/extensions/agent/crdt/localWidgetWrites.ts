@@ -15,32 +15,36 @@ type SetWidgetOp = Extract<GraphOperation, { op: 'set_widget' }>
  *
  * Only the latest local value per register is kept: an older in-flight write
  * settling (its echo, its ack) does not lift the hold while a newer one is
- * still out. Interior (`path`) writes address subgraph definitions the applier
- * never projects, so they are not tracked.
+ * still out.
  */
 export class LocalWidgetWrites {
   private readonly pending = new Map<string, unknown>()
+  private readonly interiorPaths = new Map<string, InteriorRegister>()
   private readonly turnedAway = new Set<string>()
 
   note(operations: readonly GraphOperation[]): void {
-    for (const op of topLevelSetWidgetOps(operations)) {
-      this.pending.set(registerKey(op.node_id, op.widget), op.value)
+    for (const op of operations) {
+      if (op.op !== 'set_widget') continue
+      const key = setWidgetKey(op)
+      this.pending.set(key, op.value)
+      if (op.path != null)
+        this.interiorPaths.set(key, { path: op.path, widget: op.widget })
     }
   }
 
   /** Lifts settled holds; returns the ops whose register turned a frame away. */
   settle<T extends GraphOperation>(operations: readonly T[]): T[] {
-    return operations.filter(
-      (op) =>
-        isTopLevelSetWidget(op) &&
-        this.lift(registerKey(op.node_id, op.widget), op.value) &&
-        this.turnedAway.delete(registerKey(op.node_id, op.widget)),
-    )
+    return operations.filter((op) => {
+      if (op.op !== 'set_widget') return false
+      const key = setWidgetKey(op)
+      return this.lift(key, op.value) && this.turnedAway.delete(key)
+    })
   }
 
-  /** Lifts the hold of every register the document has caught up on. */
+  /** Lifts the hold of every top-level register the document has caught up on. */
   settleAgainst(docValue: (nodeId: string, widget: string) => unknown): void {
     for (const key of Array.from(this.pending.keys())) {
+      if (this.interiorPaths.has(key)) continue
       const [nodeId, widget] = splitKey(key)
       if (this.lift(key, docValue(nodeId, widget))) this.turnedAway.delete(key)
     }
@@ -51,7 +55,29 @@ export class LocalWidgetWrites {
    * not it. A matching value settles the write and lets the frame through.
    */
   holds(nodeId: string, widget: string, docValue: unknown): boolean {
-    const key = registerKey(nodeId, widget)
+    return this.holdsKey(registerKey(nodeId, widget), docValue)
+  }
+
+  holdsInterior(
+    reaches: (path: readonly string[]) => boolean,
+    widget: string,
+    docValue: unknown,
+  ): boolean {
+    let held = false
+    for (const [key, register] of Array.from(this.interiorPaths)) {
+      if (register.widget !== widget || !reaches(register.path)) continue
+      if (this.holdsKey(key, docValue)) held = true
+    }
+    return held
+  }
+
+  clear(): void {
+    this.pending.clear()
+    this.interiorPaths.clear()
+    this.turnedAway.clear()
+  }
+
+  private holdsKey(key: string, docValue: unknown): boolean {
     if (!this.pending.has(key)) return false
     if (this.lift(key, docValue)) {
       this.turnedAway.delete(key)
@@ -61,30 +87,27 @@ export class LocalWidgetWrites {
     return true
   }
 
-  clear(): void {
-    this.pending.clear()
-    this.turnedAway.clear()
-  }
-
   private lift(key: string, value: unknown): boolean {
     if (!this.pending.has(key) || !isEqual(this.pending.get(key), value))
       return false
     this.pending.delete(key)
+    this.interiorPaths.delete(key)
     return true
   }
 }
 
-function isTopLevelSetWidget(op: GraphOperation): op is SetWidgetOp {
-  return op.op === 'set_widget' && op.path == null
+interface InteriorRegister {
+  path: readonly string[]
+  widget: string
 }
 
-function topLevelSetWidgetOps(
-  operations: readonly GraphOperation[],
-): SetWidgetOp[] {
-  return operations.filter(isTopLevelSetWidget)
+function setWidgetKey(op: SetWidgetOp): string {
+  if (op.path == null) return registerKey(op.node_id, op.widget)
+  return `${INTERIOR_PREFIX}${registerKey(op.path.join(KEY_SEPARATOR), op.widget)}`
 }
 
 const KEY_SEPARATOR = '\u0000'
+const INTERIOR_PREFIX = `interior${KEY_SEPARATOR}`
 
 function registerKey(nodeId: string | number, widget: string): string {
   return `${String(nodeId)}${KEY_SEPARATOR}${widget}`
