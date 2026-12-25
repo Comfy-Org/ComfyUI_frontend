@@ -1,6 +1,7 @@
 <template>
   <Menu
     :items="translatedItems"
+    mobile-sheet
     class="comfy-command-menu"
     @activate="onMenuItemActivate"
   >

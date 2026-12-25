@@ -20,6 +20,7 @@ defineOptions({ inheritAttrs: false })
 
 const {
   class: className,
+  mobileSheet = false,
   to,
   width = 'default',
   maxHeight = 'available',
@@ -27,6 +28,7 @@ const {
 } = defineProps<
   DropdownMenuContentProps & {
     class?: HTMLAttributes['class']
+    mobileSheet?: boolean
     to?: string | HTMLElement
     width?: 'default' | 'trigger' | 'compact'
     maxHeight?: 'available' | 'compact' | 'viewport'
@@ -63,6 +65,8 @@ provide(menuLevelKey, {
           maxHeight === 'compact' && 'max-h-64',
           maxHeight === 'viewport' &&
             'max-h-[min(40vh,var(--reka-dropdown-menu-content-available-height))]',
+          mobileSheet &&
+            'max-sm:inset-0! max-sm:top-0! max-sm:left-0! max-sm:h-dvh! max-sm:max-h-none! max-sm:w-screen! max-sm:max-w-none! max-sm:min-w-0! max-sm:translate-x-0! max-sm:translate-y-0! max-sm:overflow-y-auto max-sm:rounded-none! max-sm:border-0! max-sm:p-2',
           className,
         )
       "

@@ -13,6 +13,7 @@ type MenuProps = {
   items?: MenuItem[]
   label?: string
   modal?: boolean
+  mobileSheet?: boolean
   to?: string | HTMLElement
 } & Pick<
   DropdownMenuContentProps,
@@ -23,6 +24,7 @@ const {
   align = 'start',
   collisionPadding,
   items = [],
+  mobileSheet = false,
   modal = true,
   side,
   sideOffset = 2,
@@ -40,6 +42,7 @@ const emit = defineEmits<{ activate: [item: MenuItemAction] }>()
     </DropdownMenuTrigger>
     <MenuContent
       :to
+      :mobile-sheet="mobileSheet"
       :align
       :collision-padding
       :side
