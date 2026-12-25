@@ -133,7 +133,6 @@ class TestOverflowWidgets extends LGraphNode {
   }
 }
 
-/** A dynamic combo node whose seed carries a value control. */
 class TestSeededOverflow extends LGraphNode {
   constructor() {
     super('Test Seeded Overflow')
@@ -2401,7 +2400,7 @@ describe('LiveGraphApplier', () => {
       links: [],
     })
 
-    applyCollected()
+    const result = applyCollected()
 
     expect(
       graph
@@ -2413,6 +2412,68 @@ describe('LiveGraphApplier', () => {
       { name: 'control_after_generate', value: 'fixed' },
     ])
     expect(reportError).not.toHaveBeenCalled()
+    expect(result.failureCount).toBe(0)
+  })
+
+  it('reports a control-mode overflow value behind a gap', () => {
+    const { applyCollected, applyEdit, doc } = setup({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestSeededOverflow',
+          pos: [0, 0],
+          size: [210, 100],
+          widgets_values: [11, 42, 'fixed'],
+        },
+      ],
+      links: [],
+    })
+    applyCollected()
+
+    const result = applyEdit(() => {
+      const widgets = nodesMap(doc).get('1')?.get('widgets')
+      assert(widgets instanceof Y.Map)
+      widgets.set('_extra_50', 'randomize')
+    })
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: `Node 1 (TestSeededOverflow) has no widget '_extra_50'`,
+      }),
+      expect.objectContaining({ errorType: 'agent_graph_widget_missing' }),
+    )
+    expect(result.failureCount).toBe(1)
+  })
+
+  it('reports a control-mode overflow value that is not the terminal suffix', () => {
+    const { applyCollected } = setup({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestSeededOverflow',
+          pos: [0, 0],
+          size: [210, 100],
+          widgets_values: [11, 42, 'fixed', 'randomize', null],
+        },
+      ],
+      links: [],
+    })
+
+    const result = applyCollected()
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: `Node 1 (TestSeededOverflow) has no widget '_extra_3'`,
+      }),
+      expect.objectContaining({ errorType: 'agent_graph_widget_missing' }),
+    )
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: `Node 1 (TestSeededOverflow) has no widget '_extra_4'`,
+      }),
+      expect.objectContaining({ errorType: 'agent_graph_widget_missing' }),
+    )
+    expect(result.failureCount).toBe(2)
   })
 
   it('still reports a non-control tail on a seeded dynamic combo node', () => {
