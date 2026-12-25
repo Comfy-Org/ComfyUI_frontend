@@ -4733,6 +4733,7 @@ describe('attachDocOpMinter', () => {
 
     it('surfaces the removal when the document would reject the route', async () => {
       const { subgraph, sink } = seedRoutedInterior()
+      boundDoc = { identity: {}, caughtUp: true, integrated: true }
 
       subgraph.remove(sink)
       await afterFlush()
@@ -4742,6 +4743,29 @@ describe('attachDocOpMinter', () => {
         'agent_crdt_unrepresentable_subgraph_node_delete',
       ])
       expect(reportedReasons()).toEqual(['doc_refused'])
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26003#discussion_r5046036769
+    it('does not call the removal refused when no document is subscribed', async () => {
+      const { subgraph, sink } = seedRoutedInterior()
+
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedReasons()).toEqual(['doc_unbound'])
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26003#discussion_r5046036769
+    it('does not call the removal refused when the document was never read', async () => {
+      const { subgraph, sink } = seedRoutedInterior()
+      boundDoc = { identity: {}, caughtUp: true, integrated: false }
+
+      subgraph.remove(sink)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedReasons()).toEqual(['doc_unread'])
     })
 
     it('surfaces the removal from a definition with two live instances', async () => {
@@ -5320,7 +5344,7 @@ describe('attachDocOpMinter', () => {
     beforeEach(() => {
       vi.useFakeTimers({ shouldAdvanceTime: false })
       doc = {}
-      boundDoc = { identity: doc, caughtUp: false }
+      boundDoc = { identity: doc, caughtUp: false, integrated: false }
     })
 
     function removeUnechoedInterior() {
@@ -5338,7 +5362,7 @@ describe('attachDocOpMinter', () => {
       expect(minted).toEqual([])
       expect(reportError).not.toHaveBeenCalled()
 
-      boundDoc = { identity: doc, caughtUp: true }
+      boundDoc = { identity: doc, caughtUp: true, integrated: true }
       unechoedInterior = ({ interiorNodeId }, take) =>
         take === true && interiorNodeId === sink.id
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
@@ -5366,7 +5390,7 @@ describe('attachDocOpMinter', () => {
       })
       await afterFlush()
 
-      boundDoc = { identity: doc, caughtUp: true }
+      boundDoc = { identity: doc, caughtUp: true, integrated: true }
       unechoedInterior = () => true
       docRoutesInterior = () => true
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
@@ -5394,7 +5418,7 @@ describe('attachDocOpMinter', () => {
       })
       await afterFlush()
 
-      boundDoc = { identity: doc, caughtUp: true }
+      boundDoc = { identity: doc, caughtUp: true, integrated: true }
       unechoedInterior = () => true
       docRoutesInterior = () => true
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
@@ -5408,7 +5432,7 @@ describe('attachDocOpMinter', () => {
       removeUnechoedInterior()
       await afterFlush()
 
-      boundDoc = { identity: {}, caughtUp: true }
+      boundDoc = { identity: {}, caughtUp: true, integrated: true }
       unechoedInterior = () => true
       docRoutesInterior = () => true
       await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
@@ -5422,7 +5446,7 @@ describe('attachDocOpMinter', () => {
     })
 
     it('is surfaced at once when the document has already caught up', async () => {
-      boundDoc = { identity: doc, caughtUp: true }
+      boundDoc = { identity: doc, caughtUp: true, integrated: true }
       removeUnechoedInterior()
       await afterFlush()
 
@@ -5431,6 +5455,55 @@ describe('attachDocOpMinter', () => {
         'agent_crdt_unrepresentable_subgraph_node_delete',
       ])
       expect(reportedReasons()).toEqual(['doc_refused'])
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26003#discussion_r5046036769
+    it('is not called refused when the document caught up without being read', async () => {
+      removeUnechoedInterior()
+      await afterFlush()
+
+      boundDoc = { identity: doc, caughtUp: true, integrated: false }
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedReasons()).toEqual(['doc_unread'])
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26003#discussion_r5046036773
+    it('is not called replaced when the workflow is unbound', async () => {
+      removeUnechoedInterior()
+      await afterFlush()
+
+      boundDoc = null
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedReasons()).toEqual(['doc_unbound'])
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26003#discussion_r5046036782
+    it('reports each distinct reason in one definition before the next flush', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const first = new TestSink()
+      const second = new TestSink()
+      withGraphIntentSource('load', () => {
+        subgraph.add(first)
+        subgraph.add(second)
+      })
+      subgraph.remove(first)
+      await afterFlush()
+      boundDoc = { identity: {}, caughtUp: false, integrated: false }
+      subgraph.remove(second)
+      await afterFlush()
+
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+      await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_CATCH_UP_DEADLINE_MS)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedReasons()).toEqual(['doc_replaced', 'catch_up_timeout'])
     })
 
     it('is surfaced once the catch-up deadline passes', async () => {

@@ -170,8 +170,12 @@ export interface DocOpMinterDeps {
     address: InteriorNodeAddress,
     targetSlot: number,
   ): boolean
-  /** The bound document's identity and whether its subscribe baseline is integrated, or null when none is subscribed. */
-  boundDoc?(): { identity: object; caughtUp: boolean } | null
+  /**
+   * The bound document's identity, or null when none is subscribed.
+   * `caughtUp`: nothing more is owed before an edit is judged. `integrated`:
+   * the subscribe baseline is in, so the document can answer route queries.
+   */
+  boundDoc?(): BoundDoc | null
   onWidgetWriteRefused(nodeId: NodeId, widgetName: string): void
   /**
    * A deferred link edit on a grown input ended without reaching the host:
@@ -285,6 +289,8 @@ type PendingLinkOp =
       target: DisconnectTarget
     }
 
+type BoundDoc = { identity: object; caughtUp: boolean; integrated: boolean }
+
 type InteriorRefusal =
   | 'subgraph_io_endpoint'
   | 'no_sole_host'
@@ -294,6 +300,8 @@ type InteriorRefusal =
   | 'input_not_in_doc'
   | 'input_fed_from_io'
   | 'doc_refused'
+  | 'doc_unbound'
+  | 'doc_unread'
   | 'doc_replaced'
   | 'catch_up_timeout'
 
@@ -1188,7 +1196,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     reason?: InteriorRefusal,
   ): void {
     reportOnce(
-      `${action}:${graph.id}:interior`,
+      `${action}:${graph.id}:interior${reason ? `:${reason}` : ''}`,
       `Subgraph-interior ${action} has no wire op; the bound doc diverges from the local graph`,
       `agent_crdt_unrepresentable_subgraph_${action}`,
       { graphId: graph.rootGraph.id, ownerGraphId: graph.id, entityId },
@@ -1370,13 +1378,26 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       graph,
       'node_delete',
       nodeId,
-      hostRefusal(graph),
+      routeRefusal(graph, doc ?? null),
     )
     return null
   }
 
-  function hostRefusal(graph: LGraph): InteriorRefusal {
-    return soleRootHost(graph) ? 'doc_refused' : 'no_sole_host'
+  /** The first gate of `interiorDeleteRoute` that refused. */
+  function routeRefusal(graph: LGraph, doc: BoundDoc | null): InteriorRefusal {
+    if (!soleRootHost(graph)) return 'no_sole_host'
+    if (!doc) return 'doc_unbound'
+    return doc.integrated ? 'doc_refused' : 'doc_unread'
+  }
+
+  function heldDeleteRefusal(
+    graph: LGraph,
+    doc: BoundDoc | null,
+    sameDoc: boolean,
+  ): InteriorRefusal {
+    if (!doc) return 'doc_unbound'
+    if (!sameDoc) return 'doc_replaced'
+    return doc.caughtUp ? routeRefusal(graph, doc) : 'catch_up_timeout'
   }
 
   function interiorDeleteRoute(
@@ -1442,12 +1463,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         ? interiorDeleteRoute(graph, nodeId, removedLinks)
         : null
     if (!route) {
-      const reason: InteriorRefusal = !sameDoc
-        ? 'doc_replaced'
-        : doc.caughtUp
-          ? hostRefusal(graph)
-          : 'catch_up_timeout'
-      reportUnrepresentableInterior(graph, 'node_delete', nodeId, reason)
+      reportUnrepresentableInterior(
+        graph,
+        'node_delete',
+        nodeId,
+        heldDeleteRefusal(graph, doc ?? null, sameDoc),
+      )
       return
     }
     schedule({
