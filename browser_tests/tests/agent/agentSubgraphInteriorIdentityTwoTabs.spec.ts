@@ -350,6 +350,16 @@ function withoutPeerLink(saved: typeof seed): ExportedSubgraph {
   return replaced as unknown as ExportedSubgraph
 }
 
+/**
+ * The seed's definition after a peer deleted unlinked interior `id`, as a
+ * whole-definition replacement delivers it.
+ */
+function withoutInterior(id: number): ExportedSubgraph {
+  const replaced = structuredClone(definition)
+  replaced.nodes = replaced.nodes.filter((node) => node.id !== id)
+  return replaced as unknown as ExportedSubgraph
+}
+
 /** The live id of the subgraph link feeding the sampler's positive input. */
 function positiveLinkId(page: Page): Promise<number | null> {
   return page.evaluate(() => {
@@ -624,11 +634,8 @@ test.describe(
         }
       })
 
-    test('a peer replacement of the same type keeps its own links and widget values', async ({
-      browser,
-      agentFlagEnabled,
-    }) => {
-      test.setTimeout(90000)
+    /** A peer added a same-type prompt fed into the sampler and deleted the second prompt. */
+    function hostWithPeerReplacement(): HostDoc {
       const host = agentSubgraphHostDocFor(seed)
       host.apply([
         addPrompt(50, REPLACEMENT_POS, 'replacement prompt'),
@@ -644,18 +651,81 @@ test.describe(
         },
         { op: 'delete_node', path: [HOST_ID], node_id: 12, removed_links: [] },
       ])
+      return host
+    }
+
+    test('a peer replacement of the same type keeps its own links and widget values', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const host = hostWithPeerReplacement()
       const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
       try {
-        // The stale second prompt stays: removing a node absent from the
-        // document needs a durable seed mapping (the isolated deletion case).
-        const expected = (text: string) => [
-          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
-          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
-          at(REPLACEMENT_POS, text, true),
-        ]
+        // Whether the deleted second prompt is gone is the separate known gap below.
+        const expected = (text: string) =>
+          expect.arrayContaining([
+            at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+            at(REPLACEMENT_POS, text, true),
+          ])
         await expectEveryTab(fresh.tabs, expected('replacement prompt'))
         fresh.broadcast(setText(host, 50, 'edited replacement'))
         await expectEveryTab(fresh.tabs, expected('edited replacement'))
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261817
+    // Known gap: a saved canvas still holds the prompt the peer deleted before
+    // the reopen. Removing a node absent from the document needs a durable
+    // seed mapping. When this starts passing, drop `test.fail`.
+    test('a reopened tab drops the prompt a peer deleted before the reopen', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.fail()
+      test.setTimeout(60000)
+      const fresh = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        hostWithPeerReplacement(),
+      )
+      try {
+        await Promise.all(
+          fresh.tabs.map(({ page }) =>
+            expect
+              .poll(() => prompts(page), { timeout: 5_000 })
+              .toEqual([
+                at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+                at(REPLACEMENT_POS, 'replacement prompt', true),
+              ]),
+          ),
+        )
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261785
+    // Root nodes hold ids 10 and 12, so load renumbers both prompts. The
+    // replacement names the dropped prompt by its document id only.
+    test('a peer replacement that drops a renumbered prompt removes it from every reopened tab', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const host = agentSubgraphHostDocFor(seed)
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+        ])
+        fresh.broadcast(host.seedDefinition(withoutInterior(12)))
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        ])
       } finally {
         await fresh.close()
       }
