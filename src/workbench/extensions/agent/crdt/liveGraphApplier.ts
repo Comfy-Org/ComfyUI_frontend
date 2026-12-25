@@ -2763,6 +2763,7 @@ export class LiveGraphApplier {
     if (!nodes?.size && !links?.size) return changes
     const docTypes = readSubgraphInteriorTypes(doc)
     const docLinks = readSubgraphInteriorLinks(doc)
+    const removed = readRemovedSubgraphInteriors(doc)
     const stamps = doc.getMap<unknown>('__stamps')
     const dropNodes = new Map<string, Set<string>>()
     const dropLinks = new Map<string, Set<string>>()
@@ -2782,9 +2783,14 @@ export class LiveGraphApplier {
       if (!this.interiorIds.has(definitionId))
         this.interiorIds.set(
           definitionId,
-          pairRecoveredInteriors(types, recovered, subgraph.nodes, (key) =>
-            stampOf('interior_node_order', key),
-          ),
+          pairRecoveredInteriors({
+            types,
+            recovered,
+            liveNodes: subgraph.nodes,
+            stampOf: (key) => stampOf('interior_node_order', key),
+            takenElsewhere: nodeIdsOutside(graph.rootGraph, definitionId),
+            removed: removed.get(definitionId)?.nodes ?? NOTHING_REMOVED.nodes,
+          }),
         )
       const mapping = this.interiorIds.get(definitionId)
       const held = heldRecoveries({
@@ -4371,20 +4377,38 @@ function seenAdditions(
   }
 }
 
+/** What {@link pairRecoveredInteriors} pairs one definition from. */
+interface RecoveredPairingInput {
+  types: ReadonlyMap<string, string | undefined>
+  recovered: ReadonlySet<string>
+  liveNodes: readonly LGraphNode[]
+  stampOf: (key: string) => StampKey | undefined
+  /** Node ids held anywhere in the workflow outside this definition. */
+  takenElsewhere: ReadonlySet<string>
+  /** Interior ids the document recorded deleting from this definition. */
+  removed: ReadonlySet<string>
+}
+
 /**
  * Pairs a definition's document interiors with the live nodes a reopened
- * canvas holds. A node held under its own id and type pairs with itself. The
- * rest pair by type with the live nodes no id claimed: seeds first, then
- * recovered additions oldest stamp first, since a saved canvas holds the
- * additions it was delivered before it was saved. A document node with no
- * live counterpart stays unpaired and is built if it is still recovered.
+ * canvas holds. A node held under its own id and type pairs with itself. A
+ * document node whose id a node outside this definition holds was renumbered
+ * by LiteGraph on load, so it pairs by type with a live node no id claimed:
+ * seeds first, then recovered additions oldest stamp first, since a saved
+ * canvas holds the additions it was delivered before it was saved. Any other
+ * document node is unpaired and built if it is still recovered. A live node
+ * the document recorded deleting is never paired: pairing a same-type
+ * replacement with it would hide the deletion from
+ * {@link LiveGraphApplier.absenceFrom}.
  */
-function pairRecoveredInteriors(
-  types: ReadonlyMap<string, string | undefined>,
-  recovered: ReadonlySet<string>,
-  liveNodes: readonly LGraphNode[],
-  stampOf: (key: string) => StampKey | undefined,
-): Map<string, NodeId> {
+function pairRecoveredInteriors({
+  types,
+  recovered,
+  liveNodes,
+  stampOf,
+  takenElsewhere,
+  removed,
+}: RecoveredPairingInput): Map<string, NodeId> {
   const liveById = new Map(liveNodes.map((node) => [String(node.id), node]))
   const mapping = new Map<string, NodeId>()
   const claimed = new Set<NodeId>()
@@ -4394,7 +4418,7 @@ function pairRecoveredInteriors(
     if (live && (type === undefined || live.type === type)) {
       mapping.set(id, live.id)
       claimed.add(live.id)
-    } else {
+    } else if (takenElsewhere.has(id)) {
       unpaired.push(id)
     }
   }
@@ -4406,13 +4430,25 @@ function pairRecoveredInteriors(
     const type = types.get(id)
     const live = liveNodes.find(
       (node) =>
-        !claimed.has(node.id) && (type === undefined || node.type === type),
+        !claimed.has(node.id) &&
+        !removed.has(String(node.id)) &&
+        (type === undefined || node.type === type),
     )
     if (!live) continue
     mapping.set(id, live.id)
     claimed.add(live.id)
   }
   return mapping
+}
+
+/** Ids of the workflow's nodes outside subgraph definition `definitionId`. */
+function nodeIdsOutside(rootGraph: LGraph, definitionId: string): Set<string> {
+  const ids = new Set(rootGraph.nodes.map((node) => String(node.id)))
+  for (const [id, subgraph] of rootGraph.subgraphs) {
+    if (id === definitionId) continue
+    for (const node of subgraph.nodes) ids.add(String(node.id))
+  }
+  return ids
 }
 
 /** Orders two optional stamps, an unstamped key last. */
