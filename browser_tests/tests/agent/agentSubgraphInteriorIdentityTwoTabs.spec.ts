@@ -318,6 +318,88 @@ test.describe(
   'Agent subgraph interior identity across reopened tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261798
+    test('dropping a nested definition preserves its sibling and local additions', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const saved = structuredClone(seed)
+      const sibling = {
+        ...structuredClone(definition),
+        id: '53000000-0000-4000-8000-000000000002',
+      }
+      saved.definitions.subgraphs.push(sibling)
+      const outer = {
+        ...structuredClone(definition),
+        id: '53000000-0000-4000-8000-000000000003',
+        nodes: [],
+        links: [],
+      }
+      const nested = (children: (typeof definition)[]) => ({
+        ...outer,
+        definitions: { subgraphs: children },
+      })
+      const host = agentSubgraphHostDocFor({
+        ...seed,
+        definitions: { subgraphs: [nested([definition, sibling])] },
+      })
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        await Promise.all(
+          fresh.tabs.map(({ page }) =>
+            page.evaluate(() => {
+              const graph = window.app!.canvas.graph!
+              const local = graph.nodes
+                .find((n) => n.type === 'CLIPTextEncode')!
+                .clone()!
+              local.title = 'Local prompt'
+              graph.add(local)
+            }),
+          ),
+        )
+        const contents = (page: Page) =>
+          page.evaluate((id) => {
+            const graph = window.app!.canvas.graph!
+            const other = graph.rootGraph.subgraphs.get(id)!
+            return {
+              active: graph.nodes.map((n) => n.title),
+              links: graph.links.size,
+              sibling: other.nodes.map((n) => n.type).sort(),
+              siblingLinks: other.links.size,
+            }
+          }, sibling.id)
+        const before = await Promise.all(
+          fresh.tabs.map(({ page }) => contents(page)),
+        )
+        const types = definition.nodes.map((n) => n.type).sort()
+        expect(before.map((state) => state.sibling)).toEqual([types, types])
+        expect(before.map((state) => state.active.length)).toEqual([
+          definition.nodes.length + 1,
+          definition.nodes.length + 1,
+        ])
+        expect(
+          Math.min(...before.map((state) => state.siblingLinks)),
+        ).toBeGreaterThan(0)
+        fresh.broadcast(
+          host.seedDefinition(nested([sibling]) as unknown as ExportedSubgraph),
+        )
+        await Promise.all(
+          fresh.tabs.map(({ page }, index) =>
+            expect
+              .poll(() => contents(page), { timeout: 15000 })
+              .toEqual({
+                ...before[index],
+                active: ['Local prompt'],
+                links: 0,
+              }),
+          ),
+        )
+      } finally {
+        await fresh.close()
+      }
+    })
+
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261764
     test('remapped prompts retain their edits with identical text', async ({
       browser,

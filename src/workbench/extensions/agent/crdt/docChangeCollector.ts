@@ -160,7 +160,15 @@ export class DocChangeCollector {
     events: Y.YEvent<Y.AbstractType<unknown>>[],
   ): void => {
     for (const event of events) this.collectDefinitionEvent(event)
-    this.known = interiorKeysOf(this.definitionsMap)
+    // A replaced ancestor hides dropped children from observeDeep. Compare
+    // the whole transaction so a definition moved elsewhere stays live.
+    const current = interiorKeysOf(this.definitionsMap)
+    for (const [id, before] of this.known) {
+      if (!before.nested || current.has(id)) continue
+      this.interiorDefinitions.add(id)
+      this.collectReplacedKeys(id)
+    }
+    this.known = current
   }
 
   private collectDefinitionEvent(
@@ -281,14 +289,14 @@ export class DocChangeCollector {
     }
   }
 
-  private collectReplacedKeys(id: string, definition: Y.Map<unknown>): void {
+  private collectReplacedKeys(id: string, definition?: Y.Map<unknown>): void {
     const before = this.known.get(id)
     if (!before) return
-    const after = definitionKeys(definition)
+    const after = definition && definitionKeys(definition)
     for (const key of before.nodes)
-      if (!after.nodes.has(key)) addKeyed(this.interiorDeletes, id, key)
+      if (!after?.nodes.has(key)) addKeyed(this.interiorDeletes, id, key)
     for (const [key, link] of before.links) {
-      if (after.links.has(key)) continue
+      if (after?.links.has(key)) continue
       addKeyed(this.interiorLinkDeletes, id, key)
       if (!link) continue
       const records = this.interiorLinkDeleteRecords.get(id) ?? new Map()
@@ -420,15 +428,20 @@ function nestedContainer(
 }
 
 interface InteriorKeys {
+  nested: boolean
   nodes: Set<string>
   /** Each link key with its record, kept so a replacement can name its endpoints. */
   links: Map<string, InteriorLink | null>
 }
 
-function definitionKeys(definition: Y.Map<unknown>): InteriorKeys {
+function definitionKeys(
+  definition: Y.Map<unknown>,
+  nested = false,
+): InteriorKeys {
   const nodes = definition.get('nodes')
   const links = definition.get('links')
   return {
+    nested,
     nodes: new Set(nodes instanceof Y.Map ? [...nodes.keys()] : []),
     links: new Map(
       links instanceof Y.Map
@@ -444,13 +457,14 @@ function definitionKeys(definition: Y.Map<unknown>): InteriorKeys {
 function interiorKeysOf(
   definitions: Y.Map<unknown>,
   into = new Map<string, InteriorKeys>(),
+  isNested = false,
 ): Map<string, InteriorKeys> {
   definitions.forEach((definition, id) => {
     if (!(definition instanceof Y.Map)) return
-    into.set(id, definitionKeys(definition))
+    into.set(id, definitionKeys(definition, isNested))
     const container = definition.get('definitions')
     const nested = container instanceof Y.Map && container.get('subgraphs')
-    if (nested instanceof Y.Map) interiorKeysOf(nested, into)
+    if (nested instanceof Y.Map) interiorKeysOf(nested, into, true)
   })
   return into
 }
