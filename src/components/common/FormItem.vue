@@ -1,6 +1,6 @@
 <template>
   <div class="flex min-h-8 items-center gap-2">
-    <div class="flex grow items-center">
+    <div class="flex grow items-center gap-1">
       <span
         :id="`${props.id}-label`"
         class="text-sm text-muted-foreground"
@@ -8,20 +8,20 @@
       >
         <slot name="name-prefix" />
         {{ props.item.name }}
-        <Tooltip v-if="props.item.tooltip" open-on-click>
-          <TooltipTrigger as-child>
-            <button
-              type="button"
-              class="inline-flex size-6 shrink-0 items-center justify-center rounded-sm align-middle text-muted-foreground hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring"
-              :aria-label="props.item.tooltip"
-            >
-              <i class="icon-[lucide--info]" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>{{ props.item.tooltip }}</TooltipContent>
-        </Tooltip>
         <slot name="name-suffix" />
       </span>
+      <Tooltip v-if="props.item.tooltip" open-on-click>
+        <TooltipTrigger as-child>
+          <button
+            type="button"
+            class="inline-flex size-6 shrink-0 items-center justify-center rounded-sm align-middle text-muted-foreground hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring"
+            :aria-label="props.item.tooltip"
+          >
+            <i class="icon-[lucide--info]" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>{{ props.item.tooltip }}</TooltipContent>
+      </Tooltip>
     </div>
     <div class="flex justify-end">
       <component
