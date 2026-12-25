@@ -7790,6 +7790,30 @@ describe('ComfyApp', () => {
       await expect(second).resolves.toBeTruthy()
     })
 
+    it.for([
+      {
+        name: 'workflow',
+        load: () => app.loadGraphData(createWorkflowGraphData(), true),
+      },
+      { name: 'API JSON', load: () => app.loadApiJson({}, 'failed-import') },
+      {
+        name: 'A1111',
+        load: () => app.handleFile(createTestFile('failed.png', 'image/png')),
+      },
+    ])('reports failed activation for a $name import', async ({ load }) => {
+      mockWorkflowService.afterLoadNewGraph.mockResolvedValueOnce(false)
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValueOnce({
+        parameters: 'positive\nNegative prompt: negative\nSteps: 20',
+      })
+      mockImportA1111.mockResolvedValueOnce('imported')
+
+      await expect(load()).resolves.toBe(false)
+
+      expect(
+        mockExtensionService.invokeExtensionsAsync,
+      ).not.toHaveBeenCalledWith('afterLoadGraph')
+    })
+
     it('queues an API JSON import behind an in-flight workflow load', async () => {
       let releaseWorkflow!: () => void
       const workflowBlocked = new Promise<void>((resolve) => {
@@ -10322,7 +10346,9 @@ describe('ComfyApp', () => {
         })
         const file = createTestFile('ComfyUI_00001_.png', 'image/png')
         vi.mocked(extractFilesFromDragEvent).mockResolvedValue([file])
-        const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
+        const handleFile = vi
+          .spyOn(app, 'handleFile')
+          .mockResolvedValue(undefined)
         const handleFileList = vi
           .spyOn(app, 'handleFileList')
           .mockResolvedValue()
@@ -10356,7 +10382,9 @@ describe('ComfyApp', () => {
       })
       const file = createTestFile('workflow.json', 'application/json')
       vi.mocked(extractFilesFromDragEvent).mockResolvedValue([file])
-      const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
+      const handleFile = vi
+        .spyOn(app, 'handleFile')
+        .mockResolvedValue(undefined)
       const handleFileList = vi.spyOn(app, 'handleFileList').mockResolvedValue()
       addScopedDropHandler()
 
@@ -10462,7 +10490,9 @@ describe('ComfyApp', () => {
         vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
           createTestFile('photo.png', 'image/png'),
         ])
-        const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
+        const handleFile = vi
+          .spyOn(app, 'handleFile')
+          .mockResolvedValue(undefined)
 
         document.dispatchEvent(createDropEvent({ altKey: false }))
 
@@ -10474,7 +10504,9 @@ describe('ComfyApp', () => {
         vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
           createTestFile('workflow.json', 'application/json'),
         ])
-        const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
+        const handleFile = vi
+          .spyOn(app, 'handleFile')
+          .mockResolvedValue(undefined)
 
         document.dispatchEvent(createDropEvent({ altKey: true }))
 

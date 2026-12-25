@@ -63,7 +63,6 @@ export function useWorkflowActionsMenu(
     () => workflow?.value ?? workflowStore.activeWorkflow,
   )
 
-  /** Switch to the target workflow tab if it's not already active */
   const ensureWorkflowActive = async (wf: ComfyWorkflow | null) => {
     if (!wf || wf === workflowStore.activeWorkflow) return true
     return await workflowService.openWorkflow(wf, { initiator: 'user' })
@@ -100,7 +99,7 @@ export function useWorkflowActionsMenu(
     const isBookmarked = bookmarkStore.isBookmarked(workflow?.path ?? '')
 
     const toggleLinear = async () => {
-      await ensureWorkflowActive(targetWorkflow.value)
+      if (!(await ensureWorkflowActive(targetWorkflow.value))) return
       await commandStore.execute('Comfy.ToggleLinear', {
         metadata: { source: 'breadcrumb_menu' },
       })
@@ -112,7 +111,7 @@ export function useWorkflowActionsMenu(
       label: t('g.rename'),
       icon: 'icon-[lucide--pencil]',
       command: async () => {
-        await ensureWorkflowActive(targetWorkflow.value)
+        if (!(await ensureWorkflowActive(targetWorkflow.value))) return
         startRename()
       },
       visible: writable,
@@ -153,7 +152,7 @@ export function useWorkflowActionsMenu(
       label: t('menuLabels.Save'),
       icon: 'icon-[lucide--save]',
       command: async () => {
-        await ensureWorkflowActive(workflow)
+        if (!(await ensureWorkflowActive(workflow))) return
         await commandStore.execute('Comfy.SaveWorkflow')
       },
       visible: isRoot && writable,
@@ -165,7 +164,7 @@ export function useWorkflowActionsMenu(
       label: t('menuLabels.Save As'),
       icon: 'icon-[lucide--save]',
       command: async () => {
-        await ensureWorkflowActive(workflow)
+        if (!(await ensureWorkflowActive(workflow))) return
         await commandStore.execute('Comfy.SaveWorkflowAs')
       },
       visible: isRoot && canCreateInSelected,
@@ -176,7 +175,7 @@ export function useWorkflowActionsMenu(
       label: t('menuLabels.Export'),
       icon: 'icon-[lucide--download]',
       command: async () => {
-        await ensureWorkflowActive(workflow)
+        if (!(await ensureWorkflowActive(workflow))) return
         await commandStore.execute('Comfy.ExportWorkflow')
       },
       visible: isRoot,
@@ -188,7 +187,7 @@ export function useWorkflowActionsMenu(
       label: t('menuLabels.Export (API)'),
       icon: 'icon-[lucide--download]',
       command: async () => {
-        await ensureWorkflowActive(workflow)
+        if (!(await ensureWorkflowActive(workflow))) return
         await commandStore.execute('Comfy.ExportWorkflowAPI')
       },
       visible: isRoot,
@@ -199,7 +198,7 @@ export function useWorkflowActionsMenu(
       label: t('menuLabels.Export (Workflow Image)'),
       icon: 'icon-[lucide--image-down]',
       command: async () => {
-        await ensureWorkflowActive(workflow)
+        if (!(await ensureWorkflowActive(workflow))) return
         await commandStore.execute('Comfy.ExportWorkflowImage')
       },
       visible: isRoot,
@@ -273,7 +272,7 @@ export function useWorkflowActionsMenu(
         : t('breadcrumbsMenu.enterBuilderMode'),
       icon: 'icon-[lucide--hammer]',
       command: async () => {
-        await ensureWorkflowActive(targetWorkflow.value)
+        if (!(await ensureWorkflowActive(targetWorkflow.value))) return
         enterBuilder()
       },
       visible: isRoot,
@@ -285,7 +284,7 @@ export function useWorkflowActionsMenu(
       label: t('breadcrumbsMenu.clearWorkflow'),
       icon: 'icon-[lucide--trash-2]',
       command: async () => {
-        await ensureWorkflowActive(workflow)
+        if (!(await ensureWorkflowActive(workflow))) return
         await commandStore.execute('Comfy.ClearWorkflow')
       },
       prependSeparator: true,

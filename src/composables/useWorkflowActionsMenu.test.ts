@@ -395,6 +395,37 @@ describe('useWorkflowActionsMenu', () => {
     ).not.toHaveBeenCalled()
   })
 
+  it.for([
+    'g.rename',
+    'menuLabels.Save',
+    'menuLabels.Save As',
+    'menuLabels.Export',
+    'menuLabels.Export (API)',
+    'menuLabels.Export (Workflow Image)',
+    'breadcrumbsMenu.enterAppMode',
+    'breadcrumbsMenu.enterBuilderMode',
+    'breadcrumbsMenu.clearWorkflow',
+  ])(
+    'does not run %s when the target workflow fails to activate',
+    async (label) => {
+      const customWorkflow = ref(
+        fromPartial<ComfyWorkflow>({ path: 'other.json', isPersisted: true }),
+      )
+      vi.mocked(useWorkflowService().openWorkflow).mockResolvedValueOnce(false)
+      const startRename = vi.fn()
+      const { menuItems } = useWorkflowActionsMenu(startRename, {
+        isRoot: true,
+        workflow: customWorkflow,
+      })
+
+      await findItem(menuItems.value, label).command?.()
+
+      expect(mockCommandStore.execute).not.toHaveBeenCalled()
+      expect(startRename).not.toHaveBeenCalled()
+      expect(useEnterBuilder().enterBuilder).not.toHaveBeenCalled()
+    },
+  )
+
   it('switches to custom workflow before executing rename', async () => {
     const customWorkflow = ref({
       path: 'other.json',

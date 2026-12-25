@@ -542,10 +542,15 @@ export const useWorkflowService = () => {
     )
   }
 
-  async function loadForSave(workflow: ComfyWorkflow): Promise<boolean> {
-    if (workflow.isLoaded || workflowStore.isActive(workflow)) return true
-    if (!(await loadWorkflowInBackground(workflow))) return false
-    if (!lostUnsavedEdits(workflow)) return true
+  async function loadForSave(
+    workflow: ComfyWorkflow,
+  ): Promise<'ready' | 'lost_edits' | 'load_failed'> {
+    if (workflow.isLoaded || workflowStore.isActive(workflow)) return 'ready'
+    if (!(await loadWorkflowInBackground(workflow))) {
+      toast.error(t('workflowService.loadFailed'))
+      return 'load_failed'
+    }
+    if (!lostUnsavedEdits(workflow)) return 'ready'
     reportWorkflowStateAnomaly(
       'Modified saved workflow lost its edits before saving',
       'workflowService.loadForSave',
@@ -557,7 +562,7 @@ export const useWorkflowService = () => {
         name: workflow.filename,
       }),
     })
-    return false
+    return 'lost_edits'
   }
 
   async function exportWorkflowImage({
@@ -647,7 +652,7 @@ export const useWorkflowService = () => {
         { duration: 5000 },
       )
     }
-    if (!(await loadForSave(workflow))) return false
+    if ((await loadForSave(workflow)) !== 'ready') return false
 
     const isApp = options.isApp ?? workflow.initialMode === 'app'
     const newPath =
@@ -722,7 +727,8 @@ export const useWorkflowService = () => {
       return await saveWorkflowAs(workflow)
     }
 
-    if (!(await loadForSave(workflow))) return true
+    const loaded = await loadForSave(workflow)
+    if (loaded !== 'ready') return loaded === 'lost_edits'
     workflow.changeTracker?.prepareForSave()
     const isApp = workflow.initialMode === 'app'
     const expectedPath =
@@ -1018,6 +1024,7 @@ export const useWorkflowService = () => {
           surface: 'graph',
           errorType: 'workflow_load_failure',
         })
+        toast.error(t('workflowService.loadFailed'))
         useSubgraphNavigationStore().endWorkflowNavigation(navigationIntentId)
         return fail('load_failed')
       }
@@ -1529,14 +1536,22 @@ export const useWorkflowService = () => {
     graph: LGraph,
     shareId?: string,
     newWorkflow = false,
-  ) => {
-    await activateLoadedWorkflow(
+  ): Promise<void | false> => {
+    const activated = await activateLoadedWorkflow(
       value,
       workflowData,
       graph,
       shareId,
       newWorkflow,
     )
+    if (activated === false) {
+      toast.error(t('workflowService.loadFailed'))
+      await useExtensionService().invokeExtensionsAsync(
+        'onGraphLoadError',
+        new Error('Failed to activate workflow'),
+      )
+      return false
+    }
     useNodeOutputStore().restorePreviewsForWorkflow(
       useWorkspaceStore().workflow.activeWorkflow?.path,
     )
@@ -1610,7 +1625,7 @@ export const useWorkflowService = () => {
             : undefined
         if (reused !== undefined) {
           const loadedWorkflow = reused
-          if (!loadedWorkflow) return
+          if (!loadedWorkflow) return false
           if (loadedWorkflow.initialMode === undefined) {
             const initialState = (loadedWorkflow as ComfyWorkflow).initialState
             if (!initialState) {
@@ -1648,12 +1663,12 @@ export const useWorkflowService = () => {
         tempWorkflow.shareId = shareId
       }
       trackIfEnteringApp(tempWorkflow)
-      await bindToCanvas(tempWorkflow)
+      if (!(await bindToCanvas(tempWorkflow))) return false
       return
     }
 
     const loadedWorkflow = await bindToCanvas(value)
-    if (!loadedWorkflow) return
+    if (!loadedWorkflow) return false
     if (shareId) {
       loadedWorkflow.shareId = shareId
     }

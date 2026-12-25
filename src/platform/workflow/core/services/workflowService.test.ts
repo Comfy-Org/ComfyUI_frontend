@@ -5391,6 +5391,25 @@ describe('useWorkflowService', () => {
       ).toHaveBeenCalledWith(existingWorkflow.path)
     })
 
+    it('reports failed stored activation without restoring the previous previews', async () => {
+      vi.mocked(workflowStore.openWorkflow).mockResolvedValueOnce(undefined)
+
+      await expect(
+        useWorkflowService().afterLoadNewGraph(
+          'repeat',
+          makeWorkflowData(),
+          app.rootGraph,
+        ),
+      ).resolves.toBe(false)
+
+      expect(
+        useNodeOutputStore().restorePreviewsForWorkflow,
+      ).not.toHaveBeenCalled()
+      expect(useToast().toasts).toContainEqual(
+        expect.objectContaining({ kind: 'error' }),
+      )
+    })
+
     it('should hand the configured root graph to the activated workflow', async () => {
       workflowStore.activeWorkflow = existingWorkflow
 
@@ -7033,6 +7052,34 @@ describe('useWorkflowService', () => {
         expect.anything(),
       )
     })
+
+    it.for(['http', 'network'] as const)(
+      'keeps the tab and draft when Save cannot load the workflow: %s',
+      async (failure) => {
+        enableDrafts()
+        draftOf({ editedInDraft: true }, 200)
+        const tab = unloadedModifiedTab('workflows/background.json')
+        vi.mocked(api.getUserData).mockImplementationOnce(async () => {
+          if (failure === 'network') throw new TypeError('offline')
+          return new Response(null, { status: 503 })
+        })
+
+        expect(await service.closeWorkflow(tab)).toBe(false)
+
+        expect(workflowStore.openWorkflows.map(({ path }) => path)).toContain(
+          tab.path,
+        )
+        expect(tab.isModified).toBe(true)
+        expect(api.storeUserData).not.toHaveBeenCalled()
+        expect(useWorkflowDraftStoreV2().removeDraft).not.toHaveBeenCalled()
+        expect(useToast().toasts).toContainEqual(
+          expect.objectContaining({
+            kind: 'error',
+            title: 'Failed to load workflow. Please try again.',
+          }),
+        )
+      },
+    )
 
     it('writes nothing and says so when the edits are no longer available', async () => {
       enableDrafts()

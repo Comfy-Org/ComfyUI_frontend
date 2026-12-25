@@ -1876,13 +1876,17 @@ export class ComfyApp implements IComfyApp {
         useTelemetry()?.trackWorkflowImported(telemetryPayload)
         try {
           options.beforeActivate?.()
-          await useWorkflowService().afterLoadNewGraph(
+          const activated = await useWorkflowService().afterLoadNewGraph(
             workflow,
             configuredGraphData,
             graph,
             effectiveShareId,
             options.newWorkflow,
           )
+          if (activated === false) {
+            restoreContentsBeforeReload()
+            return { loaded: false }
+          }
         } catch (error) {
           if (this.rootGraph === graph) throw error
           await useExtensionService().invokeExtensionsAsync(
@@ -2134,8 +2138,6 @@ export class ComfyApp implements IComfyApp {
       })
     }
 
-    // Check workflow first - it should take priority over parameters
-    // when both are present (e.g., in ComfyUI-generated PNGs)
     if (workflow) {
       try {
         const workflowObj: unknown =
@@ -2143,7 +2145,6 @@ export class ComfyApp implements IComfyApp {
             ? parseJsonWithNonFinite(workflow)
             : workflow
 
-        // Only load workflow if parsing succeeded AND validation passed
         if (
           workflowObj &&
           typeof workflowObj === 'object' &&
@@ -2190,7 +2191,6 @@ export class ComfyApp implements IComfyApp {
         }
       } catch (err) {
         console.error('Failed to parse workflow:', err)
-        // Fall through to check parameters as fallback
       }
     }
 
@@ -2220,10 +2220,8 @@ export class ComfyApp implements IComfyApp {
       } catch (err) {
         console.error('Failed to parse prompt:', err)
       }
-      // Fall through to parameters as a last resort
     }
 
-    // Use parameters strictly as the final fallback
     if (parameters && typeof parameters === 'string') {
       return await this.enqueueImport(async () => {
         const lifecycle = { started: false }
@@ -2280,13 +2278,14 @@ export class ComfyApp implements IComfyApp {
               { graph, workflow: null },
             ),
           )
-          await useWorkflowService().afterLoadNewGraph(
+          const activated = await useWorkflowService().afterLoadNewGraph(
             fileName,
             graph.serialize() as unknown as ComfyWorkflowJSON,
             graph,
             undefined,
             activationOptions.newWorkflow,
           )
+          if (activated === false) return false
           const activatedWorkflow = useWorkflowStore().activeWorkflow
           this.scheduleImportFit(graph)
           await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
@@ -2444,7 +2443,7 @@ export class ComfyApp implements IComfyApp {
     apiData: ComfyApiWorkflow,
     fileName: string | undefined,
     options: GraphActivationOptions & { deferWarnings?: boolean },
-  ): Promise<void> {
+  ): Promise<void | false> {
     let lifecycleStarted = false
     let lifecycleCompleted = false
     let releaseCaptureSuppression: (() => void) | undefined
@@ -2655,13 +2654,14 @@ export class ComfyApp implements IComfyApp {
           { graph, workflow: null },
         ),
       )
-      await useWorkflowService().afterLoadNewGraph(
+      const activated = await useWorkflowService().afterLoadNewGraph(
         fileName ?? null,
         graph.serialize() as unknown as ComfyWorkflowJSON,
         graph,
         undefined,
         options.newWorkflow,
       )
+      if (activated === false) return false
       const activatedWorkflow = useWorkflowStore().activeWorkflow
       this.scheduleImportFit(graph)
       await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
