@@ -580,9 +580,22 @@ test.describe(
         const seedSamplers = await Promise.all(seeds)
         // The interior sampler shares id 11 with its host, so it is renumbered.
         expect(seedSamplers).not.toContain(String(sampler.id))
+        // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26036#discussion_r5053114929
+        // A missed lookup would yield "undefined" and the removal checks below
+        // would then pass without testing anything, so the seed must be live.
+        expect(seedSamplers).not.toContain('undefined')
+        await Promise.all(
+          tabs.map(({ nodes }, index) =>
+            expect(nodes.getNodeLocator(seedSamplers[index])).toBeVisible(),
+          ),
+        )
         const seedSteps = await Promise.all(
           tabs.map(({ page }, index) => steps(page, seedSamplers[index])),
         )
+        expect(seedSteps.map((entry) => entry?.[0])).toEqual([
+          'KSampler',
+          'KSampler',
+        ])
         expect(seedSteps.flat()).not.toContain(37)
 
         await test.step('the Agent replaces the seed sampler with a same-type sampler', async () => {
@@ -2136,5 +2149,142 @@ test.describe(
           await close()
         }
       })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26036#discussion_r5053114911
+    // The root encoder 9 that made LiteGraph renumber interior sampler 9 is
+    // deleted first. The sampler is still a renumbered seed, and its link
+    // still identifies it, so deleting it later must remove it.
+    test('FE-5428 removes a renumbered sampler after the root node that collided with it is gone', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120_000)
+      const testCase: DualCase = {
+        unlinked: 0,
+        first: 9,
+        split: true,
+        local: false,
+      }
+      const { seed, host, definition, encoder } = dualSamplerSeed(testCase)
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        seed,
+      )
+      const delivered = async (markerId: number) => {
+        await Promise.all(
+          tabs.map(async (tab) => {
+            await expect(
+              tab.nodes.getNodeLocator(String(markerId)),
+            ).toBeVisible({ timeout: 15_000 })
+            await redraw(tab.page)
+          }),
+        )
+      }
+      const marker = (markerId: number) => {
+        const node = unlinkedCopy(encoder, markerId)
+        node.pos = [400, markerId * 10]
+        return {
+          op: 'add_node' as const,
+          path: [HOST_ID],
+          node_id: markerId,
+          class_type: node.type,
+          pos: node.pos,
+          node,
+        }
+      }
+      try {
+        const before = await Promise.all(
+          tabs.map(({ page }) => liveSamplers(page)),
+        )
+        const seedOf = (list: readonly LiveSampler[]) =>
+          list.find((sampler) => sampler.links.includes(13))
+        const survivorOf = (list: readonly LiveSampler[]) =>
+          list.find((sampler) => sampler.links.includes(12))
+        // Both tabs show the renumbered seed (link 13) and the survivor
+        // (link 12), and the seed no longer holds id 9.
+        expect(
+          before.map((list) => [
+            seedOf(list)?.id ?? null,
+            survivorOf(list)?.id ?? null,
+          ]),
+        ).toEqual(
+          before.map(() => [
+            expect.not.stringMatching(/^9$/),
+            expect.any(String),
+          ]),
+        )
+        await Promise.all(
+          tabs.map(({ nodes }, index) =>
+            expect(
+              nodes.getNodeLocator(seedOf(before[index])!.id),
+            ).toBeVisible(),
+          ),
+        )
+
+        await test.step('the host deletes root encoder 9', async () => {
+          sendToAll(
+            tabs,
+            host.apply([{ op: 'delete_node', node_id: 9, removed_links: [] }]),
+          )
+          await expect
+            .poll(() =>
+              Promise.all(
+                tabs.map(({ page }) =>
+                  page.evaluate(
+                    (id) =>
+                      window.app!.canvas.graph!.rootGraph.getNodeById(id)
+                        ?.type ?? null,
+                    toNodeId(9),
+                  ),
+                ),
+              ),
+            )
+            .toEqual([null, null])
+        })
+
+        await test.step('the host deletes interior sampler 9', async () => {
+          sendToAll(
+            tabs,
+            host.apply([
+              {
+                op: 'delete_node',
+                path: [HOST_ID],
+                node_id: 9,
+                removed_links: definition.links
+                  .filter((link) => link.target_id === 9)
+                  .map((link) => link.id),
+              },
+              marker(72),
+            ]),
+          )
+          await delivered(72)
+          expect(
+            zComfyWorkflow
+              .parse(host.projection())
+              .definitions!.subgraphs[0].nodes.map((node) => Number(node.id)),
+          ).not.toContain(9)
+          await Promise.all(
+            tabs.map(({ nodes }, index) =>
+              expect(
+                nodes.getNodeLocator(seedOf(before[index])!.id),
+              ).toHaveCount(0),
+            ),
+          )
+          const after = await Promise.all(
+            tabs.map(({ page }) => liveSamplers(page)),
+          )
+          expect(after).toEqual(before.map((list) => [survivorOf(list)]))
+          await Promise.all(
+            tabs.map(({ nodes }) =>
+              expect(nodes.getNodeLocator('30')).toBeVisible(),
+            ),
+          )
+        })
+      } finally {
+        await close()
+      }
+    })
   },
 )
