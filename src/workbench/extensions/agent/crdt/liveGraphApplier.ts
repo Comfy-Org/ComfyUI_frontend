@@ -2599,25 +2599,14 @@ export class LiveGraphApplier {
     graph: LGraph,
     subgraph: LGraph,
     definitionId: string,
-    {
-      nodeIds,
-      kept,
-      types,
-      added,
-      recovered,
-    }: {
-      nodeIds: ReadonlySet<string>
-      kept: ReadonlyMap<string, string | undefined> | undefined
-      types: ReadonlyMap<string, string | undefined> | undefined
-      added: ReadonlySet<string> | undefined
-      recovered: ReadonlySet<string> | undefined
-    },
+    frame: DeletedSeedFrame,
   ): Map<string, LGraphNode> {
     const seeds = new Map<string, LGraphNode>()
+    const { types, kept } = frame
     if (!types?.size) return seeds
     const mapping = this.interiorIds.get(definitionId)
     const outside = nodeIdsOutside(graph.rootGraph, definitionId)
-    const unreached = [...nodeIds].filter(
+    const unreached = [...frame.nodeIds].filter(
       (id) =>
         !kept?.has(id) &&
         types.get(id) !== undefined &&
@@ -2626,25 +2615,13 @@ export class LiveGraphApplier {
         !subgraph.getNodeById(toNodeId(id)),
     )
     if (!unreached.length) return seeds
-    const claimed = new Set(
-      [...(mapping?.values() ?? [])].map((liveId) => String(liveId)),
-    )
-    const owners: string[] = []
-    for (const [id, type] of kept ?? []) {
-      const live = subgraph.getNodeById(toNodeId(id))
-      if (live && (type === undefined || live.type === type))
-        claimed.add(String(live.id))
-      else if (
-        mapping?.get(id) === undefined &&
-        (!added?.has(id) || recovered?.has(id))
-      )
-        owners.push(id)
-    }
+    const { claimed, ownerTypes } = survivingClaims(subgraph, mapping, frame)
     for (const id of unreached) {
       const type = types.get(id)
-      const sameType = (other: string) => types.get(other) === type
-      if (unreached.filter(sameType).length !== 1) continue
-      if (owners.some((owner) => kept?.get(owner) === type)) continue
+      // An untyped survivor could own a live node of any type.
+      if (ownerTypes.has(type) || ownerTypes.has(undefined)) continue
+      if (unreached.filter((other) => types.get(other) === type).length > 1)
+        continue
       const live = subgraph.nodes.filter(
         (node) => node.type === type && !claimed.has(String(node.id)),
       )
@@ -4593,6 +4570,40 @@ function pairRecoveredInteriors({
     claimed.add(live.id)
   }
   return mapping
+}
+
+interface DeletedSeedFrame {
+  nodeIds: ReadonlySet<string>
+  kept: ReadonlyMap<string, string | undefined> | undefined
+  types: ReadonlyMap<string, string | undefined> | undefined
+  added: ReadonlySet<string> | undefined
+  recovered: ReadonlySet<string> | undefined
+}
+
+/**
+ * The live ids the surviving document interiors of a definition already
+ * hold, and the types of those that hold none yet and so could own any
+ * unclaimed live node of their type. A node added in this frame is new and
+ * built later, so it owns nothing; a recovered addition might be on the
+ * canvas already, so it counts as an owner.
+ */
+function survivingClaims(
+  subgraph: LGraph,
+  mapping: ReadonlyMap<string, NodeId> | undefined,
+  { kept, added, recovered }: DeletedSeedFrame,
+): { claimed: Set<string>; ownerTypes: Set<string | undefined> } {
+  const claimed = new Set([...(mapping?.values() ?? [])].map(String))
+  const ownerTypes = new Set<string | undefined>()
+  for (const [id, type] of kept ?? []) {
+    const live = subgraph.getNodeById(toNodeId(id))
+    if (live && (type === undefined || live.type === type)) {
+      claimed.add(String(live.id))
+      continue
+    }
+    const isNew = added?.has(id) && !recovered?.has(id)
+    if (mapping?.get(id) === undefined && !isNew) ownerTypes.add(type)
+  }
+  return { claimed, ownerTypes }
 }
 
 /**
