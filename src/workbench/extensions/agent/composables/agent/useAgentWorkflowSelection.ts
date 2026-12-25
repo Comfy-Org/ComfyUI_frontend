@@ -528,6 +528,7 @@ export function useAgentWorkflowSelection({
       const opened = await workflowService.openWorkflow(target, {
         isCurrent,
         failure,
+        presentsFailure: true,
       })
       if (!isCurrent()) return RESTORE_ABANDONED
       if (!opened) {

@@ -22,7 +22,8 @@ export function useAgentTargetNavigation() {
         : (workflowStore.getWorkflowByPath(path) ?? undefined)
     },
     isOpen: (tab) => workflowStore.openWorkflows.includes(tab),
-    activate: (tab) => workflowService.openWorkflow(tab),
+    activate: (tab) =>
+      workflowService.openWorkflow(tab, { presentsFailure: true }),
     activeTab: () => workflowStore.activeWorkflow ?? undefined,
     resolveIn: (tab, locatorId) => {
       const rootGraph = useApp().rootGraphOrUndefined
