@@ -3,6 +3,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { DropdownMenuItem } from 'reka-ui'
 import { computed, toValue, useId } from 'vue'
 
+import MenuFilter from './MenuFilter.vue'
 import MenuRadioGroup from './MenuRadioGroup.vue'
 import { menuItemClass } from './menuStyles'
 import type { MenuItemRadioGroup, MenuItemSubmenu } from './types'
@@ -60,7 +61,15 @@ const submenuId = useId()
     class="ml-3 border-l border-border pl-2"
   >
     <template v-if="item.items">
-      <slot name="content" :items="item.items" />
+      <MenuFilter
+        v-if="item.filter"
+        v-slot="{ items }"
+        :filter="item.filter"
+        :items="item.items"
+      >
+        <slot name="content" :items />
+      </MenuFilter>
+      <slot v-else name="content" :items="item.items" />
     </template>
     <MenuRadioGroup
       v-else
