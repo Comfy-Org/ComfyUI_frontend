@@ -147,6 +147,7 @@ interface KeptDraft {
   origin: AgentInputMethod
   starterPrompt: AgentStarterPromptSource | null
   prefill: PrefillState
+  removedSlots: ReadonlyMap<string, string>
 }
 
 interface CapturedReferenceInsertion {
@@ -219,6 +220,7 @@ function emptyKeptDraft(): KeptDraft {
     origin: 'typed',
     starterPrompt: null,
     prefill: NO_PREFILL,
+    removedSlots: new Map(),
   }
 }
 
@@ -372,10 +374,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   const pendingCaret = shallowRef<ComposerCaretRequest | null>(null)
   const prefill = shallowRef<PrefillState>(NO_PREFILL)
   const retiredAssets = new Set<string>()
-  // Where a removed file sat in the tray, as the id of the attachment that
-  // followed it. Attaching the same file again puts it back there, so a prompt
-  // written around "the first image" keeps meaning the same image (BE-30191).
-  const removedSlots = new Map<string, string>()
+  let removedSlots = new Map<string, string>()
   const thumbnailJobs = new Map<
     string,
     { source: string; controller: AbortController }
@@ -932,6 +931,17 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     else removedSlots.delete(sourceKey)
   }
 
+  function removedSourceKeys(): string[] {
+    return Array.from(removedSlots.keys())
+  }
+
+  function remembersRemovedSource(sourceKey: string): boolean {
+    if (removedSlots.has(sourceKey)) return true
+    for (const kept of keptDrafts.values())
+      if (kept.removedSlots.has(sourceKey)) return true
+    return false
+  }
+
   function removeAttachment(id: string): void {
     rememberRemovedSlot(id)
     if (!isAssetRetained(id)) {
@@ -1074,7 +1084,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     starterPrompt.value = null
     prefill.value = NO_PREFILL
     attachmentIds.value = []
-    removedSlots.clear()
+    removedSlots = new Map()
     updateDraft({ text: '', references: [] })
     insertionPoint.value = { textOffset: 0, referenceIndex: 0 }
     releaseUnusedAssets()
@@ -1115,6 +1125,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       origin: promptOrigin.value,
       starterPrompt: starterPrompt.value,
       prefill: prefill.value,
+      removedSlots: new Map(removedSlots),
     })
     trimKeptDrafts(preserveAssetIds)
   }
@@ -1128,6 +1139,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     promptOrigin.value = kept.origin
     starterPrompt.value = kept.starterPrompt
     prefill.value = kept.prefill
+    removedSlots = new Map(kept.removedSlots)
     insertionPoint.value = {
       textOffset: prompt.value.text.length,
       referenceIndex: prompt.value.references.length,
@@ -1174,6 +1186,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       origin: snapshot.promptOrigin,
       starterPrompt: snapshot.starterPrompt,
       prefill: NO_PREFILL,
+      removedSlots: new Map(),
     })
     trimKeptDrafts()
     persistDraft(key)
@@ -1777,6 +1790,8 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     referenceAttachment,
     updateAttachment,
     removeAttachment,
+    removedSourceKeys,
+    remembersRemovedSource,
     retainAssets,
     transferRetainedAssets,
     releaseRetainedAssets,

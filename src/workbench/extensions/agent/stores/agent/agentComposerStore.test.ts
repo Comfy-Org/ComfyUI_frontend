@@ -251,6 +251,24 @@ describe('composer reference ownership', () => {
     expect(store.attachments.map(({ id }) => id)).toEqual(['c2', 'a3', 'd'])
   })
 
+  it('keeps the place of a removed source with its own draft (BE-30191)', () => {
+    const store = useAgentComposerStore()
+    const add = (id: string, sourceKey: string) =>
+      store.addAttachment({ id, name: 'frame.png', ref: id, sourceKey })
+    store.activateDraft('a')
+    add('x', 'file:x')
+    add('y', 'file:y')
+    store.removeAttachment('x')
+    store.activateDraft('b')
+    add('bx', 'file:x')
+    store.removeAttachment('bx')
+    store.clearDraft()
+    store.activateDraft('a')
+    expect(store.removedSourceKeys()).toEqual(['file:x'])
+    add('x2', 'file:x')
+    expect(store.attachments.map(({ id }) => id)).toEqual(['x2', 'y'])
+  })
+
   it('releases excluded previews when replacing the tray and rejects late updates', () => {
     const store = useAgentComposerStore()
     const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})

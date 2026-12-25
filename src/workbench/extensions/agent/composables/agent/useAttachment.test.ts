@@ -178,6 +178,129 @@ describe('useAttachment', () => {
     expect(store.attachments.map(({ ref }) => ref)).toEqual(['first', 'second'])
   })
 
+  describe('same-metadata twins (BE-30191)', () => {
+    const twin = (body: string) =>
+      new File([body], 'frame.png', { type: 'image/png', lastModified: 1 })
+    const refs = (store: ReturnType<typeof useAgentComposerStore>) =>
+      store.attachments.map(({ ref }) => ref)
+
+    function setup(extra: Partial<Parameters<typeof useAttachment>[0]> = {}) {
+      const store = useAgentComposerStore()
+      const upload = vi.fn(async (file: File) => ({ ref: await file.text() }))
+      const onDuplicate = vi.fn()
+      const attachment = useAttachment({
+        upload,
+        onDuplicate,
+        staged: () => store.attachments,
+        stage: store.addAttachment,
+        stagedForSource: store.attachmentsOwning,
+        stageForSource: store.addAttachmentForSource,
+        removedSourceKeys: store.removedSourceKeys,
+        remembersRemovedSource: store.remembersRemovedSource,
+        update: store.updateAttachment,
+        remove: store.removeAttachment,
+        ...extra,
+      })
+      return { store, upload, onDuplicate, ...attachment }
+    }
+
+    it('keeps a kept draft able to tell its twins apart', async () => {
+      const { store, addFiles, onDuplicate } = setup()
+      store.activateDraft('a')
+      await addFiles([twin('red!'), twin('blue')])
+      store.activateDraft('b')
+      await addFiles([new File(['other'], 'other.png', { lastModified: 2 })])
+      store.activateDraft('a')
+      store.removeAttachment(store.attachments[1].id)
+      await expect(addFiles([twin('blue')])).resolves.toBe(true)
+      expect(refs(store)).toEqual(['red!', 'blue'])
+      expect(onDuplicate).not.toHaveBeenCalled()
+    })
+
+    it('stages overlapping picks in the order they were made', async () => {
+      const { store, addFiles, onDuplicate } = setup()
+      await Promise.all([
+        addFiles([twin('red!'), twin('blue')]),
+        addFiles([twin('gold')]),
+        addFiles([new File(['plain'], 'plain.png', { lastModified: 2 })]),
+      ])
+      expect(refs(store)).toEqual(['red!', 'blue', 'gold', 'plain'])
+      expect(onDuplicate).not.toHaveBeenCalled()
+    })
+
+    it('does not move a pick into the chat opened while it was compared', async () => {
+      let scope = 'a'
+      const { store, addFiles, upload } = setup({ draftScope: () => scope })
+      store.activateDraft('a')
+      const picked = addFiles([twin('red!'), twin('blue')])
+      scope = 'b'
+      store.activateDraft('b')
+      await expect(picked).resolves.toBe(false)
+      expect(store.attachments).toEqual([])
+      store.activateDraft('a')
+      expect(store.attachments).toEqual([])
+      expect(upload).not.toHaveBeenCalled()
+    })
+
+    it('cancels a pick that is still being compared', async () => {
+      const { store, addFiles, cancelAllUploads, upload } = setup()
+      const picked = addFiles([twin('red!'), twin('blue')])
+      cancelAllUploads()
+      await expect(picked).resolves.toBe(false)
+      expect(store.attachments).toEqual([])
+      expect(upload).not.toHaveBeenCalled()
+    })
+
+    it('holds the send while a pick is still being compared', async () => {
+      const { addFiles, derivingWorkflow } = setup()
+      const picked = addFiles([twin('red!'), twin('blue')])
+      expect(derivingWorkflow.value).toBe(true)
+      await picked
+      await vi.waitFor(() => expect(derivingWorkflow.value).toBe(false))
+    })
+
+    it('does not report an unreadable twin as already added', async () => {
+      const { store, addFiles, onDuplicate } = setup()
+      await addFiles([twin('red!')])
+      const unreadable = twin('blue')
+      vi.spyOn(unreadable, 'arrayBuffer').mockRejectedValue(
+        new DOMException('gone', 'NotReadableError'),
+      )
+      await addFiles([unreadable])
+      expect(onDuplicate).not.toHaveBeenCalled()
+      expect(store.attachments).toHaveLength(2)
+    })
+
+    it('does not read oversized twins before rejecting them', async () => {
+      const { addFiles } = setup({ maxBytes: () => 2 })
+      const files = [twin('red!'), twin('blue')]
+      const reads = files.map((file) => vi.spyOn(file, 'arrayBuffer'))
+      await addFiles(files)
+      expect(reads.map((read) => read.mock.calls.length)).toEqual([0, 0])
+    })
+
+    it('returns a reattached twin to its place after its rival is gone', async () => {
+      const { store, addFiles } = setup()
+      await addFiles([twin('red!'), twin('blue')])
+      await addFiles([new File(['other'], 'other.png', { lastModified: 2 })])
+      store.removeAttachment(store.attachments[0].id)
+      store.removeAttachment(store.attachments[0].id)
+      await addFiles([twin('blue')])
+      expect(refs(store)).toEqual(['blue', 'other'])
+    })
+
+    it('does not give the place of a removed twin to a different file', async () => {
+      const { store, addFiles } = setup()
+      await addFiles([twin('red!')])
+      await addFiles([new File(['other'], 'other.png', { lastModified: 2 })])
+      store.removeAttachment(store.attachments[0].id)
+      await addFiles([twin('gold')])
+      expect(refs(store)).toEqual(['other', 'gold'])
+      await addFiles([twin('red!')])
+      expect(refs(store)).toEqual(['red!', 'other', 'gold'])
+    })
+  })
+
   it('allows a failed file upload to be retried', async () => {
     const store = useAgentComposerStore()
     const upload = vi.fn(async (file: File) => ({ ref: file.name }))
