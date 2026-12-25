@@ -13,6 +13,7 @@ const DEFAULT_PROJECT: Project = {
   name: 'Default',
   is_default: true,
   writable: true,
+  can_publish: true,
   can_cancel_runs: true,
   shared_cloud_allowed: true,
   capabilities: { can_change_run_on: true, can_edit: true },
@@ -34,7 +35,7 @@ export const PROJECTS_AVAILABLE: ListProjectsResponse = {
   projects_in_use: false,
   can_run_in_default_project: true,
   members_run_in_default_project: true,
-  can_change_members_run_in_default_project: false,
+  can_change_members_run_in_default_project: true,
   quota: { active: 1, max_active: 5, can_create: true },
 }
 
@@ -50,6 +51,7 @@ export const VIEWER_PROJECT: Project = {
   name: 'Review',
   is_default: false,
   writable: false,
+  can_publish: false,
   can_cancel_runs: false,
   shared_cloud_allowed: true,
   capabilities: { can_change_run_on: false, can_edit: false },
@@ -116,6 +118,7 @@ export const EDITABLE_PROJECT: Project = {
   id: 'proj-studio',
   name: 'Studio',
   is_default: false,
+  can_publish: false,
 }
 
 export const PROJECTS_WITH_EDITABLE: ListProjectsResponse = {

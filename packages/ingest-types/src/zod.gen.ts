@@ -474,6 +474,7 @@ export const zAgentPostMessageRequest = z.object({
   content: z.string(),
   current_tab: z.string().optional(),
   current_tab_unbound: z.boolean().optional(),
+  diagnostics: z.string().optional(),
   draft: z
     .object({
       content: z.record(z.string(), z.unknown()).optional(),
@@ -4604,6 +4605,13 @@ export const zMediaQueryError = z.object({
 })
 
 /**
+ * Whether members who are not the owner or a Workspace admin may run in the workspace's default project.
+ */
+export const zMembersRunInDefaultProject = z.object({
+  allowed: z.boolean(),
+})
+
+/**
  * A missing model loader value and how to address it in Run on Comfy Cloud.
  */
 export const zMissingCompatibilityModel = z.object({
@@ -5275,6 +5283,7 @@ export const zProjectRole = z.enum(['viewer', 'editor', 'project_admin'])
  */
 export const zProject = z.object({
   can_cancel_runs: z.boolean(),
+  can_publish: z.boolean(),
   capabilities: zProjectCapabilities,
   create_time: z.iso.datetime(),
   created_by_user_id: z.string().optional(),
@@ -5295,12 +5304,12 @@ export const zProject = z.object({
  * The projects the caller can view, with the workspace's project quota.
  */
 export const zListProjectsResponse = z.object({
+  can_change_members_run_in_default_project: z.boolean(),
+  can_run_in_default_project: z.boolean(),
+  members_run_in_default_project: z.boolean(),
   projects: z.array(zProject),
   projects_in_use: z.boolean(),
   quota: zProjectQuota,
-  can_run_in_default_project: z.boolean(),
-  members_run_in_default_project: z.boolean(),
-  can_change_members_run_in_default_project: z.boolean(),
 })
 
 /**
@@ -12190,6 +12199,18 @@ export const zCheckWorkspaceDeploymentCompatibilityPath = z.object({
  */
 export const zCheckWorkspaceDeploymentCompatibilityResponse =
   zDeploymentCompatibility
+
+export const zSetMembersRunInDefaultProjectBody = zMembersRunInDefaultProject
+
+export const zSetMembersRunInDefaultProjectPath = z.object({
+  id: z.string(),
+})
+
+/**
+ * The setting's value after the change
+ */
+export const zSetMembersRunInDefaultProjectResponse =
+  zMembersRunInDefaultProject
 
 /**
  * The credential's workspace

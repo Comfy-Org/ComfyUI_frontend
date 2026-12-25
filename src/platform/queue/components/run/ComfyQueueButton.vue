@@ -90,6 +90,7 @@ const UNREADY_TOOLTIP_KEYS: Record<UnreadyDeploymentReason, string> = {
   notReady: 'deploymentSwitcher.runBlocked.notReady',
   noPick: 'deploymentSwitcher.runBlocked.noPick',
   noTargets: 'deploymentSwitcher.runBlocked.noTargets',
+  noTargetsCanAdd: 'deploymentSwitcher.runBlocked.noTargetsCanAdd',
 }
 type QueueModeMenuKey = 'disabled' | 'change' | 'instant-idle'
 type PaymentRecoveryLock = 'owner' | 'member'

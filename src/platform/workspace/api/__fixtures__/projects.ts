@@ -78,6 +78,7 @@ function project(
     is_default: false,
     shared_cloud_allowed: true,
     writable: true,
+    can_publish: extras.is_default === true,
     can_cancel_runs: extras.my_role !== projectRoles.viewer,
     create_time: NOW,
     update_time: NOW,
@@ -238,7 +239,7 @@ function listFor(viewed: Project, quota: ProjectQuota): ListProjectsResponse {
     projects_in_use: true,
     can_run_in_default_project: true,
     members_run_in_default_project: true,
-    can_change_members_run_in_default_project: false,
+    can_change_members_run_in_default_project: quota.can_create,
     quota,
   }
 }
@@ -258,7 +259,7 @@ export const listProjectsAtLimit: ListProjectsResponse = {
   projects_in_use: true,
   can_run_in_default_project: true,
   members_run_in_default_project: true,
-  can_change_members_run_in_default_project: false,
+  can_change_members_run_in_default_project: true,
   quota: quotaAtLimit,
 }
 

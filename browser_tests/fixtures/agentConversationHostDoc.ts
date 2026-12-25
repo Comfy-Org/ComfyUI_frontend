@@ -251,11 +251,89 @@ export class HostDoc {
     )
   }
 
+  /**
+   * A peer's deletion of interior link `linkId` from definition
+   * `definitionId`, as the host stores it. The multiplayer `disconnect` op
+   * addresses root links only, so the fixture writes the deletion directly.
+   */
+  deleteInteriorLink(definitionId: string, linkId: number): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const links = this.doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get(definitionId)
+      ?.get('links')
+    if (!(links instanceof Y.Map) || !links.has(String(linkId)))
+      throw new Error(
+        `Host definition ${definitionId} has no interior link ${linkId}`,
+      )
+    links.delete(String(linkId))
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
   replaceLink(link: HostLinkTuple): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const replacement = new Y.Array<unknown>()
     replacement.push(link)
     linksMap(this.doc).set(String(link[0]), replacement)
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
+  setInteriorLink(
+    definitionId: string,
+    link: {
+      id: number
+      origin_id: number
+      origin_slot: number
+      target_id: number
+      target_slot: number
+      type: string
+    },
+  ): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const links = this.doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get(definitionId)
+      ?.get('links')
+    if (!(links instanceof Y.Map))
+      throw new Error(`Host definition ${definitionId} has no links`)
+    this.doc.transact(() => {
+      const entry = new Y.Map<unknown>()
+      links.set(String(link.id), entry)
+      for (const [key, value] of Object.entries(link)) entry.set(key, value)
+    })
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
+  setDefinitionField(
+    definitionId: string,
+    key: string,
+    value: unknown,
+  ): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const definition = this.doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get(definitionId)
+    if (!(definition instanceof Y.Map))
+      throw new Error(`Host has no definition ${definitionId}`)
+    this.doc.transact(() => {
+      if (value === undefined) definition.delete(key)
+      else definition.set(key, value)
+    })
     this.seq += 1
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
