@@ -5011,11 +5011,6 @@
       "count": 5
     }
   },
-  "src/workbench/extensions/agent/services/agent/agentAuth.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
   "src/workbench/extensions/agent/services/agent/agentEventSource.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 3
