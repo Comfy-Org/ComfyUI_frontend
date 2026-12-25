@@ -19,7 +19,10 @@ type SetWidgetOp = Extract<GraphOperation, { op: 'set_widget' }>
  */
 export class LocalWidgetWrites {
   private readonly pending = new Map<string, unknown>()
-  private readonly interiorPaths = new Map<string, InteriorRegister>()
+  private readonly interiorPaths = new Map<
+    string,
+    Extract<SetWidgetOp, { inner_widget: string }>
+  >()
   private readonly turnedAway = new Set<string>()
 
   note(operations: readonly GraphOperation[]): void {
@@ -27,8 +30,7 @@ export class LocalWidgetWrites {
       if (op.op !== 'set_widget') continue
       const key = setWidgetKey(op)
       this.pending.set(key, op.value)
-      if (op.path != null)
-        this.interiorPaths.set(key, { path: op.path, widget: op.widget })
+      if (op.path != null) this.interiorPaths.set(key, op)
     }
   }
 
@@ -41,10 +43,17 @@ export class LocalWidgetWrites {
     })
   }
 
-  /** Lifts the hold of every top-level register the document has caught up on. */
-  settleAgainst(docValue: (nodeId: string, widget: string) => unknown): void {
+  settleAgainst(
+    docValue: (nodeId: string, widget: string) => unknown,
+    interiorValue?: (op: SetWidgetOp) => unknown,
+  ): void {
     for (const key of Array.from(this.pending.keys())) {
-      if (this.interiorPaths.has(key)) continue
+      const interior = this.interiorPaths.get(key)
+      if (interior) {
+        if (interiorValue && this.lift(key, interiorValue(interior)))
+          this.turnedAway.delete(key)
+        continue
+      }
       const [nodeId, widget] = splitKey(key)
       if (this.lift(key, docValue(nodeId, widget))) this.turnedAway.delete(key)
     }
@@ -94,11 +103,6 @@ export class LocalWidgetWrites {
     this.interiorPaths.delete(key)
     return true
   }
-}
-
-interface InteriorRegister {
-  path: readonly string[]
-  widget: string
 }
 
 function setWidgetKey(op: SetWidgetOp): string {

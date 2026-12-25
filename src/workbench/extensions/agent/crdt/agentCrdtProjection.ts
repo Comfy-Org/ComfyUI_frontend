@@ -31,10 +31,11 @@ import { LocalWidgetWrites } from './localWidgetWrites'
 import {
   addressedLinkInputs,
   changesForRejectedOps,
+  interiorWidgetReader,
   linkInputKey,
   withoutOwnedInputs,
 } from './rejectedOpChanges'
-import type { OwnsLinkInput } from './rejectedOpChanges'
+import type { DocInteriorId, OwnsLinkInput } from './rejectedOpChanges'
 import { hasReadableSchema } from './schemaGuard'
 
 /** The live input a held document link targets. */
@@ -206,6 +207,11 @@ export class AgentCrdtProjection {
   private readonly heldLinks = new Map<string, Map<string, HeldLinkTarget>>()
   private projectingWorkflowId: string | null = null
   private readonly applier: LiveGraphApplier
+  private readonly docInteriorId: DocInteriorId = (
+    definitionId,
+    liveId,
+    types,
+  ) => this.applier.docInteriorId(definitionId, liveId, types)
 
   constructor(
     private readonly getGraph: () => LGraph | null,
@@ -300,10 +306,17 @@ export class AgentCrdtProjection {
     if (!hasReadableSchema(doc)) return null
     const missed = turnedAway.filter((op) => hasAppliedOp(doc, op.op_id))
     if (missed.length === 0) return null
-    return this.apply(workflowId, target, changesForRejectedOps(doc, missed), {
-      actor: 'agent:settle',
-      opIds: [],
-    })
+    return this.apply(
+      workflowId,
+      target,
+      changesForRejectedOps(doc, missed, undefined, {
+        docInteriorId: this.docInteriorId,
+      }),
+      {
+        actor: 'agent:settle',
+        opIds: [],
+      },
+    )
   }
 
   /**
@@ -510,8 +523,7 @@ export class AgentCrdtProjection {
     const doc = target.follower.doc
     const rejected = changesForRejectedOps(doc, ops, ownsInput, {
       newer,
-      docInteriorId: (definitionId, liveId, docTypes) =>
-        this.applier.docInteriorId(definitionId, liveId, docTypes),
+      docInteriorId: this.docInteriorId,
     })
     const addressed = addressedLinkInputs(ops)
     const held = this.takeHeldLinks(workflowId, doc, (key) => {
@@ -573,8 +585,10 @@ export class AgentCrdtProjection {
     target.deferred = 'none'
     this.localWrites
       .get(workflowId)
-      ?.settleAgainst((nodeId, widget) =>
-        readDocWidgetValue(target.follower.doc, nodeId, widget),
+      ?.settleAgainst(
+        (nodeId, widget) =>
+          readDocWidgetValue(target.follower.doc, nodeId, widget),
+        interiorWidgetReader(target.follower.doc, this.docInteriorId),
       )
     return docNodeDelta(changes)
   }

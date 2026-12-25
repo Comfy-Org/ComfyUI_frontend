@@ -774,8 +774,33 @@ test.describe(
       browser,
       agentFlagEnabled,
     }) => {
+      await expectPendingSteps(browser, agentFlagEnabled, 'save')
+    })
+
+    for (const outcome of [
+      'echo without acknowledgment',
+      'rejection',
+      'acknowledgment after a competing update',
+    ] as const) {
+      test(`FE-5428 remapped sampler accepts remote steps after ${outcome}`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        await expectPendingSteps(browser, agentFlagEnabled, outcome)
+      })
+    }
+
+    async function expectPendingSteps(
+      browser: Browser,
+      agentFlagEnabled: boolean,
+      outcome:
+        | 'save'
+        | 'echo without acknowledgment'
+        | 'rejection'
+        | 'acknowledgment after a competing update',
+    ) {
       test.setTimeout(240000)
-      const SAMPLER_ID = '20'
+      const SAMPLER_ID = outcome === 'save' ? '20' : '11'
       const workflow = ((seed = structuredClone(subgraphWorkflow)) => {
         const definition = seed.definitions.subgraphs[0]
         const renumber = (id: number) => (id === 11 ? Number(SAMPLER_ID) : id)
@@ -805,13 +830,15 @@ test.describe(
         )?.[STEPS_SLOT]
       const docDefinition = () => definitionOf(host.projection())
       const docSteps = () => stepsIn(host.projection())
-      const redefine = (steps?: number) => {
+      const redefine = (steps?: number, cfg = 8) => {
         const definition = structuredClone(docDefinition())
         const sampler = definition.nodes.find(
           (n) => String(n.id) === SAMPLER_ID,
         )
         if (steps !== undefined && Array.isArray(sampler?.widgets_values))
           sampler.widgets_values[STEPS_SLOT] = steps
+        assert(Array.isArray(sampler?.widgets_values))
+        sampler.widgets_values[3] = cfg
         for (let attempt = 0; attempt < 4096; attempt++) {
           const define = {
             op: 'define_subgraph',
@@ -832,6 +859,7 @@ test.describe(
             ?.nodes.find((node) => node.type === 'KSampler')
           return {
             id: String(sampler?.id),
+            cfg: sampler?.widgets?.find((w) => w.name === 'cfg')?.value,
             steps: sampler?.widgets?.find((w) => w.name === 'steps')?.value,
           }
         }, definitionId)
@@ -867,19 +895,73 @@ test.describe(
         })
 
         await test.step('the first tab types steps the host has not received yet', async () => {
+          if (outcome !== 'save')
+            expect((await liveSampler(a)).id).not.toBe(SAMPLER_ID)
+          if (outcome === 'rejection')
+            a.socket.rejectHumanBatches(1, { held: true })
           const box = await stepsBox(a)
           await box.fill(String(LOCAL))
           await box.press('Enter')
-          await expect.poll(() => a.socket.heldClientOps().length).toBe(1)
+          await expect
+            .poll(
+              () =>
+                a.socket.heldClientOps().length + a.socket.heldRejectionCount(),
+            )
+            .toBe(1)
           await expectSteps(tabs, [LOCAL, REMOTE])
         })
 
         await test.step('a redefinition that predates the edit leaves the typed steps', async () => {
-          sendToAll(tabs, redefine())
+          sendToAll(tabs, redefine(REMOTE, 9))
+          await expect.poll(async () => (await liveSampler(a)).cfg).toBe(9)
           expect(docSteps()).toBe(REMOTE)
           await Promise.all(tabs.map(({ page }) => redraw(page)))
           await expectSteps(tabs, [LOCAL, REMOTE])
         })
+
+        if (outcome === 'rejection') {
+          a.socket.releaseRejections()
+          await expectSteps(tabs, [REMOTE, REMOTE])
+          return
+        }
+        if (outcome !== 'save') {
+          const ops = a.socket.heldClientOps().map((op) => ({
+            ...op,
+            node_id: SAMPLER_ID,
+            path: [HOST_ID, SAMPLER_ID],
+          }))
+          const remoteSteps = () =>
+            host.apply([
+              {
+                op: 'set_widget',
+                node_id: SAMPLER_ID,
+                widget: 'steps',
+                value: 37,
+                path: [HOST_ID, SAMPLER_ID],
+                inner_widget: 'steps',
+              },
+            ])
+          if (outcome === 'echo without acknowledgment') {
+            const { update } = host.applyWire(ops)
+            assert(update)
+            sendToAll(tabs, update)
+            await expectSteps(tabs, [LOCAL, LOCAL])
+            sendToAll(tabs, remoteSteps())
+          } else {
+            const { value: result, update } = host.coalesce(() => {
+              const judged = host.applyWire(ops)
+              assert(judged.update)
+              remoteSteps()
+              return judged.result
+            })
+            sendToAll(tabs, update)
+            await expectSteps(tabs, [LOCAL, 37])
+            a.socket.send(result)
+          }
+          expect(docSteps()).toBe(37)
+          await expectSteps(tabs, [37, 37])
+          return
+        }
 
         await test.step('once the edit lands, both tabs and the document agree', async () => {
           drain(a)
@@ -917,7 +999,7 @@ test.describe(
           await reopened.close()
         }
       })
-    })
+    }
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051306484
     test('FE-5428 builds a same-type replacement the Agent added after deleting a seed node when fresh tabs open the saved workflow', async ({

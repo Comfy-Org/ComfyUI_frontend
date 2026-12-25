@@ -8,7 +8,9 @@ import type { InteriorLink } from './agentSubgraphDefinitions'
 import {
   readSubgraphInteriorLinks,
   readSubgraphInteriorTypes,
+  readSubgraphInteriorWidgets,
 } from './agentSubgraphDefinitions'
+import type { GraphOperation } from './graphOperations'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { docLinksIncident, readDocLink } from './liveGraphApplier'
 
@@ -398,9 +400,26 @@ function interiorChanges(
   return interiors
 }
 
+export function interiorWidgetReader(doc: Y.Doc, docInteriorId: DocInteriorId) {
+  let types: InteriorTypes | undefined
+  let values: ReturnType<typeof readSubgraphInteriorWidgets> | undefined
+  const readTypes = () => (types ??= readSubgraphInteriorTypes(doc))
+  return (op: GraphOperation) => {
+    const address = interiorWidget(doc, op, readTypes, docInteriorId)
+    if (!address) return undefined
+    values ??= readSubgraphInteriorWidgets(doc)
+    const widgets = values.get(address.definitionId)?.get(address.nodeId)
+    return widgets &&
+      !Array.isArray(widgets) &&
+      Object.hasOwn(widgets, address.widget)
+      ? Reflect.get(widgets, address.widget)
+      : undefined
+  }
+}
+
 function interiorWidget(
   doc: Y.Doc,
-  op: Op,
+  op: GraphOperation,
   readTypes: () => InteriorTypes,
   docInteriorId: DocInteriorId,
 ): InteriorWidget | null {
