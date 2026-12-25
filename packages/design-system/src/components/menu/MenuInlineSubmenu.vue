@@ -64,6 +64,7 @@ const submenuId = useId()
       <MenuFilter
         v-if="item.filter"
         v-slot="{ items }"
+        inline
         :filter="item.filter"
         :items="item.items"
       >

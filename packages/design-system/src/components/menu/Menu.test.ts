@@ -13,6 +13,25 @@ import MenuLabel from './MenuLabel.vue'
 import MenuSeparator from './MenuSeparator.vue'
 import type { MenuItem } from './types'
 
+function stubViewport(query: string) {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((media: string) => ({
+      matches: media === query,
+      media,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  )
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+}
+
 describe('Menu', () => {
   it('renders item badges in nested menus', async () => {
     render(Menu, {
@@ -71,6 +90,7 @@ describe('Menu', () => {
   })
 
   it('closes a mobile sheet from its close menu item', async () => {
+    stubViewport('(max-width: 639px)')
     const onUpdateOpen = vi.fn()
     render(Menu, {
       props: {
@@ -89,6 +109,7 @@ describe('Menu', () => {
   })
 
   it('closes a mobile sheet from its close menu item with the keyboard', async () => {
+    stubViewport('(max-width: 639px)')
     const onUpdateOpen = vi.fn()
     render(Menu, {
       props: {
@@ -184,6 +205,10 @@ describe('Menu', () => {
     expect(await screen.findByPlaceholderText('Search items')).toBeVisible()
     await user.type(screen.getByPlaceholderText('Search items'), 'Run')
     expect(search).toHaveBeenCalledWith('Run')
+    // oxlint-disable-next-line testing-library/no-node-access -- the results container is an internal layout div
+    const results = document.querySelector('[data-part="menu-filter-results"]')
+    expect(results).toHaveClass('w-full', 'min-w-0')
+    expect(results).not.toHaveClass('w-72')
   })
 
   it('closes a mobile sheet when tapping outside its content', async () => {
@@ -218,7 +243,33 @@ describe('Menu', () => {
     expect(onUpdateOpen).toHaveBeenCalledWith(false)
   })
 
+  it('keeps Home on visible items when a desktop menu enables mobileSheet', async () => {
+    stubViewport('(min-width: 640px)')
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [
+          { label: 'Run', command: vi.fn() },
+          { label: 'Settings', command: vi.fn() },
+        ],
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    const settings = await screen.findByRole('menuitem', { name: 'Settings' })
+    expect(
+      screen.queryByRole('menuitem', { name: 'Close' }),
+    ).not.toBeInTheDocument()
+    settings.focus()
+    await user.keyboard('{Home}')
+
+    expect(screen.getByRole('menuitem', { name: 'Run' })).toHaveFocus()
+  })
+
   it('keeps the sheet on the left when the sidebar rail is on the right', async () => {
+    stubViewport('(max-width: 639px)')
     render(Menu, {
       props: {
         open: true,

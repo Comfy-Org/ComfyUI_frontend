@@ -107,7 +107,7 @@ function onSheetBackdropClick() {
           "
         >
           <div
-            v-if="mobileSheet"
+            v-if="mobileSheet && isMobileViewport"
             class="sticky top-0 z-10 -mx-2 -mt-2 mb-1 flex justify-end border-b border-border/50 bg-background px-2 py-1 max-sm:pt-[calc(0.25rem+env(safe-area-inset-top))] sm:hidden"
           >
             <DropdownMenuItem
