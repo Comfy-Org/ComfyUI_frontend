@@ -407,6 +407,26 @@ describe('OAuthConsentView', () => {
       scope: 'comfy-router:models:unknown',
       label: 'comfy-router:models:unknown',
     },
+    {
+      scope: 'comfy-cloud:user:read',
+      label: 'View your account details',
+    },
+    {
+      scope: 'comfy-cloud:jobs:write',
+      label: 'Manage jobs and run partner models using your credits',
+    },
+    {
+      scope: 'comfy-cloud:workspace-token:mint',
+      label: 'Access all your workspaces',
+    },
+    {
+      scope: 'comfy-cloud:billing:write',
+      label: 'Manage billing, change subscriptions and buy credits',
+    },
+    {
+      scope: 'comfy-cloud:web-session:mint',
+      label: 'Sign you in to Comfy Cloud inside Desktop',
+    },
   ])(
     'renders $scope as "$label" from the English catalog',
     ({ scope, label }) => {
