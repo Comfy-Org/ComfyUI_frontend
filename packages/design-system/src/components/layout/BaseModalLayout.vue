@@ -49,7 +49,7 @@
         <header v-if="$slots.header" :class="headerClass">
           <div :class="headerContentClass">
             <Button
-              v-if="!notMobile && !showLeftPanel"
+              v-if="!notMobile && hasLeftPanel && !showLeftPanel"
               size="lg"
               class="w-10 p-0"
               :aria-label="labels.showLeftPanel"
@@ -240,10 +240,8 @@ watch(notMobile, (isDesktop) => {
 })
 
 const showLeftPanel = computed(() => {
-  const shouldShow = notMobile.value
-    ? isLeftPanelOpen.value
-    : mobileMenuOpen.value
-  return shouldShow
+  if (!hasLeftPanel.value) return false
+  return notMobile.value ? isLeftPanelOpen.value : mobileMenuOpen.value
 })
 
 const headerClass = computed(() =>
@@ -282,6 +280,7 @@ const mainContentInert = computed(
 )
 
 const toggleLeftPanel = () => {
+  if (!hasLeftPanel.value) return
   if (notMobile.value) {
     isLeftPanelOpen.value = !isLeftPanelOpen.value
   } else {

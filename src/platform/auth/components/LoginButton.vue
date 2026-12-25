@@ -38,7 +38,7 @@
         :class="cn('group rounded-full p-0', className)"
         :aria-label="t('g.login')"
         @click="handleSignIn()"
-        @mouseenter="showPopover"
+        @pointerenter="showPopover"
         @mouseleave="hidePopover"
       >
         <span
@@ -75,7 +75,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { cn } from '@comfyorg/tailwind-utils'
-import { unrefElement, useMediaQuery, useTimeoutFn } from '@vueuse/core'
+import { unrefElement, useTimeoutFn } from '@vueuse/core'
 import { PopoverAnchor, PopoverRoot } from 'reka-ui'
 import type { FocusOutsideEvent, PointerDownOutsideEvent } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
@@ -125,10 +125,8 @@ const { start: startHide, stop: cancelHidePopover } = useTimeoutFn(
   150,
   { immediate: false },
 )
-const canHover = useMediaQuery('(hover: hover)')
-
-function showPopover() {
-  if (!canHover.value) return
+function showPopover(event: PointerEvent) {
+  if (event.pointerType !== 'mouse') return
   cancelHidePopover()
   startShow()
 }
