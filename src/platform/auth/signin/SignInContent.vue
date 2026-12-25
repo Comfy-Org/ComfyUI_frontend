@@ -1,5 +1,5 @@
 <template>
-  <div class="w-96 overflow-x-hidden p-2">
+  <div class="w-full max-w-96 overflow-x-hidden p-2 sm:w-96">
     <ApiKeyForm
       v-if="showApiKeyForm"
       @back="showApiKeyForm = false"

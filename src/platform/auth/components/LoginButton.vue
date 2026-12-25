@@ -75,7 +75,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { cn } from '@comfyorg/tailwind-utils'
-import { unrefElement, useTimeoutFn } from '@vueuse/core'
+import { unrefElement, useMediaQuery, useTimeoutFn } from '@vueuse/core'
 import { PopoverAnchor, PopoverRoot } from 'reka-ui'
 import type { FocusOutsideEvent, PointerDownOutsideEvent } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
@@ -125,7 +125,10 @@ const { start: startHide, stop: cancelHidePopover } = useTimeoutFn(
   150,
   { immediate: false },
 )
+const canHover = useMediaQuery('(hover: hover)')
+
 function showPopover() {
+  if (!canHover.value) return
   cancelHidePopover()
   startShow()
 }

@@ -13,7 +13,13 @@
       :style="gridStyle"
     >
       <nav
-        class="flex h-full flex-col overflow-hidden bg-card"
+        :class="
+          cn(
+            'flex h-full flex-col overflow-hidden bg-card',
+            !notMobile && 'absolute inset-0 z-20 w-full',
+            !notMobile && !showLeftPanel && 'hidden',
+          )
+        "
         :inert="!showLeftPanel"
         :aria-hidden="!showLeftPanel"
       >
@@ -96,11 +102,24 @@
 
       <aside
         v-if="hasRightPanel"
-        class="overflow-hidden"
+        :class="
+          cn(
+            'overflow-hidden',
+            !notMobile && 'absolute inset-0 z-20 w-full bg-card',
+            !notMobile && !isRightPanelOpen && 'hidden',
+          )
+        "
         :inert="!isRightPanelOpen"
         :aria-hidden="!isRightPanelOpen"
       >
-        <div class="flex h-full w-72 min-w-72 flex-col bg-card">
+        <div
+          :class="
+            cn(
+              'flex h-full flex-col bg-card',
+              notMobile ? 'w-72 min-w-72' : 'w-full',
+            )
+          "
+        >
           <header
             data-component-id="RightPanelHeader"
             class="flex h-18 shrink-0 items-center gap-2 px-6"
@@ -245,11 +264,14 @@ const contentContainerClass = computed(() =>
   ),
 )
 
-const gridStyle = computed(() => ({
-  gridTemplateColumns: hasRightPanel.value
-    ? `${hasLeftPanel.value && showLeftPanel.value ? leftPanelWidth : '0rem'} 1fr ${isRightPanelOpen.value ? '18rem' : '0rem'}`
-    : `${hasLeftPanel.value && showLeftPanel.value ? leftPanelWidth : '0rem'} 1fr`,
-}))
+const gridStyle = computed(() => {
+  if (!notMobile.value) return { gridTemplateColumns: '1fr' }
+  return {
+    gridTemplateColumns: hasRightPanel.value
+      ? `${hasLeftPanel.value && showLeftPanel.value ? leftPanelWidth : '0rem'} 1fr ${isRightPanelOpen.value ? '18rem' : '0rem'}`
+      : `${hasLeftPanel.value && showLeftPanel.value ? leftPanelWidth : '0rem'} 1fr`,
+  }
+})
 
 const toggleLeftPanel = () => {
   if (notMobile.value) {
