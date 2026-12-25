@@ -195,6 +195,75 @@ describe('AssetDetailsModal', () => {
     expect(screen.getByText('Image failed to load')).toBeVisible()
   })
 
+  const thumbnail = '/thumb/valid.png'
+  const converted = expect.stringContaining('prefer_original=jxl')
+  const fallbackCases = [false, true].flatMap((conversionFails) =>
+    [false, true].flatMap((hasFallback) =>
+      (hasFallback && conversionFails ? [false, true] : [false]).map(
+        (fallbackFails) => ({
+          conversionFails,
+          hasFallback,
+          fallbackFails,
+          jxl: asset('photo.JXL', {
+            loader_path: 'folder/photo.JXL',
+            preview_url: undefined,
+            thumbnail_url: hasFallback ? thumbnail : undefined,
+          }),
+          failures: Number(conversionFails) + Number(fallbackFails),
+          expected: [
+            converted,
+            ...(conversionFails ? [hasFallback ? thumbnail : undefined] : []),
+            ...(fallbackFails ? [undefined] : []),
+          ],
+        }),
+      ),
+    ),
+  )
+
+  it.for(fallbackCases)(
+    'filmstrip fallback (conversionFails=$conversionFails, hasFallback=$hasFallback, fallbackFails=$fallbackFails)',
+    async ({ jxl, failures, expected }) => {
+      await renderModal(image, [image, jxl])
+      const thumb = within(screen.getByRole('button', { name: jxl.name }))
+      const readSource = () =>
+        thumb.queryByTestId('asset-details-thumb-image')?.getAttribute('src')
+      const sources = await Array.from({ length: failures }).reduce<
+        Promise<(string | null | undefined)[]>
+      >(
+        async (previous) => {
+          const sources = await previous
+          await fireEvent.error(thumb.getByTestId('asset-details-thumb-image'))
+          return [...sources, readSource()]
+        },
+        Promise.resolve([readSource()]),
+      )
+      expect(sources).toEqual(expected)
+    },
+  )
+
+  it('does not retry the same failed filmstrip URL or blacklist a changed thumbnail', async () => {
+    const jxl = asset('photo.JXL', {
+      loader_path: 'folder/photo.JXL',
+      preview_url: undefined,
+      thumbnail_url: undefined,
+    })
+    const { rerender } = await renderModal(image, [image, jxl])
+    const thumb = within(screen.getByRole('button', { name: jxl.name }))
+    const conversion = thumb.getByTestId('asset-details-thumb-image')
+    const sameUrl = new URL(conversion.getAttribute('src') ?? '', location.href)
+      .href
+    await rerender({ assets: [image, { ...jxl, thumbnail_url: sameUrl }] })
+    await fireEvent.error(conversion)
+    expect(thumb.getByTestId('asset-file-tile')).toBeVisible()
+    await rerender({
+      assets: [image, { ...jxl, thumbnail_url: '/thumb/new.png' }],
+    })
+    const replacement = thumb.getByTestId('asset-details-thumb-image')
+    expect(replacement).toHaveAttribute('src', '/thumb/new.png')
+    await fireEvent.error(conversion)
+    expect(replacement).toBeVisible()
+  })
+
   it('offers zoom for an image, starting at fit', async () => {
     await renderModal(image)
 

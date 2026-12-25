@@ -227,6 +227,56 @@ describe('verified local JXL file bindings', () => {
   })
 })
 
+describe('JXL view binding across API mounts', () => {
+  const query = 'filename=real.JXL&type=temp&subfolder=nested%20folder&rand=42'
+  const cases = ['', '/comfy'].flatMap((prefix) =>
+    [
+      '/api/view',
+      '/view',
+      '/comfy/api/view',
+      '/comfy/view',
+      '/other/api/view',
+    ].flatMap((route) =>
+      [false, true].flatMap((external) =>
+        [false, true].map((nominated) => {
+          const accepted =
+            !external &&
+            !nominated &&
+            [
+              '/api/view',
+              '/view',
+              prefix + '/api/view',
+              prefix + '/view',
+            ].includes(route)
+          return {
+            prefix,
+            route,
+            external,
+            nominated,
+            asset: createAsset({
+              name: 'Friendly.JXL',
+              preview_url: `${external ? 'https://example.com' : ''}${route}?${query}`,
+              preview_id: nominated ? 'other' : undefined,
+            }),
+            expected: accepted
+              ? `http://localhost:8188${prefix}/api/view?filename=real.JXL&type=temp&subfolder=nested+folder&rand=42&preview=webp&prefer_original=jxl`
+              : undefined,
+          }
+        }),
+      ),
+    ),
+  )
+  it.for(cases)(
+    '$prefix $route external=$external nominated=$nominated',
+    ({ prefix, asset, expected }) => {
+      vi.mocked(api.apiURL).mockImplementation(
+        (path) => `http://localhost:8188${prefix}/api${path}`,
+      )
+      expect(getLocalJxlPreviewUrl(asset)).toBe(expected)
+    },
+  )
+})
+
 describe('getAssetViewUrl', () => {
   it("builds the asset's own file URL from loader_path, not its preview URL", () => {
     const asset = createAsset({

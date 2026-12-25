@@ -22,13 +22,14 @@
       >
         <img
           v-if="thumbnail.kind === 'image'"
+          :key="thumbnail.src"
           :src="thumbnail.src"
           alt=""
           loading="lazy"
           data-testid="asset-details-thumb-image"
           class="size-full object-cover"
           :draggable="false"
-          @error="markFailed(item)"
+          @error="markImageFailed(item, $event)"
         />
         <AssetDetailsVideoThumb
           v-else-if="thumbnail.kind === 'video'"
@@ -170,6 +171,7 @@ const NEAR_VIEW_MARGIN = '0px 120px'
 const MAX_LIVE_VIDEOS = 48
 
 const failedIds = ref(new Set<string>())
+const failedImageUrls = ref(new Map<string, Set<string>>())
 const liveVideoIds = ref(new Set<string>())
 const inViewIds = new Set<string>()
 const watchedThumbs = new Set<HTMLElement>()
@@ -181,6 +183,20 @@ function unloadVideo(id: string) {
 function markFailed(asset: AssetItem) {
   unloadVideo(asset.id)
   failedIds.value.add(asset.id)
+}
+
+function markImageFailed(asset: AssetItem, event: Event) {
+  if (getAssetMediaType(asset.name) === 'video') {
+    markFailed(asset)
+    return
+  }
+  const image = event.currentTarget
+  if (!(image instanceof HTMLImageElement) || !image.isConnected) return
+  const src = image.src
+  if (!src) return
+  const failed = failedImageUrls.value.get(asset.id) ?? new Set<string>()
+  failed.add(src)
+  failedImageUrls.value.set(asset.id, failed)
 }
 
 function unloadOldestHiddenVideos() {
@@ -255,9 +271,13 @@ function thumbnailOf(asset: AssetItem): Thumbnail {
   if (failedIds.value.has(asset.id)) return { kind: 'tile' }
   const mediaType = getAssetMediaType(asset.name)
   if (mediaType === 'video') return videoThumbnailOf(asset)
-  const src =
-    getLocalJxlPreviewUrl(asset) ||
-    resolveMediaSrc(asset.thumbnail_url || asset.preview_url)
+  const failed = failedImageUrls.value.get(asset.id)
+  const src = [
+    getLocalJxlPreviewUrl(asset),
+    resolveMediaSrc(asset.thumbnail_url || asset.preview_url),
+  ].find(
+    (src) => src && !failed?.has(parseUrl(src, location.href)?.href ?? src),
+  )
   return mediaType === 'image' && src
     ? { kind: 'image', src }
     : { kind: 'tile' }
@@ -283,6 +303,9 @@ function forgetAssetsThatNoLongerLoadInView() {
   ;[...failedIds.value]
     .filter((id) => !listedIds.has(id))
     .forEach((id) => failedIds.value.delete(id))
+  for (const id of failedImageUrls.value.keys()) {
+    if (!listedIds.has(id)) failedImageUrls.value.delete(id)
+  }
 }
 
 onMounted(watchVideoThumbs)

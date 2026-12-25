@@ -71,8 +71,8 @@ function getJxlViewBinding(asset: AssetItem): URLSearchParams | undefined {
   const preview = parseUrl(asset.preview_url, endpoint.href)
   if (preview?.origin !== endpoint.origin) return
   const directPath = endpoint.pathname.replace(/\/api\/view$/, '/view')
-  if (preview.pathname !== endpoint.pathname && preview.pathname !== directPath)
-    return
+  const paths = [endpoint.pathname, directPath, '/api/view', '/view']
+  if (!paths.includes(preview.pathname)) return
 
   const params = preview.searchParams
   if (
