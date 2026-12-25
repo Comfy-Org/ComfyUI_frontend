@@ -775,30 +775,32 @@ export function useAttachment(options: UseAttachmentOptions) {
     keys: readonly string[],
     known: { key: string; file: File }[],
   ): Promise<string[]> {
-    const hashOf = (file: File) => contentHashFor(file).catch(() => undefined)
     const result: string[] = []
     for (const [index, file] of files.entries()) {
       const key = keys[index]
       const rivals = known.filter((other) => sharesFileMetadata(key, other.key))
-      let assigned = rivals.find((other) => other.file === file)?.key
-      if (assigned === undefined && rivals.length > 0) {
-        const hash = await hashOf(file)
-        if (hash !== undefined)
-          for (const other of rivals)
-            if ((await hashOf(other.file)) === hash) {
-              assigned = other.key
-              break
-            }
-        if (assigned === undefined && hash !== undefined)
-          assigned = rivals.some((other) => other.key === key)
-            ? `${key}#${hash}`
-            : key
-      }
-      assigned ??= key
+      const assigned = await contentAwareKey(file, key, rivals)
       result.push(assigned)
       known.push({ key: assigned, file })
     }
     return result
+  }
+
+  async function contentAwareKey(
+    file: File,
+    key: string,
+    rivals: readonly { key: string; file: File }[],
+  ): Promise<string> {
+    const sameObject = rivals.find((other) => other.file === file)
+    if (sameObject) return sameObject.key
+    if (rivals.length === 0) return key
+    const hashOf = (candidate: File) =>
+      contentHashFor(candidate).catch(() => undefined)
+    const hash = await hashOf(file)
+    if (hash === undefined) return key
+    for (const other of rivals)
+      if ((await hashOf(other.file)) === hash) return other.key
+    return rivals.some((other) => other.key === key) ? `${key}#${hash}` : key
   }
 
   function sourceStaged(id: string): readonly ComposerAttachment[] | undefined {

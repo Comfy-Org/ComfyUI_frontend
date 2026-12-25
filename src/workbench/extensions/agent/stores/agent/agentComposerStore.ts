@@ -923,13 +923,17 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       })
   }
 
-  function removeAttachment(id: string): void {
+  function rememberRemovedSlot(id: string): void {
     const sourceKey = assetsById.get(id)?.sourceKey
-    const next = attachmentIds.value[attachmentIds.value.indexOf(id) + 1]
-    if (sourceKey && attachmentIds.value.includes(id)) {
-      if (next) removedSlots.set(sourceKey, next)
-      else removedSlots.delete(sourceKey)
-    }
+    const index = attachmentIds.value.indexOf(id)
+    if (!sourceKey || index < 0) return
+    const next = attachmentIds.value[index + 1]
+    if (next) removedSlots.set(sourceKey, next)
+    else removedSlots.delete(sourceKey)
+  }
+
+  function removeAttachment(id: string): void {
+    rememberRemovedSlot(id)
     if (!isAssetRetained(id)) {
       cancelThumbnail(id)
       const attachment = assetsById.get(id)
