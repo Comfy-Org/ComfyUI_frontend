@@ -160,6 +160,9 @@ export class DocChangeCollector {
     events: Y.YEvent<Y.AbstractType<unknown>>[],
   ): void => {
     for (const event of events) this.collectDefinitionEvent(event)
+    // An edit inside an interior node, such as a widget value, changes no
+    // node or link key, so the snapshot stays current.
+    if (events.every(isInsideInteriorNode)) return
     // A replaced ancestor hides dropped children from observeDeep. Compare
     // the whole transaction so a definition moved elsewhere stays live.
     const current = interiorKeysOf(this.definitionsMap)
@@ -175,9 +178,8 @@ export class DocChangeCollector {
     event: Y.YEvent<Y.AbstractType<unknown>>,
   ): void {
     const path = event.path.map(String)
-    const nodesIndex = path.lastIndexOf('nodes')
-    if (nodesIndex >= 1 && path.length > nodesIndex + 1) {
-      this.collectInteriorEvent(event, path, nodesIndex)
+    if (isInsideInteriorNode(event)) {
+      this.collectInteriorEvent(event, path, path.lastIndexOf('nodes'))
       return
     }
     this.collectDefinitionResync(event, path)
@@ -409,6 +411,15 @@ export class DocChangeCollector {
     for (const id of before.keys()) if (!after.has(id)) this.groups.add(id)
     for (const id of after.keys()) if (!before.has(id)) this.groups.add(id)
   }
+}
+
+/** Whether `event` changed something inside one interior node's record. */
+function isInsideInteriorNode(
+  event: Y.YEvent<Y.AbstractType<unknown>>,
+): boolean {
+  const path = event.path.map(String)
+  const nodesIndex = path.lastIndexOf('nodes')
+  return nodesIndex >= 1 && path.length > nodesIndex + 1
 }
 
 /** The nested `definitions` map that key `key` of `target` creates or replaces. */

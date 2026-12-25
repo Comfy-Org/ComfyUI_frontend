@@ -266,6 +266,36 @@ describe('DocChangeCollector', () => {
     )
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261812
+  it('keeps the replacement snapshot current across interior widget edits', () => {
+    const { doc, collector } = setup()
+    const definitions = doc.getMap('definitions')
+    const widgets = new Y.Map<unknown>([['seed', 1]])
+    const nodes = new Y.Map<unknown>([
+      ['1', docNode({ widgets })],
+      ['2', docNode()],
+    ])
+    definitions.set('outer', new Y.Map<unknown>([['nodes', nodes]]))
+    collector.take()
+    widgets.set('seed', 2)
+    expect(collector.take().interiors?.get('outer')).toEqual(
+      new Map([['1', new Set(['seed'])]]),
+    )
+    doc.transact(() => {
+      widgets.set('seed', 3)
+      nodes.set('3', docNode())
+    })
+    collector.take()
+    widgets.set('seed', 4)
+    definitions.set(
+      'outer',
+      new Y.Map<unknown>([['nodes', new Y.Map([['2', docNode()]])]]),
+    )
+    expect(collector.take().interiorDeletes).toEqual(
+      new Map([['outer', new Set(['1', '3'])]]),
+    )
+  })
+
   it('drops only absent descendants when an outer definition loses its container', () => {
     const { doc, collector } = setup()
     const definitions = doc.getMap('definitions')
