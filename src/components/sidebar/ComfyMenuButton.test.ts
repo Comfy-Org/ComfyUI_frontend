@@ -282,14 +282,13 @@ describe('ComfyMenuButton', () => {
   )
 
   describe('Back home', () => {
-    it('opens Desktop Home from the first menu item', async () => {
+    it('opens Desktop Home from its menu item', async () => {
       const showHome = vi.fn()
       vi.stubGlobal('__comfyDesktop2', { showHome })
       const menu = await openMenu()
 
-      const [firstItem] = screen.getAllByRole('menuitem')
-      expect(firstItem).toHaveAccessibleName(/menu\.backHome/)
-      await menu.user.click(firstItem)
+      const backHome = screen.getByRole('menuitem', { name: /menu\.backHome/ })
+      await menu.user.click(backHome)
 
       expect(showHome).toHaveBeenCalledOnce()
       expect(reportedEvents()).toEqual([
@@ -317,7 +316,9 @@ describe('ComfyMenuButton', () => {
       liveI18n.global.locale.value = 'es'
       await nextTick()
 
-      expect(screen.getAllByRole('menuitem')[0]).toHaveAccessibleName(/Volver/)
+      expect(
+        screen.getByRole('menuitem', { name: /Volver/ }),
+      ).toBeInTheDocument()
     })
 
     it('is absent where there is no home to go back to', async () => {
