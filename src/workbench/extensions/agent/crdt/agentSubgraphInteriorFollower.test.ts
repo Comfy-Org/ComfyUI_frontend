@@ -2574,13 +2574,51 @@ interface InteriorLinkRecord {
   target_slot?: unknown
 }
 
+function isProjectedDefinition(value: unknown): value is ProjectedDefinition {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    typeof value.id === 'string' &&
+    'nodes' in value &&
+    Array.isArray(value.nodes) &&
+    'links' in value &&
+    Array.isArray(value.links)
+  )
+}
+
+/**
+ * A JSON copy of the first subgraph definition `doc` projects, as a peer
+ * would send it: keys holding `undefined` are dropped.
+ */
+function projectedDefinition(doc: Y.Doc): ProjectedDefinition {
+  const [definition] = project(doc, CATALOG).definitions?.subgraphs ?? []
+  const copy: unknown = JSON.parse(JSON.stringify(definition ?? null))
+  if (!isProjectedDefinition(copy))
+    throw new Error('Expected a projected subgraph definition')
+  return copy
+}
+
+function isInteriorLinkRecord(value: unknown): value is InteriorLinkRecord {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'origin_id' in value &&
+    'target_id' in value
+  )
+}
+
 /** `definition` with its interior links narrowed to those `keep` accepts. */
 function keepingLinks(
   definition: ProjectedDefinition,
   keep: (link: InteriorLinkRecord) => boolean,
 ): ProjectedDefinition {
-  const links = definition.links as InteriorLinkRecord[]
-  return { ...definition, links: links.filter(keep) }
+  return {
+    ...definition,
+    links: definition.links.filter(
+      (link) => isInteriorLinkRecord(link) && keep(link),
+    ),
+  }
 }
 
 describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
@@ -2615,14 +2653,7 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     state: ReturnType<typeof startFollower>,
     edit: (definition: ProjectedDefinition) => ProjectedDefinition = (d) => d,
   ): GraphOperation {
-    const projected = project(state.hostDoc, CATALOG) as unknown as {
-      definitions: { subgraphs: ProjectedDefinition[] }
-    }
-    const base = edit(
-      JSON.parse(
-        JSON.stringify(projected.definitions.subgraphs[0]),
-      ) as ProjectedDefinition,
-    )
+    const base = edit(projectedDefinition(state.hostDoc))
     // The applier accepts a replacement only when its digest sorts after the
     // stored one, so each attempt succeeds with probability (1 - stored). 64
     // attempts failed about one call in 65, more often for a second replacement.
@@ -2646,17 +2677,19 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
   }
 
   function definitionName(define: GraphOperation): string {
-    return (define as unknown as { subgraph_definition: { name: string } })
-      .subgraph_definition.name
+    const name =
+      define.op === 'define_subgraph'
+        ? define.subgraph_definition.name
+        : undefined
+    if (typeof name !== 'string')
+      throw new Error('Expected a named define_subgraph')
+    return name
   }
 
   function savedDefinition(state: ReturnType<typeof startFollower>) {
-    const saved = state.graph.serialize() as unknown as {
-      nodes: { id: number; title?: string }[]
-      definitions?: { subgraphs: { id: string; name: string }[] }
-    }
+    const saved = state.graph.serialize()
     return {
-      name: saved.definitions?.subgraphs[0]?.name,
+      name: saved.definitions?.subgraphs?.[0]?.name,
       title: saved.nodes.find((node) => node.id === 1)?.title,
     }
   }

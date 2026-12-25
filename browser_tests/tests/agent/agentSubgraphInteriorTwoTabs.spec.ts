@@ -527,6 +527,41 @@ function replaceSeedDefinition(
   throw new Error('No replacement digest ordered after the stored one')
 }
 
+function isWorkflowJson(value: unknown): value is WorkflowJSON {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'nodes' in value &&
+    Array.isArray(value.nodes) &&
+    'links' in value &&
+    Array.isArray(value.links)
+  )
+}
+
+/** The workflow the canvas on `page` would save. */
+async function savedCanvas(page: Page): Promise<WorkflowJSON> {
+  const saved: unknown = await page.evaluate(() =>
+    window.app!.graph.serialize(),
+  )
+  if (!isWorkflowJson(saved)) throw new Error('Canvas did not serialize')
+  return saved
+}
+
+/** The name a `define_subgraph` gives its definition. */
+function definitionNameOf(op: Parameters<HostDoc['apply']>[0][number]): string {
+  const definition: unknown =
+    op.op === 'define_subgraph' ? op.subgraph_definition : undefined
+  const name =
+    typeof definition === 'object' &&
+    definition !== null &&
+    'name' in definition
+      ? definition.name
+      : undefined
+  if (typeof name !== 'string')
+    throw new Error('Expected a named define_subgraph')
+  return name
+}
+
 /** An interior copy of the seed node of `type` under `id`. */
 function interiorSeedCopyAdd(
   host: HostDoc,
@@ -2456,9 +2491,7 @@ test.describe(
           await expectSteps(tabs, [LOCAL, LOCAL])
         })
 
-        saved = await a.page.evaluate(
-          () => window.app!.graph.serialize() as unknown as WorkflowJSON,
-        )
+        saved = await savedCanvas(a.page)
       } finally {
         await close()
       }
@@ -2579,9 +2612,7 @@ test.describe(
               .toBe(before + 1)
             return id
           })
-        saved = await a.page.evaluate(
-          () => window.app!.graph.serialize() as unknown as WorkflowJSON,
-        )
+        saved = await savedCanvas(a.page)
 
         sampler =
           await test.step('the second tab then adds a sink and connects the saved node to it', async () => {
@@ -2678,9 +2709,7 @@ test.describe(
             expect(documentShape(host).links).toEqual([
               'new CLIPTextEncode:0->new KSampler:1',
             ])
-            return a.page.evaluate(
-              () => window.app!.graph.serialize() as unknown as WorkflowJSON,
-            )
+            return savedCanvas(a.page)
           })
       } finally {
         await close()
@@ -2751,9 +2780,7 @@ test.describe(
             .toBe(true)
         })
 
-        saved = await a.page.evaluate(
-          () => window.app!.graph.serialize() as unknown as WorkflowJSON,
-        )
+        saved = await savedCanvas(a.page)
       } finally {
         await close()
       }
@@ -2832,9 +2859,7 @@ test.describe(
           await expect.poll(() => otherHolds(a.page)).toBe(false)
         })
 
-        saved = await a.page.evaluate(
-          () => window.app!.graph.serialize() as unknown as WorkflowJSON,
-        )
+        saved = await savedCanvas(a.page)
       } finally {
         await close()
       }
@@ -2890,9 +2915,7 @@ test.describe(
             }, toNodeId(localId))
             await localText(a).fill(agentText)
             await expect(localText(a)).toHaveValue(agentText)
-            return a.page.evaluate(
-              () => window.app!.graph.serialize() as unknown as WorkflowJSON,
-            )
+            return savedCanvas(a.page)
           })
       } finally {
         await close()
@@ -3036,9 +3059,7 @@ test.describe(
             ),
           )
           .toBe(true)
-        saved = await a.page.evaluate(
-          () => window.app!.graph.serialize() as unknown as WorkflowJSON,
-        )
+        saved = await savedCanvas(a.page)
       } finally {
         await close()
       }
@@ -3504,9 +3525,7 @@ test.describe(
         const seed = seedWithInstanceTitle(title)
         const host = agentSubgraphHostDoc(seed)
         const redefine = replaceSeedDefinition(host)
-        const name = (
-          redefine as unknown as { subgraph_definition: { name: string } }
-        ).subgraph_definition.name
+        const name = definitionNameOf(redefine)
         const shownTitle = title ?? name
         const saved = test.info().outputPath('export.json')
         const { tabs, close } = await openTwoTabs(
