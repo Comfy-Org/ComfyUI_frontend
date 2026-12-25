@@ -2951,30 +2951,21 @@ export class LiveGraphApplier {
     if (unpaired.length === 0) return
     const docTypes = readSubgraphInteriorTypes(doc)
     const removed = readRemovedSubgraphInteriors(doc)
+    const stamps = doc.getMap<unknown>('__stamps')
     for (const definitionId of unpaired) {
       const subgraph = graph.rootGraph.subgraphs.get(definitionId)
       const types = docTypes.get(definitionId)
       if (!subgraph || !types) continue
       const added = changes.interiorAdds?.get(definitionId)
-      // An undo or autosave can leave stamped nodes on the canvas.
-      // Pair the complete set first when all typed counterparts exist.
-      const all = [...types].map(([id, type]) => ({ id, type }))
-      if (all.length === subgraph.nodes.length) {
-        const mapping = pairInteriors(all, subgraph.nodes)
-        if (
-          all.every(
-            ({ id, type }) =>
-              subgraph.getNodeById(mapping.get(id))?.type === type,
-          ) &&
-          !mayHideRemoval(
-            mapping,
-            added,
-            removed.get(definitionId)?.nodes ?? NOTHING_REMOVED.nodes,
-          )
-        ) {
-          this.interiorIds.set(definitionId, mapping)
-          continue
-        }
+      const whole = pairWholeSet(subgraph, types, {
+        isStamped: (id) =>
+          stamps.has(JSON.stringify(['interior_node_order', definitionId, id])),
+        added,
+        removed: removed.get(definitionId)?.nodes ?? NOTHING_REMOVED.nodes,
+      })
+      if (whole) {
+        this.interiorIds.set(definitionId, whole)
+        continue
       }
       const existing = [...types]
         .filter(([id]) => !added?.has(id))
@@ -4852,22 +4843,63 @@ function survivingClaims(
 }
 
 /**
- * Whether `mapping` pairs a node `added` in this frame with a live node under
- * another id while the document has `removed` interiors of the definition.
- * That live node may be a deleted node the canvas still holds, such as a
- * renumbered seed whose deletion found no recorded pairing. Pairing them
- * would send the addition's edits to the deleted node and hide its deletion
- * from {@link LiveGraphApplier.absenceFrom}.
+ * The pairing of every document interior in `types` with the live nodes of
+ * `subgraph`, when the counts match and each pair agrees on type. An undo or
+ * autosave can leave stamped nodes on the canvas, so the complete set is
+ * paired first. Pairs refused by {@link refusedPositionalPairs} are left out,
+ * so their nodes are built while the rest, such as a renumbered seed, keep
+ * their pairing.
  */
-function mayHideRemoval(
+function pairWholeSet(
+  subgraph: LGraph,
+  types: ReadonlyMap<string, string | undefined>,
+  evidence: {
+    isStamped: (id: string) => boolean
+    added: ReadonlySet<string> | undefined
+    removed: ReadonlySet<string>
+  },
+): Map<string, NodeId> | undefined {
+  const all = [...types].map(([id, type]) => ({ id, type }))
+  if (all.length !== subgraph.nodes.length) return undefined
+  const mapping = pairInteriors(all, subgraph.nodes)
+  const typed = all.every(
+    ({ id, type }) => subgraph.getNodeById(mapping.get(id))?.type === type,
+  )
+  if (!typed) return undefined
+  for (const id of refusedPositionalPairs(
+    mapping,
+    evidence.isStamped,
+    evidence.added,
+    evidence.removed,
+  ))
+    mapping.delete(id)
+  return mapping
+}
+
+/**
+ * Document interiors that `mapping` pairs with a live node under another id
+ * on too little evidence. A stamp marks a post-mint addition, which may be a
+ * new peer node rather than the live node that matching counts and array
+ * position put in its slot, such as a node the document lacks. A node
+ * `added` in this frame while the document has `removed` interiors of the
+ * definition may land on a deleted node the canvas still holds, such as a
+ * renumbered seed whose deletion found no recorded pairing. Pairing either
+ * would skip building the addition, send its edits to that live node, and
+ * hide a deletion from {@link LiveGraphApplier.absenceFrom}.
+ */
+function refusedPositionalPairs(
   mapping: ReadonlyMap<string, NodeId>,
+  isStamped: (id: string) => boolean,
   added: ReadonlySet<string> | undefined,
   removed: ReadonlySet<string>,
-): boolean {
-  if (!added?.size || !removed.size) return false
-  for (const [docId, liveId] of mapping)
-    if (added.has(docId) && String(liveId) !== docId) return true
-  return false
+): string[] {
+  const refused: string[] = []
+  for (const [docId, liveId] of mapping) {
+    if (String(liveId) === docId) continue
+    if (isStamped(docId) || (removed.size > 0 && added?.has(docId)))
+      refused.push(docId)
+  }
+  return refused
 }
 
 /** The live node of `subgraph` under `liveId`, if any. */
