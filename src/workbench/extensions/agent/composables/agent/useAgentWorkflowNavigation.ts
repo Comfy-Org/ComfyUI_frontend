@@ -360,7 +360,10 @@ export function useAgentWorkflowNavigation({
         ])
         target = storedWorkflowFor(workflowId)
       }
-      if (target === null || !(await workflowService.openWorkflow(target))) {
+      if (
+        target === null ||
+        !(await workflowService.openWorkflow(target, { presentsFailure: true }))
+      ) {
         warnWorkflowUnavailable()
         return
       }
@@ -379,7 +382,10 @@ export function useAgentWorkflowNavigation({
     const isCurrent = () =>
       isNavigationCurrent() && selectedTarget.value === target
     try {
-      const opened = await workflowService.openWorkflow(target, { isCurrent })
+      const opened = await workflowService.openWorkflow(target, {
+        isCurrent,
+        presentsFailure: true,
+      })
       if (!isCurrent()) return false
       if (!opened) warnOpenFailed()
       return opened

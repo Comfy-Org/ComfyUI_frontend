@@ -220,6 +220,7 @@ export function useProjectWorkflowUrlLoader() {
       const opened = await useWorkflowService().openWorkflow(workflow, {
         initiator: 'user',
         isCurrent,
+        presentsFailure: true,
       })
       if (!opened && isCurrent()) {
         toast.error(t('toastMessages.linkedWorkflowLoadFailed'))

@@ -20145,6 +20145,7 @@ describe('AgentPanelRoot workflow binding', () => {
       await vi.waitFor(() =>
         expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
           reference,
+          { presentsFailure: true },
         ),
       )
       expect(workflowStore.syncWorkflows).toHaveBeenCalledOnce()

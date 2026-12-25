@@ -124,6 +124,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     expect(openWorkflowMock).toHaveBeenCalledWith(workflow, {
       initiator: 'user',
       isCurrent: expect.any(Function),
+      presentsFailure: true,
     })
     expect(router.currentRoute.value.query).toEqual({ keep: 'yes' })
     expect(
@@ -154,6 +155,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     expect(openWorkflowMock).toHaveBeenCalledWith(workflow, {
       initiator: 'user',
       isCurrent: expect.any(Function),
+      presentsFailure: true,
     })
     expect(router.currentRoute.value.query).toEqual({})
   })
@@ -452,6 +454,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     expect(openWorkflowMock).toHaveBeenCalledWith(workflow, {
       initiator: 'user',
       isCurrent: expect.any(Function),
+      presentsFailure: true,
     })
     expect(
       getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.PROJECT, 'project'),
@@ -497,6 +500,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     expect(openWorkflowMock).toHaveBeenCalledWith(workflow, {
       initiator: 'user',
       isCurrent: expect.any(Function),
+      presentsFailure: true,
     })
     expect(useToast().toasts).toEqual([])
   })
@@ -775,6 +779,7 @@ describe('useProjectWorkflowUrlLoader', () => {
     expect(openWorkflowMock).toHaveBeenCalledExactlyOnceWith(secondWorkflow, {
       initiator: 'user',
       isCurrent: expect.any(Function),
+      presentsFailure: true,
     })
     expect(router.currentRoute.value.query).toEqual({})
     expect(

@@ -246,6 +246,7 @@ function useWorkflowLinkUrlLoaderInternal() {
       const opened = await useWorkflowService().openWorkflow(workflow, {
         isCurrent,
         initiator: 'user',
+        presentsFailure: true,
       })
       return opened ? { kind: 'opened' } : { kind: 'error' }
     } catch (cause) {

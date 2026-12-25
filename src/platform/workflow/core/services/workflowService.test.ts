@@ -2005,6 +2005,64 @@ describe('useWorkflowService', () => {
       expect(app.loadGraphData).toHaveBeenCalledOnce()
     })
 
+    it.for<{
+      name: string
+      presentsFailure?: true
+      currentAfterFetch: boolean
+      toasts: number
+      reason: OpenWorkflowFailure
+    }>([
+      {
+        name: 'a plain open',
+        currentAfterFetch: true,
+        toasts: 1,
+        reason: 'load_failed',
+      },
+      {
+        name: 'a caller that presents the failure',
+        presentsFailure: true,
+        currentAfterFetch: true,
+        toasts: 0,
+        reason: 'load_failed',
+      },
+      {
+        name: 'an open superseded during the fetch',
+        currentAfterFetch: false,
+        toasts: 0,
+        reason: 'superseded',
+      },
+    ])(
+      'shows $toasts load-failure toasts when the fetch fails for $name',
+      async ({ presentsFailure, currentAfterFetch, toasts, reason }) => {
+        const unloaded = createModeTestWorkflow({
+          path: 'workflows/unloaded.json',
+          loaded: false,
+        })
+        let current = true
+        vi.spyOn(unloaded, 'load').mockImplementation(async () => {
+          current = currentAfterFetch
+          return undefined
+        })
+        const failure: { reason?: OpenWorkflowFailure } = {}
+
+        await expect(
+          useWorkflowService().openWorkflow(unloaded, {
+            isCurrent: () => current,
+            failure,
+            presentsFailure,
+          }),
+        ).resolves.toBe(false)
+
+        expect(failure.reason).toBe(reason)
+        expect(
+          useToast().toasts.filter(
+            ({ title }) =>
+              title === 'Failed to load workflow. Please try again.',
+          ),
+        ).toHaveLength(toasts)
+      },
+    )
+
     it('skips an opening superseded while it waits behind another load', async () => {
       const workflows = useWorkflowStore()
       const blocker = createModeTestWorkflow({ path: 'workflows/blocker.json' })

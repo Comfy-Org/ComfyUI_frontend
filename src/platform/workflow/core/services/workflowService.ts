@@ -989,6 +989,8 @@ export const useWorkflowService = () => {
       opening?: WorkflowOpening
       /** Receives the reason when the open resolves false. */
       failure?: { reason?: OpenWorkflowFailure }
+      /** Set when the caller shows its own message for a failed fetch. */
+      presentsFailure?: true
     } = {},
   ): Promise<boolean> => {
     const fail = (reason: OpenWorkflowFailure) => {
@@ -1024,9 +1026,10 @@ export const useWorkflowService = () => {
           surface: 'graph',
           errorType: 'workflow_load_failure',
         })
-        toast.error(t('workflowService.loadFailed'))
         useSubgraphNavigationStore().endWorkflowNavigation(navigationIntentId)
-        return fail('load_failed')
+        if (options.isCurrent?.() !== false && !options.presentsFailure)
+          toast.error(t('workflowService.loadFailed'))
+        return failUnlessSuperseded('load_failed')
       }
       if (options.isCurrent?.() === false) {
         if (loadFromRemote) discardSupersededLoad(workflow, wasModified)
