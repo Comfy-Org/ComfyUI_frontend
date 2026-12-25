@@ -325,8 +325,6 @@ export class DocChangeCollector {
     const definitions = definition.get('definitions')
     if (definitions instanceof Y.Map)
       this.collectNestedAdditions(definitions, replaced)
-    const held = replaced ? this.known.get(id) : undefined
-    const stampedNow = stampedIn(replaced)
     if (replaced) {
       this.definitionNames.add(id)
       this.collectReplacedKeys(id, definition)
@@ -335,6 +333,20 @@ export class DocChangeCollector {
     // A stamp does not prove this canvas never held the key, so these are
     // also reported as recovered; the applier drops them on a canvas that
     // already holds the definition's additions.
+    this.collectStampedKeys(id, definition, {
+      held: replaced ? this.known.get(id) : undefined,
+      stampedNow: stampedIn(replaced),
+    })
+  }
+
+  private collectStampedKeys(
+    id: string,
+    definition: Y.Map<unknown>,
+    replacing: {
+      held: InteriorKeys | undefined
+      stampedNow: ReadonlySet<string> | undefined
+    },
+  ): void {
     for (const [container, stamp, into, recovered] of [
       [
         'nodes',
@@ -352,14 +364,12 @@ export class DocChangeCollector {
       const entries = definition.get(container)
       if (!(entries instanceof Y.Map)) continue
       for (const key of entries.keys()) {
-        const stampKey = JSON.stringify([stamp, id, key])
         const added = this.additionOf(
-          stampKey,
-          stampedNow,
-          held?.[container].has(key) ?? false,
+          JSON.stringify([stamp, id, key]),
+          replacing.stampedNow,
+          replacing.held?.[container].has(key) ?? false,
         )
-        if (added === 'none') continue
-        addKeyed(into, id, key)
+        if (added !== 'none') addKeyed(into, id, key)
         if (added === 'recovered') addKeyed(recovered, id, key)
       }
     }
