@@ -22,7 +22,6 @@ const recent = (path: string, editedAt = 0): RecentRow => ({
   path,
   editedAt,
   open: false,
-  unsaved: false,
   workflow: {} as RecentRow['workflow'],
 })
 
