@@ -2160,6 +2160,57 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     throw new Error('No replacement digest ordered after the stored one')
   }
 
+  function definitionName(define: GraphOperation): string {
+    return (define as unknown as { subgraph_definition: { name: string } })
+      .subgraph_definition.name
+  }
+
+  function savedDefinition(state: ReturnType<typeof startFollower>) {
+    const saved = state.graph.serialize() as unknown as {
+      nodes: { id: number; title?: string }[]
+      definitions?: { subgraphs: { id: string; name: string }[] }
+    }
+    return {
+      name: saved.definitions?.subgraphs[0]?.name,
+      title: saved.nodes.find((node) => node.id === 1)?.title,
+    }
+  }
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026 (FE-5428 definition rename lost on export)
+  it('saves the name a peer replacement gave the definition, and an instance showing the old name follows it', () => {
+    const state = startFollower()
+    // A SubgraphNode built by the app starts titled with its definition name.
+    state.instance.title = state.instance.subgraph.name
+    const define = replaceDefinition(state)
+    const name = definitionName(define)
+
+    deliverBatch(state, [define], 1)
+
+    expect(state.instance.subgraph.name).toBe(name)
+    expect(state.instance.title).toBe(name)
+    expect(savedDefinition(state).name).toBe(name)
+  })
+
+  it('keeps an instance title the user changed when a peer replacement renames the definition', () => {
+    const state = startFollower()
+    state.instance.title = 'Pier instance'
+    const define = replaceDefinition(state)
+    const name = definitionName(define)
+
+    deliverBatch(state, [define], 1)
+
+    expect(savedDefinition(state)).toEqual({ name, title: 'Pier instance' })
+  })
+
+  it('keeps an unsent local definition rename when a frame leaves the document name alone', () => {
+    const state = startFollower()
+    state.instance.subgraph.name = 'Local name'
+
+    deliverBatch(state, [peerAdd(50, [0, 0])], 1)
+
+    expect(state.instance.subgraph.name).toBe('Local name')
+  })
+
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5025242931
   it('builds a node a peer added inside a definition it replaced in the same frame', () => {
     const state = startFollower()

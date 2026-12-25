@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -14,6 +15,7 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   AGENT_SUBGRAPH_HOST_ID,
   AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID,
@@ -490,6 +492,34 @@ function replaceSeedEncoder(host: HostDoc): void {
       link_type: 'CONDITIONING',
     },
   ])
+}
+
+/** The subgraph seed, with the instance titled `title` when one is given. */
+function seedWithInstanceTitle(
+  title: string | undefined,
+): typeof subgraphWorkflow {
+  const seed = structuredClone(subgraphWorkflow)
+  const id = subgraphWorkflow.definitions.subgraphs[0].id
+  return {
+    ...seed,
+    nodes: seed.nodes.map((node) =>
+      title !== undefined && node.type === id ? { ...node, title } : node,
+    ),
+  }
+}
+
+/** The definition name the canvas would save, and the instance title it shows. */
+function savedNameAndTitle(page: Page, definitionId: string) {
+  return page.evaluate((id) => {
+    const root = window.app!.canvas.graph!.rootGraph
+    const out = root.serialize() as {
+      definitions?: { subgraphs: { id: string; name: string }[] }
+    }
+    return {
+      name: out.definitions?.subgraphs.find((d) => d.id === id)?.name,
+      title: root.nodes.find((n) => n.type === id)?.title,
+    }
+  }, definitionId)
 }
 
 test.describe(
@@ -1688,5 +1718,76 @@ test.describe(
         await close()
       }
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026 (FE-5428: the export kept the old definition name)
+    for (const title of [undefined, 'Pier instance'])
+      test(`FE-5428 exports and reopens the name the Agent gave a subgraph it redefined${title ? ', keeping the instance title the user set' : ''}`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(120000)
+        const definitionId = subgraphWorkflow.definitions.subgraphs[0].id
+        const seed = seedWithInstanceTitle(title)
+        const host = agentSubgraphHostDoc(seed)
+        const redefine = replaceSeedDefinition(host)
+        const name = (
+          redefine as unknown as { subgraph_definition: { name: string } }
+        ).subgraph_definition.name
+        const shownTitle = title ?? name
+        const saved = test.info().outputPath('export.json')
+        const { tabs, close } = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+          seed,
+        )
+        try {
+          sendToAll(tabs, host.apply([redefine]))
+          await expect
+            .poll(() =>
+              Promise.all(
+                tabs.map(({ page }) => savedNameAndTitle(page, definitionId)),
+              ),
+            )
+            .toEqual([
+              { name, title: shownTitle },
+              { name, title: shownTitle },
+            ])
+          const download = tabs[0].page.waitForEvent('download')
+          await new Topbar(tabs[0].page).exportWorkflow('renamed')
+          await (await download).saveAs(saved)
+        } finally {
+          await close()
+        }
+        const exported = zComfyWorkflow.parse(
+          JSON.parse(await readFile(saved, 'utf8')),
+        )
+        expect(exported.definitions?.subgraphs[0].name).toBe(name)
+        const context = await browser.newContext({
+          viewport: { width: 1920, height: 1280 },
+        })
+        try {
+          const page = await context.newPage()
+          await bootAgentApp(page, agentFlagEnabled, {
+            onboardingCompleted: true,
+            settings: { 'Comfy.VueNodes.Enabled': true },
+            objectInfo: agentSubgraphNodeDefs,
+          })
+          await page.locator('#comfy-file-input').setInputFiles({
+            name: 'renamed.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(JSON.stringify(exported)),
+          })
+          const nodes = new VueNodeHelpers(page)
+          await expect(nodes.getNodeLocator(HOST_ID)).toContainText(shownTitle)
+          await nodes.enterSubgraph(HOST_ID)
+          await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
+          await expect(page.getByTestId('subgraph-breadcrumb')).toContainText(
+            name,
+          )
+        } finally {
+          await context.close()
+        }
+      })
   },
 )

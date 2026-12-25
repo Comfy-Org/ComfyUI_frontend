@@ -145,6 +145,9 @@ export interface FrameChanges {
 
   interiorDefinitions?: ReadonlySet<string>
 
+  /** Definitions the document replaced or whose `name` it changed. */
+  definitionNames?: ReadonlySet<string>
+
   /** Interior node ids each definition's document `nodes` map deleted. */
   interiorDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
@@ -1570,6 +1573,7 @@ export class LiveGraphApplier {
           context,
         )
         this.registerDefinitions(graph, doc)
+        this.applyDefinitionNames(graph, doc, changes.definitionNames, context)
 
         for (const [id, change] of changes.nodes) {
           if (change === 'delete') {
@@ -2029,6 +2033,40 @@ export class LiveGraphApplier {
       return
     }
     this.registerIndividually(graph, registrable, failed, reserved)
+  }
+
+  /**
+   * Renames a live definition to the name the document now holds, through
+   * the same assignment the breadcrumb rename uses. Instances whose title
+   * still shows the old name follow it; an instance title anyone changed is
+   * left as it is. Only definitions the document replaced or renamed in this
+   * frame are touched, so an unsent local rename is not reverted by an
+   * unrelated frame.
+   */
+  private applyDefinitionNames(
+    graph: LGraph,
+    doc: Y.Doc,
+    ids: ReadonlySet<string> | undefined,
+    context: RemoteApplyContext,
+  ): void {
+    if (!ids?.size) return
+    const docNames = new Map(
+      allSubgraphDefinitions(readSubgraphDefinitions(doc).definitions).map(
+        (definition) => [definition.id, definition.name],
+      ),
+    )
+    for (const id of ids) {
+      this.try(context, () => {
+        const name = docNames.get(id)
+        const live = graph.rootGraph.subgraphs.get(id)
+        if (!live || typeof name !== 'string' || live.name === name) return
+        const previous = live.name
+        live.name = name
+        for (const host of subgraphHostInstances(graph, id)) {
+          if (host.title === previous) host.title = name
+        }
+      })
+    }
   }
 
   private withoutFailedDependents(

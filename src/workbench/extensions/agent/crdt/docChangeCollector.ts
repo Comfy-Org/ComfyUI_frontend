@@ -31,6 +31,7 @@ export class DocChangeCollector {
     Map<string, Set<string> | 'all'>
   >()
   private readonly interiorDefinitions = new Set<string>()
+  private readonly definitionNames = new Set<string>()
   private readonly interiorDeletes = new Map<string, Set<string>>()
   private readonly interiorAdds = new Map<string, Set<string>>()
   private readonly interiorLinkAdds = new Map<string, Set<string>>()
@@ -75,6 +76,7 @@ export class DocChangeCollector {
         ]),
       ),
       interiorDefinitions: new Set(this.interiorDefinitions),
+      definitionNames: new Set(this.definitionNames),
       interiorDeletes: new Map(
         [...this.interiorDeletes].map(([definitionId, nodeIds]) => [
           definitionId,
@@ -109,6 +111,7 @@ export class DocChangeCollector {
     this.links.clear()
     this.interiors.clear()
     this.interiorDefinitions.clear()
+    this.definitionNames.clear()
     this.interiorDeletes.clear()
     this.interiorAdds.clear()
     this.interiorLinkAdds.clear()
@@ -191,12 +194,19 @@ export class DocChangeCollector {
     if (definitionId) {
       this.interiorDefinitions.add(definitionId)
       this.collectInteriorKeys(event, definitionId, path.at(-1))
+      if (
+        path.at(-1) === definitionId &&
+        event instanceof Y.YMapEvent &&
+        event.keysChanged.has('name')
+      )
+        this.definitionNames.add(definitionId)
     }
     if (event.target === this.definitionsMap && event instanceof Y.YMapEvent) {
       for (const [id, change] of event.changes.keys) {
         this.interiorDefinitions.add(id)
         if (change.action === 'add') this.collectInitialAdditions(id)
         else if (change.action === 'update') {
+          this.definitionNames.add(id)
           this.collectInitialAdditions(id, event.transaction)
           this.collectReplacementDrops(id, change.oldValue, event.transaction)
         }
