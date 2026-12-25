@@ -246,6 +246,36 @@ async function expectConverged(host: HostDoc, tabs: Tab[]): Promise<void> {
     .toBe('converged')
 }
 
+const SECOND_DEFINITION_ID = '7d1c2f0e-5a4b-4c3d-9e8f-26026a698000'
+const SECOND_HOST_ID = 12
+
+/** The seed workflow plus an empty second subgraph and a root instance of it. */
+function withSecondDefinition(): WorkflowJSON {
+  const seed = structuredClone(subgraphWorkflow)
+  const [definition] = seed.definitions.subgraphs
+  const [instance] = seed.nodes
+  seed.definitions.subgraphs.push({
+    ...structuredClone(definition),
+    id: SECOND_DEFINITION_ID,
+    name: 'Second Subgraph',
+    inputs: [],
+    outputs: [],
+    widgets: [],
+    nodes: [],
+    links: [],
+  })
+  seed.nodes.push({
+    ...structuredClone(instance),
+    id: SECOND_HOST_ID,
+    type: SECOND_DEFINITION_ID,
+    pos: [400, 900],
+    inputs: [],
+    widgets_values: [],
+  })
+  seed.last_node_id = SECOND_HOST_ID
+  return seed
+}
+
 const REPLACEMENT_ENCODER_ID = 50
 
 /**
@@ -1151,6 +1181,87 @@ test.describe(
               ),
             )
             .toBe(true)
+        })
+
+        saved = await a.page.evaluate(
+          () => window.app!.graph.serialize() as unknown as WorkflowJSON,
+        )
+      } finally {
+        await close()
+      }
+      host.apply([encoderAdd(host, 51, [100, 1200], true)])
+
+      await test.step('two tabs reopening the saved workflow show each encoder once', async () => {
+        const reopened = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+          saved,
+        )
+        try {
+          await expectInteriorTypes(reopened.tabs, '51', {
+            CLIPTextEncode: 3,
+            KSampler: 1,
+          })
+        } finally {
+          await reopened.close()
+        }
+      })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198698
+    test('FE-5428 shows one copy of an Agent-added interior node renumbered on a collision with another subgraph’s node after that node is deleted and the saved workflow is reopened', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(180000)
+      const collidingId = 30
+      const seed = withSecondDefinition()
+      const otherPath = [String(SECOND_HOST_ID)]
+      const host = agentSubgraphHostDoc(seed as typeof subgraphWorkflow)
+      host.apply([
+        {
+          ...encoderAdd(host, collidingId, [100, 1400], true),
+          path: otherPath,
+        },
+      ])
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        seed,
+      )
+      const [a] = tabs
+      const otherHolds = (page: Page) =>
+        page.evaluate(
+          ({ definitionId, id }) =>
+            window.app!.graph.subgraphs.get(definitionId)!.getNodeById(id) !==
+            null,
+          { definitionId: SECOND_DEFINITION_ID, id: toNodeId(collidingId) },
+        )
+      let saved: WorkflowJSON
+      try {
+        await test.step('the Agent adds an encoder under the id an encoder in the other subgraph holds, then deletes that other encoder', async () => {
+          await expect.poll(() => otherHolds(a.page)).toBe(true)
+          sendToAll(
+            tabs,
+            host.apply([encoderAdd(host, collidingId, [100, 900], true)]),
+          )
+          await expect
+            .poll(() => interiorTypeCounts(a.page))
+            .toMatchObject({ CLIPTextEncode: 2, KSampler: 1 })
+          sendToAll(
+            tabs,
+            host.apply([
+              {
+                op: 'delete_node',
+                path: otherPath,
+                node_id: collidingId,
+                removed_links: [],
+              },
+            ]),
+          )
+          await expect.poll(() => otherHolds(a.page)).toBe(false)
         })
 
         saved = await a.page.evaluate(

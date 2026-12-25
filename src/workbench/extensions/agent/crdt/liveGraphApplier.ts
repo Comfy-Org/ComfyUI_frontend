@@ -2856,6 +2856,7 @@ export class LiveGraphApplier {
     const removed = readRemovedSubgraphInteriors(doc)
     const stamps = doc.getMap<unknown>('__stamps')
     const deletedRoots = removedKeys(nodesMap(doc))
+    const interiorNodeStamps = latestInteriorNodeStamps(stamps)
     const dropNodes = new Map<string, Set<string>>()
     const dropLinks = new Map<string, Set<string>>()
     const definitions = new Set([
@@ -2880,6 +2881,8 @@ export class LiveGraphApplier {
           rootGraph: graph.rootGraph,
           stamps,
           deletedRoots,
+          removedInteriors: removed,
+          interiorNodeStamps,
           definitionId,
           types,
           interiorStampOf: (key) => stampOf('interior_node_order', key),
@@ -4650,6 +4653,10 @@ interface RenumberingCollisionInput {
   stamps: Y.Map<unknown>
   /** Root node keys the document deleted. */
   deletedRoots: ReadonlySet<string>
+  /** Interior node keys each definition's document deleted, by definition. */
+  removedInteriors: ReadonlyMap<string, { nodes: ReadonlySet<string> }>
+  /** The latest interior add or delete stamp of each interior node id. */
+  interiorNodeStamps: ReadonlyMap<string, StampKey>
   definitionId: string
   types: ReadonlyMap<string, string | undefined>
   interiorStampOf: (key: string) => StampKey | undefined
@@ -4657,13 +4664,15 @@ interface RenumberingCollisionInput {
 
 /**
  * Interior ids LiteGraph may have renumbered: held outside the definition
- * now, or freed by a root node the document deleted after the interior was
- * added.
+ * now, or freed by a root node, or another definition's interior node, that
+ * the document deleted after the interior was added.
  */
 function renumberingCollisions({
   rootGraph,
   stamps,
   deletedRoots,
+  removedInteriors,
+  interiorNodeStamps,
   definitionId,
   types,
   interiorStampOf,
@@ -4672,15 +4681,91 @@ function renumberingCollisions({
   'takenElsewhere' | 'freedByDeletion'
 > {
   const takenElsewhere = nodeIdsOutside(rootGraph, definitionId)
-  const freedByDeletion = new Set<string>()
-  for (const id of types.keys()) {
-    if (takenElsewhere.has(id) || !deletedRoots.has(id)) continue
-    const added = interiorStampOf(id)
-    const deleted = stampKeyOf(stamps.get(JSON.stringify(['node', id])))
-    if (!added || (deleted && safeCompareStamps(deleted, added) > 0))
-      freedByDeletion.add(id)
+  const removedElsewhere = interiorsRemovedOutside(
+    removedInteriors,
+    definitionId,
+  )
+  const freedBy = (id: string, added: StampKey | undefined): boolean => {
+    if (deletedRoots.has(id))
+      return (
+        !added ||
+        deletedAfter(
+          stampKeyOf(stamps.get(JSON.stringify(['node', id]))),
+          added,
+        )
+      )
+    return (
+      removedElsewhere.has(id) &&
+      deletedAfter(interiorNodeStamps.get(id), added)
+    )
   }
+  const freedByDeletion = new Set(
+    [...types.keys()].filter(
+      (id) => !takenElsewhere.has(id) && freedBy(id, interiorStampOf(id)),
+    ),
+  )
   return { takenElsewhere, freedByDeletion }
+}
+
+/** Interior node keys a definition other than `definitionId` deleted. */
+function interiorsRemovedOutside(
+  removedInteriors: ReadonlyMap<string, { nodes: ReadonlySet<string> }>,
+  definitionId: string,
+): Set<string> {
+  return new Set(
+    [...removedInteriors]
+      .filter(([id]) => id !== definitionId)
+      .flatMap(([, removed]) => [...removed.nodes]),
+  )
+}
+
+/** Whether a known deletion stamp orders after a known addition stamp. */
+function deletedAfter(
+  deleted: StampKey | undefined,
+  added: StampKey | undefined,
+): boolean {
+  return (
+    deleted !== undefined &&
+    added !== undefined &&
+    safeCompareStamps(deleted, added) > 0
+  )
+}
+
+/**
+ * The latest `["node", path, id]` stamp of each interior node id, whatever
+ * definition the path reaches. Interior `add_node` and `delete_node` both
+ * write it. An id still in this definition was last written by its own add,
+ * which its `interior_node_order` stamp equals, so a later stamp is a write
+ * to another definition's node of that id: its deletion, when only that
+ * definition recorded removing the id and no live node outside holds it.
+ */
+function latestInteriorNodeStamps(
+  stamps: Y.Map<unknown>,
+): Map<string, StampKey> {
+  const latest = new Map<string, StampKey>()
+  for (const [key, value] of stamps) {
+    const target = interiorNodeTarget(key)
+    const stamp = stampKeyOf(value)
+    if (target === undefined || !stamp) continue
+    const prior = latest.get(target)
+    if (!prior || safeCompareStamps(stamp, prior) > 0) latest.set(target, stamp)
+  }
+  return latest
+}
+
+/** The node id of an interior `["node", path, id]` stamp key, if it is one. */
+function interiorNodeTarget(key: string): string | undefined {
+  if (!key.startsWith('["node",[')) return undefined
+  try {
+    const parsed: unknown = JSON.parse(key)
+    return Array.isArray(parsed) &&
+      parsed.length === 3 &&
+      typeof parsed[2] === 'string'
+      ? parsed[2]
+      : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** Ids of the workflow's nodes outside subgraph definition `definitionId`. */
