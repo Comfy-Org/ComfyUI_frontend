@@ -5,7 +5,7 @@
       data-testid="docked-agent-panel"
       :data-dock-side="dockSide"
       role="complementary"
-      aria-labelledby="agent-panel-title"
+      :aria-label="t('agent.title')"
       :class="
         cn(
           'docked-agent-panel pointer-events-auto max-w-full shrink-0 overflow-hidden',
@@ -79,7 +79,10 @@ import { useAgentPanelRenderStore } from '@/workbench/extensions/agent/stores/ag
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
 
+import AgentPanelLoading from './AgentPanelLoading.vue'
+
 const proactiveAssignment = useProactiveGreetingAssignment()
+const { t } = useI18n()
 
 const AgentPanelLoadError = defineComponent({
   name: 'AgentPanelLoadError',
@@ -121,6 +124,8 @@ const AgentPanelRoot = defineAsyncComponent({
     agentPanelRenderStore.reach('root_resolved_not_mounted')
     return panelRoot
   },
+  loadingComponent: AgentPanelLoading,
+  delay: 200,
   errorComponent: AgentPanelLoadError,
   onError: (error, _retry, fail) => {
     reportError(error, {

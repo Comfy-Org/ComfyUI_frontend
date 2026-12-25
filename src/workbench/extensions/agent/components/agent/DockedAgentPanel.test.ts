@@ -24,7 +24,7 @@ vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 const billingContext = useBillingContext()
-vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
+vi.mock(import('@/platform/auth/agentAuth'))
 vi.mock(
   import('@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'),
 )
