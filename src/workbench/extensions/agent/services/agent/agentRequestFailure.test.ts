@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
+import { AuthStoreError } from '@/platform/auth/stores/authStore'
+
 import {
   AGENT_REQUEST_ERROR_NAMES,
   AGENT_REQUEST_PATHS,
@@ -109,6 +111,11 @@ describe('describeAgentRequestFailure', () => {
       'a request that never arrived',
       new TypeError('Failed to fetch'),
       'TypeError',
+    ],
+    [
+      'a request with no sign-in credential to attach',
+      new AuthStoreError('User not authenticated', 401),
+      'AuthStoreError',
     ],
   ] as const)(
     'names %s without inventing a status',

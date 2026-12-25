@@ -1,4 +1,5 @@
 import { installTouchPointerGuards } from '@/extensions/core/touchPointerGuards'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
 import {
   getExtensionPath,
   loadCustomNodeScripts,
@@ -9,7 +10,6 @@ import { lateLoadingApplies } from '@/platform/customNodes/lateLoading/lateLoadi
 import { isSafeExtensionBootActive } from '@/platform/customNodes/safeExtensionBoot'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { api } from '@/scripts/api'
 import { installErrorNodeWidgets } from '@/scripts/errorNodeWidgets'
 

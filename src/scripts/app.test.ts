@@ -22,6 +22,8 @@ import {
 } from '@/platform/auth/desktopHost/desktopHostSession'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
+import type { WorkflowLoadContext } from '@/platform/bootstrap/bootstrapTracer'
 import { loadSerializedNode } from '@/platform/extensions/services/loadSerialisedNode'
 import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -125,6 +127,10 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import type { NodeReplacement } from '@/platform/workflowErrors/nodeReplacement/types'
 import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
+import {
+  clearProjectWorkflowMeta,
+  setProjectWorkflowMeta,
+} from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
 import {
@@ -1105,6 +1111,18 @@ describe('ComfyApp', () => {
       )
     })
 
+    function traceWorkflowLoads(): WorkflowLoadContext[] {
+      const traced: WorkflowLoadContext[] = []
+      vi.spyOn(bootstrapTracer, 'traceWorkflowVital').mockImplementation(
+        async (_vital, work, describe) => {
+          const result = await work()
+          traced.push(describe(result))
+          return result
+        },
+      )
+      return traced
+    }
+
     it('reports the load outcome explicitly: true on success', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
@@ -1115,6 +1133,7 @@ describe('ComfyApp', () => {
     })
 
     it('resolves false, not rejects, when graph configure fails', async () => {
+      const traced = traceWorkflowLoads()
       app.canvasElRef.value = document.createElement('canvas')
       const graph = new LGraph()
       Reflect.set(app, 'rootGraphInternal', graph)
@@ -1130,7 +1149,6 @@ describe('ComfyApp', () => {
       ).resolves.toBe(false)
 
       expect(showDialog).toHaveBeenCalledOnce()
-      // The finally still repairs the URL even on the handled-failure path.
       expect(useSubgraphNavigationStore().updateHash).toHaveBeenCalledWith(
         'workflow-load',
         7,
@@ -1139,6 +1157,7 @@ describe('ComfyApp', () => {
         'onGraphLoadError',
         expect.objectContaining({ message: 'bad workflow json' }),
       )
+      expect(traced).toEqual([{ outcome: 'failed' }])
     })
 
     it('keeps the graph contents and awaiting node types when post-configure node resizing fails', async () => {
@@ -1313,6 +1332,54 @@ describe('ComfyApp', () => {
       expect(owned.subgraphs.has(subgraph.id)).toBe(true)
       expect(active.subgraphs.has(subgraph.id)).toBe(false)
       expect(app.rootGraph).toBe(active)
+    })
+
+    it('describes each workflow load with the nodes of its root graph and subgraphs', async () => {
+      const traced = traceWorkflowLoads()
+      const nodeType = 'test/workflow-load-counted'
+      LiteGraph.registerNodeType(nodeType, class extends LGraphNode {})
+      onTestFinished(() => {
+        delete LiteGraph.registered_node_types[nodeType]
+      })
+      app.canvasElRef.value = document.createElement('canvas')
+      const workflow = markLoaded(
+        new ComfyWorkflow({
+          path: 'workflows/counted.json',
+          modified: 0,
+          size: 0,
+        }),
+      )
+      workflow.adoptGraph(new LGraph())
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      const subgraph = createTestSubgraph({
+        rootGraph: createTestRootGraph(),
+        nodeCount: 3,
+      })
+      const rootNode = (id: number) => ({
+        id,
+        type: nodeType,
+        pos: [0, 0],
+        size: [100, 50],
+        flags: {},
+        order: id,
+        mode: 0,
+        properties: {},
+      })
+      const data = zComfyWorkflow.parse({
+        ...createWorkflowGraphData(),
+        last_node_id: 2,
+        nodes: [rootNode(1), rootNode(2)],
+        definitions: { subgraphs: [subgraph.asSerialisable()] },
+      })
+      workflow.changeTracker = new ChangeTracker(workflow, data)
+
+      await app.loadGraphData(data, false, false, workflow)
+      await app.loadGraphData(data, true, false, null)
+
+      expect(traced).toEqual([
+        { outcome: 'loaded', node_count: 5 },
+        { outcome: 'loaded', node_count: 5 },
+      ])
     })
 
     it('hands both configure hooks the restored workflow and its graph during a background restore', async () => {
@@ -3927,6 +3994,77 @@ describe('ComfyApp', () => {
         }),
       ).resolves.toBe(false)
       expect(post).toHaveBeenCalledOnce()
+    })
+
+    it('sends the ids of the workflow that owns the submitted graph when a before-queue callback switches tabs', async () => {
+      const root = new LGraph()
+      const node = new LGraphNode('KSampler')
+      root.add(node)
+      const queued = prepareEmptyPromptQueue(app, root)
+      const other = new ComfyWorkflow({
+        path: 'workflows/other.json',
+        modified: 0,
+        size: 0,
+      })
+      onTestFinished(clearProjectWorkflowMeta)
+      setProjectWorkflowMeta(queued.instanceId, {
+        id: 'wf-queued',
+        projectId: 'project-1',
+        latestVersion: 1,
+        versionId: 'ver-queued',
+      })
+      setProjectWorkflowMeta(other.instanceId, {
+        id: 'wf-other',
+        projectId: 'project-1',
+        latestVersion: 1,
+        versionId: 'ver-other',
+      })
+      const widget = node.addWidget('number', 'seed', 0, () => {})
+      widget.beforeQueued = () => {
+        useWorkflowStore().activeWorkflow = markLoaded(other)
+      }
+      api.clientId = 'client-1'
+      onTestFinished(() => {
+        api.clientId = undefined
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job-1' })
+
+      await app.queuePrompt(0, 1, {
+        submission: {
+          promptId: 'job-1',
+          prepare: (output) => output,
+          settle: () => {},
+        },
+      })
+
+      expect(post.mock.lastCall?.[2]?.cloudWorkflow).toEqual({
+        workflowId: 'wf-queued',
+        workflowVersionId: 'ver-queued',
+      })
+    })
+
+    it('sends the current path of a saved workflow renamed while its prompt builds', async () => {
+      vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(true)
+      prepareEmptyPromptQueue()
+      const saved = new ComfyWorkflow({
+        path: 'workflows/before.json',
+        modified: 1,
+        size: 10,
+      })
+      useWorkflowStore().activeWorkflow = markLoaded(saved)
+      vi.mocked(app.graphToPrompt).mockImplementationOnce(async () => {
+        saved.updatePath('workflows/after.json')
+        return { output: {}, workflow: createWorkflowGraphData() }
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job-1' })
+
+      await app.queuePrompt(0)
+
+      expect(post.mock.lastCall?.[2]?.workflowPath).toBe('workflows/after.json')
     })
 
     it("applies a shared subgraph definition's before-queue control once per Run", async () => {

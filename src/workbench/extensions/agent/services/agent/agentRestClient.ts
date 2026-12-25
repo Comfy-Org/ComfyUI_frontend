@@ -378,15 +378,18 @@ export type OpenTabsSnapshot = Pick<
 /**
  * The client's live canvas, sent so the agent works on what the user sees.
  *
- * Content-only, and deliberately asymmetric with the `GET /api/agent/draft`
- * snapshot, which still returns a version: `workflow_draft.version` is a
- * projection-cache snapshot counter, not a concurrency token, so there is
- * nothing on the request side for a version to reconcile against. The turn
- * endpoint's schema has no such field.
+ * Deliberately asymmetric with the `GET /api/agent/draft` snapshot, which
+ * still returns a version: `workflow_draft.version` is a projection-cache
+ * snapshot counter, not a concurrency token. `doc_seq` is the other kind of
+ * number: the workflow document sequence this exact canvas reflects. The
+ * server compares it with the stored document and, when the canvas is behind,
+ * keeps the newer document instead of seeding from it (BE-29908). Omit it
+ * when unknown; the canvas is then seeded as before.
  */
 export type DraftSnapshot = Required<
-  NonNullable<AgentPostMessageRequest['draft']>
->
+  Pick<NonNullable<AgentPostMessageRequest['draft']>, 'content'>
+> &
+  Pick<NonNullable<AgentPostMessageRequest['draft']>, 'doc_seq'>
 
 export interface PostMessageInput {
   content: string
@@ -1281,7 +1284,10 @@ export function createAgentRestClient() {
       selection: req.selection,
       canvas_selection: req.canvasSelection,
       attachments: req.attachments,
-      draft: req.draft && { content: req.draft.content },
+      draft: req.draft && {
+        content: req.draft.content,
+        ...(req.draft.doc_seq !== undefined && { doc_seq: req.draft.doc_seq }),
+      },
       current_tab_unbound: req.currentTabUnbound,
       client_message_id: req.clientMessageId,
       model_selection: req.modelSelection,

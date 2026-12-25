@@ -17,6 +17,7 @@ import { parseErrorResponse } from '@/platform/remote/comfyui/errors'
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
 import {
   MAX_SCHEDULED_REFRESH_RETRIES,
+  MAX_TIMER_DELAY_MS,
   TOKEN_REFRESH_BUFFER_MS,
   WORKSPACE_STORAGE_KEYS,
 } from '@/platform/workspace/workspaceConstants'
@@ -215,7 +216,7 @@ export function createLegacyWorkspaceTokenRail({
     scheduledRefreshRetryCount = 0
     const now = Date.now()
     const refreshAt = expiresAt - TOKEN_REFRESH_BUFFER_MS
-    const delay = Math.max(0, refreshAt - now)
+    const delay = Math.min(Math.max(0, refreshAt - now), MAX_TIMER_DELAY_MS)
 
     refreshTimerId = setTimeout(() => {
       void refreshToken()
@@ -235,6 +236,10 @@ export function createLegacyWorkspaceTokenRail({
     }
 
     stopRefreshTimer()
+    if (timeUntilExpiry > MAX_TIMER_DELAY_MS) {
+      refreshTimerId = setTimeout(scheduleClearAtExpiry, MAX_TIMER_DELAY_MS)
+      return
+    }
     refreshTimerId = setTimeout(() => {
       endWorkspaceSession()
     }, timeUntilExpiry)

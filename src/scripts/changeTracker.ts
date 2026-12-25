@@ -130,6 +130,15 @@ function keepingLiveNodeHistoryValues(
   return withNodeHistoryValuesFrom(target, live, widgets, rootGraph.id)
 }
 
+function keepingLiveRootGraphId(
+  target: ComfyWorkflowJSON,
+  rootGraph: LGraph | null,
+): ComfyWorkflowJSON {
+  const liveId = rootGraph?.id
+  if (!liveId || !target.id || target.id === liveId) return target
+  return { ...target, id: liveId }
+}
+
 function keepIssuedIds(graph: LGraph | null, issued: LGraphState | null) {
   if (!graph || !issued) return
   const { state } = graph
@@ -512,11 +521,12 @@ export class ChangeTracker implements WorkflowChangeTracker {
    *
    * @internal Not part of the public extension API.
    */
-  prepareForSave() {
+  prepareForSave(): boolean {
     if (isActiveTracker(this) && canCaptureCanvas(this)) {
       this.preview?.interrupt()
-      this.captureCanvasState()
+      return this.captureCanvasState()
     }
+    return false
   }
 
   restore() {
@@ -588,8 +598,13 @@ export class ChangeTracker implements WorkflowChangeTracker {
     }
   }
 
-  /** Snapshot the workflow's own graph into activeState and push undo. */
-  captureCanvasState() {
+  /**
+   * Snapshot the workflow's own graph into activeState and push undo.
+   *
+   * @returns whether activeState now reflects the live graph; false when the
+   * capture was skipped (open change transaction, restore, loading, ...).
+   */
+  captureCanvasState(): boolean {
     const graph = this.workflow.graph
     const isUndoRedoing = this._restoringState
     const isInsideChangeTransaction = this.changeCount > 0
@@ -601,16 +616,16 @@ export class ChangeTracker implements WorkflowChangeTracker {
       this.isLoadingGraph ||
       isChangeCaptureSuppressed()
     )
-      return
+      return false
 
     if (!isActiveTracker(this)) {
       reportInactiveTrackerCall('captureCanvasState', this.workflow.path)
-      return
+      return false
     }
-    if (isCanvasCaptureBlocked()) return
+    if (isCanvasCaptureBlocked()) return false
     if (!canCaptureCanvas(this)) {
       reportCanvasMismatchCall('captureCanvasState', this.workflow.path)
-      return
+      return false
     }
 
     const currentState = clone(graph.serialize()) as ComfyWorkflowJSON
@@ -636,6 +651,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       forgetRemovedNodeHistories(graph, nodeHistoryWidgets)
       void this.squashState()
     }
+    return true
   }
   squashState = useDebounceFn(() => {
     const graph = this.workflow.graph
@@ -714,8 +730,8 @@ export class ChangeTracker implements WorkflowChangeTracker {
       const prevState = source.pop()
       if (prevState) {
         const previousState = this.activeState
-        const targetState = keepingLiveNodeHistoryValues(
-          prevState,
+        const targetState = keepingLiveRootGraphId(
+          keepingLiveNodeHistoryValues(prevState, this.workflow.graph),
           this.workflow.graph,
         )
         const restoresSavedState = ChangeTracker.graphEqual(
@@ -746,6 +762,10 @@ export class ChangeTracker implements WorkflowChangeTracker {
             !ChangeTracker.graphEqual(this.activeState, previousState) &&
             matchesRestoredTarget(this.activeState, targetState, previousState)
           if (restored) {
+            this.activeState = keepingLiveRootGraphId(
+              this.activeState,
+              this.workflow.graph,
+            )
             target.push(previousState)
             if (restoresSavedState) this.initialState = clone(this.activeState)
           } else {
@@ -931,7 +951,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     api.addEventListener('executed', (e: CustomEvent<ExecutedWsMessage>) => {
       const detail = e.detail
       const executionStore = useExecutionStore()
-      const workflow = executionStore.queuedJobs[detail.prompt_id]?.workflow
+      const workflow = executionStore.openWorkflowForJob(detail.prompt_id)
       const changeTracker = workflow?.changeTracker
       if (!changeTracker) return
       if (executionStore.focusedJobFor(workflow) !== detail.prompt_id) return

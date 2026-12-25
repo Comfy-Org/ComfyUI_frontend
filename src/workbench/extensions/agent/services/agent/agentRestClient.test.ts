@@ -1432,6 +1432,18 @@ describe('postMessage wire body', () => {
     })
   })
 
+  it('sends draft.doc_seq beside the content it describes', async () => {
+    respond(jsonResponse(202, turnAccepted))
+    await makeClient().postMessage('t1', {
+      content: 'edit',
+      draft: { content: { nodes: [], links: [] }, doc_seq: 12 },
+    })
+
+    expect(
+      (JSON.parse(String(lastCall().init.body)) as { draft: unknown }).draft,
+    ).toEqual({ content: { nodes: [], links: [] }, doc_seq: 12 })
+  })
+
   it('sends only draft.content when the provider hands over a wider snapshot', async () => {
     respond(jsonResponse(202, turnAccepted))
     const snapshotWithVersion = {

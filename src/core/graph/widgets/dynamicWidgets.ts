@@ -192,6 +192,10 @@ function dynamicComboWidget(
   function ownsChildren(): boolean {
     return !widget.connectionSuppressed || hasLinkedChildren()
   }
+  function declaresChildren(value: string | undefined): boolean {
+    const spec = value === undefined ? undefined : options[value]
+    return Object.keys({ ...spec?.required, ...spec?.optional }).length > 0
+  }
   function restoreRemovedValues(
     value: string | undefined,
     addedWidgets: IBaseWidget[],
@@ -335,6 +339,7 @@ function dynamicComboWidget(
       const hasChildren =
         node.inputs.some(isInGroup) || !!node.widgets?.some(isInGroup)
       if (ownsChildren() === hasChildren) return
+      if (!hasChildren && !declaresChildren(activeOption)) return
       updateWidgets(activeOption)
       refitHeight(node)
     },
@@ -490,20 +495,25 @@ function withComfyMatchType(node: LGraphNode): asserts node is MatchTypeNode {
         const { output, subgraphInput } = link.resolve(graph)
         return (output ?? subgraphInput)?.type ?? '*'
       })
-      groupInputs.forEach((input, idx) => {
-        const otherConnected = [
+      const inputTypes = groupInputs.map((input, idx) =>
+        commonType(
           ...connectedTypes.slice(0, idx),
           ...connectedTypes.slice(idx + 1),
-        ]
-        const combinedType = commonType(
-          ...otherConnected,
           matchGroup[input.name],
-        )
-        if (!combinedType) throw new Error('invalid connection')
-        input.type = combinedType
-      })
+        ),
+      )
       const outputType = commonType(...connectedTypes)
-      if (!outputType) throw new Error('invalid connection')
+      if (!outputType || inputTypes.some((type) => !type)) {
+        console.warn(
+          `[matchType] group "${matchKey}" on node ${this.id} links incompatible types; leaving its types unchanged.`,
+          connectedTypes,
+        )
+        return
+      }
+      groupInputs.forEach((input, idx) => {
+        const type = inputTypes[idx]
+        if (type) input.type = type
+      })
       this.outputs.forEach((_output, idx) => {
         if (!(outputGroups?.[idx] == matchKey)) return
         changeOutputType(this, idx, outputType)

@@ -325,6 +325,9 @@ describe('subgraph interior identity on reopen', () => {
     undoReorder(state)
     const prompt = state.subgraph.nodes.find((n) => n.type === 'prompt')!
     const sink = state.subgraph.nodes.find((n) => n.type === 'sink')!
+    // Delivered after the reopen: a link recovered in the reopen frame onto a
+    // canvas that pairs one to one is kept as the user left it.
+    const send = reopen(state)
     apply(
       state,
       {
@@ -339,7 +342,7 @@ describe('subgraph interior identity on reopen', () => {
       },
       1,
     )
-    reopen(state)
+    send()
     const links = [...state.subgraph.links.values()].filter(
       (l) => Number(l.origin_id) >= 0,
     )

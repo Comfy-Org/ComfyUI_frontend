@@ -39,10 +39,16 @@
             />
           </span>
           <span
-            v-if="triggerBuildName"
-            class="ml-1 max-w-24 truncate text-sm"
+            v-if="triggerName"
+            class="ml-1 max-w-24 truncate text-sm max-sm:hidden"
+            data-testid="deployment-switcher-name"
+            >{{ triggerName }}</span
+          >
+          <span
+            v-if="triggerBuild"
+            class="max-w-24 truncate text-xs text-muted-foreground max-sm:hidden"
             data-testid="deployment-switcher-build-name"
-            >{{ triggerBuildName }}</span
+            >{{ triggerBuild }}</span
           >
           <i
             v-if="buildStatus"
@@ -132,6 +138,7 @@ import { NEW_DEPLOYMENT_FROM_NODES } from '@/platform/workspace/platformFrame/pl
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { trackRunTargetRepicked } from '@/platform/workspace/projects/projectsTelemetry'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import type { DeploymentSwitchOutcome } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   DEPLOYMENT_SWITCH_CANCELED,
@@ -148,9 +155,11 @@ const store = useDeploymentPickStore()
 const projectsStore = useProjectsStore()
 const {
   pickedDeployment,
+  pickedDeploymentId,
   goneDeployment,
   isDefaultProject,
   noPickReason,
+  isNonDefaultProject,
   isVisible,
   isSwitching,
   listingRefused,
@@ -168,6 +177,7 @@ const isWatchingVersion = useDeploymentVersionWatch({
     isOffered.value && isVisible.value && flags.customDeploymentsEditorEnabled,
   reload,
 })
+const { can } = useProjectPermissions()
 const frames = usePlatformFrameStore()
 const { build } = storeToRefs(frames)
 
@@ -310,7 +320,9 @@ const hoverTooltip = computed(() => {
   if (noPickReason.value === 'noTargets') {
     const project = projectsStore.selectedProject
     return t(
-      'deploymentSwitcher.projectNoTargets',
+      can('project.deployments', 'write')
+        ? 'deploymentSwitcher.projectNoTargetsCanAdd'
+        : 'deploymentSwitcher.projectNoTargets',
       { project: project ? projectLabel(project) : '' },
       { escapeParameter: false },
     )
@@ -435,9 +447,28 @@ const triggerTooltip = computed(() =>
   isOpen.value ? '' : (buildStatus.value?.text ?? hoverTooltip.value),
 )
 
-const triggerBuildName = computed(() =>
-  hasNoPick.value ? undefined : pickedDeployment.value?.build_name,
-)
+const triggerName = computed(() => {
+  if (hasNoPick.value) return undefined
+  if (pickedDeploymentId.value === null) {
+    return t('deploymentSwitcher.comfyCloud')
+  }
+  const picked = pickedDeployment.value
+  return picked?.deployment_name || picked?.build_name
+})
+
+const triggerBuild = computed(() => {
+  const picked = pickedDeployment.value
+  if (hasNoPick.value || !picked?.deployment_name || !picked.build_name) {
+    return undefined
+  }
+  return picked.release_version === undefined
+    ? picked.build_name
+    : t(
+        'deploymentSwitcher.deployment',
+        { build: picked.build_name, version: picked.release_version },
+        { escapeParameter: false },
+      )
+})
 
 const switcher = useTemplateRef<HTMLElement>('switcher')
 
@@ -453,7 +484,11 @@ function closeToTrigger() {
 
 function createCustomDeployment() {
   if (frames.isAvailable()) focusTrigger()
-  if (frames.open(NEW_DEPLOYMENT_FROM_NODES, 'run_on_row')) return
+  const projectId = isNonDefaultProject.value
+    ? projectsStore.selectedProject?.id
+    : undefined
+  if (frames.open({ ...NEW_DEPLOYMENT_FROM_NODES, projectId }, 'run_on_row'))
+    return
   void openCreateCustomDeploymentDialog()
 }
 
