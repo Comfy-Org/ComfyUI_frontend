@@ -88,7 +88,7 @@ test.describe('Network isolation', { tag: '@smoke' }, () => {
     )
   })
 
-  test('ignores mocked requests that arrive after the test ends', async ({
+  test('keeps answering mocked requests until teardown closes the page', async ({
     page,
   }) => {
     await page.route('https://network-test.invalid/**', (route) =>

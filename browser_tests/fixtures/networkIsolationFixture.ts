@@ -76,14 +76,6 @@ function blockAndRecord({ unexpected, violation }: NetworkPolicy) {
   }
 }
 
-/**
- * For requests that arrive once a test's mocks are dropped. One that a mock was
- * still answering is already handled, so its abort throws.
- */
-async function blockLateRequest(route: Route) {
-  await route.abort('blockedbyclient').catch(() => {})
-}
-
 async function blockPage(page: Page, block: (route: Route) => Promise<void>) {
   try {
     await page.unrouteAll({ behavior: 'ignoreErrors' })
@@ -95,9 +87,13 @@ async function blockPage(page: Page, block: (route: Route) => Promise<void>) {
 
 async function dropRoutesInFlight(
   context: BrowserContext,
-  block: (route: Route) => Promise<void>,
+  networkPolicy: NetworkPolicy,
 ) {
-  for (const page of context.pages()) await blockPage(page, block)
+  const block = blockAndRecord(networkPolicy)
+  const pages = context.pages()
+  // Close pages while their mocks still answer, so no late request misses one.
+  await Promise.all(pages.map((page) => page.close()))
+  for (const page of pages) await blockPage(page, block)
   await context.unrouteAll({ behavior: 'ignoreErrors' })
   await context.route('**/*', block)
 }
@@ -221,15 +217,10 @@ export const networkIsolationFixture = base.extend<{
       baseURL,
       liveCloudBillingConfig,
     )
-    let mocksDropped = false
     await context.route('**/*', async (route) => {
       const url = new URL(route.request().url())
       if (origins.has(url.origin)) {
         await route.fallback()
-        return
-      }
-      if (mocksDropped) {
-        await blockLateRequest(route)
         return
       }
       unexpected.add(getBlockedRequestViolation(url, route.request().method()))
@@ -245,7 +236,7 @@ export const networkIsolationFixture = base.extend<{
     )
     if (liveNetworkOrigins.length > 0) {
       await use(context)
-      await dropRoutesInFlight(context, blockAndRecord(networkPolicy))
+      await dropRoutesInFlight(context, networkPolicy)
       restore()
       return
     }
@@ -312,11 +303,7 @@ export const networkIsolationFixture = base.extend<{
       await mockDeploymentRolloutRefusal(context)
     }
     await use(context)
-    mocksDropped = !liveCloudBillingConfig
-    await dropRoutesInFlight(
-      context,
-      mocksDropped ? blockLateRequest : blockAndRecord(networkPolicy),
-    )
+    await dropRoutesInFlight(context, networkPolicy)
     endLiveCloudBillingRouting?.()
     restore()
   },
