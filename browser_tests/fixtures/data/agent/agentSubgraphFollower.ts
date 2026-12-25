@@ -371,8 +371,10 @@ export function agentSubgraphReorderedInteriorFrames(): {
 }
 
 /** A host document seeded from the asset alone: one root host, no agent edits. */
-export function agentSubgraphHostDoc(): HostDoc {
-  return new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, subgraphWorkflow, catalog)
+export function agentSubgraphHostDoc(
+  workflow: typeof subgraphWorkflow = subgraphWorkflow,
+): HostDoc {
+  return new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, workflow, catalog)
 }
 
 export const AGENT_SUBGRAPH_TWIN_TEXT = 'second prompt'

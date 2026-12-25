@@ -351,6 +351,10 @@ function reportedErrorTypes() {
   return vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
 }
 
+function reportedReasons() {
+  return vi.mocked(reportError).mock.calls.map(([, meta]) => meta.tags?.reason)
+}
+
 beforeEach(() => {
   LiteGraph.registerNodeType('TestSource', TestSource)
   LiteGraph.registerNodeType('TestSink', TestSink)
@@ -394,6 +398,7 @@ describe('attachDocOpMinter', () => {
   let refusals: Array<[string, string]>
   let seededPromotedDocs: Set<ReturnType<typeof mint>>
   let dynamicComboDocs: Set<ReturnType<typeof mint>>
+  const onUnbound = vi.fn()
   let unboundLocalIntents: number
   let boundWorkflow: ComfyWorkflow
   let unboundVisibleIntentRootGraphIds: string[]
@@ -401,6 +406,8 @@ describe('attachDocOpMinter', () => {
   let liveBoundGraph: LGraph | null
   let heldByUnboundTab: boolean
   let endedLinkIntents: DeferredLinkInput[]
+  let boundWorkflowIdValue: string | null
+  let droppedWorkflowEdits: string[]
   let boundDoc: ReturnType<NonNullable<DocOpMinterDeps['boundDoc']>>
 
   function registeredDynamicComboScenario() {
@@ -440,12 +447,17 @@ describe('attachDocOpMinter', () => {
     liveBoundGraph = null
     heldByUnboundTab = false
     endedLinkIntents = []
+    boundWorkflowIdValue = 'workflow-bound'
+    droppedWorkflowEdits = []
     boundDoc = null
     minter = attachDocOpMinter({
       isEnabled: () => enabled,
       isDocBound: () => bound,
       isBoundWorkflow: (workflow) => workflow === boundWorkflow,
-      onUnboundLocalIntent: () => unboundLocalIntents++,
+      onUnboundLocalIntent: (reason) => {
+        unboundLocalIntents++
+        onUnbound(reason)
+      },
       onUnboundVisibleIntent: (rootGraph) =>
         unboundVisibleIntentRootGraphIds.push(rootGraph.id),
       enqueue: (operations) => minted.push(...operations),
@@ -483,6 +495,9 @@ describe('attachDocOpMinter', () => {
       onWidgetWriteRefused: (nodeId, widgetName) =>
         refusals.push([nodeId, widgetName]),
       onDeferredLinkIntentEnded: (input) => endedLinkIntents.push(input),
+      boundWorkflowId: () => boundWorkflowIdValue,
+      onWorkflowEditsDropped: (workflowId) =>
+        droppedWorkflowEdits.push(workflowId),
     })
   })
 
@@ -1176,6 +1191,14 @@ describe('attachDocOpMinter', () => {
     expect(source.widgets![0].value).toBe(6)
     expect(minted).toEqual([])
     expect(unboundLocalIntents).toBe(1)
+  })
+
+  it('ignores an unbound button action', async () => {
+    const { source } = seedGraph(graph)
+    bound = false
+    source.widgets![1].value = 'clicked'
+    await afterFlush()
+    expect(unboundLocalIntents).toBe(0)
   })
 
   it('marks only edits to the bound workflow while its document is unconfirmed', async () => {
@@ -2058,6 +2081,102 @@ describe('attachDocOpMinter', () => {
           errorType: 'agent_crdt_link_slot_workflow_changed',
         }),
       )
+    })
+
+    describe('when a deferred link edit on a grown input is dropped', () => {
+      async function deferDisconnect() {
+        const { source, resize, doc, catalog, match } =
+          registeredDynamicComboScenario()
+        expect(
+          applyMinted(
+            doc,
+            [
+              {
+                op: 'set_widget',
+                node_id: resize.id,
+                widget: 'resize_type',
+                value: 'match size',
+              },
+            ],
+            catalog,
+          ),
+        ).toEqual(['applied'])
+        docInputNames = (nodeId) =>
+          readDocSlotNames(doc, String(nodeId), 'inputs')
+        docWidgetValue = (nodeId, widgetName) =>
+          readDocWidgetValue(doc, String(nodeId), widgetName)
+
+        source.connect(0, resize, match)
+        await afterFlush()
+        const grow = [...minted]
+        expect(grow).toHaveLength(1)
+        minted.length = 0
+
+        resize.disconnectInput(match)
+        await afterFlush()
+        expect(minted).toEqual([])
+        return { doc, grow, catalog }
+      }
+
+      async function dropDeferredDisconnect(rebind: () => void): Promise<void> {
+        const { doc, grow, catalog } = await deferDisconnect()
+        rebind()
+        expect(applyMinted(doc, grow, catalog)).toEqual(['applied'])
+        await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+        await afterFlush()
+        expect(minted).toEqual([])
+      }
+
+      it('marks the same workflow unsynced when a reload re-keys its root graph', async () => {
+        await dropDeferredDisconnect(() => {
+          rootGraphId = toRootGraphId(new LGraph().id)
+        })
+
+        expect(droppedWorkflowEdits).toEqual(['workflow-bound'])
+        expect(reportError).toHaveBeenCalledWith(
+          expect.any(Error),
+          expect.objectContaining({
+            errorType: 'agent_crdt_link_slot_workflow_changed',
+            tags: expect.objectContaining({ same_workflow: 'true' }),
+          }),
+        )
+      })
+
+      it('leaves the workflow it left to its document when another workflow binds', async () => {
+        await dropDeferredDisconnect(() => {
+          rootGraphId = toRootGraphId(new LGraph().id)
+          boundWorkflowIdValue = 'workflow-other'
+        })
+
+        expect(droppedWorkflowEdits).toEqual([])
+        expect(reportError).toHaveBeenCalledWith(
+          expect.any(Error),
+          expect.objectContaining({
+            errorType: 'agent_crdt_link_slot_workflow_changed',
+            tags: expect.objectContaining({ same_workflow: 'false' }),
+          }),
+        )
+      })
+
+      it('marks the workflow unsynced when the grow never reaches the document', async () => {
+        await deferDisconnect()
+        await vi.advanceTimersByTimeAsync(
+          PROMOTED_WRITE_CATCH_UP_DEADLINE_MS + PROMOTED_WRITE_RETRY_MS,
+        )
+        await afterFlush()
+
+        expect(droppedWorkflowEdits).toEqual(['workflow-bound'])
+      })
+
+      it('leaves the workflow to its document when the binding goes away first', async () => {
+        await deferDisconnect()
+        bound = false
+        unbound = true
+        await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+        await afterFlush()
+
+        expect(droppedWorkflowEdits).toEqual([])
+      })
     })
 
     it('cancels an unsent dynamic-combo grow when disconnected in the same tick', async () => {
@@ -3078,6 +3197,7 @@ describe('attachDocOpMinter', () => {
         }),
       )
       expect(unboundLocalIntents).toBe(1)
+      expect(onUnbound).toHaveBeenLastCalledWith(undefined)
       expect(host.widgets[1].value).toBe('seed bumped by Run')
       expect(vi.getTimerCount()).toBe(0)
       doc.destroy()
@@ -4695,6 +4815,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_create',
       ])
+      expect(reportedReasons()).toEqual(['doc_refused'])
     })
 
     it('surfaces the add into a definition with two live instances', async () => {
@@ -4711,6 +4832,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_create',
       ])
+      expect(reportedReasons()).toEqual(['no_sole_host'])
     })
 
     it('surfaces a subgraph node created inside a definition', async () => {
@@ -4726,6 +4848,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_node_create',
       ])
+      expect(reportedReasons()).toEqual(['nested_subgraph'])
     })
 
     it('deletes an interior add removed after it was sent but before the doc echoed it', async () => {
@@ -4925,6 +5048,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_connect',
       ])
+      expect(reportedReasons()).toEqual(['input_fed_from_io'])
     })
 
     it('keeps local a link onto an in-flight re-add of a node the document still feeds from the subgraph input', async () => {
@@ -4963,6 +5087,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_connect',
       ])
+      expect(reportedReasons()).toEqual(['input_not_in_doc'])
     })
 
     it('surfaces a link to an endpoint the document does not hold', async () => {
@@ -4984,6 +5109,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_connect',
       ])
+      expect(reportedReasons()).toEqual(['endpoint_not_in_doc'])
     })
 
     it("surfaces a link from the definition's input node", async () => {
@@ -5001,6 +5127,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toContain(
         'agent_crdt_unrepresentable_subgraph_connect',
       )
+      expect(reportedReasons()).toContain('subgraph_io_endpoint')
     })
 
     it('surfaces a link inside a definition with two live instances', async () => {
@@ -5022,6 +5149,7 @@ describe('attachDocOpMinter', () => {
       expect(reportedErrorTypes()).toEqual([
         'agent_crdt_unrepresentable_subgraph_connect',
       ])
+      expect(reportedReasons()).toEqual(['no_sole_host'])
     })
 
     it('drops the queued link of an interior add removed before it is sent', async () => {

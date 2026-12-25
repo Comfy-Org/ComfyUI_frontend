@@ -87,6 +87,7 @@ export function useAgentDocumentSync({
     status: crdtStatus,
     debugSnapshot: crdtDebugSnapshot,
     retrySubscription,
+    appliedDocSequence,
     canResumeHeldWorkflow,
   } = useAgentCrdtFollower(boundWorkflowId, {
     transport,
@@ -172,6 +173,7 @@ export function useAgentDocumentSync({
     getGraph: () =>
       useApp().isGraphReady ? (useApp().rootGraphOrUndefined ?? null) : null,
     boundRootGraphId,
+    boundWorkflowId: () => boundWorkflowId.value,
     boundGraph: () => {
       const bound = boundWorkflowId.value
       return bound === null
@@ -215,6 +217,7 @@ export function useAgentDocumentSync({
     crdtStatus,
     crdtDebugSnapshot,
     retrySubscription,
+    appliedDocSequence,
     canResumeHeldWorkflow,
     releaseCanvasSyncGate,
   }

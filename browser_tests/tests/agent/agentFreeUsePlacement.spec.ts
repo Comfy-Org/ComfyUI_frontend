@@ -168,6 +168,43 @@ test.describe(
       )
     })
 
+    for (const { name, grantHeld } of [
+      { name: 'Free use notice', grantHeld: true },
+      { name: 'Agent cost notice', grantHeld: false },
+    ]) {
+      test(`shows the ${name} as a banded notice and keeps it dismissed after reopening`, async ({
+        page,
+      }) => {
+        await bootAgentApp(page, true, {
+          features: { enable_telemetry: true },
+          billingStatus: billingStatus({
+            grantHeld,
+            agentHasFunds: grantHeld,
+          }),
+        })
+        const agentPanel = new AgentPanel(page)
+
+        await agentPanel.open()
+
+        const notice = agentPanel.root.getByRole('note', { name })
+        await expect(notice).toBeVisible()
+        await expect(notice.getByTestId('notice-icon')).toBeVisible()
+        expect(
+          await notice.evaluate(
+            (element) => getComputedStyle(element, '::before').width,
+          ),
+        ).toBe('4px')
+
+        await notice.getByRole('button', { name: 'Dismiss' }).click()
+        await expect(notice).toHaveCount(0)
+
+        await agentPanel.close()
+        await agentPanel.open()
+
+        await expect(agentPanel.root.getByRole('note', { name })).toHaveCount(0)
+      })
+    }
+
     test('removes the free-use claim after the local Agent grant is spent', async ({
       getAgentSocket,
       page,

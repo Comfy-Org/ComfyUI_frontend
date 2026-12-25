@@ -9,7 +9,11 @@ import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 
 import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
-import type { DocOpMinter, InteriorNodeAddress } from './crdt/docOpMinter'
+import type {
+  DeferredLinkInput,
+  DocOpMinter,
+  InteriorNodeAddress,
+} from './crdt/docOpMinter'
 import { attachDocOpMinter } from './crdt/docOpMinter'
 import { reportLostEdit } from './crdt/reportLostEdit'
 import { retainedAgentFollowerSessionRef } from './crdt/useAgentCrdtFollower'
@@ -23,6 +27,8 @@ export interface AgentPanelOpMinterInputs {
   isBoundWorkflow(workflow: ComfyWorkflow): boolean
   /** The bound workflow's own serialized root graph id. */
   boundRootGraphId(): RootGraphId | null
+  /** The bound workflow's id, or null when none is bound. */
+  boundWorkflowId?(): string | null
   /** The bound workflow tab's own live root graph, on the canvas or not. */
   boundGraph?(): LGraph | null
   visibleWorkflowIdFor(rootGraph: LGraph): string | null
@@ -88,10 +94,12 @@ export function retainDocOpMinterForPage(
     isEnabled: () => owner.inputs.isEnabled(),
     isDocBound: () =>
       owner.inputs.isTargetActive() && (session()?.subscriptionSent() ?? false),
-    onUnboundLocalIntent: () => session()?.noteUnboundLocalIntent(),
-    onUnboundVisibleIntent: (rootGraph: LGraph) => {
+    onUnboundLocalIntent: (reason) =>
+      session()?.noteUnboundLocalIntent(undefined, reason),
+    onUnboundVisibleIntent: (rootGraph: LGraph, reason) => {
       const workflowId = owner.inputs.visibleWorkflowIdFor(rootGraph)
-      if (workflowId !== null) session()?.noteUnboundLocalIntent(workflowId)
+      if (workflowId !== null)
+        session()?.noteUnboundLocalIntent(workflowId, reason)
     },
     isBoundWorkflow: (workflow: ComfyWorkflow) =>
       owner.inputs.isBoundWorkflow(workflow),
@@ -159,6 +167,9 @@ export function retainDocOpMinterForPage(
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
       session()?.notifyWidgetWriteRefused(nodeId, widgetName),
     onDeferredLinkIntentEnded: (input) => session()?.replayHeldLinks(input),
+    boundWorkflowId: () => owner.inputs.boundWorkflowId?.() ?? null,
+    onWorkflowEditsDropped: (workflowId: string, input: DeferredLinkInput) =>
+      session()?.noteDroppedEdits(workflowId, input),
   })
   owner.minter = attached
   minters.set(transport, owner)

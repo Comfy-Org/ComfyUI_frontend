@@ -275,7 +275,7 @@ describe('handledReleaseChange', () => {
     expect(toasts).toHaveLength(1)
     expect(toasts[0]).toMatchObject({
       kind: 'info',
-      title: 'Studio Build · production now runs v4. Reload to run on it.',
+      title: 'production · Studio Build now runs v4. Reload to run on it.',
     })
     expect(toasts[0].actions.map((action) => action.label)).toEqual(['Reload'])
   })
@@ -291,14 +291,14 @@ describe('handledReleaseChange', () => {
 
     const { toasts } = useToast()
     expect(toasts[0].title).toBe(
-      'Studio Build · production now runs v3. Reload to run on it.',
+      'production · Studio Build now runs v3. Reload to run on it.',
     )
 
     toasts[0].actions[0].onClick()
     await vi.advanceTimersByTimeAsync(0)
 
     expect(confirmUnsavedWorkBeforeSwitch).toHaveBeenCalledWith(
-      'Studio Build · production',
+      'production · Studio Build',
       { reload: true },
     )
   })
@@ -384,14 +384,14 @@ describe('handledReleaseChange', () => {
 
     const { toasts } = useToast()
     expect(toasts[0].title).toBe(
-      'Studio Build · staging now runs v3. Reload to run on it.',
+      'staging · Studio Build now runs v3. Reload to run on it.',
     )
 
     toasts[0].actions[0].onClick()
     await vi.advanceTimersByTimeAsync(0)
 
     expect(confirmUnsavedWorkBeforeSwitch).toHaveBeenCalledWith(
-      'Studio Build · staging',
+      'staging · Studio Build',
       { reload: true },
     )
   })
@@ -408,7 +408,7 @@ describe('handledReleaseChange', () => {
     handledReleaseChange(releaseChanged)
 
     expect(useToast().toasts[0].title).toBe(
-      'Studio Build · staging now runs a different version. Reload to run on it.',
+      'staging · Studio Build now runs a different version. Reload to run on it.',
     )
   })
 
@@ -483,7 +483,7 @@ describe('handledReleaseChange', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(confirmUnsavedWorkBeforeSwitch).toHaveBeenCalledWith(
-      'Studio Build · production',
+      'production · Studio Build',
       { reload: true },
     )
     expect(skipLeavePromptOnce).toHaveBeenCalledOnce()
