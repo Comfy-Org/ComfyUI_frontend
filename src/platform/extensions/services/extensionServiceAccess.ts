@@ -1,9 +1,14 @@
 import type { ComfyExtension } from '@/types/comfy'
 
+type NodeOutputsHookArgs = Parameters<
+  NonNullable<ComfyExtension['onNodeOutputsUpdated']>
+>
+
 interface ExtensionServiceAccess {
   invokeExtensions(
     method: 'onNodeOutputsUpdated',
-    ...args: Parameters<NonNullable<ComfyExtension['onNodeOutputsUpdated']>>
+    nodeOutputs: NodeOutputsHookArgs[0],
+    replayedNodes?: NodeOutputsHookArgs[2],
   ): unknown
 }
 

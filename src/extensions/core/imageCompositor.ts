@@ -1,8 +1,4 @@
-import type {
-  NodeExecutionOutput,
-  NodeOutputWith,
-} from '@comfyorg/api-client/executionTypes'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeOutputWith } from '@comfyorg/api-client/executionTypes'
 import type { CompositorBBox } from '@comfyorg/layer-editor/persistence/compositorLayerState'
 import type { CompactSize } from '@comfyorg/shared-frontend-utils/geometry'
 
@@ -15,7 +11,6 @@ import {
   clearCompositorPreviewOverride,
   setCompositorLayers,
 } from '@/renderer/extensions/layerEditor/compositor/useCompositorLayers'
-import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'
 import { collectAllNodes } from '@/utils/graphTraversalUtil'
 
@@ -56,14 +51,19 @@ function applyCompositorLayers(
 export const imageCompositorExtension: ComfyExtension = {
   name: 'Comfy.ImageCompositor',
 
-  onNodeOutputsUpdated(
-    nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>,
-  ) {
-    const rootGraph = useApp().rootGraphOrUndefined
+  onNodeOutputsUpdated(nodeOutputs, app, replayedNodes) {
+    const rootGraph = app?.rootGraphOrUndefined
     if (!rootGraph) return
     const { nodeToNodeLocatorId } = useWorkflowStore()
     for (const node of collectAllNodes(rootGraph, isImageCompositor)) {
-      applyCompositorLayers(node, nodeOutputs[nodeToNodeLocatorId(node)])
+      const locatorId = nodeToNodeLocatorId(node)
+      const output = nodeOutputs[locatorId]
+      applyCompositorLayers(node, output)
+      if (
+        replayedNodes?.has(locatorId) &&
+        output?.images?.some((image) => image.filename)
+      )
+        clearCompositorPreviewOverride(node)
     }
   },
 
