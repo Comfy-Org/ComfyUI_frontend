@@ -40,7 +40,7 @@
       >
         <div
           ref="dragHandleRef"
-          class="drag-handle relative flex h-8 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground after:absolute after:-inset-1.5 after:content-[''] hover:bg-muted group-data-narrow/docked-actionbar:order-last"
+          class="drag-handle relative flex h-8 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground group-data-narrow/docked-actionbar:order-last after:absolute after:-inset-1.5 after:content-[''] hover:bg-muted"
           :class="isDragging && 'cursor-grabbing'"
           aria-hidden="true"
         >
@@ -145,17 +145,31 @@ const storedPosition = useSafeLocalStorage('Comfy.MenuPosition.Floating', {
   y: 0,
 })
 const dragPointer = ref<{ x: number; y: number } | null>(null)
+const dragStartPointer = ref<{ x: number; y: number } | null>(null)
+const hasDragged = ref(false)
 const dropZoneRef = ref<HTMLElement | null>(null)
 const isOverDropZone = ref(false)
 const DOCK_ZONE_TOLERANCE_PX = 16
+const DRAG_THRESHOLD_PX = 6
 const { x, y, style, isDragging } = useDraggable(panelRef, {
   initialValue: { x: 0, y: 0 },
   handle: dragHandleRef,
   containerElement: document.body,
   onStart: (_position, event) => {
-    dragPointer.value = { x: event.clientX, y: event.clientY }
+    dragStartPointer.value = { x: event.clientX, y: event.clientY }
+    dragPointer.value = null
+    hasDragged.value = false
   },
   onMove: (_position, event) => {
+    const start = dragStartPointer.value
+    if (!start) return
+    if (
+      !hasDragged.value &&
+      Math.hypot(event.clientX - start.x, event.clientY - start.y) <
+        DRAG_THRESHOLD_PX
+    )
+      return
+    hasDragged.value = true
     dragPointer.value = { x: event.clientX, y: event.clientY }
     updateDropTarget()
   },
@@ -340,7 +354,10 @@ const adjustMenuPosition = () => {
 
     // Ensure the menu stays within the screen bounds
     x.value = clamp(x.value, 0, screenWidth - menuWidth)
-    y.value = clamp(y.value, 0, screenHeight - menuHeight)
+    const maxY = isPhoneWidth()
+      ? maxFloatingY(panel, screenHeight)
+      : Math.max(0, screenHeight - menuHeight)
+    y.value = clamp(y.value, 0, maxY)
   }
 }
 
@@ -363,7 +380,7 @@ function keepFloatingPanelOnScreen() {
 useResizeObserver(panelRef, keepFloatingPanelOnScreen)
 
 function updateDropTarget() {
-  if (!isDragging.value || isDocked.value) {
+  if (!isDragging.value || isDocked.value || !hasDragged.value) {
     isOverDropZone.value = false
     return
   }
@@ -408,11 +425,13 @@ watch(isDragging, async (dragging) => {
     await nextTick()
     updateDropTarget()
   } else {
-    if (isOverDropZone.value) {
+    if (isOverDropZone.value && hasDragged.value) {
       isDocked.value = true
     }
     isOverDropZone.value = false
     dragPointer.value = null
+    dragStartPointer.value = null
+    hasDragged.value = false
   }
 })
 
