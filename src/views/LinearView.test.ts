@@ -23,7 +23,8 @@ interface ViewState {
   hasOutputs: boolean
 }
 
-const setMinimumWorkspaceWidth = vi.fn<(px: number) => void>()
+const setMinimumWorkspaceWidth = vi.fn<(px: number, floorPx?: number) => void>()
+const agentDock = vi.hoisted(() => ({ docked: true }))
 
 vi.mock(
   import('@/workbench/extensions/agent/composables/useAgentDockMount'),
@@ -32,7 +33,7 @@ vi.mock(
     const { computed, defineComponent, h } = await import('vue')
     return {
       useAgentDockMount: () => ({
-        docked: computed(() => true),
+        docked: computed(() => agentDock.docked),
         DockedAgentPanel: defineComponent({
           name: 'DockedAgentPanel',
           setup: () => () => h('div', { 'data-testid': 'docked-agent-panel' }),
@@ -119,7 +120,6 @@ function expectRenderedBefore(first: HTMLElement, second: HTMLElement) {
   ).toBeTruthy()
 }
 
-/** Asserts `agent` renders before `other` when `agentFirst`, else after it. */
 function expectRenderedOrder(
   agent: HTMLElement,
   other: HTMLElement,
@@ -129,7 +129,6 @@ function expectRenderedOrder(
   else expectRenderedBefore(other, agent)
 }
 
-/** Tabs through the page and records the first visit to each expected control label. */
 async function collectTabOrder(
   user: ReturnType<typeof userEvent.setup>,
   expectedOrder: readonly string[],
@@ -153,6 +152,7 @@ async function collectTabOrder(
 describe('LinearView', () => {
   beforeEach(() => {
     setViewport(DESKTOP_WIDTH)
+    agentDock.docked = true
   })
 
   it('renders only the mobile display on small screens', () => {
@@ -406,7 +406,7 @@ describe('LinearView', () => {
         hasOutputs: false,
       },
       viewportWidth: 1440,
-      expectedMinWidth: 56 + 288,
+      expectedMinWidth: [56 + 288, 56 + 160],
     },
     {
       label: 'left sidebar with assets tab and workflow controls',
@@ -416,7 +416,7 @@ describe('LinearView', () => {
         hasOutputs: true,
       },
       viewportWidth: 1440,
-      expectedMinWidth: 56 + 313 + 313 + 288,
+      expectedMinWidth: [56 + 313 + 313 + 288, 56 + 313 + 313 + 160],
     },
     {
       label: 'right sidebar with assets tab and workflow controls',
@@ -426,7 +426,7 @@ describe('LinearView', () => {
         hasOutputs: true,
       },
       viewportWidth: 1280,
-      expectedMinWidth: 56 + 313 + 313 + 256,
+      expectedMinWidth: [56 + 313 + 313 + 256, 56 + 313 + 313 + 160],
     },
     {
       label: 'arrange builder mode without rail',
@@ -437,7 +437,7 @@ describe('LinearView', () => {
         activeTab: null,
       },
       viewportWidth: 1440,
-      expectedMinWidth: 313 + 288,
+      expectedMinWidth: [313 + 288, 313 + 160],
     },
   ])(
     'reserves minimum workspace width from visible app-mode panels ($label)',
@@ -446,8 +446,27 @@ describe('LinearView', () => {
       renderView(overrides)
 
       expect(setMinimumWorkspaceWidth).toHaveBeenLastCalledWith(
-        expectedMinWidth,
+        ...expectedMinWidth,
       )
+    },
+  )
+
+  it.for([
+    { docked: true, expectedClass: 'min-w-40', absentClass: 'min-w-[20vw]' },
+    { docked: false, expectedClass: 'min-w-[20vw]', absentClass: 'min-w-40' },
+  ])(
+    'sizes the center panel floor for the agent dock (docked: $docked)',
+    ({ docked, expectedClass, absentClass }) => {
+      agentDock.docked = docked
+      renderView({
+        sidebarLocation: 'left',
+        activeTab: sampleTab,
+        hasOutputs: true,
+      })
+
+      const center = screen.getByTestId('linear-center-panel')
+      expect(center).toHaveClass(expectedClass)
+      expect(center).not.toHaveClass(absentClass)
     },
   )
 })

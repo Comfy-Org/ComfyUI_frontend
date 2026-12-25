@@ -722,7 +722,7 @@ describe('agentPanelStore width', () => {
       requested: 2000,
       windowWidth: 900,
       reserved: SIDEBAR_CLOSED,
-      expected: 844,
+      expected: 684,
     },
     {
       requested: 2000,
@@ -849,6 +849,32 @@ describe('agentPanelStore width', () => {
     expect(store.width).toBe(900)
   })
 
+  it('keeps the canvas floor when only the rail is visible and restores the dragged width', () => {
+    resizeWindowTo(1440)
+    const store = useAgentPanelStore()
+    store.setReservedWorkspaceWidth(SIDEBAR_CLOSED)
+    store.setWidth(900)
+    expect(store.width).toBe(900)
+
+    resizeWindowTo(1000)
+    expect(store.width).toBe(1000 - SIDEBAR_CLOSED - 160)
+    expect(store.isOverlay).toBe(false)
+
+    resizeWindowTo(1440)
+    expect(store.width).toBe(900)
+  })
+
+  it('floats a rail-only panel once 420px and the canvas floor cannot both fit', () => {
+    const store = useAgentPanelStore()
+    store.setReservedWorkspaceWidth(SIDEBAR_CLOSED)
+
+    resizeWindowTo(SIDEBAR_CLOSED + 420 + 160)
+    expect(store.isOverlay).toBe(false)
+
+    resizeWindowTo(SIDEBAR_CLOSED + 420 + 159)
+    expect(store.isOverlay).toBe(true)
+  })
+
   it('drops the maximized state when the user drags the panel', () => {
     const store = useAgentPanelStore()
     store.toggleMaximize()
@@ -864,7 +890,7 @@ describe('agentPanelStore width', () => {
     { windowWidth: 1440, reserved: 297, expected: 960 },
     { windowWidth: 1200, reserved: 297, expected: 743 },
     { windowWidth: 1100, reserved: 610, expected: 420 },
-    { windowWidth: 700, reserved: SIDEBAR_CLOSED, expected: 960 },
+    { windowWidth: 700, reserved: SIDEBAR_CLOSED, expected: 484 },
   ] as const)(
     'caps maxDockedWidth to $expected in a $windowWidth window reserving $reserved',
     ({ windowWidth, reserved, expected }) => {
@@ -912,6 +938,25 @@ describe('agentPanelStore width', () => {
     expect(store.maxDockedWidth).toBe(670)
     expect(store.width).toBe(670)
     expect(store.isOverlay).toBe(false)
+  })
+
+  it('docks an unmaximized panel down to the app-mode floor while sizing a maximized one from the preferred minimum', () => {
+    resizeWindowTo(1280)
+    const store = useAgentPanelStore()
+    store.setMinimumWorkspaceWidth(938, 842)
+
+    expect(store.width).toBe(420)
+    expect(store.isOverlay).toBe(false)
+
+    store.toggleMaximize()
+    expect(store.maxDockedWidth).toBe(420)
+    expect(store.isOverlay).toBe(false)
+
+    resizeWindowTo(1440)
+    expect(store.width).toBe(1440 - 938)
+
+    resizeWindowTo(1261)
+    expect(store.isOverlay).toBe(true)
   })
 
   // `getAgentPanelOpen` powers the agent_panel_open run-attribution flag. It

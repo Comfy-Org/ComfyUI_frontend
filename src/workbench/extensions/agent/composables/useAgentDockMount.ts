@@ -13,7 +13,7 @@ import { useBillingIdentity } from './useBillingIdentity'
 interface AgentDockMount {
   docked: ComputedRef<boolean>
   DockedAgentPanel: Component
-  setMinimumWorkspaceWidth: (px: number) => void
+  setMinimumWorkspaceWidth: (px: number, floorPx?: number) => void
 }
 
 const ACCEPTANCE_FUNDS_RECHECK_TIMEOUT_MS = 31_000

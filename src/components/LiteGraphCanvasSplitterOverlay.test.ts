@@ -18,7 +18,6 @@ import type { SidebarTabExtension } from '@/types/extensionTypes'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 vi.mock(import('firebase/auth'))
 
-/** Tabs through the page and records the first visit to each expected control label. */
 async function collectTabOrder(
   user: ReturnType<typeof userEvent.setup>,
   expectedOrder: readonly string[],
@@ -341,7 +340,7 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     agentPanelStore.toggleMaximize()
     await nextTick()
     const widthWithoutProperties = agentPanelStore.width
-    expect(widthWithoutProperties).toBe(960)
+    expect(widthWithoutProperties).toBe(1100 - 56 - 160)
 
     expect(propertiesPanelStore.openPanel()).toBe(true)
     await nextTick()

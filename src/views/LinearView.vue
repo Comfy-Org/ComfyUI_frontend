@@ -2,6 +2,7 @@
 import SplitterGroup from '@comfyorg/design-system/splitter/SplitterGroup'
 import SplitterPanel from '@comfyorg/design-system/splitter/SplitterPanel'
 import SplitterResizeHandle from '@comfyorg/design-system/splitter/SplitterResizeHandle'
+import { cn } from '@comfyorg/tailwind-utils'
 import {
   breakpointsTailwind,
   useBreakpoints,
@@ -21,6 +22,7 @@ import { useAppMode } from '@/composables/useAppMode'
 import { usePanelSizing } from '@/composables/usePanelSizing'
 import {
   BUILDER_MIN_SIZE,
+  CENTER_PANEL_MIN_WIDTH,
   SIDEBAR_MIN_SIZE,
   SIDEBAR_MIN_WIDTH,
   SIDE_PANEL_SIZE,
@@ -48,6 +50,9 @@ const { isBuilderMode, isArrangeMode } = useAppMode()
 const appModeStore = useAppModeStore()
 const { hasOutputs } = storeToRefs(appModeStore)
 const { width: windowWidth } = useWindowSize()
+const centerMinWidth = computed(() =>
+  agentDocked.value ? CENTER_PANEL_MIN_WIDTH : windowWidth.value * 0.2,
+)
 
 const mobileDisplay = useBreakpoints(breakpointsTailwind).smaller('md')
 
@@ -171,16 +176,17 @@ const {
     },
   ],
   availableSplitterWidth,
-  () => windowWidth.value * 0.2,
+  () => centerMinWidth.value,
 )
 
 watchEffect(() => {
   const toolbarWidth = isBuilderMode.value ? 0 : SIDE_TOOLBAR_WIDTH
   const leftReserved = leftPanelVisible.value ? SIDEBAR_MIN_WIDTH + 1 : 0
   const rightReserved = rightPanelVisible.value ? SIDEBAR_MIN_WIDTH + 1 : 0
-  const centerMinWidth = Math.ceil(windowWidth.value * 0.2)
+  const panelsWidth = toolbarWidth + leftReserved + rightReserved
   setMinimumWorkspaceWidth(
-    toolbarWidth + leftReserved + rightReserved + centerMinWidth,
+    panelsWidth + Math.ceil(windowWidth.value * 0.2),
+    panelsWidth + CENTER_PANEL_MIN_WIDTH,
   )
 })
 
@@ -297,10 +303,19 @@ function dragDrop(e: DragEvent) {
                 :default-size="panelPercentages[1]"
                 :min-size="
                   availableSplitterWidth > 0
-                    ? ((workspaceWidth * 0.2) / availableSplitterWidth) * 100
+                    ? ((agentDocked
+                        ? CENTER_PANEL_MIN_WIDTH
+                        : workspaceWidth * 0.2) /
+                        availableSplitterWidth) *
+                      100
                     : 0
                 "
-                class="relative flex min-w-[20vw] flex-col gap-4 text-muted-foreground outline-none"
+                :class="
+                  cn(
+                    'relative flex flex-col gap-4 text-muted-foreground outline-none',
+                    agentDocked ? 'min-w-40' : 'min-w-[20vw]',
+                  )
+                "
                 @drop="dragDrop"
               >
                 <LinearProgressBar

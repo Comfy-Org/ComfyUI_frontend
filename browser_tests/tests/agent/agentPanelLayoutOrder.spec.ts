@@ -1,4 +1,3 @@
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import {
   agentTest as test,
   bootAgentApp,
@@ -6,186 +5,28 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import { ComfyActionbar } from '@e2e/fixtures/components/Actionbar'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { missingExampleNodeWorkflow } from '@e2e/fixtures/data/missingExampleNodeWorkflow'
 import { TestIds } from '@e2e/fixtures/selectors'
+import {
+  AGENT_LAYOUT_SIDE_CASES,
+  assertActionBarControlsUnclipped,
+  collectTabRegionTransitions,
+  requireBox,
+  tabStartControl,
+} from '@e2e/fixtures/utils/agentPanelLayout'
 import { expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-const MISSING_NODE_WORKFLOW: ComfyWorkflowJSON = {
-  last_node_id: 2,
-  last_link_id: 0,
-  nodes: [
-    {
-      id: 1,
-      type: 'MissingExampleNode',
-      pos: [120, 180],
-      size: [260, 140],
-      flags: {},
-      order: 0,
-      mode: 0,
-      inputs: [],
-      outputs: [],
-      properties: {},
-      widgets_values: [],
-    },
-  ],
-  links: [],
-  version: 0.4,
-}
-
-const SIDE_CASES = [
-  {
-    sidebarLocation: 'left',
-    regionOrder: ['workspace', 'agent', 'properties'],
-    dragTargetX: 10,
-  },
-  {
-    sidebarLocation: 'right',
-    regionOrder: ['properties', 'agent', 'workspace'],
-    dragTargetX: 1430,
-  },
-] as const
-
-async function requireBox(locator: Locator) {
-  await expect(locator).toBeVisible()
-  const box = await locator.boundingBox()
-  expect(box).not.toBeNull()
-  return box!
-}
-
-async function assertActionBarControlsUnclipped(
-  actionBarCard: Locator,
-  leftBound: number,
-  rightBound: number,
-) {
-  const cardBox = await requireBox(actionBarCard)
-  expect(cardBox.x).toBeGreaterThanOrEqual(leftBound - 1)
-  expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(rightBound + 1)
-
-  const buttons = actionBarCard.locator('button:visible')
-  const count = await buttons.count()
-  expect(count).toBeGreaterThan(0)
-
-  for (let index = 0; index < count; index++) {
-    const button = buttons.nth(index)
-    const box = await requireBox(button)
-    expect(box.x).toBeGreaterThanOrEqual(cardBox.x - 1)
-    expect(box.x + box.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 1)
-    expect(box.x).toBeGreaterThanOrEqual(leftBound - 1)
-    expect(box.x + box.width).toBeLessThanOrEqual(rightBound + 1)
-    await expect(button).toBeInViewport({ ratio: 1 })
-  }
-}
-
-/** First line of focus: the control Tab starts from for each sidebar side. */
-function tabStartControl(
-  sidebarLocation: 'left' | 'right',
-  properties: Locator,
-  actionBarCard: Locator,
-) {
-  return sidebarLocation === 'right'
-    ? properties.getByRole('button', {
-        name: enMessages.rightSidePanel.togglePanel,
-      })
-    : actionBarCard.locator('button:not([disabled])').first()
-}
-
-/**
- * Presses Tab until `regionCount` distinct regions are visited and returns the
- * region transitions. Fails if focus wraps or returns to an earlier region.
- */
-async function collectTabRegionTransitions(page: Page, regionCount: number) {
-  const classifyActiveElement = () =>
-    page.evaluateHandle(
-      ({ actionBarCardTestId, propertiesTestId }) => {
-        const active = document.activeElement
-        let region: string | null = null
-        if (active) {
-          if (active.closest(`[data-testid="${propertiesTestId}"]`))
-            region = 'properties'
-          else if (active.closest('[data-testid="docked-agent-panel"]'))
-            region = 'agent'
-          else if (
-            active.closest(`[data-testid="${actionBarCardTestId}"]`) ||
-            active.closest('#graph-canvas-panel')
-          )
-            region = 'workspace'
-        }
-        return {
-          active,
-          region,
-          isDocumentRoot:
-            !active ||
-            active === document.body ||
-            active === document.documentElement,
-        }
-      },
-      {
-        actionBarCardTestId: TestIds.topbar.actionBarCard,
-        propertiesTestId: TestIds.propertiesPanel.root,
-      },
-    )
-
-  const transitions: string[] = []
-  const seenRegions = new Set<string>()
-  let previous = await classifyActiveElement()
-  const initialRegion = await previous.evaluate((state) => state.region)
-  if (initialRegion) {
-    transitions.push(initialRegion)
-    seenRegions.add(initialRegion)
-  }
-
-  try {
-    for (let step = 0; step < 80 && transitions.length < regionCount; step++) {
-      await page.keyboard.press('Tab')
-      const current = await classifyActiveElement()
-      const stepState = await page.evaluate(
-        ([prev, curr]) => {
-          const movedBackward =
-            prev.active !== null &&
-            curr.active !== null &&
-            prev.active !== curr.active &&
-            Boolean(
-              prev.active.compareDocumentPosition(curr.active) &
-              Node.DOCUMENT_POSITION_PRECEDING,
-            )
-          return {
-            region: curr.region,
-            wrapped: curr.isDocumentRoot || movedBackward,
-          }
-        },
-        [previous, current] as const,
-      )
-      await previous.dispose()
-      previous = current
-
-      expect(
-        stepState.wrapped,
-        `Tab focus wrapped at step ${step + 1} after visiting [${transitions.join(', ')}]`,
-      ).toBe(false)
-
-      if (stepState.region && stepState.region !== transitions.at(-1)) {
-        expect(
-          seenRegions.has(stepState.region),
-          `Tab focus returned to earlier region "${stepState.region}" after [${transitions.join(', ')}]`,
-        ).toBe(false)
-        seenRegions.add(stepState.region)
-        transitions.push(stepState.region)
-      }
-    }
-  } finally {
-    await previous.dispose()
-  }
-
-  return transitions
-}
 
 test.describe(
   'Agent and properties panel ordering',
   { tag: ['@cloud', '@agent', '@ui'] },
   () => {
-    for (const { sidebarLocation, regionOrder, dragTargetX } of SIDE_CASES) {
+    for (const {
+      sidebarLocation,
+      regionOrder,
+      dragTargetX,
+    } of AGENT_LAYOUT_SIDE_CASES) {
       test(`places properties on the outer edge and agent beside the canvas when sidebar is on the ${sidebarLocation}`, async ({
         page,
       }) => {
@@ -525,7 +366,7 @@ test.describe(
       await agentPanel.open()
       await expect(properties).toBeVisible()
 
-      await loadIntoBootWorkflow(page, MISSING_NODE_WORKFLOW)
+      await loadIntoBootWorkflow(page, missingExampleNodeWorkflow)
       const errorOverlay = page.getByTestId(TestIds.dialogs.errorOverlay)
       const dismissButton = errorOverlay.getByTestId(
         TestIds.dialogs.errorOverlayDismiss,
@@ -589,7 +430,7 @@ test.describe(
       await expect(properties).toBeVisible()
       await agentPanel.open()
 
-      await loadIntoBootWorkflow(page, MISSING_NODE_WORKFLOW)
+      await loadIntoBootWorkflow(page, missingExampleNodeWorkflow)
       const errorOverlay = page.getByTestId(TestIds.dialogs.errorOverlay)
       const seeErrorsButton = errorOverlay.getByTestId(
         TestIds.dialogs.errorOverlaySeeErrors,
@@ -656,5 +497,47 @@ test.describe(
         await expect(askAgentButton).toBeInViewport({ ratio: 1 })
       }).toPass({ timeout: 5_000 })
     })
+
+    for (const { sidebarLocation } of AGENT_LAYOUT_SIDE_CASES) {
+      test(`keeps the canvas floor beside a wide agent with only the rail visible when the sidebar is on the ${sidebarLocation}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        await bootAgentApp(page, true, {
+          settings: {
+            'Comfy.ColorPalette': 'dark',
+            'Comfy.Sidebar.Location': sidebarLocation,
+            'Comfy.NodeLibrary.NewDesign': false,
+            'Comfy.RightSidePanel.IsOpen': false,
+          },
+        })
+
+        const agentPanel = new AgentPanel(page)
+        const canvas = page.locator('#graph-canvas-panel')
+        await agentPanel.open()
+        await expect(
+          page.getByTestId(TestIds.propertiesPanel.root),
+        ).toBeHidden()
+        await agentPanel.resizeTo(900, agentPanel.dockedPanel)
+
+        await page.setViewportSize({ width: 1000, height: 900 })
+
+        await expect(async () => {
+          await expect(agentPanel.dockedPanel).not.toHaveCSS(
+            'position',
+            'fixed',
+          )
+          const [canvasBox, agentBox] = await Promise.all([
+            requireBox(canvas),
+            requireBox(agentPanel.dockedPanel),
+          ])
+          expect(canvasBox.width).toBeGreaterThanOrEqual(140)
+          expect(agentBox.width).toBeLessThanOrEqual(1000 - 56 - 160 + 1)
+        }).toPass({ timeout: 5_000 })
+
+        await page.setViewportSize({ width: 1440, height: 900 })
+        await expect(agentPanel.dockedPanel).toHaveCSS('width', '900px')
+      })
+    }
   },
 )

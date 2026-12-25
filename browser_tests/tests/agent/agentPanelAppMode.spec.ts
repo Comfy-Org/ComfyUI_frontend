@@ -1,10 +1,13 @@
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { TestIds } from '@e2e/fixtures/selectors'
+import {
+  assertRunClickableBesideDockedAgent,
+  requireBox,
+} from '@e2e/fixtures/utils/agentPanelLayout'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 import type { WorkspaceStore } from '@e2e/types/globals'
 import { expect } from '@playwright/test'
-import type { Locator } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import {
@@ -13,13 +16,6 @@ import {
 } from '@/platform/onboarding/onboardingTours'
 
 const OPEN_STORAGE_KEY = 'Comfy.AgentPanel.open'
-
-async function requireBox(locator: Locator) {
-  await expect(locator).toBeVisible()
-  const box = await locator.boundingBox()
-  expect(box).not.toBeNull()
-  return box!
-}
 
 async function assertMaximizedAppModeReservation(
   agentPanel: AgentPanel,
@@ -157,7 +153,7 @@ async function assertMaximizedAppModeReservation(
   await page.setViewportSize({ width: 1280, height: 720 })
 
   await expect(async () => {
-    await expect(agentPanel.dockedPanel).toHaveCSS('position', 'fixed')
+    await expect(agentPanel.dockedPanel).not.toHaveCSS('position', 'fixed')
 
     const [
       workspaceBox,
@@ -177,16 +173,16 @@ async function assertMaximizedAppModeReservation(
       requireBox(agentPanel.dockedPanel),
     ])
 
-    expect(agentBox.x).toBeGreaterThanOrEqual(-1)
-    expect(agentBox.x + agentBox.width).toBeLessThanOrEqual(1281)
-    expect(workspaceBox.width).toBeGreaterThanOrEqual(1279)
+    expect(Math.round(agentBox.width)).toBe(420)
     expect(leftBox.width).toBeGreaterThanOrEqual(311)
     expect(rightBox.width).toBeGreaterThanOrEqual(311)
-    expect(centerBox.width).toBeGreaterThanOrEqual(255)
+    expect(centerBox.width).toBeGreaterThanOrEqual(159)
 
     for (const box of [railBox, leftBox, centerBox, rightBox, runButtonBox]) {
-      expect(box.x).toBeGreaterThanOrEqual(-1)
-      expect(box.x + box.width).toBeLessThanOrEqual(1281)
+      expect(box.x).toBeGreaterThanOrEqual(workspaceBox.x - 1)
+      expect(box.x + box.width).toBeLessThanOrEqual(
+        workspaceBox.x + workspaceBox.width + 1,
+      )
     }
 
     const overflowPx = await workspace.evaluate(
@@ -194,6 +190,8 @@ async function assertMaximizedAppModeReservation(
     )
     expect(overflowPx).toBeLessThanOrEqual(1)
   }).toPass({ timeout: 5_000 })
+
+  await runButton.click({ trial: true })
 
   await comfyPage.menu.assetsTab.close()
 
@@ -353,6 +351,14 @@ test.describe('In-App Agent panel across view modes', { tag: '@cloud' }, () => {
     await expect.poll(storedOpenState).toBe('true')
   })
 
+  test('keeps Run clickable beside the docked agent with Assets open at laptop widths (sidebar left)', async ({
+    agentPanel,
+    comfyPage,
+  }) => {
+    test.setTimeout(30_000)
+    await assertRunClickableBesideDockedAgent(agentPanel, comfyPage)
+  })
+
   test('keeps app-mode workspace controls unclipped when maximizing the agent with sidebar on the left', async ({
     agentPanel,
     comfyPage,
@@ -444,6 +450,14 @@ test.describe('In-App Agent panel across view modes', { tag: '@cloud' }, () => {
         'border-right-width',
         '0px',
       )
+    })
+
+    test('keeps Run clickable beside the docked agent with Assets open at laptop widths (sidebar right)', async ({
+      agentPanel,
+      comfyPage,
+    }) => {
+      test.setTimeout(30_000)
+      await assertRunClickableBesideDockedAgent(agentPanel, comfyPage)
     })
 
     test('keeps app-mode workspace controls unclipped when maximizing the agent with sidebar on the right', async ({

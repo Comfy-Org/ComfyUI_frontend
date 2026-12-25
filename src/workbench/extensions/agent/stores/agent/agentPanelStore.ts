@@ -45,7 +45,7 @@ const DISCOVERED_STORAGE_KEY = 'Comfy.AgentPanel.discovered'
 
 type WorkspaceReservation =
   | { kind: 'graph'; sideWidth: number }
-  | { kind: 'fixed'; minWidth: number }
+  | { kind: 'fixed'; minWidth: number; floorWidth: number }
 
 type TargetTracking =
   | { mode: 'uninitialized' }
@@ -335,7 +335,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     const reserved =
       reservation.kind === 'graph'
         ? reservation.sideWidth
-        : reservation.minWidth
+        : reservation.floorWidth
     return clamp(windowWidth.value - reserved, 0, PANEL_MAX_WIDTH)
   })
 
@@ -348,13 +348,11 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
         PANEL_MAX_WIDTH,
       )
     }
-    return reservation.sideWidth > SIDE_TOOLBAR_WIDTH
-      ? clamp(
-          windowWidth.value - reservation.sideWidth - CENTER_PANEL_MIN_WIDTH,
-          PANEL_MIN_WIDTH,
-          PANEL_MAX_WIDTH,
-        )
-      : PANEL_MAX_WIDTH
+    return clamp(
+      windowWidth.value - reservation.sideWidth - CENTER_PANEL_MIN_WIDTH,
+      PANEL_MIN_WIDTH,
+      PANEL_MAX_WIDTH,
+    )
   })
 
   const requestedWidth = computed(() =>
@@ -366,7 +364,13 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   const isOverlay = computed(() => {
     const reservation = workspaceReservation.value
     if (reservation.kind === 'fixed') {
-      return windowWidth.value < requestedWidth.value + reservation.minWidth
+      return windowWidth.value < requestedWidth.value + reservation.floorWidth
+    }
+    if (reservation.sideWidth <= SIDE_TOOLBAR_WIDTH) {
+      return (
+        windowWidth.value <
+        requestedWidth.value + reservation.sideWidth + CENTER_PANEL_MIN_WIDTH
+      )
     }
     return windowWidth.value <= requestedWidth.value + reservation.sideWidth
   })
@@ -441,10 +445,12 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     }
   }
 
-  function setMinimumWorkspaceWidth(px: number): void {
+  /** `px` sizes a maximized panel; `floorPx` is the least it may leave docked. */
+  function setMinimumWorkspaceWidth(px: number, floorPx = px): void {
     workspaceReservation.value = {
       kind: 'fixed',
       minWidth: Math.max(0, px),
+      floorWidth: Math.max(0, Math.min(px, floorPx)),
     }
   }
 
