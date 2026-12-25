@@ -1157,6 +1157,29 @@ function removedValueControl(node: LGraphNode, name: string): boolean {
   )
 }
 
+/**
+ * Whether an overflow alias past a dynamic combo node's last serializable
+ * widget carries a value-control mode the node already has a widget for.
+ * Before #25605, switching a dynamic combo option left the seed's
+ * `control_after_generate` behind on every switch, so workflows and templates
+ * saved then end with an orphan `"randomize"`/`"fixed"`. Nothing reads it;
+ * dropping it is the intended load, not a missing widget.
+ */
+function leakedValueControlTail(
+  node: LGraphNode,
+  name: string,
+  value: WidgetValue,
+): boolean {
+  const index = overflowWidgetIndex(name)
+  if (index === null || !isValueControlMode(value)) return false
+  const serializable = serializableWidgets(node)
+  return (
+    index >= serializable.length &&
+    supportsDynamicWidgetOverflow(node) &&
+    serializable.some(isValueControlWidget)
+  )
+}
+
 function explainedWidgetAbsence(
   node: LGraphNode,
   name: string,
@@ -3349,8 +3372,9 @@ export class LiveGraphApplier {
   ): void {
     const placeholder =
       isUnregisteredPlaceholder(node) || isConstructorFallbackShell(node)
-    for (const [name] of unresolved) {
+    for (const [name, value] of unresolved) {
       if (explainedWidgetAbsence(node, name, placeholder)) continue
+      if (leakedValueControlTail(node, name, value)) continue
       if (!reportMissing && overflowWidgetIndex(name) === null) continue
       if (undeclaredByNodeDefinition(node, name)) {
         this.incrementFailureCount('widget_undeclared_by_node_definition')
