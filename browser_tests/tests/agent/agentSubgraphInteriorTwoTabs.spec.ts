@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
@@ -197,6 +199,111 @@ async function openTwoTabs(
       for (const context of contexts) await context.close()
     },
   }
+}
+
+function pendingEditWorkflow(samplerId: string) {
+  const seed = structuredClone(subgraphWorkflow)
+  const definition = seed.definitions.subgraphs[0]
+  const renumber = (id: number) => (id === 11 ? Number(samplerId) : id)
+  definition.nodes = definition.nodes.map((node) => ({
+    ...node,
+    id: renumber(node.id),
+  }))
+  definition.links = definition.links.map((link) => ({
+    ...link,
+    target_id: renumber(link.target_id),
+  }))
+  definition.state.lastNodeId = Number(samplerId)
+  return seed
+}
+
+const SAMPLER_SLOTS = { steps: 2, cfg: 3 } as const
+type SamplerWidget = keyof typeof SAMPLER_SLOTS
+
+function pendingInterior(host: HostDoc, samplerId: string) {
+  const definitions = () =>
+    zComfyWorkflow.parse(host.projection()).definitions!.subgraphs
+  const definitionId = definitions()[0].id
+  const definitionOf = () => {
+    const definition = definitions().find(({ id }) => id === definitionId)
+    assert(definition)
+    return definition
+  }
+  const docSampler = () => {
+    const sampler = definitionOf().nodes.find((n) => String(n.id) === samplerId)
+    assert(Array.isArray(sampler?.widgets_values))
+    return { sampler, values: sampler.widgets_values }
+  }
+  const live = (tab: Tab, widget: SamplerWidget) =>
+    tab.page.evaluate(
+      ({ definitionId, widget }) =>
+        window
+          .app!.canvas.graph!.rootGraph.subgraphs.get(definitionId)
+          ?.nodes.find((node) => node.type === 'KSampler')
+          ?.widgets?.find((w) => w.name === widget)?.value,
+      { definitionId: definitionOf().id, widget },
+    )
+  return {
+    live,
+    doc: (widget: SamplerWidget) => docSampler().values[SAMPLER_SLOTS[widget]],
+    async type(tab: Tab, widget: SamplerWidget, value: number) {
+      const box = tab.nodes
+        .getNodeLocator(samplerId)
+        .getByRole('spinbutton', { name: widget })
+      await box.fill(String(value))
+      await box.press('Enter')
+      await expect.poll(() => tab.socket.heldClientOps().length).toBe(1)
+    },
+    async expect(tabs: Tab[], widget: SamplerWidget, values: number[]) {
+      await expect
+        .poll(() => Promise.all(tabs.map((tab) => live(tab, widget))), {
+          timeout: 15_000,
+        })
+        .toEqual(values)
+    },
+    redefine(changes: Partial<Record<SamplerWidget, number>>) {
+      const definition = structuredClone(definitionOf())
+      const sampler = definition.nodes.find((n) => String(n.id) === samplerId)
+      assert(Array.isArray(sampler?.widgets_values))
+      for (const [widget, value] of Object.entries(changes))
+        sampler.widgets_values[SAMPLER_SLOTS[widget as SamplerWidget]] = value
+      for (let attempt = 0; attempt < 4096; attempt++) {
+        const frame = host.applyIfAccepted([
+          {
+            op: 'define_subgraph',
+            subgraph_id: definition.id,
+            subgraph_definition: {
+              ...definition,
+              name: `${definition.name} ${attempt}`,
+            },
+          },
+        ])
+        if (frame) return frame
+      }
+      throw new Error('No replacement ordered after the stored definition')
+    },
+  }
+}
+
+function applyOrdered(
+  host: HostDoc,
+  operations: Parameters<HostDoc['applyIfAccepted']>[0],
+): HostFrame {
+  for (let attempt = 0; attempt < 4096; attempt++) {
+    const frame = host.applyIfAccepted(operations)
+    if (frame) return frame
+  }
+  throw new Error('No mint of these ops applied in full')
+}
+
+function hostIds(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    window
+      .app!.canvas.graph!.rootGraph.nodes.filter((node) =>
+        node.isSubgraphNode(),
+      )
+      .map((node) => String(node.id)),
+  )
 }
 
 async function redraw(page: Page): Promise<void> {
@@ -1177,6 +1284,358 @@ test.describe(
         await close()
       }
     })
+
+    test('FE-5428 keeps sampler steps typed inside the subgraph when the Agent redefines the subgraph before the edit lands', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      await expectPendingSteps(browser, agentFlagEnabled, 'save')
+    })
+
+    for (const outcome of [
+      'echo without acknowledgment',
+      'rejection',
+      'acknowledgment after a competing update',
+    ] as const) {
+      test(`FE-5428 remapped sampler accepts remote steps after ${outcome}`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        await expectPendingSteps(browser, agentFlagEnabled, outcome)
+      })
+    }
+
+    test('FE-5428 keeps sampler steps typed inside the subgraph when the Agent replaces the host the edit went through', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const SAMPLER_ID = '20'
+      const REPLACEMENT_HOST_ID = 12
+      const workflow = pendingEditWorkflow(SAMPLER_ID)
+      const host = agentSubgraphHostDoc(workflow)
+      const interior = pendingInterior(host, SAMPLER_ID)
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        workflow,
+      )
+      const [a] = tabs
+      try {
+        await test.step('the first tab types steps through the first host', async () => {
+          await interior.type(a, 'steps', 42)
+          await interior.expect(tabs, 'steps', [42, 20])
+        })
+
+        await test.step('the Agent replaces that host, then redefines the subgraph with older steps', async () => {
+          const replacement = {
+            ...structuredClone(workflow.nodes[0]),
+            id: REPLACEMENT_HOST_ID,
+            pos: [800, 300] as [number, number],
+          }
+          sendToAll(
+            tabs,
+            host.apply([
+              { op: 'delete_node', node_id: HOST_ID, removed_links: [] },
+              {
+                op: 'add_node',
+                node_id: REPLACEMENT_HOST_ID,
+                class_type: replacement.type,
+                pos: replacement.pos,
+                node: replacement,
+              },
+            ]),
+          )
+          await expect
+            .poll(() => Promise.all(tabs.map((tab) => hostIds(tab.page))))
+            .toEqual([
+              [String(REPLACEMENT_HOST_ID)],
+              [String(REPLACEMENT_HOST_ID)],
+            ])
+          sendToAll(tabs, interior.redefine({ steps: 30, cfg: 9 }))
+          await expect.poll(() => interior.live(a, 'cfg')).toBe(9)
+          await interior.expect(tabs, 'steps', [42, 30])
+        })
+
+        await test.step('the host refuses the edit routed through the replaced host, and both tabs show the document', async () => {
+          drain(a)
+          await interior.expect(tabs, 'steps', [30, 30])
+          expect(interior.doc('steps')).toBe(30)
+        })
+      } finally {
+        await close()
+      }
+    })
+
+    test('FE-5428 puts sampler steps back in the subgraph they were typed in when the host refuses them after the Agent rebinds that host to another subgraph', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const SAMPLER_ID = '20'
+      const workflow = pendingEditWorkflow(SAMPLER_ID)
+      const host = agentSubgraphHostDoc(workflow)
+      const interior = pendingInterior(host, SAMPLER_ID)
+      const original = zComfyWorkflow.parse(host.projection()).definitions!
+        .subgraphs[0]
+      const rebound = {
+        ...structuredClone(original),
+        id: 'a5428b00-0000-4000-8000-000000000001',
+        name: `${original.name} rebound`,
+      }
+      const hostNode = (id: number, type: string, x: number) => ({
+        ...structuredClone(workflow.nodes[0]),
+        id,
+        type,
+        pos: [x, 300] as [number, number],
+      })
+      const addHost = (node: ReturnType<typeof hostNode>) => ({
+        op: 'add_node' as const,
+        node_id: node.id,
+        class_type: node.type,
+        pos: node.pos,
+        node,
+      })
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        workflow,
+      )
+      const [a] = tabs
+      const steps = (tab: Tab, definitionId: string) =>
+        tab.page.evaluate(
+          (definitionId) =>
+            window
+              .app!.canvas.graph!.rootGraph.subgraphs.get(definitionId)
+              ?.nodes.find((node) => node.type === 'KSampler')
+              ?.widgets?.find((w) => w.name === 'steps')?.value,
+          definitionId,
+        )
+      const expectSteps = (definitionId: string, values: number[]) =>
+        expect
+          .poll(
+            () => Promise.all(tabs.map((tab) => steps(tab, definitionId))),
+            { timeout: 15_000 },
+          )
+          .toEqual(values)
+      try {
+        await test.step('the first tab types steps through the first host', async () => {
+          await interior.type(a, 'steps', 42)
+          await expectSteps(original.id, [42, 20])
+        })
+
+        await test.step('the Agent adds a second host of that subgraph, then rebinds the first host to a new subgraph shared by two hosts', async () => {
+          sendToAll(tabs, host.apply([addHost(hostNode(12, original.id, 800))]))
+          sendToAll(
+            tabs,
+            applyOrdered(host, [
+              { op: 'delete_node', node_id: HOST_ID, removed_links: [] },
+              {
+                op: 'define_subgraph',
+                subgraph_id: rebound.id,
+                subgraph_definition: rebound,
+              },
+              addHost(hostNode(Number(HOST_ID), rebound.id, 100)),
+              addHost(hostNode(13, rebound.id, 1400)),
+            ]),
+          )
+          await expect
+            .poll(async () =>
+              (await Promise.all(tabs.map((tab) => hostIds(tab.page)))).map(
+                (ids) => ids.toSorted(),
+              ),
+            )
+            .toEqual([
+              [HOST_ID, '12', '13'],
+              [HOST_ID, '12', '13'],
+            ])
+          await expectSteps(original.id, [42, 20])
+          await expectSteps(rebound.id, [20, 20])
+        })
+
+        await test.step('the host refuses the edit, and both tabs show the document in both subgraphs', async () => {
+          drain(a)
+          await expectSteps(original.id, [20, 20])
+          await expectSteps(rebound.id, [20, 20])
+          expect(interior.doc('steps')).toBe(20)
+        })
+      } finally {
+        await close()
+      }
+    })
+
+    async function expectPendingSteps(
+      browser: Browser,
+      agentFlagEnabled: boolean,
+      outcome:
+        | 'save'
+        | 'echo without acknowledgment'
+        | 'rejection'
+        | 'acknowledgment after a competing update',
+    ) {
+      test.setTimeout(240000)
+      const SAMPLER_ID = outcome === 'save' ? '20' : '11'
+      const workflow = pendingEditWorkflow(SAMPLER_ID)
+      const host = agentSubgraphHostDoc(workflow)
+      const definitionId = workflow.definitions.subgraphs[0].id
+      const interior = pendingInterior(host, SAMPLER_ID)
+      const REMOTE = 30
+      const LOCAL = 42
+      const stepsIn = (workflow: unknown) =>
+        (
+          zComfyWorkflow
+            .parse(workflow)
+            .definitions!.subgraphs[0].nodes.find(
+              (n) => String(n.id) === SAMPLER_ID,
+            )?.widgets_values as unknown[] | undefined
+        )?.[SAMPLER_SLOTS.steps]
+      const docSteps = () => interior.doc('steps')
+      const redefine = (steps: number, cfg = 8) =>
+        interior.redefine({ steps, cfg })
+      const liveSampler = (tab: Tab) =>
+        tab.page.evaluate((definitionId) => {
+          const sampler = window
+            .app!.canvas.graph!.rootGraph.subgraphs.get(definitionId)
+            ?.nodes.find((node) => node.type === 'KSampler')
+          return {
+            id: String(sampler?.id),
+            cfg: sampler?.widgets?.find((w) => w.name === 'cfg')?.value,
+            steps: sampler?.widgets?.find((w) => w.name === 'steps')?.value,
+          }
+        }, definitionId)
+      const liveSteps = async (tab: Tab) => (await liveSampler(tab)).steps
+      const stepsBox = async (tab: Tab) =>
+        tab.nodes
+          .getNodeLocator((await liveSampler(tab)).id)
+          .getByRole('spinbutton', { name: 'steps' })
+      const expectSteps = async (tabs: Tab[], values: number[]) => {
+        await expect
+          .poll(() => Promise.all(tabs.map(liveSteps)), { timeout: 15_000 })
+          .toEqual(values)
+        for (const [i, tab] of tabs.entries())
+          await expect(await stepsBox(tab)).toHaveValue(String(values[i]))
+      }
+
+      let saved: WorkflowJSON | undefined
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        workflow,
+      )
+      const [a] = tabs
+      try {
+        await test.step('a redefinition with new sampler steps reaches both tabs', async () => {
+          sendToAll(tabs, redefine(REMOTE))
+          await expectSteps(tabs, [REMOTE, REMOTE])
+        })
+
+        await test.step('the first tab types steps the host has not received yet', async () => {
+          if (outcome !== 'save')
+            expect((await liveSampler(a)).id).not.toBe(SAMPLER_ID)
+          if (outcome === 'rejection')
+            a.socket.rejectHumanBatches(1, { held: true })
+          const box = await stepsBox(a)
+          await box.fill(String(LOCAL))
+          await box.press('Enter')
+          await expect
+            .poll(
+              () =>
+                a.socket.heldClientOps().length + a.socket.heldRejectionCount(),
+            )
+            .toBe(1)
+          await expectSteps(tabs, [LOCAL, REMOTE])
+        })
+
+        await test.step('a redefinition that predates the edit leaves the typed steps', async () => {
+          sendToAll(tabs, redefine(REMOTE, 9))
+          await expect.poll(async () => (await liveSampler(a)).cfg).toBe(9)
+          expect(docSteps()).toBe(REMOTE)
+          await Promise.all(tabs.map(({ page }) => redraw(page)))
+          await expectSteps(tabs, [LOCAL, REMOTE])
+        })
+
+        if (outcome === 'rejection') {
+          a.socket.releaseRejections()
+          await expectSteps(tabs, [REMOTE, REMOTE])
+          return
+        }
+        if (outcome !== 'save') {
+          const ops = a.socket.heldClientOps().map((op) => ({
+            ...op,
+            node_id: SAMPLER_ID,
+            path: [HOST_ID, SAMPLER_ID],
+          }))
+          const remoteSteps = () =>
+            host.apply([
+              {
+                op: 'set_widget',
+                node_id: SAMPLER_ID,
+                widget: 'steps',
+                value: 37,
+                path: [HOST_ID, SAMPLER_ID],
+                inner_widget: 'steps',
+              },
+            ])
+          if (outcome === 'echo without acknowledgment') {
+            const { update } = host.applyWire(ops)
+            assert(update)
+            sendToAll(tabs, update)
+            await expectSteps(tabs, [LOCAL, LOCAL])
+            sendToAll(tabs, remoteSteps())
+          } else {
+            const { value: result, update } = host.coalesce(() => {
+              const judged = host.applyWire(ops)
+              assert(judged.update)
+              remoteSteps()
+              return judged.result
+            })
+            sendToAll(tabs, update)
+            await expectSteps(tabs, [LOCAL, 37])
+            a.socket.send(result)
+          }
+          expect(docSteps()).toBe(37)
+          await expectSteps(tabs, [37, 37])
+          return
+        }
+
+        await test.step('once the edit lands, both tabs and the document agree', async () => {
+          drain(a)
+          await expect.poll(docSteps, { timeout: 15_000 }).toBe(LOCAL)
+          expect(rejectedHumanOps(a)).toHaveLength(0)
+          await expectSteps(tabs, [LOCAL, LOCAL])
+        })
+
+        saved = await a.page.evaluate(
+          () => window.app!.graph.serialize() as unknown as WorkflowJSON,
+        )
+      } finally {
+        await close()
+      }
+
+      assert(saved, 'The edited workflow was not saved')
+      const savedWorkflow = saved
+
+      await test.step('the saved workflow itself carries the typed steps', async () => {
+        expect(stepsIn(savedWorkflow)).toBe(LOCAL)
+      })
+
+      await test.step('two fresh tabs reopening the saved canvas show the typed steps', async () => {
+        const reopened = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          agentSubgraphHostDoc(savedWorkflow),
+          savedWorkflow,
+        )
+        try {
+          await expectSteps(reopened.tabs, [LOCAL, LOCAL])
+        } finally {
+          await reopened.close()
+        }
+      })
+    }
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051306484
     test('FE-5428 builds a same-type replacement the Agent added after deleting a seed node when fresh tabs open the saved workflow', async ({

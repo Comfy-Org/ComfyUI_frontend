@@ -1,9 +1,10 @@
 import { hasAppliedOp, linksMap, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type * as Y from 'yjs'
 
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { recordDevEvent } from './crdtLog'
 import { DocChangeCollector } from './docChangeCollector'
@@ -27,13 +28,15 @@ import type {
   RemoteApplyContext,
 } from './liveGraphApplier'
 import { LocalWidgetWrites } from './localWidgetWrites'
+import type { InteriorAddress } from './localWidgetWrites'
 import {
   addressedLinkInputs,
   changesForRejectedOps,
+  interiorWidgetReader,
   linkInputKey,
   withoutOwnedInputs,
 } from './rejectedOpChanges'
-import type { OwnsLinkInput } from './rejectedOpChanges'
+import type { DocInteriorId, OwnsLinkInput } from './rejectedOpChanges'
 import { hasReadableSchema } from './schemaGuard'
 
 /** The live input a held document link targets. */
@@ -151,6 +154,30 @@ function linkChanges(links: ReadonlySet<string>): FrameChanges {
   return { nodes: new Map(), widgets: new Map(), resyncNodes: new Map(), links }
 }
 
+function liveInteriorAt(
+  root: LGraph,
+  path: readonly string[],
+): InteriorAddress | null {
+  let graph: LGraph = root
+  for (const [index, id] of path.entries()) {
+    const node = graph.getNodeById(toNodeId(id))
+    if (!node) return null
+    if (index === path.length - 1)
+      return graph.isRootGraph
+        ? null
+        : { definitionId: graph.id, nodeId: String(node.id) }
+    if (!node.isSubgraphNode()) return null
+    graph = node.subgraph
+  }
+  return null
+}
+
+function interiorAddressOf(node: LGraphNode): InteriorAddress | null {
+  const graph = node.graph
+  if (!graph || graph.isRootGraph) return null
+  return { definitionId: graph.id, nodeId: String(node.id) }
+}
+
 function hasFrameChanges(changes: FrameChanges): boolean {
   const collections = [
     changes.nodes,
@@ -197,10 +224,18 @@ export class AgentCrdtProjection {
   private readonly heldLinks = new Map<string, Map<string, HeldLinkTarget>>()
   private projectingWorkflowId: string | null = null
   private readonly applier: LiveGraphApplier
+  /** Interior pairing read against `doc`, so position and widgets count. */
+  private docInteriorIdIn(doc: Y.Doc): DocInteriorId {
+    return (definitionId, liveId, types) =>
+      this.applier.docInteriorId(definitionId, liveId, types, doc)
+  }
 
   constructor(
     private readonly getGraph: () => LGraph | null,
-    deps: Omit<LiveGraphApplierDeps, 'getGraph' | 'holdsLocalWrite'> = {},
+    deps: Omit<
+      LiveGraphApplierDeps,
+      'getGraph' | 'holdsLocalWrite' | 'holdsLocalInteriorWrite'
+    > = {},
   ) {
     this.applier = new LiveGraphApplier({
       ...deps,
@@ -213,6 +248,23 @@ export class AgentCrdtProjection {
         if (held) {
           recordDevEvent('local_widget_write_held', {
             node_id: nodeId,
+            name: widget,
+          })
+        }
+        return held ?? false
+      },
+      holdsLocalInteriorWrite: (node, widget, docValue) => {
+        const workflowId = this.projectingWorkflowId
+        const address = interiorAddressOf(node)
+        const held =
+          workflowId !== null &&
+          address !== null &&
+          this.localWrites
+            .get(workflowId)
+            ?.holdsInterior(address, widget, docValue)
+        if (held) {
+          recordDevEvent('local_widget_write_held', {
+            node_id: node.id,
             name: widget,
           })
         }
@@ -248,7 +300,10 @@ export class AgentCrdtProjection {
     workflowId: string,
   ): void {
     const writes = this.localWrites.get(workflowId) ?? new LocalWidgetWrites()
-    writes.note(operations)
+    const root = this.getGraph()?.rootGraph
+    writes.note(operations, (path) =>
+      root ? liveInteriorAt(root, path) : null,
+    )
     this.localWrites.set(workflowId, writes)
   }
 
@@ -269,10 +324,18 @@ export class AgentCrdtProjection {
     if (!hasReadableSchema(doc)) return null
     const missed = turnedAway.filter((op) => hasAppliedOp(doc, op.op_id))
     if (missed.length === 0) return null
-    return this.apply(workflowId, target, changesForRejectedOps(doc, missed), {
-      actor: 'agent:settle',
-      opIds: [],
-    })
+    return this.apply(
+      workflowId,
+      target,
+      changesForRejectedOps(doc, missed, undefined, {
+        docInteriorId: this.docInteriorIdIn(doc),
+        notedDefinition: this.notedDefinition(workflowId),
+      }),
+      {
+        actor: 'agent:settle',
+        opIds: [],
+      },
+    )
   }
 
   /**
@@ -479,8 +542,8 @@ export class AgentCrdtProjection {
     const doc = target.follower.doc
     const rejected = changesForRejectedOps(doc, ops, ownsInput, {
       newer,
-      docInteriorId: (definitionId, liveId, docTypes) =>
-        this.applier.docInteriorId(definitionId, liveId, docTypes, doc),
+      docInteriorId: this.docInteriorIdIn(doc),
+      notedDefinition: this.notedDefinition(workflowId),
     })
     const addressed = addressedLinkInputs(ops)
     const held = this.takeHeldLinks(workflowId, doc, (key) => {
@@ -502,6 +565,12 @@ export class AgentCrdtProjection {
       opIds: ops.map((op) => op.op_id),
       rollback: true,
     })
+  }
+
+  private notedDefinition(
+    workflowId: string,
+  ): (op: GraphOperation) => string | undefined {
+    return (op) => this.localWrites.get(workflowId)?.notedDefinition(op)
   }
 
   /**
@@ -542,8 +611,13 @@ export class AgentCrdtProjection {
     target.deferred = 'none'
     this.localWrites
       .get(workflowId)
-      ?.settleAgainst((nodeId, widget) =>
-        readDocWidgetValue(target.follower.doc, nodeId, widget),
+      ?.settleAgainst(
+        (nodeId, widget) =>
+          readDocWidgetValue(target.follower.doc, nodeId, widget),
+        interiorWidgetReader(
+          target.follower.doc,
+          this.docInteriorIdIn(target.follower.doc),
+        ),
       )
     return docNodeDelta(changes)
   }
