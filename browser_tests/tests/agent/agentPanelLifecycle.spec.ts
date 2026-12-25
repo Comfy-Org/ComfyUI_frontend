@@ -291,7 +291,7 @@ test.describe(
 
       await page.setViewportSize({ width: 900, height: 900 })
 
-      await agentPanel.expectPanelSize({ x: 0, width: 900 })
+      await agentPanel.expectPanelSize({ x: 216, width: 684 })
 
       // Still maximized, so the header offers to minimize rather than maximize.
       await expect(
