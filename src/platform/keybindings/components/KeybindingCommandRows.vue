@@ -52,7 +52,7 @@
         </div>
       </TableCell>
       <TableCell
-        class="p-1 max-sm:col-start-1 max-sm:row-start-2 max-sm:p-0 max-sm:whitespace-normal"
+        class="p-1 max-sm:col-span-2 max-sm:row-start-2 max-sm:p-0 max-sm:whitespace-normal"
       >
         <KeybindingList
           :keybindings="command.keybindings"
@@ -60,14 +60,14 @@
         />
       </TableCell>
       <TableCell
-        class="p-1 max-sm:col-span-2 max-sm:row-start-3 max-sm:p-0 max-sm:text-xs max-sm:text-muted-foreground"
+        class="p-1 max-sm:col-span-2 max-sm:row-start-4 max-sm:p-0 max-sm:text-xs max-sm:text-muted-foreground"
       >
         <span class="block truncate" :title="command.source">{{
           command.source || '-'
         }}</span>
       </TableCell>
       <TableCell
-        class="p-1 max-sm:col-start-2 max-sm:row-start-2 max-sm:justify-self-end max-sm:p-0"
+        class="p-1 max-sm:col-span-2 max-sm:row-start-3 max-sm:justify-self-end max-sm:p-0"
       >
         <div class="flex justify-end" @click.stop @dblclick.stop>
           <Button
