@@ -125,6 +125,7 @@ import type { CrdtLogLevel } from './crdt/crdtLogLevel'
 import { useFreeUsePlacement } from './experiments/freeUsePlacement'
 import type { AgentWsEvent } from './schemas/agentApiSchema'
 import { isCreditsStopPart } from './services/agent/agentMessageParts'
+import { recordAgentNpsCompletedTurn } from './services/agent/agentNpsSurvey'
 import type { AgentPaywallAction } from './services/agent/agentPaywallPresentation'
 import {
   DEFAULT_AGENT_PAYWALL_PRESENTATION,
@@ -982,6 +983,7 @@ const { activeTurnId: conversationTurnId } = storeToRefs(conversationStore)
 
 conversationStore.setTurnTabResolver(turnTab)
 const { clearTurnSignals } = useAgentTabSignals({ onIdentityChange })
+conversationStore.onTurnCompleted(() => recordAgentNpsCompletedTurn())
 
 const boundCanvasNodeCount = ref(0)
 function readBoundCanvasNodeCount(): void {

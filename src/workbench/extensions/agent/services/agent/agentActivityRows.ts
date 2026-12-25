@@ -15,6 +15,7 @@ interface ToolRow {
   state: PartState
   ok?: boolean
   runApprovalBlocked?: boolean
+  partialEdits?: ToolPart['partialEdits']
   count: number
   canvasConfirmed?: boolean
 }
@@ -34,6 +35,8 @@ function matchingToolStep(
 ): ToolRow | undefined {
   if (
     previous?.kind !== 'tool' ||
+    previous.partialEdits ||
+    part.partialEdits ||
     previous.name !== part.name ||
     (part.name === 'load_skill' && previous.skill !== part.skill) ||
     previous.download !== part.download ||
@@ -90,6 +93,7 @@ export function foldActivity(parts: readonly ActivityPart[]): ActivityRow[] {
         downloadTotalBytes: part.downloadTotalBytes,
         state: part.state,
         ok: part.ok,
+        partialEdits: part.partialEdits,
         runApprovalBlocked: part.runApprovalBlocked,
         canvasConfirmed: part.canvasConfirmed,
         count: 1,

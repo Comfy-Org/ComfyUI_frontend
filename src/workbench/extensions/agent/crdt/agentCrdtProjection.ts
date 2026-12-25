@@ -20,6 +20,7 @@ import {
 import type {
   ApplyMode,
   ApplyResult,
+  DocumentAbsence,
   FrameChanges,
   LiveGraphApplierDeps,
   NodeChange,
@@ -80,6 +81,12 @@ export type FrameOutcome =
       failureKinds: ApplyResult['failureKinds']
     }
 
+interface ProjectedFrame {
+  outcome: Extract<FrameOutcome, { applied: true }>
+  settledInteriorLinks: ApplyResult['settledInteriorLinks']
+  recoveredAdditions: ApplyResult['recoveredAdditions']
+}
+
 type RetryOutcome = Pick<
   Extract<FrameOutcome, { applied: true }>,
   'applied' | 'createdNodeIds' | 'failureCount'
@@ -105,6 +112,39 @@ function changesAgainstDoc(doc: Y.Doc, changes: FrameChanges): FrameChanges {
     else nodes.set(id, change === 'delete' ? 'update' : change)
   }
   return { ...changes, nodes }
+}
+
+function withoutSettledLinks(
+  changes: FrameChanges,
+  settled: ApplyResult['settledInteriorLinks'],
+): FrameChanges {
+  if (!changes.interiorLinkAdds?.size || !settled.size) return changes
+  const interiorLinkAdds = new Map<string, ReadonlySet<string>>()
+  for (const [definitionId, keys] of changes.interiorLinkAdds) {
+    const done = settled.get(definitionId)
+    const left = done ? [...keys].filter((key) => !done.has(key)) : [...keys]
+    if (left.length > 0) interiorLinkAdds.set(definitionId, new Set(left))
+  }
+  return { ...changes, interiorLinkAdds }
+}
+
+/**
+ * `changes` with its recovered keys replaced by what recovery decided, so a
+ * retry rebuilds what failed instead of deciding again against a canvas the
+ * failed attempt already changed.
+ */
+function withRecoveryDecided(
+  changes: FrameChanges,
+  decided: ApplyResult['recoveredAdditions'],
+): FrameChanges {
+  if (!decided) return changes
+  return {
+    ...changes,
+    interiorAdds: decided.interiorAdds,
+    interiorLinkAdds: decided.interiorLinkAdds,
+    interiorRecoveredAdds: undefined,
+    interiorRecoveredLinkAdds: undefined,
+  }
 }
 
 function linkChanges(links: ReadonlySet<string>): FrameChanges {
@@ -375,7 +415,7 @@ export class AgentCrdtProjection {
     try {
       for (; index < queued.length; index++) {
         const failed = queued[index]
-        const outcome = this.project(
+        const { outcome, settledInteriorLinks } = this.project(
           workflowId,
           target,
           changesAgainstDoc(target.follower.doc, failed.changes),
@@ -385,7 +425,10 @@ export class AgentCrdtProjection {
         createdNodeIds.push(...outcome.createdNodeIds)
         if (outcome.failureCount === 0) continue
         failureCount += outcome.failureCount
-        stillFailing.push(failed)
+        stillFailing.push({
+          ...failed,
+          changes: withoutSettledLinks(failed.changes, settledInteriorLinks),
+        })
       }
       completed = true
     } finally {
@@ -396,15 +439,19 @@ export class AgentCrdtProjection {
   }
 
   /**
-   * Whether the live canvas holds a root node, link or group the bound
-   * document of `workflowId` lacks. A catch-up applied in `merge` mode cannot
-   * remove what the document deleted while the tab was away, so this is the
-   * evidence that the canvas reflects the document. True when unbound.
+   * What the live canvas holds that the bound document of `workflowId` lacks
+   * (see {@link DocumentAbsence}). A catch-up applied in `merge` mode cannot
+   * remove what the document deleted while the tab was away, so `none` is the
+   * evidence that the canvas reflects the document. Deletions this tab's own
+   * ops made are not counted as removals. `removed` when unbound.
    */
-  canvasHoldsEntitiesAbsentFromDocument(workflowId: string): boolean {
+  canvasAbsenceFromDocument(workflowId: string): DocumentAbsence {
     const target = this.targets.get(workflowId)
-    if (!target) return true
-    return this.applier.holdsEntitiesAbsentFrom(target.follower.doc)
+    if (!target) return 'removed'
+    return this.applier.absenceFrom(
+      target.follower.doc,
+      target.follower.ownDeletions,
+    )
   }
 
   hasPendingFailure(workflowId: string): boolean {
@@ -453,6 +500,7 @@ export class AgentCrdtProjection {
     return this.apply(workflowId, target, changes, {
       actor: 'agent:revert',
       opIds: ops.map((op) => op.op_id),
+      rollback: true,
     })
   }
 
@@ -515,9 +563,22 @@ export class AgentCrdtProjection {
     context: RemoteApplyContext,
     mode: ApplyMode = 'merge',
   ): Extract<FrameOutcome, { applied: true }> {
-    const outcome = this.project(workflowId, target, changes, context, mode)
+    const { outcome, settledInteriorLinks, recoveredAdditions } = this.project(
+      workflowId,
+      target,
+      changes,
+      context,
+      mode,
+    )
     if (outcome.failureCount > 0)
-      target.failedProjections.push({ changes, context, mode })
+      target.failedProjections.push({
+        changes: withoutSettledLinks(
+          withRecoveryDecided(changes, recoveredAdditions),
+          settledInteriorLinks,
+        ),
+        context,
+        mode,
+      })
     return outcome
   }
 
@@ -527,16 +588,23 @@ export class AgentCrdtProjection {
     changes: FrameChanges,
     context: RemoteApplyContext,
     mode: ApplyMode,
-  ): Extract<FrameOutcome, { applied: true }> {
+  ): ProjectedFrame {
     const previous = this.projectingWorkflowId
     this.projectingWorkflowId = workflowId
-    const { createdNodeIds, failureCount, failureKinds } = (() => {
+    const {
+      createdNodeIds,
+      failureCount,
+      failureKinds,
+      settledInteriorLinks,
+      recoveredAdditions,
+    } = (() => {
       try {
         return this.applier.applyChanges(
           target.follower.doc,
           changes,
           context,
           mode,
+          target.follower.ownDeletions,
         )
       } finally {
         this.projectingWorkflowId = previous
@@ -549,12 +617,16 @@ export class AgentCrdtProjection {
       })
     }
     return {
-      applied: true,
-      hadChanges: mode === 'replace' || hasFrameChanges(changes),
-      nodes: docNodeDelta(changes),
-      createdNodeIds,
-      failureCount,
-      failureKinds,
+      outcome: {
+        applied: true,
+        hadChanges: mode === 'replace' || hasFrameChanges(changes),
+        nodes: docNodeDelta(changes),
+        createdNodeIds,
+        failureCount,
+        failureKinds,
+      },
+      settledInteriorLinks,
+      recoveredAdditions,
     }
   }
 }
