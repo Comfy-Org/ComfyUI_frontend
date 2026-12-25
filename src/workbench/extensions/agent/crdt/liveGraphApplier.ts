@@ -223,7 +223,7 @@ export interface ApplyResult {
 }
 
 /** A frame's interior additions after recovered keys were decided. */
-export type RecoveredAdditions = Pick<
+type RecoveredAdditions = Pick<
   FrameChanges,
   'interiorAdds' | 'interiorLinkAdds'
 >
