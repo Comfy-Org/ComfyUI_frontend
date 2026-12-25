@@ -28,7 +28,7 @@
           {{ item.value.label }}
         </slot>
       </span>
-      <div class="flex shrink-0 items-center gap-0.5">
+      <div class="flex shrink-0 items-center gap-0.5 max-md:hidden">
         <Button
           v-if="isUserBlueprint"
           variant="muted-textonly"
@@ -92,7 +92,9 @@
   </TreeItem>
 
   <Teleport
-    v-if="showPreview && item.value.type === 'node' && item.value.data"
+    v-if="
+      canHover && showPreview && item.value.type === 'node' && item.value.data
+    "
     to="body"
   >
     <div ref="previewRef" :style="nodePreviewStyle">
@@ -108,6 +110,7 @@ import {
   treeItemIndent,
 } from '@comfyorg/design-system/lib/tree/treeStyles'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useMediaQuery } from '@vueuse/core'
 import type { FlattenedItem } from 'reka-ui'
 import { TreeItem } from 'reka-ui'
 import { computed, inject, useTemplateRef } from 'vue'
@@ -139,6 +142,7 @@ const contextMenuNode = inject(InjectKeyContextMenuNode)
 const nodeBookmarkStore = useNodeBookmarkStore()
 const subgraphStore = useSubgraphStore()
 const previewRef = useTemplateRef('previewRef')
+const canHover = useMediaQuery('(hover: hover)')
 
 const nodeDef = computed(() => item.value.data)
 
