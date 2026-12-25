@@ -2859,18 +2859,20 @@ export class LiveGraphApplier {
           all.every(
             ({ id, type }) =>
               subgraph.getNodeById(mapping.get(id))?.type === type,
-          ) &&
-          !pairsStampedByPosition(all, mapping, (id) =>
-            stamps.has(
-              JSON.stringify(['interior_node_order', definitionId, id]),
-            ),
-          ) &&
-          !mayHideRemoval(
+          )
+        ) {
+          const refused = refusedPositionalPairs(
             mapping,
+            (id) =>
+              stamps.has(
+                JSON.stringify(['interior_node_order', definitionId, id]),
+              ),
             added,
             removed.get(definitionId)?.nodes ?? NOTHING_REMOVED.nodes,
           )
-        ) {
+          // Keep the pairs with enough evidence, such as a renumbered seed,
+          // and leave the refused ones unpaired so they are built.
+          for (const id of refused) mapping.delete(id)
           this.interiorIds.set(definitionId, mapping)
           continue
         }
@@ -4516,39 +4518,29 @@ function pairRecoveredInteriors({
 }
 
 /**
- * Whether `mapping` pairs a stamped document interior with a live node under
- * another id. A stamp marks a post-mint addition, which may be a new peer
- * node rather than the live node that matching counts and array position put
- * in its slot, such as a node the document lacks. Pairing them would skip
- * building the addition and send its edits to that live node.
+ * Document interiors that `mapping` pairs with a live node under another id
+ * on too little evidence. A stamp marks a post-mint addition, which may be a
+ * new peer node rather than the live node that matching counts and array
+ * position put in its slot, such as a node the document lacks. A node
+ * `added` in this frame while the document has `removed` interiors of the
+ * definition may land on a deleted node the canvas still holds, such as a
+ * renumbered seed whose deletion found no recorded pairing. Pairing either
+ * would skip building the addition, send its edits to that live node, and
+ * hide a deletion from {@link LiveGraphApplier.absenceFrom}.
  */
-function pairsStampedByPosition(
-  interiors: readonly DocInterior[],
+function refusedPositionalPairs(
   mapping: ReadonlyMap<string, NodeId>,
   isStamped: (id: string) => boolean,
-): boolean {
-  return interiors.some(
-    ({ id }) => String(mapping.get(id)) !== id && isStamped(id),
-  )
-}
-
-/**
- * Whether `mapping` pairs a node `added` in this frame with a live node under
- * another id while the document has `removed` interiors of the definition.
- * That live node may be a deleted node the canvas still holds, such as a
- * renumbered seed whose deletion found no recorded pairing. Pairing them
- * would send the addition's edits to the deleted node and hide its deletion
- * from {@link LiveGraphApplier.absenceFrom}.
- */
-function mayHideRemoval(
-  mapping: ReadonlyMap<string, NodeId>,
   added: ReadonlySet<string> | undefined,
   removed: ReadonlySet<string>,
-): boolean {
-  if (!added?.size || !removed.size) return false
-  for (const [docId, liveId] of mapping)
-    if (added.has(docId) && String(liveId) !== docId) return true
-  return false
+): string[] {
+  const refused: string[] = []
+  for (const [docId, liveId] of mapping) {
+    if (String(liveId) === docId) continue
+    if (isStamped(docId) || (removed.size > 0 && added?.has(docId)))
+      refused.push(docId)
+  }
+  return refused
 }
 
 /** The live node of `subgraph` under `liveId`, if any. */

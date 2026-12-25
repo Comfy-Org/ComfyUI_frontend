@@ -685,6 +685,28 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
     expect(detail(seed)).toBe(10)
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5055097434
+  it('keeps the renumbered seed paired after refusing to adopt a live node the document lacks', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const seed = interiorOf(state)
+    expect(seed.id).not.toBe(toNodeId(7))
+    const local = LiteGraph.createNode('interior-node')!
+    local.id = toNodeId(13)
+    state.instance.subgraph.add(local)
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    fresh.bind('workflow', state.follower)
+    freshDelivery(state, fresh, [sinkAdd(51)], 20)
+    freshDelivery(state, fresh, [setDetail(7, 88)], 22)
+
+    const detail = (node: LGraphNode) =>
+      node.widgets?.find((widget) => widget.name === 'detail')?.value
+    const added = state.instance.subgraph.getNodeById(toNodeId(51))
+    assert.exists(added)
+    expect(added).not.toBe(local)
+    expect(detail(seed)).toBe(88)
+    expect(detail(local)).not.toBe(88)
+  })
+
   it('preserves the remapped node when a later document node claims its live id', () => {
     const state = startFollower({ rootIdCollidesWithInterior: true })
     const original = interiorOf(state)

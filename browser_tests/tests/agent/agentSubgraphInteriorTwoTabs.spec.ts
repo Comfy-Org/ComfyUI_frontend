@@ -866,6 +866,104 @@ test.describe(
       }
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5055097434
+    test('FE-5428 keeps editing the renumbered seed sampler after the Agent adds an encoder the canvas already holds', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const { sampler, encoder } = seedNodes(host)
+      const added = 60
+      const unlinked = (id: number, text: string) => ({
+        ...encoder,
+        id,
+        pos: [500, 900 + id] as [number, number],
+        inputs: encoder.inputs?.map((input) => ({ ...input, link: null })),
+        outputs: encoder.outputs?.map((output) => ({ ...output, links: [] })),
+        widgets_values: [text],
+      })
+      // The canvas holds one encoder the document lacks, and the sampler
+      // shares id 11 with its host, so it is renumbered on load.
+      const seed = structuredClone(subgraphWorkflow) as WorkflowJSON & {
+        definitions: { subgraphs: { nodes: unknown[] }[] }
+      }
+      seed.definitions.subgraphs[0].nodes.push(unlinked(13, 'local prompt'))
+      const steps = (page: Page, id: string) =>
+        page.evaluate(
+          (id) =>
+            window
+              .app!.canvas.graph!.getNodeById(id)
+              ?.widgets?.find((w) => w.name === 'steps')?.value ?? null,
+          toNodeId(id),
+        )
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        seed,
+      )
+      try {
+        const seedSamplers = await Promise.all(
+          tabs.map(({ page, seedIds }) =>
+            page.evaluate(
+              (seedIds) =>
+                String(
+                  window.app!.canvas.graph!.nodes.find(
+                    (node) =>
+                      node.type === 'KSampler' &&
+                      seedIds.includes(String(node.id)),
+                  )?.id,
+                ),
+              seedIds,
+            ),
+          ),
+        )
+        expect(seedSamplers).not.toContain(String(sampler.id))
+
+        sendToAll(
+          tabs,
+          host.apply([
+            {
+              op: 'add_node',
+              path: [HOST_ID],
+              node_id: added,
+              class_type: encoder.type,
+              pos: [500, 900 + added],
+              node: unlinked(added, 'agent prompt'),
+            },
+          ]),
+        )
+        await Promise.all(
+          tabs.map(({ nodes }) =>
+            expect(nodes.getNodeLocator(String(added))).toBeVisible(),
+          ),
+        )
+        sendToAll(
+          tabs,
+          host.apply([
+            {
+              op: 'set_widget',
+              node_id: Number(sampler.id),
+              widget: 'steps',
+              value: 37,
+              path: [HOST_ID, String(sampler.id)],
+              inner_widget: 'steps',
+            },
+          ]),
+        )
+        await expect
+          .poll(() =>
+            Promise.all(
+              tabs.map(({ page }, index) => steps(page, seedSamplers[index])),
+            ),
+          )
+          .toEqual([37, 37])
+      } finally {
+        await close()
+      }
+    })
+
     test('two tabs adding different nodes inside the subgraph at once both keep both', async ({
       browser,
       agentFlagEnabled,
