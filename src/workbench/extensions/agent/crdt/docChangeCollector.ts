@@ -286,6 +286,9 @@ export class DocChangeCollector {
       const known = this.knownInteriorTypes.get(definitionId)
       if (!known?.has(nodeId)) continue
       const types = this.interiorDeletedTypes.get(definitionId) ?? new Map()
+      // Keep the first record: an id deleted, re-added as another type and
+      // deleted again before take() names the node the canvas still holds.
+      if (types.has(nodeId)) continue
       types.set(nodeId, known.get(nodeId))
       this.interiorDeletedTypes.set(definitionId, types)
       const links = this.interiorDeletedLinks.get(definitionId) ?? new Map()

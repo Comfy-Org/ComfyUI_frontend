@@ -2581,7 +2581,7 @@ export class LiveGraphApplier {
       const subgraph = graph.rootGraph.subgraphs.get(definitionId)
       const kept = docTypes.get(definitionId)
       const seeds = subgraph
-        ? this.deletedRenumberedSeeds(graph, subgraph, definitionId, {
+        ? this.deletedRenumberedSeeds(subgraph, definitionId, {
             nodeIds,
             kept,
             types: changes.interiorDeletedTypes?.get(definitionId),
@@ -2604,8 +2604,13 @@ export class LiveGraphApplier {
   }
 
   /**
-   * The live node of each deleted seed LiteGraph renumbered on load (a node
-   * outside the definition holds its id) that no recorded pairing reaches.
+   * The live node of each deleted seed LiteGraph renumbered on load that no
+   * recorded pairing reaches. Renumbering is not read from the current root
+   * graph: the colliding node outside the definition may already be gone,
+   * removed by an earlier frame or by `removeAbsent` just before this runs,
+   * and the seed would then stay on the canvas. Any deleted seed with no
+   * pairing and no live node under its own id is a candidate, and the link
+   * evidence below decides.
    * Type alone cannot tell the seed from an unrelated local node of the same
    * type, such as this tab's not-yet-echoed add or a node the document never
    * saw. So a live node is taken only with positive evidence. Renumbering
@@ -2620,7 +2625,6 @@ export class LiveGraphApplier {
    * so a replayed frame never removes a second node.
    */
   private deletedRenumberedSeeds(
-    graph: LGraph,
     subgraph: LGraph,
     definitionId: string,
     frame: DeletedSeedFrame,
@@ -2628,7 +2632,6 @@ export class LiveGraphApplier {
     const { types, kept } = frame
     if (!types?.size) return new Map()
     const mapping = this.interiorIds.get(definitionId)
-    const outside = nodeIdsOutside(graph.rootGraph, definitionId)
     const decided = this.decidedSeedDeletes.get(definitionId) ?? new Set()
     for (const id of frame.added ?? []) decided.delete(id)
     const unreached = [...frame.nodeIds].filter(
@@ -2637,7 +2640,6 @@ export class LiveGraphApplier {
         !decided.has(id) &&
         types.get(id) !== undefined &&
         mapping?.get(id) === undefined &&
-        outside.has(id) &&
         !subgraph.getNodeById(toNodeId(id)),
     )
     this.decidedSeedDeletes.set(definitionId, decided)
