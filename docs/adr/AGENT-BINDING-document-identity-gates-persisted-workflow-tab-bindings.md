@@ -109,7 +109,12 @@ A persisted binding is keyed by tab path and proven by document identity.
   `boundOrOpenWorkflowFor` (live document sync, run approval, agent job
   ownership, agent tab activation) keeps resolving the source id to the
   original tab by name, and a send uses the copy's own id or is refused as
-  ambiguous, never the carried source id. Rejected: keeping the
+  ambiguous, never the carried source id. The panel's retained send target
+  moves to the copy with the record; moving only the record left the next
+  send from the copy targeting the original, and tab follow cannot correct
+  it because it returns early when the same chat is already open. A turn
+  already running at Save As keeps its target until it settles, then the
+  target moves. Rejected: keeping the
   chat on the original (the user is no longer looking at it), and retargeting
   the server thread on Save As (no API for it today; FRONT-3405 tracks
   server-owned workflow identity).

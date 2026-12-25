@@ -100,6 +100,7 @@ import { useAgentGraphActivityPresentation } from './composables/agent/useAgentG
 import { useAgentNodeReferences } from './composables/agent/useAgentNodeReferences'
 import { useAgentOnboardingPresentation } from './composables/agent/useAgentOnboardingPresentation'
 import { useAgentQueuedSend } from './composables/agent/useAgentQueuedSend'
+import { useAgentSaveAsTargetFollow } from './composables/agent/useAgentSaveAsTargetFollow'
 import { useAgentSendGates } from './composables/agent/useAgentSendGates'
 import type { OffscreenBlankSendFailure } from './composables/agent/useAgentSession'
 import {
@@ -900,6 +901,11 @@ const gateHoldOnCurrentChat = computed(() => {
 const isSending = computed(
   () => sessionIsSending.value || gateHoldOnCurrentChat.value,
 )
+
+useAgentSaveAsTargetFollow({
+  boundWorkflowId: () => boundWorkflowId.value,
+  turnRunning: () => isSending.value || isStreaming.value,
+})
 
 conversationStore.adoptInitialBlankTab(
   workflowStore.activeWorkflow?.instanceId ?? null,

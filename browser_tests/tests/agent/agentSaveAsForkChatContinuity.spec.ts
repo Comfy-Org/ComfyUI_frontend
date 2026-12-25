@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 
 import type { AgentMessage, AgentRunMode } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
@@ -13,8 +14,9 @@ import {
 } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
-import type { WebSocketRoute } from '@playwright/test'
+import type { Page, WebSocketRoute } from '@playwright/test'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const TURN = {
@@ -23,127 +25,264 @@ const TURN = {
   workflow_id: 'c4a9e1d7-6f2b-4a8e-b3c5-9d1e7f2a4b68',
 } satisfies AgentTurnAccepted
 const PROMPT = 'Help me refine this workflow'
+const SECOND_PROMPT = 'Add a sharper upscale pass'
 const FOLLOW_UP = 'Now make the copy brighter'
 const ORIGINAL_FOLLOW_UP = 'Keep the original as it is'
 const SAVED_NAME = 'Portrait Study'
 const COPY_NAME = 'Portrait Study v2'
 
-test(
-  'keeps the Agent chat on the copy Save As makes of a saved workflow, and each tab sends under its own id',
-  { tag: ['@cloud', '@agent'] },
-  async ({ page, workflowSelection }) => {
-    let socket: WebSocketRoute | undefined
-    let transcript: AgentMessage[] = []
-    const postedWorkflowIds: (string | undefined)[] = []
-    await page.routeWebSocket(AGENT_SOCKET_URL, (connection) => {
-      socket = connection
-    })
-    await page.route('**/api/experiment/models', (route) =>
-      route.fulfill(jsonRoute([])),
-    )
-    const runMode: AgentRunMode = { mode: 'ask_approval', credit_limit: null }
-    await page.route('**/api/agent/run-mode', (route) =>
-      route.fulfill(jsonRoute(runMode)),
-    )
-    const thread = agentThreadSummary(TURN.thread_id, PROMPT, {
-      workflow_id: TURN.workflow_id,
-    })
-    await page.route('**/api/agent/threads{,?*}', (route) => {
-      const workflowId = new URL(route.request().url()).searchParams.get(
-        'workflow_id',
-      )
-      const hasChat =
-        transcript.length > 0 &&
-        (!workflowId || workflowId === TURN.workflow_id)
-      return route.fulfill(jsonRoute(agentThreadPage(hasChat ? [thread] : [])))
-    })
-    await page.route('**/api/agent/threads/*/messages', (route) => {
-      const request = route.request()
-      if (request.method() === 'GET')
-        return route.fulfill(jsonRoute(transcript))
-      const { client_message_id, workflow_id } = zAgentPostMessageRequest.parse(
-        request.postDataJSON(),
-      )
-      postedWorkflowIds.push(workflow_id)
-      if (transcript.length === 0)
-        transcript = agentUserTranscript(
-          TURN.thread_id,
-          TURN.workflow_id,
-          PROMPT,
-        ).map((message) => ({
-          ...message,
-          content: { text: PROMPT, client_message_id },
-        }))
-      return route.fulfill({
-        ...jsonRoute({ ...TURN, workflow_id: workflow_id ?? TURN.workflow_id }),
-        status: 202,
-      })
-    })
+type WorkflowSelection = Parameters<
+  Parameters<typeof test>[2]
+>[0]['workflowSelection']
 
-    const panel = new AgentPanel(page)
-    const topbar = new Topbar(page)
-    await panel.open()
-    await panel.sendMessage(PROMPT)
-    await expect(panel.stopButton).toBeVisible()
+interface PostedMessage {
+  content: string
+  workflowId: string | undefined
+}
+
+/**
+ * Starts a chat on a saved workflow, then leaves it on that tab with the
+ * chat's turn finished. The original's own cloud id is the chat's.
+ */
+async function chatOnSavedWorkflow(
+  page: Page,
+  workflowSelection: WorkflowSelection,
+) {
+  let socket: WebSocketRoute | undefined
+  let transcript: AgentMessage[] = []
+  const posted: PostedMessage[] = []
+  let messageId: string = TURN.message_id
+  await page.routeWebSocket(AGENT_SOCKET_URL, (connection) => {
+    socket = connection
+  })
+  await page.route('**/api/experiment/models', (route) =>
+    route.fulfill(jsonRoute([])),
+  )
+  const runMode: AgentRunMode = { mode: 'ask_approval', credit_limit: null }
+  await page.route('**/api/agent/run-mode', (route) =>
+    route.fulfill(jsonRoute(runMode)),
+  )
+  const thread = agentThreadSummary(TURN.thread_id, PROMPT, {
+    workflow_id: TURN.workflow_id,
+  })
+  await page.route('**/api/agent/threads{,?*}', (route) => {
+    const workflowId = new URL(route.request().url()).searchParams.get(
+      'workflow_id',
+    )
+    const hasChat =
+      transcript.length > 0 && (!workflowId || workflowId === TURN.workflow_id)
+    return route.fulfill(jsonRoute(agentThreadPage(hasChat ? [thread] : [])))
+  })
+  await page.route('**/api/agent/threads/*/messages', (route) => {
+    const request = route.request()
+    if (request.method() === 'GET') return route.fulfill(jsonRoute(transcript))
+    const { client_message_id, workflow_id, content } =
+      zAgentPostMessageRequest.parse(request.postDataJSON())
+    posted.push({ content, workflowId: workflow_id })
+    if (transcript.length === 0)
+      transcript = agentUserTranscript(
+        TURN.thread_id,
+        TURN.workflow_id,
+        PROMPT,
+      ).map((message) => ({
+        ...message,
+        content: { text: PROMPT, client_message_id },
+      }))
+    if (posted.length > 1) messageId = randomUUID()
+    return route.fulfill({
+      ...jsonRoute({
+        ...TURN,
+        message_id: messageId,
+        workflow_id: workflow_id ?? TURN.workflow_id,
+      }),
+      status: 202,
+    })
+  })
+
+  const panel = new AgentPanel(page)
+  const topbar = new Topbar(page)
+  const finishTurn = async () => {
     assert(socket, 'Agent WebSocket was not connected')
     socket.send(
       JSON.stringify({
         type: 'agent_message_done',
-        data: { message_id: TURN.message_id, thread_id: TURN.thread_id },
+        data: { message_id: messageId, thread_id: TURN.thread_id },
       }),
     )
     await expect(panel.stopButton).toHaveCount(0)
-    await expect(panel.userMessageBubbles).toHaveText([PROMPT])
-
-    const saving = topbar.saveWorkflowAs(SAVED_NAME)
+  }
+  const saveAs = async (name: string) => {
+    const count = workflowSelection.savedPaths.length
+    const saving = topbar.saveWorkflowAs(name)
     await expect
       .poll(() => workflowSelection.savedPaths)
-      .toEqual([`workflows/${SAVED_NAME}.json`])
+      .toHaveLength(count + 1)
+    expect(workflowSelection.savedPaths.at(-1)).toBe(`workflows/${name}.json`)
     workflowSelection.finishSave(true)
     await saving
-    const savedTab = topbar.getWorkflowTab(SAVED_NAME)
-    await expect(savedTab.and(topbar.getActiveTab())).toBeVisible()
-    await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+    const tab = topbar.getWorkflowTab(name)
+    await expect(tab.and(topbar.getActiveTab())).toBeVisible()
+    return tab
+  }
+  const targetMismatch = panel.root.getByText(
+    enMessages.agent.viewingDifferentWorkflow,
+  )
 
-    const forking = topbar.saveWorkflowAs(COPY_NAME)
-    await expect
-      .poll(() => workflowSelection.savedPaths)
-      .toEqual([`workflows/${SAVED_NAME}.json`, `workflows/${COPY_NAME}.json`])
-    workflowSelection.finishSave(true)
-    await forking
-    const copyId = workflowSelection.savedWorkflowId(COPY_NAME)
-    expect(copyId).toBeDefined()
-    const copyTab = topbar.getWorkflowTab(COPY_NAME)
-    await expect(copyTab.and(topbar.getActiveTab())).toBeVisible()
-    await expect(topbar.tabs).toHaveCount(2)
-    await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+  await panel.open()
+  await panel.sendMessage(PROMPT)
+  await expect(panel.stopButton).toBeVisible()
+  await finishTurn()
+  await expect(panel.userMessageBubbles).toHaveText([PROMPT])
 
-    await topbar.newWorkflowButton.click()
-    await expect(topbar.tabs).toHaveCount(3)
-    await expect(panel.userMessageBubbles).toHaveCount(0)
+  const savedTab = await saveAs(SAVED_NAME)
+  await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+  const originalId = workflowSelection.savedWorkflowId(SAVED_NAME)
+  expect(originalId).toBeDefined()
 
-    await copyTab.click()
-    await expect(copyTab.and(topbar.getActiveTab())).toBeVisible()
-    await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+  return {
+    panel,
+    topbar,
+    posted,
+    savedTab,
+    originalId,
+    saveAs,
+    finishTurn,
+    targetMismatch,
+  }
+}
 
-    await panel.sendMessage(FOLLOW_UP)
-    await expect.poll(() => postedWorkflowIds.at(-1)).toBe(copyId)
-    expect(postedWorkflowIds).toHaveLength(2)
-    await expect(copyTab.and(topbar.getActiveTab())).toBeVisible()
-    socket.send(
-      JSON.stringify({
-        type: 'agent_message_done',
-        data: { message_id: TURN.message_id, thread_id: TURN.thread_id },
-      }),
-    )
-    await expect(panel.stopButton).toHaveCount(0)
+test.describe(
+  'Agent chat follows Save As of a saved workflow',
+  { tag: ['@cloud', '@agent'] },
+  () => {
+    test('keeps the chat on the copy, and each tab sends under its own id', async ({
+      page,
+      workflowSelection,
+    }) => {
+      const chat = await chatOnSavedWorkflow(page, workflowSelection)
+      const { panel, topbar, posted, savedTab, originalId } = chat
 
-    const originalId = workflowSelection.savedWorkflowId(SAVED_NAME)
-    expect(originalId).toBeDefined()
-    await savedTab.click()
-    await expect(savedTab.and(topbar.getActiveTab())).toBeVisible()
-    await panel.sendMessage(ORIGINAL_FOLLOW_UP)
-    await expect.poll(() => postedWorkflowIds.at(-1)).toBe(originalId)
-    expect(postedWorkflowIds).toHaveLength(3)
+      const copyTab = await chat.saveAs(COPY_NAME)
+      const copyId = workflowSelection.savedWorkflowId(COPY_NAME)
+      expect(copyId).toBeDefined()
+      await expect(topbar.tabs).toHaveCount(2)
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+
+      await topbar.newWorkflowButton.click()
+      await expect(topbar.tabs).toHaveCount(3)
+      await expect(panel.userMessageBubbles).toHaveCount(0)
+
+      await copyTab.click()
+      await expect(copyTab.and(topbar.getActiveTab())).toBeVisible()
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+
+      await panel.sendMessage(FOLLOW_UP)
+      await expect.poll(() => posted.at(-1)?.workflowId).toBe(copyId)
+      expect(posted).toHaveLength(2)
+      await expect(copyTab.and(topbar.getActiveTab())).toBeVisible()
+      await chat.finishTurn()
+
+      await savedTab.click()
+      await expect(savedTab.and(topbar.getActiveTab())).toBeVisible()
+      await panel.sendMessage(ORIGINAL_FOLLOW_UP)
+      await expect.poll(() => posted.at(-1)?.workflowId).toBe(originalId)
+      expect(posted).toHaveLength(3)
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26017#discussion_r5052311254
+    test('sends from the copy under its own id straight after Save As', async ({
+      page,
+      workflowSelection,
+    }) => {
+      const chat = await chatOnSavedWorkflow(page, workflowSelection)
+      const { panel, topbar, posted, originalId } = chat
+
+      const copyTab = await chat.saveAs(COPY_NAME)
+      const copyId = workflowSelection.savedWorkflowId(COPY_NAME)
+      expect(copyId).toBeDefined()
+      expect(copyId).not.toBe(originalId)
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+
+      await panel.sendMessage(FOLLOW_UP)
+      await expect.poll(() => posted.length).toBe(2)
+      expect(posted.at(-1)).toEqual({
+        content: FOLLOW_UP,
+        workflowId: copyId,
+      })
+      await expect(copyTab.and(topbar.getActiveTab())).toBeVisible()
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT, FOLLOW_UP])
+      await expect(chat.targetMismatch).toHaveCount(0)
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26017#discussion_r5052311254
+    test('sends from the copy under its own id after visiting the original and coming back', async ({
+      page,
+      workflowSelection,
+    }) => {
+      const chat = await chatOnSavedWorkflow(page, workflowSelection)
+      const { panel, topbar, posted, savedTab, originalId } = chat
+
+      const copyTab = await chat.saveAs(COPY_NAME)
+      const copyId = workflowSelection.savedWorkflowId(COPY_NAME)
+      expect(copyId).toBeDefined()
+      expect(copyId).not.toBe(originalId)
+      await expect(topbar.tabs).toHaveCount(2)
+
+      await savedTab.click()
+      await expect(savedTab.and(topbar.getActiveTab())).toBeVisible()
+      await copyTab.click()
+      await expect(copyTab.and(topbar.getActiveTab())).toBeVisible()
+      await expect(topbar.tabs).toHaveCount(2)
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+
+      await panel.sendMessage(FOLLOW_UP)
+      await expect.poll(() => posted.length).toBe(2)
+      expect(posted.at(-1)).toEqual({
+        content: FOLLOW_UP,
+        workflowId: copyId,
+      })
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT, FOLLOW_UP])
+      await expect(chat.targetMismatch).toHaveCount(0)
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26017#discussion_r5052311254
+    test('lets a turn running at Save As finish on the original, then sends from the copy under its own id', async ({
+      page,
+      workflowSelection,
+    }) => {
+      const chat = await chatOnSavedWorkflow(page, workflowSelection)
+      const { panel, topbar, posted, originalId } = chat
+
+      await panel.sendMessage(SECOND_PROMPT)
+      await expect(panel.stopButton).toBeVisible()
+      await expect.poll(() => posted.length).toBe(2)
+      expect(posted.at(-1)).toEqual({
+        content: SECOND_PROMPT,
+        workflowId: originalId,
+      })
+
+      const copyTab = await chat.saveAs(COPY_NAME)
+      const copyId = workflowSelection.savedWorkflowId(COPY_NAME)
+      expect(copyId).toBeDefined()
+      expect(copyId).not.toBe(originalId)
+      await expect(panel.stopButton).toBeVisible()
+      await expect(chat.targetMismatch).toBeVisible()
+
+      await chat.finishTurn()
+      await expect(copyTab.and(topbar.getActiveTab())).toBeVisible()
+
+      await panel.sendMessage(FOLLOW_UP)
+      await expect.poll(() => posted.length).toBe(3)
+      expect(posted.at(-1)).toEqual({
+        content: FOLLOW_UP,
+        workflowId: copyId,
+      })
+      await expect(panel.userMessageBubbles).toHaveText([
+        PROMPT,
+        SECOND_PROMPT,
+        FOLLOW_UP,
+      ])
+      await expect(chat.targetMismatch).toHaveCount(0)
+    })
   },
 )
