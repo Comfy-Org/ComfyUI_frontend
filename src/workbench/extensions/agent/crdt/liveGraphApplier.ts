@@ -3620,7 +3620,7 @@ export class LiveGraphApplier {
       onRootGraph,
       docTypeMatches:
         docNode instanceof Y.Map && docNode.get('type') === node.type,
-      docValueKinds: Array.isArray(widgets) ? widgets.map(hostValueKind) : null,
+      docValueKinds: Array.isArray(widgets) ? hostValueKinds(widgets) : null,
       docProxyWidgetCount:
         docNode instanceof Y.Map ? legacyProxyWidgetCount(docNode) : null,
       ...hostNameCounts(
@@ -4951,6 +4951,14 @@ function docNamesState(shape: DocPromotedWidgets | null): string {
   if (shape === null) return 'no_doc_node'
   if (shape.promotedNames === undefined) return 'no_definition'
   return shape.promotedNames === null ? 'unreadable' : 'read'
+}
+
+/** The first kinds and a `+N` omitted count, so a long array cannot exhaust the diagnostic budget. */
+function hostValueKinds(values: readonly unknown[]): string[] {
+  const kinds = values.slice(0, MAX_SHAPED_ELEMENTS).map(hostValueKind)
+  const omitted = values.length - kinds.length
+  if (omitted > 0) kinds.push(`+${omitted}`)
+  return kinds
 }
 
 /** The shape of one opaque host value, never the value itself. */
