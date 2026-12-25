@@ -704,8 +704,6 @@ describe('LGraph Serialisation', () => {
   })
 
   describe('a node subclass whose own id property shadows the accessor', () => {
-    // Mirrors a custom node class field named `id` under define semantics:
-    // the instance gets its own data property, so writes skip shell state.
     class ShadowedIdNode extends LGraphNode {
       constructor(title: string) {
         super(title)
@@ -734,9 +732,7 @@ describe('LGraph Serialisation', () => {
       ).toEqual([node.id])
     })
 
-    test('registers under the assigned id when the own id cannot be removed', ({
-      expect,
-    }) => {
+    test('refuses a node whose own id cannot be removed', ({ expect }) => {
       const graph = new LGraph()
       const node = new LGraphNode('Locked shadow')
       Object.defineProperty(node, 'id', {
@@ -745,10 +741,33 @@ describe('LGraph Serialisation', () => {
         enumerable: true,
         configurable: false,
       })
-      graph.add(node)
 
-      expect(node.id).not.toBe(toNodeId(-1))
-      expect(node._state.id).toBe(node.id)
+      expect(graph.add(node)).toBeUndefined()
+      expect(graph.nodes).not.toContain(node)
+      expect(node.graph).toBeFalsy()
+      expect(
+        useNodeDataStore().getGraphNodesFor(graph.rootGraph.id, graph.id),
+      ).toEqual([])
+      expect(console.warn).toHaveBeenCalledWith(
+        'LiteGraph: refusing to add a node whose own id property cannot be removed',
+      )
+    })
+
+    test('keeps the registered id on a later write and guards a re-add', ({
+      expect,
+    }) => {
+      const graph = new LGraph()
+      const node = new ShadowedIdNode('Shadowed')
+      graph.add(node)
+      const registeredId = node.id
+
+      node.id = toNodeId('extension-write')
+
+      expect(() => graph.add(node)).toThrow('re-adding the same node instance')
+
+      expect(node.id).toBe(registeredId)
+      expect(node._state.id).toBe(registeredId)
+      expect(graph.nodes.filter((n) => n === node)).toHaveLength(1)
     })
 
     test('serialises from stored state without reporting a mismatch', ({

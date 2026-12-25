@@ -86,16 +86,16 @@ export function setTrackedNodeState<K extends keyof NodeState>(
 }
 
 /**
- * Moves an own `id` data property back into shell state. A subclass class
- * field named `id` (define semantics) shadows the state-backed accessor, so id
- * writes would skip shell state and the node would register under the
- * unassigned id while reading back its assigned one.
+ * Moves a configurable own `id` data property back through the id accessor.
+ * Returns false when an own `id` data property cannot be removed.
  */
-export function restoreShadowedNodeId(node: LGraphNode): void {
+export function restoreShadowedNodeId(node: LGraphNode): boolean {
   const own = Object.getOwnPropertyDescriptor(node, 'id')
-  if (!own || !('value' in own) || !own.configurable) return
+  if (!own || !('value' in own)) return true
+  if (!own.configurable) return false
   Reflect.deleteProperty(node, 'id')
   node.id = own.value
+  return true
 }
 
 /**

@@ -1290,7 +1290,12 @@ export class LGraph
       return
     }
 
-    restoreShadowedNodeId(node)
+    if (!restoreShadowedNodeId(node)) {
+      console.warn(
+        'LiteGraph: refusing to add a node whose own id property cannot be removed',
+      )
+      return
+    }
     node.id = parseNodeId(node.id) ?? UNASSIGNED_NODE_ID
 
     const nodeWithSameId = this._nodes_by_id[node.id]
