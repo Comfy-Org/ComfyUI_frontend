@@ -2143,6 +2143,7 @@ function startAgentCrdtFollower(
               bridge.isSubscribeBaselineIntegrated ||
               bridge.isPreMintBaseline ||
               bridge.lastSchemaError !== null,
+            integrated: bridge.isSubscribeBaselineIntegrated,
           },
     unechoedInteriorAdd: (address: InteriorNodeAddress, take = false) => {
       if (!bridge.isSubscribeBaselineIntegrated) return false
