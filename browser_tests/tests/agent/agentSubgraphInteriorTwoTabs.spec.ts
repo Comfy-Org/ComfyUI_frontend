@@ -201,6 +201,101 @@ async function openTwoTabs(
   }
 }
 
+/** The seed workflow with its sampler renumbered to `samplerId`. */
+function pendingEditWorkflow(samplerId: string) {
+  const seed = structuredClone(subgraphWorkflow)
+  const definition = seed.definitions.subgraphs[0]
+  const renumber = (id: number) => (id === 11 ? Number(samplerId) : id)
+  definition.nodes = definition.nodes.map((node) => ({
+    ...node,
+    id: renumber(node.id),
+  }))
+  definition.links = definition.links.map((link) => ({
+    ...link,
+    target_id: renumber(link.target_id),
+  }))
+  definition.state.lastNodeId = Number(samplerId)
+  return seed
+}
+
+const SAMPLER_SLOTS = { steps: 2, cfg: 3 } as const
+type SamplerWidget = keyof typeof SAMPLER_SLOTS
+
+/** Reads and writes the interior sampler in the document and in each tab. */
+function pendingInterior(host: HostDoc, samplerId: string) {
+  const definitionOf = () =>
+    zComfyWorkflow.parse(host.projection()).definitions!.subgraphs[0]
+  const docSampler = () => {
+    const sampler = definitionOf().nodes.find((n) => String(n.id) === samplerId)
+    assert(Array.isArray(sampler?.widgets_values))
+    return { sampler, values: sampler.widgets_values }
+  }
+  const live = (tab: Tab, widget: SamplerWidget) =>
+    tab.page.evaluate(
+      ({ definitionId, widget }) =>
+        window
+          .app!.canvas.graph!.rootGraph.subgraphs.get(definitionId)
+          ?.nodes.find((node) => node.type === 'KSampler')
+          ?.widgets?.find((w) => w.name === widget)?.value,
+      { definitionId: definitionOf().id, widget },
+    )
+  return {
+    live,
+    doc: (widget: SamplerWidget) => docSampler().values[SAMPLER_SLOTS[widget]],
+    async type(tab: Tab, widget: SamplerWidget, value: number) {
+      const box = tab.nodes
+        .getNodeLocator(samplerId)
+        .getByRole('spinbutton', { name: widget })
+      await box.fill(String(value))
+      await box.press('Enter')
+      await expect.poll(() => tab.socket.heldClientOps().length).toBe(1)
+    },
+    async expect(tabs: Tab[], widget: SamplerWidget, values: number[]) {
+      await expect
+        .poll(() => Promise.all(tabs.map((tab) => live(tab, widget))), {
+          timeout: 15_000,
+        })
+        .toEqual(values)
+    },
+    /** A definition replacement the host orders after the stored one. */
+    redefine(changes: Partial<Record<SamplerWidget, number>>) {
+      const definition = structuredClone(definitionOf())
+      const sampler = definition.nodes.find((n) => String(n.id) === samplerId)
+      assert(Array.isArray(sampler?.widgets_values))
+      for (const [widget, value] of Object.entries(changes))
+        sampler.widgets_values[SAMPLER_SLOTS[widget as SamplerWidget]] = value
+      for (let attempt = 0; attempt < 4096; attempt++) {
+        const frame = host.applyIfAccepted([
+          {
+            op: 'define_subgraph',
+            subgraph_id: definition.id,
+            subgraph_definition: {
+              ...definition,
+              name: `${definition.name} ${attempt}`,
+            },
+          },
+        ])
+        if (frame) return frame
+      }
+      throw new Error('No replacement ordered after the stored definition')
+    },
+  }
+}
+
+function sendToAll(tabs: Tab[], frame: HostFrame): void {
+  for (const tab of tabs) tab.socket.send(frame)
+}
+
+function hostIds(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    window
+      .app!.canvas.graph!.rootGraph.nodes.filter((node) =>
+        node.isSubgraphNode(),
+      )
+      .map((node) => String(node.id)),
+  )
+}
+
 async function redraw(page: Page): Promise<void> {
   await page.evaluate(() => window.app!.canvas.setDirty(true, true))
   await nextFrame(page)
@@ -790,6 +885,70 @@ test.describe(
       })
     }
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26047#discussion_r5054044552
+    test('FE-5428 keeps sampler steps typed inside the subgraph when the Agent replaces the host the edit went through', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const SAMPLER_ID = '20'
+      const REPLACEMENT_HOST_ID = 12
+      const workflow = pendingEditWorkflow(SAMPLER_ID)
+      const host = agentSubgraphHostDoc(workflow)
+      const interior = pendingInterior(host, SAMPLER_ID)
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        workflow,
+      )
+      const [a] = tabs
+      try {
+        await test.step('the first tab types steps through the first host', async () => {
+          await interior.type(a, 'steps', 42)
+          await interior.expect(tabs, 'steps', [42, 20])
+        })
+
+        await test.step('the Agent replaces that host, then redefines the subgraph with older steps', async () => {
+          const replacement = {
+            ...structuredClone(workflow.nodes[0]),
+            id: REPLACEMENT_HOST_ID,
+            pos: [800, 300] as [number, number],
+          }
+          sendToAll(
+            tabs,
+            host.apply([
+              { op: 'delete_node', node_id: HOST_ID, removed_links: [] },
+              {
+                op: 'add_node',
+                node_id: REPLACEMENT_HOST_ID,
+                class_type: replacement.type,
+                pos: replacement.pos,
+                node: replacement,
+              },
+            ]),
+          )
+          await expect
+            .poll(() => Promise.all(tabs.map((tab) => hostIds(tab.page))))
+            .toEqual([
+              [String(REPLACEMENT_HOST_ID)],
+              [String(REPLACEMENT_HOST_ID)],
+            ])
+          sendToAll(tabs, interior.redefine({ steps: 30, cfg: 9 }))
+          await expect.poll(() => interior.live(a, 'cfg')).toBe(9)
+          await interior.expect(tabs, 'steps', [42, 30])
+        })
+
+        await test.step('the host refuses the edit routed through the replaced host, and both tabs show the document', async () => {
+          drain(a)
+          await interior.expect(tabs, 'steps', [30, 30])
+          expect(interior.doc('steps')).toBe(30)
+        })
+      } finally {
+        await close()
+      }
+    })
+
     async function expectPendingSteps(
       browser: Browser,
       agentFlagEnabled: boolean,
@@ -801,57 +960,23 @@ test.describe(
     ) {
       test.setTimeout(240000)
       const SAMPLER_ID = outcome === 'save' ? '20' : '11'
-      const workflow = ((seed = structuredClone(subgraphWorkflow)) => {
-        const definition = seed.definitions.subgraphs[0]
-        const renumber = (id: number) => (id === 11 ? Number(SAMPLER_ID) : id)
-        definition.nodes = definition.nodes.map((node) => ({
-          ...node,
-          id: renumber(node.id),
-        }))
-        definition.links = definition.links.map((link) => ({
-          ...link,
-          target_id: renumber(link.target_id),
-        }))
-        definition.state.lastNodeId = Number(SAMPLER_ID)
-        return seed
-      })()
-      const seedDefinition = workflow.definitions.subgraphs[0]
+      const workflow = pendingEditWorkflow(SAMPLER_ID)
       const host = agentSubgraphHostDoc(workflow)
-      const definitionId = seedDefinition.id
-      const STEPS_SLOT = 2
+      const definitionId = workflow.definitions.subgraphs[0].id
+      const interior = pendingInterior(host, SAMPLER_ID)
       const REMOTE = 30
       const LOCAL = 42
-      const definitionOf = (workflow: unknown) =>
-        zComfyWorkflow.parse(workflow).definitions!.subgraphs[0]
       const stepsIn = (workflow: unknown) =>
         (
-          definitionOf(workflow).nodes.find((n) => String(n.id) === SAMPLER_ID)
-            ?.widgets_values as unknown[] | undefined
-        )?.[STEPS_SLOT]
-      const docDefinition = () => definitionOf(host.projection())
-      const docSteps = () => stepsIn(host.projection())
-      const redefine = (steps?: number, cfg = 8) => {
-        const definition = structuredClone(docDefinition())
-        const sampler = definition.nodes.find(
-          (n) => String(n.id) === SAMPLER_ID,
-        )
-        if (steps !== undefined && Array.isArray(sampler?.widgets_values))
-          sampler.widgets_values[STEPS_SLOT] = steps
-        assert(Array.isArray(sampler?.widgets_values))
-        sampler.widgets_values[3] = cfg
-        for (let attempt = 0; attempt < 4096; attempt++) {
-          const define = {
-            op: 'define_subgraph',
-            subgraph_id: definition.id,
-            subgraph_definition: {
-              ...definition,
-              name: `${definition.name} ${attempt}`,
-            },
-          } as Parameters<HostDoc['apply']>[0][number]
-          if (host.wouldApply([define])) return host.apply([define])
-        }
-        throw new Error('No replacement ordered after the stored definition')
-      }
+          zComfyWorkflow
+            .parse(workflow)
+            .definitions!.subgraphs[0].nodes.find(
+              (n) => String(n.id) === SAMPLER_ID,
+            )?.widgets_values as unknown[] | undefined
+        )?.[SAMPLER_SLOTS.steps]
+      const docSteps = () => interior.doc('steps')
+      const redefine = (steps: number, cfg = 8) =>
+        interior.redefine({ steps, cfg })
       const liveSampler = (tab: Tab) =>
         tab.page.evaluate((definitionId) => {
           const sampler = window
@@ -874,10 +999,6 @@ test.describe(
           .toEqual(values)
         for (const [i, tab] of tabs.entries())
           await expect(await stepsBox(tab)).toHaveValue(String(values[i]))
-      }
-
-      const sendToAll = (tabs: Tab[], frame: HostFrame) => {
-        for (const tab of tabs) tab.socket.send(frame)
       }
 
       let saved: WorkflowJSON | undefined

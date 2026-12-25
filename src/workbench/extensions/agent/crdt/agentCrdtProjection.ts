@@ -1,10 +1,10 @@
 import { hasAppliedOp, linksMap, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type * as Y from 'yjs'
 
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 
 import { recordDevEvent } from './crdtLog'
 import { DocChangeCollector } from './docChangeCollector'
@@ -28,6 +28,7 @@ import type {
   RemoteApplyContext,
 } from './liveGraphApplier'
 import { LocalWidgetWrites } from './localWidgetWrites'
+import type { InteriorAddress } from './localWidgetWrites'
 import {
   addressedLinkInputs,
   changesForRejectedOps,
@@ -153,12 +154,32 @@ function linkChanges(links: ReadonlySet<string>): FrameChanges {
   return { nodes: new Map(), widgets: new Map(), resyncNodes: new Map(), links }
 }
 
-function interiorPathReaches(
+/**
+ * The live interior node at the end of host path `path`, walking one segment
+ * per graph so an id is never re-split.
+ */
+function liveInteriorAt(
+  root: LGraph,
   path: readonly string[],
-  node: LGraphNode,
-): boolean {
-  const root = node.graph?.rootGraph
-  return !!root && getNodeByExecutionId(root, path.join(':')) === node
+): InteriorAddress | null {
+  let graph: LGraph = root
+  for (const [index, id] of path.entries()) {
+    const node = graph.getNodeById(toNodeId(id))
+    if (!node) return null
+    if (index === path.length - 1)
+      return graph.isRootGraph
+        ? null
+        : { definitionId: graph.id, nodeId: String(node.id) }
+    if (!node.isSubgraphNode()) return null
+    graph = node.subgraph
+  }
+  return null
+}
+
+function interiorAddressOf(node: LGraphNode): InteriorAddress | null {
+  const graph = node.graph
+  if (!graph || graph.isRootGraph) return null
+  return { definitionId: graph.id, nodeId: String(node.id) }
 }
 
 function hasFrameChanges(changes: FrameChanges): boolean {
@@ -238,15 +259,13 @@ export class AgentCrdtProjection {
       },
       holdsLocalInteriorWrite: (node, widget, docValue) => {
         const workflowId = this.projectingWorkflowId
+        const address = interiorAddressOf(node)
         const held =
           workflowId !== null &&
+          address !== null &&
           this.localWrites
             .get(workflowId)
-            ?.holdsInterior(
-              (path) => interiorPathReaches(path, node),
-              widget,
-              docValue,
-            )
+            ?.holdsInterior(address, widget, docValue)
         if (held) {
           recordDevEvent('local_widget_write_held', {
             node_id: node.id,
@@ -285,7 +304,10 @@ export class AgentCrdtProjection {
     workflowId: string,
   ): void {
     const writes = this.localWrites.get(workflowId) ?? new LocalWidgetWrites()
-    writes.note(operations)
+    const root = this.getGraph()?.rootGraph
+    writes.note(operations, (path) =>
+      root ? liveInteriorAt(root, path) : null,
+    )
     this.localWrites.set(workflowId, writes)
   }
 
@@ -311,6 +333,7 @@ export class AgentCrdtProjection {
       target,
       changesForRejectedOps(doc, missed, undefined, {
         docInteriorId: this.docInteriorId,
+        notedDefinition: this.notedDefinition(workflowId),
       }),
       {
         actor: 'agent:settle',
@@ -524,6 +547,7 @@ export class AgentCrdtProjection {
     const rejected = changesForRejectedOps(doc, ops, ownsInput, {
       newer,
       docInteriorId: this.docInteriorId,
+      notedDefinition: this.notedDefinition(workflowId),
     })
     const addressed = addressedLinkInputs(ops)
     const held = this.takeHeldLinks(workflowId, doc, (key) => {
@@ -545,6 +569,13 @@ export class AgentCrdtProjection {
       opIds: ops.map((op) => op.op_id),
       rollback: true,
     })
+  }
+
+  /** The definition each interior write reached when it was noted. */
+  private notedDefinition(
+    workflowId: string,
+  ): (op: GraphOperation) => string | undefined {
+    return (op) => this.localWrites.get(workflowId)?.notedDefinition(op)
   }
 
   /**

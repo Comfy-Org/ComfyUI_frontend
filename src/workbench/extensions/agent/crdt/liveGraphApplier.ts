@@ -3203,11 +3203,14 @@ export class LiveGraphApplier {
       if (!target || target.nodeId !== liveInterior.id) continue
       if (!names.has(target.widgetName)) continue
       if (!Object.hasOwn(record, target.widgetName)) continue
-      this.applyHostWidgets(
-        host,
-        { [input.name]: record[target.widgetName] },
-        mode,
+      const value = record[target.widgetName]
+      // A promoted view of a held interior register stays with the interior.
+      if (
+        isWidgetValue(value) &&
+        this.holdsLocalWrite(liveInterior, target.widgetName, value)
       )
+        continue
+      this.applyHostWidgets(host, { [input.name]: value }, mode)
     }
   }
 

@@ -17,20 +17,61 @@ type SetWidgetOp = Extract<GraphOperation, { op: 'set_widget' }>
  * settling (its echo, its ack) does not lift the hold while a newer one is
  * still out.
  */
+/**
+ * The live interior node an interior write addresses: its subgraph
+ * definition and its live id there. Every host instance of a definition shares
+ * these interiors, so the register does not depend on which host the write
+ * was routed through.
+ */
+export interface InteriorAddress {
+  definitionId: string
+  nodeId: string
+}
+
+/** One pending interior register, addressed by definition and interior node. */
+export interface InteriorRegister extends InteriorAddress {
+  widget: string
+}
+
+/** Resolves an interior write's host path to the live interior it addresses. */
+export type ResolveInterior = (
+  path: readonly string[],
+) => InteriorAddress | null
+
 export class LocalWidgetWrites {
   private readonly pending = new Map<string, unknown>()
-  private readonly interiorPaths = new Map<
-    string,
-    Extract<SetWidgetOp, { inner_widget: string }>
-  >()
+  private readonly interiors = new Map<string, InteriorRegister>()
+  /** Interior op route (path + widget) to the register it was noted under. */
+  private readonly routes = new Map<string, string>()
+  /**
+   * Interior op route to the definition it reached when noted. Kept after the
+   * write settles: a refusal arrives after its result settled the register.
+   */
+  private readonly routeDefinitions = new Map<string, string>()
   private readonly turnedAway = new Set<string>()
 
-  note(operations: readonly GraphOperation[]): void {
+  /**
+   * An interior write whose path does not resolve to a live interior is not
+   * tracked: there is no live widget for a frame to rewind.
+   */
+  note(
+    operations: readonly GraphOperation[],
+    resolveInterior?: ResolveInterior,
+  ): void {
     for (const op of operations) {
       if (op.op !== 'set_widget') continue
-      const key = setWidgetKey(op)
+      if (op.path == null) {
+        this.pending.set(registerKey(op.node_id, op.widget), op.value)
+        continue
+      }
+      const address = resolveInterior?.(op.path.map(String))
+      if (!address) continue
+      const register = { ...address, widget: op.inner_widget }
+      const key = interiorKey(register)
       this.pending.set(key, op.value)
-      if (op.path != null) this.interiorPaths.set(key, op)
+      this.interiors.set(key, register)
+      this.routes.set(routeKey(op), key)
+      this.routeDefinitions.set(routeKey(op), address.definitionId)
     }
   }
 
@@ -38,17 +79,24 @@ export class LocalWidgetWrites {
   settle<T extends GraphOperation>(operations: readonly T[]): T[] {
     return operations.filter((op) => {
       if (op.op !== 'set_widget') return false
-      const key = setWidgetKey(op)
-      return this.lift(key, op.value) && this.turnedAway.delete(key)
+      const key =
+        op.path == null
+          ? registerKey(op.node_id, op.widget)
+          : this.routes.get(routeKey(op))
+      return (
+        key !== undefined &&
+        this.lift(key, op.value) &&
+        this.turnedAway.delete(key)
+      )
     })
   }
 
   settleAgainst(
     docValue: (nodeId: string, widget: string) => unknown,
-    interiorValue?: (op: SetWidgetOp) => unknown,
+    interiorValue?: (register: InteriorRegister) => unknown,
   ): void {
     for (const key of Array.from(this.pending.keys())) {
-      const interior = this.interiorPaths.get(key)
+      const interior = this.interiors.get(key)
       if (interior) {
         if (interiorValue && this.lift(key, interiorValue(interior)))
           this.turnedAway.delete(key)
@@ -67,22 +115,26 @@ export class LocalWidgetWrites {
     return this.holdsKey(registerKey(nodeId, widget), docValue)
   }
 
+  /** `holds` for the interior widget `widget` of live interior `address`. */
   holdsInterior(
-    reaches: (path: readonly string[]) => boolean,
+    address: InteriorAddress,
     widget: string,
     docValue: unknown,
   ): boolean {
-    let held = false
-    for (const [key, register] of Array.from(this.interiorPaths)) {
-      if (register.widget !== widget || !reaches(register.path)) continue
-      if (this.holdsKey(key, docValue)) held = true
-    }
-    return held
+    return this.holdsKey(interiorKey({ ...address, widget }), docValue)
+  }
+
+  /** The definition interior write `op` reached when it was noted. */
+  notedDefinition(op: GraphOperation): string | undefined {
+    if (op.op !== 'set_widget' || op.path == null) return undefined
+    return this.routeDefinitions.get(routeKey(op))
   }
 
   clear(): void {
     this.pending.clear()
-    this.interiorPaths.clear()
+    this.interiors.clear()
+    this.routes.clear()
+    this.routeDefinitions.clear()
     this.turnedAway.clear()
   }
 
@@ -100,18 +152,23 @@ export class LocalWidgetWrites {
     if (!this.pending.has(key) || !isEqual(this.pending.get(key), value))
       return false
     this.pending.delete(key)
-    this.interiorPaths.delete(key)
+    if (this.interiors.delete(key)) {
+      for (const [route, register] of Array.from(this.routes))
+        if (register === key) this.routes.delete(route)
+    }
     return true
   }
 }
 
-function setWidgetKey(op: SetWidgetOp): string {
-  if (op.path == null) return registerKey(op.node_id, op.widget)
-  return `${INTERIOR_PREFIX}${registerKey(op.path.join(KEY_SEPARATOR), op.widget)}`
+function interiorKey({ definitionId, nodeId, widget }: InteriorRegister) {
+  return JSON.stringify(['interior', definitionId, nodeId, widget])
+}
+
+function routeKey(op: Extract<SetWidgetOp, { inner_widget: string }>) {
+  return JSON.stringify([op.path.map(String), op.inner_widget])
 }
 
 const KEY_SEPARATOR = '\u0000'
-const INTERIOR_PREFIX = `interior${KEY_SEPARATOR}`
 
 function registerKey(nodeId: string | number, widget: string): string {
   return `${String(nodeId)}${KEY_SEPARATOR}${widget}`
