@@ -1,5 +1,5 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { assert, describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { CUSTOM_NODE_FAILURES_TRUNCATED_FIELD } from '@/platform/telemetry/customNodeLoadTelemetry'
 import { api } from '@/scripts/api'
@@ -103,6 +103,84 @@ describe('loadCustomNodeScripts', () => {
 
     expect(executed).toEqual(['/extensions/enabled/main.js'])
   })
+
+  it('reports a semantic error before another script finishes loading', async () => {
+    const failed = '/extensions/comfyui-failed/main.js'
+    const pending = '/extensions/comfyui-pending/main.js'
+    let releasePending = () => {}
+    const pendingImport = new Promise<void>((resolve) => {
+      releasePending = resolve
+    })
+    onTestFinished(releasePending)
+    vi.stubGlobal('waitForCustomNodeTest', pendingImport)
+    const attempt = crypto.randomUUID()
+    vi.spyOn(api, 'fileURL').mockImplementation((script) => {
+      const source =
+        script === failed
+          ? 'async (event) => { let event = [] }'
+          : 'await globalThis.waitForCustomNodeTest'
+      return `data:text/javascript,${encodeURIComponent(source)}#${attempt}`
+    })
+
+    const loading = loadCustomNodeScripts(
+      [failed, pending],
+      new AbortController().signal,
+      undefined,
+    )
+    await vi.waitFor(() => expect(console.warn).toHaveBeenCalledOnce())
+
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        `Failed extension: ${failed}: SyntaxError: Identifier 'event' has already been declared`,
+      ),
+    )
+    expect(reportError).not.toHaveBeenCalled()
+
+    releasePending()
+    await loading
+
+    expect(reportError).toHaveBeenCalledOnce()
+    const [cause, options] = vi.mocked(reportError).mock.calls[0]
+    assert(cause instanceof AggregateError)
+    expect(cause.errors[0].name).toBe('SyntaxError')
+    expect(options).toMatchObject({ logToConsole: false })
+  })
+
+  it('isolates a script whose URL cannot be resolved', async () => {
+    const failed = '/extensions/comfyui-broken-url/main.js'
+    const loaded = '/extensions/comfyui-healthy/main.js'
+    const executed: string[] = []
+    vi.stubGlobal('recordLoadedExtension', (script: string) =>
+      executed.push(script),
+    )
+    vi.spyOn(api, 'fileURL').mockImplementation((script) => {
+      if (script === failed)
+        throw new Error(`Cannot resolve ${script}?token=secret`)
+      return `data:text/javascript,globalThis.recordLoadedExtension(${JSON.stringify(script)})#${crypto.randomUUID()}`
+    })
+
+    await loadCustomNodeScripts(
+      [failed, loaded],
+      new AbortController().signal,
+      undefined,
+    )
+
+    expect(executed).toEqual([loaded])
+    expect(console.warn).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining(
+        `Failed extension: ${failed}: Error: Cannot resolve ${failed}`,
+      ),
+    )
+    expect(vi.mocked(console.warn).mock.calls[0][0]).not.toContain('secret')
+    expect(reportError).toHaveBeenCalledOnce()
+    expect(vi.mocked(reportError).mock.calls[0][1].context?.failures).toEqual([
+      expect.objectContaining({
+        ext: failed,
+        name: 'Error',
+        message: `Cannot resolve ${failed}`,
+      }),
+    ])
+  })
 })
 
 const BROKEN = '/extensions/comfyui-broken/main.js'
@@ -116,10 +194,53 @@ describe('reportCustomNodeLoadFailures', () => {
   it('stays silent when nothing failed', () => {
     reportCustomNodeLoadFailures([])
 
+    expect(console.warn).not.toHaveBeenCalled()
     expect(reportError).not.toHaveBeenCalled()
   })
 
-  it('reports a whole load as one typed error naming the failing packs', () => {
+  it('warns immediately for a SyntaxError and reports it once with its original type', () => {
+    const message = "Identifier 'event' has already been declared"
+    const error = new SyntaxError(message)
+
+    reportCustomNodeLoadFailures([{ ext: BROKEN, error }])
+
+    expect(console.warn).toHaveBeenCalledExactlyOnceWith(
+      `Failed extension: ${BROKEN}: SyntaxError: ${message}\n${error.stack}`,
+    )
+    expect(console.error).not.toHaveBeenCalled()
+    expect(reportError).toHaveBeenCalledOnce()
+    const [cause, options] = vi.mocked(reportError).mock.calls[0]
+    assert(cause instanceof AggregateError)
+    expect(cause.errors).toHaveLength(1)
+    expect(cause.errors[0]).toMatchObject({
+      name: 'SyntaxError',
+      message,
+      stack: error.stack,
+    })
+    expect(cause.stack).toContain(
+      `Failed extension: ${BROKEN}: SyntaxError: ${message}`,
+    )
+    expect(options).toMatchObject({
+      errorType: 'error_loading_extension',
+      surface: 'platform',
+      level: 'warning',
+      sentryMode: 'never',
+      logToConsole: false,
+      tags: { failed_extension_count: 1 },
+      context: {
+        failures: [
+          {
+            ext: BROKEN,
+            name: 'SyntaxError',
+            message,
+            stack: error.stack,
+          },
+        ],
+      },
+    })
+  })
+
+  it('warns for each failure and reports the whole load as one aggregate', () => {
     const firstError = new Error(`Cannot find module '${BROKEN}'`)
     const secondError = new Error("Cannot find module '/extensions/b/b.js'")
     const failures = [
@@ -129,29 +250,45 @@ describe('reportCustomNodeLoadFailures', () => {
 
     reportCustomNodeLoadFailures(failures)
 
+    expect(console.warn).toHaveBeenCalledTimes(2)
+    expect(console.warn).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining(
+        `Failed extension: ${BROKEN}: Error: Cannot find module '${BROKEN}'`,
+      ),
+    )
+    expect(console.warn).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining(
+        "Failed extension: /extensions/b/b.js: Error: Cannot find module '/extensions/b/b.js'",
+      ),
+    )
     expect(reportError).toHaveBeenCalledOnce()
     const [cause, options] = vi.mocked(reportError).mock.calls[0]
     assert(cause instanceof AggregateError)
     expect(cause.message).toBe('Error loading extensions')
     expect(cause.stack).toContain(
-      `Failed extensions: ${BROKEN}, /extensions/b/b.js\nFailed extension: ${BROKEN}: Cannot find module '${BROKEN}'\nFailed extension: /extensions/b/b.js: Cannot find module '/extensions/b/b.js'`,
+      `Failed extensions: ${BROKEN}, /extensions/b/b.js\nFailed extension: ${BROKEN}: Error: Cannot find module '${BROKEN}'\nFailed extension: /extensions/b/b.js: Error: Cannot find module '/extensions/b/b.js'`,
     )
     expect(options).toMatchObject({
       errorType: 'error_loading_extension',
       surface: 'platform',
       level: 'warning',
       sentryMode: 'never',
+      logToConsole: false,
     })
     expect(options.tags).toEqual({ failed_extension_count: 2 })
     expect(options.context).toEqual({
       failures: [
         {
           ext: BROKEN,
+          name: 'Error',
           message: `Cannot find module '${BROKEN}'`,
           stack: expect.stringContaining(`Cannot find module '${BROKEN}'`),
         },
         {
           ext: '/extensions/b/b.js',
+          name: 'Error',
           message: "Cannot find module '/extensions/b/b.js'",
           stack: expect.stringContaining(
             "Cannot find module '/extensions/b/b.js'",
@@ -174,29 +311,42 @@ describe('reportCustomNodeLoadFailures', () => {
       reportCustomNodeLoadFailures([{ ext, error: new SyntaxError(message) }])
 
       expect(vi.mocked(reportError).mock.calls[0][1].context?.failures).toEqual(
-        [{ ext, message, stack: expect.any(String) }],
+        [{ ext, name: 'SyntaxError', message, stack: expect.any(String) }],
       )
     },
   )
 
-  it('strips query strings from a failure message before naming it in the stack', () => {
+  it('redacts URLs from the warning, diagnostics, and aggregate stack', () => {
     const ext = '/extensions/comfyui-pack/js/guide.js'
+    const error = new SyntaxError(
+      'Failed to load https://cdn.example.com/guide.js?token=secret',
+    )
+    error.name = 'SyntaxError https://cdn.example.com/name.js?token=secret'
+    error.stack = 'at load (https://cdn.example.com/stack.js:1:1?token=secret)'
 
-    reportCustomNodeLoadFailures([
-      {
-        ext,
-        error: new Error(
-          'Failed to load https://cdn.example.com/guide.js?token=secret',
-        ),
-      },
-    ])
+    reportCustomNodeLoadFailures([{ ext, error }])
 
     const [cause] = vi.mocked(reportError).mock.calls[0]
     assert(cause instanceof AggregateError)
-    expect(cause.stack).toContain(
-      `Failed extension: ${ext}: Failed to load https://cdn.example.com/guide.js`,
+    expect(console.warn).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining(
+        `Failed extension: ${ext}: SyntaxError https://cdn.example.com/name.js: Failed to load https://cdn.example.com/guide.js\nat load (https://cdn.example.com/stack.js:1:1)`,
+      ),
     )
+    expect(cause.stack).toContain(
+      `Failed extension: ${ext}: SyntaxError https://cdn.example.com/name.js: Failed to load https://cdn.example.com/guide.js`,
+    )
+    expect(vi.mocked(console.warn).mock.calls[0][0]).not.toContain('secret')
     expect(cause.stack).not.toContain('secret')
+    expect(cause.errors[0].stack).not.toContain('secret')
+    expect(vi.mocked(reportError).mock.calls[0][1].context?.failures).toEqual([
+      {
+        ext,
+        name: 'SyntaxError https://cdn.example.com/name.js',
+        message: 'Failed to load https://cdn.example.com/guide.js',
+        stack: 'at load (https://cdn.example.com/stack.js:1:1)',
+      },
+    ])
   })
 
   it('keeps a batch at the cap untruncated', () => {
@@ -206,6 +356,7 @@ describe('reportCustomNodeLoadFailures', () => {
       ),
     )
 
+    expect(console.warn).toHaveBeenCalledTimes(10)
     expect(vi.mocked(reportError).mock.calls[0][1].context).not.toHaveProperty(
       CUSTOM_NODE_FAILURES_TRUNCATED_FIELD,
     )
@@ -218,6 +369,11 @@ describe('reportCustomNodeLoadFailures', () => {
 
     reportCustomNodeLoadFailures(failures)
 
+    expect(console.warn).toHaveBeenCalledTimes(11)
+    expect(console.warn).toHaveBeenNthCalledWith(
+      11,
+      'Additional custom node extension failures are omitted after the first 10.',
+    )
     const [cause, options] = vi.mocked(reportError).mock.calls[0]
     assert(cause instanceof AggregateError)
     expect(cause.message).toBe('Error loading extensions')
@@ -228,17 +384,19 @@ describe('reportCustomNodeLoadFailures', () => {
     expect(options.context?.[CUSTOM_NODE_FAILURES_TRUNCATED_FIELD]).toBe(true)
   })
 
-  it('caps each failure path, message, and stack', () => {
-    const error = new Error('m'.repeat(5000))
-    error.stack = 's'.repeat(5000)
+  it('caps each failure path, name, message, and stack', () => {
+    const error = new Error('m'.repeat(20_000))
+    error.name = 'n'.repeat(20_000)
+    error.stack = 's'.repeat(20_000)
 
     reportCustomNodeLoadFailures([
-      { ext: `/extensions/comfyui-foo/${'a'.repeat(600)}.js`, error },
+      { ext: `/extensions/comfyui-foo/${'a'.repeat(20_000)}.js`, error },
     ])
 
     expect(vi.mocked(reportError).mock.calls[0][1].context?.failures).toEqual([
       {
         ext: `/extensions/comfyui-foo/${'a'.repeat(488)}`,
+        name: 'n'.repeat(256),
         message: 'm'.repeat(2048),
         stack: 's'.repeat(2048),
       },
@@ -282,11 +440,14 @@ describe('reportCustomNodeLoadFailures', () => {
   ])('reports $name as an unknown load failure', ({ error }) => {
     reportCustomNodeLoadFailures([{ ext: BROKEN, error }])
 
+    expect(console.warn).toHaveBeenCalledExactlyOnceWith(
+      `Failed extension: ${BROKEN}: Error: Unknown extension load failure`,
+    )
     expect(vi.mocked(reportError).mock.calls[0][1].context?.failures).toEqual([
       {
         ext: BROKEN,
+        name: 'Error',
         message: 'Unknown extension load failure',
-        stack: undefined,
       },
     ])
   })
@@ -302,15 +463,11 @@ describe('reportCustomNodeLoadFailures', () => {
       },
     ])
 
+    expect(console.warn).toHaveBeenCalledExactlyOnceWith(
+      `Failed extension: ${BROKEN}: Error: thrown object`,
+    )
     expect(vi.mocked(reportError).mock.calls[0][1].context?.failures).toEqual([
-      { ext: BROKEN, message: 'thrown object', stack: undefined },
+      { ext: BROKEN, name: 'Error', message: 'thrown object' },
     ])
-  })
-
-  it('does not pair its own console line with the report', () => {
-    reportCustomNodeLoadFailures([failureFor(BROKEN)])
-
-    expect(console.error).not.toHaveBeenCalled()
-    expect(console.warn).not.toHaveBeenCalled()
   })
 })

@@ -5,19 +5,31 @@ import { CUSTOM_NODE_LOAD_ERROR_TYPE } from '@/platform/telemetry/customNodeLoad
 
 const EXTENSION_LOAD_REPORT = `${REPORTED_ERROR_PREFIX}${CUSTOM_NODE_LOAD_ERROR_TYPE}`
 
+const RAW_EXTENSION_LOAD_REPORT_PREFIX = 'Failed extension: '
 const FAILED_EXTENSION_LINE_RE = /^Failed extension: (.+)$/gm
 
-export function perExtensionLoadReports(report: string): string[] {
-  const failures = [...report.matchAll(FAILED_EXTENSION_LINE_RE)].map(
+function reportedExtensionFailures(report: string): string[] {
+  return [...report.matchAll(FAILED_EXTENSION_LINE_RE)].map(
     ([, failure]) => `${EXTENSION_LOAD_REPORT} ${failure}`,
   )
+}
+
+export function perExtensionLoadReports(report: string): string[] {
+  const failures = reportedExtensionFailures(report)
   return failures.length > 0 ? failures : [report]
 }
 
-function collectedErrors(message: ConsoleMessage): string[] {
+export function collectedErrors(
+  message: Pick<ConsoleMessage, 'text' | 'type' | 'location'>,
+): string[] {
   const text = message.text()
-  if (message.type() === 'warning' && text.startsWith(EXTENSION_LOAD_REPORT))
-    return perExtensionLoadReports(text)
+  if (message.type() === 'warning') {
+    if (text.startsWith(EXTENSION_LOAD_REPORT))
+      return perExtensionLoadReports(text)
+    if (text.startsWith(RAW_EXTENSION_LOAD_REPORT_PREFIX))
+      return reportedExtensionFailures(text)
+    return []
+  }
   if (message.type() !== 'error') return []
   const url = message.location().url
   return [url ? `${text} [${url}]` : text]

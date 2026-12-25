@@ -57,33 +57,48 @@ export function shouldLoadCustomNodeScript(
 }
 
 const MAX_CUSTOM_NODE_PATH_LENGTH = 512
+const MAX_CUSTOM_NODE_NAME_LENGTH = 256
 const MAX_CUSTOM_NODE_DIAGNOSTIC_LENGTH = 2048
 const MAX_REPORTED_FAILURES = 10
+const OMITTED_FAILURES_WARNING =
+  'Additional custom node extension failures are omitted after the first 10.'
+const UNKNOWN_LOAD_FAILURE_MESSAGE = 'Unknown extension load failure'
 
 export interface CustomNodeLoadFailure {
   ext: string
   error: unknown
 }
 
+function redactBoundedText(text: string, maxLength: number): string {
+  return redactTelemetryUrls(text.slice(0, maxLength)).slice(0, maxLength)
+}
+
 function toFailureDiagnostic({
   ext,
   error,
 }: CustomNodeLoadFailure): CustomNodeFailureDiagnostic {
-  const path = ext.slice(0, MAX_CUSTOM_NODE_PATH_LENGTH)
+  const path = redactBoundedText(ext, MAX_CUSTOM_NODE_PATH_LENGTH)
   try {
+    const isError = error instanceof Error
+    const name =
+      isError && typeof error.name === 'string' ? error.name : 'Error'
+    const message = getErrorMessage(error) ?? toError(error).message
+    const stack =
+      isError && typeof error.stack === 'string' ? error.stack : undefined
     return {
       ext: path,
-      message: (getErrorMessage(error) ?? toError(error).message).slice(
-        0,
-        MAX_CUSTOM_NODE_DIAGNOSTIC_LENGTH,
-      ),
-      stack:
-        error instanceof Error
-          ? error.stack?.slice(0, MAX_CUSTOM_NODE_DIAGNOSTIC_LENGTH)
-          : undefined,
+      name: redactBoundedText(name, MAX_CUSTOM_NODE_NAME_LENGTH),
+      message: redactBoundedText(message, MAX_CUSTOM_NODE_DIAGNOSTIC_LENGTH),
+      ...(stack !== undefined && {
+        stack: redactBoundedText(stack, MAX_CUSTOM_NODE_DIAGNOSTIC_LENGTH),
+      }),
     }
   } catch {
-    return { ext: path, message: 'Unknown extension load failure' }
+    return {
+      ext: path,
+      name: 'Error',
+      message: UNKNOWN_LOAD_FAILURE_MESSAGE,
+    }
   }
 }
 
@@ -100,9 +115,9 @@ async function importCustomNodeScript(
   ext: string,
   { late = false, retry = false } = {},
 ): Promise<CustomNodeLoadFailure | undefined> {
-  const base = api.fileURL(ext)
-  const url = retry ? `${base}${base.includes('?') ? '&' : '?'}retry=1` : base
   try {
+    const base = api.fileURL(ext)
+    const url = retry ? `${base}${base.includes('?') ? '&' : '?'}retry=1` : base
     await (late
       ? importNoticingFetchFailure(url, importModule)
       : importModule(url))
@@ -111,37 +126,81 @@ async function importCustomNodeScript(
   }
 }
 
+function failureWarning(diagnostic: CustomNodeFailureDiagnostic): string {
+  const stack = diagnostic.stack ? `\n${diagnostic.stack}` : ''
+  return `Failed extension: ${diagnostic.ext}: ${diagnostic.name}: ${diagnostic.message}${stack}`
+}
+
+function aggregateError({
+  name,
+  message,
+  stack,
+}: CustomNodeFailureDiagnostic): Error {
+  const error = new Error(message)
+  error.name = name
+  if (stack !== undefined) error.stack = stack
+  return error
+}
+
+function createCustomNodeLoadFailureReporter() {
+  let totalCount = 0
+  let finished = false
+  const failures: CustomNodeFailureDiagnostic[] = []
+
+  function reportFailure(failure: CustomNodeLoadFailure): void {
+    if (finished) return
+    totalCount += 1
+    if (totalCount <= MAX_REPORTED_FAILURES) {
+      const diagnostic = toFailureDiagnostic(failure)
+      failures.push(diagnostic)
+      console.warn(failureWarning(diagnostic))
+    } else if (totalCount === MAX_REPORTED_FAILURES + 1) {
+      console.warn(OMITTED_FAILURES_WARNING)
+    }
+  }
+
+  function reportFailures(batch: CustomNodeLoadFailure[]): void {
+    for (const failure of batch) reportFailure(failure)
+  }
+
+  function finish(): void {
+    if (finished) return
+    finished = true
+    if (failures.length === 0) return
+
+    const errors = failures.map(aggregateError)
+    const aggregate = new AggregateError(errors, 'Error loading extensions')
+    const failureLines = failures.map(
+      ({ ext, name, message }) =>
+        `\nFailed extension: ${ext}: ${name}: ${message.split('\n')[0]}`,
+    )
+    aggregate.stack = `${aggregate.stack ?? aggregate.message}\nFailed extensions: ${failures.map(({ ext }) => ext).join(', ')}${failureLines.join('')}`
+
+    reportError(aggregate, {
+      errorType: CUSTOM_NODE_LOAD_ERROR_TYPE,
+      surface: 'platform',
+      level: 'warning',
+      sentryMode: 'never',
+      logToConsole: false,
+      tags: { failed_extension_count: totalCount },
+      context: {
+        failures,
+        ...(totalCount > MAX_REPORTED_FAILURES && {
+          [CUSTOM_NODE_FAILURES_TRUNCATED_FIELD]: true,
+        }),
+      },
+    })
+  }
+
+  return { reportFailure, reportFailures, finish }
+}
+
 export function reportCustomNodeLoadFailures(
   failures: CustomNodeLoadFailure[],
 ): void {
-  if (failures.length === 0) return
-
-  const reportedFailures = failures
-    .slice(0, MAX_REPORTED_FAILURES)
-    .map(toFailureDiagnostic)
-  const errors = reportedFailures.map(({ message, stack }) =>
-    Object.assign(new Error(message), stack ? { stack } : {}),
-  )
-  const aggregate = new AggregateError(errors, 'Error loading extensions')
-  const failureLines = reportedFailures.map(
-    ({ ext, message }) =>
-      `\nFailed extension: ${ext}: ${redactTelemetryUrls(message.split('\n')[0])}`,
-  )
-  aggregate.stack = `${aggregate.stack ?? aggregate.message}\nFailed extensions: ${reportedFailures.map(({ ext }) => ext).join(', ')}${failureLines.join('')}`
-
-  reportError(aggregate, {
-    errorType: CUSTOM_NODE_LOAD_ERROR_TYPE,
-    surface: 'platform',
-    level: 'warning',
-    sentryMode: 'never',
-    tags: { failed_extension_count: failures.length },
-    context: {
-      failures: reportedFailures,
-      ...(failures.length > MAX_REPORTED_FAILURES && {
-        [CUSTOM_NODE_FAILURES_TRUNCATED_FIELD]: true,
-      }),
-    },
-  })
+  const reporter = createCustomNodeLoadFailureReporter()
+  reporter.reportFailures(failures)
+  reporter.finish()
 }
 
 /**
@@ -167,6 +226,7 @@ export async function loadCustomNodeScripts(
       disableAllCustomExtensions,
     }),
   )
+  const reporter = createCustomNodeLoadFailureReporter()
   if (firstCpuServerReading) {
     await bootstrapTracer.settle('bootstrap/extensions-load-custom', () =>
       loadCustomNodesWithDeadline(
@@ -174,7 +234,9 @@ export async function loadCustomNodeScripts(
         {
           importScript: (ext, { retry } = {}) =>
             importCustomNodeScript(ext, { late: true, retry }),
-          reportFailures: reportCustomNodeLoadFailures,
+          reportFailure: reporter.reportFailure,
+          reportFailures: reporter.reportFailures,
+          finish: reporter.finish,
         },
         signal,
         firstCpuServerReading,
@@ -182,9 +244,17 @@ export async function loadCustomNodeScripts(
     )
     return
   }
-  const outcomes = await bootstrapTracer.settle(
-    'bootstrap/extensions-load-custom',
-    () => Promise.all(scripts.map((ext) => importCustomNodeScript(ext))),
-  )
-  reportCustomNodeLoadFailures(outcomes.filter((outcome) => !!outcome))
+  try {
+    await bootstrapTracer.settle('bootstrap/extensions-load-custom', () =>
+      Promise.all(
+        scripts.map(async (ext) => {
+          const failure = await importCustomNodeScript(ext)
+          if (failure) reporter.reportFailure(failure)
+          return failure
+        }),
+      ),
+    )
+  } finally {
+    reporter.finish()
+  }
 }
