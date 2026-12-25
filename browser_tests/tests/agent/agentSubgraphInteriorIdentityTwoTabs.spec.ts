@@ -189,6 +189,54 @@ test.describe(
   'Agent subgraph interior identity across reopened tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
+    test('reopening a renumbered canvas keeps a local deletion and adds the later peer prompt once', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDocFor(seed)
+      host.apply([addPrompt(50, REPLACEMENT_POS, 'older peer')])
+      // The restored seed is newer than the older addition, but loading
+      // the workflow remaps its ID because the root also owns ID 12.
+      host.apply([
+        { op: 'delete_node', path: [HOST_ID], node_id: 12, removed_links: [] },
+      ])
+      host.apply([addPrompt(12, SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT)])
+      const original = [
+        at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+      ]
+      const before = [...original, at(REPLACEMENT_POS, 'older peer')]
+      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      let saved: typeof seed
+      try {
+        await expectEveryTab(live.tabs, before)
+        const [local, peer] = live.tabs
+        // The socket holds local operations, so the peer still has this prompt.
+        await local.nodes.deleteNode('50')
+        await expectEveryTab([local], original)
+        await expectEveryTab([peer], before)
+        saved = await local.page.evaluate(
+          ([seed]) => window.app!.graph.serialize() as unknown as typeof seed, [seed],
+        )
+      } finally {
+        await live.close()
+      }
+
+      const later = [1300, 1300]
+      host.apply([addPrompt(51, later, 'later peer')])
+      const reopened = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        await expectEveryTab(reopened.tabs, [
+          ...original,
+          at(later, 'later peer'),
+        ])
+      } finally {
+        await reopened.close()
+      }
+    })
+
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261764
     test('remapped prompts retain their edits with identical text', async ({
       browser,
