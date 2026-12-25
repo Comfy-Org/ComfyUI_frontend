@@ -6,15 +6,18 @@ const STORAGE_KEY = 'Comfy.Agent.HeldHumanOps'
 
 /**
  * A tab's human ops for one document that the host never acknowledged,
- * minted against `lineageSeq`. Kept verbatim so a reload of the same tab can
- * resend them under their original `op_id` (KEEP-ALIVE #2).
+ * minted against `lineageSeq`, each as the wire snapshot it was admitted as.
+ * Kept verbatim so a reload of the same tab can resend them under their
+ * original `op_id` (KEEP-ALIVE #2).
  */
 export interface HeldHumanOps {
   lineageSeq: number | null
   ops: Op[]
 }
 
-let heldAtLoad: Map<string, HeldHumanOps> | null = null
+type HeldByWorkflow = Map<string, HeldHumanOps[]>
+
+let heldAtLoad: HeldByWorkflow | null = null
 const heldByRecorder = new Map<string, ReadonlyMap<string, HeldHumanOps>>()
 
 function isStoredOp(value: unknown): value is Op {
@@ -44,32 +47,70 @@ function parseStored(): unknown {
   }
 }
 
-function readStored(): Map<string, HeldHumanOps> {
-  const held = new Map<string, HeldHumanOps>()
+function readStored(): HeldByWorkflow {
+  const held: HeldByWorkflow = new Map()
   const parsed = parseStored()
   if (typeof parsed !== 'object' || parsed === null) return held
-  for (const [workflowId, entry] of Object.entries(parsed)) {
-    const parsedEntry = parseEntry(entry)
-    if (parsedEntry) held.set(workflowId, parsedEntry)
+  for (const [workflowId, entries] of Object.entries(parsed)) {
+    if (!Array.isArray(entries)) continue
+    const parsedEntries = entries.flatMap((entry) => parseEntry(entry) ?? [])
+    if (parsedEntries.length) held.set(workflowId, parsedEntries)
   }
   return held
 }
 
-function loadOnce(): Map<string, HeldHumanOps> {
+function loadOnce(): HeldByWorkflow {
   heldAtLoad ??= readStored()
   return heldAtLoad
 }
 
+/**
+ * Adds `entry` to `entries`. Ops minted against one known lineage join it in
+ * order, each `op_id` once; an unknown or different lineage stays a separate
+ * entry, so newer ops never borrow an earlier entry's lineage.
+ */
+function addEntry(entries: HeldHumanOps[], entry: HeldHumanOps): void {
+  const same =
+    entry.lineageSeq === null
+      ? undefined
+      : entries.find((held) => held.lineageSeq === entry.lineageSeq)
+  if (!same) {
+    entries.push({ lineageSeq: entry.lineageSeq, ops: [...entry.ops] })
+    return
+  }
+  const known = new Set(same.ops.map((op) => op.op_id))
+  same.ops.push(...entry.ops.filter((op) => !known.has(op.op_id)))
+}
+
+/** One document's entries as JSON, or null if any op cannot be serialized. */
+function serializeEntries(entries: readonly HeldHumanOps[]): string | null {
+  try {
+    return JSON.stringify(entries)
+  } catch {
+    return null
+  }
+}
+
 function writeStored(): void {
-  const merged = new Map(loadOnce())
-  for (const held of heldByRecorder.values())
-    for (const [workflowId, entry] of held) merged.set(workflowId, entry)
-  if (merged.size === 0) safeSessionStorage.removeItem(STORAGE_KEY)
-  else
-    safeSessionStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(Object.fromEntries(merged)),
+  const merged: HeldByWorkflow = new Map()
+  for (const [workflowId, entries] of loadOnce())
+    merged.set(
+      workflowId,
+      entries.map((entry) => ({ ...entry, ops: [...entry.ops] })),
     )
+  for (const held of heldByRecorder.values())
+    for (const [workflowId, entry] of held) {
+      const entries = merged.get(workflowId) ?? []
+      addEntry(entries, entry)
+      merged.set(workflowId, entries)
+    }
+  // Serialized per document, so one unserializable op loses only its own.
+  const serialized = [...merged].flatMap(([workflowId, entries]) => {
+    const json = serializeEntries(entries)
+    return json === null ? [] : [`${JSON.stringify(workflowId)}:${json}`]
+  })
+  if (serialized.length === 0) safeSessionStorage.removeItem(STORAGE_KEY)
+  else safeSessionStorage.setItem(STORAGE_KEY, `{${serialized.join(',')}}`)
 }
 
 /** Records the unacknowledged ops `recorder` holds now, for the next page. */
@@ -90,12 +131,26 @@ export function forgetHeldHumanOpsRecorder(recorder: string): void {
   if (heldByRecorder.delete(recorder)) writeStored()
 }
 
-/** Removes and returns what an earlier page held for `workflowId`. */
+/**
+ * Forgets every hold, loaded or recorded. An identity change retires them:
+ * ops minted under one identity are never resent under another, nor under
+ * the first one again after it returns.
+ */
+export function forgetAllHeldHumanOps(): void {
+  heldAtLoad = new Map()
+  heldByRecorder.clear()
+  safeSessionStorage.removeItem(STORAGE_KEY)
+}
+
+/**
+ * Removes and returns what earlier pages held for `workflowId`, one entry
+ * per lineage the ops were minted against, oldest first.
+ */
 export function takeHeldHumanOpsAtLoad(
   workflowId: string,
-): HeldHumanOps | undefined {
+): readonly HeldHumanOps[] {
   const held = loadOnce().get(workflowId)
-  if (held === undefined) return undefined
+  if (held === undefined) return []
   loadOnce().delete(workflowId)
   writeStored()
   return held

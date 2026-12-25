@@ -123,14 +123,16 @@ vi.mock(import('./crdtLog'), () => ({
 }))
 
 const heldState = vi.hoisted(() => ({
-  take: vi.fn<(workflowId: string) => unknown>(() => undefined),
+  take: vi.fn<(workflowId: string) => unknown[]>(() => []),
   record: vi.fn(),
+  forgetAll: vi.fn(),
 }))
 
 vi.mock<unknown>(import('./heldHumanOps'), () => ({
   takeHeldHumanOpsAtLoad: heldState.take,
   recordHeldHumanOps: heldState.record,
   forgetHeldHumanOpsRecorder: vi.fn(),
+  forgetAllHeldHumanOps: heldState.forgetAll,
 }))
 
 vi.mock(import('@/scripts/api'))
@@ -152,7 +154,10 @@ function deleteNode(nodeId: string): GraphOperation {
   }
 }
 
-function mountFollower(initial: string): {
+function mountFollower(
+  initial: string,
+  { userId = ref<string | null>(null) }: { userId?: Ref<string | null> } = {},
+): {
   unmount: () => void
   workflowId: Ref<string | null>
   enqueue: (operations: GraphOperation[]) => Promise<void>
@@ -169,6 +174,7 @@ function mountFollower(initial: string): {
         workflowId,
         {
           transport: agentSocket.transport,
+          userId: () => userId.value,
         },
       )
       enqueue = async (operations) => {
@@ -215,7 +221,10 @@ beforeEach(() => {
   clientState.sendOps.mockClear()
   devLogState.recordDevEvent.mockClear()
   heldState.take.mockReset()
+  heldState.take.mockReturnValue([])
   heldState.record.mockClear()
+  heldState.forgetAll.mockClear()
+  projectionState.noteLocalWrites.mockClear()
   vi.useFakeTimers()
 })
 
@@ -652,7 +661,7 @@ describe('a held edit across a reload of the same tab', () => {
   })
 
   it("resends the earlier page's edit verbatim once the host confirms its lineage", () => {
-    heldState.take.mockReturnValueOnce({ lineageSeq: 7, ops: [heldDelete] })
+    heldState.take.mockReturnValueOnce([{ lineageSeq: 7, ops: [heldDelete] }])
     mountFollower('wf-a')
     ackResubscribe('wf-a', 7)
 
@@ -673,10 +682,9 @@ describe('a held edit across a reload of the same tab', () => {
   ])(
     "drops the earlier page's edit minted in lineage $stored when the host answers $acknowledged",
     ({ stored, acknowledged }) => {
-      heldState.take.mockReturnValueOnce({
-        lineageSeq: stored,
-        ops: [heldDelete],
-      })
+      heldState.take.mockReturnValueOnce([
+        { lineageSeq: stored, ops: [heldDelete] },
+      ])
       mountFollower('wf-a')
       ackResubscribe('wf-a', acknowledged)
 
@@ -684,4 +692,85 @@ describe('a held edit across a reload of the same tab', () => {
       expect(clientState.sent).toHaveLength(0)
     },
   )
+
+  const recordedOps = (workflowId: string): DocOp[] => {
+    const [, held] = heldState.record.mock.lastCall as [
+      string,
+      Map<string, { ops: DocOp[] }>,
+    ]
+    return held.get(workflowId)?.ops ?? []
+  }
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057288711
+  it('records the wire snapshot admission measured, not a value changed since', async () => {
+    const { enqueue } = mountFollower('wf-a')
+    bridge().subscribedWorkflowId = 'wf-a'
+    bridge().currentLineageSeq = 7
+    const value = { text: 'before' }
+    await enqueue([
+      { op: 'set_widget', node_id: '3', widget: 'text', value },
+    ] as GraphOperation[])
+    value.text = 'after'
+
+    window.dispatchEvent(new Event('pagehide'))
+
+    expect(recordedOps('wf-a')).toEqual([
+      expect.objectContaining({
+        op_id: clientState.sent[0].ops[0].op_id,
+        value: { text: 'before' },
+      }),
+    ])
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057288722
+  it('keeps an edit admission refused out of the reload hold', async () => {
+    const { enqueue } = mountFollower('wf-a')
+    bridge().subscribedWorkflowId = 'wf-a'
+    bridge().currentLineageSeq = 7
+    const cyclic: Record<string, unknown> = {}
+    cyclic.self = cyclic
+    await enqueue([
+      { op: 'set_widget', node_id: '3', widget: 'text', value: cyclic },
+    ] as GraphOperation[])
+    await enqueue([deleteNode('a-held')])
+
+    window.dispatchEvent(new Event('pagehide'))
+
+    expect(recordedOps('wf-a')).toEqual([
+      expect.objectContaining({ node_id: 'a-held' }),
+    ])
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057288726
+  it('holds a restored widget edit locally before resending it', () => {
+    const heldSet = {
+      ...heldDelete,
+      op: 'set_widget',
+      node_id: '3',
+      widget: 'text',
+      value: 'held',
+      op_id: 'held-set-op',
+    }
+    heldState.take.mockReturnValueOnce([{ lineageSeq: 7, ops: [heldSet] }])
+    mountFollower('wf-a')
+    ackResubscribe('wf-a', 7)
+
+    expect(projectionState.noteLocalWrites).toHaveBeenCalledWith(
+      [heldSet],
+      'wf-a',
+    )
+    expect(
+      projectionState.noteLocalWrites.mock.invocationCallOrder[0],
+    ).toBeLessThan(clientState.sendOps.mock.invocationCallOrder[0])
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057288734
+  it('forgets the holds earlier pages left when the signed-in user changes', async () => {
+    const userId = ref<string | null>('user-a')
+    mountFollower('wf-a', { userId })
+    userId.value = null
+    await nextTick()
+
+    expect(heldState.forgetAll).toHaveBeenCalled()
+  })
 })

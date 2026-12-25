@@ -398,6 +398,18 @@ describe('subgraph interior identity on reopen', () => {
     ])
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057288716
+  it('keeps a renumbered stamped widgetless node after the colliding root node is deleted', () => {
+    const state = start(['prompt', 'sink'])
+    const sink = state.subgraph.nodes.find((n) => n.type === 'sink')!
+    stamp(state, '8')
+    apply(state, { op: 'delete_node', node_id: 8, removed_links: [] }, 1)
+    state.graph.remove(state.graph.getNodeById(toNodeId(8))!)
+    reopen(state)
+    const sinks = state.subgraph.nodes.filter((n) => n.type === 'sink')
+    expect(sinks).toEqual([sink])
+  })
+
   it('keeps one stamped node whose only widget is not serialized on reopen', () => {
     const state = start(['prompt', 'preview'])
     stamp(state, '8')
@@ -476,6 +488,40 @@ describe('subgraph interior identity on reopen', () => {
     const replacement = sinks.find((n) => n !== stale)
     expect(replacement, 'replacement sink').toBeDefined()
     expect([...replacement!.pos]).toEqual([600, 600])
+  })
+
+  it('builds a widgetless peer replacement at the stale node position instead of adopting it', () => {
+    const state = start(['prompt', 'sink'])
+    const stale = state.subgraph.nodes.find((n) => n.type === 'sink')!
+    apply(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] },
+      1,
+    )
+    apply(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'sink',
+        pos: [...stale.pos],
+        node: {
+          id: 50,
+          type: 'sink',
+          pos: [...stale.pos],
+          inputs: [{ name: 'in', type: 'NUMBER', link: null }],
+          outputs: [],
+        },
+      },
+      2,
+    )
+    reopen(state)
+    const sinks = state.subgraph.nodes.filter((n) => n.type === 'sink')
+    expect(
+      sinks.some((n) => n !== stale),
+      'replacement sink',
+    ).toBe(true)
   })
 
   it('does not adopt a stale node with widgets on position alone', () => {
