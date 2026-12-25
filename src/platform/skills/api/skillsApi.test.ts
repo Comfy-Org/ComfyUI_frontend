@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/scripts/api'
 
-import { listBuiltinSkills, listSkillPacks } from './skillsApi'
+import {
+  isClientHeaderMissingRefusal,
+  listBuiltinSkills,
+  listSkillPacks,
+} from './skillsApi'
 
 vi.mock(import('@/scripts/api'))
 
@@ -77,6 +81,40 @@ describe('skill pack error responses', () => {
       })
     },
   )
+})
+
+describe('listSkillPacks ingest refusals', () => {
+  it('keeps the ingest code on a canonical error body', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      Response.json(
+        {
+          code: 'origin_not_allowed',
+          message: 'Session requests to the API must send X-Comfy-Client',
+        },
+        { status: 403 },
+      ),
+    )
+
+    const error = await listSkillPacks().catch((e: unknown) => e)
+
+    expect(error).toMatchObject({
+      name: 'SkillPacksApiError',
+      status: 403,
+      code: 'origin_not_allowed',
+    })
+    expect(isClientHeaderMissingRefusal(error)).toBe(true)
+  })
+
+  it('leaves the code unset when the body carries none', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      Response.json({ message: 'nope' }, { status: 403 }),
+    )
+
+    await expect(listSkillPacks()).rejects.toMatchObject({
+      status: 403,
+      code: undefined,
+    })
+  })
 })
 
 describe('listBuiltinSkills', () => {

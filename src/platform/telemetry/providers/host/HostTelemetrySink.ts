@@ -65,6 +65,8 @@ import type {
   HelpCenterOpenedMetadata,
   HelpResourceClickedMetadata,
   ImageLoadFailureMetadata,
+  InAppSurveyEvent,
+  InAppSurveyStage,
   LinkDedupDropMetadata,
   NamedValuesShadowDiffMismatchMetadata,
   NamedValuesShadowDiffSummaryMetadata,
@@ -80,6 +82,7 @@ import type {
   RunImageOutputMetadata,
   LocalMcpTelemetryEvent,
   ProjectsTelemetryEvent,
+  LineageTelemetryEvent,
   RunOnCloudTelemetryEvent,
   SearchQueryMetadata,
   SettingChangedMetadata,
@@ -105,6 +108,7 @@ import type {
   UiButtonClickMetadata,
   VersionUpdateSurfaceResolvedMetadata,
   VersionUpdateSurfaceShownMetadata,
+  MessageLifecycleRecordedMetadata,
   WorkflowCreatedMetadata,
   WorkflowImportMetadata,
   WorkflowSavedMetadata,
@@ -120,6 +124,10 @@ import {
   hostProactiveGreetingProperties,
   reportHostProactiveGreetingFailure,
 } from '@/platform/telemetry/hostProactiveGreeting'
+import {
+  IN_APP_SURVEY_EVENTS,
+  inAppSurveyProperties,
+} from '@/platform/telemetry/utils/inAppSurvey'
 import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNormalization'
 
 type HostTelemetryProperties = Parameters<
@@ -327,6 +335,10 @@ export class HostTelemetrySink implements TelemetryProvider {
     )
   }
 
+  trackInAppSurvey(stage: InAppSurveyStage, event: InAppSurveyEvent): void {
+    this.capture(IN_APP_SURVEY_EVENTS[stage], inAppSurveyProperties(event))
+  }
+
   trackEmailVerification(stage: 'opened' | 'requested' | 'completed'): void {
     const event =
       stage === 'opened'
@@ -446,6 +458,10 @@ export class HostTelemetrySink implements TelemetryProvider {
   }
 
   trackProjectsEvent(event: ProjectsTelemetryEvent): void {
+    this.capture(event.name, event.properties)
+  }
+
+  trackLineageEvent(event: LineageTelemetryEvent): void {
     this.capture(event.name, event.properties)
   }
 
@@ -696,6 +712,12 @@ export class HostTelemetrySink implements TelemetryProvider {
     metadata: VersionUpdateSurfaceResolvedMetadata,
   ): void {
     this.capture(TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED, metadata)
+  }
+
+  trackMessageLifecycleRecorded(
+    metadata: MessageLifecycleRecordedMetadata,
+  ): void {
+    this.capture(TelemetryEvents.MESSAGE_LIFECYCLE_RECORDED, metadata)
   }
 
   trackPromptEditorExposure(metadata: PromptEditorExposureMetadata): void {

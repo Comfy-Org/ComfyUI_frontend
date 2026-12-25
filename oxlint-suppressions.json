@@ -1751,7 +1751,7 @@
   },
   "src/core/graph/widgets/dynamicWidgets.ts": {
     "comfy/no-new-error-throw": {
-      "count": 7
+      "count": 5
     }
   },
   "src/core/graph/widgets/revealDynamicInputSlot.test.ts": {
@@ -2459,11 +2459,6 @@
       "count": 1
     }
   },
-  "src/platform/assets/components/sidebar/AssetsSidebarTab.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
   "src/platform/assets/composables/useAssetBrowser.perf.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -2845,11 +2840,6 @@
       "count": 5
     }
   },
-  "src/platform/billing/composables/useTopupCheckoutBanner.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
-    }
-  },
   "src/platform/billing/composables/useTopupOperation.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 9
@@ -2893,11 +2883,6 @@
   },
   "src/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/platform/billing/legacy160/platform/billing/composables/useTopupCheckoutBanner.ts": {
-    "comfy/no-new-error-throw": {
       "count": 1
     }
   },
@@ -2997,6 +2982,16 @@
   },
   "src/platform/billing/taxExemption/taxExemptionPort.test.ts": {
     "comfy/no-conditional-test-logic": {
+      "count": 1
+    }
+  },
+  "src/platform/bootstrap/bootstrapStore.ts": {
+    "comfy/no-new-error-throw": {
+      "count": 1
+    }
+  },
+  "src/platform/bootstrap/bootstrapTracer.ts": {
+    "comfy/no-new-error-throw": {
       "count": 1
     }
   },
@@ -3369,14 +3364,6 @@
       "count": 1
     }
   },
-  "src/platform/settings/settingStore.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    },
-    "vitest/no-conditional-expect": {
-      "count": 1
-    }
-  },
   "src/platform/skills/api/skillsApi.ts": {
     "comfy/no-new-error-throw": {
       "count": 4
@@ -3419,11 +3406,6 @@
   "src/platform/telemetry/imageFailureDiagnostics.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 2
-    }
-  },
-  "src/platform/telemetry/perf/bootstrapTracer.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
     }
   },
   "src/platform/telemetry/providers/cloud/DatadogRumTelemetryProvider.test.ts": {
@@ -4506,11 +4488,6 @@
   },
   "src/stores/appModeStore.test.ts": {
     "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "src/stores/bootstrapStore.ts": {
-    "comfy/no-new-error-throw": {
       "count": 1
     }
   },

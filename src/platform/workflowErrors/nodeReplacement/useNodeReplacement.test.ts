@@ -1093,6 +1093,42 @@ describe('useNodeReplacement', () => {
       ])
     })
 
+    it('restores and notifies the value widgets of a swap, not its buttons', () => {
+      const placeholder = createPlaceholderNode(1, 'OldGradient')
+      placeholder.last_serialization!.widgets_values = [1.5, 'stale']
+      const graph = createMockGraph([placeholder])
+      placeholder.graph = graph
+      showRootGraph(graph)
+      vi.mocked(collectAllNodes).mockReturnValue([placeholder])
+      const newNode = createNewNode(
+        [],
+        [],
+        [
+          { name: 'scale', value: 1 },
+          { name: '+', value: undefined },
+        ],
+      )
+      const [scale, button] = newNode.widgets!
+      scale.callback = vi.fn()
+      button.type = 'button'
+      button.callback = vi.fn()
+      vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
+
+      useNodeReplacement().replaceNodesInPlace([
+        makeMissingNodeType('OldGradient', {
+          new_node_id: 'NewGradient',
+          old_node_id: 'OldGradient',
+          old_widget_ids: null,
+          input_mapping: null,
+          output_mapping: null,
+        }),
+      ])
+
+      expect([scale.value, button.value]).toEqual([1.5, undefined])
+      expect(scale.callback).toHaveBeenCalledWith(1.5)
+      expect(button.callback).not.toHaveBeenCalled()
+    })
+
     it('lets the later mapping win when two mappings target one widget', () => {
       const placeholder = createPlaceholderNode(1, 'OldScaler')
       placeholder.last_serialization!.widgets_values = ['saved']

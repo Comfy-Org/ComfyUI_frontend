@@ -215,6 +215,40 @@ function undoReorder(state: State) {
 }
 
 describe('subgraph interior identity on reopen', () => {
+  it('leaves tied prompts alone while applying an independent peer edit', () => {
+    const state = start()
+    const first = byValue(state, 1)
+    const second = byValue(state, 2)
+    second.pos = [...first.pos]
+    second.widgets![0].value = 1
+    setDocValue(state, '8', 1)
+    apply(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'prompt',
+        pos: [600, 600],
+        node: {
+          id: 50,
+          type: 'prompt',
+          pos: [600, 600],
+          inputs: [],
+          outputs: [],
+          widgets_values: [5],
+        },
+      },
+      1,
+    )
+    const send = reopen(state)
+    setDocValue(state, '7', 70)
+    setDocValue(state, '8', 80)
+    setDocValue(state, '50', 55)
+    send()
+    expect(values(state)).toEqual([1, 1, 55])
+  })
+
   it.for([
     { label: '', restored: [] },
     { label: ' with restore stamps', restored: ['7', '8'] },
@@ -320,6 +354,9 @@ describe('subgraph interior identity on reopen', () => {
     undoReorder(state)
     const prompt = state.subgraph.nodes.find((n) => n.type === 'prompt')!
     const sink = state.subgraph.nodes.find((n) => n.type === 'sink')!
+    // Delivered after the reopen: a link recovered in the reopen frame onto a
+    // canvas that pairs one to one is kept as the user left it.
+    const send = reopen(state)
     apply(
       state,
       {
@@ -334,7 +371,7 @@ describe('subgraph interior identity on reopen', () => {
       },
       1,
     )
-    reopen(state)
+    send()
     const links = [...state.subgraph.links.values()].filter(
       (l) => Number(l.origin_id) >= 0,
     )

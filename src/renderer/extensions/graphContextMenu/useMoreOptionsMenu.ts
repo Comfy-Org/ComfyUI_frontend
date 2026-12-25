@@ -137,8 +137,11 @@ export function useMoreOptionsMenu() {
   const nodeOutputStore = useNodeOutputStore()
   const { can } = useProjectPermissions()
 
-  const { getImageMenuOptions, getPreviewResolutionOption } =
-    useImageMenuOptions()
+  const {
+    getImageMenuOptions,
+    getPreviewResolutionOption,
+    getHowItWasMadeOption,
+  } = useImageMenuOptions()
   const { hasMultipleOutputs } = useNodeOutputsExport()
   const {
     getNodeInfoOption,
@@ -336,6 +339,10 @@ export function useMoreOptionsMenu() {
         ? getPreviewResolutionOption(selectedNodes.value[0])
         : undefined
     if (previewResolutionOption) options.push(previewResolutionOption)
+    const howItWasMadeOption = isSingleNode.value
+      ? getHowItWasMadeOption(selectedNodes.value[0])
+      : undefined
+    if (howItWasMadeOption) options.push(howItWasMadeOption)
     const widgetName = invocationContext.value?.widgetName
     const widget = node?.widgets?.find((w) => w.name === widgetName)
     if (node && widget) {

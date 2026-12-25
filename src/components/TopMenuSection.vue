@@ -334,7 +334,10 @@ const isIntegratedTabBar = computed(
 const { isQueuePanelV2Enabled, isRunProgressBarEnabled } =
   useQueueFeatureFlags()
 const isQueueProgressOverlayEnabled = computed(
-  () => !isQueuePanelV2Enabled.value && !isActionBarsHidden.value,
+  () =>
+    !isQueuePanelV2Enabled.value &&
+    !isActionBarsHidden.value &&
+    !isChromeHiddenByStartScreen.value,
 )
 const shouldShowInlineProgressSummary = computed(
   () =>
