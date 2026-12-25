@@ -84,6 +84,7 @@ export type FrameOutcome =
 interface ProjectedFrame {
   outcome: Extract<FrameOutcome, { applied: true }>
   settledInteriorLinks: ApplyResult['settledInteriorLinks']
+  recoveredAdditions: ApplyResult['recoveredAdditions']
 }
 
 type RetryOutcome = Pick<
@@ -125,6 +126,25 @@ function withoutSettledLinks(
     if (left.length > 0) interiorLinkAdds.set(definitionId, new Set(left))
   }
   return { ...changes, interiorLinkAdds }
+}
+
+/**
+ * `changes` with its recovered keys replaced by what recovery decided, so a
+ * retry rebuilds what failed instead of deciding again against a canvas the
+ * failed attempt already changed.
+ */
+function withRecoveryDecided(
+  changes: FrameChanges,
+  decided: ApplyResult['recoveredAdditions'],
+): FrameChanges {
+  if (!decided) return changes
+  return {
+    ...changes,
+    interiorAdds: decided.interiorAdds,
+    interiorLinkAdds: decided.interiorLinkAdds,
+    interiorRecoveredAdds: undefined,
+    interiorRecoveredLinkAdds: undefined,
+  }
 }
 
 function linkChanges(links: ReadonlySet<string>): FrameChanges {
@@ -543,7 +563,7 @@ export class AgentCrdtProjection {
     context: RemoteApplyContext,
     mode: ApplyMode = 'merge',
   ): Extract<FrameOutcome, { applied: true }> {
-    const { outcome, settledInteriorLinks } = this.project(
+    const { outcome, settledInteriorLinks, recoveredAdditions } = this.project(
       workflowId,
       target,
       changes,
@@ -552,7 +572,10 @@ export class AgentCrdtProjection {
     )
     if (outcome.failureCount > 0)
       target.failedProjections.push({
-        changes: withoutSettledLinks(changes, settledInteriorLinks),
+        changes: withoutSettledLinks(
+          withRecoveryDecided(changes, recoveredAdditions),
+          settledInteriorLinks,
+        ),
         context,
         mode,
       })
@@ -568,20 +591,25 @@ export class AgentCrdtProjection {
   ): ProjectedFrame {
     const previous = this.projectingWorkflowId
     this.projectingWorkflowId = workflowId
-    const { createdNodeIds, failureCount, failureKinds, settledInteriorLinks } =
-      (() => {
-        try {
-          return this.applier.applyChanges(
-            target.follower.doc,
-            changes,
-            context,
-            mode,
-            target.follower.ownDeletions,
-          )
-        } finally {
-          this.projectingWorkflowId = previous
-        }
-      })()
+    const {
+      createdNodeIds,
+      failureCount,
+      failureKinds,
+      settledInteriorLinks,
+      recoveredAdditions,
+    } = (() => {
+      try {
+        return this.applier.applyChanges(
+          target.follower.doc,
+          changes,
+          context,
+          mode,
+          target.follower.ownDeletions,
+        )
+      } finally {
+        this.projectingWorkflowId = previous
+      }
+    })()
     if (createdNodeIds.length > 0) {
       recordDevEvent('agent_node_adapters_materialized', {
         workflowId,
@@ -598,6 +626,7 @@ export class AgentCrdtProjection {
         failureKinds,
       },
       settledInteriorLinks,
+      recoveredAdditions,
     }
   }
 }
