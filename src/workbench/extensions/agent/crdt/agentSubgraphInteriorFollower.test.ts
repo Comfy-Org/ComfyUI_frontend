@@ -120,6 +120,8 @@ function operation(id: string, version: number, payload: GraphOperation): Op {
 interface WorkflowOptions {
   rootIdCollidesWithInterior?: boolean
   secondHost?: boolean
+  /** Seeds interior source node 8 feeding node 7's `detail` input. */
+  seedSource?: boolean
 }
 
 function workflow(options: WorkflowOptions = {}): WorkflowJSON {
@@ -133,6 +135,12 @@ function workflow(options: WorkflowOptions = {}): WorkflowJSON {
   interior.id = toNodeId(7)
   subgraph.add(interior)
   subgraph.inputNode.slots[0].connect(interior.inputs[0], interior)
+  if (options.seedSource) {
+    const seed = LiteGraph.createNode('source')!
+    seed.id = toNodeId(8)
+    subgraph.add(seed)
+    seed.connect(0, interior, 1)
+  }
 
   const host = createTestSubgraphNode(subgraph, { id: 1 })
   graph.add(host)
@@ -271,6 +279,23 @@ function interiorDelete(
     node_id: 7,
     removed_links: removedLinks,
   }
+}
+
+/** Document ids of the interior links whose origin is interior `nodeId`. */
+function interiorLinksFrom(
+  state: ReturnType<typeof startFollower>,
+  nodeId: number,
+): string[] {
+  const ids: string[] = []
+  state.hostDoc.getMap<Y.Map<unknown>>('definitions').forEach((definition) => {
+    const links = definition.get('links')
+    if (!(links instanceof Y.Map)) return
+    links.forEach((link, id) => {
+      const entry = link instanceof Y.Map ? link.toJSON() : link
+      if (String(entry?.origin_id) === String(nodeId)) ids.push(id)
+    })
+  })
+  return ids
 }
 
 function peerNode(id: number, pos: [number, number]) {
@@ -1738,6 +1763,100 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
     expect(ids).toHaveLength(3)
     expect(ids).toEqual(expect.arrayContaining(['7', '50', '51']))
     expect(adapter.hasPendingFailure('workflow')).toBe(false)
+  })
+
+  /**
+   * Saves a canvas whose seed source 8 feeds node 7, then has the Agent
+   * delete 8 and add a same-type replacement 50 feeding 7.
+   */
+  function replaceSeedSource() {
+    const state = startFollower({ seedSource: true })
+    const saved = state.graph.serialize()
+    const seedLinks = interiorLinksFrom(state, 8)
+    expect(seedLinks).toHaveLength(1)
+    deliver(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 8, removed_links: seedLinks },
+      1,
+    )
+    deliver(state, peerAdd(50, [0, 0]), 2)
+    deliver(state, connectPeer(50), 3)
+    return { state, saved }
+  }
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051306484
+  it('builds a same-type replacement of a deleted seed when the canvas matches the document type for type', () => {
+    const { state, saved } = replaceSeedSource()
+
+    const { graph, adapter } = reopenWithAdapter(state.hostDoc, saved)
+    const { subgraph, sink } = interiors(graph)
+
+    const ids = subgraph.nodes.map((node) => String(node.id)).sort()
+    expect(ids).toEqual(['50', '7', '8'])
+    expect(subgraph.links.get(sink.inputs[1].link!)?.origin_id).toBe(
+      toNodeId(50),
+    )
+    expect(adapter.canvasAbsenceFromDocument('workflow')).toBe('removed')
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051306484
+  it('never pairs a same-type replacement with the seed the document deleted', () => {
+    const { state, saved } = replaceSeedSource()
+    deliver(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 51,
+        class_type: 'interior-node',
+        pos: [0, 200],
+        node: {
+          id: 51,
+          type: 'interior-node',
+          pos: [0, 200],
+          inputs: [
+            { name: 'value', type: 'NUMBER', link: null },
+            { name: 'detail', type: 'NUMBER', link: null },
+          ],
+          outputs: [],
+        },
+      },
+      4,
+    )
+    deliver(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 61,
+        from_node: 50,
+        from_slot: 0,
+        to_node: 51,
+        to_slot: 0,
+        link_type: 'NUMBER',
+      },
+      5,
+    )
+
+    const { graph, adapter } = reopenWithAdapter(state.hostDoc, saved)
+    const { subgraph, sink } = interiors(graph)
+
+    const ids = subgraph.nodes.map((node) => String(node.id)).sort()
+    expect(ids).toEqual(['50', '51', '7', '8'])
+    const origins = [...subgraph.links.values()].map((link) => [
+      String(link.origin_id),
+      String(link.target_id),
+    ])
+    expect(origins).toEqual(
+      expect.arrayContaining([
+        ['50', '7'],
+        ['50', '51'],
+      ]),
+    )
+    expect(subgraph.links.get(sink.inputs[1].link!)?.origin_id).toBe(
+      toNodeId(50),
+    )
+    expect(adapter.canvasAbsenceFromDocument('workflow')).toBe('removed')
   })
 
   it('builds no further copy of an added node whose id a root node holds on each reopen', () => {
