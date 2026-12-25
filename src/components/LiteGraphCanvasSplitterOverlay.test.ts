@@ -102,6 +102,42 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     ).toHaveValue('properties value')
   })
 
+  it.for(['left', 'right'] as const)(
+    'renders the %s sidebar as a full-screen overlay on narrow viewports',
+    async (location) => {
+      vi.mocked(useSettingStore().get).mockImplementation((id) => {
+        if (id === 'Comfy.Sidebar.Location') return location
+        if (id === 'Comfy.RightSidePanel.IsOpen') return false
+        return false
+      })
+      const sidebarTabStore = useSidebarTabStore()
+      sidebarTabStore.sidebarTabs = [
+        { id: 'probe', title: 'Probe', type: 'custom', render: () => {} },
+      ]
+      sidebarTabStore.activeSidebarTabId = 'probe'
+      const i18n = createI18n({
+        legacy: false,
+        locale: 'en',
+        messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } },
+      })
+      render(LiteGraphCanvasSplitterOverlay, {
+        slots: { 'side-bar-panel': '<div>Sidebar content</div>' },
+        global: { plugins: [getActivePinia()!, i18n] },
+      })
+
+      expect(
+        screen.getByRole('complementary', { name: 'Sidebar' }),
+      ).toHaveClass(
+        'max-md:absolute',
+        'max-md:inset-0',
+        'max-md:z-50',
+        'max-md:h-full',
+        'max-md:w-full',
+        'max-md:max-w-none',
+      )
+    },
+  )
+
   it('preserves side panel state during Agent node selection', async () => {
     renderStatefulSidePanels()
     await fireEvent.update(

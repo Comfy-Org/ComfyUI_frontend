@@ -13,7 +13,7 @@
         <div
           v-else
           :ref="setMainSplitterRef"
-          class="pointer-events-none min-w-0 flex-1 overflow-hidden"
+          class="pointer-events-none relative min-w-0 flex-1 overflow-hidden"
         >
           <SplitterGroup
             class="pointer-events-none border-none bg-transparent"
@@ -31,12 +31,15 @@
               :order="1"
               :class="
                 sidebarLocation === 'left'
-                  ? 'side-bar-panel pointer-events-auto bg-background focus-visible:outline-hidden'
+                  ? 'side-bar-panel pointer-events-auto bg-background focus-visible:outline-hidden max-md:absolute max-md:inset-0 max-md:z-50 max-md:h-full max-md:w-full max-md:max-w-none'
                   : cn(
                       'focus-visible:outline-hidden',
                       floatPropertiesPanel
                         ? 'pointer-events-none p-2'
                         : 'pointer-events-auto bg-background',
+                      !isSelectMode &&
+                        !floatPropertiesPanel &&
+                        'max-md:absolute max-md:inset-0 max-md:z-40 max-md:h-full max-md:w-full max-md:max-w-none',
                     )
               "
               :min-size="
@@ -69,7 +72,7 @@
               :tabindex="firstPanelRendered ? 0 : -1"
               :class="
                 cn(
-                  'pointer-events-auto',
+                  'pointer-events-auto max-md:hidden',
                   !firstPanelRendered && 'hidden',
                   sidebarLocation === 'left' && 'bg-border/50',
                   sidebarLocation === 'right' &&
@@ -162,7 +165,7 @@
               :tabindex="lastPanelRendered ? 0 : -1"
               :class="
                 cn(
-                  'pointer-events-auto',
+                  'pointer-events-auto max-md:hidden',
                   !lastPanelRendered && 'hidden',
                   sidebarLocation === 'right' && 'bg-border/50',
                   sidebarLocation === 'left' &&
@@ -181,12 +184,15 @@
               :order="3"
               :class="
                 sidebarLocation === 'right'
-                  ? 'side-bar-panel pointer-events-auto bg-background focus-visible:outline-hidden'
+                  ? 'side-bar-panel pointer-events-auto bg-background focus-visible:outline-hidden max-md:absolute max-md:inset-0 max-md:z-50 max-md:h-full max-md:w-full max-md:max-w-none'
                   : cn(
                       'focus-visible:outline-hidden',
                       floatPropertiesPanel
                         ? 'pointer-events-none p-2'
                         : 'pointer-events-auto bg-background',
+                      !isSelectMode &&
+                        !floatPropertiesPanel &&
+                        'max-md:absolute max-md:inset-0 max-md:z-40 max-md:h-full max-md:w-full max-md:max-w-none',
                     )
               "
               :min-size="
