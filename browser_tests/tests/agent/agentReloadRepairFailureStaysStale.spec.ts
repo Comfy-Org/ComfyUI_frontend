@@ -54,7 +54,8 @@ async function failNextSeedConnect(page: Page) {
   await page.evaluate((sourceId) => {
     const node = window.app!.graph.getNodeById(sourceId)!
     let owner: object = node
-    while (!Object.hasOwn(owner, 'connect')) owner = Object.getPrototypeOf(owner)
+    while (!Object.hasOwn(owner, 'connect'))
+      owner = Object.getPrototypeOf(owner)
     const proto = owner as { connect: (...args: unknown[]) => unknown }
     const connect = proto.connect
     proto.connect = function (this: { id: unknown }, ...args: unknown[]) {

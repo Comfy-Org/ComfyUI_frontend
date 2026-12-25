@@ -331,9 +331,7 @@ describe('AgentCrdtProjection graph reconfiguration', () => {
     liveGraph = graph
     failRepair()
     expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
-    hostEdit(() => {
-      for (const key of [...linksMap(host).keys()]) linksMap(host).delete(key)
-    })
+    hostEdit(() => linksMap(host).clear())
     expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(false)
   })
 
