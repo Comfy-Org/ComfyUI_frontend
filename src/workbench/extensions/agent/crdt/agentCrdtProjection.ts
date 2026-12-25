@@ -20,6 +20,7 @@ import {
 import type {
   ApplyMode,
   ApplyResult,
+  DocumentAbsence,
   FrameChanges,
   LiveGraphApplierDeps,
   NodeChange,
@@ -418,15 +419,19 @@ export class AgentCrdtProjection {
   }
 
   /**
-   * Whether the live canvas holds a root node, link or group the bound
-   * document of `workflowId` lacks. A catch-up applied in `merge` mode cannot
-   * remove what the document deleted while the tab was away, so this is the
-   * evidence that the canvas reflects the document. True when unbound.
+   * What the live canvas holds that the bound document of `workflowId` lacks
+   * (see {@link DocumentAbsence}). A catch-up applied in `merge` mode cannot
+   * remove what the document deleted while the tab was away, so `none` is the
+   * evidence that the canvas reflects the document. Deletions this tab's own
+   * ops made are not counted as removals. `removed` when unbound.
    */
-  canvasHoldsEntitiesAbsentFromDocument(workflowId: string): boolean {
+  canvasAbsenceFromDocument(workflowId: string): DocumentAbsence {
     const target = this.targets.get(workflowId)
-    if (!target) return true
-    return this.applier.holdsEntitiesAbsentFrom(target.follower.doc)
+    if (!target) return 'removed'
+    return this.applier.absenceFrom(
+      target.follower.doc,
+      target.follower.ownDeletions,
+    )
   }
 
   hasPendingFailure(workflowId: string): boolean {
@@ -571,6 +576,7 @@ export class AgentCrdtProjection {
             changes,
             context,
             mode,
+            target.follower.ownDeletions,
           )
         } finally {
           this.projectingWorkflowId = previous
