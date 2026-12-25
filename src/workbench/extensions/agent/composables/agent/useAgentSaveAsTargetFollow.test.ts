@@ -160,4 +160,28 @@ describe('useAgentSaveAsTargetFollow', () => {
 
     expect(panel.selectedWorkflow?.instanceId).toBe(copy.instanceId)
   })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26017#discussion_r5053071891
+  it('follows a second Save As of the copy made while the turn is still running', async () => {
+    const { workflows, panel, source, copy, turnRunning, show } =
+      await chatRetainedOnSource()
+    turnRunning.value = true
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+
+    const second = savedTab(
+      'workflows/Portrait Study v3.json',
+      '5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f',
+    )
+    workflows.attachWorkflow(second, 2)
+    await show(second)
+    workflows.reportSavedAs(copy, second)
+    await nextTick()
+    expect(panel.selectedWorkflow?.instanceId).toBe(source.instanceId)
+
+    turnRunning.value = false
+    await nextTick()
+
+    expect(panel.selectedWorkflow?.instanceId).toBe(second.instanceId)
+  })
 })

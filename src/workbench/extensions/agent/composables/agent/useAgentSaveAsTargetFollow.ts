@@ -80,13 +80,22 @@ export function useAgentSaveAsTargetFollow({
 
   onScopeDispose(
     workflowStore.onWorkflowSavedAs((event) => {
-      if (
-        panelStore.selectedWorkflow?.instanceId !== event.source.instanceId ||
-        movedChatId(event.target) === undefined ||
-        !isOpen(event.target)
-      )
+      if (movedChatId(event.target) === undefined || !isOpen(event.target))
         return
-      pair.value = event
+      const linked = pair.value
+      // A further Save As of the copy while the move still waits on a running
+      // turn extends the pair: the running turn keeps the original, and the
+      // newest copy is the side the chat now lives on.
+      if (
+        linked !== null &&
+        linked.target.instanceId === event.source.instanceId
+      )
+        pair.value = { source: linked.source, target: event.target }
+      else if (
+        panelStore.selectedWorkflow?.instanceId === event.source.instanceId
+      )
+        pair.value = event
+      else return
       align()
     }).off,
   )
