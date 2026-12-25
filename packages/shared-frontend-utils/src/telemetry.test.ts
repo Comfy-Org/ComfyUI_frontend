@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   isThirdPartyErrorNoise,
+  redactInviteToken,
   redactSensitiveText,
   stripUrlQuery,
 } from './telemetry'
@@ -60,6 +61,64 @@ describe('stripUrlQuery', () => {
   ])('keeps only the origin and path of $url', ({ url, expected }) => {
     expect(stripUrlQuery(url)).toBe(expected)
   })
+})
+
+describe('redactInviteToken', () => {
+  const LOGIN = 'https://a.example/cloud/login'
+  const encoded = (text: string, times: number): string =>
+    times === 0 ? text : encoded(encodeURIComponent(text), times - 1)
+
+  const tokens = [
+    { token: 'plain', value: 'abc' },
+    { token: 'fully encoded', value: '%61%62%63' },
+    { token: 'partially encoded', value: 'ab%2Fcd' },
+    { token: 'holding an encoded & and #', value: 'a+b%26c%23d' },
+  ]
+  const trailers = [
+    { trailer: 'nothing', rest: '' },
+    { trailer: 'another parameter', rest: '&utm_source=google%20ads' },
+    { trailer: 'a fragment', rest: '#top%20row' },
+  ]
+  const cases = tokens.flatMap((token) =>
+    trailers.map((trailer) => ({ ...token, ...trailer })),
+  )
+
+  it.for(cases)(
+    'redacts a $token token followed by $trailer',
+    ({ value, rest }) => {
+      expect(
+        redactInviteToken(`https://a.example/?invite=${value}${rest}`),
+      ).toBe(`https://a.example/?invite=[redacted]${rest}`)
+    },
+  )
+
+  it.for([1, 2, 3].flatMap((times) => cases.map((c) => ({ ...c, times }))))(
+    'redacts a $token token followed by $trailer inside a previousFullPath encoded $times times',
+    ({ value, rest, times }) => {
+      const url = (invite: string) =>
+        `${LOGIN}?previousFullPath=${encoded('/?a=1&invite=', times)}${invite}${encoded(rest, times)}&next=1#end`
+
+      expect(redactInviteToken(url(encoded(value, times)))).toBe(
+        url('[redacted]'),
+      )
+    },
+  )
+
+  it('keeps an outer parameter that follows a more deeply nested token', () => {
+    const url = (invite: string) =>
+      `${LOGIN}?previousFullPath=%2Fcheck%3FpreviousFullPath%3D%252F%253Finvite%253D${invite}%26x%3D1`
+
+    expect(redactInviteToken(url('ab%25252Fcd'))).toBe(url('[redacted]'))
+  })
+
+  it.for([0, 1, 2])(
+    'leaves a reinvite parameter encoded %s times untouched',
+    (times) => {
+      const url = `${LOGIN}?next=${encoded('/?reinvite=ab%2Fcd&x=1', times)}`
+
+      expect(redactInviteToken(url)).toBe(url)
+    },
+  )
 })
 
 describe('redactSensitiveText', () => {
