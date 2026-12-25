@@ -2599,63 +2599,34 @@ export class LiveGraphApplier {
       const subgraph = graph.rootGraph.subgraphs.get(definitionId)
       if (!subgraph) continue
       const kept = docLinks.get(definitionId)
-      const names = slotNames.get(definitionId)
+      const names = {
+        nodes: slotNames.get(definitionId),
+        inputs: definitionIoNames(doc, definitionId, 'inputs'),
+        outputs: definitionIoNames(doc, definitionId, 'outputs'),
+      }
+      const join = (link: InteriorLink) =>
+        liveJoinOfDocLink(link, subgraph, names, (docId) =>
+          this.liveInteriorNode(subgraph, definitionId, docId),
+        )
+      const keptJoins = new Set([...(kept?.values() ?? [])].map(join))
       const removedLinks = records?.get(definitionId)
       for (const key of linkKeys) {
-        const live = this.liveLinkOfDeleted(
-          subgraph,
-          definitionId,
-          key,
-          removedLinks?.get(key),
-          names,
-        )
-        if (
-          !live ||
-          [...(kept?.values() ?? [])].some((link) =>
-            this.joinsDocLink(subgraph, definitionId, live, link, names),
-          )
-        )
-          continue
+        // Load can renumber boundary links as well as interior links.
+        // Only a deletion without a record needs the legacy numeric lookup.
+        const record = removedLinks?.get(key)
+        const expected = record && join(record)
+        const id = parseLinkId(key)
+        const live = record
+          ? [...subgraph.links.values()].find(
+              (link) => liveJoinKey(link) === expected,
+            )
+          : id === undefined
+            ? undefined
+            : subgraph.links.get(id)
+        if (!live || keptJoins.has(liveJoinKey(live))) continue
         this.try(context, () => subgraph.removeLink(live.id))
       }
     }
-  }
-
-  /**
-   * The live link holding deleted document link `key`. LiteGraph can renumber
-   * an interior link and its endpoints on load, so a link whose record joins
-   * two interior nodes is found by its paired endpoints and slots, never by
-   * its document id; a live link another present document link joins is
-   * left alone. Without such a record the live link under the same id is
-   * the candidate.
-   */
-  private liveLinkOfDeleted(
-    subgraph: LGraph,
-    definitionId: string,
-    key: string,
-    record: InteriorLink | undefined,
-    names: ReadonlyMap<string, InteriorSlotNames> | undefined,
-  ): LLink | undefined {
-    if (record && !isInteriorIoEndpoint(record))
-      return [...subgraph.links.values()].find((live) =>
-        this.joinsDocLink(subgraph, definitionId, live, record, names),
-      )
-    const linkId = parseLinkId(key)
-    return linkId === undefined ? undefined : subgraph.links.get(linkId)
-  }
-
-  /** Whether `live` joins the same nodes and slots as document `link`. */
-  private joinsDocLink(
-    subgraph: LGraph,
-    definitionId: string,
-    live: LLink,
-    link: InteriorLink | undefined,
-    slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
-  ): boolean {
-    if (!link) return false
-    return joinsInteriorLink(live, link, slotNames, (docId) =>
-      this.liveInteriorNode(subgraph, definitionId, docId),
-    )
   }
 
   private applyInteriorUnpairedDeletes(
@@ -4998,35 +4969,6 @@ function docIdOfLive(
   return mapping.has(liveId) || mapping.unpaired.has(liveId)
     ? undefined
     : liveId
-}
-
-/** Whether `live` joins the same nodes and slots as document `link`. */
-function joinsInteriorLink(
-  live: LLink,
-  link: InteriorLink,
-  slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
-  resolve: (docId: string) => LGraphNode | null,
-): boolean {
-  if (isInteriorIoEndpoint(link)) return false
-  const origin = resolve(link.origin)
-  const target = resolve(link.target)
-  if (!origin || !target) return false
-  return (
-    live.origin_id === origin.id &&
-    live.target_id === target.id &&
-    live.origin_slot ===
-      liveOutputSlot(
-        origin,
-        slotNames?.get(link.origin)?.outputs,
-        link.originSlot,
-      ) &&
-    live.target_slot ===
-      resolveLiveInputSlot(
-        target,
-        slotNames?.get(link.target)?.inputs,
-        link.targetSlot,
-      )
-  )
 }
 
 /** A definition's document-to-live pairing, and whether a frame recorded it. */

@@ -189,7 +189,7 @@ function restoreFirstPrompt(host: HostDoc): void {
 const PEER_LINK_ID = 30
 
 /**
- * The seed with the second prompt feeding the sampler's positive input over
+ * The seed with a boundary input or the second prompt feeding the sampler's positive input over
  * interior link 30, and a root link that also holds id 30, so LiteGraph
  * renumbers the interior link on load.
  */
@@ -213,7 +213,7 @@ interface MutableWorkflow {
   definitions: { subgraphs: MutableDefinition[] }
 }
 
-function seedWithCollidingLinkId(): typeof seed {
+function seedWithCollidingLinkId(boundary = false): typeof seed {
   const saved = structuredClone(seed)
   const workflow = saved as unknown as MutableWorkflow
   const inner = workflow.definitions.subgraphs[0]
@@ -229,18 +229,25 @@ function seedWithCollidingLinkId(): typeof seed {
   }
   const positive = inner.inputs.find((i) => i.name === 'positive')
   if (!positive) throw new Error('Missing positive subgraph input')
-  positive.linkIds = []
-  inner.links = inner.links.filter((link) => link.id !== 13)
-  inner.links.push({
-    id: PEER_LINK_ID,
-    origin_id: 12,
-    origin_slot: 0,
-    target_id: 11,
-    target_slot: 1,
-    type: 'CONDITIONING',
-  } as { id: number })
+  if (boundary) {
+    const link = inner.links.find((candidate) => candidate.id === 13)
+    if (!link) throw new Error('Missing positive boundary link')
+    link.id = PEER_LINK_ID
+    positive.linkIds = [PEER_LINK_ID]
+  } else {
+    positive.linkIds = []
+    inner.links = inner.links.filter((link) => link.id !== 13)
+    inner.links.push({
+      id: PEER_LINK_ID,
+      origin_id: 12,
+      origin_slot: 0,
+      target_id: 11,
+      target_slot: 1,
+      type: 'CONDITIONING',
+    } as { id: number })
+    byId(inner.nodes, 12).outputs[0].links = [PEER_LINK_ID]
+  }
   input(byId(inner.nodes, 11), 'positive').link = PEER_LINK_ID
-  byId(inner.nodes, 12).outputs[0].links = [PEER_LINK_ID]
   inner.state.lastLinkId = PEER_LINK_ID
   byId(workflow.nodes, 10).outputs[0].links = [PEER_LINK_ID]
   input(byId(workflow.nodes, AGENT_SUBGRAPH_HOST_ID), 'clip').link =
@@ -283,6 +290,8 @@ function expectEveryTabLinks(
 function withoutPeerLink(saved: typeof seed): ExportedSubgraph {
   const replaced = structuredClone(saved.definitions.subgraphs[0])
   const inner = replaced as unknown as MutableDefinition
+  for (const input of inner.inputs)
+    input.linkIds = input.linkIds.filter((id) => id !== PEER_LINK_ID)
   inner.links = inner.links.filter((link) => link.id !== PEER_LINK_ID)
   for (const node of inner.nodes) {
     for (const input of node.inputs)
@@ -508,6 +517,34 @@ test.describe(
         await expectEveryTab(fresh.tabs, expected('replacement prompt'))
         fresh.broadcast(setText(host, 50, 'edited replacement'))
         await expectEveryTab(fresh.tabs, expected('edited replacement'))
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261785
+    test('a peer removes a renumbered boundary input in both tabs', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const saved = seedWithCollidingLinkId(true)
+      const host = agentSubgraphHostDocFor(saved)
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        await expectEveryTabLinks(fresh.tabs, {
+          renumbered: true,
+          rootClipLinked: true,
+        })
+        fresh.broadcast(host.seedDefinition(withoutPeerLink(saved)))
+        await Promise.all(
+          fresh.tabs.map(async ({ page }) => {
+            await expect
+              .poll(() => positiveLinkId(page), { timeout: 15000 })
+              .toBeNull()
+            expect(await rootClipLinked(page)).toBe(true)
+          }),
+        )
       } finally {
         await fresh.close()
       }
