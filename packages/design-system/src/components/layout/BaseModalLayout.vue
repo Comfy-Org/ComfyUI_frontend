@@ -303,6 +303,9 @@ function handleEscape(event: KeyboardEvent) {
 }
 
 defineExpose({
+  closeLeftPanel: () => {
+    if (!notMobile.value) mobileMenuOpen.value = false
+  },
   getContentScrollTop: () => contentContainer.value?.scrollTop ?? 0,
   setContentScrollTop: (scrollTop: number) => {
     if (contentContainer.value) contentContainer.value.scrollTop = scrollTop

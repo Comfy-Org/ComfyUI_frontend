@@ -1,5 +1,6 @@
 <template>
   <BaseModalLayout
+    ref="layoutRef"
     :labels="modalLayoutLabels"
     :content-title="$t('g.settings')"
     data-testid="settings-dialog"
@@ -170,6 +171,7 @@ const {
 
 const { fetchBalance } = useBillingContext()
 
+const layoutRef = ref<InstanceType<typeof BaseModalLayout>>()
 const navRef = ref<HTMLElement | null>(null)
 const activeCategoryKey = ref<string | null>(defaultCategory.value?.key ?? null)
 
@@ -282,6 +284,7 @@ function handleSearch(query: string) {
 
 function onNavItemClick(id: string) {
   activeCategoryKey.value = id
+  layoutRef.value?.closeLeftPanel()
 }
 
 const searchResults = computed<ISettingGroup[]>(() => getSearchResults(null))

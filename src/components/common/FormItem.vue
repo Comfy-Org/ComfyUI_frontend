@@ -8,9 +8,15 @@
       >
         <slot name="name-prefix" />
         {{ props.item.name }}
-        <Tooltip v-if="props.item.tooltip">
+        <Tooltip v-if="props.item.tooltip" open-on-click>
           <TooltipTrigger as-child>
-            <i class="icon-[lucide--info]" />
+            <button
+              type="button"
+              class="inline-flex size-6 shrink-0 items-center justify-center rounded-sm align-middle text-muted-foreground hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring"
+              :aria-label="props.item.tooltip"
+            >
+              <i class="icon-[lucide--info]" />
+            </button>
           </TooltipTrigger>
           <TooltipContent>{{ props.item.tooltip }}</TooltipContent>
         </Tooltip>

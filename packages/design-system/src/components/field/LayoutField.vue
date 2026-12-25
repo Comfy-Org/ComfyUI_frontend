@@ -17,7 +17,7 @@ defineProps<{
       cn('flex gap-2', singleline ? 'items-center justify-between' : 'flex-col')
     "
   >
-    <Tooltip :disabled="!tooltip">
+    <Tooltip :disabled="!tooltip" open-on-click>
       <TooltipTrigger as-child>
         <span
           :class="
