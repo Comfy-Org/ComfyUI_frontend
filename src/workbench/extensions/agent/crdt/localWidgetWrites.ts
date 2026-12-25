@@ -4,25 +4,7 @@ import type { GraphOperation } from './graphOperations'
 
 type SetWidgetOp = Extract<GraphOperation, { op: 'set_widget' }>
 
-/**
- * Widget registers the live graph has written but the document has not yet
- * caught up on. A register is one last-writer-wins value: a remote frame that
- * writes it while a local write is still in flight holds the value the host
- * built before that write reached it, so applying the frame would rewind the
- * widget and lose what was typed since. Such a frame is held back until the
- * document holds the local value, or the write settles without reaching the
- * document (host skipped or refused it, lineage broke).
- *
- * Only the latest local value per register is kept: an older in-flight write
- * settling (its echo, its ack) does not lift the hold while a newer one is
- * still out.
- */
-/**
- * The live interior node an interior write addresses: its subgraph
- * definition and its live id there. Every host instance of a definition shares
- * these interiors, so the register does not depend on which host the write
- * was routed through.
- */
+/** A live interior node: its subgraph definition and its id there. */
 export interface InteriorAddress {
   definitionId: string
   nodeId: string
@@ -38,15 +20,23 @@ export type ResolveInterior = (
   path: readonly string[],
 ) => InteriorAddress | null
 
+/**
+ * Widget registers the live graph has written but the document has not yet
+ * caught up on. A register is one last-writer-wins value: a remote frame that
+ * writes it while a local write is still in flight holds the value the host
+ * built before that write reached it, so applying the frame would rewind the
+ * widget and lose what was typed since. Such a frame is held back until the
+ * document holds the local value, or the write settles without reaching the
+ * document (host skipped or refused it, lineage broke).
+ *
+ * Only the latest local value per register is kept: an older in-flight write
+ * settling (its echo, its ack) does not lift the hold while a newer one is
+ * still out.
+ */
 export class LocalWidgetWrites {
   private readonly pending = new Map<string, unknown>()
   private readonly interiors = new Map<string, InteriorRegister>()
-  /** Interior op route (path + widget) to the register it was noted under. */
   private readonly routes = new Map<string, string>()
-  /**
-   * Interior op route to the definition it reached when noted. Kept after the
-   * write settles: a refusal arrives after its result settled the register.
-   */
   private readonly routeDefinitions = new Map<string, string>()
   private readonly turnedAway = new Set<string>()
 

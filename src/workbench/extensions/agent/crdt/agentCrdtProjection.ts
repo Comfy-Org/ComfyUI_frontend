@@ -154,10 +154,6 @@ function linkChanges(links: ReadonlySet<string>): FrameChanges {
   return { nodes: new Map(), widgets: new Map(), resyncNodes: new Map(), links }
 }
 
-/**
- * The live interior node at the end of host path `path`, walking one segment
- * per graph so an id is never re-split.
- */
 function liveInteriorAt(
   root: LGraph,
   path: readonly string[],
@@ -571,7 +567,6 @@ export class AgentCrdtProjection {
     })
   }
 
-  /** The definition each interior write reached when it was noted. */
   private notedDefinition(
     workflowId: string,
   ): (op: GraphOperation) => string | undefined {

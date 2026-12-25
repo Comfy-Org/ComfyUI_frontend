@@ -1889,7 +1889,6 @@ describe('FE-5428 pending interior widget edit', () => {
     state.adapter.discardPending('workflow')
   }
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26047#discussion_r5054044562
   it('keeps the promoted host widget with the held interior, pending and after the own echo', () => {
     const state = startFollower()
     const edit = localEdit()
@@ -1908,7 +1907,6 @@ describe('FE-5428 pending interior widget edit', () => {
     expect(surfaceWidgets(state)).toEqual({ value: 37 })
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26047#discussion_r5054044552
   it('keeps holding after the host the edit was routed through is removed', () => {
     const state = startFollower({ secondHost: true })
     typeLocally(state, localEdit('1'))

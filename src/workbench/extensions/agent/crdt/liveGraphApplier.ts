@@ -3204,7 +3204,6 @@ export class LiveGraphApplier {
       if (!names.has(target.widgetName)) continue
       if (!Object.hasOwn(record, target.widgetName)) continue
       const value = record[target.widgetName]
-      // A promoted view of a held interior register stays with the interior.
       if (
         isWidgetValue(value) &&
         this.holdsLocalWrite(liveInterior, target.widgetName, value)
