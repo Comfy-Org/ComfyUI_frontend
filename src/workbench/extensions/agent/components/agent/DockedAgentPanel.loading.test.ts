@@ -27,6 +27,7 @@ const rootModuleLoaded = vi.hoisted(() => {
 const rootMounted = vi.hoisted(() => vi.fn())
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(
   import('@/workbench/extensions/agent/composables/agent/useProactiveGreetingAssignment'),
 )
