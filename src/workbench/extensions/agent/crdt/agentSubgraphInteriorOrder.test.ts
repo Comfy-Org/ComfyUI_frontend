@@ -340,24 +340,24 @@ describe('PM-2809 subgraph interior identity', () => {
     )
   })
 
-  it('keeps document order among re-numbered interiors of one type', () => {
+  it('keeps position for re-numbered interiors whose type is not unique', () => {
     const { subgraph, apply } = followerSession(
       [
-        { id: 11, type: SAMPLER },
+        { id: 11, type: 'CLIPLoader' },
         { id: 12, type: SAMPLER },
-        { id: 13, type: 'CLIPLoader' },
+        { id: 13, type: SAMPLER },
       ],
       [
-        { id: 83, type: 'CLIPLoader' },
-        { id: 81, type: SAMPLER },
+        { id: 83, type: SAMPLER },
         { id: 82, type: SAMPLER },
+        { id: 81, type: 'CLIPLoader' },
       ],
     )
 
     apply(setSteps(12, 7))
 
     expect(steps(subgraph, 82)).toBe(7)
-    expect(steps(subgraph, 81)).toBe(20)
+    expect(steps(subgraph, 83)).toBe(20)
   })
 
   it('still reports a re-numbered interior whose type is not on the canvas', () => {

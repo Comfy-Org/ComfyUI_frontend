@@ -4293,23 +4293,50 @@ function pairInteriors(
   }
   const claimed = new Set(mapping.values())
   const remaining = liveNodes.filter((node) => !claimed.has(node.id))
-  const unmatched: string[] = []
-  for (const { id, type } of unpaired) {
-    const index =
-      type === undefined
-        ? -1
-        : remaining.findIndex((node) => node.type === type)
-    if (index === -1) {
-      unmatched.push(id)
+  const unique = uniqueTypePairs(unpaired, remaining)
+  const taken = new Set(unique.values())
+  for (const [index, { id }] of unpaired.entries()) {
+    const typed = unique.get(id)
+    if (typed !== undefined) {
+      mapping.set(id, typed)
       continue
     }
-    mapping.set(id, remaining[index].id)
-    remaining.splice(index, 1)
-  }
-  for (const [index, id] of unmatched.entries()) {
-    mapping.set(id, remaining[index].id)
+    const positional = remaining[index].id
+    if (!taken.has(positional)) mapping.set(id, positional)
   }
   return mapping
+}
+
+/**
+ * Pairs unpaired document interiors whose type occurs exactly once among the
+ * unpaired document interiors and exactly once among the remaining live nodes.
+ */
+function uniqueTypePairs(
+  unpaired: readonly DocInterior[],
+  remaining: readonly LGraphNode[],
+): Map<string, NodeId> {
+  const docCounts = countBy(unpaired, (interior) => interior.type)
+  const liveCounts = countBy(remaining, (node) => node.type)
+  const pairs = new Map<string, NodeId>()
+  for (const { id, type } of unpaired) {
+    if (type === undefined) continue
+    if (docCounts.get(type) !== 1 || liveCounts.get(type) !== 1) continue
+    const live = remaining.find((node) => node.type === type)
+    if (live) pairs.set(id, live.id)
+  }
+  return pairs
+}
+
+function countBy<T>(
+  items: readonly T[],
+  key: (item: T) => string | undefined,
+): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const item of items) {
+    const value = key(item)
+    if (value !== undefined) counts.set(value, (counts.get(value) ?? 0) + 1)
+  }
+  return counts
 }
 
 interface InteriorAdd<T> {

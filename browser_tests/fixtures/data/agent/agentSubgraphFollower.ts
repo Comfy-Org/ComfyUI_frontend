@@ -343,11 +343,7 @@ export function agentSubgraphReorderedInteriorFrames(): {
   return { initial, stepsEdit }
 }
 
-/**
- * The document numbers the subgraph interiors differently from the canvas
- * (10 -> 110, 11 -> 111) and lists them in reverse, so no interior pairs by
- * id and position alone would pair the sampler with the text encoder.
- */
+/** Frames whose document re-numbers and reverses the subgraph interiors. */
 export function agentSubgraphRenumberedInteriorFrames(): {
   initial: HostFrame[]
   stepsEdit: HostFrame

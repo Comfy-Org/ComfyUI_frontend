@@ -17,18 +17,14 @@ import {
   agentSubgraphReorderedInteriorFrames,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { sendHostFrames } from '@e2e/fixtures/utils/sendHostFrames'
 import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { expect, mergeTests } from '@playwright/test'
-import type { WebSocketRoute } from '@playwright/test'
 
 const test = mergeTests(agentTest, webSocketFixture)
-
-function sendFrames(socket: WebSocketRoute, frames: readonly unknown[]) {
-  for (const frame of frames) socket.send(JSON.stringify(frame))
-}
 
 test.describe(
   'Agent subgraph interior order',
@@ -144,7 +140,7 @@ test.describe(
       const frames = agentSubgraphRenumberedInteriorFrames()
 
       await test.step('the Agent document arrives with interiors re-numbered and reordered', async () => {
-        sendFrames(socket, frames.initial)
+        sendHostFrames(socket, frames.initial)
         await expect(
           nodes.getNodeLocator(String(AGENT_SUBGRAPH_CLIP_SOURCE_ID)),
         ).toBeVisible()
