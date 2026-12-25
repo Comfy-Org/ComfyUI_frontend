@@ -9,6 +9,7 @@ import type {
   ModelBrowserAsset,
   TagsOperationResult,
 } from '@comfyorg/assets-core/schema'
+import { parseAssetTimestamp } from '@comfyorg/assets-core/timestamp'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useAsyncState, useEventListener, whenever } from '@vueuse/core'
 import { delay, difference, uniqBy } from 'es-toolkit'
@@ -44,7 +45,6 @@ import { assetService } from '@/platform/assets/services/assetService'
 import type { AssetPaginationOptions } from '@/platform/assets/services/assetService'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import { parseAssetTimestamp } from '@/platform/assets/utils/assetTimestamp'
 import {
   extraNodesListing,
   isLoadVaeModel,

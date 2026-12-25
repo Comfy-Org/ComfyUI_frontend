@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { parseAssetTimestamp } from './assetTimestamp'
+import { parseAssetTimestamp } from './timestamp'
 
 describe(parseAssetTimestamp, () => {
   const originalTimeZone = process.env.TZ

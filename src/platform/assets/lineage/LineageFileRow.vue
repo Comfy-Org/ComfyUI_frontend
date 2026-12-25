@@ -55,6 +55,7 @@
 <script setup lang="ts">
 import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { parseAssetTimestamp } from '@comfyorg/assets-core/timestamp'
 import Button from '@comfyorg/design-system/button/Button'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import type { LineageGroup } from '@comfyorg/ingest-types'
@@ -91,7 +92,7 @@ const thumbnail = computed(() => {
 
 const createdOn = computed(() => {
   if (file.value.phase !== 'ready') return undefined
-  const created = new Date(file.value.asset.created_at)
+  const created = new Date(parseAssetTimestamp(file.value.asset.created_at))
   if (Number.isNaN(created.getTime())) return undefined
   return d(created, { month: 'short', day: 'numeric' })
 })

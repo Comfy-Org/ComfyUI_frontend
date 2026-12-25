@@ -6,11 +6,11 @@ import {
   getAssetType as getAssetSourceType,
 } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { parseAssetTimestamp } from '@comfyorg/assets-core/timestamp'
 
 import { getStoredOutputIdentity } from '@/platform/assets/adapters/outputAssetResolver'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import { parseAssetTimestamp } from '@/platform/assets/utils/assetTimestamp'
 import { getAssetViewUrl } from '@/platform/assets/utils/assetUrlUtil'
 import { findLast } from '@/utils/arrayUtil'
 import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'

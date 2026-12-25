@@ -39,6 +39,11 @@
       "@comfyorg/assets-core": "./src/query.ts",
       "types": "./dist-types/query.d.ts",
       "default": "./src/query.ts"
+    },
+    "./timestamp": {
+      "@comfyorg/assets-core": "./src/timestamp.ts",
+      "types": "./dist-types/timestamp.d.ts",
+      "default": "./src/timestamp.ts"
     }
   },
   "scripts": {

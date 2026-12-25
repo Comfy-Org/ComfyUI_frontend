@@ -103,6 +103,7 @@ function refusal(status: number, headers: Record<string, string> = {}) {
 let opened: AssetLineageResponse
 let sourcePages: (AssetLineageSourcesResponse | Error)[]
 let failedFileReads: number
+let fileCreatedAt: string
 
 function pageRequests() {
   return vi
@@ -114,6 +115,7 @@ function pageRequests() {
 beforeEach(() => {
   sourcePages = []
   failedFileReads = 0
+  fileCreatedAt = '2026-12-10T12:00:00Z'
   vi.spyOn(ingestApiClient, 'get').mockImplementation(async (url) => {
     if (url.endsWith('/lineage')) return { data: opened }
     if (url.endsWith('/lineage/sources')) {
@@ -129,7 +131,7 @@ beforeEach(() => {
         id,
         name: `${id}.png`,
         tags: ['input'],
-        created_at: '2026-12-10T12:00:00Z',
+        created_at: fileCreatedAt,
         updated_at: '2026-12-10T12:00:00Z',
       },
     }
@@ -147,6 +149,13 @@ function renderSources(response: AssetLineageResponse, isUpload = false) {
 }
 
 describe('Sources', () => {
+  it('reads a file date without a time zone as UTC', async () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    fileCreatedAt = '2026-12-10T02:00:00'
+    renderSources(lineage([input('image', { state: 'ok', asset_id: 'photo' })]))
+    expect(await screen.findByText('Dec 9')).toBeInTheDocument()
+  })
+
   it.for<[string, Partial<LineageInput>, string]>([
     ['ok', { state: 'ok', asset_id: 'photo' }, 'photo.png'],
     ['external', { state: 'external', asset_id: 'linked' }, 'linked.png'],

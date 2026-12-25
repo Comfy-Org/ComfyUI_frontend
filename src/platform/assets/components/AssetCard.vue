@@ -144,6 +144,7 @@
 
 <script setup lang="ts">
 import { getAssetCardTitle } from '@comfyorg/assets-core/metadata'
+import { parseAssetTimestamp } from '@comfyorg/assets-core/timestamp'
 import Badge from '@comfyorg/design-system/badge/Badge'
 import IconGroup from '@comfyorg/design-system/button-group/IconGroup'
 import Button from '@comfyorg/design-system/button/Button'
@@ -163,7 +164,6 @@ import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBro
 import { canCreateNodeForAsset } from '@/platform/assets/integration/resolveModelNodeFromAsset'
 import { assetService } from '@/platform/assets/services/assetService'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
-import { parseAssetTimestamp } from '@/platform/assets/utils/assetTimestamp'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useDialogStore } from '@/stores/dialogStore'
