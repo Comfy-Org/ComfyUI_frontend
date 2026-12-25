@@ -165,6 +165,18 @@ test.describe(
           message: 'the report must sit above a bottom toast',
         })
         .toBe(false)
+
+      await page.setViewportSize({ width: 1150, height: 600 })
+      await toast.evaluate((element) => (element.style.height = '520px'))
+      await expect(toast).toHaveCSS('height', '520px')
+      await expect(report).toBeInViewport({ ratio: 1 })
+      await expect(
+        report.getByText('The agent added 3 nodes to the graph'),
+      ).toBeInViewport({ ratio: 1 })
+
+      await toast.evaluate((element) => (element.style.height = '56px'))
+      await expect.poll(() => locatorsOverlap(report, toast)).toBe(false)
+      await expect(report).toBeInViewport({ ratio: 1 })
     })
   },
 )
