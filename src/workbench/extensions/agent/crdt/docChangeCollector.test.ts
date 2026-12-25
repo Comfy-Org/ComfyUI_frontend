@@ -266,6 +266,35 @@ describe('DocChangeCollector', () => {
     )
   })
 
+  it('drops only absent descendants when an outer definition loses its container', () => {
+    const { doc, collector } = setup()
+    const definitions = doc.getMap('definitions')
+    const child = () =>
+      new Y.Map<unknown>([
+        ['nodes', new Y.Map([['7', docNode()]])],
+        ['links', new Y.Map([['9', { id: 9 }]])],
+      ])
+    const children = new Y.Map([
+      ['gone', child()],
+      ['moved', child()],
+    ])
+    definitions.set(
+      'outer',
+      new Y.Map([['definitions', new Y.Map([['subgraphs', children]])]]),
+    )
+    collector.take()
+    doc.transact(() => {
+      definitions.set('outer', new Y.Map())
+      definitions.set('moved', child())
+    })
+    const changes = collector.take()
+    expect(changes.interiorDefinitions).toContain('gone')
+    expect(changes.interiorDeletes).toEqual(new Map([['gone', new Set(['7'])]]))
+    expect(changes.interiorLinkDeletes).toEqual(
+      new Map([['gone', new Set(['9'])]]),
+    )
+  })
+
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5026302185
   it('collects nested definitions when their container is created or replaced', () => {
     const { doc, collector } = setup()
@@ -294,6 +323,8 @@ describe('DocChangeCollector', () => {
     container.set('subgraphs', new Y.Map([['b', stamped('b')]]))
     changes = collector.take()
     expect(changes.interiorAdds?.get('b')).toEqual(new Set(['peer']))
+    expect(changes.interiorDefinitions).toContain('a')
+    expect(changes.interiorDeletes).toEqual(new Map([['a', new Set(['peer'])]]))
   })
 
   it('records interior widget edits under their definition and node (FE-3468)', () => {

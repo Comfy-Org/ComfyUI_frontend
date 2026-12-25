@@ -166,6 +166,15 @@ export interface FrameChanges {
   /** Interior link keys to drop from the canvas unless the document holds them on the same nodes. */
   interiorLinkDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
+  /**
+   * The document record of each link in `interiorLinkDeletes` that a
+   * definition replacement dropped, as it stood before the replacement.
+   */
+  interiorLinkDeleteRecords?: ReadonlyMap<
+    string,
+    ReadonlyMap<string, InteriorLink>
+  >
+
   /** Live interior node ids to drop when no document node is paired to them. */
   interiorUnpairedDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
@@ -1550,6 +1559,7 @@ export class LiveGraphApplier {
           doc,
           changes.interiorLinkDeletes,
           context,
+          changes.interiorLinkDeleteRecords,
         )
         this.applyInteriorUnpairedDeletes(
           graph,
@@ -2580,6 +2590,7 @@ export class LiveGraphApplier {
     doc: Y.Doc,
     deletes: FrameChanges['interiorLinkDeletes'],
     context: RemoteApplyContext,
+    records?: FrameChanges['interiorLinkDeleteRecords'],
   ): void {
     if (!deletes || deletes.size === 0) return
     const docLinks = readSubgraphInteriorLinks(doc)
@@ -2589,18 +2600,48 @@ export class LiveGraphApplier {
       if (!subgraph) continue
       const kept = docLinks.get(definitionId)
       const names = slotNames.get(definitionId)
+      const removedLinks = records?.get(definitionId)
       for (const key of linkKeys) {
-        const linkId = parseLinkId(key)
-        const live =
-          linkId === undefined ? undefined : subgraph.links.get(linkId)
+        const live = this.liveLinkOfDeleted(
+          subgraph,
+          definitionId,
+          key,
+          removedLinks?.get(key),
+          names,
+        )
         if (
           !live ||
-          this.joinsDocLink(subgraph, definitionId, live, kept?.get(key), names)
+          [...(kept?.values() ?? [])].some((link) =>
+            this.joinsDocLink(subgraph, definitionId, live, link, names),
+          )
         )
           continue
         this.try(context, () => subgraph.removeLink(live.id))
       }
     }
+  }
+
+  /**
+   * The live link holding deleted document link `key`. LiteGraph can renumber
+   * an interior link and its endpoints on load, so a link whose record joins
+   * two interior nodes is found by its paired endpoints and slots, never by
+   * its document id; a live link another present document link joins is
+   * left alone. Without such a record the live link under the same id is
+   * the candidate.
+   */
+  private liveLinkOfDeleted(
+    subgraph: LGraph,
+    definitionId: string,
+    key: string,
+    record: InteriorLink | undefined,
+    names: ReadonlyMap<string, InteriorSlotNames> | undefined,
+  ): LLink | undefined {
+    if (record && !isInteriorIoEndpoint(record))
+      return [...subgraph.links.values()].find((live) =>
+        this.joinsDocLink(subgraph, definitionId, live, record, names),
+      )
+    const linkId = parseLinkId(key)
+    return linkId === undefined ? undefined : subgraph.links.get(linkId)
   }
 
   /** Whether `live` joins the same nodes and slots as document `link`. */
@@ -2848,6 +2889,7 @@ export class LiveGraphApplier {
     const unpaired = [...ids].filter((id) => !this.interiorIds.has(id))
     if (unpaired.length === 0) return
     const docTypes = readSubgraphInteriorTypes(doc)
+    const removed = readRemovedSubgraphInteriors(doc)
     for (const definitionId of unpaired) {
       const subgraph = graph.rootGraph.subgraphs.get(definitionId)
       const types = docTypes.get(definitionId)
@@ -2855,12 +2897,23 @@ export class LiveGraphApplier {
       // An undo or autosave can leave stamped nodes on the canvas, and a
       // stale canvas can hold a node a peer has since replaced. Pair only
       // on evidence; whatever stays unpaired is built by the add loop.
+      const added = changes.interiorAdds?.get(definitionId)
+      const interiors = readDocInteriors(doc, definitionId, types)
+      const mapping = pairInteriors(interiors, subgraph.nodes)
+      // A node added in this frame must not absorb a deleted node the canvas
+      // still holds; leave additions unpaired so the add loop builds them.
       this.interiorIds.set(
         definitionId,
-        pairInteriors(
-          readDocInteriors(doc, definitionId, types),
-          subgraph.nodes,
-        ),
+        mayHideRemoval(
+          mapping,
+          added,
+          removed.get(definitionId)?.nodes ?? NOTHING_REMOVED.nodes,
+        )
+          ? pairInteriors(
+              interiors.filter(({ id }) => !added?.has(id)),
+              subgraph.nodes,
+            )
+          : mapping,
       )
     }
   }
@@ -4412,6 +4465,30 @@ class InteriorPairing {
   }
 
   /**
+   * Pairs a stamped node the canvas holds under its own id and type when no
+   * other unpaired document node has content evidence for that live node. A
+   * renumbered seed holding the id still carries its seed's position or
+   * widget values, so it is left for the seed.
+   */
+  pairHeldOwnIds(): void {
+    for (const interior of this.docs) {
+      if (!interior.stamped || interior.type === undefined) continue
+      const live = this.lives.find(
+        (node) =>
+          String(node.id) === interior.id && node.type === interior.type,
+      )
+      if (
+        !live ||
+        this.docs.some(
+          (doc) => doc !== interior && interiorEvidence(doc, live) > 0,
+        )
+      )
+        continue
+      this.pair(interior, live)
+    }
+  }
+
+  /**
    * Pairs a document node LiteGraph renumbered on load (a node outside the
    * definition holds its id) by type, when it is the only such node of its
    * type left and one live node of that type is left: seeds first, then
@@ -4552,23 +4629,31 @@ function heldRecoveries({
     (key) => stampOf('interior_node_order', key),
     liveOf,
   )
+  const heldNodes = new Set(
+    [...nodes].filter(
+      (key) =>
+        seen.held.has(key) || seen.covers(stampOf('interior_node_order', key)),
+    ),
+  )
   const touchesHeld = (link: InteriorLink | null | undefined) =>
     link != null && (seen.held.has(link.origin) || seen.held.has(link.target))
+  // A recovered node this reopen builds was never on the saved canvas, so the
+  // canvas cannot have seen, or disconnected, a link that ends on it.
+  const endsOnRebuilt = (link: InteriorLink | null | undefined) =>
+    link != null &&
+    [link.origin, link.target].some(
+      (key) => nodes.has(key) && !heldNodes.has(key),
+    )
   return {
     all: seen.all,
-    nodes: new Set(
-      [...nodes].filter(
-        (key) =>
-          seen.held.has(key) ||
-          seen.covers(stampOf('interior_node_order', key)),
-      ),
-    ),
+    nodes: heldNodes,
     links: new Set(
       [...links].filter((key) => {
         const link = docLinks?.get(key)
         return (
           (seen.covers(stampOf('interior_link_order', key)) ||
             touchesHeld(link)) &&
+          !endsOnRebuilt(link) &&
           !(link && replacesStaleLink(subgraph, link, liveOf))
         )
       }),
@@ -4693,11 +4778,31 @@ function pairRecoveredInteriors({
   )
   pairing.pairByContent()
   pairing.pairSoleSeeds()
+  pairing.pairHeldOwnIds()
   pairing.pairRenumbered({ recovered, stampOf, takenElsewhere })
   const mapping = pairing.result()
   for (const node of liveNodes)
     if (deleted(node)) mapping.unpaired.add(String(node.id))
   return mapping
+}
+
+/**
+ * Whether `mapping` pairs a node `added` in this frame with a live node under
+ * another id while the document has `removed` interiors of the definition.
+ * That live node may be a deleted node the canvas still holds, such as a
+ * renumbered seed whose deletion found no recorded pairing. Pairing them
+ * would send the addition's edits to the deleted node and hide its deletion
+ * from {@link LiveGraphApplier.absenceFrom}.
+ */
+function mayHideRemoval(
+  mapping: ReadonlyMap<string, NodeId>,
+  added: ReadonlySet<string> | undefined,
+  removed: ReadonlySet<string>,
+): boolean {
+  if (!added?.size || !removed.size) return false
+  for (const [docId, liveId] of mapping)
+    if (added.has(docId) && String(liveId) !== docId) return true
+  return false
 }
 
 /** The live node of `subgraph` under `liveId`, if any. */
