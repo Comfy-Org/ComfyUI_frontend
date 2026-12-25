@@ -175,6 +175,12 @@ export interface FrameChanges {
     ReadonlyMap<string, InteriorLink>
   >
 
+  /**
+   * Boundary slot names of each definition in `interiorLinkDeleteRecords`
+   * before the replacement, which the records' slot indexes refer to.
+   */
+  interiorLinkDeleteIoNames?: ReadonlyMap<string, DefinitionIoNames>
+
   /** Live interior node ids to drop when no document node is paired to them. */
   interiorUnpairedDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
@@ -1560,6 +1566,7 @@ export class LiveGraphApplier {
           changes.interiorLinkDeletes,
           context,
           changes.interiorLinkDeleteRecords,
+          changes.interiorLinkDeleteIoNames,
         )
         this.applyInteriorUnpairedDeletes(
           graph,
@@ -2591,6 +2598,7 @@ export class LiveGraphApplier {
     deletes: FrameChanges['interiorLinkDeletes'],
     context: RemoteApplyContext,
     records?: FrameChanges['interiorLinkDeleteRecords'],
+    priorIoNames?: FrameChanges['interiorLinkDeleteIoNames'],
   ): void {
     if (!deletes || deletes.size === 0) return
     const docLinks = readSubgraphInteriorLinks(doc)
@@ -2604,10 +2612,14 @@ export class LiveGraphApplier {
         inputs: definitionIoNames(doc, definitionId, 'inputs'),
         outputs: definitionIoNames(doc, definitionId, 'outputs'),
       }
+      const resolve = (docId: string) =>
+        this.liveInteriorNode(subgraph, definitionId, docId)
       const join = (link: InteriorLink) =>
-        liveJoinOfDocLink(link, subgraph, names, (docId) =>
-          this.liveInteriorNode(subgraph, definitionId, docId),
-        )
+        liveJoinOfDocLink(link, subgraph, names, resolve)
+      // Survivors name replacement slots; dropped records name prior slots.
+      const prior = { ...names, ...priorIoNames?.get(definitionId) }
+      const joinDropped = (link: InteriorLink) =>
+        liveJoinOfDocLink(link, subgraph, prior, resolve)
       const keptJoins = new Set([...(kept?.values() ?? [])].map(join))
       const removedLinks = records?.get(definitionId)
       for (const key of linkKeys) {
@@ -2615,7 +2627,7 @@ export class LiveGraphApplier {
           subgraph,
           key,
           removedLinks?.get(key),
-          join,
+          joinDropped,
         )
         if (!live || keptJoins.has(liveJoinKey(live))) continue
         this.try(context, () => {
@@ -5044,10 +5056,14 @@ function interiorNodeAbsence(
 }
 
 /** A definition's slot names in document order: interior nodes and its IO. */
-interface DefinitionSlotNames {
-  nodes: ReadonlyMap<string, InteriorSlotNames> | undefined
+/** Boundary input and output names of one definition, in document order. */
+export interface DefinitionIoNames {
   inputs: readonly string[]
   outputs: readonly string[]
+}
+
+interface DefinitionSlotNames extends DefinitionIoNames {
+  nodes: ReadonlyMap<string, InteriorSlotNames> | undefined
 }
 
 /**

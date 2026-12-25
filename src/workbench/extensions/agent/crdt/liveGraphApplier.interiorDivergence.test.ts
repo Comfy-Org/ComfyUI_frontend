@@ -513,3 +513,92 @@ describe('LiveGraphApplier.applyChanges over a deleted boundary link', () => {
     expect(subgraph.outputs[0].isConnected).toBe(false)
   })
 })
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5053765437
+describe('LiveGraphApplier.applyChanges over a dropped renumbered output link', () => {
+  beforeEach(() => {
+    LiteGraph.registerNodeType('Pipe', PipeNode)
+  })
+
+  it.for<{
+    mode: string
+    reshape: (definition: ExportedSubgraph) => void
+  }>([
+    { mode: 'unchanged', reshape: () => {} },
+    {
+      mode: 'renamed',
+      reshape: (definition) => {
+        definition.outputs![0].name = 'renamed'
+      },
+    },
+    {
+      mode: 'reordered',
+      reshape: (definition) => {
+        definition.outputs!.reverse()
+        definition.links![0].target_slot = 0
+      },
+    },
+  ])(
+    'removes it and keeps the sibling when outputs are $mode',
+    ({ reshape }) => {
+      const { graph, subgraph } = rootWithHost()
+      const pipe = addInterior(subgraph, 1, 'Pipe')
+      subgraph.addOutput('first', 'INT')
+      subgraph.addOutput('second', 'INT')
+      subgraph.outputs[0].connect(pipe.outputs[0], pipe)
+      subgraph.outputs[1].connect(pipe.outputs[0], pipe)
+      const dropped = subgraph.outputs[0].linkIds[0]
+      const kept = subgraph.outputs[1].linkIds[0]
+      const replacement = subgraph.asSerialisable()
+      replacement.links = (replacement.links ?? []).filter(
+        (link) => link.id === kept,
+      )
+      reshape(replacement)
+      const doc = docWith(subgraph.id, [replacement])
+      const applier = new LiveGraphApplier({ getGraph: () => graph })
+      // The document numbered the dropped link 99; the canvas renumbered it.
+      const key = '99'
+
+      applier.applyChanges(
+        doc,
+        {
+          nodes: new Map(),
+          widgets: new Map(),
+          resyncNodes: new Map(),
+          links: new Set(),
+          interiorDefinitions: new Set([subgraph.id]),
+          interiorLinkDeletes: new Map([[subgraph.id, new Set([key])]]),
+          interiorLinkDeleteRecords: new Map([
+            [
+              subgraph.id,
+              new Map([
+                [
+                  key,
+                  {
+                    id: 99,
+                    origin: '1',
+                    originSlot: 0,
+                    target: '-20',
+                    targetSlot: 0,
+                  },
+                ],
+              ]),
+            ],
+          ]),
+          interiorLinkDeleteIoNames: new Map([
+            [subgraph.id, { inputs: [], outputs: ['first', 'second'] }],
+          ]),
+        },
+        { actor: 'peer', opIds: [] },
+        'merge',
+      )
+
+      expect(subgraph.links.has(dropped)).toBe(false)
+      expect(subgraph.links.has(kept)).toBe(true)
+      const byName = Object.fromEntries(
+        subgraph.outputs.map((output) => [output.name, output.linkIds]),
+      )
+      expect(byName).toEqual({ first: [], second: [kept] })
+    },
+  )
+})
