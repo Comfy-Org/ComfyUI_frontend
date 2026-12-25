@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+
 import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
@@ -1218,6 +1220,132 @@ test.describe(
           )
           await expectInteriorTypes(reopened.tabs, localId, {
             CLIPTextEncode: 2,
+            KSampler: 1,
+          })
+        })
+      } finally {
+        await reopened.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5053554936
+    test('FE-5428 shows one copy of an Agent-added interior node the user dragged after a root id collision beside the user’s own unsent node when the saved workflow is reopened', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(180000)
+      const collidingId = 30
+      const host = agentSubgraphHostDoc()
+      host.apply([encoderAdd(host, collidingId, [100, 1400], false)])
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      const [a] = tabs
+      let saved: WorkflowJSON
+      let renumbered = ''
+      let localId = ''
+      try {
+        renumbered =
+          await test.step('the Agent adds an interior encoder under the root encoder id', async () => {
+            sendToAll(
+              tabs,
+              host.apply([encoderAdd(host, collidingId, [100, 900], true)]),
+            )
+            await expect
+              .poll(() => interiorTypeCounts(a.page))
+              .toMatchObject({ CLIPTextEncode: 2, KSampler: 1 })
+            return a.page.evaluate(() => {
+              const canvas = window.app!.canvas
+              const node = canvas.graph!.nodes.find(
+                ({ type, pos }) =>
+                  type === 'CLIPTextEncode' && pos[0] === 100 && pos[1] === 900,
+              )!
+              canvas.centerOnNode(node)
+              canvas.setDirty(true, true)
+              return String(node.id)
+            })
+          })
+        expect(renumbered).not.toBe(String(collidingId))
+
+        await test.step('the user drags that encoder and adds an encoder of their own', async () => {
+          const header = a.nodes
+            .getNodeLocator(renumbered)
+            .locator('[data-testid^="node-header-"]')
+          await expect(header).toBeVisible()
+          const box = await header.boundingBox()
+          assert(box)
+          const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+          await a.page.mouse.move(x, y, { steps: 5 })
+          await a.page.mouse.down()
+          await a.page.mouse.move(x + 150, y - 120, { steps: 12 })
+          await a.page.mouse.up()
+          await expect
+            .poll(() =>
+              a.page.evaluate(
+                (id) => [...window.app!.canvas.graph!.getNodeById(id)!.pos],
+                toNodeId(renumbered),
+              ),
+            )
+            .not.toEqual([100, 900])
+          localId = await humanAdd(a.page, 'CLIPTextEncode', [600, 1700])
+          await expect
+            .poll(() => interiorTypeCounts(a.page))
+            .toMatchObject({ CLIPTextEncode: 3, KSampler: 1 })
+        })
+
+        sendToAll(
+          tabs,
+          host.apply([
+            { op: 'delete_node', node_id: collidingId, removed_links: [] },
+          ]),
+        )
+        await expect
+          .poll(() =>
+            a.page.evaluate(
+              (id) => window.app!.graph.getNodeById(id) === null,
+              toNodeId(collidingId),
+            ),
+          )
+          .toBe(true)
+        saved = await a.page.evaluate(
+          () => window.app!.graph.serialize() as unknown as WorkflowJSON,
+        )
+      } finally {
+        await close()
+      }
+      host.apply([encoderAdd(host, 51, [100, 1200], true)])
+
+      const reopened = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        await test.step('two tabs reopening the saved workflow show the dragged encoder once and the user’s encoder', async () => {
+          await Promise.all(
+            reopened.tabs.map(({ nodes }) =>
+              expect(nodes.getNodeLocator(localId)).toBeVisible(),
+            ),
+          )
+          await expectInteriorTypes(reopened.tabs, renumbered, {
+            CLIPTextEncode: 4,
+            KSampler: 1,
+          })
+        })
+
+        await test.step('the Agent deleting its encoder leaves the user’s encoder on both tabs', async () => {
+          sendToAll(
+            reopened.tabs,
+            host.apply([
+              {
+                op: 'delete_node',
+                path: [HOST_ID],
+                node_id: collidingId,
+                removed_links: [],
+              },
+            ]),
+          )
+          await Promise.all(
+            reopened.tabs.map(({ nodes }) =>
+              expect(nodes.getNodeLocator(renumbered)).toHaveCount(0),
+            ),
+          )
+          await expectInteriorTypes(reopened.tabs, localId, {
+            CLIPTextEncode: 3,
             KSampler: 1,
           })
         })

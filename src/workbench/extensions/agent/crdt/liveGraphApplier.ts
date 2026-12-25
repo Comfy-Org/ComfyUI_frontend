@@ -4483,8 +4483,9 @@ interface RecoveredPairingInput {
  * A deleted root's stamp orders the writes; it does not show that this canvas
  * held the root when the addition arrived, or received the addition at all.
  * So a recovered addition whose id only a deleted root held pairs only with a
- * live node at the position the document recorded for it
- * ({@link holdsRecordedPosition}). A canvas saved before the addition holds
+ * live node that shows it was built from the document's record: at the
+ * recorded position, else the only one holding the recorded widget values
+ * ({@link recordedCandidate}). A canvas saved before the addition holds
  * no such node, so the addition is built rather than claiming the user's own
  * node. A canvas that took the root deletion and the addition in one frame
  * holds the addition under its own id, since deletions apply first. A live node
@@ -4519,19 +4520,19 @@ function pairRecoveredInteriors({
   const additions = unpaired
     .filter((id) => recovered.has(id))
     .sort((a, b) => compareOptionalStamps(stampOf(a), stampOf(b)))
-  const authenticated = (id: string, node: LGraphNode) =>
-    takenElsewhere.has(id) ||
-    !recovered.has(id) ||
-    holdsRecordedPosition(node, records?.get(id))
+  const needsEvidence = (id: string) =>
+    !takenElsewhere.has(id) && recovered.has(id)
   for (const id of [...seeds, ...additions]) {
     const type = types.get(id)
-    const live = liveNodes.find(
+    const candidates = liveNodes.filter(
       (node) =>
         !claimed.has(node.id) &&
         !removed.has(String(node.id)) &&
-        (type === undefined || node.type === type) &&
-        authenticated(id, node),
+        (type === undefined || node.type === type),
     )
+    const live = needsEvidence(id)
+      ? recordedCandidate(candidates, records?.get(id))
+      : candidates[0]
     if (!live) continue
     mapping.set(id, live.id)
     claimed.add(live.id)
@@ -4550,11 +4551,53 @@ function liveNodeOf(
 }
 
 /**
+ * The one candidate that shows it was built from `record`: at the recorded
+ * position, else the only candidate holding the recorded widget values. The
+ * user moving the renumbered node changes only FE-local layout, so its widget
+ * values still identify it. Two candidates holding the same values are
+ * indistinguishable, and none is paired: a visible copy is preferred over a
+ * document id on the user's own node.
+ */
+function recordedCandidate(
+  candidates: readonly LGraphNode[],
+  record: Record<string, unknown> | null | undefined,
+): LGraphNode | undefined {
+  const placed = candidates.find((node) => holdsRecordedPosition(node, record))
+  if (placed) return placed
+  const valued = candidates.filter((node) => holdsRecordedWidgets(node, record))
+  return valued.length === 1 ? valued[0] : undefined
+}
+
+/** Whether every widget value `record` names equals `node`'s live value. */
+function holdsRecordedWidgets(
+  node: LGraphNode,
+  record: Record<string, unknown> | null | undefined,
+): boolean {
+  const widgets = record ? recordWidgets(record) : undefined
+  if (widgets === undefined) return false
+  const live = serializableWidgets(node)
+  if (Array.isArray(widgets))
+    return (
+      widgets.length > 0 &&
+      widgets.length === live.length &&
+      live.every((widget, index) => isEqual(widget.value, widgets[index]))
+    )
+  const named = Object.entries(widgets)
+  return (
+    named.length > 0 &&
+    named.every(([name, value]) => {
+      const widget = live.find((candidate) => candidate.name === name)
+      return widget !== undefined && isEqual(widget.value, value)
+    })
+  )
+}
+
+/**
  * Whether `node` sits where the document recorded `record`. A node LiteGraph
  * renumbered while building an addition was placed there; a node the user
  * created on their own practically never is. A user who moved the renumbered
- * node before saving loses that evidence, and the addition is built again:
- * a visible copy rather than a document id on an unrelated node.
+ * node loses that evidence; {@link recordedCandidate} then reads its widget
+ * values instead.
  */
 function holdsRecordedPosition(
   node: LGraphNode,
