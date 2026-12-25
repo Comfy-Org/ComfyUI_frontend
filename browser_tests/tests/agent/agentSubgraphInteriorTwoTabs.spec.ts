@@ -659,6 +659,184 @@ test.describe(
       }
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26036#discussion_r5053114897
+    // The seed sampler shares id 11 with its host, so it loads as live 12.
+    // A peer then adds an unrelated sampler under document id 12. The linked
+    // seed must keep its links and its local steps, and the peer's sampler
+    // must be a separate node that receives the later edit. Id 60 is the
+    // free-id control; the delete case removes the seed in the same frame.
+    type PeerDefinition = ReturnType<typeof seedNodes>['definition']
+    type PeerSampler = ReturnType<typeof seedNodes>['sampler']
+    const deleteSeed = (definition: PeerDefinition, sampler: PeerSampler) => [
+      {
+        op: 'delete_node' as const,
+        path: [HOST_ID],
+        node_id: Number(sampler.id),
+        removed_links: (definition.links ?? [])
+          .filter((link) => String(link.target_id) === String(sampler.id))
+          .map((link) => link.id),
+      },
+    ]
+    type SeedLinks = (number | null)[]
+    const peerCases = [
+      {
+        mode: 'reuses the seed live id',
+        addedId: (seedId: number) => seedId,
+        before: () => [],
+        survivors: (peer: number, links: SeedLinks, local: number) => [
+          [[], peer],
+          [links, local],
+        ],
+      },
+      {
+        mode: 'uses a free id',
+        addedId: () => 60,
+        before: () => [],
+        survivors: (peer: number, links: SeedLinks, local: number) => [
+          [[], peer],
+          [links, local],
+        ],
+      },
+      {
+        mode: 'deletes the seed and reuses its live id',
+        addedId: (seedId: number) => seedId,
+        before: deleteSeed,
+        survivors: (peer: number) => [[[], peer]],
+      },
+    ]
+    for (const { mode, addedId, before: seedOps, survivors } of peerCases)
+      test(`FE-5428 keeps the linked seed sampler when a peer adds a sampler that ${mode}`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(120000)
+        const host = agentSubgraphHostDoc()
+        const { definition, sampler, encoder } = seedNodes(host)
+        const unlinked = (node: typeof encoder, id: number) => ({
+          ...node,
+          id,
+          pos: [500, 900 + id] as [number, number],
+          inputs: node.inputs?.map((input) => ({ ...input, link: null })),
+          outputs: node.outputs?.map((output) => ({ ...output, links: [] })),
+        })
+        // A canvas-only encoder keeps the definition unpaired, as in the
+        // later-edit case above.
+        const seed = structuredClone(subgraphWorkflow) as WorkflowJSON & {
+          definitions: { subgraphs: { nodes: unknown[] }[] }
+        }
+        seed.definitions.subgraphs[0].nodes.push(unlinked(encoder, 13))
+        const samplers = (page: Page) =>
+          page.evaluate(() =>
+            window
+              .app!.canvas.graph!.nodes.filter((n) => n.type === 'KSampler')
+              .map((n) => ({
+                id: String(n.id),
+                steps: n.widgets!.find((w) => w.name === 'steps')!.value,
+                links: n.inputs
+                  .map((input) => input.link)
+                  .filter((link) => link != null)
+                  .map((link) => {
+                    const live = n.graph!.links.get(link)
+                    return live && String(live.target_id) === String(n.id)
+                      ? live.id
+                      : null
+                  }),
+              }))
+              .sort((a, b) => a.links.length - b.links.length),
+          )
+        const { tabs, close } = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+          seed,
+        )
+        try {
+          const before = await Promise.all(
+            tabs.map(({ page }) => samplers(page)),
+          )
+          // One linked seed sampler per tab, renumbered off its host's id.
+          expect(before.map((list) => list.length)).toEqual([1, 1])
+          const seedSampler = before[0][0]
+          expect(before[1][0].id).toBe(seedSampler.id)
+          expect(seedSampler.id).not.toBe(String(sampler.id))
+          expect(seedSampler.links.length).toBeGreaterThan(0)
+          expect(seedSampler.links).not.toContain(null)
+          // Local values the document never saw, one per tab.
+          await Promise.all(
+            tabs.map(({ page }, index) =>
+              page.evaluate(
+                ({ id, value }) => {
+                  window
+                    .app!.canvas.graph!.getNodeById(id)!
+                    .widgets!.find((w) => w.name === 'steps')!.value = value
+                },
+                { id: toNodeId(seedSampler.id), value: 91 + index },
+              ),
+            ),
+          )
+          const added = addedId(Number(seedSampler.id))
+          const rows = (peer: number) =>
+            tabs.map((_, index) =>
+              survivors(peer, seedSampler.links, 91 + index),
+            )
+
+          await test.step('the peer adds an unlinked sampler', async () => {
+            const frame = host.apply([
+              ...seedOps(definition, sampler),
+              {
+                op: 'add_node',
+                path: [HOST_ID],
+                node_id: added,
+                class_type: sampler.type,
+                pos: [500, 900 + added],
+                node: unlinked(sampler, added),
+              },
+            ])
+            sendToAll(tabs, frame)
+            await expect
+              .poll(() =>
+                Promise.all(
+                  tabs.map(async ({ page }) =>
+                    (await samplers(page)).map(({ links, steps }) => [
+                      links,
+                      steps,
+                    ]),
+                  ),
+                ),
+              )
+              .toEqual(rows(20))
+          })
+
+          await test.step('a later edit reaches the peer sampler only', async () => {
+            const frame = host.apply([
+              {
+                op: 'set_widget',
+                node_id: added,
+                widget: 'steps',
+                value: 37,
+                path: [HOST_ID, String(added)],
+                inner_widget: 'steps',
+              },
+            ])
+            sendToAll(tabs, frame)
+            await expect
+              .poll(() =>
+                Promise.all(
+                  tabs.map(async ({ page }) =>
+                    (await samplers(page)).map(({ links, steps }) => [
+                      links,
+                      steps,
+                    ]),
+                  ),
+                ),
+              )
+              .toEqual(rows(37))
+          })
+        } finally {
+          await close()
+        }
+      })
+
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26036#discussion_r5053114892
     // The Agent deletes the renumbered seed sampler while it is not on the
     // canvas. The one KSampler left is the user's own, and it must survive.

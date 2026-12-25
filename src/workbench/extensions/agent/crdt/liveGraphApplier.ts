@@ -2784,6 +2784,7 @@ export class LiveGraphApplier {
       this.pairExistingInteriors(graph, doc, { interiorAdds, interiorLinkAdds })
     if (interiorAdds?.size) {
       const docNodes = readSubgraphInteriorNodes(doc)
+      const docLinks = readSubgraphInteriorLinks(doc)
       forEachInteriorAdd(graph, interiorAdds, docNodes, (add) =>
         this.try(context, () =>
           this.buildInteriorNode(
@@ -2792,6 +2793,7 @@ export class LiveGraphApplier {
             add.key,
             add.entry,
             mode,
+            docLinks.get(add.definitionId),
           ),
         ),
       )
@@ -2974,9 +2976,20 @@ export class LiveGraphApplier {
     nodeId: string,
     record: Record<string, unknown>,
     mode: ApplyMode,
+    docLinks?: ReadonlyMap<string, InteriorLink>,
   ): void {
-    const liveId = this.liveInteriorId(definitionId, nodeId)
-    if (liveId !== undefined && subgraph.getNodeById(liveId)) return
+    const resolved = this.liveInteriorId(definitionId, nodeId)
+    const existing =
+      resolved === undefined ? null : subgraph.getNodeById(resolved)
+    // A live node under this id that holds another interior's document link
+    // is that interior's (a seed renumbered onto an id a peer then reused),
+    // so the addition is a separate node and gets a fresh id.
+    if (
+      existing &&
+      !holdsOtherInteriorLink(subgraph, existing, nodeId, docLinks)
+    )
+      return
+    const liveId = existing ? undefined : resolved
     const type = record.type
     if (typeof type !== 'string') return
     const parsed = zDocNodeFields.safeParse({
@@ -4637,11 +4650,47 @@ function holdsSeedLink(
 }
 
 /**
+ * Whether live `node`, found under the id of document interior `docId`,
+ * holds at its own end and slot a link the document records on a different
+ * interior. Renumbering on load keeps link ids, so such a link shows the node
+ * belongs to that other interior, not to `docId`. A link the document records
+ * on `docId` itself leaves the owner ambiguous, so the node stays `docId`'s.
+ */
+function holdsOtherInteriorLink(
+  subgraph: LGraph,
+  node: LGraphNode,
+  docId: string,
+  docLinks: ReadonlyMap<string, InteriorLink> | undefined,
+): boolean {
+  const liveId = String(node.id)
+  let other = false
+  for (const link of docLinks?.values() ?? []) {
+    const live = subgraph.links.get(toLinkId(link.id))
+    if (!live) continue
+    const owners = [
+      String(live.target_id) === liveId && live.target_slot === link.targetSlot
+        ? link.target
+        : undefined,
+      String(live.origin_id) === liveId && live.origin_slot === link.originSlot
+        ? link.origin
+        : undefined,
+    ]
+    for (const owner of owners) {
+      if (owner === undefined) continue
+      if (owner === docId) return false
+      other = true
+    }
+  }
+  return other
+}
+
+/**
  * The live ids the surviving document interiors of a definition already
  * hold, and the types of those that hold none yet and so could own any
  * unclaimed live node of their type. A node added in this frame is new and
- * built later, so it owns nothing; a recovered addition might be on the
- * canvas already, so it counts as an owner.
+ * built later, so it owns nothing, not even a live node under its own id; a
+ * recovered addition might be on the canvas already, so it counts as an
+ * owner.
  */
 function survivingClaims(
   subgraph: LGraph,
@@ -4651,13 +4700,14 @@ function survivingClaims(
   const claimed = new Set([...(mapping?.values() ?? [])].map(String))
   const ownerTypes = new Set<string | undefined>()
   for (const [id, type] of kept ?? []) {
+    const isNew = added?.has(id) && !recovered?.has(id)
+    if (isNew) continue
     const live = subgraph.getNodeById(toNodeId(id))
     if (live && (type === undefined || live.type === type)) {
       claimed.add(String(live.id))
       continue
     }
-    const isNew = added?.has(id) && !recovered?.has(id)
-    if (mapping?.get(id) === undefined && !isNew) ownerTypes.add(type)
+    if (mapping?.get(id) === undefined) ownerTypes.add(type)
   }
   return { claimed, ownerTypes }
 }
