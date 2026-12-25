@@ -56,7 +56,7 @@
             </slot>
           </div>
           <div
-            v-if="isHovered && item.value.leaf && $slots.preview"
+            v-if="canHover && isHovered && item.value.leaf && $slots.preview"
             ref="preview"
             data-testid="tree-item-preview"
             class="pointer-events-none fixed z-1"
@@ -78,7 +78,12 @@ import ContextMenu from '@comfyorg/design-system/menu/ContextMenu'
 import UiTree from '@comfyorg/design-system/tree/Tree'
 import UiTreeItem from '@comfyorg/design-system/tree/TreeItem'
 import { cn } from '@comfyorg/tailwind-utils'
-import { useElementBounding, useElementSize, useWindowSize } from '@vueuse/core'
+import {
+  useElementBounding,
+  useElementSize,
+  useMediaQuery,
+  useWindowSize,
+} from '@vueuse/core'
 import { computed, provide, shallowRef, toValue, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -111,6 +116,8 @@ const storeSelectionKeys = selectionKeys.value !== undefined
 function preventUnboundSelection(event: Event) {
   if (!storeSelectionKeys) event.preventDefault()
 }
+
+const canHover = useMediaQuery('(hover: hover)')
 
 const { root, class: className } = defineProps<{
   root: TreeExplorerNode<T>
