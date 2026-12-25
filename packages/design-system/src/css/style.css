@@ -11,6 +11,7 @@
     inset: 0 !important;
     width: 100vw;
     height: 100dvh;
+    pointer-events: none;
     /* stylelint-disable-next-line declaration-no-important */
     min-width: 0 !important;
     /* stylelint-disable-next-line declaration-no-important */

@@ -2,6 +2,8 @@
   <Menu
     :items="translatedItems"
     mobile-sheet
+    :mobile-sheet-close-label="t('g.close')"
+    mobile-sheet-left-offset="var(--sidebar-default-connected-width)"
     class="comfy-command-menu"
     @activate="onMenuItemActivate"
   >

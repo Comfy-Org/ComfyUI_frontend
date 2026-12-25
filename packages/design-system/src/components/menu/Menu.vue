@@ -14,6 +14,8 @@ type MenuProps = {
   label?: string
   modal?: boolean
   mobileSheet?: boolean
+  mobileSheetCloseLabel?: string
+  mobileSheetLeftOffset?: string
   to?: string | HTMLElement
 } & Pick<
   DropdownMenuContentProps,
@@ -25,6 +27,8 @@ const {
   collisionPadding,
   items = [],
   mobileSheet = false,
+  mobileSheetCloseLabel,
+  mobileSheetLeftOffset,
   modal = true,
   side,
   sideOffset = 2,
@@ -43,6 +47,8 @@ const emit = defineEmits<{ activate: [item: MenuItemAction] }>()
     <MenuContent
       :to
       :mobile-sheet="mobileSheet"
+      :mobile-sheet-close-label="mobileSheetCloseLabel"
+      :mobile-sheet-left-offset="mobileSheetLeftOffset"
       :align
       :collision-padding
       :side
