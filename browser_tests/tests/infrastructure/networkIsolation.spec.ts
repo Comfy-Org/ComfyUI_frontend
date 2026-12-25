@@ -88,6 +88,26 @@ test.describe('Network isolation', { tag: '@smoke' }, () => {
     )
   })
 
+  test('keeps answering mocked requests until teardown closes the page', async ({
+    page,
+  }) => {
+    await page.route('https://network-test.invalid/**', (route) =>
+      route.fulfill({ body: 'page mock' }),
+    )
+    const firstResponse = page.waitForResponse(
+      'https://network-test.invalid/**',
+    )
+    await page.evaluate(() => {
+      function poll(): Promise<void> {
+        return fetch('https://network-test.invalid/data')
+          .catch(() => {})
+          .then(poll)
+      }
+      for (let i = 0; i < 50; i++) void poll()
+    })
+    expect((await firstResponse).ok()).toBe(true)
+  })
+
   test('fails the owning test for an external WebSocket', async ({ page }) => {
     await expect(
       page.evaluate(

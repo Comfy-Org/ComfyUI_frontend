@@ -131,6 +131,52 @@ describe('DocChangeCollector', () => {
     expect(changes.widgets.size).toBe(0)
   })
 
+  it('collects only surviving peer additions from a fresh definition', () => {
+    const { doc, collector } = setup()
+    const host = new Y.Doc()
+    onTestFinished(() => host.destroy())
+    const nodes = new Y.Map([
+      ['seed', docNode()],
+      ['peer', docNode()],
+    ])
+    const links = new Y.Map([
+      ['original', 1],
+      ['accepted', 2],
+    ])
+    host.getMap('definitions').set(
+      'def',
+      new Y.Map<unknown>([
+        ['nodes', nodes],
+        ['links', links],
+      ]),
+    )
+    const stamps = host.getMap('__stamps')
+    stamps.set(JSON.stringify(['interior_node_order', 'def', 'peer']), [
+      1,
+      'a',
+      'op1',
+    ])
+    stamps.set(JSON.stringify(['interior_node_order', 'def', 'removed']), [
+      2,
+      'a',
+      'op2',
+    ])
+    stamps.set(JSON.stringify(['interior_link_order', 'def', 'accepted']), [
+      3,
+      'a',
+      'op3',
+    ])
+
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(host))
+    const changes = collector.take()
+    expect(changes.interiorAdds?.get('def')).toEqual(new Set(['peer']))
+    expect(changes.interiorLinkAdds?.get('def')).toEqual(new Set(['accepted']))
+    expect(changes.interiorRecoveredAdds?.get('def')).toEqual(new Set(['peer']))
+    expect(changes.interiorRecoveredLinkAdds?.get('def')).toEqual(
+      new Set(['accepted']),
+    )
+  })
+
   it('records interior widget edits under their definition and node (FE-3468)', () => {
     const { doc, collector } = setup()
     doc.transact(() => {

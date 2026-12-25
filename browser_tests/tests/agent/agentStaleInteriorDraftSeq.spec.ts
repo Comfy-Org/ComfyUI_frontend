@@ -68,6 +68,33 @@ function documentLinksOf(host: HostDoc, nodeId: string): number[] {
   )
 }
 
+const REPLACEMENT_ENCODER_ID = 50
+
+/** An `add_node` for a copy of the seed text encoder under a new id. */
+function replacementEncoder(host: HostDoc) {
+  const encoder = (
+    zComfyWorkflow.parse(host.projection()).definitions?.subgraphs ?? []
+  )
+    .flatMap((definition) => definition.nodes)
+    .find((node) => String(node.id) === INTERIOR_ID)
+  if (!encoder) throw new Error('Missing seed encoder')
+  const id = REPLACEMENT_ENCODER_ID
+  return {
+    op: 'add_node' as const,
+    path: [HOST_ID],
+    node_id: id,
+    class_type: encoder.type,
+    pos: [100, 900] as [number, number],
+    node: {
+      ...encoder,
+      id,
+      pos: [100, 900] as [number, number],
+      inputs: encoder.inputs?.map((input) => ({ ...input, link: null })),
+      outputs: encoder.outputs?.map((output) => ({ ...output, links: [] })),
+    },
+  }
+}
+
 /** Opens the panel on the subgraph workflow and records each message post. */
 async function openBoundWorkflow(
   page: Page,
@@ -219,6 +246,46 @@ test.describe(
       await test.step('the canvas still shows the deleted interior node', async () => {
         await nodes.enterSubgraph(HOST_ID)
         await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
+      })
+
+      await test.step('the draft tells the server the document is ahead of it', async () => {
+        const seq = await nextDraftSeq(page, posts)
+        expect(seq).not.toBeNull()
+        expect(seq).toBeLessThan(documentSeq(host))
+      })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051306484
+    test('a tab still showing an interior node the document replaced with a same-type node reports a sequence the document is ahead of', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(60_000)
+      const host = agentSubgraphHostDoc()
+      host.apply([
+        {
+          op: 'delete_node',
+          path: [HOST_ID],
+          node_id: INTERIOR_ID,
+          removed_links: documentLinksOf(host, INTERIOR_ID),
+        },
+        replacementEncoder(host),
+      ])
+      const socket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host,
+      )
+      await socket.install()
+      const posts = await openBoundWorkflow(page, agentFlagEnabled, socket)
+      const nodes = new VueNodeHelpers(page)
+
+      await test.step('the canvas shows the deleted node and its replacement', async () => {
+        await nodes.enterSubgraph(HOST_ID)
+        await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
+        await expect(
+          nodes.getNodeLocator(String(REPLACEMENT_ENCODER_ID)),
+        ).toBeVisible()
       })
 
       await test.step('the draft tells the server the document is ahead of it', async () => {
