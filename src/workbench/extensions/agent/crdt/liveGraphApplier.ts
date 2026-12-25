@@ -2848,6 +2848,7 @@ export class LiveGraphApplier {
     const unpaired = [...ids].filter((id) => !this.interiorIds.has(id))
     if (unpaired.length === 0) return
     const docTypes = readSubgraphInteriorTypes(doc)
+    const removed = readRemovedSubgraphInteriors(doc)
     for (const definitionId of unpaired) {
       const subgraph = graph.rootGraph.subgraphs.get(definitionId)
       const types = docTypes.get(definitionId)
@@ -2855,12 +2856,23 @@ export class LiveGraphApplier {
       // An undo or autosave can leave stamped nodes on the canvas, and a
       // stale canvas can hold a node a peer has since replaced. Pair only
       // on evidence; whatever stays unpaired is built by the add loop.
+      const added = changes.interiorAdds?.get(definitionId)
+      const interiors = readDocInteriors(doc, definitionId, types)
+      const mapping = pairInteriors(interiors, subgraph.nodes)
+      // A node added in this frame must not absorb a deleted node the canvas
+      // still holds; leave additions unpaired so the add loop builds them.
       this.interiorIds.set(
         definitionId,
-        pairInteriors(
-          readDocInteriors(doc, definitionId, types),
-          subgraph.nodes,
-        ),
+        mayHideRemoval(
+          mapping,
+          added,
+          removed.get(definitionId)?.nodes ?? NOTHING_REMOVED.nodes,
+        )
+          ? pairInteriors(
+              interiors.filter(({ id }) => !added?.has(id)),
+              subgraph.nodes,
+            )
+          : mapping,
       )
     }
   }
@@ -4552,23 +4564,31 @@ function heldRecoveries({
     (key) => stampOf('interior_node_order', key),
     liveOf,
   )
+  const heldNodes = new Set(
+    [...nodes].filter(
+      (key) =>
+        seen.held.has(key) || seen.covers(stampOf('interior_node_order', key)),
+    ),
+  )
   const touchesHeld = (link: InteriorLink | null | undefined) =>
     link != null && (seen.held.has(link.origin) || seen.held.has(link.target))
+  // A recovered node this reopen builds was never on the saved canvas, so the
+  // canvas cannot have seen, or disconnected, a link that ends on it.
+  const endsOnRebuilt = (link: InteriorLink | null | undefined) =>
+    link != null &&
+    [link.origin, link.target].some(
+      (key) => nodes.has(key) && !heldNodes.has(key),
+    )
   return {
     all: seen.all,
-    nodes: new Set(
-      [...nodes].filter(
-        (key) =>
-          seen.held.has(key) ||
-          seen.covers(stampOf('interior_node_order', key)),
-      ),
-    ),
+    nodes: heldNodes,
     links: new Set(
       [...links].filter((key) => {
         const link = docLinks?.get(key)
         return (
           (seen.covers(stampOf('interior_link_order', key)) ||
             touchesHeld(link)) &&
+          !endsOnRebuilt(link) &&
           !(link && replacesStaleLink(subgraph, link, liveOf))
         )
       }),
@@ -4698,6 +4718,25 @@ function pairRecoveredInteriors({
   for (const node of liveNodes)
     if (deleted(node)) mapping.unpaired.add(String(node.id))
   return mapping
+}
+
+/**
+ * Whether `mapping` pairs a node `added` in this frame with a live node under
+ * another id while the document has `removed` interiors of the definition.
+ * That live node may be a deleted node the canvas still holds, such as a
+ * renumbered seed whose deletion found no recorded pairing. Pairing them
+ * would send the addition's edits to the deleted node and hide its deletion
+ * from {@link LiveGraphApplier.absenceFrom}.
+ */
+function mayHideRemoval(
+  mapping: ReadonlyMap<string, NodeId>,
+  added: ReadonlySet<string> | undefined,
+  removed: ReadonlySet<string>,
+): boolean {
+  if (!added?.size || !removed.size) return false
+  for (const [docId, liveId] of mapping)
+    if (added.has(docId) && String(liveId) !== docId) return true
+  return false
 }
 
 /** The live node of `subgraph` under `liveId`, if any. */
