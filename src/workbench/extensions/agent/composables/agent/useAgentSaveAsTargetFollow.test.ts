@@ -2,6 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { blankGraph } from '@/scripts/defaultGraph'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -43,7 +44,12 @@ async function chatRetainedOnSource(boundWorkflowId = 'wf-source') {
   const copy = savedTab(COPY_PATH, '9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d')
   workflows.attachWorkflow(copy, 1)
   await nextTick()
-  return { workflows, panel, source, copy, turnRunning }
+  const show = async (tab: ComfyWorkflow) => {
+    workflows.activeWorkflow = tab as LoadedComfyWorkflow
+    await nextTick()
+  }
+  await show(copy)
+  return { workflows, panel, source, copy, turnRunning, show }
 }
 
 describe('useAgentSaveAsTargetFollow', () => {
@@ -94,5 +100,64 @@ describe('useAgentSaveAsTargetFollow', () => {
     await nextTick()
 
     expect(panel.selectedWorkflow?.instanceId).toBe(source.instanceId)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26017#discussion_r5052693412
+  it('returns the target to the original when the user goes back to it, and to the copy again after', async () => {
+    const { workflows, panel, source, copy, show } =
+      await chatRetainedOnSource()
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+    expect(panel.selectedWorkflow?.instanceId).toBe(copy.instanceId)
+
+    await show(source)
+    expect(panel.selectedWorkflow?.instanceId).toBe(source.instanceId)
+
+    await show(copy)
+    expect(panel.selectedWorkflow?.instanceId).toBe(copy.instanceId)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26017#discussion_r5052693412
+  it('keeps the original as the target when the user is back on it as a running turn settles', async () => {
+    const { workflows, panel, source, copy, turnRunning, show } =
+      await chatRetainedOnSource()
+    turnRunning.value = true
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+
+    await show(source)
+    turnRunning.value = false
+    await nextTick()
+
+    expect(panel.selectedWorkflow?.instanceId).toBe(source.instanceId)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26017#discussion_r5052693412
+  it('returns the target to the original when the copy it moved to is closed', async () => {
+    const { workflows, panel, source, copy } = await chatRetainedOnSource()
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+    expect(panel.selectedWorkflow?.instanceId).toBe(copy.instanceId)
+
+    await workflows.closeWorkflow(copy)
+    await nextTick()
+
+    expect(panel.selectedWorkflow?.instanceId).toBe(source.instanceId)
+    expect(panel.targetUnavailable).toBe(false)
+  })
+
+  it('does not pull the target onto a tab outside the Save As pair', async () => {
+    const { workflows, panel, source, copy, show } =
+      await chatRetainedOnSource()
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+    const other = savedTab(
+      'workflows/Elsewhere.json',
+      '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d',
+    )
+    workflows.attachWorkflow(other, 2)
+    await show(other)
+
+    expect(panel.selectedWorkflow?.instanceId).toBe(copy.instanceId)
   })
 })

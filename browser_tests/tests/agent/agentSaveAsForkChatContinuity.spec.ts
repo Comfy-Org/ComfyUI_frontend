@@ -284,5 +284,81 @@ test.describe(
       ])
       await expect(chat.targetMismatch).toHaveCount(0)
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26017#discussion_r5052693412
+    test('sends from the original under its own id after Save As and going back to it', async ({
+      page,
+      workflowSelection,
+    }) => {
+      const chat = await chatOnSavedWorkflow(page, workflowSelection)
+      const { panel, topbar, posted, savedTab, originalId } = chat
+
+      await chat.saveAs(COPY_NAME)
+      expect(workflowSelection.savedWorkflowId(COPY_NAME)).not.toBe(originalId)
+
+      await savedTab.click()
+      await expect(savedTab.and(topbar.getActiveTab())).toBeVisible()
+      await expect(chat.targetMismatch).toHaveCount(0)
+
+      await panel.sendMessage(ORIGINAL_FOLLOW_UP)
+      await expect.poll(() => posted.length).toBe(2)
+      expect(posted.at(-1)).toEqual({
+        content: ORIGINAL_FOLLOW_UP,
+        workflowId: originalId,
+      })
+      await expect(savedTab.and(topbar.getActiveTab())).toBeVisible()
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26017#discussion_r5052693412
+    test('keeps the original as the target when the user is back on it as a turn running at Save As finishes', async ({
+      page,
+      workflowSelection,
+    }) => {
+      const chat = await chatOnSavedWorkflow(page, workflowSelection)
+      const { panel, topbar, posted, savedTab, originalId } = chat
+
+      await panel.sendMessage(SECOND_PROMPT)
+      await expect(panel.stopButton).toBeVisible()
+      await expect.poll(() => posted.length).toBe(2)
+
+      await chat.saveAs(COPY_NAME)
+      await expect(panel.stopButton).toBeVisible()
+      await savedTab.click()
+      await expect(savedTab.and(topbar.getActiveTab())).toBeVisible()
+
+      await chat.finishTurn()
+      await expect(chat.targetMismatch).toHaveCount(0)
+
+      await panel.sendMessage(ORIGINAL_FOLLOW_UP)
+      await expect.poll(() => posted.length).toBe(3)
+      expect(posted.at(-1)).toEqual({
+        content: ORIGINAL_FOLLOW_UP,
+        workflowId: originalId,
+      })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26017#discussion_r5052693412
+    test('sends from the original under its own id after the copy is closed', async ({
+      page,
+      workflowSelection,
+    }) => {
+      const chat = await chatOnSavedWorkflow(page, workflowSelection)
+      const { panel, topbar, posted, savedTab, originalId } = chat
+
+      await chat.saveAs(COPY_NAME)
+      await expect(topbar.tabs).toHaveCount(2)
+
+      await topbar.closeWorkflowTab(COPY_NAME)
+      await expect(topbar.tabs).toHaveCount(1)
+      await expect(savedTab.and(topbar.getActiveTab())).toBeVisible()
+      await expect(panel.sendButton).toBeVisible()
+
+      await panel.sendMessage(ORIGINAL_FOLLOW_UP)
+      await expect.poll(() => posted.length).toBe(2)
+      expect(posted.at(-1)).toEqual({
+        content: ORIGINAL_FOLLOW_UP,
+        workflowId: originalId,
+      })
+    })
   },
 )

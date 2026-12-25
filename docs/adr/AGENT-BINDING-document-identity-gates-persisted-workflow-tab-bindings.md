@@ -112,9 +112,12 @@ A persisted binding is keyed by tab path and proven by document identity.
   ambiguous, never the carried source id. The panel's retained send target
   moves to the copy with the record; moving only the record left the next
   send from the copy targeting the original, and tab follow cannot correct
-  it because it returns early when the same chat is already open. A turn
-  already running at Save As keeps its target until it settles, then the
-  target moves. Rejected: keeping the
+  it because it returns early when the same chat is already open. While the
+  chat stays on that Save As pair, the target follows whichever side is
+  visible (back to the original, then to the copy again), and closing one
+  side moves a target left on it to the other. A turn already running keeps
+  its target until it settles, then the target follows the visible side.
+  Rejected: keeping the
   chat on the original (the user is no longer looking at it), and retargeting
   the server thread on Save As (no API for it today; FRONT-3405 tracks
   server-owned workflow identity).

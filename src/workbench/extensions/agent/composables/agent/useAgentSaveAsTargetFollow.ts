@@ -14,13 +14,16 @@ interface AgentSaveAsTargetFollowOptions {
 }
 
 /**
- * Moves the panel's retained send target to the copy when Save As moves the
- * open chat's binding there.
+ * Keeps the panel's retained send target on whichever side of a Save As the
+ * user is looking at, while the open chat is the one Save As moved.
  *
- * The binding store moves the chat (`followsSaveAs`), but the panel keeps the
- * original as its retained target, so without this the next send from the
- * copy still targets the original. A turn already running at Save As keeps
- * its target until it settles; only then does the target move.
+ * The binding store moves the chat to the copy (`followsSaveAs`), but the
+ * panel keeps a retained target, and tab follow does not retarget when the
+ * same chat is already open. So after Save As the target moves to the copy;
+ * going back to the original moves it back, and returning to the copy moves
+ * it to the copy again. Closing the copy returns the target to the original
+ * (closing the original sends it to the copy). A turn already running keeps
+ * its target until it settles; the target then follows the visible side.
  */
 export function useAgentSaveAsTargetFollow({
   boundWorkflowId,
@@ -29,7 +32,7 @@ export function useAgentSaveAsTargetFollow({
   const workflowStore = useWorkflowStore()
   const panelStore = useAgentPanelStore()
   const bindingStore = useAgentWorkflowTabBindingStore()
-  const pending = shallowRef<WorkflowSavedAsEvent | null>(null)
+  const pair = shallowRef<WorkflowSavedAsEvent | null>(null)
 
   function movedChatId(copy: ComfyWorkflow): string | undefined {
     const workflowId = bindingStore.workflowIdFor(copy.path)
@@ -38,32 +41,64 @@ export function useAgentSaveAsTargetFollow({
     return workflowId === boundWorkflowId() ? workflowId : undefined
   }
 
-  function stillTargetsSource({ source, target }: WorkflowSavedAsEvent) {
-    return (
-      panelStore.selectedWorkflow?.instanceId === source.instanceId &&
-      movedChatId(target) !== undefined &&
-      workflowStore.openWorkflows.some(
-        (tab) => tab.instanceId === target.instanceId,
-      )
+  function isOpen(workflow: ComfyWorkflow): boolean {
+    return workflowStore.openWorkflows.some(
+      (tab) => tab.instanceId === workflow.instanceId,
     )
   }
 
-  function settle(): void {
-    const event = pending.value
-    if (event === null || turnRunning()) return
-    pending.value = null
-    if (stillTargetsSource(event)) panelStore.setWorkflowTarget(event.target)
+  function align(): void {
+    const linked = pair.value
+    if (linked === null || turnRunning()) return
+    const { source, target: copy } = linked
+    const copyOpen = isOpen(copy)
+    const sourceOpen = isOpen(source)
+    // Closing one side ends the pair; a target left on the closed side moves
+    // to the side still open. The binding record may already be gone here.
+    if (!copyOpen || !sourceOpen) {
+      pair.value = null
+      if (copyOpen && panelStore.isRetainedTarget(source))
+        panelStore.setWorkflowTarget(copy)
+      else if (sourceOpen && panelStore.isRetainedTarget(copy))
+        panelStore.setWorkflowTarget(source)
+      return
+    }
+    if (movedChatId(copy) === undefined) {
+      pair.value = null
+      return
+    }
+    const visible = workflowStore.activeWorkflow?.instanceId
+    const [shown, hidden] =
+      visible === copy.instanceId
+        ? [copy, source]
+        : visible === source.instanceId
+          ? [source, copy]
+          : [null, null]
+    if (shown !== null && panelStore.isRetainedTarget(hidden))
+      panelStore.setWorkflowTarget(shown)
   }
 
   onScopeDispose(
     workflowStore.onWorkflowSavedAs((event) => {
-      if (!stillTargetsSource(event)) return
-      pending.value = event
-      settle()
+      if (
+        panelStore.selectedWorkflow?.instanceId !== event.source.instanceId ||
+        movedChatId(event.target) === undefined ||
+        !isOpen(event.target)
+      )
+        return
+      pair.value = event
+      align()
     }).off,
   )
 
   watch(turnRunning, (running) => {
-    if (!running) settle()
+    if (!running) align()
   })
+  watch(
+    () => [
+      workflowStore.activeWorkflow?.instanceId,
+      workflowStore.openWorkflows.length,
+    ],
+    align,
+  )
 }
