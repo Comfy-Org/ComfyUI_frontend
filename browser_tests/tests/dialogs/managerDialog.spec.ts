@@ -529,6 +529,53 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
     })
   })
 
+  test.describe('Git clone whose folder name differs in case from its registry ID', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.route('**/v2/customnode/installed**', (route) =>
+        route.fulfill({
+          json: {
+            'Test-Pack-A': {
+              ver: '3de82c9acb8b10ae58451e129845fbc673ecbf52',
+              cnr_id: 'test-pack-a',
+              aux_id: 'test/Test-Pack-A',
+              enabled: true,
+            },
+          } satisfies ManagerComponents['schemas']['InstalledPacksResponse'],
+        }),
+      )
+      await page.route('**/api.comfy.org/nodes/test-pack-a', (route) =>
+        route.fulfill({ json: MOCK_PACK_A }),
+      )
+      await page.route('**/v2/manager/queue/{task,start}', (route) =>
+        route.fulfill({ status: 200, body: '' }),
+      )
+    })
+
+    test('shows the installed commit and sends the update', async ({
+      comfyPage,
+    }) => {
+      const manager = new ManagerDialog(comfyPage)
+      await manager.open()
+      const info = await manager.showPackInfo('Test Pack A')
+      await expect(info.getByRole('button', { name: /^3de82c9/ })).toBeVisible()
+
+      const taskRequest = comfyPage.page.waitForRequest(
+        '**/v2/manager/queue/task',
+      )
+      await info
+        .getByRole('button', {
+          name: enMessages.manager.tryUpdate,
+          exact: true,
+        })
+        .press('Enter')
+
+      expect((await taskRequest).postDataJSON()).toMatchObject({
+        kind: 'update',
+        params: { node_name: 'test-pack-a' },
+      })
+    })
+  })
+
   test('Left side panel navigation tabs exist', async ({ comfyPage }) => {
     await new ManagerDialog(comfyPage).open()
 
