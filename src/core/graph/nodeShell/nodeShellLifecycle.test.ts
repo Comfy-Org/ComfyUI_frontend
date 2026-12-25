@@ -1,3 +1,5 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -12,7 +14,41 @@ import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
+import { attachNodeToStores } from './nodeShellLifecycle'
+
 describe('node shell registration', () => {
+  it('remints once when a locked own id collides with a registered node', () => {
+    const graph = new LGraph()
+    const incumbent = new LGraphNode('incumbent')
+    graph.add(incumbent)
+    const locked = new LGraphNode('locked')
+    Object.defineProperty(locked, 'id', {
+      value: incumbent.id,
+      writable: true,
+      enumerable: true,
+      configurable: false,
+    })
+    locked.graph = graph
+    const mintId = vi
+      .fn<() => NodeId>()
+      .mockReturnValueOnce(toNodeId(77))
+      .mockImplementation(() => {
+        throw new Error('reminted more than once')
+      })
+
+    attachNodeToStores(graph, locked, mintId)
+
+    expect(mintId).toHaveBeenCalledOnce()
+    expect(locked.id).toBe(toNodeId(77))
+    expect(locked._state.id).toBe(toNodeId(77))
+    expect(useNodeDataStore().getNode(graph.id, incumbent.id)).toBe(
+      incumbent._state,
+    )
+    expect(useNodeDataStore().getNode(graph.id, toNodeId(77))).toBe(
+      locked._state,
+    )
+  })
+
   it('remints a colliding node id and warns with both ids', () => {
     const graph = new LGraph()
     const first = new LGraphNode('first')

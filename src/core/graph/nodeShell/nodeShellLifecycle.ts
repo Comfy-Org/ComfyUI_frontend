@@ -94,12 +94,6 @@ export function adoptNodeComponents(
   claimOutputNames(graph, node)
 }
 
-/**
- * Keeps an unregistered node's shell-state id equal to the id it reads back.
- * An own `id` property that `restoreShadowedNodeId` cannot remove would
- * otherwise register the node under a stale id, and every remint after a
- * collision would miss shell state and retry forever.
- */
 function syncUnregisteredStateId(node: LGraphNode): void {
   if (node._graphScope || node._state.id === node.id) return
   node._state = { ...node._state, id: node.id }
