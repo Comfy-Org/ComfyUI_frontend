@@ -10,7 +10,7 @@
       size="unset"
       :class="
         cn(
-          'h-full gap-1.5 rounded-l-lg rounded-r-none px-4 group-data-narrow/docked-actionbar:min-w-0 group-data-narrow/docked-actionbar:shrink group-data-narrow/docked-actionbar:overflow-hidden group-data-narrow/docked-actionbar:px-2',
+          'h-full gap-1.5 rounded-l-lg rounded-r-none px-4 group-data-narrow/docked-actionbar:min-w-0 group-data-narrow/docked-actionbar:shrink group-data-narrow/docked-actionbar:overflow-hidden group-data-narrow/docked-actionbar:px-2 max-sm:gap-1 max-sm:px-1',
           !paymentRecoveryLock && 'font-light',
           blockedBy && 'opacity-50',
         )

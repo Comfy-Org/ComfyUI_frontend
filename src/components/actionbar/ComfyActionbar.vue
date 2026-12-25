@@ -27,7 +27,7 @@
       :style
       :class="
         cn(
-          'actionbar pointer-events-auto group-data-narrow/docked-actionbar:max-w-full group-data-narrow/docked-actionbar:min-w-0',
+          'actionbar pointer-events-auto max-w-full group-data-narrow/docked-actionbar:max-w-full group-data-narrow/docked-actionbar:min-w-0',
           isDragging && 'pointer-events-none select-none',
           !isDocked && 'fixed z-1 floating-panel',
         )
@@ -35,7 +35,7 @@
       data-testid="actionbar-panel"
     >
       <div
-        class="relative flex items-center gap-2 select-none group-data-narrow/docked-actionbar:max-w-full group-data-narrow/docked-actionbar:min-w-0 group-data-narrow/docked-actionbar:flex-wrap group-data-narrow/docked-actionbar:justify-end"
+        class="relative flex items-center gap-2 select-none group-data-narrow/docked-actionbar:max-w-full group-data-narrow/docked-actionbar:min-w-0 group-data-narrow/docked-actionbar:flex-wrap group-data-narrow/docked-actionbar:justify-end max-sm:flex-wrap max-sm:justify-end max-sm:gap-1"
       >
         <span
           ref="dragHandleRef"
