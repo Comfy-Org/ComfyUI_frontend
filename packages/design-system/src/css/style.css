@@ -4,3 +4,16 @@
 @source not '../components/**/*.test.ts';
 @source not '../components/**/*.stories.ts';
 @source not '../components/**/*.md';
+
+@media (max-width: 639px) {
+  [data-reka-popper-content-wrapper]:has(> [data-menu-mobile-sheet]) {
+    /* stylelint-disable-next-line declaration-no-important */
+    inset: 0 !important;
+    width: 100vw;
+    height: 100dvh;
+    /* stylelint-disable-next-line declaration-no-important */
+    min-width: 0 !important;
+    /* stylelint-disable-next-line declaration-no-important */
+    transform: none !important;
+  }
+}

@@ -54,6 +54,7 @@ provide(menuLevelKey, {
       v-bind="{ ...forwarded, ...$attrs }"
       as-child
       data-part="menu"
+      :data-menu-mobile-sheet="mobileSheet ? '' : undefined"
       :class="
         cn(
           menuContentClass,
