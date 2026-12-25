@@ -62,49 +62,23 @@
                   @update:model-value="toggleSelected(row.job.id, $event)"
                 />
               </template>
-              <template v-if="hoveredJobId === row.job.id" #actions>
-                <Button
-                  v-if="isCancelable(row.job)"
-                  variant="destructive"
-                  size="icon"
-                  :aria-label="t('g.cancel')"
-                  @click.stop="emitCancelItem(row.job)"
-                >
-                  <i class="icon-[lucide--x]" />
-                </Button>
-                <Button
-                  v-else-if="isFailedDeletable(row.job)"
-                  variant="destructive"
-                  size="icon"
-                  :aria-label="t('g.delete')"
-                  @click.stop="emitDeleteItem(row.job)"
-                >
-                  <i class="icon-[lucide--trash-2]" />
-                </Button>
-                <Button
-                  v-else-if="canResumeHeld(row.job)"
-                  variant="muted-textonly"
-                  size="sm"
-                  @click.stop="emit('resumeItem', row.job)"
-                >
-                  {{ t('queue.held.resume') }}
-                </Button>
-                <Button
-                  v-else-if="row.job.state === 'completed'"
-                  variant="textonly"
-                  size="sm"
-                  @click.stop="emitCompletedViewItem(row.job)"
-                >
-                  {{ t('menuLabels.View') }}
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  :aria-label="t('g.more')"
-                  @click.stop="$emit('menu', row.job, $event)"
-                >
-                  <i class="icon-[lucide--ellipsis]" />
-                </Button>
+              <template
+                v-if="showTouchActions || hoveredJobId === row.job.id"
+                #actions
+              >
+                <JobRowActions
+                  :show-touch-actions="showTouchActions"
+                  :cancelable="isCancelable(row.job)"
+                  :failed-deletable="isFailedDeletable(row.job)"
+                  :can-resume="canResumeHeld(row.job)"
+                  :completed="row.job.state === 'completed'"
+                  @details="openTouchDetails(row.job)"
+                  @cancel="emitCancelItem(row.job)"
+                  @delete="emitDeleteItem(row.job)"
+                  @resume="emit('resumeItem', row.job)"
+                  @view="emitCompletedViewItem(row.job)"
+                  @menu="$emit('menu', row.job, $event)"
+                />
               </template>
             </AssetsListItem>
           </div>
@@ -122,6 +96,14 @@
     @content-leave="onPopoverLeave"
     @update:open="onPopoverOpenChange"
   />
+
+  <JobDetailsDialog
+    v-if="showTouchActions"
+    :open="isTouchDetailsOpen"
+    :job-id="touchDetails?.jobId"
+    :workflow-id="touchDetails?.workflowId"
+    @update:open="onTouchDetailsOpenChange"
+  />
 </template>
 
 <script setup lang="ts">
@@ -129,17 +111,19 @@ import {
   isImageResult,
   isVideoResult,
 } from '@comfyorg/api-client/results/resultItem'
-import Button from '@comfyorg/design-system/button/Button'
 import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
 import { cn } from '@comfyorg/tailwind-utils'
 import type { VirtualItem } from '@tanstack/vue-virtual'
 import { useVirtualizer } from '@tanstack/vue-virtual'
+import { useMediaQuery } from '@vueuse/core'
 import type { CSSProperties } from 'vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AssetsListItem from '@/platform/assets/components/AssetsListItem.vue'
+import JobDetailsDialog from '@/platform/queue/components/job/JobDetailsDialog.vue'
 import JobDetailsHoverPopover from '@/platform/queue/components/job/JobDetailsHoverPopover.vue'
+import JobRowActions from '@/platform/queue/components/job/JobRowActions.vue'
 import type {
   JobGroup,
   JobListItem,
@@ -196,6 +180,9 @@ const hoveredJobId = ref<string | null>(null)
 const activeRowElement = ref<HTMLElement | null>(null)
 const activeDetails = ref<{ jobId: string; workflowId?: string } | null>(null)
 const isDetailsOpen = ref(false)
+const showTouchActions = useMediaQuery('(hover: none)')
+const touchDetails = ref<{ jobId: string; workflowId?: string } | null>(null)
+const isTouchDetailsOpen = ref(false)
 const hideTimer = ref<number | null>(null)
 const hideTimerJobId = ref<string | null>(null)
 const showTimer = ref<number | null>(null)
@@ -295,6 +282,20 @@ function resetActiveDetails() {
   isDetailsOpen.value = false
   activeDetails.value = null
   clearPopoverAnchor()
+  isTouchDetailsOpen.value = false
+  touchDetails.value = null
+}
+
+function openTouchDetails(job: JobListItem) {
+  if (!hasDisplayedJob(job.id)) return
+  resetActiveDetails()
+  touchDetails.value = { jobId: job.id, workflowId: job.taskRef?.workflowId }
+  isTouchDetailsOpen.value = true
+}
+
+function onTouchDetailsOpenChange(open: boolean) {
+  isTouchDetailsOpen.value = open
+  if (!open) touchDetails.value = null
 }
 
 function hasDisplayedJob(jobId: string) {

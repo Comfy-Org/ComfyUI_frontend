@@ -527,6 +527,55 @@ describe('JobAssetsList', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  describe('touch devices', () => {
+    function stubTouchDevice() {
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        (query) =>
+          ({
+            matches: query === '(hover: none)',
+            media: query,
+            onchange: null,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+            addListener: vi.fn(),
+            removeListener: vi.fn(),
+            dispatchEvent: vi.fn(),
+          }) as MediaQueryList,
+      )
+    }
+
+    it('shows action buttons without hover and opens details', async () => {
+      stubTouchDevice()
+      const job = buildJob()
+      const { user } = renderJobAssetsList({ jobs: [job] })
+
+      expect(screen.getByRole('button', { name: 'Details' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'More' })).toBeVisible()
+
+      await user.click(screen.getByRole('button', { name: 'Details' }))
+
+      const details = await screen.findByTestId('job-details')
+      expect(details).toHaveAttribute('data-job-id', job.id)
+      expect(details).toHaveAttribute('data-workflow-id', 'workflow-1')
+
+      await user.click(screen.getByRole('button', { name: 'Close' }))
+      expect(screen.queryByTestId('job-details')).not.toBeInTheDocument()
+    })
+
+    it('keeps the hover details popover closed on touch', async () => {
+      stubTouchDevice()
+      const job = buildJob()
+      const { container } = renderJobAssetsList({ jobs: [job] })
+
+      await fireEvent.mouseEnter(
+        container.querySelector(`[data-job-id="${job.id}"]`)!,
+      )
+      await nextTick()
+
+      expect(screen.queryByTestId('job-details')).not.toBeInTheDocument()
+    })
+  })
+
   describe('budget-held rows', () => {
     const heldJob = (overrides: Partial<TestJobListItem> = {}) =>
       buildJob({
