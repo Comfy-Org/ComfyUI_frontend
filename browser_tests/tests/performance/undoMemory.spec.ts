@@ -41,8 +41,8 @@ test(
         return history.every((state) => state.extra?.payload === payload)
       }, payloadSize)
       expect(preserved).toBe(true)
-      // A full copy per move retains at least 24 MiB. Allow for unrelated page allocations.
-      expect(after - before).toBeLessThan((payloadSize * moves) / 2)
+      const bytesIfCopiedOnEveryMove = payloadSize * moves
+      expect(after - before).toBeLessThan(bytesIfCopiedOnEveryMove / 2)
     } finally {
       await session.detach()
     }

@@ -61,8 +61,6 @@ function clone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj))
 }
 
-// JSON cloning can allocate a fresh copy of a long string for every undo
-// step. Only strings are shared because listeners can mutate snapshots.
 function reuseUnchangedStrings(snapshot: unknown, previous: unknown): void {
   if (Array.isArray(snapshot) && Array.isArray(previous)) {
     reuseArrayStrings(snapshot, previous)
