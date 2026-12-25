@@ -1183,6 +1183,33 @@ function removedValueControl(node: LGraphNode, name: string): boolean {
   )
 }
 
+function leakedValueControlTail(
+  node: LGraphNode,
+  name: string,
+  document: DocNode['widgets'],
+): boolean {
+  const index = overflowWidgetIndex(name)
+  if (index === null || document === undefined || Array.isArray(document))
+    return false
+  const serializable = serializableWidgets(node)
+  if (
+    index < serializable.length ||
+    !supportsDynamicWidgetOverflow(node) ||
+    !serializable.some(isValueControlWidget)
+  )
+    return false
+  const overflowIndices = Object.keys(document)
+    .map(overflowWidgetIndex)
+    .filter((overflow): overflow is number => overflow !== null)
+  const last = Math.max(...overflowIndices)
+  for (let position = serializable.length; position <= last; position++) {
+    const key = `_extra_${position}`
+    if (!Object.hasOwn(document, key)) return false
+    if (!isValueControlMode(document[key])) return false
+  }
+  return true
+}
+
 function explainedWidgetAbsence(
   node: LGraphNode,
   name: string,
@@ -3512,7 +3539,12 @@ export class LiveGraphApplier {
         documentWidgets,
       )
       if (!resolved) {
-        this.reportMissingWidgets(node, unresolved, reportMissing)
+        this.reportMissingWidgets(
+          node,
+          unresolved,
+          reportMissing,
+          documentWidgets,
+        )
         break
       }
       pending = unresolved
@@ -3606,11 +3638,13 @@ export class LiveGraphApplier {
     node: LGraphNode,
     unresolved: readonly [string, WidgetValue][],
     reportMissing: boolean,
+    documentWidgets: DocNode['widgets'],
   ): void {
     const placeholder =
       isUnregisteredPlaceholder(node) || isConstructorFallbackShell(node)
     for (const [name] of unresolved) {
       if (explainedWidgetAbsence(node, name, placeholder)) continue
+      if (leakedValueControlTail(node, name, documentWidgets)) continue
       if (!reportMissing && overflowWidgetIndex(name) === null) continue
       if (undeclaredByNodeDefinition(node, name)) {
         this.incrementFailureCount('widget_undeclared_by_node_definition')
