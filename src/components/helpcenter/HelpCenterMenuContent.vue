@@ -15,6 +15,10 @@
             :class="{ 'more-item': menuItem.key === 'more' }"
             :data-testid="`help-menu-item-${menuItem.key}`"
             role="menuitem"
+            :aria-expanded="
+              menuItem.key === 'more' ? isSubmenuVisible : undefined
+            "
+            :aria-controls="menuItem.key === 'more' ? moreSubmenuId : undefined"
             @click="onMenuItemClick(menuItem)"
             @mouseenter="onMenuItemHover(menuItem.key, $event)"
             @mouseleave="onMenuItemLeave(menuItem.key)"
@@ -51,6 +55,7 @@
     </div>
 
     <HelpCenterMoreSubmenu
+      :id="moreSubmenuId"
       ref="submenuRef"
       :visible="isSubmenuVisible"
       :items="moreMenuItem?.items ?? []"
@@ -151,6 +156,8 @@ import {
   onMounted,
   reactive,
   ref,
+  useId,
+  watch,
 } from 'vue'
 import type { CSSProperties, Component } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -232,6 +239,7 @@ const emit = defineEmits<{
 }>()
 
 // State
+const moreSubmenuId = useId()
 const isSubmenuVisible = ref(false)
 const submenuRef = ref<InstanceType<typeof HelpCenterMoreSubmenu> | null>(null)
 const submenuStyle = ref<CSSProperties>()
@@ -583,6 +591,12 @@ const formatReleaseDate = (dateString?: string): string => {
 }
 
 // Event Handlers
+watch(isMobile, () => {
+  clearHoverTimeout()
+  isSubmenuVisible.value = false
+  submenuStyle.value = undefined
+})
+
 const onMenuItemClick = (item: MenuItem): void => {
   if (item.key === 'more') {
     if (!isMobile.value) return

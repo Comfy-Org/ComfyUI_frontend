@@ -2,6 +2,7 @@
   <Teleport :to="teleportTo" :disabled="disabled">
     <div
       v-if="visible"
+      :id="id"
       ref="submenuElement"
       class="more-submenu"
       :style="style"
@@ -42,6 +43,7 @@ interface SubmenuItem {
 }
 
 defineProps<{
+  id?: string
   visible: boolean
   items: SubmenuItem[]
   style?: CSSProperties
