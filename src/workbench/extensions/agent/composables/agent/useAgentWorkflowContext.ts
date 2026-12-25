@@ -1,18 +1,17 @@
-import { storeToRefs } from 'pinia'
-import { computed } from 'vue'
-
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { storeToRefs } from 'pinia'
+import { computed } from 'vue'
+
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { findNodeInHierarchy } from '@/utils/graphTraversalUtil'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-
+import { findNodeInHierarchy } from '@/utils/graphTraversalUtil'
 import type {
   AgentCanvasStaleCause,
-  AgentCrdtStatus
+  AgentCrdtStatus,
 } from '@/workbench/extensions/agent/crdt/agentCrdtStatus'
 import { documentMayHaveMissedFrames } from '@/workbench/extensions/agent/crdt/unfollowedDocuments'
 import type { DraftSnapshot } from '@/workbench/extensions/agent/services/agent/agentRestClient'
@@ -37,13 +36,19 @@ interface AgentWorkflowContextOptions {
   resolver: WorkflowContextResolver
   boundWorkflowId: () => string | null
   crdtStatus: () => WorkflowContextCrdtStatus
+  /**
+   * The document sequence the live canvas of `documentId` reflects, or null
+   * when the follower cannot vouch for one (not bound to it, baseline not yet
+   * integrated, or the canvas may be stale).
+   */
+  appliedDocSequence: (documentId: string) => number | null
 }
 
 /** Workflows whose live graph `graphId`, or a subgraph under it, holds `nodeId`. */
 export function workflowsHoldingNode(
   workflows: readonly ComfyWorkflow[],
   graphId: string,
-  nodeId: NodeId
+  nodeId: NodeId,
 ): ComfyWorkflow[] {
   return workflows.filter(({ graph }) => {
     const owning = graph?.id === graphId ? graph : graph?.subgraphs.get(graphId)
@@ -57,7 +62,8 @@ export function workflowsHoldingNode(
 export function useAgentWorkflowContext({
   resolver,
   boundWorkflowId,
-  crdtStatus
+  crdtStatus,
+  appliedDocSequence,
 }: AgentWorkflowContextOptions) {
   const agentPanelStore = useAgentPanelStore()
   const workflowStore = useWorkflowStore()
@@ -72,10 +78,10 @@ export function useAgentWorkflowContext({
     if (origin === undefined) return selectedTarget.value ?? undefined
     if (origin.tabInstanceId !== undefined)
       return workflowStore.openWorkflows.find(
-        (workflow) => workflow.instanceId === origin.tabInstanceId
+        (workflow) => workflow.instanceId === origin.tabInstanceId,
       )
     return workflowStore.openWorkflows.find(
-      (workflow) => workflow.path === origin.tabPath
+      (workflow) => workflow.path === origin.tabPath,
     )
   }
 
@@ -87,7 +93,7 @@ export function useAgentWorkflowContext({
     const pinned = {
       tabPath: target.path,
       tabInstanceId: target.instanceId,
-      boundIdAtSend: bindingStore.workflowIdFor(target.path)
+      boundIdAtSend: bindingStore.workflowIdFor(target.path),
     }
     return id === undefined
       ? { ...pinned, canMint: target.isTemporary }
@@ -95,9 +101,16 @@ export function useAgentWorkflowContext({
   }
 
   function serializedCanvas(target: ComfyWorkflow) {
-    if (target.path === workflowStore.activeWorkflow?.path)
-      target.changeTracker?.prepareForSave()
-    return target.activeState
+    return captureCanvas(target).content
+  }
+
+  /** `captured` is true only when `content` was refreshed from the live canvas. */
+  function captureCanvas(target: ComfyWorkflow) {
+    const captured =
+      target.path === workflowStore.activeWorkflow?.path
+        ? (target.changeTracker?.prepareForSave() ?? false)
+        : false
+    return { content: target.activeState, captured }
   }
 
   function ambiguousTarget(origin?: TurnOrigin): boolean {
@@ -120,9 +133,9 @@ export function useAgentWorkflowContext({
         operation: 'send',
         stale_cause: canvasStaleCauseFor(workflowId) ?? 'unknown',
         stale_terminal: status.terminal ?? 'none',
-        outcome: 'withheld'
+        outcome: 'withheld',
       },
-      context: { workflowId }
+      context: { workflowId },
     })
   }
 
@@ -145,7 +158,7 @@ export function useAgentWorkflowContext({
   }
 
   function canvasStaleCauseFor(
-    documentId: string | undefined
+    documentId: string | undefined,
   ): AgentCanvasStaleCause {
     if (documentId === undefined) return null
     if (boundCanvasMayBeStale(documentId)) return crdtStatus().canvasStaleCause
@@ -161,9 +174,19 @@ export function useAgentWorkflowContext({
       if (target.activeState) reportWithheldDraft(documentId)
       return undefined
     }
-    const content = serializedCanvas(target)
+    const { content, captured } = captureCanvas(target)
     if (!content) return undefined
-    return { content }
+    // The sequence vouches for the live canvas the follower projects onto, so
+    // it rides along only when this draft is that canvas, refreshed just now.
+    // A skipped capture (open change transaction, restore) or another tab with
+    // the same cloud id would pair stale content with a newer sequence.
+    const docSeq =
+      documentId !== undefined &&
+      captured &&
+      boundOrOpenWorkflowFor(documentId) === target
+        ? appliedDocSequence(documentId)
+        : null
+    return docSeq === null ? { content } : { content, doc_seq: docSeq }
   }
 
   function canvasFor(workflowId: string): Record<string, unknown> | null {
@@ -180,7 +203,7 @@ export function useAgentWorkflowContext({
 
   function openWorkflowsHoldingNode(
     graphId: string,
-    nodeId: NodeId
+    nodeId: NodeId,
   ): ComfyWorkflow[] {
     return workflowsHoldingNode(workflowStore.openWorkflows, graphId, nodeId)
   }
@@ -191,7 +214,7 @@ export function useAgentWorkflowContext({
 
   function tabAt(
     path: string | undefined,
-    status: 'guessed' | 'known'
+    status: 'guessed' | 'known',
   ): TurnTab {
     const workflow =
       path === undefined ? undefined : workflowStore.getWorkflowByPath(path)
@@ -203,19 +226,19 @@ export function useAgentWorkflowContext({
   function turnTab(): TurnTab {
     if (detached.value)
       return {
-        status: agentPanelStore.canRestoreWorkflow ? 'unknown' : 'none'
+        status: agentPanelStore.canRestoreWorkflow ? 'unknown' : 'none',
       }
     const bound = boundWorkflowId()
     const context = turnContext()
     if (bound === null)
       return tabAt(
         context?.id === undefined ? undefined : context.tabPath,
-        'guessed'
+        'guessed',
       )
     return tabAt(
       bindingStore.tabPathFor(bound) ??
         (context?.id === bound ? context.tabPath : undefined),
-      'known'
+      'known',
     )
   }
 
@@ -227,7 +250,7 @@ export function useAgentWorkflowContext({
       return tabAt(
         bindingStore.tabPathFor(workflowId) ??
           (context?.id === workflowId ? context.tabPath : undefined),
-        'known'
+        'known',
       )
     return tabAt(context?.tabPath, 'guessed')
   }
@@ -245,6 +268,6 @@ export function useAgentWorkflowContext({
     visibleWorkflowIdFor,
     openWorkflowsHoldingNode,
     turnTab,
-    turnTabFor
+    turnTabFor,
   }
 }

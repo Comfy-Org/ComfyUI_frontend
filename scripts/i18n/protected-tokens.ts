@@ -51,12 +51,12 @@ const voidElements = new Set([
   'meta',
   'source',
   'track',
-  'wbr'
+  'wbr',
 ])
 const protectedLiteralPatterns = [
   /<(?:Picture|Video|Audio) [A-Za-z0-9]+>/g,
   /\b\d+k\+\d+\b/g,
-  new RegExp(`(?<=${quoteCharacters})(?:match|max)(?=${quoteCharacters})`, 'g')
+  new RegExp(`(?<=${quoteCharacters})(?:match|max)(?=${quoteCharacters})`, 'g'),
 ]
 // Named ({name}), positional list ({0}), and literal ({'@'}) interpolation
 const interpolationPattern = /\{(?:[A-Za-z][A-Za-z0-9_.-]*|\d+|'[^']*')\}/g
@@ -85,7 +85,7 @@ function pluralForms(value: string): string[] {
 
 function htmlTags(form: string): string[] {
   return (form.match(htmlTagPattern) ?? []).filter(
-    (text) => !mediaPlaceholderPattern.test(text)
+    (text) => !mediaPlaceholderPattern.test(text),
   )
 }
 
@@ -96,14 +96,14 @@ function parseHtmlTag(text: string): HtmlTag | undefined {
   const attributes = [...attributeText.matchAll(htmlAttributePattern)].map(
     (match): [string, string] => [
       match[1].toLowerCase(),
-      match.slice(2).join('')
-    ]
+      match.slice(2).join(''),
+    ],
   )
   return {
     name: name.toLowerCase(),
     closing: closing === '/',
     selfClosing: selfClosing === '/',
-    attributes
+    attributes,
   }
 }
 
@@ -129,7 +129,7 @@ function htmlToken(text: string, localeCode?: string): ProtectedToken {
   if (localeCode === undefined || tag.closing) return { text, identity }
   const attributes = tag.attributes.map(([name, value]): [string, string] => [
     name,
-    (name === 'href' && unlocalizedHref(value, localeCode)) || value
+    (name === 'href' && unlocalizedHref(value, localeCode)) || value,
   ])
   const localizedIdentity = tagIdentity({ ...tag, attributes })
   return localizedIdentity === identity
@@ -140,13 +140,13 @@ function htmlToken(text: string, localeCode?: string): ProtectedToken {
 function formTokens(
   form: string,
   strict: boolean,
-  localeCode?: string
+  localeCode?: string,
 ): ProtectedToken[] {
   const literalTokens = [
     ...protectedLiteralPatterns,
-    interpolationPattern
+    interpolationPattern,
   ].flatMap((pattern) =>
-    (form.match(pattern) ?? []).map((text) => ({ text, identity: text }))
+    (form.match(pattern) ?? []).map((text) => ({ text, identity: text })),
   )
   const htmlTokens = strict
     ? htmlTags(form).map((text) => htmlToken(text, localeCode))
@@ -156,21 +156,21 @@ function formTokens(
         ([match, target]) => {
           const text = target || match.replace(/[.,;:]+$/, '')
           return { text, identity: text }
-        }
+        },
       )
     : []
   return [...literalTokens, ...htmlTokens, ...urlTokens]
 }
 
 function countFormTokens(
-  tokens: readonly ProtectedToken[]
+  tokens: readonly ProtectedToken[],
 ): Map<string, TokenCount> {
   const counts = new Map<string, TokenCount>()
   for (const token of tokens) {
     const entry = counts.get(token.identity)
     counts.set(token.identity, {
       token: entry?.token ?? token,
-      count: (entry?.count ?? 0) + 1
+      count: (entry?.count ?? 0) + 1,
     })
   }
   return counts
@@ -179,7 +179,7 @@ function countFormTokens(
 function countTokens(
   forms: readonly string[],
   strict: boolean,
-  localeCode?: string
+  localeCode?: string,
 ): Map<string, TokenCount> {
   const counts = new Map<string, TokenCount>()
   for (const form of forms) {
@@ -190,7 +190,7 @@ function countTokens(
       if (!existing || existing.count < required) {
         counts.set(identity, {
           token: existing?.token ?? entry.token,
-          count: required
+          count: required,
         })
       }
     }
@@ -200,13 +200,13 @@ function countTokens(
 
 function expand(counts: ReadonlyMap<string, TokenCount>): string[] {
   return [...counts.values()].flatMap(({ token, count }) =>
-    Array<string>(count).fill(token.text)
+    Array<string>(count).fill(token.text),
   )
 }
 
 export function protectedTokens(
   value: string,
-  { strict = false }: Pick<TokenCheckOptions, 'strict'> = {}
+  { strict = false }: Pick<TokenCheckOptions, 'strict'> = {},
 ): string[] {
   const forms = strict ? pluralForms(value) : [value]
   return expand(countTokens(forms, strict)).sort()
@@ -219,13 +219,13 @@ interface TokenDifferences {
 
 function countDifferences(
   sourceCounts: ReadonlyMap<string, TokenCount>,
-  targetCounts: ReadonlyMap<string, TokenCount>
+  targetCounts: ReadonlyMap<string, TokenCount>,
 ): TokenDifferences {
   const sourceRemaining = new Map(
-    [...sourceCounts].map(([identity, entry]) => [identity, { ...entry }])
+    [...sourceCounts].map(([identity, entry]) => [identity, { ...entry }]),
   )
   const targetRemaining = new Map(
-    [...targetCounts].map(([identity, entry]) => [identity, { ...entry }])
+    [...targetCounts].map(([identity, entry]) => [identity, { ...entry }]),
   )
 
   function pair(targetIdentity: string, sourceIdentity: string): void {
@@ -249,7 +249,7 @@ function tokenDifferences(
   source: string,
   target: string,
   strict: boolean,
-  localeCode?: string
+  localeCode?: string,
 ): TokenDifferences {
   const sourceForms = strict ? pluralForms(source) : [source]
   const targetForms = strict ? pluralForms(target) : [target]
@@ -258,18 +258,18 @@ function tokenDifferences(
       ? sourceForms.map((form, index) =>
           countDifferences(
             countTokens([form], strict),
-            countTokens([targetForms[index]], strict, localeCode)
-          )
+            countTokens([targetForms[index]], strict, localeCode),
+          ),
         )
       : [
           countDifferences(
             countTokens(sourceForms, strict),
-            countTokens(targetForms, strict, localeCode)
-          )
+            countTokens(targetForms, strict, localeCode),
+          ),
         ]
   return {
     missing: differences.flatMap(({ missing }) => missing).sort(),
-    added: differences.flatMap(({ added }) => added).sort()
+    added: differences.flatMap(({ added }) => added).sort(),
   }
 }
 
@@ -304,7 +304,7 @@ function changesPluralFormCount(source: string, target: string): boolean {
 
 function addedMessageSyntax(
   source: string,
-  target: string
+  target: string,
 ): Omit<TokenViolation, 'path'>[] {
   return [
     ...(pluralForms(target).length > 1 && pluralForms(source).length === 1
@@ -313,7 +313,7 @@ function addedMessageSyntax(
     ...(linkedMessagePattern.test(withoutLiterals(target)) &&
     !linkedMessagePattern.test(withoutLiterals(source))
       ? [{ code: 'added-linked-message' as const, token: '@' }]
-      : [])
+      : []),
   ]
 }
 
@@ -321,13 +321,13 @@ function stringViolations(
   source: string,
   target: string,
   path: string[],
-  { strict = false, localeCode }: TokenCheckOptions
+  { strict = false, localeCode }: TokenCheckOptions,
 ): TokenViolation[] {
   const { missing, added } = tokenDifferences(
     source,
     target,
     strict,
-    localeCode
+    localeCode,
   )
   function violation(code: ViolationCode, token = ''): TokenViolation {
     return { path, code, token }
@@ -341,12 +341,12 @@ function stringViolations(
       ? [violation('empty-translation')]
       : []),
     ...addedMessageSyntax(source, target).map(({ code, token }) =>
-      violation(code, token)
+      violation(code, token),
     ),
     ...(strict && changesPluralFormCount(source, target)
       ? [violation('plural-form-count-changed', '|')]
       : []),
-    ...malformed.map((token) => violation('malformed-markup', token))
+    ...malformed.map((token) => violation('malformed-markup', token)),
   ]
 }
 
@@ -354,7 +354,7 @@ function leafViolations(
   source: LocaleValue,
   target: LocaleValue | undefined,
   path: string[],
-  options: TokenCheckOptions
+  options: TokenCheckOptions,
 ): TokenViolation[] {
   if (typeof source === 'string') {
     return typeof target === 'string'
@@ -369,7 +369,7 @@ function leafViolations(
       return [{ path, code: 'array-length-changed', token: '' }]
     }
     return source.flatMap((element, index) =>
-      leafViolations(element, target[index], [...path, String(index)], options)
+      leafViolations(element, target[index], [...path, String(index)], options),
     )
   }
   return JSON.stringify(source) === JSON.stringify(target)
@@ -388,7 +388,7 @@ const violationDescriptions = {
   'malformed-markup': 'malformed HTML nesting at',
   'leaf-type-changed': 'leaf type changed',
   'array-length-changed': 'array length changed',
-  'leaf-value-changed': 'leaf value changed'
+  'leaf-value-changed': 'leaf value changed',
 }
 
 function describeViolation({ code, token }: TokenViolation): string {
@@ -413,14 +413,14 @@ function groupedDescriptions(violations: readonly TokenViolation[]): string[] {
     ...(added.length ? [`added ${added.join(', ')}`] : []),
     ...violations
       .filter((v) => v.code !== 'missing-token' && v.code !== 'added-token')
-      .map(describeViolation)
+      .map(describeViolation),
   ]
 }
 
 export function tokenErrors(
   source: string,
   target: string,
-  { strict = false }: Pick<TokenCheckOptions, 'strict'> = {}
+  { strict = false }: Pick<TokenCheckOptions, 'strict'> = {},
 ): string[] {
   return groupedDescriptions(stringViolations(source, target, [], { strict }))
 }
@@ -428,7 +428,7 @@ export function tokenErrors(
 export function leafTokensDiffer(
   source: LocaleValue,
   target: LocaleValue | undefined,
-  options: TokenCheckOptions = {}
+  options: TokenCheckOptions = {},
 ): boolean {
   return leafViolations(source, target, [], options).length > 0
 }
@@ -437,7 +437,7 @@ export function auditLocaleTokens(
   source: LocaleObject,
   target: LocaleObject,
   skipKeys: ReadonlySet<string>,
-  options: TokenCheckOptions = {}
+  options: TokenCheckOptions = {},
 ): TokenViolation[] {
   const targetLeaves = collectLeaves(target)
   return [...collectLeaves(source)].flatMap(([key, leaf]) => {

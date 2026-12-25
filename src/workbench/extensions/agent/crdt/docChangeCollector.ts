@@ -1,7 +1,7 @@
 import {
   linksMap,
   nodesMap,
-  OPAQUE_WIDGETS_KEY
+  OPAQUE_WIDGETS_KEY,
 } from '@comfyorg/comfy-multi-player'
 import * as Y from 'yjs'
 
@@ -28,13 +28,19 @@ export class DocChangeCollector {
   >()
   private readonly interiorDefinitions = new Set<string>()
   private readonly interiorDeletes = new Map<string, Set<string>>()
+  private readonly interiorAdds = new Map<string, Set<string>>()
+  private readonly interiorLinkAdds = new Map<string, Set<string>>()
+  private readonly interiorRecoveredAdds = new Map<string, Set<string>>()
+  private readonly interiorRecoveredLinkAdds = new Map<string, Set<string>>()
   private readonly groups = new Set<string>()
   private readonly nodesMap: Y.Map<Y.Map<unknown>>
   private readonly linksMap: Y.Map<unknown>
   private readonly definitionsMap: Y.Map<unknown>
   private readonly metaMap: Y.Map<unknown>
+  private readonly stamps: Y.Map<unknown>
 
   constructor(doc: Y.Doc) {
+    this.stamps = doc.getMap('__stamps')
     this.nodesMap = nodesMap(doc)
     this.linksMap = linksMap(doc)
     this.definitionsMap = definitionsObserverRoot(doc)
@@ -51,23 +57,27 @@ export class DocChangeCollector {
       nodes: new Map(this.nodes),
       widgets: new Map(this.widgets),
       resyncNodes: new Map(
-        [...this.resyncNodes].map(([id, keys]) => [id, new Set(keys)])
+        [...this.resyncNodes].map(([id, keys]) => [id, new Set(keys)]),
       ),
       links: new Set(this.links),
       interiors: new Map(
         [...this.interiors].map(([definitionId, nodes]) => [
           definitionId,
-          new Map(nodes)
-        ])
+          new Map(nodes),
+        ]),
       ),
       interiorDefinitions: new Set(this.interiorDefinitions),
       interiorDeletes: new Map(
         [...this.interiorDeletes].map(([definitionId, nodeIds]) => [
           definitionId,
-          new Set(nodeIds)
-        ])
+          new Set(nodeIds),
+        ]),
       ),
-      groups: new Set(this.groups)
+      interiorAdds: copyKeyed(this.interiorAdds),
+      interiorLinkAdds: copyKeyed(this.interiorLinkAdds),
+      interiorRecoveredAdds: copyKeyed(this.interiorRecoveredAdds),
+      interiorRecoveredLinkAdds: copyKeyed(this.interiorRecoveredLinkAdds),
+      groups: new Set(this.groups),
     }
   }
 
@@ -86,6 +96,10 @@ export class DocChangeCollector {
     this.interiors.clear()
     this.interiorDefinitions.clear()
     this.interiorDeletes.clear()
+    this.interiorAdds.clear()
+    this.interiorLinkAdds.clear()
+    this.interiorRecoveredAdds.clear()
+    this.interiorRecoveredLinkAdds.clear()
     this.groups.clear()
   }
 
@@ -100,7 +114,7 @@ export class DocChangeCollector {
   private markInterior(
     definitionId: string,
     nodeId: string,
-    names: ReadonlySet<string> | 'all'
+    names: ReadonlySet<string> | 'all',
   ): void {
     let nodes = this.interiors.get(definitionId)
     if (!nodes) {
@@ -118,13 +132,13 @@ export class DocChangeCollector {
   }
 
   private readonly onDefinitionsChanged = (
-    events: Y.YEvent<Y.AbstractType<unknown>>[]
+    events: Y.YEvent<Y.AbstractType<unknown>>[],
   ): void => {
     for (const event of events) this.collectDefinitionEvent(event)
   }
 
   private collectDefinitionEvent(
-    event: Y.YEvent<Y.AbstractType<unknown>>
+    event: Y.YEvent<Y.AbstractType<unknown>>,
   ): void {
     const path = event.path.map(String)
     const nodesIndex = path.lastIndexOf('nodes')
@@ -138,7 +152,7 @@ export class DocChangeCollector {
   private collectInteriorEvent(
     event: Y.YEvent<Y.AbstractType<unknown>>,
     path: string[],
-    nodesIndex: number
+    nodesIndex: number,
   ): void {
     const definitionId = path[nodesIndex - 1]
     const nodeId = path[nodesIndex + 1]
@@ -152,36 +166,93 @@ export class DocChangeCollector {
 
   private collectDefinitionResync(
     event: Y.YEvent<Y.AbstractType<unknown>>,
-    path: string[]
+    path: string[],
   ): void {
     const subgraphsIndex = path.lastIndexOf('subgraphs')
     const definitionId =
       subgraphsIndex >= 0 && path.length > subgraphsIndex + 1
         ? path[subgraphsIndex + 1]
         : path[0]
-    if (definitionId) this.interiorDefinitions.add(definitionId)
-    if (definitionId && path.at(-1) === 'nodes')
-      this.collectInteriorDeletes(event, definitionId)
+    if (definitionId) {
+      this.interiorDefinitions.add(definitionId)
+      this.collectInteriorKeys(event, definitionId, path.at(-1))
+    }
     if (event.target === this.definitionsMap && event instanceof Y.YMapEvent) {
-      for (const id of event.keysChanged) this.interiorDefinitions.add(id)
+      for (const [id, change] of event.changes.keys) {
+        this.interiorDefinitions.add(id)
+        // Yjs reports a newly delivered definition only at its parent.
+        if (change.action === 'add') this.collectInitialAdditions(id)
+      }
     }
   }
 
-  private collectInteriorDeletes(
+  private collectInitialAdditions(id: string): void {
+    const definition = this.definitionsMap.get(id)
+    if (!(definition instanceof Y.Map)) return
+    // Only post-mint additions have order stamps. Seed ids may have
+    // been remapped by LiteGraph and must go through existing pairing.
+    // A stamp does not prove this canvas never held the key, so these are
+    // also reported as recovered; the applier drops them on a canvas that
+    // already holds the definition's additions.
+    for (const [container, stamp, into, recovered] of [
+      [
+        'nodes',
+        'interior_node_order',
+        this.interiorAdds,
+        this.interiorRecoveredAdds,
+      ],
+      [
+        'links',
+        'interior_link_order',
+        this.interiorLinkAdds,
+        this.interiorRecoveredLinkAdds,
+      ],
+    ] as const) {
+      const entries = definition.get(container)
+      if (!(entries instanceof Y.Map)) continue
+      for (const key of entries.keys()) {
+        if (!this.stamps.has(JSON.stringify([stamp, id, key]))) continue
+        addKeyed(into, id, key)
+        addKeyed(recovered, id, key)
+      }
+    }
+  }
+
+  private collectInteriorKeys(
     event: Y.YEvent<Y.AbstractType<unknown>>,
-    definitionId: string
+    definitionId: string,
+    container: string | undefined,
+  ): void {
+    if (container === 'nodes') this.collectInteriorNodeKeys(event, definitionId)
+    else if (container === 'links')
+      this.collectInteriorLinkKeys(event, definitionId)
+  }
+
+  private collectInteriorNodeKeys(
+    event: Y.YEvent<Y.AbstractType<unknown>>,
+    definitionId: string,
   ): void {
     if (!(event instanceof Y.YMapEvent)) return
     for (const [nodeId, change] of event.changes.keys) {
-      if (change.action !== 'delete') continue
-      const deleted = this.interiorDeletes.get(definitionId) ?? new Set()
-      deleted.add(nodeId)
-      this.interiorDeletes.set(definitionId, deleted)
+      const into =
+        change.action === 'delete' ? this.interiorDeletes : this.interiorAdds
+      addKeyed(into, definitionId, nodeId)
+    }
+  }
+
+  private collectInteriorLinkKeys(
+    event: Y.YEvent<Y.AbstractType<unknown>>,
+    definitionId: string,
+  ): void {
+    if (!(event instanceof Y.YMapEvent)) return
+    for (const [linkId, change] of event.changes.keys) {
+      if (change.action !== 'delete')
+        addKeyed(this.interiorLinkAdds, definitionId, linkId)
     }
   }
 
   private readonly onNodesChanged = (
-    events: Y.YEvent<Y.AbstractType<unknown>>[]
+    events: Y.YEvent<Y.AbstractType<unknown>>[],
   ): void => {
     for (const event of events) {
       if (event instanceof Y.YArrayEvent) this.onOpaqueWidgetsChanged(event)
@@ -196,7 +267,7 @@ export class DocChangeCollector {
     else if (event.path[1] === 'flags')
       this.markFields(
         String(event.path[0]),
-        [...event.keysChanged].map((key) => `flags.${key}`)
+        [...event.keysChanged].map((key) => `flags.${key}`),
       )
   }
 
@@ -231,7 +302,7 @@ export class DocChangeCollector {
 
   private markFields(id: string, keys: Iterable<string>): void {
     const synced = [...keys].filter(
-      (key) => SYNCED_NODE_FIELDS.has(key) || key.startsWith('flags.')
+      (key) => SYNCED_NODE_FIELDS.has(key) || key.startsWith('flags.'),
     )
     if (synced.length === 0) return
     const current = this.resyncNodes.get(id) ?? new Set<string>()
@@ -251,4 +322,20 @@ export class DocChangeCollector {
     for (const id of before.keys()) if (!after.has(id)) this.groups.add(id)
     for (const id of after.keys()) if (!before.has(id)) this.groups.add(id)
   }
+}
+
+function addKeyed(
+  into: Map<string, Set<string>>,
+  definitionId: string,
+  key: string,
+): void {
+  const keys = into.get(definitionId) ?? new Set<string>()
+  keys.add(key)
+  into.set(definitionId, keys)
+}
+
+function copyKeyed(
+  source: ReadonlyMap<string, ReadonlySet<string>>,
+): Map<string, Set<string>> {
+  return new Map([...source].map(([key, values]) => [key, new Set(values)]))
 }

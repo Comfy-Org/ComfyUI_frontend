@@ -5,7 +5,7 @@
       :title="$t('releaseToast.newVersionAvailable')"
       :subtitle="latestRelease?.version"
       :position
-      class="max-w-[calc(100%-var(--sidebar-default-connected-width)-var(--workspace-inset-right,0px)-2rem)] data-[position=bottom-left]:left-[calc(var(--sidebar-default-connected-width)+1rem)] data-[position=bottom-right]:right-[calc(var(--sidebar-default-connected-width)+var(--workspace-inset-right,0px)+1rem)]"
+      class="max-w-[calc(100%-var(--sidebar-default-connected-width)-var(--workspace-inset-right,0px)-2rem)] data-[position=bottom-left]:left-[calc(var(--sidebar-default-connected-width)+1rem)] data-[position=bottom-right]:right-[calc(var(--sidebar-default-connected-width)+var(--workspace-inset-right,0px)+1rem)] supports-[left:anchor(--a_left)]:max-w-[calc(anchor-size(--graph-canvas-panel_width,100%)-2rem)] supports-[left:anchor(--a_left)]:data-[position=bottom-left]:left-[calc(anchor(--graph-canvas-panel_left,var(--sidebar-default-connected-width))+1rem)] supports-[left:anchor(--a_left)]:data-[position=bottom-right]:right-[calc(anchor(--graph-canvas-panel_right,calc(var(--sidebar-default-connected-width)+var(--workspace-inset-right,0px)))+1rem)]"
     >
       <SanitizedHtml
         class="pl-14 text-sm leading-[1.21] font-normal text-muted-foreground"
@@ -48,26 +48,25 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import NotificationPopup from '@comfyorg/design-system/common/NotificationPopup'
+import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
 import { default as DOMPurify } from 'dompurify'
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import NotificationPopup from '@comfyorg/design-system/common/NotificationPopup'
-import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
-import Button from '@comfyorg/design-system/button/Button'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useExternalLink } from '@/composables/useExternalLink'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { isDesktop } from '@/platform/distribution/types'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import {
   defaultUpdateToastDeliveryDeps,
-  gateUpdateToastDelivery
+  gateUpdateToastDelivery,
 } from '@/platform/messaging/updateToastDelivery'
-import { formatVersionAnchor } from '@/utils/formatUtil'
-import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
-
 import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 import { useReleaseStore } from '@/platform/updates/common/releaseStore'
+import { formatVersionAnchor } from '@/utils/formatUtil'
+import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 
 const { position = 'bottom-left', isVisible = true } = defineProps<{
   position?: 'bottom-left' | 'bottom-right'
@@ -90,12 +89,12 @@ const latestRelease = computed<ReleaseNote | null>(() => {
 const wantedVersion = computed(() =>
   releaseStore.shouldShowToast && !isDismissed.value
     ? (latestRelease.value?.version ?? null)
-    : null
+    : null,
 )
 
 const delivery = gateUpdateToastDelivery(
   wantedVersion,
-  defaultUpdateToastDeliveryDeps()
+  defaultUpdateToastDeliveryDeps(),
 )
 onScopeDispose(delivery.stop)
 
@@ -103,7 +102,7 @@ const shouldShow = computed(
   () =>
     wantedVersion.value !== null &&
     delivery.allowed.value === wantedVersion.value &&
-    isVisible
+    isVisible,
 )
 
 watch(
@@ -113,14 +112,14 @@ watch(
     await nextTick()
     delivery.confirmShown()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 // Generate changelog URL with version anchor (language-aware)
 const changelogUrl = computed(() => {
   const changelogBaseUrl = buildDocsUrl('/changelog', {
     campaign: 'release_notification',
-    includeLocale: true
+    includeLocale: true,
   })
   if (latestRelease.value?.version) {
     const versionAnchor = formatVersionAnchor(latestRelease.value.version)
@@ -140,7 +139,7 @@ const formattedContent = computed(() => {
     const contentWithoutTitle = markdown.replace(/^# .+$/m, '')
     const contentWithoutImages = contentWithoutTitle.replace(
       /!\[.*?\]\(.*?\)/g,
-      ''
+      '',
     )
 
     // Check if there's meaningful content left after cleanup
@@ -190,16 +189,16 @@ const dismissToast = () => {
 
 const handleSkip = () => {
   if (latestRelease.value) {
-    void releaseStore.handleSkipRelease(latestRelease.value.version)
+    releaseStore.handleSkipRelease(latestRelease.value.version)
   }
   dismissToast()
 }
 
 const handleLearnMore = () => {
   if (latestRelease.value) {
-    void releaseStore.handleShowChangelog(
+    releaseStore.handleShowChangelog(
       latestRelease.value.version,
-      'release_toast'
+      'release_toast',
     )
   }
   dismissToast()
@@ -222,9 +221,9 @@ const handleUpdate = async () => {
   window.open(
     buildDocsUrl('/installation/update_comfyui', {
       campaign: 'release_notification',
-      includeLocale: true
+      includeLocale: true,
     }),
-    '_blank'
+    '_blank',
   )
 }
 
@@ -238,7 +237,7 @@ watch(
       clearAutoHide()
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 // Initialize on mount
@@ -253,6 +252,6 @@ onMounted(async () => {
 defineExpose({
   handleSkip,
   handleLearnMore,
-  handleUpdate
+  handleUpdate,
 })
 </script>

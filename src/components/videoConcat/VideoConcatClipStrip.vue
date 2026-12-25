@@ -33,7 +33,7 @@
           left: `${ghost.left}px`,
           top: `${ghost.top}px`,
           width: `${ghost.width}px`,
-          height: `${ghost.height}px`
+          height: `${ghost.height}px`,
         }"
       >
         <img
@@ -67,7 +67,7 @@ import VideoConcatClipTile from '@/components/videoConcat/VideoConcatClipTile.vu
 import { useClipStripReorder } from '@/composables/videoConcat/useClipStripReorder'
 import type {
   ClipMetadata,
-  ConcatClip
+  ConcatClip,
 } from '@/composables/videoConcat/useVideoConcatClips'
 import { moveItem } from '@/composables/videoConcat/videoConcatOrder'
 
@@ -75,7 +75,7 @@ const {
   clips,
   activeName,
   metadata,
-  mismatchedNames = []
+  mismatchedNames = [],
 } = defineProps<{
   clips: ConcatClip[]
   activeName?: string
@@ -97,17 +97,17 @@ const { dragFrom, dragTo, ghost, handlePointerDown } = useClipStripReorder({
   stripRef,
   tileSelector: '[data-testid="video-concat-clip"]',
   onReorder: (from, to) => emit('reorder', from, to),
-  onSelect: (index) => emit('select', index)
+  onSelect: (index) => emit('select', index),
 })
 
 const displayClips = computed(() =>
   dragFrom.value === undefined || dragTo.value === undefined
     ? clips
-    : moveItem(clips, dragFrom.value, dragTo.value)
+    : moveItem(clips, dragFrom.value, dragTo.value),
 )
 
 const draggedClip = computed(() =>
-  dragFrom.value === undefined ? undefined : clips[dragFrom.value]
+  dragFrom.value === undefined ? undefined : clips[dragFrom.value],
 )
 
 const draggedThumbnail = computed(() => {
@@ -119,7 +119,7 @@ const REORDER_STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 }
 
 function focusTile(name: string) {
   const tile = stripRef.value?.querySelector<HTMLElement>(
-    `[data-clip-name="${CSS.escape(name)}"]`
+    `[data-clip-name="${CSS.escape(name)}"]`,
   )
   tile?.focus()
 }
@@ -127,7 +127,7 @@ function focusTile(name: string) {
 async function handleTileKeydown(
   event: KeyboardEvent,
   position: number,
-  name: string
+  name: string,
 ) {
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault()

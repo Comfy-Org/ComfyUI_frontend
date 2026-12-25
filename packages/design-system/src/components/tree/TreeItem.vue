@@ -22,7 +22,7 @@
         :class="
           cn(
             'icon-[lucide--chevron-right] transition-transform',
-            isExpanded && 'rotate-90'
+            isExpanded && 'rotate-90',
           )
         "
       />
@@ -35,15 +35,14 @@
 </template>
 
 <script setup lang="ts" generic="T extends object">
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useElementHover } from '@vueuse/core'
 import type { TreeItemEmits, TreeItemProps, TreeItemToggleEvent } from 'reka-ui'
 import { TreeItem as RekaTreeItem, injectTreeRootContext } from 'reka-ui'
-import { useElementHover } from '@vueuse/core'
 import type { HTMLAttributes } from 'vue'
 import { computed, useTemplateRef } from 'vue'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import Button from '@comfyorg/design-system/button/Button'
 import { treeItemClass, treeItemIndent } from './treeStyles'
 
 const { class: className, ...restProps } = defineProps<
@@ -65,7 +64,7 @@ const NAVIGATION_KEYS = new Set([
   'ArrowRight',
   'ArrowUp',
   'End',
-  'Home'
+  'Home',
 ])
 
 function isShortcut(event: KeyboardEvent) {

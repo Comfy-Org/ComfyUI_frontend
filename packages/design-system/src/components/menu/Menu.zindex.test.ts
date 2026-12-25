@@ -1,15 +1,13 @@
-import { render, screen, waitFor, within } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
-
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-
 import Menu from '@comfyorg/design-system/menu/Menu'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 
 function renderMenu(items: MenuItem[] = [{ label: 'Item A' }]) {
   return render(Menu, {
     props: { items },
-    slots: { trigger: '<button>Open</button>' }
+    slots: { trigger: '<button>Open</button>' },
   })
 }
 
@@ -24,7 +22,7 @@ describe('Menu z-index', () => {
 
     render({
       template:
-        '<section class="fixed z-overlay" data-testid="existing-overlay" />'
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
     })
     const dialog = screen.getByTestId('existing-overlay')
 
@@ -32,7 +30,7 @@ describe('Menu z-index', () => {
 
     const menu = await screen.findByRole('menu')
     expect(dialog.compareDocumentPosition(menu)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_FOLLOWING,
     )
   })
 
@@ -49,7 +47,7 @@ describe('Menu z-index', () => {
   it('opens a nested menu above an existing dialog', async () => {
     render({
       template:
-        '<section class="fixed z-overlay" data-testid="existing-overlay" />'
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
     })
     const dialog = screen.getByTestId('existing-overlay')
     const command = vi.fn()
@@ -59,9 +57,9 @@ describe('Menu z-index', () => {
         label: 'Change role',
         items: [
           { label: 'Owner', command },
-          { label: 'Member', command }
-        ]
-      }
+          { label: 'Member', command },
+        ],
+      },
     ])
 
     await user.click(screen.getByRole('button'))
@@ -74,7 +72,7 @@ describe('Menu z-index', () => {
       .find((menu) => within(menu).queryByRole('menuitem', { name: 'Owner' }))
     expect(submenu).toBeDefined()
     expect(dialog.compareDocumentPosition(submenu!)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_FOLLOWING,
     )
   })
 })

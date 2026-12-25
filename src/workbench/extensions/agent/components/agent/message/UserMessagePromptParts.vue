@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
 import Tag from '@comfyorg/design-system/chip/Tag'
+import { useI18n } from 'vue-i18n'
 
 import CatalogSkillReference from '@/workbench/extensions/agent/components/agent/CatalogSkillReference.vue'
 import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
@@ -30,7 +29,7 @@ function workflowTagAttrs(reference: WorkflowReference) {
     'data-workflow-unavailable': reference.unavailable ? 'true' : undefined,
     'aria-disabled': reference.unavailable,
     'aria-description': unavailableReason,
-    title: unavailableReason
+    title: unavailableReason,
   }
 }
 

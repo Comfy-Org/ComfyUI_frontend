@@ -1,9 +1,10 @@
+import type { ChildProcess } from 'node:child_process'
 // @vitest-environment node
 import { EventEmitter } from 'node:events'
-import type { ChildProcess } from 'node:child_process'
 import { rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import type { AddressInfo } from 'node:net'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import { assertFree, supervise, waitForStartup } from './dev-agent-supervisor'
@@ -31,7 +32,7 @@ describe('assertFree', () => {
     const { port } = server.address() as AddressInfo
     try {
       await expect(assertFree(port, 'Agent')).rejects.toThrow(
-        `Agent port ${port} is already in use`
+        `Agent port ${port} is already in use`,
       )
     } finally {
       await new Promise((resolve) => server.close(resolve))
@@ -84,7 +85,7 @@ describe('waitForStartup', () => {
     })
     const child = {
       exitCode: null,
-      signalCode: null
+      signalCode: null,
     } as unknown as ChildProcess
     const startup = waitForStartup(
       child,
@@ -92,8 +93,8 @@ describe('waitForStartup', () => {
       'Doc host',
       {
         exitRequested,
-        requested: () => stopped
-      }
+        requested: () => stopped,
+      },
     )
 
     stopped = true
@@ -106,14 +107,14 @@ describe('waitForStartup', () => {
     vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 200 }))
     const child = {
       exitCode: null,
-      signalCode: null
+      signalCode: null,
     } as unknown as ChildProcess
 
     await expect(
       waitForStartup(child, 'http://127.0.0.1:6207', 'Vite', {
         exitRequested: Promise.resolve(7),
-        requested: () => true
-      })
+        requested: () => true,
+      }),
     ).resolves.toBe(7)
   })
 })
@@ -189,7 +190,7 @@ describe('supervise teardown', () => {
     expect(signals).toEqual(['SIGTERM', 'SIGKILL'])
     expect(rm).toHaveBeenCalledWith('/tmp/agent-data', {
       force: true,
-      recursive: true
+      recursive: true,
     })
   })
 
@@ -205,7 +206,8 @@ describe('supervise teardown', () => {
     await vi.advanceTimersByTimeAsync(3000)
 
     await expect(stopped).resolves.toMatchObject({
-      message: 'Process groups 100 are still running; preserved /tmp/agent-data'
+      message:
+        'Process groups 100 are still running; preserved /tmp/agent-data',
     })
     expect(rm).not.toHaveBeenCalled()
   })

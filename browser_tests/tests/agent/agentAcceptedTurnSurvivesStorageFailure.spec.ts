@@ -1,8 +1,7 @@
+import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 test.describe(
   'Agent accepted turn storage failure',
@@ -10,8 +9,8 @@ test.describe(
     tag: ['@cloud', '@ui'],
     annotation: {
       type: 'issue',
-      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/issues/17358'
-    }
+      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/issues/17358',
+    },
   },
   () => {
     test.beforeEach(async ({ page }) => {
@@ -21,7 +20,7 @@ test.describe(
           if (key.startsWith('Comfy.Agent.ThreadId:'))
             throw new DOMException(
               'Storage is unavailable',
-              'QuotaExceededError'
+              'QuotaExceededError',
             )
           setItem.call(this, key, value)
         }
@@ -30,7 +29,7 @@ test.describe(
 
     test('keeps the accepted message visible and the turn running', async ({
       acceptedTurns,
-      agentPanel
+      agentPanel,
     }) => {
       const prompt = 'Add a warm sunset behind the subject'
 
@@ -43,8 +42,8 @@ test.describe(
       await expect(agentPanel.userMessageBubbles).toHaveText([prompt])
       await expect(agentPanel.stopButton).toBeVisible()
       await expect(
-        agentPanel.root.getByText(enMessages.agent.sendFailed)
+        agentPanel.root.getByText(enMessages.agent.sendFailed),
       ).toHaveCount(0)
     })
-  }
+  },
 )

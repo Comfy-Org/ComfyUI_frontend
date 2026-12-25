@@ -12,7 +12,7 @@ const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -29,7 +29,7 @@ describe('billing UI entry capabilities', () => {
       canManage: false,
       canReactivate: true,
       canSubscribe: false,
-      expected: { reactivate: true, pricing: false }
+      expected: { reactivate: true, pricing: false },
     },
     {
       name: 'workspace pricing grant without management permission',
@@ -39,7 +39,7 @@ describe('billing UI entry capabilities', () => {
       canManage: false,
       canReactivate: false,
       canSubscribe: true,
-      expected: { reactivate: false, pricing: true }
+      expected: { reactivate: false, pricing: true },
     },
     {
       name: 'workspace denials despite management permission',
@@ -49,7 +49,7 @@ describe('billing UI entry capabilities', () => {
       canManage: true,
       canReactivate: false,
       canSubscribe: false,
-      expected: { reactivate: false, pricing: false }
+      expected: { reactivate: false, pricing: false },
     },
     {
       name: 'legacy management fallback despite capability denials',
@@ -59,7 +59,7 @@ describe('billing UI entry capabilities', () => {
       canManage: true,
       canReactivate: false,
       canSubscribe: false,
-      expected: { reactivate: true, pricing: true }
+      expected: { reactivate: true, pricing: true },
     },
     {
       name: 'non-Cloud management fallback despite capability grants',
@@ -69,7 +69,7 @@ describe('billing UI entry capabilities', () => {
       canManage: false,
       canReactivate: true,
       canSubscribe: true,
-      expected: { reactivate: false, pricing: false }
+      expected: { reactivate: false, pricing: false },
     },
     {
       name: 'pending snapshot uses pricing fallback but not reactivation fallback',
@@ -79,7 +79,7 @@ describe('billing UI entry capabilities', () => {
       canManage: false,
       canReactivate: true,
       canSubscribe: true,
-      expected: { reactivate: true, pricing: false }
+      expected: { reactivate: true, pricing: false },
     },
     {
       name: 'pending snapshot retains the management pricing grant',
@@ -89,8 +89,8 @@ describe('billing UI entry capabilities', () => {
       canManage: true,
       canReactivate: false,
       canSubscribe: false,
-      expected: { reactivate: false, pricing: true }
-    }
+      expected: { reactivate: false, pricing: true },
+    },
   ])(
     '$name',
     ({
@@ -100,7 +100,7 @@ describe('billing UI entry capabilities', () => {
       canManage,
       canReactivate,
       canSubscribe,
-      expected
+      expected,
     }) => {
       distribution.isCloud = cloud
       vi.mocked(useWorkspaceIdentity).mockReturnValue({
@@ -109,21 +109,21 @@ describe('billing UI entry capabilities', () => {
           id: 'workspace-1',
           name: 'Team',
           type: 'team',
-          role: 'member'
+          role: 'member',
         },
         activeWorkspaceId: 'workspace-1',
         initSettled: true,
         isInPersonalWorkspace: false,
         workspaceTransitionGeneration: 0,
-        identityGeneration: 0
+        identityGeneration: 0,
       })
       vi.mocked(useBillingRouting)().shouldUseWorkspaceBilling = computed(
-        () => workspaceBilling
+        () => workspaceBilling,
       )
       const capabilities = vi.mocked(useBillingCapabilities)()
       capabilities.snapshotAuthoritative = computed(() => authoritative)
       capabilities.canManageSubscription = computed(() =>
-        receiveServerFact('can_manage_subscription', canManage)
+        receiveServerFact('can_manage_subscription', canManage),
       )
       capabilities.canReactivate = computed(() => canReactivate)
       capabilities.canSubscribeSelfServe = computed(() => canSubscribe)
@@ -134,8 +134,8 @@ describe('billing UI entry capabilities', () => {
 
       expect({
         reactivate: ui?.canReactivatePlan.value,
-        pricing: ui?.canOpenPricingSurface.value
+        pricing: ui?.canOpenPricingSurface.value,
       }).toEqual(expected)
-    }
+    },
   )
 })

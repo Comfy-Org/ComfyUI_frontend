@@ -1,12 +1,12 @@
+import { encodeParams } from '@comfyorg/assets-core/query'
+import { assetResponseSchema } from '@comfyorg/assets-core/schema'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useDocumentVisibility, useIntervalFn } from '@vueuse/core'
 import { toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import { assetResponseSchema } from '@comfyorg/assets-core/schema'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { encodeParams } from '@comfyorg/assets-core/query'
-import { withoutImageCompareCopies } from '@/platform/assets/stores/assetsStore'
+import { withoutInputCopies } from '@/platform/assets/stores/assetsStore'
 import { api } from '@/scripts/api'
 import type { PagedList } from '@/utils/pagedList'
 
@@ -18,7 +18,7 @@ const NEWEST_OUTPUT_QUERY = encodeParams({
   limit: 10,
   sort: 'created_at',
   tags_any: ['output', 'temp'],
-  tags_none: ['missing']
+  tags_none: ['missing'],
 })
 
 /**
@@ -30,7 +30,7 @@ const NEWEST_OUTPUT_QUERY = encodeParams({
  */
 export function useProjectOutputsRefresh(
   active: MaybeRefOrGetter<boolean>,
-  outputs: () => PagedList<AssetItem>
+  outputs: () => PagedList<AssetItem>,
 ) {
   let checking = false
 
@@ -39,7 +39,7 @@ export function useProjectOutputsRefresh(
       errorType: 'failure_refreshing_project_outputs',
       surface: 'assets',
       level: 'warning',
-      sentryMode: 'once_per_page'
+      sentryMode: 'once_per_page',
     })
   }
 
@@ -50,7 +50,7 @@ export function useProjectOutputsRefresh(
       const resp = await api.fetchApi(`/assets?${NEWEST_OUTPUT_QUERY}`)
       if (!resp.ok) {
         reportFailure(
-          new Error(`newest outputs request failed: ${resp.status}`)
+          new Error(`newest outputs request failed: ${resp.status}`),
         )
         return
       }
@@ -59,7 +59,7 @@ export function useProjectOutputsRefresh(
         reportFailure(parsed.error)
         return
       }
-      const newest = withoutImageCompareCopies(parsed.data.assets).at(0)
+      const newest = withoutInputCopies(parsed.data.assets).at(0)
       if (!newest) return
       const list = outputs()
       const listed = toValue(list.items)
@@ -75,12 +75,12 @@ export function useProjectOutputsRefresh(
 
   const visibility = useDocumentVisibility()
   const timer = useIntervalFn(() => void check(), PROJECT_OUTPUTS_REFRESH_MS, {
-    immediate: false
+    immediate: false,
   })
   watch(
     () => toValue(active) && visibility.value === 'visible',
     (running) => (running ? timer.resume() : timer.pause()),
-    { immediate: true }
+    { immediate: true },
   )
   watch(visibility, (now) => {
     if (now === 'visible' && toValue(active)) void check()

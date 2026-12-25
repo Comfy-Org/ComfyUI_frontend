@@ -37,7 +37,7 @@
           emit(
             'setSelected',
             extension.name,
-            !selectedNames.has(extension.name)
+            !selectedNames.has(extension.name),
           )
         "
       >
@@ -80,15 +80,12 @@
 </template>
 
 <script setup lang="ts">
-import type { CheckboxCheckedState } from 'reka-ui'
-import { useI18n } from 'vue-i18n'
-
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
 import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
-import Menu from '@comfyorg/design-system/menu/Menu'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import type { TableSortDirection } from '@comfyorg/design-system/lib/table/tableUtils'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import Switch from '@comfyorg/design-system/switch/Switch'
 import Table from '@comfyorg/design-system/table/Table'
 import TableBody from '@comfyorg/design-system/table/TableBody'
@@ -97,6 +94,9 @@ import TableHead from '@comfyorg/design-system/table/TableHead'
 import TableHeader from '@comfyorg/design-system/table/TableHeader'
 import TableRow from '@comfyorg/design-system/table/TableRow'
 import TableSortHead from '@comfyorg/design-system/table/TableSortHead'
+import type { CheckboxCheckedState } from 'reka-ui'
+import { useI18n } from 'vue-i18n'
+
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import type { ComfyExtension } from '@/types/comfy'
 
@@ -110,7 +110,7 @@ const { extensions, selectedNames, enabledByName, selectAllState, actions } =
   }>()
 
 const direction = defineModel<TableSortDirection | null>('direction', {
-  required: true
+  required: true,
 })
 
 const emit = defineEmits<{

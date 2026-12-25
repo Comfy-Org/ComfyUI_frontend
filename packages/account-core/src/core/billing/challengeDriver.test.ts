@@ -4,7 +4,7 @@ import { driveEmbeddedChallenge } from './challengeDriver'
 import type {
   BillingOperationState,
   BillingPresentationState,
-  PendingBillingOperation
+  PendingBillingOperation,
 } from './operationState'
 
 const SCOPE = { userId: 'uid-1', workspaceId: 'ws-1', role: 'owner' } as const
@@ -13,7 +13,7 @@ function challenged(
   overrides: Partial<
     Omit<PendingBillingOperation, 'presentation' | 'hostedDestination'>
   > = {},
-  presentation: BillingPresentationState = { presentation: 'embedded' }
+  presentation: BillingPresentationState = { presentation: 'embedded' },
 ): BillingOperationState {
   return {
     id: 'op-1',
@@ -25,7 +25,7 @@ function challenged(
     phase: 'pending',
     challenge: { clientSecret: 'pi_secret', status: 'required' },
     customerActionSeen: true,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -33,7 +33,7 @@ function fakeLifecycle(state: BillingOperationState | undefined) {
   return {
     get: vi.fn(() => state),
     reportChallengeStarted: vi.fn(),
-    reportChallengeSettled: vi.fn()
+    reportChallengeSettled: vi.fn(),
   }
 }
 
@@ -41,11 +41,11 @@ describe('driveEmbeddedChallenge', () => {
   it('reports a moved intent as completed', async () => {
     const lifecycle = fakeLifecycle(challenged())
     const handleNextAction = vi.fn(async () => ({
-      paymentIntent: { status: 'processing' }
+      paymentIntent: { status: 'processing' },
     }))
 
     const outcome = await driveEmbeddedChallenge(lifecycle, 'op-1', {
-      handleNextAction
+      handleNextAction,
     })
 
     expect(outcome).toBe('completed')
@@ -53,7 +53,7 @@ describe('driveEmbeddedChallenge', () => {
     expect(lifecycle.reportChallengeStarted).toHaveBeenCalledWith('op-1')
     expect(lifecycle.reportChallengeSettled).toHaveBeenCalledWith(
       'op-1',
-      'completed'
+      'completed',
     )
   })
 
@@ -63,15 +63,15 @@ describe('driveEmbeddedChallenge', () => {
       async () => ({ paymentIntent: { status: 'requires_action' } }),
       async () => {
         throw new Error('network')
-      }
+      },
     ]) {
       const lifecycle = fakeLifecycle(challenged())
       await expect(
-        driveEmbeddedChallenge(lifecycle, 'op-1', { handleNextAction })
+        driveEmbeddedChallenge(lifecycle, 'op-1', { handleNextAction }),
       ).resolves.toBe('failed')
       expect(lifecycle.reportChallengeSettled).toHaveBeenCalledWith(
         'op-1',
-        'failed'
+        'failed',
       )
     }
   })
@@ -83,12 +83,12 @@ describe('driveEmbeddedChallenge', () => {
       challenged({}, { presentation: 'hosted', hostedDestination: 'stripe' }),
       challenged({ challenge: undefined }),
       challenged({
-        challenge: { clientSecret: 'pi_secret', status: 'in_progress' }
-      })
+        challenge: { clientSecret: 'pi_secret', status: 'in_progress' },
+      }),
     ]) {
       const lifecycle = fakeLifecycle(state)
       await expect(
-        driveEmbeddedChallenge(lifecycle, 'op-1', { handleNextAction })
+        driveEmbeddedChallenge(lifecycle, 'op-1', { handleNextAction }),
       ).resolves.toBe('not_required')
       expect(lifecycle.reportChallengeStarted).not.toHaveBeenCalled()
     }

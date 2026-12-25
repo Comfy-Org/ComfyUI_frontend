@@ -1,6 +1,5 @@
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 
 const SOURCE_TYPE = 'AgentLinkIdSource'
@@ -27,7 +26,7 @@ export const SEED_NODES = [
   REFUSED_SINK,
   FREE_SOURCE,
   FREE_SINK,
-  SUBGRAPH_HOST
+  SUBGRAPH_HOST,
 ]
 
 export const nodeDefs: Record<string, ComfyNodeDef> = {
@@ -42,7 +41,7 @@ export const nodeDefs: Record<string, ComfyNodeDef> = {
     output_is_list: [false],
     output_name: ['IMAGE'],
     input: {},
-    input_order: {}
+    input_order: {},
   },
   [SINK_TYPE]: {
     name: SINK_TYPE,
@@ -55,15 +54,15 @@ export const nodeDefs: Record<string, ComfyNodeDef> = {
     output_is_list: [],
     output_name: [],
     input: { required: { image: ['IMAGE', {}] } },
-    input_order: { required: ['image'] }
-  }
+    input_order: { required: ['image'] },
+  },
 }
 
 export const catalog: WidgetCatalog = {
   types: {
     [SOURCE_TYPE]: { widget_order: [] },
-    [SINK_TYPE]: { widget_order: [] }
-  }
+    [SINK_TYPE]: { widget_order: [] },
+  },
 }
 
 function sourceNode(id: number, pos: [number, number], links: number[] = []) {
@@ -78,14 +77,14 @@ function sourceNode(id: number, pos: [number, number], links: number[] = []) {
     inputs: [],
     outputs: [{ name: 'IMAGE', type: 'IMAGE', links }],
     properties: {},
-    widgets_values: []
+    widgets_values: [],
   }
 }
 
 function sinkNode(
   id: number,
   pos: [number, number],
-  link: number | null = null
+  link: number | null = null,
 ) {
   return {
     id,
@@ -98,7 +97,7 @@ function sinkNode(
     inputs: [{ name: 'image', type: 'IMAGE', link }],
     outputs: [],
     properties: {},
-    widgets_values: []
+    widgets_values: [],
   }
 }
 
@@ -119,8 +118,8 @@ export const seed: WorkflowJSON = {
       inputs: [],
       outputs: [],
       properties: {},
-      widgets_values: []
-    }
+      widgets_values: [],
+    },
   ],
   links: [],
   groups: [],
@@ -133,7 +132,7 @@ export const seed: WorkflowJSON = {
           lastGroupId: 0,
           lastNodeId: INTERIOR_SINK,
           lastLinkId: OCCUPIED_LINK_ID,
-          lastRerouteId: 0
+          lastRerouteId: 0,
         },
         revision: 0,
         config: {},
@@ -145,7 +144,7 @@ export const seed: WorkflowJSON = {
         widgets: [],
         nodes: [
           sourceNode(INTERIOR_SOURCE, [200, 200], [OCCUPIED_LINK_ID]),
-          sinkNode(INTERIOR_SINK, [560, 200], OCCUPIED_LINK_ID)
+          sinkNode(INTERIOR_SINK, [560, 200], OCCUPIED_LINK_ID),
         ],
         groups: [],
         links: [
@@ -155,22 +154,22 @@ export const seed: WorkflowJSON = {
             origin_slot: 0,
             target_id: INTERIOR_SINK,
             target_slot: 0,
-            type: 'IMAGE'
-          }
+            type: 'IMAGE',
+          },
         ],
-        extra: {}
-      }
-    ]
+        extra: {},
+      },
+    ],
   },
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 export const connect = (
   linkId: number,
   from: number,
-  to: number
+  to: number,
 ): RecordedGraphOperation => ({
   op: 'connect',
   link_id: linkId,
@@ -178,11 +177,11 @@ export const connect = (
   from_slot: 0,
   to_node: to,
   to_slot: 0,
-  link_type: 'IMAGE'
+  link_type: 'IMAGE',
 })
 
 export function addDeliveryMarker(
-  nodeId = MARKER_NODE
+  nodeId = MARKER_NODE,
 ): RecordedGraphOperation {
   const pos: [number, number] =
     nodeId === CATCH_UP_MARKER_NODE ? [480, 480] : [80, 480]
@@ -191,6 +190,6 @@ export function addDeliveryMarker(
     node_id: nodeId,
     class_type: SOURCE_TYPE,
     pos,
-    node: sourceNode(nodeId, pos)
+    node: sourceNode(nodeId, pos),
   }
 }

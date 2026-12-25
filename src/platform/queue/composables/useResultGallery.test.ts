@@ -4,24 +4,25 @@ vi.mock(import('@/platform/assets/adapters/outputAssetMappers'), { spy: true })
 vi.mock(import('@/services/hdrViewerService'))
 vi.mock(import('@/scripts/api'))
 
-import { useResultGallery } from '@/platform/queue/composables/useResultGallery'
-import { openHdrViewer } from '@/services/hdrViewerService'
-import type { JobListItem as JobListViewItem } from '@/platform/queue/presentation/queueDisplay'
 import type { JobDetail, JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+
+import { useResultGallery } from '@/platform/queue/composables/useResultGallery'
+import type { JobListItem as JobListViewItem } from '@/platform/queue/presentation/queueDisplay'
 import { api } from '@/scripts/api'
+import { openHdrViewer } from '@/services/hdrViewerService'
 
 const createResultItem = (
   url: string,
-  supportsPreview = true
+  supportsPreview = true,
 ): AugmentedResultItem => ({
   filename: url,
   mediaType: supportsPreview ? 'images' : 'unknown',
   nodeId: 'node-1',
   subfolder: '',
   type: 'output',
-  url
+  url,
 })
 
 const createMockJob = (id: string, outputsCount = 1): JobListItem => ({
@@ -30,17 +31,17 @@ const createMockJob = (id: string, outputsCount = 1): JobListItem => ({
   create_time: Date.now(),
   preview_output: null,
   outputs_count: outputsCount,
-  priority: 0
+  priority: 0,
 })
 
 const createTask = (
   preview?: AugmentedResultItem,
   allOutputs?: AugmentedResultItem[],
-  outputsCount = 1
+  outputsCount = 1,
 ): TaskItemImpl => {
   const job = createMockJob(
     `task-${Math.random().toString(36).slice(2)}`,
-    outputsCount
+    outputsCount,
   )
   const flatOutputs = allOutputs ?? (preview ? [preview] : [])
   return new TaskItemImpl(job, {}, flatOutputs)
@@ -48,14 +49,14 @@ const createTask = (
 
 const createJobViewItem = (
   id: string,
-  taskRef?: TaskItemImpl
+  taskRef?: TaskItemImpl,
 ): JobListViewItem => ({
   id,
   title: `Job ${id}`,
   meta: '',
   state: 'completed',
   showClear: false,
-  taskRef
+  taskRef,
 })
 
 describe('useResultGallery', () => {
@@ -66,11 +67,11 @@ describe('useResultGallery', () => {
       createTask(previewable[0]),
       createTask(nonPreviewable),
       createTask(previewable[1]),
-      createTask()
+      createTask(),
     ]
 
     const { galleryItems, galleryActiveIndex, onViewItem } = useResultGallery(
-      () => tasks
+      () => tasks,
     )
 
     await onViewItem(createJobViewItem('job-1', tasks[0]))
@@ -81,7 +82,7 @@ describe('useResultGallery', () => {
 
   it('does not change state when there are no previewable tasks', async () => {
     const { galleryItems, galleryActiveIndex, onViewItem } = useResultGallery(
-      () => []
+      () => [],
     )
 
     await onViewItem(createJobViewItem('job-missing'))
@@ -94,12 +95,12 @@ describe('useResultGallery', () => {
     const previewable = [
       createResultItem('p-1'),
       createResultItem('p-2'),
-      createResultItem('p-3')
+      createResultItem('p-3'),
     ]
     const tasks = previewable.map((preview) => createTask(preview))
 
     const { galleryItems, galleryActiveIndex, onViewItem } = useResultGallery(
-      () => tasks
+      () => tasks,
     )
 
     await onViewItem(createJobViewItem('job-2', tasks[1]))
@@ -113,7 +114,7 @@ describe('useResultGallery', () => {
     const tasks = previewable.map((preview) => createTask(preview))
 
     const { galleryItems, galleryActiveIndex, onViewItem } = useResultGallery(
-      () => tasks
+      () => tasks,
     )
 
     await onViewItem(createJobViewItem('job-no-preview'))
@@ -127,12 +128,12 @@ describe('useResultGallery', () => {
     const tasks = previewable.map((preview) => createTask(preview))
 
     const { galleryItems, galleryActiveIndex, onViewItem } = useResultGallery(
-      () => tasks
+      () => tasks,
     )
 
     const taskWithMismatchedPreview = createTask(createResultItem('missing'))
     await onViewItem(
-      createJobViewItem('job-mismatch', taskWithMismatchedPreview)
+      createJobViewItem('job-mismatch', taskWithMismatchedPreview),
     )
 
     expect(galleryItems.value).toEqual([createResultItem('missing')])
@@ -144,7 +145,7 @@ describe('useResultGallery', () => {
     const fullOutputs = [
       createResultItem('full-1'),
       createResultItem('full-2'),
-      createResultItem('full-3')
+      createResultItem('full-3'),
     ]
 
     const job = createMockJob('task-1', 3)
@@ -152,11 +153,11 @@ describe('useResultGallery', () => {
 
     vi.mocked(api.getJobDetail).mockResolvedValue({
       ...job,
-      outputs: { 'node-1': { images: fullOutputs } }
+      outputs: { 'node-1': { images: fullOutputs } },
     })
 
     const { galleryItems, galleryActiveIndex, onViewItem } = useResultGallery(
-      () => [task]
+      () => [task],
     )
 
     await onViewItem(createJobViewItem('job-1', task))
@@ -169,12 +170,12 @@ describe('useResultGallery', () => {
     const image = createResultItem('image.png')
     const exr = {
       ...createResultItem('/api/view?filename=out.exr'),
-      filename: 'out.exr'
+      filename: 'out.exr',
     }
     const task = createTask(exr, [image, exr])
 
     const { galleryItems, galleryActiveIndex, onViewItem } = useResultGallery(
-      () => [task]
+      () => [task],
     )
 
     await onViewItem(createJobViewItem('job-mixed', task))
@@ -188,12 +189,12 @@ describe('useResultGallery', () => {
     const image = createResultItem('image.png')
     const exr = {
       ...createResultItem('/api/view?filename=out.exr'),
-      filename: 'out.exr'
+      filename: 'out.exr',
     }
     const task = createTask(image, [exr, image])
 
     const { galleryItems, galleryActiveIndex, onViewItem } = useResultGallery(
-      () => [task]
+      () => [task],
     )
 
     await onViewItem(createJobViewItem('job-mixed', task))
@@ -209,7 +210,7 @@ describe('useResultGallery', () => {
       const image = createResultItem('image.png')
       const exr = {
         ...createResultItem('/api/view?filename=out.exr'),
-        filename: 'out.exr'
+        filename: 'out.exr',
       }
       const imageJob = createMockJob(`slow-image-job-${outcome}`, 2)
       const imageTask = new TaskItemImpl(imageJob, {}, [image])
@@ -219,7 +220,7 @@ describe('useResultGallery', () => {
           outcome === 'resolves'
             ? resolve({
                 ...imageJob,
-                outputs: { 'node-1': { images: [image, image] } }
+                outputs: { 'node-1': { images: [image, image] } },
               })
             : reject(new Error('load failed'))
       })
@@ -227,7 +228,7 @@ describe('useResultGallery', () => {
       const hdrTask = createTask(exr)
 
       const { galleryItems, galleryActiveIndex, onViewItem } = useResultGallery(
-        () => [imageTask, hdrTask]
+        () => [imageTask, hdrTask],
       )
 
       const imageView = onViewItem(createJobViewItem('job-image', imageTask))
@@ -238,6 +239,6 @@ describe('useResultGallery', () => {
       expect(openHdrViewer).toHaveBeenCalledOnce()
       expect(galleryItems.value).toEqual([])
       expect(galleryActiveIndex.value).toBe(-1)
-    }
+    },
   )
 })

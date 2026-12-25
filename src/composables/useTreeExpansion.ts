@@ -56,6 +56,6 @@ export function useTreeExpansion(expandedKeys: Ref<Record<string, boolean>>) {
     toggleNodeRecursive,
     expandNode,
     collapseNode,
-    toggleNodeOnEvent
+    toggleNodeOnEvent,
   }
 }

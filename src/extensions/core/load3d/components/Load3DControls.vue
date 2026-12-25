@@ -31,7 +31,7 @@
             :class="
               cn(
                 'flex w-full justify-start',
-                activeCategory === category && 'bg-muted'
+                activeCategory === category && 'bg-muted',
               )
             "
             @click="selectCategory(category)"
@@ -109,26 +109,26 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-
-import CameraControls from '@/extensions/core/load3d/components/controls/CameraControls.vue'
-import { useDismissableOverlay } from '@/composables/useDismissableOverlay'
-import ExportControls from '@/extensions/core/load3d/components/controls/ExportControls.vue'
-import GizmoControls from '@/extensions/core/load3d/components/controls/GizmoControls.vue'
-import HDRIControls from '@/extensions/core/load3d/components/controls/HDRIControls.vue'
-import LightControls from '@/extensions/core/load3d/components/controls/LightControls.vue'
-import ModelControls from '@/extensions/core/load3d/components/controls/ModelControls.vue'
-import SceneControls from '@/extensions/core/load3d/components/controls/SceneControls.vue'
 import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import type {
   CameraConfig,
   GizmoMode,
   LightConfig,
   MaterialMode,
   ModelConfig,
-  SceneConfig
+  SceneConfig,
 } from '@comfyorg/viewport3d/load3d/interfaces'
-import { cn } from '@comfyorg/tailwind-utils'
+import { computed, ref, watch } from 'vue'
+
+import { useDismissableOverlay } from '@/composables/useDismissableOverlay'
+import CameraControls from '@/extensions/core/load3d/components/controls/CameraControls.vue'
+import ExportControls from '@/extensions/core/load3d/components/controls/ExportControls.vue'
+import GizmoControls from '@/extensions/core/load3d/components/controls/GizmoControls.vue'
+import HDRIControls from '@/extensions/core/load3d/components/controls/HDRIControls.vue'
+import LightControls from '@/extensions/core/load3d/components/controls/LightControls.vue'
+import ModelControls from '@/extensions/core/load3d/components/controls/ModelControls.vue'
+import SceneControls from '@/extensions/core/load3d/components/controls/SceneControls.vue'
 
 const {
   canUseGizmo = true,
@@ -138,7 +138,7 @@ const {
   canUseBackgroundImage = true,
   materialModes = ['original', 'normal', 'wireframe'],
   hasSkeleton = false,
-  sourceFormat = null
+  sourceFormat = null,
 } = defineProps<{
   canUseGizmo?: boolean
   canUseLighting?: boolean
@@ -163,7 +163,7 @@ const useCustomUp = computed({
     if (config?.hasCustomUp) {
       cameraConfig.value = { ...config, useCustomUp: value }
     }
-  }
+  },
 })
 
 const isMenuOpen = ref(false)
@@ -176,7 +176,7 @@ useDismissableOverlay({
   getTriggerEl: () => menuTriggerRef.value?.$el ?? null,
   onDismiss: () => {
     isMenuOpen.value = false
-  }
+  },
 })
 const activeCategory = ref<string>('scene')
 const categoryLabels: Record<string, string> = {
@@ -185,7 +185,7 @@ const categoryLabels: Record<string, string> = {
   camera: 'load3d.camera',
   light: 'load3d.light',
   gizmo: 'load3d.gizmo.label',
-  export: 'load3d.export'
+  export: 'load3d.export',
 }
 
 const availableCategories = computed(() => {
@@ -203,30 +203,30 @@ watch(
       activeCategory.value = 'scene'
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const showSceneControls = computed(
-  () => activeCategory.value === 'scene' && !!sceneConfig.value
+  () => activeCategory.value === 'scene' && !!sceneConfig.value,
 )
 const showModelControls = computed(
-  () => activeCategory.value === 'model' && !!modelConfig.value
+  () => activeCategory.value === 'model' && !!modelConfig.value,
 )
 const showCameraControls = computed(
-  () => activeCategory.value === 'camera' && !!cameraConfig.value
+  () => activeCategory.value === 'camera' && !!cameraConfig.value,
 )
 const showLightControls = computed(
   () =>
     canUseLighting &&
     activeCategory.value === 'light' &&
     !!lightConfig.value &&
-    !!modelConfig.value
+    !!modelConfig.value,
 )
 const showExportControls = computed(
-  () => canExport && activeCategory.value === 'export'
+  () => canExport && activeCategory.value === 'export',
 )
 const showGizmoControls = computed(
-  () => canUseGizmo && activeCategory.value === 'gizmo' && !!modelConfig.value
+  () => canUseGizmo && activeCategory.value === 'gizmo' && !!modelConfig.value,
 )
 
 const toggleMenu = () => {
@@ -244,7 +244,7 @@ const categoryIcons = {
   camera: 'icon-[lucide--camera]',
   light: 'icon-[lucide--sun]',
   gizmo: 'icon-[lucide--move-3d]',
-  export: 'icon-[lucide--download]'
+  export: 'icon-[lucide--download]',
 } as const
 
 const getCategoryIcon = (category: string) => {

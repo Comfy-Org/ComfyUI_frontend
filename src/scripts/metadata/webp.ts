@@ -6,7 +6,7 @@ function parseExifData(exifData: Uint8Array) {
   function readInt(
     offset: number,
     isLittleEndian: boolean,
-    length: 2 | 4
+    length: 2 | 4,
   ): number {
     const arr = exifData.slice(offset, offset + length)
     const view = new DataView(arr.buffer, arr.byteOffset, arr.byteLength)
@@ -31,7 +31,7 @@ function parseExifData(exifData: Uint8Array) {
       let value
       if (type === 2) {
         value = new TextDecoder('utf-8').decode(
-          exifData.subarray(valueOffset, valueOffset + numValues - 1)
+          exifData.subarray(valueOffset, valueOffset + numValues - 1),
         )
       }
 
@@ -84,7 +84,7 @@ export function getFromWebpFile(file: File) {
       while (offset < webp.length) {
         const chunk_length = dataView.getUint32(offset + 4, true)
         const chunk_type = String.fromCharCode(
-          ...webp.slice(offset, offset + 4)
+          ...webp.slice(offset, offset + 4),
         )
         if (chunk_type === 'EXIF') {
           let exifOffset = offset + 8
@@ -97,7 +97,7 @@ export function getFromWebpFile(file: File) {
             exifLength -= 6
           }
           const data = parseExifData(
-            webp.slice(exifOffset, exifOffset + exifLength)
+            webp.slice(exifOffset, exifOffset + exifLength),
           )
           return readExifMetadata(data)
         }

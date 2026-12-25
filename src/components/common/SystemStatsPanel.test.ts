@@ -1,26 +1,26 @@
-import { render, screen } from '@testing-library/vue'
+import type { SystemStats } from '@comfyorg/api-client/types'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
-import type { SystemStats } from '@comfyorg/api-client/types'
 
 import SystemStatsPanel from './SystemStatsPanel.vue'
 
 const copyToClipboard = vi.fn()
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
-  useCopyToClipboard: () => ({ copyToClipboard })
+  useCopyToClipboard: () => ({ copyToClipboard }),
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function createStats(
-  overrides: Partial<SystemStats['system']> = {}
+  overrides: Partial<SystemStats['system']> = {},
 ): SystemStats {
   return {
     system: {
@@ -34,9 +34,9 @@ function createStats(
       ram_free: 512,
       installed_templates_version: '1.0.0',
       required_templates_version: '1.0.0',
-      ...overrides
+      ...overrides,
     },
-    devices: []
+    devices: [],
   }
 }
 
@@ -48,10 +48,10 @@ function renderPanel(stats: SystemStats) {
       stubs: {
         DeviceInfo: {
           props: ['device'],
-          template: '<div>{{ device.name }}</div>'
-        }
-      }
-    }
+          template: '<div>{{ device.name }}</div>',
+        },
+      },
+    },
   })
 }
 
@@ -95,7 +95,7 @@ describe('SystemStatsPanel', () => {
         vram_total: 100,
         vram_free: 50,
         torch_vram_total: 100,
-        torch_vram_free: 50
+        torch_vram_free: 50,
       },
       {
         name: 'GPU 1',
@@ -104,8 +104,8 @@ describe('SystemStatsPanel', () => {
         vram_total: 100,
         vram_free: 50,
         torch_vram_total: 100,
-        torch_vram_free: 50
-      }
+        torch_vram_free: 50,
+      },
     ]
     const user = userEvent.setup()
     renderPanel(stats)

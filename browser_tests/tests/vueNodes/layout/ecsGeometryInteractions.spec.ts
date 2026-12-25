@@ -1,23 +1,23 @@
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 import { countDifferingPixels } from '@e2e/fixtures/utils/pngComparison'
 import {
   expectElementScreenshot,
-  expectRegionScreenshot
+  expectRegionScreenshot,
 } from '@e2e/fixtures/utils/screenshotRegion'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 
 test.describe(
   'ECS migration geometry interactions',
   { tag: ['@canvas', '@node', '@vue-nodes'] },
   () => {
     test('slot dots track the node edge while resize is still active', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('default')
       await fitToViewInstant(comfyPage)
@@ -33,13 +33,13 @@ test.describe(
 
       const start = {
         x: handleBox.x + handleBox.width / 2,
-        y: handleBox.y + handleBox.height / 2
+        y: handleBox.y + handleBox.height / 2,
       }
       await comfyPage.page.mouse.move(start.x, start.y)
       await comfyPage.page.mouse.down()
       try {
         await comfyPage.page.mouse.move(start.x + 160, start.y + 80, {
-          steps: 10
+          steps: 10,
         })
         await comfyPage.nextFrame()
 
@@ -54,9 +54,9 @@ test.describe(
           Math.abs(
             duringDot.x +
               duringDot.width / 2 -
-              (duringNode.x + duringNode.width)
+              (duringNode.x + duringNode.width),
           ),
-          'output dot remains on the visible right edge before pointer release'
+          'output dot remains on the visible right edge before pointer release',
         ).toBeLessThanOrEqual(2)
       } finally {
         await comfyPage.page.mouse.up()
@@ -68,27 +68,27 @@ test.describe(
         zoom: 1,
         label: 'input',
         source: { nodeId: '1', type: 'input' },
-        target: { nodeId: '4', type: 'output' }
+        target: { nodeId: '4', type: 'output' },
       },
       {
         zoom: 4,
         label: 'output',
         source: { nodeId: '1', type: 'output' },
-        target: { nodeId: '5', type: 'input' }
+        target: { nodeId: '5', type: 'input' },
       },
       {
         zoom: 0.25,
         label: 'group member output',
         source: { nodeId: '2', type: 'output' },
-        target: { nodeId: '6', type: 'input' }
-      }
+        target: { nodeId: '6', type: 'input' },
+      },
     ] as const
     for (const { zoom, label, source, target } of slotGestureCases) {
       test(`${label} slot dot is painted and connects at ${zoom * 100}%`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(
-          'selection/three-nodes-group-and-slot-targets'
+          'selection/three-nodes-group-and-slot-targets',
         )
         const endpoints = await Promise.all(
           [source, target].map(async ({ nodeId: id, type }) => {
@@ -102,9 +102,9 @@ test.describe(
               dot:
                 type === 'input'
                   ? comfyPage.vueNodes.getInputSlotConnectionDot(id, 0)
-                  : comfyPage.vueNodes.getOutputSlotConnectionDot(id, 0)
+                  : comfyPage.vueNodes.getOutputSlotConnectionDot(id, 0),
             }
-          })
+          }),
         )
         const midpoint = await comfyPage.page.evaluate(
           (slots) => {
@@ -115,7 +115,7 @@ test.describe(
             })
             return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }
           },
-          endpoints.map(({ id, type }) => ({ id: toNodeId(id), type }))
+          endpoints.map(({ id, type }) => ({ id: toNodeId(id), type })),
         )
         await comfyPage.canvasOps.centerOn(zoom, midpoint)
 
@@ -137,7 +137,7 @@ test.describe(
           try {
             expect(
               await dot.boundingBox(),
-              `${type} ${id} opacity preserves boundary`
+              `${type} ${id} opacity preserves boundary`,
             ).toEqual(box)
             transparent = await dot.screenshot()
           } finally {
@@ -147,7 +147,7 @@ test.describe(
           }
           expect(
             await countDifferingPixels(comfyPage.page, painted, transparent),
-            `${type} ${id} exact dot paint differs from opacity zero`
+            `${type} ${id} exact dot paint differs from opacity zero`,
           ).toBeGreaterThan(0)
           centers.push({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
         }
@@ -160,10 +160,10 @@ test.describe(
 
     for (const zoom of [1, 4]) {
       test(`reroute paint is proven at ${zoom * 100}%`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(
-          'reroute/single-native-reroute-default-workflow'
+          'reroute/single-native-reroute-default-workflow',
         )
         const rerouteId = toRerouteId(1)
         const readReroute = () =>
@@ -174,23 +174,23 @@ test.describe(
             return {
               position: [...reroute.pos],
               selectedIds: [...canvas.selectedItems].map((item) => item.id),
-              linkIds: [...reroute.linkIds]
+              linkIds: [...reroute.linkIds],
             }
           }, rerouteId)
         const before = await readReroute()
         await comfyPage.canvasOps.centerOn(zoom, {
           x: before.position[0],
-          y: before.position[1]
+          y: before.position[1],
         })
         const center = await comfyPage.canvasOps.canvasPosToClientPos([
           before.position[0],
-          before.position[1]
+          before.position[1],
         ])
         const clip = {
           x: center.x - 20,
           y: center.y - 20,
           width: 40,
-          height: 40
+          height: 40,
         }
         const painted = await comfyPage.page.screenshot({ clip })
 
@@ -209,7 +209,7 @@ test.describe(
           suppressed = await comfyPage.page.screenshot({ clip })
           expect(
             await readReroute(),
-            'draw suppression preserves graph and hit state'
+            'draw suppression preserves graph and hit state',
           ).toEqual(before)
         } finally {
           await comfyPage.page.evaluate((id) => {
@@ -221,22 +221,22 @@ test.describe(
         }
         expect(
           await countDifferingPixels(comfyPage.page, painted, suppressed),
-          'reroute paint differs when only reroute.draw is suppressed'
+          'reroute paint differs when only reroute.draw is suppressed',
         ).toBeGreaterThan(0)
       })
     }
 
     test.describe('reroute drag response', () => {
       test.use({
-        initialSettings: { 'Comfy.Canvas.SmartGuides.Enabled': false }
+        initialSettings: { 'Comfy.Canvas.SmartGuides.Enabled': false },
       })
 
       for (const zoom of [0.25, 1, 4]) {
         test(`reroute follows the post-threshold pointer delta at ${zoom * 100}%`, async ({
-          comfyPage
+          comfyPage,
         }) => {
           await comfyPage.workflow.loadWorkflow(
-            'reroute/single-native-reroute-default-workflow'
+            'reroute/single-native-reroute-default-workflow',
           )
           const rerouteId = toRerouteId(1)
           const readReroute = () =>
@@ -246,18 +246,18 @@ test.describe(
               return {
                 position: [...reroute.pos],
                 selectedIds: [...window.app!.canvas.selectedItems].map(
-                  (item) => item.id
-                )
+                  (item) => item.id,
+                ),
               }
             }, rerouteId)
           const initial = await readReroute()
           await comfyPage.canvasOps.centerOn(zoom, {
             x: initial.position[0],
-            y: initial.position[1]
+            y: initial.position[1],
           })
           const center = await comfyPage.canvasOps.canvasPosToClientPos([
             initial.position[0],
-            initial.position[1]
+            initial.position[1],
           ])
           const thresholdCrossing = 8
           const responseDelta = { x: 24, y: 40 }
@@ -268,13 +268,13 @@ test.describe(
               await test.step('cross the drag threshold on the drawn reroute', async () => {
                 await comfyPage.page.mouse.move(
                   center.x + thresholdCrossing,
-                  center.y + thresholdCrossing
+                  center.y + thresholdCrossing,
                 )
                 await comfyPage.nextFrame()
                 const established = await readReroute()
                 expect(
                   established.selectedIds,
-                  'drawn center selects the intended reroute'
+                  'drawn center selects the intended reroute',
                 ).toEqual([rerouteId])
                 return established
               })
@@ -282,21 +282,21 @@ test.describe(
             await test.step('move by the response delta', async () => {
               await comfyPage.page.mouse.move(
                 center.x + thresholdCrossing + responseDelta.x,
-                center.y + thresholdCrossing + responseDelta.y
+                center.y + thresholdCrossing + responseDelta.y,
               )
               await comfyPage.nextFrame()
               expect(
                 (await readReroute()).position,
-                'intended reroute follows the post-threshold pointer delta'
+                'intended reroute follows the post-threshold pointer delta',
               ).toEqual([
                 expect.closeTo(
                   established.position[0] + responseDelta.x / zoom,
-                  4
+                  4,
                 ),
                 expect.closeTo(
                   established.position[1] + responseDelta.y / zoom,
-                  4
-                )
+                  4,
+                ),
               ])
             })
           } finally {
@@ -309,7 +309,7 @@ test.describe(
     test(
       'renamed slot stays aligned while moving and rewiring in legacy mode',
       {
-        tag: '@screenshot'
+        tag: '@screenshot',
       },
       async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow('default')
@@ -335,7 +335,7 @@ test.describe(
           const initialSlotPosition = await sourceSlot.getPosition()
           await comfyPage.canvasOps.rightClick(
             initialSlotPosition.x,
-            initialSlotPosition.y
+            initialSlotPosition.y,
           )
           await comfyPage.contextMenu.clickMenuItemExact('Rename Slot')
           await comfyPage.nodeOps.fillLegacyWidgetDialog(renamedLabel)
@@ -358,8 +358,8 @@ test.describe(
             await comfyPage.page.evaluate(
               (nodeId) =>
                 window.app!.graph.getNodeById(nodeId)?.outputs[1]?.label,
-              toNodeId('5')
-            )
+              toNodeId('5'),
+            ),
           ).toBe(renamedLabel)
         })
 
@@ -369,21 +369,21 @@ test.describe(
           await expectRegionScreenshot(
             comfyPage.page,
             [sourceNode, targetNode],
-            'ecs-renamed-moved-wired-legacy.png'
+            'ecs-renamed-moved-wired-legacy.png',
           )
         })
-      }
+      },
     )
 
     for (const vueNodesEnabled of [false, true]) {
       test(`remains interactive after an incompatible link gesture in ${vueNodesEnabled ? 'Nodes 2.0' : 'legacy'} mode`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('default')
         await fitToViewInstant(comfyPage)
         await comfyPage.settings.setSetting(
           'Comfy.VueNodes.Enabled',
-          vueNodesEnabled
+          vueNodesEnabled,
         )
         if (vueNodesEnabled) {
           await comfyPage.vueNodes.waitForNodes()
@@ -404,7 +404,7 @@ test.describe(
         await test.step('drop the output on an incompatible input', async () => {
           await comfyPage.canvasOps.dragAndDrop(
             await output.getPosition(),
-            await incompatibleInput.getPosition()
+            await incompatibleInput.getPosition(),
           )
           await output.expectLinkCount(1)
           await incompatibleInput.expectLinkCount(1)
@@ -417,7 +417,7 @@ test.describe(
           await expect
             .poll(
               async () =>
-                (await sampler.getProperty<[number, number]>('pos'))[0]
+                (await sampler.getProperty<[number, number]>('pos'))[0],
             )
             .toBeGreaterThan(beforeX)
           await expect(comfyPage.toast.toastErrors).toHaveCount(0)
@@ -427,26 +427,26 @@ test.describe(
 
     for (const vueNodesEnabled of [false, true]) {
       test(`reroute geometry and connected link survive reload in ${vueNodesEnabled ? 'Nodes 2.0' : 'legacy'}`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         test.slow()
         await comfyPage.workflow.loadWorkflow(
-          'reroute/single-native-reroute-default-workflow'
+          'reroute/single-native-reroute-default-workflow',
         )
         await comfyPage.settings.setSetting(
           'Comfy.VueNodes.Enabled',
-          vueNodesEnabled
+          vueNodesEnabled,
         )
         await fitToViewInstant(comfyPage)
         await expect
           .poll(() =>
-            comfyPage.page.evaluate(() => window.app!.graph.reroutes.size)
+            comfyPage.page.evaluate(() => window.app!.graph.reroutes.size),
           )
           .toBe(1)
         const readConnectedLinkParent = () =>
           comfyPage.page.evaluate(
             (linkId) => window.app!.graph.links.get(linkId)?.parentId ?? null,
-            toLinkId(3)
+            toLinkId(3),
           )
 
         await expect.poll(readConnectedLinkParent).toBe(1)
@@ -456,35 +456,35 @@ test.describe(
           return {
             id: reroute.id,
             parentId: reroute.parentId,
-            pos: [...reroute.pos]
+            pos: [...reroute.pos],
           }
         })
 
         await comfyPage.workflow.reloadAndWaitForApp()
         await comfyPage.canvasOps.expectRootReroutePositions({
-          [toRerouteId(saved.id)]: { x: saved.pos[0], y: saved.pos[1] }
+          [toRerouteId(saved.id)]: { x: saved.pos[0], y: saved.pos[1] },
         })
         await expect
           .poll(() =>
             comfyPage.page.evaluate((id) => {
               const reroute = window.app!.graph.reroutes.get(id)
               return reroute?.parentId ?? null
-            }, saved.id)
+            }, saved.id),
           )
           .toBe(saved.parentId ?? null)
         await expect.poll(readConnectedLinkParent).toBe(1)
       })
 
       test(`deleting rerouted endpoints preserves then prunes the floating chain in ${vueNodesEnabled ? 'Nodes 2.0' : 'legacy'}`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         test.slow()
         await comfyPage.workflow.loadWorkflow(
-          'reroute/single-native-reroute-default-workflow'
+          'reroute/single-native-reroute-default-workflow',
         )
         await comfyPage.settings.setSetting(
           'Comfy.VueNodes.Enabled',
-          vueNodesEnabled
+          vueNodesEnabled,
         )
         await fitToViewInstant(comfyPage)
 
@@ -492,7 +492,7 @@ test.describe(
           floatingLinkId: toLinkId(10),
           linkId: toLinkId(3),
           nodeId: toNodeId('6'),
-          rerouteId: toRerouteId(1)
+          rerouteId: toRerouteId(1),
         }
         const readState = async () => {
           return comfyPage.page.evaluate(
@@ -511,7 +511,7 @@ test.describe(
                       originSlot: link.origin_slot,
                       targetId: link.target_id,
                       targetSlot: link.target_slot,
-                      parentId: link.parentId
+                      parentId: link.parentId,
                     }
                   : null,
                 rerouteLinkIds: [...(reroute?.linkIds ?? [])],
@@ -522,13 +522,13 @@ test.describe(
                       originSlot: floatingLink.origin_slot,
                       targetId: floatingLink.target_id,
                       targetSlot: floatingLink.target_slot,
-                      parentId: floatingLink.parentId
+                      parentId: floatingLink.parentId,
                     }
                   : null,
-                rerouteFloatingLinkIds: [...(reroute?.floatingLinkIds ?? [])]
+                rerouteFloatingLinkIds: [...(reroute?.floatingLinkIds ?? [])],
               }
             },
-            stateIds
+            stateIds,
           )
         }
 
@@ -544,11 +544,11 @@ test.describe(
               originSlot: 1,
               targetId: '6',
               targetSlot: clipInput.index,
-              parentId: 1
+              parentId: 1,
             },
             rerouteLinkIds: [3],
             floatingLink: null,
-            rerouteFloatingLinkIds: []
+            rerouteFloatingLinkIds: [],
           })
         })
 
@@ -572,9 +572,9 @@ test.describe(
             originSlot: 1,
             targetId: '-1',
             targetSlot: -1,
-            parentId: 1
+            parentId: 1,
           },
-          rerouteFloatingLinkIds: [10]
+          rerouteFloatingLinkIds: [10],
         }
 
         await test.step('verify and reload the floating chain', async () => {
@@ -595,7 +595,7 @@ test.describe(
             link: null,
             rerouteLinkIds: [],
             floatingLink: null,
-            rerouteFloatingLinkIds: []
+            rerouteFloatingLinkIds: [],
           }
           await expect.poll(readState).toEqual(prunedState)
           await comfyPage.workflow.waitForDraftIndexUpdatedSince(timestamp)
@@ -605,17 +605,17 @@ test.describe(
       })
 
       test(`recovers from empty link search and malformed clipboard in ${vueNodesEnabled ? 'Nodes 2.0' : 'legacy'}`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('default')
         await fitToViewInstant(comfyPage)
         await comfyPage.settings.setSetting(
           'Comfy.VueNodes.Enabled',
-          vueNodesEnabled
+          vueNodesEnabled,
         )
         await comfyPage.settings.setSetting(
           'Comfy.LinkRelease.Action',
-          'search box'
+          'search box',
         )
         const sampler = await comfyPage.nodeOps.getNodeRefById('3')
         const output = await sampler.getOutput(0)
@@ -625,7 +625,7 @@ test.describe(
           const outputPosition = await output.getPosition()
           await comfyPage.canvasOps.dragAndDrop(outputPosition, {
             x: 1000,
-            y: 600
+            y: 600,
           })
           await expect(comfyPage.searchBoxV2.input).toBeVisible()
           await comfyPage.searchBoxV2.dismiss()
@@ -637,7 +637,7 @@ test.describe(
             await expect
               .poll(
                 async () =>
-                  (await sampler.getProperty<[number, number]>('pos'))[0]
+                  (await sampler.getProperty<[number, number]>('pos'))[0],
               )
               .toBeGreaterThan(beforeX)
             const [afterLinkSearchX] =
@@ -665,7 +665,7 @@ test.describe(
           await expect
             .poll(
               async () =>
-                (await sampler.getProperty<[number, number]>('pos'))[0]
+                (await sampler.getProperty<[number, number]>('pos'))[0],
             )
             .toBeGreaterThan(afterLinkSearchX)
           await expect(comfyPage.toast.toastErrors).toHaveCount(0)
@@ -675,12 +675,12 @@ test.describe(
 
     for (const vueNodesEnabled of [false, true]) {
       test(`Send to Back reverses overlap selection in ${vueNodesEnabled ? 'Nodes 2.0' : 'legacy'}`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('default')
         await comfyPage.settings.setSetting(
           'Comfy.VueNodes.Enabled',
-          vueNodesEnabled
+          vueNodesEnabled,
         )
         await fitToViewInstant(comfyPage)
         await comfyPage.page.evaluate(
@@ -698,7 +698,7 @@ test.describe(
             canvas.deselectAllNodes()
             canvas.setDirty(true, true)
           },
-          [toNodeId('6'), toNodeId('7')] as const
+          [toNodeId('6'), toNodeId('7')] as const,
         )
         await comfyPage.nextFrame()
         const lower = await comfyPage.nodeOps.getNodeRefById('6')
@@ -725,8 +725,8 @@ test.describe(
               x: overlap.x - 40,
               y: overlap.y - 14,
               width: 180,
-              height: 70
-            }
+              height: 70,
+            },
           })
 
           await comfyPage.page.evaluate((nodeId) => {
@@ -743,12 +743,12 @@ test.describe(
               x: overlap.x - 40,
               y: overlap.y - 14,
               width: 180,
-              height: 70
-            }
+              height: 70,
+            },
           })
           expect(
             after.equals(before),
-            'Send to Back changes overlap paint without a selection highlight'
+            'Send to Back changes overlap paint without a selection highlight',
           ).toBe(false)
         })
 
@@ -757,8 +757,8 @@ test.describe(
             .poll(() =>
               comfyPage.page.evaluate(
                 (clickedAt) => performance.now() - clickedAt > 300,
-                firstClickAt
-              )
+                firstClickAt,
+              ),
             )
             .toBe(true)
           await comfyPage.canvasOps.mouseClickAt(overlapPosition)
@@ -787,7 +787,7 @@ test.describe(
           await test.step(`${vueNodesEnabled ? 'Nodes 2.0' : 'legacy'} clips overlapping text`, async () => {
             await comfyPage.settings.setSetting(
               'Comfy.VueNodes.Enabled',
-              vueNodesEnabled
+              vueNodesEnabled,
             )
             if (vueNodesEnabled) {
               await comfyPage.vueNodes.waitForNodes()
@@ -807,11 +807,11 @@ test.describe(
                 node.pos = position
                 node.setDirtyCanvas(true, true)
               },
-              [toNodeId('7'), targetPosition] as const
+              [toNodeId('7'), targetPosition] as const,
             )
             await expect
               .poll(async () => [
-                ...(await second.getProperty<[number, number]>('pos'))
+                ...(await second.getProperty<[number, number]>('pos')),
               ])
               .toEqual(targetPosition)
             await comfyPage.page.evaluate(() => {
@@ -823,11 +823,11 @@ test.describe(
               comfyPage.page,
               [first, second],
               `ecs-overlapping-text-${vueNodesEnabled ? 'vue' : 'legacy'}.png`,
-              { padding: 20 }
+              { padding: 20 },
             )
           })
         }
-      }
+      },
     )
 
     test(
@@ -857,11 +857,11 @@ test.describe(
                 canvas.ds.scale = scale
                 canvas.ds.offset = [
                   canvas.canvas.width / 2 / scale - (x + width / 2),
-                  canvas.canvas.height / 2 / scale - (y + height / 2)
+                  canvas.canvas.height / 2 / scale - (y + height / 2),
                 ]
                 canvas.setDirty(true, true)
               },
-              [zoom, toNodeId('3')] as const
+              [zoom, toNodeId('3')] as const,
             )
             await comfyPage.nextFrame()
             await expect(sampler.title).toBeVisible()
@@ -869,15 +869,15 @@ test.describe(
             await expect(seedLabel).toBeVisible()
             await expectElementScreenshot(
               sampler.title,
-              `ecs-title-zoom-${zoom * 100}.png`
+              `ecs-title-zoom-${zoom * 100}.png`,
             )
             await expectElementScreenshot(
               seedLabel,
-              `ecs-seed-label-zoom-${zoom * 100}.png`
+              `ecs-seed-label-zoom-${zoom * 100}.png`,
             )
           })
         }
-      }
+      },
     )
-  }
+  },
 )

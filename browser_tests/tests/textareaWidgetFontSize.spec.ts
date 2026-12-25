@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Textarea widget font size',
@@ -11,7 +10,7 @@ test.describe(
     })
 
     test('applies Comfy.TextareaWidget.FontSize to Vue Nodes 2.0 textarea widget', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const textarea = comfyPage.vueNodes.nodes.locator('textarea').first()
       await expect(textarea).toBeVisible()
@@ -26,5 +25,5 @@ test.describe(
         .poll(() => textarea.evaluate((el) => getComputedStyle(el).fontSize))
         .toBe('22px')
     })
-  }
+  },
 )
