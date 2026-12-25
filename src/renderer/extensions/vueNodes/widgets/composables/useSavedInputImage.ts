@@ -1,5 +1,5 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { computed, toValue, watch } from 'vue'
+import { computed, onScopeDispose, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 
 import {
@@ -7,11 +7,30 @@ import {
   resolveWidgetInputSource,
   useWidgetInputImageUrl,
 } from '@/composables/widgetInputSource'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { savedImageUrls } from '@/renderer/extensions/vueNodes/widgets/utils/savedImageUrls'
+import { onGraphRestored } from '@/scripts/graphRestore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
-const sourceIdBySavedOutput = new Map<string, string>()
+interface InputWiring {
+  readonly rootGraph: LGraph
+  readonly target: string
+  readonly source: string | undefined
+}
+
+function userChangedSource(
+  previous: InputWiring | undefined,
+  current: InputWiring,
+): boolean {
+  return (
+    previous?.source !== undefined &&
+    previous.source !== current.source &&
+    previous.target === current.target &&
+    previous.rootGraph === current.rootGraph
+  )
+}
 
 export function useSavedInputImage(
   node: ComputedRef<LGraphNode | null | undefined>,
@@ -23,6 +42,7 @@ export function useSavedInputImage(
   imageUrl: ComputedRef<string | undefined>
 } {
   const nodeOutputStore = useNodeOutputStore()
+  const { nodeToNodeLocatorId } = useWorkflowStore()
 
   const isConnected = computed(() => {
     const target = node.value
@@ -41,25 +61,42 @@ export function useSavedInputImage(
     return resolveWidgetInputSource(target, name, renderedNodeId)
   })
 
-  const saved = computed(() => {
+  const wiring = computed<InputWiring | undefined>(() => {
     const target = node.value
-    return target
-      ? nodeOutputStore.getNodeOutputs(target)?.[outputKey]
-      : undefined
+    const rootGraph = target?.graph?.rootGraph
+    const isUnresolved = isConnected.value && !source.value
+    if (!target || !rootGraph || isUnresolved) return undefined
+
+    return {
+      rootGraph,
+      target: nodeToNodeLocatorId(target),
+      source: source.value && nodeToNodeLocatorId(source.value),
+    }
   })
 
-  const sourceId = computed(() => source.value && String(source.value.id))
+  function removeSavedImage() {
+    if (node.value) nodeOutputStore.removeNodeOutputEntry(node.value, outputKey)
+  }
 
-  const savedKey = computed(() => JSON.stringify([node.value?.id, saved.value]))
+  let settledWiring = wiring.value
+  let sourceChangedInLoad: number | undefined
+  watch(wiring, (current) => {
+    if (!current) return
+    const sourceChanged = userChangedSource(settledWiring, current)
+    settledWiring = current
+    if (!sourceChanged) return
 
-  watch(
-    savedKey,
-    (key) => {
-      if (!saved.value || !sourceId.value || sourceIdBySavedOutput.has(key))
-        return
-      sourceIdBySavedOutput.set(key, sourceId.value)
-    },
-    { flush: 'sync', immediate: true },
+    sourceChangedInLoad = getGraphLoadGeneration(current.rootGraph)
+    removeSavedImage()
+  })
+  onScopeDispose(
+    onGraphRestored(({ graph }) => {
+      if (
+        graph === settledWiring?.rootGraph &&
+        getGraphLoadGeneration(graph) === sourceChangedInLoad
+      )
+        removeSavedImage()
+    }),
   )
 
   const upstreamUrl = useWidgetInputImageUrl(
@@ -69,13 +106,13 @@ export function useSavedInputImage(
   )
 
   const imageUrl = computed(() => {
-    if (!source.value) return undefined
+    const target = node.value
+    if (!target || !source.value) return undefined
 
-    if (upstreamUrl.value) return upstreamUrl.value
-
-    return sourceIdBySavedOutput.get(savedKey.value) === sourceId.value
-      ? savedImageUrls(saved.value)[0]
-      : undefined
+    return (
+      upstreamUrl.value ??
+      savedImageUrls(nodeOutputStore.getNodeOutputs(target)?.[outputKey])[0]
+    )
   })
 
   return { isConnected, imageUrl }

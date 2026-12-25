@@ -1,3 +1,4 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
@@ -10,6 +11,7 @@ import { createApp, defineComponent, nextTick, ref, computed } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import WidgetImageCrop from '@/components/imagecrop/WidgetImageCrop.vue'
+import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -21,6 +23,7 @@ import {
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
 import { app } from '@/scripts/app'
+import { emitGraphRestored } from '@/scripts/graphRestore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 import { imageCropLoadingAfterUrlChange, useImageCrop } from './useImageCrop'
@@ -545,55 +548,117 @@ describe('useImageCrop', () => {
     expect(vm.imageUrl).toBe(expected)
   })
 
-  function openCropWorkflow() {
-    const root = createTestRootGraph()
-    const producer = addImageSource(root)
-    const other = addImageSource(root)
-    const crop = addCropNode(root)
-    mockCanvasNode.mockReturnValue(crop)
-    return { crop, producer, other }
-  }
+  describe('saved input image', () => {
+    const CROPPED = [{ filename: 'cropped.png', type: 'temp' as const }]
+    const savedUrl = expect.stringContaining('filename=saved.png')
 
-  it.for([
-    {
-      name: 'shows the saved input image when its source is still connected',
-      filename: 'kept.png',
-      connectedSource: 'producer' as const,
-      expected: expect.stringContaining('filename=kept.png'),
-    },
-    {
-      name: 'hides the saved input image when another source is connected',
-      filename: 'rewired.png',
-      connectedSource: 'other' as const,
-      expected: null,
-    },
-  ])(
-    '$name after a workflow switch',
-    async ({ filename, connectedSource, expected }) => {
-      let rand = 0
-      vi.mocked(app.getRandParam).mockImplementation(() => `&rand=${++rand}`)
+    beforeEach(() => {
       vi.mocked(outputStore.getNodeImageUrls).mockReturnValue(undefined)
-      const before = openCropWorkflow()
-      before.producer.connect(0, before.crop, 0)
-      await mountHarness()
-      outputStore.nodeOutputs[String(before.crop.id)] = {
-        input_images: [{ filename, type: 'temp' }],
+    })
+
+    function runCrop() {
+      outputStore.nodeOutputs[String(cropNode.id)] = {
+        images: CROPPED,
+        input_images: [{ filename: 'saved.png', type: 'temp' }],
       }
-      before[connectedSource].connect(0, before.crop, 0)
-      const snapshot = outputStore.snapshotOutputs()
-      harnessCleanups.pop()?.()
-      outputStore.resetAllOutputsAndPreviews()
+    }
 
-      const after = openCropWorkflow()
-      after[connectedSource].connect(0, after.crop, 0)
-      const mountedBeforeRestore = await mountHarness()
-      outputStore.restoreOutputs(snapshot)
-      const mountedAfterRestore = await mountHarness()
+    function connectOtherSource() {
+      addImageSource(graph).connect(0, cropNode, 0)
+    }
 
-      expect(mountedBeforeRestore.imageUrl).toEqual(expected)
-      expect(mountedAfterRestore.imageUrl).toEqual(expected)
-    },
-  )
+    it.for([
+      { name: 'another source is connected', change: connectOtherSource },
+      { name: 'the input is disconnected', change: disconnectImageInput },
+    ])(
+      'drops only the saved input image from the outputs when $name',
+      async ({ change }) => {
+        const vm = await mountHarness()
+        runCrop()
+        await flushTicks()
+        expect(vm.imageUrl).toEqual(savedUrl)
+
+        change()
+        await flushTicks()
+
+        expect(vm.imageUrl).toBeNull()
+        expect(outputStore.snapshotOutputs()).toEqual({
+          [String(cropNode.id)]: { images: CROPPED },
+        })
+      },
+    )
+
+    it('shows the same saved file again once a run with the new source returns it', async () => {
+      const vm = await mountHarness()
+      runCrop()
+      connectOtherSource()
+      await flushTicks()
+      expect(vm.imageUrl).toBeNull()
+
+      runCrop()
+      await flushTicks()
+
+      expect(vm.imageUrl).toEqual(savedUrl)
+    })
+
+    it('hides the saved input image only while its source is muted', async () => {
+      const vm = await mountHarness()
+      runCrop()
+
+      sourceNode.mode = LGraphEventMode.NEVER
+      await flushTicks()
+      expect(vm.imageUrl).toBeNull()
+
+      sourceNode.mode = LGraphEventMode.ALWAYS
+      await flushTicks()
+      expect(vm.imageUrl).toEqual(savedUrl)
+    })
+
+    it('keeps the saved input image when a workflow switch shows a crop node with the same id', async () => {
+      const vm = await mountHarness()
+      const otherGraph = createTestRootGraph()
+      addImageSource(otherGraph)
+      const otherCrop = addCropNode(otherGraph)
+      const otherSource = addImageSource(otherGraph)
+      otherSource.connect(0, otherCrop, 0)
+      expect(otherCrop.id).toBe(cropNode.id)
+      expect(otherSource.id).not.toBe(sourceNode.id)
+
+      mockCanvasNode.mockReturnValue(otherCrop)
+      reloadGraph()
+      runCrop()
+      await flushTicks()
+
+      expect(vm.imageUrl).toEqual(savedUrl)
+    })
+
+    it.for([
+      {
+        name: 'drops the saved input image an undo restores when the undo changes the source',
+        change: connectOtherSource,
+        expected: null,
+      },
+      {
+        name: 'keeps the saved input image through an undo that leaves the source alone',
+        change: () => {},
+        expected: savedUrl,
+      },
+    ])('$name', async ({ change, expected }) => {
+      const vm = await mountHarness()
+      runCrop()
+      const beforeUndo = outputStore.snapshotOutputs()
+
+      beginGraphLoad(graph)
+      change()
+      await flushTicks()
+      outputStore.restoreOutputs(beforeUndo)
+      endGraphLoad(graph)
+      emitGraphRestored(fromPartial({ graph }))
+      await flushTicks()
+
+      expect(vm.imageUrl).toEqual(expected)
+    })
+  })
 
   it('clears the preview when the image input is disconnected', async () => {
     useLinkedCropNode()
