@@ -1,3 +1,4 @@
+import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5026302160
 // A reopened tab pairs document interiors with its live nodes. Matching
 // counts and array position must not decide which node an edit lands on.
@@ -9,6 +10,7 @@ import {
   mockAgentTurnApi,
   mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
+import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   AGENT_SUBGRAPH_HOST_ID,
@@ -61,6 +63,61 @@ function prompts(page: Page): Promise<Prompt[]> {
       }))
       .sort((a, b) => a.pos[1] - b.pos[1])
   })
+}
+
+/** The CLIPTextEncode texts in a workflow JSON's first definition, sorted. */
+function promptTexts(json: unknown): string[] {
+  const workflow = json as {
+    definitions?: {
+      subgraphs?: { nodes: { type?: string; widgets_values?: unknown }[] }[]
+    }
+  }
+  const nodes = workflow.definitions?.subgraphs?.[0]?.nodes ?? []
+  return nodes
+    .filter((node) => node.type === 'CLIPTextEncode')
+    .map((node) => String((node.widgets_values as unknown[] | undefined)?.[0]))
+    .sort((a, b) => a.localeCompare(b))
+}
+
+/** Whether the canvas shows a subgraph rather than the root graph. */
+function openGraphIsSubgraph(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const graph = window.app?.canvas.graph
+    return !!graph && graph !== graph.rootGraph
+  })
+}
+
+/** The CLIPTextEncode texts of every workflow draft payload in IndexedDB. */
+async function draftPromptTexts(page: Page): Promise<unknown[][]> {
+  const payloads = await page.evaluate(
+    () =>
+      new Promise<string[]>((resolve, reject) => {
+        const request = indexedDB.open('comfy-workflow-drafts')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const db = request.result
+          if (!db.objectStoreNames.contains('payloads')) {
+            db.close()
+            resolve([])
+            return
+          }
+          const all = db
+            .transaction('payloads', 'readonly')
+            .objectStore('payloads')
+            .getAll()
+          all.onerror = () => reject(all.error)
+          all.onsuccess = () => {
+            db.close()
+            resolve(
+              (all.result as { data?: unknown }[])
+                .map((payload) => payload.data)
+                .filter((data): data is string => typeof data === 'string'),
+            )
+          }
+        }
+      }),
+  )
+  return payloads.map((data) => promptTexts(JSON.parse(data)))
 }
 
 function at(pos: readonly number[], text: unknown, feedsPositive = false) {
@@ -135,6 +192,7 @@ async function openTwoTabs(
   }
   return {
     tabs,
+    sockets,
     broadcast,
     close: async () => {
       for (const context of contexts) await context.close()
@@ -187,10 +245,354 @@ function restoreFirstPrompt(host: HostDoc): void {
   host.apply([addPrompt(10, FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT)])
 }
 
+const PEER_LINK_ID = 30
+
+/**
+ * The seed with the second prompt feeding the sampler's positive input over
+ * interior link 30, and a root link that also holds id 30, so LiteGraph
+ * renumbers the interior link on load.
+ */
+interface MutableNode {
+  id: number
+  inputs: { name: string; link: number | null }[]
+  outputs: { links: number[] | null }[]
+}
+
+interface MutableDefinition {
+  inputs: { name: string; linkIds: number[] }[]
+  links: { id: number }[]
+  nodes: MutableNode[]
+  state: { lastLinkId: number }
+}
+
+interface MutableWorkflow {
+  nodes: MutableNode[]
+  links: unknown[]
+  last_link_id: number
+  definitions: { subgraphs: MutableDefinition[] }
+}
+
+function seedWithCollidingLinkId(): typeof seed {
+  const saved = structuredClone(seed)
+  const workflow = saved as unknown as MutableWorkflow
+  const inner = workflow.definitions.subgraphs[0]
+  const byId = (nodes: MutableNode[], id: number) => {
+    const node = nodes.find((n) => n.id === id)
+    if (!node) throw new Error(`Missing node ${id}`)
+    return node
+  }
+  const input = (node: MutableNode, name: string) => {
+    const slot = node.inputs.find((i) => i.name === name)
+    if (!slot) throw new Error(`Missing input ${name}`)
+    return slot
+  }
+  const positive = inner.inputs.find((i) => i.name === 'positive')
+  if (!positive) throw new Error('Missing positive subgraph input')
+  positive.linkIds = []
+  inner.links = inner.links.filter((link) => link.id !== 13)
+  inner.links.push({
+    id: PEER_LINK_ID,
+    origin_id: 12,
+    origin_slot: 0,
+    target_id: 11,
+    target_slot: 1,
+    type: 'CONDITIONING',
+  } as { id: number })
+  input(byId(inner.nodes, 11), 'positive').link = PEER_LINK_ID
+  byId(inner.nodes, 12).outputs[0].links = [PEER_LINK_ID]
+  inner.state.lastLinkId = PEER_LINK_ID
+  byId(workflow.nodes, 10).outputs[0].links = [PEER_LINK_ID]
+  input(byId(workflow.nodes, AGENT_SUBGRAPH_HOST_ID), 'clip').link =
+    PEER_LINK_ID
+  workflow.links.push([PEER_LINK_ID, 10, 0, AGENT_SUBGRAPH_HOST_ID, 0, 'CLIP'])
+  workflow.last_link_id = PEER_LINK_ID
+  return saved
+}
+
+/**
+ * In every tab, whether the sampler's positive input is fed under a live
+ * link id other than 30, and whether the root still feeds the host's CLIP.
+ */
+function expectEveryTabLinks(
+  tabs: Tab[],
+  expected: { renumbered: boolean; rootClipLinked: boolean },
+): Promise<unknown> {
+  return Promise.all(
+    tabs.map(({ page }) =>
+      expect
+        .poll(
+          async () => {
+            const id = await positiveLinkId(page)
+            return {
+              renumbered: id !== null && id !== PEER_LINK_ID,
+              rootClipLinked: await rootClipLinked(page),
+            }
+          },
+          { timeout: 15_000 },
+        )
+        .toEqual(expected),
+    ),
+  )
+}
+
+/**
+ * The definition of `saved` after a peer removed interior link 30, as a
+ * whole-definition replacement delivers it.
+ */
+function withoutPeerLink(saved: typeof seed): ExportedSubgraph {
+  const replaced = structuredClone(saved.definitions.subgraphs[0])
+  const inner = replaced as unknown as MutableDefinition
+  inner.links = inner.links.filter((link) => link.id !== PEER_LINK_ID)
+  for (const node of inner.nodes) {
+    for (const input of node.inputs)
+      if (input.link === PEER_LINK_ID) input.link = null
+    for (const output of node.outputs)
+      output.links = output.links?.filter((id) => id !== PEER_LINK_ID) ?? null
+  }
+  return replaced as unknown as ExportedSubgraph
+}
+
+/**
+ * The seed's definition after a peer deleted unlinked interior `id`, as a
+ * whole-definition replacement delivers it.
+ */
+function withoutInterior(id: number): ExportedSubgraph {
+  const replaced = structuredClone(definition)
+  replaced.nodes = replaced.nodes.filter((node) => node.id !== id)
+  return replaced as unknown as ExportedSubgraph
+}
+
+/**
+ * The seed's definition after a peer added unlinked prompt `id` at `pos`, as a
+ * whole-definition replacement delivers it: a fresh mint with no order stamps.
+ */
+function withAddedPrompt(
+  id: number,
+  pos: readonly number[],
+  text: string,
+): ExportedSubgraph {
+  const replaced = structuredClone(definition)
+  const second = replaced.nodes.find((node) => node.id === 12)
+  if (!second) throw new Error('Missing interior 12')
+  replaced.nodes.push({
+    ...structuredClone(second),
+    id,
+    pos: [pos[0], pos[1]],
+    widgets_values: [text],
+  })
+  return replaced as unknown as ExportedSubgraph
+}
+
+/** The seed's definition after a peer moved interior `id` to `pos`. */
+function withMovedInterior(
+  id: number,
+  pos: readonly number[],
+): ExportedSubgraph {
+  const replaced = structuredClone(definition)
+  const node = replaced.nodes.find((n) => n.id === id)
+  if (!node) throw new Error(`Missing interior ${id}`)
+  node.pos = [pos[0], pos[1]]
+  return replaced as unknown as ExportedSubgraph
+}
+
+/** The live id of the subgraph link feeding the sampler's positive input. */
+function positiveLinkId(page: Page): Promise<number | null> {
+  return page.evaluate(() => {
+    const graph = window.app!.canvas.graph!
+    const sampler = graph.nodes.find((n) => n.type === 'KSampler')
+    const id = sampler?.inputs.find((i) => i.name === 'positive')?.link
+    return id == null ? null : Number(id)
+  })
+}
+
+/** Whether the root graph still feeds the subgraph host's CLIP input. */
+function rootClipLinked(page: Page): Promise<boolean> {
+  return page.evaluate((hostId) => {
+    const root = window.app!.canvas.graph!.rootGraph
+    const link = root.nodes
+      .find((n) => String(n.id) === String(hostId))
+      ?.inputs.find((i) => i.name === 'clip')?.link
+    return link != null && root.links.get(link) !== undefined
+  }, AGENT_SUBGRAPH_HOST_ID)
+}
+
 test.describe(
   'Agent subgraph interior identity across reopened tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
+    // A deletion the host never received, then a reload of the same tab.
+    // Offline the IndexedDB draft decides the canvas; once the tab reattaches
+    // it must resend the deletion rather than accept the host's catch-up.
+    test('a reloaded tab resends a held deletion when it reattaches', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const host = agentSubgraphHostDocFor(seed)
+      // An older peer addition whose document ID never advances lastNodeId,
+      // then a restored seed that loading renumbers because the root owns 12.
+      const olderId = 2 ** 41 + 50
+      host.apply([addPrompt(olderId, REPLACEMENT_POS, 'older peer')])
+      host.apply([
+        { op: 'delete_node', path: [HOST_ID], node_id: 12, removed_links: [] },
+      ])
+      host.apply([addPrompt(12, SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT)])
+      const original = [
+        at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+      ]
+      const before = [...original, at(REPLACEMENT_POS, 'older peer')]
+      const texts = [AGENT_SUBGRAPH_INITIAL_TEXT, AGENT_SUBGRAPH_TWIN_TEXT]
+      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await expectEveryTab(live.tabs, before)
+        const [local, peer] = live.tabs
+        const [socket] = live.sockets
+        await local.nodes.deleteNode(String(olderId))
+        await expectEveryTab([local], original)
+        await expectEveryTab([peer], before)
+        await expect
+          .poll(() => draftPromptTexts(local.page), { timeout: 15_000 })
+          .toContainEqual(texts)
+        const [held] = socket.heldClientOps()
+        expect(held).toMatchObject({ op: 'delete_node' })
+        const subscribesBefore = socket.subscribeCount()
+
+        // Offline reload: the batch the socket held never reached the host.
+        await socket.beginAgentOutage()
+        socket.dropHeldClientOps()
+        await local.page.reload({ waitUntil: 'domcontentloaded' })
+        await waitForCloudApp(local.page)
+        await expect
+          .poll(() => openGraphIsSubgraph(local.page), { timeout: 30_000 })
+          .toBe(true)
+        await expectEveryTab([local], original)
+
+        const connectionsBefore = socket.connectionCount()
+        socket.endAgentOutage()
+        await expect
+          .poll(() => socket.connectionCount(), { timeout: 60_000 })
+          .toBeGreaterThan(connectionsBefore)
+        const panel = new AgentPanel(local.page)
+        await panel.open()
+        const composer = local.page.getByRole('textbox', {
+          name: 'Describe what you want to create',
+        })
+        const send = local.page.getByRole('button', { name: 'Send' })
+        // The pre-reload thread stays in restoration under this harness, so
+        // a new chat follows the visible workflow instead.
+        await local.page.getByRole('button', { name: 'New chat' }).click()
+        await expect(async () => {
+          await composer.fill('Edit inside the subgraph again')
+          await expect(send).toBeEnabled({ timeout: 2_000 })
+        }).toPass({ timeout: 30_000 })
+        await send.click()
+        await expect
+          .poll(() => socket.subscribeCount(), { timeout: 30_000 })
+          .toBeGreaterThan(subscribesBefore)
+
+        // The reattached tab resends the deletion under its original op_id.
+        await expect
+          .poll(() => socket.heldClientOps().map((op) => op.op_id), {
+            timeout: 30_000,
+          })
+          .toContain(held.op_id)
+        socket.releaseEveryHeldClientOp()
+        await expectEveryTab([local, peer], original)
+        expect(promptTexts(host.projection())).toEqual(texts)
+        await expect
+          .poll(async () => (await draftPromptTexts(local.page)).flat(), {
+            timeout: 15_000,
+          })
+          .not.toContain('older peer')
+      } finally {
+        await live.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261798
+    test('dropping a nested definition preserves its sibling and local additions', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const saved = structuredClone(seed)
+      const sibling = {
+        ...structuredClone(definition),
+        id: '53000000-0000-4000-8000-000000000002',
+      }
+      saved.definitions.subgraphs.push(sibling)
+      const outer = {
+        ...structuredClone(definition),
+        id: '53000000-0000-4000-8000-000000000003',
+        nodes: [],
+        links: [],
+      }
+      const nested = (children: (typeof definition)[]) => ({
+        ...outer,
+        definitions: { subgraphs: children },
+      })
+      const host = agentSubgraphHostDocFor({
+        ...seed,
+        definitions: { subgraphs: [nested([definition, sibling])] },
+      })
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        await Promise.all(
+          fresh.tabs.map(({ page }) =>
+            page.evaluate(() => {
+              const graph = window.app!.canvas.graph!
+              const local = graph.nodes
+                .find((n) => n.type === 'CLIPTextEncode')!
+                .clone()!
+              local.title = 'Local prompt'
+              graph.add(local)
+            }),
+          ),
+        )
+        const contents = (page: Page) =>
+          page.evaluate((id) => {
+            const graph = window.app!.canvas.graph!
+            const other = graph.rootGraph.subgraphs.get(id)!
+            return {
+              active: graph.nodes.map((n) => n.title),
+              links: graph.links.size,
+              sibling: other.nodes.map((n) => n.type).sort(),
+              siblingLinks: other.links.size,
+            }
+          }, sibling.id)
+        const before = await Promise.all(
+          fresh.tabs.map(({ page }) => contents(page)),
+        )
+        const types = definition.nodes.map((n) => n.type).sort()
+        expect(before.map((state) => state.sibling)).toEqual([types, types])
+        expect(before.map((state) => state.active.length)).toEqual([
+          definition.nodes.length + 1,
+          definition.nodes.length + 1,
+        ])
+        expect(
+          Math.min(...before.map((state) => state.siblingLinks)),
+        ).toBeGreaterThan(0)
+        fresh.broadcast(
+          host.seedDefinition(nested([sibling]) as unknown as ExportedSubgraph),
+        )
+        await Promise.all(
+          fresh.tabs.map(({ page }, index) =>
+            expect
+              .poll(() => contents(page), { timeout: 15000 })
+              .toEqual({
+                ...before[index],
+                active: ['Local prompt'],
+                links: 0,
+              }),
+          ),
+        )
+      } finally {
+        await fresh.close()
+      }
+    })
+
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261764
     test('remapped prompts retain their edits with identical text', async ({
       browser,
@@ -321,11 +723,8 @@ test.describe(
       }
     })
 
-    test('a peer replacement of the same type keeps its own links and widget values', async ({
-      browser,
-      agentFlagEnabled,
-    }) => {
-      test.setTimeout(90000)
+    /** A peer added a same-type prompt fed into the sampler and deleted the second prompt. */
+    function hostWithPeerReplacement(): HostDoc {
       const host = agentSubgraphHostDocFor(seed)
       host.apply([
         addPrompt(50, REPLACEMENT_POS, 'replacement prompt'),
@@ -341,18 +740,174 @@ test.describe(
         },
         { op: 'delete_node', path: [HOST_ID], node_id: 12, removed_links: [] },
       ])
+      return host
+    }
+
+    test('a peer replacement of the same type keeps its own links and widget values', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const host = hostWithPeerReplacement()
       const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
       try {
-        // The stale second prompt stays: removing a node absent from the
-        // document needs a durable seed mapping (the isolated deletion case).
-        const expected = (text: string) => [
-          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
-          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
-          at(REPLACEMENT_POS, text, true),
-        ]
+        // Whether the deleted second prompt is gone is the separate known gap below.
+        const expected = (text: string) =>
+          expect.arrayContaining([
+            at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+            at(REPLACEMENT_POS, text, true),
+          ])
         await expectEveryTab(fresh.tabs, expected('replacement prompt'))
         fresh.broadcast(setText(host, 50, 'edited replacement'))
         await expectEveryTab(fresh.tabs, expected('edited replacement'))
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261817
+    // Known gap: a saved canvas still holds the prompt the peer deleted before
+    // the reopen. Removing a node absent from the document needs a durable
+    // seed mapping. When this starts passing, drop `test.fail`.
+    test('a reopened tab drops the prompt a peer deleted before the reopen', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.fail()
+      test.setTimeout(60000)
+      const fresh = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        hostWithPeerReplacement(),
+      )
+      try {
+        await Promise.all(
+          fresh.tabs.map(({ page }) =>
+            expect
+              .poll(() => prompts(page), { timeout: 5_000 })
+              .toEqual([
+                at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+                at(REPLACEMENT_POS, 'replacement prompt', true),
+              ]),
+          ),
+        )
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261785
+    // Root nodes hold ids 10 and 12, so load renumbers both prompts. The
+    // replacement names the dropped prompt by its document id only.
+    test('a peer replacement that drops a renumbered prompt removes it from every reopened tab', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const host = agentSubgraphHostDocFor(seed)
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+        ])
+        fresh.broadcast(host.seedDefinition(withoutInterior(12)))
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        ])
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261795
+    // A same-key replacement is a fresh unstamped mint (comfy-multi-player
+    // `applyDefineSubgraph` when a higher digest wins). A prompt it adds must
+    // be built even though it carries no order stamp.
+    test('a peer replacement that adds a prompt builds it in every reopened tab', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const host = agentSubgraphHostDocFor(seed)
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+        ])
+        fresh.broadcast(
+          host.seedDefinition(
+            withAddedPrompt(13, REPLACEMENT_POS, 'replacement prompt'),
+          ),
+        )
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+          at(REPLACEMENT_POS, 'replacement prompt'),
+        ])
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261795
+    // Known gap: a key present before and after a replacement keeps its old
+    // position. No path moves an existing interior node, so this is tracked as
+    // a follow-up. When this starts passing, drop `test.fail`.
+    test('a peer replacement that moves a prompt moves it in every reopened tab', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.fail()
+      test.setTimeout(90000)
+      const host = agentSubgraphHostDocFor(seed)
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+        ])
+        fresh.broadcast(
+          host.seedDefinition(withMovedInterior(12, REPLACEMENT_POS)),
+        )
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(REPLACEMENT_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+        ])
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261785
+    test('a peer link deletion removes the intended link after load renumbers it', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const saved = seedWithCollidingLinkId()
+      const host = agentSubgraphHostDocFor(saved)
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT, true),
+        ])
+        // The root link kept id 30, so load renumbered the interior link.
+        await expectEveryTabLinks(fresh.tabs, {
+          renumbered: true,
+          rootClipLinked: true,
+        })
+        fresh.broadcast(host.seedDefinition(withoutPeerLink(saved)))
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+        ])
+        await expectEveryTabLinks(fresh.tabs, {
+          renumbered: false,
+          rootClipLinked: true,
+        })
       } finally {
         await fresh.close()
       }

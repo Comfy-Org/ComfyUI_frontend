@@ -298,6 +298,23 @@ function replaceSeedEncoder(host: HostDoc): void {
   ])
 }
 
+/** The host's seed definition with its sampler and text encoder. */
+function seedNodes(host: HostDoc) {
+  const definition = zComfyWorkflow.parse(host.projection()).definitions
+    ?.subgraphs[0]
+  const sampler = definition?.nodes.find((node) => node.type === 'KSampler')
+  const encoder = definition?.nodes.find(
+    (node) => String(node.id) === INTERIOR_ID,
+  )
+  if (!definition || !sampler || !encoder)
+    throw new Error('Missing seed sampler or encoder')
+  return { definition, sampler, encoder }
+}
+
+function sendToAll(tabs: readonly Tab[], frame: HostFrame): void {
+  for (const { socket } of tabs) socket.send(frame)
+}
+
 test.describe(
   'Agent subgraph-interior creates and links across two tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
@@ -510,6 +527,132 @@ test.describe(
       }
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5052277999
+    test('FE-5428 sends a later edit to the same-type sampler the Agent added in place of the renumbered seed sampler', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const { definition, sampler, encoder } = seedNodes(host)
+      const replacement = 60
+      const unlinked = (node: typeof encoder, id: number) => ({
+        ...node,
+        id,
+        pos: [500, 900 + id] as [number, number],
+        inputs: node.inputs?.map((input) => ({ ...input, link: null })),
+        outputs: node.outputs?.map((output) => ({ ...output, links: [] })),
+      })
+      // The canvas holds one encoder the document lacks, so the tab records
+      // no pairing for the definition until the counts line up again.
+      const seed = structuredClone(subgraphWorkflow) as WorkflowJSON & {
+        definitions: { subgraphs: { nodes: unknown[] }[] }
+      }
+      seed.definitions.subgraphs[0].nodes.push(unlinked(encoder, 13))
+      function steps(page: Page, id: string) {
+        return page.evaluate((id) => {
+          const node = window.app!.canvas.graph!.getNodeById(id)
+          return node
+            ? [node.type, node.widgets?.find((w) => w.name === 'steps')?.value]
+            : null
+        }, toNodeId(id))
+      }
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        seed,
+      )
+      try {
+        const seeds = tabs.map(({ page, seedIds }) =>
+          page.evaluate(
+            (seedIds) =>
+              String(
+                window.app!.canvas.graph!.nodes.find(
+                  (node) =>
+                    node.type === 'KSampler' &&
+                    seedIds.includes(String(node.id)),
+                )?.id,
+              ),
+            seedIds,
+          ),
+        )
+        const seedSamplers = await Promise.all(seeds)
+        // The interior sampler shares id 11 with its host, so it is renumbered.
+        expect(seedSamplers).not.toContain(String(sampler.id))
+        const seedSteps = await Promise.all(
+          tabs.map(({ page }, index) => steps(page, seedSamplers[index])),
+        )
+        expect(seedSteps.flat()).not.toContain(37)
+
+        await test.step('the Agent replaces the seed sampler with a same-type sampler', async () => {
+          const frame = host.apply([
+            {
+              op: 'delete_node',
+              path: [HOST_ID],
+              node_id: Number(sampler.id),
+              removed_links: (definition.links ?? [])
+                .filter((link) => String(link.target_id) === String(sampler.id))
+                .map((link) => link.id),
+            },
+            {
+              op: 'add_node',
+              path: [HOST_ID],
+              node_id: replacement,
+              class_type: sampler.type,
+              pos: [500, 900 + replacement],
+              node: unlinked(sampler, replacement),
+            },
+            {
+              op: 'add_node',
+              path: [HOST_ID],
+              node_id: replacement + 1,
+              class_type: encoder.type,
+              pos: [500, 900 + replacement + 1],
+              node: unlinked(encoder, replacement + 1),
+            },
+          ])
+          sendToAll(tabs, frame)
+          await Promise.all(
+            tabs.map(({ nodes }) =>
+              expect(nodes.getNodeLocator(String(replacement))).toBeVisible(),
+            ),
+          )
+        })
+
+        await test.step('a later edit to the new sampler reaches it and leaves the seed alone', async () => {
+          const frame = host.apply([
+            {
+              op: 'set_widget',
+              node_id: replacement,
+              widget: 'steps',
+              value: 37,
+              path: [HOST_ID, String(replacement)],
+              inner_widget: 'steps',
+            },
+          ])
+          sendToAll(tabs, frame)
+          await expect
+            .poll(() =>
+              Promise.all(
+                tabs.map(({ page }) => steps(page, String(replacement))),
+              ),
+            )
+            .toEqual([
+              ['KSampler', 37],
+              ['KSampler', 37],
+            ])
+          // The seed sampler may still be on the canvas; it must not take the edit.
+          const held = await Promise.all(
+            tabs.map(({ page }, index) => steps(page, seedSamplers[index])),
+          )
+          expect(held.flat()).not.toContain(37)
+        })
+      } finally {
+        await close()
+      }
+    })
+
     test('a node pair and link added inside the subgraph on one tab reach the other tab', async ({
       browser,
       agentFlagEnabled,
@@ -630,6 +773,192 @@ test.describe(
           expect(rejectedHumanOps(first)).toEqual([])
           expect(rejectedHumanOps(second)).toEqual([])
         })
+      } finally {
+        await close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5026302160
+    test('FE-5428 builds the encoder the Agent adds instead of adopting an encoder the document lacks', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const { encoder } = seedNodes(host)
+      const local = 13
+      const added = 60
+      const unlinked = (id: number, text: string) => ({
+        ...encoder,
+        id,
+        pos: [500, 900 + id] as [number, number],
+        inputs: encoder.inputs?.map((input) => ({ ...input, link: null })),
+        outputs: encoder.outputs?.map((output) => ({ ...output, links: [] })),
+        widgets_values: [text],
+      })
+      // The canvas holds one encoder the document lacks. Once the Agent adds
+      // an encoder, the counts and types line up, but only by array position.
+      const seed = structuredClone(subgraphWorkflow) as WorkflowJSON & {
+        definitions: { subgraphs: { nodes: unknown[] }[] }
+      }
+      seed.definitions.subgraphs[0].nodes.push(unlinked(local, 'local prompt'))
+      const text = (page: Page, id: number) =>
+        page.evaluate(
+          (id) => {
+            const node = window.app!.canvas.graph!.getNodeById(id)
+            return node?.widgets?.find((w) => w.name === 'text')?.value ?? null
+          },
+          toNodeId(String(id)),
+        )
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        seed,
+      )
+      try {
+        sendToAll(
+          tabs,
+          host.apply([
+            {
+              op: 'add_node',
+              path: [HOST_ID],
+              node_id: added,
+              class_type: encoder.type,
+              pos: [500, 900 + added],
+              node: unlinked(added, 'agent prompt'),
+            },
+          ]),
+        )
+        await Promise.all(
+          tabs.map(({ nodes }) =>
+            expect(nodes.getNodeLocator(String(added))).toBeVisible(),
+          ),
+        )
+        sendToAll(
+          tabs,
+          host.apply([
+            {
+              op: 'set_widget',
+              node_id: added,
+              widget: 'text',
+              value: 'edited agent prompt',
+              path: [HOST_ID, String(added)],
+              inner_widget: 'text',
+            },
+          ]),
+        )
+        await expect
+          .poll(() =>
+            Promise.all(
+              tabs.map(async ({ page }) => [
+                await text(page, added),
+                await text(page, local),
+              ]),
+            ),
+          )
+          .toEqual([
+            ['edited agent prompt', 'local prompt'],
+            ['edited agent prompt', 'local prompt'],
+          ])
+      } finally {
+        await close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5055097434
+    test('FE-5428 keeps editing the renumbered seed sampler after the Agent adds an encoder the canvas already holds', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const { sampler, encoder } = seedNodes(host)
+      const added = 60
+      const unlinked = (id: number, text: string) => ({
+        ...encoder,
+        id,
+        pos: [500, 900 + id] as [number, number],
+        inputs: encoder.inputs?.map((input) => ({ ...input, link: null })),
+        outputs: encoder.outputs?.map((output) => ({ ...output, links: [] })),
+        widgets_values: [text],
+      })
+      // The canvas holds one encoder the document lacks, and the sampler
+      // shares id 11 with its host, so it is renumbered on load.
+      const seed = structuredClone(subgraphWorkflow) as WorkflowJSON & {
+        definitions: { subgraphs: { nodes: unknown[] }[] }
+      }
+      seed.definitions.subgraphs[0].nodes.push(unlinked(13, 'local prompt'))
+      const steps = (page: Page, id: string) =>
+        page.evaluate(
+          (id) =>
+            window
+              .app!.canvas.graph!.getNodeById(id)
+              ?.widgets?.find((w) => w.name === 'steps')?.value ?? null,
+          toNodeId(id),
+        )
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        seed,
+      )
+      try {
+        const seedSamplers = await Promise.all(
+          tabs.map(({ page, seedIds }) =>
+            page.evaluate(
+              (seedIds) =>
+                String(
+                  window.app!.canvas.graph!.nodes.find(
+                    (node) =>
+                      node.type === 'KSampler' &&
+                      seedIds.includes(String(node.id)),
+                  )?.id,
+                ),
+              seedIds,
+            ),
+          ),
+        )
+        expect(seedSamplers).not.toContain(String(sampler.id))
+
+        sendToAll(
+          tabs,
+          host.apply([
+            {
+              op: 'add_node',
+              path: [HOST_ID],
+              node_id: added,
+              class_type: encoder.type,
+              pos: [500, 900 + added],
+              node: unlinked(added, 'agent prompt'),
+            },
+          ]),
+        )
+        await Promise.all(
+          tabs.map(({ nodes }) =>
+            expect(nodes.getNodeLocator(String(added))).toBeVisible(),
+          ),
+        )
+        sendToAll(
+          tabs,
+          host.apply([
+            {
+              op: 'set_widget',
+              node_id: Number(sampler.id),
+              widget: 'steps',
+              value: 37,
+              path: [HOST_ID, String(sampler.id)],
+              inner_widget: 'steps',
+            },
+          ]),
+        )
+        await expect
+          .poll(() =>
+            Promise.all(
+              tabs.map(({ page }, index) => steps(page, seedSamplers[index])),
+            ),
+          )
+          .toEqual([37, 37])
       } finally {
         await close()
       }
@@ -892,6 +1221,110 @@ test.describe(
       } finally {
         await close()
       }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5051938229
+    test('FE-5428 recovers the link from a saved added node to a sink added after the save when fresh tabs reopen it', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const recovered = {
+        nodes: [
+          'CLIPTextEncode',
+          'KSampler',
+          'new CLIPTextEncode',
+          'new KSampler',
+        ],
+        links: ['new CLIPTextEncode:0->new KSampler:1'],
+      }
+      // A reopened tab counts the saved encoder among its seed nodes.
+      const reopenedShape = {
+        nodes: ['CLIPTextEncode', 'CLIPTextEncode', 'KSampler', 'new KSampler'],
+        links: ['CLIPTextEncode:0->new KSampler:1'],
+      }
+      function feedOf(page: Page, sink: string) {
+        return page.evaluate((id) => {
+          const graph = window.app!.canvas.graph!
+          const node = graph.getNodeById(id)
+          const link = node?.inputs[1].link
+          return link == null
+            ? null
+            : String(graph.links.get(link)?.origin_id ?? 'dangling')
+        }, toNodeId(sink))
+      }
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      const [a, b] = tabs
+      let saved: WorkflowJSON
+      let sampler = ''
+      let encoder = ''
+      try {
+        encoder =
+          await test.step('a node added inside the subgraph on the second tab reaches the first, which saves', async () => {
+            const before = (await canvasShape(a.page, a.seedIds)).nodes.length
+            const id = await humanAdd(b.page, 'CLIPTextEncode', [100, 900])
+            await expect
+              .poll(async () => {
+                drain(b)
+                return (await canvasShape(a.page, a.seedIds)).nodes.length
+              })
+              .toBe(before + 1)
+            return id
+          })
+        saved = await a.page.evaluate(
+          () => window.app!.graph.serialize() as unknown as WorkflowJSON,
+        )
+
+        sampler =
+          await test.step('the second tab then adds a sink and connects the saved node to it', async () => {
+            const id = await humanAdd(b.page, 'KSampler', [500, 900])
+            await humanConnect(b.page, encoder, id, 1)
+            await expect
+              .poll(() => {
+                drain(b)
+                return documentShape(host)
+              })
+              .toEqual(recovered)
+            return id
+          })
+      } finally {
+        await close()
+      }
+
+      await test.step('two tabs reopening the saved canvas show the sink and its link', async () => {
+        const reopened = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+          saved,
+        )
+        try {
+          await expect
+            .poll(
+              () =>
+                Promise.all(
+                  reopened.tabs.map(({ page, seedIds }) =>
+                    canvasShape(page, seedIds),
+                  ),
+                ),
+              { timeout: 15_000 },
+            )
+            .toEqual([reopenedShape, reopenedShape])
+          await Promise.all(
+            reopened.tabs.map(async ({ page }) =>
+              expect(await feedOf(page, sampler)).toBe(encoder),
+            ),
+          )
+          await Promise.all(
+            reopened.tabs.map(({ nodes }) =>
+              expect(nodes.getNodeLocator(sampler)).toBeVisible(),
+            ),
+          )
+        } finally {
+          await reopened.close()
+        }
+      })
     })
 
     test('FE-5428 keeps an interior input the user disconnected after the saved canvas is reopened', async ({
