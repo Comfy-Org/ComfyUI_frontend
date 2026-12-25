@@ -360,6 +360,39 @@ function withoutInterior(id: number): ExportedSubgraph {
   return replaced as unknown as ExportedSubgraph
 }
 
+/**
+ * The seed's definition after a peer added unlinked prompt `id` at `pos`, as a
+ * whole-definition replacement delivers it: a fresh mint with no order stamps.
+ */
+function withAddedPrompt(
+  id: number,
+  pos: readonly number[],
+  text: string,
+): ExportedSubgraph {
+  const replaced = structuredClone(definition)
+  const second = replaced.nodes.find((node) => node.id === 12)
+  if (!second) throw new Error('Missing interior 12')
+  replaced.nodes.push({
+    ...structuredClone(second),
+    id,
+    pos: [pos[0], pos[1]],
+    widgets_values: [text],
+  })
+  return replaced as unknown as ExportedSubgraph
+}
+
+/** The seed's definition after a peer moved interior `id` to `pos`. */
+function withMovedInterior(
+  id: number,
+  pos: readonly number[],
+): ExportedSubgraph {
+  const replaced = structuredClone(definition)
+  const node = replaced.nodes.find((n) => n.id === id)
+  if (!node) throw new Error(`Missing interior ${id}`)
+  node.pos = [pos[0], pos[1]]
+  return replaced as unknown as ExportedSubgraph
+}
+
 /** The live id of the subgraph link feeding the sampler's positive input. */
 function positiveLinkId(page: Page): Promise<number | null> {
   return page.evaluate(() => {
@@ -725,6 +758,66 @@ test.describe(
         fresh.broadcast(host.seedDefinition(withoutInterior(12)))
         await expectEveryTab(fresh.tabs, [
           at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        ])
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261795
+    // A same-key replacement is a fresh unstamped mint (comfy-multi-player
+    // `applyDefineSubgraph` when a higher digest wins). A prompt it adds must
+    // be built even though it carries no order stamp.
+    test('a peer replacement that adds a prompt builds it in every reopened tab', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const host = agentSubgraphHostDocFor(seed)
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+        ])
+        fresh.broadcast(
+          host.seedDefinition(
+            withAddedPrompt(13, REPLACEMENT_POS, 'replacement prompt'),
+          ),
+        )
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+          at(REPLACEMENT_POS, 'replacement prompt'),
+        ])
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261795
+    // Known gap: a key present before and after a replacement keeps its old
+    // position. No path moves an existing interior node, so this is tracked as
+    // a follow-up. When this starts passing, drop `test.fail`.
+    test('a peer replacement that moves a prompt moves it in every reopened tab', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.fail()
+      test.setTimeout(90000)
+      const host = agentSubgraphHostDocFor(seed)
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+        ])
+        fresh.broadcast(
+          host.seedDefinition(withMovedInterior(12, REPLACEMENT_POS)),
+        )
+        await expectEveryTab(fresh.tabs, [
+          at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+          at(REPLACEMENT_POS, AGENT_SUBGRAPH_TWIN_TEXT),
         ])
       } finally {
         await fresh.close()

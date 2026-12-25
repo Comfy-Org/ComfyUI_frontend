@@ -264,6 +264,28 @@ describe('DocChangeCollector', () => {
         ['inner', new Set(['20'])],
       ]),
     )
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261795
+    // The replacement is unstamped, so its new keys are reported from the diff.
+    expect(changes.interiorAdds).toEqual(new Map([['outer', new Set(['3'])]]))
+    expect(changes.interiorLinkAdds).toEqual(new Map())
+  })
+
+  it('reports links a same-key definition replacement adds', () => {
+    const { doc, collector } = setup()
+    const definitions = doc.getMap('definitions')
+    const definition = (links: string[]) =>
+      new Y.Map<unknown>([
+        ['nodes', new Y.Map([['1', docNode()]])],
+        ['links', new Y.Map(links.map((id) => [id, { id: Number(id) }]))],
+      ])
+    definitions.set('outer', definition(['10']))
+    collector.take()
+    definitions.set('outer', definition(['10', '12']))
+    const changes = collector.take()
+    expect(changes.interiorLinkAdds).toEqual(
+      new Map([['outer', new Set(['12'])]]),
+    )
+    expect(changes.interiorAdds).toEqual(new Map())
   })
 
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261812
