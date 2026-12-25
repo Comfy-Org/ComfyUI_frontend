@@ -185,6 +185,21 @@ describe('PackEnableToggle', () => {
     )
   })
 
+  it('disables the installed version when the folder name differs from the registry ID', async () => {
+    vi.mocked(useComfyManagerStore().isPackEnabled).mockReturnValue(true)
+    renderComponent({
+      installedPacks: {
+        'Test-Pack': { ver: '0.9.0', cnr_id: 'test-pack', enabled: true },
+      },
+    })
+
+    await user.click(screen.getByRole('switch'))
+
+    expect(useComfyManagerStore().disablePack).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'test-pack', version: '0.9.0' }),
+    )
+  })
+
   it('disables toggle while loading', async () => {
     let resolvePendingPromise: () => void
     const pendingPromise = new Promise<void>((resolve) => {
