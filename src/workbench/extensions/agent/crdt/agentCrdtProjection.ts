@@ -224,17 +224,20 @@ export class AgentCrdtProjection {
   private readonly heldLinks = new Map<string, Map<string, HeldLinkTarget>>()
   private projectingWorkflowId: string | null = null
   private readonly applier: LiveGraphApplier
-  private readonly docInteriorId: DocInteriorId = (
-    definitionId,
-    liveId,
-    types,
-  ) => this.applier.docInteriorId(definitionId, liveId, types)
+  /** Interior pairing read against `doc`, so position and widgets count. */
+  private docInteriorIdIn(doc: Y.Doc): DocInteriorId {
+    return (definitionId, liveId, types) =>
+      this.applier.docInteriorId(definitionId, liveId, types, doc)
+  }
 
   constructor(
     private readonly getGraph: () => LGraph | null,
     deps: Omit<
       LiveGraphApplierDeps,
-      'getGraph' | 'holdsLocalWrite' | 'holdsLocalInteriorWrite'
+      | 'getGraph'
+      | 'holdsLocalWrite'
+      | 'holdsLocalInteriorWrite'
+      | 'releaseLocalInteriorWrites'
     > = {},
   ) {
     this.applier = new LiveGraphApplier({
@@ -269,6 +272,12 @@ export class AgentCrdtProjection {
           })
         }
         return held ?? false
+      },
+      releaseLocalInteriorWrites: (node) => {
+        const workflowId = this.projectingWorkflowId
+        const address = interiorAddressOf(node)
+        if (workflowId === null || address === null) return
+        this.localWrites.get(workflowId)?.releaseInterior(address)
       },
       holdsLocalLink: (input) => {
         const workflowId = this.projectingWorkflowId
@@ -328,7 +337,7 @@ export class AgentCrdtProjection {
       workflowId,
       target,
       changesForRejectedOps(doc, missed, undefined, {
-        docInteriorId: this.docInteriorId,
+        docInteriorId: this.docInteriorIdIn(doc),
         notedDefinition: this.notedDefinition(workflowId),
       }),
       {
@@ -542,7 +551,7 @@ export class AgentCrdtProjection {
     const doc = target.follower.doc
     const rejected = changesForRejectedOps(doc, ops, ownsInput, {
       newer,
-      docInteriorId: this.docInteriorId,
+      docInteriorId: this.docInteriorIdIn(doc),
       notedDefinition: this.notedDefinition(workflowId),
     })
     const addressed = addressedLinkInputs(ops)
@@ -614,7 +623,10 @@ export class AgentCrdtProjection {
       ?.settleAgainst(
         (nodeId, widget) =>
           readDocWidgetValue(target.follower.doc, nodeId, widget),
-        interiorWidgetReader(target.follower.doc, this.docInteriorId),
+        interiorWidgetReader(
+          target.follower.doc,
+          this.docInteriorIdIn(target.follower.doc),
+        ),
       )
     return docNodeDelta(changes)
   }

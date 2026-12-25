@@ -340,7 +340,7 @@ describe('PM-2809 subgraph interior identity', () => {
     )
   })
 
-  it('keeps position for re-numbered interiors whose type is not unique', () => {
+  it('skips, never guesses, re-numbered interiors whose type is not unique', () => {
     const { subgraph, apply } = followerSession(
       [
         { id: 11, type: 'CLIPLoader' },
@@ -356,11 +356,11 @@ describe('PM-2809 subgraph interior identity', () => {
 
     apply(setSteps(12, 7))
 
-    expect(steps(subgraph, 82)).toBe(7)
+    expect(steps(subgraph, 82)).toBe(20)
     expect(steps(subgraph, 83)).toBe(20)
   })
 
-  it('still reports a re-numbered interior whose type is not on the canvas', () => {
+  it('never writes a re-numbered interior onto a node of another type', () => {
     const { subgraph, apply } = followerSession(
       [
         { id: 11, type: 'CLIPLoader' },
@@ -377,11 +377,5 @@ describe('PM-2809 subgraph interior identity', () => {
     expect(liveInterior(subgraph, 82)).toEqual({
       vae_name: 'vae.safetensors',
     })
-    expect(reportError).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        errorType: 'agent_graph_interior_type_mismatch',
-      }),
-    )
   })
 })

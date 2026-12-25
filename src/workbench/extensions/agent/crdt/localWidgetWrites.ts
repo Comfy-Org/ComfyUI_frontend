@@ -120,6 +120,23 @@ export class LocalWidgetWrites {
     return this.routeDefinitions.get(routeKey(op))
   }
 
+  /**
+   * Drops every in-flight write to live interior `address`. A node the
+   * document deleted takes its edits with it, and a later node built under
+   * the same live id is a different node that must not inherit them.
+   */
+  releaseInterior({ definitionId, nodeId }: InteriorAddress): void {
+    for (const [key, register] of Array.from(this.interiors)) {
+      if (register.definitionId !== definitionId || register.nodeId !== nodeId)
+        continue
+      this.pending.delete(key)
+      this.interiors.delete(key)
+      this.turnedAway.delete(key)
+      for (const [route, routed] of Array.from(this.routes))
+        if (routed === key) this.routes.delete(route)
+    }
+  }
+
   clear(): void {
     this.pending.clear()
     this.interiors.clear()
