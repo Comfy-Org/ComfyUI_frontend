@@ -466,14 +466,22 @@ function valueShape(value: unknown): string {
 }
 
 function diagnosticWidgetNames(widgets: readonly IBaseWidget[]): string[] {
+  return diagnosticList(widgets, (widget) => widget.name)
+}
+
+function diagnosticList<T>(
+  values: readonly T[],
+  describe: (value: T) => string,
+): string[] {
   const names: string[] = []
   let usedChars = 0
-  for (const widget of widgets.slice(0, MAX_SHAPED_ELEMENTS)) {
-    if (usedChars + widget.name.length > MAX_DIAGNOSTIC_LIST_CHARS) break
-    names.push(widget.name)
-    usedChars += widget.name.length
+  for (const value of values.slice(0, MAX_SHAPED_ELEMENTS)) {
+    const name = describe(value)
+    if (usedChars + name.length > MAX_DIAGNOSTIC_LIST_CHARS) break
+    names.push(name)
+    usedChars += name.length
   }
-  const omitted = widgets.length - names.length
+  const omitted = values.length - names.length
   if (omitted > 0) names.push(`+${omitted}`)
   return names
 }
@@ -3446,7 +3454,16 @@ export class LiveGraphApplier {
         expected,
         actual,
         mode,
-        ...identity,
+        ...(identity && {
+          beforeConfigurePromotedIds: diagnosticList(
+            identity.beforeConfigurePromotedIds,
+            (id) => id,
+          ),
+          afterConfigurePromotedIds: diagnosticList(
+            identity.afterConfigurePromotedIds,
+            (id) => id,
+          ),
+        }),
         ...(docNamedRefusal === null
           ? {}
           : {
@@ -3637,7 +3654,7 @@ export class LiveGraphApplier {
       onRootGraph,
       docTypeMatches:
         docNode instanceof Y.Map && docNode.get('type') === node.type,
-      docValueKinds: Array.isArray(widgets) ? widgets.map(hostValueKind) : null,
+      docValueKinds: Array.isArray(widgets) ? hostValueKinds(widgets) : null,
       docProxyWidgetCount:
         docNode instanceof Y.Map ? legacyProxyWidgetCount(docNode) : null,
       ...hostNameCounts(
@@ -5067,6 +5084,14 @@ function docNamesState(shape: DocPromotedWidgets | null): string {
   if (shape === null) return 'no_doc_node'
   if (shape.promotedNames === undefined) return 'no_definition'
   return shape.promotedNames === null ? 'unreadable' : 'read'
+}
+
+/** The first kinds and a `+N` omitted count, so a long array cannot exhaust the diagnostic budget. */
+function hostValueKinds(values: readonly unknown[]): string[] {
+  const kinds = values.slice(0, MAX_SHAPED_ELEMENTS).map(hostValueKind)
+  const omitted = values.length - kinds.length
+  if (omitted > 0) kinds.push(`+${omitted}`)
+  return kinds
 }
 
 /** The shape of one opaque host value, never the value itself. */

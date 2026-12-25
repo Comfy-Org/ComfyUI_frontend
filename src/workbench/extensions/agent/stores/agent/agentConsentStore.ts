@@ -6,6 +6,11 @@ import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
+import {
+  agentSettingsAuthHeader,
+  agentSettingsCredentialRail,
+} from '@/platform/auth/agentAuth'
+import type { AgentCredentialRail } from '@/platform/auth/agentAuth'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
 import { AuthStoreError } from '@/platform/auth/stores/authStore'
@@ -16,11 +21,6 @@ import {
   setGlobalSetting,
 } from '@/platform/settings/globalSettingsApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import {
-  agentSettingsAuthHeader,
-  agentSettingsCredentialRail,
-} from '@/workbench/extensions/agent/services/agent/agentAuth'
-import type { AgentCredentialRail } from '@/workbench/extensions/agent/services/agent/agentAuth'
 
 class AgentConsentAuthenticationError extends Error {
   override name = 'AgentConsentAuthenticationError'
