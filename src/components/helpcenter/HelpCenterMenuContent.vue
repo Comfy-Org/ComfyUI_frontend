@@ -714,7 +714,7 @@ onBeforeUnmount(() => {
 .help-center-menu {
   width: 256px;
   max-width: 100%;
-  max-height: 500px;
+  max-height: min(500px, calc(100dvh - 2rem - env(safe-area-inset-bottom)));
   overflow-y: auto;
   background: var(--popover);
   border-radius: 8px;
@@ -876,10 +876,6 @@ onBeforeUnmount(() => {
 
 /* Reduced Motion */
 @media (max-width: 639px) {
-  .help-center-menu {
-    max-height: min(500px, calc(100dvh - 6rem - env(safe-area-inset-bottom)));
-  }
-
   .help-menu-item {
     height: 44px;
   }
