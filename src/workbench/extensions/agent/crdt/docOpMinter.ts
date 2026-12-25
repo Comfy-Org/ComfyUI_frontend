@@ -154,12 +154,19 @@ export interface DocOpMinterDeps {
     interiorNodeId: NodeId | string,
     interiorLinkIds?: readonly WireNodeId[],
   ): boolean
-  /** The document id to delete for a renumbered live interior, or null when ambiguous or unroutable. */
-  docRenumberedInteriorDelete?(
+  /**
+   * The document id outbound ops address a live interior under: `same` when
+   * the live id is the document id, the document id when LiteGraph
+   * renumbered the node and the document accepts the routed op (with
+   * `interiorLinkIds` all incident to it), or null when the recorded pairing
+   * cannot tell which document node it is. Absent addresses every interior
+   * by its live id.
+   */
+  docRenumberedInteriorId?(
     address: InteriorNodeAddress,
-    liveType: string,
+    liveType: string | undefined,
     interiorLinkIds?: readonly WireNodeId[],
-  ): string | null
+  ): RenumberedInteriorId
   /** See `docAddsInteriorThroughHost`; absent mints no interior add. */
   docAddsInteriorThroughHost?(address: InteriorNodeAddress): boolean
   /**
@@ -302,8 +309,13 @@ type InteriorRefusal =
   | 'input_fed_from_io'
   | 'doc_refused'
 
+/** See {@link DocOpMinterDeps.docRenumberedInteriorId}. */
+export type RenumberedInteriorId = 'same' | string | null
+
 type InteriorConnect = {
   path: [string]
+  fromNode: NodeId | string
+  toNode: NodeId | string
   toSlot: number
   graphId: string
   link: LLink
@@ -1300,12 +1312,21 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   ): boolean {
     if (!('path' in routed) || !owner?.graph) return false
     if (hostsOfDefinition(owner.graph).length < 2) return false
-    reportUnrepresentableInterior(owner.graph, 'set_widget', event.nodeId)
+    refuseInteriorWidgetWrite(owner, owner.graph, event)
+    return true
+  }
+
+  function refuseInteriorWidgetWrite(
+    owner: LGraphNode,
+    graph: LGraph,
+    event: IntentOf<'set_widget'>,
+    reason?: InteriorRefusal,
+  ): void {
+    reportUnrepresentableInterior(graph, 'set_widget', event.nodeId, reason)
     if (!isAutomaticWidgetWrite()) {
       if (!restoringIntents) scheduleRefusedRestore(owner, event)
       deps.onWidgetWriteRefused(event.nodeId, event.name)
     }
-    return true
   }
 
   function soleRootHost(graph: LGraph): LGraphNode | null {
@@ -1386,18 +1407,44 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     removedLinks: readonly WireNodeId[],
     type: string | undefined,
   ): DeleteTarget | null {
+    const host = soleRootHost(graph)
+    const docId = host
+      ? renumberedInteriorId(graph, host, nodeId, type, removedLinks)
+      : 'same'
+    if (host && docId !== null && docId !== 'same')
+      return { route: [String(host.id)], nodeId: docId }
     const route =
-      soleInteriorRoute(graph, nodeId, removedLinks) ??
-      unechoedAddRoute(graph, nodeId, true)
-    if (route) return { route, nodeId }
-    const host = type === undefined ? null : soleRootHost(graph)
-    if (!host || type === undefined) return null
-    const docId = deps.docRenumberedInteriorDelete?.(
+      (docId === 'same'
+        ? soleInteriorRoute(graph, nodeId, removedLinks)
+        : null) ?? unechoedAddRoute(graph, nodeId, true)
+    return route ? { route, nodeId } : null
+  }
+
+  function renumberedInteriorId(
+    graph: LGraph,
+    host: LGraphNode,
+    nodeId: NodeId | string,
+    type: string | undefined,
+    links: readonly WireNodeId[] = [],
+  ): RenumberedInteriorId {
+    if (!deps.docRenumberedInteriorId) return 'same'
+    return deps.docRenumberedInteriorId(
       { hostId: host.id, definitionId: graph.id, interiorNodeId: nodeId },
       type,
-      removedLinks,
+      links,
     )
-    return docId ? { route: [String(host.id)], nodeId: docId } : null
+  }
+
+  /** The document id an interior edit addresses `node` under, or null when the pairing cannot tell. */
+  function settledInteriorDocId(
+    graph: LGraph,
+    host: LGraphNode,
+    node: LGraphNode,
+  ): NodeId | string | null {
+    const docId = renumberedInteriorId(graph, host, node.id, node.type)
+    if (docId === null) return null
+    if (docId !== 'same') return docId
+    return soleInteriorRoute(graph, node.id, []) ? node.id : null
   }
 
   function holdInteriorDelete(held: HeldInteriorDelete): void {
@@ -1566,9 +1613,44 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       holdOrRefuseWidgetWrite(rootGraphId, event, routed, held)
       return
     }
-    if (refusedSharedInteriorWrite(routed, owner, event)) return
-    rememberPendingWidgetValue(routed, event)
-    schedule(scheduledWidgetOperation(routed, owner, rootGraphId, event))
+    const addressed = addressedWidgetWrite(routed, owner, event)
+    if (!addressed) return
+    rememberPendingWidgetValue(addressed, event)
+    schedule(scheduledWidgetOperation(addressed, owner, rootGraphId, event))
+  }
+
+  /** `routed` as the document addresses it, or null when the write is refused. */
+  function addressedWidgetWrite(
+    routed: GraphOperation,
+    owner: LGraphNode | null,
+    event: IntentOf<'set_widget'>,
+  ): GraphOperation | null {
+    if (refusedSharedInteriorWrite(routed, owner, event)) return null
+    const addressed = interiorWidgetDocTarget(routed, owner)
+    if (addressed === null && owner?.graph)
+      refuseInteriorWidgetWrite(owner, owner.graph, event, 'doc_refused')
+    return addressed
+  }
+
+  /**
+   * Addresses an interior `set_widget` under the document id of its node,
+   * which differs from the live id when LiteGraph renumbered it. Null when
+   * the recorded pairing cannot tell which document node it is.
+   */
+  function interiorWidgetDocTarget(
+    routed: GraphOperation,
+    owner: LGraphNode | null,
+  ): GraphOperation | null {
+    if (routed.op !== 'set_widget' || !('path' in routed)) return routed
+    const path = routed.path
+    if (!path || path.length !== 2 || !owner?.graph) return routed
+    if (owner.graph.isRootGraph) return routed
+    const host = soleRootHost(owner.graph)
+    if (!host || String(host.id) !== path[0]) return routed
+    const docId = renumberedInteriorId(owner.graph, host, owner.id, owner.type)
+    if (docId === 'same') return routed
+    if (docId === null) return null
+    return { ...routed, node_id: docId, path: [path[0], docId] }
   }
 
   function scheduledWidgetOperation(
@@ -1924,11 +2006,20 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function addressLinkOperation(entry: PendingLinkOp): GraphOperation[] {
     if (entry.kind === 'connect' && entry.interior) {
-      const { path, toSlot, link, sourcePending, targetPending } =
-        entry.interior
+      const {
+        path,
+        fromNode,
+        toNode,
+        toSlot,
+        link,
+        sourcePending,
+        targetPending,
+      } = entry.interior
       return [
         {
           ...entry.operation,
+          from_node: fromNode,
+          to_node: toNode,
           path,
           from_slot: sourcePending
             ? link.origin_slot
@@ -2083,16 +2174,15 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       pendingAdds.get(nodeKey(graph.id, node.id)) === node
     const isInFlight = (node: LGraphNode) =>
       isPending(node) || unechoedAddRoute(graph, node.id) !== null
-    const isSettled = (node: LGraphNode) =>
-      soleInteriorRoute(graph, node.id, []) !== null
-    if (
-      ![source, target.node].every(
-        (node) => isInFlight(node) || isSettled(node),
-      )
-    )
-      return 'endpoint_not_in_doc'
+    const docIdOf = (node: LGraphNode) =>
+      isInFlight(node) ? node.id : settledInteriorDocId(graph, host, node)
+    const fromNode = docIdOf(source)
+    const toNode = docIdOf(target.node)
+    if (fromNode === null || toNode === null) return 'endpoint_not_in_doc'
     const route = {
       path,
+      fromNode,
+      toNode,
       graphId: graph.id,
       link,
       sourcePending: isPending(source),
@@ -2101,7 +2191,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const address = {
       hostId: host.id,
       definitionId: graph.id,
-      interiorNodeId: target.nodeId,
+      interiorNodeId: toNode,
     }
     const docNames = deps.docInteriorInputNames?.(address)
     const toSlot = isInFlight(target.node)

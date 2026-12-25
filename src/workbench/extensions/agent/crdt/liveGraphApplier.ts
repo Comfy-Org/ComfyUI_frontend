@@ -1494,6 +1494,8 @@ export class LiveGraphApplier {
   private readonly deps: LiveGraphApplierDeps
   private readonly reported = new Set<string>()
   private readonly interiorIds = new Map<string, Map<string, NodeId>>()
+  /** The root graph each pairing in {@link interiorIds} was recorded against. */
+  private readonly interiorPairingRoots = new Map<string, LGraph>()
   /**
    * Interior links the canvas holds under another id than the document,
    * keyed by the document entry's item id. See {@link noteLinkPairings}.
@@ -2101,7 +2103,7 @@ export class LiveGraphApplier {
     liveNodes: readonly LGraphNode[],
   ): void {
     if (docInteriors.length !== liveNodes.length) return
-    this.interiorIds.set(definitionId, pairInteriors(docInteriors, liveNodes))
+    this.setInteriorIds(definitionId, pairInteriors(docInteriors, liveNodes))
   }
 
   private deleteNode(graph: LGraph, id: string): void {
@@ -2662,26 +2664,54 @@ export class LiveGraphApplier {
     return docIdOfLive(this.interiorIds.get(definitionId), liveId)
   }
 
-  /** The document id the recorded pairing gives a renumbered live interior, when no other same-type interior could be it. */
-  renumberedDocInteriorId(
+  /**
+   * The document id an outbound op addresses live interior `liveId` of
+   * `definitionId` under. It is `liveId` when the recorded pairing keeps the
+   * id (or no pairing was recorded), the document id when
+   * LiteGraph renumbered the node, and undefined when the pairing cannot say
+   * which document node it is: the live id is claimed by another document
+   * node, the pairing belongs to another graph or lineage, the types
+   * disagree, or another same-type interior is renumbered.
+   */
+  outboundInteriorId(
     definitionId: string,
     liveId: string,
-    liveType: string,
+    liveType: string | undefined,
     docTypes: ReadonlyMap<string, string | undefined> | undefined,
   ): string | undefined {
     const mapping = this.interiorIds.get(definitionId)
     const rootGraph = this.deps.getGraph()?.rootGraph
-    if (!mapping || !docTypes || !rootGraph) return undefined
+    if (!mapping || !rootGraph) return liveId
     const docId = docIdOfLive(mapping, liveId)
-    if (docId === undefined || docId === liveId) return undefined
-    if (docTypes.get(docId) !== liveType) return undefined
-    if (!nodeIdsOutside(rootGraph, definitionId).has(docId)) return undefined
+    if (docId === liveId) return liveId
+    // A pairing recorded against another graph, or before a lineage reset,
+    // cannot choose a document node; only an unrenumbered id passes.
+    if (this.interiorPairingRoots.get(definitionId) !== rootGraph)
+      return undefined
+    if (docId === undefined) return undefined
+    if (!docTypes || liveType === undefined || docTypes.get(docId) !== liveType)
+      return undefined
     for (const [otherId, type] of docTypes) {
       if (otherId === docId || type !== liveType) continue
-      const paired = mapping.get(otherId)
+      const paired = liveIdOfDoc(mapping, otherId)
       if (paired === undefined || String(paired) !== otherId) return undefined
     }
     return docId
+  }
+
+  /** Stops outbound ops trusting pairings recorded before a lineage reset. */
+  forgetInteriorPairingScopes(): void {
+    this.interiorPairingRoots.clear()
+  }
+
+  private setInteriorIds(
+    definitionId: string,
+    mapping: Map<string, NodeId>,
+  ): void {
+    this.interiorIds.set(definitionId, mapping)
+    const rootGraph = this.deps.getGraph()?.rootGraph
+    if (rootGraph) this.interiorPairingRoots.set(definitionId, rootGraph)
+    else this.interiorPairingRoots.delete(definitionId)
   }
 
   private liveInteriorId(
@@ -2837,7 +2867,7 @@ export class LiveGraphApplier {
     const recorded = this.interiorIds.get(definitionId)
     if (recorded) return recorded
     const mapping = pairRecoveredInteriors(input)
-    this.interiorIds.set(definitionId, mapping)
+    this.setInteriorIds(definitionId, mapping)
     return mapping
   }
 
@@ -2887,7 +2917,7 @@ export class LiveGraphApplier {
             removed.get(definitionId)?.nodes ?? NOTHING_REMOVED.nodes,
           )
         ) {
-          this.interiorIds.set(definitionId, mapping)
+          this.setInteriorIds(definitionId, mapping)
           continue
         }
       }
@@ -2972,9 +3002,9 @@ export class LiveGraphApplier {
     nodeId: string,
     liveId: NodeId,
   ): void {
-    const mapping = this.interiorIds.get(definitionId) ?? new Map()
-    mapping.set(nodeId, liveId)
-    this.interiorIds.set(definitionId, mapping)
+    const recorded = this.interiorIds.get(definitionId)
+    if (recorded) recorded.set(nodeId, liveId)
+    else this.setInteriorIds(definitionId, new Map([[nodeId, liveId]]))
   }
 
   private liveInteriorNode(

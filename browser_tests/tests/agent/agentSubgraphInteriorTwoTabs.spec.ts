@@ -397,10 +397,130 @@ function sendToAll(tabs: readonly Tab[], frame: HostFrame): void {
   for (const { socket } of tabs) socket.send(frame)
 }
 
+/** The source and route of the one interior connect in `ops`. */
+function connectRoute(ops: readonly WireOpEnvelope[]) {
+  const op: Record<string, unknown> = {
+    ...ops.find(({ op }) => op === 'connect'),
+  }
+  return { from_node: String(op.from_node), path: op.path }
+}
+
+function outboundSeed(collision: boolean) {
+  const seed = structuredClone(subgraphWorkflow)
+  const def = seed.definitions.subgraphs[0]
+  const sampler = def.nodes.find((n) => n.type === 'KSampler')!
+  if (!collision) {
+    for (const link of def.links)
+      if (link.target_id === sampler.id) link.target_id = 9
+    sampler.id = 9
+  }
+  return { seed, sampler }
+}
+
 test.describe(
   'Agent subgraph-interior creates and links across two tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050: a connect
+    // from the seed sampler LiteGraph renumbered (doc 11 -> live 12, because
+    // the root host is 11) is minted under its document id; the control keeps
+    // its id.
+    for (const collision of [true, false])
+      test(`outbound LATENT from the ${collision ? 'renumbered' : 'unrenumbered'} seed sampler survives late join and reload`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(180000)
+        const { seed, sampler } = outboundSeed(collision)
+        const host = agentSubgraphHostDoc(seed)
+        const sockets: AgentFollowerHostSocket[] = []
+        const first = await openTab(
+          browser,
+          agentFlagEnabled,
+          host,
+          sockets,
+          seed,
+        )
+        const closes = [first.close]
+        try {
+          const a = first.tab
+          const source = await liveIdOfType(a.page, 'KSampler')
+          expect(source !== String(sampler.id)).toBe(collision)
+          const consumer = await humanAdd(a.page, 'KSampler', [850, 600])
+          await expect
+            .poll(() => {
+              drain(a)
+              return documentShape(host).nodes.length
+            })
+            .toBe(3)
+          const cable = async (tab: Tab) => {
+            await expect(tab.nodes.getNodeLocator(consumer)).toBeVisible()
+            return tab.page.evaluate((id) => {
+              const graph = window.app!.canvas.graph!
+              const target = graph.getNodeById(id)!
+              const origin = graph.nodes.find(
+                (n) => n.type === 'KSampler' && n !== target,
+              )!
+              const link = target.getInputLink(3)
+              return (
+                !!link && link.origin_id === origin.id && link.origin_slot === 0
+              )
+            }, toNodeId(consumer))
+          }
+          await humanConnect(a.page, source, consumer, 3)
+          await expect.poll(() => cable(a)).toBe(true)
+          const ops: WireOpEnvelope[] = []
+          const flush = () => {
+            ops.push(...drain(a))
+            return documentShape(host).links.length
+          }
+          await expect
+            .configure({ soft: true })
+            .poll(flush, { timeout: 3000 })
+            .toBe(1)
+          await redraw(a.page)
+          flush()
+          const late = await openTab(
+            browser,
+            agentFlagEnabled,
+            host,
+            sockets,
+            seed,
+          )
+          closes.push(late.close)
+          const lateCable = await cable(late.tab)
+          flush()
+          const reload = await openTab(
+            browser,
+            agentFlagEnabled,
+            host,
+            sockets,
+            host.projection(),
+          )
+          closes.push(reload.close)
+          const result = {
+            editor: await cable(a),
+            host: flush(),
+            late: await cable(late.tab),
+            reload: await cable(reload.tab),
+          }
+          expect(lateCable).toBe(true)
+          expect(rejectedHumanOps(a)).toEqual([])
+          expect(connectRoute(ops)).toEqual({
+            from_node: String(sampler.id),
+            path: [HOST_ID],
+          })
+          expect(result).toEqual({
+            editor: true,
+            host: 1,
+            late: true,
+            reload: true,
+          })
+        } finally {
+          await Promise.all(closes.map((close) => close()))
+        }
+      })
+
     const seedId = subgraphWorkflow.definitions.subgraphs[0].inputs[6].id
     for (const { change, expected } of [
       { change: 'removed', expected: null },
@@ -1471,5 +1591,161 @@ test.describe(
         }
       })
     })
+  },
+)
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050: an outbound
+// interior widget write from a sampler LiteGraph renumbered on load (doc 11 ->
+// live 12, because the root host is 11) is minted under its document id. The
+// held op is released to the host exactly as the tab minted it; the fixture
+// never rewrites its node id or path. The control sampler keeps its id.
+test.describe(
+  'Agent subgraph-interior outbound widget write from a renumbered sampler',
+  { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
+  () => {
+    const STEPS_SLOT = 2
+    const LOCAL = 42
+    const variants = [
+      {
+        label: 'renumbered seed sampler',
+        samplerDocId: '11',
+        renumbered: true,
+      },
+      {
+        label: 'control sampler that keeps its id',
+        samplerDocId: '20',
+        renumbered: false,
+      },
+    ]
+    for (const { label, samplerDocId, renumbered } of variants)
+      test(`outbound steps edit on the ${label} reaches the host, the peer, a late tab and a reload`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(240000)
+        const workflow = ((seed = structuredClone(subgraphWorkflow)) => {
+          if (samplerDocId === '11') return seed
+          const definition = seed.definitions.subgraphs[0]
+          const renumber = (id: number) =>
+            id === 11 ? Number(samplerDocId) : id
+          definition.nodes = definition.nodes.map((node) => ({
+            ...node,
+            id: renumber(node.id),
+          }))
+          definition.links = definition.links.map((link) => ({
+            ...link,
+            target_id: renumber(link.target_id),
+          }))
+          definition.state.lastNodeId = Number(samplerDocId)
+          return seed
+        })()
+        const definitionId = workflow.definitions.subgraphs[0].id
+        const host = agentSubgraphHostDoc(workflow)
+        const docSteps = () =>
+          (
+            zComfyWorkflow
+              .parse(host.projection())
+              .definitions!.subgraphs[0].nodes.find(
+                (n) => String(n.id) === samplerDocId,
+              )?.widgets_values as unknown[] | undefined
+          )?.[STEPS_SLOT]
+        const liveSampler = (tab: Tab) =>
+          tab.page.evaluate((definitionId) => {
+            const sampler = window
+              .app!.canvas.graph!.rootGraph.subgraphs.get(definitionId)
+              ?.nodes.find((node) => node.type === 'KSampler')
+            return {
+              id: String(sampler?.id),
+              steps: sampler?.widgets?.find((w) => w.name === 'steps')?.value,
+            }
+          }, definitionId)
+        const observed: Record<string, unknown> = { label }
+        const sockets: AgentFollowerHostSocket[] = []
+        const closes: (() => Promise<void>)[] = []
+        const open = async (seed: WorkflowJSON) => {
+          const opened = await openTab(
+            browser,
+            agentFlagEnabled,
+            host,
+            sockets,
+            seed,
+          )
+          closes.push(opened.close)
+          return opened.tab
+        }
+        try {
+          const a = await open(workflow)
+          const b = await open(workflow)
+          const before = await liveSampler(a)
+          observed.liveId = before.id
+          observed.initialSteps = before.steps
+          expect(before.id === samplerDocId).toBe(!renumbered)
+
+          const box = a.nodes
+            .getNodeLocator(before.id)
+            .getByRole('spinbutton', { name: 'steps' })
+          await box.fill(String(LOCAL))
+          await box.press('Enter')
+          await expect.poll(() => a.socket.heldClientOps().length).toBe(1)
+          const [{ op, node_id, path }] =
+            a.socket.heldClientOps() as unknown as {
+              op: string
+              node_id?: unknown
+              path?: unknown
+            }[]
+          observed.outbound = { op, node_id: String(node_id), path }
+
+          drain(a)
+          await expect
+            .poll(() => a.socket.humanOpOutcomes().length, { timeout: 15_000 })
+            .toBeGreaterThan(0)
+          observed.outcomes = a.socket
+            .humanOpOutcomes()
+            .map(({ outcome }) => outcome)
+          observed.rejections = rejectedHumanOps(a)
+          // Give the host frame time to reach both tabs before reading.
+          await expect
+            .poll(async () => (await liveSampler(b)).steps, { timeout: 10_000 })
+            .toBe(LOCAL)
+            .catch(() => undefined)
+          observed.docSteps = docSteps()
+          observed.editingSteps = (await liveSampler(a)).steps
+          observed.peerSteps = (await liveSampler(b)).steps
+
+          const late = await open(workflow)
+          await expect
+            .poll(async () => (await liveSampler(late)).steps, {
+              timeout: 10_000,
+            })
+            .toBe(LOCAL)
+            .catch(() => undefined)
+          observed.lateSteps = (await liveSampler(late)).steps
+
+          const reloaded = await open(host.projection())
+          await expect
+            .poll(async () => (await liveSampler(reloaded)).steps, {
+              timeout: 10_000,
+            })
+            .toBe(LOCAL)
+            .catch(() => undefined)
+          observed.reloadSteps = (await liveSampler(reloaded)).steps
+          observed.docStepsAfter = docSteps()
+        } finally {
+          await Promise.all(closes.map((close) => close()))
+        }
+        expect(observed).toMatchObject({
+          outbound: {
+            op: 'set_widget',
+            node_id: samplerDocId,
+            path: [HOST_ID, samplerDocId],
+          },
+          outcomes: ['applied'],
+          docSteps: LOCAL,
+          editingSteps: LOCAL,
+          peerSteps: LOCAL,
+          lateSteps: LOCAL,
+          reloadSteps: LOCAL,
+        })
+      })
   },
 )

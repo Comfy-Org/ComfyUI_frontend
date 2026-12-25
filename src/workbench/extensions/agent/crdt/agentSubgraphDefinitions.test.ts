@@ -22,7 +22,7 @@ import {
   docFeedsInteriorInputFromIo,
   docHoldsInteriorNode,
   docRoutesInteriorThroughHost,
-  docRoutesRenumberedInteriorDelete,
+  docRoutesRenumberedInterior,
   readInteriorInputNames,
   readSubgraphDefinitionIds,
   readSubgraphDefinitions,
@@ -912,7 +912,7 @@ describe('docRoutesInteriorThroughHost', () => {
   })
 })
 
-describe('docRoutesRenumberedInteriorDelete', () => {
+describe('docRoutesRenumberedInterior', () => {
   function seedCollidingHost(hostCount = 1) {
     const definition = createTestSubgraphData({
       nodes: [
@@ -941,7 +941,7 @@ describe('docRoutesRenumberedInteriorDelete', () => {
       false,
     )
     expect(
-      docRoutesRenumberedInteriorDelete(doc, '10', definition.id, '10', ['5']),
+      docRoutesRenumberedInterior(doc, '10', definition.id, '10', ['5']),
     ).toBe(true)
 
     const result = applyOps(
@@ -971,16 +971,49 @@ describe('docRoutesRenumberedInteriorDelete', () => {
   it('refuses a definition instantiated more than once', () => {
     const { definition, doc } = seedCollidingHost(2)
 
-    expect(
-      docRoutesRenumberedInteriorDelete(doc, '10', definition.id, '10'),
-    ).toBe(false)
+    expect(docRoutesRenumberedInterior(doc, '10', definition.id, '10')).toBe(
+      false,
+    )
   })
 
   it('refuses an id the definition does not hold', () => {
     const { definition, doc } = seedCollidingHost()
 
+    expect(docRoutesRenumberedInterior(doc, '10', definition.id, '12')).toBe(
+      false,
+    )
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5054614666
+  it('refuses a link id that is not incident to the document interior', () => {
+    const definition = createTestSubgraphData({
+      nodes: [
+        interiorNode(1, 'dummy', {
+          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [5, 6] }],
+        }),
+        interiorNode(10, 'dummy', {
+          inputs: [{ name: 'image', type: 'IMAGE', link: 5 }],
+        }),
+        interiorNode(3, 'dummy', {
+          inputs: [{ name: 'image', type: 'IMAGE', link: 6 }],
+        }),
+      ],
+      links: [interiorLink(5, 1, 10), interiorLink(6, 1, 3)],
+    })
+    const doc = mint(
+      {
+        nodes: [{ id: 10, type: definition.id }],
+        links: [],
+        definitions: { subgraphs: [definition] },
+      },
+      CATALOG,
+    )
+
     expect(
-      docRoutesRenumberedInteriorDelete(doc, '10', definition.id, '12'),
+      docRoutesRenumberedInterior(doc, '10', definition.id, '10', ['5']),
+    ).toBe(true)
+    expect(
+      docRoutesRenumberedInterior(doc, '10', definition.id, '10', ['6']),
     ).toBe(false)
   })
 })

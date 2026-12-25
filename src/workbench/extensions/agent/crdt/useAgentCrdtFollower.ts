@@ -44,7 +44,7 @@ import {
   docAddsInteriorThroughHost,
   docFeedsInteriorInputFromIo,
   docRoutesInteriorThroughHost,
-  docRoutesRenumberedInteriorDelete,
+  docRoutesRenumberedInterior,
   readInteriorInputNames,
   readSubgraphInteriorTypes,
   readDocPromotedWidgets,
@@ -65,7 +65,11 @@ import {
   isPermanentSubscribeRefusalCode,
   isRetryableReseedCode,
 } from './docFrameCodes'
-import type { InteriorNodeAddress, DeferredLinkInput } from './docOpMinter'
+import type {
+  InteriorNodeAddress,
+  DeferredLinkInput,
+  RenumberedInteriorId,
+} from './docOpMinter'
 import { createFollowerSessionRegistry } from './followerSessionRegistry'
 import type {
   FollowerSessionLease,
@@ -748,16 +752,18 @@ export function useAgentCrdtFollower(
       ) ?? false,
     docAddsInteriorThroughHost: (address: InteriorNodeAddress) =>
       follower.value?.docAddsInteriorThroughHost(address) ?? false,
-    docRenumberedInteriorDelete: (
+    docRenumberedInteriorId: (
       address: InteriorNodeAddress,
-      liveType: string,
+      liveType: string | undefined,
       interiorLinkIds?: readonly (NodeId | string)[],
-    ) =>
-      follower.value?.docRenumberedInteriorDelete(
-        address,
-        liveType,
-        interiorLinkIds,
-      ) ?? null,
+    ): RenumberedInteriorId =>
+      follower.value
+        ? follower.value.docRenumberedInteriorId(
+            address,
+            liveType,
+            interiorLinkIds,
+          )
+        : 'same',
     unechoedInteriorAdd: (address: InteriorNodeAddress, take?: boolean) =>
       follower.value?.unechoedInteriorAdd(address, take) ?? false,
     boundDoc: () => follower.value?.boundDoc() ?? null,
@@ -2138,22 +2144,23 @@ function startAgentCrdtFollower(
         String(interiorNodeId),
         interiorLinkIds.map(String),
       ),
-    docRenumberedInteriorDelete: (
+    docRenumberedInteriorId: (
       address: InteriorNodeAddress,
-      liveType: string,
+      liveType: string | undefined,
       interiorLinkIds: readonly (NodeId | string)[] = [],
-    ): string | null => {
-      if (!bridge.isSubscribeBaselineIntegrated) return null
+    ): RenumberedInteriorId => {
+      if (!bridge.isSubscribeBaselineIntegrated) return 'same'
       const doc = bridge.follower.doc
       const { hostId, definitionId, interiorNodeId } = interiorRoute(address)
-      const docId = projection.renumberedDocInteriorId(
+      const docId = projection.outboundInteriorId(
         definitionId,
         interiorNodeId,
         liveType,
         readSubgraphInteriorTypes(doc).get(definitionId),
       )
+      if (docId === interiorNodeId) return 'same'
       if (docId === undefined) return null
-      return docRoutesRenumberedInteriorDelete(
+      return docRoutesRenumberedInterior(
         doc,
         hostId,
         definitionId,

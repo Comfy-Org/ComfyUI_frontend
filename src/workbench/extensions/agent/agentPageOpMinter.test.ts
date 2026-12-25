@@ -70,6 +70,7 @@ function fakeSession(
     mayWritePromotedHost: () => true,
     isPreMintBinding: () => false,
     docHasSubgraphDefinition: () => false,
+    docRenumberedInteriorId: () => 'same',
     notifyWidgetWriteRefused: () => {},
   })
 }

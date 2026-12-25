@@ -155,16 +155,16 @@ export function retainDocOpMinterForPage(
       ) ?? false,
     docAddsInteriorThroughHost: (address: InteriorNodeAddress) =>
       session()?.docAddsInteriorThroughHost(address) ?? false,
-    docRenumberedInteriorDelete: (
+    docRenumberedInteriorId: (
       address: InteriorNodeAddress,
-      liveType: string,
+      liveType: string | undefined,
       interiorLinkIds?: readonly (NodeId | string)[],
-    ) =>
-      session()?.docRenumberedInteriorDelete(
-        address,
-        liveType,
-        interiorLinkIds,
-      ) ?? null,
+    ) => {
+      const current = session()
+      return current
+        ? current.docRenumberedInteriorId(address, liveType, interiorLinkIds)
+        : 'same'
+    },
     unechoedInteriorAdd: (address: InteriorNodeAddress, take?: boolean) =>
       session()?.unechoedInteriorAdd(address, take) ?? false,
     boundDoc: () => session()?.boundDoc() ?? null,

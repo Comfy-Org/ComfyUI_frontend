@@ -514,8 +514,13 @@ export function docRoutesInteriorThroughHost(
   )
 }
 
-/** Whether the applier accepts a routed `delete_node` of a document interior whose id a root node also holds. */
-export function docRoutesRenumberedInteriorDelete(
+/**
+ * Whether the applier accepts an op routed through root host `hostId` to
+ * document interior `docInteriorId`, an id a root node may also hold. Every
+ * link in `interiorLinkIds` must be a document link of that interior, so a
+ * renumbered live link id cannot name an unrelated link.
+ */
+export function docRoutesRenumberedInterior(
   doc: Y.Doc,
   hostId: string,
   definitionId: string,
@@ -527,7 +532,14 @@ export function docRoutesRenumberedInteriorDelete(
   if (!interiorTypes.get(definitionId)?.has(docInteriorId)) return false
   for (const [otherId, types] of interiorTypes)
     if (otherId !== definitionId && types.has(docInteriorId)) return false
-  return areUniqueInteriorLinkIds(doc, definitionId, interiorLinkIds)
+  if (!areUniqueInteriorLinkIds(doc, definitionId, interiorLinkIds))
+    return false
+  if (interiorLinkIds.length === 0) return true
+  const links = readSubgraphInteriorLinks(doc).get(definitionId)
+  return interiorLinkIds.every((linkId) => {
+    const link = links?.get(linkId)
+    return link?.origin === docInteriorId || link?.target === docInteriorId
+  })
 }
 
 /** An interior node addressed through a root host of its definition. */

@@ -454,14 +454,14 @@ export class AgentCrdtProjection {
     )
   }
 
-  /** See {@link LiveGraphApplier.renumberedDocInteriorId}. */
-  renumberedDocInteriorId(
+  /** See {@link LiveGraphApplier.outboundInteriorId}. */
+  outboundInteriorId(
     definitionId: string,
     liveId: string,
-    liveType: string,
+    liveType: string | undefined,
     docTypes: ReadonlyMap<string, string | undefined> | undefined,
   ): string | undefined {
-    return this.applier.renumberedDocInteriorId(
+    return this.applier.outboundInteriorId(
       definitionId,
       liveId,
       liveType,
@@ -527,6 +527,7 @@ export class AgentCrdtProjection {
    * nothing visible.
    */
   replaceOnNextFrame(workflowId: string): void {
+    this.applier.forgetInteriorPairingScopes()
     const target = this.targets.get(workflowId)
     target?.collector.discard()
     target?.reportedPendingNodes.clear()
