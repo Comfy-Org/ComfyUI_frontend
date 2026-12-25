@@ -293,7 +293,7 @@ export function useWorkflowPersistenceV2() {
       await until(isAuthInitialized).toBe(true)
     const restoreVersion = authTransitionVersion
     if (isCloud) await authTransition
-    return () => restoreVersion === authTransitionVersion
+    return () => !disposed && restoreVersion === authTransitionVersion
   }
 
   async function waitForWorkspaceInitialization(): Promise<void> {

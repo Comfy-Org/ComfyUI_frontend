@@ -765,6 +765,35 @@ describe('useWorkflowPersistenceV2', () => {
       expect(outcome).toBe('fresh')
     })
 
+    it('does not open a saved workflow after the composable is disposed', async () => {
+      distributionMocks.isCloud = true
+      vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
+      attachSaved('Latest.json', 3_000)
+      let finishRefresh!: () => void
+      refreshRemoteConfigMock.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            finishRefresh = resolve
+          }),
+      )
+
+      const { initializeWorkflow } = mountWorkflowPersistence()
+      const pending = initializeWorkflow()
+      await vi.waitFor(() =>
+        expect(refreshRemoteConfigMock).toHaveBeenCalledOnce(),
+      )
+      const mounted = mountedApps.pop()
+      assert.exists(mounted, 'Failed to find mounted persistence app')
+      mounted.app.unmount()
+      mounted.container.remove()
+      publishWorkspaceAnswer(true)
+      finishRefresh()
+
+      await expect(pending).resolves.toBe('restored')
+      expect(openWorkflowMock).not.toHaveBeenCalled()
+      expect(loadBlankWorkflowMock).not.toHaveBeenCalled()
+    })
+
     it('skips the config refresh when there is no saved workflow', async () => {
       distributionMocks.isCloud = true
       vi.spyOn(useWorkflowStore(), 'loadWorkflows').mockResolvedValue()
