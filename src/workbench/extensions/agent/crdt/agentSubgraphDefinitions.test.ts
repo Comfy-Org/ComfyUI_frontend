@@ -18,9 +18,11 @@ import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures_
 
 import {
   docAddsInteriorThroughHost,
+  docAdmitsInteriorHost,
   docFeedsInteriorInputFromIo,
   docHoldsInteriorNode,
   docRoutesInteriorThroughHost,
+  docRoutesRenumberedInteriorDelete,
   readInteriorInputNames,
   readSubgraphDefinitionIds,
   readSubgraphDefinitions,
@@ -907,6 +909,79 @@ describe('docRoutesInteriorThroughHost', () => {
     expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '2')).toBe(
       false,
     )
+  })
+})
+
+describe('docRoutesRenumberedInteriorDelete', () => {
+  function seedCollidingHost(hostCount = 1) {
+    const definition = createTestSubgraphData({
+      nodes: [
+        interiorNode(1),
+        interiorNode(10, 'dummy', {
+          inputs: [{ name: 'image', type: 'IMAGE', link: 5 }],
+        }),
+      ],
+      links: [interiorLink(5, 1, 10)],
+    })
+    const hosts: WorkflowNode[] = Array.from(
+      { length: hostCount },
+      (_, index) => ({ id: 10 + index, type: definition.id }),
+    )
+    const doc = mint(
+      { nodes: hosts, links: [], definitions: { subgraphs: [definition] } },
+      CATALOG,
+    )
+    return { definition, doc }
+  }
+
+  it('routes an interior id the root host also holds, and the applier deletes only the interior node', () => {
+    const { definition, doc } = seedCollidingHost()
+
+    expect(docRoutesInteriorThroughHost(doc, '10', definition.id, '10')).toBe(
+      false,
+    )
+    expect(
+      docRoutesRenumberedInteriorDelete(doc, '10', definition.id, '10', ['5']),
+    ).toBe(true)
+
+    const result = applyOps(
+      doc,
+      [
+        {
+          op: 'delete_node',
+          path: ['10'],
+          node_id: 10,
+          removed_links: [5],
+          op_id: 'b'.repeat(32),
+          actor: 'human:test:tab',
+          base_version: 1,
+          stamp: [1, 'human:test:tab'],
+        },
+      ],
+      CATALOG,
+    )
+
+    expect(outcomesOf(result)).toEqual(['applied'])
+    expect([
+      ...(readSubgraphInteriorTypes(doc).get(definition.id)?.keys() ?? []),
+    ]).toEqual(['1'])
+    expect(docAdmitsInteriorHost(doc, '10', definition.id)).toBe(true)
+  })
+
+  it('refuses a definition instantiated more than once', () => {
+    const { definition, doc } = seedCollidingHost(2)
+
+    expect(
+      docRoutesRenumberedInteriorDelete(doc, '10', definition.id, '10'),
+    ).toBe(false)
+  })
+
+  it('refuses an id the definition does not hold', () => {
+    const { definition, doc } = seedCollidingHost()
+
+    expect(
+      docRoutesRenumberedInteriorDelete(doc, '10', definition.id, '12'),
+    ).toBe(false)
   })
 })
 

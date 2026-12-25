@@ -454,6 +454,21 @@ export class AgentCrdtProjection {
     )
   }
 
+  /** See {@link LiveGraphApplier.renumberedDocInteriorId}. */
+  renumberedDocInteriorId(
+    definitionId: string,
+    liveId: string,
+    liveType: string,
+    docTypes: ReadonlyMap<string, string | undefined> | undefined,
+  ): string | undefined {
+    return this.applier.renumberedDocInteriorId(
+      definitionId,
+      liveId,
+      liveType,
+      docTypes,
+    )
+  }
+
   hasPendingFailure(workflowId: string): boolean {
     return (this.targets.get(workflowId)?.failedProjections.length ?? 0) > 0
   }

@@ -154,6 +154,12 @@ export interface DocOpMinterDeps {
     interiorNodeId: NodeId | string,
     interiorLinkIds?: readonly WireNodeId[],
   ): boolean
+  /** The document id to delete for a renumbered live interior, or null when ambiguous or unroutable. */
+  docRenumberedInteriorDelete?(
+    address: InteriorNodeAddress,
+    liveType: string,
+    interiorLinkIds?: readonly WireNodeId[],
+  ): string | null
   /** See `docAddsInteriorThroughHost`; absent mints no interior add. */
   docAddsInteriorThroughHost?(address: InteriorNodeAddress): boolean
   /**
@@ -309,10 +315,13 @@ type HeldInteriorDelete = {
   graph: LGraph
   rootGraphId: string
   nodeId: NodeId | string
+  type: string | undefined
   removedLinks: readonly WireNodeId[]
   doc: object
   heldSince: number
 }
+
+type DeleteTarget = { route: string[]; nodeId: WireNodeId }
 
 type PendingAdd = {
   kind: 'add_node'
@@ -1348,17 +1357,19 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     graph: LGraph,
     nodeId: NodeId | string,
     removedLinks: readonly WireNodeId[],
-  ): string[] | null {
+    type: string | undefined,
+  ): DeleteTarget | null {
     if (!isBoundRootGraph(graph, 'node_delete', nodeId)) return null
-    if (graph.isRootGraph) return []
-    const route = interiorDeleteRoute(graph, nodeId, removedLinks)
-    if (route) return route
+    if (graph.isRootGraph) return { route: [], nodeId }
+    const target = interiorDeleteRoute(graph, nodeId, removedLinks, type)
+    if (target) return target
     const doc = deps.boundDoc?.()
     if (doc && !doc.caughtUp) {
       holdInteriorDelete({
         graph,
         rootGraphId: graph.rootGraph.id,
         nodeId,
+        type,
         removedLinks,
         doc: doc.identity,
         heldSince: performance.now(),
@@ -1373,11 +1384,20 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     graph: LGraph,
     nodeId: NodeId | string,
     removedLinks: readonly WireNodeId[],
-  ): [string] | null {
-    return (
+    type: string | undefined,
+  ): DeleteTarget | null {
+    const route =
       soleInteriorRoute(graph, nodeId, removedLinks) ??
       unechoedAddRoute(graph, nodeId, true)
+    if (route) return { route, nodeId }
+    const host = type === undefined ? null : soleRootHost(graph)
+    if (!host || type === undefined) return null
+    const docId = deps.docRenumberedInteriorDelete?.(
+      { hostId: host.id, definitionId: graph.id, interiorNodeId: nodeId },
+      type,
+      removedLinks,
     )
+    return docId ? { route: [String(host.id)], nodeId: docId } : null
   }
 
   function holdInteriorDelete(held: HeldInteriorDelete): void {
@@ -1427,17 +1447,17 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         return
       }
     }
-    const route =
+    const target =
       sameDoc && doc.caughtUp
-        ? interiorDeleteRoute(graph, nodeId, removedLinks)
+        ? interiorDeleteRoute(graph, nodeId, removedLinks, entry.type)
         : null
-    if (!route) {
+    if (!target) {
       reportUnrepresentableInterior(graph, 'node_delete', nodeId)
       return
     }
     schedule({
       kind: 'op',
-      operation: deleteNodeOperation(route, nodeId, removedLinks),
+      operation: deleteNodeOperation(target.route, target.nodeId, removedLinks),
     })
   }
 
@@ -1849,18 +1869,19 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       dropCanceledGrownSlots(event.node.id)
       return
     }
-    const route = deleteNodeRoute(
+    const target = deleteNodeRoute(
       event.graph,
       event.node.id,
       event.removedLinkIds,
+      event.node.type,
     )
-    if (route === null) return
+    if (target === null) return
     if (!interior) forgetPendingNodeState(event.node.id)
     schedule({
       kind: 'op',
       operation: deleteNodeOperation(
-        route,
-        event.node.id,
+        target.route,
+        target.nodeId,
         event.removedLinkIds,
       ),
     })
@@ -2238,12 +2259,21 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       const removedLinks = [...before.links.values()]
         .filter((link) => link.origin_id === id || link.target_id === id)
         .map((link) => link.id)
-      const route = deleteNodeRoute(graph, id, removedLinks)
-      if (route === null) continue
+      const target = deleteNodeRoute(
+        graph,
+        id,
+        removedLinks,
+        before.nodes.get(id)?.type,
+      )
+      if (target === null) continue
       if (graph.isRootGraph) forgetPendingNodeState(id)
       schedule({
         kind: 'op',
-        operation: deleteNodeOperation(route, id, removedLinks),
+        operation: deleteNodeOperation(
+          target.route,
+          target.nodeId,
+          removedLinks,
+        ),
       })
     }
     for (const link of before.links.values()) {

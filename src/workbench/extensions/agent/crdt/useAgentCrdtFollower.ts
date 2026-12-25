@@ -44,7 +44,9 @@ import {
   docAddsInteriorThroughHost,
   docFeedsInteriorInputFromIo,
   docRoutesInteriorThroughHost,
+  docRoutesRenumberedInteriorDelete,
   readInteriorInputNames,
+  readSubgraphInteriorTypes,
   readDocPromotedWidgets,
   readSubgraphDefinitionIds,
 } from './agentSubgraphDefinitions'
@@ -746,6 +748,16 @@ export function useAgentCrdtFollower(
       ) ?? false,
     docAddsInteriorThroughHost: (address: InteriorNodeAddress) =>
       follower.value?.docAddsInteriorThroughHost(address) ?? false,
+    docRenumberedInteriorDelete: (
+      address: InteriorNodeAddress,
+      liveType: string,
+      interiorLinkIds?: readonly (NodeId | string)[],
+    ) =>
+      follower.value?.docRenumberedInteriorDelete(
+        address,
+        liveType,
+        interiorLinkIds,
+      ) ?? null,
     unechoedInteriorAdd: (address: InteriorNodeAddress, take?: boolean) =>
       follower.value?.unechoedInteriorAdd(address, take) ?? false,
     boundDoc: () => follower.value?.boundDoc() ?? null,
@@ -2126,6 +2138,31 @@ function startAgentCrdtFollower(
         String(interiorNodeId),
         interiorLinkIds.map(String),
       ),
+    docRenumberedInteriorDelete: (
+      address: InteriorNodeAddress,
+      liveType: string,
+      interiorLinkIds: readonly (NodeId | string)[] = [],
+    ): string | null => {
+      if (!bridge.isSubscribeBaselineIntegrated) return null
+      const doc = bridge.follower.doc
+      const { hostId, definitionId, interiorNodeId } = interiorRoute(address)
+      const docId = projection.renumberedDocInteriorId(
+        definitionId,
+        interiorNodeId,
+        liveType,
+        readSubgraphInteriorTypes(doc).get(definitionId),
+      )
+      if (docId === undefined) return null
+      return docRoutesRenumberedInteriorDelete(
+        doc,
+        hostId,
+        definitionId,
+        docId,
+        interiorLinkIds.map(String),
+      )
+        ? docId
+        : null
+    },
     docAddsInteriorThroughHost: (address: InteriorNodeAddress) => {
       if (!bridge.isSubscribeBaselineIntegrated) return false
       const route = interiorRoute(address)

@@ -2662,6 +2662,28 @@ export class LiveGraphApplier {
     return docIdOfLive(this.interiorIds.get(definitionId), liveId)
   }
 
+  /** The document id the recorded pairing gives a renumbered live interior, when no other same-type interior could be it. */
+  renumberedDocInteriorId(
+    definitionId: string,
+    liveId: string,
+    liveType: string,
+    docTypes: ReadonlyMap<string, string | undefined> | undefined,
+  ): string | undefined {
+    const mapping = this.interiorIds.get(definitionId)
+    const rootGraph = this.deps.getGraph()?.rootGraph
+    if (!mapping || !docTypes || !rootGraph) return undefined
+    const docId = docIdOfLive(mapping, liveId)
+    if (docId === undefined || docId === liveId) return undefined
+    if (docTypes.get(docId) !== liveType) return undefined
+    if (!nodeIdsOutside(rootGraph, definitionId).has(docId)) return undefined
+    for (const [otherId, type] of docTypes) {
+      if (otherId === docId || type !== liveType) continue
+      const paired = mapping.get(otherId)
+      if (paired === undefined || String(paired) !== otherId) return undefined
+    }
+    return docId
+  }
+
   private liveInteriorId(
     definitionId: string,
     nodeId: string,

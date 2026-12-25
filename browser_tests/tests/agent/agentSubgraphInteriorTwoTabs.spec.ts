@@ -25,8 +25,6 @@ import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Browser, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
-import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const INTERIOR_ID = String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)
 const SEED_INTERIOR_IDS = subgraphWorkflow.definitions.subgraphs[0].nodes.map(
@@ -136,65 +134,75 @@ interface Tab {
   seedIds: string[]
 }
 
+async function openTab(
+  browser: Browser,
+  agentFlagEnabled: boolean,
+  host: HostDoc,
+  sockets: AgentFollowerHostSocket[],
+  seed: WorkflowJSON = subgraphWorkflow,
+  shownInteriorId = INTERIOR_ID,
+): Promise<{ tab: Tab; close: () => Promise<void> }> {
+  const index = sockets.length
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const socket = new AgentFollowerHostSocket(
+    page,
+    AGENT_SUBGRAPH_WORKFLOW_ID,
+    host,
+    'hold',
+    (frame) => {
+      for (const peer of sockets) peer.send(frame)
+    },
+  )
+  sockets.push(socket)
+  await socket.install()
+  await page.setViewportSize({ width: 1920, height: 1280 })
+  await bootAgentApp(page, agentFlagEnabled, {
+    onboardingCompleted: true,
+    settings: { 'Comfy.VueNodes.Enabled': true },
+    objectInfo: agentSubgraphNodeDefs,
+    beforeNavigate: async (page) => {
+      await mockAgentTurnApi(page, {
+        message_id: `25406300-0000-4000-8000-00000000000${index}`,
+        thread_id: `25406300-0000-4000-8000-00000000001${index}`,
+        workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
+      })
+      await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
+    },
+  })
+  await loadSeedIntoActiveTab(page, seed)
+  const seedIds = await page.evaluate(
+    (id) =>
+      window
+        .app!.canvas.graph!.rootGraph.subgraphs.get(id)!
+        .nodes.map((node) => String(node.id)),
+    subgraphWorkflow.definitions.subgraphs[0].id,
+  )
+  const agentPanel = new AgentPanel(page)
+  await agentPanel.open()
+  await agentPanel.sendMessage('Edit inside the subgraph')
+  await socket.waitForSubscribe()
+  const nodes = new VueNodeHelpers(page)
+  await expect(nodes.getNodeLocator(HOST_ID)).toBeVisible()
+  await nodes.enterSubgraph(HOST_ID)
+  await expect(nodes.getNodeLocator(shownInteriorId)).toBeVisible()
+  return { tab: { page, socket, nodes, seedIds }, close: () => context.close() }
+}
+
 async function openTwoTabs(
   browser: Browser,
   agentFlagEnabled: boolean,
   host: HostDoc,
   seed: WorkflowJSON = subgraphWorkflow,
 ): Promise<{ tabs: [Tab, Tab]; close: () => Promise<void> }> {
-  const contexts = [await browser.newContext(), await browser.newContext()]
   const sockets: AgentFollowerHostSocket[] = []
-  const broadcast = (frame: AgentWsEvent | HostFrame) => {
-    for (const socket of sockets) socket.send(frame)
-  }
-  const tabs: Tab[] = []
-  for (const [index, context] of contexts.entries()) {
-    const page = await context.newPage()
-    const socket = new AgentFollowerHostSocket(
-      page,
-      AGENT_SUBGRAPH_WORKFLOW_ID,
-      host,
-      'hold',
-      broadcast,
-    )
-    sockets.push(socket)
-    await socket.install()
-    await page.setViewportSize({ width: 1920, height: 1280 })
-    await bootAgentApp(page, agentFlagEnabled, {
-      onboardingCompleted: true,
-      settings: { 'Comfy.VueNodes.Enabled': true },
-      objectInfo: agentSubgraphNodeDefs,
-      beforeNavigate: async (page) => {
-        await mockAgentTurnApi(page, {
-          message_id: `25406300-0000-4000-8000-00000000000${index}`,
-          thread_id: `25406300-0000-4000-8000-00000000001${index}`,
-          workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
-        })
-        await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
-      },
-    })
-    await loadSeedIntoActiveTab(page, seed)
-    const seedIds = await page.evaluate(
-      (id) =>
-        window
-          .app!.canvas.graph!.rootGraph.subgraphs.get(id)!
-          .nodes.map((node) => String(node.id)),
-      subgraphWorkflow.definitions.subgraphs[0].id,
-    )
-    const agentPanel = new AgentPanel(page)
-    await agentPanel.open()
-    await agentPanel.sendMessage('Edit inside the subgraph')
-    await socket.waitForSubscribe()
-    const nodes = new VueNodeHelpers(page)
-    await expect(nodes.getNodeLocator(HOST_ID)).toBeVisible()
-    await nodes.enterSubgraph(HOST_ID)
-    await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
-    tabs.push({ page, socket, nodes, seedIds })
-  }
+  const first = await openTab(browser, agentFlagEnabled, host, sockets, seed)
+  const second = await openTab(browser, agentFlagEnabled, host, sockets, seed)
   return {
-    tabs: [tabs[0], tabs[1]],
+    tabs: [first.tab, second.tab],
     close: async () => {
-      for (const context of contexts) await context.close()
+      await first.close()
+      await second.close()
     },
   }
 }
@@ -221,6 +229,80 @@ async function deliverPeerLink(from: Tab, to: Tab, y: number): Promise<void> {
       return (await canvasShape(to.page, to.seedIds)).links
     })
     .toHaveLength(1)
+}
+
+function liveIdOfType(page: Page, type: string): Promise<string> {
+  return page.evaluate(
+    (type) =>
+      String(
+        window.app!.canvas.graph!.nodes.find((node) => node.type === type)!.id,
+      ),
+    type,
+  )
+}
+
+function interiorTypes(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    window
+      .app!.canvas.graph!.nodes.map((node) => node.type)
+      .sort((a, b) => a.localeCompare(b)),
+  )
+}
+
+function heldDeletes(tab: Tab): { node_id: string; path: unknown }[] {
+  return tab.socket
+    .heldClientOps()
+    .filter(({ op }) => op === 'delete_node')
+    .map((op) => ({
+      node_id: 'node_id' in op ? String(op.node_id) : '',
+      path: 'path' in op ? op.path : undefined,
+    }))
+}
+
+async function expectHostSurvives(host: HostDoc, tabs: Tab[]): Promise<void> {
+  expect(host.projection().nodes.map((node) => String(node.id))).toContain(
+    HOST_ID,
+  )
+  for (const { page } of tabs)
+    expect(
+      await page.evaluate(
+        (id) =>
+          window
+            .app!.canvas.graph!.rootGraph.getNodeById(id)
+            ?.isSubgraphNode() ?? false,
+        toNodeId(HOST_ID),
+      ),
+    ).toBe(true)
+}
+
+function ambiguousSamplerWorkflow(): typeof subgraphWorkflow {
+  type LooseNode = { id: number; pos: number[] } & Record<string, unknown>
+  const workflow = structuredClone(subgraphWorkflow) as unknown as {
+    nodes: LooseNode[]
+    last_node_id: number
+    definitions: {
+      subgraphs: { nodes: LooseNode[]; state: Record<string, unknown> }[]
+    }
+  }
+  const definition = workflow.definitions.subgraphs[0]
+  const sampler = definition.nodes.find((node) => node.type === 'KSampler')!
+  const unlinked = (slots: unknown, key: 'link' | 'links') =>
+    (slots as Record<string, unknown>[]).map((slot) => ({
+      ...slot,
+      [key]: key === 'link' ? null : [],
+    }))
+  const twin: LooseNode = {
+    ...structuredClone(sampler),
+    id: 12,
+    pos: [sampler.pos[0], sampler.pos[1] + 400],
+    inputs: unlinked(sampler.inputs, 'link'),
+    outputs: unlinked(sampler.outputs, 'links'),
+  }
+  definition.nodes.push(twin)
+  workflow.nodes.push({ ...structuredClone(twin), pos: [0, 600] })
+  workflow.last_node_id = 12
+  definition.state = { ...definition.state, lastNodeId: 12 }
+  return workflow as unknown as typeof subgraphWorkflow
 }
 
 async function expectConverged(host: HostDoc, tabs: Tab[]): Promise<void> {
@@ -524,6 +606,175 @@ test.describe(
         expect(shapes).toEqual([documentShape(host), documentShape(host)])
       } finally {
         await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5052662431
+    const sortedLabels = (labels: string[]) =>
+      [...labels].sort((a, b) => a.localeCompare(b))
+    const deleteJoins = [
+      {
+        join: 'before',
+        order: async (
+          ack: () => Promise<void>,
+          joinLate: () => Promise<Tab>,
+        ) => {
+          const tab = await joinLate()
+          await ack()
+          return tab
+        },
+        lateNodes: (expected: string[]) => expected,
+      },
+      {
+        join: 'after',
+        order: (ack: () => Promise<void>, joinLate: () => Promise<Tab>) =>
+          ack().then(joinLate),
+        lateNodes: (expected: string[], type: string) =>
+          sortedLabels([...expected, type]),
+      },
+    ]
+    const deleteTargets = [
+      {
+        label: 'renumbered seed sampler',
+        type: 'KSampler',
+        kept: 'CLIPTextEncode',
+        docId: (host: HostDoc) => String(seedNodes(host).sampler.id),
+        expectLiveId: (liveId: string, docId: string) =>
+          expect(liveId).not.toBe(docId),
+        reopenShows: () => INTERIOR_ID,
+      },
+      {
+        label: 'unchanged-id seed encoder',
+        type: 'CLIPTextEncode',
+        kept: 'KSampler',
+        docId: (host: HostDoc) => String(seedNodes(host).encoder.id),
+        expectLiveId: (liveId: string, docId: string) =>
+          expect(liveId).toBe(docId),
+        reopenShows: (replacementId: string) => replacementId,
+      },
+    ]
+    for (const { join, order, lateNodes } of deleteJoins)
+      for (const target of deleteTargets)
+        test(`FE-5428 deletes the ${target.label} under its document id for a tab joining ${join} the host acknowledges it`, async ({
+          browser,
+          agentFlagEnabled,
+        }) => {
+          test.setTimeout(180000)
+          const host = agentSubgraphHostDoc()
+          const docId = target.docId(host)
+          const sockets: AgentFollowerHostSocket[] = []
+          const first = await openTab(browser, agentFlagEnabled, host, sockets)
+          const closes = [first.close]
+          try {
+            const liveId = await liveIdOfType(first.tab.page, target.type)
+            target.expectLiveId(liveId, docId)
+            await first.tab.nodes.deleteNode(liveId)
+            await expect(first.tab.nodes.getNodeLocator(liveId)).toBeHidden()
+            const replacementId = await humanAdd(
+              first.tab.page,
+              target.type,
+              [500, 960],
+            )
+            await expect
+              .poll(() => heldDeletes(first.tab))
+              .toEqual([{ node_id: docId, path: [HOST_ID] }])
+
+            const expected = sortedLabels([target.kept, `new ${target.type}`])
+            const late = await order(
+              async () => {
+                await expect
+                  .poll(() => {
+                    drain(first.tab)
+                    return documentShape(host).nodes
+                  })
+                  .toEqual(expected)
+                expect(rejectedHumanOps(first.tab)).toEqual([])
+              },
+              async () => {
+                const opened = await openTab(
+                  browser,
+                  agentFlagEnabled,
+                  host,
+                  sockets,
+                )
+                closes.push(opened.close)
+                return opened.tab
+              },
+            )
+            await expectConverged(host, [first.tab])
+            await expect
+              .poll(
+                async () => (await canvasShape(late.page, late.seedIds)).nodes,
+              )
+              .toEqual(lateNodes(expected, target.type))
+            await expectHostSurvives(host, [first.tab, late])
+
+            const reopened = await openTab(
+              browser,
+              agentFlagEnabled,
+              host,
+              sockets,
+              host.projection(),
+              target.reopenShows(replacementId),
+            )
+            closes.push(reopened.close)
+            await expect
+              .poll(() => interiorTypes(reopened.tab.page))
+              .toEqual(sortedLabels([target.kept, target.type]))
+            await expectHostSurvives(host, [reopened.tab])
+            drain(reopened.tab)
+            expect(documentShape(host).nodes).toEqual(expected)
+          } finally {
+            await Promise.all(closes.map((close) => close()))
+          }
+        })
+
+    test('FE-5428 does not send the deletion of a renumbered seed sampler whose document id is ambiguous', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const workflow = ambiguousSamplerWorkflow()
+      const host = agentSubgraphHostDoc(workflow)
+      const sockets: AgentFollowerHostSocket[] = []
+      const first = await openTab(
+        browser,
+        agentFlagEnabled,
+        host,
+        sockets,
+        workflow,
+      )
+      try {
+        const samplers = await first.tab.page.evaluate(() =>
+          window
+            .app!.canvas.graph!.nodes.filter((node) => node.type === 'KSampler')
+            .map((node) => String(node.id)),
+        )
+        expect(samplers).toHaveLength(2)
+        expect(samplers).not.toContain('11')
+        expect(samplers).not.toContain('12')
+        await first.tab.nodes.deleteNode(samplers[0])
+        await expect(first.tab.nodes.getNodeLocator(samplers[0])).toBeHidden()
+        await humanAdd(first.tab.page, 'CLIPTextEncode', [100, 960])
+        await expect
+          .poll(() =>
+            first.tab.socket
+              .heldClientOps()
+              .filter(({ op }) => op === 'add_node'),
+          )
+          .toHaveLength(1)
+        expect(heldDeletes(first.tab)).toEqual([])
+        drain(first.tab)
+        expect(rejectedHumanOps(first.tab)).toEqual([])
+        expect(
+          zComfyWorkflow
+            .parse(host.projection())
+            .definitions?.subgraphs[0].nodes.map((node) => node.type)
+            .sort((a, b) => a.localeCompare(b)),
+        ).toEqual(['CLIPTextEncode', 'CLIPTextEncode', 'KSampler', 'KSampler'])
+        await expectHostSurvives(host, [first.tab])
+      } finally {
+        await first.close()
       }
     })
 
