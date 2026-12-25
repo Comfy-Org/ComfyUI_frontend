@@ -54,9 +54,9 @@ describe('deployment labels', () => {
     {
       name: 'named',
       fields: { deployment_name: 'production' },
-      title: 'Studio Build',
-      deploymentName: 'production',
-      full: 'Studio Build · production',
+      title: 'production',
+      deploymentName: 'Studio Build',
+      full: 'production · Studio Build',
     },
     {
       name: 'unnamed',
@@ -92,9 +92,9 @@ describe('deployment labels', () => {
         deployment_name: "Studio's R&D/Prod",
         build_name: "Artist's R&D",
       },
-      title: "Artist's R&D",
-      deploymentName: "Studio's R&D/Prod",
-      full: "Artist's R&D · Studio's R&D/Prod",
+      title: "Studio's R&D/Prod",
+      deploymentName: "Artist's R&D",
+      full: "Studio's R&D/Prod · Artist's R&D",
     },
   ] satisfies {
     name: string
@@ -103,7 +103,7 @@ describe('deployment labels', () => {
     deploymentName: string | null
     full: string
   }[])(
-    'names a $name deployment by its Build first, then its own name',
+    'names a $name deployment by its own name first, then its Build',
     ({ fields, title, deploymentName, full }) => {
       const labels = mountLabels()
       const row = { ...deployment, ...fields }
@@ -143,17 +143,17 @@ describe('deployment labels', () => {
     {
       status: 'ready',
       fields: {},
-      tooltip: 'Studio Build · production · v2',
+      tooltip: 'production · Studio Build · v2',
     },
     {
       status: 'ready',
       fields: { release_version: undefined },
-      tooltip: 'Studio Build · production',
+      tooltip: 'production · Studio Build',
     },
     {
       status: 'stopped',
       fields: {},
-      tooltip: 'Studio Build · production · Stopped',
+      tooltip: 'production · Studio Build · Stopped',
     },
   ] satisfies {
     status: WorkspaceDeployment['status']
@@ -219,16 +219,16 @@ describe('deployment labels', () => {
     const labels = mountLabels()
     const bootLabel = useBootDeploymentLabel()
     const bootFullLabel = useBootDeploymentFullLabel()
-    expect(labels.currentLabel.value).toBe('Studio Build · production')
-    expect(labels.defaultTitle.value).toBe('Studio Build')
+    expect(labels.currentLabel.value).toBe('production · Studio Build')
+    expect(labels.defaultTitle.value).toBe('production')
     expect(bootLabel.value).toBe('production')
-    expect(bootFullLabel.value).toBe('Studio Build · production')
+    expect(bootFullLabel.value).toBe('production · Studio Build')
 
     const renamed = { ...named, deployment_name: 'Studio production' }
     store.state = { ...store.state, deployments: [renamed] }
-    expect(labels.currentLabel.value).toBe('Studio Build · Studio production')
-    expect(labels.defaultTitle.value).toBe('Studio Build')
-    expect(bootFullLabel.value).toBe('Studio Build · production')
+    expect(labels.currentLabel.value).toBe('Studio production · Studio Build')
+    expect(labels.defaultTitle.value).toBe('Studio production')
+    expect(bootFullLabel.value).toBe('production · Studio Build')
   })
 
   it.for([

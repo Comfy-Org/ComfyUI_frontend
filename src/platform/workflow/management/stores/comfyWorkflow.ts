@@ -91,10 +91,10 @@ export interface WorkflowChangeTracker {
   reset(state?: ComfyWorkflowJSON): void
   store(): void
   deactivate(): void
-  prepareForSave(): void
+  prepareForSave(): boolean
   restore(): void
   updateModified(previousState?: ComfyWorkflowJSON): void
-  captureCanvasState(): void
+  captureCanvasState(): boolean
   squashState(): Promise<void>
   markModified(): void
   beginPreview(interrupt: () => void, rollback?: () => void): () => void

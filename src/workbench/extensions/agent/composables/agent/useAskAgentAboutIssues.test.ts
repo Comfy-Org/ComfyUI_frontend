@@ -14,6 +14,7 @@ import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/ag
 import { useAskAgentAboutIssues } from './useAskAgentAboutIssues'
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const consent = vi.hoisted(() => ({
@@ -106,7 +107,10 @@ describe('useAskAgentAboutIssues', () => {
 
     await askAgentAboutIssues(context)
 
-    expect(trackAgentPanelOpened).toHaveBeenCalledWith({ source })
+    expect(trackAgentPanelOpened).toHaveBeenCalledWith({
+      source,
+      auth_state: 'signed_out',
+    })
   })
 
   it('does nothing when the agent is unavailable', async () => {

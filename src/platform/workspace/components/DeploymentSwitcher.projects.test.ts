@@ -23,6 +23,7 @@ import type {
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
 import { handledDeploymentNotPermitted } from '@/platform/workspace/deploymentNotPermittedRun'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { trackRunTargetRepicked } from '@/platform/workspace/projects/projectsTelemetry'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
@@ -427,38 +428,88 @@ describe('DeploymentSwitcher project-scoped states', () => {
     expect(trackRunTargetRepicked).not.toHaveBeenCalled()
   })
 
-  it('shows warning trigger, blocked Run, and project empty copy when project allows nothing (R5e-5 / R7)', async () => {
+  it.for([
+    {
+      caller: 'can add a deployment',
+      level: 'write',
+      tooltip:
+        'Studio B has no places to run yet. Add a custom build from the Run on menu.',
+      reason: 'noTargetsCanAdd',
+      createItems: 1,
+      empty:
+        'No deployments in this project yet. Add one with Create a custom build below.',
+    },
+    {
+      caller: 'can only view deployments',
+      level: 'read',
+      tooltip:
+        'Studio B has no places to run yet. Ask a workspace admin to add one.',
+      reason: 'noTargets',
+      createItems: 0,
+      empty:
+        'No deployment is available for this project. Ask a workspace admin to add one.',
+    },
+  ] as const)(
+    'shows warning trigger, blocked Run, and project empty copy when project allows nothing and the caller $caller',
+    async ({ level, tooltip, reason, empty, createItems }) => {
+      const defaultProject = listProjectsByRole.owner.projects[0]
+      const studioB = makeProject({
+        shared_cloud_allowed: false,
+        permissions: { 'project.deployments': level },
+      })
+      await enableProjects([defaultProject, studioB], studioB.id)
+      vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
+        builds_visible: true,
+        pick_required: false,
+        items: [],
+      } satisfies WorkspaceDeploymentList)
+
+      const user = renderSwitcher()
+      const trigger = await screen.findByTestId('deployment-switcher-trigger')
+
+      expect(
+        screen.getByTestId('deployment-switcher-warning'),
+      ).toBeInTheDocument()
+      expect(trigger).toHaveAttribute('aria-label', tooltip)
+      expect(useUnreadyDeploymentRun().unreadyReason.value).toBe(reason)
+
+      await user.click(trigger)
+
+      expect(screen.queryByTestId('deployment-switcher-notice')).toBeNull()
+      expect(screen.queryByTestId('deployment-row-cloud')).toBeNull()
+      expect(screen.getByTestId('deployment-switcher-empty')).toHaveTextContent(
+        empty,
+      )
+      expect(
+        screen.queryAllByRole('menuitem', { name: 'Create a custom build' }),
+      ).toHaveLength(createItems)
+    },
+  )
+
+  it('says the project has no deployments, and creates a build for that project', async () => {
     const defaultProject = listProjectsByRole.owner.projects[0]
-    const studioB = makeProject({ shared_cloud_allowed: false })
+    const studioB = makeProject()
     await enableProjects([defaultProject, studioB], studioB.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
       pick_required: false,
       items: [],
     } satisfies WorkspaceDeploymentList)
+    const open = vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(true)
 
     const user = renderSwitcher()
-    const trigger = await screen.findByTestId('deployment-switcher-trigger')
-
-    expect(
-      screen.getByTestId('deployment-switcher-warning'),
-    ).toBeInTheDocument()
-    expect(trigger).toHaveAttribute(
-      'aria-label',
-      'Studio B has no places to run yet. Ask a workspace admin to add one.',
-    )
-    expect(useUnreadyDeploymentRun().unreadyReason.value).toBe('noTargets')
-
-    await user.click(trigger)
-
-    expect(screen.queryByTestId('deployment-switcher-notice')).toBeNull()
-    expect(screen.queryByTestId('deployment-row-cloud')).toBeNull()
+    await openMenu(user)
     expect(screen.getByTestId('deployment-switcher-empty')).toHaveTextContent(
-      'No deployment is available for this project. Ask a workspace admin to add one.',
+      'No deployments in this project yet.',
     )
-    expect(
+    await user.click(
       screen.getByRole('menuitem', { name: 'Create a custom build' }),
-    ).toBeInTheDocument()
+    )
+
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({ step: 'new', projectId: studioB.id }),
+      'run_on_row',
+    )
   })
 
   it('refreshes /projects and removes Comfy Cloud from the menu after a shared_cloud run refusal', async () => {
