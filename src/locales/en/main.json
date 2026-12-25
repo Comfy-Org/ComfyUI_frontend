@@ -3001,7 +3001,7 @@
         "label": "Manage jobs and run partner models using your credits"
       },
       "comfy-cloud:workspace-token:mint": {
-        "label": "Access all your workspaces"
+        "label": "Access the selected workspace and others when allowed"
       },
       "comfy-cloud:billing:write": {
         "label": "Manage billing, change subscriptions and buy credits"

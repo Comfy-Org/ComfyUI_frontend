@@ -417,7 +417,7 @@ describe('OAuthConsentView', () => {
     },
     {
       scope: 'comfy-cloud:workspace-token:mint',
-      label: 'Access all your workspaces',
+      label: 'Access the selected workspace and others when allowed',
     },
     {
       scope: 'comfy-cloud:billing:write',
