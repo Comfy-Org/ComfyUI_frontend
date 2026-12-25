@@ -623,9 +623,126 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
       expect(added.type).toBe('interior-node')
       expect(detail(added)).toBe(77)
       expect(detail(seed)).toBe(10)
-      expect(fresh.canvasAbsenceFromDocument('workflow')).toBe('removed')
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5052662431
+      expect(state.instance.subgraph.nodes).not.toContain(seed)
+      expect(state.instance.subgraph.nodes).toEqual([added])
     },
   )
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26036#discussion_r5053114892
+  describe('never removes an unrelated local node of the deleted seed type', () => {
+    const detailOf = (node: LGraphNode) =>
+      node.widgets?.find((widget) => widget.name === 'detail')?.value
+
+    function localNode(
+      state: ReturnType<typeof startFollower>,
+      detail: number,
+    ) {
+      const local = LiteGraph.createNode('interior-node')!
+      state.instance.subgraph.add(local)
+      const widget = local.widgets?.find((w) => w.name === 'detail')
+      assert.exists(widget)
+      widget.value = detail
+      return local
+    }
+
+    type State = ReturnType<typeof startFollower>
+    const freshProjection = (state: State) => {
+      const fresh = new AgentCrdtProjection(() => state.graph)
+      fresh.bind('workflow', state.follower)
+      return fresh
+    }
+    const separateFrames = (state: State) => [
+      [interiorDelete(state)],
+      [sinkAdd(51)],
+    ]
+
+    it.for([
+      {
+        delivery: 'in separate frames',
+        projection: freshProjection,
+        frames: separateFrames,
+      },
+      {
+        delivery: 'in one frame',
+        projection: freshProjection,
+        frames: (state: State) => [[interiorDelete(state), sinkAdd(51)]],
+      },
+      {
+        delivery: 'in separate frames to a bound projection',
+        projection: (state: State) => state.adapter,
+        frames: separateFrames,
+      },
+    ])(
+      'keeps a local node when the seed is already gone and the document deletes it, $delivery',
+      ({ projection, frames }) => {
+        const state = startFollower({ rootIdCollidesWithInterior: true })
+        const seed = interiorOf(state)
+        expect(seed.id).not.toBe(toNodeId(7))
+        state.instance.subgraph.remove(seed)
+        const local = localNode(state, 4242)
+        freshDeliveries(state, projection(state), frames(state), 20)
+
+        assert.exists(state.instance.subgraph.getNodeById(toNodeId(51)))
+        expect(state.instance.subgraph.nodes).toContain(local)
+        expect(detailOf(local)).toBe(4242)
+      },
+    )
+
+    it.for([
+      { widgets: 'different widget values', detail: () => 4242 },
+      { widgets: 'the same widget values', detail: () => 10 },
+    ])(
+      'removes the linked seed and keeps an unlinked local node with $widgets',
+      ({ detail }) => {
+        const state = startFollower({ rootIdCollidesWithInterior: true })
+        const seed = interiorOf(state)
+        expect(detailOf(seed)).toBe(10)
+        const local = localNode(state, detail())
+        const fresh = new AgentCrdtProjection(() => state.graph)
+        fresh.bind('workflow', state.follower)
+        freshDeliveries(
+          state,
+          fresh,
+          [[interiorDelete(state)], [sinkAdd(51)]],
+          20,
+        )
+
+        expect(state.instance.subgraph.nodes).toContain(local)
+        expect(detailOf(local)).toBe(detail())
+        expect(state.instance.subgraph.nodes).not.toContain(seed)
+      },
+    )
+  })
+
+  it('keeps a renumbered seed when the document deletes a different interior node', () => {
+    const state = startFollower({
+      rootIdCollidesWithInterior: true,
+      seedSource: true,
+    })
+    const seed = state.instance.subgraph.nodes.find(
+      (node) => node.type === 'interior-node',
+    )
+    assert.exists(seed)
+    expect(seed.id).not.toBe(toNodeId(7))
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    fresh.bind('workflow', state.follower)
+    freshDelivery(
+      state,
+      fresh,
+      [
+        {
+          op: 'delete_node',
+          path: ['1'],
+          node_id: 8,
+          removed_links: interiorLinksFrom(state, 8),
+        },
+      ],
+      20,
+    )
+
+    expect(state.instance.subgraph.nodes).toEqual([seed])
+  })
 
   it('removes a live interior node the document deleted', () => {
     const state = startFollower()
@@ -660,6 +777,55 @@ describe('FE-3468 agent CRDT follower on subgraph definition interiors', () => {
 
     expect(state.instance.subgraph.getNodeById(toNodeId(50))).toBeFalsy()
     expect(state.instance.subgraph.nodes).toHaveLength(1)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5026302160
+  it('builds a same-type peer node instead of adopting a live node the document lacks', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const seed = interiorOf(state)
+    const local = LiteGraph.createNode('interior-node')!
+    local.id = toNodeId(13)
+    state.instance.subgraph.add(local)
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    fresh.bind('workflow', state.follower)
+    freshDelivery(state, fresh, [sinkAdd(51)], 20)
+    freshDelivery(state, fresh, [setDetail(51, 77)], 22)
+
+    const detail = (node: LGraphNode) =>
+      node.widgets?.find((widget) => widget.name === 'detail')?.value
+    const added = state.instance.subgraph.getNodeById(toNodeId(51))
+    assert.exists(added)
+    expect(added).not.toBe(local)
+    expect(added).not.toBe(seed)
+    expect(detail(added)).toBe(77)
+    expect(detail(local)).not.toBe(77)
+    expect(detail(seed)).toBe(10)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5055097434
+  it('keeps the renumbered seed paired after refusing to adopt a live node the document lacks', () => {
+    const state = startFollower({ rootIdCollidesWithInterior: true })
+    const seed = interiorOf(state)
+    expect(seed.id).not.toBe(toNodeId(7))
+    // The local node differs from the seed in position and widgets. A node
+    // identical to the seed in both is a tie and stays unpaired.
+    const local = LiteGraph.createNode('interior-node')!
+    local.id = toNodeId(13)
+    local.pos = [400, 300]
+    state.instance.subgraph.add(local)
+    local.widgets![1].value = 20
+    const fresh = new AgentCrdtProjection(() => state.graph)
+    fresh.bind('workflow', state.follower)
+    freshDelivery(state, fresh, [sinkAdd(51)], 20)
+    freshDelivery(state, fresh, [setDetail(7, 88)], 22)
+
+    const detail = (node: LGraphNode) =>
+      node.widgets?.find((widget) => widget.name === 'detail')?.value
+    const added = state.instance.subgraph.getNodeById(toNodeId(51))
+    assert.exists(added)
+    expect(added).not.toBe(local)
+    expect(detail(seed)).toBe(88)
+    expect(detail(local)).not.toBe(88)
   })
 
   it('preserves the remapped node when a later document node claims its live id', () => {
