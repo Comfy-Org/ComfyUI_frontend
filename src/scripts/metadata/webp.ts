@@ -1,3 +1,6 @@
+import { isApiWorkflow } from './apiWorkflow'
+import { getFromLegacyComment } from './legacyComment'
+
 function parseExifData(exifData: Uint8Array) {
   const isLittleEndian = String.fromCharCode(...exifData.slice(0, 2)) === 'II'
 
@@ -51,6 +54,45 @@ function parseExifData(exifData: Uint8Array) {
   return ifdData
 }
 
+function readEmbeddedFields(value: string): Record<string, object> {
+  const { workflow, prompt } = getFromLegacyComment(value)
+  return {
+    ...(Array.isArray(workflow?.nodes) && { workflow }),
+    ...(isApiWorkflow(prompt) && { prompt }),
+  }
+}
+
+function serializeField(key: string, field: object): string | undefined {
+  try {
+    return JSON.stringify(field)
+  } catch (error) {
+    console.error(`Failed to serialize embedded ${key}`, error)
+    return undefined
+  }
+}
+
+function readExifMetadata(data: Record<number, string | undefined>) {
+  const explicit: Record<string, string> = {}
+  const embedded: Record<string, object> = {}
+  for (const value of Object.values(data)) {
+    if (typeof value !== 'string') continue
+    const fields = readEmbeddedFields(value)
+    if (Object.keys(fields).length) {
+      Object.assign(embedded, fields)
+      continue
+    }
+    const index = value.indexOf(':')
+    explicit[value.slice(0, index)] = value.slice(index + 1)
+  }
+  for (const [key, field] of Object.entries(embedded)) {
+    const legacyKey = key === 'workflow' ? 'Workflow' : 'Prompt'
+    if (explicit[key] || explicit[legacyKey]) continue
+    const serialized = serializeField(key, field)
+    if (serialized) explicit[key] = serialized
+  }
+  return explicit
+}
+
 export function getFromWebpFile(file: File) {
   return file
     .arrayBuffer()
@@ -67,7 +109,6 @@ export function getFromWebpFile(file: File) {
       }
 
       let offset = 12
-      const txt_chunks: Record<string, string> = {}
       while (offset < webp.length) {
         const chunk_length = dataView.getUint32(offset + 4, true)
         const chunk_type = String.fromCharCode(
@@ -86,20 +127,13 @@ export function getFromWebpFile(file: File) {
           const data = parseExifData(
             webp.slice(exifOffset, exifOffset + exifLength),
           )
-          for (const key in data) {
-            const value = data[Number(key)]
-            if (typeof value === 'string') {
-              const index = value.indexOf(':')
-              txt_chunks[value.slice(0, index)] = value.slice(index + 1)
-            }
-          }
-          break
+          return readExifMetadata(data)
         }
 
         offset += 8 + chunk_length + (chunk_length % 2)
       }
 
-      return txt_chunks
+      return {}
     })
     .catch((): Record<string, string> => ({}))
 }

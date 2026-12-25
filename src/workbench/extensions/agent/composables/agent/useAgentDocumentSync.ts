@@ -87,6 +87,7 @@ export function useAgentDocumentSync({
     status: crdtStatus,
     debugSnapshot: crdtDebugSnapshot,
     retrySubscription,
+    appliedDocSequence,
     canResumeHeldWorkflow,
   } = useAgentCrdtFollower(boundWorkflowId, {
     transport,
@@ -216,6 +217,7 @@ export function useAgentDocumentSync({
     crdtStatus,
     crdtDebugSnapshot,
     retrySubscription,
+    appliedDocSequence,
     canResumeHeldWorkflow,
     releaseCanvasSyncGate,
   }

@@ -1,4 +1,8 @@
-import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
+import type {
+  Op,
+  WidgetCatalog,
+  WorkflowJSON,
+} from '@comfyorg/comfy-multi-player'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
@@ -64,10 +68,9 @@ export const agentSubgraphNodeDefs: Record<string, ComfyNodeDef> = {
         positive: ['CONDITIONING', { forceInput: true }],
         negative: ['CONDITIONING', { forceInput: true }],
         latent_image: ['LATENT', { forceInput: true }],
-        seed: ['INT', { default: 0, min: 0, max: 2147483647 }],
-        control_after_generate: [
-          ['fixed', 'increment', 'decrement', 'randomize'],
-          { default: 'randomize' },
+        seed: [
+          'INT',
+          { default: 0, min: 0, max: 2147483647, control_after_generate: true },
         ],
         steps: ['INT', { default: 20, min: 1, max: 10000 }],
         cfg: ['FLOAT', { default: 8, min: 0, max: 100 }],
@@ -340,9 +343,11 @@ export function agentSubgraphReorderedInteriorFrames(): {
   return { initial, stepsEdit }
 }
 
-/** A host document seeded from the asset alone: one root host, no agent edits. */
-export function agentSubgraphHostDoc(): HostDoc {
-  return new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, subgraphWorkflow, catalog)
+/** A host document seeded from one workflow (the asset by default), with no agent edits. */
+export function agentSubgraphHostDoc(
+  workflow: WorkflowJSON = subgraphWorkflow,
+): HostDoc {
+  return new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, workflow, catalog)
 }
 
 export function agentSubgraphWidgetDriftFrames(): HostFrame[] {

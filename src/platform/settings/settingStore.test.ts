@@ -340,11 +340,10 @@ describe('useSettingStore', () => {
       await store.load()
 
       expect(store.error).toBeInstanceOf(Error)
-      if (store.error instanceof Error) {
-        expect(store.error.message).toBe(
-          'Setting values must be loaded before any setting is registered.',
-        )
-      }
+      expect(store.error).toHaveProperty(
+        'message',
+        'Setting values must be loaded before any setting is registered.',
+      )
     })
   })
 
@@ -1238,6 +1237,71 @@ describe('useSettingStore', () => {
 
       store.setManyInBackground({ 'Comfy.Release.Version': '1.2.3' })
       await vi.waitFor(() => expect(api.storeSettings).toHaveBeenCalled())
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it.for([
+      {
+        failure: 'response',
+        save: async () => new Response(null, { status: 500 }),
+      },
+      {
+        failure: 'rejection',
+        save: () => Promise.reject(new Error('Offline')),
+      },
+    ])(
+      'reports a setting actually sent after filtering unchanged values ($failure)',
+      async ({ save }) => {
+        await store.set('Comfy.Release.Version', '1.2.3')
+        vi.mocked(api.storeSettings).mockImplementationOnce(save)
+
+        store.setManyInBackground({
+          'Comfy.Release.Version': '1.2.3',
+          'Comfy.Release.Status': "what's new seen",
+        })
+        await vi.waitFor(() => expect(reportError).toHaveBeenCalledTimes(1))
+
+        expect(api.storeSettings).toHaveBeenCalledWith({
+          'Comfy.Release.Status': "what's new seen",
+        })
+        expect(vi.mocked(reportError).mock.calls[0][1].tags?.setting).toBe(
+          'Comfy.Release.Status',
+        )
+      },
+    )
+
+    it('reports a save the server answered with an error status', async () => {
+      vi.mocked(api.storeSettings).mockResolvedValueOnce(
+        new Response(null, { status: 500, statusText: 'Server Error' }),
+      )
+
+      store.setManyInBackground({ 'Comfy.Release.Version': '1.2.3' })
+      await vi.waitFor(() => expect(reportError).toHaveBeenCalledTimes(1))
+
+      const [error, options] = vi.mocked(reportError).mock.calls[0]
+      expect(error).toHaveProperty('message', expect.stringContaining('500'))
+      expect(options).toEqual({
+        surface: 'platform',
+        errorType: 'failure_writing_setting',
+        level: 'warning',
+        sentryMode: 'once_per_page',
+        tags: { setting: 'Comfy.Release.Version', status_code: 500 },
+      })
+      expect(store.get('Comfy.Release.Version')).toBe('1.2.3')
+    })
+
+    it('does not report a 401 response or a successful save', async () => {
+      vi.mocked(api.storeSettings)
+        .mockResolvedValueOnce(new Response(null, { status: 401 }))
+        .mockResolvedValueOnce(new Response(null, { status: 200 }))
+
+      store.setManyInBackground({ 'Comfy.Release.Version': '1.2.3' })
+      await vi.waitFor(() => expect(api.storeSettings).toHaveBeenCalledTimes(1))
+      await vi.advanceTimersByTimeAsync(0)
+      store.setManyInBackground({ 'Comfy.Release.Version': '1.2.4' })
+      await vi.waitFor(() => expect(api.storeSettings).toHaveBeenCalledTimes(2))
       await vi.advanceTimersByTimeAsync(0)
 
       expect(reportError).not.toHaveBeenCalled()

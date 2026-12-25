@@ -31,6 +31,7 @@ import {
 import * as Y from 'yjs'
 
 import { markDynamicGroupController } from '@/core/graph/widgets/dynamicGroupDiagnostics'
+import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
 import {
@@ -128,6 +129,17 @@ class TestOverflowWidgets extends LGraphNode {
     transient.serialize = false
     transient.options.serialize = false
     this.addWidget('number', 'overflow', 30, () => {})
+    this.serialize_widgets = true
+  }
+}
+
+/** A dynamic combo node whose seed carries a value control. */
+class TestSeededOverflow extends LGraphNode {
+  constructor() {
+    super('Test Seeded Overflow')
+    this.addWidget('number', 'known', 10, () => {})
+    const seed = this.addWidget('number', 'seed', 0, () => {})
+    addValueControlWidget(this, seed, 'fixed')
     this.serialize_widgets = true
   }
 }
@@ -491,6 +503,9 @@ const CATALOG: WidgetCatalog = {
     TestDefinedSource: { widget_order: [] },
     TestConstructorThrows: { widget_order: ['control_after_generate'] },
     TestOverflowWidgets: { widget_order: ['known'] },
+    TestSeededOverflow: {
+      widget_order: ['known', 'seed', 'control_after_generate'],
+    },
     [TEST_OVERFLOW_LONG_TYPE]: { widget_order: ['known'] },
     TestPlainWidgets: { widget_order: ['known'] },
     TestPromptOnlyWidgets: { widget_order: ['prompt', 'saved'] },
@@ -575,6 +590,7 @@ beforeEach(() => {
   LiteGraph.registerNodeType('TestConstructorThrows', TestConstructorThrows)
   LiteGraph.registerNodeType('TestDefinedSource', TestDefinedSource)
   LiteGraph.registerNodeType('TestOverflowWidgets', TestOverflowWidgets)
+  LiteGraph.registerNodeType('TestSeededOverflow', TestSeededOverflow)
   LiteGraph.registerNodeType(TEST_OVERFLOW_LONG_TYPE, TestOverflowWidgets)
   LiteGraph.registerNodeType('TestPlainWidgets', TestPlainWidgets)
   LiteGraph.registerNodeType('TestPromptOnlyWidgets', TestPromptOnlyWidgets)
@@ -612,6 +628,7 @@ beforeEach(() => {
   >({ inputs: { mode: dynamicCombo } })
   for (const nodeType of [
     TestOverflowWidgets,
+    TestSeededOverflow,
     TestGrowingWidgets,
     TestPromptOnlyGrowingWidgets,
     TestTwoGrowing,
@@ -2370,6 +2387,82 @@ describe('LiveGraphApplier', () => {
     expect(reportError).not.toHaveBeenCalled()
   })
 
+  it('drops a leaked value-control tail without reporting it', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestSeededOverflow',
+          pos: [0, 0],
+          size: [210, 100],
+          widgets_values: [11, 42, 'fixed', 'randomize'],
+        },
+      ],
+      links: [],
+    })
+
+    applyCollected()
+
+    expect(
+      graph
+        .getNodeById(toNodeId(1))
+        ?.widgets?.map(({ name, value }) => ({ name, value })),
+    ).toEqual([
+      { name: 'known', value: 11 },
+      { name: 'seed', value: 42 },
+      { name: 'control_after_generate', value: 'fixed' },
+    ])
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('still reports a non-control tail on a seeded dynamic combo node', () => {
+    const { applyCollected } = setup({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestSeededOverflow',
+          pos: [0, 0],
+          size: [210, 100],
+          widgets_values: [11, 42, 'fixed', 7],
+        },
+      ],
+      links: [],
+    })
+
+    applyCollected()
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: `Node 1 (TestSeededOverflow) has no widget '_extra_3'`,
+      }),
+      expect.objectContaining({ errorType: 'agent_graph_widget_missing' }),
+    )
+  })
+
+  it('still reports a control-mode tail on a node with no value control', () => {
+    const { applyCollected } = setup({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestOverflowWidgets',
+          pos: [0, 0],
+          size: [210, 100],
+          widgets_values: [11, 42, 'randomize'],
+        },
+      ],
+      links: [],
+    })
+
+    applyCollected()
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: `Node 1 (TestOverflowWidgets) has no widget '_extra_2'`,
+      }),
+      expect.objectContaining({ errorType: 'agent_graph_widget_missing' }),
+    )
+  })
+
   it('reports an out-of-range overflow key on the creation path too', () => {
     const { graph, applyCollected } = setup({
       nodes: [
@@ -3880,6 +3973,7 @@ describe('LiveGraphApplier', () => {
         createdNodeIds: [],
         failureCount: 0,
         failureKinds: {},
+        settledInteriorLinks: new Map(),
       })
       expect(reportError).not.toHaveBeenCalledWith(
         expect.anything(),
@@ -3940,6 +4034,7 @@ describe('LiveGraphApplier', () => {
         createdNodeIds: [],
         failureCount: 0,
         failureKinds: {},
+        settledInteriorLinks: new Map(),
       })
       expect(reportError).not.toHaveBeenCalledWith(
         expect.anything(),

@@ -1,5 +1,6 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { AssetLineageResponse, LineageInput } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -18,6 +19,7 @@ import {
   setIngestApiAuth,
 } from '@/platform/remote/ingest/ingestApi'
 
+vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/composables/useFeatureFlags'))
 
 setIngestApiAuth({
@@ -1000,6 +1002,34 @@ describe('AssetDetailsModal', () => {
       },
     )
 
+    it.for([
+      { lineagePanelEnabled: false, cards: 0 },
+      { lineagePanelEnabled: true, cards: 2 },
+    ])(
+      'puts "Saved in" and "Asset details" in $cards cards below their titles with lineage $lineagePanelEnabled',
+      async ({ lineagePanelEnabled, cards }) => {
+        Object.assign(useFeatureFlags().flags, {
+          assetManagementEnabled: true,
+          lineagePanelEnabled,
+        })
+        const open = asset('clip.mp4', { metadata: { duration: 63 } })
+        await renderModal(open, [open])
+
+        const titles = ['Saved in', 'Asset details'].map((name) =>
+          info().getByRole('heading', { name }),
+        )
+        expect(
+          titles.map((title) => title.classList.contains('uppercase')),
+        ).toEqual([!lineagePanelEnabled, !lineagePanelEnabled])
+        expect(
+          info()
+            .queryAllByTestId('asset-details-card')
+            .filter((card) => !titles.some((title) => card.contains(title))),
+        ).toHaveLength(cards)
+        expect(rows()).toEqual([['Duration', '1:03']])
+      },
+    )
+
     it('reads the file type after the last folder of a nested name', async () => {
       const open = asset('renders.v2/final', { size: 0 })
       await renderModal(open, [open])
@@ -1027,13 +1057,13 @@ describe('AssetDetailsModal', () => {
       }
 
       it.for([
-        { lineage: true, tag: 'input', offered: false },
-        { lineage: false, tag: 'input', offered: true },
-        { lineage: true, tag: 'output', offered: true },
-        { lineage: false, tag: 'output', offered: true },
+        { lineage: true, tag: 'input' },
+        { lineage: false, tag: 'input' },
+        { lineage: true, tag: 'output' },
+        { lineage: false, tag: 'output' },
       ])(
-        'with the lineage flag $lineage, offers to open a PNG tagged $tag as a workflow: $offered',
-        async ({ lineage, tag, offered }) => {
+        'with the lineage flag $lineage, offers to open a PNG tagged $tag as a workflow',
+        async ({ lineage, tag }) => {
           Object.assign(useFeatureFlags().flags, {
             lineagePanelEnabled: lineage,
           })
@@ -1044,8 +1074,8 @@ describe('AssetDetailsModal', () => {
           await renderModal(open, [open])
 
           expect(
-            !!info().queryByRole('button', { name: 'Open as workflow' }),
-          ).toBe(offered)
+            info().getByRole('button', { name: 'Open as workflow' }),
+          ).toBeVisible()
           await userEvent.click(
             screen.getByRole('button', { name: 'More options' }),
           )
@@ -1053,7 +1083,7 @@ describe('AssetDetailsModal', () => {
             ['Open as workflow in new tab', 'Export workflow'].map(
               (name) => !!screen.queryByRole('menuitem', { name }),
             ),
-          ).toEqual([offered, offered])
+          ).toEqual([true, true])
         },
       )
 
@@ -1065,6 +1095,7 @@ describe('AssetDetailsModal', () => {
         await new Promise((resolve) => setTimeout(resolve))
 
         expect(get).not.toHaveBeenCalled()
+        expect(useTelemetry()!.trackLineageEvent).not.toHaveBeenCalled()
         expect(post).not.toHaveBeenCalled()
         expect(
           info().queryByRole('region', { name: 'Generation details' }),
@@ -1135,6 +1166,108 @@ describe('AssetDetailsModal', () => {
         },
       )
 
+      const ORIGINAL_ID = '1f8fad5b-d9cb-469f-a165-70867728950e'
+      const FAILURE = "History can't load right now"
+
+      function openWithOrigin(
+        edit: AssetLineageResponse['asset']['edit'],
+        failedReads = 0,
+      ) {
+        let failuresLeft = failedReads
+        const get = enableLineagePanel().mockImplementation(async (url) => {
+          if (url.endsWith('/lineage')) {
+            const sources = [{ asset_id: ORIGINAL_ID, job_id: null }]
+            const opened = { ...runWithoutCapture.asset, edit, sources }
+            return { data: { ...runWithoutCapture, asset: opened } }
+          }
+          if (failuresLeft-- > 0) throw new Error('refused')
+          return { data: asset('original.png', { id: ORIGINAL_ID }) }
+        })
+        return { get, rendered: renderModal(asset('a.png', { id, hash })) }
+      }
+
+      const details = () =>
+        info().getByRole('region', { name: 'Asset details' })
+
+      it.for([
+        { state: 'loads', failedReads: 0, line: /^This file is identical to/ },
+        { state: 'fails to load', failedReads: 1, line: FAILURE },
+      ])(
+        'names an identical file above every section when it $state, reading the lineage once',
+        async ({ failedReads, line }) => {
+          const { get, rendered } = openWithOrigin(null, failedReads)
+          await rendered
+          const banner = await info().findByText(line)
+
+          const regions = info().getAllByRole('region')
+          expect(
+            regions.map((region) => region.getAttribute('aria-label')),
+          ).toEqual([
+            'Saved in',
+            'Asset details',
+            'Generation details',
+            'Sources',
+          ])
+          expect(
+            banner.compareDocumentPosition(regions[0]) &
+              Node.DOCUMENT_POSITION_FOLLOWING,
+          ).toBeTruthy()
+          expect(get.mock.calls.map(([url]) => url)).toEqual([
+            expect.stringContaining(`/assets/${id}/lineage`),
+            expect.stringMatching(new RegExp(`/assets/${ORIGINAL_ID}$`)),
+          ])
+        },
+      )
+
+      it.for([
+        {
+          edit: { via: 'edited', claimed: true },
+          note: "The uploader says they edited this in the mask editor, but we can't confirm that.",
+        },
+        {
+          edit: { via: 'stripped', claimed: false },
+          note: 'This file was uploaded without its saved workflow.',
+        },
+      ])(
+        'ends Asset details with the file an upload was $edit.via from, reading the lineage once',
+        async ({ edit, note }) => {
+          const { get, rendered } = openWithOrigin(edit)
+          await rendered
+          await info().findByRole('button', { name: 'original.png' })
+
+          expect(details()).toHaveTextContent(
+            new RegExp(
+              `Content hash.*Edited from\\s*original\\.png\\s*${note}$`,
+            ),
+          )
+          expect(info().getAllByText(/^Edited from/)).toHaveLength(1)
+          expect(get.mock.calls.map(([url]) => url)).toEqual([
+            expect.stringContaining(`/assets/${id}/lineage`),
+            expect.stringMatching(new RegExp(`/assets/${ORIGINAL_ID}$`)),
+          ])
+        },
+      )
+
+      it('retries the file it was edited from inside Asset details, then opens it', async () => {
+        const user = userEvent.setup()
+        await openWithOrigin({ via: 'edited', claimed: true }, 1).rendered
+        await info().findByText(FAILURE)
+
+        expect(within(details()).getByText(FAILURE)).toBeVisible()
+        await user.click(
+          within(details()).getByRole('button', { name: 'Try again' }),
+        )
+        await user.click(
+          await within(details()).findByRole('button', {
+            name: 'original.png',
+          }),
+        )
+
+        expect(
+          screen.getByRole('dialog', { name: 'original.png' }),
+        ).toBeVisible()
+      })
+
       it('leaves the focus on the dialog when the lineage arrives', async () => {
         enableLineagePanel()
         const open = asset('a.png', { id, hash })
@@ -1155,15 +1288,13 @@ describe('AssetDetailsModal', () => {
         const copies = lineageInput({
           state: 'ambiguous',
           slot: 'mask',
-          groups: [
-            {
-              asset_ids: [copyId, photoId],
-              count: 2,
-              edit: null,
-              sources: [],
-              sources_truncated: false,
-            },
-          ],
+          groups: [copyId, photoId].map((copy) => ({
+            asset_ids: [copy],
+            count: 1,
+            edit: null,
+            sources: [],
+            sources_truncated: false,
+          })),
         })
         const night = asset('night.png', { id, hash })
         const viewer = () => screen.getByTestId('asset-details-image')
@@ -1231,6 +1362,88 @@ describe('AssetDetailsModal', () => {
           expect(
             info().getByRole('region', { name: 'Same content as 2 files' }),
           ).toBeVisible()
+        })
+
+        const opens = () =>
+          vi
+            .mocked(useTelemetry()!.trackLineageEvent)
+            .mock.calls.flatMap(([{ name, properties }]) =>
+              name === 'lineage:panel_opened' ? [properties] : [],
+            )
+
+        it('counts an opened source and the return as files shown', async () => {
+          const { user } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /photo-used\.png/ }),
+          )
+          await info().findByText('Made without any files')
+          await user.click(info().getByRole('button', { name: 'night.png' }))
+
+          await vi.waitFor(() =>
+            expect(opens()).toEqual([
+              { is_upload: false },
+              { is_upload: true },
+              { is_upload: false },
+            ]),
+          )
+        })
+
+        it('does not count a list of copies or a refreshed record as another file', async () => {
+          const { user, rerender } = await openNight()
+          await user.click(
+            info().getByRole('button', { name: /Same content as 2 files/ }),
+          )
+          await user.click(info().getByRole('button', { name: 'Back' }))
+          await rerender({ asset: { ...night } })
+          await nextTick()
+
+          expect(opens()).toEqual([{ is_upload: false }])
+        })
+
+        it('counts the file again only once it is back on screen after its copies', async () => {
+          const { user } = await openNight()
+          const sentNames = () =>
+            vi
+              .mocked(useTelemetry()!.trackLineageEvent)
+              .mock.calls.map(([{ name }]) => name)
+          const fileShown = ['lineage:panel_opened', 'lineage:inputs_viewed']
+          const openList = () =>
+            user.click(
+              info().getByRole('button', { name: /Same content as 2 files/ }),
+            )
+          const openCopy = async () => {
+            await user.click(
+              await info().findByRole('button', { name: /^copy/ }),
+            )
+            await info().findByText('Made without any files')
+          }
+          const goBack = () =>
+            user.click(info().getByRole('button', { name: 'Back' }))
+          const hiddenSourcesLoaded = () =>
+            info().findByRole('region', { name: 'Sources', hidden: true })
+
+          await openList()
+          await openCopy()
+          await goBack()
+          await hiddenSourcesLoaded()
+          await openCopy()
+          await goBack()
+          await hiddenSourcesLoaded()
+          expect(sentNames()).toEqual([
+            ...fileShown,
+            ...fileShown,
+            ...fileShown,
+          ])
+
+          await goBack()
+          await vi.waitFor(() =>
+            expect(sentNames()).toEqual([
+              ...fileShown,
+              ...fileShown,
+              ...fileShown,
+              ...fileShown,
+            ]),
+          )
         })
 
         it('starts over when the dialog moves to another file', async () => {

@@ -25,6 +25,14 @@ import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipb
 import { t } from '@/i18n'
 import { cancelGhostPlacement } from '@/lib/litegraph/src/canvas/ghostPlacement'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  AuthStoreError,
+  NOT_AUTHENTICATED,
+} from '@/platform/auth/stores/authStore'
+import {
+  bootstrapTracer,
+  countWorkflowNodes,
+} from '@/platform/bootstrap/bootstrapTracer'
 import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 import {
   graphsAwaitingNodeTypes,
@@ -93,6 +101,7 @@ import {
   provideWorkflowService,
   useSubgraphNavigationStore,
 } from '@/stores/subgraphNavigationStore'
+import { UserFileRequestError } from '@/stores/userFileStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
@@ -327,6 +336,8 @@ export function resetWorkflowLoadQueueForTests(): {
   return drained
 }
 
+const reportedWorkflowLoadFailures = new WeakSet<Error>()
+
 function queueWorkflowLoad<T>(
   load: () => Promise<T>,
   workflowPath?: string,
@@ -340,6 +351,7 @@ function queueWorkflowLoad<T>(
         surface: 'graph',
         errorType: 'workflow_load_failure',
       })
+      if (error instanceof Error) reportedWorkflowLoadFailures.add(error)
       return undefined
     })
     .finally(() => {
@@ -853,48 +865,65 @@ export const useWorkflowService = () => {
     navigationIntentId?: number,
     isCurrent?: () => boolean,
   ): Promise<boolean> =>
-    useApp().enqueueGraphLoad(async () => {
-      if (
-        isCurrent?.() === false ||
-        workflow.graph !== graph ||
-        graphsAwaitingNodeTypes.has(graph)
+    useApp().enqueueGraphLoad(() =>
+      bootstrapTracer.traceWorkflowVital(
+        'workflow_switch',
+        () =>
+          presentRetainedGraph(workflow, graph, navigationIntentId, isCurrent),
+        (switched) =>
+          switched
+            ? { outcome: 'loaded', node_count: countWorkflowNodes(graph) }
+            : { outcome: 'skipped' },
+      ),
+    )
+
+  const presentRetainedGraph = async (
+    workflow: ComfyWorkflow,
+    graph: NonNullable<ComfyWorkflow['graph']>,
+    navigationIntentId?: number,
+    isCurrent?: () => boolean,
+  ): Promise<boolean> => {
+    if (
+      isCurrent?.() === false ||
+      workflow.graph !== graph ||
+      graphsAwaitingNodeTypes.has(graph)
+    )
+      return false
+    await useExtensionService().invokeExtensionsAsync('beforeLoadGraph')
+    if (
+      isCurrent?.() === false ||
+      workflow.graph !== graph ||
+      graphsAwaitingNodeTypes.has(graph)
+    ) {
+      await useExtensionService().invokeExtensionsAsync(
+        'onGraphLoadError',
+        new DOMException('Workflow load was replaced', 'AbortError'),
       )
-        return false
-      await useExtensionService().invokeExtensionsAsync('beforeLoadGraph')
-      if (
-        isCurrent?.() === false ||
-        workflow.graph !== graph ||
-        graphsAwaitingNodeTypes.has(graph)
-      ) {
-        await useExtensionService().invokeExtensionsAsync(
-          'onGraphLoadError',
-          new DOMException('Workflow load was replaced', 'AbortError'),
-        )
-        return false
-      }
-      try {
-        beforeLoadNewGraph(true)()
-        const app = useApp()
-        presentRootGraph(app, graph)
-        const loaded = await workflowStore.openWorkflow(workflow)
-        bindCanvasTracker(loaded.changeTracker)
-        useAppModeStore().loadSelections(loaded.activeState.extra?.linearData)
-        loaded.changeTracker.restore()
-        if (loaded.changeTracker.leftEmpty)
-          app.frameNodesArrivingInEmptyWorkflow(graph)
-        useNodeOutputStore().restorePreviewsForWorkflow(loaded.path)
-        await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
-        requestAnimationFrame(() => {
-          app.canvas.setDirty(true, true)
-        })
-        return true
-      } finally {
-        void useSubgraphNavigationStore().updateHash(
-          'workflow-load',
-          navigationIntentId,
-        )
-      }
-    })
+      return false
+    }
+    try {
+      beforeLoadNewGraph(true)()
+      const app = useApp()
+      presentRootGraph(app, graph)
+      const loaded = await workflowStore.openWorkflow(workflow)
+      bindCanvasTracker(loaded.changeTracker)
+      useAppModeStore().loadSelections(loaded.activeState.extra?.linearData)
+      loaded.changeTracker.restore()
+      if (loaded.changeTracker.leftEmpty)
+        app.frameNodesArrivingInEmptyWorkflow(graph)
+      useNodeOutputStore().restorePreviewsForWorkflow(loaded.path)
+      await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
+      requestAnimationFrame(() => {
+        app.canvas.setDirty(true, true)
+      })
+      return true
+    } finally {
+      void useSubgraphNavigationStore().updateHash(
+        'workflow-load',
+        navigationIntentId,
+      )
+    }
+  }
 
   const loadWorkflowState = async (
     workflow: ComfyWorkflow,
@@ -1126,6 +1155,14 @@ export const useWorkflowService = () => {
     unreadableWorkflowToastIds.delete(workflow.path)
   }
 
+  const isSessionEndedError = (error: unknown): boolean =>
+    ((error instanceof UserDataStoreError ||
+      error instanceof UserFileRequestError) &&
+      error.status === 401) ||
+    (error instanceof WorkspaceApiError &&
+      (error.status === 401 || error.code === 'NOT_AUTHENTICATED')) ||
+    (error instanceof AuthStoreError && error.code === NOT_AUTHENTICATED)
+
   /**
    * Saves from the close prompt. A failed save keeps the tab open and tells
    * the user, instead of rejecting into the close button's click handler.
@@ -1134,19 +1171,17 @@ export const useWorkflowService = () => {
     try {
       return await saveWorkflow(workflow)
     } catch (error) {
-      // storeUserData already reported its own failures.
-      if (!(error instanceof UserDataStoreError)) {
+      if (
+        !(error instanceof UserDataStoreError) &&
+        !(error instanceof Error && reportedWorkflowLoadFailures.has(error))
+      ) {
         reportError(error, {
           surface: 'platform',
           errorType: 'workflow_close_save_failure',
         })
       }
-      const sessionEnded =
-        (error instanceof UserDataStoreError && error.status === 401) ||
-        (error instanceof WorkspaceApiError &&
-          (error.status === 401 || error.code === 'NOT_AUTHENTICATED'))
       toast.error(t('g.error'), {
-        description: sessionEnded
+        description: isSessionEndedError(error)
           ? t('sideToolbar.workflowTab.dirtyCloseSaveSessionEnded')
           : t('sideToolbar.workflowTab.dirtyCloseSaveFailed', {
               workflow: workflow.path,

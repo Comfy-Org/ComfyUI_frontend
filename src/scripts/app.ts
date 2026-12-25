@@ -73,6 +73,12 @@ import {
   isUriOnlyDrop,
 } from '@/platform/assets/integration/assetDrop'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
+import {
+  bootstrapTracer,
+  countWorkflowNodes,
+} from '@/platform/bootstrap/bootstrapTracer'
+import type { WorkflowLoadContext } from '@/platform/bootstrap/bootstrapTracer'
+import { launchYielding } from '@/platform/bootstrap/yieldToBrowser'
 import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 import {
@@ -100,7 +106,6 @@ import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownlo
 import { QueueSubmission } from '@/platform/queue/submission/queueSubmission'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { installNodeAddedTelemetry } from '@/platform/telemetry/nodeAdded/installNodeAddedTelemetry'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
 import {
@@ -173,6 +178,7 @@ import {
 } from '@/scripts/clipspace'
 import type { Clipspace } from '@/scripts/clipspace'
 import { ComponentWidgetImpl, DOMWidgetImpl } from '@/scripts/domWidget'
+import { isApiWorkflow } from '@/scripts/metadata/apiWorkflow'
 import { IncompleteMetadataScan } from '@/scripts/metadata/exif'
 import { JxlReadError } from '@/scripts/metadata/jxl'
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
@@ -241,7 +247,6 @@ import {
 import { warnAboutSlowHasSelectors } from '@/utils/slowHasSelectorUtil'
 import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
 import { ensureNonZeroUuid } from '@/utils/uuid'
-import { launchYielding } from '@/utils/yieldToBrowser'
 
 import { api } from './api'
 import { importA1111 } from './pnginfo'
@@ -303,6 +308,25 @@ function reportUserGraphActivation(
   if (options?.initiator === 'user') {
     reportActiveWorkflowIfCurrent(workflow)
   }
+}
+
+type GraphLoadResult =
+  | {
+      loaded: LoadedComfyWorkflow | boolean | undefined
+      failed?: never
+      surfaceWarnings?: () => Promise<void>
+    }
+  | { loaded: false; failed: true; surfaceWarnings?: never }
+
+function describeWorkflowLoad(
+  { loaded, failed }: GraphLoadResult,
+  targetGraph: LGraph | null,
+): WorkflowLoadContext {
+  if (failed || loaded === undefined) return { outcome: 'failed' }
+  if (loaded === false) return { outcome: 'skipped' }
+  const graph = loaded instanceof ComfyWorkflow ? loaded.graph : targetGraph
+  if (!graph) return { outcome: 'loaded' }
+  return { outcome: 'loaded', node_count: countWorkflowNodes(graph) }
 }
 
 function forwardActivationOptions(options?: GraphActivationOptions) {
@@ -1436,12 +1460,23 @@ export class ComfyApp implements IComfyApp {
   ): Promise<LoadedComfyWorkflow | boolean | undefined> {
     return useMissingModelStore().whileWorkflowLoads(async () => {
       const { loaded, surfaceWarnings } = await this.enqueueGraphLoad(() =>
-        this.loadGraphDataNow(
-          graphData,
-          clean,
-          restore_view,
-          workflow,
-          options,
+        bootstrapTracer.traceWorkflowVital(
+          'workflow_load',
+          () =>
+            this.loadGraphDataNow(
+              graphData,
+              clean,
+              restore_view,
+              workflow,
+              options,
+            ),
+          (result) =>
+            describeWorkflowLoad(
+              result,
+              workflow instanceof ComfyWorkflow
+                ? workflow.graph
+                : this.rootGraph,
+            ),
         ),
       )
       if (loaded === false && clean && !(workflow instanceof ComfyWorkflow))
@@ -1468,10 +1503,7 @@ export class ComfyApp implements IComfyApp {
     restore_view: boolean,
     workflow: string | null | ComfyWorkflow,
     options: LoadGraphDataOptions & GraphActivationOptions,
-  ): Promise<{
-    loaded: LoadedComfyWorkflow | boolean | undefined
-    surfaceWarnings?: () => Promise<void>
-  }> {
+  ): Promise<GraphLoadResult> {
     if (options.isCurrent?.() === false || options.isReady?.() === false)
       return { loaded: false }
     if (!clean && workflow instanceof ComfyWorkflow && !workflow.graph) {
@@ -1716,7 +1748,7 @@ export class ComfyApp implements IComfyApp {
           'workflow-load',
           workflowNavigationId,
         )
-        return { loaded: false }
+        return { loaded: false, failed: true }
       }
 
       const cancelReplacedLoad = () =>
@@ -1812,7 +1844,7 @@ export class ComfyApp implements IComfyApp {
           restoreContentsBeforeReload()
           if (clean) graphsAwaitingNodeTypes.add(graph)
           await this.reportGraphLoadFailure(error)
-          return { loaded: false }
+          return { loaded: false, failed: true }
         }
         const snapTo = LiteGraph.alwaysSnapToGrid
           ? graph.getSnapToGridSize()
@@ -2434,20 +2466,7 @@ export class ComfyApp implements IComfyApp {
 
   // @deprecated
   isApiJson(data: unknown): data is ComfyApiWorkflow {
-    if (!_.isObject(data) || Array.isArray(data)) {
-      return false
-    }
-    if (Object.keys(data).length === 0) return false
-
-    return Object.values(data).every((node) => {
-      if (!node || typeof node !== 'object' || Array.isArray(node)) {
-        return false
-      }
-
-      const { class_type: classType, inputs } = node as Record<string, unknown>
-      const inputsIsRecord = _.isObject(inputs) && !Array.isArray(inputs)
-      return typeof classType === 'string' && inputsIsRecord
-    })
+    return isApiWorkflow(data)
   }
 
   async loadApiJson(
