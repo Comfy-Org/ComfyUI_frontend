@@ -439,6 +439,39 @@ describe('DocChangeCollector', () => {
     expect(collector.take().interiorDeletes?.size).toBe(0)
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26036#discussion_r5053114924
+  it('keeps the first recorded type of an interior id deleted, re-added as another type and deleted again before a take', () => {
+    const { doc, collector } = setup()
+    doc.transact(() => {
+      doc.getMap<Y.Map<unknown>>('definitions').set(
+        'def-1',
+        new Y.Map<unknown>([
+          ['id', 'def-1'],
+          [
+            'nodes',
+            new Y.Map<unknown>([
+              ['7', new Y.Map<unknown>([['type', 'KSampler']])],
+            ]),
+          ],
+        ]),
+      )
+    })
+    collector.take()
+    const nodes = (
+      doc.getMap<Y.Map<unknown>>('definitions').get('def-1') as Y.Map<unknown>
+    ).get('nodes') as Y.Map<unknown>
+
+    nodes.delete('7')
+    nodes.set('7', new Y.Map<unknown>([['type', 'CLIPTextEncode']]))
+    nodes.delete('7')
+
+    const changes = collector.take()
+    expect(changes.interiorDeletes?.get('def-1')).toEqual(new Set(['7']))
+    expect(changes.interiorDeletedTypes?.get('def-1')).toEqual(
+      new Map([['7', 'KSampler']]),
+    )
+  })
+
   it('records interior node and link adds under their definition', () => {
     const { doc, collector } = setup()
     doc.transact(() => {
