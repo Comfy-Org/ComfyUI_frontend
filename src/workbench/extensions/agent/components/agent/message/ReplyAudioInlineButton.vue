@@ -46,7 +46,6 @@ function reportLoadError(event: Event): void {
     class="hidden"
     :src="asset.url"
     preload="none"
-    referrerpolicy="no-referrer"
     @play="onPlay"
     @error="reportLoadError"
   />

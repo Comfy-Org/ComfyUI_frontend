@@ -10,6 +10,13 @@ import type { Locator } from '@playwright/test'
 
 const test = mergeTests(agentTest, webSocketFixture)
 
+function pausedBeforeEnd(button: Locator): Promise<boolean> {
+  return button.evaluate((element) => {
+    const audio = element.parentElement?.querySelector('audio')
+    return audio instanceof HTMLMediaElement && audio.paused && !audio.ended
+  })
+}
+
 function isPlaying(button: Locator): Promise<boolean> {
   return button.evaluate((element) => {
     const audio = element.parentElement?.querySelector('audio')
@@ -75,7 +82,7 @@ test.describe('Agent reply table audio', { tag: ['@cloud', '@ui'] }, () => {
       })
       await expect.poll(() => isPlaying(secondPause)).toBe(true)
       await expect(first).toBeVisible()
-      expect(await isPlaying(first)).toBe(false)
+      expect(await pausedBeforeEnd(first)).toBe(true)
     },
   )
 })
