@@ -21,7 +21,9 @@
       @dragend="handleDragEnd"
     >
       <i class="icon-[comfy--node] text-muted-foreground" />
-      <span class="min-w-0 flex-1 truncate">
+      <span
+        class="min-w-0 flex-1 truncate max-md:line-clamp-2 max-md:wrap-break-word max-md:whitespace-normal"
+      >
         <slot name="node" :node="item.value">
           {{ item.value.label }}
         </slot>
@@ -79,7 +81,9 @@
         "
       />
       <i :class="cn(item.value.icon, 'text-muted-foreground')" />
-      <span class="min-w-0 flex-1 truncate">
+      <span
+        class="min-w-0 flex-1 truncate max-md:line-clamp-2 max-md:wrap-break-word max-md:whitespace-normal"
+      >
         <slot name="folder" :node="item.value">
           {{ item.value.label }}
         </slot>
