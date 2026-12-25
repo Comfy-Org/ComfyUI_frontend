@@ -32,45 +32,26 @@ import {
 type BillingContext = ReturnType<typeof useBillingContext>
 
 interface AgentPaywallPresentationOptions {
-  billing: Pick<
-    BillingContext,
-    | 'subscription'
-    | 'tier'
-    | 'type'
-    | 'canAccessSubscriptionFeatures'
-    | 'balance'
-  >
-  /** The billing capability read; its owner stays `useBillingCapabilities`. */
+  billing: Pick<BillingContext, 'subscription' | 'tier' | 'type' | 'balance'>
   capabilities: {
     canTopUp: Readonly<Ref<boolean>>
     isReady: Readonly<Ref<boolean>>
     snapshotAuthoritative: Readonly<Ref<boolean>>
   }
-  /**
-   * The resolved presentation and the standing credit-exhaustion condition.
-   * Both still recombine server facts, so they stay where FRONT-3393 and
-   * FRONT-2522 migrate them; this module only renders them.
-   */
   paywallPresentation: ComputedRef<AgentPaywallPresentation>
   creditsExhausted: ComputedRef<boolean>
+  creditTransitionBillingEligible: ComputedRef<boolean>
   consentAccepted: () => boolean
   billingIdentity: ComputedRef<string>
 }
 
-/**
- * Owns the Agent panel paywall and credit-notice presentation: which surface
- * shows, its remediation, the CTA it opens, and its single-emission telemetry.
- *
- * The policy stays with its existing owners: `resolveAgentPaywallPresentation`
- * maps capabilities to a presentation, `useBillingCapabilities` and the billing
- * context hold the facts, and the panel store holds dismissal and impression
- * state. The panel renders what this returns and forwards view events to it.
- */
+/** Agent panel paywall and credit-notice visibility, CTA handling and impression telemetry. */
 export function useAgentPaywallPresentation({
   billing,
   capabilities,
   paywallPresentation,
   creditsExhausted,
+  creditTransitionBillingEligible,
   consentAccepted,
   billingIdentity,
 }: AgentPaywallPresentationOptions) {
@@ -78,7 +59,6 @@ export function useAgentPaywallPresentation({
     subscription,
     tier: subscriptionTier,
     type: billingType,
-    canAccessSubscriptionFeatures,
     balance: billingBalance,
   } = billing
   const { open: openAccountPrecondition } = useAccountPreconditionDialog()
@@ -93,9 +73,6 @@ export function useAgentPaywallPresentation({
     snapshotAuthoritative,
   } = capabilities
 
-  // An unavailable read leaves `canTopUp` guessing true for an owner, so the
-  // presentation would name a confident reason drawn from a fallback rather
-  // than from capabilities. Report the impression as `unknown`.
   function impressionReason() {
     return snapshotAuthoritative.value
       ? toAgentPaywallReason(paywallPresentation.value)
@@ -128,11 +105,6 @@ export function useAgentPaywallPresentation({
 
   watch(
     () =>
-      // Gated on the read having *settled*, which includes settling as
-      // unavailable. `snapshotAuthoritative` is narrower — it excludes that
-      // outage state — and gating on it stranded those sessions: the paywall
-      // still renders, an owner still gets the fallback Add credits CTA, and
-      // its click is still reported, so the funnel saw CTAs with no impression.
       capabilityReadSettled.value
         ? [
             ...conversationMessages.value
@@ -184,11 +156,6 @@ export function useAgentPaywallPresentation({
     ),
   )
 
-  /**
-   * Suppressed while the latest transcript entry is an unresolved inline card:
-   * the two render the same copy. An older card may be scrolled away and must
-   * not hide the standing recovery path after a later server-side refusal.
-   */
   const latestEntryHasPaywall = computed(() => {
     const latestEntry = conversationEntries.value.at(-1)
     if (!latestEntry) return false
@@ -218,11 +185,8 @@ export function useAgentPaywallPresentation({
         billingIdentity.value,
       ) &&
       consentAccepted() &&
-      billingType.value === 'workspace' &&
       capabilityReadSettled.value &&
-      canAccessSubscriptionFeatures.value &&
-      agentScopedHasFunds.value === false &&
-      agentHasFunds.value === true,
+      creditTransitionBillingEligible.value,
   )
 
   const showAgentCostNotice = computed(
@@ -282,10 +246,6 @@ export function useAgentPaywallPresentation({
       subscription.value.agentScopedHasFunds === true,
   )
 
-  /**
-   * The free Agent allowance is still drawable but below one typical turn, and
-   * no shared credits back it, so the next request may be refused partway.
-   */
   const agentAllowanceLow = computed(
     () =>
       consentAccepted() &&

@@ -309,9 +309,6 @@ const agentHasFunds = computed(() => subscription.value?.agentHasFunds)
 const creditsExhausted = computed(() => {
   if (!consentAccepted.value) return false
   if (billingType.value !== 'workspace') return false
-  // Same gate as the impression report: an unsettled read cannot say
-  // which presentation is right, and a card naming the wrong remediation is
-  // worse than no card.
   if (!capabilityReadSettled.value) return false
   if (agentHasFunds.value !== false) return false
   if (
@@ -325,6 +322,13 @@ const creditsExhausted = computed(() => {
     paywallPresentation.value.kind,
   )
 })
+const creditTransitionBillingEligible = computed(
+  () =>
+    billingType.value === 'workspace' &&
+    canAccessSubscriptionFeatures.value &&
+    subscription.value?.agentScopedHasFunds === false &&
+    agentHasFunds.value === true,
+)
 
 const agentPanelStore = useAgentPanelStore()
 const billingIdentity = useBillingIdentity()
@@ -354,7 +358,6 @@ const {
     subscription,
     tier: subscriptionTier,
     type: billingType,
-    canAccessSubscriptionFeatures,
     balance: billingBalance,
   },
   capabilities: {
@@ -364,6 +367,7 @@ const {
   },
   paywallPresentation,
   creditsExhausted,
+  creditTransitionBillingEligible,
   consentAccepted: () => consentAccepted.value,
   billingIdentity,
 })
