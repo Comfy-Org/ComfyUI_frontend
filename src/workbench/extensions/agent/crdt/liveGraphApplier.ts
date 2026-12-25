@@ -2978,18 +2978,13 @@ export class LiveGraphApplier {
     mode: ApplyMode,
     docLinks?: ReadonlyMap<string, InteriorLink>,
   ): void {
-    const resolved = this.liveInteriorId(definitionId, nodeId)
-    const existing =
-      resolved === undefined ? null : subgraph.getNodeById(resolved)
-    // A live node under this id that holds another interior's document link
-    // is that interior's (a seed renumbered onto an id a peer then reused),
-    // so the addition is a separate node and gets a fresh id.
-    if (
-      existing &&
-      !holdsOtherInteriorLink(subgraph, existing, nodeId, docLinks)
+    const liveId = this.interiorBuildId(
+      subgraph,
+      definitionId,
+      nodeId,
+      docLinks,
     )
-      return
-    const liveId = existing ? undefined : resolved
+    if (liveId === null) return
     const type = record.type
     if (typeof type !== 'string') return
     const parsed = zDocNodeFields.safeParse({
@@ -3048,6 +3043,28 @@ export class LiveGraphApplier {
     }
     if (widgets !== undefined)
       this.applyInteriorWidgets(node, widgets, 'all', mode)
+  }
+
+  /**
+   * The live id to build document interior `nodeId` under: its resolved id,
+   * `undefined` for a fresh one, or `null` when the canvas already holds it.
+   * A live node under that id that holds another interior's document link is
+   * that interior's (a seed renumbered onto an id a peer then reused), so the
+   * addition is a separate node and gets a fresh id.
+   */
+  private interiorBuildId(
+    subgraph: LGraph,
+    definitionId: string,
+    nodeId: string,
+    docLinks: ReadonlyMap<string, InteriorLink> | undefined,
+  ): NodeId | null | undefined {
+    const resolved = this.liveInteriorId(definitionId, nodeId)
+    const existing =
+      resolved === undefined ? null : subgraph.getNodeById(resolved)
+    if (!existing) return resolved
+    return holdsOtherInteriorLink(subgraph, existing, nodeId, docLinks)
+      ? undefined
+      : null
   }
 
   private pairInteriorNode(
@@ -4662,26 +4679,23 @@ function holdsOtherInteriorLink(
   docId: string,
   docLinks: ReadonlyMap<string, InteriorLink> | undefined,
 ): boolean {
-  const liveId = String(node.id)
-  let other = false
+  const owners = new Set<string>()
   for (const link of docLinks?.values() ?? []) {
     const live = subgraph.links.get(toLinkId(link.id))
-    if (!live) continue
-    const owners = [
-      String(live.target_id) === liveId && live.target_slot === link.targetSlot
-        ? link.target
-        : undefined,
-      String(live.origin_id) === liveId && live.origin_slot === link.originSlot
-        ? link.origin
-        : undefined,
-    ]
-    for (const owner of owners) {
-      if (owner === undefined) continue
-      if (owner === docId) return false
-      other = true
-    }
+    if (live) for (const owner of heldEnds(live, link, node)) owners.add(owner)
   }
-  return other
+  return owners.size > 0 && !owners.has(docId)
+}
+
+/** The document ends of `link` that live `node` holds as `live`. */
+function heldEnds(live: LLink, link: InteriorLink, node: LGraphNode): string[] {
+  const liveId = String(node.id)
+  const ends: string[] = []
+  if (String(live.target_id) === liveId && live.target_slot === link.targetSlot)
+    ends.push(link.target)
+  if (String(live.origin_id) === liveId && live.origin_slot === link.originSlot)
+    ends.push(link.origin)
+  return ends
 }
 
 /**
