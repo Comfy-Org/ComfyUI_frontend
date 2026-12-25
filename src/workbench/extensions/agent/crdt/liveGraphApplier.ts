@@ -4424,6 +4424,30 @@ class InteriorPairing {
   }
 
   /**
+   * Pairs a stamped node the canvas holds under its own id and type when no
+   * other unpaired document node has content evidence for that live node. A
+   * renumbered seed holding the id still carries its seed's position or
+   * widget values, so it is left for the seed.
+   */
+  pairHeldOwnIds(): void {
+    for (const interior of this.docs) {
+      if (!interior.stamped || interior.type === undefined) continue
+      const live = this.lives.find(
+        (node) =>
+          String(node.id) === interior.id && node.type === interior.type,
+      )
+      if (
+        !live ||
+        this.docs.some(
+          (doc) => doc !== interior && interiorEvidence(doc, live) > 0,
+        )
+      )
+        continue
+      this.pair(interior, live)
+    }
+  }
+
+  /**
    * Pairs a document node LiteGraph renumbered on load (a node outside the
    * definition holds its id) by type, when it is the only such node of its
    * type left and one live node of that type is left: seeds first, then
@@ -4713,6 +4737,7 @@ function pairRecoveredInteriors({
   )
   pairing.pairByContent()
   pairing.pairSoleSeeds()
+  pairing.pairHeldOwnIds()
   pairing.pairRenumbered({ recovered, stampOf, takenElsewhere })
   const mapping = pairing.result()
   for (const node of liveNodes)
