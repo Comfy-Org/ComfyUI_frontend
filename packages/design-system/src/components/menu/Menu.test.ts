@@ -70,7 +70,7 @@ describe('Menu', () => {
     expect(command).toHaveBeenCalledOnce()
   })
 
-  it('closes a mobile sheet from its close button', async () => {
+  it('closes a mobile sheet from its close menu item', async () => {
     const onUpdateOpen = vi.fn()
     render(Menu, {
       props: {
@@ -83,9 +83,107 @@ describe('Menu', () => {
     })
     const user = userEvent.setup({ pointerEventsCheck: 0 })
 
-    await user.click(await screen.findByRole('button', { name: 'Close' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Close' }))
 
     expect(onUpdateOpen).toHaveBeenCalledWith(false)
+  })
+
+  it('closes a mobile sheet from its close menu item with the keyboard', async () => {
+    const onUpdateOpen = vi.fn()
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [{ label: 'Run' }],
+        'onUpdate:open': onUpdateOpen,
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const close = await screen.findByRole('menuitem', { name: 'Close' })
+    close.focus()
+
+    await user.keyboard('{Enter}')
+
+    expect(onUpdateOpen).toHaveBeenCalledWith(false)
+  })
+
+  it('keeps desktop padding clicks from dismissing a mobile-enabled menu', async () => {
+    const onUpdateOpen = vi.fn()
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [{ label: 'Run' }],
+        'onUpdate:open': onUpdateOpen,
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    await screen.findByRole('menu')
+
+    await user.click(screen.getByRole('menu'))
+
+    expect(onUpdateOpen).not.toHaveBeenCalled()
+  })
+
+  it('keeps the mobile sheet wrapper out of desktop layouts', async () => {
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [{ label: 'Run' }],
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    await screen.findByRole('menu')
+
+    // oxlint-disable-next-line testing-library/no-node-access -- the sheet wrapper is an internal layout div
+    const panel = document.querySelector('[data-menu-mobile-sheet-panel]')
+    expect(panel).toHaveClass('contents')
+  })
+
+  it('preserves filtering inside an inline mobile submenu', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === '(max-width: 639px)',
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const search = vi.fn(() => [{ label: 'Run', command: vi.fn() }])
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [
+          {
+            label: 'More',
+            filter: {
+              placeholder: 'Search items',
+              emptyLabel: 'No matches',
+              search,
+            },
+            items: [{ label: 'Run', command: vi.fn() }],
+          },
+        ],
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(await screen.findByTestId('menu-inline-submenu-trigger'))
+
+    expect(await screen.findByPlaceholderText('Search items')).toBeVisible()
+    await user.type(screen.getByPlaceholderText('Search items'), 'Run')
+    expect(search).toHaveBeenCalledWith('Run')
   })
 
   it('closes a mobile sheet when tapping outside its content', async () => {
@@ -114,7 +212,7 @@ describe('Menu', () => {
       slots: { trigger: '<button>Open</button>' },
     })
     const user = userEvent.setup({ pointerEventsCheck: 0 })
-    await screen.findByRole('button', { name: 'Close' })
+    await screen.findByRole('menuitem', { name: 'Close' })
     await user.click(screen.getByRole('menu'))
 
     expect(onUpdateOpen).toHaveBeenCalledWith(false)
@@ -132,7 +230,7 @@ describe('Menu', () => {
       slots: { trigger: '<button>Open</button>' },
     })
 
-    await screen.findByRole('button', { name: 'Close' })
+    await screen.findByRole('menuitem', { name: 'Close' })
     const sheet = screen.getByRole('menu')
     expect(sheet).toHaveAttribute('data-menu-mobile-sheet')
     expect(sheet).toHaveStyle({

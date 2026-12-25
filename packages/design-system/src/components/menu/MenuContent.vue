@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
+import { useMediaQuery } from '@vueuse/core'
 import type {
   DropdownMenuContentEmits,
   DropdownMenuContentProps,
 } from 'reka-ui'
 import {
+  DropdownMenuItem,
   DropdownMenuContent,
   DropdownMenuPortal,
   injectDropdownMenuRootContext,
@@ -53,8 +55,10 @@ provide(menuLevelKey, {
   side: computed(() => 'right' as const),
 })
 
+const isMobileViewport = useMediaQuery('(max-width: 639px)')
+
 function onSheetBackdropClick() {
-  if (!mobileSheet) return
+  if (!mobileSheet || !isMobileViewport.value) return
   rootContext.onOpenChange(false)
 }
 </script>
@@ -98,22 +102,26 @@ function onSheetBackdropClick() {
           :data-menu-mobile-sheet-panel="mobileSheet ? '' : undefined"
           :class="
             mobileSheet
-              ? 'max-sm:absolute max-sm:inset-y-0 max-sm:left-[var(--menu-mobile-sheet-left,0px)] max-sm:flex max-sm:w-[calc(100vw-var(--menu-mobile-sheet-offset,0px))] max-sm:flex-col max-sm:overflow-y-auto max-sm:bg-background max-sm:p-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]'
-              : undefined
+              ? 'contents max-sm:absolute max-sm:inset-y-0 max-sm:left-[var(--menu-mobile-sheet-left,0px)] max-sm:flex max-sm:w-[calc(100vw-var(--menu-mobile-sheet-offset,0px))] max-sm:flex-col max-sm:overflow-y-auto max-sm:bg-background max-sm:p-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]'
+              : 'contents'
           "
         >
           <div
             v-if="mobileSheet"
             class="sticky top-0 z-10 -mx-2 -mt-2 mb-1 flex justify-end border-b border-border/50 bg-background px-2 py-1 max-sm:pt-[calc(0.25rem+env(safe-area-inset-top))] sm:hidden"
           >
-            <button
-              type="button"
-              class="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:outline-none"
-              :aria-label="mobileSheetCloseLabel"
-              @click="rootContext.onOpenChange(false)"
+            <DropdownMenuItem
+              as-child
+              @select.prevent="rootContext.onOpenChange(false)"
             >
-              <i class="icon-[lucide--x] text-lg" />
-            </button>
+              <button
+                type="button"
+                class="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:outline-none"
+                :aria-label="mobileSheetCloseLabel"
+              >
+                <i class="icon-[lucide--x] text-lg" />
+              </button>
+            </DropdownMenuItem>
           </div>
           <slot />
         </div>
