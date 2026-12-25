@@ -14,7 +14,7 @@
         <TooltipTrigger as-child>
           <button
             type="button"
-            class="inline-flex size-6 shrink-0 items-center justify-center rounded-sm align-middle text-muted-foreground hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring"
+            class="inline-flex size-11 shrink-0 items-center justify-center rounded-sm align-middle text-muted-foreground hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring sm:size-6"
             :aria-label="props.item.tooltip"
           >
             <i class="icon-[lucide--info]" />
