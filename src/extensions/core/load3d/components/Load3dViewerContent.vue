@@ -94,7 +94,9 @@
         </div>
       </div>
 
-      <div class="p-4 max-sm:border-t max-sm:border-border max-sm:p-2">
+      <div
+        class="p-4 max-sm:border-t max-sm:border-border max-sm:p-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
+      >
         <div class="flex gap-2">
           <Button
             variant="secondary"
