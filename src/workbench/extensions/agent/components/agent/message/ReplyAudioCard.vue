@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 
 import { useWaveAudioPlayer } from '@/composables/useWaveAudioPlayer'
 import { useAssetDownload } from '@/platform/assets/composables/useAssetDownload'
+import { playReplyAudioExclusively } from '@/workbench/extensions/agent/utils/exclusiveReplyAudio'
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 import { reportReplyMediaLoadFailure } from '@/workbench/extensions/agent/utils/reportReplyMediaLoadFailure'
 import { resolveReplyAssetDownload } from '@/workbench/extensions/agent/utils/resolveReplyAssetDownload'
@@ -41,6 +42,12 @@ function reportLoadError(event: Event): void {
   }
 }
 
+function onPlay(event: Event): void {
+  if (event.currentTarget instanceof HTMLAudioElement) {
+    playReplyAudioExclusively(event.currentTarget)
+  }
+}
+
 function onScrub(value: number[] | undefined): void {
   if (value?.length) seekToRatio(value[0] / 100)
 }
@@ -60,6 +67,7 @@ async function download(): Promise<void> {
       class="hidden"
       :src="asset.url"
       preload="metadata"
+      @play="onPlay"
       @error="reportLoadError"
     />
     <Button

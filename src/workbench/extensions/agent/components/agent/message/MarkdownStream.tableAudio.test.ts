@@ -1,0 +1,108 @@
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { i18n } from '@/i18n'
+
+import MarkdownStream from './MarkdownStream.vue'
+
+const TAKES = [
+  'Here are the takes:',
+  '',
+  '| # | Delivery | Link |',
+  '| --- | --- | --- |',
+  '| 1 | Calm | [play](/api/view?filename=voice_00001.flac&type=output) |',
+  '| 2 | Excited | [play](/api/view?filename=voice_00002.flac&type=output) |',
+  '| 3 | Notes | [docs](https://example.com/guide) |',
+].join('\n')
+
+function renderReply(text = TAKES) {
+  return render(MarkdownStream, {
+    props: { text },
+    global: { plugins: [i18n] },
+  })
+}
+
+describe('MarkdownStream audio links in tables', () => {
+  let playing: HTMLMediaElement[]
+
+  beforeEach(() => {
+    playing = []
+    vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(
+      function (this: HTMLMediaElement) {
+        return !playing.includes(this)
+      },
+    )
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(
+      async function (this: HTMLMediaElement) {
+        playing.push(this)
+        this.dispatchEvent(new Event('play'))
+      },
+    )
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (
+      this: HTMLMediaElement,
+    ) {
+      playing = playing.filter((el) => el !== this)
+      this.dispatchEvent(new Event('pause'))
+    })
+  })
+
+  it('puts a play button in front of each audio link and keeps the link', async () => {
+    renderReply()
+    const table = await screen.findByRole('table')
+    expect(
+      await within(table).findByRole('button', {
+        name: 'Play voice_00001.flac',
+      }),
+    ).toBeVisible()
+    expect(
+      within(table).getByRole('button', { name: 'Play voice_00002.flac' }),
+    ).toBeVisible()
+    expect(within(table).getAllByRole('link', { name: 'play' })).toHaveLength(2)
+    expect(within(table).queryByRole('button', { name: /docs/ })).toBeNull()
+  })
+
+  it('plays one take at a time', async () => {
+    const user = userEvent.setup()
+    renderReply()
+    const table = await screen.findByRole('table')
+    await user.click(
+      await within(table).findByRole('button', {
+        name: 'Play voice_00001.flac',
+      }),
+    )
+    await waitFor(() =>
+      expect(
+        within(table).getByRole('button', { name: 'Pause voice_00001.flac' }),
+      ).toBeVisible(),
+    )
+    await user.click(
+      within(table).getByRole('button', { name: 'Play voice_00002.flac' }),
+    )
+    await waitFor(() =>
+      expect(
+        within(table).getByRole('button', { name: 'Play voice_00001.flac' }),
+      ).toBeVisible(),
+    )
+    expect(
+      within(table).getByRole('button', { name: 'Pause voice_00002.flac' }),
+    ).toBeVisible()
+    expect(playing).toHaveLength(1)
+  })
+
+  it('re-attaches play buttons when the streamed table grows', async () => {
+    const { rerender } = renderReply(TAKES.split('\n').slice(0, 5).join('\n'))
+    const table = await screen.findByRole('table')
+    await within(table).findByRole('button', { name: 'Play voice_00001.flac' })
+    await rerender({ text: TAKES })
+    const grown = await screen.findByRole('table')
+    expect(
+      await within(grown).findByRole('button', {
+        name: 'Play voice_00002.flac',
+      }),
+    ).toBeVisible()
+    expect(
+      within(grown).getAllByRole('button', { name: 'Play voice_00001.flac' }),
+    ).toHaveLength(1)
+  })
+})
