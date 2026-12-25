@@ -10,7 +10,7 @@ import {
   injectDropdownMenuRootContext,
   useForwardPropsEmits,
 } from 'reka-ui'
-import { computed, provide } from 'vue'
+import { computed, provide, watch } from 'vue'
 import type { HTMLAttributes } from 'vue'
 
 import { menuLevelKey, useSlotElement } from './menuLevel'
@@ -52,6 +52,30 @@ provide(menuLevelKey, {
   element: contentElement,
   side: computed(() => 'right' as const),
 })
+
+watch(
+  () => mobileSheet && rootContext.open.value,
+  (isSheetOpen, _, onCleanup) => {
+    if (
+      !isSheetOpen ||
+      typeof window === 'undefined' ||
+      !window.matchMedia('(max-width: 639px)').matches
+    )
+      return
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (contentElement.value?.contains(target)) return
+      event.stopPropagation()
+      rootContext.onOpenChange(false)
+    }
+    document.addEventListener('click', closeOnOutsideClick, true)
+    onCleanup(() => {
+      document.removeEventListener('click', closeOnOutsideClick, true)
+    })
+  },
+  { immediate: true },
+)
 </script>
 
 <template>

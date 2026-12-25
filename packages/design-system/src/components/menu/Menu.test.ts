@@ -85,6 +85,39 @@ describe('Menu', () => {
     expect(onUpdateOpen).toHaveBeenCalledWith(false)
   })
 
+  it('closes a mobile sheet when tapping outside its content', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === '(max-width: 639px)',
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const onUpdateOpen = vi.fn()
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [{ label: 'Run' }],
+        'onUpdate:open': onUpdateOpen,
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await screen.findByRole('button', { name: 'Close' })
+    await user.click(document.body)
+
+    expect(onUpdateOpen).toHaveBeenCalledWith(false)
+  })
+
   it('keeps the sheet on the left when the sidebar rail is on the right', async () => {
     render(Menu, {
       props: {
