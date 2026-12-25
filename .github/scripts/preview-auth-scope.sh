@@ -22,7 +22,7 @@ while IFS= read -r -d '' file; do
     src/extensions/core/index.ts|src/extensions/core/cloudRemoteConfig.ts|src/platform/remoteConfig/refreshRemoteConfig.ts|src/platform/remoteConfig/remoteConfigStore.ts) required=true ;;
     src/platform/auth/*|src/platform/account/auth/*|src/platform/account/*WorkspaceMenu*|src/platform/account/*WorkspaceSwitcher*|src/platform/account/*WorkspaceHeader*) required=true ;;
     src/platform/cloud/onboarding/*|src/platform/cloud/oauth/*|src/platform/billing/sdk/webSession*) required=true ;;
-    src/composables/useFeatureFlags.ts|src/router.ts|src/bootstrap.ts|src/main.ts|src/App.vue|src/views/layouts/LayoutDefault.vue|src/scripts/api.ts|src/extensions/core/cloudSessionCookie*|src/composables/useCoreCommands.ts|src/stores/bootstrapStore.ts|src/platform/localUsers/userStore.ts) required=true ;;
+    src/composables/useFeatureFlags.ts|src/router.ts|src/bootstrap.ts|src/main.ts|src/App.vue|src/views/layouts/LayoutDefault.vue|src/scripts/api.ts|src/extensions/core/cloudSessionCookie*|src/composables/useCoreCommands.ts|src/platform/bootstrap/bootstrapStore.ts|src/platform/localUsers/userStore.ts) required=true ;;
     browser_tests/tests/workspace/unifiedWebSession*|.github/workflows/ci-tests-e2e.yaml|.github/actions/preview-gate/*) required=true ;;
   esac
 done

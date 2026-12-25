@@ -99,6 +99,7 @@ describe('AgentCrdtProjection frame node delta', () => {
       createdNodeIds: [],
       failureCount: 0,
       failureKinds: {},
+      settledInteriorLinks: new Map(),
     })
     const { host, follower, projection } = setup(graph)
     const node = new Y.Map<unknown>([['type', 'KSampler']])
@@ -132,16 +133,19 @@ describe('AgentCrdtProjection frame node delta', () => {
         createdNodeIds: [],
         failureCount: 1,
         failureKinds: { agent_graph_apply_failed: 1 },
+        settledInteriorLinks: new Map(),
       })
       .mockReturnValueOnce({
         createdNodeIds: [],
         failureCount: 1,
         failureKinds: { agent_graph_apply_failed: 1 },
+        settledInteriorLinks: new Map(),
       })
       .mockReturnValueOnce({
         createdNodeIds: [],
         failureCount: 0,
         failureKinds: {},
+        settledInteriorLinks: new Map(),
       })
     const { host, follower, projection } = setup(graph)
     nodesMap(host).set('3', new Y.Map([['type', 'KSampler']]))
@@ -176,16 +180,19 @@ describe('AgentCrdtProjection frame node delta', () => {
         createdNodeIds: [],
         failureCount: 0,
         failureKinds: {},
+        settledInteriorLinks: new Map(),
       })
       .mockReturnValueOnce({
         createdNodeIds: [],
         failureCount: 1,
         failureKinds: { agent_graph_apply_failed: 1 },
+        settledInteriorLinks: new Map(),
       })
       .mockReturnValue({
         createdNodeIds: [],
         failureCount: 0,
         failureKinds: {},
+        settledInteriorLinks: new Map(),
       })
     const { host, follower, projection } = setup(graph)
 
@@ -223,11 +230,13 @@ describe('AgentCrdtProjection frame node delta', () => {
         createdNodeIds: [],
         failureCount: 1,
         failureKinds: { agent_graph_apply_failed: 1 },
+        settledInteriorLinks: new Map(),
       })
       .mockReturnValue({
         createdNodeIds: [],
         failureCount: 0,
         failureKinds: {},
+        settledInteriorLinks: new Map(),
       })
     const { host, follower, projection } = setup(graph)
 
@@ -257,21 +266,25 @@ describe('AgentCrdtProjection frame node delta', () => {
         createdNodeIds: [],
         failureCount: 1,
         failureKinds: { agent_graph_apply_failed: 1 },
+        settledInteriorLinks: new Map(),
       })
       .mockReturnValueOnce({
         createdNodeIds: [],
         failureCount: 1,
         failureKinds: { agent_graph_apply_failed: 1 },
+        settledInteriorLinks: new Map(),
       })
       .mockReturnValueOnce({
         createdNodeIds: [],
         failureCount: 0,
         failureKinds: {},
+        settledInteriorLinks: new Map(),
       })
       .mockReturnValueOnce({
         createdNodeIds: [],
         failureCount: 1,
         failureKinds: { agent_graph_apply_failed: 1 },
+        settledInteriorLinks: new Map(),
       })
     const { host, follower, projection } = setup(graph)
 

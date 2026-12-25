@@ -14,6 +14,11 @@ const billingAddressStatusFixtures = {
     workspace_id: FIXTURE_WORKSPACE_ID,
     status: 'correction_required',
   },
+  ownerSkipOnly: {
+    workspace_id: FIXTURE_WORKSPACE_ID,
+    status: 'correction_required',
+    skipped_reload_id: 'skip_fixture',
+  },
   member: { workspace_id: FIXTURE_WORKSPACE_ID, status: 'not_required' },
   valid: { workspace_id: FIXTURE_WORKSPACE_ID, status: 'not_required' },
   verifiedAfterEdit: { workspace_id: FIXTURE_WORKSPACE_ID, status: 'verified' },
@@ -21,6 +26,9 @@ const billingAddressStatusFixtures = {
   unavailable: null,
   wrongWorkspace: { workspace_id: 'ws-other', status: 'correction_required' },
 } as const
+
+export const FIXTURE_SKIPPED_RELOAD_ID =
+  billingAddressStatusFixtures.ownerSkipOnly.skipped_reload_id
 
 export type BillingAddressStatusFixture =
   keyof typeof billingAddressStatusFixtures

@@ -30,6 +30,8 @@ export class DocChangeCollector {
   private readonly interiorDeletes = new Map<string, Set<string>>()
   private readonly interiorAdds = new Map<string, Set<string>>()
   private readonly interiorLinkAdds = new Map<string, Set<string>>()
+  private readonly interiorRecoveredAdds = new Map<string, Set<string>>()
+  private readonly interiorRecoveredLinkAdds = new Map<string, Set<string>>()
   private readonly groups = new Set<string>()
   private readonly nodesMap: Y.Map<Y.Map<unknown>>
   private readonly linksMap: Y.Map<unknown>
@@ -73,6 +75,8 @@ export class DocChangeCollector {
       ),
       interiorAdds: copyKeyed(this.interiorAdds),
       interiorLinkAdds: copyKeyed(this.interiorLinkAdds),
+      interiorRecoveredAdds: copyKeyed(this.interiorRecoveredAdds),
+      interiorRecoveredLinkAdds: copyKeyed(this.interiorRecoveredLinkAdds),
       groups: new Set(this.groups),
     }
   }
@@ -94,6 +98,8 @@ export class DocChangeCollector {
     this.interiorDeletes.clear()
     this.interiorAdds.clear()
     this.interiorLinkAdds.clear()
+    this.interiorRecoveredAdds.clear()
+    this.interiorRecoveredLinkAdds.clear()
     this.groups.clear()
   }
 
@@ -190,15 +196,29 @@ export class DocChangeCollector {
     if (nested instanceof Y.Map)
       nested.forEach((child, key) => this.collectInitialAdditions(key, child))
     // Stamps are candidates. The applier pairs already-present nodes first.
-    for (const [container, stamp, into] of [
-      ['nodes', 'interior_node_order', this.interiorAdds],
-      ['links', 'interior_link_order', this.interiorLinkAdds],
+    // A stamp does not prove this canvas never held the key, so these are
+    // also reported as recovered; the applier drops them on a canvas that
+    // already holds the definition's additions.
+    for (const [container, stamp, into, recovered] of [
+      [
+        'nodes',
+        'interior_node_order',
+        this.interiorAdds,
+        this.interiorRecoveredAdds,
+      ],
+      [
+        'links',
+        'interior_link_order',
+        this.interiorLinkAdds,
+        this.interiorRecoveredLinkAdds,
+      ],
     ] as const) {
       const entries = definition.get(container)
       if (!(entries instanceof Y.Map)) continue
       for (const key of entries.keys()) {
-        if (this.stamps.has(JSON.stringify([stamp, id, key])))
-          addKeyed(into, id, key)
+        if (!this.stamps.has(JSON.stringify([stamp, id, key]))) continue
+        addKeyed(into, id, key)
+        addKeyed(recovered, id, key)
       }
     }
   }

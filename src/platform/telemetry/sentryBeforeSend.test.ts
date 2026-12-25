@@ -211,7 +211,13 @@ describe('sentryBeforeSend', () => {
 
   function eventWithFrames(
     value: string,
-    frames: { abs_path?: string; filename?: string; function?: string }[],
+    frames: {
+      abs_path?: string
+      filename?: string
+      function?: string
+      lineno?: number
+      colno?: number
+    }[],
   ): ErrorEvent {
     return {
       type: undefined,
@@ -314,7 +320,92 @@ describe('sentryBeforeSend', () => {
     expect(result?.tags?.extension).toBeUndefined()
   })
 
-  it.for(['<anonymous>', '[native code]', 'native', '   '])(
+  it.for([
+    {
+      case: 'a single anonymous frame',
+      frames: [
+        {
+          filename: '<anonymous>',
+          abs_path: '<anonymous>',
+          lineno: 1,
+          colno: 1,
+        },
+      ],
+    },
+    {
+      case: 'anonymous and native frames only',
+      frames: [
+        { abs_path: '<anonymous>', function: 'Ze', lineno: 1, colno: 444 },
+        { filename: '[native code]' },
+        { abs_path: '<anonymous>', lineno: 1, colno: 1 },
+      ],
+    },
+    {
+      case: 'a top-level eval frame with no file',
+      frames: [{ function: 'eval', lineno: 1, colno: 206 }],
+    },
+  ])('tags an error thrown only from evaluated code: $case', ({ frames }) => {
+    expect(
+      sentryBeforeSend(eventWithFrames('fetchApi is not defined', frames), {}),
+    ).toMatchObject({ tags: { error_origin: 'third_party' } })
+  })
+
+  it('leaves an engine builtin frame without a line number untagged', () => {
+    const result = sentryBeforeSend(
+      eventWithFrames('Cannot convert undefined or null to object', [
+        { filename: '<anonymous>', function: 'entries' },
+      ]),
+      {},
+    )
+    expect(result).not.toBeNull()
+    expect(result?.tags?.error_origin).toBeUndefined()
+  })
+
+  it.for([
+    {
+      case: 'a fileless frame without a line number',
+      frame: { function: 'eval' },
+    },
+    {
+      case: 'a fileless frame that is not eval',
+      frame: { function: 'loadWorkflow', lineno: 1, colno: 206 },
+    },
+  ])('leaves $case untagged', ({ frame }) => {
+    const result = sentryBeforeSend(
+      eventWithFrames("Cannot read properties of undefined (reading 'up')", [
+        frame,
+      ]),
+      {},
+    )
+    expect(result).not.toBeNull()
+    expect(result?.tags?.error_origin).toBeUndefined()
+  })
+
+  it('keeps an app frame above an eval frame first-party', () => {
+    const result = sentryBeforeSend(
+      eventWithFrames('x is undefined', [
+        { function: 'eval', lineno: 1, colno: 206 },
+        { abs_path: APP_CHUNK, function: 'loadWorkflow' },
+      ]),
+      {},
+    )
+    expect(result).not.toBeNull()
+    expect(result?.tags?.error_origin).toBeUndefined()
+  })
+
+  it('keeps an app frame above anonymous frames first-party', () => {
+    const result = sentryBeforeSend(
+      eventWithFrames('x is undefined', [
+        { abs_path: '<anonymous>', lineno: 1, colno: 1 },
+        { abs_path: APP_CHUNK, function: 'loadWorkflow' },
+      ]),
+      {},
+    )
+    expect(result).not.toBeNull()
+    expect(result?.tags?.error_origin).toBeUndefined()
+  })
+
+  it.for(['[native code]', 'native', '   '])(
     'leaves origin untagged for an unidentifiable top frame %s',
     (path) => {
       const event = {

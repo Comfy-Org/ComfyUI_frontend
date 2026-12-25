@@ -155,7 +155,7 @@ describe('ComfyActionbar, a Start refused by a budget', () => {
     await user.click(await screen.findByTestId('deployment-switcher-trigger'))
     await user.click(
       await screen.findByRole('menuitemradio', {
-        name: 'Start Studio Build · staging',
+        name: 'Start staging · Studio Build',
       }),
     )
 
@@ -188,7 +188,7 @@ describe('ComfyActionbar, a Start refused by a budget', () => {
     await user.click(await screen.findByTestId('deployment-switcher-trigger'))
     await user.click(
       await screen.findByRole('menuitemradio', {
-        name: 'Start Studio Build · staging',
+        name: 'Start staging · Studio Build',
       }),
     )
 
@@ -205,7 +205,7 @@ describe('ComfyActionbar, a Start refused by a budget', () => {
     await user.click(await screen.findByTestId('deployment-switcher-trigger'))
     await user.click(
       await screen.findByRole('menuitemradio', {
-        name: 'Start Studio Build · staging',
+        name: 'Start staging · Studio Build',
       }),
     )
     await waitFor(() => expect(shownBudgetRefusals()).toHaveLength(1))

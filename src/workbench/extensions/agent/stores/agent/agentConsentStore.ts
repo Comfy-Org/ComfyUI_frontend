@@ -9,6 +9,7 @@ import { computed, ref, watch } from 'vue'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
 import { AuthStoreError } from '@/platform/auth/stores/authStore'
+import { isAccountScheduledForDeletion } from '@/platform/remote/ingest/ingestApiError'
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 import {
   getGlobalSetting,
@@ -42,15 +43,8 @@ export function agentConsentErrorTags(
     : undefined
 }
 
-/**
- * Failures raised while resolving the account and workspace scope, before any
- * consent request was sent: workspace setup failing (its message is translated,
- * so grouping by message splits one cause per language) or no signed-in scope
- * yet. Neither is the consent setting failing to load.
- */
 const workspaceScopeFailures = new WeakSet<object>()
 
-/** Workspace setup or sign-in failures the account recovers from; anything else (a 5xx, a bug) keeps error level. */
 function isRecoverableScopeFailure(error: object): error is Error {
   return (
     error instanceof AuthStoreError ||
@@ -60,13 +54,20 @@ function isRecoverableScopeFailure(error: object): error is Error {
 }
 
 /**
- * How a failed consent load or write is reported. A revoked session is a
- * warning carrying its code. A recoverable failure while resolving the
- * workspace scope, before any consent request was sent, is a warning grouped
- * by a stable fingerprint, since its message is translated. Every other
- * failure keeps error level and default grouping.
+ * Report level, tags and fingerprint for a failed consent load or write. An
+ * account scheduled for deletion is an expected refusal: Datadog only.
  */
 export function agentConsentFailureReport(
+  error: unknown,
+  errorType: string,
+): Pick<ReportErrorOptions, 'level' | 'tags' | 'fingerprint' | 'sentryMode'> {
+  const report = consentFailureReport(error, errorType)
+  return isAccountScheduledForDeletion(error)
+    ? { ...report, sentryMode: 'never' }
+    : report
+}
+
+function consentFailureReport(
   error: unknown,
   errorType: string,
 ): Pick<ReportErrorOptions, 'level' | 'tags' | 'fingerprint'> {

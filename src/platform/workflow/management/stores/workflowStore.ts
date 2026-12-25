@@ -232,6 +232,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
             versionContent.version,
           ),
           loadedVersion: versionContent.version,
+          versionId: versionContent.id,
         })
       }
       return {
@@ -242,19 +243,25 @@ export const useWorkflowStore = defineStore('workflow', () => {
     async saveRemote(workflow, state, content) {
       const meta = getProjectWorkflowMeta(workflow.instanceId)
       if (meta) {
+        const savingTracker = workflow.changeTracker
         const saved = await projectWorkflowsApi.saveVersion(meta.id, {
           base_version: meta.loadedVersion ?? meta.latestVersion,
           workflow_json: state,
         })
         const current = getProjectWorkflowMeta(workflow.instanceId)
         if (current) {
+          const savedContentStillLoaded =
+            workflow.changeTracker === savingTracker
           setProjectWorkflowMeta(workflow.instanceId, {
             ...current,
             latestVersion: Math.max(
               current.latestVersion,
               saved.latest_version,
             ),
-            loadedVersion: saved.latest_version,
+            ...(savedContentStillLoaded && {
+              loadedVersion: saved.latest_version,
+              versionId: saved.id,
+            }),
           })
         }
         return {
@@ -628,6 +635,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
         setProjectWorkflowMeta(workflow.instanceId, {
           ...meta,
           loadedVersion: undefined,
+          versionId: undefined,
         })
       }
       workflow.isModified = false
@@ -776,6 +784,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       delete_restorable: row.delete_restorable,
       latestVersion: row.latest_version,
       loadedVersion: previousMeta?.loadedVersion,
+      versionId: previousMeta?.versionId,
     })
     return versionChanged
   }
@@ -812,6 +821,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       setProjectWorkflowMeta(existing.instanceId, {
         ...meta,
         loadedVersion: undefined,
+        versionId: undefined,
       })
     }
     existing.unload()

@@ -171,6 +171,10 @@ describe('DocChangeCollector', () => {
     const changes = collector.take()
     expect(changes.interiorAdds?.get('def')).toEqual(new Set(['peer']))
     expect(changes.interiorLinkAdds?.get('def')).toEqual(new Set(['accepted']))
+    expect(changes.interiorRecoveredAdds?.get('def')).toEqual(new Set(['peer']))
+    expect(changes.interiorRecoveredLinkAdds?.get('def')).toEqual(
+      new Set(['accepted']),
+    )
   })
 
   it('collects nested peers on delivery, insertion and same-key replacement', () => {

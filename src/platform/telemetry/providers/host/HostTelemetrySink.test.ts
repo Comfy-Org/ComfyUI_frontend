@@ -368,8 +368,11 @@ describe('HostTelemetrySink', () => {
     {
       name: TelemetryEvents.AGENT_PANEL_OPENED,
       track: (sink: HostTelemetrySink) =>
-        sink.trackAgentPanelOpened({ source: 'topbar_button' }),
-      properties: { source: 'topbar_button' },
+        sink.trackAgentPanelOpened({
+          source: 'topbar_button',
+          auth_state: 'signed_out',
+        }),
+      properties: { source: 'topbar_button', auth_state: 'signed_out' },
     },
     {
       name: TelemetryEvents.NEW_TAB_SCREEN_SHOWN,
@@ -1007,6 +1010,27 @@ describe('HostTelemetrySink', () => {
     )
   })
 
+  it('forwards pushed-message lifecycle steps to the host bridge', () => {
+    new HostTelemetrySink().trackMessageLifecycleRecorded({
+      message_id: 'whats_new:0.50.0',
+      message_version: 1,
+      kind: 'expired',
+      attempt_id: 'attempt-1',
+      reason: 'stopped',
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      TelemetryEvents.MESSAGE_LIFECYCLE_RECORDED,
+      withBuild({
+        message_id: 'whats_new:0.50.0',
+        message_version: 1,
+        kind: 'expired',
+        attempt_id: 'attempt-1',
+        reason: 'stopped',
+      }),
+    )
+  })
+
   it('forwards version update surface impressions to the host bridge', () => {
     new HostTelemetrySink().trackVersionUpdateSurfaceShown({
       surface: 'release_toast',
@@ -1105,6 +1129,18 @@ describe('HostTelemetrySink', () => {
     expect(state.capture).toHaveBeenCalledExactlyOnceWith(
       'projects:switcher_opened',
       withBuild({ project_count_bucket: '2-5' }),
+    )
+  })
+
+  it('forwards lineage events with their name and properties to the host bridge', () => {
+    new HostTelemetrySink().trackLineageEvent({
+      name: 'lineage:export_created',
+      properties: { outcome: 'downloaded' },
+    })
+
+    expect(state.capture).toHaveBeenCalledExactlyOnceWith(
+      'lineage:export_created',
+      withBuild({ outcome: 'downloaded' }),
     )
   })
 
