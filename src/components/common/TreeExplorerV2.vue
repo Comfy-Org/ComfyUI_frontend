@@ -15,6 +15,7 @@
         "
       >
         <TreeVirtualizer
+          :key="isCompactTree ? 'compact' : 'default'"
           v-slot="{ item }"
           :estimate-size="isCompactTree ? 56 : 36"
           :text-content="(item) => item.label ?? ''"
