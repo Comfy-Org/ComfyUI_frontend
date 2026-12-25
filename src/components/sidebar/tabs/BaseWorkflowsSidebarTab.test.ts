@@ -1,7 +1,16 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { nextTick, watchEffect } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -22,6 +31,7 @@ import {
   setProjectWorkflowMeta,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useDialogStore } from '@/stores/dialogStore'
+import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import type {
   RenderedTreeExplorerNode,
   TreeExplorerNode,
@@ -176,6 +186,20 @@ const getLeafPaths = (
     .sort()
 }
 
+const mockMobileViewport = (matchesMobile: boolean) =>
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    fromPartial<MediaQueryList>({
+      media: query,
+      matches: matchesMobile && query.includes('max-width: 767'),
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }),
+  )
+
 describe('BaseWorkflowsSidebarTab', () => {
   beforeEach(() => {
     resetCapturedSearchRoot()
@@ -323,6 +347,42 @@ describe('BaseWorkflowsSidebarTab', () => {
 
     expect(getLeafPaths(getSearchRoot())).toEqual(['workflows/test-alpha.json'])
   })
+
+  it.for([
+    { viewport: 'mobile', matchesMobile: true, activeSidebarTabId: null },
+    {
+      viewport: 'desktop',
+      matchesMobile: false,
+      activeSidebarTabId: 'workflows',
+    },
+  ])(
+    'on $viewport, closes the sidebar after opening a workflow',
+    async ({ matchesMobile, activeSidebarTabId }) => {
+      const matchMediaSpy = mockMobileViewport(matchesMobile)
+      onTestFinished(() => matchMediaSpy.mockRestore())
+
+      const workflow = createMockWorkflow('workflows/mobile-target.json')
+      Object.assign(useWorkflowStore(), {
+        workflows: [workflow],
+        persistedWorkflows: [workflow],
+      })
+      const sidebarTabStore = useSidebarTabStore()
+      sidebarTabStore.activeSidebarTabId = 'workflows'
+      vi.mocked(useWorkflowService().openWorkflow).mockResolvedValueOnce(true)
+
+      renderComponent()
+      await userEvent.type(screen.getByRole('combobox'), 'mobile-target')
+      await nextTick()
+
+      const leafNode = getSearchRoot()?.children?.find(
+        (child) => child.data === workflow,
+      )
+      assert.exists(leafNode)
+      await leafNode.handleClick?.(new MouseEvent('click'))
+
+      expect(sidebarTabStore.activeSidebarTabId).toBe(activeSidebarTabId)
+    },
+  )
 
   it('duplicates a workflow from its sidebar context menu as a user activation', async () => {
     const workflow = createMockWorkflow('workflows/source.json')

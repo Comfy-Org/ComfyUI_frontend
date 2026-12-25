@@ -164,6 +164,7 @@ import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import SidebarTopArea from '@comfyorg/design-system/navigation/SidebarTopArea'
 import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import { cn } from '@comfyorg/tailwind-utils'
+import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -191,6 +192,7 @@ import { formatProjectWorkflowError } from '@/platform/workspace/projects/projec
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { mirrorNameOf } from '@/platform/workspace/projects/workflowCopyApi'
+import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { TreeExplorerNode, TreeNode } from '@/types/treeExplorerTypes'
 import {
@@ -244,6 +246,8 @@ const handleSearch = async (query: string) => {
 const workflowStore = useWorkflowStore()
 const workflowService = useWorkflowService()
 const workspaceStore = useWorkspaceStore()
+const sidebarTabStore = useSidebarTabStore()
+const isMobile = useBreakpoints(breakpointsTailwind).smaller('md')
 const { toastErrorHandler } = useErrorHandling()
 const expandedKeys = ref<Record<string, boolean>>({})
 const { expandNode, toggleNodeOnEvent } = useTreeExpansion(expandedKeys)
@@ -381,6 +385,10 @@ function workflowLeafActions(
   return actions
 }
 
+const closeSidebarOnMobile = () => {
+  if (isMobile.value) sidebarTabStore.activeSidebarTabId = null
+}
+
 const openSidebarWorkflow = async (
   workflow: ComfyWorkflow,
   type: WorkflowTreeType,
@@ -388,6 +396,7 @@ const openSidebarWorkflow = async (
   const projectMeta = getProjectWorkflowMeta(workflow.instanceId)
   if (!projectMeta) {
     await workflowService.openWorkflow(workflow, { initiator: 'user' })
+    closeSidebarOnMobile()
     return
   }
   const isAlreadyOpen =
@@ -402,6 +411,7 @@ const openSidebarWorkflow = async (
       initiator: 'user',
       isCurrent: () => currentProjectId() === expectedProjectId,
     })
+    closeSidebarOnMobile()
   } catch (error) {
     if (!isAbortError(error)) {
       toastErrorHandler(formatProjectWorkflowError(error))

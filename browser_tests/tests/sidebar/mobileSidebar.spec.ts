@@ -125,6 +125,45 @@ test.describe('properties panel on mobile', { tag: ['@mobile'] }, () => {
   })
 })
 
+test.describe('workflow selection on mobile', { tag: ['@mobile'] }, () => {
+  test.use({
+    initialSettings: { 'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar' },
+  })
+
+  test.afterEach(async ({ comfyPage }) => {
+    await comfyPage.workflow.setupWorkflowsDirectory({})
+  })
+
+  test('wraps long workflow labels and closes the sidebar after opening one', async ({
+    comfyPage,
+  }) => {
+    const workflowName = 'mobile-workflow-with-a-long-name-for-wrapping'
+    await comfyPage.workflow.setupWorkflowsDirectory({
+      [`${workflowName}.json`]: 'default.json',
+    })
+    const tab = comfyPage.menu.workflowsTab
+    await tab.open()
+    const item = tab.getPersistedItem(workflowName)
+    await expect(item).toBeVisible()
+    await expect
+      .poll(async () =>
+        item.evaluate((element) => {
+          const style = getComputedStyle(element)
+          return {
+            lineClamp: style.webkitLineClamp,
+            whiteSpace: style.whiteSpace,
+          }
+        }),
+      )
+      .toEqual({ lineClamp: '2', whiteSpace: 'normal' })
+
+    await item.click()
+
+    await expect(tab.panel).toBeHidden()
+    await expect(tab.selectedTabButton).toBeHidden()
+  })
+})
+
 test.describe('sidebar on desktop', { tag: ['@ui'] }, () => {
   test.use({
     initialSettings: { 'Comfy.Sidebar.Location': 'left' },
