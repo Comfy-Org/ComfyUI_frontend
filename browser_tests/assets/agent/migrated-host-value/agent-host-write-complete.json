@@ -1,0 +1,32 @@
+{
+  "op": "set_widget",
+  "op_id": "18f1bb090abecbe7dd62cf92a6f106b7",
+  "actor": "agent:probe:turn-1",
+  "base_version": 0,
+  "stamp": [0, "agent:probe:turn-1"],
+  "node_id": 62,
+  "widget": "text",
+  "value": "synthetic first agent prompt",
+  "old": "synthetic harbour at dawn",
+  "promoted": {
+    "instance_path": ["62"],
+    "value_index": 0,
+    "repair": {
+      "ids": {
+        "25.noise_seed": {
+          "input": "9ea7ffe0-d14f-4766-ad48-73436292282d",
+          "links": [3040688214605077]
+        }
+      }
+    },
+    "host_widgets_values": [
+      "synthetic first agent prompt",
+      "synthetic-unet-a.safetensors",
+      "synthetic-clip-b.safetensors",
+      "synthetic-vae-c.safetensors",
+      "synthetic-lora-d.safetensors",
+      true,
+      424242
+    ]
+  }
+}
