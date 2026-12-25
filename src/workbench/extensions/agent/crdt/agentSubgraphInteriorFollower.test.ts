@@ -19,7 +19,10 @@ import {
 } from 'vitest'
 import * as Y from 'yjs'
 
-import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
+import {
+  SUBGRAPH_INPUT_ID,
+  SUBGRAPH_OUTPUT_ID,
+} from '@/lib/litegraph/src/constants'
 import {
   LGraph,
   LGraphNode,
@@ -122,6 +125,8 @@ interface WorkflowOptions {
   secondHost?: boolean
   /** Seeds interior source node 8 feeding node 7's `detail` input. */
   seedSource?: boolean
+  /** Also feeds source node 8 to the subgraph output `result`. */
+  seedOutput?: boolean
 }
 
 function workflow(options: WorkflowOptions = {}): WorkflowJSON {
@@ -129,17 +134,20 @@ function workflow(options: WorkflowOptions = {}): WorkflowJSON {
   const subgraph = createTestSubgraph({
     rootGraph: graph,
     inputs: [{ name: 'value', type: 'NUMBER' }],
+    outputs: options.seedOutput ? [{ name: 'result', type: 'NUMBER' }] : [],
   })
   graph.subgraphs.set(subgraph.id, subgraph)
   const interior = LiteGraph.createNode('interior-node')!
   interior.id = toNodeId(7)
   subgraph.add(interior)
   subgraph.inputNode.slots[0].connect(interior.inputs[0], interior)
-  if (options.seedSource) {
+  if (options.seedSource || options.seedOutput) {
     const seed = LiteGraph.createNode('source')!
     seed.id = toNodeId(8)
     subgraph.add(seed)
     seed.connect(0, interior, 1)
+    if (options.seedOutput)
+      subgraph.outputNode.slots[0].connect(seed.outputs[0], seed)
   }
 
   const host = createTestSubgraphNode(subgraph, { id: 1 })
@@ -2078,6 +2086,7 @@ type ProjectedDefinition = Extract<
 interface InteriorLinkRecord {
   origin_id: unknown
   target_id: unknown
+  target_slot?: unknown
 }
 
 /** `definition` with its interior links narrowed to those `keep` accepts. */
@@ -2370,5 +2379,120 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     expect(ids).toHaveLength(2)
     expect(ids).toEqual(expect.arrayContaining(['7', '52']))
     expect(originInto(state, 52, 0)).toBeNull()
+  })
+
+  function isInputWire(link: InteriorLinkRecord) {
+    return String(link.origin_id) === String(SUBGRAPH_INPUT_ID)
+  }
+
+  function servesLinks(state: ReturnType<typeof startFollower>) {
+    return (state.instance.subgraph.asSerialisable().links ?? []).map(
+      (link) => `${link.origin_id}:${link.origin_slot}->${link.target_id}`,
+    )
+  }
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5053290604
+  it('removes a subgraph input wire that is the only link a peer replacement drops', () => {
+    const state = startFollower({ seedSource: true })
+    expect(originInto(state, 7, 0)).toBe(SUBGRAPH_INPUT_ID)
+
+    deliverBatch(
+      state,
+      [
+        replaceDefinition(state, (definition) =>
+          keepingLinks(definition, (link) => !isInputWire(link)),
+        ),
+      ],
+      1,
+    )
+
+    expect(originInto(state, 7, 0)).toBeNull()
+    expect(originInto(state, 7, 1)).toBe(toNodeId(8))
+    expect(state.instance.subgraph.inputs[0].linkIds).toEqual([])
+    expect(servesLinks(state)).toEqual(['8:0->7'])
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5053290604
+  it('removes a subgraph output wire a peer replacement drops, keeping its sibling link from the same output', () => {
+    const state = startFollower({ seedOutput: true })
+    const { subgraph } = state.instance
+    expect(subgraph.outputs[0].linkIds).toHaveLength(1)
+
+    deliverBatch(
+      state,
+      [
+        replaceDefinition(state, (definition) =>
+          keepingLinks(
+            definition,
+            (link) => String(link.target_id) !== String(SUBGRAPH_OUTPUT_ID),
+          ),
+        ),
+      ],
+      1,
+    )
+
+    expect(subgraph.outputs[0].linkIds).toEqual([])
+    expect(
+      [...subgraph.links.values()].some(
+        (link) => link.target_id === SUBGRAPH_OUTPUT_ID,
+      ),
+    ).toBe(false)
+    expect(originInto(state, 7, 1)).toBe(toNodeId(8))
+    expect(originInto(state, 7, 0)).toBe(SUBGRAPH_INPUT_ID)
+    expect(servesLinks(state)).toEqual(
+      expect.arrayContaining(['-10:0->7', '8:0->7']),
+    )
+    expect(servesLinks(state)).toHaveLength(2)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5053290604
+  it('removes a dropped subgraph input wire whose document id a root link holds, keeping the root link and the sibling wire', () => {
+    const state = startFollower()
+    deliver(
+      state,
+      {
+        op: 'connect',
+        link_id: 2,
+        from_node: 2,
+        from_slot: 0,
+        to_node: 1,
+        to_slot: 0,
+        link_type: 'NUMBER',
+      },
+      1,
+    )
+    forwardHostEdit(
+      state,
+      (definition) =>
+        setDocLink(definition, {
+          id: 2,
+          origin_id: SUBGRAPH_INPUT_ID,
+          origin_slot: 0,
+          target_id: 7,
+          target_slot: 1,
+          type: 'NUMBER',
+        }),
+      2,
+    )
+    const isSecondWire = (link: InteriorLinkRecord) =>
+      isInputWire(link) && link.target_slot === 1
+    expect(originInto(state, 7, 1)).toBe(SUBGRAPH_INPUT_ID)
+    expect(state.instance.subgraph.inputs[0].linkIds).toHaveLength(2)
+    expect(state.graph.links.get(toLinkId(2))?.target_id).toBe(toNodeId(1))
+
+    deliverBatch(
+      state,
+      [
+        replaceDefinition(state, (definition) =>
+          keepingLinks(definition, (link) => !isSecondWire(link)),
+        ),
+      ],
+      3,
+    )
+
+    expect(originInto(state, 7, 1)).toBeNull()
+    expect(originInto(state, 7, 0)).toBe(SUBGRAPH_INPUT_ID)
+    expect(state.instance.subgraph.inputs[0].linkIds).toHaveLength(1)
+    expect(state.graph.links.get(toLinkId(2))?.target_id).toBe(toNodeId(1))
   })
 })

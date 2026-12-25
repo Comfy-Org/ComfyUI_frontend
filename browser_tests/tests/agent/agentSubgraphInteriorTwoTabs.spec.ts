@@ -308,6 +308,61 @@ function withoutInterior(nodeId: number) {
   })
 }
 
+/** Each wire from a subgraph input, as `input->node type:input name`. */
+function documentInputWires(host: HostDoc): string[] {
+  const definition = zComfyWorkflow.parse(host.projection()).definitions
+    ?.subgraphs[0]
+  if (!definition) throw new Error('Missing subgraph definition')
+  return (definition.links ?? [])
+    .filter((link) => Number(link.origin_id) === -10)
+    .map((link) => {
+      const target = definition.nodes.find(
+        (node) => String(node.id) === String(link.target_id),
+      )
+      return `${definition.inputs?.[link.origin_slot]?.name}->${target?.type}:${target?.inputs?.[link.target_slot]?.name}`
+    })
+    .sort()
+}
+
+/**
+ * The subgraph input wires the canvas holds, the ones it would save, and the
+ * link ids each input still lists.
+ */
+function canvasInputWires(page: Page) {
+  return page.evaluate(() => {
+    const graph = window.app!.canvas.graph!
+    if (!('inputs' in graph)) throw new Error('Canvas is not in a subgraph')
+    const subgraph = graph as typeof graph & {
+      inputs: { name: string; linkIds: number[] }[]
+      asSerialisable(): {
+        links?: { id: number; origin_id: number }[]
+      }
+    }
+    const wires = [...subgraph.links.values()].filter(
+      (link) => Number(link.origin_id) === -10,
+    )
+    const label = (link: (typeof wires)[number]) => {
+      const target = subgraph.getNodeById(link.target_id)
+      return `${subgraph.inputs[link.origin_slot]?.name}->${target?.type}:${target?.inputs[link.target_slot]?.name}`
+    }
+    const saved = new Set(
+      (subgraph.asSerialisable().links ?? [])
+        .filter((link) => Number(link.origin_id) === -10)
+        .map((link) => link.id),
+    )
+    return {
+      live: wires.map(label).sort(),
+      saved: wires
+        .filter((link) => saved.has(link.id))
+        .map(label)
+        .sort(),
+      listed: subgraph.inputs.map(
+        ({ name, linkIds }) => `${name}:${linkIds.length}`,
+      ),
+    }
+  })
+}
+
 /** A `define_subgraph` `host` accepts as a replacement of its stored definition. */
 function replaceSeedDefinition(
   host: HostDoc,
@@ -1421,6 +1476,85 @@ test.describe(
               { timeout: 15_000 },
             )
             .toEqual([expected, expected])
+        })
+      } finally {
+        await close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5053290604
+    test('FE-5428 removes a subgraph input wire from both tabs when the Agent redefines the subgraph without only that wire', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        const before = documentInputWires(host)
+        const kept = before.filter((wire) => !wire.startsWith('positive->'))
+        expect(kept).toHaveLength(before.length - 1)
+        const interior = await canvasShape(tabs[0].page, tabs[0].seedIds)
+
+        await test.step('both tabs start with the positive input wired', async () => {
+          await expect
+            .poll(() =>
+              Promise.all(
+                tabs.map(
+                  async ({ page }) => (await canvasInputWires(page)).live,
+                ),
+              ),
+            )
+            .toEqual([before, before])
+        })
+
+        await test.step('one update redefines the subgraph without only that wire', async () => {
+          sendToAll(
+            tabs,
+            host.apply([
+              replaceSeedDefinition(host, (definition) => {
+                const links = definition.links as {
+                  origin_id: string | number
+                  origin_slot: number
+                  target_id: string | number
+                  target_slot: number
+                }[]
+                const docDefinition = zComfyWorkflow.parse(host.projection())
+                  .definitions?.subgraphs[0]
+                const positive = docDefinition?.inputs?.findIndex(
+                  (input) => input.name === 'positive',
+                )
+                return {
+                  ...definition,
+                  links: links.filter(
+                    (link) =>
+                      !(
+                        Number(link.origin_id) === -10 &&
+                        link.origin_slot === positive
+                      ),
+                  ),
+                }
+              }),
+            ]),
+          )
+          expect(documentInputWires(host)).toEqual(kept)
+          const listed = (await canvasInputWires(tabs[0].page)).listed.map(
+            (entry) => (entry.startsWith('positive:') ? 'positive:0' : entry),
+          )
+          await expect
+            .poll(
+              () => Promise.all(tabs.map(({ page }) => canvasInputWires(page))),
+              { timeout: 15_000 },
+            )
+            .toEqual([
+              { live: kept, saved: kept, listed },
+              { live: kept, saved: kept, listed },
+            ])
+          expect(
+            await Promise.all(
+              tabs.map(({ page, seedIds }) => canvasShape(page, seedIds)),
+            ),
+          ).toEqual([interior, interior])
         })
       } finally {
         await close()

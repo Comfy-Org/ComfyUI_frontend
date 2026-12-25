@@ -2623,20 +2623,25 @@ export class LiveGraphApplier {
     for (const [definitionId, links] of dropped) {
       const subgraph = graph.rootGraph.subgraphs.get(definitionId)
       if (!subgraph) continue
-      const kept = [...(docLinks.get(definitionId)?.values() ?? [])]
-      const names = slotNames.get(definitionId)
+      const names: DefinitionSlotNames = {
+        nodes: slotNames.get(definitionId),
+        inputs: definitionIoNames(doc, definitionId, 'inputs'),
+        outputs: definitionIoNames(doc, definitionId, 'outputs'),
+      }
+      const join = (link: InteriorLink) =>
+        liveJoinOfDocLink(link, subgraph, names, (docId) =>
+          this.liveInteriorNode(subgraph, definitionId, docId),
+        )
+      const kept = new Set(
+        [...(docLinks.get(definitionId)?.values() ?? [])].map(join),
+      )
       for (const link of links.values()) {
-        const live = [...subgraph.links.values()].find((candidate) =>
-          this.joinsDocLink(subgraph, definitionId, candidate, link, names),
+        const expected = join(link)
+        if (expected === undefined || kept.has(expected)) continue
+        const live = [...subgraph.links.values()].find(
+          (candidate) => liveJoinKey(candidate) === expected,
         )
-        if (
-          !live ||
-          kept.some((docLink) =>
-            this.joinsDocLink(subgraph, definitionId, live, docLink, names),
-          )
-        )
-          continue
-        this.try(context, () => subgraph.removeLink(live.id))
+        if (live) this.try(context, () => removeInteriorLink(subgraph, live))
       }
     }
   }
@@ -4964,6 +4969,19 @@ function holdsItem(doc: Y.Doc, item: DocItemId): boolean {
 
 function sameItem(a: DocItemId, b: DocItemId): boolean {
   return a.client === b.client && a.clock === b.clock
+}
+
+/**
+ * Removes interior link `live`. A link into a subgraph output is removed
+ * through that output, since `removeLink` alone leaves its link id behind.
+ */
+function removeInteriorLink(subgraph: Subgraph, live: LLink): void {
+  const output =
+    live.target_id === SUBGRAPH_OUTPUT_ID
+      ? subgraph.outputs.at(live.target_slot)
+      : undefined
+  if (output?.linkIds.includes(live.id)) output.disconnect()
+  else subgraph.removeLink(live.id)
 }
 
 function liveJoinKey(live: LLink): string {
