@@ -1,3 +1,12 @@
+import { isNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type {
+  AgentAnswerAccepted,
+  AgentAskKind,
+  AgentCancelAccepted,
+  AgentRunMode as AgentRunModePreference,
+  AgentThreadSummary,
+  AgentTurnAccepted as GeneratedAgentTurnAccepted,
+} from '@comfyorg/ingest-types'
 import {
   zAgentAdmissionError,
   zAgentAnswerAccepted,
@@ -19,17 +28,7 @@ import {
   zToolCallSummary,
   zWorkflowListResponse,
 } from '@comfyorg/ingest-types/zod'
-import type {
-  AgentAnswerAccepted,
-  AgentAskKind,
-  AgentCancelAccepted,
-  AgentRunMode as AgentRunModePreference,
-  AgentThreadSummary,
-  AgentTurnAccepted as GeneratedAgentTurnAccepted,
-} from '@comfyorg/ingest-types'
 import { z } from 'zod'
-
-import { isNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 
 export { zAgentAdmissionError, zAgentCancelAccepted }
 export type {
@@ -135,6 +134,7 @@ const zDownloadName = zGeneratedAgentToolCallData.shape.download
  * `started_at`/`finished_at` datetime) never gates the entry.
  */
 export const zPersistedToolCallSummary = zToolCallSummary.extend({
+  error_code: zToolCallSummary.shape.error_code.catch(undefined),
   id: z.string(),
   // `.nullish()`, matching `zSkillName` above: a Go pointer field serialized
   // without `omitempty` sends an explicit `null` rather than omitting the

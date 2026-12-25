@@ -1,55 +1,53 @@
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { escapeRegExp } from 'es-toolkit'
-import { render, screen, waitFor, within } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
-import type {
-  DeploymentCompatibility,
-  WorkspaceDeployment,
-  WorkspaceDeploymentList,
-} from '@/platform/workspace/api/workspaceApi'
-
-import enMessages from '@/locales/en/main.json'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { getComfyPlatformBaseUrl } from '@/config/comfyApi'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { getComfyPlatformBaseUrl } from '@/config/comfyApi'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import enMessages from '@/locales/en/main.json'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
-import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
-import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { takeLeavePromptSkip } from '@/platform/workflow/management/leavePrompt'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import {
   DEPLOYMENT_LISTING_BACKSTOP_MS,
   DEPLOYMENT_START_POLL_MS,
   DEPLOYMENT_VERSION_WATCH_MS,
 } from '@/platform/workspace/api/deploymentListingTimeouts'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import type {
+  DeploymentCompatibility,
+  WorkspaceDeployment,
+  WorkspaceDeploymentList,
+} from '@/platform/workspace/api/workspaceApi'
+import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import type {
   BuildStage,
   FollowedBuild,
 } from '@/platform/workspace/platformFrame/platformFrameBuild'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
+import PlatformFrameHost from '@/platform/workspace/platformFrame/PlatformFrameHost.vue'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
-import { useDialogStore } from '@/stores/dialogStore'
 import { api } from '@/scripts/api'
-
-import PlatformFrameHost from '@/platform/workspace/platformFrame/PlatformFrameHost.vue'
+import { useDialogStore } from '@/stores/dialogStore'
 
 import DeploymentSwitcher from './DeploymentSwitcher.vue'
 
@@ -227,7 +225,7 @@ describe('DeploymentSwitcher', () => {
     })
   })
 
-  it('names the Build then the deployment, as plain text, on the button and in the list', async () => {
+  it('names the deployment then the Build, as plain text, on the button and in the list', async () => {
     mockWorkspaceApi.listDeployments.mockResolvedValue({
       ...listing,
       picked_deployment_id: D2,
@@ -244,7 +242,7 @@ describe('DeploymentSwitcher', () => {
     expect(
       await screen.findByTestId('deployment-switcher-trigger'),
     ).toHaveAccessibleName(
-      "Running on Studio Build · Studio's <b>production</b> & R&D. Choose where this editor runs",
+      "Running on Studio's <b>production</b> & R&D · Studio Build. Choose where this editor runs",
     )
     await openList(user)
     const production = screen.getByTestId(`deployment-row-${D2}`)
@@ -253,26 +251,26 @@ describe('DeploymentSwitcher', () => {
       within(production).getByText("Studio's <b>production</b> & R&D"),
     ).toBeVisible()
     expect(screen.getByTestId(`deployment-row-${D1}`)).toHaveTextContent(
-      'Studio Buildstaging',
+      'stagingStudio Build',
     )
   })
 
   const rowColumns = [
     {
       row: D2,
-      title: 'Studio Build',
-      name: 'production',
+      title: 'production',
+      name: 'Studio Build',
       detail: 'v2',
       runOnDetail: 'v2',
       note: '',
     },
     {
       row: D1,
-      title: 'Studio Build',
-      name: 'staging',
+      title: 'staging',
+      name: 'Studio Build',
       detail: 'Stopped',
       runOnDetail: 'Start',
-      note: "Studio Build · staging isn't running. Start it on the Developer Platform, then pick it.",
+      note: "staging · Studio Build isn't running. Start it on the Developer Platform, then pick it.",
     },
     {
       row: D9,
@@ -293,7 +291,7 @@ describe('DeploymentSwitcher', () => {
   }
 
   it.for(rowColumns)(
-    'gives each row the same columns, the Build, the deployment, then the version when ready or else what choosing it does: $title $name $runOnDetail',
+    'gives each row the same columns, the deployment, the Build, then the version when ready or else what choosing it does: $title $name $runOnDetail',
     async (columns) => {
       mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
       const user = renderSwitcher()
@@ -345,7 +343,7 @@ describe('DeploymentSwitcher', () => {
       await focusProductionRow(text)
 
       expect(await screen.findByRole('tooltip')).toHaveTextContent(
-        'Studio Build · production · v2',
+        'production · Studio Build · v2',
       )
     },
   )
@@ -363,26 +361,26 @@ describe('DeploymentSwitcher', () => {
   }>([
     {
       status: 'ready',
-      text: 'Running on Studio Build · production',
-      name: 'Running on Studio Build · production. Choose where this editor runs',
+      text: 'Running on production · Studio Build',
+      name: 'Running on production · Studio Build. Choose where this editor runs',
     },
     {
       status: 'stopped',
-      text: "Running on Studio Build · production. It's stopped, so jobs won't run until it's started on the Developer Platform.",
-      name: "Running on Studio Build · production. It's stopped, so jobs won't run until it's started on the Developer Platform. Choose where this editor runs",
+      text: "Running on production · Studio Build. It's stopped, so jobs won't run until it's started on the Developer Platform.",
+      name: "Running on production · Studio Build. It's stopped, so jobs won't run until it's started on the Developer Platform. Choose where this editor runs",
     },
     {
       status: 'failed',
-      text: "Running on Studio Build · production. It isn't ready, so jobs won't run until it is.",
-      name: "Running on Studio Build · production. It isn't ready, so jobs won't run until it is. Choose where this editor runs",
+      text: "Running on production · Studio Build. It isn't ready, so jobs won't run until it is.",
+      name: "Running on production · Studio Build. It isn't ready, so jobs won't run until it is. Choose where this editor runs",
     },
     {
       status: 'starting',
-      text: "Running on Studio Build · production. It isn't ready, so jobs won't run until it is.",
-      name: "Running on Studio Build · production. It isn't ready, so jobs won't run until it is. Choose where this editor runs",
+      text: "Running on production · Studio Build. It isn't ready, so jobs won't run until it is.",
+      name: "Running on production · Studio Build. It isn't ready, so jobs won't run until it is. Choose where this editor runs",
     },
   ])(
-    'names the Build, deployment and any status on hover and to assistive tech, $status',
+    'names the deployment, Build and any status on hover and to assistive tech, $status',
     async ({ status, text, name }) => {
       mockWorkspaceApi.listDeployments.mockResolvedValue({
         ...listing,
@@ -461,12 +459,12 @@ describe('DeploymentSwitcher', () => {
       'aria-disabled',
     )
     expect(screen.getByTestId(`deployment-row-${D1}`)).toHaveAccessibleName(
-      'Start Studio Build · staging on the Developer Platform',
+      'Start staging · Studio Build on the Developer Platform',
     )
     expect(screen.queryByTestId('deployment-switcher-default')).toBeNull()
   })
 
-  it('names the Build beside the icon on a deployment', async () => {
+  it('names the deployment beside the icon, then its Build and version', async () => {
     mockWorkspaceApi.listDeployments.mockResolvedValue({
       ...listing,
       picked_deployment_id: D2,
@@ -474,11 +472,14 @@ describe('DeploymentSwitcher', () => {
     renderSwitcher()
 
     expect(
-      await screen.findByTestId('deployment-switcher-build-name'),
-    ).toHaveTextContent(/^Studio Build$/)
+      await screen.findByTestId('deployment-switcher-name'),
+    ).toHaveTextContent(/^production$/)
+    expect(
+      screen.getByTestId('deployment-switcher-build-name'),
+    ).toHaveTextContent(/^Studio Build v2$/)
   })
 
-  it('shows only the icon on a deployment without a Build name', async () => {
+  it('names only the deployment when it has no Build name', async () => {
     mockWorkspaceApi.listDeployments.mockResolvedValue({
       ...listing,
       picked_deployment_id: D2,
@@ -491,16 +492,21 @@ describe('DeploymentSwitcher', () => {
 
     const trigger = await screen.findByTestId('deployment-switcher-trigger')
     await waitFor(() => expect(trigger).toHaveAccessibleName(/production/))
+    expect(screen.getByTestId('deployment-switcher-name')).toHaveTextContent(
+      /^production$/,
+    )
     expect(
       screen.queryByTestId('deployment-switcher-build-name'),
     ).not.toBeInTheDocument()
   })
 
-  it('shows only the icon on Comfy Cloud', async () => {
+  it('labels the button Comfy Cloud when nothing is picked', async () => {
     mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
     renderSwitcher()
 
-    await screen.findByTestId('deployment-switcher-trigger')
+    expect(
+      await screen.findByTestId('deployment-switcher-name'),
+    ).toHaveTextContent(/^Comfy Cloud$/)
     expect(
       screen.queryByTestId('deployment-switcher-build-name'),
     ).not.toBeInTheDocument()
@@ -565,20 +571,20 @@ describe('DeploymentSwitcher', () => {
     {
       status: 'stopped',
       reason:
-        "Studio Build · staging isn't running. Start it on the Developer Platform, then pick it.",
+        "staging · Studio Build isn't running. Start it on the Developer Platform, then pick it.",
     },
     {
       status: 'failed',
       reason:
-        "Studio Build · staging isn't running. Start it on the Developer Platform, then pick it.",
+        "staging · Studio Build isn't running. Start it on the Developer Platform, then pick it.",
     },
     {
       status: 'provisioning',
-      reason: "Studio Build · staging is starting. Pick it once it's ready.",
+      reason: "staging · Studio Build is starting. Pick it once it's ready.",
     },
     {
       status: 'stopping',
-      reason: "Studio Build · staging isn't ready. Pick it once it's ready.",
+      reason: "staging · Studio Build isn't ready. Pick it once it's ready.",
     },
   ])(
     'says beside a $status row why it cannot be picked',
@@ -1355,7 +1361,7 @@ describe('DeploymentSwitcher', () => {
     await waitFor(() => expect(reload).toHaveBeenCalledOnce())
   })
 
-  it('lets an owner make any deployment the workspace default without switching to it, and names its Build', async () => {
+  it('lets an owner make any deployment the workspace default without switching to it, and names it', async () => {
     asOwner()
     mockWorkspaceApi.listDeployments.mockResolvedValue({
       ...listing,
@@ -1393,7 +1399,7 @@ describe('DeploymentSwitcher', () => {
     await openList(user)
     expect(
       screen.getByTestId('deployment-switcher-default-current'),
-    ).toHaveTextContent(/^Studio Build$/)
+    ).toHaveTextContent(/^staging$/)
     await openDefaultMenu(user)
     expect(screen.getByTestId(`default-row-${D1}`)).toHaveAttribute(
       'aria-checked',
@@ -1578,7 +1584,7 @@ describe('DeploymentSwitcher', () => {
         act: (user: ReturnType<typeof userEvent.setup>) =>
           user.click(screen.getByTestId(`deployment-row-${D2}`)),
         message:
-          "Switching to Studio Build · production reloads the tab. These workflows have changes that aren't saved yet.",
+          "Switching to production · Studio Build reloads the tab. These workflows have changes that aren't saved yet.",
       },
       {
         path: 'picking Comfy Cloud',
@@ -1608,7 +1614,7 @@ describe('DeploymentSwitcher', () => {
         act: (user: ReturnType<typeof userEvent.setup>) =>
           user.click(screen.getByTestId(`deployment-row-${D2}`)),
         message:
-          "Switching to Studio Build · production reloads the tab. These workflows have changes that aren't saved yet.",
+          "Switching to production · Studio Build reloads the tab. These workflows have changes that aren't saved yet.",
       },
       {
         path: 'changing the default this browser follows',
@@ -1620,7 +1626,7 @@ describe('DeploymentSwitcher', () => {
           await user.click(screen.getByTestId(`default-row-${D1}`))
         },
         message:
-          "Switching to Studio Build · staging reloads the tab. These workflows have changes that aren't saved yet.",
+          "Switching to staging · Studio Build reloads the tab. These workflows have changes that aren't saved yet.",
       },
       {
         path: 'reloading after its deployment changed',
@@ -1638,7 +1644,7 @@ describe('DeploymentSwitcher', () => {
         act: async (user: ReturnType<typeof userEvent.setup>) =>
           user.click(await screen.findByTestId('deployment-switcher-reload')),
         message:
-          "Reloading the tab runs it on Studio Build · production. These workflows have changes that aren't saved yet.",
+          "Reloading the tab runs it on production · Studio Build. These workflows have changes that aren't saved yet.",
       },
     ] satisfies {
       path: string
@@ -1857,15 +1863,15 @@ describe('DeploymentSwitcher', () => {
         await screen.findByTestId('deployment-switcher-trigger'),
       ).toHaveAttribute(
         'aria-label',
-        "Running on Vinh's R&D/Prod · production & co. Choose where this editor runs",
+        "Running on production & co · Vinh's R&D/Prod. Choose where this editor runs",
       )
       await openList(user)
       expect(screen.getByTestId(`deployment-row-${D1}`)).toHaveTextContent(
-        "Vinh's R&D/Prodstaging & co",
+        "staging & coVinh's R&D/Prod",
       )
       expect(
         screen.getByTestId('deployment-switcher-default-current'),
-      ).toHaveTextContent("Vinh's R&D/Prod")
+      ).toHaveTextContent('staging & co')
     })
 
     it("shows names with ', & and / as written in the reload notice", async () => {
@@ -1888,7 +1894,7 @@ describe('DeploymentSwitcher', () => {
       expect(
         await screen.findByTestId('deployment-switcher-changed'),
       ).toHaveTextContent(
-        "This browser now runs on Vinh's R&D/Prod · staging & co. Reload to get its nodes.",
+        "This browser now runs on staging & co · Vinh's R&D/Prod. Reload to get its nodes.",
       )
     })
   })
@@ -2088,7 +2094,7 @@ describe('DeploymentSwitcher', () => {
 
       const staging = screen.getByTestId(`deployment-row-${D1}`)
       const stagingNote =
-        "Studio Build · staging isn't running. Start it on the Developer Platform, then pick it. It cannot run this workflow. It is missing Power Lora Loader (rgthree)."
+        "staging · Studio Build isn't running. Start it on the Developer Platform, then pick it. It cannot run this workflow. It is missing Power Lora Loader (rgthree)."
       expect(staging).toHaveAccessibleDescription(stagingNote)
       await user.hover(staging)
       await vi.advanceTimersByTimeAsync(1_000)
@@ -2196,7 +2202,7 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
     await openList(user)
 
     const start = screen.getByRole('menuitemradio', {
-      name: 'Start Studio Build · staging',
+      name: 'Start staging · Studio Build',
     })
     expect(within(start).getByText('Start')).toBeVisible()
     await user.click(start)
@@ -2217,7 +2223,7 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
 
     expect(
       screen.queryByRole('menuitemradio', {
-        name: 'Start Studio Build · staging',
+        name: 'Start staging · Studio Build',
       }),
     ).toBeNull()
     expect(stagingRow()).toHaveAttribute('aria-disabled', 'true')
@@ -2237,7 +2243,7 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
 
     await user.click(
       screen.getByRole('menuitemradio', {
-        name: 'Start Studio Build · staging',
+        name: 'Start staging · Studio Build',
       }),
     )
     await waitFor(() =>
@@ -2276,19 +2282,19 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
 
     await user.click(
       screen.getByRole('menuitemradio', {
-        name: 'Start Studio Build · staging',
+        name: 'Start staging · Studio Build',
       }),
     )
     const problem = await screen.findByTestId('deployment-row-problem')
     expect(problem).toHaveTextContent(
-      "Studio Build · staging didn't start. The workspace has no credits left.",
+      "staging · Studio Build didn't start. The workspace has no credits left.",
     )
     expect(problem).toHaveTextContent('Add credits, then retry.')
     const retry = screen.getByRole('menuitemradio', {
-      name: 'Retry starting Studio Build · staging',
+      name: 'Retry starting staging · Studio Build',
     })
     expect(retry).toHaveAccessibleDescription(
-      "Studio Build · staging didn't start. The workspace has no credits left. Add credits, then retry.",
+      "staging · Studio Build didn't start. The workspace has no credits left. Add credits, then retry.",
     )
 
     await user.click(retry)
@@ -2412,7 +2418,7 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
         for (const text of absent) expect(problem).not.toHaveTextContent(text)
         expect(
           screen.getByRole('menuitemradio', {
-            name: 'Retry starting Studio Build · staging',
+            name: 'Retry starting staging · Studio Build',
           }),
         ).toBeVisible()
       },
@@ -2422,7 +2428,7 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
   function startStaging(user: ReturnType<typeof userEvent.setup>) {
     return user.click(
       screen.getByRole('menuitemradio', {
-        name: 'Start Studio Build · staging',
+        name: 'Start staging · Studio Build',
       }),
     )
   }
@@ -2470,7 +2476,7 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
       expect(within(stagingRow()).getByText('Start')).toBeVisible(),
     )
     expect(stagingRow()).toHaveAccessibleDescription(
-      'Studio Build · staging failed. Start it again to run jobs on it.',
+      'staging · Studio Build failed. Start it again to run jobs on it.',
     )
     expect(screen.queryByTestId('deployment-row-problem')).toBeNull()
   })
@@ -2637,7 +2643,7 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
 
     await user.click(
       screen.getByRole('menuitemradio', {
-        name: 'Start Studio Build · staging',
+        name: 'Start staging · Studio Build',
       }),
     )
     expect(
@@ -2646,7 +2652,7 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
 
     await user.click(
       screen.getByRole('menuitemradio', {
-        name: 'Start Studio Build · staging on the Developer Platform',
+        name: 'Start staging · Studio Build on the Developer Platform',
       }),
     )
     expect(openPage).toHaveBeenCalledWith(
@@ -2669,27 +2675,27 @@ describe('DeploymentSwitcher, starting a stopped deployment', () => {
       start: 'offered',
       offered: true,
       tooltip:
-        "Running on Studio Build · staging. It's stopped, so jobs won't run. Open this menu to start it.",
+        "Running on staging · Studio Build. It's stopped, so jobs won't run. Open this menu to start it.",
       notice:
-        "Studio Build · staging is stopped, so jobs won't run. Start it, or pick a ready deployment.",
+        "staging · Studio Build is stopped, so jobs won't run. Start it, or pick a ready deployment.",
     },
     {
       status: 'stopped',
       start: 'not offered',
       offered: false,
       tooltip:
-        "Running on Studio Build · staging. It's stopped, so jobs won't run until it's started on the Developer Platform.",
+        "Running on staging · Studio Build. It's stopped, so jobs won't run until it's started on the Developer Platform.",
       notice:
-        "Studio Build · staging is stopped, so jobs won't run. Start it, or pick a ready deployment.",
+        "staging · Studio Build is stopped, so jobs won't run. Start it, or pick a ready deployment.",
     },
     {
       status: 'failed',
       start: 'offered',
       offered: true,
       tooltip:
-        "Running on Studio Build · staging. It failed, so jobs won't run. Open this menu to start it again.",
+        "Running on staging · Studio Build. It failed, so jobs won't run. Open this menu to start it again.",
       notice:
-        "Studio Build · staging failed, so jobs won't run. Start it again, or pick a ready deployment.",
+        "staging · Studio Build failed, so jobs won't run. Start it again, or pick a ready deployment.",
     },
   ])(
     'says jobs will not run on a $status deployment this browser is on, on hover and at the top of the list, with Start $start',
@@ -2769,7 +2775,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     const pencil = within(
       screen.getByTestId(`deployment-row-${D2}`),
     ).getByTestId('deployment-row-edit')
-    expect(pencil).toHaveAccessibleName('Update Studio Build')
+    expect(pencil).toHaveAccessibleName('Update production')
 
     await user.click(pencil)
 
@@ -2961,7 +2967,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     { stage: 'building', buildFor: 'another deployment', deploymentId: D1 },
     { stage: 'deploying', buildFor: 'another deployment', deploymentId: D1 },
   ] as const)(
-    'keeps the Build name and its ready status beside the spinner while $stage $buildFor',
+    'keeps the deployment name and its ready status beside the spinner while $stage $buildFor',
     async ({ stage, deploymentId }) => {
       mockWorkspaceApi.listDeployments.mockResolvedValue({
         ...listing,
@@ -2974,14 +2980,14 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
       const trigger = await screen.findByTestId('deployment-switcher-trigger')
       await waitFor(() =>
         expect(
-          within(trigger).getByTestId('deployment-switcher-build-name'),
-        ).toHaveTextContent(/^Studio Build$/),
+          within(trigger).getByTestId('deployment-switcher-name'),
+        ).toHaveTextContent(/^production$/),
       )
       expect(
         within(trigger).getByTestId('deployment-switcher-building'),
       ).toBeInTheDocument()
       expect(trigger).toHaveAccessibleName(
-        'Running on Studio Build · production. Choose where this editor runs',
+        'Running on production · Studio Build. Choose where this editor runs',
       )
     },
   )
@@ -3086,7 +3092,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     },
     { stage: 'deploying', when: 'after the build', progress: null, left: null },
   ] as const)(
-    'shows a rough time left in place of the deployment name while $stage $when: $left',
+    'shows a rough time left in place of the Build name while $stage $when: $left',
     async ({ stage, progress, left }) => {
       mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
       following(stage, progress, {
@@ -3096,7 +3102,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
       await openList(user)
 
       const row = screen.getByTestId(`deployment-row-${D2}`)
-      expect(within(row).getByText('production')).toHaveClass('sr-only')
+      expect(within(row).getByText('Studio Build')).toHaveClass('sr-only')
       if (left) expect(row).toHaveTextContent(left)
       else expect(row).not.toHaveTextContent('min left')
     },
@@ -3201,7 +3207,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     const row = screen.getByTestId(`deployment-row-${D2}`)
     expect(within(row).queryByTestId('deployment-row-edit')).toBeNull()
     expect(within(row).getByTestId('deployment-row-open')).toHaveAccessibleName(
-      'Open Studio Build on Platform',
+      'Open production on Platform',
     )
     expect(row.getAttribute('aria-keyshortcuts')).toBe('O')
     expect(row).toHaveAccessibleDescription(

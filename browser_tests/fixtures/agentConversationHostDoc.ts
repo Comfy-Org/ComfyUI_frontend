@@ -16,17 +16,19 @@ import type {
   WidgetCatalog,
   WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
+import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import type { DocSubscribedData, DocUpdateData } from '@comfyorg/ingest-types'
+import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
+import type {
+  SparseIoSubgraph,
+  TupleLinkSubgraph,
+} from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import * as Y from 'yjs'
 
-import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import type { ServerDocFrame } from '@/workbench/extensions/agent/crdt/docFrameClient'
 import { DOC_PROTOCOL_VERSION } from '@/workbench/extensions/agent/crdt/docFrameClient'
 import type { GraphOperation } from '@/workbench/extensions/agent/crdt/graphOperations'
-
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
-import type { TupleLinkSubgraph } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
-import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { mintWireOps } from '@/workbench/extensions/agent/crdt/opEnvelope'
 
 const HOST_ACTOR = 'agent:comfy:host'
@@ -196,7 +198,9 @@ export class HostDoc {
     )
   }
 
-  seedDefinition(definition: ExportedSubgraph | TupleLinkSubgraph): HostFrame {
+  seedDefinition(
+    definition: ExportedSubgraph | TupleLinkSubgraph | SparseIoSubgraph,
+  ): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const minted = mint(
       { nodes: [], links: [], definitions: { subgraphs: [definition] } },
@@ -247,11 +251,89 @@ export class HostDoc {
     )
   }
 
+  /**
+   * A peer's deletion of interior link `linkId` from definition
+   * `definitionId`, as the host stores it. The multiplayer `disconnect` op
+   * addresses root links only, so the fixture writes the deletion directly.
+   */
+  deleteInteriorLink(definitionId: string, linkId: number): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const links = this.doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get(definitionId)
+      ?.get('links')
+    if (!(links instanceof Y.Map) || !links.has(String(linkId)))
+      throw new Error(
+        `Host definition ${definitionId} has no interior link ${linkId}`,
+      )
+    links.delete(String(linkId))
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
   replaceLink(link: HostLinkTuple): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const replacement = new Y.Array<unknown>()
     replacement.push(link)
     linksMap(this.doc).set(String(link[0]), replacement)
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
+  setInteriorLink(
+    definitionId: string,
+    link: {
+      id: number
+      origin_id: number
+      origin_slot: number
+      target_id: number
+      target_slot: number
+      type: string
+    },
+  ): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const links = this.doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get(definitionId)
+      ?.get('links')
+    if (!(links instanceof Y.Map))
+      throw new Error(`Host definition ${definitionId} has no links`)
+    this.doc.transact(() => {
+      const entry = new Y.Map<unknown>()
+      links.set(String(link.id), entry)
+      for (const [key, value] of Object.entries(link)) entry.set(key, value)
+    })
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
+  setDefinitionField(
+    definitionId: string,
+    key: string,
+    value: unknown,
+  ): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const definition = this.doc
+      .getMap<Y.Map<unknown>>('definitions')
+      .get(definitionId)
+    if (!(definition instanceof Y.Map))
+      throw new Error(`Host has no definition ${definitionId}`)
+    this.doc.transact(() => {
+      if (value === undefined) definition.delete(key)
+      else definition.set(key, value)
+    })
     this.seq += 1
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
@@ -273,6 +355,24 @@ export class HostDoc {
       throw new Error(`Host node ${String(nodeId)} has no named widget map`)
     }
     widgets.set(name, value)
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
+  setDocumentNodeProperties(
+    nodeId: number,
+    properties: Record<string, unknown>,
+  ): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const node = nodesMap(this.doc).get(String(nodeId))
+    if (!(node instanceof Y.Map)) {
+      throw new Error(`Host node ${String(nodeId)} does not exist`)
+    }
+    node.set('properties', properties)
     this.seq += 1
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),

@@ -41,6 +41,7 @@
       by="key"
       :disabled
       ignore-filter
+      loop
       selection-behavior="replace"
       :reset-search-term-on-select="false"
       @update:model-value="selectOption"
@@ -279,6 +280,13 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { isWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { cn } from '@comfyorg/tailwind-utils'
+import { maxBy } from 'es-toolkit'
 import {
   ComboboxPortal,
   ComboboxAnchor,
@@ -290,32 +298,25 @@ import {
   ComboboxTrigger,
   ComboboxVirtualizer,
 } from 'reka-ui'
-import { maxBy } from 'es-toolkit'
 import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
 import {
   resolveComboValues,
   useComboOptions,
 } from '@/renderer/extensions/vueNodes/widgets/composables/useComboOptions'
 import type { ComboItem } from '@/renderer/extensions/vueNodes/widgets/composables/useComboOptions'
 import { useRestoreFocusOnViewportPointer } from '@/renderer/extensions/vueNodes/widgets/composables/useRestoreFocusOnViewportPointer'
+import { replayComboboxNavigation } from '@/renderer/extensions/vueNodes/widgets/utils/replayComboboxNavigation'
 import {
   widgetLabel,
   widgetName,
   widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { replayComboboxNavigation } from '@/renderer/extensions/vueNodes/widgets/utils/replayComboboxNavigation'
+import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { useWidgetHeight } from '@/types/widgetTypes'
-import { isWidgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import { WidgetInputBaseClass } from './layout'
 import WidgetLayoutField from './layout/WidgetLayoutField.vue'

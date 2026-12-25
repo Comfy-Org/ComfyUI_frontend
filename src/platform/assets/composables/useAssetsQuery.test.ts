@@ -1,8 +1,8 @@
-import { effectScope, toValue, watch } from 'vue'
+import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { effectScope, toValue, watch } from 'vue'
 
 import { useAssetsQuery } from '@/platform/assets/composables/useAssetsQuery'
-import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
 import { api } from '@/scripts/api'
 
 // Ported from the deleted useAssetsQuery.test.ts (fe #16254, 606c2ac30b). Only the
@@ -50,6 +50,17 @@ function response(
   return new Response(JSON.stringify(body), {
     headers: { 'Content-Type': 'application/json' },
   })
+}
+
+function responseWithUnfinishedBody(signal?: AbortSignal | null): Response {
+  const body = new ReadableStream({
+    start(controller) {
+      signal?.addEventListener('abort', () =>
+        controller.error(new DOMException('aborted', 'AbortError')),
+      )
+    },
+  })
+  return new Response(body)
 }
 
 async function createList(
@@ -243,6 +254,30 @@ describe('useAssetsQuery stale invalidation', () => {
     expect(toValue(list.items).map(({ id }) => id)).toEqual(['newest', 'older'])
   })
 
+  it.for(['loadMore', 'loadNew'] as const)(
+    'can still load the next page after an invalidation cuts off the body of a %s',
+    async (load) => {
+      const list = await createList(
+        `stale-cuts-off-${load}`,
+        ['deleted', 'kept'],
+        { hasMore: true, nextCursor: 'page-2' },
+      )
+      fetchApiMock
+        .mockImplementationOnce((_url, init) =>
+          Promise.resolve(responseWithUnfinishedBody(init?.signal)),
+        )
+        .mockResolvedValueOnce(response(['older']))
+
+      const interrupted = list[load]()
+      await vi.waitFor(() => expect(fetchApiMock).toHaveBeenCalledTimes(2))
+      await list.invalidate(['deleted'])
+      await interrupted
+
+      expect(await list.loadMore()).toBe(true)
+      expect(toValue(list.items).map(({ id }) => id)).toEqual(['kept', 'older'])
+    },
+  )
+
   it('runs a full invalidation queued behind a stale-item invalidation', async () => {
     const list = await createList('stale-then-full', ['deleted', 'old'])
     fetchApiMock.mockResolvedValueOnce(response(['fresh']))
@@ -251,6 +286,37 @@ describe('useAssetsQuery stale invalidation', () => {
 
     expect(toValue(list.items).map(({ id }) => id)).toEqual(['fresh'])
   })
+})
+
+it('keeps the name search when loading further pages and new assets', async () => {
+  fetchApiMock.mockResolvedValueOnce(
+    response(['cat-2'], { hasMore: true, nextCursor: 'page-2' }),
+  )
+  const scope = effectScope()
+  onTestFinished(() => scope.stop())
+  const list = scope.run(() => useAssetsQuery({ name_contains: 'cat' }))!
+  await vi.waitFor(() => expect(toValue(list.isLoading)).toBe(false))
+
+  fetchApiMock.mockResolvedValueOnce(response(['cat-1']))
+  await list.loadMore()
+  fetchApiMock.mockResolvedValueOnce(response(['cat-3', 'cat-2']))
+  await list.loadNew()
+
+  expect(
+    fetchApiMock.mock.calls.map(([url]) => {
+      const { searchParams } = new URL(url, 'http://localhost')
+      return [searchParams.get('after'), searchParams.get('name_contains')]
+    }),
+  ).toEqual([
+    [null, 'cat'],
+    ['page-2', 'cat'],
+    [null, 'cat'],
+  ])
+  expect(toValue(list.items).map(({ id }) => id)).toEqual([
+    'cat-3',
+    'cat-2',
+    'cat-1',
+  ])
 })
 
 describe('useAssetsQuery loadNew in other orders', () => {

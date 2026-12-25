@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { maskEditorTest as test } from '@e2e/fixtures/helpers/MaskEditorHelper'
+import { expect } from '@playwright/test'
 
 interface UploadResponse {
   name: string
@@ -53,6 +52,26 @@ test.describe('Mask Editor load/save', { tag: '@vue-nodes' }, () => {
     await expect(dialog).toBeHidden()
     expect(observedContentType).toContain('multipart/form-data')
     expect(observedBodyLength).toBeGreaterThan(256)
+  })
+
+  test('Save names the source image on both masked uploads', async ({
+    comfyFiles,
+    maskEditor,
+  }) => {
+    const dialog = await maskEditor.openDialog()
+    await maskEditor.drawStrokeAndExpectPixels(dialog)
+    const originalRefs = await maskEditor.recordOriginalRefs(comfyFiles)
+
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(dialog).toBeHidden()
+
+    const sourceImage = { filename: 'image64x64.webp', type: 'input' }
+    expect(Object.fromEntries(originalRefs)).toEqual({
+      'clipspace-mask': sourceImage,
+      'clipspace-paint': null,
+      'clipspace-painted': null,
+      'clipspace-painted-masked': sourceImage,
+    })
   })
 
   test('Canvas dimensions match the loaded image', async ({ maskEditor }) => {

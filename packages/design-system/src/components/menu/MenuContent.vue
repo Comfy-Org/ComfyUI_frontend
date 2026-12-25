@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type {
   DropdownMenuContentEmits,
   DropdownMenuContentProps,
@@ -11,8 +12,6 @@ import {
 } from 'reka-ui'
 import { computed, provide } from 'vue'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 import { menuLevelKey, useSlotElement } from './menuLevel'
 import { menuContentClass } from './menuStyles'

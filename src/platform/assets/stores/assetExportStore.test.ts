@@ -1,10 +1,10 @@
+import type { AssetExportWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { TaskResponse } from '@comfyorg/api-client/taskSchema'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { assetService } from '@/platform/assets/services/assetService'
-import type { TaskResponse } from '@comfyorg/api-client/taskSchema'
-import type { AssetExportWsMessage } from '@comfyorg/api-client/executionTypes'
-import { api } from '@/scripts/api'
 import { useAssetExportStore } from '@/platform/assets/stores/assetExportStore'
+import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))
 
@@ -281,6 +281,41 @@ describe('useAssetExportStore polling', () => {
 })
 
 describe('assetExportStore triggerDownload', () => {
+  function observeDownloads() {
+    const attachedFrames: HTMLIFrameElement[] = []
+    const append = document.body.appendChild.bind(document.body)
+    vi.spyOn(document.body, 'appendChild').mockImplementation((node) => {
+      if (!(node instanceof HTMLIFrameElement)) return append(node)
+      attachedFrames.push(node)
+      return node
+    })
+    const linkClick = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {})
+    return {
+      downloads: () => attachedFrames.map((frame) => frame.src),
+      linkClick,
+    }
+  }
+
+  it('downloads a finished export without opening a tab the browser can block', async () => {
+    const url = 'https://storage.example.com/exports/e.zip?signature=abc'
+    vi.mocked(assetService.getExportDownloadUrl).mockResolvedValue({ url })
+    const { downloads, linkClick } = observeDownloads()
+    useAssetExportStore().trackExport('task-1')
+
+    dispatch(
+      createExportMessage({
+        task_id: 'task-1',
+        status: 'completed',
+        progress: 1,
+      }),
+    )
+
+    await vi.waitFor(() => expect(downloads()).toEqual([url]))
+    expect(linkClick).not.toHaveBeenCalled()
+  })
+
   it.for([
     {
       name: 'a server-relative URL under the API base',
@@ -305,12 +340,7 @@ describe('assetExportStore triggerDownload', () => {
       api.api_base = originalBase
     })
     vi.mocked(assetService.getExportDownloadUrl).mockResolvedValue({ url })
-    const clickedHrefs: string[] = []
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
-      this: HTMLAnchorElement,
-    ) {
-      clickedHrefs.push(this.href)
-    })
+    const { downloads } = observeDownloads()
     const store = useAssetExportStore()
     store.trackExport('task-1')
     const [exportJob] = store.exportList
@@ -318,7 +348,7 @@ describe('assetExportStore triggerDownload', () => {
 
     await store.triggerDownload(exportJob)
 
-    expect(clickedHrefs).toEqual([expected])
+    expect(downloads()).toEqual([expected])
   })
 
   it.for([
@@ -344,14 +374,15 @@ describe('assetExportStore triggerDownload', () => {
     vi.mocked(assetService.getExportDownloadUrl).mockResolvedValue({
       url,
     })
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click')
+    const { downloads, linkClick } = observeDownloads()
     const store = useAssetExportStore()
     store.trackExport('task-1')
     store.exportList[0].exportName = 'e.zip'
 
     await store.triggerDownload(store.exportList[0])
 
-    expect(click).not.toHaveBeenCalled()
+    expect(downloads()).toEqual([])
+    expect(linkClick).not.toHaveBeenCalled()
     expect(store.exportList[0].downloadError).toBe(
       'exportToast.unsupportedDownloadUrl',
     )

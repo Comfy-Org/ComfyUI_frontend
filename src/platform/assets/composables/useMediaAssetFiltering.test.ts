@@ -1,10 +1,9 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { fromPartial } from '@total-typescript/shoehorn'
-
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 
 import { useMediaAssetFiltering } from '@/platform/assets/composables/useMediaAssetFiltering'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 
 interface AssetSpec {
   id: string
@@ -403,23 +402,26 @@ describe('useMediaAssetFiltering', () => {
     })
   })
 
-  describe('assets that arrive sorted', () => {
-    it('keeps their order, also when a search matches some better than others', async () => {
-      const assets = ref<AssetItem[]>([
-        makeAsset({ id: 'typo', name: 'forrest.png', createTime: 1 }),
-        makeAsset({ id: 'other', name: 'city.png', createTime: 3 }),
-        makeAsset({ id: 'exact', name: 'forest.png', createTime: 2 }),
-      ])
-      const { searchQuery, filteredAssets } = useMediaAssetFiltering(assets, {
-        isSorted: true,
+  describe('assets the server searched and sorted', () => {
+    it('keeps every asset in its order, also one the local search would not match', async () => {
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
       })
-      expect(ids(filteredAssets.value)).toEqual(['typo', 'other', 'exact'])
+      const assets = ref<AssetItem[]>([
+        makeAsset({ id: 'old', name: 'forest.png', createTime: 1 }),
+        makeAsset({ id: 'unlike', name: 'city.png', createTime: 3 }),
+        makeAsset({ id: 'video', name: 'forest.mp4', createTime: 2 }),
+      ])
+      const { searchQuery, mediaTypeFilters, filteredAssets } =
+        useMediaAssetFiltering(assets, { isServerQueried: true })
 
       searchQuery.value = 'forest'
+      await vi.advanceTimersByTimeAsync(100)
+      expect(ids(filteredAssets.value)).toEqual(['old', 'unlike', 'video'])
 
-      await vi.waitFor(() =>
-        expect(ids(filteredAssets.value)).toEqual(['typo', 'exact']),
-      )
+      mediaTypeFilters.value = ['image']
+      expect(ids(filteredAssets.value)).toEqual(['old', 'unlike'])
     })
   })
 

@@ -1,13 +1,6 @@
-import type {
-  WorkflowReference,
-  WorkflowReferenceMetadata,
-  WorkflowReferenceOption,
-} from '@/workbench/extensions/agent/types/workflowReference'
-import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
-import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
-import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
-import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
-import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { useTelemetry } from '@comfyorg/telemetry'
+import userEvent from '@testing-library/user-event'
 import {
   isInaccessible,
   render,
@@ -15,7 +8,6 @@ import {
   waitFor,
   within,
 } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import {
   assert,
   beforeEach,
@@ -29,17 +21,26 @@ import { defineComponent, h, nextTick, ref, shallowRef } from 'vue'
 import type { ShallowRef } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { isNodeEmphasized } from '@/systems/nodeEmphasisSystem'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { consultEscapeOverride } from '@/platform/keybindings/escapeOverride'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useTelemetry } from '@comfyorg/telemetry'
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { api } from '@/scripts/api'
-import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
+import { isNodeEmphasized } from '@/systems/nodeEmphasisSystem'
 import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
+import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
+import type {
+  WorkflowReference,
+  WorkflowReferenceMetadata,
+  WorkflowReferenceOption,
+} from '@/workbench/extensions/agent/types/workflowReference'
 import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
+
 import Composer from './Composer.vue'
 import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSetup'
 
@@ -1011,6 +1012,74 @@ describe('Composer', () => {
     })
     expect(consultEscapeOverride(event)).toBe(true)
     expect(emitted().stop).toHaveLength(1)
+  })
+
+  describe('when the browser rejects the caret restore on Send (Android IME)', () => {
+    // Android keyboards can change the editor text before ProseMirror reads
+    // it, so restoring the caret points past the end of a text node and the
+    // browser throws IndexSizeError.
+    function rejectCaretRestore(times: 'once' | 'always') {
+      const reject = () => {
+        throw new DOMException(
+          "Failed to execute 'collapse' on 'Selection': The offset 10 is larger than the node's length (9).",
+          'IndexSizeError',
+        )
+      }
+      const collapse = vi.spyOn(Selection.prototype, 'collapse')
+      if (times === 'once') collapse.mockImplementationOnce(reject)
+      else collapse.mockImplementation(reject)
+      onTestFinished(() => collapse.mockRestore())
+      document.getSelection()?.removeAllRanges()
+      return collapse
+    }
+
+    function promptText(textbox: HTMLElement): Text {
+      const walker = document.createTreeWalker(textbox, NodeFilter.SHOW_TEXT)
+      const text = walker.nextNode()
+      assert(text instanceof Text)
+      return text
+    }
+
+    it('still sends and keeps the composer editable', async () => {
+      useAgentComposerStore().setText('run this')
+      const { emitted } = mount()
+      const collapse = rejectCaretRestore('always')
+
+      await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+      expect(collapse).toHaveBeenCalled()
+      expect(emitted().send).toEqual([['run this', []]])
+      expect(screen.getByRole('textbox')).toHaveFocus()
+
+      collapse.mockRestore()
+      const text = promptText(screen.getByRole('textbox'))
+      document.getSelection()?.collapse(text, text.length)
+      await userEvent.keyboard(' now')
+      await waitFor(() =>
+        expect(useAgentComposerStore().draft).toBe('run this now'),
+      )
+    })
+
+    it('sends the text on screen, not the text ProseMirror has not read yet', async () => {
+      useAgentComposerStore().setText('run this')
+      const { emitted } = mount()
+      const textbox = screen.getByRole('textbox')
+      const sendButton = screen.getByRole('button', { name: 'Send' })
+      sendButton.focus()
+      rejectCaretRestore('once')
+
+      // The keyboard commits a character and the user taps Send before the
+      // editor reads that change.
+      const text = promptText(textbox)
+      text.data = 'run this!'
+      sendButton.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true }),
+      )
+      await nextTick()
+
+      expect(emitted().send).toEqual([['run this!', []]])
+      expect(textbox).toHaveFocus()
+    })
   })
 
   it('stops the run on Escape after clicking Send without moving focus (Safari/Firefox)', async () => {

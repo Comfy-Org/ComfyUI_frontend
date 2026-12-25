@@ -1,18 +1,21 @@
+import type { AssetExportWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { TaskResponse, TaskStatus } from '@comfyorg/api-client/taskSchema'
 import { useIntervalFn } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
-import { assetService } from '@/platform/assets/services/assetService'
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { TaskResponse, TaskStatus } from '@comfyorg/api-client/taskSchema'
+import { t } from '@/i18n'
+import {
+  resolveExportDownload,
+  saveAttachmentInBackground,
+} from '@/platform/assets/utils/exportDownload'
 import type { TaskId, TaskResult } from '@/platform/tasks/services/taskService'
 import {
   TaskNotFoundError,
   taskService,
 } from '@/platform/tasks/services/taskService'
-import type { AssetExportWsMessage } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
-import { t } from '@/i18n'
 
 export interface AssetExport {
   taskId: TaskId
@@ -90,33 +93,6 @@ function settleUnknownExportStatus(
   return true
 }
 
-function resolveExportDownloadUrl(
-  url: string,
-): { ok: true; value: URL } | { ok: false; error: string } {
-  const trimmedUrl = url.trim()
-  if (
-    !trimmedUrl ||
-    trimmedUrl.startsWith('//') ||
-    trimmedUrl.startsWith('\\') ||
-    trimmedUrl.startsWith('/\\')
-  ) {
-    return { ok: false, error: t('exportToast.unsupportedDownloadUrl') }
-  }
-  const resolvedUrl = trimmedUrl.startsWith('/')
-    ? api.apiURL(trimmedUrl)
-    : trimmedUrl
-  let parsedUrl: URL
-  try {
-    parsedUrl = new URL(resolvedUrl, document.baseURI)
-  } catch {
-    return { ok: false, error: t('exportToast.unsupportedDownloadUrl') }
-  }
-  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
-    return { ok: false, error: t('exportToast.unsupportedDownloadUrl') }
-  }
-  return { ok: true, value: parsedUrl }
-}
-
 export const useAssetExportStore = defineStore('assetExport', () => {
   const exports = ref<Map<TaskId, AssetExport>>(new Map())
   const pollingTaskIds = new Set<TaskId>()
@@ -156,40 +132,20 @@ export const useAssetExportStore = defineStore('assetExport', () => {
     if (!force && (exp.downloadTriggered || !exp.exportName)) return
     exp.downloadTriggered = true
 
-    try {
-      exp.downloadError = undefined
-      const { url } = await assetService.getExportDownloadUrl(exp.exportName)
-      const resolvedUrl = resolveExportDownloadUrl(url)
-      if (!resolvedUrl.ok) {
-        exp.downloadError = resolvedUrl.error
-        exp.downloadTriggered = false
-        useToast().error(
-          t('exportToast.downloadFailed', { name: exp.exportName }),
-          { description: resolvedUrl.error },
-        )
-        return
-      }
-      const link = document.createElement('a')
-      link.href = resolvedUrl.value.href
-      link.download = exp.exportName
-      link.style.display = 'none'
-      link.target = '_blank'
-      link.rel = 'noopener noreferrer'
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      exp.downloadError = message
-      exp.downloadTriggered = false
-
-      useToast().error(
-        t('exportToast.downloadFailed', {
-          name: exp.exportName,
-        }),
-        { description: message },
-      )
+    exp.downloadError = undefined
+    const download = await resolveExportDownload(exp.exportName)
+    if (download.ok) {
+      saveAttachmentInBackground(download.url)
+      return
     }
+    exp.downloadError = download.error.message
+    exp.downloadTriggered = false
+    useToast().error(
+      t('exportToast.downloadFailed', { name: exp.exportName }),
+      {
+        description: download.error.message,
+      },
+    )
   }
 
   function handleAssetExport(data: AssetExportWsMessage) {

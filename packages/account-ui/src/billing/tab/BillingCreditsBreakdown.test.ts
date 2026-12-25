@@ -1,13 +1,12 @@
-import { render, screen } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
-
 import type {
   CreditsFlyoutPlan,
   CreditsFlyoutState,
 } from '@comfyorg/account-core/billing'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it } from 'vitest'
 
-import BillingCreditsBreakdown from './BillingCreditsBreakdown.vue'
 import { creditsBreakdownCopy } from './__fixtures__/creditsCardCopy'
+import BillingCreditsBreakdown from './BillingCreditsBreakdown.vue'
 
 const PLAN: CreditsFlyoutPlan = {
   kind: 'plan',
@@ -90,6 +89,56 @@ describe('BillingCreditsBreakdown', () => {
     expect(topUp()).toBe('788')
     expect(shows('Pending usage deducted: 286 credits')).toBe(true)
     expect(shows("Buying credits doesn't start a Cloud plan.")).toBe(true)
+  })
+
+  it.for<{ case: string; state: CreditsFlyoutState; uncovered: string | null }>(
+    [
+      {
+        case: 'a plan with uncovered usage',
+        state: {
+          ...PLAN,
+          availableCents: -100,
+          planCents: 0,
+          topUpCents: 0,
+          uncoveredUsageCents: 100,
+        },
+        uncovered: '-211',
+      },
+      {
+        case: 'no plan with uncovered usage',
+        state: { kind: 'noPlan', topUpCents: 0, uncoveredUsageCents: 100 },
+        uncovered: '-211',
+      },
+      {
+        case: 'usage that credits cover',
+        state: { ...PLAN, uncoveredUsageCents: 0 },
+        uncovered: null,
+      },
+      {
+        case: 'uncovered usage of exactly half a credit',
+        state: { ...PLAN, uncoveredUsageCents: 50 / 211 },
+        uncovered: null,
+      },
+      { case: 'no served split', state: PLAN, uncovered: null },
+    ],
+  )('deducts uncovered usage in one row for $case', ({ state, uncovered }) => {
+    renderBreakdown(state)
+
+    expect(textOf('credits-breakdown-uncovered')).toBe(uncovered)
+    expect(shows('Uncovered usage')).toBe(uncovered !== null)
+  })
+
+  it('keeps the top-up note below the uncovered usage row', () => {
+    renderBreakdown(
+      { kind: 'noPlan', topUpCents: 0, uncoveredUsageCents: 100 },
+      'Top-up note',
+    )
+
+    expect(
+      screen
+        .getByText('Uncovered usage')
+        .compareDocumentPosition(screen.getByText('Top-up note')),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
   it('shows dashes and no bar when the balance is unavailable', () => {

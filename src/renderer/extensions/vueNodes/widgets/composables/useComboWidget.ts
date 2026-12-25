@@ -1,29 +1,30 @@
-import { ref, toValue } from 'vue'
-
-import MultiSelectWidget from '@/components/graph/widgets/MultiSelectWidget.vue'
-import { registerComboWidgetInventory } from '@/core/graph/widgets/comboWidgetInventory'
-import { syncPromotedComboHostOptions } from '@/core/graph/widgets/syncPromotedComboHostOptions'
-import { t } from '@/i18n'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { isComboWidget } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
-import { assetService } from '@/platform/assets/services/assetService'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { getAssetFilename } from '@comfyorg/assets-core/metadata'
-import { createAssetWidget } from '@/platform/assets/integration/createAssetWidget'
-import { isCloud } from '@/platform/distribution/types'
-import { useDeploymentLibraryModelsStore } from '@/platform/workspace/stores/deploymentLibraryModelsStore'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
+import { transformInputSpecV2ToV1 } from '@comfyorg/object-info-parser/migration'
 import type {
   ComboInputSpec,
   InputSpec,
 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { isComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { transformInputSpecV2ToV1 } from '@comfyorg/object-info-parser/migration'
+import { ref, toValue } from 'vue'
+
+import MultiSelectWidget from '@/components/graph/widgets/MultiSelectWidget.vue'
+import { registerComboWidgetInventory } from '@/core/graph/widgets/comboWidgetInventory'
+import { syncPromotedComboHostOptions } from '@/core/graph/widgets/syncPromotedComboHostOptions'
+import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
+import { t } from '@/i18n'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { isComboWidget } from '@/lib/litegraph/src/litegraph'
+import { createAssetWidget } from '@/platform/assets/integration/createAssetWidget'
+import { assetService } from '@/platform/assets/services/assetService'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { isFullVae, LOAD_VAE_NODE } from '@/platform/assets/utils/loadVaeModels'
+import { isCloud } from '@/platform/distribution/types'
+import { useDeploymentLibraryModelsStore } from '@/platform/workspace/stores/deploymentLibraryModelsStore'
 import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
 import type { BaseDOMWidget } from '@/types/domWidget'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
-import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
 
 import { useRemoteWidget } from './useRemoteWidget'
@@ -224,7 +225,8 @@ function resolveCloudDefault(
     if (inAssets) return specDefault
   }
   // empty filename → undefined (shows placeholder)
-  const filename = assets.length ? getAssetFilename(assets[0]) : undefined
+  const first = nodeType === LOAD_VAE_NODE ? assets.find(isFullVae) : assets[0]
+  const filename = first && getAssetFilename(first)
   return filename || undefined
 }
 

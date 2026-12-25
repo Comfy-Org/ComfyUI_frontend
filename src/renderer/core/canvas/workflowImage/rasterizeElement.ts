@@ -2,9 +2,9 @@ import type {
   HasBoundingRect,
   RectTuple,
 } from '@comfyorg/shared-frontend-utils/geometry'
+import { parseUrl } from '@comfyorg/shared-frontend-utils/urlSafety'
 
 import { createBounds } from '@/lib/litegraph/src/measure'
-import { parseUrl } from '@comfyorg/shared-frontend-utils/urlSafety'
 
 const XHTML_NS = 'http://www.w3.org/1999/xhtml'
 const SVG_NS = 'http://www.w3.org/2000/svg'

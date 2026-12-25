@@ -1,11 +1,3 @@
-import type { Page, WebSocketRoute } from '@playwright/test'
-import type { ApplyOutcome } from '@comfyorg/comfy-multi-player'
-import type { AgentAskServerFrame } from '@comfyorg/ingest-types'
-
-import {
-  DOC_PROTOCOL_VERSION,
-  parseServerDocFrame,
-} from '@/workbench/extensions/agent/crdt/docFrameClient'
 import type {
   ExecutedWsMessage,
   ExecutingWsMessage,
@@ -17,18 +9,25 @@ import type {
   ProgressWsMessage,
   StatusWsMessage,
 } from '@comfyorg/api-client/executionTypes'
-import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import { parseAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
+import type { ApplyOutcome } from '@comfyorg/comfy-multi-player'
+import type { AgentAskServerFrame } from '@comfyorg/ingest-types'
 import type { HostDoc, HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { isValidDocOpsBatch, parseWireOps } from '@e2e/fixtures/agentWireFrame'
 import type {
   ParsedWireBatch,
   WireOpEnvelope,
 } from '@e2e/fixtures/agentWireFrame'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
+import type { Page, WebSocketRoute } from '@playwright/test'
 import { isPlainObject } from 'es-toolkit'
+
+import {
+  DOC_PROTOCOL_VERSION,
+  parseServerDocFrame,
+} from '@/workbench/extensions/agent/crdt/docFrameClient'
+import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import { parseAgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const SUBSCRIBE_TIMEOUT = 15_000
 
@@ -159,6 +158,7 @@ export class AgentFollowerHostSocket {
   private comfySocket: WebSocketRoute | null = null
   private comfyConnections = 0
   private connections = 0
+  private readonly socketTokens: Array<string | null> = []
   private unansweredHumanBatches = 0
   private rejectedHumanBatches = 0
   private holdRejections = false
@@ -265,6 +265,7 @@ export class AgentFollowerHostSocket {
         return
       }
       this.connections += 1
+      this.socketTokens.push(new URL(socket.url()).searchParams.get('token'))
       this.socket = socket
       socket.onMessage((raw) => this.onClientFrame(raw))
     })
@@ -652,6 +653,11 @@ export class AgentFollowerHostSocket {
 
   connectionCount(): number {
     return this.connections
+  }
+
+  /** The `token` query value each agent socket connection opened with, oldest first. */
+  connectionTokens(): Array<string | null> {
+    return [...this.socketTokens]
   }
 
   async disconnect(): Promise<void> {

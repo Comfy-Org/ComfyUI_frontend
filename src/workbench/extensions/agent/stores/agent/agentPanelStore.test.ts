@@ -1,10 +1,12 @@
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { nextTick } from 'vue'
-
 import { useTelemetry } from '@comfyorg/telemetry'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { computed, nextTick } from 'vue'
+
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { api } from '@/scripts/api'
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 import { getAgentPanelOpen } from '@/platform/telemetry/utils/getAgentPanelOpen'
 
@@ -153,6 +155,7 @@ describe('agentPanelStore engagement telemetry', () => {
     await nextTick()
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
       source: 'restored',
+      auth_state: 'signed_out',
     })
 
     vi.advanceTimersByTime(3000)
@@ -177,6 +180,7 @@ describe('agentPanelStore engagement telemetry', () => {
 
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenLastCalledWith({
       source: 'restored',
+      auth_state: 'signed_out',
     })
     expect(store.isOpen).toBe(true)
     expect(store.reportedFreeUseImpression).toBe(false)
@@ -193,6 +197,7 @@ describe('agentPanelStore engagement telemetry', () => {
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledTimes(1)
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
       source: 'topbar_button',
+      auth_state: 'signed_out',
     })
   })
 
@@ -233,6 +238,7 @@ describe('agentPanelStore engagement telemetry', () => {
       useTelemetry()!.trackAgentPanelOpened,
     ).toHaveBeenCalledExactlyOnceWith({
       source: 'automatic_consent',
+      auth_state: 'signed_out',
     })
   })
 
@@ -254,6 +260,7 @@ describe('agentPanelStore engagement telemetry', () => {
     expect(store.isVisible).toBe(true)
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
       source: 'restored',
+      auth_state: 'signed_out',
     })
 
     store.suppressRestoredOpen()
@@ -277,6 +284,7 @@ describe('agentPanelStore engagement telemetry', () => {
     expect(store.isVisible).toBe(true)
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
       source: 'restored',
+      auth_state: 'signed_out',
     })
   })
 
@@ -294,7 +302,10 @@ describe('agentPanelStore engagement telemetry', () => {
     expect(store.isVisible).toBe(true)
     expect(
       useTelemetry()!.trackAgentPanelOpened,
-    ).toHaveBeenCalledExactlyOnceWith({ source: 'topbar_button' })
+    ).toHaveBeenCalledExactlyOnceWith({
+      source: 'topbar_button',
+      auth_state: 'signed_out',
+    })
   })
 
   it('shows a held panel when the user toggles it', async () => {
@@ -318,6 +329,7 @@ describe('agentPanelStore engagement telemetry', () => {
     expect(store.isOpen).toBe(true)
     expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
       source: 'topbar_button',
+      auth_state: 'signed_out',
     })
 
     vi.advanceTimersByTime(5000)
@@ -358,6 +370,49 @@ describe('agentPanelStore engagement telemetry', () => {
     store.close('close_button')
     store.close('close_button')
     expect(useTelemetry()!.trackAgentPanelClosed).not.toHaveBeenCalled()
+  })
+})
+
+describe('agentPanelStore opened telemetry auth state', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it.for([
+    { initialized: false, signedIn: false, expected: 'unknown' },
+    { initialized: true, signedIn: false, expected: 'signed_out' },
+    { initialized: true, signedIn: true, expected: 'signed_in' },
+  ] as const)(
+    'reports $expected when the panel opens',
+    async ({ initialized, signedIn, expected }) => {
+      Object.assign(useCurrentUser(), {
+        isAuthInitialized: computed(() => initialized),
+        isLoggedIn: computed(() => signedIn),
+      })
+      const store = useConsentedAgentPanelStore()
+      store.enabled = true
+      await nextTick()
+
+      store.open('topbar_button')
+
+      expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
+        source: 'topbar_button',
+        auth_state: expected,
+      })
+    },
+  )
+
+  it('reports the auth state on a restored open', async () => {
+    localStorage.setItem(OPEN_STORAGE_KEY, 'true')
+    const store = useConsentedAgentPanelStore()
+
+    store.enabled = true
+    await nextTick()
+
+    expect(useTelemetry()!.trackAgentPanelOpened).toHaveBeenCalledWith({
+      source: 'restored',
+      auth_state: 'signed_out',
+    })
   })
 })
 

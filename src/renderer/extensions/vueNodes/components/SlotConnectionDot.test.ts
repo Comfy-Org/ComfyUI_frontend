@@ -1,11 +1,10 @@
-import { describe, expect, it } from 'vitest'
-
-import { render, screen } from '@testing-library/vue'
-
-import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { slotId } from '@comfyorg/graph-model/slotId'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it } from 'vitest'
+
+import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 
 import SlotConnectionDot from './SlotConnectionDot.vue'
 
@@ -52,5 +51,79 @@ describe('SlotConnectionDot', () => {
       'data-slot-key',
       slotKey,
     )
+  })
+
+  it('draws an ARROW as a right-pointing triangle, in the ink color when its type has none', () => {
+    renderDot({ ...defaultSlot, type: '*', shape: RenderShape.ARROW })
+
+    const arrow = screen.getByTestId('slot-arrow')
+    expect(arrow).toHaveAttribute('points', '0,0 100,50 0,100')
+    expect(arrow).toHaveAttribute('fill', 'var(--color-ink-100)')
+  })
+
+  function paintedFills() {
+    const dot = screen.getByTestId('slot-dot')
+    if (dot instanceof HTMLElement) return [dot.style.backgroundColor]
+    return screen
+      .getAllByTestId(/^slot-(fill|slice|arrow)$/)
+      .map((part) => part.getAttribute('fill'))
+  }
+
+  const typeColor = (type: string) =>
+    expect.stringContaining(`--color-datatype-${type}`)
+
+  const multiTypeShapes = [
+    ['BOX', RenderShape.BOX],
+    ['ARROW', RenderShape.ARROW],
+    ['GRID', RenderShape.GRID],
+  ] as const
+
+  it.for<{
+    case: string
+    slotData: Partial<INodeSlot>
+    connected?: boolean
+    hasError?: boolean
+    fills: unknown[]
+  }>([
+    {
+      case: 'a disconnected slot paints its color_off',
+      slotData: { color_on: '#f00', color_off: '#0f0' },
+      fills: ['#0f0'],
+    },
+    {
+      case: 'a slot with no color for its state keeps the type color',
+      slotData: { color_off: '#0f0' },
+      connected: true,
+      fills: [typeColor('IMAGE')],
+    },
+    {
+      case: 'an error paints over the slot color',
+      slotData: { color_on: '#f00' },
+      connected: true,
+      hasError: true,
+      fills: ['var(--destructive)'],
+    },
+    {
+      case: 'a multi-type circle keeps one slice per type',
+      slotData: { type: 'IMAGE,MASK', color_on: '#f00' },
+      connected: true,
+      fills: [typeColor('IMAGE'), typeColor('MASK')],
+    },
+    ...multiTypeShapes.map(([name, shape]) => ({
+      case: `a multi-type ${name} paints its color_on`,
+      slotData: { type: 'IMAGE,MASK', shape, color_on: '#f00' },
+      connected: true,
+      fills: ['#f00'],
+    })),
+  ])('$case', ({ slotData, connected, hasError, fills }) => {
+    render(SlotConnectionDot, {
+      props: {
+        slotData: { ...defaultSlot, ...slotData },
+        connected,
+        hasError,
+      },
+    })
+
+    expect(paintedFills()).toEqual(fills)
   })
 })

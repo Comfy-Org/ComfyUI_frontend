@@ -4,18 +4,16 @@ import type {
   AgentAskResolvedData,
   AgentPendingAskUser,
 } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, describe, expect, it, vi } from 'vitest'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-
+import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 import type { AgentMessages } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   toTurnId,
   zAgentWsEvent,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import { normalizeAgentTranscript } from './agentTranscript'
 
-import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 import type { AgentChatEvent, CanvasSyncEvidence } from './agentEventTransport'
 import { createAgentEventTransport } from './agentEventTransport'
 import type {
@@ -25,6 +23,7 @@ import type {
   ToolPart,
 } from './agentMessageParts'
 import { createAssistantMessage } from './agentMessageParts'
+import { normalizeAgentTranscript } from './agentTranscript'
 import { createUndeliverableAskReporter } from './undeliverableAskReporter'
 
 const fixtureText = import.meta.glob(
@@ -3343,5 +3342,97 @@ describe('agent_turn_status', () => {
     })
     pauseTransport.ingest(turnStatus({ reason: 'turn_user_full', limit: 3 }))
     expect(pauseEmit.mock.calls[0][0].waitHint?.episode).toBe(2)
+  })
+})
+
+describe('partial script edits', () => {
+  function partialFrame(fields: Record<string, unknown>) {
+    const event = zAgentWsEvent.parse({
+      type: 'agent_tool_call',
+      data: {
+        ...toolCall('run_script', 'error').data,
+        error_code: 'edits_partial',
+        ...fields,
+      },
+    })
+    if (event.type !== 'agent_tool_call') throw new Error('Expected tool call')
+    return event
+  }
+
+  function result(fields: Record<string, unknown>) {
+    return drive([partialFrame(fields)]).parts[0]
+  }
+
+  it('marks the failed script partial from the error code', () => {
+    expect(result({})).toMatchObject({
+      ok: false,
+      state: 'done',
+      partialEdits: true,
+    })
+  })
+
+  it('derives nothing from fields outside the generated contract', () => {
+    const part = result({
+      edit_outcome: { applied_count: 1, remaining_count: 2 },
+    })
+    expect(part).toMatchObject({ ok: false, partialEdits: true })
+    expect(part).not.toHaveProperty('edit_outcome')
+  })
+
+  it.for([
+    { error_code: undefined },
+    { error_code: 'edits_not_applied' },
+    { tool_name: 'add_node' },
+    { status: 'success', error_code: undefined },
+  ])('keeps generic error behavior for case %#', (fields) => {
+    const part = result(fields)
+    expect(part).toMatchObject({ state: 'done' })
+    expect(part).toHaveProperty('partialEdits', undefined)
+  })
+
+  it('marks a restored failed call partial when its frame replays', () => {
+    const message = createAssistantMessage(T)
+    message.parts = [
+      {
+        type: 'tool',
+        callId: 'call-1',
+        name: 'run_script',
+        state: 'done',
+        ok: false,
+      },
+    ]
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(partialFrame({ tool_call_id: 'call-1' }))
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(toolParts(message)).toEqual([
+      expect.objectContaining({ callId: 'call-1', partialEdits: true }),
+    ])
+
+    transport.ingest(partialFrame({ tool_call_id: 'call-1' }))
+    expect(emit).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the partial state when a replayed frame lacks the code', () => {
+    const message = createAssistantMessage(T)
+    message.parts = [
+      {
+        type: 'tool',
+        callId: 'call-1',
+        name: 'run_script',
+        state: 'done',
+        ok: false,
+        partialEdits: true,
+      },
+    ]
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(
+      partialFrame({ tool_call_id: 'call-1', error_code: undefined }),
+    )
+    expect(emit).not.toHaveBeenCalled()
+    expect(toolParts(message)[0].partialEdits).toBe(true)
   })
 })

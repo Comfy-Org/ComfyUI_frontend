@@ -1,4 +1,8 @@
 import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
+import { redactTelemetryError } from '@comfyorg/telemetry/redactTelemetryUrls'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { isNotFoundError } from '@comfyorg/viewport3d/load3d/ModelAdapter'
+import type { SharedRendererHandle } from '@comfyorg/viewport3d/three/sharedWebGLRenderer'
 import { TimeoutError } from 'es-toolkit'
 
 import { load3dHost } from '@/extensions/core/load3d/load3dHost'
@@ -6,10 +10,6 @@ import {
   isAssetPreviewSupported,
   persistThumbnail,
 } from '@/platform/assets/utils/assetPreviewUtil'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { redactTelemetryError } from '@comfyorg/telemetry/redactTelemetryUrls'
-import { isNotFoundError } from '@comfyorg/viewport3d/load3d/ModelAdapter'
-import type { SharedRendererHandle } from '@comfyorg/viewport3d/three/sharedWebGLRenderer'
 
 let queue: Promise<unknown> = Promise.resolve()
 const MODEL_LOAD_TIMEOUT_MS = 15_000

@@ -1,24 +1,24 @@
-import { useTelemetry } from '@comfyorg/telemetry'
-import { render, waitFor } from '@testing-library/vue'
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { render, waitFor } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 
 import { i18n } from '@/i18n'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { blankGraph } from '@/scripts/defaultGraph'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
-
 import type { CloudWorkflowEntry } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { AgentApiError } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type { CloudWorkflowListing } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
+
 import { useAgentWorkflowResolver } from './useAgentWorkflowResolver'
 import { useAgentWorkflowSelection } from './useAgentWorkflowSelection'
 
@@ -1574,6 +1574,133 @@ describe('historical workflow restoration', () => {
           subgraphs: [{ nodes: [{ properties: { models: declared } }] }],
         },
       })
+    })
+
+    it('rebuilds an agent draft whose subgraph slots carry ids that are not GUIDs, keeping those ids', async () => {
+      const { selection, panel, serverDrafts } = setup()
+      serverDrafts.set('wf-draft', {
+        version: 1,
+        state: {
+          lastGroupId: 0,
+          lastNodeId: 2,
+          lastLinkId: 0,
+          lastRerouteId: 0,
+        },
+        nodes: [sparseNode],
+        links: [],
+        subgraphs: [
+          {
+            id: 2,
+            type: '4c6f2d1a-8b3e-4f5a-9c7d-1e2f3a4b5c6d',
+            pos: [0, 0],
+            size: [10, 10],
+            flags: {},
+            order: 0,
+            mode: 0,
+            inputs: [{ id: 'instance_in_0', name: 'image', type: 'IMAGE' }],
+          },
+        ],
+        definitions: {
+          subgraphs: [
+            {
+              id: '4c6f2d1a-8b3e-4f5a-9c7d-1e2f3a4b5c6d',
+              revision: 0,
+              name: 'Blueprint',
+              version: 1,
+              state: {
+                lastGroupId: 0,
+                lastNodeId: 1,
+                lastLinkId: 0,
+                lastRerouteId: 0,
+              },
+              inputNode: { id: -10, bounding: [0, 0, 10, 10] },
+              outputNode: { id: -20, bounding: [0, 0, 10, 10] },
+              inputs: [
+                { id: 'input_0', name: 'image', type: 'IMAGE' },
+                {
+                  id: '7d1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6',
+                  name: 'mask',
+                  type: 'MASK',
+                },
+              ],
+              outputs: [{ id: 'output_0', name: 'IMAGE', type: 'IMAGE' }],
+              nodes: [sparseNode],
+              links: [],
+            },
+          ],
+        },
+      })
+
+      expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+        ready: true,
+        committedWorkflowId: 'wf-draft',
+      })
+
+      expect(panel.targetUnavailable).toBe(false)
+      expect(reportError).not.toHaveBeenCalled()
+      expect(panel.selectedWorkflow?.activeState).toMatchObject({
+        subgraphs: [{ inputs: [{ id: 'instance_in_0' }] }],
+        definitions: {
+          subgraphs: [
+            {
+              inputs: [
+                { id: 'input_0' },
+                { id: '7d1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6' },
+              ],
+              outputs: [{ id: 'output_0' }],
+            },
+          ],
+        },
+      })
+    })
+
+    it('still calls a draft invalid when a subgraph slot id is not a string', async () => {
+      const { selection, panel, serverDrafts } = setup()
+      serverDrafts.set('wf-draft', {
+        version: 1,
+        state: {
+          lastGroupId: 0,
+          lastNodeId: 1,
+          lastLinkId: 0,
+          lastRerouteId: 0,
+        },
+        nodes: [sparseNode],
+        links: [],
+        definitions: {
+          subgraphs: [
+            {
+              id: '4c6f2d1a-8b3e-4f5a-9c7d-1e2f3a4b5c6d',
+              revision: 0,
+              name: 'Blueprint',
+              version: 1,
+              state: {
+                lastGroupId: 0,
+                lastNodeId: 1,
+                lastLinkId: 0,
+                lastRerouteId: 0,
+              },
+              inputNode: { id: -10, bounding: [0, 0, 10, 10] },
+              outputNode: { id: -20, bounding: [0, 0, 10, 10] },
+              inputs: [{ id: 7, name: 'image', type: 'IMAGE' }],
+              nodes: [sparseNode],
+              links: [],
+            },
+          ],
+        },
+      })
+
+      expect(
+        (await selection.restoreTarget('wf-draft', () => true))
+          .committedWorkflowId,
+      ).toBeNull()
+
+      expect(panel.targetUnavailable).toBe(true)
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_workflow_rebuild_invalid',
+        }),
+      )
     })
 
     it.for([

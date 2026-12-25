@@ -1,7 +1,11 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { delay } from 'es-toolkit'
 
 import { getFirebaseConfigSource } from '@/platform/auth/config/firebase'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import {
+  reportBackendResponse,
+  useMaintenanceStore,
+} from '@/platform/cloud/maintenance/maintenanceStore'
 import { isLoopbackHost } from '@/utils/loopbackHost'
 
 import { useRemoteConfigStore } from './remoteConfigStore'
@@ -38,13 +42,12 @@ async function fetchRemoteConfig(
 ): Promise<{ response: Response; authenticated: boolean }> {
   const { api } = await import('@/scripts/api')
   if (!useAuth) {
-    return {
-      response: await fetch(api.apiURL('/features'), {
-        cache: 'no-store',
-        signal,
-      }),
-      authenticated: false,
-    }
+    const response = await fetch(api.apiURL('/features'), {
+      cache: 'no-store',
+      signal,
+    })
+    reportBackendResponse(response)
+    return { response, authenticated: false }
   }
   let authenticated = false
   const response = await api.fetchApi('/features', {
@@ -164,8 +167,14 @@ export async function loadRemoteConfigUntilReady(): Promise<void> {
       )
         return
     }
+    const maintenance = useMaintenanceStore()
     await delay(
-      Math.min(BOOTSTRAP_RETRY_BASE_MS * 2 ** attempt, BOOTSTRAP_RETRY_MAX_MS),
+      maintenance.backendUnderMaintenance
+        ? maintenance.pollDelayMs
+        : Math.min(
+            BOOTSTRAP_RETRY_BASE_MS * 2 ** attempt,
+            BOOTSTRAP_RETRY_MAX_MS,
+          ),
     )
   }
 }

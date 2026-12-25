@@ -1,3 +1,4 @@
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { render, screen } from '@testing-library/vue'
 import { Chart } from 'chart.js'
 import type { ChartData } from 'chart.js'
@@ -6,8 +7,6 @@ import { createI18n } from 'vue-i18n'
 
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
-
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import type { ChartWidgetOptions } from './WidgetChart.types'
 import WidgetChart from './WidgetChart.vue'

@@ -1,3 +1,4 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { Ref } from 'vue'
 import { onScopeDispose, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -26,7 +27,6 @@ import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/a
 import { useAgentGraphActivityStore } from '@/workbench/extensions/agent/stores/agent/agentGraphActivityStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import { trackAgentError } from './useAgentSession'
 import type { useAgentWorkflowContext } from './useAgentWorkflowContext'
@@ -87,6 +87,7 @@ export function useAgentDocumentSync({
     status: crdtStatus,
     debugSnapshot: crdtDebugSnapshot,
     retrySubscription,
+    appliedDocSequence,
     canResumeHeldWorkflow,
   } = useAgentCrdtFollower(boundWorkflowId, {
     transport,
@@ -172,6 +173,7 @@ export function useAgentDocumentSync({
     getGraph: () =>
       useApp().isGraphReady ? (useApp().rootGraphOrUndefined ?? null) : null,
     boundRootGraphId,
+    boundWorkflowId: () => boundWorkflowId.value,
     boundGraph: () => {
       const bound = boundWorkflowId.value
       return bound === null
@@ -215,6 +217,7 @@ export function useAgentDocumentSync({
     crdtStatus,
     crdtDebugSnapshot,
     retrySubscription,
+    appliedDocSequence,
     canResumeHeldWorkflow,
     releaseCanvasSyncGate,
   }

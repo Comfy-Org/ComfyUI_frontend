@@ -1,22 +1,21 @@
+import type { AuthCredential, AuthScheme } from '@comfyorg/api-client/authTypes'
 import type {
   AgentThreadListResponse,
   PaginationInfo,
 } from '@comfyorg/ingest-types'
+import { markErrorReported, reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { markErrorReported, reportError } from '@comfyorg/telemetry/reportError'
-import type { AuthCredential, AuthScheme } from '@comfyorg/api-client/authTypes'
 import * as authRejection from '@/platform/auth/authRejection'
 import { api } from '@/scripts/api'
-
-import { withAgentAuth } from './agentAuth'
-import { rememberPreviousCredentialForHandoff } from './agentOwnerHandoff'
-import { describeAgentRequestFailure } from './agentRequestFailure'
-
 import type {
   AgentThreadSummary,
   CloudWorkflowEntry,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+
+import { withAgentAuth } from './agentAuth'
+import { rememberPreviousCredentialForHandoff } from './agentOwnerHandoff'
+import { describeAgentRequestFailure } from './agentRequestFailure'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('./agentAuth'))
@@ -1431,6 +1430,18 @@ describe('postMessage wire body', () => {
       draft: { content: { nodes: [{ id: 1, type: 'LoadImage' }], links: [] } },
       client_version: buildVersion,
     })
+  })
+
+  it('sends draft.doc_seq beside the content it describes', async () => {
+    respond(jsonResponse(202, turnAccepted))
+    await makeClient().postMessage('t1', {
+      content: 'edit',
+      draft: { content: { nodes: [], links: [] }, doc_seq: 12 },
+    })
+
+    expect(
+      (JSON.parse(String(lastCall().init.body)) as { draft: unknown }).draft,
+    ).toEqual({ content: { nodes: [], links: [] }, doc_seq: 12 })
   })
 
   it('sends only draft.content when the provider hands over a wider snapshot', async () => {

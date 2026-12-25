@@ -1,6 +1,6 @@
+import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { describe, expect, it } from 'vitest'
 
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import {
   createAnnotatedPath,
   parseAnnotatedPath,

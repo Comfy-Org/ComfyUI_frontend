@@ -1,26 +1,25 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
+import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest as test,
   bootAgentApp,
   mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
-import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
-import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
-import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
-import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
+import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 
 /**
  * A hand-wired link on an autogrow node's spare slot survives a later agent
@@ -196,7 +195,12 @@ async function readImageInputs(page: Page) {
   }, toNodeId(GPT_NODE_ID))
 }
 
-async function setUpFixture(page: Page, holdUpdates: boolean) {
+async function setUpFixture(
+  page: Page,
+  holdUpdates: boolean,
+  controlledClock: boolean,
+) {
+  if (controlledClock) await page.clock.install()
   await page.route('**/api/object_info', (route) =>
     route.fulfill(
       jsonRoute({
@@ -334,6 +338,17 @@ async function setUpFixture(page: Page, holdUpdates: boolean) {
       for (const send of queued.splice(0)) send()
     },
     readImageInputs: () => readImageInputs(page),
+    /** Serves an empty second document the agent can open as another tab. */
+    serveEmptyWorkflow(workflowId: string) {
+      hostSocket.addWorkflow(
+        workflowId,
+        new HostDoc(
+          workflowId,
+          { ...structuredClone(seed), nodes: [], links: [], groups: [] },
+          catalog,
+        ),
+      )
+    },
   }
 }
 
@@ -385,11 +400,16 @@ async function sendSecondTurnAndReconnectFirstSlot(
 
 export const autogrowHandWiredLinkTest = test.extend<{
   holdImageUpdates: boolean
+  controlledClock: boolean
   autogrowHandWiredLink: AutogrowHandWiredLinkContext
 }>({
   holdImageUpdates: [false, { option: true }],
-  autogrowHandWiredLink: async ({ page, holdImageUpdates }, use) => {
-    await use(await setUpFixture(page, holdImageUpdates))
+  controlledClock: [false, { option: true }],
+  autogrowHandWiredLink: async (
+    { page, holdImageUpdates, controlledClock },
+    use,
+  ) => {
+    await use(await setUpFixture(page, holdImageUpdates, controlledClock))
   },
 })
 
@@ -403,4 +423,5 @@ export {
   SOURCE_AGENT_ID,
   SOURCE_HAND_ID,
   sendSecondTurnAndReconnectFirstSlot,
+  WORKFLOW_ID,
 }

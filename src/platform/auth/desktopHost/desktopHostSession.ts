@@ -1,5 +1,4 @@
 import { computed, readonly, ref, shallowRef } from 'vue'
-
 import { z } from 'zod'
 
 import type {
@@ -30,6 +29,7 @@ let unsubscribe: (() => void) | undefined
 /** Bumped on every session change, so a reply that raced one is dropped. */
 let revision = 0
 let lastTokenReadFailed = false
+let refusedWorkspaceToken: string | undefined
 const recoveredTokenReads = ref(0)
 
 /** Counts credential reads that succeeded right after a failed one. */
@@ -54,7 +54,10 @@ function apply(state: DesktopHostAuthState): void {
     current.status === 'signed_in' &&
     next.user.id === current.user.id &&
     next.user.workspaceId === current.user.workspaceId
-  if (!sameAccount) revision++
+  if (!sameAccount) {
+    revision++
+    refusedWorkspaceToken = undefined
+  }
   session.value = next
 }
 
@@ -109,6 +112,7 @@ export function stopDesktopHostSession(): void {
   unsubscribe?.()
   bridgeReportsSignInFailures = false
   lastTokenReadFailed = false
+  refusedWorkspaceToken = undefined
   unsubscribe = undefined
   bridge = undefined
   revision++
@@ -119,12 +123,34 @@ export function stopDesktopHostSession(): void {
  * Desktop's credential for `workspaceId`, released only when its session is
  * scoped to exactly that workspace. This is the API-node credential.
  */
-export function desktopHostWorkspaceToken(
+export async function desktopHostWorkspaceToken(
   workspaceId: string,
 ): Promise<string | undefined> {
-  return fetchToken((current) => current.getWorkspaceToken(workspaceId), {
-    tracksRecovery: true,
-  })
+  const rejectedToken = refusedWorkspaceToken
+  refusedWorkspaceToken = undefined
+  const before = revision
+  const token = await fetchToken(
+    (current) =>
+      rejectedToken === undefined
+        ? current.getWorkspaceToken(workspaceId)
+        : current.getWorkspaceToken(workspaceId, { rejectedToken }),
+    { tracksRecovery: true },
+  )
+  if (token === undefined && rejectedToken !== undefined && revision === before)
+    keepRefusalForRetry(rejectedToken)
+  return token
+}
+
+function keepRefusalForRetry(token: string): void {
+  refusedWorkspaceToken ??= token
+}
+
+/**
+ * Cloud refused `token`, a credential {@link desktopHostWorkspaceToken} gave
+ * out: the next read asks Desktop to replace it instead of returning it again.
+ */
+export function reportDesktopHostWorkspaceTokenRefused(token: string): void {
+  if (session.value.status === 'signed_in') refusedWorkspaceToken = token
 }
 
 /**

@@ -1,9 +1,6 @@
-import { expect } from '@playwright/test'
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-
-import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest as test,
   bootAgentApp,
@@ -11,8 +8,6 @@ import {
   mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
-import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   AGENT_NODE_IDS,
@@ -22,7 +17,11 @@ import {
 } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+
+import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const WORKFLOW_ID = '720f3de6-b8a2-4ed2-833b-e5c55cb9e001'
 const THREAD_ID = '720f3de6-b8a2-4ed2-833b-e5c55cb9e002'
@@ -49,7 +48,7 @@ function titleWrite(nodeId: number, value: string): RecordedGraphOperation {
   return { op: 'set_node_field', node_id: nodeId, field: 'title', value }
 }
 
-function parsePost(body: string | null): AgentPostMessageRequest {
+function parsePost(body: string | null): ParsedAgentPostMessageRequest {
   const parsed: unknown = JSON.parse(body ?? '{}')
   return zAgentPostMessageRequest.parse(parsed)
 }
@@ -90,7 +89,7 @@ test.describe(
         const host = new HostDoc(WORKFLOW_ID, emptySeed, catalog)
         const hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, host)
         const panel = new AgentPanel(page)
-        const posts: AgentPostMessageRequest[] = []
+        const posts: ParsedAgentPostMessageRequest[] = []
 
         await page.route('**/api/object_info', (route) =>
           route.fulfill(jsonRoute(agentReplayNodeDefs)),

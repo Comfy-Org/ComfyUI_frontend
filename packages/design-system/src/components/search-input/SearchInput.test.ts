@@ -1,9 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
+import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, watch } from 'vue'
-
-import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 
 vi.mock(import('@vueuse/core'), () => ({
   watchDebounced: vi.fn((source, cb, opts) => {
@@ -206,6 +205,34 @@ describe('SearchInput', () => {
       await user.keyboard('{Enter}')
 
       expect(onUpdate).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('focus', () => {
+    it('does not throw when the input renders no element', async () => {
+      render(SearchInput, {
+        global: {
+          stubs: {
+            ComboboxRoot: { template: '<div><slot /></div>' },
+            ComboboxAnchor: {
+              template:
+                '<div data-testid="anchor" @click="$emit(\'click\')"><slot /></div>',
+              emits: ['click'],
+            },
+            ComboboxInput: { template: '<template v-if="false" />' },
+          },
+        },
+        props: {
+          accessibleLabel: 'Search',
+          clearLabel: 'Clear',
+          modelValue: 'abc',
+        },
+      })
+
+      await userEvent.click(screen.getByTestId('anchor'))
+      await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+
+      expect(screen.queryByRole('textbox')).toBeNull()
     })
   })
 })

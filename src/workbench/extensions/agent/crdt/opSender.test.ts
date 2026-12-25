@@ -1,4 +1,5 @@
 import type { Op } from '@comfyorg/comfy-multi-player'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   afterEach,
   beforeEach,
@@ -10,7 +11,6 @@ import {
 } from 'vitest'
 import type { Mock } from 'vitest'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 
 import type { DocOp } from './docFrameClient'
@@ -2052,6 +2052,28 @@ describe('createOpSender', () => {
     expect(settled.map((outcome) => outcome.state)).toEqual(['unconfirmed'])
     expect(sent).toHaveLength(2)
     expect(sent[1].ops).toEqual([expect.objectContaining({ node_id: 2 })])
+  })
+
+  it('abortOps forwards a deliberate discard and otherwise reports the edits as lost', () => {
+    const dispositions: (string | undefined)[] = []
+    const local = createOpSender({
+      sendOps: () => true,
+      onOpsResult: () => vi.fn(),
+      workflowId: () => boundWorkflow,
+      tab: TAB,
+      actor: () => ACTOR,
+      baseVersion: () => 41,
+      observedCounter: () => undefined,
+      onBatchSettled: (_outcome, _workflowId, disposition) =>
+        dispositions.push(disposition),
+    })
+    local.suspend()
+    local.admit([addNode(1)])
+    local.abortOps(local.sealPendingOpIds(), 'hold_expired')
+    local.admit([addNode(2)])
+    local.abortOps(local.sealPendingOpIds(), 'doc_reset', 'discarded')
+    expect(dispositions).toEqual([undefined, 'discarded'])
+    local.detach()
   })
 
   it('budgets platform lost-edit reports without skipping settlement events', () => {

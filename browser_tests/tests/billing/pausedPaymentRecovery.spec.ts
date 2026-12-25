@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import {
   TEAM_MEMBER_WORKSPACE,
   TEAM_WORKSPACE,
@@ -11,6 +9,7 @@ import {
 import { PAYMENT_RECOVERY_BUTTON } from '@e2e/fixtures/helpers/PaymentRecoveryHelper'
 import { paymentRecoveryFixture as test } from '@e2e/fixtures/paymentRecoveryFixture'
 import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
 
 const PAUSED_INVOICE_BODY = `This workspace's subscription is paused. Pay the ${RENEWAL_INVOICE_AMOUNT} invoice to resume, or update your payment method.`
 const PAUSED_BODY =

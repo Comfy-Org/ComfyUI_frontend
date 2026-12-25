@@ -2,8 +2,6 @@ import type {
   BillingTelemetryEvent,
   CheckoutJourneyTelemetryEvent,
 } from '@comfyorg/account-core/billing'
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import type {
   AgentConsentResolvedMetadata,
@@ -29,6 +27,7 @@ import type {
   ProactiveGreetingEnrolledMetadata,
   TelemetryProvider,
 } from '@comfyorg/telemetry/types'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 type AgentDispatchMethod = keyof TelemetryProvider & `trackAgent${string}`
 
@@ -201,6 +200,22 @@ describe('TelemetryRegistry', () => {
     registry.trackProjectsEvent(event)
 
     expect(a.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith(event)
+  })
+
+  it('dispatches a lineage event to every provider that records it', () => {
+    const a: TelemetryProvider = { trackLineageEvent: vi.fn() }
+    const b: TelemetryProvider = {}
+    const registry = new TelemetryRegistry()
+    registry.registerProvider(a)
+    registry.registerProvider(b)
+
+    const event = {
+      name: 'lineage:panel_opened',
+      properties: { is_upload: false },
+    } as const
+    registry.trackLineageEvent(event)
+
+    expect(a.trackLineageEvent).toHaveBeenCalledExactlyOnceWith(event)
   })
 
   it('dispatches unified auth retry outcomes to supporting providers', () => {
@@ -432,6 +447,7 @@ describe('TelemetryRegistry', () => {
     } satisfies AgentMessageFeedbackMetadata
     const panelOpenedMetadata = {
       source: 'topbar_button',
+      auth_state: 'signed_out',
     } satisfies AgentPanelOpenedMetadata
     const panelClosedMetadata = {
       source: 'close_button',

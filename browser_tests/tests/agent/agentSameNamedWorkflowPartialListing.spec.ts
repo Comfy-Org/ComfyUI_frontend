@@ -1,8 +1,7 @@
+import { sameNamedWorkflowTest as test } from '@e2e/fixtures/agentSameNamedWorkflowFixture'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { sameNamedWorkflowTest as test } from '@e2e/fixtures/agentSameNamedWorkflowFixture'
 
 const PROMPT = 'Describe this workflow'
 

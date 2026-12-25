@@ -1,12 +1,12 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import type { CommandMenuItem } from '@/stores/menuItemStore'
 import { useMenuItemStore } from '@/stores/menuItemStore'
 
@@ -30,9 +30,8 @@ async function openMenu({ vueNodesEnabled = false } = {}) {
   vi.mocked(settingStore.get).mockImplementation((key) =>
     key === 'Comfy.VueNodes.Enabled' ? enabled.value : undefined,
   )
-  vi.mocked(settingStore.set).mockImplementation(async (key, value) => {
+  vi.mocked(settingStore.setInBackground).mockImplementation((key, value) => {
     if (key === 'Comfy.VueNodes.Enabled') enabled.value = Boolean(value)
-    return { status: 'saved' }
   })
 
   render(ComfyMenuButton, {
@@ -58,11 +57,19 @@ describe('ComfyMenuButton', () => {
 
       await menu.user.click(menu[target])
 
-      expect(menu.settingStore.set).toHaveBeenCalledExactlyOnceWith(
+      expect(menu.settingStore.setInBackground).toHaveBeenCalledExactlyOnceWith(
         'Comfy.VueNodes.Enabled',
         true,
       )
     })
+  })
+
+  it('saves the Nodes 2.0 switch in the background', async () => {
+    const menu = await openMenu()
+
+    await menu.user.click(menu.row)
+
+    expect(menu.settingStore.set).not.toHaveBeenCalled()
   })
 
   describe.for([
@@ -74,7 +81,7 @@ describe('ComfyMenuButton', () => {
 
       await menu.user.click(menu.row)
 
-      expect(menu.settingStore.set).toHaveBeenCalledExactlyOnceWith(
+      expect(menu.settingStore.setInBackground).toHaveBeenCalledExactlyOnceWith(
         'Comfy.VueNodes.Enabled',
         written,
       )

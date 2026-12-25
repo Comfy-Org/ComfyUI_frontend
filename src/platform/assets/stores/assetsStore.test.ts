@@ -1,8 +1,7 @@
+import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { getAssetCategories } from '@comfyorg/assets-core/metadata'
+import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   afterEach,
@@ -16,15 +15,16 @@ import {
 } from 'vitest'
 import { nextTick, ref, toValue, watch } from 'vue'
 
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { assetService } from '@/platform/assets/services/assetService'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { getAssetCategories } from '@comfyorg/assets-core/metadata'
-import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
-import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
-import { assetService } from '@/platform/assets/services/assetService'
-import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -568,6 +568,61 @@ describe('assetsStore - Model Assets Cache (Cloud)', () => {
           reject(new DOMException('Aborted', 'AbortError')),
         )
       })
+
+    it('lists for Load VAE only the files it accepts, past a page with none', async () => {
+      const store = useAssetsStore()
+      const file = (folder: string, name: string) => ({
+        ...createMockAsset(name, ['models', folder]),
+        name,
+        loader_path: name,
+      })
+      vi.mocked(assetService.getAssetsPageForNodeType)
+        .mockResolvedValueOnce({
+          ...makePage([file('vae_approx', 'taew2_1.safetensors')]),
+          has_more: true,
+          next_cursor: 'page-2',
+        })
+        .mockResolvedValueOnce(
+          makePage([
+            file('vae', 'ae.safetensors'),
+            file('vae_approx', 'taeh3.safetensors'),
+          ]),
+        )
+
+      await store.updateModelsForNodeType('VAELoader')
+
+      expect(store.getAssets('VAELoader').map((a) => a.id)).toEqual([
+        'ae.safetensors',
+        'taeh3.safetensors',
+      ])
+    })
+
+    it('refreshes the Load VAE list when a vae_approx download completes', async () => {
+      const store = useAssetsStore()
+      const taeh3 = {
+        ...createMockAsset('taeh3', ['models', 'vae_approx']),
+        name: 'taeh3.safetensors',
+        loader_path: 'taeh3.safetensors',
+      }
+      vi.mocked(assetService.getAssetsPageByTag).mockResolvedValue(makePage([]))
+      vi.mocked(assetService.getAssetsPageForNodeType)
+        .mockResolvedValueOnce(makePage([]))
+        .mockResolvedValue(makePage([taeh3]))
+      await store.updateModelsForNodeType('VAELoader')
+      expect(store.getAssets('VAELoader')).toEqual([])
+
+      useAssetDownloadStore().lastCompletedDownload = {
+        taskId: 'task-tae',
+        modelType: 'vae_approx',
+        timestamp: Date.now(),
+      }
+
+      await vi.waitFor(() =>
+        expect(store.getAssets('VAELoader').map((a) => a.id)).toEqual([
+          'taeh3',
+        ]),
+      )
+    })
 
     it('refetches the models library when a download completes during an in-flight fetch', async () => {
       const store = useAssetsStore()

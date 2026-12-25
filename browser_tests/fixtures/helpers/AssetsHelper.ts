@@ -1,19 +1,19 @@
-import type { Page, Route } from '@playwright/test'
 import type {
-  CreateAssetExportData,
-  CreateAssetExportResponse,
-  JobsListResponse,
-  ListAssetsResponse,
-} from '@comfyorg/ingest-types'
-
+  AssetDownloadWsMessage,
+  AssetExportWsMessage,
+} from '@comfyorg/api-client/executionTypes'
 import type {
   JobDetail,
   RawJobListItem,
 } from '@comfyorg/api-client/jobs/jobTypes'
 import type {
-  AssetDownloadWsMessage,
-  AssetExportWsMessage,
-} from '@comfyorg/api-client/executionTypes'
+  CreateAssetExportData,
+  CreateAssetExportResponse,
+  ExportDownloadUrlResponse,
+  JobsListResponse,
+  ListAssetsResponse,
+} from '@comfyorg/ingest-types'
+import type { Page, Route } from '@playwright/test'
 
 const jobsListRoutePattern = '**/api/jobs?*'
 const assetsListRoutePattern = /\/api\/assets(?:\?.*)?$/
@@ -281,6 +281,24 @@ export class AssetsHelper {
     await this.page.route(assetExportRoutePattern, this.assetExportRouteHandler)
 
     return this.assetExportRequests
+  }
+
+  async mockCrossOriginExportDownload(exportName: string): Promise<void> {
+    const url = `https://storage.googleapis.com/comfy-exports/${exportName}`
+    const context = this.page.context()
+
+    await context.route(`**/api/assets/exports/${exportName}`, (route) =>
+      route.fulfill({ json: { url } satisfies ExportDownloadUrlResponse }),
+    )
+    await context.route(url, (route) =>
+      route.fulfill({
+        contentType: 'application/zip',
+        headers: {
+          'Content-Disposition': `attachment; filename="${exportName}"`,
+        },
+        body: 'zip',
+      }),
+    )
   }
 
   async mockJobDetail(jobId: string, detail: JobDetail): Promise<void> {

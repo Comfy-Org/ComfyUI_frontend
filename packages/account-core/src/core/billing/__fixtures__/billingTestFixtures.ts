@@ -5,14 +5,14 @@
  */
 import { vi } from 'vitest'
 
-import type { SessionClient, SessionSnapshot } from '#/core/session'
-import type { AccountCredential } from '#/core/sessionContracts'
 import type {
   BillingHttpResponse,
   BillingRequest,
   BillingResult,
   BillingTransport,
 } from '#/core/billing/billingContracts'
+import type { SessionClient, SessionSnapshot } from '#/core/session'
+import type { AccountCredential } from '#/core/sessionContracts'
 
 export function credential(
   overrides: Partial<AccountCredential> = {},

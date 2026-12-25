@@ -1,8 +1,8 @@
 import { isEqual } from 'es-toolkit'
 
+import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
-import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
 import type {
   AskUserResolution,
   AssistantMessage,
@@ -370,6 +370,14 @@ export function createAgentEventTransport(
     )
   }
 
+  function isPartialEdits(data: AgentToolCallEvent['data']): boolean {
+    return (
+      data.status === 'error' &&
+      data.tool_name === 'run_script' &&
+      data.error_code === 'edits_partial'
+    )
+  }
+
   function resolveToolCallState(
     part: ToolPart,
     status: 'success' | 'error',
@@ -379,9 +387,13 @@ export function createAgentEventTransport(
     const approvalBlocked = isRunApprovalBlocked(part, status, data)
     const markedApprovalBlocked = approvalBlocked && !part.runApprovalBlocked
     if (markedApprovalBlocked) part.runApprovalBlocked = true
+    const partialEdits = isPartialEdits(data)
+    const markedPartialEdits = partialEdits && !part.partialEdits
+    if (markedPartialEdits) part.partialEdits = true
     if (part.state === 'done' && part.ok === (status === 'success'))
-      return markedApprovalBlocked
+      return markedApprovalBlocked || markedPartialEdits
     part.runApprovalBlocked = approvalBlocked || undefined
+    part.partialEdits = partialEdits || undefined
     part.ok = status === 'success'
     part.durationMs = durationMs
     clearPendingCanvasSyncTimer(part)

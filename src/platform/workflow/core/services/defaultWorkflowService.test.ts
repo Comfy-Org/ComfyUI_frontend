@@ -1,7 +1,7 @@
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
 import {
@@ -128,6 +128,31 @@ describe('defaultWorkflowService', () => {
       expect.objectContaining({
         errorType: 'default_workflow_route_unavailable',
       }),
+    )
+  })
+
+  it('reports a rate-limited request to Datadog only', async () => {
+    fetchApi.mockResolvedValue(errorResponse(429))
+
+    await initDefaultWorkflow()
+
+    expect(getDefaultWorkflow()).toEqual(defaultGraph)
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'default_workflow_route_unavailable',
+        sentryMode: 'never',
+      }),
+    )
+  })
+
+  it('keeps a server error in Sentry', async () => {
+    fetchApi.mockResolvedValue(errorResponse(500))
+
+    await initDefaultWorkflow()
+
+    expect(vi.mocked(reportError).mock.calls[0][1]).not.toHaveProperty(
+      'sentryMode',
     )
   })
 

@@ -1,13 +1,13 @@
-import { computed } from 'vue'
-
 import {
   arrangePlacements,
   boxesOf,
   lanesAlong,
 } from '@comfyorg/graph-model/arrange/arrange'
 import type { AlignAction, Axis } from '@comfyorg/graph-model/arrange/arrange'
-import { isResizable, placementsOf } from '@/lib/litegraph/src/utils/arrange'
+import { computed } from 'vue'
+
 import { useSelectionState } from '@/composables/graph/useSelectionState'
+import { isResizable, placementsOf } from '@/lib/litegraph/src/utils/arrange'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { distributeSession } from '@/renderer/core/canvas/smartGuides/smartGuidesState'

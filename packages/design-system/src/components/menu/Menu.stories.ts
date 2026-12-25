@@ -1,8 +1,7 @@
+import Button from '@comfyorg/design-system/button/Button'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { ref } from 'vue'
-
-import Button from '@comfyorg/design-system/button/Button'
 
 import Menu from './Menu.vue'
 import MenuGroup from './MenuGroup.vue'

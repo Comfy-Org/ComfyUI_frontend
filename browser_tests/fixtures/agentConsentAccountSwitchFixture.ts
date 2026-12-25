@@ -3,13 +3,12 @@ import type {
   ExchangeTokenResponse,
   WebSessionResponse,
 } from '@comfyorg/ingest-types'
-
-import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
-
 import { agentConsentTelemetryTest } from '@e2e/fixtures/agentConsentTelemetryFixture'
 import { WEB_SESSION } from '@e2e/fixtures/data/webSession'
 import { inAnotherTab } from '@e2e/fixtures/utils/agentPanelOtherTab'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+
+import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 
 const SWITCHED_ACCOUNTS = {
   A: {
@@ -79,7 +78,7 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
         await route.fulfill(
           jsonRoute({
             token: SWITCHED_ACCOUNTS[account].workspaceToken,
-            expires_at: '2100-01-01T00:00:00.000Z',
+            expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
             user_id: SWITCHED_ACCOUNTS[account].uid,
             workspace: {
               id: 'ws-personal',

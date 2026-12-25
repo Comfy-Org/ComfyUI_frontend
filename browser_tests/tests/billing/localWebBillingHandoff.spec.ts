@@ -1,6 +1,4 @@
 import type { BillingBalanceResponse } from '@comfyorg/ingest-types'
-import { expect } from '@playwright/test'
-
 import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
 import {
   ENTRY_URL,
@@ -13,6 +11,7 @@ import {
 } from '@e2e/fixtures/localWebBillingHandoffFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
 
 const checkoutReturnTest = test.extend<{
   completeCheckout: () => void

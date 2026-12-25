@@ -1,8 +1,7 @@
+import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import type { ComfyFiles, ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { Locator } from '@playwright/test'
 import { expect } from '@playwright/test'
-
-import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 
 const MASK_CANVAS_INDEX = 2
 const RGB_CANVAS_INDEX = 1
@@ -138,6 +137,39 @@ class MaskEditorHelper {
       )[idx] as HTMLCanvasElement | undefined
       return canvas?.toDataURL() ?? ''
     }, canvasIndex)
+  }
+
+  /** Records the `original_ref` each uploaded layer names, keyed by layer; uploads still reach the backend. */
+  async recordOriginalRefs(
+    comfyFiles: ComfyFiles,
+  ): Promise<ReadonlyMap<string, unknown>> {
+    const originalRefs = new Map<string, unknown>()
+    await this.page.route('**/upload/image', async (route) => {
+      const request = route.request()
+      const form = await new Response(
+        new Uint8Array(request.postDataBuffer() ?? []),
+        {
+          headers: {
+            'content-type': (await request.headerValue('content-type')) ?? '',
+          },
+        },
+      ).formData()
+      const image = form.get('image')
+      const originalRef = form.get('original_ref')
+      if (image instanceof File) {
+        comfyFiles.deleteAfterTest({
+          filename: image.name,
+          subfolder: 'clipspace',
+          type: 'input',
+        })
+        originalRefs.set(
+          image.name.replace(/-\d+\.png$/, ''),
+          typeof originalRef === 'string' ? JSON.parse(originalRef) : null,
+        )
+      }
+      await route.fallback()
+    })
+    return originalRefs
   }
 
   brushInput(dialog: Locator, label: BrushSliderLabel): Locator {

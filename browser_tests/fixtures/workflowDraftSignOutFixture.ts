@@ -1,11 +1,10 @@
 import { readFile } from 'node:fs/promises'
 
-import type { Page } from '@playwright/test'
-
 import { comfyPageFixture as base } from '@e2e/fixtures/ComfyPage'
 import { mockCloudBootRoutes } from '@e2e/fixtures/utils/cloudBootMocks'
 import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import type { Page } from '@playwright/test'
 
 class WorkflowDraftSignOutHelper {
   constructor(
@@ -156,9 +155,7 @@ class WorkflowDraftSignOutHelper {
               {
                 data: '{"revision":"new peer edit"}',
                 updatedAt: 1,
-                persistenceEpoch: localStorage.getItem(
-                  'Comfy.Workflow.DraftEpoch',
-                ),
+                persistenceEpoch: data.epoch,
               },
               'test-user-e2e:personal:new-peer-draft',
             )

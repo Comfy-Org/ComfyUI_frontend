@@ -1,6 +1,8 @@
-import { fromPartial } from '@total-typescript/shoehorn'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -9,17 +11,14 @@ import {
   LGraphNode,
   LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { app } from '@/scripts/app'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { restoreGeometryBeforeVueNodes } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
+import { app } from '@/scripts/app'
 import {
   createMockCanvasRenderingContext2D,
   stubCanvasGetContext,
 } from '@/utils/__tests__/canvasTestUtils'
-
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { restoreGeometryBeforeVueNodes } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
 
 import WidgetLegacy from './WidgetLegacy.vue'
 
@@ -432,18 +431,20 @@ describe('WidgetLegacy pointer events', () => {
     },
   ]
 
-  it.for(buttonCases)('$name', async ({ button, expectedPositions }) => {
+  async function renderToggle(
+    mouse: IBaseWidget['mouse'],
+    options: IBaseWidget['options'] = {},
+  ) {
     const graph = app.rootGraph
     const node = new LGraphNode('Legacy')
     node.pos = [100, 200]
-    const mouse = vi.fn<NonNullable<IBaseWidget['mouse']>>(() => true)
     node.addCustomWidget(
       fromPartial<IBaseWidget>({
         name: 'toggle',
         type: 'custom',
         value: undefined,
         y: 0,
-        options: {},
+        options,
         mouse,
         draw: () => {},
       }),
@@ -458,7 +459,8 @@ describe('WidgetLegacy pointer events', () => {
       skip_events: true,
     })
     await nextTick()
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const ctx = createMockCanvasRenderingContext2D()
+    stubCanvasGetContext(ctx)
 
     render(WidgetLegacy, {
       props: {
@@ -466,14 +468,53 @@ describe('WidgetLegacy pointer events', () => {
         widgetId: widgetId(app.rootGraph.id, node.id, 'toggle'),
       },
     })
+    return ctx
+  }
+
+  const coords = { offsetX: 28, offsetY: 11 }
+
+  it.for(buttonCases)('$name', async ({ button, expectedPositions }) => {
+    const mouse = vi.fn<NonNullable<IBaseWidget['mouse']>>(() => true)
+    await renderToggle(mouse)
     const target = screen.getByTestId('legacy-widget-canvas')
-    const coords = { offsetX: 28, offsetY: 11 }
     await userEvent.pointer([
       { keys: `[${button}>]`, target, coords },
       { keys: `[/${button}]`, target, coords },
     ])
 
     expect(mouse.mock.calls.map(([, pos]) => pos)).toEqual(expectedPositions)
+  })
+
+  it.for([
+    { overdraw: 8, size: [32, 76], origin: [8, 8] },
+    { overdraw: 40, size: [64, 108], origin: [16, 16] },
+    { overdraw: -4, size: [0, 44], origin: [0, 0] },
+    { overdraw: NaN, size: [0, 44], origin: [0, 0] },
+    { overdraw: Infinity, size: [0, 44], origin: [0, 0] },
+  ])(
+    'draws an overdraw of $overdraw px into a canvas of $size',
+    async ({ overdraw, size, origin }) => {
+      const ctx = await renderToggle(() => true, { overdraw })
+      const canvas = screen.getByTestId<HTMLCanvasElement>(
+        'legacy-widget-canvas',
+      )
+
+      expect([canvas.width, canvas.height]).toEqual(size)
+      expect(ctx.translate).toHaveBeenLastCalledWith(...origin)
+    },
+  )
+
+  it('takes input for an overdrawing widget on a row-sized hit area marked as a canvas surface', async () => {
+    const mouse = vi.fn<NonNullable<IBaseWidget['mouse']>>(() => true)
+    await renderToggle(mouse, { overdraw: 8 })
+    const hitArea = screen.getByTestId('legacy-widget-hit-area')
+    await userEvent.pointer({ keys: '[MouseLeft>]', target: hitArea, coords })
+
+    expect({
+      surface: 'canvasSurface' in hitArea.dataset,
+      captured: hitArea.hasPointerCapture(1),
+      positions: mouse.mock.calls.map(([, pos]) => pos),
+    }).toEqual({ surface: true, captured: true, positions: [[28, 11]] })
   })
 })
 

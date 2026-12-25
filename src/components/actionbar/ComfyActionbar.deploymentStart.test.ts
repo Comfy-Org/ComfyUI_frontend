@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
@@ -7,8 +7,8 @@ import ComfyActionbar from '@/components/actionbar/ComfyActionbar.vue'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { i18n } from '@/i18n'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import type { WorkspaceDeploymentList } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -155,7 +155,7 @@ describe('ComfyActionbar, a Start refused by a budget', () => {
     await user.click(await screen.findByTestId('deployment-switcher-trigger'))
     await user.click(
       await screen.findByRole('menuitemradio', {
-        name: 'Start Studio Build · staging',
+        name: 'Start staging · Studio Build',
       }),
     )
 
@@ -188,7 +188,7 @@ describe('ComfyActionbar, a Start refused by a budget', () => {
     await user.click(await screen.findByTestId('deployment-switcher-trigger'))
     await user.click(
       await screen.findByRole('menuitemradio', {
-        name: 'Start Studio Build · staging',
+        name: 'Start staging · Studio Build',
       }),
     )
 
@@ -205,7 +205,7 @@ describe('ComfyActionbar, a Start refused by a budget', () => {
     await user.click(await screen.findByTestId('deployment-switcher-trigger'))
     await user.click(
       await screen.findByRole('menuitemradio', {
-        name: 'Start Studio Build · staging',
+        name: 'Start staging · Studio Build',
       }),
     )
     await waitFor(() => expect(shownBudgetRefusals()).toHaveLength(1))

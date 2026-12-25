@@ -1,13 +1,17 @@
-import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { authCredentialOf } from '@comfyorg/api-client/authCredential'
+import type { AuthHeader } from '@comfyorg/api-client/authTypes'
 import { webSessionRequests } from '@comfyorg/api-client/webSessionFetch'
-import { isDesktopHostSignedIn } from '@/platform/auth/desktopHost/desktopHostSession'
-import { isCloud } from '@/platform/distribution/types'
-import { api } from '@/scripts/api'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import {
+  isDesktopHostSignedIn,
+  reportDesktopHostWorkspaceTokenRefused,
+} from '@/platform/auth/desktopHost/desktopHostSession'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-import type { AuthHeader } from '@comfyorg/api-client/authTypes'
+import { isCloud } from '@/platform/distribution/types'
+import { api } from '@/scripts/api'
 
 import {
   PARTNER_NODE_TOKEN_HEADER,
@@ -103,12 +107,27 @@ export async function withAgentAuth(
   }
 }
 
+let lastSocketCredential: string | null = null
+let socketAuthReads = 0
+
 export async function agentSocketAuthParams(): Promise<URLSearchParams | null> {
   if (isCloud) return api.socketAuthParams()
+  const read = ++socketAuthReads
   const params = new URLSearchParams()
   const header = await agentAuthHeader()
-  if (header) params.set('token', credentialValue(header))
+  const credential = header ? credentialValue(header) : null
+  if (read === socketAuthReads) lastSocketCredential = credential
+  if (credential !== null) params.set('token', credential)
   return params
+}
+
+/**
+ * The events socket refused the credential it connected with. On Desktop, the
+ * next connect asks Desktop for a new token instead of resending that one.
+ */
+export function reportAgentSocketCredentialRefused(): void {
+  if (lastSocketCredential !== null && isDesktopHostSignedIn())
+    reportDesktopHostWorkspaceTokenRefused(lastSocketCredential)
 }
 
 export function hasAgentCredential(): boolean {

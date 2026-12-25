@@ -1,3 +1,4 @@
+import { findLast } from '@/utils/arrayUtil'
 import type {
   AgentMessages,
   TurnId,
@@ -7,10 +8,11 @@ import {
   zPersistedThinkingEntry,
   zPersistedToolCallSummary,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 import type { SkillReference } from '@/workbench/extensions/agent/types/skillReference'
+import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 import { parseSkillReferenceText } from '@/workbench/extensions/agent/utils/skillReferenceText'
 import { parseWorkflowReferences } from '@/workbench/extensions/agent/utils/workflowReferenceText'
+
 import type {
   AssistantMessage,
   ThinkingPart,
@@ -22,7 +24,6 @@ import {
   isOpenAskPart,
   toAskOrNoticePart,
 } from './agentMessageParts'
-import { findLast } from '@/utils/arrayUtil'
 
 type AttachmentKind = 'image' | 'video' | 'audio'
 
@@ -288,6 +289,7 @@ function parseToolCallEntry(
       tool_call_id: true,
       tool_name: true,
       status: true,
+      error_code: true,
       duration_ms: true,
       skill: true,
       compare_pairs: true,
@@ -315,6 +317,11 @@ function parseToolCallEntry(
       name: toolName,
       state,
       ...toolPartOptionalFields(ok, skill, durationMs),
+      ...(status === 'error' &&
+      toolName === 'run_script' &&
+      parsed.data.error_code === 'edits_partial'
+        ? { partialEdits: true }
+        : {}),
       ...(comparePairs ? { comparePairs } : {}),
     },
   }

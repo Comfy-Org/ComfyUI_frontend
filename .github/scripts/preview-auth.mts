@@ -1,3 +1,5 @@
+import { setTimeout as delay } from 'node:timers/promises'
+
 import type {
   APIResponse,
   Browser,
@@ -6,7 +8,6 @@ import type {
   Page,
 } from '@playwright/test'
 import { chromium, expect } from '@playwright/test'
-import { setTimeout as delay } from 'node:timers/promises'
 
 type Identity = { email: string; password: string }
 type Site = ReturnType<typeof sites>[number]

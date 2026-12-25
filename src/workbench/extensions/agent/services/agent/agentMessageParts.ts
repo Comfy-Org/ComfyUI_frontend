@@ -8,16 +8,16 @@ import {
   zAgentPausedContext,
   zAgentRunApprovalContext,
 } from '@comfyorg/ingest-types/zod'
-import { isEqual, uniqBy } from 'es-toolkit'
 import { microUsdToCredits } from '@comfyorg/shared-frontend-utils/creditsUtil'
+import { isEqual, uniqBy } from 'es-toolkit'
 
 import type {
   AgentMessages,
   RenderedAskKind,
   TurnId,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
 import { RENDERED_ASK_KINDS } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
 
 export type PartState = 'streaming' | 'done'
 
@@ -41,6 +41,7 @@ export interface ToolPart {
   state: PartState
   ok?: boolean
   runApprovalBlocked?: boolean
+  partialEdits?: boolean
   durationMs?: number
   comparePairs?: ComparePair[]
   /** Client clock (Date.now()) when this call was first seen running; absent on parts rebuilt from history or first seen finished. */

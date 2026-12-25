@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { ActivityRow } from '@/workbench/extensions/agent/services/agent/agentActivityRows'
 import { foldActivity } from '@/workbench/extensions/agent/services/agent/agentActivityRows'
@@ -99,6 +98,7 @@ function settledToolLabel(row: Extract<ActivityRow, { kind: 'tool' }>): string {
 }
 
 function labelOf(row: Extract<ActivityRow, { kind: 'tool' }>): string {
+  if (row.partialEdits) return t('agent.toolPartialScript')
   if (row.runApprovalBlocked) return t('agent.toolRunApprovalBlocked')
   if (isUnconfirmedCanvasWrite(row))
     return t('agent.toolNotConfirmedOnCanvas', {
@@ -114,7 +114,7 @@ function labelOf(row: Extract<ActivityRow, { kind: 'tool' }>): string {
 function toolLabelClass(row: Extract<ActivityRow, { kind: 'tool' }>): string {
   return cn(
     labelClass(row.state),
-    row.runApprovalBlocked ? 'wrap-break-word' : 'truncate',
+    row.runApprovalBlocked || row.partialEdits ? 'wrap-break-word' : 'truncate',
   )
 }
 
@@ -135,6 +135,7 @@ function rowSignature(row: ActivityRow): string {
         row.downloadTotalBytes,
         row.state,
         row.ok,
+        row.partialEdits,
         row.runApprovalBlocked,
         row.canvasConfirmed,
         row.count,

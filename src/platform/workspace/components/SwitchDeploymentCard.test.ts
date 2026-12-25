@@ -1,26 +1,25 @@
-import { getActivePinia } from 'pinia'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
+import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
+import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import type { useExternalLink } from '@/composables/useExternalLink'
 import enMessages from '@/locales/en/main.json'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
+import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import {
   loadedEvent,
   reduceDeploymentPick,
 } from '@/platform/workspace/deploymentPickState'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
-import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
+import { openCardDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import type { DeploymentChoice } from '@/platform/workspace/workflowDeploymentOffer'
-
-import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
-import { openCardDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 
 import SwitchDeploymentCard from './SwitchDeploymentCard.vue'
 
@@ -123,7 +122,7 @@ describe('SwitchDeploymentCard', () => {
       }),
     ).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Run on' })).toHaveTextContent(
-      /^Acme Studio pipeline\s*Studio production\s*v4\s*Runs this workflow$/,
+      /^Studio production\s*Acme Studio pipeline\s*v4\s*Runs this workflow$/,
     )
     expect(
       screen.getByRole('link', { name: /Create on Platform/ }),
@@ -168,7 +167,7 @@ describe('SwitchDeploymentCard', () => {
     await user.click(screen.getByRole('button', { name: 'Switch' }))
 
     expect(confirmUnsavedWorkBeforeSwitch).toHaveBeenCalledWith(
-      'Acme Studio pipeline · Studio staging',
+      'Studio staging · Acme Studio pipeline',
     )
     expect(pick).toHaveBeenCalledWith('dep-staging')
   })

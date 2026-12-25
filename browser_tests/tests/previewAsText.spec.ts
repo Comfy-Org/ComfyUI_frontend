@@ -1,5 +1,3 @@
-import { mergeTests } from '@playwright/test'
-
 import {
   comfyPageFixture as test,
   comfyExpect as expect,
@@ -7,6 +5,7 @@ import {
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { heightOf } from '@e2e/fixtures/utils/locatorBox'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
 
 const wstest = mergeTests(test, webSocketFixture)
 

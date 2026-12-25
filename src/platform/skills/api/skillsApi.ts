@@ -4,17 +4,21 @@ import {
   zAgentSkillListResponse,
 } from '@comfyorg/ingest-types/zod'
 
-import { parseErrorResponse } from '@/platform/remote/comfyui/errors'
-import { api } from '@/scripts/api'
-
+import {
+  parseErrorResponse,
+  UNKNOWN_ERROR_CODE,
+} from '@/platform/remote/comfyui/errors'
 import type {
   BuiltinSkill,
   SkillPack,
   SkillPackPublishRequest,
 } from '@/platform/skills/types'
 import { MAX_NAME_LENGTH, PACK_NAME_PATTERN } from '@/platform/skills/types'
+import { api } from '@/scripts/api'
 
 const LOOPBACK_ONLY_CODE = 'agent_loopback_only'
+const ORIGIN_NOT_ALLOWED_CODE = 'origin_not_allowed'
+const CLIENT_HEADER = 'X-Comfy-Client'
 
 export class SkillPacksApiError extends Error {
   constructor(
@@ -27,10 +31,6 @@ export class SkillPacksApiError extends Error {
   }
 }
 
-/**
- * Agent responses use `{ error }`; ingest uses the canonical ErrorResponse.
- * Preserve either producer's message, preferring explicit `message` fields.
- */
 async function toApiError(response: Response): Promise<SkillPacksApiError> {
   const body: unknown = await response
     .clone()
@@ -48,7 +48,9 @@ async function toApiError(response: Response): Promise<SkillPacksApiError> {
     return new SkillPacksApiError(body.error, response.status, code)
   }
   const errorData = await parseErrorResponse(response)
-  return new SkillPacksApiError(errorData.message, response.status)
+  const code =
+    errorData.code === UNKNOWN_ERROR_CODE ? undefined : errorData.code
+  return new SkillPacksApiError(errorData.message, response.status, code)
 }
 
 export function isLoopbackOnlyRefusal(
@@ -58,6 +60,18 @@ export function isLoopbackOnlyRefusal(
     error instanceof SkillPacksApiError &&
     error.status === 403 &&
     error.code === LOOPBACK_ONLY_CODE
+  )
+}
+
+/** Ingest's 403 for a cookie-only request sent without X-Comfy-Client. */
+export function isClientHeaderMissingRefusal(
+  error: unknown,
+): error is SkillPacksApiError {
+  return (
+    error instanceof SkillPacksApiError &&
+    error.status === 403 &&
+    error.code === ORIGIN_NOT_ALLOWED_CODE &&
+    error.message.includes(CLIENT_HEADER)
   )
 }
 

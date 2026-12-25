@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
-
 import { finishFiniteAnimations } from '@e2e/fixtures/utils/finiteAnimations'
+import { describe, expect, it } from 'vitest'
 
 const FRAMES = [{ opacity: 0 }, { opacity: 1 }]
 

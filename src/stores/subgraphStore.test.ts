@@ -1,3 +1,8 @@
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type {
+  ComfyNode,
+  ComfyWorkflowJSON,
+} from '@comfyorg/graph-model/workflowSchema'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -8,34 +13,43 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
-import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import { ref } from 'vue'
+import { ref, toRaw } from 'vue'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 
+import type { GlobalSubgraphData } from '@comfyorg/api-client/ComfyApi'
+import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { ASSERTION_FAILURE_PREFIX } from '@/base/assert'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
+import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
+import { LiteGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
   createTestSubgraphNode,
   enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { ChangeTracker } from '@/scripts/changeTracker'
-import { ASSERTION_FAILURE_PREFIX } from '@/base/assert'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
-import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
-import type { GlobalSubgraphData } from '@comfyorg/api-client/ComfyApi'
-import type { UserDataFullInfo } from '@comfyorg/api-client/types'
+import {
+  hideInput,
+  isInputHidden,
+} from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { resetReportedWorkflowStateAnomaliesForTests } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
 import { app as comfyApp } from '@/scripts/app'
+import { ChangeTracker } from '@/scripts/changeTracker'
 import { useDialogService } from '@/services/dialogService'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { BLUEPRINT_TYPE_PREFIX } from '@/utils/blueprintUtils'
 
 const mockDistributionTypes = vi.hoisted(() => ({
@@ -62,6 +76,16 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
 const mockGraph = {
   nodes: [{ type: '123' }],
   definitions: { subgraphs: [{ id: '123' }] },
+}
+
+function appendToSubgraphDefinitions(
+  state: ComfyWorkflowJSON,
+  node: object,
+): void {
+  for (const definition of (state.definitions?.subgraphs ?? []) as {
+    nodes?: unknown[]
+  }[])
+    definition.nodes = [...(definition.nodes ?? []), node]
 }
 
 describe('useSubgraphStore', () => {
@@ -187,6 +211,266 @@ describe('useSubgraphStore', () => {
     ])
   })
 
+  it("publishes without the instance's or a nested host's Hide", async () => {
+    const { subgraph, subgraphNode } = selectSubgraphNodeToPublish()
+    function addSeedSource(graph: typeof subgraph) {
+      const source = new LGraphNode('Source')
+      graph.add(source)
+      const input = source.addInput('seed', 'INT')
+      const widget = source.addWidget('number', 'seed', 1, () => {})
+      input.widget = { name: widget.name }
+      graph.addInput('seed', 'INT')
+      graph.inputNode.slots[0].connect(input, source)
+    }
+    const inner = subgraph.rootGraph.createSubgraph(
+      createTestSubgraph().asSerialisable(),
+    )
+    addSeedSource(inner)
+    const nestedHost = createTestSubgraphNode(inner, { parentGraph: subgraph })
+    subgraph.add(nestedHost)
+    hideInput(nestedHost, 'seed')
+    addSeedSource(subgraph)
+    hideInput(subgraphNode, 'seed')
+    expect(subgraphNode.serialize().properties).toHaveProperty('hiddenInputs', [
+      'seed',
+    ])
+    vi.mocked(api.listUserDataFullInfo).mockResolvedValue([])
+    vi.mocked(api.getUserData).mockImplementation(async () =>
+      Response.json(mockGraph),
+    )
+
+    await store.publishSubgraph()
+
+    const saved = zComfyWorkflow.parse(
+      JSON.parse(String(vi.mocked(api.storeUserData).mock.calls[0][1])),
+    )
+    expect(saved.nodes[0].properties).not.toHaveProperty('hiddenInputs')
+    const publishedOuter = saved.definitions?.subgraphs.find(
+      (definition) => definition.id === subgraph.id,
+    )
+    const publishedNested = publishedOuter?.nodes.find(
+      (node) => node.type === inner.id,
+    )
+    assert(publishedNested)
+    expect(publishedNested.properties).not.toHaveProperty('hiddenInputs')
+    expect(isInputHidden(nestedHost, 'seed')).toBe(true)
+    expect(isInputHidden(subgraphNode, 'seed')).toBe(true)
+  })
+
+  it('saves an edited blueprint without Hide while the live host keeps it', async () => {
+    await useSettingStore().set('Comfy.Workflow.Persist', true)
+    const { subgraph, subgraphNode } = selectSubgraphNodeToPublish()
+    const source = new LGraphNode('Source')
+    subgraph.add(source)
+    const input = source.addInput('seed', 'INT')
+    const widget = source.addWidget('number', 'seed', 1, () => {})
+    input.widget = { name: widget.name }
+    subgraph.addInput('seed', 'INT')
+    subgraph.inputNode.slots[0].connect(input, source)
+    vi.mocked(api.listUserDataFullInfo).mockResolvedValue([])
+    vi.mocked(api.getUserData).mockImplementation(async () =>
+      Response.json({
+        nodes: [{ ...subgraphNode.serialize(), id: 77 }],
+        definitions: { subgraphs: [subgraph.asSerialisable()] },
+      }),
+    )
+    await store.publishSubgraph()
+
+    const workflow = useWorkflowStore().getWorkflowByPath(
+      'subgraphs/testname.json',
+    )
+    assert(workflow?.activeState)
+    hideInput(subgraphNode, 'seed')
+    const hiddenNode = subgraphNode.serialize()
+    expect(hiddenNode.properties).toHaveProperty('hiddenInputs', ['seed'])
+    workflow.activeState.nodes = [
+      {
+        ...workflow.activeState.nodes[0],
+        properties: hiddenNode.properties as ComfyNode['properties'],
+      },
+    ]
+    appendToSubgraphDefinitions(workflow.activeState, {
+      ...hiddenNode,
+      id: 999,
+    })
+    vi.mocked(api.getUserData).mockImplementation(async () =>
+      Response.json(
+        JSON.parse(String(vi.mocked(api.storeUserData).mock.calls[0][1])),
+      ),
+    )
+    const outer = workflow.activeState.definitions!.subgraphs[0]
+    const nestedCopy = JSON.parse(JSON.stringify(outer))
+    nestedCopy.id = crypto.randomUUID()
+    nestedCopy.nodes.find(
+      (node: ComfyNode) => node.id === 999,
+    ).properties.hiddenInputs = ['nested-seed']
+    Object.assign(outer, { definitions: { subgraphs: [nestedCopy] } })
+    vi.mocked(api.storeUserData).mockClear()
+    vi.mocked(api.storeUserData).mockImplementation(async () =>
+      Response.json({
+        path: 'subgraphs/testname.json',
+        modified: Date.now(),
+        size: 2,
+      }),
+    )
+
+    await workflow.save({ overwrite: true })
+
+    const saved: ComfyWorkflowJSON = JSON.parse(
+      String(vi.mocked(api.storeUserData).mock.calls[0][1]),
+    )
+    expect(saved.nodes[0].properties).not.toHaveProperty('hiddenInputs')
+    const savedNested = (
+      (saved.definitions?.subgraphs ?? []) as {
+        nodes?: { id: number; properties?: object }[]
+      }[]
+    ).flatMap((definition) => definition.nodes ?? [])
+    expect(savedNested).toContainEqual(expect.objectContaining({ id: 999 }))
+    expect(
+      savedNested.filter((node) => 'hiddenInputs' in (node.properties ?? {})),
+    ).toEqual([])
+
+    const reinserted = createTestSubgraphNode(subgraph, { id: 77 })
+    reinserted.configure(saved.nodes[0] as never)
+    expect(isInputHidden(reinserted, 'seed')).toBe(false)
+    expect(isInputHidden(subgraphNode, 'seed')).toBe(true)
+    expect(workflow.isModified).toBe(false)
+
+    const tracker = workflow.changeTracker
+    assert(tracker?.activeState)
+    const deepNodes = (state: ComfyWorkflowJSON) =>
+      JSON.parse(JSON.stringify(state))
+        .definitions.subgraphs[0].definitions.subgraphs[0].nodes.filter(
+          (node: ComfyNode) => node.id === 999,
+        )
+        .map((node: ComfyNode) => node.properties.hiddenInputs)
+    expect(deepNodes(saved)).toEqual([undefined])
+    expect(deepNodes(tracker.activeState)).toEqual([['nested-seed']])
+    expect(deepNodes(tracker.initialState)).toEqual([['nested-seed']])
+    const outerNode999 = (state: ComfyWorkflowJSON) =>
+      JSON.parse(JSON.stringify(state))
+        .definitions.subgraphs[0].nodes.filter(
+          (node: ComfyNode) => node.id === 999,
+        )
+        .map((node: ComfyNode) => node.properties.hiddenInputs)
+    expect(outerNode999(tracker.initialState)).toEqual([['seed']])
+    const hiddenOn = (state: typeof tracker.activeState) =>
+      [
+        ...state.nodes,
+        ...(state.definitions?.subgraphs ?? []).flatMap(
+          (d) => (d as { nodes?: ComfyNode[] }).nodes ?? [],
+        ),
+      ].filter((node) => 'hiddenInputs' in node.properties)
+    const cached = store.getBlueprint(BLUEPRINT_TYPE_PREFIX + 'testname')
+    const items = workflowToClipboardItems(cached)
+    assert(items.nodes?.[0])
+    const insertedBeforeReload = createTestSubgraphNode(subgraph, { id: 78 })
+    insertedBeforeReload.configure(items.nodes[0])
+    expect(isInputHidden(insertedBeforeReload, 'seed')).toBe(false)
+    expect(hiddenOn(cached)).toEqual([])
+    expect(isInputHidden(subgraphNode, 'seed')).toBe(true)
+    expect(hiddenOn(tracker.initialState)).not.toHaveLength(0)
+    expect(
+      ChangeTracker.graphEqual(tracker.initialState, tracker.activeState),
+    ).toBe(true)
+    expect(
+      useWorkflowDraftStoreV2().getDraft(projectWorkflowDraftKey(workflow)),
+    ).toBeNull()
+
+    const loaded = await workflow.load()
+    expect(hiddenOn(loaded.initialState)).not.toHaveLength(0)
+    const sidebarItems = workflowToClipboardItems(toRaw(loaded.insertionState))
+    assert(sidebarItems.nodes?.[0])
+    const insertedFromSidebar = createTestSubgraphNode(subgraph, { id: 79 })
+    insertedFromSidebar.configure(sidebarItems.nodes[0])
+    expect(isInputHidden(insertedFromSidebar, 'seed')).toBe(false)
+    expect(hiddenOn(loaded.insertionState)).toEqual([])
+    expect(isInputHidden(subgraphNode, 'seed')).toBe(true)
+  })
+
+  it('keeps a blueprint modified when it is edited during the save', async () => {
+    const { subgraph, subgraphNode } = selectSubgraphNodeToPublish()
+    const source = new LGraphNode('Source')
+    subgraph.add(source)
+    const input = source.addInput('seed', 'INT')
+    const widget = source.addWidget('number', 'seed', 1, () => {})
+    input.widget = { name: widget.name }
+    subgraph.addInput('seed', 'INT')
+    subgraph.inputNode.slots[0].connect(input, source)
+    vi.mocked(api.listUserDataFullInfo).mockResolvedValue([])
+    vi.mocked(api.getUserData).mockImplementation(async () =>
+      Response.json(mockGraph),
+    )
+    await store.publishSubgraph()
+
+    const workflow = useWorkflowStore().getWorkflowByPath(
+      'subgraphs/testname.json',
+    )
+    assert(workflow?.activeState)
+    hideInput(subgraphNode, 'seed')
+    const hiddenNode = subgraphNode.serialize()
+    expect(hiddenNode.properties).toHaveProperty('hiddenInputs', ['seed'])
+    workflow.activeState.nodes = [
+      {
+        ...workflow.activeState.nodes[0],
+        properties: hiddenNode.properties as ComfyNode['properties'],
+      },
+    ]
+    appendToSubgraphDefinitions(workflow.activeState, {
+      ...hiddenNode,
+      id: 999,
+    })
+    vi.mocked(api.storeUserData).mockImplementation(async () => {
+      const tracker = workflow.changeTracker
+      assert(tracker?.activeState)
+      tracker.activeState = {
+        ...tracker.activeState,
+        extra: { editedDuringSave: true },
+      }
+      return Response.json({
+        path: 'subgraphs/testname.json',
+        modified: Date.now(),
+        size: 2,
+      })
+    })
+
+    await workflow.save({ overwrite: true })
+
+    expect(workflow.isModified).toBe(true)
+  })
+
+  it('leaves the destination draft alone when the scope changes during the save', async () => {
+    selectSubgraphNodeToPublish()
+    vi.mocked(api.listUserDataFullInfo).mockResolvedValue([])
+    vi.mocked(api.getUserData).mockImplementation(async () =>
+      Response.json(mockGraph),
+    )
+    await store.publishSubgraph()
+
+    const workflow = useWorkflowStore().getWorkflowByPath(
+      'subgraphs/testname.json',
+    )
+    assert(workflow?.activeState)
+    const drafts = useWorkflowDraftStoreV2()
+    const key = projectWorkflowDraftKey(workflow)
+    vi.mocked(api.storeUserData).mockImplementation(async () => {
+      drafts.setAuthSubject('another-account')
+      drafts.saveDraft(key, '{"nodes":[]}', {
+        name: 'testname',
+        isTemporary: false,
+      })
+      return Response.json({
+        path: 'subgraphs/testname.json',
+        modified: Date.now(),
+        size: 2,
+      })
+    })
+
+    await workflow.save({ overwrite: true })
+
+    expect(drafts.getDraft(key)).not.toBeNull()
+  })
+
   it('does not publish when existing filenames cannot be checked', async () => {
     selectSubgraphNodeToPublish()
     const listingError = new Error('Blueprint listing unavailable')
@@ -211,6 +495,41 @@ describe('useSubgraphStore', () => {
     await mockFetch({ 'test.json': mockGraph })
     expect(userBlueprintNames()).toEqual(['SubgraphBlueprint.test'])
   })
+  function makeSeedBlueprint(recursive: boolean) {
+    const { subgraph, subgraphNode } = selectSubgraphNodeToPublish()
+    const graph = subgraphNode.graph!
+    const middle = graph.createSubgraph(createTestSubgraph().asSerialisable())
+    const inner = graph.createSubgraph(createTestSubgraph().asSerialisable())
+    class SeedSource extends LGraphNode {
+      constructor() {
+        super('Source')
+        const input = this.addInput('seed', 'INT')
+        const widget = this.addWidget('number', 'seed', 1, () => {})
+        input.widget = { name: widget.name }
+      }
+    }
+    LiteGraph.registerNodeType('test/SeedSource', SeedSource)
+    const source = LiteGraph.createNode('test/SeedSource')!
+    inner.add(source)
+    const input = source.inputs[0]
+    inner.addInput('seed', 'INT')
+    inner.inputNode.slots[0].connect(input, source)
+    const nested = createTestSubgraphNode(inner, { parentGraph: middle })
+    middle.add(nested)
+    hideInput(nested, 'seed')
+    subgraph.add(createTestSubgraphNode(middle, { parentGraph: subgraph }))
+    const data = graph.serialize()
+    const definitions = data.definitions!.subgraphs
+    assert.exists(definitions)
+    const outer = definitions.find((entry) => entry.id === subgraph.id)!
+    const children = definitions.filter((entry) => entry.id !== subgraph.id)
+    if (recursive) {
+      Object.assign(outer, { definitions: { subgraphs: children } })
+      data.definitions = { subgraphs: [outer] }
+    }
+    return { data, nested }
+  }
+
   it.for([false, true])(
     'loads blueprint boundary inputs when object info is trusted: %s',
     async (isTrusted) => {
@@ -273,6 +592,38 @@ describe('useSubgraphStore', () => {
     expect(graph.nodes).toEqual([inserted])
     expect(inserted.title).toBe('test')
   })
+  it.for([false, true])(
+    'clears instance Hide on insertion (recursive definitions %s)',
+    async (recursive) => {
+      const { data, nested } = makeSeedBlueprint(recursive)
+      await mockFetch({ 'test.json': data })
+      const target = selectSubgraphNodeToPublish().subgraphNode
+      const destination = target.graph!
+      destination.remove(target)
+      const nodeDef = useNodeDefStore().nodeDefs.find(
+        (definition) => definition.name === 'SubgraphBlueprint.test',
+      )
+      assert.exists(nodeDef)
+      const inserted = useLitegraphService().addNodeOnGraph(nodeDef)
+      assert.exists(inserted)
+      const copy = destination.serialize()
+      const copies = copy.definitions!.subgraphs
+      assert.exists(copies)
+      expect(copies).toHaveLength(3)
+      const root = copies.find((entry) => entry.id === copy.nodes[0].type)
+      assert.exists(root)
+      assert.exists(root.nodes)
+      const middleId = root.nodes[0].type
+      const published = copies.find((entry) => entry.id === middleId)
+      assert.exists(published)
+      assert.exists(published.nodes)
+      const fresh = destination.subgraphs.get(published.id)!.nodes[0]
+      expect(fresh.inputs[0].name).toBe('seed')
+      expect(isInputHidden(fresh, 'seed')).toBe(false)
+      expect(isInputHidden(nested, 'seed')).toBe(true)
+      expect(published.nodes[0].properties).not.toHaveProperty('hiddenInputs')
+    },
+  )
   it('should return a deep copy from getBlueprint so mutations do not corrupt the cache', async () => {
     await mockFetch({ 'test.json': mockGraph })
     const first = store.getBlueprint(BLUEPRINT_TYPE_PREFIX + 'test')

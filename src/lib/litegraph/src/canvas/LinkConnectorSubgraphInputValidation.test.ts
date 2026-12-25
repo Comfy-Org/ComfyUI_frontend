@@ -1,6 +1,11 @@
+import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 // TODO: Fix these tests after migration
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ToInputFromIoNodeLink } from '@/lib/litegraph/src/canvas/ToInputFromIoNodeLink'
+import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
 import {
   LinkConnector,
   MovingOutputLink,
@@ -8,19 +13,13 @@ import {
   LGraphNode,
   LLink,
 } from '@/lib/litegraph/src/litegraph'
-import { ToInputFromIoNodeLink } from '@/lib/litegraph/src/canvas/ToInputFromIoNodeLink'
 import type {
   CanvasPointerEvent,
   NodeInputSlot,
 } from '@/lib/litegraph/src/litegraph'
-import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
-import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { createMockNodeInputSlot } from '@/utils/__tests__/litegraphTestUtils'
 import { createMockCanvasPointerEvent } from '@/utils/__tests__/canvasTestUtils'
+import { createMockNodeInputSlot } from '@/utils/__tests__/litegraphTestUtils'
 
 type MockPointerEvent = CanvasPointerEvent
 type MockRenderLink = ToOutputRenderLink
@@ -324,6 +323,23 @@ describe('LinkConnector SubgraphInput connection validation', () => {
       expect(connectSpy).toHaveBeenCalledWith(
         subgraph.inputs[0],
         connector.events,
+      )
+    })
+
+    it('logs ids, not the IO node, when the drop direction does not match', () => {
+      const subgraph = createTestSubgraph({
+        inputs: [{ name: 'number_input', type: 'number' }],
+      })
+      connector.state.connectingTo = 'input'
+
+      connector.dropOnIoNode(
+        subgraph.inputNode,
+        createMockCanvasPointerEvent(0, 0),
+      )
+
+      expect(console.error).toHaveBeenCalledWith(
+        'Invalid connectingTo state &/ ioNode',
+        { connectingTo: 'input', ioNode: 'input', subgraphId: subgraph.id },
       )
     })
   })

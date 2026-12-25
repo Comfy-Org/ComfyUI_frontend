@@ -1,35 +1,36 @@
-import { useToast } from '@/components/ui/toast/toastStore'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useAppMode } from '@/composables/useAppMode'
-import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import OpenSharedWorkflowDialogContent from '@/platform/workflow/sharing/components/OpenSharedWorkflowDialogContent.vue'
-import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { installGuestViewOnly } from '@/platform/cloud/signedOutPreview/guestViewOnly'
+import {
+  markSharedGraphLoaded,
+  removeShareSnapshot,
+  showSharedGraph,
+} from '@/platform/cloud/signedOutPreview/shareSnapshot'
+import {
+  isSignedOutPreview,
+  opensAsAppForGuest,
+  rememberGuestShareFiles,
+  signedOutPreviewShareId,
+  takeGuestReturn,
+} from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import {
   clearPreservedQuery,
   hydratePreservedQuery,
   mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
+import OpenSharedWorkflowDialogContent from '@/platform/workflow/sharing/components/OpenSharedWorkflowDialogContent.vue'
+import { reportSharedWorkflowLoadFailure } from '@/platform/workflow/sharing/services/sharedWorkflowLoadError'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
+import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 import { isValidShareId } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
-import {
-  isSignedOutPreview,
-  opensAsAppForGuest,
-  rememberGuestShareFiles,
-  takeGuestReturn,
-} from '@/platform/cloud/signedOutPreview/signedOutPreview'
-import {
-  markSharedGraphLoaded,
-  removeShareSnapshot,
-  showSharedGraph,
-} from '@/platform/cloud/signedOutPreview/shareSnapshot'
-import { installGuestViewOnly } from '@/platform/cloud/signedOutPreview/guestViewOnly'
+import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -126,21 +127,35 @@ export function useSharedWorkflowUrlLoader() {
     })
   }
 
+  function showLoadError() {
+    toast.error(t('g.error'), {
+      description: t('shareWorkflow.loadFailed'),
+      action: isSignedOutPreview()
+        ? { label: t('g.retry'), onClick: () => window.location.reload() }
+        : undefined,
+    })
+  }
+
   async function openWithoutDialog(
     shareId: string,
     action: OpeningAction,
   ): Promise<DialogResult> {
     try {
       const payload = await workflowShareService.getSharedWorkflow(shareId)
+      if (
+        action === 'copy-and-open' &&
+        (!payload.listed || payload.shareId !== shareId)
+      )
+        return showOpenSharedWorkflowDialog(shareId)
       if (isSignedOutPreview()) rememberGuestShareFiles(payload.assets)
       return { action, payload }
     } catch (error) {
-      reportError(error, {
-        surface: 'platform',
-        errorType: 'error_loading_signed_out_shared_workflow',
-        context: { shareId },
-      })
-      toast.error(t('g.error'), { description: t('shareWorkflow.loadFailed') })
+      reportSharedWorkflowLoadFailure(
+        error,
+        'error_loading_signed_out_shared_workflow',
+        shareId,
+      )
+      showLoadError()
       return { action: 'cancel' }
     }
   }
@@ -198,7 +213,7 @@ export function useSharedWorkflowUrlLoader() {
 
   async function loadSharedWorkflowFromUrl(): Promise<SharedWorkflowUrlLoadStatus> {
     const query = await ensureShareQueryFromIntent()
-    const shareParam = query.share
+    const shareParam = signedOutPreviewShareId() ?? query.share
 
     if (shareParam == null) {
       return 'not-present'
@@ -230,13 +245,20 @@ export function useSharedWorkflowUrlLoader() {
 
     if (result.action === 'cancel') {
       removeShareSnapshot()
+      if (isSignedOutPreview()) return 'cancelled'
       clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.SHARE_AUTH)
       clearShareIntent()
       return 'cancelled'
     }
 
-    templateSelectorDialog.hide()
+    return openWorkflow(result, returningGuest)
+  }
 
+  async function openWorkflow(
+    result: Exclude<DialogResult, { action: 'cancel' }>,
+    returningGuest: boolean,
+  ): Promise<SharedWorkflowUrlLoadStatus> {
+    templateSelectorDialog.hide()
     let showingSharedGraph = false
     try {
       const { payload } = result
@@ -257,6 +279,10 @@ export function useSharedWorkflowUrlLoader() {
             initiator: 'user',
           },
         )
+        if (loaded === false && isSignedOutPreview()) {
+          showLoadError()
+          return 'failed'
+        }
         if (loaded !== false) markSharedGraphLoaded()
         showingSharedGraph =
           loaded !== false &&
@@ -266,10 +292,8 @@ export function useSharedWorkflowUrlLoader() {
           '[useSharedWorkflowUrlLoader] Failed to load workflow graph:',
           error,
         )
-        toast.error(t('g.error'), {
-          description: t('shareWorkflow.loadFailed'),
-        })
-        clearShareIntent()
+        showLoadError()
+        if (!isSignedOutPreview()) clearShareIntent()
         return 'failed'
       }
 

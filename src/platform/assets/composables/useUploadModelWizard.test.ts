@@ -1,3 +1,5 @@
+import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { AsyncUploadResponse } from '@comfyorg/assets-core/schema'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick, ref } from 'vue'
@@ -5,12 +7,10 @@ import type { App } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { AsyncUploadResponse } from '@comfyorg/assets-core/schema'
-import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
-import { taskService } from '@/platform/tasks/services/taskService'
-import { api } from '@/scripts/api'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { taskService } from '@/platform/tasks/services/taskService'
+import { api } from '@/scripts/api'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
 import { useUploadModelWizard } from './useUploadModelWizard'
@@ -144,6 +144,32 @@ describe('useUploadModelWizard', () => {
 
     await expect(upload).resolves.toBeNull()
     expect(assetService.deleteAsset).not.toHaveBeenCalled()
+  })
+
+  it('refreshes Load VAE after a synchronous vae_approx import', async () => {
+    const { assetService } =
+      await import('@/platform/assets/services/assetService')
+    vi.mocked(assetService.uploadAssetAsync).mockResolvedValue({
+      type: 'sync',
+      asset: fromPartial({
+        id: 'asset-1',
+        name: 'taeh3.safetensors',
+        tags: ['models', 'vae_approx'],
+      }),
+    })
+    vi.spyOn(useModelToNodeStore(), 'getAllNodeProviders').mockReturnValue([])
+    const refresh = vi
+      .spyOn(useAssetsStore(), 'updateModelsForNodeType')
+      .mockResolvedValue()
+
+    const wizard = setupUploadModelWizard(
+      ref([{ name: 'VAE approx', value: 'vae_approx' }]),
+    )
+    wizard.wizardData.value.url = 'https://civitai.com/models/tae'
+    wizard.selectedModelType.value = 'vae_approx'
+    await wizard.uploadModel()
+
+    expect(refresh).toHaveBeenCalledWith('VAELoader')
   })
 
   it('does not reopen a reset wizard after a synchronous refresh finishes', async () => {

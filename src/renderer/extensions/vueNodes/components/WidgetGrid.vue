@@ -109,6 +109,9 @@
 </template>
 
 <script setup lang="ts">
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useResizeObserver } from '@vueuse/core'
 import {
   computed,
   inject,
@@ -122,8 +125,6 @@ import {
 } from 'vue'
 import type { FunctionalComponent } from 'vue'
 
-import { useResizeObserver } from '@vueuse/core'
-
 import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
 import AppInput from '@/renderer/extensions/linearMode/AppInput.vue'
 import {
@@ -135,8 +136,6 @@ import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBod
 import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widgetGrid'
 import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { cn } from '@comfyorg/tailwind-utils'
 import { AdvancedWidgetRingKey } from '@/types/widgetTypes'
 
 import GrowableRegionHandle from './GrowableRegionHandle.vue'

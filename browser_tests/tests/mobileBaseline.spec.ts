@@ -1,8 +1,10 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import {
+  expectElementScreenshot,
+  expectRegionScreenshot,
+} from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Mobile Baseline Snapshots',
@@ -51,6 +53,29 @@ test.describe(
           ],
         },
       )
+
+      await test.step('keeps the light theme switches unchanged', async () => {
+        const switchFor = (settingId: string) =>
+          comfyPage.settingDialog.root
+            .locator(`[data-setting-id="${settingId}"]`)
+            .getByRole('switch')
+        const offSwitch = switchFor('Comfy.VueNodes.Enabled')
+        const onSwitch = switchFor('Comfy.NodeBadge.ShowApiPricing')
+
+        await comfyPage.settings.setSetting('Comfy.ColorPalette', 'light')
+        await expect(comfyPage.page.locator('html')).toHaveCSS(
+          'color-scheme',
+          'light',
+        )
+        await expect(offSwitch).not.toBeChecked()
+        await expect(onSwitch).toBeChecked()
+        await expectRegionScreenshot(
+          comfyPage.page,
+          [offSwitch, onSwitch],
+          'mobile-settings-light-switches.png',
+          { padding: 8 },
+        )
+      })
     })
   },
 )

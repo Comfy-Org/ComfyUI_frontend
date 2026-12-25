@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 

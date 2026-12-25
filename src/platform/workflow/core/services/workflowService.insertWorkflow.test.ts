@@ -1,6 +1,11 @@
-import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
-import { useDomWidgetStore } from '@/stores/domWidgetStore'
-import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  ISerialisedNode,
+  SerialisableGraph,
+} from '@comfyorg/graph-model/serialisation'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { zComfyWorkflow1 } from '@comfyorg/graph-model/workflowSchema'
+import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
   beforeEach,
@@ -10,22 +15,17 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { zComfyWorkflow1 } from '@comfyorg/graph-model/workflowSchema'
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 
+import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type {
-  ISerialisedNode,
-  SerialisableGraph,
-} from '@comfyorg/graph-model/serialisation'
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { app } from '@/scripts/app'
+import { useDomWidgetStore } from '@/stores/domWidgetStore'
+import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 import { createUuidv4 } from '@/utils/uuid'
 import type { UUID } from '@/utils/uuid'
@@ -97,7 +97,7 @@ function graphJson(id: UUID, widgetValue: number): SerialisableGraph {
 
 function stubWorkflow(initialState: SerialisableGraph): ComfyWorkflow {
   const loaded = fromPartial<LoadedComfyWorkflow>({
-    initialState: zComfyWorkflow1.parse(initialState),
+    insertionState: zComfyWorkflow1.parse(initialState),
   })
   return fromPartial<ComfyWorkflow>({
     load: vi.fn().mockResolvedValue(loaded),

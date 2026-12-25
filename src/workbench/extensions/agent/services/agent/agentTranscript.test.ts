@@ -5,6 +5,7 @@ import {
   toTurnId,
   zAgentMessages,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+
 import { normalizeAgentTranscript } from './agentTranscript'
 
 const row = (
@@ -644,6 +645,30 @@ describe('normalizeAgentTranscript', () => {
 
     expect(transcript.messages[0].parts).toContainEqual(
       expect.objectContaining({ callId: 'audit-row-uuid-1' }),
+    )
+  })
+
+  it('restores a partial script error from history without counts', () => {
+    const message = row(1, 'assistant', 'turn-a', 'Done', 'row-1')
+    message.content = {
+      text: 'Done',
+      tool_calls: [
+        {
+          id: 'script',
+          tool_name: 'run_script',
+          status: 'error',
+          error_code: 'edits_partial',
+        },
+      ],
+    }
+    expect(
+      normalizeAgentTranscript([message]).messages[0].parts,
+    ).toContainEqual(
+      expect.objectContaining({
+        callId: 'script',
+        ok: false,
+        partialEdits: true,
+      }),
     )
   })
 

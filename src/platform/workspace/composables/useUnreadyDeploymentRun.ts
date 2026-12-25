@@ -4,10 +4,10 @@ import { computed, shallowRef, watch } from 'vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAppMode } from '@/composables/useAppMode'
 import { t } from '@/i18n'
-
 import { deploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 
 /** Why the picked deployment cannot take a Run. */
@@ -18,6 +18,7 @@ export type UnreadyDeploymentReason =
   | 'notReady'
   | 'noPick'
   | 'noTargets'
+  | 'noTargetsCanAdd'
 
 export const UNREADY_DEPLOYMENT_TOOLTIP_KEYS: Record<
   UnreadyDeploymentReason,
@@ -29,6 +30,7 @@ export const UNREADY_DEPLOYMENT_TOOLTIP_KEYS: Record<
   notReady: 'deploymentSwitcher.runBlocked.notReady',
   noPick: 'deploymentSwitcher.runBlocked.noPick',
   noTargets: 'deploymentSwitcher.runBlocked.noTargets',
+  noTargetsCanAdd: 'deploymentSwitcher.runBlocked.noTargetsCanAdd',
 }
 
 function reasonFor(status: string): UnreadyDeploymentReason | null {
@@ -57,6 +59,7 @@ function recheckListingOnce(): Promise<void> {
 export function useUnreadyDeploymentRun() {
   const isSwitcherOffered = useDeploymentSwitcherOffered()
   const { isAppMode } = useAppMode()
+  const { can } = useProjectPermissions()
 
   const isSwitcherMounted = computed(
     () =>
@@ -75,7 +78,11 @@ export function useUnreadyDeploymentRun() {
     const store = useDeploymentPickStore()
     if (useProjectsStore().available && isSwitcherOffered.value) {
       if (store.awaitingProjectListing) return 'noPick'
-      if (store.noPickReason === 'noTargets') return 'noTargets'
+      if (store.noPickReason === 'noTargets') {
+        return can('project.deployments', 'write')
+          ? 'noTargetsCanAdd'
+          : 'noTargets'
+      }
       if (store.noPickReason !== null) return 'noPick'
     }
     if (!isSwitcherOnScreen.value) return null

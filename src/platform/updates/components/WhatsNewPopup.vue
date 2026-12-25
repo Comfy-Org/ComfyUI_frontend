@@ -51,22 +51,21 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
 import { default as DOMPurify } from 'dompurify'
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
-import Button from '@comfyorg/design-system/button/Button'
 import { useExternalLink } from '@/composables/useExternalLink'
 import {
   defaultWhatsNewDeliveryDeps,
   gateWhatsNewDelivery,
 } from '@/platform/messaging/whatsNewDelivery'
-import { formatVersionAnchor } from '@/utils/formatUtil'
-import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
-
 import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 import { useReleaseStore } from '@/platform/updates/common/releaseStore'
+import { formatVersionAnchor } from '@/utils/formatUtil'
+import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 
 const { buildDocsUrl } = useExternalLink()
 const releaseStore = useReleaseStore()
@@ -183,11 +182,11 @@ const hide = () => {
   emit('whats-new-dismissed')
 }
 
-const closePopup = async () => {
+const closePopup = () => {
   delivery.dismiss()
   // Mark "what's new" seen when popup is closed
   if (latestRelease.value) {
-    await releaseStore.handleWhatsNewSeen(latestRelease.value.version)
+    releaseStore.handleWhatsNewSeen(latestRelease.value.version)
   }
   hide()
 }

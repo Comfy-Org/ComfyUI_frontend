@@ -2,13 +2,13 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphNode,
   LiteGraph,
   SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
@@ -20,6 +20,7 @@ import { bindMountedNodeSize } from '@/renderer/core/layout/store/mountedNodeSiz
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
+
 import { useSubgraphOperations } from './useSubgraphOperations'
 
 const captureCanvasState = vi.fn()

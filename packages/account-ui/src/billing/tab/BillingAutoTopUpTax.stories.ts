@@ -1,18 +1,21 @@
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { fn } from 'storybook/test'
 import { computed } from 'vue'
 
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
-
+import { autoTopUpCardCopy } from './__fixtures__/autoTopUpCopy'
+import {
+  loaded,
+  notConfiguredSettings,
+  skippedOverLimitSettings,
+} from './__fixtures__/autoTopUpSettings'
+import { billingBannerCopy } from './__fixtures__/bannerCopy'
 import BillingAutoTopUpCard from './BillingAutoTopUpCard.vue'
 import BillingBanner from './BillingBanner.vue'
 import type {
   BillingBannerAction,
   BillingBannerView,
 } from './billingBannerView'
-import { autoTopUpCardCopy } from './__fixtures__/autoTopUpCopy'
-import { loaded, notConfiguredSettings } from './__fixtures__/autoTopUpSettings'
-import { billingBannerCopy } from './__fixtures__/bannerCopy'
 
 const OVER_LIMIT: BillingBannerView = {
   kind: 'autoTopUpSkipped',
@@ -29,13 +32,6 @@ const NO_ADDRESS: BillingBannerView = {
   action: 'updateBillingAddress',
   href: 'https://cloud.comfy.org/?settings=plan-credits&workspace=ws-1',
 }
-
-const SKIPPED_OVER_LIMIT = loaded({
-  status: 'paused_by_budget',
-  paused_by_budget: true,
-  paused_by_budget_remainder: true,
-  spent_this_cycle_cents: 17828,
-})
 
 type StoryArgs = InstanceType<typeof BillingAutoTopUpCard>['$props'] & {
   onBannerAction: (action: BillingBannerAction) => void
@@ -99,7 +95,7 @@ export const NewEnrollment: Story = {
 }
 
 export const SkippedOverLimit: Story = {
-  args: { state: SKIPPED_OVER_LIMIT },
+  args: { state: loaded(skippedOverLimitSettings) },
   parameters: { banner: OVER_LIMIT },
 }
 

@@ -1,11 +1,6 @@
-import { expect, mergeTests } from '@playwright/test'
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { webSocketFixture } from '@e2e/fixtures/ws'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import {
   WORKFLOW_ID as BOUND_WORKFLOW_ID,
   MESSAGE_DONE_EVENT,
@@ -13,13 +8,16 @@ import {
   pushAgentEvent,
   refuseDocSubscribePermanently,
 } from '@e2e/tests/agent/agentPanelMocks'
+import { expect, mergeTests } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const test = mergeTests(agentTest, webSocketFixture)
 
 const FIRST_PROMPT = 'What is on my canvas?'
 const SECOND_PROMPT = 'Describe the focused canvas.'
 
-function parsePosted(raw: string | undefined): AgentPostMessageRequest {
+function parsePosted(raw: string | undefined): ParsedAgentPostMessageRequest {
   expect(raw, 'a message body must have been POSTed').toBeTruthy()
   const parsed: unknown = JSON.parse(raw ?? '{}')
   const result = zAgentPostMessageRequest.safeParse(parsed)
@@ -31,7 +29,7 @@ function parsePosted(raw: string | undefined): AgentPostMessageRequest {
   return result.data
 }
 
-function draftNodeCount(body: AgentPostMessageRequest): number {
+function draftNodeCount(body: ParsedAgentPostMessageRequest): number {
   const nodes = body.draft?.content?.nodes
   expect(nodes, 'posted draft nodes must be an array').toEqual(
     expect.any(Array),

@@ -1,9 +1,9 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
+import { expect, mergeTests } from '@playwright/test'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { AgentRunModePreference } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { zAgentRunMode } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type {
@@ -11,8 +11,6 @@ import type {
   AgentModelFeatures,
   AgentModelSelectionSaved,
 } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const test = mergeTests(agentTest, webSocketFixture)
 const askTriggerLabel = enMessages.agent.runModeTriggerAsk

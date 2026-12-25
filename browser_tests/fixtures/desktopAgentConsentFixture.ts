@@ -1,12 +1,11 @@
 import type { ComfyDesktop2AuthState } from '@comfyorg/comfyui-desktop-bridge-types'
 import type { ElectronAPI } from '@comfyorg/comfyui-electron-types'
-import { mergeTests } from '@playwright/test'
-
-import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
-
 import { agentConsentTest } from '@e2e/fixtures/agentConsentFixture'
 import { mockWorkspace, workspace } from '@e2e/fixtures/utils/workspaceMocks'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
+
+import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 
 declare global {
   interface Window {
@@ -99,9 +98,15 @@ export const desktopAgentConsentTest = mergeTests(
         const auth = {
           getState: async () =>
             (state ??= await window.__desktopConsentAuthState()),
-          getWorkspaceToken: async (workspaceId: string) =>
+          getWorkspaceToken: async (
+            workspaceId: string,
+            options?: { rejectedToken?: string },
+          ) =>
             state?.status === 'signed_in' && state.workspaceId === workspaceId
-              ? workspaceToken
+              ? workspaceToken !== null &&
+                options?.rejectedToken === workspaceToken
+                ? `${workspaceToken}-renewed`
+                : workspaceToken
               : null,
           requestSignIn: async () =>
             push(await window.__desktopConsentSignIn()),

@@ -1,17 +1,17 @@
+import type { AutoReloadSettings } from '@comfyorg/billing-core'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 import type { EffectScope } from 'vue'
 
-import type { AutoReloadSettings } from '@comfyorg/billing-core'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 import { useBillingAutoTopUpCard } from './useBillingAutoTopUpCard'
 
@@ -222,6 +222,56 @@ describe('useBillingAutoTopUpCard across a workspace switch', () => {
       kind: 'loaded',
       settings: { status: 'failed' },
     })
+  })
+})
+
+describe('useBillingAutoTopUpCard on return to the tab', () => {
+  let scope: EffectScope
+
+  afterEach(() => scope.stop())
+
+  it.for([
+    { held: false, reads: 2 },
+    { held: true, reads: 1 },
+  ])(
+    'has read $reads times after a return with the hold $held',
+    async ({ held, reads }) => {
+      await switchBillingScope('actor-a', 'workspace-a')
+      vi.mocked(billingApi.getBillingAutoReload).mockResolvedValue(
+        settingsWith('on'),
+      )
+      scope = effectScope()
+      const card = scope.run(() => useBillingAutoTopUpCard())!
+      card.ensureRead()
+      await vi.waitFor(() => expect(card.isReady.value).toBe(true))
+
+      card.holdReturnRefresh(held)
+      const visibility = vi.spyOn(document, 'visibilityState', 'get')
+      visibility.mockReturnValue('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      await nextTick()
+      visibility.mockReturnValue('visible')
+      document.dispatchEvent(new Event('visibilitychange'))
+      await nextTick()
+
+      expect(billingApi.getBillingAutoReload).toHaveBeenCalledTimes(reads)
+    },
+  )
+
+  it('re-reads only settings something already asked for', async () => {
+    await switchBillingScope('actor-a', 'workspace-a')
+    vi.mocked(billingApi.getBillingAutoReload).mockResolvedValue(
+      settingsWith('on'),
+    )
+    scope = effectScope()
+    const card = scope.run(() => useBillingAutoTopUpCard())!
+
+    await card.reread()
+    expect(billingApi.getBillingAutoReload).not.toHaveBeenCalled()
+
+    card.ensureRead()
+    await card.reread()
+    expect(billingApi.getBillingAutoReload).toHaveBeenCalledTimes(2)
   })
 })
 

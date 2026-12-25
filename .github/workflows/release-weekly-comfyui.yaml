@@ -11,8 +11,7 @@ on:
   # that reasoning put it. The sheriff is also a fixed role now rather than a
   # weekly rotation, so the handoff does not depend on a meeting.
   #
-  # Monday-only matches release-version-bump.yaml, which cuts one RC branch a
-  # week, on Monday ('0 20 * * 1'). Who owns the requirements.txt bump is
+  # Who owns the requirements.txt bump is
   # still unsettled between frontend and core. release-stranded-check.yaml
   # already dispatches this workflow off-cadence when a consumed release line
   # has unshipped commits, so the Monday cron is a baseline, not the only path.

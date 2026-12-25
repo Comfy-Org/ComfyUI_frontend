@@ -1,20 +1,19 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import type {
   BillingBalanceResponse,
   BillingStatusResponse,
 } from '@comfyorg/ingest-types'
-
-import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   agentTest,
   bootAgentApp,
   mockAgentTurnApi,
 } from '@e2e/fixtures/agentPanelFixture'
-import { DEFAULT_BILLING_STATUS } from '@e2e/fixtures/utils/cloudBillingMocks'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { hostTelemetryFixture } from '@e2e/fixtures/hostTelemetryFixture'
+import { DEFAULT_BILLING_STATUS } from '@e2e/fixtures/utils/cloudBillingMocks'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
+
+import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const FLAG = 'agent-free-use-message-placement'
 
@@ -168,6 +167,43 @@ test.describe(
         /^https:\/\/docs\.comfy\.org\/agent-tools\/in-app-agent\?utm_source=\w+&utm_medium=product&utm_campaign=agent_panel#what-it-costs$/,
       )
     })
+
+    for (const { name, grantHeld } of [
+      { name: 'Free use notice', grantHeld: true },
+      { name: 'Agent cost notice', grantHeld: false },
+    ]) {
+      test(`shows the ${name} as a banded notice and keeps it dismissed after reopening`, async ({
+        page,
+      }) => {
+        await bootAgentApp(page, true, {
+          features: { enable_telemetry: true },
+          billingStatus: billingStatus({
+            grantHeld,
+            agentHasFunds: grantHeld,
+          }),
+        })
+        const agentPanel = new AgentPanel(page)
+
+        await agentPanel.open()
+
+        const notice = agentPanel.root.getByRole('note', { name })
+        await expect(notice).toBeVisible()
+        await expect(notice.getByTestId('notice-icon')).toBeVisible()
+        expect(
+          await notice.evaluate(
+            (element) => getComputedStyle(element, '::before').width,
+          ),
+        ).toBe('4px')
+
+        await notice.getByRole('button', { name: 'Dismiss' }).click()
+        await expect(notice).toHaveCount(0)
+
+        await agentPanel.close()
+        await agentPanel.open()
+
+        await expect(agentPanel.root.getByRole('note', { name })).toHaveCount(0)
+      })
+    }
 
     test('removes the free-use claim after the local Agent grant is spent', async ({
       getAgentSocket,

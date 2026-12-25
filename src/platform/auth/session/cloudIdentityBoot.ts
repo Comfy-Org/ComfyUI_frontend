@@ -5,15 +5,17 @@ import {
   readsSignedInWebSession,
   useCloudWebSessionStore,
 } from '@/platform/auth/session/cloudWebSessionStore'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   isWorkspaceAccountPromotionStalled,
+  isWorkspaceLaunchAccount,
   needsWorkspaceAccountChoice,
   redeemSignInHandoff,
   resolveWorkspaceAccountChoice,
   trackWorkspaceSignInBoot,
 } from '@/platform/auth/session/workspaceSignInHandoff'
+import type { SignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 export type CloudSignIn = 'signed_in' | 'signed_out' | 'pending'
 
@@ -57,11 +59,17 @@ async function bootOnce(requireWebSession: boolean): Promise<void> {
   if (isWorkspaceAccountPromotionStalled()) return
   await bootIdentity(requireWebSession)
   if (!needsWorkspaceAccountChoice()) return
-  const confirmed =
-    handoff.kind === 'signed_in'
-      ? await confirmedCloudSignIn(handoff.uid)
-      : await useCloudWebSessionStore().confirmedRestoredSignIn()
-  if (confirmed) resolveWorkspaceAccountChoice()
+  if (await confirmsLaunchAccount(handoff)) resolveWorkspaceAccountChoice()
+}
+
+async function confirmsLaunchAccount(handoff: SignInHandoff): Promise<boolean> {
+  if (handoff.kind === 'signed_in') return confirmedCloudSignIn(handoff.uid)
+  const webSession = useCloudWebSessionStore()
+  if (await webSession.confirmedRestoredSignIn()) return true
+  return (
+    handoff.kind === 'failed' &&
+    isWorkspaceLaunchAccount(webSession.signedInUser?.id)
+  )
 }
 
 /** Checks that the proof from this sign-in opened the active Cloud session. */
