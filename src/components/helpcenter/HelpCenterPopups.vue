@@ -89,22 +89,22 @@ const {
 
 .help-center-popup {
   position: absolute;
-  bottom: 1rem;
-  max-width: calc(100vw - var(--sidebar-default-connected-width) - 2rem);
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  max-width: calc(100vw - var(--sidebar-default-connected-width, 56px) - 2rem);
   animation: slideInUp 0.2s ease-out;
   pointer-events: auto;
 }
 
 .help-center-popup.sidebar-left {
-  left: calc(var(--sidebar-default-connected-width) + 1rem);
+  left: calc(var(--sidebar-default-connected-width, 56px) + 1rem);
 }
 
 .help-center-popup.sidebar-left.small-sidebar {
-  left: calc(var(--sidebar-default-connected-width) + 1rem);
+  left: calc(var(--sidebar-default-connected-width, 56px) + 1rem);
 }
 
 .help-center-popup.sidebar-right {
-  right: calc(var(--sidebar-default-connected-width) + 1rem);
+  right: calc(var(--sidebar-default-connected-width, 56px) + 1rem);
 }
 
 @keyframes slideInUp {

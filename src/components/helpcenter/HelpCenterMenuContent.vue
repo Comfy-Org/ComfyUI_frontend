@@ -875,6 +875,16 @@ onBeforeUnmount(() => {
 }
 
 /* Reduced Motion */
+@media (max-width: 639px) {
+  .help-center-menu {
+    max-height: min(500px, calc(100dvh - 6rem - env(safe-area-inset-bottom)));
+  }
+
+  .help-menu-item {
+    height: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .help-menu-item {
     transition: none;

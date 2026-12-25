@@ -1,5 +1,8 @@
 <template>
-  <Tabs v-model="bottomPanelStore.activeBottomPanelTabId" class="h-full gap-0">
+  <Tabs
+    v-model="bottomPanelStore.activeBottomPanelTabId"
+    class="h-full gap-0 max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)]"
+  >
     <TabsList variant="panel" class="w-full shrink-0">
       <div class="flex w-full justify-between">
         <div class="tabs-container flex min-w-0 flex-1 gap-1 overflow-x-auto">

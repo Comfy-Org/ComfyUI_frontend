@@ -118,5 +118,9 @@ defineExpose({
   .more-submenu {
     width: 100%;
   }
+
+  .submenu-item {
+    height: 44px;
+  }
 }
 </style>
