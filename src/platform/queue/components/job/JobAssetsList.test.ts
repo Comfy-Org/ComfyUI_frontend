@@ -567,12 +567,67 @@ describe('JobAssetsList', () => {
       const job = buildJob()
       const { container } = renderJobAssetsList({ jobs: [job] })
 
+      vi.useFakeTimers({ shouldAdvanceTime: false })
       await fireEvent.mouseEnter(
         container.querySelector(`[data-job-id="${job.id}"]`)!,
       )
+      await vi.advanceTimersByTimeAsync(200)
       await nextTick()
 
       expect(screen.queryByTestId('job-details')).not.toBeInTheDocument()
+      vi.useRealTimers()
+    })
+
+    it('closes the touch details dialog when its job leaves the list', async () => {
+      stubTouchDevice()
+      const job = buildJob()
+      const { user, rerender } = renderJobAssetsList({ jobs: [job] })
+
+      await user.click(screen.getByRole('button', { name: 'Details' }))
+      expect(await screen.findByTestId('job-details')).toBeInTheDocument()
+
+      await rerender({ displayedJobGroups: [] })
+      await nextTick()
+
+      expect(screen.queryByTestId('job-details')).not.toBeInTheDocument()
+      expect(screen.getByTestId('job-details-dialog')).toHaveAttribute(
+        'data-state',
+        'closed',
+      )
+    })
+
+    it('keeps Resume available for resumable held jobs on touch', async () => {
+      stubTouchDevice()
+      const job = buildJob({
+        id: 'held-1',
+        state: 'held',
+        canResume: true,
+        taskRef: createTaskRef(),
+      })
+      const onResumeItem = vi.fn()
+      const { user } = renderJobAssetsList({
+        jobs: [job],
+        onResumeItem,
+        heldJobActions: true,
+      })
+
+      await user.click(screen.getByRole('button', { name: 'Resume' }))
+
+      expect(onResumeItem).toHaveBeenCalledWith(job)
+    })
+
+    it('keeps View available for completed jobs without a preview on touch', async () => {
+      stubTouchDevice()
+      const job = buildJob({
+        iconImageUrl: undefined,
+        taskRef: createTaskRef(),
+      })
+      const onViewItem = vi.fn()
+      const { user } = renderJobAssetsList({ jobs: [job], onViewItem })
+
+      await user.click(screen.getByRole('button', { name: 'View' }))
+
+      expect(onViewItem).toHaveBeenCalledWith(job)
     })
   })
 

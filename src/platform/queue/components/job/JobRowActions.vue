@@ -1,6 +1,24 @@
 <template>
   <template v-if="showTouchActions">
     <Button
+      v-if="canResume"
+      variant="muted-textonly"
+      size="sm"
+      class="max-sm:h-11"
+      @click.stop="emit('resume')"
+    >
+      {{ t('queue.held.resume') }}
+    </Button>
+    <Button
+      v-else-if="completed"
+      variant="textonly"
+      size="sm"
+      class="max-sm:h-11"
+      @click.stop="emit('view')"
+    >
+      {{ t('menuLabels.View') }}
+    </Button>
+    <Button
       variant="muted-textonly"
       size="icon"
       class="max-sm:size-11"

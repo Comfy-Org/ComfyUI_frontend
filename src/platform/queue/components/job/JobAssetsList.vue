@@ -493,9 +493,13 @@ watch(
   () => displayedJobGroups,
   () => {
     const currentActive = activeDetails.value
-    if (!currentActive) return
+    const currentTouch = touchDetails.value
+    const isActiveRemoved =
+      !!currentActive && !hasDisplayedJob(currentActive.jobId)
+    const isTouchRemoved =
+      !!currentTouch && !hasDisplayedJob(currentTouch.jobId)
 
-    if (!hasDisplayedJob(currentActive.jobId)) {
+    if (isActiveRemoved || isTouchRemoved) {
       resetActiveDetails()
     }
   },
