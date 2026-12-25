@@ -228,7 +228,11 @@ import SplitterGroup from '@comfyorg/design-system/splitter/SplitterGroup'
 import SplitterPanel from '@comfyorg/design-system/splitter/SplitterPanel'
 import SplitterResizeHandle from '@comfyorg/design-system/splitter/SplitterResizeHandle'
 import { cn } from '@comfyorg/tailwind-utils'
-import { useElementSize } from '@vueuse/core'
+import {
+  breakpointsTailwind,
+  useBreakpoints,
+  useElementSize,
+} from '@vueuse/core'
 import { debounce } from 'es-toolkit/compat'
 import { storeToRefs } from 'pinia'
 import type { ComponentPublicInstance } from 'vue'
@@ -343,6 +347,18 @@ const graphMeetsAgentOnRight = computed(
 const sidebarPanelVisible = computed(
   () => activeSidebarTab.value !== null && !isBuilderMode.value,
 )
+const isMobileLayout = useBreakpoints(breakpointsTailwind).smaller('md')
+
+watch(sidebarPanelVisible, (visible) => {
+  if (visible && isMobileLayout.value && propertiesPanelVisible.value) {
+    propertiesPanelStore.closePanel()
+  }
+})
+watch(propertiesPanelVisible, (visible) => {
+  if (visible && isMobileLayout.value && sidebarPanelVisible.value) {
+    sidebarTabStore.activeSidebarTabId = null
+  }
+})
 
 const promptPanelStore = usePromptPanelStore()
 watchEffect(() => {

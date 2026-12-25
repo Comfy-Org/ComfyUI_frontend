@@ -1,7 +1,8 @@
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -137,6 +138,55 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
       )
     },
   )
+
+  it('closes the mobile properties panel when the sidebar opens', async () => {
+    const matchMediaSpy = vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation((query) =>
+        fromPartial<MediaQueryList>({
+          media: query,
+          matches: query.includes('max-width: 767'),
+          onchange: null,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }),
+      )
+    onTestFinished(() => matchMediaSpy.mockRestore())
+
+    const settingStore = useSettingStore()
+    settingStore.$patch({
+      settingValues: {
+        'Comfy.Sidebar.Location': 'left',
+        'Comfy.UseNewMenu': 'Top',
+        'Comfy.RightSidePanel.IsOpen': false,
+      },
+    })
+    const propertiesPanelStore = usePropertiesPanelStore()
+    const sidebarTabStore = useSidebarTabStore()
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } },
+    })
+    render(LiteGraphCanvasSplitterOverlay, {
+      slots: {
+        'side-bar-panel': '<div>Sidebar content</div>',
+        'right-side-panel': '<div>Properties content</div>',
+      },
+      global: { plugins: [getActivePinia()!, i18n] },
+    })
+    expect(propertiesPanelStore.openPanel()).toBe(true)
+    await nextTick()
+
+    sidebarTabStore.sidebarTabs = [PROBE_SIDEBAR_TAB]
+    sidebarTabStore.activeSidebarTabId = 'probe'
+    await nextTick()
+
+    expect(propertiesPanelStore.isOpen).toBe(false)
+  })
 
   it('preserves side panel state during Agent node selection', async () => {
     renderStatefulSidePanels()
