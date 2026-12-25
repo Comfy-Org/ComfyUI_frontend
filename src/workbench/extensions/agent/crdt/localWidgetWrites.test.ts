@@ -198,6 +198,20 @@ describe('LocalWidgetWrites', () => {
     expect(writes.notedDefinition(setWidget('hello'))).toBeUndefined()
   })
 
+  it('releases the writes of a deleted interior and only those', () => {
+    const writes = new LocalWidgetWrites()
+    const other = { definitionId: 'def', nodeId: '8' }
+    writes.note(
+      [setInteriorWidget(42), setInteriorWidget(43, ['3', '8'])],
+      (path) => (path.at(-1) === '8' ? other : resolveSampler(path)),
+    )
+    writes.releaseInterior(SAMPLER)
+    // A node later built under the same live id takes the document's value.
+    expect(writes.holdsInterior(SAMPLER, 'steps', 33)).toBe(false)
+    expect(writes.settle([setInteriorWidget(42)])).toEqual([])
+    expect(writes.holdsInterior(other, 'steps', 33)).toBe(true)
+  })
+
   it('forgets every register on clear', () => {
     const writes = new LocalWidgetWrites()
     writes.note([setWidget('hello'), setInteriorWidget(42)], resolveSampler)

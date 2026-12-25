@@ -5,12 +5,13 @@ import {
 } from '@comfyorg/comfy-multi-player'
 import * as Y from 'yjs'
 
-import type { InteriorLink } from './agentSubgraphDefinitions'
 import {
   definitionsObserverRoot,
-  droppedByReplacement,
-  heldBeforeReplacement,
+  readInteriorLink,
+  readSubgraphInteriorTypes,
+  readSubgraphInteriorLinks,
 } from './agentSubgraphDefinitions'
+import type { InteriorLink } from './agentSubgraphDefinitions'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { readDocGroups, SYNCED_NODE_FIELDS } from './liveGraphApplier'
 
@@ -34,31 +35,61 @@ export class DocChangeCollector {
   private readonly interiorDefinitions = new Set<string>()
   private readonly definitionNames = new Set<string>()
   private readonly interiorDeletes = new Map<string, Set<string>>()
+  private readonly interiorDeletedTypes = new Map<
+    string,
+    Map<string, string | undefined>
+  >()
+  private readonly interiorDeletedLinks = new Map<
+    string,
+    Map<string, InteriorLink[]>
+  >()
+  private readonly interiorLinkDeletes = new Map<string, Set<string>>()
+  private readonly interiorLinkDeleteRecords = new Map<
+    string,
+    Map<string, InteriorLink>
+  >()
   private readonly interiorAdds = new Map<string, Set<string>>()
   private readonly interiorLinkAdds = new Map<string, Set<string>>()
   private readonly interiorRecoveredAdds = new Map<string, Set<string>>()
   private readonly interiorRecoveredLinkAdds = new Map<string, Set<string>>()
-  private readonly interiorDroppedLinks = new Map<
-    string,
-    Map<string, InteriorLink>
-  >()
   private readonly groups = new Set<string>()
   private readonly nodesMap: Y.Map<Y.Map<unknown>>
   private readonly linksMap: Y.Map<unknown>
   private readonly definitionsMap: Y.Map<unknown>
   private readonly metaMap: Y.Map<unknown>
   private readonly stamps: Y.Map<unknown>
+  /** Stamp keys written since the interior key snapshot was taken. */
+  private readonly restamped = new Set<string>()
+  private readonly doc: Y.Doc
+  /**
+   * Interior node types per definition as of the last definitions event. A
+   * deleted entry is unreadable once Yjs reports it, so its type comes from here.
+   */
+  private knownInteriorTypes: Map<string, Map<string, string | undefined>>
+  /** Interior links per definition, refreshed like the types. */
+  private knownInteriorLinks: Map<string, Map<string, InteriorLink>>
+  /**
+   * Interior node and link keys per definition as of the last event. A
+   * replaced Y.Map is unreadable once detached, so a same-key replacement is
+   * diffed against this.
+   */
+  private known: Map<string, InteriorKeys>
 
   constructor(doc: Y.Doc) {
+    this.doc = doc
+    this.knownInteriorTypes = readSubgraphInteriorTypes(doc)
+    this.knownInteriorLinks = readSubgraphInteriorLinks(doc)
     this.stamps = doc.getMap('__stamps')
     this.nodesMap = nodesMap(doc)
     this.linksMap = linksMap(doc)
     this.definitionsMap = definitionsObserverRoot(doc)
     this.metaMap = doc.getMap<unknown>('meta')
+    this.known = interiorKeysOf(this.definitionsMap)
     this.nodesMap.observeDeep(this.onNodesChanged)
     this.linksMap.observe(this.onLinksChanged)
     this.definitionsMap.observeDeep(this.onDefinitionsChanged)
     this.metaMap.observe(this.onMetaChanged)
+    this.stamps.observe(this.onStampsChanged)
   }
 
   /** Returns everything collected so far without clearing it. */
@@ -84,16 +115,29 @@ export class DocChangeCollector {
           new Set(nodeIds),
         ]),
       ),
-      interiorAdds: copyKeyed(this.interiorAdds),
-      interiorLinkAdds: copyKeyed(this.interiorLinkAdds),
-      interiorRecoveredAdds: copyKeyed(this.interiorRecoveredAdds),
-      interiorRecoveredLinkAdds: copyKeyed(this.interiorRecoveredLinkAdds),
-      interiorDroppedLinks: new Map(
-        [...this.interiorDroppedLinks].map(([definitionId, links]) => [
+      interiorDeletedTypes: new Map(
+        [...this.interiorDeletedTypes].map(([definitionId, types]) => [
+          definitionId,
+          new Map(types),
+        ]),
+      ),
+      interiorDeletedLinks: new Map(
+        [...this.interiorDeletedLinks].map(([definitionId, links]) => [
           definitionId,
           new Map(links),
         ]),
       ),
+      interiorLinkDeletes: copyKeyed(this.interiorLinkDeletes),
+      interiorLinkDeleteRecords: new Map(
+        [...this.interiorLinkDeleteRecords].map(([definitionId, links]) => [
+          definitionId,
+          new Map(links),
+        ]),
+      ),
+      interiorAdds: copyKeyed(this.interiorAdds),
+      interiorLinkAdds: copyKeyed(this.interiorLinkAdds),
+      interiorRecoveredAdds: copyKeyed(this.interiorRecoveredAdds),
+      interiorRecoveredLinkAdds: copyKeyed(this.interiorRecoveredLinkAdds),
       groups: new Set(this.groups),
     }
   }
@@ -114,11 +158,14 @@ export class DocChangeCollector {
     this.interiorDefinitions.clear()
     this.definitionNames.clear()
     this.interiorDeletes.clear()
+    this.interiorDeletedTypes.clear()
+    this.interiorDeletedLinks.clear()
+    this.interiorLinkDeletes.clear()
+    this.interiorLinkDeleteRecords.clear()
     this.interiorAdds.clear()
     this.interiorLinkAdds.clear()
     this.interiorRecoveredAdds.clear()
     this.interiorRecoveredLinkAdds.clear()
-    this.interiorDroppedLinks.clear()
     this.groups.clear()
   }
 
@@ -127,6 +174,7 @@ export class DocChangeCollector {
     this.linksMap.unobserve(this.onLinksChanged)
     this.definitionsMap.unobserveDeep(this.onDefinitionsChanged)
     this.metaMap.unobserve(this.onMetaChanged)
+    this.stamps.unobserve(this.onStampsChanged)
     this.discard()
   }
 
@@ -150,19 +198,37 @@ export class DocChangeCollector {
     nodes.set(nodeId, merged)
   }
 
+  private readonly onStampsChanged = (event: Y.YMapEvent<unknown>): void => {
+    for (const key of event.keysChanged) this.restamped.add(key)
+  }
+
   private readonly onDefinitionsChanged = (
     events: Y.YEvent<Y.AbstractType<unknown>>[],
   ): void => {
     for (const event of events) this.collectDefinitionEvent(event)
+    this.knownInteriorTypes = readSubgraphInteriorTypes(this.doc)
+    this.knownInteriorLinks = readSubgraphInteriorLinks(this.doc)
+    // An edit inside an interior node, such as a widget value, changes no
+    // node or link key, so the snapshot stays current.
+    if (events.every(isInsideInteriorNode)) return
+    // A replaced ancestor hides dropped children from observeDeep. Compare
+    // the whole transaction so a definition moved elsewhere stays live.
+    const current = interiorKeysOf(this.definitionsMap)
+    for (const [id, before] of this.known) {
+      if (!before.nested || current.has(id)) continue
+      this.interiorDefinitions.add(id)
+      this.collectReplacedKeys(id)
+    }
+    this.known = current
+    this.restamped.clear()
   }
 
   private collectDefinitionEvent(
     event: Y.YEvent<Y.AbstractType<unknown>>,
   ): void {
     const path = event.path.map(String)
-    const nodesIndex = path.lastIndexOf('nodes')
-    if (nodesIndex >= 1 && path.length > nodesIndex + 1) {
-      this.collectInteriorEvent(event, path, nodesIndex)
+    if (isInsideInteriorNode(event)) {
+      this.collectInteriorEvent(event, path, path.lastIndexOf('nodes'))
       return
     }
     this.collectDefinitionResync(event, path)
@@ -202,42 +268,70 @@ export class DocChangeCollector {
       )
         this.definitionNames.add(definitionId)
     }
-    if (event.target === this.definitionsMap && event instanceof Y.YMapEvent) {
-      for (const [id, change] of event.changes.keys) {
-        this.interiorDefinitions.add(id)
-        if (change.action === 'add') this.collectInitialAdditions(id)
-        else if (change.action === 'update') {
-          this.definitionNames.add(id)
-          this.collectInitialAdditions(id, {
-            transaction: event.transaction,
-            held: heldBeforeReplacement(change.oldValue, event.transaction),
-          })
-          this.collectReplacementDrops(id, change.oldValue, event.transaction)
-        }
+    if (event instanceof Y.YMapEvent) this.collectDefinitionKeys(event, path)
+  }
+
+  /**
+   * Yjs reports a delivered or replaced subtree only at its parent, so a
+   * definition, a nested `definitions` container or its `subgraphs` map is
+   * scanned here. A replacement also removes what the new value lacks.
+   */
+  private collectDefinitionKeys(
+    event: Y.YMapEvent<unknown>,
+    path: string[],
+  ): void {
+    const target = event.target
+    const holdsDefinitions =
+      target === this.definitionsMap || path.at(-1) === 'subgraphs'
+    for (const [key, change] of event.changes.keys) {
+      if (holdsDefinitions) this.interiorDefinitions.add(key)
+      if (change.action === 'delete') continue
+      const replaced =
+        change.action === 'update' ? event.transaction : undefined
+      if (holdsDefinitions)
+        this.collectInitialAdditions(key, target.get(key), replaced)
+      else {
+        const container = nestedContainer(target, key, path)
+        if (container) this.collectNestedAdditions(container, replaced)
       }
     }
   }
 
+  private collectNestedAdditions(
+    definitions: Y.Map<unknown>,
+    replaced: Y.Transaction | undefined,
+  ): void {
+    const nested = definitions.get('subgraphs')
+    if (nested instanceof Y.Map)
+      nested.forEach((child, key) =>
+        this.collectInitialAdditions(key, child, replaced),
+      )
+  }
+
   /**
-   * `replacing` describes a replacement of a definition this document already
-   * held. A key its transaction stamps was never in this document, so this
-   * canvas cannot hold it or have removed it, and it is not reported as
-   * recovered. A key the replaced definition held was already delivered here,
-   * so it is not reported at all: the canvas may have removed it, and the
-   * replacement must not bring it back.
+   * `replaced` is the transaction that replaced a definition this document
+   * already held. A key it stamps is a new addition, not a recovered one. A key
+   * the replaced definition held under an unchanged stamp was already
+   * delivered here, so it is not reported: the canvas may have removed it, and
+   * the replacement must not bring it back.
    */
   private collectInitialAdditions(
     id: string,
-    replacing?: {
-      transaction: Y.Transaction
-      held: { nodes: ReadonlySet<string>; links: ReadonlySet<string> }
-    },
+    definition: unknown,
+    replaced?: Y.Transaction,
   ): void {
-    const definition = this.definitionsMap.get(id)
     if (!(definition instanceof Y.Map)) return
-    const stampedNow = stampedIn(replacing?.transaction)
-    // Only post-mint additions have order stamps. Seed ids may have
-    // been remapped by LiteGraph and must go through existing pairing.
+    this.interiorDefinitions.add(id)
+    const definitions = definition.get('definitions')
+    if (definitions instanceof Y.Map)
+      this.collectNestedAdditions(definitions, replaced)
+    const held = replaced ? this.known.get(id) : undefined
+    const stampedNow = stampedIn(replaced)
+    if (replaced) {
+      this.definitionNames.add(id)
+      this.collectReplacedKeys(id, definition)
+    }
+    // Stamps are candidates. The applier pairs already-present nodes first.
     // A stamp does not prove this canvas never held the key, so these are
     // also reported as recovered; the applier drops them on a canvas that
     // already holds the definition's additions.
@@ -262,7 +356,7 @@ export class DocChangeCollector {
         const added = this.additionOf(
           stampKey,
           stampedNow,
-          replacing?.held[container].has(key) ?? false,
+          held?.[container].has(key) ?? false,
         )
         if (added === 'none') continue
         addKeyed(into, id, key)
@@ -273,9 +367,9 @@ export class DocChangeCollector {
 
   /**
    * How an interior key stamped `stampKey` is reported: not at all when it is
-   * unstamped (a seed) or when the replaced definition already held it, as a
-   * new addition when the delivering transaction stamped it, and otherwise as
-   * a recovered addition.
+   * unstamped (a seed) or the replaced definition held it under a stamp no
+   * write has changed since, as a new addition when the replacing transaction
+   * stamped it, and otherwise as a recovered addition.
    */
   private additionOf(
     stampKey: string,
@@ -284,29 +378,23 @@ export class DocChangeCollector {
   ): 'none' | 'new' | 'recovered' {
     if (!this.stamps.has(stampKey)) return 'none'
     if (stampedNow?.has(stampKey)) return 'new'
-    return heldBefore ? 'none' : 'recovered'
+    return heldBefore && !this.restamped.has(stampKey) ? 'none' : 'recovered'
   }
 
-  /**
-   * Yjs reports a replaced definition only at the definitions map, with no
-   * nested delete events, so the interiors the replacement dropped are read
-   * from the replaced value.
-   */
-  private collectReplacementDrops(
-    id: string,
-    replaced: unknown,
-    transaction: Y.Transaction,
-  ): void {
-    const dropped = droppedByReplacement(
-      replaced,
-      this.definitionsMap.get(id),
-      transaction,
-    )
-    for (const key of dropped.nodes) addKeyed(this.interiorDeletes, id, key)
-    if (dropped.links.size === 0) return
-    const links = this.interiorDroppedLinks.get(id) ?? new Map()
-    for (const [key, link] of dropped.links) links.set(key, link)
-    this.interiorDroppedLinks.set(id, links)
+  private collectReplacedKeys(id: string, definition?: Y.Map<unknown>): void {
+    const before = this.known.get(id)
+    if (!before) return
+    const after = definition && definitionKeys(definition)
+    for (const key of before.nodes)
+      if (!after?.nodes.has(key)) addKeyed(this.interiorDeletes, id, key)
+    for (const [key, link] of before.links) {
+      if (after?.links.has(key)) continue
+      addKeyed(this.interiorLinkDeletes, id, key)
+      if (!link) continue
+      const records = this.interiorLinkDeleteRecords.get(id) ?? new Map()
+      records.set(key, link)
+      this.interiorLinkDeleteRecords.set(id, records)
+    }
   }
 
   private collectInteriorKeys(
@@ -328,6 +416,23 @@ export class DocChangeCollector {
       const into =
         change.action === 'delete' ? this.interiorDeletes : this.interiorAdds
       addKeyed(into, definitionId, nodeId)
+      if (change.action !== 'delete') continue
+      const known = this.knownInteriorTypes.get(definitionId)
+      if (!known?.has(nodeId)) continue
+      const types = this.interiorDeletedTypes.get(definitionId) ?? new Map()
+      // Keep the first record: an id deleted, re-added as another type and
+      // deleted again before take() names the node the canvas still holds.
+      if (types.has(nodeId)) continue
+      types.set(nodeId, known.get(nodeId))
+      this.interiorDeletedTypes.set(definitionId, types)
+      const links = this.interiorDeletedLinks.get(definitionId) ?? new Map()
+      links.set(
+        nodeId,
+        [...(this.knownInteriorLinks.get(definitionId)?.values() ?? [])].filter(
+          (link) => link.origin === nodeId || link.target === nodeId,
+        ),
+      )
+      this.interiorDeletedLinks.set(definitionId, links)
     }
   }
 
@@ -413,6 +518,73 @@ export class DocChangeCollector {
     for (const id of before.keys()) if (!after.has(id)) this.groups.add(id)
     for (const id of after.keys()) if (!before.has(id)) this.groups.add(id)
   }
+}
+
+/** Whether `event` changed something inside one interior node's record. */
+function isInsideInteriorNode(
+  event: Y.YEvent<Y.AbstractType<unknown>>,
+): boolean {
+  const path = event.path.map(String)
+  const nodesIndex = path.lastIndexOf('nodes')
+  return nodesIndex >= 1 && path.length > nodesIndex + 1
+}
+
+/** The nested `definitions` map that key `key` of `target` creates or replaces. */
+function nestedContainer(
+  target: Y.Map<unknown>,
+  key: string,
+  path: readonly string[],
+): Y.Map<unknown> | undefined {
+  const isDefinition = path.length === 1 || path.at(-2) === 'subgraphs'
+  const container =
+    isDefinition && key === 'definitions'
+      ? target.get(key)
+      : path.at(-1) === 'definitions' && key === 'subgraphs'
+        ? target
+        : undefined
+  return container instanceof Y.Map ? container : undefined
+}
+
+interface InteriorKeys {
+  nested: boolean
+  nodes: Set<string>
+  /** Each link key with its record, kept so a replacement can name its endpoints. */
+  links: Map<string, InteriorLink | null>
+}
+
+function definitionKeys(
+  definition: Y.Map<unknown>,
+  nested = false,
+): InteriorKeys {
+  const nodes = definition.get('nodes')
+  const links = definition.get('links')
+  return {
+    nested,
+    nodes: new Set(nodes instanceof Y.Map ? [...nodes.keys()] : []),
+    links: new Map(
+      links instanceof Y.Map
+        ? [...links.entries()].map(([key, value]) => [
+            key,
+            readInteriorLink(key, value),
+          ])
+        : [],
+    ),
+  }
+}
+
+function interiorKeysOf(
+  definitions: Y.Map<unknown>,
+  into = new Map<string, InteriorKeys>(),
+  isNested = false,
+): Map<string, InteriorKeys> {
+  definitions.forEach((definition, id) => {
+    if (!(definition instanceof Y.Map)) return
+    into.set(id, definitionKeys(definition, isNested))
+    const container = definition.get('definitions')
+    const nested = container instanceof Y.Map && container.get('subgraphs')
+    if (nested instanceof Y.Map) interiorKeysOf(nested, into, true)
+  })
+  return into
 }
 
 function addKeyed(
