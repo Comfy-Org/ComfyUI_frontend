@@ -32,6 +32,71 @@ describe('Menu', () => {
     )
   })
 
+  it('expands submenus inline in a mobile sheet', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const command = vi.fn()
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [{ label: 'More', items: [{ label: 'Run', command }] }],
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    const trigger = await screen.findByTestId('menu-inline-submenu-trigger')
+    await user.click(trigger)
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('menu-inline-submenu')).toBeVisible()
+    await user.click(screen.getByRole('menuitem', { name: 'Run' }))
+    expect(command).toHaveBeenCalledOnce()
+  })
+
+  it('keeps submenus as flyouts on desktop when mobileSheet is enabled', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === '(min-width: 640px)',
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    render(Menu, {
+      props: {
+        open: true,
+        mobileSheet: true,
+        items: [{ label: 'More', items: [{ label: 'Run' }] }],
+      },
+      slots: { trigger: '<button>Open</button>' },
+    })
+
+    expect(await screen.findByRole('menuitem', { name: 'More' })).toBeVisible()
+    expect(
+      screen.queryByTestId('menu-inline-submenu-trigger'),
+    ).not.toBeInTheDocument()
+  })
+
   it('executes a quick press-and-hold click exactly once', async () => {
     const command = vi.fn()
     render(Menu, {

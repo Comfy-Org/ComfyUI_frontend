@@ -56,6 +56,7 @@ const emit = defineEmits<{ activate: [item: MenuItemAction] }>()
       <slot>
         <MenuItems
           :items
+          :mobile-sheet="mobileSheet"
           @select="open = false"
           @activate="emit('activate', $event)"
         >
