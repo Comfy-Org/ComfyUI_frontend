@@ -18,6 +18,7 @@
     "packages/assets-core/src/imports.ts",
     "packages/assets-core/src/selection.ts",
     "packages/assets-core/src/query.ts",
+    "packages/assets-core/src/timestamp.ts",
     "src/platform/assets/adapters/outputAssetMappers.ts",
     "src/platform/assets/adapters/outputAssetResolver.ts",
     "src/platform/assets/components/AssetBrowserModal.vue",
