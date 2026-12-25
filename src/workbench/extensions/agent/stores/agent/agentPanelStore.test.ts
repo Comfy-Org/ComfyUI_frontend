@@ -875,6 +875,34 @@ describe('agentPanelStore width', () => {
     expect(store.isOverlay).toBe(true)
   })
 
+  it.for([
+    { windowWidth: 600, reserved: SIDEBAR_CLOSED },
+    { windowWidth: 1024, reserved: 610 },
+  ] as const)(
+    'expands a floating maximized panel in a $windowWidth window reserving $reserved',
+    ({ windowWidth, reserved }) => {
+      resizeWindowTo(windowWidth)
+      const store = useAgentPanelStore()
+      store.setReservedWorkspaceWidth(reserved)
+      expect(store.isOverlay).toBe(true)
+
+      store.toggleMaximize()
+
+      expect(store.isOverlay).toBe(true)
+      expect(store.requestedWidth).toBe(960)
+    },
+  )
+
+  it('floats a maximized fixed-workspace panel at full size once the floor cannot fit', () => {
+    resizeWindowTo(1200)
+    const store = useAgentPanelStore()
+    store.setMinimumWorkspaceWidth(938, 842)
+    store.toggleMaximize()
+
+    expect(store.isOverlay).toBe(true)
+    expect(store.requestedWidth).toBe(960)
+  })
+
   it('drops the maximized state when the user drags the panel', () => {
     const store = useAgentPanelStore()
     store.toggleMaximize()

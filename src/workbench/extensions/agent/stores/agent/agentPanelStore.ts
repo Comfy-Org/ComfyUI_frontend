@@ -355,25 +355,31 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     )
   })
 
-  const requestedWidth = computed(() =>
+  const dockedRequestWidth = computed(() =>
     maximized.value
       ? maxDockedWidth.value
       : Math.min(draggedWidth.value, maxDockedWidth.value),
   )
-  const width = computed(() => Math.min(maxWidth.value, requestedWidth.value))
   const isOverlay = computed(() => {
     const reservation = workspaceReservation.value
+    const request = dockedRequestWidth.value
     if (reservation.kind === 'fixed') {
-      return windowWidth.value < requestedWidth.value + reservation.floorWidth
+      return windowWidth.value < request + reservation.floorWidth
     }
     if (reservation.sideWidth <= SIDE_TOOLBAR_WIDTH) {
       return (
         windowWidth.value <
-        requestedWidth.value + reservation.sideWidth + CENTER_PANEL_MIN_WIDTH
+        request + reservation.sideWidth + CENTER_PANEL_MIN_WIDTH
       )
     }
-    return windowWidth.value <= requestedWidth.value + reservation.sideWidth
+    return windowWidth.value <= request + reservation.sideWidth
   })
+  const requestedWidth = computed(() =>
+    maximized.value && isOverlay.value
+      ? PANEL_MAX_WIDTH
+      : dockedRequestWidth.value,
+  )
+  const width = computed(() => Math.min(maxWidth.value, requestedWidth.value))
 
   const isMaximized = computed(() => maximized.value)
 
