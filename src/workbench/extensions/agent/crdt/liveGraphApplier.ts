@@ -2850,32 +2850,15 @@ export class LiveGraphApplier {
       const types = docTypes.get(definitionId)
       if (!subgraph || !types) continue
       const added = changes.interiorAdds?.get(definitionId)
-      // An undo or autosave can leave stamped nodes on the canvas.
-      // Pair the complete set first when all typed counterparts exist.
-      const all = [...types].map(([id, type]) => ({ id, type }))
-      if (all.length === subgraph.nodes.length) {
-        const mapping = pairInteriors(all, subgraph.nodes)
-        if (
-          all.every(
-            ({ id, type }) =>
-              subgraph.getNodeById(mapping.get(id))?.type === type,
-          )
-        ) {
-          const refused = refusedPositionalPairs(
-            mapping,
-            (id) =>
-              stamps.has(
-                JSON.stringify(['interior_node_order', definitionId, id]),
-              ),
-            added,
-            removed.get(definitionId)?.nodes ?? NOTHING_REMOVED.nodes,
-          )
-          // Keep the pairs with enough evidence, such as a renumbered seed,
-          // and leave the refused ones unpaired so they are built.
-          for (const id of refused) mapping.delete(id)
-          this.interiorIds.set(definitionId, mapping)
-          continue
-        }
+      const whole = pairWholeSet(subgraph, types, {
+        isStamped: (id) =>
+          stamps.has(JSON.stringify(['interior_node_order', definitionId, id])),
+        added,
+        removed: removed.get(definitionId)?.nodes ?? NOTHING_REMOVED.nodes,
+      })
+      if (whole) {
+        this.interiorIds.set(definitionId, whole)
+        continue
       }
       const existing = [...types]
         .filter(([id]) => !added?.has(id))
@@ -4514,6 +4497,40 @@ function pairRecoveredInteriors({
     mapping.set(id, live.id)
     claimed.add(live.id)
   }
+  return mapping
+}
+
+/**
+ * The pairing of every document interior in `types` with the live nodes of
+ * `subgraph`, when the counts match and each pair agrees on type. An undo or
+ * autosave can leave stamped nodes on the canvas, so the complete set is
+ * paired first. Pairs refused by {@link refusedPositionalPairs} are left out,
+ * so their nodes are built while the rest, such as a renumbered seed, keep
+ * their pairing.
+ */
+function pairWholeSet(
+  subgraph: LGraph,
+  types: ReadonlyMap<string, string | undefined>,
+  evidence: {
+    isStamped: (id: string) => boolean
+    added: ReadonlySet<string> | undefined
+    removed: ReadonlySet<string>
+  },
+): Map<string, NodeId> | undefined {
+  const all = [...types].map(([id, type]) => ({ id, type }))
+  if (all.length !== subgraph.nodes.length) return undefined
+  const mapping = pairInteriors(all, subgraph.nodes)
+  const typed = all.every(
+    ({ id, type }) => subgraph.getNodeById(mapping.get(id))?.type === type,
+  )
+  if (!typed) return undefined
+  for (const id of refusedPositionalPairs(
+    mapping,
+    evidence.isStamped,
+    evidence.added,
+    evidence.removed,
+  ))
+    mapping.delete(id)
   return mapping
 }
 
