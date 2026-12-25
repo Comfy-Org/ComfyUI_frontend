@@ -29,11 +29,14 @@
       @contextmenu.stop
     >
       <i class="icon-[lucide--list] sm:hidden" aria-hidden="true" />
-      <span class="text-sm font-normal tabular-nums max-sm:hidden">
+      <span class="text-sm font-normal tabular-nums max-sm:sr-only">
         {{ activeJobsLabel }}
       </span>
-      <span class="hidden text-sm font-normal tabular-nums max-sm:inline">
-        {{ activeJobsCount }}
+      <span
+        class="hidden text-sm font-normal tabular-nums max-sm:inline"
+        aria-hidden="true"
+      >
+        {{ n(activeJobsCount) }}
       </span>
       <Badge
         v-if="activeJobsCount > 0"

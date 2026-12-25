@@ -15,7 +15,7 @@
         :aria-hidden="isActionBarsHidden || isChromeHiddenByStartScreen"
         :class="
           cn(
-            'max-h-16 min-w-0 flex-1 transition-all duration-300 ease-in-out group-data-narrow/topmenu:max-w-full group-data-narrow/topmenu:min-w-30 max-sm:flex-none',
+            'max-h-16 min-w-0 flex-1 transition-all duration-300 ease-in-out group-data-narrow/topmenu:max-w-full group-data-narrow/topmenu:min-w-30',
             startScreenChromeClass,
             isActionBarsHidden &&
               'max-h-0 -translate-x-8 overflow-hidden opacity-0 group-data-narrow/topmenu:min-w-0',
