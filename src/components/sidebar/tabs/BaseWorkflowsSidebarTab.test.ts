@@ -384,6 +384,67 @@ describe('BaseWorkflowsSidebarTab', () => {
     },
   )
 
+  it('keeps the mobile sidebar open when openWorkflow resolves false', async () => {
+    const matchMediaSpy = mockMobileViewport(true)
+    onTestFinished(() => matchMediaSpy.mockRestore())
+
+    const workflow = createMockWorkflow('workflows/mobile-failed.json')
+    Object.assign(useWorkflowStore(), {
+      workflows: [workflow],
+      persistedWorkflows: [workflow],
+    })
+    const sidebarTabStore = useSidebarTabStore()
+    sidebarTabStore.activeSidebarTabId = 'workflows'
+    vi.mocked(useWorkflowService().openWorkflow).mockResolvedValueOnce(false)
+
+    renderComponent()
+    await userEvent.type(screen.getByRole('combobox'), 'mobile-failed')
+    await nextTick()
+
+    const leafNode = getSearchRoot()?.children?.find(
+      (child) => child.data === workflow,
+    )
+    assert.exists(leafNode)
+    await leafNode.handleClick?.(new MouseEvent('click'))
+
+    expect(sidebarTabStore.activeSidebarTabId).toBe('workflows')
+  })
+
+  it('does not close a sidebar tab selected while a workflow is opening', async () => {
+    const matchMediaSpy = mockMobileViewport(true)
+    onTestFinished(() => matchMediaSpy.mockRestore())
+
+    const workflow = createMockWorkflow('workflows/mobile-pending.json')
+    Object.assign(useWorkflowStore(), {
+      workflows: [workflow],
+      persistedWorkflows: [workflow],
+    })
+    const sidebarTabStore = useSidebarTabStore()
+    sidebarTabStore.activeSidebarTabId = 'workflows'
+    let resolveOpen!: (opened: boolean) => void
+    vi.mocked(useWorkflowService().openWorkflow).mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        resolveOpen = resolve
+      }),
+    )
+
+    renderComponent()
+    await userEvent.type(screen.getByRole('combobox'), 'mobile-pending')
+    await nextTick()
+
+    const leafNode = getSearchRoot()?.children?.find(
+      (child) => child.data === workflow,
+    )
+    assert.exists(leafNode)
+    const opening = leafNode.handleClick?.(new MouseEvent('click'))
+    await nextTick()
+    sidebarTabStore.activeSidebarTabId = 'model-library'
+    resolveOpen(true)
+    await opening
+
+    expect(sidebarTabStore.activeSidebarTabId).toBe('model-library')
+  })
+
   it('duplicates a workflow from its sidebar context menu as a user activation', async () => {
     const workflow = createMockWorkflow('workflows/source.json')
     Object.assign(useWorkflowStore(), {

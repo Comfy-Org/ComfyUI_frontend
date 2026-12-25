@@ -149,16 +149,23 @@ test.describe('workflow selection on mobile', { tag: ['@mobile'] }, () => {
       .poll(async () =>
         item.evaluate((element) => {
           const style = getComputedStyle(element)
+          const lineHeight = Number.parseFloat(style.lineHeight)
           return {
             lineClamp: style.webkitLineClamp,
             whiteSpace: style.whiteSpace,
+            lines: Number.isFinite(lineHeight)
+              ? Math.round(element.getBoundingClientRect().height / lineHeight)
+              : 0,
           }
         }),
       )
-      .toEqual({ lineClamp: '2', whiteSpace: 'normal' })
+      .toEqual({ lineClamp: '2', whiteSpace: 'normal', lines: 2 })
 
     await item.click()
 
+    await expect
+      .poll(() => comfyPage.workflow.getActiveWorkflowPath())
+      .toContain(workflowName)
     await expect(tab.panel).toBeHidden()
     await expect(tab.selectedTabButton).toBeHidden()
   })

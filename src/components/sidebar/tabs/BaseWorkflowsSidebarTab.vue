@@ -385,18 +385,26 @@ function workflowLeafActions(
   return actions
 }
 
-const closeSidebarOnMobile = () => {
-  if (isMobile.value) sidebarTabStore.activeSidebarTabId = null
+const closeSidebarOnMobile = (originatingTabId: string | null) => {
+  if (
+    isMobile.value &&
+    sidebarTabStore.activeSidebarTabId === originatingTabId
+  ) {
+    sidebarTabStore.activeSidebarTabId = null
+  }
 }
 
 const openSidebarWorkflow = async (
   workflow: ComfyWorkflow,
   type: WorkflowTreeType,
 ) => {
+  const originatingTabId = sidebarTabStore.activeSidebarTabId
   const projectMeta = getProjectWorkflowMeta(workflow.instanceId)
   if (!projectMeta) {
-    await workflowService.openWorkflow(workflow, { initiator: 'user' })
-    closeSidebarOnMobile()
+    const opened = await workflowService.openWorkflow(workflow, {
+      initiator: 'user',
+    })
+    if (opened) closeSidebarOnMobile(originatingTabId)
     return
   }
   const isAlreadyOpen =
@@ -407,11 +415,11 @@ const openSidebarWorkflow = async (
     ? currentProjectId()
     : projectMeta.projectId
   try {
-    await workflowService.openWorkflow(workflow, {
+    const opened = await workflowService.openWorkflow(workflow, {
       initiator: 'user',
       isCurrent: () => currentProjectId() === expectedProjectId,
     })
-    closeSidebarOnMobile()
+    if (opened) closeSidebarOnMobile(originatingTabId)
   } catch (error) {
     if (!isAbortError(error)) {
       toastErrorHandler(formatProjectWorkflowError(error))
