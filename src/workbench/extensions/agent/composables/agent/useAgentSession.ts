@@ -2471,7 +2471,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return i18n.global.t(
       conversationStore.awaitsRunApproval
         ? 'agent.sendAwaitingRunApproval'
-        : 'agent.sendTurnInProgress'
+        : 'agent.sendTurnInProgress',
     )
   }
 
@@ -2792,7 +2792,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       kind: 'turn_in_progress',
       message: reattached
         ? turnInProgressNotice()
-        : i18n.global.t('agent.sendFailedTurnInProgress')
+        : i18n.global.t('agent.sendFailedTurnInProgress'),
     })
     if (pending?.stopRequested) void stopTurn(pending.stopRequested.method)
   }

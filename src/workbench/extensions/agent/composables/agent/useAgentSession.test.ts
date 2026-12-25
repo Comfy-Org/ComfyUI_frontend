@@ -1491,20 +1491,20 @@ describe('useAgentSession (v1 composition root)', () => {
           prompt: 'Run it?',
           options: [
             { id: 'run', label: 'Run' },
-            { id: 'cancel', label: 'Cancel' }
+            { id: 'cancel', label: 'Cancel' },
           ],
           min_selections: 1,
           max_selections: 1,
-          allow_other: false
-        }
-      }
+          allow_other: false,
+        },
+      },
     ]
     const turnInProgress = () =>
       new AgentApiError('a turn is already in progress for this thread', 409, {
         error: 'a turn is already in progress for this thread',
         type: 'TURN_IN_PROGRESS',
         active_message_id: 'msg-1',
-        turn_id: 'turn-1'
+        turn_id: 'turn-1',
       })
 
     it('points at the approval card and leaves the card pending', async () => {
@@ -1513,7 +1513,7 @@ describe('useAgentSession (v1 composition root)', () => {
         .mockRejectedValue(turnInProgress())
       const rest = fakeRest({
         postMessage,
-        getMessages: vi.fn(async () => pendingApprovalHistory)
+        getMessages: vi.fn(async () => pendingApprovalHistory),
       })
       const session = useAgentSession({ rest, events: fakeEvents().source })
       session.start()
@@ -1528,18 +1528,18 @@ describe('useAgentSession (v1 composition root)', () => {
           status: 'failed',
           failure: {
             kind: 'turn_in_progress',
-            message: enMessages.agent.sendAwaitingRunApproval
-          }
-        }
+            message: enMessages.agent.sendAwaitingRunApproval,
+          },
+        },
       })
       expect(rest.answerAsk).not.toHaveBeenCalled()
       expect(
         useAgentConversationStore().messages.some((message) =>
           message.parts.some(
             (part) =>
-              part.type === 'runApproval' && part.askId === 'turn-1:call-1'
-          )
-        )
+              part.type === 'runApproval' && part.askId === 'turn-1:call-1',
+          ),
+        ),
       ).toBe(true)
     })
 
@@ -1552,12 +1552,12 @@ describe('useAgentSession (v1 composition root)', () => {
         {
           ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
           content: {},
-          status: 'streaming'
-        }
+          status: 'streaming',
+        },
       ]
       const rest = fakeRest({
         postMessage,
-        getMessages: vi.fn(async () => runningHistory)
+        getMessages: vi.fn(async () => runningHistory),
       })
       const session = useAgentSession({ rest, events: fakeEvents().source })
       session.start()
@@ -1572,9 +1572,9 @@ describe('useAgentSession (v1 composition root)', () => {
           status: 'failed',
           failure: {
             kind: 'turn_in_progress',
-            message: enMessages.agent.sendTurnInProgress
-          }
-        }
+            message: enMessages.agent.sendTurnInProgress,
+          },
+        },
       })
     })
   })

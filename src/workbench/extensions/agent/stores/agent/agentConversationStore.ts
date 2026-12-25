@@ -3220,8 +3220,8 @@ export const useAgentConversationStore = defineStore(
         activeMessage.value?.parts.some(
           (part) =>
             part.type === 'runApproval' &&
-            !answeringAskIds.value.has(part.askId)
-        ) ?? false
+            !answeringAskIds.value.has(part.askId),
+        ) ?? false,
     )
 
     const activeTurnTabPath = computed(() => {
