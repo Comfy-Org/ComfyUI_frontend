@@ -227,6 +227,11 @@ export interface LiveGraphApplierDeps {
     docValue: unknown,
   ): boolean
   /**
+   * Called before a remote delete removes interior `node`, so its in-flight
+   * edits do not hold a later node built under the same live id.
+   */
+  releaseLocalInteriorWrites?(node: LGraphNode): void
+  /**
    * True while a local link edit on this input has not reached the document
    * yet; a document link into the input is then left unapplied so the edit
    * the user sees is not replaced before it is sent.
@@ -2626,12 +2631,39 @@ export class LiveGraphApplier {
       for (const nodeId of nodeIds) {
         if (kept?.has(nodeId)) continue
         const live =
-          this.takeInteriorNode(subgraph, definitionId, nodeId) ??
+          this.takeProvenInterior(subgraph, definitionId, nodeId) ??
           seeds.get(nodeId)
-        if (live)
-          this.try(context, () => subgraph?.remove(live, { force: true }))
+        if (live) this.removeInterior(subgraph, live, context)
       }
     }
+  }
+
+  /**
+   * {@link takeInteriorNode} for a deletion. A content or count pair is no
+   * evidence for one: it is dropped and link evidence decides, so the user's
+   * own same-type copy is never taken.
+   */
+  private takeProvenInterior(
+    subgraph: LGraph | undefined,
+    definitionId: string,
+    nodeId: string,
+  ): LGraphNode | null {
+    const mapping = this.interiorIds.get(definitionId)
+    if (!pairedWithoutProof(mapping, nodeId))
+      return this.takeInteriorNode(subgraph, definitionId, nodeId)
+    mapping?.delete(nodeId)
+    return null
+  }
+
+  private removeInterior(
+    subgraph: LGraph | undefined,
+    live: LGraphNode,
+    context: RemoteApplyContext,
+  ): void {
+    this.try(context, () => {
+      this.deps.releaseLocalInteriorWrites?.(live)
+      subgraph?.remove(live, { force: true })
+    })
   }
 
   /**
@@ -2670,13 +2702,17 @@ export class LiveGraphApplier {
         !kept?.has(id) &&
         !decided.has(id) &&
         types.get(id) !== undefined &&
-        mapping?.get(id) === undefined &&
+        !provenlyPaired(mapping, id) &&
         !subgraph.getNodeById(toNodeId(id)),
     )
     this.decidedSeedDeletes.set(definitionId, decided)
     if (!unreached.length) return new Map()
     for (const id of unreached) decided.add(id)
-    const claimed = survivingClaims(subgraph, mapping, frame)
+    const claimed = survivingClaims(
+      subgraph,
+      withoutMappingKeys(mapping, unreached),
+      frame,
+    )
     const linksById = linksByLinkId([
       ...(frame.docLinks?.values() ?? []),
       ...[...(frame.links?.values() ?? [])].flat(),
@@ -2785,8 +2821,7 @@ export class LiveGraphApplier {
         if (this.docInteriorId(definitionId, liveId, types) !== undefined)
           continue
         const live = subgraph.getNodeById(toNodeId(liveId))
-        if (live)
-          this.try(context, () => subgraph.remove(live, { force: true }))
+        if (live) this.removeInterior(subgraph, live, context)
       }
     }
   }
@@ -3149,6 +3184,7 @@ export class LiveGraphApplier {
       for (const [docId, liveId] of mapping)
         if (liveId === existing.id) mapping.delete(docId)
       mapping.set([...owners][0], existing.id)
+      mapping.unproven.delete([...owners][0])
       this.interiorIds.set(definitionId, mapping)
     }
     return undefined
@@ -3161,6 +3197,7 @@ export class LiveGraphApplier {
   ): void {
     const mapping = this.interiorIds.get(definitionId) ?? new InteriorMapping()
     mapping.set(nodeId, liveId)
+    mapping.unproven.delete(nodeId)
     this.interiorIds.set(definitionId, mapping)
   }
 
@@ -4578,6 +4615,46 @@ const NO_LINK_EVIDENCE: ReadonlySet<string> = new Set()
 
 class InteriorMapping extends Map<string, NodeId> {
   readonly unpaired = new Set<string>()
+  /**
+   * Document ids paired by content or by count: equal widget values or
+   * position, or one live node of their type left. Neither tells a seed from
+   * the user's own same-type copy, so such a pair may route an edit but never
+   * a deletion.
+   */
+  readonly unproven = new Set<string>()
+}
+
+/** Whether `mapping` pairs `docId` on evidence a deletion may follow. */
+function provenlyPaired(
+  mapping: InteriorMapping | undefined,
+  docId: string,
+): boolean {
+  return (
+    mapping?.get(docId) !== undefined && !pairedWithoutProof(mapping, docId)
+  )
+}
+
+function withoutMappingKeys<K, V>(
+  map: ReadonlyMap<K, V> | undefined,
+  keys: readonly K[],
+): Map<K, V> | undefined {
+  if (!map) return undefined
+  const copy = new Map(map)
+  for (const key of keys) copy.delete(key)
+  return copy
+}
+
+/**
+ * Whether `mapping` pairs `docId` with another live id on content or count
+ * alone, so a deletion of `docId` needs link evidence instead.
+ */
+function pairedWithoutProof(
+  mapping: InteriorMapping | undefined,
+  docId: string,
+): boolean {
+  if (!mapping?.unproven.has(docId)) return false
+  const liveId = mapping.get(docId)
+  return liveId !== undefined && String(liveId) !== docId
 }
 
 class InteriorPairing {
@@ -4674,8 +4751,12 @@ class InteriorPairing {
         if (
           node &&
           only(this.docs.filter((doc) => hasEvidence(doc, node, minimum)))
-        )
-          this.pair(interior, node)
+        ) {
+          // Position and widgets together identify the node. One of them
+          // alone also fits the user's own copy of it.
+          if (interiorEvidence(interior, node) >= 2) this.pair(interior, node)
+          else this.pairUnproven(interior, node)
+        }
       }
     }
   }
@@ -4687,7 +4768,7 @@ class InteriorPairing {
       const sameType = (item: { type?: string }) => item.type === interior.type
       const live = this.open(interior).filter(sameType)
       if (live.length === 1 && this.docs.filter(sameType).length === 1)
-        this.pair(interior, live[0])
+        this.pairUnproven(interior, live[0])
     }
   }
 
@@ -4744,8 +4825,14 @@ class InteriorPairing {
       const docs = this.docs.filter(
         (doc) => sameType(doc) && takenElsewhere.has(doc.id),
       )
-      if (live.length === 1 && docs.length === 1) this.pair(interior, live[0])
+      if (live.length === 1 && docs.length === 1)
+        this.pairUnproven(interior, live[0])
     }
+  }
+
+  private pairUnproven(interior: DocInterior, node: LGraphNode): void {
+    this.pair(interior, node)
+    this.mapping.unproven.add(interior.id)
   }
 
   private pair(interior: DocInterior, node: LGraphNode): void {

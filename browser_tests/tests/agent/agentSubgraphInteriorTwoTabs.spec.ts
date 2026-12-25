@@ -807,9 +807,11 @@ test.describe(
         mode: 'reuses the seed live id',
         addedId: (seedId: number) => seedId,
         before: () => [],
-        survivors: (peer: number, links: SeedLinks) => [
+        // The seed's unsent local edit is held, as with a free id: the peer
+        // node under the seed's live id must not rewind it.
+        survivors: (peer: number, links: SeedLinks, local: number) => [
           [[], peer],
-          [links, 20],
+          [links, local],
         ],
       },
       {
@@ -2473,9 +2475,9 @@ test.describe(
 // in either order. `unlinked` names the sampler that holds no link, if any.
 // Every tab must drop exactly the deleted samplers after each frame, keep a
 // surviving sampler with its links, and keep every encoder. A tab that also
-// holds an unsent local sampler keeps it. An unlinked seed stays, because
-// nothing but the count of samplers could tell it from a sampler of the
-// user's own, as in the "keeps an unrelated local sampler" cases below.
+// holds an unsent local sampler keeps it. An unlinked seed leaves too: its
+// position and widget values together identify it, which a sampler of the
+// user's own does not match (the "keeps an unrelated local sampler" cases).
 interface DualCase {
   unlinked: 0 | 9 | 11
   first: 9 | 11
@@ -2607,19 +2609,18 @@ function expectedSamplers(
   before: readonly LiveSampler[],
   deleted: ReadonlySet<number>,
 ): [number, number[]][] {
-  return before
-    .map((sampler): [number, number[]] => [
-      dualDocId(testCase, sampler),
-      sampler.links,
-    ])
-    .filter(
-      ([docId]) =>
-        !deleted.has(docId) ||
-        // No link identifies an unlinked seed. Only the count of samplers
-        // could, and a count cannot tell it from the user's own sampler.
-        docId === testCase.unlinked,
-    )
-    .sort(([a], [b]) => a - b)
+  return (
+    before
+      .map((sampler): [number, number[]] => [
+        dualDocId(testCase, sampler),
+        sampler.links,
+      ])
+      // An unlinked seed is still identified by its position and widget
+      // values together, so it leaves too. A same-type node of the user's own
+      // carries at most one of them and stays (see the local sampler cases).
+      .filter(([docId]) => !deleted.has(docId))
+      .sort(([a], [b]) => a - b)
+  )
 }
 
 interface DualRun {

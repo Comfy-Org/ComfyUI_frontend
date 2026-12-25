@@ -234,7 +234,10 @@ export class AgentCrdtProjection {
     private readonly getGraph: () => LGraph | null,
     deps: Omit<
       LiveGraphApplierDeps,
-      'getGraph' | 'holdsLocalWrite' | 'holdsLocalInteriorWrite'
+      | 'getGraph'
+      | 'holdsLocalWrite'
+      | 'holdsLocalInteriorWrite'
+      | 'releaseLocalInteriorWrites'
     > = {},
   ) {
     this.applier = new LiveGraphApplier({
@@ -269,6 +272,12 @@ export class AgentCrdtProjection {
           })
         }
         return held ?? false
+      },
+      releaseLocalInteriorWrites: (node) => {
+        const workflowId = this.projectingWorkflowId
+        const address = interiorAddressOf(node)
+        if (workflowId === null || address === null) return
+        this.localWrites.get(workflowId)?.releaseInterior(address)
       },
       holdsLocalLink: (input) => {
         const workflowId = this.projectingWorkflowId
