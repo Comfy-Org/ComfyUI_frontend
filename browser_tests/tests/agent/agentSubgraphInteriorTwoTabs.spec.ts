@@ -1092,6 +1092,85 @@ test.describe(
       })
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198685
+    test('FE-5428 shows an Agent-added interior node the saved workflow never had beside the user’s own node of that type after the root node holding its id is deleted', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(180000)
+      const collidingId = 30
+      const host = agentSubgraphHostDoc()
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      const [a] = tabs
+      let saved: WorkflowJSON
+      let localId = ''
+      try {
+        saved =
+          await test.step('the user adds an encoder of their own inside the subgraph and saves before the Agent adds anything', async () => {
+            localId = await humanAdd(a.page, 'CLIPTextEncode', [100, 1700])
+            await expect
+              .poll(() => interiorTypeCounts(a.page))
+              .toMatchObject({ CLIPTextEncode: 2, KSampler: 1 })
+            return a.page.evaluate(
+              () => window.app!.graph.serialize() as unknown as WorkflowJSON,
+            )
+          })
+      } finally {
+        await close()
+      }
+
+      host.apply([encoderAdd(host, collidingId, [100, 1400], false)])
+      host.apply([encoderAdd(host, collidingId, [100, 900], true)])
+      host.apply([
+        { op: 'delete_node', node_id: collidingId, removed_links: [] },
+      ])
+
+      const reopened = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        await test.step('two tabs reopening the saved workflow show the Agent encoder and the user’s encoder', async () => {
+          await expectInteriorTypes(reopened.tabs, String(collidingId), {
+            CLIPTextEncode: 3,
+            KSampler: 1,
+          })
+          await Promise.all(
+            reopened.tabs.map(({ nodes }) =>
+              expect(nodes.getNodeLocator(localId)).toBeVisible(),
+            ),
+          )
+        })
+
+        await test.step('the Agent deleting its encoder leaves the user’s encoder on both tabs', async () => {
+          sendToAll(
+            reopened.tabs,
+            host.apply([
+              {
+                op: 'delete_node',
+                path: [HOST_ID],
+                node_id: collidingId,
+                removed_links: [],
+              },
+            ]),
+          )
+          await Promise.all(
+            reopened.tabs.map(({ nodes }) =>
+              expect(nodes.getNodeLocator(String(collidingId))).toHaveCount(0),
+            ),
+          )
+          await Promise.all(
+            reopened.tabs.map(({ nodes }) =>
+              expect(nodes.getNodeLocator(localId)).toBeVisible(),
+            ),
+          )
+          await expectInteriorTypes(reopened.tabs, localId, {
+            CLIPTextEncode: 2,
+            KSampler: 1,
+          })
+        })
+      } finally {
+        await reopened.close()
+      }
+    })
+
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5025242931
     test('FE-5428 shows a node the Agent added inside a subgraph it redefined in the same update', async ({
       browser,

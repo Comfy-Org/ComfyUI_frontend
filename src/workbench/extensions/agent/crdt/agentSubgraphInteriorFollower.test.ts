@@ -1890,6 +1890,158 @@ describe('FE-5428 reopening a canvas over a document with interior additions', (
     )
   })
 
+  describe('a deleted root node that held an added node id', () => {
+    const LOCAL_POS: [number, number] = [500, 500]
+
+    function rootAdd(id: number): GraphOperation {
+      return {
+        op: 'add_node',
+        node_id: id,
+        class_type: 'source',
+        pos: [0, 400],
+        node: peerNode(id, [0, 400]),
+      }
+    }
+
+    function interiorSourceDelete(id: number): GraphOperation {
+      return { op: 'delete_node', path: ['1'], node_id: id, removed_links: [] }
+    }
+
+    /** Applies `payloads` to the document as one host transaction. */
+    function hostApply(
+      hostDoc: Y.Doc,
+      payloads: GraphOperation[],
+      seq: number,
+    ): Uint8Array {
+      const vector = Y.encodeStateVector(hostDoc)
+      const ops = payloads.map((payload, index) =>
+        operation(`host-${seq}-${index}`, seq, payload),
+      )
+      const result = applyOps(hostDoc, ops, CATALOG)
+      expect(result.outcomes.map(({ outcome }) => outcome)).toEqual(
+        ops.map(() => 'applied'),
+      )
+      return Y.encodeStateAsUpdate(hostDoc, vector)
+    }
+
+    /**
+     * Opens `saved` holding an extra interior source the user created and
+     * never sent, then catches it up from the document.
+     */
+    function reopenBesideLocal(
+      hostDoc: Y.Doc,
+      saved: ReturnType<LGraph['serialize']>,
+    ) {
+      const graph = new LGraph()
+      onTestFinished(enableSubgraphNodeCreation(graph))
+      graph.configure(saved)
+      const local = LiteGraph.createNode('source')!
+      local.pos = [...LOCAL_POS]
+      interiors(graph).subgraph.add(local)
+      const follower = new FollowerDoc()
+      const adapter = new AgentCrdtProjection(() => graph)
+      adapter.bind('workflow', follower)
+      const update = Y.encodeStateAsUpdate(hostDoc)
+      follower.applyRemoteUpdate(update)
+      expect(
+        adapter.applyFrame({ workflowId: 'workflow', seq: 1, update }),
+      ).toMatchObject({ applied: true })
+      const deliverHere = (payloads: GraphOperation[], seq: number) => {
+        const delta = hostApply(hostDoc, payloads, seq)
+        follower.applyRemoteUpdate(delta)
+        expect(
+          adapter.applyFrame({ workflowId: 'workflow', seq, update: delta }),
+        ).toMatchObject({ applied: true })
+      }
+      return { graph, localId: String(local.id), deliverHere }
+    }
+
+    function expectSources(graph: LGraph, ids: string[]): void {
+      const sources = sourceIds(graph)
+      expect(sources).toHaveLength(ids.length)
+      expect(sources).toEqual(expect.arrayContaining(ids))
+    }
+
+    function localStillThere(graph: LGraph, localId: string): boolean {
+      const node = interiors(graph).subgraph.getNodeById(toNodeId(localId))
+      return node?.pos[0] === LOCAL_POS[0] && node.pos[1] === LOCAL_POS[1]
+    }
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198685
+    it('builds an added node a canvas saved before the addition never received, beside the local node of its type', () => {
+      const state = startFollower()
+      const saved = state.graph.serialize()
+      hostApply(state.hostDoc, [rootAdd(40)], 1)
+      hostApply(state.hostDoc, [peerAdd(40, [0, 0])], 2)
+      hostApply(state.hostDoc, [rootDelete(40)], 3)
+
+      const reopened = reopenBesideLocal(state.hostDoc, saved)
+
+      expectSources(reopened.graph, ['40', reopened.localId])
+      reopened.deliverHere([interiorSourceDelete(40)], 4)
+      expect(sourceIds(reopened.graph)).toEqual([reopened.localId])
+      expect(localStillThere(reopened.graph, reopened.localId)).toBe(true)
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198685
+    it('builds an added node the document added in the frame that deleted the root node holding its id, beside the local node of its type', () => {
+      const state = startFollower()
+      const saved = state.graph.serialize()
+      deliver(state, rootAdd(40), 1)
+      const vector = Y.encodeStateVector(state.hostDoc)
+      const frame = hostApply(
+        state.hostDoc,
+        [peerAdd(40, [0, 0]), rootDelete(40)],
+        2,
+      )
+      expect(Y.encodeStateAsUpdate(state.hostDoc, vector)).toEqual(frame)
+      state.follower.applyRemoteUpdate(frame)
+      expect(
+        state.adapter.applyFrame({
+          workflowId: 'workflow',
+          seq: 3,
+          update: frame,
+        }),
+      ).toMatchObject({ applied: true })
+      // The root deletion applies before the addition, so nothing collided.
+      expect(sourceIds(state.graph)).toEqual(['40'])
+
+      // Saved before the frame, and saved after the canvas took it.
+      const reopenedCanvases = [saved, state.graph.serialize()].map(
+        (canvas) => {
+          const { graph, localId } = reopenBesideLocal(state.hostDoc, canvas)
+          const sources = sourceIds(graph)
+          return {
+            sources: sources.length,
+            added: sources.includes('40'),
+            local: localStillThere(graph, localId),
+          }
+        },
+      )
+      expect(reopenedCanvases).toEqual([
+        { sources: 2, added: true, local: true },
+        { sources: 2, added: true, local: true },
+      ])
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25901#discussion_r5051634003
+    it('pairs an added node LiteGraph renumbered on a held root id collision, not the local node of its type', () => {
+      const state = startFollower()
+      deliver(state, peerAdd(2, [0, 0]), 1)
+      const renumbered = sourceIds(state.graph)
+      expect(renumbered).toHaveLength(1)
+      expect(renumbered[0]).not.toBe('2')
+      deliver(state, rootDelete(2), 2)
+      const saved = state.graph.serialize()
+
+      const reopened = reopenBesideLocal(state.hostDoc, saved)
+
+      expectSources(reopened.graph, [...renumbered, reopened.localId])
+      reopened.deliverHere([interiorSourceDelete(2)], 3)
+      expect(sourceIds(reopened.graph)).toEqual([reopened.localId])
+      expect(localStillThere(reopened.graph, reopened.localId)).toBe(true)
+    })
+  })
   it('builds an added node whose id a root node the document deleted earlier held, beside a local node of its type', () => {
     const state = startFollower()
     deliver(state, rootDelete(2), 1)

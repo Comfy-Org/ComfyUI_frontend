@@ -2809,8 +2809,10 @@ export class LiveGraphApplier {
     if (!nodes?.size && !links?.size) return changes
     const docTypes = readSubgraphInteriorTypes(doc)
     const docLinks = readSubgraphInteriorLinks(doc)
+    const docNodes = readSubgraphInteriorNodes(doc)
     const removed = readRemovedSubgraphInteriors(doc)
     const stamps = doc.getMap<unknown>('__stamps')
+    const deletedRoots = removedKeys(nodesMap(doc))
     const dropNodes = new Map<string, Set<string>>()
     const dropLinks = new Map<string, Set<string>>()
     const definitions = new Set([
@@ -2831,13 +2833,15 @@ export class LiveGraphApplier {
         recovered,
         liveNodes: subgraph.nodes,
         stampOf: (key) => stampOf('interior_node_order', key),
-        takenElsewhere: renumberingCollisions(
-          graph.rootGraph,
-          doc,
+        ...renumberingCollisions({
+          rootGraph: graph.rootGraph,
+          stamps,
+          deletedRoots,
           definitionId,
           types,
-          (key) => stampOf('interior_node_order', key),
-        ),
+          interiorStampOf: (key) => stampOf('interior_node_order', key),
+        }),
+        records: docNodes.get(definitionId),
         removed: removed.get(definitionId)?.nodes ?? NOTHING_REMOVED.nodes,
       })
       const held = heldRecoveries({
@@ -4448,8 +4452,15 @@ interface RecoveredPairingInput {
   recovered: ReadonlySet<string>
   liveNodes: readonly LGraphNode[]
   stampOf: (key: string) => StampKey | undefined
-  /** Ids LiteGraph may have renumbered ({@link renumberingCollisions}). */
+  /** Ids a node outside this definition holds ({@link renumberingCollisions}). */
   takenElsewhere: ReadonlySet<string>
+  /**
+   * Ids only a root node the document deleted after the interior was added
+   * held ({@link renumberingCollisions}).
+   */
+  freedByDeletion: ReadonlySet<string>
+  /** The document's serialized interior records of this definition. */
+  records: ReadonlyMap<string, Record<string, unknown> | null> | undefined
   /** Interior ids the document recorded deleting from this definition. */
   removed: ReadonlySet<string>
 }
@@ -4462,7 +4473,16 @@ interface RecoveredPairingInput {
  * type with a live node no id claimed:
  * seeds first, then recovered additions oldest stamp first, since a saved
  * canvas holds the additions it was delivered before it was saved. Any other
- * document node is unpaired and built if it is still recovered. A live node
+ * document node is unpaired and built if it is still recovered.
+ *
+ * A deleted root's stamp orders the writes; it does not show that this canvas
+ * held the root when the addition arrived, or received the addition at all.
+ * So a recovered addition whose id only a deleted root held pairs only with a
+ * live node at the position the document recorded for it
+ * ({@link holdsRecordedPosition}). A canvas saved before the addition holds
+ * no such node, so the addition is built rather than claiming the user's own
+ * node. A canvas that took the root deletion and the addition in one frame
+ * holds the addition under its own id, since deletions apply first. A live node
  * the document recorded deleting is never paired: pairing a same-type
  * replacement with it would hide the deletion from
  * {@link LiveGraphApplier.absenceFrom}.
@@ -4473,6 +4493,8 @@ function pairRecoveredInteriors({
   liveNodes,
   stampOf,
   takenElsewhere,
+  freedByDeletion,
+  records,
   removed,
 }: RecoveredPairingInput): Map<string, NodeId> {
   const liveById = new Map(liveNodes.map((node) => [String(node.id), node]))
@@ -4484,7 +4506,7 @@ function pairRecoveredInteriors({
     if (live && (type === undefined || live.type === type)) {
       mapping.set(id, live.id)
       claimed.add(live.id)
-    } else if (takenElsewhere.has(id)) {
+    } else if (takenElsewhere.has(id) || freedByDeletion.has(id)) {
       unpaired.push(id)
     }
   }
@@ -4492,13 +4514,18 @@ function pairRecoveredInteriors({
   const additions = unpaired
     .filter((id) => recovered.has(id))
     .sort((a, b) => compareOptionalStamps(stampOf(a), stampOf(b)))
+  const authenticated = (id: string, node: LGraphNode) =>
+    takenElsewhere.has(id) ||
+    !recovered.has(id) ||
+    holdsRecordedPosition(node, records?.get(id))
   for (const id of [...seeds, ...additions]) {
     const type = types.get(id)
     const live = liveNodes.find(
       (node) =>
         !claimed.has(node.id) &&
         !removed.has(String(node.id)) &&
-        (type === undefined || node.type === type),
+        (type === undefined || node.type === type) &&
+        authenticated(id, node),
     )
     if (!live) continue
     mapping.set(id, live.id)
@@ -4518,27 +4545,56 @@ function liveNodeOf(
 }
 
 /**
- * Interior ids LiteGraph may have renumbered: held outside the definition, or
- * by a root node the document deleted after the interior was added.
+ * Whether `node` sits where the document recorded `record`. A node LiteGraph
+ * renumbered while building an addition was placed there; a node the user
+ * created on their own practically never is. A user who moved the renumbered
+ * node before saving loses that evidence, and the addition is built again:
+ * a visible copy rather than a document id on an unrelated node.
  */
-function renumberingCollisions(
-  rootGraph: LGraph,
-  doc: Y.Doc,
-  definitionId: string,
-  types: ReadonlyMap<string, string | undefined>,
-  interiorStampOf: (key: string) => StampKey | undefined,
-): Set<string> {
-  const ids = nodeIdsOutside(rootGraph, definitionId)
-  const deletedRoots = removedKeys(nodesMap(doc))
-  const stamps = doc.getMap<unknown>('__stamps')
+function holdsRecordedPosition(
+  node: LGraphNode,
+  record: Record<string, unknown> | null | undefined,
+): boolean {
+  const pos = record ? recordPosition(record) : null
+  return pos !== null && node.pos[0] === pos[0] && node.pos[1] === pos[1]
+}
+
+interface RenumberingCollisionInput {
+  rootGraph: LGraph
+  stamps: Y.Map<unknown>
+  /** Root node keys the document deleted. */
+  deletedRoots: ReadonlySet<string>
+  definitionId: string
+  types: ReadonlyMap<string, string | undefined>
+  interiorStampOf: (key: string) => StampKey | undefined
+}
+
+/**
+ * Interior ids LiteGraph may have renumbered: held outside the definition
+ * now, or freed by a root node the document deleted after the interior was
+ * added.
+ */
+function renumberingCollisions({
+  rootGraph,
+  stamps,
+  deletedRoots,
+  definitionId,
+  types,
+  interiorStampOf,
+}: RenumberingCollisionInput): Pick<
+  RecoveredPairingInput,
+  'takenElsewhere' | 'freedByDeletion'
+> {
+  const takenElsewhere = nodeIdsOutside(rootGraph, definitionId)
+  const freedByDeletion = new Set<string>()
   for (const id of types.keys()) {
-    if (ids.has(id) || !deletedRoots.has(id)) continue
+    if (takenElsewhere.has(id) || !deletedRoots.has(id)) continue
     const added = interiorStampOf(id)
     const deleted = stampKeyOf(stamps.get(JSON.stringify(['node', id])))
     if (!added || (deleted && safeCompareStamps(deleted, added) > 0))
-      ids.add(id)
+      freedByDeletion.add(id)
   }
-  return ids
+  return { takenElsewhere, freedByDeletion }
 }
 
 /** Ids of the workflow's nodes outside subgraph definition `definitionId`. */
