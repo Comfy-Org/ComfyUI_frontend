@@ -1,5 +1,12 @@
-import { agentConsentAccountSwitchTest as test } from '@e2e/fixtures/agentConsentAccountSwitchFixture'
+import {
+  SWITCHED_ACCOUNTS,
+  agentConsentAccountSwitchTest as test,
+} from '@e2e/fixtures/agentConsentAccountSwitchFixture'
 import { ACCEPTED_AGENT_CONSENT } from '@e2e/fixtures/data/agentConsent'
+import {
+  NO_WEB_SESSION,
+  WEB_SESSION_COOKIE,
+} from '@e2e/fixtures/data/webSession'
 import {
   closePanelInAnotherTab,
   inAnotherTab,
@@ -103,7 +110,6 @@ test.describe(
         const heldRead = deferred<void>()
         const releaseHeldRead = deferred<void>()
         const identityConfirmed = deferred<void>()
-        const removedUser = deferred<{ key: string; value: string }>()
         const workspaceInSession = () =>
           page.evaluate(() => sessionStorage.getItem('Comfy.Workspace.Current'))
 
@@ -111,15 +117,22 @@ test.describe(
           await comfyPage.featureFlags.setServerFlagsPersistent({
             agent: { state: 'ready' },
           })
-          await page.route(
-            consentRoute,
-            async (route) => {
-              heldRead.resolve()
-              await releaseHeldRead.promise
-              await route.fulfill(jsonRoute(ACCEPTED_AGENT_CONSENT))
-            },
-            { times: 1 },
-          )
+          let pending = false
+          await page.route(consentRoute, async (route) => {
+            if (route.request().method() !== 'GET') return route.fallback()
+            const cookie = await route.request().headerValue('cookie')
+            const sessionA = `${WEB_SESSION_COOKIE.name}=${SWITCHED_ACCOUNTS.A.uid}`
+            if (!pending && !cookie?.split('; ').includes(sessionA))
+              return route.fulfill(jsonRoute(ACCEPTED_AGENT_CONSENT))
+            if (pending) {
+              await identityConfirmed.promise
+              return route.fallback()
+            }
+            pending = true
+            heldRead.resolve()
+            await releaseHeldRead.promise
+            await route.fulfill(jsonRoute(ACCEPTED_AGENT_CONSENT))
+          })
           await accountSwitch.signInInAnotherTab('A')
           await comfyPage.currentUserPopover.open()
           await expect(
@@ -132,60 +145,79 @@ test.describe(
             agent: { state: 'ready' },
           })
           await heldRead.promise
-          await page.route(consentRoute, async (route) => {
-            await identityConfirmed.promise
-            await route.fallback()
-          })
           await expect(agentPanel.consentDialog).toHaveCount(0)
           await expect.poll(workspaceInSession).not.toBeNull()
         })
 
         await test.step('Another tab signs out while the read is pending', async () => {
-          const signedOut = (route: Route) => route.fulfill({ status: 401 })
+          const signedOut = (route: Route) => {
+            if (route.request().method() !== 'GET') return route.fallback()
+            return route.fulfill({
+              ...jsonRoute(NO_WEB_SESSION),
+              status: 401,
+              headers: {
+                'set-cookie': `${WEB_SESSION_COOKIE.name}=; Path=/; Max-Age=0; HttpOnly`,
+              },
+            })
+          }
           await page.route('**/api/auth/session', signedOut)
-          const revoked = page.waitForResponse(
+          const sessionEnded = page.waitForResponse(
             (r) => r.url().endsWith('/api/auth/session') && r.status() === 401,
           )
           await inAnotherTab(page, async (tab) => {
-            removedUser.resolve(
-              await tab.evaluate(() => {
-                const key = Object.keys(localStorage).find((k) =>
-                  k.startsWith('firebase:authUser:'),
-                )
-                if (!key) throw new Error('Missing Firebase user')
-                const value = localStorage.getItem(key)
-                if (!value) throw new Error('No user record')
-                localStorage.removeItem(key)
-                return { key, value }
-              }),
-            )
+            await tab.evaluate(() => {
+              const key = Object.keys(localStorage).find((k) =>
+                k.startsWith('firebase:authUser:'),
+              )
+              if (!key) throw new Error('Missing Firebase user')
+              localStorage.removeItem(key)
+            })
           })
           await page.evaluate(() =>
             document.dispatchEvent(new Event('visibilitychange')),
           )
           await expect.poll(workspaceInSession).toBeNull()
-          expect(await (await revoked).finished()).toBeNull()
+          expect(await (await sessionEnded).finished()).toBeNull()
+          await expect(
+            page.getByRole('heading', { name: 'Log in to your account' }),
+          ).toBeVisible()
           await page.unroute('**/api/auth/session', signedOut)
           await expect(agentPanel.consentDialog).toHaveCount(0)
         })
 
-        await test.step(`Another tab signs account ${next} in`, async () => {
+        await test.step(`Sign in as account ${next}`, async () => {
+          await accountSwitch.prepareEmailLogin()
           const restored = page.waitForResponse(
-            (r) => r.url().endsWith('/api/auth/session') && r.status() === 200,
+            (r) =>
+              r.url().endsWith('/api/auth/session') &&
+              r.request().method() === 'GET' &&
+              r.status() === 200,
           )
-          const user = await removedUser.promise
-          await inAnotherTab(page, (tab) =>
-            tab.evaluate(
-              ({ key, value }) => localStorage.setItem(key, value),
-              user,
-            ),
-          )
-          await accountSwitch.signInInAnotherTab(next)
+          await page.getByRole('button', { name: 'Use email instead' }).click()
+          await page
+            .getByRole('textbox', { name: 'Email', exact: true })
+            .fill(SWITCHED_ACCOUNTS[next].email)
+          await page
+            .getByLabel('Password', { exact: true })
+            .fill('test-password')
+          const freshRead = page.waitForRequest(consentRoute)
+          await page
+            .getByRole('button', { name: 'Sign in', exact: true })
+            .click()
           await restored
-          await comfyPage.currentUserPopover.open()
+          await expect(agentPanel.composer).toBeVisible()
+          expect(
+            (await (await freshRead).headerValue('cookie'))?.split('; '),
+          ).toContain(
+            `${WEB_SESSION_COOKIE.name}=${SWITCHED_ACCOUNTS[next].uid}`,
+          )
+          const trigger = comfyPage.currentUserPopover.trigger
+          await trigger.focus()
+          await comfyPage.nextFrame()
+          await trigger.press('Enter')
           await expect(
             comfyPage.currentUserPopover.root.getByText(
-              `account-${next.toLowerCase()}@test.comfy.org`,
+              SWITCHED_ACCOUNTS[next].email,
             ),
           ).toBeVisible()
           await comfyPage.currentUserPopover.close()
@@ -203,7 +235,9 @@ test.describe(
         await test.step("A's earlier acceptance arrives and is ignored", async () => {
           const staleRead = page.waitForResponse(
             (r) =>
-              r.url().endsWith(AGENT_CONSENT_SETTING_ID) && r.status() === 200,
+              r.url().endsWith(AGENT_CONSENT_SETTING_ID) &&
+              r.request().method() === 'GET' &&
+              r.status() === 200,
           )
           releaseHeldRead.resolve()
           expect(await (await staleRead).finished()).toBeNull()
