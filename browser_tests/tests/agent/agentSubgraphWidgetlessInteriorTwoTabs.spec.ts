@@ -1,7 +1,7 @@
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027057994
-// A reopened tab pairs stamped document interiors with its live nodes. A node
-// with no widgets has only its type and position as evidence, and must still
-// pair instead of being built a second time.
+// A reopened tab pairs stamped document interiors with its live nodes.
+// A saved ID collision can explain a renumbered sink, but matching position
+// alone must not transfer edits to a deleted sink.
 import type { HostDoc, HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -230,6 +230,53 @@ test.describe(
   'Agent widgetless subgraph interiors across reopened tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25928#discussion_r5027639623
+    test('a replacement at the same position receives the link without the deleted title', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const saved = structuredClone(seed)
+      const stale = saved.definitions.subgraphs[0].nodes.find(
+        (n) => n.id === LOWER_ID,
+      )!
+      Object.assign(stale, { title: 'Deleted sink' })
+      const doc = agentSubgraphHostDocFor(saved)
+      doc.apply([
+        {
+          op: 'delete_node',
+          path: [HOST_ID],
+          node_id: LOWER_ID,
+          removed_links: [],
+        },
+      ])
+      const added = addSink(LOWER_ID)
+      doc.apply([{ ...added, node_id: 50, node: { ...added.node, id: 50 } }])
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, doc, saved)
+      try {
+        fresh.broadcast(feedSink(doc, 50, 42))
+        await Promise.all(
+          fresh.tabs.map(async ({ page }) => {
+            await expect
+              .poll(() =>
+                page.evaluate(() =>
+                  window
+                    .app!.canvas.graph!.nodes.filter(
+                      (n) =>
+                        n.type === 'AgentLatentSink' &&
+                        n.inputs[0]?.link != null,
+                    )
+                    .map((n) => n.title === 'Deleted sink'),
+                ),
+              )
+              .toEqual([false])
+          }),
+        )
+      } finally {
+        await fresh.close()
+      }
+    })
+
     for (const { label, host } of [
       { label: 'added by a peer', host: () => hostWithAddedSinks(LOWER_ID) },
       {

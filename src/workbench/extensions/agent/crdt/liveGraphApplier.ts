@@ -4299,10 +4299,11 @@ function widgetsMatch(
  * Pairs document interiors with live nodes on evidence, never on count and
  * array position alone: an undo re-appends a node at the end of the live list,
  * and a stale canvas can still hold a node a peer has replaced with another of
- * the same type. Only seeds can rely on matching id and type;
- * else with the only live node its content identifies one-to-one (both
- * position and widgets for a stamped node, which may be a new peer); else, if
- * it is an unstamped seed, with the only unpaired live node of its type.
+ * the same type. Only seeds can rely on matching id and type.
+ * Content matches must be unique in both directions. Stamped nodes need
+ * position and matching widgets, or position and ID evidence for a sink
+ * without serialized widgets. A remaining seed can pair with the only
+ * unpaired live node of its type if no other document node competes.
  * Anything else stays unpaired. `trustOrder` is for live nodes configured from
  * this exact list a moment ago, where order is evidence.
  */
@@ -4352,6 +4353,7 @@ class InteriorPairing {
       if (!claimed.has(node.id)) this.mapping.unpaired.add(String(node.id))
     return this.mapping
   }
+  private readonly takenElsewhere: ReadonlySet<string>
   private docs: DocInterior[]
   private lives: LGraphNode[]
 
@@ -4359,6 +4361,10 @@ class InteriorPairing {
     docInteriors: readonly DocInterior[],
     liveNodes: readonly LGraphNode[],
   ) {
+    const graph = liveNodes[0]?.graph
+    this.takenElsewhere = graph
+      ? nodeIdsOutside(graph.rootGraph, graph.id)
+      : new Set<string>()
     const liveById = new Map(liveNodes.map((node) => [String(node.id), node]))
     this.docs = []
     for (const interior of docInteriors) {
@@ -4389,11 +4395,17 @@ class InteriorPairing {
     for (const minimum of [2, 1]) {
       for (const interior of this.docs) {
         const node = only(
-          this.lives.filter((live) => hasEvidence(interior, live, minimum)),
+          this.lives.filter((live) =>
+            hasEvidence(interior, live, minimum, this.takenElsewhere),
+          ),
         )
         if (
           node &&
-          only(this.docs.filter((doc) => hasEvidence(doc, node, minimum)))
+          only(
+            this.docs.filter((doc) =>
+              hasEvidence(doc, node, minimum, this.takenElsewhere),
+            ),
+          )
         )
           this.pair(interior, node)
       }
@@ -4451,19 +4463,21 @@ class InteriorPairing {
   }
 }
 
-/**
- * A stamped node may be a new peer, so it needs every piece of evidence that
- * exists. When neither side has widgets, type and position are all there is.
- */
 function hasEvidence(
   interior: DocInterior,
   node: LGraphNode,
   minimum: number,
+  takenElsewhere: ReadonlySet<string>,
 ): boolean {
-  const widgetless =
-    hasNoWidgets(interior.widgets) && !serializableWidgets(node).length
-  const required = interior.stamped && !widgetless ? 2 : minimum
-  return interiorEvidence(interior, node) >= required
+  const score = interiorEvidence(interior, node)
+  if (score < minimum) return false
+  if (!interior.stamped || score === 2) return true
+  // LiteGraph renumbers interiors when another graph holds their saved ID.
+  return (
+    hasNoWidgets(interior.widgets) &&
+    !serializableWidgets(node).length &&
+    (String(node.id) === interior.id || takenElsewhere.has(interior.id))
+  )
 }
 
 function hasNoWidgets(widgets: DocInterior['widgets']): boolean {
