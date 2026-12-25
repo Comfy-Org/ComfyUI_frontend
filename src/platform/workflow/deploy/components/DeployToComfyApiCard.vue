@@ -14,10 +14,12 @@
     </Button>
   </DefineDocsLink>
 
-  <div class="@container w-[min(640px,calc(100vw-2rem))]">
+  <div
+    class="@container w-[min(640px,calc(100vw-2rem))] max-sm:h-full max-sm:w-full"
+  >
     <div
       data-testid="deploy-to-comfy-api-card"
-      class="relative max-h-[85dvh] overflow-y-auto rounded-2xl border bg-background shadow-2xl"
+      class="relative max-h-[85dvh] overflow-y-auto rounded-2xl border bg-background shadow-2xl max-sm:h-full max-sm:max-h-none max-sm:rounded-none max-sm:border-0 max-sm:shadow-none"
     >
       <Button
         variant="muted-textonly"
