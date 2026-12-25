@@ -778,6 +778,94 @@ test.describe(
       }
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5026302160
+    test('FE-5428 builds the encoder the Agent adds instead of adopting an encoder the document lacks', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDoc()
+      const { encoder } = seedNodes(host)
+      const local = 13
+      const added = 60
+      const unlinked = (id: number, text: string) => ({
+        ...encoder,
+        id,
+        pos: [500, 900 + id] as [number, number],
+        inputs: encoder.inputs?.map((input) => ({ ...input, link: null })),
+        outputs: encoder.outputs?.map((output) => ({ ...output, links: [] })),
+        widgets_values: [text],
+      })
+      // The canvas holds one encoder the document lacks. Once the Agent adds
+      // an encoder, the counts and types line up, but only by array position.
+      const seed = structuredClone(subgraphWorkflow) as WorkflowJSON & {
+        definitions: { subgraphs: { nodes: unknown[] }[] }
+      }
+      seed.definitions.subgraphs[0].nodes.push(unlinked(local, 'local prompt'))
+      const text = (page: Page, id: number) =>
+        page.evaluate(
+          (id) => {
+            const node = window.app!.canvas.graph!.getNodeById(id)
+            return node?.widgets?.find((w) => w.name === 'text')?.value ?? null
+          },
+          toNodeId(String(id)),
+        )
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        seed,
+      )
+      try {
+        sendToAll(
+          tabs,
+          host.apply([
+            {
+              op: 'add_node',
+              path: [HOST_ID],
+              node_id: added,
+              class_type: encoder.type,
+              pos: [500, 900 + added],
+              node: unlinked(added, 'agent prompt'),
+            },
+          ]),
+        )
+        await Promise.all(
+          tabs.map(({ nodes }) =>
+            expect(nodes.getNodeLocator(String(added))).toBeVisible(),
+          ),
+        )
+        sendToAll(
+          tabs,
+          host.apply([
+            {
+              op: 'set_widget',
+              node_id: added,
+              widget: 'text',
+              value: 'edited agent prompt',
+              path: [HOST_ID, String(added)],
+              inner_widget: 'text',
+            },
+          ]),
+        )
+        await expect
+          .poll(() =>
+            Promise.all(
+              tabs.map(async ({ page }) => [
+                await text(page, added),
+                await text(page, local),
+              ]),
+            ),
+          )
+          .toEqual([
+            ['edited agent prompt', 'local prompt'],
+            ['edited agent prompt', 'local prompt'],
+          ])
+      } finally {
+        await close()
+      }
+    })
+
     test('two tabs adding different nodes inside the subgraph at once both keep both', async ({
       browser,
       agentFlagEnabled,
