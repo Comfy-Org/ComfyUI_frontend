@@ -38,17 +38,25 @@
     <ContextMenu :model="rowMenuItems" @close-auto-focus="restoreRowFocus">
       <Table
         data-testid="keybinding-table-container"
+        class="max-sm:overflow-visible max-sm:rounded-none max-sm:border-0 max-sm:[&_table]:block"
         @pointerdown.capture="contextMenuTarget = null"
         @contextmenu.capture="contextMenuTarget = null"
       >
-        <TableHeader>
-          <TableRow>
-            <TableSortHead v-model:direction="commandSortDirection">
+        <TableHeader class="max-sm:block">
+          <TableRow class="max-sm:flex max-sm:border-0 max-sm:pb-1">
+            <TableSortHead
+              v-model:direction="commandSortDirection"
+              class="max-sm:w-auto max-sm:px-2"
+            >
               {{ $t('g.command') }}
             </TableSortHead>
-            <TableHead class="w-3/10">{{ $t('g.keybinding') }}</TableHead>
-            <TableHead class="w-4/25">{{ $t('g.source') }}</TableHead>
-            <TableHead class="w-36">
+            <TableHead class="w-3/10 max-sm:hidden">
+              {{ $t('g.keybinding') }}
+            </TableHead>
+            <TableHead class="w-4/25 max-sm:hidden">
+              {{ $t('g.source') }}
+            </TableHead>
+            <TableHead class="w-36 max-sm:hidden">
               <span class="sr-only">{{ $t('g.actions') }}</span>
             </TableHead>
           </TableRow>
@@ -58,7 +66,7 @@
           as-child
           orientation="vertical"
         >
-          <TableBody>
+          <TableBody class="max-sm:block">
             <KeybindingCommandRows
               v-for="command in visibleCommands"
               :key="command.id"

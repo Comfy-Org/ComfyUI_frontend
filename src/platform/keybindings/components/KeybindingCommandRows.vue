@@ -4,6 +4,7 @@
       :id="command.rowId"
       :data-state="selected ? 'selected' : undefined"
       :aria-expanded="command.expandable ? expanded : undefined"
+      class="max-sm:mb-2 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-2 max-sm:gap-y-1 max-sm:rounded-lg max-sm:border max-sm:border-border/50 max-sm:bg-secondary/20 max-sm:p-2"
       @click="emit('activate')"
       @dblclick="emit('rowDblclick')"
       @contextmenu="emit('rowContextmenu', $event)"
@@ -12,12 +13,14 @@
       @keydown.shift.f10.self.prevent="dispatchKeyboardContextMenu"
       @keydown.space.self.prevent="emit('activate')"
     >
-      <TableCell class="p-1">
+      <TableCell
+        class="p-1 max-sm:col-span-2 max-sm:row-start-1 max-sm:p-0 max-sm:whitespace-normal"
+      >
         <div
           :class="
             cn(
-              'flex min-w-0 items-center gap-1 truncate',
-              !command.expandable && 'pl-5',
+              'flex min-w-0 items-center gap-1 truncate max-sm:overflow-visible max-sm:whitespace-normal',
+              !command.expandable && 'pl-5 max-sm:pl-0',
             )
           "
           :title="command.id"
@@ -48,18 +51,24 @@
           {{ command.label }}
         </div>
       </TableCell>
-      <TableCell class="p-1">
+      <TableCell
+        class="p-1 max-sm:col-start-1 max-sm:row-start-2 max-sm:p-0 max-sm:whitespace-normal"
+      >
         <KeybindingList
           :keybindings="command.keybindings"
           :is-modified="command.isModified"
         />
       </TableCell>
-      <TableCell class="p-1">
+      <TableCell
+        class="p-1 max-sm:col-span-2 max-sm:row-start-3 max-sm:p-0 max-sm:text-xs max-sm:text-muted-foreground"
+      >
         <span class="block truncate" :title="command.source">{{
           command.source || '-'
         }}</span>
       </TableCell>
-      <TableCell class="p-1">
+      <TableCell
+        class="p-1 max-sm:col-start-2 max-sm:row-start-2 max-sm:justify-self-end max-sm:p-0"
+      >
         <div class="flex justify-end" @click.stop @dblclick.stop>
           <Button
             v-if="command.keybindings.length === 1"
@@ -104,16 +113,24 @@
       </TableCell>
     </TableRow>
   </RovingFocusItem>
-  <TableRow v-if="expanded">
-    <TableCell colspan="4" class="p-0">
-      <div class="pl-4" data-testid="keybinding-expansion-content">
+  <TableRow v-if="expanded" class="max-sm:border-0 max-sm:hover:bg-transparent">
+    <TableCell
+      colspan="4"
+      class="p-0 max-sm:block max-sm:w-full max-sm:whitespace-normal"
+    >
+      <div
+        class="pl-4 max-sm:pr-1 max-sm:pb-2 max-sm:pl-2"
+        data-testid="keybinding-expansion-content"
+      >
         <div
           v-for="(binding, index) in command.keybindings"
           :key="binding.combo.serialize()"
           data-testid="keybinding-expansion-binding"
-          class="flex items-center justify-between border-b border-border/50 py-1.5 last:border-b-0"
+          class="flex items-center justify-between border-b border-border/50 py-1.5 last:border-b-0 max-sm:flex-wrap max-sm:gap-2"
         >
-          <div class="flex items-center gap-4">
+          <div
+            class="flex items-center gap-4 max-sm:min-w-0 max-sm:flex-1 max-sm:flex-wrap max-sm:gap-2"
+          >
             <span class="text-muted-foreground">{{ command.label }}</span>
             <KeyComboDisplay
               :key-combo="binding.combo"
