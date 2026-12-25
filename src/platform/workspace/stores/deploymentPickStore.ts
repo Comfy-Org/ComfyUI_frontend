@@ -831,6 +831,12 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     }
   }
 
+  function loadBootListing(): Promise<void> {
+    const list = () => loadListing(DEPLOYMENT_LISTING_RETRY_DELAYS_MS)
+    const settling = projectsStore.settleBootProject()
+    return settling ? settling.then(list) : list()
+  }
+
   /**
    * The page's first load, started at boot so the editor learns which
    * deployment it booted on; later calls wait on that same load. It retries
@@ -842,9 +848,9 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     if (!firstLoad && id) {
       firstLoad = hasPendingDeploymentSwitchProject()
         ? resolvePendingReloadProject(id).then((ready) =>
-            ready ? loadListing(DEPLOYMENT_LISTING_RETRY_DELAYS_MS) : undefined,
+            ready ? loadBootListing() : undefined,
           )
-        : loadListing(DEPLOYMENT_LISTING_RETRY_DELAYS_MS)
+        : loadBootListing()
     }
     return firstLoad ?? Promise.resolve()
   }

@@ -1,6 +1,7 @@
 import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { Project } from '@comfyorg/ingest-types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
@@ -22,6 +23,7 @@ import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMed
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 
@@ -80,6 +82,12 @@ const i18n = createI18n({
           starting: 'This deployment is starting. Click to switch.',
           failed: 'This deployment failed. Click to switch.',
           notReady: "This deployment isn't ready. Click to switch.",
+        },
+      },
+      projects: {
+        defaultRunRestricted: {
+          message: 'Switch to a project',
+          noProjectMessage: 'Ask to be added',
         },
       },
       subscription: {
@@ -149,6 +157,49 @@ it('runs normally without Workspace attribution before launch settles', async ()
     true,
   )
   expect(runTarget()).toEqual({ workspace_target: 'workspace_web' })
+})
+
+it.for([
+  { project: { id: 'proj-studio' }, tooltip: 'Switch to a project' },
+  { project: undefined, tooltip: 'Ask to be added' },
+])(
+  'says "$tooltip" in a default project the member may not run in, and still takes the click',
+  async ({ project, tooltip }) => {
+    const store = useProjectsStore()
+    vi.spyOn(store, 'isDefaultProjectRunRestricted', 'get').mockReturnValue(
+      true,
+    )
+    vi.spyOn(store, 'runnableNamedProject', 'get').mockReturnValue(
+      project as Project | undefined,
+    )
+
+    const { user } = renderQueueButton()
+    const run = screen.getByTestId('queue-button')
+    await user.hover(run)
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(tooltip)
+    await user.click(run)
+    expect(useCommandStore().execute).toHaveBeenCalledOnce()
+  },
+)
+
+it('gives the deployment block reason ahead of the default project one', async () => {
+  unreadyDeployment.reason = 'stopped'
+  onTestFinished(() => {
+    unreadyDeployment.reason = null
+  })
+  vi.spyOn(
+    useProjectsStore(),
+    'isDefaultProjectRunRestricted',
+    'get',
+  ).mockReturnValue(true)
+
+  const { user } = renderQueueButton()
+  await user.hover(screen.getByTestId('queue-button'))
+
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(
+    'This deployment is stopped',
+  )
 })
 
 const ROOT = toRootGraphId('7f6e5d4c-3b2a-4c1d-9e8f-7a6b5c4d3e2f')

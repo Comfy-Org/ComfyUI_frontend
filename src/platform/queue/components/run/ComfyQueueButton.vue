@@ -10,7 +10,7 @@
         cn(
           'h-full gap-1.5 rounded-l-lg rounded-r-none px-4',
           !paymentRecoveryLock && 'font-light',
-          blockedBy && 'opacity-50',
+          (blockedBy || isDefaultRunRestricted) && 'opacity-50',
         )
       "
       data-testid="queue-button"
@@ -30,7 +30,7 @@
             cn(
               queueMenuTriggerClass,
               queueMenuTriggerVariantClass[queueMenuTriggerVariant],
-              blockedBy && 'opacity-50',
+              (blockedBy || isDefaultRunRestricted) && 'opacity-50',
             )
           "
           :aria-label="t('menu.runOptions')"
@@ -70,6 +70,7 @@ import {
 } from '@/platform/queue/stores/queueSettingsStore'
 import type { UnreadyDeploymentReason } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
 import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 
@@ -182,6 +183,14 @@ const blockedBy = computed(() =>
   paymentRecoveryLock || isStopInstantAction.value ? null : unreadyReason.value,
 )
 
+const projectsStore = useProjectsStore()
+const isDefaultRunRestricted = computed(
+  () =>
+    !paymentRecoveryLock &&
+    !isStopInstantAction.value &&
+    projectsStore.isDefaultProjectRunRestricted,
+)
+
 const queueButtonLabel = computed(() =>
   paymentRecoveryLock === 'owner'
     ? t('subscription.paymentRecovery.ownerRunLabel')
@@ -253,6 +262,13 @@ const queueButtonTooltip = computed(() => {
   }
   if (blockedBy.value) {
     return t(UNREADY_TOOLTIP_KEYS[blockedBy.value])
+  }
+  if (isDefaultRunRestricted.value) {
+    return t(
+      projectsStore.runnableNamedProject
+        ? 'projects.defaultRunRestricted.message'
+        : 'projects.defaultRunRestricted.noProjectMessage',
+    )
   }
   if (hasMissingError.value) {
     return t('menu.runWorkflowMissingResources')

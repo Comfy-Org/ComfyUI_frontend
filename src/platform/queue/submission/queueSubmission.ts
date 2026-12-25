@@ -73,6 +73,7 @@ import {
   withRefusalReason,
 } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { rescanAndSurfaceMissingNodes } from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
+import { handledDefaultProjectRunNotPermitted } from '@/platform/workspace/defaultProjectRunNotPermitted'
 import { handledDeploymentNotPermitted } from '@/platform/workspace/deploymentNotPermittedRun'
 import {
   handledReleaseChange,
@@ -716,6 +717,7 @@ export class QueueSubmission {
               queueResultOverride = !error.response.node_errors
             }
             if (
+              handledDefaultProjectRunNotPermitted(error) ||
               handledReleaseChange(error) ||
               handledNotRunningDeployment(error, runSentAt) ||
               handledDeploymentNotPermitted(error, runProjectId)

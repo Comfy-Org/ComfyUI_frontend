@@ -53,8 +53,12 @@ import {
   forgetDeploymentSwitchProject,
   writeDeploymentSwitchProject,
 } from '@/platform/workspace/deploymentSwitchProject'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import {
+  BOOT_PROJECT_WAIT_MS,
+  useProjectsStore,
+} from '@/platform/workspace/projects/projectsStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
@@ -2279,6 +2283,32 @@ describe('deployment model options at startup', () => {
     await mountGraphCanvas()
     expect(app.setup).toHaveBeenCalledOnce()
     expect(useDeploymentPickStore().loadOnce).not.toHaveBeenCalled()
+  })
+
+  async function mountWithUnansweredProjects(type: 'personal' | 'team') {
+    Object.assign(useTeamWorkspaceStore(), {
+      activeWorkspaceId: 'ws-1',
+      activeWorkspace: { id: 'ws-1', type },
+    })
+    vi.spyOn(projectsApi, 'list').mockReturnValue(new Promise(() => {}))
+    void useProjectsStore().load()
+    await mountGraphCanvas()
+  }
+
+  it('loads extensions without waiting for projects in a personal workspace', async () => {
+    await mountWithUnansweredProjects('personal')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(loadExtensions).toHaveBeenCalledOnce()
+  })
+
+  it('holds extensions back briefly in a team workspace', async () => {
+    await mountWithUnansweredProjects('team')
+    await vi.advanceTimersByTimeAsync(BOOT_PROJECT_WAIT_MS - 1)
+    expect(loadExtensions).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(loadExtensions).toHaveBeenCalledOnce()
   })
 
   it('boots on Comfy Cloud models if the deployment lookup never settles', async () => {

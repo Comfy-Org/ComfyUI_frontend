@@ -18,10 +18,8 @@ import {
   clearProjectWorkflowMeta,
   setProjectWorkflowMeta,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
-import {
-  satisfiesProjectPermission,
-  useProjectPermissions,
-} from '@/platform/workspace/projects/useProjectPermissions'
+import { satisfiesProjectPermission } from '@/platform/workspace/projects/satisfiesProjectPermission'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 

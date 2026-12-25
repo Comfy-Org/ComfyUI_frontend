@@ -1622,6 +1622,11 @@ export class ComfyApi extends EventTarget {
     this.nodeDefsPrefetch.catch(() => undefined)
   }
 
+  /** Drops a prefetch made before the boot project was known. */
+  discardPrefetchedNodeDefs(): void {
+    this.nodeDefsPrefetch = undefined
+  }
+
   /** The `/object_info` response: the prefetched one when its status and body both arrived, else a fresh one whatever its HTTP status. */
   async fetchNodeDefs(): Promise<Response> {
     const prefetched = this.nodeDefsPrefetch

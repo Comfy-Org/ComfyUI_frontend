@@ -5515,6 +5515,33 @@ describe('ComfyApp', () => {
       }
     })
 
+    it('explains a run refused in the default project instead of the access dialog', async () => {
+      prepareEmptyPromptQueue()
+      vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+        new PromptExecutionError(
+          {
+            error: {
+              type: 'DEFAULT_PROJECT_RUN_NOT_PERMITTED',
+              code: 'default_project_run_not_permitted',
+              message: 'Run refused',
+            },
+          },
+          403,
+        ),
+      )
+      const showErrorDialog = vi.spyOn(useDialogStore(), 'showDialog')
+
+      await app.queuePrompt(0)
+
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({ kind: 'warning' }),
+      ])
+      expect(showErrorDialog).not.toHaveBeenCalled()
+      expect(
+        useExecutionErrorStore().promptErrorFor(rootGraphIdOf(app)),
+      ).toBeNull()
+    })
+
     it('falls back to the error panel when the subscription dialog cannot open', async () => {
       prepareEmptyPromptQueue()
       vi.spyOn(api, 'queuePrompt').mockRejectedValue(
