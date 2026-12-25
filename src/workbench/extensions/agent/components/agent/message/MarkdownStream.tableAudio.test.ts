@@ -132,4 +132,22 @@ describe('MarkdownStream audio links in tables', () => {
       within(grown).getAllByRole('button', { name: 'Play voice_00001.flac' }),
     ).toHaveLength(1)
   })
+  it('keeps focus on a play button across back-to-back streamed updates', async () => {
+    const { rerender } = renderReply()
+    const table = await screen.findByRole('table')
+    const button = await within(table).findByRole('button', {
+      name: 'Play voice_00001.flac',
+    })
+    button.focus()
+    expect(button).toHaveFocus()
+    const row = (n: number) =>
+      `\n| ${n} | Soft | [play](/api/view?filename=voice_0000${n}.flac&type=output) |`
+    await rerender({ text: TAKES + row(4) })
+    await rerender({ text: TAKES + row(4) + row(5) })
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Play voice_00001.flac' }),
+      ).toHaveFocus(),
+    )
+  })
 })

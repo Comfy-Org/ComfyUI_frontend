@@ -48,6 +48,7 @@ function slotKey(slot: AudioSlot, index: number): string {
 // A streamed update re-renders the table HTML, which unmounts every player.
 // Remember which player had keyboard focus so its replacement can take it.
 let focusedKey: string | null = null
+let scanToken = 0
 
 function rememberFocus(): void {
   const active = document.activeElement
@@ -56,14 +57,22 @@ function rememberFocus(): void {
       ? active.closest<HTMLElement>('[data-agent-audio-slot]')
       : null
   const index = host ? slots.value.findIndex((slot) => slot.host === host) : -1
-  focusedKey = index === -1 ? null : slotKey(slots.value[index], index)
+  if (index !== -1) {
+    focusedKey = slotKey(slots.value[index], index)
+    return
+  }
+  // Focus parked on the body is a restore still pending from an earlier update.
+  if (!active || active === document.body || !active.isConnected) return
+  focusedKey = null
 }
 
 async function restoreFocus(): Promise<void> {
   const key = focusedKey
-  focusedKey = null
+  const token = scanToken
   if (!key) return
   await nextTick()
+  if (token !== scanToken) return
+  focusedKey = null
   const active = document.activeElement
   if (active && active !== document.body && active.isConnected) return
   const index = slots.value.findIndex((slot, i) => slotKey(slot, i) === key)
@@ -76,6 +85,7 @@ onMounted(scan)
 watch(
   () => html,
   () => {
+    scanToken++
     rememberFocus()
     slots.value = []
   },
