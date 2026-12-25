@@ -2780,19 +2780,14 @@ export class LiveGraphApplier {
         key: string,
       ) => stampKeyOf(stamps.get(JSON.stringify([kind, definitionId, key])))
       const recovered = nodes?.get(definitionId) ?? new Set<string>()
-      if (!this.interiorIds.has(definitionId))
-        this.interiorIds.set(
-          definitionId,
-          pairRecoveredInteriors({
-            types,
-            recovered,
-            liveNodes: subgraph.nodes,
-            stampOf: (key) => stampOf('interior_node_order', key),
-            takenElsewhere: nodeIdsOutside(graph.rootGraph, definitionId),
-            removed: removed.get(definitionId)?.nodes ?? NOTHING_REMOVED.nodes,
-          }),
-        )
-      const mapping = this.interiorIds.get(definitionId)
+      const mapping = this.recoveredInteriorPairing(definitionId, {
+        types,
+        recovered,
+        liveNodes: subgraph.nodes,
+        stampOf: (key) => stampOf('interior_node_order', key),
+        takenElsewhere: nodeIdsOutside(graph.rootGraph, definitionId),
+        removed: removed.get(definitionId)?.nodes ?? NOTHING_REMOVED.nodes,
+      })
       const held = heldRecoveries({
         subgraph,
         types,
@@ -2800,12 +2795,7 @@ export class LiveGraphApplier {
         links: links?.get(definitionId),
         docLinks: docLinks.get(definitionId),
         stampOf,
-        liveOf: (key) => {
-          const liveId = mapping?.get(key)
-          return liveId === undefined
-            ? undefined
-            : (subgraph.getNodeById(liveId) ?? undefined)
-        },
+        liveOf: (key) => liveNodeOf(subgraph, mapping.get(key)),
       })
       if (held.nodes.size) dropNodes.set(definitionId, held.nodes)
       if (held.links.size) dropLinks.set(definitionId, held.links)
@@ -2814,6 +2804,18 @@ export class LiveGraphApplier {
       interiorAdds: withoutKeys(changes.interiorAdds, dropNodes),
       interiorLinkAdds: withoutKeys(changes.interiorLinkAdds, dropLinks),
     }
+  }
+
+  /** The recorded pairing of `definitionId`, recorded from `input` if none. */
+  private recoveredInteriorPairing(
+    definitionId: string,
+    input: RecoveredPairingInput,
+  ): ReadonlyMap<string, NodeId> {
+    const recorded = this.interiorIds.get(definitionId)
+    if (recorded) return recorded
+    const mapping = pairRecoveredInteriors(input)
+    this.interiorIds.set(definitionId, mapping)
+    return mapping
   }
 
   private takeAgreedFeeds(
@@ -4440,6 +4442,16 @@ function pairRecoveredInteriors({
     claimed.add(live.id)
   }
   return mapping
+}
+
+/** The live node of `subgraph` under `liveId`, if any. */
+function liveNodeOf(
+  subgraph: LGraph,
+  liveId: NodeId | undefined,
+): LGraphNode | undefined {
+  return liveId === undefined
+    ? undefined
+    : (subgraph.getNodeById(liveId) ?? undefined)
 }
 
 /** Ids of the workflow's nodes outside subgraph definition `definitionId`. */
