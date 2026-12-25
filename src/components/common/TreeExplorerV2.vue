@@ -16,7 +16,7 @@
       >
         <TreeVirtualizer
           v-slot="{ item }"
-          :estimate-size="36"
+          :estimate-size="isCompactTree ? 56 : 36"
           :text-content="(item) => item.label ?? ''"
         >
           <TreeExplorerV2Node
@@ -50,6 +50,7 @@
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import ContextMenuContent from '@comfyorg/design-system/menu/ContextMenuContent'
 import MenuItems from '@comfyorg/design-system/menu/MenuItems'
+import { useMediaQuery } from '@vueuse/core'
 import {
   ContextMenuRoot,
   ContextMenuTrigger,
@@ -92,6 +93,7 @@ provide(InjectKeyContextMenuNode, contextMenuNode)
 const nodeBookmarkStore = useNodeBookmarkStore()
 const subgraphStore = useSubgraphStore()
 const { t } = useI18n()
+const isCompactTree = useMediaQuery('(width < 768px)')
 
 const isCurrentNodeBookmarked = computed(() => {
   const node = contextMenuNode.value

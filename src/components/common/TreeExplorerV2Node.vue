@@ -9,7 +9,7 @@
     <div
       v-if="item.value.type === 'node'"
       v-bind="$attrs"
-      :class="cn(treeItemClass, 'overflow-hidden')"
+      :class="cn(treeItemClass, 'overflow-hidden max-md:h-14')"
       :style="treeItemIndent(item.level)"
       draggable="true"
       @click.stop="handleClick($event, handleToggle, handleSelect)"
@@ -65,7 +65,7 @@
     <div
       v-else
       v-bind="$attrs"
-      :class="cn(treeItemClass, 'overflow-hidden')"
+      :class="cn(treeItemClass, 'overflow-hidden max-md:h-14')"
       :style="treeItemIndent(item.level)"
       @click.stop="handleClick($event, handleToggle, handleSelect)"
       @contextmenu="clearContextMenuNode"
