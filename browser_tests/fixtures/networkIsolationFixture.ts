@@ -20,6 +20,7 @@ import type {
   Page,
   Request,
   Route,
+  TestInfo,
 } from '@playwright/test'
 import { expect, test as base } from '@playwright/test'
 import { config as dotenvConfig } from 'dotenv'
@@ -88,9 +89,14 @@ async function blockPage(page: Page, block: (route: Route) => Promise<void>) {
 async function dropRoutesInFlight(
   context: BrowserContext,
   networkPolicy: NetworkPolicy,
+  { status, expectedStatus }: TestInfo,
 ) {
   const block = blockAndRecord(networkPolicy)
-  for (const page of context.pages()) await blockPage(page, block)
+  const pages = context.pages()
+  if (status === expectedStatus) {
+    await Promise.all(pages.map((page) => page.close()))
+  }
+  for (const page of pages) await blockPage(page, block)
   await context.unrouteAll({ behavior: 'ignoreErrors' })
   await context.route('**/*', block)
 }
@@ -200,6 +206,7 @@ export const networkIsolationFixture = base.extend<{
       billingNewUx,
     },
     use,
+    testInfo,
   ) => {
     if (billingNewUx) {
       await context.addInitScript(installSeededServerFlags, {
@@ -233,7 +240,7 @@ export const networkIsolationFixture = base.extend<{
     )
     if (liveNetworkOrigins.length > 0) {
       await use(context)
-      await dropRoutesInFlight(context, networkPolicy)
+      await dropRoutesInFlight(context, networkPolicy, testInfo)
       restore()
       return
     }
@@ -300,7 +307,7 @@ export const networkIsolationFixture = base.extend<{
       await mockDeploymentRolloutRefusal(context)
     }
     await use(context)
-    await dropRoutesInFlight(context, networkPolicy)
+    await dropRoutesInFlight(context, networkPolicy, testInfo)
     endLiveCloudBillingRouting?.()
     restore()
   },
