@@ -377,8 +377,8 @@ export interface InteriorRejection {
   newer?: readonly Op[]
   docInteriorId?: DocInteriorId
   /**
-   * The definition an interior write was noted against, for a write whose
-   * host path no longer routes through the document (the host was removed).
+   * The definition an interior write was noted against. Preferred over the
+   * document route, which may by now name a different host at the same id.
    */
   notedDefinition?: (op: GraphOperation) => string | undefined
 }
@@ -442,12 +442,13 @@ function interiorWidget(
   const interiorId = route.pop()
   if (interiorId === undefined) return null
   const definitionId =
+    notedDefinition?.(op) ??
     routeDefinition(
       nodesMap(doc).get(hostId)?.get('type'),
       route,
       readTypes,
       docInteriorId,
-    ) ?? notedDefinition?.(op)
+    )
   if (definitionId === undefined) return null
   const types = readTypes().get(definitionId)
   const nodeId = docInteriorId(definitionId, interiorId, types)

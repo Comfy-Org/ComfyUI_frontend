@@ -201,7 +201,6 @@ async function openTwoTabs(
   }
 }
 
-/** The seed workflow with its sampler renumbered to `samplerId`. */
 function pendingEditWorkflow(samplerId: string) {
   const seed = structuredClone(subgraphWorkflow)
   const definition = seed.definitions.subgraphs[0]
@@ -221,10 +220,15 @@ function pendingEditWorkflow(samplerId: string) {
 const SAMPLER_SLOTS = { steps: 2, cfg: 3 } as const
 type SamplerWidget = keyof typeof SAMPLER_SLOTS
 
-/** Reads and writes the interior sampler in the document and in each tab. */
 function pendingInterior(host: HostDoc, samplerId: string) {
-  const definitionOf = () =>
-    zComfyWorkflow.parse(host.projection()).definitions!.subgraphs[0]
+  const definitions = () =>
+    zComfyWorkflow.parse(host.projection()).definitions!.subgraphs
+  const definitionId = definitions()[0].id
+  const definitionOf = () => {
+    const definition = definitions().find(({ id }) => id === definitionId)
+    assert(definition)
+    return definition
+  }
   const docSampler = () => {
     const sampler = definitionOf().nodes.find((n) => String(n.id) === samplerId)
     assert(Array.isArray(sampler?.widgets_values))
@@ -257,7 +261,6 @@ function pendingInterior(host: HostDoc, samplerId: string) {
         })
         .toEqual(values)
     },
-    /** A definition replacement the host orders after the stored one. */
     redefine(changes: Partial<Record<SamplerWidget, number>>) {
       const definition = structuredClone(definitionOf())
       const sampler = definition.nodes.find((n) => String(n.id) === samplerId)
@@ -280,6 +283,17 @@ function pendingInterior(host: HostDoc, samplerId: string) {
       throw new Error('No replacement ordered after the stored definition')
     },
   }
+}
+
+function applyOrdered(
+  host: HostDoc,
+  operations: Parameters<HostDoc['applyIfAccepted']>[0],
+): HostFrame {
+  for (let attempt = 0; attempt < 4096; attempt++) {
+    const frame = host.applyIfAccepted(operations)
+    if (frame) return frame
+  }
+  throw new Error('No mint of these ops applied in full')
 }
 
 function sendToAll(tabs: Tab[], frame: HostFrame): void {
@@ -864,7 +878,6 @@ test.describe(
       }
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052198689
     test('FE-5428 keeps sampler steps typed inside the subgraph when the Agent redefines the subgraph before the edit lands', async ({
       browser,
       agentFlagEnabled,
@@ -885,7 +898,6 @@ test.describe(
       })
     }
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26047#discussion_r5054044552
     test('FE-5428 keeps sampler steps typed inside the subgraph when the Agent replaces the host the edit went through', async ({
       browser,
       agentFlagEnabled,
@@ -943,6 +955,104 @@ test.describe(
           drain(a)
           await interior.expect(tabs, 'steps', [30, 30])
           expect(interior.doc('steps')).toBe(30)
+        })
+      } finally {
+        await close()
+      }
+    })
+
+    test('FE-5428 puts sampler steps back in the subgraph they were typed in when the host refuses them after the Agent rebinds that host to another subgraph', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const SAMPLER_ID = '20'
+      const workflow = pendingEditWorkflow(SAMPLER_ID)
+      const host = agentSubgraphHostDoc(workflow)
+      const interior = pendingInterior(host, SAMPLER_ID)
+      const original = zComfyWorkflow.parse(host.projection()).definitions!
+        .subgraphs[0]
+      const rebound = {
+        ...structuredClone(original),
+        id: 'a5428b00-0000-4000-8000-000000000001',
+        name: `${original.name} rebound`,
+      }
+      const hostNode = (id: number, type: string, x: number) => ({
+        ...structuredClone(workflow.nodes[0]),
+        id,
+        type,
+        pos: [x, 300] as [number, number],
+      })
+      const addHost = (node: ReturnType<typeof hostNode>) => ({
+        op: 'add_node' as const,
+        node_id: node.id,
+        class_type: node.type,
+        pos: node.pos,
+        node,
+      })
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        workflow,
+      )
+      const [a] = tabs
+      const steps = (tab: Tab, definitionId: string) =>
+        tab.page.evaluate(
+          (definitionId) =>
+            window
+              .app!.canvas.graph!.rootGraph.subgraphs.get(definitionId)
+              ?.nodes.find((node) => node.type === 'KSampler')
+              ?.widgets?.find((w) => w.name === 'steps')?.value,
+          definitionId,
+        )
+      const expectSteps = (definitionId: string, values: number[]) =>
+        expect
+          .poll(
+            () => Promise.all(tabs.map((tab) => steps(tab, definitionId))),
+            { timeout: 15_000 },
+          )
+          .toEqual(values)
+      try {
+        await test.step('the first tab types steps through the first host', async () => {
+          await interior.type(a, 'steps', 42)
+          await expectSteps(original.id, [42, 20])
+        })
+
+        await test.step('the Agent adds a second host of that subgraph, then rebinds the first host to a new subgraph shared by two hosts', async () => {
+          sendToAll(tabs, host.apply([addHost(hostNode(12, original.id, 800))]))
+          sendToAll(
+            tabs,
+            applyOrdered(host, [
+              { op: 'delete_node', node_id: HOST_ID, removed_links: [] },
+              {
+                op: 'define_subgraph',
+                subgraph_id: rebound.id,
+                subgraph_definition: rebound,
+              },
+              addHost(hostNode(Number(HOST_ID), rebound.id, 100)),
+              addHost(hostNode(13, rebound.id, 1400)),
+            ]),
+          )
+          await expect
+            .poll(async () =>
+              (await Promise.all(tabs.map((tab) => hostIds(tab.page)))).map(
+                (ids) => ids.toSorted(),
+              ),
+            )
+            .toEqual([
+              [HOST_ID, '12', '13'],
+              [HOST_ID, '12', '13'],
+            ])
+          await expectSteps(original.id, [42, 20])
+          await expectSteps(rebound.id, [20, 20])
+        })
+
+        await test.step('the host refuses the edit, and both tabs show the document in both subgraphs', async () => {
+          drain(a)
+          await expectSteps(original.id, [20, 20])
+          await expectSteps(rebound.id, [20, 20])
+          expect(interior.doc('steps')).toBe(20)
         })
       } finally {
         await close()
@@ -1106,8 +1216,6 @@ test.describe(
       })
 
       await test.step('two fresh tabs reopening the saved canvas show the typed steps', async () => {
-        // A host minted from the saved workflow alone, so catch-up from the
-        // host that received the edit cannot repair a bad save.
         const reopened = await openTwoTabs(
           browser,
           agentFlagEnabled,
