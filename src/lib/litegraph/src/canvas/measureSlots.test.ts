@@ -11,7 +11,6 @@ function createNodeWithNamelessInput() {
   node.addInput('mask', 'MASK')
   node.pos = [100, 100]
   graph.add(node)
-  // Saved workflows from some custom nodes carry input slots without a name.
   Reflect.deleteProperty(node.inputs[1], 'name')
   return node
 }

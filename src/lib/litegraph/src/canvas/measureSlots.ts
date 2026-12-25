@@ -19,7 +19,6 @@ export function getNodeInputOnPos(
     if (isHiddenInputSlot(node, input)) continue
     const pos = node.getInputPos(index)
 
-    // Saved workflows can carry input slots without a name.
     const nameLength =
       input.label?.length ??
       input.localized_name?.length ??

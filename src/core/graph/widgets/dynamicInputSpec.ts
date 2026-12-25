@@ -11,7 +11,6 @@ export function resolveDynamicInputSpec(
   getValue: (name: string) => WidgetValue,
   prefix = '',
 ): { spec: InputSpec; isOptional: boolean } | undefined {
-  // Saved workflows can carry input slots without a name.
   if (typeof name !== 'string') return undefined
   for (const [fields, isOptional] of [
     [inputs.required, false],
