@@ -166,6 +166,15 @@ export interface FrameChanges {
   /** Interior link keys to drop from the canvas unless the document holds them on the same nodes. */
   interiorLinkDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
+  /**
+   * The document record of each link in `interiorLinkDeletes` that a
+   * definition replacement dropped, as it stood before the replacement.
+   */
+  interiorLinkDeleteRecords?: ReadonlyMap<
+    string,
+    ReadonlyMap<string, InteriorLink>
+  >
+
   /** Live interior node ids to drop when no document node is paired to them. */
   interiorUnpairedDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
@@ -1550,6 +1559,7 @@ export class LiveGraphApplier {
           doc,
           changes.interiorLinkDeletes,
           context,
+          changes.interiorLinkDeleteRecords,
         )
         this.applyInteriorUnpairedDeletes(
           graph,
@@ -2580,6 +2590,7 @@ export class LiveGraphApplier {
     doc: Y.Doc,
     deletes: FrameChanges['interiorLinkDeletes'],
     context: RemoteApplyContext,
+    records?: FrameChanges['interiorLinkDeleteRecords'],
   ): void {
     if (!deletes || deletes.size === 0) return
     const docLinks = readSubgraphInteriorLinks(doc)
@@ -2589,18 +2600,48 @@ export class LiveGraphApplier {
       if (!subgraph) continue
       const kept = docLinks.get(definitionId)
       const names = slotNames.get(definitionId)
+      const removedLinks = records?.get(definitionId)
       for (const key of linkKeys) {
-        const linkId = parseLinkId(key)
-        const live =
-          linkId === undefined ? undefined : subgraph.links.get(linkId)
+        const live = this.liveLinkOfDeleted(
+          subgraph,
+          definitionId,
+          key,
+          removedLinks?.get(key),
+          names,
+        )
         if (
           !live ||
-          this.joinsDocLink(subgraph, definitionId, live, kept?.get(key), names)
+          [...(kept?.values() ?? [])].some((link) =>
+            this.joinsDocLink(subgraph, definitionId, live, link, names),
+          )
         )
           continue
         this.try(context, () => subgraph.removeLink(live.id))
       }
     }
+  }
+
+  /**
+   * The live link holding deleted document link `key`. LiteGraph can renumber
+   * an interior link and its endpoints on load, so a link whose record joins
+   * two interior nodes is found by its paired endpoints and slots, never by
+   * its document id; a live link another present document link joins is
+   * left alone. Without such a record the live link under the same id is
+   * the candidate.
+   */
+  private liveLinkOfDeleted(
+    subgraph: LGraph,
+    definitionId: string,
+    key: string,
+    record: InteriorLink | undefined,
+    names: ReadonlyMap<string, InteriorSlotNames> | undefined,
+  ): LLink | undefined {
+    if (record && !isInteriorIoEndpoint(record))
+      return [...subgraph.links.values()].find((live) =>
+        this.joinsDocLink(subgraph, definitionId, live, record, names),
+      )
+    const linkId = parseLinkId(key)
+    return linkId === undefined ? undefined : subgraph.links.get(linkId)
   }
 
   /** Whether `live` joins the same nodes and slots as document `link`. */
