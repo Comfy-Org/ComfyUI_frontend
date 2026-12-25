@@ -468,7 +468,10 @@ export function useAgentWorkflowResolver({
       const saved = uniqueSavedCloudIdFor(workflow, workflows.workflows)
       if (saved !== undefined) return saved
     }
-    return boundCloudIdFor(workflow)
+    const bound = boundCloudIdFor(workflow)
+    return bound !== undefined && bindings.followsSaveAs(bound)
+      ? undefined
+      : bound
   }
 
   function indexedNameFor(workflowId: string): string | undefined {
@@ -640,7 +643,7 @@ export function useAgentWorkflowResolver({
   function openWorkflowFor(workflowId: string): ComfyWorkflow | null {
     return (
       workflows.openWorkflows.find(
-        (workflow) => cloudIdFor(workflow) === workflowId,
+        (workflow) => ownCloudIdFor(workflow) === workflowId,
       ) ?? null
     )
   }

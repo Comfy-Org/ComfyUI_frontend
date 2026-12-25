@@ -10,6 +10,10 @@ import type {
   LoadedComfyWorkflow,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import {
+  getAccountStorageScope,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
@@ -292,6 +296,32 @@ describe('useAgentWorkflowNavigation', () => {
       expect(resolver.refreshCloudWorkflowIds).toHaveBeenCalled()
       expect(workflows.syncWorkflows).toHaveBeenCalled()
       expect(bindings.tabPathFor('wf-stored')).toBe(stored.path)
+      expect(warnings()).toEqual([])
+    })
+
+    it('opens the original for a reference to its id without taking the chat off the Save As copy', async () => {
+      localStorage.setItem(
+        StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+        JSON.stringify({
+          'wf-portrait': {
+            tabPath: 'workflows/Portrait copy.json',
+            graphId: null,
+            confirmedAt: Date.now(),
+            followsSaveAs: true,
+          },
+        }),
+      )
+      const { navigation, bindings, resolver, service } = setup()
+      const original = openTab('workflows/Portrait.json')
+      resolver.storedDocumentWorkflowFor.mockReturnValue(original)
+
+      await navigation.navigateToReferenceWorkflow('wf-portrait')
+
+      expect(service.openWorkflow).toHaveBeenCalledWith(original)
+      expect(bindings.tabPathFor('wf-portrait')).toBe(
+        'workflows/Portrait copy.json',
+      )
+      expect(bindings.followsSaveAs('wf-portrait')).toBe(true)
       expect(warnings()).toEqual([])
     })
 

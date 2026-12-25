@@ -366,7 +366,8 @@ export function useAgentWorkflowNavigation({
         warnWorkflowUnavailable()
         return
       }
-      bindingStore.bind(workflowId, target.path)
+      if (!bindingStore.followsSaveAs(workflowId))
+        bindingStore.bind(workflowId, target.path)
     } catch {
       warnWorkflowUnavailable()
     }

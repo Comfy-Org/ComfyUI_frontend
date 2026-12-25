@@ -1619,6 +1619,59 @@ describe('Agent workflow resolution', () => {
     expect(resolver.storedWorkflowFor('cloud-portrait')?.path).toBe(copy.path)
   })
 
+  it('does not treat a Save As copy as the open tab for its source id while its own id is unknown', async () => {
+    localStorage.setItem(
+      StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+      JSON.stringify({
+        'cloud-portrait': {
+          tabPath: 'workflows/Portrait copy.json',
+          graphId: null,
+          confirmedAt: Date.now(),
+          followsSaveAs: true,
+        },
+      }),
+    )
+    const original = workflow('workflows/Portrait.json', 'Portrait')
+    const copy = workflow('workflows/Portrait copy.json', 'Portrait copy')
+    const { resolver } = setup(
+      [copy],
+      [{ id: 'cloud-portrait', name: 'Portrait' }],
+      [original],
+    )
+    await resolver.refreshCloudWorkflowIds()
+
+    expect(resolver.openWorkflowFor('cloud-portrait')).toBeNull()
+    expect(resolver.storedDocumentWorkflowFor('cloud-portrait')?.path).toBe(
+      original.path,
+    )
+    expect(resolver.chatWorkflowFor('cloud-portrait')?.path).toBe(copy.path)
+  })
+
+  it('does not report the source id as the persisted id of a Save As copy that only carries it', async () => {
+    localStorage.setItem(
+      StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+      JSON.stringify({
+        'cloud-portrait': {
+          tabPath: 'workflows/Portrait copy.json',
+          graphId: null,
+          confirmedAt: Date.now(),
+          followsSaveAs: true,
+        },
+      }),
+    )
+    const original = workflow('workflows/Portrait.json', 'Portrait')
+    const copy = workflow('workflows/Portrait copy.json', 'Portrait copy')
+    const { resolver } = setup(
+      [copy],
+      [{ id: 'cloud-portrait', name: 'Portrait' }],
+      [original],
+    )
+    await resolver.refreshCloudWorkflowIds()
+
+    expect(resolver.persistedCloudIdFor(copy)).toBeUndefined()
+    expect(resolver.persistedCloudIdFor(original)).toBe('cloud-portrait')
+  })
+
   it('rejects a stale binding that points a cloud id at a differently named saved tab', async () => {
     const portrait = workflow('workflows/portrait.json', 'Portrait')
     const { resolver, bindings, workflows } = setup(
