@@ -4318,23 +4318,33 @@ function heldRecoveries({
     (key) => stampOf('interior_node_order', key),
     liveOf,
   )
+  const heldNodes = new Set(
+    [...nodes].filter(
+      (key) =>
+        seen.held.has(key) || seen.covers(stampOf('interior_node_order', key)),
+    ),
+  )
   const touchesHeld = (link: InteriorLink | null | undefined) =>
     link != null && (seen.held.has(link.origin) || seen.held.has(link.target))
+  // A recovered node this frame builds was never on the canvas, so the canvas
+  // cannot have seen, or disconnected, a link that ends on it.
+  const endsOnRebuilt = (link: InteriorLink | null | undefined) =>
+    link != null &&
+    [link.origin, link.target].some(
+      (key) => nodes.has(key) && !heldNodes.has(key),
+    )
   return {
     all: seen.all,
-    nodes: new Set(
-      [...nodes].filter(
-        (key) =>
-          seen.held.has(key) ||
-          seen.covers(stampOf('interior_node_order', key)),
-      ),
-    ),
+    nodes: heldNodes,
     links: new Set(
-      [...links].filter(
-        (key) =>
-          seen.covers(stampOf('interior_link_order', key)) ||
-          touchesHeld(docLinks?.get(key)),
-      ),
+      [...links].filter((key) => {
+        const link = docLinks?.get(key)
+        return (
+          (seen.covers(stampOf('interior_link_order', key)) ||
+            touchesHeld(link)) &&
+          !endsOnRebuilt(link)
+        )
+      }),
     ),
   }
 }

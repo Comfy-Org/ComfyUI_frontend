@@ -1959,7 +1959,10 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     const base = JSON.parse(
       JSON.stringify(projected.definitions.subgraphs[0]),
     ) as Definition
-    for (let attempt = 0; attempt < 64; attempt++) {
+    // The applier accepts a replacement only when its digest sorts after the
+    // stored one, so each attempt succeeds with probability (1 - stored). 64
+    // attempts failed about one call in 65, more often for a second replacement.
+    for (let attempt = 0; attempt < 4096; attempt++) {
       const define: GraphOperation = {
         op: 'define_subgraph',
         subgraph_id: base.id,
@@ -1987,5 +1990,148 @@ describe('FE-5428 a peer replacing a subgraph definition the tab holds', () => {
     const ids = state.instance.subgraph.nodes.map((node) => String(node.id))
     expect(ids).toHaveLength(2)
     expect(ids).toEqual(expect.arrayContaining(['50', '7']))
+  })
+
+  function sinkAdd(id: number): GraphOperation {
+    return {
+      op: 'add_node',
+      path: ['1'],
+      node_id: id,
+      class_type: 'interior-node',
+      pos: [0, 400],
+      node: {
+        id,
+        type: 'interior-node',
+        pos: [0, 400],
+        inputs: [
+          {
+            name: 'value',
+            type: 'NUMBER',
+            link: null,
+            widget: { name: 'value' },
+          },
+          {
+            name: 'detail',
+            type: 'NUMBER',
+            link: null,
+            widget: { name: 'detail' },
+          },
+        ],
+        outputs: [],
+        widgets_values: [1, 10],
+      },
+    }
+  }
+
+  function connectInterior(
+    from: number,
+    to: number,
+    slot: number,
+    linkId: number,
+  ): GraphOperation {
+    return {
+      op: 'connect',
+      path: ['1'],
+      link_id: linkId,
+      from_node: from,
+      from_slot: 0,
+      to_node: to,
+      to_slot: slot,
+      link_type: 'NUMBER',
+    }
+  }
+
+  function originInto(
+    state: ReturnType<typeof startFollower>,
+    nodeId: number,
+    slot: number,
+  ) {
+    const { subgraph } = state.instance
+    const node = subgraph.getNodeById(toNodeId(nodeId))
+    assert.exists(node)
+    const linkId = node.inputs[slot].link
+    return linkId == null ? null : subgraph.links.get(linkId)?.origin_id
+  }
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052007628
+  it('wires a held added source to a sink a peer added inside a definition it replaced in the same frame', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+
+    deliverBatch(
+      state,
+      [replaceDefinition(state), sinkAdd(52), connectInterior(50, 52, 0, 61)],
+      2,
+    )
+
+    expect(originInto(state, 52, 0)).toBe(toNodeId(50))
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052007628
+  it('wires a source a peer added inside a definition it replaced in the same frame to a held added sink', () => {
+    const state = startFollower()
+    deliver(state, sinkAdd(52), 1)
+
+    deliverBatch(
+      state,
+      [
+        replaceDefinition(state),
+        peerAdd(53, [0, 200]),
+        connectInterior(53, 52, 1, 62),
+      ],
+      2,
+    )
+
+    expect(originInto(state, 52, 1)).toBe(toNodeId(53))
+  })
+
+  it('keeps deleted a link the user removed after a replacement frame built it, when the definition is replaced again', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliverBatch(
+      state,
+      [replaceDefinition(state), sinkAdd(52), connectInterior(50, 52, 0, 61)],
+      2,
+    )
+    expect(originInto(state, 52, 0)).toBe(toNodeId(50))
+    state.instance.subgraph.getNodeById(toNodeId(52))!.disconnectInput(0)
+
+    deliverBatch(state, [replaceDefinition(state)], 3)
+
+    const ids = state.instance.subgraph.nodes.map((node) => String(node.id))
+    expect(ids).toHaveLength(3)
+    expect(ids).toEqual(expect.arrayContaining(['7', '50', '52']))
+    expect(originInto(state, 52, 0)).toBeNull()
+  })
+
+  // Still open on https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052007628:
+  // with both endpoints held, nothing tells a new link from one this canvas
+  // saw and the user disconnected (the case below) without a per-link record.
+  it.fails('wires two held added nodes a peer linked inside a definition it replaced in the same frame', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(state, sinkAdd(52), 2)
+
+    deliverBatch(
+      state,
+      [replaceDefinition(state), connectInterior(50, 52, 0, 61)],
+      3,
+    )
+
+    expect(originInto(state, 52, 0)).toBe(toNodeId(50))
+  })
+
+  it('keeps a link the user disconnected between held nodes when a peer replaces the definition', () => {
+    const state = startFollower()
+    deliver(state, peerAdd(50, [0, 0]), 1)
+    deliver(state, sinkAdd(52), 2)
+    deliver(state, connectInterior(50, 52, 0, 61), 3)
+    expect(originInto(state, 52, 0)).toBe(toNodeId(50))
+    state.instance.subgraph.getNodeById(toNodeId(52))!.disconnectInput(0)
+
+    deliverBatch(state, [replaceDefinition(state), peerAdd(53, [0, 200])], 4)
+
+    expect(state.instance.subgraph.getNodeById(toNodeId(53))).toBeDefined()
+    expect(originInto(state, 52, 0)).toBeNull()
   })
 })

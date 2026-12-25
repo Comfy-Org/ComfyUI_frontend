@@ -295,7 +295,9 @@ function replaceSeedDefinition(
       zComfyWorkflow.parse(host.projection()).definitions?.subgraphs[0],
     ),
   ) as { id: string; name: string }
-  for (let attempt = 0; attempt < 64; attempt++) {
+  // A replacement applies only when its digest sorts after the stored one; 64
+  // attempts failed about one call in 65.
+  for (let attempt = 0; attempt < 4096; attempt++) {
     const define = {
       op: 'define_subgraph',
       subgraph_id: definition.id,
@@ -309,6 +311,36 @@ function replaceSeedDefinition(
     }
   }
   throw new Error('No replacement digest ordered after the stored one')
+}
+
+/** An interior copy of the seed node of `type` under `id`. */
+function interiorSeedCopyAdd(
+  host: HostDoc,
+  type: string,
+  id: number,
+  pos: [number, number],
+): Parameters<HostDoc['apply']>[0][number] {
+  const seed = zComfyWorkflow
+    .parse(host.projection())
+    .definitions?.subgraphs[0].nodes.find(
+      (node) =>
+        node.type === type && SEED_INTERIOR_IDS.includes(String(node.id)),
+    )
+  if (!seed) throw new Error(`Missing seed ${type}`)
+  return {
+    op: 'add_node',
+    path: [HOST_ID],
+    node_id: id,
+    class_type: seed.type,
+    pos,
+    node: {
+      ...seed,
+      id,
+      pos,
+      inputs: seed.inputs?.map((input) => ({ ...input, link: null })),
+      outputs: seed.outputs?.map((output) => ({ ...output, links: [] })),
+    },
+  }
 }
 
 function sendToAll(tabs: Tab[], frame: HostFrame): void {
@@ -1063,5 +1095,76 @@ test.describe(
         await close()
       }
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26026#discussion_r5052007628
+    for (const { held, added, from, to } of [
+      { held: 'CLIPTextEncode', added: 'KSampler', from: 50, to: 52 },
+      { held: 'KSampler', added: 'CLIPTextEncode', from: 52, to: 50 },
+    ])
+      test(`FE-5428 wires a new ${added} the Agent added inside a subgraph it redefined to the ${held} it added earlier`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(120000)
+        const heldId = 50
+        const addedId = 52
+        const host = agentSubgraphHostDoc()
+        const { tabs, close } = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          host,
+        )
+        try {
+          await test.step(`the Agent adds a ${held} inside the subgraph`, async () => {
+            sendToAll(
+              tabs,
+              host.apply([interiorSeedCopyAdd(host, held, heldId, [100, 900])]),
+            )
+            await Promise.all(
+              tabs.map(({ nodes }) =>
+                expect(nodes.getNodeLocator(String(heldId))).toBeVisible(),
+              ),
+            )
+          })
+
+          await test.step(`one update redefines the subgraph, adds a ${added} and links the encoder to the sampler`, async () => {
+            sendToAll(
+              tabs,
+              host.apply([
+                replaceSeedDefinition(host),
+                interiorSeedCopyAdd(host, added, addedId, [500, 900]),
+                {
+                  op: 'connect',
+                  path: [HOST_ID],
+                  link_id: 61,
+                  from_node: from,
+                  from_slot: 0,
+                  to_node: to,
+                  to_slot: 1,
+                  link_type: 'CONDITIONING',
+                },
+              ]),
+            )
+            expect(documentShape(host).links).toContain(
+              'new CLIPTextEncode:0->new KSampler:1',
+            )
+            await expect
+              .poll(
+                () =>
+                  Promise.all(
+                    tabs.map(async ({ page, seedIds }) =>
+                      (await canvasShape(page, seedIds)).links.includes(
+                        'new CLIPTextEncode:0->new KSampler:1',
+                      ),
+                    ),
+                  ),
+                { timeout: 15_000 },
+              )
+              .toEqual([true, true])
+          })
+        } finally {
+          await close()
+        }
+      })
   },
 )
