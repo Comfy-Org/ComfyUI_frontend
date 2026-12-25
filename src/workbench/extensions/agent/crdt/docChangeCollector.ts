@@ -8,7 +8,9 @@ import * as Y from 'yjs'
 import {
   definitionsObserverRoot,
   readSubgraphInteriorTypes,
+  readSubgraphInteriorLinks,
 } from './agentSubgraphDefinitions'
+import type { InteriorLink } from './agentSubgraphDefinitions'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { readDocGroups, SYNCED_NODE_FIELDS } from './liveGraphApplier'
 
@@ -35,6 +37,10 @@ export class DocChangeCollector {
     string,
     Map<string, string | undefined>
   >()
+  private readonly interiorDeletedLinks = new Map<
+    string,
+    Map<string, InteriorLink[]>
+  >()
   private readonly interiorAdds = new Map<string, Set<string>>()
   private readonly interiorLinkAdds = new Map<string, Set<string>>()
   private readonly interiorRecoveredAdds = new Map<string, Set<string>>()
@@ -51,10 +57,13 @@ export class DocChangeCollector {
    * deleted entry is unreadable once Yjs reports it, so its type comes from here.
    */
   private knownInteriorTypes: Map<string, Map<string, string | undefined>>
+  /** Interior links per definition, refreshed like the types. */
+  private knownInteriorLinks: Map<string, Map<string, InteriorLink>>
 
   constructor(doc: Y.Doc) {
     this.doc = doc
     this.knownInteriorTypes = readSubgraphInteriorTypes(doc)
+    this.knownInteriorLinks = readSubgraphInteriorLinks(doc)
     this.stamps = doc.getMap('__stamps')
     this.nodesMap = nodesMap(doc)
     this.linksMap = linksMap(doc)
@@ -94,6 +103,12 @@ export class DocChangeCollector {
           new Map(types),
         ]),
       ),
+      interiorDeletedLinks: new Map(
+        [...this.interiorDeletedLinks].map(([definitionId, links]) => [
+          definitionId,
+          new Map(links),
+        ]),
+      ),
       interiorAdds: copyKeyed(this.interiorAdds),
       interiorLinkAdds: copyKeyed(this.interiorLinkAdds),
       interiorRecoveredAdds: copyKeyed(this.interiorRecoveredAdds),
@@ -118,6 +133,7 @@ export class DocChangeCollector {
     this.interiorDefinitions.clear()
     this.interiorDeletes.clear()
     this.interiorDeletedTypes.clear()
+    this.interiorDeletedLinks.clear()
     this.interiorAdds.clear()
     this.interiorLinkAdds.clear()
     this.interiorRecoveredAdds.clear()
@@ -158,6 +174,7 @@ export class DocChangeCollector {
   ): void => {
     for (const event of events) this.collectDefinitionEvent(event)
     this.knownInteriorTypes = readSubgraphInteriorTypes(this.doc)
+    this.knownInteriorLinks = readSubgraphInteriorLinks(this.doc)
   }
 
   private collectDefinitionEvent(
@@ -271,6 +288,14 @@ export class DocChangeCollector {
       const types = this.interiorDeletedTypes.get(definitionId) ?? new Map()
       types.set(nodeId, known.get(nodeId))
       this.interiorDeletedTypes.set(definitionId, types)
+      const links = this.interiorDeletedLinks.get(definitionId) ?? new Map()
+      links.set(
+        nodeId,
+        [...(this.knownInteriorLinks.get(definitionId)?.values() ?? [])].filter(
+          (link) => link.origin === nodeId || link.target === nodeId,
+        ),
+      )
+      this.interiorDeletedLinks.set(definitionId, links)
     }
   }
 

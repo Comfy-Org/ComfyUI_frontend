@@ -154,6 +154,12 @@ export interface FrameChanges {
     ReadonlyMap<string, string | undefined>
   >
 
+  /** The last document links of each deleted interior node, where known. */
+  interiorDeletedLinks?: ReadonlyMap<
+    string,
+    ReadonlyMap<string, readonly InteriorLink[]>
+  >
+
   /** Interior node ids each definition's document `nodes` map gained. */
   interiorAdds?: ReadonlyMap<string, ReadonlySet<string>>
 
@@ -1501,6 +1507,13 @@ export class LiveGraphApplier {
   private readonly reported = new Set<string>()
   private readonly interiorIds = new Map<string, Map<string, NodeId>>()
   /**
+   * Deleted renumbered seeds already decided per definition. A replayed frame
+   * carries the same deletes, and after the first attempt removed the seed the
+   * only same-type node left may be an unrelated one, so a doc id is decided
+   * once.
+   */
+  private readonly decidedSeedDeletes = new Map<string, Set<string>>()
+  /**
    * Interior links the canvas holds under another id than the document,
    * keyed by the document entry's item id. See {@link noteLinkPairings}.
    */
@@ -2570,6 +2583,7 @@ export class LiveGraphApplier {
             nodeIds,
             kept,
             types: changes.interiorDeletedTypes?.get(definitionId),
+            links: changes.interiorDeletedLinks?.get(definitionId),
             added: changes.interiorAdds?.get(definitionId),
             recovered: changes.interiorRecoveredAdds?.get(definitionId),
           })
@@ -2588,12 +2602,19 @@ export class LiveGraphApplier {
   /**
    * The live node of each deleted seed LiteGraph renumbered on load (a node
    * outside the definition holds its id) that no recorded pairing reaches.
-   * Like the sole-seed pairing, type is the only evidence left: a seed is
-   * taken only when it is the one deleted renumbered node of its type, one
-   * live node of that type is unclaimed, and no surviving document node of
-   * that type could own it. A node added in this frame is new and is built
-   * later, so it claims nothing; a recovered addition might be the live node,
-   * so it refuses the match.
+   * Type alone cannot tell the seed from an unrelated local node of the same
+   * type, such as this tab's not-yet-echoed add or a node the document never
+   * saw. So a live node is taken only with positive evidence that it is the
+   * seed. Renumbering rewrites a node's id but keeps its link ids, so the
+   * evidence is a link: the live node is the one unclaimed live node of the
+   * seed's type that holds, at the seed's end and slot, a link the document
+   * last recorded on the seed. The seed must also be the one deleted
+   * renumbered node of its type, and no surviving document node of that type
+   * may be able to own the live node. Without that evidence the seed stays
+   * on the canvas, as before this path existed. A node added in this frame is new
+   * and is built later, so it claims nothing; a recovered addition might be
+   * the live node, so it refuses the match. Each doc id is decided once, so a
+   * replayed frame never removes a second node.
    */
   private deletedRenumberedSeeds(
     graph: LGraph,
@@ -2606,15 +2627,20 @@ export class LiveGraphApplier {
     if (!types?.size) return seeds
     const mapping = this.interiorIds.get(definitionId)
     const outside = nodeIdsOutside(graph.rootGraph, definitionId)
+    const decided = this.decidedSeedDeletes.get(definitionId) ?? new Set()
+    for (const id of frame.added ?? []) decided.delete(id)
     const unreached = [...frame.nodeIds].filter(
       (id) =>
         !kept?.has(id) &&
+        !decided.has(id) &&
         types.get(id) !== undefined &&
         mapping?.get(id) === undefined &&
         outside.has(id) &&
         !subgraph.getNodeById(toNodeId(id)),
     )
+    this.decidedSeedDeletes.set(definitionId, decided)
     if (!unreached.length) return seeds
+    for (const id of unreached) decided.add(id)
     const { claimed, ownerTypes } = survivingClaims(subgraph, mapping, frame)
     for (const id of unreached) {
       const type = types.get(id)
@@ -2625,7 +2651,10 @@ export class LiveGraphApplier {
       const live = subgraph.nodes.filter(
         (node) => node.type === type && !claimed.has(String(node.id)),
       )
-      if (live.length === 1) seeds.set(id, live[0])
+      const matching = live.filter((node) =>
+        holdsSeedLink(subgraph, node, id, frame.links?.get(id)),
+      )
+      if (matching.length === 1) seeds.set(id, matching[0])
     }
     return seeds
   }
@@ -4576,8 +4605,35 @@ interface DeletedSeedFrame {
   nodeIds: ReadonlySet<string>
   kept: ReadonlyMap<string, string | undefined> | undefined
   types: ReadonlyMap<string, string | undefined> | undefined
+  links: ReadonlyMap<string, readonly InteriorLink[]> | undefined
   added: ReadonlySet<string> | undefined
   recovered: ReadonlySet<string> | undefined
+}
+
+/**
+ * Whether live `node` holds, at the end and slot where deleted document node
+ * `docId` held it, one of the links the document last recorded on `docId`.
+ * A seed without a recorded link has no evidence, so it never matches.
+ */
+function holdsSeedLink(
+  subgraph: LGraph,
+  node: LGraphNode,
+  docId: string,
+  recorded: readonly InteriorLink[] | undefined,
+): boolean {
+  return (recorded ?? []).some((link) => {
+    const live = subgraph.links.get(toLinkId(link.id))
+    if (!live) return false
+    const atTarget =
+      link.target === docId &&
+      String(live.target_id) === String(node.id) &&
+      live.target_slot === link.targetSlot
+    const atOrigin =
+      link.origin === docId &&
+      String(live.origin_id) === String(node.id) &&
+      live.origin_slot === link.originSlot
+    return atTarget || atOrigin
+  })
 }
 
 /**
