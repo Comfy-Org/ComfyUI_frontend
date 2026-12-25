@@ -7,6 +7,7 @@ import {
   NO_WEB_SESSION,
   WEB_SESSION_COOKIE,
 } from '@e2e/fixtures/data/webSession'
+import { settleConsentRead } from '@e2e/fixtures/utils/agentConsentRead'
 import { deferred } from '@e2e/fixtures/utils/agentDeferred'
 import {
   closePanelInAnotherTab,
@@ -17,23 +18,6 @@ import type { Request, Route } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
-
-async function settleConsentRead(route: Route, outcome: 'delayed' | 'aborted') {
-  const request = route.request()
-  try {
-    if (outcome === 'aborted') await route.abort('aborted')
-    else await route.fulfill(jsonRoute(ACCEPTED_AGENT_CONSENT))
-  } catch (error) {
-    if (!request.failure()) throw error
-  }
-  const response = await request.response()
-  if (response) {
-    expect(response.status()).toBe(200)
-    expect(await response.finished()).toBeNull()
-  } else {
-    expect(request.failure()?.errorText).toMatch(/aborted/i)
-  }
-}
 
 test.describe(
   'Startup consent card after an account switch',
