@@ -2180,9 +2180,26 @@ export class LiveGraphApplier {
     liveNodes: readonly LGraphNode[],
     doc: Y.Doc | undefined,
   ): void {
+    // Loading renumbers a seed whose id a root node holds but keeps its link
+    // ids, so the document's wiring can name it when position and type tie.
+    const subgraph = liveNodes[0]?.graph
+    const linksById = doc
+      ? indexInteriorLinks(readSubgraphInteriorLinks(doc))(definitionId)
+      : undefined
+    const evidenceOf =
+      subgraph && linksById?.size
+        ? (node: LGraphNode) =>
+            linkedInteriors(subgraph, node, {
+              linksById,
+              slotNames: undefined,
+              resolve: (docId) => subgraph.getNodeById(toNodeId(docId)) ?? null,
+            })
+        : undefined
     this.interiorIds.set(
       definitionId,
-      pairInteriors(readDocInteriors(doc, definitionId, docTypes), liveNodes),
+      pairInteriors(readDocInteriors(doc, definitionId, docTypes), liveNodes, {
+        evidenceOf,
+      }),
     )
   }
 
@@ -4606,6 +4623,11 @@ function widgetsMatch(
  * array position alone: an undo re-appends a node at the end of the live list,
  * and a stale canvas can still hold a node a peer has replaced with another of
  * the same type. Only seeds can rely on matching id and type.
+ * Given `evidenceOf`, wiring comes next: the one live node of a document
+ * node's type whose document links name that node and no other is that node,
+ * whatever its id or position. A live node whose links name only other nodes
+ * is not this one. Nodes without such links fall through, so a tie the wiring
+ * cannot break stays unpaired.
  * Content matches must be unique in both directions. Stamped nodes need
  * position and matching widgets, or position and ID evidence for a sink
  * without serialized widgets. A remaining seed can pair with the only
@@ -4616,11 +4638,19 @@ function widgetsMatch(
 function pairInteriors(
   docInteriors: readonly DocInterior[],
   liveNodes: readonly LGraphNode[],
-  { trustOrder = false }: { trustOrder?: boolean } = {},
+  {
+    trustOrder = false,
+    evidenceOf,
+  }: {
+    trustOrder?: boolean
+    /** The interiors whose document links a live node holds. */
+    evidenceOf?: (node: LGraphNode) => ReadonlySet<string>
+  } = {},
 ): InteriorMapping {
-  const pairing = new InteriorPairing(docInteriors, liveNodes)
+  const pairing = new InteriorPairing(docInteriors, liveNodes, evidenceOf)
   if (trustOrder) pairing.pairInOrder()
   else {
+    pairing.pairByLinks()
     pairing.pairByContent()
     pairing.pairSoleSeeds()
   }
