@@ -251,7 +251,6 @@ describe('composer reference ownership', () => {
     expect(store.attachments.map(({ id }) => id)).toEqual(['a3', 'c2', 'd'])
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364778
   it('keeps no slot or file for a chip it discards, but keeps the places anchored to it (BE-30191)', () => {
     const store = useAgentComposerStore()
     const add = (id: string, sourceKey: string) =>
@@ -270,7 +269,6 @@ describe('composer reference ownership', () => {
     expect(store.attachments.map(({ id }) => id)).toEqual(['a2', 'c', 'b2'])
   })
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364766
   it.for([
     ['a', 'b', 'a', 'b'],
     ['a', 'b', 'b', 'a'],

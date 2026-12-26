@@ -29,11 +29,7 @@ const MAX_IMPORTED_WORKFLOW_BYTES = 10 * 1024 * 1024
 const UPLOAD_HANDSHAKE_TIMEOUT_MS = 30 * 1000
 const UPLOAD_FLOOR_BYTES_PER_SECOND = 64 * 1024
 const DEFERRED_FETCH_TIMEOUT_MS = 60 * 1000
-/**
- * How long telling two same-metadata files apart may wait on reading one.
- * A read that has not finished by then counts as unreadable, so a stalled
- * cloud-placeholder or network-share file cannot hold the draft's send.
- */
+/** Deadline for reading a file to distinguish same-metadata picks. */
 export const CONTENT_READ_TIMEOUT_MS = 10 * 1000
 const MAX_CONCURRENT_UPLOADS = 3
 const UPLOAD_RETRY_DELAY_MS = 1000
@@ -122,11 +118,7 @@ export interface UseAttachmentOptions {
   stagedFile?: (id: string) => File | undefined
   update: (id: string, patch: Partial<ComposerAttachment>) => void
   remove: (id: string) => void
-  /**
-   * Removes a chip the user did not remove (a failed or canceled upload, a
-   * rolled-back admission) without remembering its place. Defaults to
-   * `remove`.
-   */
+  /** Discards a chip without reserving its place. Defaults to remove. */
   discard?: (id: string) => void
 }
 
@@ -945,10 +937,6 @@ export function useAttachment(options: UseAttachmentOptions) {
     return id
   }
 
-  /**
-   * A file whose bytes could not be read in time for its content hash is not
-   * read again here, so one stalled file holds the send for one deadline.
-   */
   async function deriveOwnedWorkflow(
     id: string,
     file: File,
@@ -1044,7 +1032,6 @@ export function useAttachment(options: UseAttachmentOptions) {
     return uploadStaged(staged, scope)
   }
 
-  /** Takes back chips an admission staged after it stopped being current. */
   function rollBack(staged: readonly FileStaging[]): void {
     for (const item of staged) {
       if (item.outcome !== 'upload' && item.outcome !== 'staged') continue
@@ -1053,11 +1040,6 @@ export function useAttachment(options: UseAttachmentOptions) {
     }
   }
 
-  /**
-   * A pick or drop that waited on a comparison is dropped, not moved, when
-   * the user switches chats first; say so instead of losing it silently.
-   * Canceling every upload (the panel closing) is not reported.
-   */
   function reportIfSwitchedAway(
     scope: string,
     epoch: number,
@@ -1072,13 +1054,6 @@ export function useAttachment(options: UseAttachmentOptions) {
     )
   }
 
-  /**
-   * A pick made while the tray is full cannot add an attachment, so its
-   * comparison only decides which rejection to report and never holds the
-   * send. Capacity is judged when the pick is made, and so is the rejection:
-   * a send that clears the tray mid-comparison must not turn a duplicate of
-   * a sent file into a turn-limit report.
-   */
   async function rejectAtCapacity(
     picked: readonly File[],
     scope: string,
@@ -1109,12 +1084,6 @@ export function useAttachment(options: UseAttachmentOptions) {
     return admissionTurns.value.some((turn) => turn.scope === scope)
   }
 
-  /**
-   * Runs `admitNow` after every earlier admission still pending in this draft,
-   * so the tray keeps the order the user added things in. With none pending it
-   * runs synchronously. Resolves `undefined`, without running it, when uploads
-   * are canceled or the draft changes first.
-   */
   function inAdmissionOrder<T>(
     admitNow: () => T | Promise<T>,
     names?: readonly string[],

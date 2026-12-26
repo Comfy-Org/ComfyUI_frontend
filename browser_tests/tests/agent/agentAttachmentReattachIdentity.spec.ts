@@ -122,7 +122,6 @@ test.describe('Agent attachment identity', { tag: '@cloud' }, () => {
     },
   )
 
-  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364766
   const adjacentOrders: Array<[TwinColor, TwinColor, TwinColor, TwinColor]> = [
     ['red', 'green', 'red', 'green'],
     ['red', 'green', 'green', 'red'],
@@ -281,9 +280,9 @@ test.describe('Agent attachment identity', { tag: '@cloud' }, () => {
       await expect.poll(() => postedMessages.length).toBe(1)
       expect(sentTurn(postedMessages).attachments).toEqual([twinRefs.green])
 
+      const releaseNextPick = await holdTwinReads(comfyPage.page)
       await releaseReads()
       await expect(agentPanel.attachmentChips).toHaveCount(0)
-      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364785
       await expect(
         comfyPage.toast.withText(
           enMessages.agent.attachmentDiscardedOnSwitch.replace(
@@ -296,18 +295,21 @@ test.describe('Agent attachment identity', { tag: '@cloud' }, () => {
       await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow')
       await expect(agentPanel.attachmentChips).toHaveCount(1)
       await agentPanel.expectAttachmentColors(['red'])
+      await agentPanel.fileInput.setInputFiles(blue)
+      await agentPanel.fileInput.setInputFiles(green)
+      await agentPanel.expectAttachmentColors(['red'])
+      await releaseNextPick()
+      await agentPanel.expectAttachmentColors(['red', 'blue', 'green'])
     },
   )
 })
 
-/** How long a twin read may stall before it counts as unreadable. */
 const CONTENT_READ_TIMEOUT_MS = 10_000
 
 test.describe(
   'Agent attachment comparison against a read that never finishes',
   { tag: '@cloud' },
   () => {
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364760
     test(
       'a twin whose comparison read never finishes still attaches and sends',
       twinRegression,
@@ -548,7 +550,6 @@ test.describe(
   },
 )
 
-/** The per-message attachment limit (`MAX_TURN_ATTACHMENTS`). */
 const MAX_TURN_ATTACHMENTS = 25
 
 test.describe(
@@ -605,7 +606,6 @@ test.describe(
         await releaseReads()
         await expect(agentPanel.attachmentChips).toHaveCount(0)
 
-        // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058505225
         await expect(
           comfyPage.toast.withText(
             enMessages.agent.attachmentsAlreadyAdded

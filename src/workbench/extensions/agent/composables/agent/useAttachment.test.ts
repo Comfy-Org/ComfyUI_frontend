@@ -237,7 +237,6 @@ describe('useAttachment', () => {
       expect(onDuplicate).not.toHaveBeenCalled()
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364785
     it('does not move a pick into the chat opened while it was compared, and says so', async () => {
       let scope = 'a'
       const onError = vi.fn()
@@ -259,7 +258,6 @@ describe('useAttachment', () => {
       )
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364785
     it('tells the user when a drop queued behind a comparison is discarded by a chat switch', async () => {
       let scope = 'a'
       const onError = vi.fn()
@@ -440,7 +438,6 @@ describe('useAttachment', () => {
       expect(upload).not.toHaveBeenCalled()
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364781
     it('rolls back an unsupported file staged with a pick canceled as its comparison ends', async () => {
       const { store, addFiles, cancelAllUploads, derivingWorkflow, upload } =
         setup()
@@ -459,7 +456,6 @@ describe('useAttachment', () => {
       expect(upload).not.toHaveBeenCalled()
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364778
     it('keeps no removed file for a pick rolled back after its comparison', async () => {
       const { store, addFiles, cancelAllUploads, derivingWorkflow } = setup()
       await addFiles([anchor('kept')])
@@ -478,7 +474,6 @@ describe('useAttachment', () => {
       expect(store.removedSourceFiles()).toEqual([])
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364778
     it('keeps no removed file for an upload that failed or was canceled', async () => {
       const { store, addFiles, cancelUpload, upload } = setup({
         onError: vi.fn(),
@@ -509,7 +504,6 @@ describe('useAttachment', () => {
       expect(store.removedSourceFiles()).toHaveLength(1)
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364760
     it('stages a pick whose twin read never settles once the read times out', async () => {
       vi.useFakeTimers()
       try {
@@ -530,7 +524,6 @@ describe('useAttachment', () => {
       }
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364760
     it('does not hold a pick behind a staged twin whose read never settles', async () => {
       vi.useFakeTimers()
       try {
@@ -653,7 +646,6 @@ describe('useAttachment', () => {
       expect(store.attachments).toHaveLength(MAX_TURN_ATTACHMENTS)
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058505225
     it('reports a full-tray duplicate as a duplicate after a send clears the tray', async () => {
       const onError = vi.fn()
       const { store, addFiles, derivingWorkflow, onDuplicate } = setup({

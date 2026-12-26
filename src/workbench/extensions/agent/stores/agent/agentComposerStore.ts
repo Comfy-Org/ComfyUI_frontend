@@ -124,12 +124,6 @@ interface PendingSendBackupInput {
   knownTurnIds?: readonly string[]
 }
 
-/**
- * Where a removed chip sat. `before` and `after` name its neighbors by slot
- * ref (source key, or id for a chip that has none), so they survive the
- * neighbor being removed and reattached under a new id. `before` may name
- * another removed slot; restoring resolves through those to a live chip.
- */
 interface RemovedSlot {
   before: string
   after?: string
@@ -958,7 +952,6 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     return -1
   }
 
-  /** The slot ref that follows `ref`, counting a slot removed just after it. */
   function refAfter(
     ref: string,
     nextId: string | undefined,
@@ -969,10 +962,6 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     return slotRef(nextId)
   }
 
-  /**
-   * A chip without a source key can never be reattached, so slots anchored
-   * to it move to its neighbors instead of losing their place.
-   */
   function forwardSlotsAnchoredTo(
     ref: string,
     before: string | undefined,
@@ -989,11 +978,6 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     }
   }
 
-  /**
-   * `remember` is false for removals the user did not make (a failed or
-   * canceled upload, a rolled-back admission). Those keep no slot and no
-   * File, but slots anchored to the chip still move to its neighbors.
-   */
   function rememberRemovedSlot(id: string, remember: boolean): void {
     const ids = attachmentIds.value
     const index = ids.indexOf(id)
@@ -1041,7 +1025,6 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     dropAttachment(id, true)
   }
 
-  /** Removes a chip the user did not remove, so it keeps no removed slot. */
   function discardAttachment(id: string): void {
     dropAttachment(id, false)
   }

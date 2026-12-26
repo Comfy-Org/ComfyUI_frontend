@@ -71,7 +71,6 @@ export const twinRefs: Record<TwinColor, string> = {
   green: `${'c'.repeat(64)}.png`,
 }
 
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364790
 function colorOfUpload(body: Buffer): TwinColor {
   if (body.includes(twinImages.red)) return 'red'
   if (body.includes(twinImages.green)) return 'green'
@@ -143,14 +142,9 @@ export function imageColors(images: Locator): Promise<string[]> {
   )
 }
 
-/**
- * Holds every read of a twin's bytes until the returned release is called.
- * Release resolves once the held reads and every content hash they started
- * have finished and the page has run what was waiting on them, so a test can
- * assert where the compared pick ended up rather than racing it.
- */
+/** Pause twin reads until released, then wait for their hashes to settle. */
 export async function holdTwinReads(page: Page): Promise<() => Promise<void>> {
-  await page.evaluate((name) => {
+  const releaseReads = await page.evaluateHandle((name) => {
     const read = File.prototype.arrayBuffer
     const digest = SubtleCrypto.prototype.digest
     let pending = 0
@@ -163,7 +157,6 @@ export async function holdTwinReads(page: Page): Promise<() => Promise<void>> {
       do await new Promise((resolve) => setTimeout(resolve, 0))
       while (pending > 0)
     }
-    Object.assign(window, { releaseTwinReads: settle })
     File.prototype.arrayBuffer = async function (this: File) {
       if (this.name !== name) return read.call(this)
       pending++
@@ -185,20 +178,18 @@ export async function holdTwinReads(page: Page): Promise<() => Promise<void>> {
         pending--
       }
     }
+    return settle
   }, TWIN_NAME)
-  return () =>
-    page.evaluate(() =>
-      (
-        window as unknown as { releaseTwinReads: () => Promise<void> }
-      ).releaseTwinReads(),
-    )
+  return async () => {
+    try {
+      await releaseReads.evaluate((settle) => settle())
+    } finally {
+      await releaseReads.dispose()
+    }
+  }
 }
 
-/**
- * Makes the first read of each twin picked from now on never settle, as a
- * cloud-placeholder or network-share file can. Later reads of the same file
- * (the upload) succeed, so a test can show what the stalled read held up.
- */
+/** Stall each twin’s first read while allowing later upload reads. */
 export async function stallFirstTwinRead(page: Page): Promise<void> {
   await page.evaluate((name) => {
     const read = File.prototype.arrayBuffer
