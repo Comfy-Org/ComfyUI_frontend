@@ -82,7 +82,10 @@ function toBox(bounds: ReturnType<typeof useElementBounding>): Box {
 /** Inline positioning covering the canvas and the side panel hidden by the start screen. */
 export function useStartScreenArea() {
   const settingStore = useSettingStore()
-  const canvas = useElementBounding(() => document.getElementById('main-panel'))
+  // The main panel also contains the docked Agent, which must stay interactive.
+  const canvas = useElementBounding(() =>
+    document.getElementById('graph-workspace'),
+  )
   const sidePanel = useElementBounding(() =>
     document.getElementById(
       settingStore.get('Comfy.Sidebar.Location') === 'left'
