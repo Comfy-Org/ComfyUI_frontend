@@ -28,7 +28,7 @@ function rememberResolvedPacks(
   nodes: readonly NodePack[],
   cache: QuickLRU<NodePack['id'], NodePack>,
   pendingIds: Set<string>,
-  resolvedPacks: NodePack[]
+  resolvedPacks: NodePack[],
 ) {
   for (const pack of nodes) {
     if (!pack.id) continue
@@ -41,10 +41,10 @@ function rememberResolvedPacks(
 function rememberCachedPendingPacks(
   cache: QuickLRU<NodePack['id'], NodePack>,
   pendingIds: Set<string>,
-  resolvedPacks: NodePack[]
+  resolvedPacks: NodePack[],
 ) {
   const resolvedIds = new Set(
-    resolvedPacks.flatMap((pack) => (pack.id ? [pack.id] : []))
+    resolvedPacks.flatMap((pack) => (pack.id ? [pack.id] : [])),
   )
   for (const id of pendingIds) {
     const pack = cache.get(id)
@@ -59,7 +59,7 @@ function rememberCachedPendingPacks(
 
 function packPageCapacity(
   servedLimit: number | undefined,
-  requestedCount: number
+  requestedCount: number,
 ): number {
   if (servedLimit === undefined || servedLimit <= 0) return requestedCount
   return servedLimit
@@ -69,7 +69,7 @@ function packPageContinues(
   page: ListPacksResult | null,
   pageNumber: number,
   requestedCount: number,
-  hasNewRequestedPack: boolean
+  hasNewRequestedPack: boolean,
 ): boolean {
   if (!page) return false
   if (!hasNewRequestedPack) return false
@@ -83,7 +83,7 @@ function packPageContinues(
 function pageHasNewRequestedPack(
   nodes: readonly NodePack[],
   requestedIds: ReadonlySet<string>,
-  seenRequestedIds: Set<string>
+  seenRequestedIds: Set<string>,
 ): boolean {
   let hasNew = false
   for (const pack of nodes) {
@@ -100,7 +100,7 @@ async function fetchPendingPackPages(
   cache: QuickLRU<NodePack['id'], NodePack>,
   nodeIds: string[],
   signal: AbortSignal,
-  resolvedPacks: NodePack[]
+  resolvedPacks: NodePack[],
 ) {
   const pendingIds = new Set(nodeIds)
   const requestedIds = new Set(nodeIds)
@@ -110,12 +110,12 @@ async function fetchPendingPackPages(
   while (pendingIds.size > 0) {
     const pageResult = await listAllPacks(
       { node_id: nodeIds, limit: nodeIds.length, page },
-      signal
+      signal,
     )
     const hasNewRequestedPack = pageHasNewRequestedPack(
       pageResult?.nodes ?? [],
       requestedIds,
-      seenRequestedIds
+      seenRequestedIds,
     )
     rememberCachedPendingPacks(cache, pendingIds, resolvedPacks)
     if (pageResult) {
@@ -123,7 +123,7 @@ async function fetchPendingPackPages(
         pageResult.nodes ?? [],
         cache,
         pendingIds,
-        resolvedPacks
+        resolvedPacks,
       )
     }
     if (
@@ -143,7 +143,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
 
   let getPacksByIdController: AbortController | null = null
   const getPacksByIdCache = new QuickLRU<NodePack['id'], NodePack>({
-    maxSize: PACK_BY_ID_CACHE_SIZE
+    maxSize: PACK_BY_ID_CACHE_SIZE,
   })
 
   /**
@@ -151,7 +151,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
    */
   const listAllPacks = useCachedRequest<ListPacksParams, ListPacksResult>(
     registryService.listAllPacks,
-    { maxSize: PACK_LIST_CACHE_SIZE }
+    { maxSize: PACK_LIST_CACHE_SIZE },
   )
 
   /**
@@ -162,7 +162,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
       if (!params) return null
       return registryService.getPackById(params)
     },
-    { maxSize: PACK_BY_ID_CACHE_SIZE }
+    { maxSize: PACK_BY_ID_CACHE_SIZE },
   )
 
   const getPackByVersion = useCachedRequest<
@@ -171,7 +171,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
   >(
     ({ nodeId, versionId }, signal) =>
       registryService.getPackByVersion(nodeId, versionId, signal),
-    { maxSize: PACK_BY_ID_CACHE_SIZE }
+    { maxSize: PACK_BY_ID_CACHE_SIZE },
   )
 
   /**
@@ -179,7 +179,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
    */
   const getPacksByIds = async (ids: NodePack['id'][]): Promise<NodePack[]> => {
     const [cachedPacksIds, uncachedPacksIds] = partition(ids, (id) =>
-      getPacksByIdCache.has(id)
+      getPacksByIdCache.has(id),
     )
 
     const resolvedPacks = cachedPacksIds
@@ -187,7 +187,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
       .filter(isNodePack)
 
     const nodeIds = uncachedPacksIds.filter(
-      (id): id is string => id !== undefined
+      (id): id is string => id !== undefined,
     )
     if (!nodeIds.length) return resolvedPacks
 
@@ -197,7 +197,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
       getPacksByIdCache,
       nodeIds,
       getPacksByIdController.signal,
-      resolvedPacks
+      resolvedPacks,
     )
 
     return resolvedPacks
@@ -253,7 +253,7 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
     getPackByVersion,
     getPacksByIds: {
       call: getPacksByIds,
-      cancel: () => getPacksByIdController?.abort()
+      cancel: () => getPacksByIdController?.abort(),
     },
     getNodeDefs,
     search,
@@ -263,6 +263,6 @@ export const useComfyRegistryStore = defineStore('comfyRegistry', () => {
     cancelRequests,
 
     isLoading: registryService.isLoading,
-    error: registryService.error
+    error: registryService.error,
   }
 })

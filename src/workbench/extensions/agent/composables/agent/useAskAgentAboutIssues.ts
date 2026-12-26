@@ -1,13 +1,12 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { computed } from 'vue'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
-import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import type { AskAgentOptions } from '@/platform/workflowErrors/askAgentPort'
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { entryPointPanelSource } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 
 export function useAskAgentAboutIssues() {
@@ -19,14 +18,14 @@ export function useAskAgentAboutIssues() {
 
   async function askAgentAboutIssues(
     context: AgentErrorContext,
-    { beforeAttach, report }: AskAgentOptions = {}
+    { beforeAttach, report }: AskAgentOptions = {},
   ): Promise<void> {
     if (!panelStore.enabled) return
     const requestIn = (origin: ComfyWorkflow | null): AgentErrorContext => ({
       entryPoint: 'workflow_issues',
       ...context,
       workflowName: context.workflowName ?? origin?.filename,
-      workflowPath: origin?.path ?? null
+      workflowPath: origin?.path ?? null,
     })
     const request = requestIn(workflowStore.activeWorkflow)
 
@@ -48,8 +47,8 @@ export function useAskAgentAboutIssues() {
       attach().catch((error: unknown) =>
         reportError(error, {
           surface: 'agent',
-          errorType: 'agent_ask_attach_failure'
-        })
+          errorType: 'agent_ask_attach_failure',
+        }),
       )
     }
 
@@ -61,12 +60,12 @@ export function useAskAgentAboutIssues() {
     panelStore.suppressRestoredOpen()
     try {
       await withConsent('button_click', attachReportingFailure, {
-        errorContext: beforeAttach ? undefined : request
+        errorContext: beforeAttach ? undefined : request,
       })
     } catch (error) {
       reportError(error, {
         surface: 'agent',
-        errorType: 'agent_consent_setting_load_failure'
+        errorType: 'agent_consent_setting_load_failure',
       })
     }
   }

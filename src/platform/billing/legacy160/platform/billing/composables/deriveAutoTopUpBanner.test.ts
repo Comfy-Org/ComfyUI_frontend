@@ -9,7 +9,7 @@ const failedOwner: AutoTopUpBannerInput = {
   isPaused: false,
   hasActivePlan: true,
   status: 'failed',
-  disabledReason: null
+  disabledReason: null,
 }
 
 describe('deriveAutoTopUpBanner', () => {
@@ -18,12 +18,12 @@ describe('deriveAutoTopUpBanner', () => {
     {
       name: 'turned off after consecutive declines',
       overrides: { disabledReason: 'consecutive_declines' },
-      kind: 'autoTopUpOff'
+      kind: 'autoTopUpOff',
     },
     {
       name: 'failed with an unknown disabled reason',
       overrides: { disabledReason: 'other' },
-      kind: 'autoTopUpFailed'
+      kind: 'autoTopUpFailed',
     },
     { name: 'a member', overrides: { canManageAutoTopUp: false }, kind: null },
     { name: 'the flag off', overrides: { enabled: false }, kind: null },
@@ -34,15 +34,15 @@ describe('deriveAutoTopUpBanner', () => {
     {
       name: 'status paused_by_budget',
       overrides: { status: 'paused_by_budget' },
-      kind: null
+      kind: null,
     },
     { name: 'status off', overrides: { status: 'off' }, kind: null },
     { name: 'no read yet', overrides: { status: null }, kind: null },
     {
       name: 'consecutive declines without failed status',
       overrides: { status: 'off', disabledReason: 'consecutive_declines' },
-      kind: null
-    }
+      kind: null,
+    },
   ] as const)('$name -> $kind', ({ overrides, kind }) => {
     expect(deriveAutoTopUpBanner({ ...failedOwner, ...overrides })).toBe(kind)
   })

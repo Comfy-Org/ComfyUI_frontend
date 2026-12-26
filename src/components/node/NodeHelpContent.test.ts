@@ -1,8 +1,8 @@
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 
 import NodeHelpContent from './NodeHelpContent.vue'
@@ -11,8 +11,8 @@ vi.mock<unknown>(import('@/composables/useNodeHelpContent'), () => ({
   useNodeHelpContent: () => ({
     renderedHelpHtml: ref(''),
     isLoading: ref(false),
-    error: ref('not found')
-  })
+    error: ref('not found'),
+  }),
 }))
 
 const globalConfig = { mocks: { $t: (key: string) => key } }
@@ -37,22 +37,22 @@ function buildNodeDef(): ComfyNodeDefImpl {
                   required: {
                     sync_mode: [
                       'COMBO',
-                      { options: ['bounce', 'cut_off'], default: 'bounce' }
-                    ]
+                      { options: ['bounce', 'cut_off'], default: 'bounce' },
+                    ],
                   },
-                  optional: {}
-                }
-              }
-            ]
-          }
-        ]
+                  optional: {},
+                },
+              },
+            ],
+          },
+        ],
       },
-      optional: {}
+      optional: {},
     },
     output: ['VIDEO'],
     output_is_list: [false],
     output_name: ['video'],
-    output_node: false
+    output_node: false,
   }
 
   return new ComfyNodeDefImpl(nodeDef)
@@ -62,7 +62,7 @@ describe('NodeHelpContent', () => {
   it('flattens dynamic combo inputs into the fallback inputs table', () => {
     render(NodeHelpContent, {
       global: globalConfig,
-      props: { node: buildNodeDef() }
+      props: { node: buildNodeDef() },
     })
 
     expect(screen.getByText('model')).toBeInTheDocument()

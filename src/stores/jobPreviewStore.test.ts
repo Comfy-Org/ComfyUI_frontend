@@ -6,7 +6,7 @@ import { releaseSharedObjectUrl } from '@/utils/objectUrlUtil'
 
 vi.mock(import('@/utils/objectUrlUtil'), () => ({
   retainSharedObjectUrl: vi.fn(),
-  releaseSharedObjectUrl: vi.fn()
+  releaseSharedObjectUrl: vi.fn(),
 }))
 
 describe('jobPreviewStore', () => {
@@ -21,7 +21,7 @@ describe('jobPreviewStore', () => {
 
     expect(store.nodePreviewsByPromptId['prompt-1']).toEqual({
       url: 'blob:url-1',
-      nodeId: 'node-5'
+      nodeId: 'node-5',
     })
   })
 
@@ -31,7 +31,7 @@ describe('jobPreviewStore', () => {
 
     expect(store.nodePreviewsByPromptId['prompt-1']).toEqual({
       url: 'blob:url-1',
-      nodeId: undefined
+      nodeId: undefined,
     })
   })
 
@@ -42,7 +42,7 @@ describe('jobPreviewStore', () => {
 
     expect(store.previewsByPromptId).toEqual({
       p1: 'blob:a',
-      p2: 'blob:b'
+      p2: 'blob:b',
     })
   })
 

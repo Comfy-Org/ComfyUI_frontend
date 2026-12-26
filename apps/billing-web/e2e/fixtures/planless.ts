@@ -10,7 +10,7 @@ import { entryPath, expect } from './test'
 export async function expectPlanlessLinkToLeaveFor(
   tab: Page,
   link: Record<string, string>,
-  destination: string
+  destination: string,
 ): Promise<void> {
   const shown: string[] = []
   const mints: string[] = []
@@ -33,11 +33,11 @@ export async function expectPlanlessLinkToLeaveFor(
 /** Platform's Plans page, in the link's workspace: where a plan is picked. */
 export async function expectStraightToPlatformPlans(
   tab: Page,
-  workspace: string
+  workspace: string,
 ): Promise<void> {
   await expectPlanlessLinkToLeaveFor(
     tab,
     { workspace },
-    `${PLATFORM_ORIGIN}/settings/billing/plans?workspace=${workspace}`
+    `${PLATFORM_ORIGIN}/settings/billing/plans?workspace=${workspace}`,
   )
 }

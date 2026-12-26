@@ -10,30 +10,30 @@ import { useCreditUsageSummary } from '@/workbench/extensions/agent/experiments/
 import type {
   ActivityPart,
   AssistantMessage,
-  TextPart
+  TextPart,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
   askIdOf,
-  isOpenAskPart
+  isOpenAskPart,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
-import { classifyTurnWaitReason } from '@/workbench/extensions/agent/services/agent/turnWaitHint'
-import { htmlReplyAssets } from '@/workbench/extensions/agent/utils/replyAssets'
-
-import AgentMessageGroup from './AgentMessageGroup.vue'
-import MessageFeedback from './MessageFeedback.vue'
-import type { AgentMessageGroup as Group } from './agentMessageGroup'
-import { groupMessageParts } from './agentMessageGroup'
 import { DEFAULT_AGENT_PAYWALL_PRESENTATION } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 import type {
   AgentPaywallAction,
-  AgentPaywallPresentation
+  AgentPaywallPresentation,
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
+import { classifyTurnWaitReason } from '@/workbench/extensions/agent/services/agent/turnWaitHint'
 import { renderAgentMarkdownToHtml } from '@/workbench/extensions/agent/utils/renderAgentMarkdownToHtml'
+import { htmlReplyAssets } from '@/workbench/extensions/agent/utils/replyAssets'
+
+import type { AgentMessageGroup as Group } from './agentMessageGroup'
+import { groupMessageParts } from './agentMessageGroup'
+import AgentMessageGroup from './AgentMessageGroup.vue'
+import MessageFeedback from './MessageFeedback.vue'
 
 const {
   message,
   answeringAskIds = new Set<string>(),
-  paywallPresentation = DEFAULT_AGENT_PAYWALL_PRESENTATION
+  paywallPresentation = DEFAULT_AGENT_PAYWALL_PRESENTATION,
 } = defineProps<{
   message: AssistantMessage
   answeringAskIds?: ReadonlySet<string>
@@ -54,17 +54,17 @@ const emit = defineEmits<{
 const activityParts = computed<readonly ActivityPart[]>(() =>
   message.parts.filter(
     (part): part is ActivityPart =>
-      part.type === 'tool' || part.type === 'thinking'
-  )
+      part.type === 'tool' || part.type === 'thinking',
+  ),
 )
 
 provide(
   AGENT_TURN_COMPARE_PAIRS,
   computed(() =>
     activityParts.value.flatMap((part) =>
-      part.type === 'tool' ? (part.comparePairs ?? []) : []
-    )
-  )
+      part.type === 'tool' ? (part.comparePairs ?? []) : [],
+    ),
+  ),
 )
 
 const groups = computed<Group[]>(() => groupMessageParts(message.parts))
@@ -78,18 +78,18 @@ const markdown = computed(() =>
   message.parts
     .filter((part): part is TextPart => part.type === 'text')
     .map((part) => part.text)
-    .join('\n\n')
+    .join('\n\n'),
 )
 
 const showActions = computed(
-  () => !message.streaming && markdown.value.length > 0
+  () => !message.streaming && markdown.value.length > 0,
 )
 
 const creditUsageSummary = useCreditUsageSummary()
 const hasCreditUsage = computed(
   () =>
     !message.streaming &&
-    Boolean(message.creditsUsed && message.creditsUsed > 0)
+    Boolean(message.creditsUsed && message.creditsUsed > 0),
 )
 watchEffect(() => {
   if (hasCreditUsage.value) creditUsageSummary.expose()
@@ -104,7 +104,7 @@ const creditUsage = computed(() => {
   )
     return null
   const format = new Intl.NumberFormat(locale.value, {
-    maximumFractionDigits: 2
+    maximumFractionDigits: 2,
   }).format
   const credits = creditsUsed < 0.01 ? `<${format(0.01)}` : format(creditsUsed)
   const plural = creditsUsed < 0.01 ? 0.01 : Number(creditsUsed.toFixed(2))
@@ -114,7 +114,7 @@ const creditUsage = computed(() => {
 const replyAssets = computed(() =>
   showActions.value
     ? htmlReplyAssets(renderAgentMarkdownToHtml(markdown.value))
-    : []
+    : [],
 )
 
 const hasOpenAsk = computed(() => message.parts.some(isOpenAskPart))
@@ -124,13 +124,13 @@ const composing = computed(
     message.streaming &&
     message.parts.length > 0 &&
     !hasOpenAsk.value &&
-    message.parts.every((part) => !('state' in part) || part.state === 'done')
+    message.parts.every((part) => !('state' in part) || part.state === 'done'),
 )
 
 const narrating = computed(
   () =>
     activityParts.value.length === 0 &&
-    (message.thinking || (message.streaming && !message.parts.length))
+    (message.thinking || (message.streaming && !message.parts.length)),
 )
 
 const waitingStatus = computed(() => {
@@ -142,7 +142,7 @@ const waitingStatus = computed(() => {
       classifyTurnWaitReason(message.waitHint.reason) === 'ownLimit'
         ? t('agent.turnWaitStarting')
         : t('agent.turnWaitBusy'),
-    shimmer: false
+    shimmer: false,
   }
 })
 
@@ -152,13 +152,13 @@ const status = computed(() => {
     return {
       icon: 'icon-[lucide--brain]',
       text: message.thinkingText || t('agent.thinking'),
-      shimmer: true
+      shimmer: true,
     }
   if (composing.value)
     return {
       icon: 'text-muted-foreground icon-[lucide--loader-circle] animate-spin',
       text: t('agent.working'),
-      shimmer: true
+      shimmer: true,
     }
   return null
 })

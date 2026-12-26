@@ -1,9 +1,10 @@
 import type {
   ComfyDesktop2TelemetryBridge,
-  ComfyDesktop2TelemetryProperties
+  ComfyDesktop2TelemetryProperties,
 } from '@comfyorg/comfyui-desktop-bridge-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ProactiveGreetingTelemetryContext } from '@comfyorg/telemetry/types'
+
 import { isCloud } from '@/platform/distribution/types'
 
 type HostAdmission = 'allowed' | 'denied' | 'verify-firebase'
@@ -12,10 +13,10 @@ interface ProactiveGreetingCapability {
   proactiveGreetingExperimentVersion: 1 | 2
   getProactiveGreetingAdmission(
     userId: string,
-    firebaseIdToken?: string
+    firebaseIdToken?: string,
   ): Promise<HostAdmission>
   enrollProactiveGreeting(
-    properties: ComfyDesktop2TelemetryProperties
+    properties: ComfyDesktop2TelemetryProperties,
   ): Promise<boolean>
   onProactiveGreetingAdmissionChanged(callback: () => void): () => void
 }
@@ -27,7 +28,7 @@ type HostOperation = 'admission' | 'subscribe' | 'enroll' | 'capture'
 const reportedHostFailures = new Set<HostOperation>()
 
 export function reportHostProactiveGreetingFailure(
-  operation: HostOperation
+  operation: HostOperation,
 ): void {
   if (reportedHostFailures.has(operation)) return
   reportedHostFailures.add(operation)
@@ -35,7 +36,7 @@ export function reportHostProactiveGreetingFailure(
     errorType: 'failure_in_desktop_proactive_greeting_bridge',
     surface: 'agent',
     level: 'warning',
-    tags: { operation }
+    tags: { operation },
   })
 }
 
@@ -65,14 +66,14 @@ export function supportsHostProactiveGreeting(): boolean {
 export async function getHostProactiveGreetingAdmission(
   userId: string,
   firebaseIdToken?: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<HostAdmission> {
   const telemetry = getHostProactiveGreetingBridge()
   if (!telemetry) return 'denied'
   try {
     const result: unknown = await telemetry.getProactiveGreetingAdmission(
       userId,
-      firebaseIdToken
+      firebaseIdToken,
     )
     return result === 'allowed' || result === 'verify-firebase'
       ? result
@@ -84,7 +85,7 @@ export async function getHostProactiveGreetingAdmission(
 }
 
 export function subscribeToHostProactiveGreetingAdmission(
-  callback: () => void
+  callback: () => void,
 ): (() => void) | undefined {
   const telemetry = getHostProactiveGreetingBridge()
   if (!telemetry) return
@@ -105,12 +106,12 @@ export function subscribeToHostProactiveGreetingAdmission(
 }
 
 export function hostProactiveGreetingProperties(
-  context: ProactiveGreetingTelemetryContext
+  context: ProactiveGreetingTelemetryContext,
 ) {
   return {
     proactive_greeting_user_id: context.user_id,
     proactive_greeting_workspace_id: context.workspace_id,
     proactive_greeting_group_key: context.group_key,
-    proactive_greeting_variant: context.variant
+    proactive_greeting_variant: context.variant,
   }
 }

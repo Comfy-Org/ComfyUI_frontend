@@ -1,8 +1,8 @@
 import { computed } from 'vue'
 
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { isSalesManagedTier } from '@/platform/billing/subscription/constants/tierPricing'
 import { useTeamPlan } from '@/platform/billing/composables/useTeamPlan'
+import { isSalesManagedTier } from '@/platform/billing/subscription/constants/tierPricing'
 
 export function usePlanEnded() {
   const { subscription, subscriptionStatus, canAccessSubscriptionFeatures } =
@@ -13,9 +13,9 @@ export function usePlanEnded() {
   // A cancel-scheduled subscription stays active until cancel_at and the
   // backend permits seat adds the whole time — capability, invite endpoint,
   // and Stripe write path all allow it (DES-1200; verified on cloud/main
-  // 2026-09-23) — so cancelled workspaces keep invites live. Two payload
+  // 2026-09-23) — so canceled workspaces keep invites live. Two payload
   // shapes report a terminal plan: subscription_status 'ended', and a
-  // cancelled row whose access has already closed (the backend reconciles
+  // canceled row whose access has already closed (the backend reconciles
   // that shape into 'ended' on read, but a stale payload can still carry
   // it). Scoped by subscription shape, not seat capacity: when a plan
   // truly ends the backend collapses max_seats to the no-plan default of 1
@@ -27,7 +27,7 @@ export function usePlanEnded() {
     () =>
       subscriptionStatus.value === 'ended' ||
       (subscriptionStatus.value === 'canceled' &&
-        !canAccessSubscriptionFeatures.value)
+        !canAccessSubscriptionFeatures.value),
   )
   // Qualifying for the treatment needs a KNOWN signal — the team classifier
   // or a real tier that is sales-managed. A terminal payload with no tier
@@ -54,7 +54,7 @@ export function usePlanEnded() {
   // Strict: drives the contactSales copy only — an unrecognized tier keeps
   // the sales route but gets plan-neutral wording.
   const isEnterprisePlan = computed(
-    () => subscription.value?.tier === 'ENTERPRISE'
+    () => subscription.value?.tier === 'ENTERPRISE',
   )
 
   return { isPlanEnded, isPlanTerminal, isSalesManagedPlan, isEnterprisePlan }

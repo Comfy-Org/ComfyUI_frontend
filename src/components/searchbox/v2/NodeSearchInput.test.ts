@@ -2,36 +2,41 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import { testI18n } from '@/utils/__tests__/testI18n'
 import NodeSearchInput from '@/components/searchbox/v2/NodeSearchInput.vue'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import type { FuseFilter, FuseFilterWithValue } from '@/utils/fuseUtil'
+import type {
+  OptionFilter,
+  OptionFilterWithValue,
+} from '@/platform/searchRanking/rankedSearch'
+import { testI18n } from '@/utils/__tests__/testI18n'
 
 vi.mock<unknown>(import('@/utils/litegraphUtil'), () => ({
   getLinkTypeColor: vi.fn((type: string) =>
-    type === 'IMAGE' ? '#64b5f6' : undefined
-  )
+    type === 'IMAGE' ? '#64b5f6' : undefined,
+  ),
 }))
 
 function createFilter(
   id: string,
-  value: string
-): FuseFilterWithValue<ComfyNodeDefImpl> {
+  value: string,
+): OptionFilterWithValue<ComfyNodeDefImpl> {
   return {
     filterDef: {
       id,
-      matches: vi.fn(() => true)
-    } as Partial<FuseFilter<ComfyNodeDefImpl>> as FuseFilter<ComfyNodeDefImpl>,
-    value
+      matches: vi.fn(() => true),
+    } as Partial<
+      OptionFilter<ComfyNodeDefImpl>
+    > as OptionFilter<ComfyNodeDefImpl>,
+    value,
   }
 }
 
 describe('NodeSearchInput', () => {
   function createRender(
     props: Partial<{
-      filters: FuseFilterWithValue<ComfyNodeDefImpl>[]
+      filters: OptionFilterWithValue<ComfyNodeDefImpl>[]
       searchQuery: string
-    }> = {}
+    }> = {},
   ) {
     const user = userEvent.setup()
     const onUpdateSearchQuery = vi.fn()
@@ -46,16 +51,16 @@ describe('NodeSearchInput', () => {
         onSelectCurrent,
         onNavigateDown,
         onNavigateUp,
-        ...props
+        ...props,
       },
-      global: { plugins: [testI18n] }
+      global: { plugins: [testI18n] },
     })
     return {
       user,
       onUpdateSearchQuery,
       onSelectCurrent,
       onNavigateDown,
-      onNavigateUp
+      onNavigateUp,
     }
   }
 
@@ -71,13 +76,13 @@ describe('NodeSearchInput', () => {
 
     expect(screen.getByRole('combobox')).toHaveAttribute(
       'placeholder',
-      expect.stringContaining('Add a node')
+      expect.stringContaining('Add a node'),
     )
   })
 
   it('should show filter chips when filters are present', () => {
     createRender({
-      filters: [createFilter('input', 'IMAGE')]
+      filters: [createFilter('input', 'IMAGE')],
     })
 
     expect(screen.getAllByTestId('filter-chip')).toHaveLength(1)

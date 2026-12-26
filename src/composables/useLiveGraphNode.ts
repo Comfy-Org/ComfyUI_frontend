@@ -1,21 +1,27 @@
 import { useEventListener } from '@vueuse/core'
 import type { ComputedRef } from 'vue'
-import { computed, shallowRef, watchSyncEffect } from 'vue'
+import { computed, shallowRef } from 'vue'
 
+import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useApp } from '@/scripts/appInstance'
 
-/** The node `resolve` returns, resolved again each time the root graph is configured. */
+/** `resolve()`, re-run when its last graph changes or the root reconfigures. */
 export function useLiveGraphNode(
-  resolve: () => LGraphNode | null | undefined
+  resolve: () => LGraphNode | null | undefined,
 ): ComputedRef<LGraphNode | undefined> {
-  const node = shallowRef<LGraphNode>()
-  const refresh = () => (node.value = resolve() ?? undefined)
-  watchSyncEffect(refresh)
+  const configurations = shallowRef(0)
   useEventListener(
     () => useApp().rootGraphOrUndefined?.events,
     'configured',
-    refresh
+    () => configurations.value++,
   )
-  return computed(() => node.value)
+  let lastGraph: LGraph | undefined
+  return computed(() => {
+    void configurations.value
+    const node = resolve() ?? undefined
+    lastGraph = node?.graph ?? lastGraph
+    void lastGraph?._version
+    return node
+  })
 }

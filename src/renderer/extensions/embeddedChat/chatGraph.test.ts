@@ -1,19 +1,19 @@
+import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { api } from '@/scripts/api'
 import * as appInstance from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { graphToPrompt } from '@/utils/executionUtil'
 
-import { chatTurn, connectChat } from './chatGraph'
 import { chatExtension } from './chatExtension'
+import { chatTurn, connectChat } from './chatGraph'
 import { useChatSessionStore } from './chatSessionStore'
 
 class ChatInputNode extends LGraphNode {
@@ -59,8 +59,8 @@ describe('chat graph', () => {
         description: '',
         output: [],
         output_node: true,
-        input: {}
-      }
+        input: {},
+      },
     ])
   })
 
@@ -69,33 +69,33 @@ describe('chat graph', () => {
       '1': {
         class_type: 'ChatInput',
         inputs: {},
-        _meta: { title: 'Chat Input' }
+        _meta: { title: 'Chat Input' },
       },
       '2': {
         class_type: 'TextGenerateV2',
         _meta: { title: 'Generate Text' },
-        inputs: { prompt: ['1', 0], model_state: ['1', 1] }
+        inputs: { prompt: ['1', 0], model_state: ['1', 1] },
       },
       '3': {
         class_type: 'Chat',
         _meta: { title: 'Chat' },
-        inputs: { text: ['2', 0], 'media.media0': ['5', 0] }
+        inputs: { text: ['2', 0], 'media.media0': ['5', 0] },
       },
       '4': {
         class_type: 'RegexExtract',
         inputs: { string: ['2', 0] },
-        _meta: { title: 'Extract Text' }
+        _meta: { title: 'Extract Text' },
       },
       '5': {
         class_type: 'ImageBranch',
         inputs: { prompt: ['4', 1] },
-        _meta: { title: 'Image Branch' }
+        _meta: { title: 'Image Branch' },
       },
       '6': {
         class_type: 'SaveImage',
         inputs: {},
-        _meta: { title: 'Save Image' }
-      }
+        _meta: { title: 'Save Image' },
+      },
     }
     const turn = chatTurn(output, '3')
     assert(turn.ok)
@@ -103,7 +103,7 @@ describe('chat graph', () => {
     expect(turn.generatorId).toBe('2')
     expect(chatTurn({ '3': output['3'] }, '3')).toEqual({
       ok: false,
-      reason: 'generator'
+      reason: 'generator',
     })
   })
 
@@ -111,28 +111,28 @@ describe('chat graph', () => {
     {
       name: 'prompt from the wrong Chat Input output',
       generator: { prompt: ['1', 1] },
-      chat: {}
+      chat: {},
     },
     {
       name: 'generator state from a different Chat Input',
       generator: { model_state: ['4', 1] },
-      chat: {}
+      chat: {},
     },
     {
       name: 'a second Chat Input in a media branch',
       generator: {},
-      chat: { 'media.media0': ['5', 0] }
-    }
+      chat: { 'media.media0': ['5', 0] },
+    },
   ])('rejects $name before queuing', ({ generator, chat }) => {
     const output: ComfyApiWorkflow = {
       '1': { class_type: 'ChatInput', inputs: {} },
       '2': {
         class_type: 'TextGenerateV2',
-        inputs: { prompt: ['1', 0], ...generator }
+        inputs: { prompt: ['1', 0], ...generator },
       },
       '3': { class_type: 'Chat', inputs: { text: ['2', 0], ...chat } },
       '4': { class_type: 'ChatInput', inputs: {} },
-      '5': { class_type: 'ImageBranch', inputs: { prompt: ['4', 0] } }
+      '5': { class_type: 'ImageBranch', inputs: { prompt: ['4', 0] } },
     }
 
     expect(chatTurn(output, '3')).toEqual({ ok: false, reason: 'input' })
@@ -154,16 +154,16 @@ describe('chat graph', () => {
     const { output } = await graphToPrompt(graph)
     expect(output[String(input.id)]).toMatchObject({
       inputs: {},
-      _meta: { title: 'Chat Input' }
+      _meta: { title: 'Chat Input' },
     })
     expect(output[String(generator.id)].inputs).toEqual({
       prompt: [String(input.id), 0],
-      model_state: [String(input.id), 1]
+      model_state: [String(input.id), 1],
     })
     expect(output[String(chat.id)].inputs).toEqual({
       text: [String(generator.id), 0],
       model_state: [String(generator.id), 2],
-      user_message: [String(input.id), 0]
+      user_message: [String(input.id), 0],
     })
   })
 
@@ -187,7 +187,7 @@ describe('chat graph', () => {
     expect(Object.keys(turn.output)).toEqual([
       String(chat.id),
       String(replacement.id),
-      String(input.id)
+      String(input.id),
     ])
   })
 
@@ -215,24 +215,24 @@ describe('chat graph', () => {
       const { output } = await graphToPrompt(graph)
       expect(chatTurn(output, String(chat.id))).toEqual({
         ok: false,
-        reason: 'input'
+        reason: 'input',
       })
-    }
+    },
   )
 
   it('initializes and wires a newly attached Chat before its widget mounts', async () => {
     const graph = new LGraph()
     const app = fromPartial<ReturnType<typeof appInstance.useApp>>({
       rootGraph: graph,
-      configuringGraph: false
+      configuringGraph: false,
     })
     vi.spyOn(appInstance, 'useApp').mockReturnValue(app)
     vi.spyOn(api, 'fetchApi').mockImplementation(async (url) =>
       Response.json(
         url === '/chat/history?filename=demo'
           ? [{ message_id: 'prior', kind: 'assistant', text: 'Saved reply' }]
-          : []
-      )
+          : [],
+      ),
     )
     await chatExtension.init?.(app)
     const generator = addGenerator(graph)
@@ -251,8 +251,8 @@ describe('chat graph', () => {
     assert(session)
     await vi.waitFor(() =>
       expect(session.messages.value.map(({ text }) => text)).toEqual([
-        'Saved reply'
-      ])
+        'Saved reply',
+      ]),
     )
     expect(session.draft.value).toBe('Draft from generator')
     expect(chat.getInputNode(2)).toBe(generator.getInputNode(0))
@@ -269,7 +269,7 @@ describe('chat graph', () => {
     const chat = addChat(inner)
     const app = fromPartial<ReturnType<typeof appInstance.useApp>>({
       graph: new LGraph(),
-      configuringGraph: true
+      configuringGraph: true,
     })
     vi.spyOn(appInstance, 'useApp').mockReturnValue(app)
     chatExtension.nodeCreated?.(chat, app)
@@ -277,7 +277,7 @@ describe('chat graph', () => {
 
     await chatExtension.afterConfigureGraph?.([], app, {
       graph: root,
-      workflow: null
+      workflow: null,
     })
 
     expect(generator.getInputNode(0)?.type).toBe('ChatInput')

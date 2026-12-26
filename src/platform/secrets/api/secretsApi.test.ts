@@ -13,14 +13,14 @@ function jsonResponse(body: unknown, init: Partial<Response> = {}): Response {
     statusText: 'OK',
     json: () => Promise.resolve(body),
     text: () => Promise.resolve(JSON.stringify(body)),
-    ...init
+    ...init,
   } as Response
 }
 
 describe('listSecretProviders', () => {
   it('requests the providers endpoint and returns the provider list', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
-      jsonResponse({ data: [{ id: 'huggingface' }, { id: 'civitai' }] })
+      jsonResponse({ data: [{ id: 'huggingface' }, { id: 'civitai' }] }),
     )
 
     const providers = await listSecretProviders()
@@ -40,12 +40,12 @@ describe('listSecretProviders', () => {
               {
                 credential_type: 'gcp_service_account',
                 input_type: 'json_file',
-                label: 'Service account (Vertex AI)'
-              }
-            ]
-          }
-        ]
-      })
+                label: 'Service account (Vertex AI)',
+              },
+            ],
+          },
+        ],
+      }),
     )
 
     const providers = await listSecretProviders()
@@ -58,10 +58,10 @@ describe('listSecretProviders', () => {
           {
             credential_type: 'gcp_service_account',
             input_type: 'json_file',
-            label: 'Service account (Vertex AI)'
-          }
-        ]
-      }
+            label: 'Service account (Vertex AI)',
+          },
+        ],
+      },
     ])
   })
 
@@ -77,14 +77,14 @@ describe('listSecretProviders', () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       jsonResponse(
         { message: 'unavailable' },
-        { ok: false, status: 503, statusText: 'Service Unavailable' }
-      )
+        { ok: false, status: 503, statusText: 'Service Unavailable' },
+      ),
     )
 
     await expect(listSecretProviders()).rejects.toMatchObject({
       name: 'SecretsApiError',
       status: 503,
-      message: 'unavailable'
+      message: 'unavailable',
     })
   })
 
@@ -92,15 +92,15 @@ describe('listSecretProviders', () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       jsonResponse(
         { code: 'DUPLICATE_NAME', message: 'exists' },
-        { ok: false, status: 409, statusText: 'Conflict' }
-      )
+        { ok: false, status: 409, statusText: 'Conflict' },
+      ),
     )
 
     await expect(listSecretProviders()).rejects.toMatchObject({
       name: 'SecretsApiError',
       status: 409,
       code: 'DUPLICATE_NAME',
-      message: 'exists'
+      message: 'exists',
     })
   })
 })

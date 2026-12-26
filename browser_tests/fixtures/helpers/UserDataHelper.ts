@@ -10,17 +10,17 @@ export class UserDataHelper {
   constructor(
     private readonly request: APIRequestContext,
     private readonly userId: string,
-    private readonly baseUrl: string
+    private readonly baseUrl: string,
   ) {}
 
   async write(file: string, body: string): Promise<void> {
     const res = await this.request.fetch(
       `${this.baseUrl}/api/userdata/${encodeURIComponent(file)}?overwrite=true`,
-      { method: 'POST', headers: { 'Comfy-User': this.userId }, data: body }
+      { method: 'POST', headers: { 'Comfy-User': this.userId }, data: body },
     )
     if (!res.ok())
       throw new Error(
-        `Failed to write userdata file "${file}": HTTP ${res.status()}`
+        `Failed to write userdata file "${file}": HTTP ${res.status()}`,
       )
   }
 
@@ -28,12 +28,12 @@ export class UserDataHelper {
   async readText(file: string): Promise<string | null> {
     const res = await this.request.fetch(
       `${this.baseUrl}/api/userdata/${encodeURIComponent(file)}`,
-      { headers: { 'Comfy-User': this.userId } }
+      { headers: { 'Comfy-User': this.userId } },
     )
     if (res.status() === 404) return null
     if (!res.ok())
       throw new Error(
-        `Failed to read userdata file "${file}": HTTP ${res.status()}`
+        `Failed to read userdata file "${file}": HTTP ${res.status()}`,
       )
     return res.text()
   }
@@ -41,11 +41,11 @@ export class UserDataHelper {
   async delete(file: string): Promise<void> {
     const res = await this.request.fetch(
       `${this.baseUrl}/api/userdata/${encodeURIComponent(file)}`,
-      { method: 'DELETE', headers: { 'Comfy-User': this.userId } }
+      { method: 'DELETE', headers: { 'Comfy-User': this.userId } },
     )
     if (!res.ok() && res.status() !== 404)
       throw new Error(
-        `Failed to delete userdata file "${file}": HTTP ${res.status()}`
+        `Failed to delete userdata file "${file}": HTTP ${res.status()}`,
       )
   }
 }

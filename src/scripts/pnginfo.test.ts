@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -13,19 +14,19 @@ import {
   getFlacMetadata,
   getPngMetadata,
   getWebpMetadata,
-  importA1111
+  importA1111,
 } from './pnginfo'
 
 vi.mock(import('./api'))
 
 vi.mock(import('./metadata/png'), () => ({
-  getFromPngFile: vi.fn()
+  getFromPngFile: vi.fn(),
 }))
 vi.mock(import('./metadata/flac'), () => ({
-  getFromFlacFile: vi.fn()
+  getFromFlacFile: vi.fn(),
 }))
 vi.mock(import('./metadata/avif'), () => ({
-  getFromAvifFile: vi.fn()
+  getFromAvifFile: vi.fn(),
 }))
 
 const fixturesDir = path.resolve(__dirname, 'metadata/__fixtures__')
@@ -89,7 +90,7 @@ function wrapInWebp(chunks: WebpChunk[]): File {
 
 function exifChunk(
   entries: AsciiIfdEntry[],
-  options: { withExifPrefix?: boolean } = {}
+  options: { withExifPrefix?: boolean } = {},
 ): WebpChunk {
   const ifd = encodeAsciiIfd(entries)
   if (!options.withExifPrefix) {
@@ -105,13 +106,13 @@ describe('getWebpMetadata', () => {
   it.for([
     { part: 'RIFF header', length: 3 },
     { part: 'chunk header', length: 16 },
-    { part: 'EXIF directory', length: 29 }
+    { part: 'EXIF directory', length: 29 },
   ])('returns empty for a truncated $part', async ({ length }) => {
     const complete = wrapInWebp([
-      exifChunk([{ tag: 0, value: 'workflow:{"a":1}' }])
+      exifChunk([{ tag: 0, value: 'workflow:{"a":1}' }]),
     ])
     const file = new File([complete.slice(0, length)], 'truncated.webp', {
-      type: 'image/webp'
+      type: 'image/webp',
     })
 
     expect(await getWebpMetadata(file)).toEqual({})
@@ -128,7 +129,7 @@ describe('getWebpMetadata', () => {
 
   it('returns empty when a valid WEBP has no EXIF chunk', async () => {
     const file = wrapInWebp([
-      { type: 'VP8 ', payload: new Uint8Array([0, 0, 0, 0]) }
+      { type: 'VP8 ', payload: new Uint8Array([0, 0, 0, 0]) },
     ])
 
     const metadata = await getWebpMetadata(file)
@@ -145,13 +146,13 @@ describe('getWebpMetadata', () => {
     expect(metadata).toEqual({
       workflow:
         '{"nodes":[{"id":1,"type":"KSampler","pos":[100,100],"size":[200,200]}]}',
-      prompt: '{"1":{"class_type":"KSampler","inputs":{}}}'
+      prompt: '{"1":{"class_type":"KSampler","inputs":{}}}',
     })
   })
 
   it('extracts workflow and prompt from EXIF with Exif\\0\\0 prefix', async () => {
     const bytes = fs.readFileSync(
-      path.join(fixturesDir, 'with_metadata_exif_prefix.webp')
+      path.join(fixturesDir, 'with_metadata_exif_prefix.webp'),
     )
     const file = new File([bytes], 'test.webp', { type: 'image/webp' })
 
@@ -160,14 +161,192 @@ describe('getWebpMetadata', () => {
     expect(metadata).toEqual({
       workflow:
         '{"nodes":[{"id":1,"type":"KSampler","pos":[100,100],"size":[200,200]}]}',
-      prompt: '{"1":{"class_type":"KSampler","inputs":{}}}'
+      prompt: '{"1":{"class_type":"KSampler","inputs":{}}}',
     })
+  })
+
+  it.for([
+    {
+      name: 'workflow and prompt objects in ImageDescription',
+      entries: [
+        {
+          tag: 0x010e,
+          value: JSON.stringify({
+            workflow: { nodes: [{ id: 1, pos: [80, 200] }] },
+            prompt: { '1': { class_type: 'EmptyImage', inputs: {} } },
+          }),
+        },
+      ],
+    },
+    {
+      name: 'object workflow beside an explicit prompt (AusBoss v2.27)',
+      entries: [
+        {
+          tag: 0x010e,
+          value: JSON.stringify({
+            workflow: { nodes: [{ id: 1, pos: [80, 200] }] },
+          }),
+        },
+        {
+          tag: 0x010f,
+          value: 'prompt:{"1":{"class_type":"EmptyImage","inputs":{}}}',
+        },
+      ],
+    },
+    {
+      name: 'JSON strings inside the metadata object',
+      entries: [
+        {
+          tag: 0x010e,
+          value: JSON.stringify({
+            workflow: '{"nodes":[{"id":1,"pos":[80,200]}]}',
+            prompt: '{"1":{"class_type":"EmptyImage","inputs":{}}}',
+          }),
+        },
+      ],
+    },
+  ])('reads $name', async ({ entries }) => {
+    const file = wrapInWebp([exifChunk(entries)])
+
+    expect(await getWebpMetadata(file)).toEqual({
+      workflow: '{"nodes":[{"id":1,"pos":[80,200]}]}',
+      prompt: '{"1":{"class_type":"EmptyImage","inputs":{}}}',
+    })
+  })
+
+  it.for(['workflow', 'Workflow'])(
+    'preserves an explicit %s over object metadata',
+    async (key) => {
+      const file = wrapInWebp([
+        exifChunk([
+          { tag: 0x010e, value: '{"workflow":{"nodes":[]}}' },
+          { tag: 0x010f, value: `${key}:{"nodes":[{"id":2}]}` },
+        ]),
+      ])
+
+      expect(await getWebpMetadata(file)).toEqual({
+        [key]: '{"nodes":[{"id":2}]}',
+      })
+    },
+  )
+
+  it.for(['prompt', 'Prompt'])(
+    'preserves an explicit %s over an object prompt',
+    async (key) => {
+      const explicit = '{"2":{"class_type":"PreviewImage","inputs":{}}}'
+      const file = wrapInWebp([
+        exifChunk([
+          {
+            tag: 0x010e,
+            value: '{"prompt":{"1":{"class_type":"EmptyImage","inputs":{}}}}',
+          },
+          { tag: 0x010f, value: `${key}:${explicit}` },
+        ]),
+      ])
+
+      expect(await getWebpMetadata(file)).toEqual({ [key]: explicit })
+    },
+  )
+
+  it.for([
+    { name: 'truncated object', value: '{"workflow":{"nodes":[' },
+    { name: 'array', value: '[1,2]' },
+    { name: 'scalar', value: '42' },
+    { name: 'null', value: 'null' },
+  ])(
+    'reads an explicit workflow beside a JSON-looking $name',
+    async ({ value }) => {
+      const file = wrapInWebp([
+        exifChunk([
+          { tag: 0x010e, value },
+          { tag: 0x010f, value: 'workflow:{"nodes":[{"id":2}]}' },
+        ]),
+      ])
+
+      const { workflow, Workflow, prompt, Prompt } = await getWebpMetadata(file)
+
+      expect({ workflow, Workflow, prompt, Prompt }).toEqual({
+        workflow: '{"nodes":[{"id":2}]}',
+      })
+    },
+  )
+
+  it.for([
+    {
+      name: 'a pretty-printed workflow string',
+      value: JSON.stringify({
+        workflow: JSON.stringify(
+          { nodes: [{ id: 1, pos: [80, 200] }] },
+          null,
+          2,
+        ),
+      }),
+      expected: { workflow: { nodes: [{ id: 1, pos: [80, 200] }] } },
+    },
+    {
+      name: 'non-finite numbers as null',
+      value:
+        '{"workflow":{"nodes":[{"id":1,"pos":[NaN,Infinity]}]},"prompt":{"1":{"class_type":"EmptyImage","inputs":{"v":NaN}}}}',
+      expected: {
+        workflow: { nodes: [{ id: 1, pos: [null, null] }] },
+        prompt: { '1': { class_type: 'EmptyImage', inputs: { v: null } } },
+      },
+    },
+  ])('reads $name from object metadata', async ({ value, expected }) => {
+    const file = wrapInWebp([exifChunk([{ tag: 0x010e, value }])])
+
+    const metadata = await getWebpMetadata(file)
+
+    expect(
+      Object.fromEntries(
+        Object.entries(metadata).map(([key, json]) => [key, JSON.parse(json)]),
+      ),
+    ).toEqual(expected)
+  })
+
+  it.for([
+    { prompt: { text: 'cat' } },
+    { prompt: ['cat', 'dog'] },
+    { prompt: {} },
+    { prompt: { '1': { class_type: 'EmptyImage' } } },
+    { workflow: 5 },
+    { workflow: {} },
+    { workflow: { name: 'txt2img', steps: ['load', 'sample'] } },
+    { workflow: { nodes: 'load' } },
+  ])('ignores metadata of another tool: %j', async (metadata) => {
+    const file = wrapInWebp([
+      exifChunk([{ tag: 0x010e, value: JSON.stringify(metadata) }]),
+    ])
+
+    const { workflow, prompt } = await getWebpMetadata(file)
+
+    expect({ workflow, prompt }).toEqual({})
+  })
+
+  it('keeps explicit tags and the other field when an embedded field cannot be serialized', async () => {
+    const stringify = JSON.stringify
+    vi.spyOn(JSON, 'stringify').mockImplementation((value, ...rest) => {
+      if (value?.nodes) throw new RangeError('Maximum call stack size exceeded')
+      return stringify(value, ...rest)
+    })
+    const file = wrapInWebp([
+      exifChunk([
+        { tag: 0x010e, value: '{"workflow":{"nodes":[]}}' },
+        { tag: 0x010f, value: 'Prompt:{"1":{}}' },
+      ]),
+    ])
+
+    expect(await getWebpMetadata(file)).toEqual({ Prompt: '{"1":{}}' })
+    expect(console.error).toHaveBeenCalledWith(
+      'Failed to serialize embedded workflow',
+      expect.any(RangeError),
+    )
   })
 
   it('walks past odd-length preceding chunks (RIFF padding)', async () => {
     const file = wrapInWebp([
       { type: 'VP8 ', payload: new Uint8Array(3) },
-      exifChunk([{ tag: 0, value: 'workflow:{"a":1}' }])
+      exifChunk([{ tag: 0, value: 'workflow:{"a":1}' }]),
     ])
 
     const metadata = await getWebpMetadata(file)
@@ -235,12 +414,12 @@ describe('importA1111', () => {
 
   it.for([
     ['has no steps', 'positive'],
-    ['has no options', 'positive\nNegative prompt: negative\nSteps:']
+    ['has no options', 'positive\nNegative prompt: negative\nSteps:'],
   ])('does not load embeddings when parameters %s', async ([, input]) => {
     const graph = new LGraph()
     const beforeGraphClear = vi.fn()
     vi.mocked(api.getEmbeddings).mockRejectedValue(
-      new TypeError('Failed to fetch')
+      new TypeError('Failed to fetch'),
     )
 
     const imported = await importA1111(graph, input, beforeGraphClear)
@@ -255,7 +434,7 @@ describe('importA1111', () => {
     const clear = vi.spyOn(graph, 'clear')
     const beforeGraphClear = vi.fn()
     vi.mocked(api.getEmbeddings).mockRejectedValue(
-      new TypeError('Failed to fetch')
+      new TypeError('Failed to fetch'),
     )
     vi.spyOn(LiteGraph, 'createNode').mockReturnValue(null)
 
@@ -272,7 +451,7 @@ describe('importA1111', () => {
     const clear = vi.spyOn(graph, 'clear')
     const beforeGraphClear = vi.fn()
     vi.mocked(api.getEmbeddings).mockRejectedValue(
-      new TypeError('Failed to fetch')
+      new TypeError('Failed to fetch'),
     )
     mockAvailableCoreNodes(graph)
 
@@ -283,7 +462,7 @@ describe('importA1111', () => {
     expect(clear).toHaveBeenCalledOnce()
     expect(console.error).toHaveBeenCalledWith(
       'Failed to load embeddings for A1111 import:',
-      expect.any(TypeError)
+      expect.any(TypeError),
     )
   })
 
@@ -297,7 +476,7 @@ describe('importA1111', () => {
       () =>
         new Promise<void>((resolve) => {
           release = resolve
-        })
+        }),
     )
 
     const imported = importA1111(graph, parameters, beforeGraphClear)
@@ -311,7 +490,7 @@ describe('importA1111', () => {
 
   it.for([
     ['with a negative prompt', parameters, 'negative'],
-    ['without a negative prompt', parametersWithoutNegativePrompt, '']
+    ['without a negative prompt', parametersWithoutNegativePrompt, ''],
   ])('imports parameters %s', async ([, input, expectedNegativePrompt]) => {
     const graph = new LGraph()
     const clear = vi.spyOn(graph, 'clear')
@@ -324,14 +503,14 @@ describe('importA1111', () => {
     expect(imported).toBe('imported')
     expect(beforeGraphClear).toHaveBeenCalledOnce()
     expect(beforeGraphClear.mock.invocationCallOrder[0]).toBeLessThan(
-      clear.mock.invocationCallOrder[0]
+      clear.mock.invocationCallOrder[0],
     )
     expect(
       vi
         .mocked(LiteGraph.createNode)
         .mock.results.map(({ value }) => value)
         .filter((node) => node?.type === 'CLIPTextEncode')
-        .map((node) => node?.widgets?.[0].value)
+        .map((node) => node?.widgets?.[0].value),
     ).toEqual(['positive', expectedNegativePrompt])
   })
 
@@ -342,7 +521,7 @@ describe('importA1111', () => {
 
     const imported = await importA1111(
       graph,
-      'masterpiece\nNegative prompt: EasyNegative, blurry\nSteps: 20'
+      'masterpiece\nNegative prompt: EasyNegative, blurry\nSteps: 20',
     )
 
     expect(imported).toBe('imported')
@@ -351,13 +530,13 @@ describe('importA1111', () => {
         .mocked(LiteGraph.createNode)
         .mock.results.map(({ value }) => value)
         .filter((node) => node?.type === 'CLIPTextEncode')
-        .map((node) => node?.widgets?.[0].value)
+        .map((node) => node?.widgets?.[0].value),
     ).toEqual(['masterpiece', 'embedding:EasyNegative, blurry'])
   })
 
   it.for([
     ['its own step count', 'Hires steps: 12, ', [20, 12]],
-    ['the base step count', '', [20, 20]]
+    ['the base step count', '', [20, 20]],
   ] as const)(
     'adds a hires sampler that uses %s',
     async ([, hiresSteps, expectedSteps]) => {
@@ -367,7 +546,7 @@ describe('importA1111', () => {
 
       const imported = await importA1111(
         graph,
-        `${parameters}, Hires upscale: 2, ${hiresSteps}Hires upscaler: Latent`
+        `${parameters}, Hires upscale: 2, ${hiresSteps}Hires upscaler: Latent`,
       )
 
       expect(imported).toBe('imported')
@@ -376,9 +555,9 @@ describe('importA1111', () => {
           .mocked(LiteGraph.createNode)
           .mock.results.map(({ value }) => value)
           .filter((node) => node?.type === 'KSampler')
-          .map((node) => node?.widgets?.[0].value)
+          .map((node) => node?.widgets?.[0].value),
       ).toEqual(expectedSteps)
-    }
+    },
   )
 
   it.for([
@@ -386,14 +565,14 @@ describe('importA1111', () => {
       'a latent upscale scaled by the hires factor',
       'Hires upscale: 1.5, Hires upscaler: Latent (nearest-exact)',
       'LatentUpscale',
-      [768, 768]
+      [768, 768],
     ],
     [
       'a model upscale chain at the hires resize size',
       'Hires resize: 1000x600, Hires upscaler: 4x-UltraSharp',
       'ImageScale',
-      [1024, 640]
-    ]
+      [1024, 640],
+    ],
   ] as const)(
     'sizes %s',
     async ([, hiresOptions, upscaleType, expectedSize]) => {
@@ -403,7 +582,7 @@ describe('importA1111', () => {
 
       const imported = await importA1111(
         graph,
-        `${parameters}, ${hiresOptions}`
+        `${parameters}, ${hiresOptions}`,
       )
 
       expect(imported).toBe('imported')
@@ -413,8 +592,8 @@ describe('importA1111', () => {
         .find((node) => node?.type === upscaleType)
       expect([
         upscaleNode?.widgets?.[0].value,
-        upscaleNode?.widgets?.[1].value
+        upscaleNode?.widgets?.[1].value,
       ]).toEqual(expectedSize)
-    }
+    },
   )
 })

@@ -1,29 +1,29 @@
+import type { InputSpec } from '@comfyorg/object-info-parser'
+import type {
+  Bounds,
+  PointTuple as Point,
+  SizeTuple as Size,
+} from '@comfyorg/shared-frontend-utils/geometry'
+import type { LightInfoEntry } from '@comfyorg/viewport3d/lightInfo/types'
+
+import type { BoundingBox } from './boundingBoxes'
+import type { ColorFormat } from './color'
+import type { CompositorWidgetValue } from './compositor'
+import type { CurveData } from './curve'
 import type {
   ExecutableLGraphNode,
   LGraphCanvas,
   LGraphNode,
-  CanvasPointer
+  CanvasPointer,
 } from './entityRegistry'
-import type {
-  Bounds,
-  PointTuple as Point,
-  SizeTuple as Size
-} from '@comfyorg/shared-frontend-utils/geometry'
-import type { CompositorWidgetValue } from './compositor'
-import type { CurveData } from './curve'
-import type { BoundingBox } from './boundingBoxes'
-import type { LightInfoEntry } from '@comfyorg/viewport3d/lightInfo/types'
-import type { WidgetValue } from './widgetValue'
+import type { CanvasPointerEvent } from './events'
+import type { CanvasColour, ColorStop, RequiredProps } from './interfaces'
 import type { WidgetId } from './widgetId'
+import type { WidgetValue } from './widgetValue'
 import type {
   WidgetSurfaces,
-  WidgetVisibilityComponent
+  WidgetVisibilityComponent,
 } from './widgetVisibility'
-import type { ColorFormat } from './color'
-import type { InputSpec } from '@comfyorg/object-info-parser'
-
-import type { CanvasColour, ColorStop, RequiredProps } from './interfaces'
-import type { CanvasPointerEvent } from './events'
 
 export type { NodeBindable } from './nodeBindable'
 
@@ -74,6 +74,8 @@ export interface IWidgetOptions<TValues = unknown> {
   hideInPanel?: boolean
   /** Used as a temporary override for determining the asset type in vue mode*/
   nodeType?: string
+  /** Pixels a canvas-drawn widget may paint past its row on each side on Nodes 2.0, up to 16. */
+  overdraw?: number
 
   /**
    * Whether the widget value should be included in the API prompt sent to
@@ -549,7 +551,7 @@ export type WidgetSizing =
 export interface IBaseWidget<
   TValue = WidgetValue,
   TType extends string = string,
-  TOptions extends IWidgetOptions = IWidgetOptions
+  TOptions extends IWidgetOptions = IWidgetOptions,
 > {
   [symbol: symbol]: boolean
 
@@ -641,7 +643,7 @@ export interface IBaseWidget<
     canvas?: LGraphCanvas,
     node?: LGraphNode,
     pos?: Point,
-    e?: CanvasPointerEvent
+    e?: CanvasPointerEvent,
   ): void
 
   /**
@@ -654,7 +656,7 @@ export interface IBaseWidget<
   mouse?(
     event: CanvasPointerEvent,
     pointerOffset: Point,
-    node: LGraphNode
+    node: LGraphNode,
   ): boolean
   /**
    * Draw the widget.
@@ -671,7 +673,7 @@ export interface IBaseWidget<
     widget_width: number,
     y: number,
     H: number,
-    lowQuality?: boolean
+    lowQuality?: boolean,
   ): void
 
   /**
@@ -713,7 +715,7 @@ export interface IBaseWidget<
   onPointerDown?(
     pointer: CanvasPointer,
     node: LGraphNode,
-    canvas: LGraphCanvas
+    canvas: LGraphCanvas,
   ): boolean
 
   onRemove?(): void
@@ -721,7 +723,7 @@ export interface IBaseWidget<
   afterQueued?(options?: WidgetCallbackOptions): unknown
   serializeValue?(
     node: ExecutableLGraphNode | LGraphNode,
-    index: number
+    index: number,
   ): unknown
 
   /**

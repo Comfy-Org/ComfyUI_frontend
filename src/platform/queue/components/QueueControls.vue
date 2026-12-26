@@ -43,14 +43,13 @@
 </template>
 
 <script setup lang="ts">
-import { storeToRefs } from 'pinia'
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import ContextMenu from '@comfyorg/design-system/menu/ContextMenu'
+import { storeToRefs } from 'pinia'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useInterruptibleJob } from '@/platform/queue/composables/useInterruptibleJob'
@@ -77,15 +76,15 @@ const queueToggleLabel = computed(() =>
   t(
     isQueuePanelV2Enabled.value
       ? 'sideToolbar.queueProgressOverlay.viewJobHistory'
-      : 'sideToolbar.queueProgressOverlay.expandCollapsedQueue'
-  )
+      : 'sideToolbar.queueProgressOverlay.expandCollapsedQueue',
+  ),
 )
 const activeJobsLabel = computed(() => {
   const count = activeJobsCount.value
   return t(
     'sideToolbar.queueProgressOverlay.activeJobsShort',
     { count: n(count) },
-    count
+    count,
   )
 })
 const queueContextMenuItems = computed<MenuItem[]>(() => [
@@ -97,8 +96,8 @@ const queueContextMenuItems = computed<MenuItem[]>(() => [
     disabled: queueStore.pendingTasks.length === 0,
     command: () => {
       void commandStore.execute('Comfy.ClearPendingTasks')
-    }
-  }
+    },
+  },
 ])
 
 const cancelCurrentJob = async () => {

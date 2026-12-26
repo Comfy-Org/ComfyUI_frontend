@@ -49,10 +49,10 @@
 </template>
 
 <script setup lang="ts">
+import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 
 const { t } = useI18n()
@@ -77,7 +77,7 @@ const getSubcategoryTitle = (subcategory: string): string => {
     node: t('shortcuts.subcategories.node'),
     queue: t('shortcuts.subcategories.queue'),
     view: t('shortcuts.subcategories.view'),
-    'panel-controls': t('shortcuts.subcategories.panelControls')
+    'panel-controls': t('shortcuts.subcategories.panelControls'),
   }
 
   return titleMap[subcategory] || subcategory
@@ -96,7 +96,7 @@ const formatKey = (key: string): string => {
     Enter: '↵',
     Escape: 'Esc',
     Tab: '⇥',
-    ' ': 'Space'
+    ' ': 'Space',
   }
 
   return keyMap[key] || key

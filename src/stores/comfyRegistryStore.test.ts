@@ -6,7 +6,7 @@ import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import type { components, operations } from '@/types/comfyRegistryTypes'
 
 vi.mock(import('@/services/comfyRegistryService'), () => ({
-  useComfyRegistryService: vi.fn()
+  useComfyRegistryService: vi.fn(),
 }))
 
 const mockNodePack: components['schemas']['Node'] = {
@@ -16,13 +16,13 @@ const mockNodePack: components['schemas']['Node'] = {
   downloads: 1000,
   publisher: {
     id: 'test-publisher',
-    name: 'Test Publisher'
+    name: 'Test Publisher',
   },
   latest_version: {
     id: 'test-version',
     version: '1.0.0',
-    createdAt: '2023-01-01T00:00:00Z'
-  }
+    createdAt: '2023-01-01T00:00:00Z',
+  },
 }
 
 const mockNodePack2: components['schemas']['Node'] = {
@@ -32,13 +32,13 @@ const mockNodePack2: components['schemas']['Node'] = {
   downloads: 1000,
   publisher: {
     id: 'test-publisher',
-    name: 'Test Publisher'
+    name: 'Test Publisher',
   },
   latest_version: {
     id: 'test-version',
     version: '1.0.0',
-    createdAt: '2023-01-01T00:00:00Z'
-  }
+    createdAt: '2023-01-01T00:00:00Z',
+  },
 }
 
 const mockNodePack3: components['schemas']['Node'] = {
@@ -48,13 +48,13 @@ const mockNodePack3: components['schemas']['Node'] = {
   downloads: 1000,
   publisher: {
     id: 'test-publisher',
-    name: 'Test Publisher'
+    name: 'Test Publisher',
   },
   latest_version: {
     id: 'test-version',
     version: '1.0.0',
-    createdAt: '2023-01-01T00:00:00Z'
-  }
+    createdAt: '2023-01-01T00:00:00Z',
+  },
 }
 
 const mockListResult: operations['listAllNodes']['responses'][200]['content']['application/json'] =
@@ -62,17 +62,17 @@ const mockListResult: operations['listAllNodes']['responses'][200]['content']['a
     nodes: [mockNodePack],
     total: 1,
     page: 1,
-    limit: 10
+    limit: 10,
   }
 
 const packsPastDefaultPage = Array.from(
   { length: 25 },
-  (_, index) => `installed-pack-${index + 1}`
+  (_, index) => `installed-pack-${index + 1}`,
 )
 
 const packsPastRegistryPageMax = Array.from(
   { length: 101 },
-  (_, index) => `clamped-pack-${index + 1}`
+  (_, index) => `clamped-pack-${index + 1}`,
 )
 
 type ListPacksQuery = operations['listAllNodes']['parameters']['query']
@@ -86,7 +86,7 @@ function nodePacks(ids: string[]): components['schemas']['Node'][] {
 }
 
 function firstPageOfRequestedPacks(
-  params: ListPacksQuery | undefined
+  params: ListPacksQuery | undefined,
 ): ListPacksPage {
   const requestedIds = params?.node_id ?? []
   const pageSize = params?.limit ?? 10
@@ -94,12 +94,12 @@ function firstPageOfRequestedPacks(
     nodes: nodePacks(requestedIds.slice(0, pageSize)),
     total: requestedIds.length,
     page: 1,
-    limit: pageSize
+    limit: pageSize,
   }
 }
 
 function clampedPagesOfRequestedPacks(
-  params: ListPacksQuery | undefined
+  params: ListPacksQuery | undefined,
 ): ListPacksPage {
   const requestedIds = params?.node_id ?? []
   const pageSize = Math.min(params?.limit ?? 10, REGISTRY_PAGE_MAX)
@@ -110,14 +110,14 @@ function clampedPagesOfRequestedPacks(
     total: requestedIds.length,
     page,
     limit: pageSize,
-    totalPages: Math.ceil(requestedIds.length / pageSize)
+    totalPages: Math.ceil(requestedIds.length / pageSize),
   }
 }
 
 function registeredPagesOfRequestedPacks(registeredIds: ReadonlySet<string>) {
   return (params: ListPacksQuery | undefined): ListPacksPage => {
     const matchedIds = (params?.node_id ?? []).filter((id) =>
-      registeredIds.has(id)
+      registeredIds.has(id),
     )
     const pageSize = Math.min(params?.limit ?? 10, REGISTRY_PAGE_MAX)
     const page = params?.page ?? 1
@@ -127,7 +127,7 @@ function registeredPagesOfRequestedPacks(registeredIds: ReadonlySet<string>) {
       total: matchedIds.length,
       page,
       limit: pageSize,
-      totalPages: Math.ceil(matchedIds.length / pageSize)
+      totalPages: Math.ceil(matchedIds.length / pageSize),
     }
   }
 }
@@ -172,7 +172,7 @@ describe('useComfyRegistryStore', () => {
               .filter(Boolean),
             total: params.node_id.length,
             page: 1,
-            limit: 10
+            limit: 10,
           })
         }
         // Otherwise return paginated results
@@ -186,13 +186,13 @@ describe('useComfyRegistryStore', () => {
       getPublisherById: vi.fn().mockResolvedValue({}),
       listPacksForPublisher: vi.fn().mockResolvedValue([]),
       getNodeDefs: vi.fn().mockResolvedValue({}),
-      postPackReview: vi.fn().mockResolvedValue({})
+      postPackReview: vi.fn().mockResolvedValue({}),
     }
 
     vi.mocked(useComfyRegistryService).mockReturnValue(
       mockRegistryService as Partial<
         ReturnType<typeof useComfyRegistryService>
-      > as ReturnType<typeof useComfyRegistryService>
+      > as ReturnType<typeof useComfyRegistryService>,
     )
   })
 
@@ -209,7 +209,7 @@ describe('useComfyRegistryStore', () => {
     expect(result).toEqual(mockListResult)
     expect(mockRegistryService.listAllPacks).toHaveBeenCalledWith(
       params,
-      expect.any(Object) // abort signal
+      expect.any(Object), // abort signal
     )
   })
 
@@ -218,7 +218,7 @@ describe('useComfyRegistryStore', () => {
       nodes: undefined,
       total: 0,
       page: 1,
-      limit: 10
+      limit: 10,
     }
     mockRegistryService.listAllPacks.mockResolvedValueOnce(emptyResult)
 
@@ -265,14 +265,14 @@ describe('useComfyRegistryStore', () => {
     expect(result).toEqual([mockNodePack, mockNodePack2, mockNodePack3])
     expect(mockRegistryService.listAllPacks).toHaveBeenCalledWith(
       { node_id: packIds, limit: packIds.length, page: 1 },
-      expect.any(Object)
+      expect.any(Object), // abort signal
     )
   })
 
   it('returns every pack requested past the default page', async () => {
     mockRegistryService.listAllPacks.mockImplementation(
       (params?: ListPacksQuery) =>
-        Promise.resolve(firstPageOfRequestedPacks(params))
+        Promise.resolve(firstPageOfRequestedPacks(params)),
     )
     const store = useComfyRegistryStore()
 
@@ -286,7 +286,7 @@ describe('useComfyRegistryStore', () => {
   it('returns every pack when the registry clamps the page', async () => {
     mockRegistryService.listAllPacks.mockImplementation(
       (params?: ListPacksQuery) =>
-        Promise.resolve(clampedPagesOfRequestedPacks(params))
+        Promise.resolve(clampedPagesOfRequestedPacks(params)),
     )
     const store = useComfyRegistryStore()
 
@@ -300,14 +300,14 @@ describe('useComfyRegistryStore', () => {
   it('stops after one page when some requested packs are not registered', async () => {
     const requestedIds = Array.from(
       { length: 89 },
-      (_, index) => `mixed-pack-${index + 1}`
+      (_, index) => `mixed-pack-${index + 1}`,
     )
     const registeredIds = requestedIds.slice(0, 79)
     mockRegistryService.listAllPacks.mockImplementation(
       (params?: ListPacksQuery) =>
         Promise.resolve(
-          registeredPagesOfRequestedPacks(new Set(registeredIds))(params)
-        )
+          registeredPagesOfRequestedPacks(new Set(registeredIds))(params),
+        ),
     )
     const store = useComfyRegistryStore()
 
@@ -320,14 +320,14 @@ describe('useComfyRegistryStore', () => {
   it('stops without an empty page when the last page is exactly full', async () => {
     const requestedIds = Array.from(
       { length: REGISTRY_PAGE_MAX + 50 },
-      (_, index) => `boundary-pack-${index + 1}`
+      (_, index) => `boundary-pack-${index + 1}`,
     )
     const registeredIds = requestedIds.slice(0, REGISTRY_PAGE_MAX)
     mockRegistryService.listAllPacks.mockImplementation(
       (params?: ListPacksQuery) =>
         Promise.resolve(
-          registeredPagesOfRequestedPacks(new Set(registeredIds))(params)
-        )
+          registeredPagesOfRequestedPacks(new Set(registeredIds))(params),
+        ),
     )
     const store = useComfyRegistryStore()
 
@@ -340,13 +340,13 @@ describe('useComfyRegistryStore', () => {
   it('keeps packs from an earlier page when a later page is null', async () => {
     const requestedIds = Array.from(
       { length: REGISTRY_PAGE_MAX + 1 },
-      (_, index) => `later-null-pack-${index + 1}`
+      (_, index) => `later-null-pack-${index + 1}`,
     )
     mockRegistryService.listAllPacks.mockImplementation(
       (params?: ListPacksQuery) => {
         if ((params?.page ?? 1) > 1) return Promise.resolve(null)
         return Promise.resolve(clampedPagesOfRequestedPacks(params))
-      }
+      },
     )
     const store = useComfyRegistryStore()
 
@@ -354,10 +354,10 @@ describe('useComfyRegistryStore', () => {
 
     expect(mockRegistryService.listAllPacks).toHaveBeenCalledWith(
       { node_id: requestedIds, limit: requestedIds.length, page: 2 },
-      expect.any(Object)
+      expect.any(Object),
     )
     expect(result.map((pack) => pack.id)).toEqual(
-      requestedIds.slice(0, REGISTRY_PAGE_MAX)
+      requestedIds.slice(0, REGISTRY_PAGE_MAX),
     )
   })
 
@@ -365,7 +365,7 @@ describe('useComfyRegistryStore', () => {
     const pageSize = 10
     const requestedIds = Array.from(
       { length: 25 },
-      (_, index) => `overlap-pack-${index + 1}`
+      (_, index) => `overlap-pack-${index + 1}`,
     )
     const overlappingIds = requestedIds.slice(10, 20)
     const pageOf = (params?: ListPacksQuery): ListPacksPage => {
@@ -377,7 +377,7 @@ describe('useComfyRegistryStore', () => {
         total: ids.length,
         page,
         limit: pageSize,
-        totalPages: Math.ceil(ids.length / pageSize)
+        totalPages: Math.ceil(ids.length / pageSize),
       }
     }
     let releaseFirst: (page: ListPacksPage) => void = () => {}
@@ -392,7 +392,7 @@ describe('useComfyRegistryStore', () => {
           (params.page ?? 1) === 1
         if (isFirstLookupFirstPage) return firstPage
         return Promise.resolve(pageOf(params))
-      }
+      },
     )
 
     const store = useComfyRegistryStore()
@@ -409,7 +409,7 @@ describe('useComfyRegistryStore', () => {
   it('stops when the registry repeats a page', async () => {
     const requestedIds = Array.from(
       { length: 25 },
-      (_, index) => `repeat-pack-${index + 1}`
+      (_, index) => `repeat-pack-${index + 1}`,
     )
     mockRegistryService.listAllPacks.mockImplementation(
       (params?: ListPacksQuery) =>
@@ -417,8 +417,8 @@ describe('useComfyRegistryStore', () => {
           nodes: nodePacks((params?.node_id ?? []).slice(0, 10)),
           total: requestedIds.length,
           page: params?.page ?? 1,
-          limit: 10
-        })
+          limit: 10,
+        }),
     )
     const store = useComfyRegistryStore()
 
@@ -446,9 +446,9 @@ describe('useComfyRegistryStore', () => {
           nodes: [sharedPack],
           total: 1,
           page: 1,
-          limit: requestedIds.length
+          limit: requestedIds.length,
         })
-      }
+      },
     )
 
     const store = useComfyRegistryStore()
@@ -458,7 +458,7 @@ describe('useComfyRegistryStore', () => {
       nodes: [onlyFirstPack],
       total: 2,
       page: 1,
-      limit: 2
+      limit: 2,
     })
     const firstPacks = await firstResult
 
@@ -483,9 +483,9 @@ describe('useComfyRegistryStore', () => {
           nodes: [sharedPack],
           total: 1,
           page: 1,
-          limit: requestedIds.length
+          limit: requestedIds.length,
         })
-      }
+      },
     )
 
     const store = useComfyRegistryStore()
@@ -502,11 +502,11 @@ describe('useComfyRegistryStore', () => {
     const packVersion: components['schemas']['NodeVersion'] = {
       node_id: 'test-pack-id',
       version: '1.0.0',
-      status: 'NodeVersionStatusActive'
+      status: 'NodeVersionStatusActive',
     }
     const requestedVersions = () =>
       mockRegistryService.getPackByVersion.mock.calls.map(
-        ([nodeId, versionId]) => `${nodeId}@${versionId}`
+        ([nodeId, versionId]) => `${nodeId}@${versionId}`,
       )
 
     it('requests each pack version once and serves repeats from the cache', async () => {
@@ -515,21 +515,21 @@ describe('useComfyRegistryStore', () => {
 
       await store.getPackByVersion.call({
         nodeId: 'test-pack-id',
-        versionId: '1.0.0'
+        versionId: '1.0.0',
       })
       const repeated = await store.getPackByVersion.call({
         nodeId: 'test-pack-id',
-        versionId: '1.0.0'
+        versionId: '1.0.0',
       })
       await store.getPackByVersion.call({
         nodeId: 'test-pack-id',
-        versionId: '1.1.0'
+        versionId: '1.1.0',
       })
 
       expect(repeated).toEqual(packVersion)
       expect(requestedVersions()).toEqual([
         'test-pack-id@1.0.0',
-        'test-pack-id@1.1.0'
+        'test-pack-id@1.1.0',
       ])
     })
 
@@ -544,19 +544,19 @@ describe('useComfyRegistryStore', () => {
 
       expect(requestedVersions()).toEqual([
         'test-pack-id@1.0.0',
-        'test-pack-id@1.0.0'
+        'test-pack-id@1.0.0',
       ])
     })
 
     it('aborts an in-flight version request on cancelRequests', () => {
       mockRegistryService.getPackByVersion.mockReturnValue(
-        new Promise(() => {})
+        new Promise(() => {}),
       )
       const store = useComfyRegistryStore()
 
       void store.getPackByVersion.call({
         nodeId: 'test-pack-id',
-        versionId: '1.0.0'
+        versionId: '1.0.0',
       })
       store.cancelRequests()
 
@@ -576,7 +576,7 @@ describe('useComfyRegistryStore', () => {
       expect(result).toEqual(mockNodePack)
       expect(mockRegistryService.inferPackFromNodeName).toHaveBeenCalledWith(
         nodeName,
-        expect.any(Object) // abort signal
+        expect.any(Object), // abort signal
       )
     })
 

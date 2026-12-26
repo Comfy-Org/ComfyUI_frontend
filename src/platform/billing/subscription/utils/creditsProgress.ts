@@ -17,7 +17,7 @@ interface MonthlyCreditsUsage {
  */
 export function computeMonthlyUsage(
   monthlyRemaining: number,
-  monthlyTotal: number
+  monthlyTotal: number,
 ): MonthlyCreditsUsage {
   if (monthlyTotal <= 0) {
     return { used: 0, remaining: 0, usedFraction: 0 }

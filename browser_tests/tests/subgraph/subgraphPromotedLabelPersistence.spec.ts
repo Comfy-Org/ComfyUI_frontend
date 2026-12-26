@@ -1,30 +1,30 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 for (const renderer of [
   { name: 'LiteGraph', tag: ['@slow', '@subgraph', '@ui'] },
-  { name: 'Vue', tag: ['@slow', '@subgraph', '@ui', '@vue-nodes'] }
+  { name: 'Vue', tag: ['@slow', '@subgraph', '@ui', '@vue-nodes'] },
 ]) {
   test.describe(
     `${renderer.name} promoted widget labels`,
     { tag: renderer.tag },
     () => {
       test('clearing a promoted label preserves its value after reopening', async ({
-        comfyPage
+        comfyPage,
       }) => {
         test.slow()
         await comfyPage.workflow.setupWorkflowsDirectory({})
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/subgraph-with-promoted-text-widget'
+          'subgraphs/subgraph-with-promoted-text-widget',
         )
         const host = await comfyPage.nodeOps.getNodeRefById('11')
 
         await test.step('Edit the promoted text widget', async () => {
           await host.fillPromotedTextWidget(
             'text',
-            'Value must not be cleared with the label'
+            'Value must not be cleared with the label',
           )
         })
 
@@ -33,21 +33,21 @@ for (const renderer of [
         await test.step('Rename and clear the promoted label', async () => {
           await host.select()
           await comfyPage.menu.propertiesPanel.open(
-            comfyPage.menu.propertiesPanel.toggleButton
+            comfyPage.menu.propertiesPanel.toggleButton,
           )
           await comfyPage.menu.propertiesPanel.renameParameterLabel(
             'text',
             'Temporary promoted label',
-            'text'
+            'text',
           )
           await comfyPage.menu.propertiesPanel.renameParameterLabel(
             'Temporary promoted label',
             'Updated promoted label',
-            'text'
+            'text',
           )
           await comfyPage.menu.propertiesPanel.clearParameterLabel(
             'Updated promoted label',
-            'text'
+            'text',
           )
         })
 
@@ -66,15 +66,15 @@ for (const renderer of [
           await comfyPage.subgraph.expectPromotedWidget(restored, 'text', {
             ...identity,
             label: null,
-            value: 'Value must not be cleared with the label'
+            value: 'Value must not be cleared with the label',
           })
           await restored.expectPromotedTextWidgetValue(
             'text',
-            'Value must not be cleared with the label'
+            'Value must not be cleared with the label',
           )
           await expect(comfyPage.toast.toastErrors).toHaveCount(0)
         })
       })
-    }
+    },
   )
 }

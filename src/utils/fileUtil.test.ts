@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from 'vitest'
 import {
   mockFileReaderAbort,
   mockFileReaderError,
-  mockFileReaderResult
+  mockFileReaderResult,
 } from '@/scripts/metadata/__fixtures__/helpers'
 import { readFileAsArrayBuffer } from '@/utils/fileUtil'
 

@@ -1,6 +1,6 @@
+import { promptHistoryTest as test } from '@e2e/fixtures/agentPromptHistoryFixture'
 import { expect } from '@playwright/test'
 
-import { promptHistoryTest as test } from '@e2e/fixtures/agentPromptHistoryFixture'
 import type { PersistedToolCallSummary } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 test.describe.configure({ timeout: 120_000 })
@@ -21,11 +21,11 @@ test(
         tool_name: 'load_skill',
         status: 'success',
         duration_ms: 310,
-        skill: 'comfy-director'
+        skill: 'comfy-director',
       }
       promptHistory.completeLatestTurn({
         text: 'Loaded it.',
-        tool_calls: [loadSkillCall]
+        tool_calls: [loadSkillCall],
       })
       await agentPanel.stopButton.click()
     })
@@ -37,8 +37,8 @@ test(
     await test.step('names the skill in the restored work summary', async () => {
       await agentPanel.openWorkSummary()
       await expect(agentPanel.activityRows).toHaveText([
-        'Loaded comfy-director'
+        'Loaded comfy-director',
       ])
     })
-  }
+  },
 )

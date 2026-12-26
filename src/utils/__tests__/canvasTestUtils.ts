@@ -7,12 +7,12 @@ import { DragAndScale, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
  * Creates a mock LGraphCanvas with minimal required properties for testing
  */
 export function createMockCanvas(
-  overrides: Partial<LGraphCanvas> | Record<string, unknown> = {}
+  overrides: Partial<LGraphCanvas> | Record<string, unknown> = {},
 ): LGraphCanvas {
   return {
     setDirty: vi.fn(),
     state: {},
-    ...(overrides as Partial<LGraphCanvas>)
+    ...(overrides as Partial<LGraphCanvas>),
   } as LGraphCanvas
 }
 
@@ -22,12 +22,12 @@ export function createMockCanvas(
 export function createMockCanvasPointerEvent(
   canvasX: number,
   canvasY: number,
-  overrides: Partial<CanvasPointerEvent> = {}
+  overrides: Partial<CanvasPointerEvent> = {},
 ): CanvasPointerEvent {
   return {
     canvasX,
     canvasY,
-    ...overrides
+    ...overrides,
   } as CanvasPointerEvent
 }
 
@@ -35,7 +35,7 @@ export function createMockCanvasPointerEvent(
  * Creates a mock CanvasRenderingContext2D
  */
 export function createMockCanvasRenderingContext2D(
-  overrides: Partial<CanvasRenderingContext2D> = {}
+  overrides: Partial<CanvasRenderingContext2D> = {},
 ): CanvasRenderingContext2D {
   const partial: Partial<CanvasRenderingContext2D> = {
     save: vi.fn(),
@@ -61,7 +61,7 @@ export function createMockCanvasRenderingContext2D(
     resetTransform: vi.fn(),
     roundRect: vi.fn(),
     getTransform: vi.fn(
-      () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) as DOMMatrix
+      () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) as DOMMatrix,
     ),
     createPattern: vi.fn(() => null),
     font: '',
@@ -71,7 +71,7 @@ export function createMockCanvasRenderingContext2D(
     globalAlpha: 1,
     textAlign: 'left',
     textBaseline: 'alphabetic',
-    ...overrides
+    ...overrides,
   }
   return partial as CanvasRenderingContext2D
 }
@@ -80,7 +80,7 @@ export function stubCanvasGetContext(context?: CanvasRenderingContext2D): void {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
     function (this: HTMLCanvasElement, _contextId) {
       return context ?? createMockCanvasRenderingContext2D({ canvas: this })
-    } as HTMLCanvasElement['getContext']
+    } as HTMLCanvasElement['getContext'],
   )
 }
 
@@ -88,11 +88,11 @@ export function stubCanvasGetContext(context?: CanvasRenderingContext2D): void {
  * Creates a mock MinimapCanvas for minimap testing
  */
 export function createMockMinimapCanvas(
-  overrides: Partial<HTMLCanvasElement> = {}
+  overrides: Partial<HTMLCanvasElement> = {},
 ): HTMLCanvasElement {
   const mockGetContext = vi.fn()
   mockGetContext.mockImplementation((contextId: string) =>
-    contextId === '2d' ? createMockCanvasRenderingContext2D() : null
+    contextId === '2d' ? createMockCanvasRenderingContext2D() : null,
   )
 
   const partial: Partial<HTMLCanvasElement> = {
@@ -101,14 +101,14 @@ export function createMockMinimapCanvas(
     clientWidth: 200,
     clientHeight: 200,
     getContext: mockGetContext as HTMLCanvasElement['getContext'],
-    ...overrides
+    ...overrides,
   }
   return partial as HTMLCanvasElement
 }
 
 export function createTestCanvas(
   graph: LGraph,
-  ctx: CanvasRenderingContext2D
+  ctx: CanvasRenderingContext2D,
 ): LGraphCanvas {
   const element = createTestCanvasElement({ ctx, cssSize: [800, 600] })
   return new LGraphCanvas(element, graph, { skip_render: true })
@@ -130,7 +130,7 @@ export function createTestCanvasElement({
   height = 600,
   cssSize,
   visible,
-  ctx = createMockCanvasRenderingContext2D()
+  ctx = createMockCanvasRenderingContext2D(),
 }: TestCanvasElementOptions = {}): HTMLCanvasElement {
   const element = document.createElement('canvas')
   element.width = width
@@ -141,18 +141,18 @@ export function createTestCanvasElement({
       configurable: true,
       get: () =>
         cssSize?.[0] ??
-        (Number.parseFloat(element.style.width) || element.width)
+        (Number.parseFloat(element.style.width) || element.width),
     },
     offsetHeight: {
       configurable: true,
       get: () =>
         cssSize?.[1] ??
-        (Number.parseFloat(element.style.height) || element.height)
-    }
+        (Number.parseFloat(element.style.height) || element.height),
+    },
   })
   if (cssSize) {
     vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(0, 0, ...cssSize)
+      new DOMRect(0, 0, ...cssSize),
     )
   }
   if (visible !== undefined) setCanvasVisible(element, visible)
@@ -161,7 +161,7 @@ export function createTestCanvasElement({
 
 export function setIntrinsicCanvasLayout(element: HTMLCanvasElement): void {
   vi.spyOn(element, 'getBoundingClientRect').mockImplementation(
-    () => new DOMRect(0, 0, element.offsetWidth, element.offsetHeight)
+    () => new DOMRect(0, 0, element.offsetWidth, element.offsetHeight),
   )
 }
 
@@ -170,14 +170,14 @@ export function setCanvasVisible(element: HTMLElement, visible: boolean): void {
   Object.defineProperties(element, {
     offsetParent: { configurable: true, value: visible ? document.body : null },
     offsetWidth: { configurable: true, value: visible ? 800 : 0 },
-    offsetHeight: { configurable: true, value: visible ? 600 : 0 }
+    offsetHeight: { configurable: true, value: visible ? 600 : 0 },
   })
 }
 
 /** A `DragAndScale` with an applied CSS viewport, as `applyViewport` leaves it. */
 export function createTestDragAndScale(
   width = 800,
-  height = 600
+  height = 600,
 ): DragAndScale {
   const ds = new DragAndScale(createTestCanvasElement({ width, height }))
   ds.setViewportSize(width, height)

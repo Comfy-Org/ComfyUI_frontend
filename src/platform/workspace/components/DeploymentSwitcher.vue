@@ -39,10 +39,16 @@
             />
           </span>
           <span
-            v-if="triggerBuildName"
-            class="ml-1 max-w-24 truncate text-sm"
+            v-if="triggerName"
+            class="ml-1 max-w-24 truncate text-sm max-sm:hidden"
+            data-testid="deployment-switcher-name"
+            >{{ triggerName }}</span
+          >
+          <span
+            v-if="triggerBuild"
+            class="max-w-24 truncate text-xs text-muted-foreground max-sm:hidden"
             data-testid="deployment-switcher-build-name"
-            >{{ triggerBuildName }}</span
+            >{{ triggerBuild }}</span
           >
           <i
             v-if="buildStatus"
@@ -81,7 +87,10 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import { cn } from '@comfyorg/tailwind-utils'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useEventListener, useIntervalFn } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import {
@@ -90,52 +99,50 @@ import {
   onUnmounted,
   ref,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   DEPLOYMENT_LISTING_FOCUS_RETRY_MS,
-  DEPLOYMENT_START_POLL_MS
+  DEPLOYMENT_START_POLL_MS,
 } from '@/platform/workspace/api/deploymentListingTimeouts'
 import DeploymentStatusIcon from '@/platform/workspace/components/DeploymentStatusIcon.vue'
 import DeploymentSwitcherList from '@/platform/workspace/components/DeploymentSwitcherList.vue'
 import {
   switcherMenuMotionClass,
-  switcherMenuWidthClass
+  switcherMenuWidthClass,
 } from '@/platform/workspace/components/deploymentSwitcherStyles'
 import {
   COMFY_CLOUD_ROW,
-  useDeploymentLabels
+  useDeploymentLabels,
 } from '@/platform/workspace/composables/useDeploymentLabels'
-import { trackRunTargetRepicked } from '@/platform/workspace/projects/projectsTelemetry'
 import { useDeploymentRows } from '@/platform/workspace/composables/useDeploymentRows'
+import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
 import { useDeploymentSwitchGuard } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
 import { useDeploymentVersionWatch } from '@/platform/workspace/composables/useDeploymentVersionWatch'
 import {
   confirmUnsavedWorkBeforeSwitch,
-  unsavedWorkflows
+  unsavedWorkflows,
 } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import type { UnsavedWorkPrompt } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { openCreateCustomDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
+import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { buildingName } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import type { BuildStage } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { NEW_DEPLOYMENT_FROM_NODES } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
-import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
-import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { projectLabel } from '@/platform/workspace/projects/projectLabel'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { trackRunTargetRepicked } from '@/platform/workspace/projects/projectsTelemetry'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import type { DeploymentSwitchOutcome } from '@/platform/workspace/stores/deploymentPickStore'
 import {
-  DEPLOYMENT_SWITCH_CANCELLED,
-  useDeploymentPickStore
+  DEPLOYMENT_SWITCH_CANCELED,
+  useDeploymentPickStore,
 } from '@/platform/workspace/stores/deploymentPickStore'
 
 const { onTeamPlan = false, canSetBudgets = false } = defineProps<{
@@ -148,13 +155,15 @@ const store = useDeploymentPickStore()
 const projectsStore = useProjectsStore()
 const {
   pickedDeployment,
+  pickedDeploymentId,
   goneDeployment,
   isDefaultProject,
   noPickReason,
+  isNonDefaultProject,
   isVisible,
   isSwitching,
   listingRefused,
-  switcherOpenAsks
+  switcherOpenAsks,
 } = storeToRefs(store)
 const settingStore = useSettingStore()
 const isOffered = useDeploymentSwitcherOffered()
@@ -166,8 +175,9 @@ const { flags } = useFeatureFlags()
 const isWatchingVersion = useDeploymentVersionWatch({
   active: () =>
     isOffered.value && isVisible.value && flags.customDeploymentsEditorEnabled,
-  reload
+  reload,
 })
+const { can } = useProjectPermissions()
 const frames = usePlatformFrameStore()
 const { build } = storeToRefs(frames)
 
@@ -216,7 +226,8 @@ useEventListener(window, 'focus', () => {
 const markedUntilClose = ref(false)
 const isNew = computed(
   () =>
-    markedUntilClose.value || !settingStore.get('Comfy.DeploymentSwitcher.Seen')
+    markedUntilClose.value ||
+    !settingStore.get('Comfy.DeploymentSwitcher.Seen'),
 )
 
 function rememberSeen() {
@@ -226,8 +237,8 @@ function rememberSeen() {
     .catch((error: unknown) =>
       reportError(error, {
         errorType: 'error_saving_deployment_switcher_seen',
-        surface: 'platform'
-      })
+        surface: 'platform',
+      }),
     )
 }
 
@@ -249,25 +260,25 @@ const startPoll = useIntervalFn(
     })
   },
   DEPLOYMENT_START_POLL_MS,
-  { immediate: false }
+  { immediate: false },
 )
 watch(
   () =>
     (isOpen.value && isAnyStarting.value) ||
     pickedRow.value?.tone === 'pending',
   (polling) => (polling ? startPoll.resume() : startPoll.pause()),
-  { immediate: true }
+  { immediate: true },
 )
 
 const hasNoPick = computed(() => noPickReason.value !== null)
 const isDefaultProjectPickGone = computed(
-  () => isDefaultProject.value && goneDeployment.value === 'pick'
+  () => isDefaultProject.value && goneDeployment.value === 'pick',
 )
 const currentTone = computed(() => pickedRow.value?.tone)
 const isReady = computed(
   () =>
     !hasNoPick.value &&
-    (currentTone.value === undefined || currentTone.value === 'ready')
+    (currentTone.value === undefined || currentTone.value === 'ready'),
 )
 const statusLabel = computed(() => {
   if (hasNoPick.value) return hoverTooltip.value
@@ -275,12 +286,12 @@ const statusLabel = computed(() => {
     ? t(
         'deploymentSwitcher.triggerLabel',
         { deployment: currentLabel.value },
-        { escapeParameter: false }
+        { escapeParameter: false },
       )
     : t(
         'deploymentSwitcher.triggerLabelNotReady',
         { status: hoverTooltip.value },
-        { escapeParameter: false }
+        { escapeParameter: false },
       )
 })
 const triggerLabel = computed(() =>
@@ -288,9 +299,9 @@ const triggerLabel = computed(() =>
     ? t(
         'deploymentSwitcher.triggerLabelNew',
         { label: statusLabel.value },
-        { escapeParameter: false }
+        { escapeParameter: false },
       )
-    : statusLabel.value
+    : statusLabel.value,
 )
 function tooltipKey(): string {
   if (isReady.value) return 'deploymentSwitcher.currentTooltip'
@@ -309,9 +320,11 @@ const hoverTooltip = computed(() => {
   if (noPickReason.value === 'noTargets') {
     const project = projectsStore.selectedProject
     return t(
-      'deploymentSwitcher.projectNoTargets',
+      can('project.deployments', 'write')
+        ? 'deploymentSwitcher.projectNoTargetsCanAdd'
+        : 'deploymentSwitcher.projectNoTargets',
       { project: project ? projectLabel(project) : '' },
-      { escapeParameter: false }
+      { escapeParameter: false },
     )
   }
   if (noPickReason.value === 'needsPick') {
@@ -326,21 +339,21 @@ const hoverTooltip = computed(() => {
   return t(
     tooltipKey(),
     { deployment: currentLabel.value },
-    { escapeParameter: false }
+    { escapeParameter: false },
   )
 })
 
 function report(summary: string, refusal: DeploymentSwitchOutcome) {
   if (refusal === null) return
   switchingTo.value = null
-  if (refusal === DEPLOYMENT_SWITCH_CANCELLED) return
+  if (refusal === DEPLOYMENT_SWITCH_CANCELED) return
   isOpen.value = false
   useToast().error(summary, { description: refusal, duration: 8000 })
 }
 
 async function confirmSwitchTo(
   deployment: string,
-  prompt?: UnsavedWorkPrompt
+  prompt?: UnsavedWorkPrompt,
 ): Promise<boolean> {
   if (unsavedWorkflows().length > 0) isOpen.value = false
   return confirmUnsavedWorkBeforeSwitch(deployment, prompt)
@@ -349,19 +362,19 @@ async function confirmSwitchTo(
 function menuRepickSnapshot() {
   return {
     repick: store.needsPickAfterSwitch,
-    optionCount: store.deployments.length + (store.sharedCloudAllowed ? 1 : 0)
+    optionCount: store.deployments.length + (store.sharedCloudAllowed ? 1 : 0),
   }
 }
 
 function recordMenuRepick(
   { repick, optionCount }: ReturnType<typeof menuRepickSnapshot>,
-  confirmed: boolean
+  confirmed: boolean,
 ) {
   if (!repick) return
   trackRunTargetRepicked({
     source: 'menu',
     optionCount,
-    outcome: confirmed ? 'picked' : 'not_now'
+    outcome: confirmed ? 'picked' : 'not_now',
   })
 }
 
@@ -374,7 +387,7 @@ async function choose(deploymentId: string | null) {
   switchingTo.value = deploymentId ?? COMFY_CLOUD_ROW
   report(
     t('deploymentSwitcher.failedToSwitch'),
-    await withoutLeavePrompt(() => store.pick(deploymentId))
+    await withoutLeavePrompt(() => store.pick(deploymentId)),
   )
 }
 
@@ -389,7 +402,7 @@ async function follow(deploymentId: string) {
   switchingTo.value = deploymentId
   report(
     t('deploymentSwitcher.failedToSwitch'),
-    await withoutLeavePrompt(() => store.followWorkspace())
+    await withoutLeavePrompt(() => store.followWorkspace()),
   )
 }
 
@@ -400,7 +413,7 @@ async function changeDefault(deploymentId: string | null) {
   switchingTo.value = null
   report(
     t('deploymentSwitcher.failedToSetDefault'),
-    await withoutLeavePrompt(() => store.setDefault(deploymentId))
+    await withoutLeavePrompt(() => store.setDefault(deploymentId)),
   )
 }
 
@@ -415,14 +428,15 @@ const buildStatus = computed(() => {
           'platformFrame.buildingBuild',
           {
             build:
-              buildingName(current) || t('deploymentSwitcher.newDeploymentName')
+              buildingName(current) ||
+              t('deploymentSwitcher.newDeploymentName'),
           },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
       : t(
           'platformFrame.deploying',
           { deployment: current.deploymentName },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
   const progress = current.stage === 'building' ? current.progress : null
   const step = progress ? t('platformFrame.buildStep', progress) : null
@@ -430,12 +444,31 @@ const buildStatus = computed(() => {
 })
 
 const triggerTooltip = computed(() =>
-  isOpen.value ? '' : (buildStatus.value?.text ?? hoverTooltip.value)
+  isOpen.value ? '' : (buildStatus.value?.text ?? hoverTooltip.value),
 )
 
-const triggerBuildName = computed(() =>
-  hasNoPick.value ? undefined : pickedDeployment.value?.build_name
-)
+const triggerName = computed(() => {
+  if (hasNoPick.value) return undefined
+  if (pickedDeploymentId.value === null) {
+    return t('deploymentSwitcher.comfyCloud')
+  }
+  const picked = pickedDeployment.value
+  return picked?.deployment_name || picked?.build_name
+})
+
+const triggerBuild = computed(() => {
+  const picked = pickedDeployment.value
+  if (hasNoPick.value || !picked?.deployment_name || !picked.build_name) {
+    return undefined
+  }
+  return picked.release_version === undefined
+    ? picked.build_name
+    : t(
+        'deploymentSwitcher.deployment',
+        { build: picked.build_name, version: picked.release_version },
+        { escapeParameter: false },
+      )
+})
 
 const switcher = useTemplateRef<HTMLElement>('switcher')
 
@@ -451,7 +484,11 @@ function closeToTrigger() {
 
 function createCustomDeployment() {
   if (frames.isAvailable()) focusTrigger()
-  if (frames.open(NEW_DEPLOYMENT_FROM_NODES, 'run_on_row')) return
+  const projectId = isNonDefaultProject.value
+    ? projectsStore.selectedProject?.id
+    : undefined
+  if (frames.open({ ...NEW_DEPLOYMENT_FROM_NODES, projectId }, 'run_on_row'))
+    return
   void openCreateCustomDeploymentDialog()
 }
 
