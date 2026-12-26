@@ -4416,11 +4416,6 @@
       "count": 2
     }
   },
-  "src/scripts/metadata/ogg.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
   "src/scripts/metadata/png.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 3
