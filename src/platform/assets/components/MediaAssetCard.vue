@@ -32,6 +32,25 @@
       <!-- Loading State -->
       <div v-if="loading" class="size-full animate-pulse rounded-lg bg-muted" />
 
+      <div
+        v-else-if="jxlCandidates && asset"
+        class="absolute inset-0 size-full overflow-hidden rounded-sm bg-muted"
+      >
+        <LocalJxlImage
+          :candidates="jxlCandidates"
+          :alt="getAssetDisplayName(asset)"
+          class="size-full object-contain transition-transform duration-300 group-hover:scale-105 group-data-[selected=true]:scale-105"
+          @image-loaded="handleImageLoaded"
+        >
+          <div
+            role="img"
+            :aria-label="$t('g.imageFailedToLoad')"
+            class="flex size-full items-center justify-center bg-muted"
+          >
+            <i class="icon-[lucide--image] size-7.5 text-muted-foreground" />
+          </div>
+        </LocalJxlImage>
+      </div>
       <!-- Content based on asset type -->
       <component
         :is="getTopComponent(previewKind)"
@@ -169,6 +188,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { computed, defineAsyncComponent, provide, ref, toRef } from 'vue'
 
 import { getAssetType } from '@/platform/assets/adapters/outputAssetMappers'
+import LocalJxlImage from '@/platform/assets/components/LocalJxlImage.vue'
 import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
@@ -176,17 +196,18 @@ import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
 import {
   getAssetInlineMediaUrl,
   getAssetUrl,
+  getLocalJxlImageCandidates,
   resolveMediaSrc,
+  getAssetMediaType,
 } from '@/platform/assets/utils/assetUrlUtil'
 import {
   formatDuration,
   formatSize,
   getFilenameDetails,
-  getMediaTypeFromFilename,
   isPreviewableMediaType,
 } from '@/utils/formatUtil'
 
-type PreviewKind = ReturnType<typeof getMediaTypeFromFilename>
+type PreviewKind = ReturnType<typeof getAssetMediaType>
 
 const mediaComponents = {
   top: {
@@ -248,14 +269,14 @@ const assetType = computed(() => {
 
 // Determine file type from extension
 const fileKind = computed((): MediaKind => {
-  return getMediaTypeFromFilename(asset?.name || '')
+  return getAssetMediaType(asset?.name || '')
 })
 
 const isHdr = computed(() => isHdrImageFilename(asset?.name))
 
 const previewKind = computed((): PreviewKind => {
   if (asset?.preview_url && isHdr.value) return 'image'
-  return getMediaTypeFromFilename(asset?.name || '')
+  return getAssetMediaType(asset?.name || '')
 })
 
 const canInspect = computed(
@@ -272,6 +293,10 @@ const fileName = computed(() => {
 function loadsOwnFile(kind: MediaKind) {
   return kind === 'video' || kind === 'audio' || kind === 'text'
 }
+
+const jxlCandidates = computed(
+  () => asset && getLocalJxlImageCandidates(asset, 'thumbnail'),
+)
 
 // Adapt AssetItem to legacy AssetMeta format for existing components
 const adaptedAsset = computed(() => {

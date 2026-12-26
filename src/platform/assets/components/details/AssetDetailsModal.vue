@@ -22,6 +22,7 @@
               ref="zoomable"
               :key="shownFile"
               :src="resultItemUrl(result)"
+              :jxl-candidates="getLocalJxlImageCandidates(shown, 'inspect')"
               :alt="getAssetDisplayName(shown)"
             />
             <AssetDetailsHdrPreview
@@ -126,7 +127,10 @@ import AssetDetailsZoomMenu from '@/platform/assets/components/details/AssetDeta
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
 import type { LineageStep } from '@/platform/assets/lineage/lineageTrail'
 import { shownAsset } from '@/platform/assets/lineage/lineageTrail'
-import { getAssetViewUrl } from '@/platform/assets/utils/assetUrlUtil'
+import {
+  getAssetViewUrl,
+  getLocalJxlImageCandidates,
+} from '@/platform/assets/utils/assetUrlUtil'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import {
   assetToResultItem,

@@ -37,6 +37,7 @@
       >
         <AssetsListItemPreview
           :preview-url
+          :jxl-candidates
           :preview-alt
           :icon-name
           :icon-class
@@ -126,6 +127,7 @@ import { computed, useId } from 'vue'
 
 import { useRetryableMediaSrc } from '@/composables/media/useRetryableMediaSrc'
 import { useProgressBarBackground } from '@/platform/assets/composables/useProgressBarBackground'
+import type { LocalJxlImageCandidates } from '@/platform/assets/utils/assetUrlUtil'
 
 import AssetsListItemPreview from './AssetsListItemPreview.vue'
 
@@ -136,6 +138,7 @@ const emit = defineEmits<{
 
 const {
   previewUrl,
+  jxlCandidates,
   previewAlt = '',
   iconName,
   iconAriaLabel,
@@ -151,6 +154,7 @@ const {
   progressCurrentPercent,
 } = defineProps<{
   previewUrl?: string
+  jxlCandidates?: LocalJxlImageCandidates
   previewAlt?: string
   iconName?: string
   iconAriaLabel?: string

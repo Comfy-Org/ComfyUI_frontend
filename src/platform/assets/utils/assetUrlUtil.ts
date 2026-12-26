@@ -7,6 +7,8 @@ import { scopeMediaRoute } from '@comfyorg/api-client/sessionMediaUrl'
 import { webSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import { getAssetSubfolder, getAssetType } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { getMediaTypeFromFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { parseUrl } from '@comfyorg/shared-frontend-utils/urlSafety'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
@@ -52,6 +54,84 @@ export function getAssetViewUrl(asset: AssetItem): string {
   })
   if (slash > 0) params.set('subfolder', asset.loader_path.slice(0, slash))
   return api.apiURL(`/view?${params}`)
+}
+
+function isLocalJxl(filename: string) {
+  return !isCloud && filename.toLowerCase().endsWith('.jxl')
+}
+
+export function getAssetMediaType(filename: string) {
+  return isLocalJxl(filename) ? 'image' : getMediaTypeFromFilename(filename)
+}
+
+function getJxlViewBinding(asset: AssetItem): URLSearchParams | undefined {
+  if (!asset.preview_url || asset.preview_id) return
+  const endpoint = parseUrl(api.apiURL('/view'), window.location.href)
+  if (!endpoint) return
+  const preview = parseUrl(asset.preview_url, endpoint.href)
+  if (preview?.origin !== endpoint.origin) return
+  const directPath = endpoint.pathname.replace(/\/api\/view$/, '/view')
+  const paths = [endpoint.pathname, directPath, '/api/view', '/view']
+  if (!paths.includes(preview.pathname)) return
+
+  const params = preview.searchParams
+  if (
+    !isResultItemType(params.get('type') ?? undefined) ||
+    !isLocalJxl(params.get('filename') ?? '')
+  )
+    return
+  return params
+}
+
+function getJxlLoaderBinding(asset: AssetItem): URLSearchParams | undefined {
+  const roots = new Set(asset.tags.filter(isResultItemType))
+  if (roots.size !== 1 || !asset.loader_path) return
+  const [root] = roots
+
+  const slash = asset.loader_path.lastIndexOf('/')
+  const filename = asset.loader_path.slice(slash + 1)
+  if (!isLocalJxl(filename)) return
+
+  const params = new URLSearchParams({ filename, type: root })
+  if (slash > 0) params.set('subfolder', asset.loader_path.slice(0, slash))
+  return params
+}
+
+export function getLocalJxlPreviewUrl(asset: AssetItem): string | undefined {
+  if (!isLocalJxl(asset.name)) return
+
+  const file = getJxlViewBinding(asset) ?? getJxlLoaderBinding(asset)
+  if (!file) return
+  file.set('preview', 'webp')
+  file.set('prefer_original', 'jxl')
+  return api.apiURL(`/view?${file}`)
+}
+
+export type LocalJxlImageCandidates = {
+  identity: string
+  urls: readonly (string | undefined)[]
+}
+
+export function getLocalJxlImageCandidates(
+  asset: AssetItem,
+  surface: 'thumbnail' | 'inspect',
+): LocalJxlImageCandidates | undefined {
+  if (!isLocalJxl(asset.name)) return
+  const negotiated = getLocalJxlPreviewUrl(asset)
+  const urls =
+    surface === 'thumbnail'
+      ? [
+          negotiated,
+          resolveMediaSrc(asset.thumbnail_url),
+          resolveMediaSrc(asset.preview_url),
+        ]
+      : [
+          negotiated,
+          useFeatureFlags().flags.assetsEnabled || !asset.preview_id
+            ? getAssetInlineMediaUrl(asset)
+            : undefined,
+        ]
+  return { identity: getAssetContentId(asset), urls }
 }
 
 /**

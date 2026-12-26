@@ -7,8 +7,11 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   getAssetFileUrl,
   getAssetInlineMediaUrl,
+  getAssetMediaType,
   getAssetUrl,
   getAssetViewUrl,
+  getLocalJxlPreviewUrl,
+  getLocalJxlImageCandidates,
 } from '@/platform/assets/utils/assetUrlUtil'
 import { api } from '@/scripts/api'
 
@@ -89,6 +92,231 @@ describe('getAssetUrl', () => {
 
   it('omits the subfolder param for an asset at the type root', () => {
     expect(getAssetUrl(createAsset())).not.toContain('subfolder')
+  })
+})
+
+function queryParams(url?: string) {
+  return url === undefined
+    ? undefined
+    : Object.fromEntries(new URL(url).searchParams)
+}
+
+describe('local Media Assets routing model', () => {
+  const fileKinds = [
+    { suffix: 'jxl', local: 'image', cloud: 'other', localPreview: true },
+    { suffix: 'JXL', local: 'image', cloud: 'other', localPreview: true },
+    { suffix: 'webp', local: 'image', cloud: 'image', localPreview: false },
+    { suffix: 'jxl.txt', local: 'text', cloud: 'text', localPreview: false },
+  ]
+  const cases = [false, true].flatMap((cloud) =>
+    ['input', 'output'].flatMap((type) =>
+      [false, true].flatMap((nested) =>
+        fileKinds.map((kind) => {
+          const name = `Indexed.${kind.suffix}`
+          const filename = nested ? `original #1.${kind.suffix}` : name
+          const subfolder = 'nested & folder'
+          const file = nested
+            ? { filename, type, subfolder }
+            : { filename, type }
+          return {
+            cloud,
+            type,
+            nested,
+            kind,
+            asset: createAsset({
+              name,
+              loader_path: nested ? `${subfolder}/${filename}` : undefined,
+              tags: [type],
+            }),
+            file,
+            mediaType: cloud ? kind.cloud : kind.local,
+            preview:
+              !cloud && nested && kind.localPreview
+                ? { ...file, preview: 'webp', prefer_original: 'jxl' }
+                : undefined,
+          }
+        }),
+      ),
+    ),
+  )
+
+  it.for(cases)(
+    'routes $kind.suffix (cloud=$cloud, type=$type, nested=$nested)',
+    ({ cloud, asset, file, mediaType, preview }) => {
+      mockIsCloud.value = cloud
+      expect(getAssetMediaType(asset.name)).toBe(mediaType)
+      expect(queryParams(getAssetViewUrl(asset))).toEqual(file)
+      expect(queryParams(getLocalJxlPreviewUrl(asset))).toEqual(preview)
+    },
+  )
+})
+
+describe('verified local JXL file bindings', () => {
+  const cases: {
+    name: string
+    asset: Partial<AssetItem>
+    expected?: Record<string, string>
+  }[] = [
+    {
+      name: 'the server path and temp root override a friendly name and output tag',
+      asset: {
+        preview_url:
+          '/api/view?filename=real.JXL&type=temp&subfolder=nested%20folder&rand=42',
+      },
+      expected: {
+        preview: 'webp',
+        prefer_original: 'jxl',
+        filename: 'real.JXL',
+        type: 'temp',
+        subfolder: 'nested folder',
+        rand: '42',
+      },
+    },
+    {
+      name: 'the server root overrides an output tag even with a loader path',
+      asset: {
+        loader_path: 'nested folder/real.JXL',
+        preview_url:
+          '/view?type=temp&filename=real.JXL&subfolder=nested%20folder',
+      },
+      expected: {
+        preview: 'webp',
+        prefer_original: 'jxl',
+        type: 'temp',
+        filename: 'real.JXL',
+        subfolder: 'nested folder',
+      },
+    },
+    {
+      name: 'does not use an explicitly nominated preview as the original',
+      asset: {
+        preview_id: 'thumbnail-id',
+        preview_url: '/api/view?filename=other.jxl&type=output',
+      },
+    },
+    {
+      name: 'does not use a thumbnail URL as the original',
+      asset: { thumbnail_url: '/api/view?filename=other.jxl&type=output' },
+    },
+    {
+      name: 'does not use an off-origin view',
+      asset: {
+        preview_url:
+          'https://cdn.example/api/view?filename=other.jxl&type=output',
+      },
+    },
+    {
+      name: 'does not use an unsupported root',
+      asset: { preview_url: '/api/view?filename=other.jxl&type=models' },
+    },
+    {
+      name: 'does not guess between two roots for a loader path',
+      asset: { loader_path: 'real.JXL', tags: ['temp', 'output'] },
+    },
+    {
+      name: 'does not guess a root for a loader path without a root tag',
+      asset: { loader_path: 'real.JXL', tags: ['gallery'] },
+    },
+  ]
+
+  it.for(cases)('$name', ({ asset, expected }) => {
+    expect(
+      queryParams(
+        getLocalJxlPreviewUrl(createAsset({ name: 'Friendly.JXL', ...asset })),
+      ),
+    ).toEqual(expected)
+  })
+})
+
+describe('JXL view binding across API mounts', () => {
+  const query = 'filename=real.JXL&type=temp&subfolder=nested%20folder&rand=42'
+  const cases = ['', '/comfy'].flatMap((prefix) =>
+    [
+      '/api/view',
+      '/view',
+      '/comfy/api/view',
+      '/comfy/view',
+      '/other/api/view',
+    ].flatMap((route) =>
+      [false, true].flatMap((external) =>
+        [false, true].map((nominated) => {
+          const accepted =
+            !external &&
+            !nominated &&
+            [
+              '/api/view',
+              '/view',
+              prefix + '/api/view',
+              prefix + '/view',
+            ].includes(route)
+          return {
+            prefix,
+            route,
+            external,
+            nominated,
+            asset: createAsset({
+              name: 'Friendly.JXL',
+              preview_url: `${external ? 'https://example.com' : ''}${route}?${query}`,
+              preview_id: nominated ? 'other' : undefined,
+            }),
+            expected: accepted
+              ? `http://localhost:8188${prefix}/api/view?filename=real.JXL&type=temp&subfolder=nested+folder&rand=42&preview=webp&prefer_original=jxl`
+              : undefined,
+          }
+        }),
+      ),
+    ),
+  )
+  it.for(cases)(
+    '$prefix $route external=$external nominated=$nominated',
+    ({ prefix, asset, expected }) => {
+      vi.mocked(api.apiURL).mockImplementation(
+        (path) => `http://localhost:8188${prefix}/api${path}`,
+      )
+      expect(getLocalJxlPreviewUrl(asset)).toBe(expected)
+    },
+  )
+})
+
+describe('local JXL image roles', () => {
+  const asset = createAsset({
+    id: 'group',
+    name: 'Friendly.JXL',
+    loader_path: 'nested/real.JXL',
+    thumbnail_url: '/thumb.png',
+    preview_url: '/preview.png',
+    preview_id: 'thumbnail',
+    user_metadata: { jobId: 'group', subfolder: 'nested', assetId: 'original' },
+  })
+  it('uses only thumbnail sources on thumbnail surfaces and original ID in Inspect', () => {
+    vi.mocked(useFeatureFlags().flags).assetsEnabled = true
+    const negotiated =
+      'http://localhost:8188/api/view?filename=real.JXL&type=output&subfolder=nested&preview=webp&prefer_original=jxl'
+    expect(getLocalJxlImageCandidates(asset, 'thumbnail')).toEqual({
+      identity: 'original',
+      urls: [negotiated, '/thumb.png', '/preview.png'],
+    })
+    expect(getLocalJxlImageCandidates(asset, 'inspect')).toEqual({
+      identity: 'original',
+      urls: [
+        negotiated,
+        'http://localhost:8188/api/assets/original/content?disposition=inline',
+      ],
+    })
+  })
+  it('does not use a nominated preview as an original even without the asset API', () => {
+    vi.mocked(useFeatureFlags().flags).assetsEnabled = false
+    expect(
+      getLocalJxlImageCandidates(asset, 'inspect')?.urls[1],
+    ).toBeUndefined()
+  })
+  it('does not change Cloud or non-JXL candidate selection', () => {
+    expect(
+      getLocalJxlImageCandidates({ ...asset, name: 'photo.webp' }, 'thumbnail'),
+    ).toBeUndefined()
+    mockIsCloud.value = true
+    expect(getLocalJxlImageCandidates(asset, 'thumbnail')).toBeUndefined()
+    expect(getLocalJxlImageCandidates(asset, 'inspect')).toBeUndefined()
   })
 })
 

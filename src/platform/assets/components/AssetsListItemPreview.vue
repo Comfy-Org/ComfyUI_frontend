@@ -1,6 +1,6 @@
 <template>
   <div
-    v-if="previewUrl"
+    v-if="previewUrl || jxlCandidates"
     class="relative size-full"
     @click="emit('preview-click')"
   >
@@ -22,6 +22,17 @@
         class="absolute inset-0 m-auto icon-[lucide--video-off] text-muted-foreground"
       />
     </template>
+    <LocalJxlImage
+      v-else-if="jxlCandidates"
+      :candidates="jxlCandidates"
+      :alt="previewAlt"
+      class="size-full object-cover"
+    >
+      <i
+        aria-hidden="true"
+        class="absolute inset-0 m-auto icon-[lucide--image] text-muted-foreground"
+      />
+    </LocalJxlImage>
     <img
       v-else-if="failedImageUrl !== previewUrl"
       :src="previewUrl"
@@ -59,8 +70,13 @@ import VideoPlayOverlay from '@comfyorg/design-system/media/VideoPlayOverlay'
 import { cn } from '@comfyorg/tailwind-utils'
 import { ref } from 'vue'
 
+import type { LocalJxlImageCandidates } from '@/platform/assets/utils/assetUrlUtil'
+
+import LocalJxlImage from './LocalJxlImage.vue'
+
 const {
   previewUrl,
+  jxlCandidates,
   previewAlt,
   iconName,
   iconClass,
@@ -69,6 +85,7 @@ const {
   videoFailed,
 } = defineProps<{
   previewUrl?: string
+  jxlCandidates?: LocalJxlImageCandidates
   previewAlt: string
   iconName?: string
   iconClass?: string
