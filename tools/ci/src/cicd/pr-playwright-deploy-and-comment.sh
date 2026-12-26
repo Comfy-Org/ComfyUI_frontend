@@ -161,27 +161,32 @@ else
     cloudflare_branch=$(echo "$BRANCH_NAME" | tr '[:upper:]' '[:lower:]' | \
         sed 's/[^a-z0-9-]/-/g' | sed 's/--*/-/g' | sed 's/^-\|-$//g')
     
-    echo "Looking for reports in: $(pwd)/reports"
+    REPORTS_DIR="${PLAYWRIGHT_REPORTS_DIR:-reports}"
+    case "$REPORTS_DIR" in
+        /*) REPORTS_PATH="$REPORTS_DIR" ;;
+        *) REPORTS_PATH="$(pwd)/$REPORTS_DIR" ;;
+    esac
+
+    echo "Looking for reports in: $REPORTS_PATH"
     echo "Available reports:"
-    ls -la reports/ 2>/dev/null || echo "Reports directory not found"
+    ls -la "$REPORTS_PATH/" 2>/dev/null || echo "Reports directory not found"
 
     temp_dir=$(mktemp -d)
     pids=""
     i=0
     
     SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-    BASE_DIR="$(pwd)"
     
     for browser in $BROWSERS; do
-        if [ -d "reports/playwright-report-$browser" ]; then
+        if [ -d "$REPORTS_PATH/playwright-report-$browser" ]; then
             echo "Found report for $browser, deploying in parallel..."
             (
-                url=$(deploy_report "reports/playwright-report-$browser" "$browser" "$cloudflare_branch")
+                url=$(deploy_report "$REPORTS_PATH/playwright-report-$browser" "$browser" "$cloudflare_branch")
                 echo "$url" > "$temp_dir/$i.url"
                 echo "Deployment result for $browser: $url"
 
                 EXTRACT_SCRIPT="$SCRIPT_DIR/extract-playwright-counts.ts"
-                REPORT_DIR="$BASE_DIR/reports/playwright-report-$browser"
+                REPORT_DIR="$REPORTS_PATH/playwright-report-$browser"
 
                 if command -v tsx > /dev/null 2>&1 && [ -f "$EXTRACT_SCRIPT" ]; then
                     echo "Extracting counts from $REPORT_DIR using $EXTRACT_SCRIPT" >&2
@@ -195,7 +200,7 @@ else
             ) &
             pids="$pids $!"
         else
-            echo "Report not found for $browser at reports/playwright-report-$browser"
+            echo "Report not found for $browser at $REPORTS_PATH/playwright-report-$browser"
             echo "missing" > "$temp_dir/$i.url"
             echo '{}' > "$temp_dir/$i.counts"
         fi
