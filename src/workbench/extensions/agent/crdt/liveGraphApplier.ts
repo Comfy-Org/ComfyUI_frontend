@@ -4417,10 +4417,30 @@ export class LiveGraphApplier {
     this.try(context, () => {
       outcomes.push(this.connectLink(graph, doc, link, false))
     })
+    // A connection callback can throw after the link was added.
+    if (outcomes.length === 0) return this.docLinkOnCanvas(graph, doc, link)
     return outcomes.some(
       (outcome) =>
         outcome === 'connected' || outcome === 'present' || outcome === 'held',
     )
+  }
+
+  /** True when `link` is on the canvas under its id, at its endpoints. */
+  private docLinkOnCanvas(graph: LGraph, doc: Y.Doc, link: DocLink): boolean {
+    const origin = graph.getNodeById(toNodeId(link.origin))
+    const target = graph.getNodeById(toNodeId(link.target))
+    if (!origin || !target) return false
+    const { slot } = liveTargetInput(
+      target,
+      readDocSlotNames(doc, link.target, 'inputs'),
+      link.targetSlot,
+    )
+    const originSlot = liveOutputSlot(
+      origin,
+      readDocSlotNames(doc, link.origin, 'outputs'),
+      link.originSlot,
+    )
+    return isLinkPresent(graph, origin, originSlot, target, slot, link.id)
   }
 
   /**

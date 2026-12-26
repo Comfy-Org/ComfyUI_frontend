@@ -415,4 +415,25 @@ describe('an agent frame whose replacement link the canvas refuses', () => {
     expect(failureKinds).toEqual({ agent_graph_apply_failed: 1 })
     expect(linkedSources()).toEqual([null, 4])
   })
+
+  it('keeps both landed replacements when a connection callback throws after one lands', () => {
+    const { applyInOneFrame, graph, linkedSources } = followIntSwitch()
+
+    applyInOneFrame([connectFloat(3, 0, 23)])
+    const node = graph.getNodeById(toNodeId(SWITCH_NODE))!
+    const original = node.onConnectionsChange
+    let thrown = false
+    node.onConnectionsChange = function (type, slot, connected, ...rest) {
+      original?.call(this, type, slot, connected, ...rest)
+      if (!thrown && slot === 0 && connected) {
+        thrown = true
+        throw new Error('extension callback failed')
+      }
+    }
+    const { failureKinds } = applyInOneFrame([connectFloat(4, 1, 24)])
+
+    expect(thrown).toBe(true)
+    expect(failureKinds).toEqual({ agent_graph_apply_failed: 1 })
+    expect(linkedSources()).toEqual([3, 4])
+  })
 })
