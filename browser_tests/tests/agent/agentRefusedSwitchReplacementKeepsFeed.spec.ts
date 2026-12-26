@@ -281,6 +281,40 @@ test.describe(
       ).toHaveCount(SWITCH_INPUTS.length)
     })
 
+    test('the kept cable goes once the refused replacement is deleted, through save and reopen', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150_000)
+      const { host, hostSocket } = await openFollower(page, agentFlagEnabled)
+
+      hostSocket.send(host.apply([connect(32, 4, 1)]))
+      await waitForApplied(page, hostSocket)
+      await expect
+        .poll(() => switchFeeds(page), { timeout: 5_000 })
+        .toEqual([1, 2])
+
+      // The Agent takes the refused edit back; the document now has neither.
+      hostSocket.send(
+        host.apply([
+          { op: 'disconnect', link_id: 32, to_node: SWITCH_NODE, to_slot: 1 },
+        ]),
+      )
+      await waitForApplied(page, hostSocket)
+      expect(savedFeeds(host.projection())).toEqual([1, null])
+
+      await expect
+        .poll(() => switchFeeds(page), { timeout: 5_000 })
+        .toEqual([1, null])
+      const { saved, reopened } = await saveAndReopen(
+        page,
+        agentFlagEnabled,
+        'agent-refused-feed-deleted',
+      )
+      expect(savedFeeds(saved)).toEqual([1, null])
+      await expect.poll(() => switchFeeds(reopened)).toEqual([1, null])
+    })
+
     test('a valid replacement sent as two edits lands both links on their own branch', async ({
       page,
       agentFlagEnabled,
