@@ -38,7 +38,7 @@ import type {
 } from '@comfyorg/telemetry/types'
 import { createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowReactive, shallowRef, watch } from 'vue'
 import type { z } from 'zod'
 
 import { useAppMode } from '@/composables/useAppMode'
@@ -593,15 +593,18 @@ export const useExecutionStore = defineStore('execution', () => {
       .map(([nodeId, _]) => nodeId)
   })
 
-  // @deprecated For backward compatibility - stores the primary executing node ID
-  const executingNodeId = computed<string | null>(() => {
-    const startOrder = activeJobId.value
-      ? runningStartOrderByJob.get(activeJobId.value)
-      : undefined
-    return (
-      findPrimaryRunningNode(nodeProgressStates.value, startOrder)?.[0] ?? null
-    )
-  })
+  function primaryRunningNodeId(
+    nodes: Record<string, NodeProgressState>,
+    jobId: JobId | null,
+  ): string | null {
+    const startOrder = jobId ? runningStartOrderByJob.get(jobId) : undefined
+    return findPrimaryRunningNode(nodes, startOrder)?.[0] ?? null
+  }
+
+  /** @deprecated Names one node while several can run; use executingNodeIds. */
+  const executingNodeId = computed<string | null>(() =>
+    primaryRunningNodeId(nodeProgressStates.value, activeJobId.value),
+  )
 
   const uniqueExecutingNodeIdStrings = computed(
     () => new Set(executingNodeIds.value.map(String)),
@@ -619,12 +622,6 @@ export const useExecutionStore = defineStore('execution', () => {
 
   // This is the progress of the currently executing node (for backward compatibility)
   const progressByJob = ref<Record<JobId, ProgressWsMessage>>({})
-  /**
-   * Per job, running node ids in the order they started running. Updated as
-   * each `progress_state` event arrives (before frame coalescing can drop an
-   * intermediate snapshot). Not reactive: readers also depend on the reactive
-   * progress states, which `applyProgressState` writes after this changes.
-   */
   const runningStartOrderByJob = new Map<JobId, string[]>()
   const _executingNodeProgress = computed<ProgressWsMessage | null>(() =>
     activeJobId.value ? (progressByJob.value[activeJobId.value] ?? null) : null,
@@ -1224,12 +1221,35 @@ export const useExecutionStore = defineStore('execution', () => {
     nodeProgressStatesByJob.value = pruned
   }
 
-  const pendingProgressStatesByJob = new Map<JobId, ProgressStateWsMessage>()
+  const pendingProgressStatesByJob = shallowReactive(
+    new Map<JobId, ProgressStateWsMessage>(),
+  )
   const progressStateCoalescer = createRafCoalescer<null>(() => {
-    const updates = [...pendingProgressStatesByJob.values()]
-    pendingProgressStatesByJob.clear()
-    for (const detail of updates) applyProgressState(detail)
+    const updates = [...pendingProgressStatesByJob]
+    for (const [jobId, detail] of updates) {
+      if (pendingProgressStatesByJob.get(jobId) !== detail) continue
+      applyProgressState(detail)
+      if (pendingProgressStatesByJob.get(jobId) === detail)
+        pendingProgressStatesByJob.delete(jobId)
+    }
   }, 'raf:progress_state')
+
+  /**
+   * The primary executing node of the shown job, as of the latest
+   * progress_state received.
+   */
+  function latestExecutingNodeId(): string | null {
+    const jobId = activeJobId.value
+    const pending = jobId ? pendingProgressStatesByJob.get(jobId) : undefined
+    const activeWorkflow = workflowStore.activeWorkflow
+    if (
+      !pending ||
+      !activeWorkflow ||
+      !isJobOwnedBy(pending.prompt_id, activeWorkflow, pending.workflow_id)
+    )
+      return executingNodeId.value
+    return primaryRunningNodeId(pending.nodes, pending.prompt_id)
+  }
 
   function handleProgressState(e: CustomEvent<ProgressStateWsMessage>) {
     const jobId = e.detail.prompt_id
@@ -1925,6 +1945,7 @@ export const useExecutionStore = defineStore('execution', () => {
     activeJobId,
     queuedJobs,
     executingNodeId,
+    latestExecutingNodeId,
     executingNodeIds,
     activeJob,
     executionProgress,

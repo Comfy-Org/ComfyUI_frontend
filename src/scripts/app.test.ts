@@ -11,7 +11,7 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
-import { effectScope, markRaw, nextTick, ref } from 'vue'
+import { effectScope, markRaw, nextTick, ref, watch } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
@@ -9133,6 +9133,105 @@ describe('ComfyApp', () => {
   })
 
   describe('socket handlers', () => {
+    describe('app.runningNodeId', () => {
+      const shownGraphId = '11111111-1111-4111-8111-111111111111'
+
+      beforeEach(() => {
+        const workflow = markLoaded(
+          new ComfyWorkflow({ path: 'w.json', modified: 0, size: 0 }),
+        )
+        workflow.changeTracker.activeState = {
+          ...createWorkflowGraphData(),
+          id: shownGraphId,
+        }
+        useWorkflowStore().activeWorkflow = workflow
+        const executionStore = useExecutionStore()
+        executionStore.bindExecutionEvents()
+        return () => executionStore.unbindExecutionEvents()
+      })
+
+      function progressState(
+        jobId: string,
+        states: Record<string, 'running' | 'finished'>,
+        workflowId = shownGraphId,
+      ) {
+        const nodes = Object.entries(states).map(
+          ([node_id, state]) =>
+            [
+              node_id,
+              { value: 0, max: 1, state, node_id, prompt_id: jobId },
+            ] as const,
+        )
+        api.dispatchCustomEvent('progress_state', {
+          prompt_id: jobId,
+          workflow_id: workflowId,
+          nodes: Object.fromEntries(nodes),
+        })
+      }
+
+      function duringNextApply(effect: () => void) {
+        const applied = () => useExecutionStore().executingNodeId
+        onTestFinished(watch(applied, effect, { flush: 'sync', once: true }))
+      }
+
+      it("names the active job's latest running node before its frame, applying nothing", () => {
+        progressState('job-1', { '12': 'running' })
+        progressState('job-1', { '12': 'running', '5': 'running' })
+        expect(app.runningNodeId).toBe('5')
+        expect(useExecutionStore().executingNodeId).toBeNull()
+
+        vi.advanceTimersToNextFrame()
+        progressState('job-2', { '7': 'running' })
+        expect(app.runningNodeId).toBe('5')
+      })
+
+      it('names no node for a job of another workflow', () => {
+        progressState('job-1', { '5': 'running' }, 'other-workflow')
+
+        expect(app.runningNodeId).toBeNull()
+      })
+
+      it('lets a watcher see a node that started and finished in one frame', async () => {
+        const seen: (typeof app.runningNodeId)[] = []
+        const running = () => app.runningNodeId
+        onTestFinished(watch(running, (id) => seen.push(id)))
+        progressState('job-1', { '1': 'running' })
+        vi.advanceTimersToNextFrame()
+        await nextTick()
+        progressState('job-1', { '1': 'finished', '2': 'running' })
+        await nextTick()
+        progressState('job-1', { '2': 'finished' })
+        vi.advanceTimersToNextFrame()
+        await nextTick()
+
+        expect(seen).toEqual(['1', '2', null])
+      })
+
+      it('applies a progress_state that arrives while its frame applies the one before', () => {
+        duringNextApply(() => progressState('job-1', { '2': 'running' }))
+        progressState('job-1', { '1': 'running' })
+        vi.advanceTimersToNextFrame()
+        expect(useExecutionStore().executingNodeId).toBe('1')
+        vi.advanceTimersToNextFrame()
+
+        expect(useExecutionStore().executingNodeId).toBe('2')
+      })
+
+      it('skips the progress_state of a job forgotten while its frame applies another', () => {
+        duringNextApply(() =>
+          api.dispatchCustomEvent('execution_success', {
+            prompt_id: 'job-2',
+            timestamp: 0,
+          }),
+        )
+        progressState('job-1', { '1': 'running' })
+        progressState('job-2', { '7': 'running' })
+        vi.advanceTimersToNextFrame()
+
+        expect(useExecutionStore().runningJobIds).toEqual(['job-1'])
+      })
+    })
+
     it('keeps a model download that arrives as the socket starts', async () => {
       vi.spyOn(api, 'init').mockImplementation(async () => {
         api.dispatchCustomEvent('model_download', {
