@@ -684,9 +684,14 @@ export function useAttachment(options: UseAttachmentOptions) {
     file: File,
     scope: string,
   ): Promise<UploadFileResult> {
-    if (canCarryEmbeddedWorkflow(file)) deriving.value.add(id)
+    const canCarry = canCarryEmbeddedWorkflow(file)
+    if (canCarry) deriving.value.add(id)
     const result = await uploadStagedFile(id, file, scope)
     if (result !== 'uploaded') deriving.value.delete(id)
+    // An image the guard turns away never reaches the lift, so its outcome is
+    // reported here. Video and audio stay out: they are not lift candidates.
+    else if (!canCarry && file.type.startsWith('image/'))
+      reportLift(file.name, { outcome: 'unsupported_type' })
     return result
   }
 

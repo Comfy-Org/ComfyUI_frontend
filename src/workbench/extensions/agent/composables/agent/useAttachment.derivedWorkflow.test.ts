@@ -106,6 +106,28 @@ describe('useAttachment derived workflows', () => {
       workflow_bytes: 4096,
     })
   })
+  it('reports an image type that can never carry a workflow', async () => {
+    const { addFiles } = harness()
+
+    await addFiles([
+      new File(['image'], 'snapshot.jpg', { type: 'image/jpeg' }),
+    ])
+
+    expect(deriveWorkflowFile).not.toHaveBeenCalled()
+    expect(useTelemetry()!.trackEmbeddedWorkflowLift).toHaveBeenCalledWith({
+      outcome: 'unsupported_type',
+      source_type: 'other',
+    })
+  })
+
+  it('does not report a non-image attachment as a lift outcome', async () => {
+    const { addFiles } = harness()
+
+    await addFiles([new File(['clip'], 'clip.mp4', { type: 'video/mp4' })])
+
+    expect(useTelemetry()!.trackEmbeddedWorkflowLift).not.toHaveBeenCalled()
+  })
+
   it('leaves an image with no embedded workflow untouched', async () => {
     const { store, upload, addFiles } = harness()
 
