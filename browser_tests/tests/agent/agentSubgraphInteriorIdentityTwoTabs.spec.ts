@@ -572,7 +572,11 @@ test.describe(
       expect(promptTexts(saved)).toEqual(texts)
       expect(promptTexts(exported)).toEqual(texts)
 
+      // Each host adds a distinct prompt absent from the file, so neither
+      // canvas check can pass before that host's catch-up arrives.
+      const later = [1300, 1300]
       const independent = agentSubgraphHostDocFor(exported)
+      independent.apply([addPrompt(laterId, later, 'import peer')])
       const imported = await openTwoTabs(
         browser,
         agentFlagEnabled,
@@ -580,11 +584,15 @@ test.describe(
         exported,
       )
       try {
-        await expectEveryTab(imported.tabs, original)
+        await expectEveryTab(imported.tabs, [
+          ...original,
+          at(later, 'import peer'),
+        ])
       } finally {
         await imported.close()
       }
 
+      host.apply([addPrompt(laterId, later, 'reopen peer')])
       const reopened = await openTwoTabs(
         browser,
         agentFlagEnabled,
@@ -592,7 +600,10 @@ test.describe(
         exported,
       )
       try {
-        await expectEveryTab(reopened.tabs, original)
+        await expectEveryTab(reopened.tabs, [
+          ...original,
+          at(later, 'reopen peer'),
+        ])
       } finally {
         await reopened.close()
       }
