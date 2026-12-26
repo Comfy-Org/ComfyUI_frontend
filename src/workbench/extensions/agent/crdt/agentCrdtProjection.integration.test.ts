@@ -335,6 +335,126 @@ describe('AgentCrdtProjection graph reconfiguration', () => {
     expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(false)
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25931#discussion_r5057734920
+  it('keeps a live-only connection that occupies a retained link input', () => {
+    const { graph, note } = buildLiveGraph()
+    const other = createRegisteredNode('TestSource', TestSource)
+    graph.add(other)
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+
+    const liveOnly = other.connect(0, note, 0)
+    expect(note.getInputLink(0)?.id).toBe(liveOnly?.id)
+
+    expect(projection.reconcileLinks(WORKFLOW_ID)).toMatchObject({
+      applied: false,
+    })
+    expect(note.getInputLink(0)?.origin_id).toBe(other.id)
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(false)
+  })
+
+  // Guard from the deleted-link inverse on #25935: an occupant the document
+  // already deleted predates the document and must not survive repair.
+  it('replaces an occupant the document deleted with the retained link', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const other = createRegisteredNode('TestSource', TestSource)
+    graph.add(other)
+    const stale = note.getInputLink(0)!
+    const saved = structuredClone(graph.serialize())
+    const { host, hostEdit, projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(saved),
+    )
+    onTestFinished(destroy)
+    const replacementId = 900
+    hostEdit(() => {
+      applyHostOp(host, {
+        ...HOST_OP,
+        op_id: 'd15c'.padEnd(32, '0'),
+        stamp: [2, HOST_OP.actor],
+        op: 'disconnect',
+        link_id: stale.id,
+        to_node: note.id,
+        to_slot: 0,
+      })
+      applyHostOp(host, {
+        ...HOST_OP,
+        op_id: 'c0nn'.padEnd(32, '0'),
+        stamp: [3, HOST_OP.actor],
+        op: 'connect',
+        link_id: replacementId,
+        from_node: other.id,
+        from_slot: 0,
+        to_node: note.id,
+        to_slot: 0,
+        link_type: 'IMAGE',
+      })
+    })
+    expect(note.getInputLink(0)?.origin_id).toBe(other.id)
+
+    graph.configure(saved)
+    const reopened = graph.getNodeById(note.id)!
+    expect(reopened.getInputLink(0)?.origin_id).toBe(source.id)
+
+    projection.reconcileLinks(WORKFLOW_ID)
+    expect(reopened.getInputLink(0)?.origin_id).toBe(other.id)
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25931#discussion_r5057734926
+  it('keeps failed repair evidence for a link a later repair skips as locally owned', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+
+    note.disconnectInput(0)
+    vi.spyOn(source, 'connect').mockImplementationOnce(() => {
+      throw new Error('configure repair failed')
+    })
+    projection.reconcileLinks(WORKFLOW_ID)
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+
+    projection.reconcileLinks(WORKFLOW_ID, (_nodeId, slot) => slot === 0)
+
+    expect(note.getInputLink(0)).toBeNull()
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+  })
+
+  it('keeps failed repair evidence for a skipped link while another link repairs', () => {
+    const { graph, source, note } = buildLiveGraph()
+    const second = createRegisteredNode('TestNote', TestNote)
+    graph.add(second)
+    source.connect(0, second, 0)
+    const { projection, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize()),
+    )
+    onTestFinished(destroy)
+
+    note.disconnectInput(0)
+    second.disconnectInput(0)
+    vi.spyOn(source, 'connect').mockImplementation(() => {
+      throw new Error('configure repair failed')
+    })
+    projection.reconcileLinks(WORKFLOW_ID)
+    vi.mocked(source.connect).mockRestore()
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+
+    projection.reconcileLinks(
+      WORKFLOW_ID,
+      (nodeId) => nodeId === String(note.id),
+    )
+
+    expect(second.getInputLink(0)?.origin_id).toBe(source.id)
+    expect(note.getInputLink(0)).toBeNull()
+    expect(projection.hasFailedRepair(WORKFLOW_ID)).toBe(true)
+  })
+
   it('does not reapply matching links or an unreadable document', () => {
     const { graph, note } = buildLiveGraph()
     const { host, hostEdit, projection, destroy } = bindAndCatchUp(

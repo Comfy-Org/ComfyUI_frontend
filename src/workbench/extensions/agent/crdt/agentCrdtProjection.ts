@@ -502,11 +502,21 @@ export class AgentCrdtProjection {
     const links = withoutOwnedInputs(
       doc,
       [...docLinks.keys()].filter(
-        (key) => !this.applier.documentLinkIsPresent(doc, key),
+        (key) =>
+          !this.applier.documentLinkIsPresent(doc, key) &&
+          !this.applier.documentLinkInputHeldLiveOnly(doc, key),
       ),
       ownsInput,
     )
-    target.failedRepair = null
+    // Evidence of an earlier failure on this graph outlives a repair that
+    // skips its link; only an attempt that succeeds, or hasFailedRepair, ends it.
+    const carried = [
+      ...(target.failedRepair?.graph === graph
+        ? target.failedRepair.links
+        : []),
+    ].filter((key) => !links.has(key))
+    target.failedRepair =
+      carried.length > 0 ? { graph, links: new Set(carried) } : null
     if (links.size === 0) return { applied: false, nodes: EMPTY_DELTA }
     const { outcome } = this.project(
       workflowId,
@@ -518,7 +528,8 @@ export class AgentCrdtProjection {
       },
       'merge',
     )
-    if (outcome.failureCount > 0) target.failedRepair = { graph, links }
+    if (outcome.failureCount > 0)
+      target.failedRepair = { graph, links: new Set([...carried, ...links]) }
     return outcome
   }
 

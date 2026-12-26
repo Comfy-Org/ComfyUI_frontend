@@ -1614,6 +1614,31 @@ export class LiveGraphApplier {
     )
   }
 
+  /**
+   * True when the live input this document link targets holds another link
+   * the document neither carries nor ever deleted: a live-only connection,
+   * such as a local connect not yet echoed. An occupant the document deleted
+   * predates the document and does not count.
+   */
+  documentLinkInputHeldLiveOnly(doc: Y.Doc, key: string): boolean {
+    const graph = this.deps.getGraph()
+    const link = readDocLink(doc, key)
+    if (!graph || !link) return false
+    const target = graph.getNodeById(toNodeId(link.target))
+    if (!target) return false
+    const targetSlot = findLiveInputSlot(
+      target,
+      readDocSlotNames(doc, link.target, 'inputs'),
+      link.targetSlot,
+    )
+    const occupant = target.inputs[targetSlot]?.link
+    if (occupant == null || String(occupant) === key) return false
+    if (!graph.links.has(occupant)) return false
+    const docLinks = linksMap(doc)
+    const occupantKey = String(occupant)
+    return !docLinks.has(occupantKey) && !removedKeys(docLinks).has(occupantKey)
+  }
+
   /** Applies the collected changes of one delivered frame to the live graph. */
   applyChanges(
     doc: Y.Doc,

@@ -1398,6 +1398,8 @@ function startAgentCrdtFollower(
     workflowId: string,
     outcome: FrameOutcome,
   ): void => {
+    // retryFailedProjection acknowledges and reports these once it recovers.
+    if (projection.hasPendingFailure(workflowId)) return
     if (projectionAppliedCleanly(outcome))
       notifyPendingFramesApplied(
         workflowId,

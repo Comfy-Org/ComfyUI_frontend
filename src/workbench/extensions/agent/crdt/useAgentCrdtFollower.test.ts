@@ -3053,6 +3053,68 @@ describe('useAgentCrdtFollower', () => {
       unmount()
     })
 
+    it('does not acknowledge deferred frames on a clean live frame while an older projection still fails', async () => {
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25931#discussion_r5057734934
+      const graph = shallowRef<LGraph | null>(null)
+      const onAppliedUpdate = vi.fn()
+      const deferredAcks = () =>
+        onAppliedUpdate.mock.calls
+          .flat()
+          .filter((ack: { opIds: string[] }) => ack.opIds.length > 0)
+      const { unmount } = mountFollower('wf-1', true, () => graph.value, {
+        onAppliedUpdate,
+      })
+      projectionState.applyFrame.mockReturnValue(
+        projectionState.notApplied({ added: ['3'], removed: [] }),
+      )
+      projectionState.applyCollected.mockReturnValueOnce(
+        projectionState.applied([], { added: ['3'], removed: [] }, 1),
+      )
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 9,
+        actor: 'agent:thread:turn-a',
+        opIds: ['op-a'],
+      })
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 10,
+        actor: 'agent:thread:turn-b',
+        opIds: ['op-b'],
+      })
+      projectionState.hasPendingFailure.mockReturnValue(true)
+      graph.value = fakeGraph
+      await nextTick()
+
+      projectionState.retryFailed.mockReturnValueOnce(
+        projectionState.applied([], projectionState.NO_NODES, 1),
+      )
+      projectionState.applyFrame.mockReturnValueOnce(projectionState.applied())
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 11,
+        actor: 'human:someone:tab-7',
+      })
+
+      expect(deferredAcks()).toEqual([])
+
+      projectionState.hasPendingFailure.mockReturnValue(false)
+      projectionState.retryFailed.mockReturnValueOnce(projectionState.applied())
+      projectionState.applyFrame.mockReturnValueOnce(projectionState.applied())
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 12,
+        actor: 'human:someone:tab-7',
+      })
+
+      expect(deferredAcks()).toEqual([
+        { workflowId: 'wf-1', opIds: ['op-a'], isLive: true },
+        { workflowId: 'wf-1', opIds: ['op-b'], isLive: true },
+      ])
+      unmount()
+    })
+
     it('does not report a deferred batch that changed nothing and did not fail', async () => {
       const graph = shallowRef<LGraph | null>(null)
       const { unmount } = mountFollower('wf-1', true, () => graph.value)
