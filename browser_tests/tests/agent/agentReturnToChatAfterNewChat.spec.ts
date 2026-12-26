@@ -49,8 +49,8 @@ const places = [
   { label: 'new tab', open: newTab },
 ]
 const newChats = [
-  { label: 'new chat left empty', fill: leaveEmpty },
-  { label: 'new chat sent', fill: sendInNewChat },
+  { label: 'new chat left empty', fill: leaveEmpty, sends: 1 },
+  { label: 'new chat sent', fill: sendInNewChat, sends: 2 },
 ]
 const cases = workflows.flatMap((workflow) =>
   places.flatMap((place) =>
@@ -59,6 +59,7 @@ const cases = workflows.flatMap((workflow) =>
       prepare: workflow.prepare,
       open: place.open,
       fill: newChat.fill,
+      sends: newChat.sends,
     })),
   ),
 )
@@ -69,14 +70,15 @@ test.describe(
   () => {
     test.use({ conversationCase: CONVERSATION_CASE, humanOpsHost: 'apply' })
 
-    for (const { name, prepare, open, fill } of cases) {
+    for (const { name, prepare, open, fill, sends } of cases) {
       test(`${name}: the earlier chat keeps its workflow`, async ({
         agentConversation,
         newChat,
         page,
       }) => {
         test.setTimeout(90_000)
-        const { panel, topbar } = agentConversation
+        const { panel, topbar, summaries } = agentConversation
+        const reply = panel.getByTestId('markdown-stream')
         const firstPrompt =
           agentConversation.conversation.turns[0].request.content
         const unavailable = panel.getByText(
@@ -95,13 +97,20 @@ test.describe(
             return (await topbar.getActiveTabName()).trim()
           })
 
+        await expect(reply).toBeVisible()
+        const replyText = await reply.innerText()
+        const summaryText = await summaries.innerText()
+
         await test.step('user starts a new chat', async () => {
           await open(agentConversation, tabName)
           await panel
             .getByRole('button', { name: enMessages.agent.newChat })
             .click()
           await expect(bubbles).toHaveCount(0)
+          await expect(reply).toHaveCount(0)
+          await expect(summaries).toHaveCount(0)
           await fill(agentConversation, tabName)
+          await expect.poll(() => newChat.postedTurns().length).toBe(sends)
         })
 
         await test.step('user returns to the first chat from history', async () => {
@@ -115,6 +124,11 @@ test.describe(
           await row.click()
           await expect(bubbles).toHaveCount(1)
           await expect(bubbles).toContainText(firstPrompt.slice(0, 60))
+          await expect(reply).toBeVisible()
+          await expect(reply).toHaveText(replyText, { useInnerText: true })
+          await expect(summaries).toBeVisible()
+          await expect(summaries).toHaveText(summaryText)
+          expect(newChat.postedTurns()).toHaveLength(sends)
           await expect(unavailable).toBeHidden()
           await expect
             .poll(async () => (await topbar.getActiveTabName()).trim())
