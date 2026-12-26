@@ -61,11 +61,11 @@ export function createPostHogUrlQueryScrub() {
   }
 }
 
-function redactInviteTokens(bag?: Record<string, unknown>): void {
+/** Hides the workspace invite token in every URL or query string directly in the bag. */
+export function redactInviteTokens(bag?: Record<string, unknown>): void {
   if (!bag) return
   for (const [key, value] of Object.entries(bag)) {
-    if (typeof value === 'string' && /^https?:\/\//.test(value))
-      bag[key] = redactInviteToken(value)
+    if (typeof value === 'string') bag[key] = redactInviteToken(value)
   }
 }
 

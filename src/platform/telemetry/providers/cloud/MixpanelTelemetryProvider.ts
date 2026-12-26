@@ -1,4 +1,5 @@
 import { CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE } from '@comfyorg/account-core/billing'
+import { redactInviteTokens } from '@comfyorg/shared-frontend-utils/piiUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   AuthMetadata,
@@ -40,7 +41,7 @@ import {
   TelemetryEvents,
 } from '@comfyorg/telemetry/types'
 import { omit } from 'es-toolkit'
-import type { OverridedMixpanel } from 'mixpanel-browser'
+import type { BeforeSendHookPayload, OverridedMixpanel } from 'mixpanel-browser'
 import { watch } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
@@ -69,6 +70,17 @@ const TELEMETRY_EVENT_SET = new Set<string>([
 interface QueuedEvent {
   eventName: TelemetryEventName
   properties?: TelemetryEventProperties
+}
+
+const inviteTokenRedactionHooks = {
+  before_send_events: (event: BeforeSendHookPayload) => {
+    redactInviteTokens(event.properties)
+    return event
+  },
+  before_send_people: (update: { $set_once?: Record<string, unknown> }) => {
+    redactInviteTokens(update.$set_once)
+    return update
+  },
 }
 
 /**
@@ -113,6 +125,7 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
               api_host: 'https://mp.comfy.org',
               cross_subdomain_cookie: true,
               persistence: 'cookie',
+              hooks: inviteTokenRedactionHooks,
               loaded: () => {
                 this.isInitialized = true
                 this.flushEventQueue() // flush events that were queued while initializing
