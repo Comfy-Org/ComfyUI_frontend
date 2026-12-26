@@ -56,6 +56,7 @@ describe('core extensions', () => {
       'Comfy.NoteNode',
       'Comfy.Painter',
       'Comfy.PreviewAny',
+      'Comfy.PrimitiveCombo',
       'Comfy.saveText',
       'Comfy.RerouteNode',
       'Comfy.SaveImageExtraOutput',

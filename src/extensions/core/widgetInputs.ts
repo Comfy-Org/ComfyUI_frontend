@@ -11,6 +11,7 @@ import { intersection } from 'es-toolkit/compat'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
+import { t } from '@/i18n'
 import { createWidgetRestorationState } from '@/lib/litegraph/src/LGraphNode'
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type {
@@ -341,8 +342,16 @@ export class PrimitiveNode extends LGraphNode {
         !inputData[1]?.control_after_generate &&
         (widget.type === 'number' || widget.type === 'combo')
       ) {
-        addValueControlWidgets(this, widget, 'fixed', undefined, inputData)
-        if (this.widgets?.[1]) widget.linkedWidgets = [this.widgets[1]]
+        const controls = addValueControlWidgets(
+          this,
+          widget,
+          'fixed',
+          undefined,
+          inputData,
+        )
+        widget.linkedWidgets = [controls[0]]
+        const filter = controls.at(1)
+        if (filter) filter.label = t('g.options_filter')
       }
       for (const [index, control] of this.widgets?.slice(1).entries() ?? [])
         this._restoreSavedValue(control, index + 1)
