@@ -24,6 +24,7 @@ import {
 import { load3dHost } from '@/extensions/core/load3d/load3dHost'
 import { isKeepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
+import { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -238,6 +239,7 @@ describe('useLoad3d', () => {
         }),
       )
       expect(nodeToLoad3dMap.has(mockNode)).toBe(true)
+      expect(useLoad3dService().getLoad3d(mockNode)).toBe(mockLoad3d)
     })
 
     it('should restore configurations from node', async () => {

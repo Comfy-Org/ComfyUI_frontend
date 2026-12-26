@@ -12,6 +12,7 @@ import {
   preview3DExtension,
   save3DAdvancedExtension,
 } from '@/extensions/core/load3d/load3d'
+import { load3dAdvancedExtension } from '@/extensions/core/load3d/load3dAdvanced'
 import type { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { ComfyApp } from '@/scripts/app'
@@ -1036,7 +1037,7 @@ describe('Comfy.Save3DAdvanced.nodeCreated', () => {
   })
 })
 
-describe('Comfy.Load3D scene widget serializeValue caching', () => {
+describe('Load 3D scene serialization', () => {
   beforeEach(setupBaseMocks)
 
   function makeFullFakeLoad3d() {
@@ -1058,6 +1059,72 @@ describe('Comfy.Load3D scene widget serializeValue caching', () => {
       getRecordingData: vi.fn(() => null),
     }
   }
+
+  it('serializes Advanced metadata after the pending model and camera settle', async () => {
+    const sceneWidget: FakeWidget = { name: 'viewport_state', value: '' }
+    const node = makeLoad3DNode({
+      comfyClass: 'Load3DAdvanced',
+      widgets: [
+        { name: 'model_file', value: 'chair.glb' },
+        { name: 'width', value: 512 },
+        { name: 'height', value: 768 },
+        sceneWidget,
+      ],
+    })
+    let releaseLoad!: () => void
+    const promise = new Promise<void>((resolve) => {
+      releaseLoad = resolve
+    })
+    let loaded = false
+    const camera = { position: { x: 3, y: 4, z: 5 } }
+    const model = {
+      position: { x: 1, y: 2, z: 3 },
+      quaternion: { x: 0, y: 0, z: 0, w: 1 },
+      scale: { x: 2, y: 3, z: 4 },
+    }
+    nodeToLoad3dMap.set(node, {
+      ...makeFullFakeLoad3d(),
+      whenLoadIdle: () => promise,
+      getCameraState: () => (loaded ? camera : null),
+      getModelInfo: () => (loaded ? model : null),
+    })
+    await load3dAdvancedExtension.nodeCreated!(node, app)
+
+    const pending = sceneWidget.serializeValue!()
+    loaded = true
+    releaseLoad()
+
+    expect(await pending).toEqual({
+      camera_info: camera,
+      model_3d_info: [model],
+      light_info: { lights: [] },
+    })
+    expect(node.properties['Camera Config']).toMatchObject({ state: camera })
+  })
+
+  it('does not serialize a viewer removed during its pending model load', async () => {
+    const sceneWidget: FakeWidget = { name: 'viewport_state', value: '' }
+    const node = makeLoad3DNode({
+      comfyClass: 'Load3DAdvanced',
+      widgets: [sceneWidget],
+    })
+    let releaseLoad!: () => void
+    const promise = new Promise<void>((resolve) => {
+      releaseLoad = resolve
+    })
+    nodeToLoad3dMap.set(node, {
+      ...makeFullFakeLoad3d(),
+      whenLoadIdle: () => promise,
+    })
+    await load3dAdvancedExtension.nodeCreated!(node, app)
+
+    const pending = sceneWidget.serializeValue!()
+    nodeToLoad3dMap.delete(node)
+    releaseLoad()
+
+    expect(await pending).toBeNull()
+    expect(node.properties).not.toHaveProperty('Camera Config')
+  })
 
   async function setup() {
     const useLoad3dModule =

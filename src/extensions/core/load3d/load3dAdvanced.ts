@@ -66,6 +66,8 @@ export const load3dAdvancedExtension: ComfyExtension = {
           console.error('No load3d instance found for node')
           return null
         }
+        await currentLoad3d.whenLoadIdle()
+        if (nodeToLoad3dMap.get(node) !== currentLoad3d) return null
         return snapshotLoad3dState(node, currentLoad3d)
       }
     })
