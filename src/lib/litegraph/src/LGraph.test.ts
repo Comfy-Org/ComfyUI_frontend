@@ -317,6 +317,27 @@ describe('LGraph', () => {
       extra: { workflowRendererVersion: 'Vue' },
     })
   })
+
+  it('loads a workflow saved with a null config as an empty config', () => {
+    const graph = new LGraph()
+    graph.configure({
+      id: createUuidv4(),
+      version: 1,
+      revision: 0,
+      state: {
+        lastGroupId: 0,
+        lastNodeId: 0,
+        lastLinkId: 0,
+        lastRerouteId: 0,
+      },
+      config: null,
+      extra: {},
+    } as unknown as SerialisableGraph)
+
+    expect(graph.config).toEqual({})
+    expect(graph.config.links_ontop).toBeUndefined()
+    expect(graph.asSerialisable().config).toEqual({})
+  })
   it('normalizes legacy numeric node ids when adding nodes', () => {
     const graph = new LGraph()
     const unassignedNode = new LGraphNode('legacy-unassigned')

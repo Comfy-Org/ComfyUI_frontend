@@ -174,12 +174,13 @@ jobs:
           cp .github/scripts/preview-auth.mts "$RUNNER_TEMP/preview-auth/"
           cd "$RUNNER_TEMP/preview-auth"
           npm install --ignore-scripts --no-audit --no-fund @playwright/test@1.63.0
-          ./node_modules/.bin/playwright install --with-deps chromium
+          ./node_modules/.bin/playwright install --with-deps chromium firefox
       - name: Verify live authentication on this revision
         working-directory: ${{ runner.temp }}/preview-auth
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BROWSERS: chromium,firefox
           SMOKE_UNIFIED_AUTH_TEST_EMAIL: ${{ vars.E2E_CLOUD_EMAIL }}
           SMOKE_UNIFIED_AUTH_TEST_PASSWORD: ${{ secrets.E2E_CLOUD_PASSWORD }}
         run: node --experimental-strip-types preview-auth.mts
@@ -302,7 +303,7 @@ jobs:
           cp .github/scripts/preview-auth{,.fixture}.mts "$RUNNER_TEMP/preview-fixture/"
           cd "$RUNNER_TEMP/preview-fixture"
           npm install --ignore-scripts --no-audit --no-fund @playwright/test@1.63.0
-          ./node_modules/.bin/playwright install --with-deps chromium
+          ./node_modules/.bin/playwright install --with-deps chromium firefox
           node --experimental-strip-types preview-auth.fixture.mts
 
   setup:

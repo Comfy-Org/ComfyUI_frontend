@@ -592,6 +592,9 @@ describe('useExecutionStore - workflowStatus', () => {
       error: 'CUDA out of memory. Tried to allocate 2.00 GiB',
       exceptionType: 'torch.OutOfMemoryError',
       catalogId: 'out_of_memory',
+      is_template: false,
+      is_app: false,
+      is_app_mode: false,
     })
   })
 
@@ -2868,6 +2871,9 @@ describe('useExecutionStore - WebSocket event handlers', () => {
 
       expect(useTelemetry()?.trackExecutionSuccess).toHaveBeenCalledWith({
         jobId: 'job-1',
+        is_template: false,
+        is_app: false,
+        is_app_mode: false,
       })
       expect(useTelemetry()?.trackSharedWorkflowRun).toHaveBeenCalledWith({
         job_id: 'job-1',
@@ -2947,6 +2953,840 @@ describe('useExecutionStore - WebSocket event handlers', () => {
         view_mode: 'app',
         is_app_mode: true,
       })
+    })
+
+    it('preserves snapshotted search_id and workflow context across canvas tab switches into execution_success', () => {
+      const searchWorkflow = fromPartial<LoadedComfyWorkflow>({
+        activeState: { id: 'workflow-search', extra: { linearMode: true } },
+        initialState: { id: 'workflow-search', extra: { linearMode: true } },
+        path: 'workflows/flux_inpaint.app.json',
+        filename: 'flux_inpaint',
+        fullFilename: 'flux_inpaint.app.json',
+        initialMode: 'app',
+        searchId: 'search-id-tab-1',
+        searchSessionId: 'search-session-1',
+      })
+      const otherTabWorkflow = fromPartial<LoadedComfyWorkflow>({
+        activeState: { id: 'workflow-other' },
+        initialState: { id: 'workflow-other' },
+        path: 'workflows/custom_blank.json',
+        filename: 'custom_blank',
+        fullFilename: 'custom_blank.json',
+        initialMode: 'graph',
+      })
+      useWorkflowStore().activeWorkflow = searchWorkflow
+
+      store.storeJob({
+        nodes: ['a'],
+        id: 'job-search-1',
+        promptOutput: {
+          a: createPromptNode('Node A', 'NodeA'),
+        },
+        workflow: searchWorkflow,
+        mode: 'app',
+        executionSnapshot: {
+          workflow_name: 'flux_inpaint.app',
+          is_template: true,
+          is_app: true,
+          is_app_mode: true,
+          search_id: 'search-id-tab-1',
+          search_session_id: 'search-session-1',
+        },
+      })
+
+      useWorkflowStore().activeWorkflow = otherTabWorkflow
+      searchWorkflow.searchId = undefined
+      searchWorkflow.searchSessionId = undefined
+
+      fire('execution_start', { prompt_id: 'job-search-1', timestamp: 0 })
+      fire('execution_success', { prompt_id: 'job-search-1', timestamp: 0 })
+
+      expect(useTelemetry()?.trackExecutionSuccess).toHaveBeenCalledWith({
+        jobId: 'job-search-1',
+        workflow_name: 'flux_inpaint.app',
+        is_template: true,
+        is_app: true,
+        is_app_mode: true,
+        search_id: 'search-id-tab-1',
+        search_session_id: 'search-session-1',
+      })
+
+      store.storeJob({
+        nodes: ['b'],
+        id: 'job-other-2',
+        promptOutput: {
+          b: createPromptNode('Node B', 'NodeB'),
+        },
+        workflow: otherTabWorkflow,
+        mode: 'graph',
+      })
+      fire('execution_success', { prompt_id: 'job-other-2', timestamp: 0 })
+
+      expect(useTelemetry()?.trackExecutionSuccess).toHaveBeenLastCalledWith({
+        jobId: 'job-other-2',
+        is_template: false,
+        is_app: false,
+        is_app_mode: false,
+      })
+    })
+
+    it('omits private workflow_name on execution_error when is_template is false and keeps it for templates', () => {
+      const privateWorkflow = fromPartial<LoadedComfyWorkflow>({
+        activeState: { id: 'workflow-private' },
+        initialState: { id: 'workflow-private' },
+        path: 'workflows/secret_client_brief.json',
+        filename: 'secret_client_brief',
+        fullFilename: 'secret_client_brief.json',
+        initialMode: 'graph',
+      })
+      const templateWorkflow = fromPartial<LoadedComfyWorkflow>({
+        activeState: { id: 'workflow-template' },
+        initialState: { id: 'workflow-template' },
+        path: 'workflows/flux_dev.json',
+        filename: 'flux_dev',
+        fullFilename: 'flux_dev.json',
+        initialMode: 'graph',
+        templateName: 'flux_dev',
+      })
+
+      Object.assign(useWorkflowStore(), {
+        openWorkflows: [privateWorkflow, templateWorkflow],
+      })
+
+      store.storeJob({
+        nodes: ['a'],
+        id: 'job-err-private',
+        promptOutput: { a: createPromptNode('Node A', 'NodeA') },
+        workflow: privateWorkflow,
+        mode: 'graph',
+      })
+      fire('execution_error', {
+        prompt_id: 'job-err-private',
+        node_id: 'a',
+        node_type: 'NodeA',
+        exception_message: 'boom',
+        exception_type: 'RuntimeError',
+        executed: [],
+        traceback: [],
+        current_inputs: {},
+        current_outputs: {},
+        timestamp: 0,
+      })
+
+      expect(useTelemetry()?.trackExecutionError).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          jobId: 'job-err-private',
+          is_template: false,
+          is_app: false,
+          is_app_mode: false,
+        }),
+      )
+      expect(
+        vi.mocked(useTelemetry()!.trackExecutionError).mock.lastCall?.[0],
+      ).not.toHaveProperty('workflow_name')
+
+      store.storeJob({
+        nodes: ['b'],
+        id: 'job-err-template',
+        promptOutput: { b: createPromptNode('Node B', 'NodeB') },
+        workflow: templateWorkflow,
+        mode: 'graph',
+      })
+      fire('execution_error', {
+        prompt_id: 'job-err-template',
+        node_id: 'b',
+        node_type: 'NodeB',
+        exception_message: 'boom',
+        exception_type: 'RuntimeError',
+        executed: [],
+        traceback: [],
+        current_inputs: {},
+        current_outputs: {},
+        timestamp: 0,
+      })
+
+      expect(useTelemetry()?.trackExecutionError).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          jobId: 'job-err-template',
+          workflow_name: 'flux_dev',
+          is_template: true,
+        }),
+      )
+    })
+
+    it('defers execution_success attribution until storeJob attaches snapshot when WS finishes first during an in-flight submission', () => {
+      const workflow = createQueuedWorkflow('flux_inpaint.app')
+      workflow.searchId = 'search-early-1'
+      workflow.searchSessionId = 'session-early-1'
+
+      store.beginQueueSubmission()
+      fire('execution_start', { prompt_id: 'job-early-1', timestamp: 0 })
+      fire('execution_success', { prompt_id: 'job-early-1', timestamp: 0 })
+
+      expect(useTelemetry()?.trackExecutionSuccess).not.toHaveBeenCalled()
+
+      store.storeJob({
+        nodes: ['a'],
+        id: 'job-early-1',
+        promptOutput: {
+          a: createPromptNode('Node A', 'NodeA'),
+        },
+        workflow,
+        mode: 'app',
+        executionSnapshot: {
+          workflow_name: 'flux_inpaint.app',
+          is_template: true,
+          is_app: true,
+          is_app_mode: true,
+          search_id: 'search-early-1',
+          search_session_id: 'session-early-1',
+        },
+      })
+      store.endQueueSubmission()
+
+      vi.advanceTimersByTime(5_000)
+
+      expect(
+        useTelemetry()?.trackExecutionSuccess,
+      ).toHaveBeenCalledExactlyOnceWith({
+        jobId: 'job-early-1',
+        workflow_name: 'flux_inpaint.app',
+        is_template: true,
+        is_app: true,
+        is_app_mode: true,
+        search_id: 'search-early-1',
+        search_session_id: 'session-early-1',
+      })
+      expect(store.queuedJobs['job-early-1']).toBeUndefined()
+    })
+
+    it('emits execution_success and execution_error immediately for agent-started or pre-reload runs when no submission is in flight', () => {
+      const agentWorkflow = fromPartial<LoadedComfyWorkflow>({
+        activeState: { id: 'workflow-agent' },
+        initialState: { id: 'workflow-agent' },
+        path: 'workflows/agent_run.json',
+        filename: 'agent_run',
+        fullFilename: 'agent_run.json',
+        initialMode: 'graph',
+      })
+      Object.assign(useWorkflowStore(), { openWorkflows: [agentWorkflow] })
+
+      fire('execution_start', { prompt_id: 'job-pre-reload', timestamp: 0 })
+      fire('execution_success', { prompt_id: 'job-pre-reload', timestamp: 0 })
+
+      expect(
+        useTelemetry()?.trackExecutionSuccess,
+      ).toHaveBeenCalledExactlyOnceWith({
+        jobId: 'job-pre-reload',
+      })
+
+      store.registerJobOwner('job-agent-err', agentWorkflow)
+      fire('execution_error', {
+        prompt_id: 'job-agent-err',
+        node_id: '4',
+        node_type: 'KSampler',
+        exception_message: 'boom',
+        exception_type: 'RuntimeError',
+        executed: [],
+        traceback: [],
+        current_inputs: {},
+        current_outputs: {},
+        timestamp: 0,
+      })
+
+      expect(
+        useTelemetry()?.trackExecutionError,
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          jobId: 'job-agent-err',
+          nodeId: '4',
+          nodeType: 'KSampler',
+        }),
+      )
+    })
+
+    it('settles confirmed execution_success when POST metadata never arrives without leaking another active tab', () => {
+      const otherTabWorkflow = createQueuedWorkflow('other_search_tab')
+      otherTabWorkflow.searchId = 'search-other-tab'
+      otherTabWorkflow.searchSessionId = 'session-other-tab'
+      useWorkflowStore().activeWorkflow = otherTabWorkflow
+
+      store.beginQueueSubmission()
+      fire('execution_start', { prompt_id: 'job-no-post-1', timestamp: 0 })
+      fire('execution_success', { prompt_id: 'job-no-post-1', timestamp: 0 })
+
+      expect(useTelemetry()?.trackExecutionSuccess).not.toHaveBeenCalled()
+
+      vi.advanceTimersByTime(5_000)
+      store.endQueueSubmission()
+
+      expect(
+        useTelemetry()?.trackExecutionSuccess,
+      ).toHaveBeenCalledExactlyOnceWith({
+        jobId: 'job-no-post-1',
+      })
+    })
+
+    it('settles pending execution_success immediately when an in-flight submission finishes without storing job metadata', () => {
+      const otherTabWorkflow = createQueuedWorkflow('other_search_tab')
+      otherTabWorkflow.searchId = 'search-other-tab'
+      useWorkflowStore().activeWorkflow = otherTabWorkflow
+
+      store.beginQueueSubmission()
+      fire('execution_start', { prompt_id: 'job-post-fail-1', timestamp: 0 })
+      fire('execution_success', { prompt_id: 'job-post-fail-1', timestamp: 0 })
+
+      expect(useTelemetry()?.trackExecutionSuccess).not.toHaveBeenCalled()
+
+      store.endQueueSubmission()
+
+      expect(
+        useTelemetry()?.trackExecutionSuccess,
+      ).toHaveBeenCalledExactlyOnceWith({
+        jobId: 'job-post-fail-1',
+      })
+    })
+
+    it('emits execution_success and execution_error immediately for agent-owned jobs even while an unrelated page submission is in flight', () => {
+      const agentWorkflow = fromPartial<LoadedComfyWorkflow>({
+        activeState: { id: 'workflow-agent-concurrent' },
+        initialState: { id: 'workflow-agent-concurrent' },
+        path: 'workflows/agent_concurrent.json',
+        filename: 'agent_concurrent',
+        fullFilename: 'agent_concurrent.json',
+        initialMode: 'graph',
+      })
+      Object.assign(useWorkflowStore(), { openWorkflows: [agentWorkflow] })
+
+      store.beginQueueSubmission()
+      store.registerJobOwner('agent-job-1', agentWorkflow)
+      fire('execution_start', { prompt_id: 'agent-job-1', timestamp: 0 })
+      fire('execution_success', { prompt_id: 'agent-job-1', timestamp: 0 })
+
+      expect(
+        useTelemetry()?.trackExecutionSuccess,
+      ).toHaveBeenCalledExactlyOnceWith({
+        jobId: 'agent-job-1',
+      })
+
+      store.registerJobOwner('agent-job-err', agentWorkflow)
+      fire('execution_error', {
+        prompt_id: 'agent-job-err',
+        node_id: '5',
+        node_type: 'KSampler',
+        exception_message: 'boom',
+        exception_type: 'RuntimeError',
+        executed: [],
+        traceback: [],
+        current_inputs: {},
+        current_outputs: {},
+        timestamp: 0,
+      })
+
+      expect(
+        useTelemetry()?.trackExecutionError,
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          jobId: 'agent-job-err',
+          nodeId: '5',
+          nodeType: 'KSampler',
+        }),
+      )
+
+      store.endQueueSubmission()
+    })
+
+    it('keeps external agent job identity across unbindExecutionEvents and remount during an unrelated in-flight submission', () => {
+      const agentWorkflow = createQueuedWorkflow('workflows/agent_remount.json')
+      Object.assign(useWorkflowStore(), { openWorkflows: [agentWorkflow] })
+
+      store.registerJobOwner('agent-remount-success', agentWorkflow)
+      store.registerJobOwner('agent-remount-err', agentWorkflow)
+      store.beginQueueSubmission()
+      store.unbindExecutionEvents()
+      store.bindExecutionEvents()
+
+      fire('execution_start', {
+        prompt_id: 'agent-remount-success',
+        timestamp: 0,
+      })
+      fire('execution_success', {
+        prompt_id: 'agent-remount-success',
+        timestamp: 0,
+      })
+
+      expect(
+        useTelemetry()?.trackExecutionSuccess,
+      ).toHaveBeenCalledExactlyOnceWith({
+        jobId: 'agent-remount-success',
+      })
+
+      fire('execution_error', {
+        prompt_id: 'agent-remount-err',
+        node_id: '6',
+        node_type: 'KSampler',
+        exception_message: 'boom',
+        exception_type: 'RuntimeError',
+        executed: [],
+        traceback: [],
+        current_inputs: {},
+        current_outputs: {},
+        timestamp: 0,
+      })
+
+      expect(
+        useTelemetry()?.trackExecutionError,
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          jobId: 'agent-remount-err',
+          nodeId: '6',
+          nodeType: 'KSampler',
+        }),
+      )
+
+      store.endQueueSubmission()
+    })
+
+    it('emits execution_success and execution_error immediately for pre-reload jobs even when a later unrelated submission is in flight', () => {
+      const workflow = createQueuedWorkflow('workflows/pre_reload.json')
+      Object.assign(useWorkflowStore(), { openWorkflows: [workflow] })
+
+      fire('execution_start', { prompt_id: 'pre-reload-A', timestamp: 0 })
+      fire('execution_start', { prompt_id: 'pre-reload-err-A', timestamp: 0 })
+      store.ensureSessionWorkflowPath('pre-reload-err-A', workflow.path)
+
+      store.beginQueueSubmission()
+
+      fire('execution_success', { prompt_id: 'pre-reload-A', timestamp: 0 })
+      expect(
+        useTelemetry()?.trackExecutionSuccess,
+      ).toHaveBeenCalledExactlyOnceWith({
+        jobId: 'pre-reload-A',
+      })
+
+      fire('execution_error', {
+        prompt_id: 'pre-reload-err-A',
+        node_id: '8',
+        node_type: 'KSampler',
+        exception_message: 'boom',
+        exception_type: 'RuntimeError',
+        executed: [],
+        traceback: [],
+        current_inputs: {},
+        current_outputs: {},
+        timestamp: 0,
+      })
+      expect(
+        useTelemetry()?.trackExecutionError,
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          jobId: 'pre-reload-err-A',
+          nodeId: '8',
+          nodeType: 'KSampler',
+        }),
+      )
+
+      store.endQueueSubmission()
+    })
+
+    it('still defers page-job search attribution when the first queue list arrives while that submission is in flight', () => {
+      const workflow = createQueuedWorkflow('workflows/late_queue_list.json')
+      workflow.searchId = 'search-late-queue-1'
+      workflow.searchSessionId = 'session-late-queue-1'
+
+      store.beginQueueSubmission()
+      store.recordJobIdsAtLoad(['job-late-queue-1'])
+      fire('execution_start', { prompt_id: 'job-late-queue-1', timestamp: 0 })
+      fire('execution_success', { prompt_id: 'job-late-queue-1', timestamp: 0 })
+
+      expect(useTelemetry()?.trackExecutionSuccess).not.toHaveBeenCalled()
+
+      store.storeJob({
+        nodes: ['a'],
+        id: 'job-late-queue-1',
+        promptOutput: { a: createPromptNode('Node A', 'NodeA') },
+        workflow,
+        mode: 'graph',
+        executionSnapshot: {
+          workflow_name: 'late_queue_list',
+          is_template: true,
+          is_app: false,
+          is_app_mode: false,
+          search_id: 'search-late-queue-1',
+          search_session_id: 'session-late-queue-1',
+        },
+      })
+      store.endQueueSubmission()
+      vi.advanceTimersByTime(5_000)
+
+      expect(
+        useTelemetry()?.trackExecutionSuccess,
+      ).toHaveBeenCalledExactlyOnceWith({
+        jobId: 'job-late-queue-1',
+        workflow_name: 'late_queue_list',
+        is_template: true,
+        is_app: false,
+        is_app_mode: false,
+        search_id: 'search-late-queue-1',
+        search_session_id: 'session-late-queue-1',
+      })
+    })
+
+    it('emits execution_success immediately for a load-listed pre-reload job whose first socket event arrives during a later submission', () => {
+      store.recordJobIdsAtLoad(['pre-reload-listed'])
+
+      store.beginQueueSubmission()
+      fire('execution_start', { prompt_id: 'pre-reload-listed', timestamp: 0 })
+      fire('execution_success', {
+        prompt_id: 'pre-reload-listed',
+        timestamp: 0,
+      })
+
+      expect(
+        useTelemetry()?.trackExecutionSuccess,
+      ).toHaveBeenCalledExactlyOnceWith({
+        jobId: 'pre-reload-listed',
+      })
+
+      store.endQueueSubmission()
+    })
+
+    function fireUnownedError(promptId: string) {
+      fire('execution_error', {
+        prompt_id: promptId,
+        node_id: '1',
+        node_type: 'KSampler',
+        exception_message: 'boom',
+        exception_type: 'RuntimeError',
+        executed: [],
+        traceback: [],
+        current_inputs: {},
+        current_outputs: {},
+        timestamp: 0,
+      })
+    }
+
+    function fillUnownedErrorBuffer(prefix: string, count: number) {
+      for (let i = 1; i <= count; i++) {
+        fireUnownedError(`${prefix}-${i}`)
+      }
+    }
+
+    it('releases retained non-page job identities when unowned errors are evicted, unbound, or forgotten', () => {
+      fire('execution_start', { prompt_id: 'unowned-0', timestamp: 0 })
+      fireUnownedError('unowned-0')
+      fillUnownedErrorBuffer('unowned', MAX_PROGRESS_JOBS)
+
+      store.beginQueueSubmission()
+      fire('execution_start', { prompt_id: 'unowned-0', timestamp: 0 })
+      fire('execution_success', { prompt_id: 'unowned-0', timestamp: 0 })
+      expect(useTelemetry()?.trackExecutionSuccess).not.toHaveBeenCalled()
+      store.endQueueSubmission()
+      expect(useTelemetry()?.trackExecutionSuccess).toHaveBeenCalledTimes(1)
+
+      fire('execution_start', { prompt_id: 'unowned-unbind', timestamp: 0 })
+      fireUnownedError('unowned-unbind')
+      store.unbindExecutionEvents()
+      store.bindExecutionEvents()
+
+      store.beginQueueSubmission()
+      fire('execution_start', { prompt_id: 'unowned-unbind', timestamp: 0 })
+      fire('execution_success', { prompt_id: 'unowned-unbind', timestamp: 0 })
+      expect(useTelemetry()?.trackExecutionSuccess).toHaveBeenCalledTimes(1)
+      store.endQueueSubmission()
+      expect(useTelemetry()?.trackExecutionSuccess).toHaveBeenCalledTimes(2)
+
+      fire('execution_start', { prompt_id: 'pre-switch', timestamp: 0 })
+      store.forgetAllJobs()
+
+      store.beginQueueSubmission()
+      fire('execution_start', { prompt_id: 'pre-switch', timestamp: 0 })
+      fire('execution_success', { prompt_id: 'pre-switch', timestamp: 0 })
+      expect(useTelemetry()?.trackExecutionSuccess).toHaveBeenCalledTimes(2)
+      store.endQueueSubmission()
+      expect(useTelemetry()?.trackExecutionSuccess).toHaveBeenCalledTimes(3)
+    })
+
+    it('emits execution_success immediately for a stored job with failed-capture null snapshot while another submission is in flight', () => {
+      const workflow = createQueuedWorkflow('failed_capture')
+      store.storeJob({
+        nodes: ['a'],
+        id: 'job-null',
+        promptOutput: { a: createPromptNode('Node A', 'NodeA') },
+        workflow,
+        mode: 'graph',
+        executionSnapshot: null,
+      })
+
+      store.beginQueueSubmission()
+      fire('execution_start', { prompt_id: 'job-null', timestamp: 0 })
+      fire('execution_success', { prompt_id: 'job-null', timestamp: 0 })
+
+      expect(
+        useTelemetry()?.trackExecutionSuccess,
+      ).toHaveBeenCalledExactlyOnceWith({
+        jobId: 'job-null',
+      })
+
+      store.endQueueSubmission()
+    })
+
+    it('retains in-flight submission deferral across unbindExecutionEvents and remount so storeJob attaches search attribution', () => {
+      const workflow = createQueuedWorkflow('flux_remount')
+      workflow.searchId = 'search-A'
+      workflow.searchSessionId = 'session-A'
+
+      store.beginQueueSubmission()
+      store.unbindExecutionEvents()
+      store.bindExecutionEvents()
+
+      fire('execution_start', { prompt_id: 'job-remount-1', timestamp: 0 })
+      fire('execution_success', { prompt_id: 'job-remount-1', timestamp: 0 })
+
+      expect(useTelemetry()?.trackExecutionSuccess).not.toHaveBeenCalled()
+
+      store.storeJob({
+        nodes: ['a'],
+        id: 'job-remount-1',
+        promptOutput: { a: createPromptNode('Node A', 'NodeA') },
+        workflow,
+        mode: 'graph',
+        executionSnapshot: {
+          workflow_name: 'flux_remount',
+          is_template: true,
+          is_app: false,
+          is_app_mode: false,
+          search_id: 'search-A',
+          search_session_id: 'session-A',
+        },
+      })
+      store.endQueueSubmission()
+
+      vi.advanceTimersByTime(5_000)
+
+      expect(
+        useTelemetry()?.trackExecutionSuccess,
+      ).toHaveBeenCalledExactlyOnceWith({
+        jobId: 'job-remount-1',
+        workflow_name: 'flux_remount',
+        is_template: true,
+        is_app: false,
+        is_app_mode: false,
+        search_id: 'search-A',
+        search_session_id: 'session-A',
+      })
+    })
+
+    it('keeps error UI immediate while deferring execution_error telemetry until storeJob attaches snapshot during an in-flight submission', () => {
+      const workflowA = fromPartial<LoadedComfyWorkflow>({
+        instanceId: 'wf-early-err-instance',
+        activeState: { id: 'workflow-early-err' },
+        initialState: { id: 'workflow-early-err' },
+        path: 'workflows/flux_dev.json',
+        filename: 'flux_dev',
+        fullFilename: 'flux_dev.json',
+        initialMode: 'graph',
+        templateName: 'flux_dev',
+        searchId: 'search-A',
+        searchSessionId: 'session-A',
+      })
+      Object.assign(useWorkflowStore(), { openWorkflows: [workflowA] })
+
+      store.beginQueueSubmission()
+      store.ensureSessionWorkflowPath(
+        'job-early-err',
+        workflowA.path,
+        workflowA.instanceId,
+      )
+      fire('execution_error', {
+        prompt_id: 'job-early-err',
+        node_id: '7',
+        node_type: 'KSampler',
+        exception_message: 'boom',
+        exception_type: 'RuntimeError',
+        executed: [],
+        traceback: [],
+        current_inputs: {},
+        current_outputs: {},
+        timestamp: 0,
+      })
+
+      expect(
+        useExecutionErrorStore().executionErrorFor(
+          toRootGraphId('workflow-early-err'),
+        ),
+      ).toMatchObject({ prompt_id: 'job-early-err', node_id: '7' })
+      expect(useTelemetry()?.trackExecutionError).not.toHaveBeenCalled()
+
+      store.storeJob({
+        nodes: ['7'],
+        id: 'job-early-err',
+        promptOutput: { '7': createPromptNode('KSampler', 'KSampler') },
+        workflow: workflowA,
+        mode: 'graph',
+        executionSnapshot: {
+          workflow_name: 'flux_dev',
+          is_template: true,
+          is_app: false,
+          is_app_mode: false,
+          search_id: 'search-A',
+          search_session_id: 'session-A',
+        },
+      })
+      store.endQueueSubmission()
+
+      vi.advanceTimersByTime(5_000)
+
+      expect(
+        useTelemetry()?.trackExecutionError,
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          jobId: 'job-early-err',
+          nodeId: '7',
+          nodeType: 'KSampler',
+          workflow_name: 'flux_dev',
+          is_template: true,
+          search_id: 'search-A',
+          search_session_id: 'session-A',
+        }),
+      )
+      expect(store.queuedJobs['job-early-err']).toBeUndefined()
+    })
+
+    it('settles deferred execution_error when POST metadata never arrives without leaking another active tab', () => {
+      const workflowA = fromPartial<LoadedComfyWorkflow>({
+        instanceId: 'wf-early-err-unsettled-instance',
+        activeState: { id: 'workflow-early-err-unsettled' },
+        initialState: { id: 'workflow-early-err-unsettled' },
+        path: 'workflows/custom_a.json',
+        filename: 'custom_a',
+        fullFilename: 'custom_a.json',
+        initialMode: 'graph',
+      })
+      const otherTabWorkflow = createQueuedWorkflow('other_search_tab')
+      otherTabWorkflow.searchId = 'search-other-tab'
+      Object.assign(useWorkflowStore(), {
+        openWorkflows: [workflowA, otherTabWorkflow],
+        activeWorkflow: otherTabWorkflow,
+      })
+
+      store.beginQueueSubmission()
+      store.ensureSessionWorkflowPath(
+        'job-early-err-no-post',
+        workflowA.path,
+        workflowA.instanceId,
+      )
+      fire('execution_error', {
+        prompt_id: 'job-early-err-no-post',
+        node_id: '9',
+        node_type: 'KSampler',
+        exception_message: 'boom',
+        exception_type: 'RuntimeError',
+        executed: [],
+        traceback: [],
+        current_inputs: {},
+        current_outputs: {},
+        timestamp: 0,
+      })
+
+      expect(useTelemetry()?.trackExecutionError).not.toHaveBeenCalled()
+
+      vi.advanceTimersByTime(5_000)
+      store.endQueueSubmission()
+
+      expect(
+        useTelemetry()?.trackExecutionError,
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          jobId: 'job-early-err-no-post',
+          nodeId: '9',
+          nodeType: 'KSampler',
+        }),
+      )
+      expect(
+        vi.mocked(useTelemetry()!.trackExecutionError).mock.lastCall?.[0],
+      ).not.toHaveProperty('search_id')
+    })
+
+    it('settles pending execution_success on unbindExecutionEvents without dropping confirmed telemetry or double-emitting', () => {
+      const otherTabWorkflow = createQueuedWorkflow('other_search_tab')
+      otherTabWorkflow.searchId = 'search-other-tab'
+      useWorkflowStore().activeWorkflow = otherTabWorkflow
+
+      store.beginQueueSubmission()
+      fire('execution_start', { prompt_id: 'job-unbind-success', timestamp: 0 })
+      fire('execution_success', {
+        prompt_id: 'job-unbind-success',
+        timestamp: 0,
+      })
+
+      expect(useTelemetry()?.trackExecutionSuccess).not.toHaveBeenCalled()
+
+      store.unbindExecutionEvents()
+      store.endQueueSubmission()
+      vi.advanceTimersByTime(5_000)
+
+      expect(
+        useTelemetry()?.trackExecutionSuccess,
+      ).toHaveBeenCalledExactlyOnceWith({
+        jobId: 'job-unbind-success',
+      })
+    })
+
+    it('settles pending execution_error on unbindExecutionEvents without leaking active tab or double-emitting', () => {
+      const workflowA = fromPartial<LoadedComfyWorkflow>({
+        instanceId: 'wf-unbind-err-instance',
+        activeState: { id: 'workflow-unbind-err' },
+        initialState: { id: 'workflow-unbind-err' },
+        path: 'workflows/custom_unbind.json',
+        filename: 'custom_unbind',
+        fullFilename: 'custom_unbind.json',
+        initialMode: 'graph',
+      })
+      const otherTabWorkflow = createQueuedWorkflow('other_search_tab')
+      otherTabWorkflow.searchId = 'search-other-tab'
+      Object.assign(useWorkflowStore(), {
+        openWorkflows: [workflowA, otherTabWorkflow],
+        activeWorkflow: otherTabWorkflow,
+      })
+
+      store.beginQueueSubmission()
+      store.ensureSessionWorkflowPath(
+        'job-unbind-err',
+        workflowA.path,
+        workflowA.instanceId,
+      )
+      fire('execution_error', {
+        prompt_id: 'job-unbind-err',
+        node_id: '11',
+        node_type: 'KSampler',
+        exception_message: 'boom',
+        exception_type: 'RuntimeError',
+        executed: [],
+        traceback: [],
+        current_inputs: {},
+        current_outputs: {},
+        timestamp: 0,
+      })
+
+      expect(useTelemetry()?.trackExecutionError).not.toHaveBeenCalled()
+
+      store.unbindExecutionEvents()
+      store.endQueueSubmission()
+      vi.advanceTimersByTime(5_000)
+
+      expect(
+        useTelemetry()?.trackExecutionError,
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          jobId: 'job-unbind-err',
+          nodeId: '11',
+          nodeType: 'KSampler',
+        }),
+      )
+      expect(
+        vi.mocked(useTelemetry()!.trackExecutionError).mock.lastCall?.[0],
+      ).not.toHaveProperty('search_id')
     })
   })
 

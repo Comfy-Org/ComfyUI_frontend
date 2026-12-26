@@ -1,5 +1,6 @@
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
+import type { RemovedSlots } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import type { ComposerPrompt } from '@/workbench/extensions/agent/types/composerPrompt'
 import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
@@ -7,6 +8,7 @@ import type { WorkflowReference } from '@/workbench/extensions/agent/types/workf
 export type PromptQueueDraft = {
   prompt: ComposerPrompt
   attachments: ComposerAttachment[]
+  removedSlots?: RemovedSlots
 }
 
 export type PromptQueueItem = {
@@ -17,6 +19,7 @@ export type PromptQueueItem = {
   references: WorkflowReference[]
   nodes: SelectedNode[]
   target: ComfyWorkflow | null
+  removedSlots?: RemovedSlots
 }
 
 export type PromptQueueState = {

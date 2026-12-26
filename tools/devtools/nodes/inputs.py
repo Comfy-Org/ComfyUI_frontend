@@ -609,6 +609,35 @@ class NodeWithDynamicGroup(IO.ComfyNode):
         return IO.NodeOutput(json.dumps({"before": before, "loras": loras, "after": after}))
 
 
+class NodeWithManyWidgets(IO.ComfyNode):
+    WIDGETS_PER_TYPE = 8
+
+    @classmethod
+    def define_schema(cls):
+        return IO.Schema(
+            node_id="DevToolsNodeWithManyWidgets",
+            display_name="Node With Many Widgets",
+            category="DevTools",
+            description="A node with 40 native widgets of mixed types",
+            inputs=[
+                widget
+                for index in range(cls.WIDGETS_PER_TYPE)
+                for widget in (
+                    IO.Int.Input(f"int_{index}", default=index, min=0, max=100, tooltip="An integer"),
+                    IO.Float.Input(f"float_{index}", default=0.5, min=0.0, max=1.0, step=0.01, tooltip="A float"),
+                    IO.Combo.Input(f"combo_{index}", options=["first", "second", "third"], tooltip="A choice"),
+                    IO.Boolean.Input(f"boolean_{index}", default=False, tooltip="A toggle"),
+                    IO.String.Input(f"string_{index}", default="text", tooltip="A line of text"),
+                )
+            ],
+            outputs=[IO.String.Output("text")],
+        )
+
+    @classmethod
+    def execute(cls, **widgets):
+        return IO.NodeOutput(widgets["string_0"])
+
+
 class TestBranchNode(IO.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -667,6 +696,7 @@ NODE_CLASS_MAPPINGS = {
     "DevToolsNodeWithAdvancedSocketInput": NodeWithAdvancedSocketInput,
     "DevToolsNodeWithDynamicCombo": NodeWithDynamicCombo,
     "DevToolsBranchNode": TestBranchNode,
+    "DevToolsNodeWithManyWidgets": NodeWithManyWidgets,
 }
 
 if hasattr(_io, "_DynamicGroup"):
@@ -704,6 +734,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "DevToolsNodeWithAdvancedSocketInput": "Node With Advanced Socket Input",
     "DevToolsNodeWithDynamicCombo": "Node With Dynamic Combo",
     "DevToolsBranchNode": "Test Branch Node",
+    "DevToolsNodeWithManyWidgets": "Node With Many Widgets",
 }
 
 __all__ = [
