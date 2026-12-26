@@ -714,6 +714,7 @@ export const useWorkflowService = () => {
       }
       target.changeTracker?.prepareForSave()
       if (!(await saveNewWorkflowFile(target, newPath))) return false
+      if (target !== workflow) workflowStore.reportSavedAs(workflow, target)
     }
 
     useTelemetry()?.trackWorkflowSaved({ is_app: isApp, is_new: true })
