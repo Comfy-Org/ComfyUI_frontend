@@ -21,6 +21,10 @@ function setInteriorWidget(
   }
 }
 
+function setTitle(value: string, field = 'title'): GraphOperation {
+  return { op: 'set_node_field', node_id: 7, field, value } as GraphOperation
+}
+
 const SAMPLER = { definitionId: 'def', nodeId: '7' }
 const resolveSampler = (path: readonly string[]) =>
   path.at(-1) === '7' ? SAMPLER : null
@@ -219,5 +223,43 @@ describe('LocalWidgetWrites', () => {
     expect(writes.holds('7', 'text', 'agent')).toBe(false)
     expect(writes.holdsInterior(SAMPLER, 'steps', 30)).toBe(false)
     expect(writes.notedDefinition(setInteriorWidget(42))).toBeUndefined()
+  })
+
+  describe('node titles', () => {
+    it('holds a differing document title while a rename is out', () => {
+      const writes = new LocalWidgetWrites()
+      writes.note([setTitle('Mine')])
+      expect(writes.holdsField('7', 'title', 'Theirs')).toBe(true)
+      // A widget of the same name is a different register.
+      expect(writes.holds('7', 'title', 'Theirs')).toBe(false)
+      expect(writes.holdsField('7', 'title', 'Mine')).toBe(false)
+      expect(writes.holdsField('7', 'title', 'Theirs')).toBe(false)
+    })
+
+    it('settles on the rename and reports it as turned away', () => {
+      const writes = new LocalWidgetWrites()
+      writes.note([setTitle('Mine')])
+      expect(writes.holdsField('7', 'title', 'Theirs')).toBe(true)
+      expect(writes.settle([setTitle('Mine')])).toEqual([setTitle('Mine')])
+      expect(writes.holdsField('7', 'title', 'Theirs')).toBe(false)
+    })
+
+    it('settles against the document title', () => {
+      const writes = new LocalWidgetWrites()
+      writes.note([setTitle('Mine'), setWidget('hello')])
+      writes.settleAgainst(
+        () => 'hello',
+        undefined,
+        (nodeId, field) => (nodeId === '7' && field === 'title' ? 'Mine' : 0),
+      )
+      expect(writes.holdsField('7', 'title', 'Theirs')).toBe(false)
+      expect(writes.holds('7', 'text', 'stale')).toBe(false)
+    })
+
+    it('does not hold the other node fields', () => {
+      const writes = new LocalWidgetWrites()
+      writes.note([setTitle('x', 'flags.collapsed')])
+      expect(writes.holdsField('7', 'flags.collapsed', true)).toBe(false)
+    })
   })
 })

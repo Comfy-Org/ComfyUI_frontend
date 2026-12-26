@@ -22,7 +22,7 @@ export const AGENT_SUBGRAPH_EDITED_SEED = 42
 const AGENT_SUBGRAPH_DRIFT_TEXT = 'must not reach the canvas'
 const AGENT_SUBGRAPH_DRIFT_SEED = 99
 export const AGENT_NESTED_SUBGRAPH_ID = '52e51d98-aaac-44d3-bab1-61eae17b9869'
-const AGENT_OUTER_SUBGRAPH_ID = '1e10c33b-b40d-4af5-bac8-953551c21d0e'
+export const AGENT_OUTER_SUBGRAPH_ID = '1e10c33b-b40d-4af5-bac8-953551c21d0e'
 export const AGENT_INNER_HOST_ID = 30
 
 export const agentSubgraphNodeDefs: Record<string, ComfyNodeDef> = {
@@ -230,7 +230,11 @@ export function agentSubgraphHideFrames(): {
   return { initial, hide, show }
 }
 
-export function agentOutOfOrderSubgraphFrames(): HostFrame[] {
+/**
+ * Root host 11 of an outer definition whose only node is host 30 of the
+ * asset's definition, so deleting host 30 releases the inner definition.
+ */
+export function agentNestedHostWorkflow() {
   const inner = structuredClone(subgraphWorkflow.definitions.subgraphs[0])
   const innerHost = structuredClone(subgraphWorkflow.nodes[0])
   innerHost.id = AGENT_INNER_HOST_ID
@@ -254,13 +258,17 @@ export function agentOutOfOrderSubgraphFrames(): HostFrame[] {
     pos: [400, 300],
     widgets_values: [],
   }
+  return {
+    nodes: [outerHost],
+    links: [],
+    definitions: { subgraphs: [outer, inner] },
+  }
+}
+
+export function agentOutOfOrderSubgraphFrames(): HostFrame[] {
   const host = new HostDoc(
     AGENT_SUBGRAPH_WORKFLOW_ID,
-    {
-      nodes: [outerHost],
-      links: [],
-      definitions: { subgraphs: [outer, inner] },
-    },
+    agentNestedHostWorkflow(),
     catalog,
   )
   return host.initialSync()

@@ -116,6 +116,7 @@ import {
   separateBatch,
 } from './batchPlacement'
 import type { DeleteSet } from './followerDoc'
+import type { InteriorAddress } from './localWidgetWrites'
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { promotedHostInputs } from './promotedHostInputs'
 import { isReplicatedValueWidget } from './replicatedValueWidget'
@@ -229,10 +230,15 @@ export interface LiveGraphApplierDeps {
     docValue: unknown,
   ): boolean
   /**
-   * Called before a remote delete removes interior `node`, so its in-flight
-   * edits do not hold a later node built under the same live id.
+   * True while a local write to root node field `field` (such as its title)
+   * has not reached the document yet and `docValue` is not that write.
    */
-  releaseLocalInteriorWrites?(node: LGraphNode): void
+  holdsLocalField?(nodeId: string, field: string, docValue: unknown): boolean
+  /**
+   * Called after a remote delete removed the interior node at `address`, so
+   * its in-flight edits do not hold a later node built under the same live id.
+   */
+  releaseLocalInteriorWrites?(address: InteriorAddress): void
   /**
    * True while a local link edit on this input has not reached the document
    * yet; a document link into the input is then left unapplied so the edit
@@ -925,6 +931,16 @@ export function readDocSlotNames(
 }
 
 /** The document's value for a node's named widget, or undefined when it holds none. */
+/** A top-level document field of node `nodeId`, such as its title. */
+export function readDocNodeField(
+  doc: Y.Doc,
+  nodeId: string,
+  field: string,
+): unknown {
+  const node = nodesMap(doc).get(nodeId)
+  return node instanceof Y.Map ? plain(node.get(field)) : undefined
+}
+
 export function readDocWidgetValue(
   doc: Y.Doc,
   nodeId: string,
@@ -1622,6 +1638,15 @@ export class LiveGraphApplier {
    */
   private readonly decidedSeedDeletes = new Map<string, Set<string>>()
   /**
+   * Interior nodes whose deletion the graph refused, by definition and
+   * document id. A replay removes the same live node: the pairing that found
+   * it was consumed by the refused attempt.
+   */
+  private readonly refusedInteriorDeletes = new Map<
+    string,
+    Map<string, LGraphNode>
+  >()
+  /**
    * Interior links the canvas holds under another id than the document,
    * keyed by the document entry's item id. See {@link noteLinkPairings}.
    */
@@ -1972,7 +1997,7 @@ export class LiveGraphApplier {
   ): void {
     const absent = absentRootEntities(graph, doc)
     for (const node of absent.nodes) {
-      this.try(context, () => graph.remove(node))
+      this.try(context, () => this.removeNode(graph, node))
     }
     for (const link of absent.links) {
       if (this.holdsLiveLink(graph, link)) continue
@@ -2292,17 +2317,26 @@ export class LiveGraphApplier {
     )
   }
 
+  private deleteNode(graph: LGraph, id: string): void {
+    const node = graph.getNodeById(toNodeId(id))
+    if (node) this.removeNode(graph, node)
+  }
+
   /**
    * A removal the graph refuses, such as a view that cannot leave the last
    * instance's definition, leaves the node in place. That counts as a failure
    * so the projection keeps the frame and replays the deletion later.
+   * @returns whether `node` left `graph`.
    */
-  private deleteNode(graph: LGraph, id: string): void {
-    const node = graph.getNodeById(toNodeId(id))
-    if (!node) return
-    graph.remove(node)
-    if (graph.getNodeById(node.id) === node)
-      this.incrementFailureCount(REFUSED_NODE_DELETE)
+  private removeNode(
+    graph: LGraph,
+    node: LGraphNode,
+    options?: Parameters<LGraph['remove']>[1],
+  ): boolean {
+    graph.remove(node, options)
+    if (graph.getNodeById(node.id) !== node) return true
+    this.incrementFailureCount(REFUSED_NODE_DELETE)
+    return false
   }
 
   private applyGroups(
@@ -2634,16 +2668,18 @@ export class LiveGraphApplier {
       !keys ||
       keys.has('flags') ||
       [...keys].some((key) => key.startsWith('flags.'))
-    if (
-      edited('title') &&
-      source.title !== undefined &&
-      node.title !== source.title
-    )
-      node.title = source.title
+    if (edited('title')) this.applyTitle(node, source.title)
     if (edited('mode')) this.applyMode(node, docNode)
     if (flagsEdited) applyFlags(node, source.flags, keys)
     if (edited('properties')) applyProperties(node, source.properties)
     applyAppearance(node, source, edited)
+  }
+
+  /** A rename still on its way to the host keeps the live title. */
+  private applyTitle(node: LGraphNode, title: string | undefined): void {
+    if (title === undefined || node.title === title) return
+    if (this.holdsLocalField(node, 'title', title)) return
+    node.title = title
   }
 
   private applyMode(node: LGraphNode, docNode: DocNode): void {
@@ -2798,13 +2834,39 @@ export class LiveGraphApplier {
           })
         : new Map<string, LGraphNode>()
       for (const nodeId of nodeIds) {
+        const refused = this.takeRefusedInterior(subgraph, definitionId, nodeId)
         if (kept?.has(nodeId)) continue
         const live =
+          refused ??
           this.takeProvenInterior(subgraph, definitionId, nodeId) ??
           seeds.get(nodeId)
-        if (live) this.removeInterior(subgraph, live, context)
+        if (live && !this.removeInterior(subgraph, live, context))
+          this.holdRefusedInterior(definitionId, nodeId, live)
       }
     }
+  }
+
+  /** The live node an earlier, refused deletion of `nodeId` paired with. */
+  private takeRefusedInterior(
+    subgraph: LGraph | undefined,
+    definitionId: string,
+    nodeId: string,
+  ): LGraphNode | undefined {
+    const refused = this.refusedInteriorDeletes.get(definitionId)
+    const live = refused?.get(nodeId)
+    refused?.delete(nodeId)
+    if (refused?.size === 0) this.refusedInteriorDeletes.delete(definitionId)
+    return live && live.graph === subgraph ? live : undefined
+  }
+
+  private holdRefusedInterior(
+    definitionId: string,
+    nodeId: string,
+    live: LGraphNode,
+  ): void {
+    const refused = this.refusedInteriorDeletes.get(definitionId) ?? new Map()
+    refused.set(nodeId, live)
+    this.refusedInteriorDeletes.set(definitionId, refused)
   }
 
   /**
@@ -2824,15 +2886,24 @@ export class LiveGraphApplier {
     return null
   }
 
+  /**
+   * Removes interior `live`, bypassing `ignore_remove`; a view that cannot
+   * leave a definition the removal releases still refuses it.
+   * @returns false when the node is still in `subgraph`.
+   */
   private removeInterior(
     subgraph: LGraph | undefined,
     live: LGraphNode,
     context: RemoteApplyContext,
-  ): void {
+  ): boolean {
+    if (!subgraph) return true
+    const address = { definitionId: subgraph.id, nodeId: String(live.id) }
+    let removed = false
     this.try(context, () => {
-      this.deps.releaseLocalInteriorWrites?.(live)
-      subgraph?.remove(live, { force: true })
+      removed = this.removeNode(subgraph, live, { force: true })
+      if (removed) this.deps.releaseLocalInteriorWrites?.(address)
     })
+    return removed
   }
 
   /**
@@ -4241,6 +4312,17 @@ export class LiveGraphApplier {
       node.isSubgraphNode() &&
       !node.subgraph.inputs.some((input) => input.name === name) &&
       declaredInputNames(doc, node.type).includes(name)
+    )
+  }
+
+  private holdsLocalField(
+    node: LGraphNode,
+    field: string,
+    docValue: unknown,
+  ): boolean {
+    if (node.graph && !node.graph.isRootGraph) return false
+    return (
+      this.deps.holdsLocalField?.(String(node.id), field, docValue) ?? false
     )
   }
 

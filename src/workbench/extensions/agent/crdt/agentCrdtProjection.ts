@@ -16,6 +16,7 @@ import { isLiveAgentUpdate } from './layoutFollowerBridge'
 import {
   LiveGraphApplier,
   readDocLink,
+  readDocNodeField,
   readDocWidgetValue,
 } from './liveGraphApplier'
 import type {
@@ -236,6 +237,7 @@ export class AgentCrdtProjection {
       LiveGraphApplierDeps,
       | 'getGraph'
       | 'holdsLocalWrite'
+      | 'holdsLocalField'
       | 'holdsLocalInteriorWrite'
       | 'releaseLocalInteriorWrites'
     > = {},
@@ -252,6 +254,19 @@ export class AgentCrdtProjection {
           recordDevEvent('local_widget_write_held', {
             node_id: nodeId,
             name: widget,
+          })
+        }
+        return held ?? false
+      },
+      holdsLocalField: (nodeId, field, docValue) => {
+        const workflowId = this.projectingWorkflowId
+        const held =
+          workflowId !== null &&
+          this.localWrites.get(workflowId)?.holdsField(nodeId, field, docValue)
+        if (held) {
+          recordDevEvent('local_node_field_write_held', {
+            node_id: nodeId,
+            name: field,
           })
         }
         return held ?? false
@@ -273,10 +288,9 @@ export class AgentCrdtProjection {
         }
         return held ?? false
       },
-      releaseLocalInteriorWrites: (node) => {
+      releaseLocalInteriorWrites: (address) => {
         const workflowId = this.projectingWorkflowId
-        const address = interiorAddressOf(node)
-        if (workflowId === null || address === null) return
+        if (workflowId === null) return
         this.localWrites.get(workflowId)?.releaseInterior(address)
       },
       holdsLocalLink: (input) => {
@@ -618,16 +632,15 @@ export class AgentCrdtProjection {
     const changes = target.collector.take()
     target.reportedPendingNodes.clear()
     target.deferred = 'none'
-    this.localWrites
-      .get(workflowId)
-      ?.settleAgainst(
-        (nodeId, widget) =>
-          readDocWidgetValue(target.follower.doc, nodeId, widget),
-        interiorWidgetReader(
-          target.follower.doc,
-          this.docInteriorIdIn(target.follower.doc),
-        ),
-      )
+    this.localWrites.get(workflowId)?.settleAgainst(
+      (nodeId, widget) =>
+        readDocWidgetValue(target.follower.doc, nodeId, widget),
+      interiorWidgetReader(
+        target.follower.doc,
+        this.docInteriorIdIn(target.follower.doc),
+      ),
+      (nodeId, field) => readDocNodeField(target.follower.doc, nodeId, field),
+    )
     return docNodeDelta(changes)
   }
 
