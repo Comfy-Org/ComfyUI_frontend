@@ -2,6 +2,7 @@ import { JobsAuthSuppressedError } from '@comfyorg/api-client/jobs/jobsAuthBacko
 import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { parseAssetTimestamp } from '@comfyorg/assets-core/timestamp'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { createSharedComposable, useEventListener } from '@vueuse/core'
 import { computed, ref } from 'vue'
@@ -35,7 +36,7 @@ function mapHistoryToAssets(historyItems: JobListItem[]): AssetItem[] {
 
   return assetItems.sort(
     (a, b) =>
-      new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+      parseAssetTimestamp(b.created_at) - parseAssetTimestamp(a.created_at),
   )
 }
 
@@ -73,9 +74,9 @@ export const useJobOutputHistory = createSharedComposable(
         if (loadedIds.has(asset.id)) continue
         loadedIds.add(asset.id)
 
-        const assetTime = new Date(asset.created_at).getTime()
+        const assetTime = parseAssetTimestamp(asset.created_at)
         const insertIndex = items.findIndex(
-          (item) => new Date(item.created_at).getTime() < assetTime,
+          (item) => parseAssetTimestamp(item.created_at) < assetTime,
         )
         if (insertIndex === -1) items.push(asset)
         else items.splice(insertIndex, 0, asset)

@@ -6,6 +6,7 @@ import {
   getAssetType as getAssetSourceType,
 } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { parseAssetTimestamp } from '@comfyorg/assets-core/timestamp'
 
 import { getStoredOutputIdentity } from '@/platform/assets/adapters/outputAssetResolver'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
@@ -69,11 +70,11 @@ export function mapTaskOutputToAssetItem(
 }
 
 const byCreatedAtAsc = (a: AssetItem, b: AssetItem): number =>
-  new Date(a.created_at).getTime() - new Date(b.created_at).getTime() ||
+  parseAssetTimestamp(a.created_at) - parseAssetTimestamp(b.created_at) ||
   a.name.localeCompare(b.name)
 
 const byCreatedAtDesc = (a: AssetItem, b: AssetItem): number =>
-  new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  parseAssetTimestamp(b.created_at) - parseAssetTimestamp(a.created_at)
 function isTempOutput(asset: AssetItem): boolean {
   return asset.tags.includes('temp') || getAssetSourceType(asset) === 'temp'
 }

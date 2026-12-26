@@ -10,6 +10,7 @@ import type {
   ModelBrowserAsset,
   TagsOperationResult,
 } from '@comfyorg/assets-core/schema'
+import { parseAssetTimestamp } from '@comfyorg/assets-core/timestamp'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useAsyncState, useEventListener, whenever } from '@vueuse/core'
 import { delay, difference, uniqBy } from 'es-toolkit'
@@ -346,7 +347,8 @@ export const useAssetsStore = defineStore('assets', () => {
         modelStateByCategory.value.get(libraryCategory)?.assets.values() ?? [],
       ).sort(
         (a, b) =>
-          Date.parse(b.created_at) - Date.parse(a.created_at) ||
+          parseAssetTimestamp(b.created_at) -
+            parseAssetTimestamp(a.created_at) ||
           (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
       )
       const keyFor = (category: string, asset: AssetItem) =>

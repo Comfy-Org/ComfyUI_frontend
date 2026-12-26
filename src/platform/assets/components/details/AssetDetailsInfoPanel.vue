@@ -150,6 +150,7 @@ import {
 } from '@comfyorg/assets-core/metadata'
 import type { ImageDimensions } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { parseAssetTimestamp } from '@comfyorg/assets-core/timestamp'
 import Button from '@comfyorg/design-system/button/Button'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
@@ -186,8 +187,6 @@ const KIND_LABEL_KEYS: Record<AssetViewerKind, string> = {
   '3d': 'assetDetails.kind.model',
   none: 'assetDetails.kind.file',
 }
-
-const HAS_TIME_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/i
 
 const {
   asset,
@@ -260,9 +259,7 @@ async function openAsWorkflow() {
 }
 
 const createdAt = computed(() => {
-  const value = asset.created_at
-  const asUtc = HAS_TIME_ZONE.test(value) ? value : `${value}Z`
-  const time = Date.parse(asUtc)
+  const time = parseAssetTimestamp(asset.created_at)
   return Number.isNaN(time) ? undefined : time
 })
 
