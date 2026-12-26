@@ -94,33 +94,36 @@ function disconnect(slot: number, linkId: number): Op {
   return { ...envelope(linkId), op: 'disconnect', to_slot: slot }
 }
 
+function intSwitchWorkflow(linked: boolean) {
+  return {
+    nodes: [
+      sourceNode(1, 'TestInt', 'INT', linked ? [21] : []),
+      sourceNode(2, 'TestInt', 'INT', linked ? [22] : []),
+      sourceNode(3, 'TestFloat', 'FLOAT', []),
+      sourceNode(4, 'TestFloat', 'FLOAT', []),
+      {
+        id: SWITCH_NODE,
+        type: 'TestSwitch',
+        pos: [400, 0],
+        size: [200, 100],
+        inputs: [
+          { name: 'on_false', type: 'INT', link: linked ? 21 : null },
+          { name: 'on_true', type: 'INT', link: linked ? 22 : null },
+        ],
+        outputs: [{ name: 'output', type: 'INT', links: [] }],
+      },
+    ],
+    links: linked
+      ? [
+          [21, 1, 0, SWITCH_NODE, 0, 'INT'],
+          [22, 2, 0, SWITCH_NODE, 1, 'INT'],
+        ]
+      : [],
+  }
+}
+
 function followIntSwitch() {
-  const host = mint(
-    {
-      nodes: [
-        sourceNode(1, 'TestInt', 'INT', [21]),
-        sourceNode(2, 'TestInt', 'INT', [22]),
-        sourceNode(3, 'TestFloat', 'FLOAT', []),
-        sourceNode(4, 'TestFloat', 'FLOAT', []),
-        {
-          id: SWITCH_NODE,
-          type: 'TestSwitch',
-          pos: [400, 0],
-          size: [200, 100],
-          inputs: [
-            { name: 'on_false', type: 'INT', link: 21 },
-            { name: 'on_true', type: 'INT', link: 22 },
-          ],
-          outputs: [{ name: 'output', type: 'INT', links: [] }],
-        },
-      ],
-      links: [
-        [21, 1, 0, SWITCH_NODE, 0, 'INT'],
-        [22, 2, 0, SWITCH_NODE, 1, 'INT'],
-      ],
-    },
-    CATALOG,
-  )
+  const host = mint(intSwitchWorkflow(true), CATALOG)
   const doc = new Y.Doc()
   const collector = new DocChangeCollector(doc)
   onTestFinished(() => {
@@ -146,7 +149,25 @@ function followIntSwitch() {
     applyOps(host, ops, CATALOG)
     return receiveFrame()
   }
-  return { applyInOneFrame, linkedSources }
+  /** A lineage reset onto a fresh document minted from `workflow`. */
+  const resetTo = (workflow: ReturnType<typeof intSwitchWorkflow>) => {
+    const next = mint(workflow, CATALOG)
+    const nextDoc = new Y.Doc()
+    const nextCollector = new DocChangeCollector(nextDoc)
+    onTestFinished(() => {
+      nextCollector.destroy()
+      nextDoc.destroy()
+      next.destroy()
+    })
+    Y.applyUpdate(nextDoc, Y.encodeStateAsUpdate(next))
+    return applier.applyChanges(
+      nextDoc,
+      nextCollector.take(),
+      CONTEXT,
+      'replace',
+    )
+  }
+  return { applyInOneFrame, linkedSources, resetTo }
 }
 
 beforeEach(() => {
@@ -207,5 +228,14 @@ describe('an agent frame whose replacement link the canvas refuses', () => {
     applyInOneFrame([disconnect(0, 21)])
 
     expect(linkedSources()).toEqual([null, 4])
+  })
+
+  it('drops the kept link when a lineage reset brings a document without it', () => {
+    const { applyInOneFrame, linkedSources, resetTo } = followIntSwitch()
+
+    applyInOneFrame([connectFloat(4, 1, 24)])
+    resetTo(intSwitchWorkflow(false))
+
+    expect(linkedSources()).toEqual([null, null])
   })
 })

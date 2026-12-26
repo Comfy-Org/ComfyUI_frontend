@@ -173,6 +173,21 @@ function savedFeeds(saved: WorkflowJSON) {
   )
 }
 
+/**
+ * Waits until the page has handled every frame sent so far and painted
+ * twice, so an unchanged canvas is the result of the frame and not a read
+ * taken before it arrived.
+ */
+async function waitForApplied(page: Page, hostSocket: AgentFollowerHostSocket) {
+  await hostSocket.waitForDelivery()
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  )
+}
+
 async function openFollower(page: Page, agentFlagEnabled: boolean) {
   const host = new HostDoc(WORKFLOW_ID, seed, catalog)
   const hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, host)
@@ -244,6 +259,8 @@ test.describe(
 
       // INT and FLOAT have no common type, so the canvas refuses FLOAT here.
       hostSocket.send(host.apply([connect(32, 4, 1)]))
+      await waitForApplied(page, hostSocket)
+      expect(savedFeeds(host.projection())).toEqual([1, 4])
 
       await expect
         .poll(() => switchFeeds(page), { timeout: 5_000 })
@@ -276,10 +293,13 @@ test.describe(
 
       // After the first edit alone the group is INT/FLOAT and is refused.
       hostSocket.send(host.apply([connect(31, 3, 0)]))
+      await waitForApplied(page, hostSocket)
+      expect(savedFeeds(host.projection())).toEqual([3, 2])
       await expect
         .poll(() => switchFeeds(page), { timeout: 5_000 })
         .toEqual([1, 2])
       hostSocket.send(host.apply([connect(32, 4, 1)]))
+      await waitForApplied(page, hostSocket)
 
       await expect
         .poll(() => switchFeeds(page), { timeout: 5_000 })
