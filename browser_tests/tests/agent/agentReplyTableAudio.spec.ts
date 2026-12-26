@@ -70,6 +70,12 @@ test.describe('Agent reply table audio', { tag: ['@cloud', '@ui'] }, () => {
       await expect(second).toBeVisible()
       await expect(table.getByRole('link', { name: 'play' })).toHaveCount(2)
 
+      // Loop the first take so it cannot end on its own before the second
+      // starts; only the exclusive-playback pause can stop it.
+      await first.evaluate((element) => {
+        const audio = element.parentElement?.querySelector('audio')
+        if (audio instanceof HTMLMediaElement) audio.loop = true
+      })
       await first.click()
       const firstPause = table.getByRole('button', {
         name: 'Pause take_1.wav',
