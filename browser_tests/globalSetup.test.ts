@@ -1,3 +1,6 @@
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+
 import { runGlobalSetup as runSetup } from '@e2e/globalSetup'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -274,7 +277,7 @@ describe('browser test global setup', () => {
 
     it.for([
       { name: 'malformed browser URL', url: 'not a url' },
-      { name: 'unreachable backend', url: 'http://localhost:5173' },
+      { name: 'rejecting probe', url: 'http://localhost:5173' },
     ])('keeps a $name from aborting setup', async ({ url }) => {
       const probeSocket = vi.fn(() => Promise.reject(new Error('probe broke')))
 
@@ -299,6 +302,68 @@ describe('browser test global setup', () => {
         }),
       ).resolves.toBeUndefined()
       expect(warn).not.toHaveBeenCalled()
+    })
+
+    describe('against a real upgrade server', () => {
+      const answers = {
+        101: [
+          'HTTP/1.1 101 Switching Protocols',
+          'Upgrade: websocket',
+          'Connection: Upgrade',
+          'Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=',
+        ],
+        403: [
+          'HTTP/1.1 403 Forbidden',
+          'Content-Length: 0',
+          'Connection: close',
+        ],
+      }
+
+      it.for([
+        { status: 101 as const, warnings: 0 },
+        { status: 403 as const, warnings: 1 },
+      ])(
+        'sends the page Host and Origin to /ws and warns only on $status',
+        async ({ status, warnings }) => {
+          const seen: { url?: string; host?: string; origin?: string } = {}
+          const server = createServer()
+          server.on('upgrade', (request, socket) => {
+            seen.url = request.url
+            seen.host = request.headers.host
+            seen.origin = request.headers.origin
+            socket.on('error', () => {})
+            socket.end(`${answers[status].join('\r\n')}\r\n\r\n`)
+          })
+          await new Promise<void>((resolve) =>
+            server.listen(0, '127.0.0.1', resolve),
+          )
+          const { port } = server.address() as AddressInfo
+          const page = `http://127.0.0.1:${port}`
+          const warn = vi.fn()
+          try {
+            await runSetup({
+              env: {
+                CI: '1',
+                PLAYWRIGHT_SETUP_API_URL: 'http://localhost:8188',
+                PLAYWRIGHT_TEST_URL: page,
+              },
+              fetch: vi.fn<typeof fetch>(() => Promise.resolve(response(200))),
+              backup: vi.fn(),
+              warn,
+            })
+          } finally {
+            server.closeAllConnections()
+            await new Promise((resolve) => server.close(resolve))
+          }
+
+          expect(seen).toEqual({
+            url: '/ws',
+            host: `127.0.0.1:${port}`,
+            origin: page,
+          })
+          expect(warn).toHaveBeenCalledTimes(warnings)
+        },
+      )
     })
 
     it('does not probe a remote backend', async () => {
