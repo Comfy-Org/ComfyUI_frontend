@@ -30,6 +30,7 @@ type WorkflowResolverDeps = {
     | 'matchesWorkflow'
     | 'unbind'
     | 'followsSaveAs'
+    | 'isSaveAsSource'
   >
   listCloudWorkflows: AgentRestClient['listCloudWorkflows']
   getCloudWorkflow: AgentRestClient['getCloudWorkflow']
@@ -504,6 +505,17 @@ export function useAgentWorkflowResolver({
     if (bound && bindings.matchesWorkflow(workflowId, bound)) {
       if (!bindingIsStale(workflowId, bound)) return bound
       bindings.unbind(bound.path)
+    }
+    if (carriedOnly && indexedNameFor(workflowId) === undefined) {
+      const source = workflows.openWorkflows.find((tab) =>
+        bindings.isSaveAsSource(workflowId, tab),
+      )
+      if (
+        source &&
+        !boundElsewhere(source, workflowId) &&
+        ownCloudIdFor(source) === undefined
+      )
+        return source
     }
     for (const [name, id] of cloudIdsByName.value) {
       if (id !== workflowId) continue

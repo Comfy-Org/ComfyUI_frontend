@@ -129,9 +129,13 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     tabByWorkflow.value = liveBindings(tabByWorkflow.value, Date.now())
     const workflows = useWorkflowStore()
     const boundInstances = shallowReactive(new Map<string, ComfyWorkflow>())
+    // Chat ownership moves to the copy. Document ownership stays with the
+    // original instance, even if it is renamed before the index catches up.
+    const saveAsSources = shallowReactive(new Map<string, ComfyWorkflow>())
     const refusedInstances = shallowReactive(new Map<string, ComfyWorkflow>())
 
     watch(storageKeyRef, () => {
+      saveAsSources.clear()
       boundInstances.clear()
       refusedInstances.clear()
       tabByWorkflow.value = liveBindings(tabByWorkflow.value, Date.now())
@@ -271,6 +275,9 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     }
 
     function releaseClosedTab({ tab, path }: OpenTab): void {
+      for (const [id, source] of saveAsSources) {
+        if (source === toRaw(tab)) saveAsSources.delete(id)
+      }
       const workflowId = recordIdFor(path)
       if (workflowId === undefined) return
       if (refusedInstances.get(workflowId) === toRaw(tab))
@@ -385,6 +392,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       if (occupant !== undefined && occupant !== workflowId)
         unbindWorkflow(occupant)
       refusedInstances.delete(workflowId)
+      if (!record.followsSaveAs) saveAsSources.set(workflowId, toRaw(source))
       boundInstances.set(workflowId, toRaw(target))
       tabByWorkflow.value = {
         ...tabByWorkflow.value,
@@ -467,6 +475,8 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     return {
       bind,
       followsSaveAs,
+      isSaveAsSource: (id: string, tab: ComfyWorkflow) =>
+        saveAsSources.get(id) === toRaw(tab),
       unbind,
       unbindWorkflow,
       matchesWorkflow,

@@ -162,6 +162,36 @@ function listing(
 describe('historical workflow restoration', () => {
   beforeEach(() => localStorage.clear())
 
+  it('keeps the original document through Save As and rename without a listed name', async () => {
+    const { workflows, bindings, current, resolver, listCloudWorkflows } =
+      setup()
+    const copy = createMockLoadedWorkflow({
+      path: 'workflows/copy.json',
+      filename: 'copy',
+      isTemporary: false,
+    })
+    workflows.attachWorkflow(copy)
+    workflows.openWorkflowsInBackground({ right: [copy.path] })
+    await nextTick()
+    bindings.bind('wf-source', current.path)
+    listCloudWorkflows.mockResolvedValue(listing([], false))
+    await resolver.refreshCloudWorkflowIds()
+    expect(resolver.boundOrOpenWorkflowFor('wf-source')?.path).toBe(
+      current.path,
+    )
+    workflows.reportSavedAs(current, copy)
+    await nextTick()
+    expect(resolver.chatWorkflowFor('wf-source')?.path).toBe(copy.path)
+    expect(resolver.boundOrOpenWorkflowFor('wf-source')?.path).toBe(
+      current.path,
+    )
+    current.path = 'workflows/renamed.json'
+    await nextTick()
+    expect(resolver.boundOrOpenWorkflowFor('wf-source')?.path).toBe(
+      current.path,
+    )
+  })
+
   it.for([false, true])(
     'switches to a known open target without refreshing Cloud metadata (bound: %s)',
     async (bound) => {
