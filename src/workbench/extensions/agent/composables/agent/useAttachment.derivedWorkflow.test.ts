@@ -1,5 +1,6 @@
 import { setImmediate } from 'node:timers/promises'
 
+import { useTelemetry } from '@comfyorg/telemetry'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
@@ -11,6 +12,7 @@ vi.mock(
   import('@/workbench/extensions/agent/utils/derivedWorkflowAttachment'),
   { spy: true },
 )
+vi.mock(import('@comfyorg/telemetry'))
 
 function deferred<T>() {
   let resolve: (value: T) => void = () => {}
@@ -68,6 +70,74 @@ describe('useAttachment derived workflows', () => {
     expect(upload).toHaveBeenCalledTimes(2)
     const workflowChip = store.attachments[1]
     expect(workflowChip.ref).toBe('photo.workflow.json')
+  })
+
+  it('reports why a lift ended, so the feature is visible in production', async () => {
+    // The user-visible behavior of a failed lift is silence, by design. That
+    // silence used to extend to us: for a month nobody could tell whether a
+    // single workflow had ever been lifted.
+    vi.mocked(deriveWorkflowFile).mockImplementation(async (_file, report) => {
+      report?.({ outcome: 'no_workflow' })
+      return undefined
+    })
+    const { store, addFiles } = harness()
+
+    await addFiles([imageFile('holiday.png')])
+
+    expect(useTelemetry()!.trackEmbeddedWorkflowLift).toHaveBeenCalledWith({
+      outcome: 'no_workflow',
+      source_type: 'png',
+    })
+    expect(store.attachments.map((chip) => chip.name)).toEqual(['holiday.png'])
+  })
+
+  it('reports the serialized size of a lift, so the import ceiling is measurable', async () => {
+    vi.mocked(deriveWorkflowFile).mockImplementation(async (_file, report) => {
+      report?.({ outcome: 'lifted', workflowBytes: 4096 })
+      return workflowFile('shot.workflow.json')
+    })
+    const { addFiles } = harness()
+
+    await addFiles([imageFile('shot.webp')])
+
+    expect(useTelemetry()!.trackEmbeddedWorkflowLift).toHaveBeenCalledWith({
+      outcome: 'lifted',
+      source_type: 'webp',
+      workflow_bytes: 4096,
+    })
+  })
+  it('reports an image type that can never carry a workflow', async () => {
+    const { addFiles } = harness()
+
+    await addFiles([
+      new File(['image'], 'snapshot.jpg', { type: 'image/jpeg' }),
+    ])
+
+    expect(deriveWorkflowFile).not.toHaveBeenCalled()
+    expect(useTelemetry()!.trackEmbeddedWorkflowLift).toHaveBeenCalledWith({
+      outcome: 'unsupported_type',
+      source_type: 'other',
+    })
+  })
+
+  it('reports an untyped image by its file name', async () => {
+    const { addFiles } = harness()
+
+    await addFiles([new File(['image'], 'snapshot.jpg', { type: '' })])
+
+    expect(deriveWorkflowFile).not.toHaveBeenCalled()
+    expect(useTelemetry()!.trackEmbeddedWorkflowLift).toHaveBeenCalledWith({
+      outcome: 'unsupported_type',
+      source_type: 'other',
+    })
+  })
+
+  it('does not report a non-image attachment as a lift outcome', async () => {
+    const { addFiles } = harness()
+
+    await addFiles([new File(['clip'], 'clip.mp4', { type: 'video/mp4' })])
+
+    expect(useTelemetry()!.trackEmbeddedWorkflowLift).not.toHaveBeenCalled()
   })
 
   it('leaves an image with no embedded workflow untouched', async () => {

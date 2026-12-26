@@ -37,6 +37,7 @@ import type {
   NewTabScreenShownMetadata,
   AgentPanelRenderStalledMetadata,
   AgentReplyMediaLoadFailureMetadata,
+  EmbeddedWorkflowLiftMetadata,
   AgentPaywallCtaMetadata,
   AgentPaywallShownMetadata,
   AgentRunApprovalAnswerFailedMetadata,
@@ -501,6 +502,14 @@ export class HostTelemetrySink implements TelemetryProvider {
     metadata: AgentReplyMediaLoadFailureMetadata,
   ): void {
     this.capture(TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED, metadata)
+  }
+
+  // fallow-ignore-next-line unused-class-member
+  trackEmbeddedWorkflowLift(metadata: EmbeddedWorkflowLiftMetadata): void {
+    this.capture(
+      TelemetryEvents.AGENT_EMBEDDED_WORKFLOW_LIFT_ATTEMPTED,
+      metadata,
+    )
   }
 
   /**
