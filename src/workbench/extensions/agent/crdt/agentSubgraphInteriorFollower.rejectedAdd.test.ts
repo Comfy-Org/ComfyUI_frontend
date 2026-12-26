@@ -6,11 +6,23 @@ import type {
 } from '@comfyorg/comfy-multi-player'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import * as Y from 'yjs'
 
 import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
-import type { LGraph as LGraphType } from '@/lib/litegraph/src/litegraph'
+import type {
+  LGraph as LGraphType,
+  Subgraph,
+} from '@/lib/litegraph/src/litegraph'
 import {
   LGraph,
   LGraphNode,
@@ -64,6 +76,9 @@ interface WorkflowOptions {
   rootIdCollidesWithSource?: boolean
   /** The subgraph input feeds the sink's first input. */
   ioFeed?: boolean
+  ioFeeds?: boolean
+  inputsWithoutIds?: boolean
+  secondDestination?: boolean
 }
 
 function workflow({
@@ -72,11 +87,20 @@ function workflow({
   sameNodesDocLink,
   rootIdCollidesWithSource,
   ioFeed,
+  ioFeeds,
+  inputsWithoutIds,
+  secondDestination,
 }: WorkflowOptions): WorkflowJSON {
   const graph = new LGraph()
   const subgraph = createTestSubgraph({
     rootGraph: graph,
     ...(ioFeed && { inputs: [{ name: 'value', type: 'INT' }] }),
+    ...(ioFeeds && {
+      inputs: [
+        { name: 'value', type: 'INT' },
+        { name: 'other', type: 'INT' },
+      ],
+    }),
   })
   graph.subgraphs.set(subgraph.id, subgraph)
   const add = (type: string, id: number) => {
@@ -89,7 +113,11 @@ function workflow({
   const sink = add('interior-sink', SINK_ID)
   add('interior-source', OTHER_SOURCE_ID)
   const otherSink = add('interior-sink', OTHER_SINK_ID)
-  if (ioFeed) subgraph.inputNode.slots[0].connect(sink.inputs[0], sink)
+  if (ioFeed || ioFeeds)
+    subgraph.inputNode.slots[0].connect(sink.inputs[0], sink)
+  if (ioFeeds) subgraph.inputNode.slots[1].connect(sink.inputs[1], sink)
+  if (secondDestination)
+    subgraph.inputNode.slots[0].connect(otherSink.inputs[0], otherSink)
   if (docLink)
     source.connect(0, sink, 0, undefined, {
       requestedId: toLinkId(DOC_LINK_ID),
@@ -107,6 +135,10 @@ function workflow({
   rootNode.id = toNodeId(ROOT_NODE_ID)
   graph.add(rootNode)
   const serialized = graph.serialize()
+  if (inputsWithoutIds)
+    for (const definition of serialized.definitions?.subgraphs ?? [])
+      for (const input of definition.inputs ?? [])
+        delete (input as { id?: string }).id
   if (rootIdCollidesWithSource) {
     const node = serialized.nodes.find((n) => n.id === ROOT_NODE_ID)
     if (node) node.id = SOURCE_ID
@@ -442,5 +474,187 @@ describe('revertRejected on a refused routed interior connect', () => {
     const restored = subgraph.links.get(sink.inputs[0].link!)
     expect(restored?.origin_id).toBe(SUBGRAPH_INPUT_ID)
     expect(restored?.origin_slot).toBe(0)
+  })
+})
+
+describe('revertRejected restoring subgraph input links by declared identity', () => {
+  function displaceFirstInput(subgraph: LGraphType) {
+    const added = LiteGraph.createNode('interior-source')!
+    added.id = toNodeId(ADDED_ID)
+    subgraph.add(added)
+    added.connect(0, liveNode(subgraph, SINK_ID), 0)
+  }
+
+  function boundaryFeed(subgraph: Subgraph, slot: number) {
+    const linkId = liveNode(subgraph, SINK_ID).inputs[slot].link
+    const link = linkId == null ? undefined : subgraph.links.get(linkId)
+    return link?.origin_id === SUBGRAPH_INPUT_ID
+      ? subgraph.inputs[link.origin_slot]?.id
+      : null
+  }
+
+  function reported(errorType: string) {
+    return vi
+      .mocked(reportError)
+      .mock.calls.filter(([, options]) => options.errorType === errorType)
+  }
+
+  it('does not let a renamed input capture the link of the declaration whose name it took', () => {
+    const { adapter, subgraph } = startFollower({ ioFeeds: true })
+    const [value, other] = subgraph.inputs
+    subgraph.removeInput(other)
+    value.name = 'other'
+    displaceFirstInput(subgraph)
+
+    adapter.revertRejected('workflow', [routedAdd(ADDED_ID)])
+
+    expect(boundaryFeed(subgraph, 0)).toBe(value.id)
+    expect(boundaryFeed(subgraph, 1)).toBeNull()
+    expect(reported('agent_graph_link_unresolved')).toHaveLength(1)
+  })
+
+  it('settles a refusal whose displaced feed lost its input, so a later disconnect stays', () => {
+    const { adapter, subgraph } = startFollower({ ioFeeds: true })
+    const [value] = subgraph.inputs
+    subgraph.removeInput(subgraph.inputs[1])
+    displaceFirstInput(subgraph)
+
+    adapter.revertRejected('workflow', [routedAdd(ADDED_ID)])
+
+    expect(boundaryFeed(subgraph, 0)).toBe(value.id)
+    expect(boundaryFeed(subgraph, 1)).toBeNull()
+    expect(reported('agent_graph_link_unresolved')).toHaveLength(1)
+    expect(adapter.hasPendingFailure('workflow')).toBe(false)
+
+    liveNode(subgraph, SINK_ID).disconnectInput(0)
+    adapter.retryFailed('workflow')
+
+    expect(boundaryFeed(subgraph, 0)).toBeNull()
+  })
+
+  it('restores a feed from a definition whose inputs carry no IDs', () => {
+    const { adapter, subgraph } = startFollower({
+      ioFeed: true,
+      inputsWithoutIds: true,
+    })
+    expect(subgraph.inputs.map((input) => input.id)).toEqual([undefined])
+    displaceFirstInput(subgraph)
+
+    adapter.revertRejected('workflow', [routedAdd(ADDED_ID)])
+
+    const linkId = liveNode(subgraph, SINK_ID).inputs[0].link
+    assert.exists(linkId)
+    expect(subgraph.links.get(linkId)).toMatchObject({
+      origin_id: SUBGRAPH_INPUT_ID,
+      origin_slot: 0,
+    })
+    expect(adapter.hasPendingFailure('workflow')).toBe(false)
+  })
+
+  it('leaves a sink retyped against its feed empty without queueing a retry', () => {
+    const { adapter, subgraph } = startFollower({ ioFeed: true })
+    displaceFirstInput(subgraph)
+    liveNode(subgraph, SINK_ID).inputs[0].type = 'STRING'
+
+    adapter.revertRejected('workflow', [routedAdd(ADDED_ID)])
+
+    expect(boundaryFeed(subgraph, 0)).toBeNull()
+    expect(reported('agent_graph_link_unresolved')).toHaveLength(1)
+    expect(adapter.hasPendingFailure('workflow')).toBe(false)
+  })
+
+  it.for([
+    { label: 'alone', refused: [routedAdd(ADDED_ID)] },
+    {
+      label: 'with the delete',
+      refused: [routedAdd(ADDED_ID), routedDelete(OTHER_SINK_ID)],
+    },
+  ])(
+    'settles a refused add $label when another destination was deleted, so later edits stay',
+    ({ refused }) => {
+      const { adapter, subgraph } = startFollower({
+        ioFeeds: true,
+        secondDestination: true,
+      })
+      displaceFirstInput(subgraph)
+      subgraph.remove(liveNode(subgraph, OTHER_SINK_ID))
+
+      adapter.revertRejected('workflow', refused)
+
+      expect(boundaryFeed(subgraph, 0)).toBe(subgraph.inputs[0].id)
+      expect(subgraph.getNodeById(toNodeId(OTHER_SINK_ID))).toBeFalsy()
+      expect(adapter.hasPendingFailure('workflow')).toBe(false)
+
+      const sink = liveNode(subgraph, SINK_ID)
+      sink.disconnectInput(0)
+      liveNode(subgraph, OTHER_SOURCE_ID).connect(0, sink, 1)
+      adapter.retryFailed('workflow')
+
+      expect(boundaryFeed(subgraph, 0)).toBeNull()
+      expect(sink.getInputLink(1)?.origin_id).toBe(toNodeId(OTHER_SOURCE_ID))
+    },
+  )
+
+  it('still restores a recreated namesake that no declaration owns', () => {
+    const { adapter, subgraph } = startFollower({ ioFeeds: true })
+    subgraph.removeInput(subgraph.inputs[1])
+    const recreated = subgraph.addInput('other', 'INT')
+    displaceFirstInput(subgraph)
+
+    adapter.revertRejected('workflow', [routedAdd(ADDED_ID)])
+
+    expect(boundaryFeed(subgraph, 1)).toBe(recreated.id)
+  })
+
+  it('reports a restored subgraph input link the live sink vetoes', () => {
+    const { adapter, subgraph } = startFollower({ ioFeed: true })
+    displaceFirstInput(subgraph)
+    const veto = vi.fn(() => false)
+    liveNode(subgraph, SINK_ID).onConnectInput = veto
+
+    adapter.revertRejected('workflow', [routedAdd(ADDED_ID)])
+    adapter.retryFailed('workflow')
+
+    expect(boundaryFeed(subgraph, 0)).toBeNull()
+    expect(reported('agent_graph_link_refused')).toHaveLength(1)
+    expect(adapter.hasPendingFailure('workflow')).toBe(false)
+    expect(veto).toHaveBeenCalledOnce()
+  })
+
+  it('reports a later veto of a link that was first unresolved', () => {
+    const { adapter, subgraph } = startFollower({ ioFeed: true })
+    displaceFirstInput(subgraph)
+    const [input] = subgraph.inputs
+    const { type } = input
+    input.type = 'STRING'
+
+    adapter.revertRejected('workflow', [routedAdd(ADDED_ID)])
+    expect(reported('agent_graph_link_unresolved')).toHaveLength(1)
+
+    input.type = type
+    liveNode(subgraph, SINK_ID).onConnectInput = () => false
+    adapter.revertRejected('workflow', [routedAdd(ADDED_ID)])
+
+    expect(boundaryFeed(subgraph, 0)).toBeNull()
+    expect(reported('agent_graph_link_refused')).toHaveLength(1)
+  })
+
+  it('does not report an unresolved declaration whose live input is already fed', () => {
+    const { adapter, subgraph } = startFollower({ ioFeeds: true })
+    subgraph.removeInput(subgraph.inputs[1])
+    liveNode(subgraph, OTHER_SOURCE_ID).connect(
+      0,
+      liveNode(subgraph, SINK_ID),
+      1,
+    )
+    displaceFirstInput(subgraph)
+
+    adapter.revertRejected('workflow', [routedAdd(ADDED_ID)])
+
+    expect(boundaryFeed(subgraph, 0)).toBe(subgraph.inputs[0].id)
+    expect(reported('agent_graph_link_unresolved')).toHaveLength(0)
+    expect(liveNode(subgraph, SINK_ID).getInputLink(1)?.origin_id).toBe(
+      toNodeId(OTHER_SOURCE_ID),
+    )
   })
 })

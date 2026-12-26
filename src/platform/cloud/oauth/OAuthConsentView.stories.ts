@@ -188,6 +188,25 @@ export const SessionAccount: Story = {
   },
 }
 
+export const DesktopWorkspacePicker: Story = {
+  args: {
+    initialChallenge: {
+      ...baseChallenge,
+      scopes: [
+        'comfy-cloud:user:read',
+        'comfy-cloud:jobs:write',
+        'comfy-cloud:workspace-token:mint',
+        'comfy-cloud:billing:write',
+        'comfy-cloud:web-session:mint',
+      ],
+      workspaces: [
+        baseChallenge.workspaces[1],
+        { id: 'studio', name: 'Design Studio', type: 'team', role: 'owner' },
+      ],
+    },
+  },
+}
+
 export const DesktopAccountSignIn: Story = {
   args: {
     initialChallenge: {

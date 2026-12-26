@@ -11,6 +11,7 @@ export function resolveDynamicInputSpec(
   getValue: (name: string) => WidgetValue,
   prefix = '',
 ): { spec: InputSpec; isOptional: boolean } | undefined {
+  if (typeof name !== 'string') return undefined
   for (const [fields, isOptional] of [
     [inputs.required, false],
     [inputs.optional, true],

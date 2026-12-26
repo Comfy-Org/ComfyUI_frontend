@@ -1,0 +1,353 @@
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5026302160
+// Pairing a document interior node with a live one needs evidence beyond a
+// matching count and array position.
+import { applyOps, mint } from '@comfyorg/comfy-multi-player'
+import type {
+  Op,
+  WidgetCatalog,
+  WorkflowJSON,
+} from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
+import * as Y from 'yjs'
+
+import {
+  LGraph,
+  LGraphNode,
+  LiteGraph,
+  SubgraphNode,
+} from '@/lib/litegraph/src/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+  enableSubgraphNodeCreation,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+
+import { AgentCrdtProjection } from './agentCrdtProjection'
+import { FollowerDoc } from './followerDoc'
+import type { GraphOperation } from './graphOperations'
+
+class PromptNode extends LGraphNode {
+  constructor() {
+    super('prompt')
+    this.addInput('clip', 'NUMBER')
+    this.addOutput('out', 'NUMBER')
+    this.addWidget('number', 'value', 0, () => {})
+    this.serialize_widgets = true
+  }
+}
+
+class SinkNode extends LGraphNode {
+  constructor() {
+    super('sink')
+    this.addInput('in', 'NUMBER')
+  }
+}
+
+beforeEach(() => {
+  LiteGraph.registerNodeType('prompt', PromptNode)
+  LiteGraph.registerNodeType('sink', SinkNode)
+})
+
+const CATALOG: WidgetCatalog = {
+  types: {
+    prompt: { widget_order: ['value'] },
+    sink: { widget_order: [] },
+  },
+}
+
+/** A subgraph whose interior ids 7 and 8 collide with root nodes. */
+function workflow(types: [string, string] = ['prompt', 'prompt']) {
+  const graph = new LGraph()
+  const subgraph = createTestSubgraph({ rootGraph: graph })
+  graph.subgraphs.set(subgraph.id, subgraph)
+  for (const [index, type] of types.entries()) {
+    const node = LiteGraph.createNode(type)!
+    node.id = toNodeId(7 + index)
+    node.pos = [100, 100 + index * 200]
+    if (node.widgets?.[0]) node.widgets[0].value = index + 1
+    subgraph.add(node)
+  }
+  graph.add(createTestSubgraphNode(subgraph, { id: 1 }))
+  const serialized = graph.serialize()
+  for (const id of [7, 8])
+    serialized.nodes.push({
+      ...serialized.nodes[0],
+      id,
+      type: 'sink',
+      inputs: [],
+      outputs: [],
+    })
+  return serialized as unknown as WorkflowJSON
+}
+
+function start(types?: [string, string]) {
+  const graph = new LGraph()
+  onTestFinished(enableSubgraphNodeCreation(graph))
+  const hostDoc = mint(workflow(types), CATALOG)
+  const follower = new FollowerDoc()
+  const projection = new AgentCrdtProjection(() => graph)
+  projection.bind('workflow', follower)
+  const update = Y.encodeStateAsUpdate(hostDoc)
+  follower.applyRemoteUpdate(update)
+  expect(
+    projection.applyFrame({ workflowId: 'workflow', seq: 1, update }),
+  ).toMatchObject({ applied: true })
+  const instance = graph.getNodeById(toNodeId(1)) as SubgraphNode
+  expect(instance).toBeInstanceOf(SubgraphNode)
+  const subgraph = instance.subgraph
+  // Both interiors were remapped away from the colliding root ids.
+  expect(subgraph.nodes.map((n) => String(n.id))).not.toContain('7')
+  return { graph, hostDoc, subgraph }
+}
+
+type State = ReturnType<typeof start>
+
+/** A fresh tab: a new projection and follower meet the existing canvas. */
+function reopen(state: State) {
+  const follower = new FollowerDoc()
+  const projection = new AgentCrdtProjection(() => state.graph)
+  projection.bind('workflow', follower)
+  let seq = 0
+  const send = () => {
+    const update = Y.encodeStateAsUpdate(state.hostDoc, follower.stateVector())
+    follower.applyRemoteUpdate(update)
+    seq += 1
+    expect(
+      projection.applyFrame({ workflowId: 'workflow', seq, update }),
+    ).toMatchObject({ applied: true })
+  }
+  send()
+  return send
+}
+
+function definition(state: State): Y.Map<unknown> {
+  const value = state.hostDoc
+    .getMap('definitions')
+    .get(state.subgraph.id) as Y.Map<unknown>
+  expect(value).toBeInstanceOf(Y.Map)
+  return value
+}
+
+function interiorNodes(state: State): Y.Map<Y.Map<unknown>> {
+  return definition(state).get('nodes') as Y.Map<Y.Map<unknown>>
+}
+
+function setDocValue(state: State, nodeId: string, value: number) {
+  const widgets = interiorNodes(state)
+    .get(nodeId)!
+    .get('widgets') as Y.Map<unknown>
+  widgets.set('value', value)
+}
+
+function stamp(state: State, ...nodeIds: string[]) {
+  const stamps = state.hostDoc.getMap('__stamps')
+  for (const nodeId of nodeIds)
+    stamps.set(
+      JSON.stringify(['interior_node_order', state.subgraph.id, nodeId]),
+      [2, 'peer', `undo-${nodeId}`],
+    )
+}
+
+function apply(state: State, payload: GraphOperation, version: number) {
+  const op: Op = {
+    op_id: `op-${version}`,
+    actor: 'agent:peer',
+    base_version: version,
+    stamp: [version, 'agent:peer'],
+    ...payload,
+  }
+  expect(applyOps(state.hostDoc, [op], CATALOG).outcomes).toEqual([
+    { op_id: op.op_id, outcome: 'applied' },
+  ])
+}
+
+function values(state: State): number[] {
+  return state.subgraph.nodes
+    .filter((n) => n.type === 'prompt')
+    .map((n) => Number(n.widgets?.[0]?.value))
+    .sort((a, b) => a - b)
+}
+
+function byValue(state: State, value: number): LGraphNode {
+  const node = state.subgraph.nodes.find((n) => n.widgets?.[0]?.value === value)
+  expect(node, `node with value ${value}`).toBeDefined()
+  return node!
+}
+
+/** Undo re-appends a node at the end of the live node list. */
+function undoReorder(state: State) {
+  const first = state.subgraph.nodes[0]
+  const id = first.id
+  state.subgraph.remove(first)
+  first.id = id
+  state.subgraph.add(first)
+  expect(state.subgraph.nodes.at(-1)).toBe(first)
+}
+
+describe('subgraph interior identity on reopen', () => {
+  it('leaves tied prompts alone while applying an independent peer edit', () => {
+    const state = start()
+    const first = byValue(state, 1)
+    const second = byValue(state, 2)
+    second.pos = [...first.pos]
+    second.widgets![0].value = 1
+    setDocValue(state, '8', 1)
+    apply(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'prompt',
+        pos: [600, 600],
+        node: {
+          id: 50,
+          type: 'prompt',
+          pos: [600, 600],
+          inputs: [],
+          outputs: [],
+          widgets_values: [5],
+        },
+      },
+      1,
+    )
+    const send = reopen(state)
+    setDocValue(state, '7', 70)
+    setDocValue(state, '8', 80)
+    setDocValue(state, '50', 55)
+    send()
+    expect(values(state)).toEqual([1, 1, 55])
+  })
+
+  it.for([
+    { label: '', restored: [] },
+    { label: ' with restore stamps', restored: ['7', '8'] },
+  ])(
+    'keeps edits on the intended same-type node after an undo reorders them$label',
+    ({ restored }) => {
+      const state = start()
+      const first = byValue(state, 1)
+      const second = byValue(state, 2)
+      undoReorder(state)
+      stamp(state, ...restored)
+      const send = reopen(state)
+      setDocValue(state, '7', 70)
+      send()
+      setDocValue(state, '8', 80)
+      send()
+      expect(first.widgets?.[0]?.value).toBe(70)
+      expect(second.widgets?.[0]?.value).toBe(80)
+      expect(state.subgraph.nodes).toHaveLength(2)
+    },
+  )
+
+  it('builds a peer replacement of the same type instead of adopting the stale node', () => {
+    const state = start()
+    const stale = byValue(state, 1)
+    apply(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 7, removed_links: [] },
+      1,
+    )
+    apply(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'prompt',
+        pos: [600, 600],
+        node: {
+          id: 50,
+          type: 'prompt',
+          pos: [600, 600],
+          inputs: [{ name: 'clip', type: 'NUMBER', link: null }],
+          outputs: [{ name: 'out', type: 'NUMBER', links: [] }],
+          widgets_values: [5],
+        },
+      },
+      2,
+    )
+    const send = reopen(state)
+    // The replacement is a new node with its own value and position.
+    const replacement = byValue(state, 5)
+    expect(replacement).not.toBe(stale)
+    expect([...replacement.pos]).toEqual([600, 600])
+    // A later edit to the replacement does not reach the stale node.
+    setDocValue(state, '50', 55)
+    send()
+    expect(replacement.widgets?.[0]?.value).toBe(55)
+    expect(stale.widgets?.[0]?.value).toBe(1)
+  })
+
+  it('pairs a restored seed and builds a new stamped node delivered together', () => {
+    const state = start()
+    const first = byValue(state, 1)
+    stamp(state, '7')
+    apply(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 50,
+        class_type: 'prompt',
+        pos: [600, 600],
+        node: {
+          id: 50,
+          type: 'prompt',
+          pos: [600, 600],
+          inputs: [{ name: 'clip', type: 'NUMBER', link: null }],
+          outputs: [{ name: 'out', type: 'NUMBER', links: [] }],
+          widgets_values: [5],
+        },
+      },
+      1,
+    )
+    const send = reopen(state)
+    expect(values(state)).toEqual([1, 2, 5])
+    setDocValue(state, '7', 70)
+    send()
+    expect(first.widgets?.[0]?.value).toBe(70)
+  })
+
+  it('pairs a stamped widgetless node on position and type', () => {
+    const state = start(['prompt', 'sink'])
+    stamp(state, '8')
+    reopen(state)
+    const types = state.subgraph.nodes.map((n) => n.type)
+    expect(types).toHaveLength(2)
+    expect(types).toEqual(expect.arrayContaining(['prompt', 'sink']))
+  })
+
+  it('wires a link-only frame to nodes of the matching type', () => {
+    const state = start(['prompt', 'sink'])
+    undoReorder(state)
+    const prompt = state.subgraph.nodes.find((n) => n.type === 'prompt')!
+    const sink = state.subgraph.nodes.find((n) => n.type === 'sink')!
+    // Delivered after the reopen: a link recovered in the reopen frame onto a
+    // canvas that pairs one to one is kept as the user left it.
+    const send = reopen(state)
+    apply(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 40,
+        from_node: 7,
+        from_slot: 0,
+        to_node: 8,
+        to_slot: 0,
+        link_type: 'NUMBER',
+      },
+      1,
+    )
+    send()
+    const links = [...state.subgraph.links.values()].filter(
+      (l) => Number(l.origin_id) >= 0,
+    )
+    expect(links.map((l) => [l.origin_id, l.target_id])).toEqual([
+      [prompt.id, sink.id],
+    ])
+  })
+})
