@@ -15,6 +15,7 @@ const DEEP_LINKABLE_PANELS: Record<string, SettingPanelType> = {
   'plan-credits': 'workspace',
   members: 'workspace-members',
   account: 'user',
+  mcp: 'mcp',
 }
 
 const BILLING_PANEL: SettingPanelType = 'workspace'

@@ -1931,6 +1931,7 @@
   "settingsCategories": {
     "Comfy-Desktop": "Comfy-Desktop",
     "General": "General",
+    "Mcp": "AI assistants (MCP)",
     "Appearance": "Appearance",
     "ColorPalette": "Color Palette",
     "Comfy": "Comfy",
@@ -8126,5 +8127,122 @@
     "signUp": "Sign up",
     "bannerText": "You're exploring Comfy Cloud without an account",
     "bannerAction": "Sign in to run"
+  },
+  "mcpSettings": {
+    "title": "AI assistants (MCP)",
+    "description": "Run your workflows from assistants like Claude, ChatGPT or Cursor. Cloud runs and partner models use credits.",
+    "local": {
+      "lastUsed": "Last used {time}",
+      "targetsLabel": "Set up for",
+      "targets": {
+        "both": "Local (this computer) and Comfy Cloud",
+        "local": "Local (this computer) only",
+        "cloud": "Comfy Cloud only"
+      },
+      "targetDescriptions": {
+        "both": "Recommended. Your assistant picks what fits the task.",
+        "local": "Uses your GPU, models and nodes. Works with desktop apps like Claude Desktop and Cursor. Saves to your output folder.",
+        "cloud": "Uses Comfy's GPUs and your credits. Works in every assistant, including ChatGPT. Saves to your Cloud assets."
+      },
+      "steps": {
+        "copyConfig": "Copy config",
+        "chatgptCloudOnly": "ChatGPT can only use Comfy Cloud, not Local (this computer).",
+        "chatgptNoLocal": "ChatGPT can't use Local (this computer). Choose Comfy Cloud above, or another assistant.",
+        "copyCommand": "Copy command",
+        "desktopInstalled": "Desktop installs Comfy MCP for you.",
+        "apiKeyLink": "Comfy Cloud API key",
+        "copyCommands": "Copy commands"
+      },
+      "scope": {
+        "local": "Local (this computer)",
+        "cloud": "Comfy Cloud"
+      }
+    },
+    "cloud": {
+      "copy": "Copy",
+      "chooseAssistant": "Choose your assistant",
+      "copyAddress": "Copy server address",
+      "comfyIn": "Comfy in {assistant}",
+      "setupSteps": "Setup steps",
+      "connectTo": "Connect Comfy to {assistant}",
+      "steps": "Steps",
+      "addTo": "Add to {assistant}",
+      "byHand": "Or do it by hand",
+      "claudeAddNote": "Claude will ask you to check the address, because Comfy isn't in its directory. It should be cloud.comfy.org."
+    },
+    "assistants": {
+      "claude": {
+        "name": "Claude",
+        "askName": "Claude",
+        "blurb": "Use Comfy in Claude on the web or in the Claude desktop app.",
+        "blurbLocal": "Use Comfy in the Claude desktop app."
+      },
+      "chatgpt": {
+        "name": "ChatGPT",
+        "askName": "ChatGPT",
+        "blurb": "Use Comfy as an app inside your ChatGPT chats."
+      },
+      "cursor": {
+        "name": "Cursor",
+        "askName": "Cursor",
+        "blurb": "Let Cursor make images, video and audio with Comfy."
+      },
+      "claudeCode": {
+        "name": "Claude Code",
+        "askName": "Claude Code",
+        "blurb": "Let Claude Code make images, video and audio with Comfy."
+      },
+      "other": {
+        "name": "Other",
+        "askName": "your assistant",
+        "blurb": "Use Comfy in any other assistant that supports MCP."
+      }
+    },
+    "step": {
+      "installLocal": "Install Comfy MCP. Paste this into your terminal and press Enter",
+      "claudeOpenPlugins": "In Claude, open Plugins, then Add > Add custom connector",
+      "claudePasteUrl": "Paste this server URL",
+      "claudeContinueSignIn": "Click Continue and sign in to Comfy",
+      "chatgptOpenPlugins": "In ChatGPT, open Plugins and search for Comfy Cloud",
+      "connectAndSignIn": "Click Connect and sign in to Comfy",
+      "claudeOpenConfig": "In Claude, open Settings, then Developer, then Edit config",
+      "pasteConfig": "Paste this config and save",
+      "restartClaude": "Restart Claude",
+      "runInstall": "Paste this into your terminal and press Enter",
+      "claudeCodePlugin": "In Claude Code, run these commands",
+      "claudeCodeMcp": "In Claude Code, type /mcp",
+      "claudeCodeSignIn": "Choose comfy-cloud, then sign in to Comfy",
+      "cursorPaste": "Paste this into ~/.cursor/mcp.json",
+      "cursorKey": "Create a {link} and set COMFY_API_KEY in Cursor's environment",
+      "cursorKeyBoth": "For Comfy Cloud, create a {link} and set COMFY_API_KEY in Cursor's environment",
+      "restartCursor": "Restart Cursor",
+      "otherFind": "In your assistant, find where you add an MCP server or a connector",
+      "otherPaste": "Paste this server URL",
+      "otherAddConfig": "Add this config",
+      "otherSignIn": "Sign in to Comfy. If your assistant asks for an API key, create a {link}",
+      "restartApp": "Restart your assistant"
+    },
+    "testStep": "To test it, ask {assistant}: \"{prompt}\"",
+    "testPrompts": {
+      "cloud": "List my Comfy workflows.",
+      "local": "Is my local ComfyUI running?",
+      "both": "Check my local ComfyUI and Comfy Cloud."
+    },
+    "disconnect": {
+      "heading": "Disconnect",
+      "inTerminalLocal": "In your terminal (Local)",
+      "inTerminalCloud": "In your terminal (Comfy Cloud)",
+      "claude": {
+        "cloud": "In Claude, open Plugins and remove Comfy.",
+        "local": "Remove {local} from the config file and restart Claude."
+      },
+      "cursor": {
+        "cloud": "Remove {cloud} from Cursor's mcp.json.",
+        "local": "Remove {local} from Cursor's mcp.json.",
+        "both": "Remove {local} and {cloud} from Cursor's mcp.json."
+      },
+      "chatgpt": "In ChatGPT, open Plugins and disconnect Comfy Cloud.",
+      "other": "Remove Comfy from your assistant's MCP settings."
+    }
   }
 }
