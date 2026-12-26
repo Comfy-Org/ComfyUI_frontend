@@ -2941,7 +2941,8 @@ export const TelemetryEvents = {
   WORKFLOW_RUN_IMAGE_OUTPUT_STARTED: 'app:workflow_run_image_output_started',
   WORKFLOW_RUN_IMAGE_OUTPUT_RESOLVED: 'app:workflow_run_image_output_resolved',
   AGENT_REPLY_MEDIA_LOAD_FAILED: 'agent:reply_media_load_failed',
-  AGENT_EMBEDDED_WORKFLOW_LIFT_ATTEMPTED: 'agent:embedded_workflow_lift_attempted',
+  AGENT_EMBEDDED_WORKFLOW_LIFT_ATTEMPTED:
+    'agent:embedded_workflow_lift_attempted',
   ASSET_DOWNLOAD_COMPLETED: 'app:asset_download_completed',
   ASSET_DOWNLOAD_FAILED: 'app:asset_download_failed',
   BOOTSTRAP_COMPLETE: 'app:bootstrap_complete',
