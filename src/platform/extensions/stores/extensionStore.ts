@@ -299,6 +299,11 @@ export const useExtensionStore = defineStore('extension', () => {
         (canonicalExtensionPackPath(disabledPath) ?? disabledPath) !==
         canonicalPath,
     )
+    const storedAliases = previousDisabledPaths.filter(
+      (disabledPath) =>
+        (canonicalExtensionPackPath(disabledPath) ?? disabledPath) ===
+        canonicalPath,
+    )
     const rollbackAliases =
       extensionPathState.value.sourcePathsByCanonical.get(canonicalPath) ?? []
     const nextDisabledPaths = enabled
@@ -308,6 +313,7 @@ export const useExtensionStore = defineStore('extension', () => {
             ...unrelatedDisabledPaths,
             canonicalPath,
             ...rollbackAliases,
+            ...storedAliases,
           ]),
         ]
     isSavingExtensionPaths.value = true

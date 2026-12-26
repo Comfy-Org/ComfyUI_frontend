@@ -185,6 +185,24 @@ describe('extensionStore', () => {
       ])
     })
 
+    it('retains stored aliases during a redundant direct disable', async () => {
+      const settingStore = useSettingStore()
+      const store = useExtensionStore()
+      const storedPath = '/extensions/a@v1-0123456789abcdef0123456789abcdef/'
+      const currentPath = '/extensions/a@v1-fedcba9876543210fedcba9876543210/'
+      settingStore.settingValues['Comfy.Extension.DisabledPacks'] = [storedPath]
+      store.loadExtensionPaths([currentPath], [storedPath])
+      vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
+
+      await store.setExtensionPathEnabled('/extensions/a/', false)
+
+      expect(settingStore.get('Comfy.Extension.DisabledPacks')).toEqual([
+        '/extensions/a/',
+        currentPath,
+        storedPath,
+      ])
+    })
+
     it('restores a refused extension path change before a successful retry', async () => {
       const settingStore = useSettingStore()
       const store = useExtensionStore()

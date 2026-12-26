@@ -72,7 +72,8 @@ export function shouldLoadCustomNodeScript(
   if (isCloudBuild && isInlinedCloudExtension(script)) return false
   if (disableAllCustomExtensions) return false
 
-  const extensionPath = getExtensionPath(script)
+  const extensionPath =
+    getExtensionPath(script) ?? getExtensionSourcePath(script)
   const disabledPaths = normalizeDisabledExtensionPaths(disabledExtensionPaths)
   return extensionPath === undefined || !disabledPaths.includes(extensionPath)
 }

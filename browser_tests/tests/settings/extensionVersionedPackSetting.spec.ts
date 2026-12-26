@@ -35,7 +35,9 @@ test.describe(
 
       await expect
         .poll(() =>
-          comfyPage.settings.getSetting('Comfy.Extension.DisabledPacks'),
+          comfyPage.settings.getPersistedSetting(
+            'Comfy.Extension.DisabledPacks',
+          ),
         )
         .toEqual(['/extensions/agent-cushions/', CONTENT_PATH])
     })

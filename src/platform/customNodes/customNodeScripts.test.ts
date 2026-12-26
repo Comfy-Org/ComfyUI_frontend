@@ -71,6 +71,19 @@ describe('getExtensionPath', () => {
       ),
     ).toBeUndefined()
   })
+
+  it('still filters a revision-only raw pack root when it is disabled', () => {
+    const path = '/extensions/@v1-0123456789abcdef0123456789abcdef/main.js'
+
+    expect(
+      shouldLoadCustomNodeScript(path, {
+        isCloudBuild: false,
+        disabledExtensionPaths: [
+          '/extensions/@v1-0123456789abcdef0123456789abcdef/',
+        ],
+      }),
+    ).toBe(false)
+  })
 })
 
 describe('getExtensionSourcePath', () => {
