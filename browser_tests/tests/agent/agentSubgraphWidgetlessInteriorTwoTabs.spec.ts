@@ -119,8 +119,14 @@ async function openTwoTabs(
     for (const socket of sockets) socket.send(frame)
   }
   const tabs: Tab[] = []
+  const reports: string[] = []
   for (const [index, context] of contexts.entries()) {
     const page = await context.newPage()
+    // The applier reports a dropped edit as agent_graph_link_unresolved.
+    page.on('console', (m) => {
+      if (m.text().includes('agent_graph_'))
+        reports.push(`tab${index}: ${m.text().slice(0, 300)}`)
+    })
     const socket = new AgentFollowerHostSocket(
       page,
       AGENT_SUBGRAPH_WORKFLOW_ID,
@@ -156,6 +162,8 @@ async function openTwoTabs(
   }
   return {
     tabs,
+    sockets,
+    reports,
     broadcast,
     close: async () => {
       for (const context of contexts) await context.close()
@@ -224,6 +232,225 @@ function setPromptText(host: HostDoc, value: string): HostFrame {
       inner_widget: 'text',
     },
   ])
+}
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
+const ids = [UPPER_ID, LOWER_ID, 15]
+const sources = [11, 30, 31]
+
+function latentLink(id: number, from: number, to: number) {
+  return {
+    id,
+    origin_id: from,
+    origin_slot: 0,
+    target_id: to,
+    target_slot: 0,
+    type: 'LATENT',
+  }
+}
+
+interface Slots {
+  inputs: { link: number | null }[]
+  outputs: { links: number[] | null }[]
+}
+const slots = (node: unknown) => node as Slots
+
+function wire(
+  definition: (typeof seed)['definitions']['subgraphs'][number],
+  link: ReturnType<typeof latentLink>,
+) {
+  definition.links.push(link)
+  const from = slots(definition.nodes.find((n) => n.id === link.origin_id)!)
+  const to = slots(definition.nodes.find((n) => n.id === link.target_id)!)
+  from.outputs[0].links = [...(from.outputs[0].links ?? []), link.id]
+  to.inputs[0].link = link.id
+}
+
+function wiredTriple(mode: string) {
+  const saved = structuredClone(seed)
+  const d = saved.definitions.subgraphs[0]
+  const third = structuredClone(record(UPPER_ID))
+  third.id = 15
+  third.order = d.nodes.length
+  d.nodes.push(third)
+  saved.nodes.push({
+    ...structuredClone(saved.nodes.find((n) => n.id === UPPER_ID)!),
+    id: 15,
+  })
+  d.nodes.find((n) => n.id === LOWER_ID)!.pos = [...UPPER_POS]
+  for (const [i, id] of sources.entries()) {
+    if (i === 0) continue
+    const sampler = structuredClone(record(11))
+    sampler.id = id
+    sampler.pos[1] += 500 * i
+    for (const input of slots(sampler).inputs) input.link = null
+    for (const output of slots(sampler).outputs) output.links = []
+    d.nodes.push(sampler)
+  }
+  saved.last_node_id = d.state.lastNodeId = 31
+  const minted = structuredClone(saved)
+  const md = minted.definitions.subgraphs[0]
+  md.nodes = md.nodes.filter((n) => n.type !== 'AgentLatentSink')
+  let host = agentSubgraphHostDocFor(minted)
+  for (const [i, id] of ids.entries()) {
+    const node = structuredClone(d.nodes.find((n) => n.id === id)!)
+    host.apply([
+      {
+        op: 'add_node',
+        path: [HOST_ID],
+        node_id: id,
+        class_type: 'AgentLatentSink',
+        pos: [node.pos[0], node.pos[1]],
+        node,
+      },
+    ])
+    host.apply([connectLatent(40 + i, sources[i], id)])
+    wire(d, latentLink(40 + i, sources[i], id))
+  }
+  saved.last_link_id = d.state.lastLinkId = 42
+  // Simulate lost order metadata only after all three wires are saved.
+  const control = mode !== 'one stamp removed'
+  if (mode === 'unstamped seeds') host = agentSubgraphHostDocFor(saved)
+  const stamps = host['doc'].getMap('__stamps')
+  const keys = ids.map((id) =>
+    JSON.stringify(['interior_node_order', d.id, String(id)]),
+  )
+  const present = () => keys.map((k) => stamps.has(k))
+  if (mode !== 'unstamped seeds') expect(present()).toEqual([true, true, true])
+  for (const [i, k] of keys.entries()) if (control || i === 1) stamps.delete(k)
+  expect(present()).toEqual([!control, false, !control])
+  d.nodes.find((n) => n.id === LOWER_ID)!.id = 32
+  d.links.find((l) => l.id === 41)!.target_id = 32
+  saved.last_node_id = d.state.lastNodeId = 32
+  const sinks = d.nodes.filter((n) => n.type === 'AgentLatentSink').reverse()
+  expect(sinks.map((n) => n.id)).toEqual([15, 32, 13])
+  d.nodes = [...d.nodes.filter((n) => n.type !== 'AgentLatentSink'), ...sinks]
+  return { host, saved }
+}
+
+function connectLatent(linkId: number, from: number, to: number) {
+  return {
+    op: 'connect' as const,
+    path: [HOST_ID],
+    link_id: linkId,
+    from_node: from,
+    from_slot: 0,
+    to_node: to,
+    to_slot: 0,
+    link_type: 'LATENT',
+  }
+}
+
+/**
+ * Each sink as [its y, its feeding sampler's y, its link id], sorted, plus how many sinks
+ * and sink-bound links the open graph holds. Ids are not used: they differ
+ * between the tabs and the document after renumbering.
+ */
+function sinkFeeds(page: Page) {
+  return page.evaluate(() => {
+    const graph = window.app!.canvas.graph!
+    const sinks = graph.nodes.filter((n) => n.type === 'AgentLatentSink')
+    const sinkIds = new Set(sinks.map((n) => n.id))
+    const feeds = sinks
+      .map((n) => {
+        const link = n.inputs[0]?.link
+        const origin = link == null ? undefined : graph.links.get(link)
+        const from = origin ? graph.getNodeById(origin.origin_id) : undefined
+        return [
+          Math.round(n.pos[1]),
+          from ? Math.round(from.pos[1]) : null,
+          origin ? Number(origin.id) : null,
+        ] as [number, number | null, number | null]
+      })
+      .sort(
+        (a, b) =>
+          a[0] - b[0] || (a[1] ?? 0) - (b[1] ?? 0) || (a[2] ?? 0) - (b[2] ?? 0),
+      )
+    const sinkLinks = [...graph.links.values()].filter((l) =>
+      sinkIds.has(l.target_id),
+    ).length
+    return { sinks: sinks.length, sinkLinks, feeds }
+  })
+}
+
+interface SeedShape {
+  count: number
+  unique: boolean
+  collide: boolean
+  reorder: boolean
+  /** Whether sampler i feeds sink i. Defaults to true. */
+  wired?: boolean
+}
+
+/**
+ * `count` wired sinks minted as seeds, so the host stamps none of them. Sink i
+ * is fed by sampler i through link 40 + i. `unique` spreads the sinks 220
+ * apart; otherwise they share one position. `collide` keeps root nodes with
+ * the sinks' ids, so loading renumbers every sink. `reorder` reverses the
+ * saved sinks. `wired: false` leaves every sink unfed.
+ */
+function seedSinks({
+  count,
+  unique,
+  collide,
+  reorder,
+  wired = true,
+}: SeedShape) {
+  const saved = structuredClone(seed)
+  const d = saved.definitions.subgraphs[0]
+  const sinkIds = Array.from({ length: count }, (_, i) => 13 + i)
+  const samplerIds = [11, 30, 31].slice(0, Math.max(count, 2))
+  const template = record(UPPER_ID)
+  d.nodes = d.nodes.filter((n) => n.type !== 'AgentLatentSink')
+  for (const [i, id] of samplerIds.entries()) {
+    if (i === 0) continue
+    const sampler = structuredClone(record(11))
+    sampler.id = id
+    sampler.pos[1] += 500 * i
+    for (const input of slots(sampler).inputs) input.link = null
+    for (const output of slots(sampler).outputs) output.links = []
+    d.nodes.push(sampler)
+  }
+  for (const [i, id] of sinkIds.entries()) {
+    const sink = structuredClone(template)
+    sink.id = id
+    sink.pos = [template.pos[0], template.pos[1] + (unique ? 220 * i : 0)]
+    sink.order = d.nodes.length
+    d.nodes.push(sink)
+    if (wired) wire(d, latentLink(40 + i, samplerIds[i], id))
+  }
+  const root = saved.nodes.find((n) => n.id === UPPER_ID)!
+  saved.nodes = saved.nodes.filter((n) => !sinkIds.includes(n.id))
+  if (collide)
+    for (const id of sinkIds) saved.nodes.push({ ...structuredClone(root), id })
+  saved.last_node_id = d.state.lastNodeId = 31
+  saved.last_link_id = d.state.lastLinkId = wired ? 40 + count - 1 : 39
+  const host = agentSubgraphHostDocFor(saved)
+  const stamps = host['doc'].getMap('__stamps')
+  expect(
+    sinkIds.map((id) =>
+      stamps.has(JSON.stringify(['interior_node_order', d.id, String(id)])),
+    ),
+  ).toEqual(sinkIds.map(() => false))
+  if (reorder) {
+    const sinks = d.nodes.filter((n) => n.type === 'AgentLatentSink')
+    d.nodes = [
+      ...d.nodes.filter((n) => n.type !== 'AgentLatentSink'),
+      ...sinks.reverse(),
+    ]
+  }
+  return { host, saved, sinkIds, samplerIds }
+}
+
+/** Live sink ids, positions and link ids, for a failure message. */
+function sinkDump(page: Page) {
+  return page.evaluate(() => {
+    const graph = window.app!.canvas.graph!
+    return graph.nodes
+      .filter((n) => n.type === 'AgentLatentSink')
+      .map((n) => `${n.id}@${Math.round(n.pos[1])}<-${n.inputs[0]?.link}`)
+      .join(' ')
+  })
 }
 
 test.describe(
@@ -395,6 +622,167 @@ test.describe(
           fresh.tabs,
           expected({ upper: true }, AGENT_SUBGRAPH_INITIAL_TEXT),
         )
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    for (const mode of [
+      'one stamp removed',
+      'all stamps removed',
+      'unstamped seeds',
+    ])
+      test(`three sinks with ${mode} keep their wires after reorder`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(120000)
+        const { host, saved } = wiredTriple(mode)
+        const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+        const a = Math.round(record(11).pos[1])
+        const y = Math.round(UPPER_POS[1])
+        const check = async (...pairs: number[][]) => {
+          const feeds = pairs
+            .map(([i, l]) => [y, a + i * 500, l])
+            .sort((x, z) => x[1] - z[1] || x[2] - z[2])
+          const expected = { sinks: 3, sinkLinks: 3, feeds }
+          await expect
+            .poll(() => Promise.all(fresh.tabs.map((t) => sinkFeeds(t.page))), {
+              timeout: 15000,
+            })
+            .toEqual([expected, expected])
+        }
+        try {
+          await check([0, 40], [1, 41], [2, 42])
+          // Each replacement must retire only its own original link.
+          fresh.broadcast(host.apply([connectLatent(43, 30, UPPER_ID)]))
+          await check([1, 43], [1, 41], [2, 42])
+          fresh.broadcast(host.apply([connectLatent(44, 31, LOWER_ID)]))
+          await check([1, 43], [2, 44], [2, 42])
+          fresh.broadcast(host.apply([connectLatent(45, 11, 15)]))
+          await check([1, 43], [2, 44], [0, 45])
+        } finally {
+          await fresh.close()
+        }
+      })
+    // Minimizes the unstamped-seed drop: the first host edit after reopen.
+    for (const shape of [
+      { count: 1, unique: false, collide: true, reorder: false },
+      { count: 2, unique: false, collide: true, reorder: false },
+      { count: 2, unique: true, collide: true, reorder: false },
+      { count: 2, unique: false, collide: false, reorder: false },
+      { count: 2, unique: true, collide: true, reorder: true },
+      { count: 3, unique: false, collide: true, reorder: false },
+      { count: 3, unique: true, collide: true, reorder: false },
+      { count: 3, unique: false, collide: true, reorder: true },
+      { count: 3, unique: true, collide: true, reorder: true },
+    ])
+      test(`seed sinks ${JSON.stringify(shape)} take the first rewire`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(120000)
+        const { host, saved, sinkIds, samplerIds } = seedSinks(shape)
+        const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+        const a = Math.round(record(11).pos[1])
+        const y = Math.round(UPPER_POS[1])
+        const feeds = (links: number[], from: number[]) =>
+          links
+            .map((l, i) => [
+              y + (shape.unique ? 220 * i : 0),
+              a + from[i] * 500,
+              l,
+            ])
+            .sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2])
+        const check = async (links: number[], from: number[]) => {
+          const n = sinkIds.length
+          const want = { sinks: n, sinkLinks: n, feeds: feeds(links, from) }
+          try {
+            await expect
+              .poll(
+                () => Promise.all(fresh.tabs.map((t) => sinkFeeds(t.page))),
+                {
+                  timeout: 15000,
+                },
+              )
+              .toEqual([want, want])
+          } catch (error) {
+            const dumps = await Promise.all(
+              fresh.tabs.map((t) => sinkDump(t.page)),
+            )
+            const held = fresh.sockets.map((k) =>
+              k.heldClientOps().map((o) => JSON.stringify(o)),
+            )
+            throw new Error(
+              `${dumps.join(' | ')}\nheld=${JSON.stringify(held)}\nlogs=${fresh.reports.join('\n')}\n${String(error)}`,
+              { cause: error },
+            )
+          }
+        }
+        const initialLinks = sinkIds.map((_, i) => 40 + i)
+        const initialFrom = sinkIds.map((_, i) => i)
+        try {
+          await check(initialLinks, initialFrom)
+          // Rewire the first sink to the last sampler (or detach-and-rewire
+          // to the same sampler when there is only one).
+          const to = samplerIds.length - 1
+          fresh.broadcast(
+            host.apply([connectLatent(50, samplerIds[to], sinkIds[0])]),
+          )
+          await check(
+            [50, ...initialLinks.slice(1)],
+            [to, ...initialFrom.slice(1)],
+          )
+        } finally {
+          await fresh.close()
+        }
+      })
+
+    // Two unfed seed sinks at one position, both renumbered on load: nothing
+    // tells them apart, so the rewire must not pick one.
+    test('indistinguishable seed sinks leave the first rewire unresolved', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const { host, saved, sinkIds, samplerIds } = seedSinks({
+        count: 2,
+        unique: false,
+        collide: true,
+        reorder: false,
+        wired: false,
+      })
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      const y = Math.round(UPPER_POS[1])
+      const unfed = {
+        sinks: 2,
+        sinkLinks: 0,
+        feeds: [
+          [y, null, null],
+          [y, null, null],
+        ],
+      }
+      const poll = () => Promise.all(fresh.tabs.map((t) => sinkFeeds(t.page)))
+      try {
+        await expect.poll(poll, { timeout: 15000 }).toEqual([unfed, unfed])
+        fresh.broadcast(
+          host.apply([connectLatent(50, samplerIds[1], sinkIds[0])]),
+        )
+        await expect
+          .poll(
+            () =>
+              [0, 1].map((tab) =>
+                fresh.reports.some(
+                  (r) =>
+                    r.startsWith(`tab${tab}:`) &&
+                    r.includes('agent_graph_link_unresolved') &&
+                    r.includes('link 50'),
+                ),
+              ),
+            { timeout: 15000 },
+          )
+          .toEqual([true, true])
+        expect(await poll()).toEqual([unfed, unfed])
       } finally {
         await fresh.close()
       }

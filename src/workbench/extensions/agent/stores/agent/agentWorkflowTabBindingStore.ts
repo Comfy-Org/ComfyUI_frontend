@@ -1,6 +1,6 @@
 import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { computed, shallowReactive, toRaw, watch } from 'vue'
+import { computed, onScopeDispose, shallowReactive, toRaw, watch } from 'vue'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
@@ -11,6 +11,7 @@ import {
 import { areWorkflowIdsEquivalent } from '@/platform/workflow/core/utils/workflowId'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type { WorkflowSavedAsEvent } from '@/platform/workflow/management/stores/workflowStoreTypes'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
 import {
   getAccountStorageScope,
@@ -23,6 +24,7 @@ interface PersistedBinding {
   tabPath: string
   graphId: string | null
   confirmedAt: number
+  followsSaveAs?: true
 }
 
 type PersistedBindings = Record<string, PersistedBinding>
@@ -38,11 +40,15 @@ function isNonEmptyString(value: unknown): value is string {
 
 function isPersistedBinding(value: unknown): value is PersistedBinding {
   if (typeof value !== 'object' || value === null) return false
-  const { tabPath, graphId, confirmedAt } = value as Record<string, unknown>
+  const { tabPath, graphId, confirmedAt, followsSaveAs } = value as Record<
+    string,
+    unknown
+  >
   return (
     typeof tabPath === 'string' &&
     (graphId === null || isNonEmptyString(graphId)) &&
-    typeof confirmedAt === 'number'
+    typeof confirmedAt === 'number' &&
+    (followsSaveAs === undefined || followsSaveAs === true)
   )
 }
 
@@ -323,6 +329,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           tabPath: path,
           graphId: graphIdOf(tab) ?? record.graphId,
           confirmedAt: Date.now(),
+          ...(record.followsSaveAs && { followsSaveAs: true }),
         }
       }
       tabByWorkflow.value = next
@@ -358,6 +365,43 @@ export const useAgentWorkflowTabBindingStore = defineStore(
       { immediate: true },
     )
 
+    function followSavedAs({ source, target }: WorkflowSavedAsEvent): void {
+      const workflowId = recordIdFor(source.path)
+      if (workflowId === undefined || !isVerifiedOwner(workflowId, source))
+        return
+      const record = tabByWorkflow.value[workflowId]
+      const sourceGraphId = graphIdOf(source)
+      if (
+        sourceGraphId !== undefined &&
+        record.graphId !== null &&
+        !areWorkflowIdsEquivalent(
+          sourceGraphId,
+          record.graphId,
+          source.legacyId,
+        )
+      )
+        return
+      const occupant = recordIdFor(target.path)
+      if (occupant !== undefined && occupant !== workflowId)
+        unbindWorkflow(occupant)
+      refusedInstances.delete(workflowId)
+      boundInstances.set(workflowId, toRaw(target))
+      tabByWorkflow.value = {
+        ...tabByWorkflow.value,
+        [workflowId]: {
+          tabPath: target.path,
+          graphId: graphIdOf(target) ?? null,
+          confirmedAt: Date.now(),
+          followsSaveAs: true,
+        },
+      }
+    }
+    onScopeDispose(workflows.onWorkflowSavedAs(followSavedAs).off)
+
+    function followsSaveAs(workflowId: string): boolean {
+      return recordFor(workflowId)?.followsSaveAs === true
+    }
+
     function matchesWorkflow(
       workflowId: string,
       workflow: ComfyWorkflow,
@@ -366,6 +410,9 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     }
 
     function bind(workflowId: string, tabPath: string): void {
+      const current = recordFor(workflowId)
+      const keepsSaveAs =
+        current?.followsSaveAs === true && current.tabPath === tabPath
       unbind(tabPath)
       refusedInstances.delete(workflowId)
       const workflow = workflows.getWorkflowByPath(tabPath)
@@ -377,6 +424,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           tabPath,
           graphId: workflow ? (graphIdOf(workflow) ?? null) : null,
           confirmedAt: Date.now(),
+          ...(keepsSaveAs && { followsSaveAs: true }),
         },
       }
     }
@@ -418,6 +466,7 @@ export const useAgentWorkflowTabBindingStore = defineStore(
 
     return {
       bind,
+      followsSaveAs,
       unbind,
       unbindWorkflow,
       matchesWorkflow,

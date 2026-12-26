@@ -83,7 +83,10 @@ function restorationOutcomeFor(
   row: CloudWorkflowRow,
   target: ComfyWorkflow | null,
   startupTabRestoreSettled: boolean,
+  targetFollowsSaveAs = false,
 ): RestorationOutcome {
+  if (row === 'gone' && targetFollowsSaveAs)
+    return { outcome: 'open', target, skipExactPath: true }
   if (row === 'gone')
     return {
       outcome: 'deleted',
@@ -258,7 +261,7 @@ export function useAgentWorkflowSelection({
     lookUpSavedCloudId,
     cloudWorkflowName,
     nextSaveFilename,
-    boundOrOpenWorkflowFor,
+    chatWorkflowFor,
     cachedOpenWorkflowFor,
     storedWorkflowFor,
     savedWorkflowAtPath,
@@ -412,10 +415,12 @@ export function useAgentWorkflowSelection({
       )
     const row = await cloudWorkflowRow(workflowId)
     if (!isCurrent()) return { outcome: 'superseded' }
+    const owner = localOwnerFor(workflowId)
     return restorationOutcomeFor(
       row,
-      localOwnerFor(workflowId),
+      owner,
       startupTabRestoreSettled,
+      followsSaveAsCopy(workflowId, owner),
     )
   }
 
@@ -428,7 +433,12 @@ export function useAgentWorkflowSelection({
     if (!isCurrent()) return { outcome: 'superseded' }
     const owner = localOwnerFor(workflowId)
     if (owner !== null || row === 'gone')
-      return restorationOutcomeFor(row, owner, startupTabRestoreSettled)
+      return restorationOutcomeFor(
+        row,
+        owner,
+        startupTabRestoreSettled,
+        followsSaveAsCopy(workflowId, owner),
+      )
     if (typeof row === 'string')
       return {
         outcome: 'deleted',
@@ -444,7 +454,18 @@ export function useAgentWorkflowSelection({
   }
 
   function localOwnerFor(workflowId: string): ComfyWorkflow | null {
-    return boundOrOpenWorkflowFor(workflowId) ?? storedWorkflowFor(workflowId)
+    return chatWorkflowFor(workflowId) ?? storedWorkflowFor(workflowId)
+  }
+
+  function followsSaveAsCopy(
+    workflowId: string,
+    target: ComfyWorkflow | null,
+  ): boolean {
+    return (
+      target !== null &&
+      bindingStore.followsSaveAs(workflowId) &&
+      bindingStore.tabPathFor(workflowId) === target.path
+    )
   }
 
   async function startupTabsRestored(
@@ -510,7 +531,11 @@ export function useAgentWorkflowSelection({
     skipExactPath = false,
   ): Promise<WorkflowRestoration> {
     try {
-      if (!skipExactPath && !target?.isTemporary) {
+      if (
+        !skipExactPath &&
+        !target?.isTemporary &&
+        !followsSaveAsCopy(workflowId, target)
+      ) {
         const exact = await exactPathRestoration(workflowId, isCurrent, source)
         if (exact.outcome === 'complete') return exact.restoration
         target = exact.target

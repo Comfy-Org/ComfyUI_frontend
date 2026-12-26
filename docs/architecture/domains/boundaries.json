@@ -1088,6 +1088,7 @@
           "src/lib/litegraph/src/canvas/getCanvasContextMenuTarget.test.ts",
           "src/lib/litegraph/src/canvas/hitTesting.ts",
           "src/lib/litegraph/src/canvas/measureSlots.ts",
+          "src/lib/litegraph/src/canvas/measureSlots.test.ts",
           "src/lib/litegraph/src/canvas/reduceGesture.ts",
           "src/lib/litegraph/src/canvas/reduceGesture.test.ts",
           "src/lib/litegraph/src/canvas/resolvePointerTarget.ts",
