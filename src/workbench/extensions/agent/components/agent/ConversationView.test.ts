@@ -702,6 +702,63 @@ describe('ConversationView', () => {
       )
     })
 
+    it('reveals an inline stop that replaces a standing card that was already up', async () => {
+      const { rerender, scrollTo, scrollAway } = renderScrolledUp({
+        creditsStopped: true,
+      })
+      await nextTick()
+      await nextTick()
+      await scrollAway()
+      scrollTo.mockClear()
+
+      await rerender({
+        entries: [
+          assistantMessage({
+            parts: [
+              { type: 'text', text: 'hello', state: 'done' },
+              { type: 'paywall' },
+            ],
+          }),
+        ],
+        creditsStopped: false,
+      })
+      await nextTick()
+      await nextTick()
+
+      expect(scrollTo).toHaveBeenCalledWith(
+        expect.objectContaining({ top: 500 }),
+      )
+    })
+
+    it('reveals a send refused for credits while the user is scrolled up', async () => {
+      const user = (status: 'sending' | 'failed') => ({
+        id: toTurnId('pending-1'),
+        role: 'user' as const,
+        text: 'make a cat',
+        pending: {
+          clientMessageId: 'pending-1',
+          status,
+          ...(status === 'failed' && {
+            failure: { kind: 'paywall' as const, message: 'Out of credits' },
+          }),
+        },
+      })
+      const { rerender, scrollTo, scrollAway } = renderScrolledUp()
+      await rerender({ entries: [assistantMessage(), user('sending')] })
+      await nextTick()
+      await nextTick()
+      await scrollAway()
+      scrollTo.mockClear()
+
+      await rerender({ entries: [assistantMessage(), user('failed')] })
+      await nextTick()
+      await nextTick()
+
+      expect(scrollTo).toHaveBeenCalledWith(
+        expect.objectContaining({ top: 500 }),
+      )
+    })
+
     it('does not pull the user back down while the card simply stays up', async () => {
       const { rerender, scrollTo, scrollAway } = renderScrolledUp({
         creditsStopped: true,

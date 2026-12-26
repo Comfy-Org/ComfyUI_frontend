@@ -227,18 +227,26 @@ watch(
   },
 )
 
-// A turn that stops for credits explains itself at the end of the transcript.
-// Reveal it once when the stop lands, even if the user had scrolled up to
-// watch the work, and keep following so stop text that arrives after the card
-// is shown too. A card that just stays up does not pull the user back down.
+// A credits stop explains itself at the end of the transcript: the standing
+// card, an inline paywall or no-funds pause, or a send refused for credits.
+// Reveal it once when each stop lands, even if the user had scrolled up to
+// watch the work, and keep following so stop text that arrives later shows
+// too. A stop that just stays up does not pull the user back down.
 const latestEntryHasCreditsStop = computed(() => {
   const last = entries.at(-1)
-  return !!last && 'parts' in last && last.parts.some(isCreditsStopPart)
+  if (!last) return false
+  if ('parts' in last) return last.parts.some(isCreditsStopPart)
+  return (
+    last.pending?.status === 'failed' &&
+    last.pending.failure?.kind === 'paywall' &&
+    !last.pending.paywallResolved
+  )
 })
 watch(
-  () => creditsStopped || latestEntryHasCreditsStop.value,
-  async (stopped, wasStopped) => {
-    if (!stopped || wasStopped || entries.length === 0) return
+  () => [creditsStopped, latestEntryHasCreditsStop.value] as const,
+  async ([card, inline], [wasCard, wasInline]) => {
+    const newStop = (card && !wasCard) || (inline && !wasInline)
+    if (!newStop || entries.length === 0) return
     shouldFollowLatest.value = true
     await nextTick()
     if (!shouldFollowLatest.value) return
