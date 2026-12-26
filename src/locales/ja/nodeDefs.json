@@ -2018,7 +2018,7 @@
     "inputs": {
       "draft_task_id": {
         "name": "draft_task_id",
-        "tooltip": "Seedance 2.5 Draftモデルで実行したSeedance 2.5ノードのdraft_task_id出力、または貼り付けたドラフトタスクID。レビューしたドラフトを再利用するには、そのノードのseed制御を固定に設定してください。設定しない場合、次回の実行では新しいドラフトが生成されます。ドラフトは作成後7日間レンダリングできます。"
+        "tooltip": "Seedance 2.5 Draftモデルで実行したSeedanceノードのdraft_task_id出力、または貼り付けたドラフトタスクID。そのノードのseed制御をfixedに設定してください。そうしないと、次回の実行時に確認済みのドラフトを再利用せず、新しいドラフトが生成されます。ドラフトは作成後7日間レンダリングできます。"
       },
       "resolution": {
         "name": "解像度",
@@ -2036,8 +2036,8 @@
     }
   },
   "ByteDance2FirstLastFrameNode": {
-    "description": "Seedance 2.0 を使用して、最初のフレーム画像とオプションの最後のフレーム画像から動画を生成します。",
-    "display_name": "ByteDance Seedance 2.0 ファースト・ラストフレームから動画生成",
+    "description": "最初のフレーム画像と任意の最後のフレーム画像から、Seedance 2.6、2.5、または2.0を使用して動画を生成します。",
+    "display_name": "ByteDance Seedance 2.6 最初・最後のフレームから動画へ",
     "inputs": {
       "control_after_generate": {
         "name": "生成後のコントロール"
@@ -2060,7 +2060,7 @@
       },
       "model": {
         "name": "モデル",
-        "tooltip": "Seedance 2.5 は最新モデルで、最長30秒の動画、4k、および mp4/mov 出力に対応します。Seedance 2.5 Draft は高速な 480p プレビュー用で、その draft_task_id は Seedance 2.5 Draft to Final Video ノードで 1080p または 4k の最終版をレンダリングします。Seedance 2.5 Flash は最長30秒の 480p および 720p 動画用です。Seedance 2.0 は最高品質と 4k 用です。Fast は速度最適化用です。Mini は最速かつ最低コストの生成用です。"
+        "tooltip": "最新モデルにはSeedance 2.6（最大30秒の720p～4k動画）、低コストの最大30秒の480p～1080p動画にはSeedance 2.6 Flash、最大30秒の480p～4k動画にはSeedance 2.5、素早い480pプレビュー用にはSeedance 2.5 Draft（そのdraft_task_idにより、Seedance 2.5 Draft to Final Videoノードで1080pまたは4kの最終版をレンダリング）、最大30秒の480pおよび720p動画にはSeedance 2.5 Flash、最高品質と4kにはSeedance 2.0、速度最適化にはFast、最速・最低コストの生成にはMiniを使用します。"
       },
       "model_duration": {
         "name": "継続時間"
@@ -2105,7 +2105,7 @@
       },
       "model": {
         "name": "モデル",
-        "tooltip": "Seedance 2.5 は最新モデルで、最長30秒の動画、4k、および mp4/mov 出力に対応します。Seedance 2.5 Draft は高速な 480p プレビュー用で、その draft_task_id は Seedance 2.5 Draft to Final Video ノードで 1080p または 4k の最終版をレンダリングします。Seedance 2.5 Flash は最長30秒の 480p および 720p 動画用です。Seedance 2.0 は最高品質と 4k 用です。Fast は速度最適化用です。Mini は最速かつ最低コストの生成用です。"
+        "tooltip": "最新モデルにはSeedance 2.6（最大30秒の720p～4k動画）、低コストの最大30秒の480p～1080p動画にはSeedance 2.6 Flash、最大30秒の480p～4k動画にはSeedance 2.5、素早い480pプレビュー用にはSeedance 2.5 Draft（そのdraft_task_idにより、Seedance 2.5 Draft to Final Videoノードで1080pまたは4kの最終版をレンダリング）、最大30秒の480pおよび720p動画にはSeedance 2.5 Flash、最高品質と4kにはSeedance 2.0、速度最適化にはFast、最速・最低コストの生成にはMiniを使用します。"
       },
       "model_auto_downscale": {
         "name": "自動ダウンスケール"
@@ -2150,15 +2150,15 @@
     }
   },
   "ByteDance2ReferenceNodeV2": {
-    "description": "参照画像、動画、音声を使用してSeedance 2.5または2.0で動画を生成、編集、または拡張します。マルチモーダル参照、動画編集、動画拡張に対応しています。",
-    "display_name": "ByteDance Seedance 2.5 参照から動画",
+    "description": "参照画像、動画、音声を用いて、Seedance 2.6、2.5、または2.0で動画を生成、編集、または拡張します。マルチモーダル参照、動画編集、動画拡張に対応しています。",
+    "display_name": "ByteDance Seedance 2.6 参照から動画へ",
     "inputs": {
       "control_after_generate": {
         "name": "生成後の制御"
       },
       "model": {
         "name": "モデル",
-        "tooltip": "Seedance 2.5 は最新モデルで、最長30秒の動画、4k、および mp4/mov 出力に対応します。Seedance 2.5 Draft は高速な 480p プレビュー用で、その draft_task_id は Seedance 2.5 Draft to Final Video ノードで 1080p または 4k の最終版をレンダリングします。Seedance 2.5 Flash は最長30秒の 480p および 720p 動画用です。Seedance 2.0 は最高品質と 4k 用です。Fast は速度最適化用です。Mini は最速かつ最低コストの生成用です。"
+        "tooltip": "最新モデルにはSeedance 2.6（最大30秒の720p～4k動画）、低コストの最大30秒の480p～1080p動画にはSeedance 2.6 Flash、最大30秒の480p～4k動画にはSeedance 2.5、素早い480pプレビュー用にはSeedance 2.5 Draft（そのdraft_task_idにより、Seedance 2.5 Draft to Final Videoノードで1080pまたは4kの最終版をレンダリング）、最大30秒の480pおよび720p動画にはSeedance 2.5 Flash、最高品質と4kにはSeedance 2.0、速度最適化にはFast、最速・最低コストの生成にはMiniを使用します。"
       },
       "model_auto_downscale": {
         "name": "自動ダウンスケール"
@@ -2207,15 +2207,15 @@
     }
   },
   "ByteDance2TextToVideoNode": {
-    "description": "テキストプロンプトに基づいて Seedance 2.0 モデルで動画を生成します。",
-    "display_name": "ByteDance Seedance 2.0 テキストから動画生成",
+    "description": "テキストプロンプトに基づき、Seedance 2.6、2.5、または2.0モデルを使用して動画を生成します。",
+    "display_name": "ByteDance Seedance 2.6 テキストから動画へ",
     "inputs": {
       "control_after_generate": {
         "name": "生成後のコントロール"
       },
       "model": {
         "name": "モデル",
-        "tooltip": "Seedance 2.5 は最新モデルで、最長30秒の動画、4k、および mp4/mov 出力に対応します。Seedance 2.5 Draft は高速な 480p プレビュー用で、その draft_task_id は Seedance 2.5 Draft to Final Video ノードで 1080p または 4k の最終版をレンダリングします。Seedance 2.5 Flash は最長30秒の 480p および 720p 動画用です。Seedance 2.0 は最高品質と 4k 用です。Fast は速度最適化用です。Mini は最速かつ最低コストの生成用です。"
+        "tooltip": "最新モデルにはSeedance 2.6（最大30秒の720p～4k動画）、低コストの最大30秒の480p～1080p動画にはSeedance 2.6 Flash、最大30秒の480p～4k動画にはSeedance 2.5、素早い480pプレビュー用にはSeedance 2.5 Draft（そのdraft_task_idにより、Seedance 2.5 Draft to Final Videoノードで1080pまたは4kの最終版をレンダリング）、最大30秒の480pおよび720p動画にはSeedance 2.5 Flash、最高品質と4kにはSeedance 2.0、速度最適化にはFast、最速・最低コストの生成にはMiniを使用します。"
       },
       "model_duration": {
         "name": "継続時間"
@@ -2408,6 +2408,115 @@
     },
     "outputs": {
       "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeed3DImageToMesh": {
+    "description": "ByteDance Seed3D 3.0を使用して、単一オブジェクトの写真をテクスチャなしの3Dメッシュに変換します。3Dプリント用またはベースモデルとして使用できます。正面ビューは必須です。背面ビューを指定すると、正面から見えない側面を補完できます。",
+    "display_name": "ByteDance Seed3D 3.0: 画像からメッシュへ",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "file_format": {
+        "name": "file_format"
+      },
+      "geometry_quality": {
+        "name": "geometry_quality",
+        "tooltip": "細かな表面の起伏はhighから再現され始めます。lowおよびmediumモデルの幅は約2単位、high以上では約1単位です。"
+      },
+      "geometry_quality_face_count": {
+        "name": "face_count"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_bottom": {
+        "name": "image_bottom"
+      },
+      "image_front": {
+        "name": "image_front"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "image_top": {
+        "name": "image_top"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "seedはノードを再実行するかどうかを制御します。結果はseedにかかわらず非決定的です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_3d",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeed3DImageToModel": {
+    "description": "ByteDance Seed3D 3.0を使用して、単一オブジェクトの写真をテクスチャ付き3Dモデルに変換します。正面ビューは必須です。背面ビューを指定すると、正面から見えない側面を補完できます。",
+    "display_name": "ByteDance Seed3D 3.0: 画像からモデルへ",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "file_format": {
+        "name": "file_format"
+      },
+      "geometry_quality": {
+        "name": "geometry_quality",
+        "tooltip": "細かな表面の起伏はhighから再現され始めます。lowおよびmediumモデルの幅は約2単位、high以上では約1単位です。"
+      },
+      "geometry_quality_face_count": {
+        "name": "面数"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_bottom": {
+        "name": "下部画像"
+      },
+      "image_front": {
+        "name": "image_front"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "image_top": {
+        "name": "image_top"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "seedはノードを再実行するかどうかを制御します。結果はseedにかかわらず非決定的です。"
+      },
+      "texture_resolution": {
+        "name": "texture_resolution"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "3Dモデル",
+        "tooltip": null
+      },
+      "1": {
+        "name": "ベースカラー",
+        "tooltip": null
+      },
+      "2": {
+        "name": "メタリック",
+        "tooltip": null
+      },
+      "3": {
+        "name": "粗さ",
         "tooltip": null
       }
     }
@@ -4332,6 +4441,15 @@
       },
       "conditioning_to": {
         "name": "条件付け先"
+      }
+    }
+  },
+  "ConditioningEmpty": {
+    "description": "プロンプトを使用しないモデル向けの、プロンプトなしのコンディショニングです。テキストエンコーダーは不要です。",
+    "display_name": "空のコンディショニング",
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -7904,7 +8022,7 @@
       },
       "prompt": {
         "name": "prompt",
-        "tooltip": "強調する細部を誘導するclipの任意の説明。ニュートラルなアップスケールには空欄のままにします。"
+        "tooltip": "強調されるディテールを導く、完全な文章によるclipの任意の説明です。クリエイティブモードでは、3語以下のフレーズは無視されます。ニュートラルなアップスケールにするには空欄のままにしてください。"
       },
       "safety_tolerance": {
         "name": "safety_tolerance",
@@ -7920,7 +8038,7 @@
       },
       "video": {
         "name": "video",
-        "tooltip": "アスペクト比が1:4～4:1の、1～20秒のソースclip。出力は24 fpsでレンダリングされ、1フレームあたり約14.4メガピクセルに制限されます。"
+        "tooltip": "アスペクト比が1:4〜4:1の最大60秒のソースclip。61秒までのclipは60秒に切り詰められます。出力はソースのフレームレートを最大30 fpsまで維持します（60 fpsは30 fpsになります）。また、1フレームあたり約14.4メガピクセルに制限されます。"
       }
     },
     "outputs": {
@@ -7930,12 +8048,12 @@
     }
   },
   "FluxVideoUpscaleNodeV2": {
-    "description": "FLUX超解像を使用して、ソースを正確に維持するかディテールを創造的に強化しながら、動画を1080p、2K、4K、または1.5～3倍にアップスケールします。",
-    "display_name": "Flux動画アップスケール",
+    "description": "FLUX Video Upscaler V2を使用して、ソースを正確に保持するか、ディテールをクリエイティブに強調しながら、動画を1080p、2K、4K、または1〜5倍にアップスケールします。",
+    "display_name": "Flux ビデオアップスケール V2",
     "inputs": {
       "auto_downscale": {
         "name": "自動ダウンスケール",
-        "tooltip": "大きすぎるソースを拒否せずにダウンスケールします。面積が2560x1440ピクセルを超える場合、または目標解像度の3分の2を超える場合です（最小倍率は1.5倍）。アスペクト比は維持されます。"
+        "tooltip": "大きすぎるソースを拒否する代わりにダウンスケールします。面積が2560x1440ピクセルを超える場合、またはターゲット解像度を超える場合が対象です。アスペクト比は維持されます。"
       },
       "control_after_generate": {
         "name": "生成後の制御"
@@ -7946,7 +8064,7 @@
       },
       "prompt": {
         "name": "プロンプト",
-        "tooltip": "強化するディテールを導く、任意のクリップ説明です。ニュートラルなアップスケールにするには空欄のままにします。"
+        "tooltip": "強調されるディテールを導く、完全な文章によるclipの任意の説明です。クリエイティブモードでは、3語以下のフレーズは無視されます。ニュートラルなアップスケールにするには空欄のままにしてください。"
       },
       "safety_tolerance": {
         "name": "安全性許容度",
@@ -7958,16 +8076,47 @@
       },
       "target_resolution": {
         "name": "目標解像度",
-        "tooltip": "2K、4K、1080pでは、出力をそれぞれ2560x1440、3840x2160、1920x1080以内に収めます（縦長クリップでは回転されます）。最大3倍でも収まらないほど小さいソースは3倍にアップスケールされ、出力はこれより小さくなります。"
+        "tooltip": "2K、4K、1080pでは、出力を2560x1440、3840x2160、または1920x1080内に収めます（縦長のclipでは縦向きになります）。最大倍率（クリエイティブでは5x、正確モードでは3x）でこれを満たすには小さすぎるソースは、より小さく出力されます。"
       },
       "video": {
         "name": "動画",
-        "tooltip": "アスペクト比が1:4～4:1の、1～20秒のソースクリップです。出力は24 fpsでレンダリングされ、1フレームあたり約14.4メガピクセルに制限されます。"
+        "tooltip": "アスペクト比が1:4〜4:1の最大60秒のソースclip。61秒までのclipは60秒に切り詰められます。出力はソースのフレームレートを最大30 fpsまで維持します（60 fpsは30 fpsになります）。また、1フレームあたり約14.4メガピクセルに制限されます。"
       }
     },
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ForecastCache": {
+    "description": "最後に計算されたステップ以降の予測変化量がしきい値未満である間はモデル呼び出しをスキップし、最後に計算された呼び出しから予測します。",
+    "display_name": "予測キャッシュ",
+    "inputs": {
+      "end_percent": {
+        "name": "終了パーセント",
+        "tooltip": "これ以降のステップは常に計算されます。最後のステップを予測すると、細部が失われます。"
+      },
+      "max_skip": {
+        "name": "最大スキップ数",
+        "tooltip": "連続して予測する最大ステップ数です。2ステップを超えて外挿すると動画の動く部分がぼやけます。静止画はより多く許容できます。"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "Forecast Cacheを追加するモデルです。"
+      },
+      "reuse_threshold": {
+        "name": "再利用しきい値",
+        "tooltip": "ステップを再計算するまでの累積予測変化量です。高いほど高速になりますが、忠実度は低下します。"
+      },
+      "start_percent": {
+        "name": "開始パーセント",
+        "tooltip": "これより前のステップは常に計算されます。予測を行うには、基にする計算済みステップも3つ必要です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "Forecast Cacheを追加したモデルです。"
       }
     }
   },
@@ -8291,7 +8440,7 @@
       },
       "threshold": {
         "name": "しきい値",
-        "tooltip": "スコアがこの値以上の場合、`result` は true になります。きれいで鮮明な画像はおよそ7～8、ひどく損傷した画像はおよそ3～5です。"
+        "tooltip": "スコアがこの値以上の場合、`result`はtrueになります。きれいで鮮明な画像は約7〜8.5、ひどく損傷した画像は約2〜5です。"
       },
       "video": {
         "name": "動画",
@@ -8334,7 +8483,7 @@
       },
       "threshold": {
         "name": "しきい値",
-        "tooltip": "「はい」の確率がこの値以上の場合、回答は「はい」になります。明確な「はい」の回答は約0.85～0.92のスコアになるため、0.9以上にするとその多くが除外されます。"
+        "tooltip": "yesの確率がこの値以上の場合、回答はyesになります。明確なyesの回答は、gemini-decision-2では約0.97〜0.99、gemini-decision-1では約0.85〜0.92のスコアになります。"
       },
       "video": {
         "name": "動画",
@@ -11351,6 +11500,42 @@
       }
     }
   },
+  "IdeogramLayerizeApi": {
+    "description": "Ideogram Layerizeを使用して、フラットな画像を背景と個別の透明レイヤーに分割します。",
+    "display_name": "Ideogram レイヤー化",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "使用するモデルです。"
+      },
+      "model_prompt": {
+        "name": "プロンプト"
+      },
+      "model_resolution": {
+        "name": "解像度"
+      },
+      "model_seed": {
+        "name": "シード"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "背景",
+        "tooltip": "分離されたすべてのオブジェクトを除去した画像。"
+      },
+      "1": {
+        "name": "レイヤー",
+        "tooltip": "下から上の順に並んだ透明レイヤー。それぞれ固有のサイズに切り抜かれます。"
+      },
+      "2": {
+        "name": "レイヤースタック",
+        "tooltip": "Create Layered Image 用の、元の位置にある背景とすべてのレイヤー。"
+      }
+    }
+  },
   "IdeogramPImage": {
     "description": "P-Image（Ideogramの高速テキストから画像生成モデル）を使用して画像を生成します。強力なタイポグラフィとフォトリアリズムを実現し、Ideogram 4.0の構造化JSONキャプションによる正確なテキスト、色、レイアウト指定に対応しています。",
     "display_name": "Ideogram & Pruna P-Image",
@@ -11838,6 +12023,10 @@
       "0": {
         "name": "画像",
         "tooltip": null
+      },
+      "1": {
+        "name": "マスク",
+        "tooltip": null
       }
     }
   },
@@ -12311,6 +12500,25 @@
       }
     }
   },
+  "ImageUpscaleRAVU": {
+    "description": "RAVU で画像またはマスクの寸法を2倍にします。マスクとアルファには、RGB とは独立して輝度フィルターを使用します。",
+    "display_name": "画像/マスクをアップスケール（RAVU 2x）",
+    "inputs": {
+      "image": {
+        "name": "画像"
+      },
+      "radius": {
+        "name": "半径",
+        "tooltip": "半径を大きくすると、より多くの隣接ピクセルをサンプリングするため時間がかかります。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "アップスケール済み",
+        "tooltip": null
+      }
+    }
+  },
   "ImageUpscaleWithModel": {
     "display_name": "モデルを使用して画像を拡大",
     "inputs": {
@@ -12634,6 +12842,25 @@
       "3": {
         "name": "cond_latent",
         "tooltip": "ノイズのないエンコード済み開始画像。モデル出力のlatentのノイズの多い開始部分を置き換えるために使用されます"
+      }
+    }
+  },
+  "KandinskyImageSRScheduler": {
+    "description": "単一の euler ステップでサンプリングする Kandinsky ImageSR 用のシグマ値です。創造性は開始シグマを設定します。画像をスケールに応じてバイキュービックでアップスケールし、25{'%'}のオーバーラップで1024x1024以上のタイルに分割して FLUX.1 VAE でエンコードし、同じオーバーラップでデコード済みタイルを結合します。タイルが大きいほどスコアはわずかに高くなりますが、より多くの VRAM を使用します。",
+    "display_name": "Kandinsky ImageSR スケジューラ",
+    "inputs": {
+      "creativity": {
+        "name": "創造性",
+        "tooltip": "高くするほど、新しいディテールが多く生成されます。小数値は参照レベル間を補間します。"
+      },
+      "scale": {
+        "name": "スケール",
+        "tooltip": "画像をアップスケールした倍率です。4より大きい場合は4を指定します。1、2、4の間の値は参照レベル間を補間します。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
       }
     }
   },
@@ -15834,11 +16061,15 @@
     }
   },
   "LtxApiVideoAlphaGen": {
-    "description": "入力動画にフレーム単位で一致するグレースケールのアルファマット（白が前景）を抽出します。Get Video Components と Image To Mask を使用して、これをマスクに変換します。音声は保持されません。",
+    "description": "入力動画にフレームごとに一致するグレースケールのアルファマット（白が前景）を抽出します。任意のマスクでマット化する被写体を選択できます。Get Video Components と Image To Mask を使用して、マットをマスクに変換します。音声は保持されません。",
     "display_name": "LTX Video AlphaGen",
     "inputs": {
       "control_after_generate": {
         "name": "生成後の制御"
+      },
+      "mask_count": {
+        "name": "マスク数",
+        "tooltip": "送信する被写体マスクの数です。0の場合、LTX は主被写体をマット化します。フレーム0のマスクから始めてください。クリップ全体により多くのマスクを配置すると、動きの速い被写体を追跡し続けられます。"
       },
       "seed": {
         "name": "シード",
@@ -15846,7 +16077,7 @@
       },
       "video": {
         "name": "動画",
-        "tooltip": "最大10秒、縦横いずれの向きでも最大3840x2160。"
+        "tooltip": "どちらの向きでも最大3840x2160、短辺は480以上です。1080pでは最大3072フレーム、1440pでは2800フレーム、4Kでは720フレームまでです。"
       }
     },
     "outputs": {
@@ -15874,6 +16105,40 @@
       "video": {
         "name": "動画",
         "tooltip": "ラフコンポジット：映像上にすでに配置された要素です。20～60 fps、最大20秒、縦横どちらの向きでも最小448x256、最大3840x2176。1080pでは最大761フレーム、1440pでは417フレーム、4Kでは185フレームです。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "LtxApiVideoLayoutToRender": {
+    "description": "クレイレンダーやビューポート・プレイブラストなどの3Dレイアウトを、参照画像のルックでレンダリングします。レイアウトはカメラ、動き、タイミングを設定し、ルック画像が最初のフレームになります。サイズ、フレームレート、フレーム数、音声は維持されます。",
+    "display_name": "LTX Video Layout から Render",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "keyframes": {
+        "name": "キーフレーム",
+        "tooltip": "クリップに固定する、追加のレンダリング済みレイアウトフレーム数です。"
+      },
+      "look": {
+        "name": "ルック",
+        "tooltip": "最終的なルックでレンダリングされたレイアウトの最初のフレームです。たとえば画像編集モデルを使用します。動画に合わせて中央で切り抜かれます。別のシーンを示すルックは、レイアウトの内容を置き換えます。"
+      },
+      "prompt": {
+        "name": "プロンプト",
+        "tooltip": "レンダリング内容を説明します。結果はルック画像によって決まるため、レイアウトと一致する場合はデフォルトで機能します。ここで名前を指定したオブジェクトは、レイアウトに存在しなくても表示されることがあります。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "ノードを再実行するかどうかを決定するシードです。実際の結果はシードにかかわらず非決定的です。"
+      },
+      "video": {
+        "name": "動画",
+        "tooltip": "レイアウトです。20～60 fps、最大385フレーム、長辺は1920以下、短辺は512以上です。"
       }
     },
     "outputs": {
@@ -17863,6 +18128,96 @@
       },
       "model_reasoning_strength": {
         "name": "reasoning_strength"
+      },
+      "model_seed": {
+        "name": "シード"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoApi": {
+    "description": "Meta の Muse Video モデルを使用して、参照画像と音声による任意のガイダンスを加えながら、テキストプロンプトから音声付き動画を生成します。",
+    "display_name": "Meta Muse Video",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "使用するモデル。"
+      },
+      "model_duration": {
+        "name": "長さ"
+      },
+      "model_prompt": {
+        "name": "プロンプト"
+      },
+      "model_ratio": {
+        "name": "比率"
+      },
+      "model_seed": {
+        "name": "シード"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoEditApi": {
+    "description": "MetaのMuse Videoモデルを使用して、テキストプロンプトに基づき既存の動画を編集または追従します。",
+    "display_name": "Meta Muse Video Edit",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "使用するモデル。"
+      },
+      "model_duration": {
+        "name": "長さ"
+      },
+      "model_prompt": {
+        "name": "プロンプト"
+      },
+      "model_ratio": {
+        "name": "比率"
+      },
+      "model_seed": {
+        "name": "シード"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "MetaMuseVideoExtendApi": {
+    "description": "MetaのMuse Videoモデルを使用して、テキストプロンプトに基づき既存の動画を拡張します。",
+    "display_name": "Meta Muse Video Extend",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "使用するモデル。"
+      },
+      "model_duration": {
+        "name": "長さ"
+      },
+      "model_prompt": {
+        "name": "プロンプト"
+      },
+      "model_ratio": {
+        "name": "比率"
       },
       "model_seed": {
         "name": "シード"
@@ -21724,6 +22079,61 @@
       }
     }
   },
+  "MossImageNode": {
+    "description": "プロンプトからMOSS Imageで画像を生成します。オブジェクトとテキストを配置するバウンディングボックスは任意で使用できます。",
+    "display_name": "MOSS Image",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "アスペクト比"
+      },
+      "bounding_boxes": {
+        "name": "境界ボックス",
+        "tooltip": "画像内にオブジェクトやテキストを配置するための、「境界ボックスを作成」からの任意のボックス。位置はキャンバスを基準とするため、画像のアスペクト比を指定してください。"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "guidance_scale": {
+        "name": "ガイダンススケール",
+        "tooltip": "プロンプトにどの程度忠実に従うか。MOSSは3～6を推奨しており、短いプロンプトにはより高い値を推奨します。"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "SFTはテキストをより確実に描画します。Baseはファインチューニング前のモデルで、見た目が異なります。"
+      },
+      "negative_prompt": {
+        "name": "ネガティブプロンプト",
+        "tooltip": "表示を減らしたい内容。ガイダンススケールが1の場合は効果がありません。"
+      },
+      "prompt": {
+        "name": "プロンプト",
+        "tooltip": "生成する内容。バウンディングボックスを使用する場合は、ここでシーン全体とスタイルを説明します。プロンプトとボックスの合計は10,000文字未満にすると最適に機能します。"
+      },
+      "prompt_enhance": {
+        "name": "プロンプト強化",
+        "tooltip": "MOSSにプロンプトをより詳細に書き直させます。特に短いプロンプトで効果的です。その場合、同じシードでも結果は変化します。バウンディングボックスが接続されている場合は使用も課金もされません。"
+      },
+      "resolution": {
+        "name": "解像度"
+      },
+      "seed": {
+        "name": "シード"
+      },
+      "steps": {
+        "name": "ステップ",
+        "tooltip": "ステップ数を減らすと高速になりますが、詳細度は下がります。MOSSは少なくとも50を推奨します。"
+      },
+      "watermark": {
+        "name": "ウォーターマーク",
+        "tooltip": "画像に「AI生成」のウォーターマークを追加するかどうか。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MultiGPU_WorkUnits": {
     "description": "モデルを分割してワークユニットごとにサンプリングを高速化できるように準備します。\n\nモデルオブジェクト自体を変更するノード（例：compileやattention-switchノード）の後に配置してください。\n\nそれ以外の場合、このノードは任意の順序で配置できます。",
     "display_name": "MultiGPU CFG分割",
@@ -24135,6 +24545,32 @@
       }
     }
   },
+  "PrunaLipsyncNode": {
+    "description": "Pruna P-Video-2 Pro リップシンクを使用して、動画内の人物の唇を新しい音声に同期させます。音声はサウンドトラックになります。出力は24 fpsです。",
+    "display_name": "Pruna P-Video-2 Pro リップシンク",
+    "inputs": {
+      "audio": {
+        "name": "音声",
+        "tooltip": "1秒以上の新しい音声。出力の長さは動画と音声のうち短い方に合わせられ、少なくとも一方は60秒以下である必要があります。"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "生成用のシード。同じシードでは同じ結果が繰り返されます。"
+      },
+      "video": {
+        "name": "動画",
+        "tooltip": "顔が見える、1秒以上のH.264 MP4形式の動画（最大200 MB）。複数の顔がある場合、同期されるのは1人だけです。出力は最大1080pです。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "PrunaPVideoUpscaleNode": {
     "description": "Pruna P-Video Upscaleを使用して、アスペクト比と音声を維持したまま動画を720p、1080p、2Kまたは4Kにアップスケールします。",
     "display_name": "Pruna P-Video Upscale",
@@ -24196,6 +24632,39 @@
       },
       "model_seed": {
         "name": "seed"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "PrunaReplaceNode": {
+    "description": "Pruna P-Video-2 Pro 置換を使用して、動画の動き、カメラ、音声を維持したまま、動画内の1人または2人を写真内の人物に置き換えます。出力は24 fpsです。",
+    "display_name": "Pruna P-Video-2 Pro 置換",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "images": {
+        "name": "画像",
+        "tooltip": "新しい人物1人につき写真1枚。2枚の写真は2人用です。プロンプトがない場合は左から右へ人物を置き換え、動画に1人しか映っていない場合は2人目が追加されます。"
+      },
+      "prompt": {
+        "name": "プロンプト",
+        "tooltip": "任意：誰を誰にするかを指定します。動画に複数の人物やカットがある場合は、各ショットで誰を置き換えるかを指定してください。例：「すべてのショットで、若い女性だけを画像1の女性に置き換えてください。年配の男性は変更しないでください。」最大5000文字。"
+      },
+      "resolution": {
+        "name": "解像度"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。結果はシードに関係なく非決定的です。"
+      },
+      "video": {
+        "name": "動画",
+        "tooltip": "アスペクト比が1:4～4:1で、長さが1～120秒のソース動画。"
       }
     },
     "outputs": {
@@ -24269,6 +24738,76 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "QuiverIconsNode": {
+    "description": "Quiver AIを使用して、1つの共通スタイル指示から統一感のあるアイコンSVGのセットを生成します。",
+    "display_name": "Quiver アイコンセット",
+    "inputs": {
+      "colors": {
+        "name": "色",
+        "tooltip": "セットの描画に使用する、#0f172a、#f97316 のようなカンマ区切りの16進数カラーです。空欄のままにすると、モデルが選択します。"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "fill_style": {
+        "name": "fill_style",
+        "tooltip": "アイコンをアウトラインとして描画するか、塗りつぶされた形状として描画するかを指定します。"
+      },
+      "height": {
+        "name": "高さ",
+        "tooltip": "出力SVGキャンバス（viewBox）の高さ（ユーザー単位）です。幅と高さの両方を設定して出力サイズとアスペクト比を制御します。どちらかを 0 のままにするとモデルが選択します。通常は正方形のキャンバスになります。"
+      },
+      "line_cap": {
+        "name": "line_cap",
+        "tooltip": "開いた線の端をどのように描画するかを指定します。"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "セットを描画するモデル。Telosはほぼ同じ価格で、構造をより深く判断し、複雑なアイコンでもディテールをよりよく保持します。"
+      },
+      "save_style": {
+        "name": "スタイルを保存",
+        "tooltip": "Quiverにこの実行のスタイルを保存してIDを返すよう要求します。これにより、後の実行でセットを拡張できます。Quiver組織のストレージポリシーの対象です。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "ノードを再実行するかどうかを決定するシードです。実際の結果はシードにかかわらず非決定的です。"
+      },
+      "stroke_width": {
+        "name": "stroke_width",
+        "tooltip": "すべてのアウトラインの正確な線幅（ユーザー単位）です。0 にするとモデルが選択します。"
+      },
+      "style_prompt": {
+        "name": "スタイルプロンプト",
+        "tooltip": "線の太さ、線端、角、色、使用するディテールの量など、セット内のすべてのアイコンで共有する見た目。"
+      },
+      "style_ref": {
+        "name": "スタイル参照",
+        "tooltip": "以前の実行で保存したスタイルID。このスタイルで新しい対象を描画します。スタイルプロンプト、参照画像、下記のスタイルウィジェットより優先されます。"
+      },
+      "style_reference_images": {
+        "name": "スタイル参照画像",
+        "tooltip": "スタイルをコピーする既存のアイコンを最大14個指定します。"
+      },
+      "subjects": {
+        "name": "対象",
+        "tooltip": "アイコンの対象を1行に1つずつ、最大9個指定します。対象は互いに異なる必要があり、空行は無視されます。"
+      },
+      "width": {
+        "name": "幅",
+        "tooltip": "出力SVGキャンバス（viewBox）の幅（ユーザー単位）です。幅と高さの両方を設定して出力サイズとアスペクト比を制御します。どちらかを 0 のままにするとモデルが選択します。通常は正方形のキャンバスになります。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "一覧に記載された対象の順序で、対象ごとに1つのSVGです。"
+      },
+      "1": {
+        "name": "style_ref",
+        "tooltip": "save_style が要求し、Quiver が保存した場合の保存済みスタイルIDです。同じスタイルで対象を追加するには、style_ref に戻して入力します。"
       }
     }
   },
@@ -25820,7 +26359,7 @@
       },
       "scale_method": {
         "name": "scale_method",
-        "tooltip": "補間アルゴリズム。「area」は縮小に最適、「lanczos」は拡大に最適、「nearest-exact」はドット絵に最適です。"
+        "tooltip": "縮小には 'area'、拡大には 'lanczos'、ピクセルアートには 'nearest-exact' を使用します。'ravu' はエッジ適応型の2倍パスを使用し、マスクとアルファを独立した輝度チャンネルとして扱います。"
       }
     },
     "outputs": {
@@ -26190,6 +26729,10 @@
       "0": {
         "name": "model_file",
         "tooltip": null
+      },
+      "1": {
+        "name": "rodin_task_id",
+        "tooltip": null
       }
     }
   },
@@ -26267,6 +26810,53 @@
       "0": {
         "name": "モデルファイル",
         "tooltip": null
+      },
+      "1": {
+        "name": "rodin_task_id",
+        "tooltip": null
+      }
+    }
+  },
+  "Rodin3D_PolyGen": {
+    "description": "画像、テキスト、Rodin タスク、または既存の3Dモデルから、クリーンな低ポリモデルを作成します。",
+    "display_name": "Rodin 3D スマート低ポリ",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "Rodin には送信されません。同じ入力で再度実行するには変更してください。"
+      },
+      "source": {
+        "name": "ソース"
+      },
+      "source_face_count": {
+        "name": "face_count"
+      },
+      "source_geometry_file_format": {
+        "name": "geometry_file_format"
+      },
+      "source_material": {
+        "name": "マテリアル"
+      },
+      "source_mesh_mode": {
+        "name": "mesh_mode"
+      },
+      "source_resolution": {
+        "name": "解像度"
+      },
+      "source_texture_mode": {
+        "name": "texture_mode"
+      },
+      "source_uhd_texture": {
+        "name": "uhd_texture"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_file",
+        "tooltip": null
       }
     }
   },
@@ -26294,6 +26884,44 @@
       },
       "1": {
         "name": "GLB",
+        "tooltip": null
+      }
+    }
+  },
+  "Rodin3D_Rigging": {
+    "description": "オプションのストックアニメーションとともに、3Dキャラクターまたはクリーチャーにスケルトンとスキンウェイトを追加します。",
+    "display_name": "Rodin 3D リギング",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "model_3d": {
+        "name": "model_3d",
+        "tooltip": "直立して前方を向いた1体のキャラクターの GLB、FBX、OBJ、STL、または USDZ ファイルです。+Y を上、+Z を前方とするか、STL の場合は +Z を上、-Y を前方とします。これか rodin_task_id のいずれかを接続してください。"
+      },
+      "rodin_task_id": {
+        "name": "rodin_task_id",
+        "tooltip": "Rodin Gen-2.5 ノードからのタスク ID です。これか model_3d のいずれかを接続してください。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "Rodin には送信されません。同じ入力で再実行するには変更してください。"
+      },
+      "skeleton": {
+        "name": "スケルトン",
+        "tooltip": "auto は最も近いスケルトンを選択します。アニメーションを追加するには、自分で選択してください。"
+      },
+      "skeleton_export_format": {
+        "name": "export_format"
+      },
+      "skinning_method": {
+        "name": "skinning_method",
+        "tooltip": "サーフェスがボーンに追従する方法です。パーツが伸びたり裂けたりする場合は、もう一方を試してください。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "model_file",
         "tooltip": null
       }
     }
@@ -29523,6 +30151,33 @@
       }
     }
   },
+  "SupraTexMaterialDecode": {
+    "description": "SUPRA-Tex マテリアルの潜在空間を、アルベド、メタリック、ラフネスのマップにデコードします。Qwen-Image-2.1 と SUPRA-Tex マテリアル LoRA（1 ステップ、cfg 1）でこれをサンプリングし、ターゲットを 2 に設定した RGBA オブジェクト画像とマテリアルプロンプトに対して Text Encode Qwen Image 2.1 で条件付けします。",
+    "display_name": "SUPRA-Tex マテリアルデコード",
+    "inputs": {
+      "samples": {
+        "name": "サンプル"
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "Qwen-Image-2.1 VAE。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "アルベド",
+        "tooltip": null
+      },
+      "1": {
+        "name": "メタリック",
+        "tooltip": null
+      },
+      "2": {
+        "name": "ラフネス",
+        "tooltip": null
+      }
+    }
+  },
   "SyncLipSyncNode": {
     "description": "sync.so を使用して、ビデオ内の口の動きを新しい音声に合わせて再同期します。クローズアップ、横顔、遮蔽物にも自動対応し、話者の表情を維持します。コストは出力時間に比例します。",
     "display_name": "sync.so リップシンク",
@@ -29741,7 +30396,7 @@
       },
       "generate_type": {
         "name": "生成タイプ",
-        "tooltip": "Geometryは、テクスチャなしメッシュをGLB形式でのみ返します。"
+        "tooltip": "Geometry はテクスチャなしメッシュを GLB としてのみ返し、OBJ 出力にもその結果が含まれます。"
       },
       "generate_type_bake_lighting": {
         "name": "ライティングをベイク"
@@ -29809,7 +30464,7 @@
       },
       "generate_type": {
         "name": "generate_type",
-        "tooltip": "ジオメトリでは、テクスチャなしのメッシュがGLB形式でのみ返されます。"
+        "tooltip": "Geometry はテクスチャなしメッシュを GLB としてのみ返し、OBJ 出力にもその結果が含まれます。"
       },
       "generate_type_bake_lighting": {
         "name": "bake_lighting"
@@ -30495,6 +31150,10 @@
         "name": "resolution",
         "tooltip": "参照画像はアスペクト比を維持し、32 の倍数で、およそ resolution x resolution ピクセルにリサイズされます。0 は各参照をそれぞれのサイズのまま、32 の倍数に丸めて保持します。"
       },
+      "targets": {
+        "name": "ターゲット",
+        "tooltip": "複数の整列済み画像を共同で予測するよう学習されたモデル向けに、1つの潜在空間で同時に生成するターゲット画像の数です。"
+      },
       "vae": {
         "name": "vae"
       }
@@ -30619,7 +31278,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "投機的デコーディング。autoは利用可能な場合、適応型ネイティブMTPを使用します。dflash8とdflash16はバンドルされたDFlashの検証幅を固定し、dflash autoは両者の間で適応します。offは通常の生成を使用します。サンプリングされた出力は、同じシードでも通常の生成とは異なります。"
+        "tooltip": "推測デコーディングです。auto は適応型ネイティブ MTP を優先し、利用できない場合は適応型バンドル DFlash を使用します。dflash8 と dflash16 はバンドル DFlash の検証幅を固定し、dflash auto はその間で適応します。off は通常の生成を使用します。サンプリングされた出力は、同じシードでも通常の生成とは異なります。"
       },
       "prompt": {
         "name": "プロンプト"
@@ -30697,7 +31356,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "投機的デコーディング。autoは利用可能な場合、適応型ネイティブMTPを使用します。dflash8とdflash16はバンドルされたDFlashの検証幅を固定し、dflash autoは両者の間で適応します。offは通常の生成を使用します。サンプリングされた出力は、同じシードでも通常の生成とは異なります。"
+        "tooltip": "推測デコーディングです。auto は適応型ネイティブ MTP を優先し、利用できない場合は適応型バンドル DFlash を使用します。dflash8 と dflash16 はバンドル DFlash の検証幅を固定し、dflash auto はその間で適応します。off は通常の生成を使用します。サンプリングされた出力は、同じシードでも通常の生成とは異なります。"
       },
       "prompt": {
         "name": "プロンプト"
@@ -30775,7 +31434,7 @@
       },
       "mtp": {
         "name": "mtp",
-        "tooltip": "投機的デコーディング。autoは利用可能な場合、適応型ネイティブMTPを使用します。dflash8とdflash16はバンドルされたDFlashの検証幅を固定し、dflash autoは両者の間で適応します。offは通常の生成を使用します。サンプリングされた出力は、同じシードでも通常の生成とは異なります。"
+        "tooltip": "推測デコーディングです。auto は適応型ネイティブ MTP を優先し、利用できない場合は適応型バンドル DFlash を使用します。dflash8 と dflash16 はバンドル DFlash の検証幅を固定し、dflash auto はその間で適応します。off は通常の生成を使用します。サンプリングされた出力は、同じシードでも通常の生成とは異なります。"
       },
       "prompt": {
         "name": "プロンプト"
@@ -31101,7 +31760,7 @@
   },
   "TopazVideoEnhanceV2": {
     "description": "強力なアップスケーリングと復元技術でビデオに新たな命を吹き込みます。",
-    "display_name": "Topaz Video Enhance",
+    "display_name": "Topaz Video Enhance（レガシー）",
     "inputs": {
       "dynamic_compression_level": {
         "name": "ダイナミック圧縮レベル",
@@ -31130,6 +31789,51 @@
       },
       "video": {
         "name": "ビデオ"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "TopazVideoEnhanceV3": {
+    "description": "動画を FullHD または 4K にアップスケールし、フレーム補間で動きを滑らかにします。",
+    "display_name": "Topaz Video Enhance",
+    "inputs": {
+      "interpolation_model": {
+        "name": "interpolation_model"
+      },
+      "upscaler_model": {
+        "name": "upscaler_model"
+      },
+      "upscaler_model_sharpness": {
+        "name": "シャープネス"
+      },
+      "upscaler_model_upscaler_resolution": {
+        "name": "upscaler_resolution"
+      },
+      "video": {
+        "name": "動画"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "TopazVideoHyperion": {
+    "description": "Topaz Hyperion を使用して、SDR 動画を HDR に、または 8 ビット動画を 10 ビットに変換します。解像度とフレームレートは変わりません。",
+    "display_name": "Topaz Hyperion ビデオ HDR・ビット深度",
+    "inputs": {
+      "model": {
+        "name": "モデル",
+        "tooltip": "HDR: SDR 動画を 10 ビット HDR（PQ、BT.2020）に変換します。Bit-Depth: 8 ビット動画を 10 ビットに変換し、SDR のまま維持します。"
+      },
+      "video": {
+        "name": "動画",
+        "tooltip": "最大 9000 フレーム。"
       }
     },
     "outputs": {
@@ -31348,6 +32052,95 @@
         "tooltip": null
       },
       "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Trellis2TextureGuide": {
+    "description": "Pixal3Dコンディショニング画像のマテリアルでSDForcerテクスチャモデルをガイドします。画像に写っているメッシュの側面はそれらに近い状態に保たれ、残りは生成されます。出力latentをサンプリングすると、その側面も画像に近づきます。これを避けるには、代わりにTrellis2 Texture Stageのlatentをサンプリングしてください。",
+    "display_name": "Trellis2 テクスチャガイド",
+    "inputs": {
+      "albedo": {
+        "name": "アルベド",
+        "tooltip": "コンディショニング画像のベースカラー。"
+      },
+      "latent": {
+        "name": "latent",
+        "tooltip": "テクスチャステージのlatent。"
+      },
+      "mask": {
+        "name": "マスク",
+        "tooltip": "コンディショニング画像の前景。画像と同様に切り抜かれ、完全に不透明なピクセルのみが信頼されます。"
+      },
+      "mesh": {
+        "name": "メッシュ",
+        "tooltip": "テクスチャステージの形状latentからデコードされたメッシュ。"
+      },
+      "metallic": {
+        "name": "メタリック"
+      },
+      "negative": {
+        "name": "ネガティブ"
+      },
+      "positive": {
+        "name": "ポジティブ"
+      },
+      "rays_per_pixel": {
+        "name": "rays_per_pixel",
+        "tooltip": "画像に写っているサーフェスを見つけるために、各軸に沿って画像ピクセルごとにトレースするレイ数（2 = 2x2）。ピクセル（1536）より細かいサーフェスボクセルは、ピクセルごとに1本のレイでは一部が見落とされ、テクスチャに細かなグリッドパターンが残ります。2ではほぼすべてが検出されます。"
+      },
+      "roughness": {
+        "name": "ラフネス"
+      },
+      "shell_voxels": {
+        "name": "shell_voxels",
+        "tooltip": "画像に写っているサーフェスの背後、この数のボクセルまでのサーフェスボクセルもガイドします。これはメッシュが色を読み取るサーフェス層全体です（0 = レイが最初に入るボクセルのみ）。"
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "エンコーダーを含むTrellis2テクスチャVAE。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "ポジティブ",
+        "tooltip": null
+      },
+      "1": {
+        "name": "ネガティブ",
+        "tooltip": null
+      },
+      "2": {
+        "tooltip": null
+      }
+    }
+  },
+  "Trellis2TextureGuideReencode": {
+    "description": "サンプリング済みテクスチャ内でテクスチャガイドがガイドするボクセルにコンディショニング画像のマテリアルを書き込み、サーフェス全体を再度エンコードします。これにより、ガイドされた側面はその周囲の残りのサーフェスとともにエンコードされます。",
+    "display_name": "Trellis2 テクスチャガイド再エンコード",
+    "inputs": {
+      "positive": {
+        "name": "ポジティブ",
+        "tooltip": "Trellis2 テクスチャガイドからのポジティブコンディショニング（ガイドされたボクセル）。"
+      },
+      "reencode_rounds": {
+        "name": "reencode_rounds",
+        "tooltip": "指定した回数だけエンコードします。追加の各ラウンドではlatentをデコードし、ターゲットのエンコードとそのデコードのエンコードとの差分だけ、ガイドされた側面のlatentを移動させます。これにより、1回のエンコードで失われるディテール（目）の一部を取り戻します。1536では追加ラウンドごとに約1秒かかります。3回で大半を復元できます。"
+      },
+      "samples": {
+        "name": "サンプル",
+        "tooltip": "サンプリング済みテクスチャlatent。"
+      },
+      "shape_subdivides": {
+        "name": "shape_subdivides"
+      },
+      "vae": {
+        "name": "vae",
+        "tooltip": "エンコーダーを含むTrellis2テクスチャVAE。"
+      }
+    },
+    "outputs": {
+      "0": {
         "tooltip": null
       }
     }
@@ -31617,7 +32410,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "クアッドメッシュ出力。TripoはクアッドメッシュをFBXとして提供するため、結果はFBX出力に届き、GLB出力は空のままです。"
+        "tooltip": "クアッドメッシュ出力。TripoはクアッドメッシュをFBXとして提供します。"
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31657,11 +32450,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "quadが有効な場合は空です。"
+        "tooltip": "Tripoが返したモデル。quadが有効な場合はFBX、それ以外はGLBです。GLBとFBXは同じファイルを格納します。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "quadが有効な場合にのみ出力されます。"
+        "tooltip": "Tripoが返したモデル。quadが有効な場合はFBX、それ以外はGLBです。GLBとFBXは同じファイルを格納します。"
       }
     }
   },
@@ -31698,7 +32491,7 @@
       },
       "quad": {
         "name": "四角形",
-        "tooltip": "四角形メッシュを出力します。Tripo は四角形メッシュを FBX として提供するため、結果は FBX 出力に届き、GLB 出力は空のままです。"
+        "tooltip": "クアッドメッシュ出力。TripoはクアッドメッシュをFBXとして提供します。"
       },
       "smart_low_poly": {
         "name": "スマート低ポリゴン",
@@ -31730,11 +32523,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "四角形が有効な場合は空です。"
+        "tooltip": "Tripoが返したモデル。quadが有効な場合はFBX、それ以外はGLBです。GLBとFBXは同じファイルを格納します。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "四角形が有効な場合にのみ出力されます。"
+        "tooltip": "Tripoが返したモデル。quadが有効な場合はFBX、それ以外はGLBです。GLBとFBXは同じファイルを格納します。"
       }
     }
   },
@@ -31854,7 +32647,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "クアッドメッシュ出力。TripoはクアッドメッシュをFBXとして提供するため、結果はFBX出力に届き、GLB出力は空のままです。"
+        "tooltip": "クアッドメッシュ出力。TripoはクアッドメッシュをFBXとして提供します。"
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -31890,11 +32683,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "quad が有効な場合は空です。"
+        "tooltip": "Tripoが返したモデル。quadが有効な場合はFBX、それ以外はGLBです。GLBとFBXは同じファイルを格納します。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "quad が有効な場合にのみ設定されます。"
+        "tooltip": "Tripo により返されたモデルです。quad が有効な場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       }
     }
   },
@@ -32116,11 +32909,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "quad が有効な場合は空です。"
+        "tooltip": "Tripo により返されたモデルです。quad が有効な場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "quad が有効な場合にのみ設定されます。"
+        "tooltip": "Tripo により返されたモデルです。quad が有効な場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       }
     }
   },
@@ -32176,11 +32969,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "クアッドが有効な場合は空です。"
+        "tooltip": "Tripo により返されたモデルです。quad が有効な場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "クアッドが有効な場合にのみ出力されます。"
+        "tooltip": "Tripo により返されたモデルです。quad が有効な場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       }
     }
   },
@@ -32239,11 +33032,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "クアッドが有効な場合は空です。"
+        "tooltip": "Tripo により返されたモデルです。quad が有効な場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "クアッドが有効な場合にのみ出力されます。"
+        "tooltip": "Tripo により返されたモデルです。quad が有効な場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       }
     }
   },
@@ -32281,11 +33074,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "out_format が glb の場合に設定されます。"
+        "tooltip": "out_format のモデルです。GLB と FBX には同じファイルが含まれます。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "out_format が fbx の場合に設定されます。"
+        "tooltip": "out_format のモデルです。GLB と FBX には同じファイルが含まれます。"
       }
     }
   },
@@ -32310,7 +33103,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "クアッドメッシュを出力します。Tripo はクアッドメッシュを FBX として提供するため、結果は FBX 出力に送られ、GLB 出力は空のままになります。"
+        "tooltip": "四角形メッシュを出力します。Tripo は四角形メッシュを FBX として提供します。"
       }
     },
     "outputs": {
@@ -32324,11 +33117,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "quad が有効な場合は空です。"
+        "tooltip": "Tripo により返されたモデルです。quad が有効な場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "quad が有効な場合にのみ設定されます。"
+        "tooltip": "Tripo により返されたモデルです。quad が有効な場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       }
     }
   },
@@ -32385,11 +33178,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "out_format がglbの場合に設定されます。"
+        "tooltip": "out_format のモデルです。GLB と FBX には同じファイルが含まれます。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "out_format がfbxの場合に設定されます。"
+        "tooltip": "out_format のモデルです。GLB と FBX には同じファイルが含まれます。"
       }
     }
   },
@@ -32481,11 +33274,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "ソースモデルがFBXの場合は空です。"
+        "tooltip": "ソースモデルの形式のモデルです。四角形メッシュなどの FBX ソースの場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "ソースモデルがFBXの場合にのみ出力されます。例: 四角形メッシュ。"
+        "tooltip": "ソースモデルの形式のモデルです。四角形メッシュなどの FBX ソースの場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       },
       "3": {
         "name": "UVアトラス",
@@ -32624,7 +33417,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "四角形メッシュを出力します。Tripoは四角形メッシュをFBXとして提供するため、結果はFBX出力に届き、GLB出力は空のままです。"
+        "tooltip": "四角形メッシュを出力します。Tripo は四角形メッシュを FBX として提供します。"
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -32661,11 +33454,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "quadが有効な場合は空です。"
+        "tooltip": "Tripo により返されたモデルです。quad が有効な場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "quadが有効な場合のみ設定されます。"
+        "tooltip": "Tripo により返されたモデルです。quad が有効な場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       }
     }
   },
@@ -32705,7 +33498,7 @@
       },
       "quad": {
         "name": "quad",
-        "tooltip": "四角形メッシュを出力します。Tripoは四角形メッシュをFBXとして提供するため、結果はFBX出力に入り、GLB出力は空のままです。"
+        "tooltip": "四角形メッシュを出力します。Tripo は四角形メッシュを FBX として提供します。"
       },
       "smart_low_poly": {
         "name": "smart_low_poly",
@@ -32734,11 +33527,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "quadが有効な場合は空です。"
+        "tooltip": "Tripo により返されたモデルです。quad が有効な場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "quadが有効な場合にのみ値が設定されます。"
+        "tooltip": "Tripo により返されたモデルです。quad が有効な場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       }
     }
   },
@@ -32797,11 +33590,11 @@
       },
       "2": {
         "name": "GLB",
-        "tooltip": "ソースがクアッドメッシュまたは FBX インポートの場合は空です。"
+        "tooltip": "Tripo により返されたモデルです。四角形メッシュおよび FBX インポートの場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       },
       "3": {
         "name": "FBX",
-        "tooltip": "Tripo はクアッドメッシュおよび FBX インポートに対して FBX を返します。それ以外は空です。"
+        "tooltip": "Tripo により返されたモデルです。四角形メッシュおよび FBX インポートの場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       }
     }
   },
@@ -32852,11 +33645,11 @@
       },
       "1": {
         "name": "GLB",
-        "tooltip": "ソースが四角形メッシュまたはFBXインポートの場合は空です。"
+        "tooltip": "Tripo により返されたモデルです。四角形メッシュおよび FBX インポートの場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       },
       "2": {
         "name": "FBX",
-        "tooltip": "Tripoは四角形メッシュおよびFBXインポートに対してFBXを返します。それ以外の場合は空です。"
+        "tooltip": "Tripo により返されたモデルです。四角形メッシュおよび FBX インポートの場合は FBX、それ以外の場合は GLB です。GLB と FBX には同じファイルが含まれます。"
       }
     }
   },
@@ -37010,6 +37803,35 @@
     "outputs": {
       "0": {
         "name": "メッシュ",
+        "tooltip": null
+      }
+    }
+  },
+  "YuE2EncodeAceMusicFlashAudioCodes": {
+    "description": "ACE Music Flash Generate Music のオーディオコードを YuE2 テキストエンコーダーでエンコードします。seconds を Empty YuE2 Latent Audio に接続してください。",
+    "display_name": "YuE2 ACE Music Flash オーディオコードをエンコード",
+    "inputs": {
+      "clip": {
+        "name": "clip",
+        "tooltip": "YuE2 チェックポイントの CLIP。"
+      },
+      "conditioning": {
+        "name": "コンディショニング",
+        "tooltip": "ACE Music Flash Generate Music のコンディショニング。"
+      },
+      "lyrics": {
+        "name": "歌詞"
+      },
+      "style": {
+        "name": "スタイル"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "秒",
         "tooltip": null
       }
     }
