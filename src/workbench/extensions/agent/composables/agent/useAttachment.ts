@@ -3,7 +3,7 @@ import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { TimeoutError } from 'es-toolkit/error'
 import { delay, withTimeout } from 'es-toolkit/promise'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 
 import { i18n } from '@/i18n'
 import type { OversizedDrop } from '@/utils/eventUtils'
@@ -85,6 +85,11 @@ type DeferredFileResult =
   | Exclude<Admission, 'admitted'>
   | 'unsupported'
   | 'fetch_failed'
+
+type UnsupportedAssetResult = Exclude<
+  DeferredFileResult,
+  UploadFileResult | 'fetch_failed'
+>
 
 export interface UseAttachmentOptions {
   upload: (file: File, signal: AbortSignal) => Promise<UploadResult>
@@ -277,9 +282,11 @@ export function useAttachment(options: UseAttachmentOptions) {
   const recordFile =
     options.recordFile ?? ((id: string, file: File) => localFiles.set(id, file))
   const stagedFile = options.stagedFile ?? ((id: string) => localFiles.get(id))
-  const admittingScopes = ref<string[]>([])
+  const admissionTurns = shallowRef<{ scope: string }[]>([])
   const admissions = new Map<string, Promise<void>>()
   let admissionEpoch = 0
+  let cancelAdmissions = () => {}
+  let admissionsCanceled = admissionCancellation()
   let unreadableCount = 0
   let uploadGeneration = 0
   let extractionFinished = Promise.resolve()
@@ -627,6 +634,10 @@ export function useAttachment(options: UseAttachmentOptions) {
 
   function cancelAllUploads(): void {
     admissionEpoch += 1
+    cancelAdmissions()
+    admissionsCanceled = admissionCancellation()
+    admissions.clear()
+    admissionTurns.value = []
     for (const id of Array.from(deriving.value)) {
       discardDerivedOf(id)
       options.remove(id)
@@ -713,37 +724,52 @@ export function useAttachment(options: UseAttachmentOptions) {
     }
   }
 
-  async function addDeferredFile(
+  function addDeferredFile(
     name: string,
     resolve: DeferredFileResolver,
     sourceKey?: string,
   ): Promise<DeferredFileResult> {
     const scope = currentDraftScope()
-    const admission = admit(sourceKey)
-    if (admission !== 'admitted') {
-      reportAdmission(name, admission)
-      return admission
-    }
-    const id = stage(name, sourceKey)
-    if (!id) {
+    const admitted = inAdmissionOrder(() => {
+      const admission = admit(sourceKey)
+      if (admission !== 'admitted') {
+        reportAdmission(name, admission)
+        return admission
+      }
+      const id = stage(name, sourceKey)
+      if (id) return { id }
       options.onDuplicate?.([name])
-      return 'duplicate'
+      return 'duplicate' as const
+    })
+    const proceed = (
+      staged: Awaited<typeof admitted> | undefined,
+    ): DeferredFileResult | Promise<DeferredFileResult> => {
+      if (staged === undefined) return 'cancelled'
+      if (typeof staged === 'string') return staged
+      return uploadDeferredFile(staged.id, name, resolve, scope)
     }
-    return uploadDeferredFile(id, name, resolve, scope)
+    return admitted instanceof Promise
+      ? admitted.then(proceed)
+      : Promise.resolve(proceed(admitted))
   }
 
   function addUnsupportedAsset(
     name: string,
     sourceKey: string,
-  ): Exclude<DeferredFileResult, UploadFileResult | 'fetch_failed'> {
-    const admission = admit(sourceKey)
-    if (admission !== 'admitted') {
-      reportAdmission(name, admission)
-      return admission
-    }
-    if (stageUnsupported(name, sourceKey)) return 'unsupported'
-    options.onDuplicate?.([name])
-    return 'duplicate'
+  ): UnsupportedAssetResult | Promise<UnsupportedAssetResult | 'cancelled'> {
+    const staged = inAdmissionOrder((): UnsupportedAssetResult => {
+      const admission = admit(sourceKey)
+      if (admission !== 'admitted') {
+        reportAdmission(name, admission)
+        return admission
+      }
+      if (stageUnsupported(name, sourceKey)) return 'unsupported'
+      options.onDuplicate?.([name])
+      return 'duplicate'
+    })
+    return staged instanceof Promise
+      ? staged.then((result) => result ?? 'cancelled')
+      : staged
   }
 
   function stageFile(file: File, sourceKey: string): FileStaging {
@@ -788,7 +814,7 @@ export function useAttachment(options: UseAttachmentOptions) {
     if (!files.some(needsContent))
       return keys.map(
         (key, index) =>
-          removed.find(
+          [...current, ...removed].find(
             (other) =>
               other.file === files[index] && sharesFileMetadata(key, other.key),
           )?.key ?? key,
@@ -948,45 +974,77 @@ export function useAttachment(options: UseAttachmentOptions) {
   async function uploadFiles(files: Iterable<File>): Promise<string[]> {
     const picked = Array.from(files)
     const scope = currentDraftScope()
-    const keys = admittingScopes.value.includes(scope)
-      ? undefined
-      : sourceKeysFor(picked)
-    if (Array.isArray(keys)) return stageAndUpload(picked, keys, scope)
+    const keys = admissionPending(scope) ? undefined : sourceKeysFor(picked)
+    if (Array.isArray(keys)) return uploadStaged(stageAll(picked, keys), scope)
     const epoch = admissionEpoch
-    const sourceKeys = await admitInOrder(picked, scope, epoch)
-    if (!sourceKeys || !isAdmissionCurrent(scope, epoch)) return []
-    return stageAndUpload(picked, sourceKeys, scope)
+    const staged = await queueAdmission(scope, async () => {
+      for (;;) {
+        const before = admissionState()
+        const sourceKeys = await sourceKeysFor(picked)
+        if (!isAdmissionCurrent(scope, epoch)) return undefined
+        if (admissionState() === before) return stageAll(picked, sourceKeys)
+      }
+    })
+    if (!staged) return []
+    if (!isAdmissionCurrent(scope, epoch)) {
+      for (const item of staged)
+        if (item.outcome === 'upload') options.remove(item.id)
+      return []
+    }
+    return uploadStaged(staged, scope)
   }
 
   function isAdmissionCurrent(scope: string, epoch: number): boolean {
     return epoch === admissionEpoch && currentDraftScope() === scope
   }
 
-  async function admitInOrder(
-    picked: readonly File[],
-    scope: string,
-    epoch: number,
-  ): Promise<string[] | undefined> {
-    admittingScopes.value = [...admittingScopes.value, scope]
-    const turn = (admissions.get(scope) ?? Promise.resolve()).then(async () => {
-      for (;;) {
-        const before = admissionState()
-        const keys = await sourceKeysFor(picked)
-        if (!isAdmissionCurrent(scope, epoch)) return undefined
-        if (admissionState() === before) return keys
-      }
+  function admissionPending(scope: string): boolean {
+    return admissionTurns.value.some((turn) => turn.scope === scope)
+  }
+
+  function admissionCancellation(): Promise<undefined> {
+    return new Promise((resolve) => {
+      cancelAdmissions = () => resolve(undefined)
     })
+  }
+
+  /**
+   * Runs `admitNow` after every earlier admission still pending in this draft,
+   * so the tray keeps the order the user added things in. With none pending it
+   * runs synchronously. Resolves `undefined`, without running it, when uploads
+   * are canceled or the draft changes first.
+   */
+  function inAdmissionOrder<T>(
+    admitNow: () => T | Promise<T>,
+  ): T | Promise<T | undefined> {
+    const scope = currentDraftScope()
+    if (!admissionPending(scope)) return admitNow()
+    return queueAdmission(scope, admitNow)
+  }
+
+  async function queueAdmission<T>(
+    scope: string,
+    admitNow: () => T | Promise<T>,
+  ): Promise<T | undefined> {
+    const epoch = admissionEpoch
+    const stopped = admissionsCanceled
+    const token = { scope }
+    admissionTurns.value = [...admissionTurns.value, token]
+    const turn = (admissions.get(scope) ?? Promise.resolve()).then(() =>
+      isAdmissionCurrent(scope, epoch) ? admitNow() : undefined,
+    )
     const settled = turn.then(
       () => undefined,
       () => undefined,
     )
     admissions.set(scope, settled)
     try {
-      return await turn
+      return await Promise.race([turn, stopped])
     } finally {
       if (admissions.get(scope) === settled) admissions.delete(scope)
-      const at = admittingScopes.value.indexOf(scope)
-      admittingScopes.value = admittingScopes.value.filter((_, i) => i !== at)
+      admissionTurns.value = admissionTurns.value.filter(
+        (pending) => pending !== token,
+      )
     }
   }
 
@@ -997,11 +1055,10 @@ export function useAttachment(options: UseAttachmentOptions) {
     ])
   }
 
-  async function stageAndUpload(
+  function stageAll(
     picked: readonly File[],
     sourceKeys: readonly string[],
-    scope: string,
-  ): Promise<string[]> {
+  ): FileStaging[] {
     const staged = picked.map((file, index) =>
       stageFile(file, sourceKeys[index]),
     )
@@ -1010,6 +1067,13 @@ export function useAttachment(options: UseAttachmentOptions) {
     )
     if (duplicates.length) options.onDuplicate?.(duplicates)
     if (staged.some(({ outcome }) => outcome === 'too_many')) reportTurnLimit()
+    return staged
+  }
+
+  async function uploadStaged(
+    staged: readonly FileStaging[],
+    scope: string,
+  ): Promise<string[]> {
     const sources = (
       await Promise.all(
         staged.map(async (item) => {
@@ -1043,12 +1107,13 @@ export function useAttachment(options: UseAttachmentOptions) {
     addFile,
     addFiles,
     addUnsupportedAsset,
+    inAdmissionOrder,
     cancelUpload,
     cancelAllUploads,
     forgetUploads,
     derivingWorkflow: computed(
       () =>
-        admittingScopes.value.includes(currentDraftScope()) ||
+        admissionPending(currentDraftScope()) ||
         Array.from(deriving.value).some(hasCurrentSource),
     ),
   }

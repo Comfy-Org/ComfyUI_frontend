@@ -389,6 +389,71 @@ describe('useAttachment', () => {
       expect(upload).not.toHaveBeenCalled()
     })
 
+    it('rejects a staged twin picked again without a comparison', async () => {
+      const { store, addFiles, onDuplicate } = setup({
+        removedSourceFiles: undefined,
+      })
+      const red = twin('red!')
+      const blue = twin('blue')
+      await addFiles([red, blue])
+      store.removeAttachment(store.attachments[0].id)
+      await addFiles([blue])
+      expect(refs(store)).toEqual(['blue'])
+      expect(onDuplicate).toHaveBeenCalledWith(['frame.png'])
+    })
+
+    it('rejects a reattached twin picked again after its rival left the end', async () => {
+      const { store, addFiles, onDuplicate } = setup()
+      const red = twin('red!')
+      const blue = twin('blue')
+      await addFiles([red, blue])
+      store.removeAttachment(store.attachments[0].id)
+      store.removeAttachment(store.attachments[0].id)
+      await addFiles([blue])
+      await addFiles([red])
+      expect(refs(store)).toEqual(['blue', 'red!'])
+      store.removeAttachment(store.attachments[1].id)
+      await addFiles([blue])
+      expect(refs(store)).toEqual(['blue'])
+      expect(onDuplicate).toHaveBeenCalledWith(['frame.png'])
+    })
+
+    it('keeps drops made during a comparison after the picked twins', async () => {
+      const { store, addFiles, addDeferredFile, addUnsupportedAsset } = setup()
+      const picked = addFiles([twin('red!'), twin('blue')])
+      const dropped = addDeferredFile(
+        'green.png',
+        async () => new File(['green'], 'green.png', { type: 'image/png' }),
+        'uri:green',
+      )
+      const unsupported = addUnsupportedAsset('scene.usdz', 'asset:scene')
+      await Promise.all([picked, dropped, unsupported])
+      expect(store.attachments.map(({ ref, name }) => ref || name)).toEqual([
+        'red!',
+        'blue',
+        'green',
+        'scene.usdz',
+      ])
+    })
+
+    it('runs an asset admission at once when nothing is being compared', () => {
+      const { inAdmissionOrder } = setup()
+      expect(inAdmissionOrder(() => 'staged')).toBe('staged')
+    })
+
+    it('releases later picks and the send when a stuck comparison is cancelled', async () => {
+      const { store, addFiles, cancelAllUploads, derivingWorkflow } = setup()
+      const stuck = twin('blue')
+      vi.spyOn(stuck, 'arrayBuffer').mockReturnValue(new Promise(() => {}))
+      const picked = addFiles([twin('red!'), stuck])
+      expect(derivingWorkflow.value).toBe(true)
+      cancelAllUploads()
+      await expect(picked).resolves.toBe(false)
+      expect(derivingWorkflow.value).toBe(false)
+      await expect(addFiles([anchor('after')])).resolves.toBe(true)
+      expect(refs(store)).toEqual(['after'])
+    })
+
     it('does not read unsupported twins', async () => {
       const { addFiles } = setup()
       const files = ['a', 'b'].map(

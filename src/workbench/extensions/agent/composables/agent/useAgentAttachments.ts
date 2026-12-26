@@ -191,11 +191,16 @@ export function useAgentAttachments({
   async function stageDroppedAsset(asset: DroppedAsset): Promise<boolean> {
     const sourceKey = asset.ref ? `asset:${asset.ref}` : `uri:${asset.uri}`
     if (droppedAssetVerdict(asset) === 'rejected') {
-      attachment.addUnsupportedAsset(asset.name, sourceKey)
+      await attachment.addUnsupportedAsset(asset.name, sourceKey)
       return false
     }
     if (asset.ref && asset.kind !== 'other') {
-      return stageAcceptedAssetCard(asset, asset.ref, sourceKey)
+      const ref = asset.ref
+      return (
+        (await attachment.inAdmissionOrder(() =>
+          stageAcceptedAssetCard(asset, ref, sourceKey),
+        )) === true
+      )
     }
 
     const result = await attachment.addDeferredFile(

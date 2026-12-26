@@ -81,6 +81,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     return {
       prompt: composer.prompt,
       attachments: [...composer.attachments],
+      removedSlots: composer.removedSlotSnapshot(),
     }
   }
 
@@ -153,7 +154,11 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     const draft = snapshotDraft()
     dispatch({ type: 'editStarted', id, draft })
     if (state.value.editingId !== id) return false
-    composer.restorePrompt(queued.prompt, queued.attachments)
+    composer.restorePrompt(
+      queued.prompt,
+      queued.attachments,
+      queued.removedSlots ?? new Map(),
+    )
     return true
   }
 
@@ -165,9 +170,16 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     const editingId = state.value.editingId
     const draft = state.value.draft
     if (editingId === null || !draft) return false
-    const item = captureItem(editingId, text, attachments, references)
+    const item = {
+      ...captureItem(editingId, text, attachments, references),
+      removedSlots: composer.removedSlotSnapshot(),
+    }
     dispatch({ type: 'editSubmitted', item })
-    composer.restorePrompt(draft.prompt, draft.attachments)
+    composer.restorePrompt(
+      draft.prompt,
+      draft.attachments,
+      draft.removedSlots ?? new Map(),
+    )
     return true
   }
 
@@ -175,7 +187,11 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     const draft = state.value.draft
     if (state.value.editingId === null || !draft) return false
     dispatch({ type: 'editCancelled' })
-    composer.restorePrompt(draft.prompt, draft.attachments)
+    composer.restorePrompt(
+      draft.prompt,
+      draft.attachments,
+      draft.removedSlots ?? new Map(),
+    )
     return true
   }
 
