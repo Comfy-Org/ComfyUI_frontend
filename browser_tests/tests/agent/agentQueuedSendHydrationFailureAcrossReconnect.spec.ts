@@ -1,5 +1,7 @@
 import type { AgentMessage } from '@comfyorg/ingest-types'
 import { agentConsentAccountSwitchTest } from '@e2e/fixtures/agentConsentAccountSwitchFixture'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { inAnotherTab } from '@e2e/fixtures/utils/agentPanelOtherTab'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -8,7 +10,7 @@ import {
   pushAgentEvent,
 } from '@e2e/tests/agent/agentPanelMocks'
 import { expect, mergeTests } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
+import type { Locator, Page, Route } from '@playwright/test'
 
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 
@@ -29,12 +31,20 @@ type Hydration = 'ok' | '503' | 'network'
 interface TurnState {
   done: boolean
   failing: boolean
+  /** When set, reads are parked here unanswered instead of served. */
+  parked: Route[] | null
   reads: number
   failedReads: number
 }
 
 function newTurn(): TurnState {
-  return { done: false, failing: false, reads: 0, failedReads: 0 }
+  return {
+    done: false,
+    failing: false,
+    parked: null,
+    reads: 0,
+    failedReads: 0,
+  }
 }
 
 function postedContents(posted: string[]): string[] {
@@ -79,6 +89,10 @@ async function serveTranscript(
   await page.route('**/api/agent/threads/*/messages', (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
     turn.reads += 1
+    if (turn.parked !== null) {
+      turn.parked.push(route)
+      return
+    }
     if (turn.failing && !turn.done && mode !== 'ok') {
       turn.failedReads += 1
       if (mode === 'network') return route.abort('failed')
@@ -88,29 +102,32 @@ async function serveTranscript(
         body: JSON.stringify({ error: 'service unavailable' }),
       })
     }
-    const threadId = new URL(route.request().url()).pathname.split('/').at(-2)!
-    const rows: AgentMessage[] = [
-      {
-        id: 'user-1',
-        thread_id: threadId,
-        turn_id: TURN_ID,
-        seq: 1,
-        role: 'user',
-        status: 'complete',
-        content: { text: RUNNING_PROMPT },
-      },
-      {
-        id: TURN_ID,
-        thread_id: threadId,
-        turn_id: TURN_ID,
-        seq: 2,
-        role: 'assistant',
-        status: turn.done ? 'complete' : 'streaming',
-        content: { text: turn.done ? 'Portrait workflow ready.' : '' },
-      },
-    ]
-    return route.fulfill(jsonRoute(rows))
+    return route.fulfill(jsonRoute(transcriptRows(route, turn.done)))
   })
+}
+
+function transcriptRows(route: Route, done: boolean): AgentMessage[] {
+  const threadId = new URL(route.request().url()).pathname.split('/').at(-2)!
+  return [
+    {
+      id: 'user-1',
+      thread_id: threadId,
+      turn_id: TURN_ID,
+      seq: 1,
+      role: 'user',
+      status: 'complete',
+      content: { text: RUNNING_PROMPT },
+    },
+    {
+      id: TURN_ID,
+      thread_id: threadId,
+      turn_id: TURN_ID,
+      seq: 2,
+      role: 'assistant',
+      status: done ? 'complete' : 'streaming',
+      content: { text: done ? 'Portrait workflow ready.' : '' },
+    },
+  ]
 }
 
 /** Drops the stored sign-in from another tab; returns a restorer. */
@@ -139,9 +156,44 @@ async function dropSignInInAnotherTab(
 }
 
 // The client retries a 5xx transcript read and not a transport failure.
-const FAILED_READ_ATTEMPTS: Record<Exclude<Hydration, 'ok'>, number> = {
+const FAILED_READ_ATTEMPTS: Record<Hydration, number> = {
+  ok: 0,
   '503': 3,
   network: 1,
+}
+
+/** Starts the running turn behind a failing-on-demand transcript and queues a follow-up. */
+async function queueBehindRunningTurn(
+  comfyPage: ComfyPage,
+  agentPanel: AgentPanel,
+  page: Page,
+  turn: TurnState,
+  postedMessages: string[],
+  queue: Locator,
+): Promise<void> {
+  await comfyPage.featureFlags.setServerFlagsPersistent({
+    agent: { state: 'ready' },
+  })
+  await agentPanel.open()
+  await serveTranscript(page, '503', turn)
+  await agentPanel.sendMessage(RUNNING_PROMPT)
+  await expect.poll(() => postedMessages.length).toBe(1)
+  await expect(agentPanel.stopButton).toBeVisible()
+  await agentPanel.composer.fill(QUEUED_PROMPT)
+  await agentPanel.sendButton.click()
+  await expect(queue).toContainText(QUEUED_PROMPT)
+}
+
+/** Confirming re-reads after a Stop on a turn the panel lost at teardown. */
+const CONFIRM_ATTEMPTS = 3
+
+async function nextFrames(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  )
 }
 
 /**
@@ -160,14 +212,93 @@ async function expectRemountReadSettled(
   if (mode === 'ok') {
     await expect(panel.getByTestId('user-message-bubble')).toBeVisible()
   } else {
-    await expect.poll(() => turn.failedReads).toBe(FAILED_READ_ATTEMPTS[mode])
+    await expect
+      .poll(() => turn.failedReads)
+      .toBeGreaterThanOrEqual(FAILED_READ_ATTEMPTS[mode])
   }
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
+  await nextFrames(page)
+}
+
+function cancelAnswer(status: 202 | 404 | 409) {
+  return status === 202
+    ? { ...jsonRoute({ status: 'cancelling' }), status }
+    : {
+        status,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'no active turn' }),
+      }
+}
+
+async function clickStopIfShown(agentPanel: AgentPanel): Promise<void> {
+  if (await agentPanel.stopButton.isVisible())
+    await agentPanel.stopButton.click({ timeout: 1000 }).catch(() => {})
+}
+
+/**
+ * Runs a turn, queues a follow-up, remounts with failing reads, and presses
+ * Stop answered with `cancel`. Returns once Stop's own confirming re-reads
+ * have all failed (each attempt retried by the client) or the queue has
+ * already sent.
+ */
+async function stopWhileUnreadable(
+  comfyPage: ComfyPage,
+  agentPanel: AgentPanel,
+  page: Page,
+  postedMessages: string[],
+  cancel: 202 | 404 | 409,
+): Promise<{ turn: TurnState; queue: Locator; canceled: string[] }> {
+  await acceptConsentForEveryAccount(page)
+  const turn = newTurn()
+  const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+  const canceled: string[] = []
+  await page.route('**/api/agent/threads/*/messages/*/cancel', (route) => {
+    canceled.push(new URL(route.request().url()).pathname)
+    return route.fulfill(cancelAnswer(cancel))
+  })
+  await queueBehindRunningTurn(
+    comfyPage,
+    agentPanel,
+    page,
+    turn,
+    postedMessages,
+    queue,
   )
+  turn.failing = true
+  await dropSignInInAnotherTab(page)
+  await expectRemountReadSettled(page, '503', turn, agentPanel.root)
+
+  const failedAtStop = turn.failedReads
+  await agentPanel.stopButton.click()
+  await expect
+    .poll(() => canceled)
+    .toEqual([expect.stringContaining(`/messages/${TURN_ID}/cancel`)])
+  await expect
+    .poll(
+      () =>
+        postedMessages.length > 1 ||
+        turn.failedReads - failedAtStop >=
+          FAILED_READ_ATTEMPTS['503'] * CONFIRM_ATTEMPTS,
+      { timeout: 60_000 },
+    )
+    .toBe(true)
+  await nextFrames(page)
+  return { turn, queue, canceled }
+}
+
+async function expectQueueDroppedForNewAccount(
+  page: Page,
+  agentPanel: AgentPanel,
+  queue: Locator,
+  turn: TurnState,
+  getAgentSocket: () => Promise<Parameters<typeof pushAgentEvent>[0]>,
+): Promise<void> {
+  await expect(queue).toHaveCount(0)
+  await expect(agentPanel.stopButton).toBeHidden()
+  turn.done = true
+  turn.failing = false
+  pushAgentEvent(await getAgentSocket(), MESSAGE_DONE_EVENT)
+  await expect(agentPanel.composer).toBeEditable()
+  await nextFrames(page)
 }
 
 test.describe(
@@ -222,6 +353,18 @@ test.describe(
           expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
         })
 
+        await test.step('the reconnect re-reads the held turn and still holds', async () => {
+          // The socket reconnects across the remount, so the held turn is
+          // asked for again: the remount read plus every confirming attempt,
+          // each failing (none fail in the control).
+          await expect
+            .poll(() => turn.failedReads, { timeout: 30_000 })
+            .toBe(FAILED_READ_ATTEMPTS[mode] * (1 + CONFIRM_ATTEMPTS))
+          await nextFrames(page)
+          await expect(queue).toContainText(QUEUED_PROMPT)
+          expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+        })
+
         await test.step('the turn completes and the queued prompt sends once', async () => {
           turn.done = true
           pushAgentEvent(await getAgentSocket(), MESSAGE_DONE_EVENT)
@@ -233,7 +376,84 @@ test.describe(
       })
     }
 
-    test('Stop reaches the running turn after a failed read, then the queued prompt sends once', async ({
+    for (const cancel of [202, 404, 409] as const) {
+      test(`Stop keeps the queued prompt held while the transcript stays unreadable (cancel ${cancel})`, async ({
+        comfyPage,
+        agentPanel,
+        postedMessages,
+        page,
+      }) => {
+        const { turn, queue } = await stopWhileUnreadable(
+          comfyPage,
+          agentPanel,
+          page,
+          postedMessages,
+          cancel,
+        )
+        expect(turn.done).toBe(false)
+        await expect(queue).toContainText(QUEUED_PROMPT)
+        await expect(agentPanel.stopButton).toBeVisible()
+        expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+      })
+    }
+
+    test('after an accepted Stop, the turn completion frame releases the queued prompt once', async ({
+      comfyPage,
+      agentPanel,
+      postedMessages,
+      getAgentSocket,
+      page,
+    }) => {
+      const { turn, queue } = await stopWhileUnreadable(
+        comfyPage,
+        agentPanel,
+        page,
+        postedMessages,
+        202,
+      )
+      await expect(queue).toContainText(QUEUED_PROMPT)
+      turn.done = true
+      pushAgentEvent(await getAgentSocket(), MESSAGE_DONE_EVENT)
+      await expect
+        .poll(() => postedContents(postedMessages))
+        .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+      await expect(queue).toHaveCount(0)
+    })
+
+    for (const cancel of [404, 409] as const) {
+      test(`after Stop answers ${cancel}, a terminal transcript releases the queued prompt once`, async ({
+        comfyPage,
+        agentPanel,
+        postedMessages,
+        page,
+      }) => {
+        const { turn, queue, canceled } = await stopWhileUnreadable(
+          comfyPage,
+          agentPanel,
+          page,
+          postedMessages,
+          cancel,
+        )
+        await expect(queue).toContainText(QUEUED_PROMPT)
+        turn.done = true
+        turn.failing = false
+        // A confirmation still running reads it; otherwise a retried Stop
+        // starts one. Stop is ignored while one is in flight.
+        await expect
+          .poll(
+            async () => {
+              await clickStopIfShown(agentPanel)
+              return postedContents(postedMessages)
+            },
+            { timeout: 30_000, intervals: [500] },
+          )
+          .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+        await expect(queue).toHaveCount(0)
+        expect(canceled.length).toBeLessThanOrEqual(2)
+      })
+    }
+
+    test('a confirming read that answers after its deadline is discarded, and Stop is not sent twice at once', async ({
       comfyPage,
       agentPanel,
       postedMessages,
@@ -242,38 +462,82 @@ test.describe(
       await acceptConsentForEveryAccount(page)
       const turn = newTurn()
       const queue = agentPanel.root.getByTestId('agent-prompt-queue')
-      const canceled: string[] = []
+      const canceled: Route[] = []
       await page.route('**/api/agent/threads/*/messages/*/cancel', (route) => {
-        canceled.push(new URL(route.request().url()).pathname)
-        return route.fulfill(jsonRoute({ status: 'cancelling' }))
+        canceled.push(route)
+        // The first cancel is accepted; the retry is held so its own
+        // confirmation cannot start while the late reads are answered.
+        return canceled.length === 1
+          ? route.fulfill(cancelAnswer(202))
+          : undefined
       })
 
-      await comfyPage.featureFlags.setServerFlagsPersistent({
-        agent: { state: 'ready' },
-      })
-      await agentPanel.open()
-      await serveTranscript(page, '503', turn)
-      await agentPanel.sendMessage(RUNNING_PROMPT)
-      await expect.poll(() => postedMessages.length).toBe(1)
-      await agentPanel.composer.fill(QUEUED_PROMPT)
-      await agentPanel.sendButton.click()
-      await expect(queue).toContainText(QUEUED_PROMPT)
-
+      await queueBehindRunningTurn(
+        comfyPage,
+        agentPanel,
+        page,
+        turn,
+        postedMessages,
+        queue,
+      )
       turn.failing = true
       await dropSignInInAnotherTab(page)
       await expectRemountReadSettled(page, '503', turn, agentPanel.root)
-      await expect(queue).toContainText(QUEUED_PROMPT)
-      expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+      // Only once the reconnect's confirming re-reads have all failed is every
+      // read that follows one of Stop's own.
+      await expect
+        .poll(() => turn.failedReads, { timeout: 30_000 })
+        .toBe(FAILED_READ_ATTEMPTS['503'] * (1 + CONFIRM_ATTEMPTS))
+      await nextFrames(page)
 
+      turn.parked = []
+      const parked = turn.parked
       await agentPanel.stopButton.click()
       await expect
-        .poll(() => canceled)
-        .toEqual([expect.stringContaining(`/messages/${TURN_ID}/cancel`)])
+        .poll(
+          () => postedMessages.length > 1 || parked.length === CONFIRM_ATTEMPTS,
+          { timeout: 30_000 },
+        )
+        .toBe(true)
+      expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+      // Stop stays clickable, but one cancel is in flight at a time: the
+      // retry goes out only once the first confirmation has timed out.
+      await expect
+        .poll(
+          async () => {
+            await agentPanel.stopButton.click()
+            return canceled.length
+          },
+          { timeout: 60_000, intervals: [500] },
+        )
+        .toBeGreaterThanOrEqual(2)
+
+      // The timed-out reads now answer that the turn is over. They no longer
+      // own the panel, so the hold stays.
+      turn.done = true
+      await Promise.all(
+        parked
+          .splice(0)
+          .map((route) =>
+            route.fulfill(jsonRoute(transcriptRows(route, true))),
+          ),
+      )
+      await nextFrames(page)
+      await expect(queue).toContainText(QUEUED_PROMPT)
+      await expect(agentPanel.stopButton).toBeVisible()
+      expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+      await agentPanel.stopButton.click()
+      await nextFrames(page)
+      expect(canceled).toHaveLength(2)
+
+      // The held retry is answered and its own, current read releases it.
+      turn.parked = null
+      turn.failing = false
+      await canceled[1].fulfill(cancelAnswer(202))
       await expect
         .poll(() => postedContents(postedMessages))
         .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
       await expect(queue).toHaveCount(0)
-      expect(canceled).toHaveLength(1)
     })
 
     test('an account change after a failed read drops the queued prompt instead of sending it', async ({
@@ -287,18 +551,14 @@ test.describe(
       await acceptConsentForEveryAccount(page)
       const turn = newTurn()
       const queue = agentPanel.root.getByTestId('agent-prompt-queue')
-
-      await comfyPage.featureFlags.setServerFlagsPersistent({
-        agent: { state: 'ready' },
-      })
-      await agentPanel.open()
-      await serveTranscript(page, '503', turn)
-      await agentPanel.sendMessage(RUNNING_PROMPT)
-      await expect.poll(() => postedMessages.length).toBe(1)
-      await agentPanel.composer.fill(QUEUED_PROMPT)
-      await agentPanel.sendButton.click()
-      await expect(queue).toContainText(QUEUED_PROMPT)
-
+      await queueBehindRunningTurn(
+        comfyPage,
+        agentPanel,
+        page,
+        turn,
+        postedMessages,
+        queue,
+      )
       turn.failing = true
       const restoreSignIn = await dropSignInInAnotherTab(page)
       await expectRemountReadSettled(page, '503', turn, agentPanel.root)
@@ -307,12 +567,63 @@ test.describe(
 
       await restoreSignIn()
       await accountSwitch.signInInAnotherTab('B')
-      await expect(queue).toHaveCount(0)
-      await expect(agentPanel.stopButton).toBeHidden()
-      turn.done = true
-      pushAgentEvent(await getAgentSocket(), MESSAGE_DONE_EVENT)
-      await expect(agentPanel.composer).toBeEditable()
+      await expectQueueDroppedForNewAccount(
+        page,
+        agentPanel,
+        queue,
+        turn,
+        getAgentSocket,
+      )
       expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+    })
+
+    test('an account change while Stop is confirming drops the queued prompt instead of sending it', async ({
+      comfyPage,
+      agentPanel,
+      postedMessages,
+      getAgentSocket,
+      accountSwitch,
+      page,
+    }) => {
+      await acceptConsentForEveryAccount(page)
+      const turn = newTurn()
+      const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+      const canceled: string[] = []
+      await page.route('**/api/agent/threads/*/messages/*/cancel', (route) => {
+        canceled.push(new URL(route.request().url()).pathname)
+        return route.fulfill(cancelAnswer(202))
+      })
+      await queueBehindRunningTurn(
+        comfyPage,
+        agentPanel,
+        page,
+        turn,
+        postedMessages,
+        queue,
+      )
+      turn.failing = true
+      const restoreSignIn = await dropSignInInAnotherTab(page)
+      await expectRemountReadSettled(page, '503', turn, agentPanel.root)
+
+      // The switch lands while Stop's confirming re-reads are failing.
+      const failedBeforeStop = turn.failedReads
+      await agentPanel.stopButton.click()
+      await expect.poll(() => canceled).toHaveLength(1)
+      await expect
+        .poll(() => turn.failedReads)
+        .toBeGreaterThan(failedBeforeStop)
+
+      await restoreSignIn()
+      await accountSwitch.signInInAnotherTab('B')
+      await expectQueueDroppedForNewAccount(
+        page,
+        agentPanel,
+        queue,
+        turn,
+        getAgentSocket,
+      )
+      expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+      expect(canceled).toHaveLength(1)
     })
   },
 )

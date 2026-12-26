@@ -1668,7 +1668,12 @@ function nodeAskTargetMismatch(ask: AgentNodeAsk): boolean {
 }
 
 function isChatBusyForNodeAsk(): boolean {
-  return isStreaming.value || isSending.value || status.value === 'thinking'
+  return (
+    isStreaming.value ||
+    isSending.value ||
+    status.value === 'thinking' ||
+    isTurnUnconfirmed.value
+  )
 }
 
 function needsNodeAskFollow(workflow: ComfyWorkflow | null): boolean {

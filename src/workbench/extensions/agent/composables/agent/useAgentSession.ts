@@ -89,6 +89,7 @@ import type { TranscriptRead } from '@/workbench/extensions/agent/services/agent
 import { createTranscriptCache } from '@/workbench/extensions/agent/services/agent/agentTranscriptCache'
 import { TURN_RECOVERY_DELAYS_MS } from '@/workbench/extensions/agent/services/agent/turnRecoverySchedule'
 import type {
+  InterruptedTurn,
   LiveTurn,
   PendingSendFailure,
   PendingSendOrigin,
@@ -242,6 +243,9 @@ export interface AgentSessionDeps {
 const PREPARE_TIMEOUT_MS = 3000
 const MAX_CANVAS_SELECTION_IDS = 20
 const RECONCILE_TIMEOUT_MS = 5000
+/** Re-reads per confirmation of a turn interrupted by panel teardown. */
+const INTERRUPTED_TURN_CONFIRM_ATTEMPTS = 3
+const INTERRUPTED_TURN_CONFIRM_BACKOFF_MS = 1000
 
 interface BufferedHydrationEvent {
   event: AgentWsEvent
@@ -1458,9 +1462,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
     isCurrent: () => boolean,
     restoredWorkflow?: { workflowId: string | undefined },
     onRestoreFailed?: () => void,
+    heldAtRead?: InterruptedTurn,
   ): Promise<boolean> {
     if (conversationStore.threadId !== threadId || !isCurrent()) return false
     installHydration(threadId, history)
+    // The installed transcript now speaks for the thread: a running turn in
+    // it took the active slot, a terminal row ended the turn.
+    if (heldAtRead !== undefined)
+      conversationStore.forgetInterruptedTurn(threadId, { record: heldAtRead })
     drainPendingAskNotices(threadId)
     drainHydration(buffer)
     if (
@@ -1888,11 +1897,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
       threadId,
       async () => {
         const buffer = armHydration(threadId, forThreadLoad)
+        // Only a hold that already existed when this read was sent can be
+        // answered by it; a newer one is left for a newer read.
+        const heldAtRead = conversationStore.interruptedTurnFor(threadId)
         let fetched = false
         try {
           const history = await fetchTranscript(threadId)
           fetched = true
-          conversationStore.forgetInterruptedTurn(threadId)
           if (openThread && isCurrent()) openThread()
           return await applyHydration(
             threadId,
@@ -1901,6 +1912,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
             isCurrent,
             restoredWorkflow,
             onRestoreFailed,
+            heldAtRead,
           )
         } catch (error) {
           if (fetched && conversationStore.threadId === threadId && isCurrent())
@@ -1988,7 +2000,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       advanceLoadGeneration()
       turnStartedAt.clear()
       skillTurnUsage.clear()
-      conversationStore.rememberInterruptedTurn()
+      conversationStore.rememberInterruptedTurns()
       conversationStore.abortActiveTurn('panel-teardown')
       conversationStore.dropBackgroundTurns('panel-teardown')
     })
@@ -3716,53 +3728,151 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
   }
 
+  /** Interrupted-turn records whose Stop is in flight; see `stopTurn`. */
+  const stoppingInterruptedTurns = new WeakSet<InterruptedTurn>()
+  /** The latest confirmation queued for each interrupted-turn record. */
+  const interruptedTurnConfirmations = new WeakMap<
+    InterruptedTurn,
+    Promise<void>
+  >()
+
+  function stillHoldsInterruptedTurn(
+    threadId: string,
+    held: InterruptedTurn,
+  ): boolean {
+    return (
+      !stopped &&
+      conversationStore.interruptedTurnFor(threadId) === held &&
+      conversationStore.activeTurnId === null
+    )
+  }
+
+  /**
+   * Whether a confirming read for `held` may still write the panel. Before it
+   * installs, the hold must be intact. After the hold is released (by this
+   * read's install or by the turn's done frame), only the held turn's own
+   * snapshot slot or an idle thread may be written; a newer turn's slot
+   * never is.
+   */
+  function isConfirmationCurrent(
+    threadId: string,
+    held: InterruptedTurn,
+  ): boolean {
+    if (stopped || conversationStore.threadId !== threadId) return false
+    const activeTurnId = conversationStore.activeTurnId
+    if (conversationStore.interruptedTurnFor(threadId) === held)
+      return activeTurnId === null
+    return activeTurnId === null || activeTurnId === held.turnId
+  }
+
+  /**
+   * Re-reads the thread until an installed transcript answers whether the held
+   * turn is still running, the turn's `agent_message_done` releases it, or
+   * the attempts run out. Each attempt is bounded by `RECONCILE_TIMEOUT_MS`,
+   * and its read is current only while the attempt is: once its deadline
+   * passes, or a newer turn, record or thread owns the panel, a late answer
+   * is discarded instead of installed over the newer state.
+   *
+   * Running out of attempts keeps the hold. Only authority releases it; Stop
+   * and the next reconnect each start a fresh confirmation, queued behind
+   * any confirmation already running for the same record.
+   */
+  function confirmInterruptedTurn(
+    threadId: string,
+    held: InterruptedTurn,
+  ): Promise<void> {
+    const previous = interruptedTurnConfirmations.get(held)
+    const next = (previous ?? Promise.resolve()).then(() =>
+      runInterruptedTurnConfirmation(threadId, held),
+    )
+    interruptedTurnConfirmations.set(held, next)
+    void next.finally(() => {
+      if (interruptedTurnConfirmations.get(held) === next)
+        interruptedTurnConfirmations.delete(held)
+    })
+    return next
+  }
+
+  async function runInterruptedTurnConfirmation(
+    threadId: string,
+    held: InterruptedTurn,
+  ): Promise<void> {
+    for (
+      let attempt = 0;
+      attempt < INTERRUPTED_TURN_CONFIRM_ATTEMPTS;
+      attempt += 1
+    ) {
+      if (attempt > 0)
+        await new Promise<void>((resolve) =>
+          setTimeout(resolve, INTERRUPTED_TURN_CONFIRM_BACKOFF_MS * attempt),
+        )
+      if (!stillHoldsInterruptedTurn(threadId, held)) return
+      let attemptLive = true
+      let deadline: ReturnType<typeof setTimeout> | undefined
+      try {
+        await Promise.race([
+          hydrateFromServer(
+            threadId,
+            () => attemptLive && isConfirmationCurrent(threadId, held),
+            { failureNotice: 'inline_notice' },
+          ),
+          new Promise<void>((resolve) => {
+            deadline = setTimeout(resolve, RECONCILE_TIMEOUT_MS)
+          }),
+        ])
+      } finally {
+        attemptLive = false
+        clearTimeout(deadline)
+      }
+      if (!stillHoldsInterruptedTurn(threadId, held)) return
+    }
+  }
+
   /**
    * Stops a turn the panel lost track of at teardown and could not re-read
-   * (see `interruptedTurn`). There is no local slot to settle, so the record
-   * itself is the turn: it is released once the server has accepted the
-   * cancel or says the turn is already gone, after one bounded re-read so a
-   * persisted terminal row can replace the failure state.
+   * (see `interruptedTurnFor`). There is no local slot to settle, so the
+   * record itself is the turn. A 202 only asks the server to cancel, and a
+   * 404/409 says the server has no runnable turn by that id without saying
+   * the transcript is final, so none of them releases the hold: the record
+   * stays until a re-read installs the thread's state or the turn's
+   * `agent_message_done` arrives. One Stop per record is in flight at a time.
    */
   async function stopInterruptedTurn(
     threadId: string,
-    turnId: TurnId,
+    held: InterruptedTurn,
     method: AgentStopMethod | undefined,
   ): Promise<void> {
-    const stopMetadata = captureStopMetadata(turnId, method)
+    if (stoppingInterruptedTurns.has(held)) return
+    stoppingInterruptedTurns.add(held)
     try {
-      await rest.cancelMessage(threadId, turnId)
-      trackCommittedStop(stopMetadata)
-    } catch (error) {
-      const status = error instanceof AgentApiError ? error.status : undefined
-      if (status !== 404 && status !== 409) {
-        reportStopFailure(
-          error,
-          status === undefined ? true : isRetryableRequestFailure(error, false),
-        )
-        return
+      const stopMetadata = captureStopMetadata(held.turnId, method)
+      try {
+        await rest.cancelMessage(threadId, held.turnId)
+        trackCommittedStop(stopMetadata)
+      } catch (error) {
+        const status = error instanceof AgentApiError ? error.status : undefined
+        if (status !== 404 && status !== 409) {
+          reportStopFailure(
+            error,
+            status === undefined
+              ? true
+              : isRetryableRequestFailure(error, false),
+          )
+          return
+        }
       }
+      await confirmInterruptedTurn(threadId, held)
+    } finally {
+      stoppingInterruptedTurns.delete(held)
     }
-    await Promise.race([
-      hydrateFromServer(
-        threadId,
-        () => conversationStore.threadId === threadId,
-        { failureNotice: 'inline_notice' },
-      ),
-      new Promise<void>((resolve) => setTimeout(resolve, RECONCILE_TIMEOUT_MS)),
-    ])
-    conversationStore.forgetInterruptedTurn(threadId, turnId)
   }
 
   async function stopTurn(method?: AgentStopMethod): Promise<void> {
     const threadId = conversationStore.threadId
     const turnId = conversationStore.activeTurnId
-    const interrupted = conversationStore.interruptedTurn
-    if (
-      threadId !== null &&
-      turnId === null &&
-      interrupted?.threadId === threadId
-    ) {
-      await stopInterruptedTurn(threadId, interrupted.turnId, method)
+    const interrupted = conversationStore.interruptedTurnFor(threadId)
+    if (threadId !== null && turnId === null && interrupted !== undefined) {
+      await stopInterruptedTurn(threadId, interrupted, method)
       return
     }
     if (threadId === null || turnId === null) {
@@ -5065,10 +5175,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function forgetInterruptedTurnOnDone(event: AgentWsEvent): void {
     if (event.type !== 'agent_message_done') return
-    conversationStore.forgetInterruptedTurn(
-      event.data.thread_id,
-      toTurnId(event.data.message_id),
-    )
+    conversationStore.forgetInterruptedTurn(event.data.thread_id, {
+      turnId: toTurnId(event.data.message_id),
+    })
   }
 
   function onRaw(raw: unknown): void {
@@ -5103,6 +5212,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.markActiveTurnMissedFrames()
       invalidateAllChats()
       reconcileLiveTurns('reconnect')
+      reconfirmInterruptedTurn()
       settleReconnectWaiters(true)
     } else if (firstLive) {
       reconcileLiveTurns('hydrate')
@@ -5155,6 +5265,20 @@ export function useAgentSession(deps: AgentSessionDeps) {
     for (const state of inFlightSends.values()) state.missedCause = 'reconnect'
     resolutionChannelEpoch += 1
     settleAnswersAfterChannelLoss()
+  }
+
+  /**
+   * A done frame sent while the socket was down never arrives, so a reconnect
+   * asks the transcript again for the open thread's held turn.
+   */
+  function reconfirmInterruptedTurn(): void {
+    const threadId = conversationStore.threadId
+    const held = conversationStore.interruptedTurnFor(threadId)
+    if (threadId === null || held === undefined) return
+    if (conversationStore.activeTurnId !== null) return
+    // A confirmation already running re-reads after this reconnect anyway.
+    if (interruptedTurnConfirmations.has(held)) return
+    void confirmInterruptedTurn(threadId, held)
   }
 
   function reconcileLiveTurns(cause: RecoveryCause): void {
@@ -6054,9 +6178,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     isTurnUnconfirmed: computed(
       () =>
         conversationStore.activeTurnId === null &&
-        conversationStore.interruptedTurn !== null &&
-        conversationStore.interruptedTurn.threadId ===
-          conversationStore.threadId,
+        conversationStore.interruptedTurnFor(conversationStore.threadId) !==
+          undefined,
     ),
     notices: computed(() => notices.value),
     threadId: computed(() => conversationStore.threadId),
