@@ -40,6 +40,58 @@ for (const width of [1280, 1024]) {
     )
 
     test(
+      'reopen the same preview after the dock changes sides and resizes',
+      options,
+      async ({
+        page,
+        agentPanel,
+        blankStart: start,
+        attachImage,
+        openPreview,
+        promptHistory,
+      }) => {
+        await expect(start.listHeading('Popular templates')).toBeVisible()
+        const workspace = page.locator('#graph-workspace')
+        const { chip, tabs, blank } = await attachImage()
+        const first = await openPreview(chip)
+        const source = (await first.image.getAttribute('src')) ?? ''
+        expect(source).not.toBe('')
+        await expect(agentPanel.resizeHandle).toHaveAttribute(
+          'data-handle-side',
+          'left',
+        )
+
+        await new SettingsHelper(page).setSetting(
+          'Comfy.Sidebar.Location',
+          'right',
+        )
+        await expect(agentPanel.resizeHandle).toHaveAttribute(
+          'data-handle-side',
+          'right',
+        )
+        await expect(first.region).toBeVisible()
+        await expect(first.image).toHaveAttribute('src', source)
+        await page.keyboard.press('Escape')
+        await expect(first.dialog).toBeHidden()
+
+        const docked = await requireBox(agentPanel.dockedPanel)
+        await agentPanel.resizeTo(docked.width + 40, agentPanel.dockedPanel)
+        await expect
+          .poll(async () => (await requireBox(start.root)).x)
+          .toBe((await requireBox(workspace)).x)
+        await expect(start.listHeading('Popular templates')).toBeVisible()
+
+        const second = await openPreview(chip)
+        await expect(second.image).toHaveAttribute('src', source)
+        await page.keyboard.press('Escape')
+        await expect(second.dialog).toBeHidden()
+        await expect(start.root).toBeVisible()
+        await expect(tabs.getActiveTab()).toHaveText(blank)
+        expect(promptHistory.requests).toHaveLength(0)
+      },
+    )
+
+    test(
       'preview an attachment next to Popular templates',
       options,
       async ({ blankStart: start, previewAttachment, promptHistory }) => {

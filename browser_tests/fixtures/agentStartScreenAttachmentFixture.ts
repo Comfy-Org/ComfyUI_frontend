@@ -6,17 +6,21 @@ import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
-async function previewAttachment(page: Page, panel: AgentPanel) {
+async function attachImage(page: Page, panel: AgentPanel) {
   await panel.fileInput.setInputFiles(assetPath('image32x32.webp'))
   const chip = panel.attachmentChip('image32x32.webp')
   await expect(chip).toBeVisible()
   const tabs = new Topbar(page)
   const blank = await tabs.getActiveTabName()
+  return { chip, tabs, blank }
+}
+
+async function openPreview(page: Page, chip: Locator) {
   const center = await chip.evaluate((el) => {
     const rect = el.getBoundingClientRect()
     return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
@@ -25,10 +29,16 @@ async function previewAttachment(page: Page, panel: AgentPanel) {
   expect(await chip.evaluate((el) => el.matches(':hover'))).toBe(true)
   await page.mouse.click(center.x, center.y)
   const dialog = page.getByRole('dialog')
-  await expect(dialog.locator('img').first()).toBeVisible()
-  await expect(
-    dialog.getByRole('region', { name: 'image32x32.webp' }),
-  ).toBeFocused()
+  const image = dialog.locator('img').first()
+  await expect(image).toBeVisible()
+  const region = dialog.getByRole('region', { name: 'image32x32.webp' })
+  await expect(region).toBeFocused()
+  return { dialog, image, region }
+}
+
+async function previewAttachment(page: Page, panel: AgentPanel) {
+  const { chip, tabs, blank } = await attachImage(page, panel)
+  const { dialog } = await openPreview(page, chip)
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   await expect(tabs.getActiveTab()).toHaveText(blank)
@@ -40,6 +50,8 @@ export const attachmentTest = promptHistoryTest.extend<{
   previewWidth: number
   blankStart: NewTabStartScreen
   previewAttachment: () => ReturnType<typeof previewAttachment>
+  attachImage: () => ReturnType<typeof attachImage>
+  openPreview: (chip: Locator) => ReturnType<typeof openPreview>
 }>({
   previewWidth: [1280, { option: true }],
   blankStart: async (
@@ -77,5 +89,11 @@ export const attachmentTest = promptHistoryTest.extend<{
   },
   previewAttachment: async ({ page, agentPanel }, use) => {
     await use(() => previewAttachment(page, agentPanel))
+  },
+  attachImage: async ({ page, agentPanel }, use) => {
+    await use(() => attachImage(page, agentPanel))
+  },
+  openPreview: async ({ page }, use) => {
+    await use((chip) => openPreview(page, chip))
   },
 })
