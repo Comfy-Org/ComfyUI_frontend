@@ -1343,7 +1343,7 @@ describe('AgentPanel', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Composer mention' }))
 
-    expect(emitted().newChat).toHaveLength(1)
+    expect(emitted().newChat).toEqual([['new_chat_button']])
     expect(emitted().toggleSize).toHaveLength(1)
     expect(emitted().close).toHaveLength(1)
     expect(emitted().send).toEqual([['Forwarded prompt', []]])

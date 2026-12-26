@@ -96,7 +96,10 @@ import { useAgentOnboardingPresentation } from './composables/agent/useAgentOnbo
 import { useAgentPaywallPresentation } from './composables/agent/useAgentPaywallPresentation'
 import { useAgentQueuedSend } from './composables/agent/useAgentQueuedSend'
 import { useAgentSendGates } from './composables/agent/useAgentSendGates'
-import type { OffscreenBlankSendFailure } from './composables/agent/useAgentSession'
+import type {
+  AgentSessionThreadStartSource,
+  OffscreenBlankSendFailure,
+} from './composables/agent/useAgentSession'
 import {
   isRetryableRequestFailure,
   trackAgentError,
@@ -1896,7 +1899,7 @@ function notifyOffscreenBlankSendFailed({
 }
 
 function onNewChat(
-  source: 'new_chat_button' | 'history_back' | 'history_delete',
+  source: Exclude<AgentSessionThreadStartSource, 'first_open'> | 'history_back',
 ): void {
   offscreenShowGeneration += 1
   retireFollow()

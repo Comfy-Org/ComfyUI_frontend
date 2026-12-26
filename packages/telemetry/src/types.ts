@@ -2011,6 +2011,8 @@ export type AgentThreadStartSource =
   /** The panel followed a workflow tab switch and opened that workflow's chat. */
   | 'workflow_tab_follow'
   | 'history_delete'
+  | 'skills_create_with_agent'
+  | 'skills_edit_with_agent'
 export interface AgentThreadStartedMetadata extends Record<string, unknown> {
   source: AgentThreadStartSource
 }
