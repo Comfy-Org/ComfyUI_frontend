@@ -842,6 +842,139 @@ test.describe(
       }
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079
+    // The reloaded tab saves again after the host's stale catch-up, while
+    // its resent deletion is still unjudged. That save, the acknowledgement
+    // after it, and a reopen or independent import of the save all keep the
+    // deleted prompt gone, and a prompt a peer adds later arrives once.
+    test('a save after a stale catch-up keeps a held deletion through its acknowledgement', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(300000)
+      const host = agentSubgraphHostDocFor(seed)
+      addOlderAndRestoreSeed(host)
+      const original = [
+        at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+      ]
+      const before = [...original, at(REPLACEMENT_POS, 'older peer')]
+      const texts = [AGENT_SUBGRAPH_INITIAL_TEXT, AGENT_SUBGRAPH_TWIN_TEXT]
+      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      let saved: typeof seed
+      try {
+        await expectEveryTab(live.tabs, before)
+        const [local, peer] = live.tabs
+        const [socket] = live.sockets
+        await local.nodes.deleteNode(String(olderId))
+        await expectEveryTab([local], original)
+        await expect
+          .poll(() => draftPromptTexts(local.page), { timeout: 15_000 })
+          .toContainEqual(texts)
+        const [held] = socket.heldClientOps()
+        expect(held).toMatchObject({ op: 'delete_node' })
+        const subscribesBefore = socket.subscribeCount()
+
+        await socket.beginAgentOutage()
+        socket.dropHeldClientOps()
+        await local.page.reload({ waitUntil: 'domcontentloaded' })
+        await waitForCloudApp(local.page)
+        await expect
+          .poll(() => openGraphIsSubgraph(local.page), { timeout: 30_000 })
+          .toBe(true)
+        await expectEveryTab([local], original)
+
+        const connectionsBefore = socket.connectionCount()
+        socket.endAgentOutage()
+        await expect
+          .poll(() => socket.connectionCount(), { timeout: 60_000 })
+          .toBeGreaterThan(connectionsBefore)
+        const panel = new AgentPanel(local.page)
+        await panel.open()
+        const composer = local.page.getByRole('textbox', {
+          name: 'Describe what you want to create',
+        })
+        const send = local.page.getByRole('button', { name: 'Send' })
+        // The pre-reload thread stays in restoration under this harness, so
+        // a new chat follows the visible workflow instead.
+        await local.page.getByRole('button', { name: 'New chat' }).click()
+        await expect(async () => {
+          await composer.fill('Edit inside the subgraph again')
+          await expect(send).toBeEnabled({ timeout: 2_000 })
+        }).toPass({ timeout: 30_000 })
+        await send.click()
+        await expect
+          .poll(() => socket.subscribeCount(), { timeout: 30_000 })
+          .toBeGreaterThan(subscribesBefore)
+        // The stale catch-up has landed and the resend is still unjudged.
+        await expect
+          .poll(() => socket.heldClientOps().map((op) => op.op_id), {
+            timeout: 30_000,
+          })
+          .toContain(held.op_id)
+        await expectEveryTab([local], original)
+        expect(promptTexts(host.projection())).toEqual(
+          [...texts, 'older peer'].sort(),
+        )
+
+        // Another save while the deletion is unjudged. Shortcuts need canvas
+        // focus, so click empty canvas left of the nodes first.
+        const save = local.page.waitForRequest(
+          (request) =>
+            request.method() === 'POST' &&
+            /\/api\/userdata\/workflows(%2F|\/)/i.test(request.url()),
+          { timeout: 15_000 },
+        )
+        await local.page.mouse.click(40, 640)
+        await local.page.keyboard.press('ControlOrMeta+s')
+        // The tab is still temporary, so the save asks for a name first.
+        const dialog = local.page.getByRole('dialog')
+        await expect(dialog).toBeVisible()
+        await dialog.getByRole('textbox').press('Enter')
+        saved = (await save).postDataJSON() as typeof seed
+        expect(promptTexts(saved)).toEqual(texts)
+        await expectEveryTab([local], original)
+
+        // The host acknowledges the resent deletion after the save.
+        socket.releaseEveryHeldClientOp()
+        await expectEveryTab([local, peer], original)
+        expect(promptTexts(host.projection())).toEqual(texts)
+        await expect
+          .poll(async () => (await draftPromptTexts(local.page)).flat(), {
+            timeout: 15_000,
+          })
+          .not.toContain('older peer')
+      } finally {
+        await live.close()
+      }
+
+      const later = [1300, 1300]
+      host.apply([addPrompt(laterId, later, 'later peer')])
+      const reopened = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        await expectEveryTab(reopened.tabs, [
+          ...original,
+          at(later, 'later peer'),
+        ])
+      } finally {
+        await reopened.close()
+      }
+
+      const independent = agentSubgraphHostDocFor(saved)
+      const imported = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        independent,
+        saved,
+      )
+      try {
+        await expectEveryTab(imported.tabs, original)
+      } finally {
+        await imported.close()
+      }
+    })
+
     test('dropping a nested definition preserves its sibling and local additions', async ({
       browser,
       agentFlagEnabled,
