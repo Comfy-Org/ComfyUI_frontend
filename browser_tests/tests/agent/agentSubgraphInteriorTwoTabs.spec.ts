@@ -493,6 +493,108 @@ function sendToAll(tabs: readonly Tab[], frame: HostFrame): void {
   for (const { socket } of tabs) socket.send(frame)
 }
 
+/** What a document change after a saved replacement is applied to. */
+interface SavedReplacement {
+  host: HostDoc
+  /** The saved replacement's live link id on the reopened canvas. */
+  local: number
+  /** The key the host uses for its own link. */
+  key: number
+  peer: string
+  sampler: string
+  /** Tab A's held ops, carrying the saved replacement. */
+  pending: WireOpEnvelope[]
+}
+
+const UNRELATED_ENCODER_ID = 90
+const UNRELATED_SAMPLER_ID = 91
+
+/**
+ * Has the host add an encoder and a sampler of its own, link them under
+ * `key`, and delete that link, so the document records deleting `key` while
+ * the saved replacement's input is untouched.
+ */
+function deleteUnrelatedLink({ host, key }: SavedReplacement): HostDoc {
+  const { sampler, encoder } = seedNodes(host)
+  for (const [id, template] of [
+    [UNRELATED_ENCODER_ID, encoder],
+    [UNRELATED_SAMPLER_ID, sampler],
+  ] as const) {
+    const pos: [number, number] = [
+      id === UNRELATED_ENCODER_ID ? 100 : 500,
+      1600,
+    ]
+    host.apply([
+      {
+        op: 'add_node',
+        path: [HOST_ID],
+        node_id: id,
+        class_type: template.type,
+        pos,
+        node: {
+          ...template,
+          id,
+          pos,
+          inputs: template.inputs?.map((input) => ({ ...input, link: null })),
+          outputs: template.outputs?.map((output) => ({
+            ...output,
+            links: [],
+          })),
+        },
+      },
+    ])
+  }
+  host.apply([
+    {
+      op: 'connect',
+      path: [HOST_ID],
+      link_id: key,
+      from_node: UNRELATED_ENCODER_ID,
+      from_slot: 0,
+      to_node: UNRELATED_SAMPLER_ID,
+      to_slot: 1,
+      link_type: 'CONDITIONING',
+    },
+  ])
+  const keys = () => seedNodes(host).definition.links!.map((l) => l.id)
+  expect(keys()).toContain(key)
+  host.deleteInteriorLink(subgraphWorkflow.definitions.subgraphs[0].id, key)
+  expect(keys()).not.toContain(key)
+  return host
+}
+
+/**
+ * Delivers the saved replacement to the document, then has a peer feed the
+ * same input from its encoder again under `key`: the document deliberately
+ * deletes the saved replacement.
+ */
+function replaceDeliveredLink({
+  host,
+  local,
+  key,
+  peer,
+  sampler,
+  pending,
+}: SavedReplacement): HostDoc {
+  const keys = () => seedNodes(host).definition.links!.map((l) => l.id)
+  host.coalesce(() => host.applyWire(pending))
+  expect(keys()).toContain(local)
+  host.apply([
+    {
+      op: 'connect',
+      path: [HOST_ID],
+      link_id: key,
+      from_node: Number(peer),
+      from_slot: 0,
+      to_node: Number(sampler),
+      to_slot: 1,
+      link_type: 'CONDITIONING',
+    },
+  ])
+  expect(keys()).not.toContain(local)
+  return host
+}
+
 test.describe(
   'Agent subgraph-interior creates and links across two tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
@@ -2881,6 +2983,149 @@ test.describe(
         await reopened.close()
       }
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26097
+    // The saved replacement's live id is a fresh local id, never a document
+    // key. After the save, the host creates and deletes an unrelated link
+    // between two other nodes. `collision` gives that link the saved
+    // replacement's id, so the document's deletion record names the same key;
+    // `compacted` then rebuilds the document from its projection, which keeps
+    // no deletion record. A deletion of a different link under a reused id
+    // says nothing about the saved replacement, which must survive in all
+    // three. `deliberate` is the control: the document receives the saved
+    // replacement and a peer then replaces it, so the reopened canvas must
+    // take the peer's link.
+    for (const { variant, offset, document, feeds } of [
+      {
+        variant: 'distinct',
+        offset: 100,
+        document: deleteUnrelatedLink,
+        feeds: 'seed encoder',
+      },
+      {
+        variant: 'collision',
+        offset: 0,
+        document: deleteUnrelatedLink,
+        feeds: 'seed encoder',
+      },
+      {
+        variant: 'compacted',
+        offset: 0,
+        document: (saved: SavedReplacement) =>
+          agentSubgraphHostDoc(deleteUnrelatedLink(saved).projection()),
+        feeds: 'seed encoder',
+      },
+      {
+        variant: 'deliberate',
+        offset: 100,
+        document: replaceDeliveredLink,
+        feeds: 'peer encoder',
+      },
+    ] as const) {
+      test(`FE-5428 reopening a saved replacement after the document deleted a link (${variant} key)`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(240000)
+        function feed({ page }: Tab, sampler: string) {
+          return page.evaluate(
+            ({ id, seedEncoder }) => {
+              const graph = window.app!.canvas.graph!
+              const g = graph.rootGraph.subgraphs.get(graph.id)!
+              const input = g.getNodeById(id)?.inputs[1]
+              if (!input) return 'missing'
+              if (input.link == null) return 'empty'
+              const link = g.links.get(input.link)
+              if (!link) return 'dangling'
+              return String(link.origin_id) === seedEncoder
+                ? 'seed encoder'
+                : 'peer encoder'
+            },
+            { id: toNodeId(sampler), seedEncoder: INTERIOR_ID },
+          )
+        }
+        const host = agentSubgraphHostDoc()
+        const initial = await openTwoTabs(browser, agentFlagEnabled, host)
+        let saved: WorkflowJSON
+        let sampler = ''
+        let peer = ''
+        let pending: WireOpEnvelope[] = []
+        try {
+          const [a, b] = initial.tabs
+          await deliverPeerLink(b, a, 900)
+          sampler = await a.page.evaluate((seedIds) => {
+            const graph = window.app!.canvas.graph!
+            return String(
+              graph.nodes.find(
+                (n) => n.type === 'KSampler' && !seedIds.includes(String(n.id)),
+              )!.id,
+            )
+          }, a.seedIds)
+          expect(await feed(a, sampler)).toBe('peer encoder')
+          peer = await a.page.evaluate((sampler) => {
+            const graph = window.app!.canvas.graph!
+            const node = graph.getNodeById(sampler)!
+            return String(graph.links.get(node.inputs[1].link!)!.origin_id)
+          }, toNodeId(sampler))
+          await humanConnect(a.page, INTERIOR_ID, sampler, 1)
+          await expect
+            .poll(() => a.socket.heldClientOps().length)
+            .toBeGreaterThan(0)
+          expect(await feed(a, sampler)).toBe('seed encoder')
+          pending = a.socket.heldClientOps()
+          saved = await a.page.evaluate(
+            () => window.app!.graph.serialize() as unknown as WorkflowJSON,
+          )
+        } finally {
+          await initial.close()
+        }
+
+        const local = zComfyWorkflow
+          .parse(saved)
+          .definitions!.subgraphs[0].links!.find(
+            (link) =>
+              String(link.origin_id) === INTERIOR_ID &&
+              String(link.target_id) === sampler &&
+              link.target_slot === 1,
+          )!
+        expect(
+          seedNodes(host).definition.links!.map((l) => l.id),
+        ).not.toContain(local.id)
+        const reopenedHost = document({
+          host,
+          local: local.id,
+          key: local.id + offset,
+          peer,
+          sampler,
+          pending,
+        })
+
+        const reopened = await openTwoTabs(
+          browser,
+          agentFlagEnabled,
+          reopenedHost,
+          saved,
+        )
+        try {
+          const [first, second] = reopened.tabs
+          const before = (await canvasShape(first.page, first.seedIds)).nodes
+            .length
+          await humanAdd(second.page, 'CLIPTextEncode', [100, 1200])
+          await expect
+            .poll(async () => {
+              drain(second)
+              return (await canvasShape(first.page, first.seedIds)).nodes.length
+            })
+            .toBe(before + 1)
+          await Promise.all(reopened.tabs.map(({ page }) => redraw(page)))
+          expect(
+            await Promise.all(reopened.tabs.map((tab) => feed(tab, sampler))),
+          ).toEqual([feeds, feeds])
+        } finally {
+          await reopened.close()
+        }
+      })
+    }
   },
 )
 

@@ -1862,20 +1862,20 @@ export class LiveGraphApplier {
   }
 
   /**
-   * Whether live interior link `live` holds a document link the document
-   * recorded deleting, read in document identity. A link this document
-   * history recorded as holding a document entry under another id (it was
-   * renumbered on load, or minted without the document id) is that entry:
-   * it counts only when that entry was deleted and the link still joins the
-   * recorded endpoints and slots, and never by its own id, which may match
-   * an unrelated deleted key. Otherwise the live id is the document key.
+   * The document key of the deleted document link live interior link `live`
+   * holds, read in document identity, or `undefined` if it holds none. A link
+   * this document history recorded as holding a document entry under another
+   * id (it was renumbered on load, or minted without the document id) is that
+   * entry: it counts only when that entry was deleted and the link still
+   * joins the recorded endpoints and slots, and never by its own id, which may
+   * match an unrelated deleted key. Otherwise the live id is the document key.
    * `removed` leaves out this tab's own deletions.
    */
   private deletedByDocument(
     definitionId: string,
     itemIds: ReadonlyMap<string, DocItemId> | undefined,
     removed: ReadonlySet<string>,
-  ): (live: LLink) => boolean {
+  ): (live: LLink) => string | undefined {
     const recorded = new Map<string, LinkPairing>()
     for (const pairing of this.linkPairings.values()) {
       if (pairing.definitionId !== definitionId) continue
@@ -1885,8 +1885,11 @@ export class LiveGraphApplier {
     }
     return (live) => {
       const pairing = recorded.get(String(live.id))
-      if (!pairing) return removed.has(String(live.id))
+      if (!pairing)
+        return removed.has(String(live.id)) ? String(live.id) : undefined
       return removed.has(pairing.docKey) && pairing.join === liveJoinKey(live)
+        ? pairing.docKey
+        : undefined
     }
   }
 
@@ -5066,8 +5069,8 @@ interface HeldRecoveryInput {
   nodes: ReadonlySet<string> | undefined
   links: ReadonlySet<string> | undefined
   docLinks: ReadonlyMap<string, InteriorLink | null> | undefined
-  /** Whether a live link holds a document link the document deleted. */
-  deletedByDocument: (live: LLink) => boolean
+  /** The key of the deleted document link a live link holds, if any. */
+  deletedByDocument: (live: LLink) => string | undefined
   stampOf: (
     kind: 'interior_node_order' | 'interior_link_order',
     key: string,
@@ -5124,7 +5127,12 @@ function heldRecoveries({
             touchesHeld(link)) &&
           !endsOnRebuilt(link) &&
           !(
-            link && replacesStaleLink(subgraph, link, liveOf, deletedByDocument)
+            link &&
+            replacesStaleLink(subgraph, key, link, {
+              liveOf,
+              deletedByDocument,
+              stampOf: (key) => stampOf('interior_link_order', key),
+            })
           )
         )
       }),
@@ -5144,19 +5152,39 @@ function heldRecoveries({
  * deletion record (a compacted document) the saved connection is kept; the
  * canvas then holds a link the document lacks, which
  * {@link LiveGraphApplier.absenceFrom} reports as `unconfirmed`.
+ *
+ * A deleted entry the document added after `link` was never this input's
+ * link: the document holds one link per input, so adding it there would have
+ * deleted `link`. A key reused by another link elsewhere is such an entry, and
+ * the deletion record alone cannot tell it apart, since a deleted entry keeps
+ * no endpoints. Without both stamps the deletion record decides.
  */
 function replacesStaleLink(
   subgraph: LGraph,
+  key: string,
   link: InteriorLink,
-  liveOf: (key: string) => LGraphNode | undefined,
-  deletedByDocument: (live: LLink) => boolean,
+  {
+    liveOf,
+    deletedByDocument,
+    stampOf,
+  }: {
+    liveOf: (key: string) => LGraphNode | undefined
+    deletedByDocument: (live: LLink) => string | undefined
+    stampOf: (key: string) => StampKey | undefined
+  },
 ): boolean {
   if (link.target === String(SUBGRAPH_OUTPUT_ID)) return false
   const target = liveOf(link.target)
   const liveLinkId = target?.inputs[link.targetSlot]?.link
   if (liveLinkId == null) return false
   const live = subgraph.links.get(liveLinkId)
-  if (!live || !deletedByDocument(live)) return false
+  if (!live) return false
+  const deleted = deletedByDocument(live)
+  if (deleted === undefined) return false
+  const added = stampOf(key)
+  const deletedAdded = stampOf(deleted)
+  if (added && deletedAdded && safeCompareStamps(added, deletedAdded) < 0)
+    return false
   const origin =
     link.origin === String(SUBGRAPH_INPUT_ID)
       ? link.origin
