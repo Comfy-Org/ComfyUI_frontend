@@ -347,8 +347,9 @@ export function agentSubgraphReorderedInteriorFrames(): {
 export function agentSubgraphHostDoc(
   workflow: WorkflowJSON = subgraphWorkflow,
   lineageSeq?: number,
+  workflowId = AGENT_SUBGRAPH_WORKFLOW_ID,
 ): HostDoc {
-  return new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, workflow, catalog, lineageSeq)
+  return new HostDoc(workflowId, workflow, catalog, lineageSeq)
 }
 
 export const AGENT_SUBGRAPH_TWIN_TEXT = 'second prompt'

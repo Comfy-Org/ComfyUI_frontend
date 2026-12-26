@@ -14,6 +14,7 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   AGENT_SUBGRAPH_HOST_ID,
   AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID,
@@ -145,13 +146,14 @@ async function openTab(
   sockets: AgentFollowerHostSocket[],
   seed: WorkflowJSON = subgraphWorkflow,
   shownInteriorId = INTERIOR_ID,
+  workflowId = AGENT_SUBGRAPH_WORKFLOW_ID,
 ): Promise<{ tab: Tab; close: () => Promise<void> }> {
   const index = sockets.length
   const context = await browser.newContext()
   const page = await context.newPage()
   const socket = new AgentFollowerHostSocket(
     page,
-    AGENT_SUBGRAPH_WORKFLOW_ID,
+    workflowId,
     host,
     'hold',
     (frame) => {
@@ -169,9 +171,9 @@ async function openTab(
       await mockAgentTurnApi(page, {
         message_id: `25406300-0000-4000-8000-00000000000${index}`,
         thread_id: `25406300-0000-4000-8000-00000000001${index}`,
-        workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
+        workflow_id: workflowId,
       })
-      await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
+      await mockWorkflowPersistence(page, workflowId)
     },
   })
   await loadSeedIntoActiveTab(page, seed)
@@ -4107,5 +4109,224 @@ test.describe(
         await Promise.all(closes.map((close) => close()))
       }
     })
+  },
+)
+
+const SECOND_WORKFLOW_ID = 'b92718a4-02ae-41e6-ae85-c33b7bb880f7'
+/** The interior link from the encoder to the renumbered seed sampler. */
+const SHARED_LINK_ID = 41
+
+type LinkRow = [number, number, number, number, number]
+
+/**
+ * A second workflow carrying the same subgraph definition, node numbers and
+ * link id as `first`, under its own workflow id. With `targetSlot` the shared
+ * link ends on another sampler input, so the two documents differ.
+ */
+function workflowSharingDefinition(
+  first: WorkflowJSON,
+  targetSlot?: number,
+): WorkflowJSON {
+  const second = structuredClone(first) as unknown as {
+    id: string
+    definitions: {
+      subgraphs: {
+        nodes: { type: string; inputs?: { link?: number | null }[] }[]
+        links: { id: number; target_slot: number }[]
+      }[]
+    }
+  }
+  second.id = SECOND_WORKFLOW_ID
+  if (targetSlot !== undefined) {
+    const definition = second.definitions.subgraphs[0]
+    const link = definition.links.find((l) => l.id === SHARED_LINK_ID)
+    const inputs = definition.nodes.find((n) => n.type === 'KSampler')?.inputs
+    if (!link || !inputs) throw new Error('Missing shared sampler link')
+    inputs[link.target_slot].link = null
+    inputs[targetSlot].link = SHARED_LINK_ID
+    link.target_slot = targetSlot
+  }
+  return second as unknown as WorkflowJSON
+}
+
+function liveLinks(page: Page): Promise<LinkRow[]> {
+  return page.evaluate(() =>
+    [...window.app!.canvas.graph!.links.values()]
+      .map(
+        (link) =>
+          [
+            link.id,
+            link.origin_id,
+            link.origin_slot,
+            link.target_id,
+            link.target_slot,
+          ].map(Number) as LinkRow,
+      )
+      .sort((x, y) => x[0] - y[0]),
+  )
+}
+
+function definitionOf(host: HostDoc) {
+  const definition = zComfyWorkflow.parse(host.projection()).definitions
+    ?.subgraphs[0]
+  if (!definition) throw new Error('Missing subgraph definition')
+  return definition
+}
+
+test.describe(
+  'Agent subgraph-interior deletion after switching workflows',
+  { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
+  () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5054614678
+    // Two workflows share one subgraph definition, its node numbers and link
+    // 41. LiteGraph renumbers the seed sampler (doc 30 -> live 31) in both,
+    // because root node 30 holds its id. Switching to the second workflow
+    // through New Workflow reuses the canvas's root graph object, so a
+    // pairing recorded while the canvas showed something else must not decide
+    // the second workflow's deletion, and the deletion must not reach the
+    // first workflow.
+    for (const targetSlot of [2, undefined])
+      test(`FE-5428 deletes the renumbered seed sampler only in the workflow switched to (${targetSlot === undefined ? 'same' : 'different'} sampler input)`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(120_000)
+        const first = collidingRootSamplerWorkflow({
+          samplerLinks: false,
+          extraLink: SHARED_LINK_ID,
+        })
+        const second = workflowSharingDefinition(first, targetSlot)
+        const firstHost = agentSubgraphHostDoc(first)
+        const secondHost = agentSubgraphHostDoc(
+          second,
+          undefined,
+          SECOND_WORKFLOW_ID,
+        )
+        const opened = await openTab(
+          browser,
+          agentFlagEnabled,
+          firstHost,
+          [],
+          first,
+        )
+        const { tab } = opened
+        const { page, socket, nodes } = tab
+        const closes = [opened.close]
+        try {
+          await deliverMarked(tab, firstHost, [], 'first confirmed')
+          const firstBefore = definitionOf(firstHost)
+          const firstLinks = await liveLinks(page)
+          const sampler = Number(await liveIdOfType(page, 'KSampler'))
+          expect(sampler).not.toBe(30)
+          expect(firstLinks).toContainEqual([SHARED_LINK_ID, 10, 0, sampler, 1])
+
+          socket.addWorkflow(SECOND_WORKFLOW_ID, secondHost)
+          await new Topbar(page).newWorkflowButton.click()
+          await expect
+            .poll(() =>
+              socket
+                .clientDocFrames()
+                .some(
+                  (f) =>
+                    f.type === 'doc_unsubscribe' &&
+                    f.workflowId === AGENT_SUBGRAPH_WORKFLOW_ID,
+                ),
+            )
+            .toBe(true)
+          await mockWorkflowPersistence(page, SECOND_WORKFLOW_ID)
+          await mockAgentTurnApi(page, {
+            message_id: '25406300-0000-4000-8000-000000000055',
+            thread_id: '25406300-0000-4000-8000-000000000066',
+            workflow_id: SECOND_WORKFLOW_ID,
+          })
+          await loadSeedIntoActiveTab(page, second)
+          const panel = new AgentPanel(page)
+          await panel.open()
+          await panel.sendMessage('Edit the second workflow')
+          await expect
+            .poll(() =>
+              socket
+                .clientDocFrames()
+                .some(
+                  (f) =>
+                    f.type === 'doc_subscribe' &&
+                    f.workflowId === SECOND_WORKFLOW_ID,
+                ),
+            )
+            .toBe(true)
+          await nodes.enterSubgraph(HOST_ID)
+          await deliverMarked(tab, secondHost, [], 'second confirmed')
+          const secondLinks = await liveLinks(page)
+          expect(secondLinks).toContainEqual([
+            SHARED_LINK_ID,
+            10,
+            0,
+            sampler,
+            targetSlot ?? 1,
+          ])
+
+          await nodes.deleteNode(String(sampler))
+          await expect(nodes.getNodeLocator(String(sampler))).toBeHidden()
+          const remaining = secondLinks.filter((l) => l[0] !== SHARED_LINK_ID)
+          await expect.poll(() => liveLinks(page)).toEqual(remaining)
+          const saved = await page.evaluate(() =>
+            window.app!.canvas.graph!.rootGraph.serialize(),
+          )
+          await deliverMarked(tab, secondHost, [], 'after delete')
+          expect(drain(tab)).toMatchObject([
+            {
+              op: 'delete_node',
+              node_id: '30',
+              path: [HOST_ID],
+              removed_links: [SHARED_LINK_ID],
+            },
+          ])
+          expect(definitionOf(firstHost)).toEqual(firstBefore)
+          expect(definitionOf(secondHost).nodes.map((n) => n.type)).toEqual([
+            'CLIPTextEncode',
+          ])
+          await opened.close()
+          closes.length = 0
+
+          const reopen = async (
+            host: HostDoc,
+            seed: WorkflowJSON,
+            workflowId: string,
+          ): Promise<Page> => {
+            const fresh = await openTab(
+              browser,
+              agentFlagEnabled,
+              host,
+              [],
+              seed,
+              INTERIOR_ID,
+              workflowId,
+            )
+            closes.push(fresh.close)
+            await deliverMarked(fresh.tab, host, [], `reopened ${workflowId}`)
+            return fresh.tab.page
+          }
+          const firstAgain = await reopen(
+            firstHost,
+            first,
+            AGENT_SUBGRAPH_WORKFLOW_ID,
+          )
+          await expect.poll(() => liveLinks(firstAgain)).toEqual(firstLinks)
+          await expect
+            .poll(() => interiorTypes(firstAgain))
+            .toEqual(['CLIPTextEncode', 'KSampler'])
+          const secondAgain = await reopen(
+            secondHost,
+            saved as unknown as WorkflowJSON,
+            SECOND_WORKFLOW_ID,
+          )
+          await expect.poll(() => liveLinks(secondAgain)).toEqual(remaining)
+          await expect
+            .poll(() => interiorTypes(secondAgain))
+            .toEqual(['CLIPTextEncode'])
+        } finally {
+          await Promise.all(closes.map((close) => close()))
+        }
+      })
   },
 )

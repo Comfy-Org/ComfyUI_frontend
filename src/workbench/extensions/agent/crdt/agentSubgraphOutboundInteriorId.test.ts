@@ -319,6 +319,43 @@ describe('outbound document id of a live interior', () => {
     expect(outbound(state, seed)).toBe('7')
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5054614678
+  it('pairs again when the canvas root graph is configured with another workflow sharing the definition', () => {
+    const state = start([])
+    expect(String(byValue(state, 1).id)).toBe('7')
+    // Switching workflows configures the same LGraph object. The second
+    // workflow shares the definition and its node numbers, and a root sink
+    // holds 7, so LiteGraph renumbers seed 7 there.
+    const second = structuredClone(state.seed) as unknown as {
+      id: string
+      nodes: Record<string, unknown>[]
+    }
+    second.id = crypto.randomUUID()
+    second.nodes.push({
+      ...second.nodes[0],
+      id: 7,
+      type: 'sink',
+      inputs: [],
+      outputs: [],
+    })
+    const secondSeed = second as unknown as WorkflowJSON
+    state.projection.unbind('workflow')
+    state.graph.configure(structuredClone(secondSeed) as never)
+    const subgraph = state.graph.subgraphs.get(state.subgraph.id)!
+    const seed = subgraph.nodes.find((n) => n.widgets?.[0]?.value === 1)!
+    expect(String(seed.id)).not.toBe('7')
+    const follower = new FollowerDoc()
+    state.projection.bind('second', follower)
+    const update = Y.encodeStateAsUpdate(mint(secondSeed, CATALOG))
+    follower.applyRemoteUpdate(update)
+    expect(
+      state.projection.applyFrame({ workflowId: 'second', seq: 1, update }),
+    ).toMatchObject({ applied: true })
+    expect(
+      outbound({ projection: state.projection, follower, subgraph }, seed),
+    ).toBe('7')
+  })
+
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5057294252
   it('rebuilds the pairing against the replacement lineage after a reset', () => {
     const state = start([7])

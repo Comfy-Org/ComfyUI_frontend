@@ -1563,6 +1563,14 @@ export class LiveGraphApplier {
   /** The root graph each pairing in {@link interiorIds} was recorded against. */
   private readonly interiorPairingRoots = new Map<string, LGraph>()
   /**
+   * The id of that root graph when the pairing was recorded. Switching
+   * workflows configures the same `LGraph` object with another workflow, so
+   * only the id tells one workflow's pairing from another's. A lineage reset
+   * keeps these, so the pairing it distrusts stays refused rather than being
+   * guessed again.
+   */
+  private readonly interiorPairingRootIds = new Map<string, string>()
+  /**
    * Interior links this applier built through a pairing without proof, per
    * definition: link id to {@link linkEnds} at build time. Such a link is the
    * pairing's own work, so no later frame may count it as evidence for it.
@@ -1613,6 +1621,7 @@ export class LiveGraphApplier {
         failureKinds: {},
         settledInteriorLinks: new Map(),
       }
+    this.forgetPairingsOfOtherWorkflows(graph.rootGraph)
     const failures: FrameFailures = {
       count: 0,
       kinds: new Map(),
@@ -2887,7 +2896,9 @@ export class LiveGraphApplier {
     docTypes: ReadonlyMap<string, string | undefined> | undefined,
     doc: Y.Doc | undefined = this.frameDocs.at(-1),
   ): string | undefined {
-    const subgraph = this.deps.getGraph()?.rootGraph.subgraphs.get(definitionId)
+    const rootGraph = this.deps.getGraph()?.rootGraph
+    if (rootGraph) this.forgetPairingsOfOtherWorkflows(rootGraph)
+    const subgraph = rootGraph?.subgraphs.get(definitionId)
     if (subgraph && docTypes && !this.interiorIds.has(definitionId)) {
       this.recordInteriorMapping(definitionId, docTypes, subgraph.nodes, doc)
     }
@@ -2909,9 +2920,15 @@ export class LiveGraphApplier {
     liveType: string | undefined,
     docTypes: ReadonlyMap<string, string | undefined> | undefined,
   ): string | undefined {
-    const mapping = this.interiorIds.get(definitionId)
     const rootGraph = this.deps.getGraph()?.rootGraph
-    if (!mapping || !rootGraph) return liveId
+    if (!rootGraph) return liveId
+    const mapping = this.workflowPairing(
+      rootGraph,
+      definitionId,
+      liveId,
+      docTypes,
+    )
+    if (!mapping) return liveId
     const docId = docIdOfLive(mapping, liveId)
     if (docId === liveId) return liveId
     // A pairing recorded against another graph, or before a lineage reset,
@@ -2940,7 +2957,47 @@ export class LiveGraphApplier {
 
   /** The live interior document interior `docId` of `definitionId` pairs with. */
   liveInteriorIdOf(definitionId: string, docId: string): NodeId | undefined {
+    const rootGraph = this.deps.getGraph()?.rootGraph
+    if (rootGraph) this.forgetPairingsOfOtherWorkflows(rootGraph)
     return this.liveInteriorId(definitionId, docId)
+  }
+
+  /**
+   * The pairing of `definitionId` recorded for the workflow `rootGraph` now
+   * shows. A pairing another workflow recorded on this canvas says nothing
+   * about this one, so this workflow's own interiors are paired instead, as
+   * a direct bind would.
+   */
+  private workflowPairing(
+    rootGraph: LGraph,
+    definitionId: string,
+    liveId: string,
+    docTypes: ReadonlyMap<string, string | undefined> | undefined,
+  ): InteriorMapping | undefined {
+    if (this.forgetPairingsOfOtherWorkflows(rootGraph).has(definitionId))
+      this.docInteriorId(definitionId, liveId, docTypes)
+    return this.interiorIds.get(definitionId)
+  }
+
+  /**
+   * Drops every pairing, and the decisions made through it, that was recorded
+   * while the canvas showed another workflow. Definitions are keyed by id
+   * only, and two workflows may share a definition and its node numbers, so
+   * one workflow's pairing must never choose a node in another. Returns the
+   * definitions dropped.
+   */
+  private forgetPairingsOfOtherWorkflows(rootGraph: LGraph): Set<string> {
+    const dropped = new Set<string>()
+    for (const [definitionId, rootId] of this.interiorPairingRootIds) {
+      if (rootId === rootGraph.id) continue
+      dropped.add(definitionId)
+      this.interiorIds.delete(definitionId)
+      this.interiorPairingRoots.delete(definitionId)
+      this.interiorPairingRootIds.delete(definitionId)
+      this.decidedSeedDeletes.delete(definitionId)
+      this.unprovenBuiltLinks.delete(definitionId)
+    }
+    return dropped
   }
 
   /** Stops outbound ops trusting pairings recorded before a lineage reset. */
@@ -3005,8 +3062,13 @@ export class LiveGraphApplier {
   private setInteriorIds(definitionId: string, mapping: InteriorMapping): void {
     this.interiorIds.set(definitionId, mapping)
     const rootGraph = this.deps.getGraph()?.rootGraph
-    if (rootGraph) this.interiorPairingRoots.set(definitionId, rootGraph)
-    else this.interiorPairingRoots.delete(definitionId)
+    if (rootGraph) {
+      this.interiorPairingRoots.set(definitionId, rootGraph)
+      this.interiorPairingRootIds.set(definitionId, rootGraph.id)
+    } else {
+      this.interiorPairingRoots.delete(definitionId)
+      this.interiorPairingRootIds.delete(definitionId)
+    }
   }
 
   private liveInteriorId(
