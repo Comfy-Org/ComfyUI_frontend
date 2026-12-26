@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 
+import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { DocResetFrame } from '@comfyorg/ingest-types'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -24,6 +25,7 @@ import {
   agentNestedHostWorkflow,
   agentSubgraphHostDocFor,
   agentSubgraphNodeDefs,
+  agentSubgraphWorkflowWithSource,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
@@ -47,7 +49,7 @@ const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const SOURCE_ID = String(AGENT_SUBGRAPH_CLIP_SOURCE_ID)
 
 /** `workflow` without the subgraph host, as a new lineage would hold it. */
-function withoutHost(workflow: typeof subgraphWorkflow) {
+function withoutHost<T extends WorkflowJSON>(workflow: T): T {
   const next = structuredClone(workflow)
   next.nodes = next.nodes.filter((node) => node.id !== AGENT_SUBGRAPH_HOST_ID)
   return next
@@ -60,31 +62,12 @@ function rootNodeIds(page: Page) {
   )
 }
 
-/** The asset with one unlinked root node beside the subgraph host. */
-function workflowWithSource(): typeof subgraphWorkflow {
-  const workflow = structuredClone(subgraphWorkflow)
-  const root = workflow.nodes[0]
-  workflow.nodes.push({
-    ...structuredClone(root),
-    id: AGENT_SUBGRAPH_CLIP_SOURCE_ID,
-    type: 'AgentClipSource',
-    title: 'Clip Source',
-    pos: [40, 40],
-    inputs: [],
-    outputs: [{ name: 'CLIP', type: 'CLIP', links: [] }],
-    widgets_values: [],
-    properties: {},
-  } as unknown as (typeof workflow.nodes)[number])
-  workflow.last_node_id = AGENT_SUBGRAPH_CLIP_SOURCE_ID
-  return workflow
-}
-
 /** Boots the agent app on `seed` and binds it to the host socket. */
 async function openBoundWorkflow(
   page: Page,
   agentFlagEnabled: boolean,
   socket: AgentFollowerHostSocket,
-  seed: typeof subgraphWorkflow,
+  seed: WorkflowJSON,
 ) {
   await page.setViewportSize({ width: 1920, height: 1280 })
   await bootAgentApp(page, agentFlagEnabled, {
@@ -204,7 +187,7 @@ test.describe(
       page,
       agentFlagEnabled,
     }) => {
-      const seed = workflowWithSource()
+      const seed = agentSubgraphWorkflowWithSource()
       const host = agentSubgraphHostDocFor(seed)
       const socket = new AgentFollowerHostSocket(
         page,
@@ -277,7 +260,7 @@ test.describe(
       const seed = {
         ...structuredClone(subgraphWorkflow),
         ...agentNestedHostWorkflow(),
-      } as typeof subgraphWorkflow
+      }
       const host = agentSubgraphHostDocFor(seed)
       const socket = new AgentFollowerHostSocket(
         page,
@@ -329,7 +312,7 @@ test.describe(
       page,
       agentFlagEnabled,
     }) => {
-      const seed = workflowWithSource()
+      const seed = agentSubgraphWorkflowWithSource()
       const host = agentSubgraphHostDocFor(seed)
       const nextLineage = agentSubgraphHostDocFor(withoutHost(seed), 2)
       const socket = new AgentFollowerHostSocket(

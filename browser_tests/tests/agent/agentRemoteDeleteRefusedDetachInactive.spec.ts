@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 
+import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { DocResetFrame } from '@comfyorg/ingest-types'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -11,7 +12,10 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { deleteNode } from '@e2e/fixtures/data/agent/agentRemoteApply'
+import {
+  deleteNode,
+  setNodeTitle,
+} from '@e2e/fixtures/data/agent/agentRemoteApply'
 import {
   AGENT_SUBGRAPH_CLIP_SOURCE_ID,
   AGENT_SUBGRAPH_HOST_ID,
@@ -19,6 +23,7 @@ import {
   agentSubgraphHostDoc,
   agentSubgraphHostDocFor,
   agentSubgraphNodeDefs,
+  agentSubgraphWorkflowWithSource,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
@@ -40,7 +45,7 @@ const SOURCE_ID = String(AGENT_SUBGRAPH_CLIP_SOURCE_ID)
 const THREAD_ID = '26084888-0000-4000-8000-000000000002'
 const MESSAGE_ID = '26084888-0000-4000-8000-000000000001'
 
-function withoutHost(workflow: typeof subgraphWorkflow) {
+function withoutHost<T extends WorkflowJSON>(workflow: T): T {
   const next = structuredClone(workflow)
   next.nodes = next.nodes.filter((node) => node.id !== AGENT_SUBGRAPH_HOST_ID)
   return next
@@ -52,29 +57,11 @@ function rootNodeIds(page: Page) {
   )
 }
 
-function workflowWithSource(): typeof subgraphWorkflow {
-  const workflow = structuredClone(subgraphWorkflow)
-  const root = workflow.nodes[0]
-  workflow.nodes.push({
-    ...structuredClone(root),
-    id: AGENT_SUBGRAPH_CLIP_SOURCE_ID,
-    type: 'AgentClipSource',
-    title: 'Clip Source',
-    pos: [40, 40],
-    inputs: [],
-    outputs: [{ name: 'CLIP', type: 'CLIP', links: [] }],
-    widgets_values: [],
-    properties: {},
-  } as unknown as (typeof workflow.nodes)[number])
-  workflow.last_node_id = AGENT_SUBGRAPH_CLIP_SOURCE_ID
-  return workflow
-}
-
 async function openBoundWorkflow(
   page: Page,
   agentFlagEnabled: boolean,
   socket: AgentFollowerHostSocket,
-  seed: typeof subgraphWorkflow = subgraphWorkflow,
+  seed: WorkflowJSON = subgraphWorkflow,
 ) {
   await page.setViewportSize({ width: 1920, height: 1280 })
   await bootAgentApp(page, agentFlagEnabled, {
@@ -294,7 +281,7 @@ test.describe(
       agentFlagEnabled,
     }) => {
       test.setTimeout(120_000)
-      const seed = workflowWithSource()
+      const seed = agentSubgraphWorkflowWithSource()
       const host = agentSubgraphHostDocFor(seed)
       const nextLineage = agentSubgraphHostDocFor(withoutHost(seed), 2)
       const socket = new AgentFollowerHostSocket(
@@ -370,6 +357,143 @@ test.describe(
         await expect(nodes.getNodeLocator(pastedId)).toBeVisible()
         await expect(nodes.getNodeLocator(SOURCE_ID)).toBeVisible()
         await expect(nodes.nodes).toHaveCount(2)
+      })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5061155886
+    test('two background detaches keep a rename the host has not answered', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120_000)
+      const seed = agentSubgraphWorkflowWithSource()
+      const host = agentSubgraphHostDocFor(seed)
+      const socket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host,
+        'hold',
+      )
+      await socket.install()
+      const nodes = new VueNodeHelpers(page)
+      const hostNode = nodes.getNodeLocator(HOST_ID)
+      const sourceTitle = nodes
+        .getNodeLocator(SOURCE_ID)
+        .getByTestId('node-title')
+
+      await test.step('open the bound workflow', async () => {
+        await openBoundWorkflow(page, agentFlagEnabled, socket, seed)
+        await expect(hostNode).toBeVisible()
+        await expect(sourceTitle).toHaveText('Clip Source')
+      })
+
+      await test.step('a frame renames the source and its delete is refused', async () => {
+        await openStuckView(page)
+        socket.send(
+          host.apply([
+            setNodeTitle(AGENT_SUBGRAPH_CLIP_SOURCE_ID, 'Agent Title'),
+            deleteNode(AGENT_SUBGRAPH_HOST_ID),
+          ]),
+        )
+        await expect(sourceTitle).toHaveText('Agent Title')
+        await expect.poll(() => leaveAttempts(page)).toBe(2)
+        await expect(hostNode).toBeVisible()
+      })
+
+      await test.step('the user renames the source while the host holds it', async () => {
+        await nodes.renameNode(SOURCE_ID, 'My Title')
+        await expect(sourceTitle).toHaveText('My Title')
+        await expect
+          .poll(() => socket.heldClientOps().map((op) => op.op))
+          .toEqual(['set_node_field'])
+      })
+
+      await runTwoBackgroundDetachCycles(page, socket, hostNode)
+
+      await test.step('the replayed deletion keeps the rename', async () => {
+        await expect(sourceTitle).toHaveText('My Title')
+        await closeStuckView(page)
+        await expect(hostNode).toBeHidden()
+        await expect(nodes.nodes).toHaveCount(1)
+        await expect(sourceTitle).toHaveText('My Title')
+      })
+
+      await test.step('the host takes the rename and the title stays', async () => {
+        expect(socket.releaseHeldClientOps().map((op) => op.op)).toEqual([
+          'set_node_field',
+        ])
+        expect(socket.heldClientOps()).toEqual([])
+        await expect
+          .poll(() => socket.humanOpOutcomes().map(({ outcome }) => outcome))
+          .toEqual(['applied'])
+        await expect(sourceTitle).toHaveText('My Title')
+      })
+    })
+  },
+)
+
+test.describe(
+  'Agent title after the document takes a pending rename',
+  { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
+  () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26084#discussion_r5061456046
+    test('a later agent rename lands before the host answers the rename', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      const seed = agentSubgraphWorkflowWithSource()
+      const host = agentSubgraphHostDocFor(seed)
+      const socket = new AgentFollowerHostSocket(
+        page,
+        AGENT_SUBGRAPH_WORKFLOW_ID,
+        host,
+        'hold',
+      )
+      await socket.install()
+      const nodes = new VueNodeHelpers(page)
+      const sourceTitle = nodes
+        .getNodeLocator(SOURCE_ID)
+        .getByTestId('node-title')
+      const hostTitle = nodes.getNodeLocator(HOST_ID).getByTestId('node-title')
+
+      await test.step('open the bound workflow', async () => {
+        await openBoundWorkflow(page, agentFlagEnabled, socket, seed)
+        await expect(sourceTitle).toHaveText('Clip Source')
+      })
+
+      await test.step('the user renames the source while the host holds it', async () => {
+        await nodes.renameNode(SOURCE_ID, 'My Title')
+        await expect(sourceTitle).toHaveText('My Title')
+        await expect
+          .poll(() => socket.heldClientOps().map((op) => op.op))
+          .toEqual(['set_node_field'])
+      })
+
+      const sendAcks =
+        await test.step('the host folds the rename into its own frame', async () => {
+          const { update, results } = socket.judgeHeldClientOpsWith([
+            setNodeTitle(AGENT_SUBGRAPH_HOST_ID, 'Folded Host'),
+          ])
+          socket.send(update)
+          await expect(hostTitle).toHaveText('Folded Host')
+          await expect(sourceTitle).toHaveText('My Title')
+          return () => {
+            for (const result of results) socket.send(result)
+          }
+        })
+
+      await test.step('a later agent rename lands while the answer is out', async () => {
+        socket.send(
+          host.apply([
+            setNodeTitle(AGENT_SUBGRAPH_CLIP_SOURCE_ID, 'Agent Title'),
+          ]),
+        )
+        await expect(sourceTitle).toHaveText('Agent Title')
+      })
+
+      await test.step('the answer arrives and the agent title stays', async () => {
+        sendAcks()
+        await expect(sourceTitle).toHaveText('Agent Title')
       })
     })
   },

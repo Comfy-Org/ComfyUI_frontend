@@ -2735,9 +2735,9 @@ export class LiveGraphApplier {
 
   /** A rename still on its way to the host keeps the live title. */
   private applyTitle(node: LGraphNode, title: string | undefined): void {
-    if (title === undefined || node.title === title) return
+    if (title === undefined) return
     if (this.holdsLocalField(node, 'title', title)) return
-    node.title = title
+    if (node.title !== title) node.title = title
   }
 
   private applyMode(node: LGraphNode, docNode: DocNode): void {

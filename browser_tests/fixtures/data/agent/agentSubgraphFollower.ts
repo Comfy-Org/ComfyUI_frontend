@@ -3,6 +3,8 @@ import type {
   WidgetCatalog,
   WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
+import type { ComfyNode } from '@comfyorg/graph-model/workflowSchema'
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
@@ -399,10 +401,39 @@ export function agentSubgraphTwinPromptsWorkflow(): typeof subgraphWorkflow {
 }
 
 export function agentSubgraphHostDocFor(
-  workflow: typeof subgraphWorkflow,
+  workflow: WorkflowJSON,
   lineageSeq?: number,
 ): HostDoc {
   return new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, workflow, catalog, lineageSeq)
+}
+
+/**
+ * The asset with one unlinked `AgentClipSource` root node beside the host,
+ * checked against the workflow schema the app loads.
+ */
+export function agentSubgraphWorkflowWithSource() {
+  const source: ComfyNode = {
+    id: AGENT_SUBGRAPH_CLIP_SOURCE_ID,
+    type: 'AgentClipSource',
+    title: 'Clip Source',
+    pos: [40, 40],
+    size: [210, 168],
+    flags: {},
+    order: 1,
+    mode: 0,
+    inputs: [],
+    outputs: [{ name: 'CLIP', type: 'CLIP', links: [] }],
+    properties: {},
+    widgets_values: [],
+  }
+  const workflow = structuredClone(subgraphWorkflow)
+  const next = {
+    ...workflow,
+    last_node_id: AGENT_SUBGRAPH_CLIP_SOURCE_ID,
+    nodes: [...workflow.nodes, source],
+  }
+  zComfyWorkflow.parse(next)
+  return next
 }
 
 export function agentSubgraphWidgetDriftFrames(): HostFrame[] {
