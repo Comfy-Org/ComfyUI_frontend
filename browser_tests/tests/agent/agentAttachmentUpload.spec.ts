@@ -279,6 +279,43 @@ test.describe('Agent attachment validation', { tag: ['@cloud', '@ui'] }, () => {
     },
   )
 
+  test('an upload refused with 401 asks the user to sign in again and preserves the draft', async ({
+    comfyPage,
+    agentPanel,
+  }) => {
+    const fileName = 'session-ended.png'
+    const draft = 'Keep this draft'
+    await comfyPage.page.route(
+      '**/api/upload/image',
+      (route) =>
+        route.fulfill({
+          status: 401,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            code: 'UNAUTHORIZED',
+            message: 'invalid session cookie',
+          }),
+        }),
+      { times: 1 },
+    )
+
+    await agentPanel.open()
+    await agentPanel.composer.fill(draft)
+    await agentPanel.fileInput.setInputFiles({
+      name: fileName,
+      mimeType: 'image/png',
+      buffer: Buffer.from('image bytes'),
+    })
+
+    await expect(
+      comfyPage.toast.withText(
+        enMessages.agent.attachmentSessionEnded.replace('{name}', fileName),
+      ),
+    ).toBeVisible()
+    await expect(agentPanel.attachmentChip(fileName)).toHaveCount(0)
+    await expect(agentPanel.composer).toHaveText(draft)
+  })
+
   test('retains an invalid video across reopening and blocks Send until removal', async ({
     comfyPage,
     agentPanel,
