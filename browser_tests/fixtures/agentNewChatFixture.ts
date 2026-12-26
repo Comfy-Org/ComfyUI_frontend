@@ -1,5 +1,6 @@
 import type { AgentThreadListResponse } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
+import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
 import { agentConversationTest } from '@e2e/fixtures/agentConversationFixture'
 import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -14,6 +15,13 @@ const NEW_CHAT_TURN_ID = '9f1d3b5c-7a2e-4c68-8d41-6e0a2b4c8d55'
 const FRESH_WORKFLOW_ID = 'c2d4e6f8-0a1b-4c3d-9e5f-7a8b9c0d1e2f'
 const MESSAGES_PATH = /\/api\/agent\/threads\/([^/]+)\/messages$/
 const SETTLE_PASSES = 10
+
+export function completeNewChat(
+  harness: AgentConversationHarness,
+  reply: string,
+): void {
+  harness.sendAssistantReply(NEW_CHAT_THREAD_ID, NEW_CHAT_TURN_ID, reply)
+}
 
 interface PostedTurn {
   threadId: string

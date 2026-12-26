@@ -1,6 +1,9 @@
 import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
 import { THREAD_ID } from '@e2e/fixtures/agentConversationFixture'
-import { agentNewChatTest as test } from '@e2e/fixtures/agentNewChatFixture'
+import {
+  agentNewChatTest as test,
+  completeNewChat,
+} from '@e2e/fixtures/agentNewChatFixture'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -31,13 +34,26 @@ const newTab: Step = async ({ topbar }, tabName) => {
     .not.toBe(tabName)
 }
 
-const leaveEmpty: Step = async () => {}
-const sendInNewChat: Step = async ({ panel }) => {
+type FillChat = (
+  harness: AgentConversationHarness,
+  postedCount: () => number,
+) => Promise<void>
+const leaveEmpty: FillChat = async () => {}
+const sendInNewChat: FillChat = async (harness, postedCount) => {
+  const { panel } = harness
   await panel.getByRole('textbox').fill('Second chat request')
   await panel.getByRole('button', { name: enMessages.agent.send }).click()
   await expect(panel.getByTestId('user-message-bubble')).toHaveText([
     'Second chat request',
   ])
+  await expect.poll(postedCount).toBe(2)
+  await expect(panel.getByTestId('pending-send-spinner')).toHaveCount(0)
+  const answer = 'Second chat reply'
+  completeNewChat(harness, answer)
+  const reply = panel.getByTestId('markdown-stream')
+  await expect(reply).toBeVisible()
+  await expect(reply).toHaveText(answer)
+  await harness.waitForTurnComplete()
 }
 
 const workflows = [
@@ -109,11 +125,12 @@ test.describe(
           await expect(bubbles).toHaveCount(0)
           await expect(reply).toHaveCount(0)
           await expect(summaries).toHaveCount(0)
-          await fill(agentConversation, tabName)
-          await expect.poll(() => newChat.postedTurns().length).toBe(sends)
+          await fill(agentConversation, () => newChat.postedTurns().length)
+          expect(newChat.postedTurns()).toHaveLength(sends)
         })
 
         await test.step('user returns to the first chat from history', async () => {
+          const tabCount = await topbar.tabs.count()
           await panel
             .getByRole('button', { name: enMessages.agent.showChatHistory })
             .click()
@@ -129,11 +146,12 @@ test.describe(
           await expect(summaries).toBeVisible()
           await expect(summaries).toHaveText(summaryText)
           expect(newChat.postedTurns()).toHaveLength(sends)
-          await expect(unavailable).toBeHidden()
           await expect
             .poll(async () => (await topbar.getActiveTabName()).trim())
             .toBe(tabName)
           await expect(nodeTitles).not.toHaveCount(0)
+          await expect(topbar.tabs).toHaveCount(tabCount)
+          await expect(unavailable).toBeHidden()
         })
 
         await test.step('the next send goes to the first chat and its workflow', async () => {
