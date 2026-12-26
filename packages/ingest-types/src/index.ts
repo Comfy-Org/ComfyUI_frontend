@@ -422,6 +422,8 @@ export type {
   CccActivityPage,
   CccActivityPageRef,
   CccAuthoringContext,
+  CccAvailableSurface,
+  CccAvailableSurfaceName,
   CccCatalogState,
   CccCheckedReviewReceipt,
   CccCreatorLink,

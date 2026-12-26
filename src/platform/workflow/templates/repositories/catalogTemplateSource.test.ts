@@ -127,7 +127,7 @@ describe('catalogTemplateSource', () => {
       {
         distribution: 'cloud',
         os: 'win32',
-        surface: 'cloud_templates',
+        surface: 'cloud',
         distributions: [],
         usageSource: 'comfy-cloud',
       },
