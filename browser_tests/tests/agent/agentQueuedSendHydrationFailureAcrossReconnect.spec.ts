@@ -15,7 +15,13 @@ import {
   pushAgentEvent,
 } from '@e2e/tests/agent/agentPanelMocks'
 import { expect, mergeTests } from '@playwright/test'
-import type { Locator, Page, Request, Route } from '@playwright/test'
+import type {
+  Locator,
+  Page,
+  Request,
+  Route,
+  WebSocketRoute,
+} from '@playwright/test'
 
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 
@@ -1228,6 +1234,155 @@ test.describe(
         RUNNING_PROMPT,
         QUEUED_PROMPT,
       ])
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26089#discussion_r5060369991
+    test.describe('completion while the panel is closed and the transcript stays unreadable', () => {
+      const OTHER_TURN_ID = '6f1d2c8e-0b7a-4c55-9e3f-2a4b6c8d0e1f'
+      const OTHER_THREAD_ID = '0c9b8a7f-6e5d-4c3b-a291-807f6e5d4c3b'
+
+      /** The held turn's done frame, with its chat or turn swapped out. */
+      function doneFrame(swap: { thread_id?: string; message_id?: string }) {
+        return {
+          ...MESSAGE_DONE_EVENT,
+          data: { ...MESSAGE_DONE_EVENT.data, ...swap },
+        } as typeof MESSAGE_DONE_EVENT
+      }
+
+      /**
+       * Queues behind a running turn, remounts with every read failing, waits
+       * out every confirming read, then closes the panel. Returns the agent
+       * socket, proven to stay open (and not replaced) while the panel is
+       * closed.
+       */
+      async function heldThenClosed(
+        comfyPage: ComfyPage,
+        agentPanel: AgentPanel,
+        page: Page,
+        postedMessages: string[],
+        agentSocketTracker: { current: () => WebSocketRoute | undefined },
+      ) {
+        await acceptConsentForEveryAccount(page)
+        const turn = newTurn()
+        const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+        const threadIds = new Set<string>()
+        page.on('request', (request) => {
+          const match = /\/api\/agent\/threads\/([^/]+)\/messages$/.exec(
+            new URL(request.url()).pathname,
+          )
+          if (match && request.method() === 'GET') threadIds.add(match[1])
+        })
+        await queueBehindRunningTurn(
+          comfyPage,
+          agentPanel,
+          page,
+          turn,
+          postedMessages,
+          queue,
+        )
+        turn.failing = true
+        await dropSignInInAnotherTab(page)
+        await expectRemountReadSettled(page, '503', turn, agentPanel.root)
+        await expectReadsQuiet(
+          turn,
+          FAILED_READ_ATTEMPTS['503'] * (1 + CONFIRM_ATTEMPTS),
+        )
+        await expect(queue).toContainText(QUEUED_PROMPT)
+        expect([...threadIds]).toEqual([MESSAGE_DONE_EVENT.data.thread_id])
+
+        const socket = agentSocketTracker.current()
+        expect(socket).toBeDefined()
+        await agentPanel.close()
+        await expect(agentPanel.root).toBeHidden()
+        await nextFrames(page)
+        // The page keeps the same agent socket open while the panel is closed.
+        expect(agentSocketTracker.current()).toBe(socket)
+        return { turn, queue, socket: socket! }
+      }
+
+      /** Reopens with the transcript still unreadable and waits out its reads. */
+      async function reopenUnreadable(
+        agentPanel: AgentPanel,
+        turn: TurnState,
+      ): Promise<void> {
+        expect(turn.failing && !turn.done).toBe(true)
+        await agentPanel.open()
+        await expectReadsQuiet(turn, 0)
+      }
+
+      for (const [label, swap] of [
+        ['another turn on the same chat', { message_id: OTHER_TURN_ID }],
+        ['the same turn id on another chat', { thread_id: OTHER_THREAD_ID }],
+      ] as const) {
+        test(`a done frame for ${label} keeps the queued prompt held after reopening`, async ({
+          comfyPage,
+          agentPanel,
+          postedMessages,
+          agentSocketTracker,
+          page,
+        }) => {
+          const { turn, queue, socket } = await heldThenClosed(
+            comfyPage,
+            agentPanel,
+            page,
+            postedMessages,
+            agentSocketTracker,
+          )
+          pushAgentEvent(socket, doneFrame(swap))
+          await nextFrames(page)
+          expect(agentSocketTracker.current()).toBe(socket)
+          expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+
+          await reopenUnreadable(agentPanel, turn)
+          // Not released early: the hold still stands and nothing was sent.
+          await expect(queue).toContainText(QUEUED_PROMPT)
+          await expect(agentPanel.stopButton).toBeVisible()
+          expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+
+          // The matching done frame then releases it exactly once.
+          pushAgentEvent(socket, MESSAGE_DONE_EVENT)
+          await expect
+            .poll(() => postedContents(postedMessages), { timeout: 30_000 })
+            .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+          await expect(queue).toHaveCount(0)
+        })
+      }
+
+      test('the matching done frame heard while closed releases the queued prompt exactly once, even when repeated', async ({
+        comfyPage,
+        agentPanel,
+        postedMessages,
+        agentSocketTracker,
+        page,
+      }) => {
+        const { turn, queue, socket } = await heldThenClosed(
+          comfyPage,
+          agentPanel,
+          page,
+          postedMessages,
+          agentSocketTracker,
+        )
+        pushAgentEvent(socket, MESSAGE_DONE_EVENT)
+        pushAgentEvent(socket, MESSAGE_DONE_EVENT)
+        await nextFrames(page)
+        expect(agentSocketTracker.current()).toBe(socket)
+
+        await agentPanel.open()
+        // Not stuck: the queued prompt sends with the transcript unreadable.
+        await expect
+          .poll(() => postedContents(postedMessages), { timeout: 30_000 })
+          .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+        await expect(queue).toHaveCount(0)
+        expect(turn.done).toBe(false)
+
+        // A late repeat of the same frame after reopening sends nothing more.
+        pushAgentEvent(socket, MESSAGE_DONE_EVENT)
+        await expectReadsQuiet(turn, 0)
+        expect(postedContents(postedMessages)).toEqual([
+          RUNNING_PROMPT,
+          QUEUED_PROMPT,
+        ])
+      })
     })
   },
 )
