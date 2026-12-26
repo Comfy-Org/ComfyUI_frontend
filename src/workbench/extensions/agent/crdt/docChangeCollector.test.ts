@@ -318,6 +318,46 @@ describe('DocChangeCollector', () => {
     )
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5053765437
+  it('reports the boundary names a replaced definition had before the first replacement', () => {
+    const { doc, collector } = setup()
+    const definitions = doc.getMap('definitions')
+    const definition = (outputs: string[], links: number[]) =>
+      new Y.Map<unknown>([
+        ['nodes', new Y.Map([['1', docNode()]])],
+        ['outputs', outputs.map((name) => ({ name, type: 'INT' }))],
+        [
+          'links',
+          new Y.Map(
+            links.map((id) => [
+              String(id),
+              {
+                id,
+                origin_id: 1,
+                origin_slot: 0,
+                target_id: -20,
+                target_slot: id - 30,
+              },
+            ]),
+          ),
+        ],
+      ])
+    definitions.set('def', definition(['first', 'second'], [30, 31]))
+    collector.take()
+    definitions.set('def', definition(['second', 'first'], [31]))
+    definitions.set('def', definition(['renamed'], []))
+
+    const changes = collector.take()
+
+    expect(changes.interiorLinkDeletes).toEqual(
+      new Map([['def', new Set(['30', '31'])]]),
+    )
+    expect(changes.interiorLinkDeleteIoNames).toEqual(
+      new Map([['def', { inputs: [], outputs: ['first', 'second'] }]]),
+    )
+    expect(collector.take().interiorLinkDeleteIoNames).toEqual(new Map())
+  })
+
   it('drops only absent descendants when an outer definition loses its container', () => {
     const { doc, collector } = setup()
     const definitions = doc.getMap('definitions')

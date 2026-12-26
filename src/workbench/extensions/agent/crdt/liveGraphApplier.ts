@@ -187,6 +187,12 @@ export interface FrameChanges {
     ReadonlyMap<string, InteriorLink>
   >
 
+  /**
+   * Boundary slot names of each definition in `interiorLinkDeleteRecords`
+   * before the replacement, which the records' slot indexes refer to.
+   */
+  interiorLinkDeleteIoNames?: ReadonlyMap<string, DefinitionIoNames>
+
   /** Live interior node ids to drop when no document node is paired to them. */
   interiorUnpairedDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
@@ -1624,6 +1630,7 @@ export class LiveGraphApplier {
           changes.interiorLinkDeletes,
           context,
           changes.interiorLinkDeleteRecords,
+          changes.interiorLinkDeleteIoNames,
         )
         this.applyInteriorUnpairedDeletes(
           graph,
@@ -2765,6 +2772,7 @@ export class LiveGraphApplier {
     deletes: FrameChanges['interiorLinkDeletes'],
     context: RemoteApplyContext,
     records?: FrameChanges['interiorLinkDeleteRecords'],
+    priorIoNames?: FrameChanges['interiorLinkDeleteIoNames'],
   ): void {
     if (!deletes || deletes.size === 0) return
     const docLinks = readSubgraphInteriorLinks(doc)
@@ -2773,63 +2781,32 @@ export class LiveGraphApplier {
       const subgraph = graph.rootGraph.subgraphs.get(definitionId)
       if (!subgraph) continue
       const kept = docLinks.get(definitionId)
-      const names = slotNames.get(definitionId)
+      const names = {
+        nodes: slotNames.get(definitionId),
+        inputs: definitionIoNames(doc, definitionId, 'inputs'),
+        outputs: definitionIoNames(doc, definitionId, 'outputs'),
+      }
+      const resolve = (docId: string) =>
+        this.liveInteriorNode(subgraph, definitionId, docId)
+      const join = (link: InteriorLink) =>
+        liveJoinOfDocLink(link, subgraph, names, resolve)
+      // Survivors name replacement slots; dropped records name prior slots.
+      const prior = { ...names, ...priorIoNames?.get(definitionId) }
+      const joinDropped = (link: InteriorLink) =>
+        liveJoinOfDocLink(link, subgraph, prior, resolve)
+      const keptJoins = new Set([...(kept?.values() ?? [])].map(join))
       const removedLinks = records?.get(definitionId)
       for (const key of linkKeys) {
-        const live = this.liveLinkOfDeleted(
+        const live = liveLinkOfDeleted(
           subgraph,
-          definitionId,
           key,
           removedLinks?.get(key),
-          names,
+          joinDropped,
         )
-        if (
-          !live ||
-          [...(kept?.values() ?? [])].some((link) =>
-            this.joinsDocLink(subgraph, definitionId, live, link, names),
-          )
-        )
-          continue
-        this.try(context, () => subgraph.removeLink(live.id))
+        if (!live || keptJoins.has(liveJoinKey(live))) continue
+        this.try(context, () => disconnectInteriorLink(subgraph, live))
       }
     }
-  }
-
-  /**
-   * The live link holding deleted document link `key`. LiteGraph can renumber
-   * an interior link and its endpoints on load, so a link whose record joins
-   * two interior nodes is found by its paired endpoints and slots, never by
-   * its document id; a live link another present document link joins is
-   * left alone. Without such a record the live link under the same id is
-   * the candidate.
-   */
-  private liveLinkOfDeleted(
-    subgraph: LGraph,
-    definitionId: string,
-    key: string,
-    record: InteriorLink | undefined,
-    names: ReadonlyMap<string, InteriorSlotNames> | undefined,
-  ): LLink | undefined {
-    if (record && !isInteriorIoEndpoint(record))
-      return [...subgraph.links.values()].find((live) =>
-        this.joinsDocLink(subgraph, definitionId, live, record, names),
-      )
-    const linkId = parseLinkId(key)
-    return linkId === undefined ? undefined : subgraph.links.get(linkId)
-  }
-
-  /** Whether `live` joins the same nodes and slots as document `link`. */
-  private joinsDocLink(
-    subgraph: LGraph,
-    definitionId: string,
-    live: LLink,
-    link: InteriorLink | undefined,
-    slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
-  ): boolean {
-    if (!link) return false
-    return joinsInteriorLink(live, link, slotNames, (docId) =>
-      this.liveInteriorNode(subgraph, definitionId, docId),
-    )
   }
 
   private applyInteriorUnpairedDeletes(
@@ -2908,7 +2885,10 @@ export class LiveGraphApplier {
     )
       frame.recoveredAdditions = { interiorAdds, interiorLinkAdds }
     if (interiorAdds?.size || interiorLinkAdds?.size)
-      this.pairExistingInteriors(graph, doc, { interiorAdds, interiorLinkAdds })
+      this.pairExistingInteriors(graph, doc, {
+        interiorAdds,
+        interiorLinkAdds,
+      })
     if (interiorAdds?.size) {
       const docNodes = readSubgraphInteriorNodes(doc)
       const linkIndex = indexInteriorLinks(readSubgraphInteriorLinks(doc))
@@ -5574,32 +5554,46 @@ function docIdOfLive(
     : liveId
 }
 
-/** Whether `live` joins the same nodes and slots as document `link`. */
-function joinsInteriorLink(
-  live: LLink,
-  link: InteriorLink,
-  slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
-  resolve: (docId: string) => LGraphNode | null,
-): boolean {
-  if (isInteriorIoEndpoint(link)) return false
-  const origin = resolve(link.origin)
-  const target = resolve(link.target)
-  if (!origin || !target) return false
-  return (
-    live.origin_id === origin.id &&
-    live.target_id === target.id &&
-    live.origin_slot ===
-      liveOutputSlot(
-        origin,
-        slotNames?.get(link.origin)?.outputs,
-        link.originSlot,
-      ) &&
-    live.target_slot ===
-      resolveLiveInputSlot(
-        target,
-        slotNames?.get(link.target)?.inputs,
-        link.targetSlot,
-      )
+function disconnectInteriorLink(subgraph: Subgraph, live: LLink): void {
+  const output =
+    live.target_id === SUBGRAPH_OUTPUT_ID
+      ? subgraph.outputs[live.target_slot]
+      : undefined
+  const prune = (ids: LinkId[]) => {
+    for (let i = ids.length - 1; i >= 0; i--) {
+      if (ids[i] === live.id) ids.splice(i, 1)
+    }
+  }
+
+  // disconnect() walks the whole slot. Visit the live cable only once and
+  // never disconnect a replacement sharing the slot.
+  if (output?.linkIds.length && output.linkIds.every((id) => id === live.id)) {
+    output.linkIds.length = 1
+    output.disconnect()
+  } else {
+    subgraph.removeLink(live.id)
+    if (output) prune(output.linkIds)
+  }
+  if (live.origin_id === SUBGRAPH_INPUT_ID) {
+    const input = subgraph.inputs.at(live.origin_slot)
+    if (input) prune(input.linkIds)
+  }
+}
+
+function liveLinkOfDeleted(
+  subgraph: Subgraph,
+  key: string,
+  record: InteriorLink | undefined,
+  join: (link: InteriorLink) => string | undefined,
+): LLink | undefined {
+  if (!record) {
+    const id = parseLinkId(key)
+    return id === undefined ? undefined : subgraph.links.get(id)
+  }
+  const expected = join(record)
+  if (expected === undefined) return undefined
+  return [...subgraph.links.values()].find(
+    (link) => liveJoinKey(link) === expected,
   )
 }
 
@@ -5648,10 +5642,14 @@ function interiorNodeAbsence(
 }
 
 /** A definition's slot names in document order: interior nodes and its IO. */
-interface DefinitionSlotNames {
-  nodes: ReadonlyMap<string, InteriorSlotNames> | undefined
+/** Boundary input and output names of one definition, in document order. */
+export interface DefinitionIoNames {
   inputs: readonly string[]
   outputs: readonly string[]
+}
+
+interface DefinitionSlotNames extends DefinitionIoNames {
+  nodes: ReadonlyMap<string, InteriorSlotNames> | undefined
 }
 
 /**

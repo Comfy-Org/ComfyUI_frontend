@@ -12,6 +12,7 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   AGENT_SUBGRAPH_HOST_ID,
   AGENT_SUBGRAPH_INITIAL_TEXT,
@@ -246,7 +247,7 @@ function restoreFirstPrompt(host: HostDoc): void {
 const PEER_LINK_ID = 30
 
 /**
- * The seed with the second prompt feeding the sampler's positive input over
+ * The seed with a boundary input or the second prompt feeding the sampler's positive input over
  * interior link 30, and a root link that also holds id 30, so LiteGraph
  * renumbers the interior link on load.
  */
@@ -270,7 +271,7 @@ interface MutableWorkflow {
   definitions: { subgraphs: MutableDefinition[] }
 }
 
-function seedWithCollidingLinkId(): typeof seed {
+function seedWithCollidingLinkId(boundary = false): typeof seed {
   const saved = structuredClone(seed)
   const workflow = saved as unknown as MutableWorkflow
   const inner = workflow.definitions.subgraphs[0]
@@ -286,18 +287,25 @@ function seedWithCollidingLinkId(): typeof seed {
   }
   const positive = inner.inputs.find((i) => i.name === 'positive')
   if (!positive) throw new Error('Missing positive subgraph input')
-  positive.linkIds = []
-  inner.links = inner.links.filter((link) => link.id !== 13)
-  inner.links.push({
-    id: PEER_LINK_ID,
-    origin_id: 12,
-    origin_slot: 0,
-    target_id: 11,
-    target_slot: 1,
-    type: 'CONDITIONING',
-  } as { id: number })
+  if (boundary) {
+    const link = inner.links.find((candidate) => candidate.id === 13)
+    if (!link) throw new Error('Missing positive boundary link')
+    link.id = PEER_LINK_ID
+    positive.linkIds = [PEER_LINK_ID]
+  } else {
+    positive.linkIds = []
+    inner.links = inner.links.filter((link) => link.id !== 13)
+    inner.links.push({
+      id: PEER_LINK_ID,
+      origin_id: 12,
+      origin_slot: 0,
+      target_id: 11,
+      target_slot: 1,
+      type: 'CONDITIONING',
+    } as { id: number })
+    byId(inner.nodes, 12).outputs[0].links = [PEER_LINK_ID]
+  }
   input(byId(inner.nodes, 11), 'positive').link = PEER_LINK_ID
-  byId(inner.nodes, 12).outputs[0].links = [PEER_LINK_ID]
   inner.state.lastLinkId = PEER_LINK_ID
   byId(workflow.nodes, 10).outputs[0].links = [PEER_LINK_ID]
   input(byId(workflow.nodes, AGENT_SUBGRAPH_HOST_ID), 'clip').link =
@@ -340,6 +348,8 @@ function expectEveryTabLinks(
 function withoutPeerLink(saved: typeof seed): ExportedSubgraph {
   const replaced = structuredClone(saved.definitions.subgraphs[0])
   const inner = replaced as unknown as MutableDefinition
+  for (const input of inner.inputs)
+    input.linkIds = input.linkIds.filter((id) => id !== PEER_LINK_ID)
   inner.links = inner.links.filter((link) => link.id !== PEER_LINK_ID)
   for (const node of inner.nodes) {
     for (const input of node.inputs)
@@ -411,6 +421,158 @@ function rootClipLinked(page: Page): Promise<boolean> {
       .find((n) => String(n.id) === String(hostId))
       ?.inputs.find((i) => i.name === 'clip')?.link
     return link != null && root.links.get(link) !== undefined
+  }, AGENT_SUBGRAPH_HOST_ID)
+}
+
+interface MutableOutputSlot {
+  id: string
+  name: string
+  type: string
+  linkIds: number[]
+  pos: [number, number]
+}
+
+/** The definition of `saved` after a peer removed output boundary link 30. */
+function withoutPeerOutputLink(saved: typeof seed): ExportedSubgraph {
+  const replaced = structuredClone(withoutPeerLink(saved)) as unknown as {
+    outputs: MutableOutputSlot[]
+  }
+  for (const output of replaced.outputs)
+    output.linkIds = output.linkIds.filter((id) => id !== PEER_LINK_ID)
+  return replaced as unknown as ExportedSubgraph
+}
+
+// Two boundary outputs fed by one sampler fan-out. Output `first` uses the
+// colliding id 30 and is the one a peer deletes; output `second` is retained
+// and feeds two root samplers. Source: #26043 head f9e3d165fe.
+const RETAINED_LINK_ID = 31
+const ROOT_FANOUT_IDS = [40, 41]
+const FIRST_OUTPUT_ID = '9bd488b9-e907-4c95-a7a4-85c5597a8791'
+const SECOND_OUTPUT_ID = '9bd488b9-e907-4c95-a7a4-85c5597a8792'
+
+interface SlotState {
+  /** Live boundary output linkIds, by output id, so slot order is free. */
+  outputLinkIds: Record<string, number[]>
+  /** linkIds on either boundary that name no live interior link. */
+  dangling: number[]
+  /** Output ids the interior sampler's LATENT feeds. */
+  samplerTargets: string[]
+  /** Root consumers of the host's `second` output, by node id. */
+  rootFanOut: number[]
+  rootClip: boolean
+}
+
+function seedWithTwoOutputsAndFanOut(): typeof seed {
+  const saved = structuredClone(seed)
+  const workflow = saved as unknown as MutableWorkflow & {
+    nodes: (MutableNode & Record<string, unknown>)[]
+  }
+  const inner = workflow.definitions.subgraphs[0] as MutableDefinition & {
+    outputs: MutableOutputSlot[]
+  }
+  const byId = <T extends MutableNode>(nodes: T[], id: number) => {
+    const node = nodes.find((n) => n.id === id)
+    if (!node) throw new Error(`Missing node ${id}`)
+    return node
+  }
+  inner.outputs = [
+    {
+      id: FIRST_OUTPUT_ID,
+      name: 'first',
+      type: 'LATENT',
+      linkIds: [PEER_LINK_ID],
+      pos: [1141, 389],
+    },
+    {
+      id: SECOND_OUTPUT_ID,
+      name: 'second',
+      type: 'LATENT',
+      linkIds: [RETAINED_LINK_ID],
+      pos: [1141, 409],
+    },
+  ]
+  for (const [id, slot] of [
+    [PEER_LINK_ID, 0],
+    [RETAINED_LINK_ID, 1],
+  ])
+    inner.links.push({
+      id,
+      origin_id: 11,
+      origin_slot: 0,
+      target_id: -20,
+      target_slot: slot,
+      type: 'LATENT',
+    } as { id: number })
+  const interiorSampler = byId(inner.nodes, 11)
+  interiorSampler.outputs[0].links = [PEER_LINK_ID, RETAINED_LINK_ID]
+  inner.state.lastLinkId = RETAINED_LINK_ID
+  const hostNode = byId(workflow.nodes, AGENT_SUBGRAPH_HOST_ID)
+  hostNode.outputs = [
+    { name: 'first', type: 'LATENT', links: null },
+    { name: 'second', type: 'LATENT', links: [...ROOT_FANOUT_IDS] },
+  ] as never
+  for (const [index, linkId] of ROOT_FANOUT_IDS.entries()) {
+    const id = 20 + index
+    const node = structuredClone(interiorSampler) as unknown as MutableNode &
+      Record<string, unknown>
+    node.id = id
+    node.pos = [900, 100 + index * 300]
+    node.inputs = node.inputs.map((i) => ({
+      ...i,
+      link: i.name === 'latent_image' ? linkId : null,
+    }))
+    node.outputs = node.outputs.map((o) => ({ ...o, links: [] }))
+    workflow.nodes.push(node)
+    workflow.links.push([linkId, AGENT_SUBGRAPH_HOST_ID, 1, id, 3, 'LATENT'])
+  }
+  byId(workflow.nodes, 10).outputs[0].links = [PEER_LINK_ID]
+  const clip = hostNode.inputs.find((i) => i.name === 'clip')
+  if (!clip) throw new Error('Missing host clip input')
+  clip.link = PEER_LINK_ID
+  workflow.links.push([PEER_LINK_ID, 10, 0, AGENT_SUBGRAPH_HOST_ID, 0, 'CLIP'])
+  workflow.last_link_id = Math.max(...ROOT_FANOUT_IDS)
+  ;(workflow as unknown as { last_node_id: number }).last_node_id = 21
+  return saved
+}
+
+/** The fields of a replacement definition a peer reshapes. */
+interface ReshapedDefinition {
+  outputs: { name: string }[]
+  links: { id: number; target_slot: number }[]
+}
+
+function slotState(page: Page): Promise<SlotState> {
+  return page.evaluate((hostId) => {
+    const root = window.app!.rootGraph
+    const host = root.nodes.find((n) => String(n.id) === String(hostId))!
+    const subgraph = [...root.subgraphs.values()][0]
+    const sampler = subgraph.nodes.find((n) => n.type === 'KSampler')!
+    const boundaryIds = [
+      ...subgraph.inputs.flatMap((s) => s.linkIds),
+      ...subgraph.outputs.flatMap((s) => s.linkIds),
+    ]
+    const second = host.outputs[1]?.links ?? []
+    const clip = host.inputs.find((i) => i.name === 'clip')?.link
+    return {
+      outputLinkIds: Object.fromEntries(
+        subgraph.outputs.map((s) => [s.id, s.linkIds.map(Number)]),
+      ),
+      dangling: boundaryIds.filter((id) => !subgraph.links.get(id)).map(Number),
+      samplerTargets: [...subgraph.links.values()]
+        .filter((l) => l.origin_id === sampler.id && l.origin_slot === 0)
+        .map((l) =>
+          String(l.target_id) === '-20'
+            ? subgraph.outputs[l.target_slot].id
+            : `${l.target_id}:${l.target_slot}`,
+        )
+        .sort((a, b) => a.localeCompare(b)),
+      rootFanOut: second
+        .map((id) => root.links.get(id))
+        .filter((l) => l !== undefined && l.origin_slot === 1)
+        .map((l) => Number(l!.target_id))
+        .sort((a, b) => a - b),
+      rootClip: clip != null && root.links.get(clip) !== undefined,
+    }
   }, AGENT_SUBGRAPH_HOST_ID)
 }
 
@@ -1009,6 +1171,34 @@ test.describe(
     })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261785
+    test('a peer removes a renumbered boundary input in both tabs', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(90000)
+      const saved = seedWithCollidingLinkId(true)
+      const host = agentSubgraphHostDocFor(saved)
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        await expectEveryTabLinks(fresh.tabs, {
+          renumbered: true,
+          rootClipLinked: true,
+        })
+        fresh.broadcast(host.seedDefinition(withoutPeerLink(saved)))
+        await Promise.all(
+          fresh.tabs.map(async ({ page }) => {
+            await expect
+              .poll(() => positiveLinkId(page), { timeout: 15000 })
+              .toBeNull()
+            expect(await rootClipLinked(page)).toBe(true)
+          }),
+        )
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261785
     test('a peer link deletion removes the intended link after load renumbers it', async ({
       browser,
       agentFlagEnabled,
@@ -1040,5 +1230,241 @@ test.describe(
         await fresh.close()
       }
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5053518707
+    test('reconnected boundary output survives two saves without stale IDs', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150000)
+      const saved = seedWithTwoOutputsAndFanOut()
+      const host = agentSubgraphHostDocFor(saved)
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        const page = fresh.tabs[0].page
+        const targets = [FIRST_OUTPUT_ID, SECOND_OUTPUT_ID]
+        await Promise.all(
+          fresh.tabs.map((tab) =>
+            expect
+              .poll(async () => (await slotState(tab.page)).samplerTargets)
+              .toEqual(targets),
+          ),
+        )
+        const before = await slotState(page)
+        const [deleted] = before.outputLinkIds[FIRST_OUTPUT_ID]
+        expect(deleted).toBeDefined()
+        expect(deleted).not.toBe(PEER_LINK_ID)
+        fresh.broadcast(host.seedDefinition(withoutPeerOutputLink(saved)))
+        await Promise.all(
+          fresh.tabs.map((tab) =>
+            expect
+              .poll(() => slotState(tab.page))
+              .toEqual({
+                ...before,
+                samplerTargets: [SECOND_OUTPUT_ID],
+                outputLinkIds: {
+                  [FIRST_OUTPUT_ID]: [],
+                  [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+                },
+                dangling: [],
+                rootClip: true,
+                rootFanOut: [20, 21],
+              }),
+          ),
+        )
+        const connectedId = await page.evaluate(() => {
+          const graph = [...window.app!.rootGraph.subgraphs.values()][0]
+          const sampler = graph.nodes.find((n) => n.type === 'KSampler')!
+          return graph.outputs[0].connect(sampler.outputs[0], sampler)?.id
+        })
+        expect(connectedId).toEqual(expect.any(Number))
+        const topbar = new Topbar(page)
+        const checkSave = async (name: string) => {
+          const request = page.waitForRequest(
+            (r) =>
+              r.method() === 'POST' &&
+              decodeURIComponent(r.url()).includes(
+                '/userdata/workflows/' + name + '.json',
+              ),
+          )
+          await topbar.saveWorkflowAs(name)
+          const workflow = (await request).postDataJSON() as typeof seed
+          const def = workflow.definitions.subgraphs[0]
+          const sampler = def.nodes.find((n) => n.type === 'KSampler')!
+          const wires = def.links.filter(
+            (l) =>
+              l.origin_id === sampler.id &&
+              l.origin_slot === 0 &&
+              l.target_id === -20,
+          )
+          const id = wires.find((l) => l.target_slot === 0)?.id
+          expect(id).toEqual(expect.any(Number))
+          expect(id).toBe(connectedId)
+          expect([deleted, PEER_LINK_ID, RETAINED_LINK_ID]).not.toContain(id)
+          expect(def.links.filter((link) => link.id === id)).toHaveLength(1)
+          expect(workflow.links.map((link) => link[0])).not.toContain(id)
+          expect(wires).toHaveLength(2)
+          expect(wires.map((l) => [l.target_slot, l.id])).toEqual(
+            expect.arrayContaining([
+              [0, id],
+              [1, RETAINED_LINK_ID],
+            ]),
+          )
+          expect(def.outputs.map((o: MutableOutputSlot) => o.linkIds)).toEqual([
+            [id],
+            [RETAINED_LINK_ID],
+          ])
+          expect(workflow.links).toEqual(expect.arrayContaining(saved.links))
+          await expect
+            .poll(() => slotState(page))
+            .toEqual({
+              ...before,
+              outputLinkIds: {
+                [FIRST_OUTPUT_ID]: [connectedId],
+                [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+              },
+            })
+        }
+        await checkSave('first-save')
+        await checkSave('second-save')
+      } finally {
+        await fresh.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043 (oploop1591-slot-1)
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5053765437
+    const reshapes: {
+      mode: string
+      reshape: (next: ReshapedDefinition) => void
+    }[] = [
+      { mode: 'unchanged', reshape: () => {} },
+      {
+        mode: 'rename',
+        reshape: (next) => {
+          next.outputs[0].name = 'renamed'
+        },
+      },
+      {
+        mode: 'reorder',
+        reshape: (next) => {
+          next.outputs.reverse()
+          next.links.find((l) => l.id === RETAINED_LINK_ID)!.target_slot = 0
+        },
+      },
+    ]
+    for (const { mode, reshape } of reshapes) {
+      test(`boundary delete with ${mode} after save and reopen`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(150000)
+        const saved = seedWithTwoOutputsAndFanOut()
+        const host = agentSubgraphHostDocFor(saved)
+        const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+        const retained: SlotState = {
+          outputLinkIds: {
+            [FIRST_OUTPUT_ID]: [],
+            [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+          },
+          samplerTargets: [SECOND_OUTPUT_ID],
+          rootFanOut: [20, 21],
+          rootClip: true,
+          dangling: [],
+        }
+        let savedJson: unknown
+        try {
+          const before = await Promise.all(
+            fresh.tabs.map(async ({ page }) => {
+              await expect
+                .poll(async () => (await slotState(page)).samplerTargets, {
+                  timeout: 15_000,
+                })
+                .toEqual([FIRST_OUTPUT_ID, SECOND_OUTPUT_ID])
+              return slotState(page)
+            }),
+          )
+          // Root CLIP kept 30, so load renumbered the deleted output's link.
+          expect(
+            before.map((state) => ({
+              first: state.outputLinkIds[FIRST_OUTPUT_ID].map(
+                (id) => id !== PEER_LINK_ID,
+              ),
+              second: state.outputLinkIds[SECOND_OUTPUT_ID],
+              rootFanOut: state.rootFanOut,
+            })),
+          ).toEqual(
+            fresh.tabs.map(() => ({
+              first: [true],
+              second: [RETAINED_LINK_ID],
+              rootFanOut: [20, 21],
+            })),
+          )
+          // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5053518707
+          // Loading normalizes duplicate IDs. Reproduce a repeated live reference in one tab.
+          await fresh.tabs[0].page.evaluate(() => {
+            const graph = [...window.app!.rootGraph.subgraphs.values()][0]
+            const ids = graph.outputs[0].linkIds
+            ids.push(ids[0])
+          })
+          const replacement = withoutPeerOutputLink(saved)
+          reshape(replacement as unknown as ReshapedDefinition)
+          fresh.broadcast(host.seedDefinition(replacement))
+          await Promise.all(
+            fresh.tabs.map(({ page }) =>
+              expect
+                .poll(() => slotState(page), { timeout: 5000 })
+                .toEqual(retained),
+            ),
+          )
+          const page = fresh.tabs[0].page
+          const request = page.waitForRequest(
+            (r) =>
+              r.method() === 'POST' &&
+              decodeURIComponent(r.url()).includes('/userdata/workflows/'),
+          )
+          await new Topbar(page).saveWorkflow('slot-reopen')
+          savedJson = (await request).postDataJSON()
+        } finally {
+          await fresh.close()
+        }
+
+        const persisted = savedJson as {
+          definitions: {
+            subgraphs: {
+              outputs: { id: string; linkIds: number[] }[]
+              inputs: { linkIds: number[] }[]
+              links: { id: number }[]
+            }[]
+          }
+        }
+        const def = persisted.definitions.subgraphs[0]
+        const persistedIds = new Set(def.links.map((l) => l.id))
+        expect(
+          Object.fromEntries(def.outputs.map((o) => [o.id, o.linkIds])),
+        ).toEqual(retained.outputLinkIds)
+        expect(
+          [...def.inputs, ...def.outputs]
+            .flatMap((s) => s.linkIds)
+            .filter((id) => !persistedIds.has(id)),
+        ).toEqual([])
+
+        const context = await browser.newContext()
+        try {
+          const page = await context.newPage()
+          await page.setViewportSize({ width: 1920, height: 1280 })
+          await bootAgentApp(page, agentFlagEnabled, {
+            onboardingCompleted: true,
+            settings: { 'Comfy.VueNodes.Enabled': true },
+            objectInfo: agentSubgraphNodeDefs,
+          })
+          await loadSeedIntoActiveTab(page, savedJson as typeof seed)
+          await new VueNodeHelpers(page).enterSubgraph(HOST_ID)
+          expect(await slotState(page)).toEqual(retained)
+        } finally {
+          await context.close()
+        }
+      })
+    }
   },
 )
