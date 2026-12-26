@@ -3003,12 +3003,9 @@ export const zCatalogRetryAnswer = z.object({
  * One content-addressed immutable file in the coupled search bundle, with primary CDN and optional non-GCS China-reachable mirror HTTPS URLs.
  */
 export const zCatalogSearchBundleFile = z.object({
-  bytes: z.coerce
-    .bigint()
-    .gte(BigInt(1))
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-    }),
+  bytes: z.coerce.bigint().gte(BigInt(1)).max(BigInt('9223372036854775807'), {
+    error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+  }),
   mirror_url: z.url().optional(),
   path: z.string().min(1).max(256),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
