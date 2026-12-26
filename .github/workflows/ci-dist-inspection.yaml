@@ -6,6 +6,7 @@ on:
     branches-ignore: [wip/*, draft/*, temp/*]
   push:
     branches: [main, dev*]
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -76,187 +77,40 @@ jobs:
 
       - parallel:
           - name: Check for proprietary fonts in dist
-            run: |
-              set -euo pipefail
-              echo '🔍 Checking dist for proprietary fonts...'
-
-              if [ ! -d "dist" ] || [ -z "$(ls -A dist)" ]; then
-                echo '❌ ERROR: dist/ directory missing or empty!'
-                exit 1
-              fi
-
-              if find dist/ -type f \( -iname '*abcrom*' -o -iname '*ppformula*' \) \
-                \( -name '*.woff' -o -name '*.woff2' -o -name '*.ttf' -o -name '*.otf' \) \
-                -print -quit | grep -q .; then
-                echo ''
-                echo '❌ ERROR: Found proprietary font files in dist!'
-                echo ''
-                find dist/ -type f \( -iname '*abcrom*' -o -iname '*ppformula*' \) \
-                  \( -name '*.woff' -o -name '*.woff2' -o -name '*.ttf' -o -name '*.otf' \)
-                echo ''
-                echo 'ABCROM and PP Formula fonts are proprietary and should not ship to OSS builds.'
-                echo ''
-                echo 'To fix this:'
-                echo '1. Use conditional font loading based on isCloud'
-                echo '2. Ensure fonts are dynamically imported, not bundled'
-                echo '3. Check vite config for font handling'
-                exit 1
-              fi
-
-              echo '✅ No proprietary fonts found in dist'
+            run: pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts dist --check=fonts
 
           - name: Scan dist for GTM telemetry references
-            if: github.event_name == 'pull_request'
-            run: |
-              set -euo pipefail
-              echo '🔍 Scanning for Google Tag Manager references...'
-              if rg --no-ignore -n \
-                -g '*.html' \
-                -g '*.js' \
-                -e 'Google Tag Manager' \
-                -e '(?i)\bgtm\.js\b' \
-                -e '(?i)googletagmanager\.com/gtm\.js\\?id=' \
-                -e '(?i)googletagmanager\.com/ns\.html\\?id=' \
-                dist; then
-                echo '❌ ERROR: Google Tag Manager references found in dist assets!'
-                echo 'GTM must be properly tree-shaken from OSS builds.'
-                exit 1
-              fi
-              echo '✅ No GTM references found'
+            run: pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts dist --check=gtm
 
           - name: Scan dist for Mixpanel telemetry references
-            if: github.event_name == 'pull_request'
-            run: |
-              set -euo pipefail
-              echo '🔍 Scanning for Mixpanel references...'
-              if rg --no-ignore -n \
-                -g '*.html' \
-                -g '*.js' \
-                -e '(?i)mixpanel\.init' \
-                -e '(?i)mixpanel\.identify' \
-                -e 'MixpanelTelemetryProvider' \
-                -e 'mp\.comfy\.org' \
-                -e 'mixpanel-browser' \
-                -e '(?i)mixpanel\.track\(' \
-                dist; then
-                echo '❌ ERROR: Mixpanel references found in dist assets!'
-                echo 'Mixpanel must be properly tree-shaken from OSS builds.'
-                echo ''
-                echo 'To fix this:'
-                echo '1. Use the TelemetryProvider pattern (see src/platform/telemetry/)'
-                echo '2. Call telemetry via useTelemetry() hook'
-                echo '3. Use conditional dynamic imports behind isCloud checks'
-                exit 1
-              fi
-              echo '✅ No Mixpanel references found'
+            run: pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts dist --check=mixpanel
 
           - name: Scan dist for PostHog telemetry references
-            if: github.event_name == 'pull_request'
-            run: |
-              set -euo pipefail
-              echo '🔍 Scanning for PostHog references...'
-              if rg --no-ignore -n \
-                -g '*.html' \
-                -g '*.js' \
-                -e '(?i)posthog\.init' \
-                -e '(?i)posthog\.capture' \
-                -e 'PostHogTelemetryProvider' \
-                -e 'ph\.comfy\.org' \
-                -e 'posthog-js' \
-                dist; then
-                echo '❌ ERROR: PostHog references found in dist assets!'
-                echo 'PostHog must be properly tree-shaken from OSS builds.'
-                exit 1
-              fi
-              echo '✅ No PostHog references found'
+            run: pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts dist --check=posthog
 
           - name: Scan dist for Datadog RUM references
-            if: github.event_name == 'pull_request'
-            run: |
-              set -euo pipefail
-              echo '🔍 Scanning for Datadog RUM references...'
-              if rg --no-ignore -n \
-                -g '*.html' \
-                -g '*.js' \
-                -e '@datadog/browser-rum' \
-                -e '041a9897-5516-4b1f-a245-1a9aa6895488' \
-                -e 'pub7704486e5b64eb4ff6f62891cda45559' \
-                -e 'comfy-cloud-frontend' \
-                dist; then
-                echo '❌ ERROR: Datadog RUM references found in dist assets!'
-                echo 'Datadog RUM must be properly tree-shaken from OSS builds.'
-                exit 1
-              fi
-              echo '✅ No Datadog RUM references found'
+            run: pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts dist --check=datadog
 
           - name: Scan dist for Customer.io telemetry references
-            if: github.event_name == 'pull_request'
-            run: |
-              set -euo pipefail
-              echo '🔍 Scanning for Customer.io references...'
-              if rg --no-ignore -n \
-                -g '*.html' \
-                -g '*.js' \
-                -e 'CustomerIoTelemetryProvider' \
-                -e '@customerio/cdp-analytics-browser' \
-                -e 'customerio-gist-web' \
-                -e '(?i)cdp\.customer\.io' \
-                -e 'Comfy\.CustomerIo' \
-                dist; then
-                echo '❌ ERROR: Customer.io references found in dist assets!'
-                echo 'Customer.io must be properly tree-shaken from OSS builds.'
-                echo ''
-                echo 'To fix this:'
-                echo '1. Use the TelemetryProvider pattern (see src/platform/telemetry/)'
-                echo '2. Call telemetry via useTelemetry() hook'
-                echo '3. Use conditional dynamic imports behind isCloud checks'
-                exit 1
-              fi
-              echo '✅ No Customer.io references found'
+            run: pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts dist --check=customerio
 
           - name: Scan dist for Syft telemetry references
-            if: github.event_name == 'pull_request'
-            run: |
-              set -euo pipefail
-              echo '🔍 Scanning for Syft references...'
-              if rg --no-ignore -n \
-                -g '*.html' \
-                -g '*.js' \
-                -e '(?i)syft' \
-                -e '(?i)sy-d\.io' \
-                dist; then
-                echo '❌ ERROR: Syft references found in dist assets!'
-                echo 'Syft must be properly tree-shaken from OSS builds.'
-                echo ''
-                echo 'To fix this:'
-                echo '1. Use the TelemetryProvider pattern (see src/platform/telemetry/)'
-                echo '2. Call telemetry via useTelemetry() hook'
-                echo '3. Use conditional dynamic imports behind isCloud checks'
-                exit 1
-              fi
-              echo '✅ No Syft references found'
+            run: pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts dist --check=syft
 
           - name: Scan dist for Cloudflare Turnstile sitekey references
-            if: github.event_name == 'pull_request'
+            run: pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts dist --check=turnstile
+
+          - name: Inspect minified production and desktop builds
             run: |
               set -euo pipefail
-              echo '🔍 Scanning for Cloudflare Turnstile sitekeys...'
-              if rg --no-ignore -n \
-                -g '*.html' \
-                -g '*.js' \
-                -e '0x4AAAAAADnYZPVOpFCL_zeo' \
-                -e '0x4AAAAAADnYY4_Q0qxHZ5a7' \
-                -e '1x00000000000000000000AA' \
-                dist; then
-                echo '❌ ERROR: Cloudflare Turnstile sitekey found in dist assets!'
-                echo 'The per-env Turnstile sitekeys are cloud-only and must be tree-shaken from OSS builds.'
-                echo ''
-                echo 'To fix this:'
-                echo '1. Gate sitekey selection on the __DISTRIBUTION__ build define, not the runtime isCloud const'
-                echo '2. See getTurnstileSiteKey() in src/platform/auth/config/turnstile.ts'
-                exit 1
-              fi
-              echo '✅ No Turnstile sitekey references found'
+              for dist_target in localhost desktop; do
+                out_dir="dist-${dist_target}-prod"
+                echo "🔨 Building minified production dist for DISTRIBUTION=${dist_target} into ${out_dir}..."
+                DISTRIBUTION="$dist_target" ENABLE_MINIFY=true USE_PROD_CONFIG=true \
+                  pnpm exec vite build --config vite.config.mts --outDir "$out_dir"
+                pnpm exec tsx tools/ci/src/cicd/scan-dist-telemetry.ts "$out_dir"
+                rm -rf "$out_dir"
+              done
 
           - name: Collect size data
             id: size

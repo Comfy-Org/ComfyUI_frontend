@@ -44,6 +44,7 @@ jobs:
         id: prepared-inputs
         shell: bash
         env:
+          EVENT_NAME: ${{ github.event_name }}
           RAW_VERSION_TYPE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.version_type || '' }}
           RAW_PRE_RELEASE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.pre_release || '' }}
           RAW_BRANCH: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.branch || '' }}
@@ -52,6 +53,13 @@ jobs:
           VERSION_TYPE="$RAW_VERSION_TYPE"
           PRE_RELEASE="$RAW_PRE_RELEASE"
           TARGET_BRANCH="$RAW_BRANCH"
+          LABELS='Release'
+          BRANCH_SUFFIX=''
+
+          if [[ "$EVENT_NAME" == "schedule" ]]; then
+            LABELS="$LABELS,nightly-bump"
+            BRANCH_SUFFIX='-nightly'
+          fi
 
           if [[ -z "$VERSION_TYPE" ]]; then
             VERSION_TYPE='patch'
@@ -62,13 +70,14 @@ jobs:
           fi
 
           BRANCH_SLUG="${TARGET_BRANCH//[^a-zA-Z0-9]/-}"
-          BRANCH_SLUG="${BRANCH_SLUG,,}"
+          BRANCH_SLUG="${BRANCH_SLUG,,}$BRANCH_SUFFIX"
 
           {
             echo "version_type=$VERSION_TYPE"
             echo "pre_release=$PRE_RELEASE"
             echo "branch=$TARGET_BRANCH"
             echo "branch_slug=$BRANCH_SLUG"
+            echo "labels=$LABELS"
           } >> "$GITHUB_OUTPUT"
 
       - name: Close stale nightly version bump PRs
@@ -91,12 +100,14 @@ jobs:
                 continue
               }
 
-              if (pr.user?.login !== 'github-actions[bot]') {
+              if (!pr.labels?.some((label) => label.name === 'nightly-bump')) {
                 continue
               }
 
-              // Only clean up stale nightly PRs targeting main.
-              // Adjust here if other target branches should be cleaned.
+              if (!['comfy-pr-bot', 'github-actions[bot]'].includes(pr.user?.login)) {
+                continue
+              }
+
               if (pr.base?.ref !== 'main') {
                 continue
               }
@@ -215,4 +226,4 @@ jobs:
           # while every `startsWith('version-bump-')` filter still matches.
           branch: version-bump-${{ steps.prepared-inputs.outputs.branch_slug }}-${{ steps.bump-version.outputs.NEW_VERSION }}
           base: ${{ steps.prepared-inputs.outputs.branch }}
-          labels: Release
+          labels: ${{ steps.prepared-inputs.outputs.labels }}

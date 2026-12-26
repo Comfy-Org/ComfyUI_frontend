@@ -92,20 +92,8 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     { flush: 'sync' },
   )
 
-  async function startFlagGate({
-    fetch = true,
-  }: { fetch?: boolean } = {}): Promise<void> {
-    catalogRequested ||= fetch
-    if (flagGateStarted) {
-      if (fetch && surfaceEnabled.value) {
-        if (!routesAvailable.value) void fetchPacks().catch(reportFetchFailure)
-        else void ensurePacks()
-      }
-      return
-    }
-    flagGateStarted = true
-    if (fetch && surfaceEnabled.value)
-      void fetchPacks().catch(reportFetchFailure)
+  async function subscribeCloudSkillPackFlags(): Promise<void> {
+    if (__DISTRIBUTION__ !== 'cloud') return
     try {
       const { default: posthog } = await import('posthog-js')
       const sync = () => {
@@ -126,6 +114,23 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
         surface: 'agent',
       })
     }
+  }
+
+  async function startFlagGate({
+    fetch = true,
+  }: { fetch?: boolean } = {}): Promise<void> {
+    catalogRequested ||= fetch
+    if (flagGateStarted) {
+      if (fetch && surfaceEnabled.value) {
+        if (!routesAvailable.value) void fetchPacks().catch(reportFetchFailure)
+        else void ensurePacks()
+      }
+      return
+    }
+    flagGateStarted = true
+    if (fetch && surfaceEnabled.value)
+      void fetchPacks().catch(reportFetchFailure)
+    await subscribeCloudSkillPackFlags()
   }
 
   function reportFetchFailure(error: unknown): void {

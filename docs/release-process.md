@@ -30,7 +30,9 @@ bumps on `main` are convenience snapshots — no branches created.
 Minor bumps are manual: dispatch `release-version-bump.yaml` with
 `version_type: minor` on `main`. Merging the resulting `version-bump-*` PR
 triggers `release-branch-create.yaml`, which cuts the `core/` branch. The only
-scheduled bump is the nightly `0 0 * * *` cron, which is always a **patch**.
+scheduled bump is the nightly `0 0 * * *` cron, which is always a **patch**
+labelled `nightly-bump`; the stale-PR closer only closes bot PRs with that
+label.
 
 **Patch on `core/X.Y`**: publishes a hotfix draft release. Must not be marked
 "latest" so `main` stays current.
@@ -204,9 +206,13 @@ breakage is announced within the hour rather than on the spot.
 
 ## Publishing
 
-Merged PRs with the `Release` label trigger `release-draft-create.yaml`,
-publishing to GitHub Releases (`dist.zip` and `dist-desktop.zip`) and npm
-(`@comfyorg/comfyui-frontend-types`).
+Merged PRs with the `Release` label that change `version` in `package.json`
+trigger `release-draft-create.yaml`, publishing to GitHub Releases (`dist.zip`
+and `dist-desktop.zip`) and npm (`@comfyorg/comfyui-frontend-types`). A merge
+that leaves `version` unchanged publishes nothing. Only PRs labelled
+`nightly-bump` build with the nightly channel; every other release builds
+stable. `release-recover-tag.yaml` builds stable by default, so recovering a
+`nightly-bump` release needs `release_channel=nightly`.
 
 Stable PyPI versions of `comfyui-frontend-package` are published only by
 `release-weekly-comfyui.yaml`, for the version each run targets
@@ -219,7 +225,9 @@ on PyPI until that workflow runs for it.
 
 `release-weekly-comfyui.yaml` runs every Monday — if the next `core/`
 branch has unreleased commits, it triggers a patch bump and drafts a PR to
-`Comfy-Org/ComfyUI` updating `requirements.txt`.
+`Comfy-Org/ComfyUI` updating `requirements.txt`. If PyPI does not serve the
+new version within 15 minutes of publishing, the run fails and opens no PR;
+rerun it once the version is installable.
 
 Every run reuses one branch and PR (`automation/comfyui-frontend-bump`). If
 ComfyUI master, or that PR while it is still open, already pins a newer
