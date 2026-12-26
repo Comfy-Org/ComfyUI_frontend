@@ -7,6 +7,9 @@
  * its cable either: each cable stays until its own replacement lands.
  * https://linear.app/comfyorg/issue/FRONT-5426
  * https://github.com/Comfy-Org/ComfyUI_frontend/pull/26077#discussion_r5058747708
+ * A kept cable that ran through reroutes must come back through them, not
+ * straight, and must leave no reroute or second cable once replaced.
+ * https://github.com/Comfy-Org/ComfyUI_frontend/pull/26077#discussion_r5058747717
  */
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -179,6 +182,84 @@ function savedFeeds(saved: WorkflowJSON) {
   return inputs.map(
     (input) => links.find((link) => link[0] === input.link)?.[1] ?? null,
   )
+}
+
+/** Graph-space points the user bent the `on_true` cable through. */
+const ROUTE: [number, number][] = [
+  [380, 180],
+  [420, 240],
+]
+
+/** Bends the cable into Switch input `slot` through {@link ROUTE}. */
+function bendSwitchInput(page: Page, slot: number) {
+  return page.evaluate(
+    ([switchId, inputSlot, points]) => {
+      const graph = window.app!.graph
+      const node = graph.getNodeById(switchId)!
+      const link = graph.links.get(node.inputs[inputSlot].link!)!
+      let before: Parameters<typeof graph.createReroute>[1] = link
+      // Each reroute goes before the segment made last: input side first.
+      for (const point of [...points].reverse())
+        before = graph.createReroute(point, before)!
+    },
+    [toNodeId(SWITCH_NODE), slot, ROUTE] as const,
+  )
+}
+
+/** The points the cable into Switch input `slot` runs through, live. */
+function switchRoute(page: Page, slot: number) {
+  return page.evaluate(
+    ([switchId, inputSlot]) => {
+      const graph = window.app!.graph
+      const linkId = graph.getNodeById(switchId)?.inputs[inputSlot]?.link
+      const link = linkId == null ? undefined : graph.links.get(linkId)
+      const points: number[][] = []
+      let id = link?.parentId
+      while (id !== undefined) {
+        const reroute = graph.reroutes.get(id)
+        if (!reroute) break
+        points.unshift([reroute.pos[0], reroute.pos[1]])
+        id = reroute.parentId
+      }
+      return points
+    },
+    [toNodeId(SWITCH_NODE), slot] as const,
+  )
+}
+
+/** Every live link and reroute, so a duplicate or an orphan shows. */
+function liveLinksAndReroutes(page: Page) {
+  return page.evaluate(() => {
+    const graph = window.app!.graph
+    return {
+      links: [...graph.links.values()]
+        .map((link) => [Number(link.origin_id), Number(link.target_id)])
+        .sort(([a, b], [c, d]) => a - c || b - d),
+      reroutes: graph.reroutes.size,
+    }
+  })
+}
+
+/** {@link switchRoute} for a saved file. */
+function savedRoute(saved: WorkflowJSON, slot: number) {
+  const node = saved.nodes.find(
+    (candidate) => String(candidate.id) === String(SWITCH_NODE),
+  )
+  const inputs = (node?.inputs ?? []) as { link?: number | null }[]
+  const linkId = inputs[slot]?.link
+  const extra = saved.extra as {
+    reroutes?: { id: number; parentId?: number; pos: number[] }[]
+    linkExtensions?: { id: number; parentId?: number }[]
+  }
+  const points: number[][] = []
+  let id = extra.linkExtensions?.find((link) => link.id === linkId)?.parentId
+  while (id !== undefined) {
+    const reroute = extra.reroutes?.find((candidate) => candidate.id === id)
+    if (!reroute) break
+    points.unshift([reroute.pos[0], reroute.pos[1]])
+    id = reroute.parentId
+  }
+  return points
 }
 
 /**
@@ -397,6 +478,84 @@ test.describe(
         'agent-second-refusal-feed',
       )
       expect(savedFeeds(saved)).toEqual([3, 4])
+      await expect.poll(() => switchFeeds(reopened)).toEqual([3, 4])
+    })
+
+    test('a refused replacement keeps the bent cable on its reroutes, through save and reopen', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150_000)
+      const { host, hostSocket } = await openFollower(page, agentFlagEnabled)
+      await bendSwitchInput(page, 1)
+      await expect.poll(() => switchRoute(page, 1)).toEqual(ROUTE)
+
+      hostSocket.send(host.apply([connect(32, 4, 1)]))
+      await waitForApplied(page, hostSocket)
+      await expect
+        .poll(() => switchFeeds(page), { timeout: 5_000 })
+        .toEqual([1, 2])
+      await expect.poll(() => switchRoute(page, 1)).toEqual(ROUTE)
+
+      // A second refused edit retries the kept cable: it must stay bent.
+      hostSocket.send(host.apply([connect(33, 5, 0, 'STRING')]))
+      await waitForApplied(page, hostSocket)
+      await expect
+        .poll(() => switchFeeds(page), { timeout: 5_000 })
+        .toEqual([1, 2])
+      await expect.poll(() => switchRoute(page, 1)).toEqual(ROUTE)
+      expect(await liveLinksAndReroutes(page)).toEqual({
+        links: [
+          [1, SWITCH_NODE],
+          [2, SWITCH_NODE],
+        ],
+        reroutes: ROUTE.length,
+      })
+
+      const { saved, reopened } = await saveAndReopen(
+        page,
+        agentFlagEnabled,
+        'agent-refused-bent-feed',
+      )
+      expect(savedFeeds(saved)).toEqual([1, 2])
+      expect(savedRoute(saved, 1)).toEqual(ROUTE)
+      await expect.poll(() => switchFeeds(reopened)).toEqual([1, 2])
+      await expect.poll(() => switchRoute(reopened, 1)).toEqual(ROUTE)
+    })
+
+    test('a bent kept cable is replaced by exactly one cable once its replacement lands', async ({
+      page,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150_000)
+      const { host, hostSocket } = await openFollower(page, agentFlagEnabled)
+      await bendSwitchInput(page, 1)
+
+      hostSocket.send(host.apply([connect(32, 4, 1)]))
+      await waitForApplied(page, hostSocket)
+      await expect.poll(() => switchRoute(page, 1)).toEqual(ROUTE)
+      hostSocket.send(host.apply([connect(34, 3, 0)]))
+      await waitForApplied(page, hostSocket)
+
+      await expect
+        .poll(() => switchFeeds(page), { timeout: 5_000 })
+        .toEqual([3, 4])
+      // One cable per input, and the bent cable's reroutes went with it.
+      expect(await liveLinksAndReroutes(page)).toEqual({
+        links: [
+          [3, SWITCH_NODE],
+          [4, SWITCH_NODE],
+        ],
+        reroutes: 0,
+      })
+
+      const { saved, reopened } = await saveAndReopen(
+        page,
+        agentFlagEnabled,
+        'agent-bent-feed-replaced',
+      )
+      expect(savedFeeds(saved)).toEqual([3, 4])
+      expect(saved.links).toHaveLength(2)
       await expect.poll(() => switchFeeds(reopened)).toEqual([3, 4])
     })
   },

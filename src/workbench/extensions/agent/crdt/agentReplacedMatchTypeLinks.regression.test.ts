@@ -5,7 +5,12 @@ import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
 
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraph,
+  LGraphNode,
+  LLink,
+  LiteGraph,
+} from '@/lib/litegraph/src/litegraph'
 import { useLitegraphService } from '@/services/litegraphService'
 
 import { DocChangeCollector } from './docChangeCollector'
@@ -435,5 +440,96 @@ describe('an agent frame whose replacement link the canvas refuses', () => {
     expect(thrown).toBe(true)
     expect(failureKinds).toEqual({ agent_graph_apply_failed: 1 })
     expect(linkedSources()).toEqual([3, 4])
+  })
+})
+
+/** The positions of the reroutes `linkId` runs through, origin side first. */
+function routeOf(graph: LGraph, linkId: number) {
+  const link = graph.links.get(linkId as LLink['id'])
+  if (!link) return undefined
+  return LLink.getReroutes(graph, link).map(({ pos: [x, y] }) => [x, y])
+}
+
+/** Routes `linkId` through one reroute at each of `points`, origin side first. */
+function routeThrough(
+  graph: LGraph,
+  linkId: number,
+  points: [number, number][],
+) {
+  const link = graph.links.get(linkId as LLink['id'])!
+  // Each new reroute goes before the last segment made, so place them input
+  // side first.
+  let before: Parameters<LGraph['createReroute']>[1] = link
+  for (const point of [...points].reverse())
+    before = graph.createReroute(point, before)!
+  expect(routeOf(graph, linkId)).toEqual(points)
+}
+
+// Review finding on #26077 at 969d095a0c: a kept cable came back straight.
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26077#discussion_r5058747717
+describe('a kept cable that ran through reroutes', () => {
+  const ROUTE: [number, number][] = [
+    [300, 120],
+    [340, 160],
+  ]
+
+  it('comes back through the same reroutes when its replacement is refused', () => {
+    const { applyInOneFrame, graph, linkedSources } = followIntSwitch()
+    routeThrough(graph, 22, ROUTE)
+
+    applyInOneFrame([connectFloat(4, 1, 24)])
+
+    expect(linkedSources()).toEqual([1, 2])
+    expect(routeOf(graph, 22)).toEqual(ROUTE)
+    expect(graph.reroutes.size).toBe(2)
+  })
+
+  it('keeps its reroutes through a retry that is refused again', () => {
+    const { applyInOneFrame, graph, linkedSources } = followIntSwitch()
+    routeThrough(graph, 22, ROUTE)
+
+    applyInOneFrame([connectFloat(4, 1, 24)])
+    applyInOneFrame([connectString(5, 0, 25)])
+
+    expect(linkedSources()).toEqual([1, 2])
+    expect(routeOf(graph, 22)).toEqual(ROUTE)
+    expect(graph.reroutes.size).toBe(2)
+  })
+
+  it('is replaced by one cable, with no reroute left behind, once its replacement lands', () => {
+    const { applyInOneFrame, graph, linkedSources } = followIntSwitch()
+    routeThrough(graph, 22, ROUTE)
+
+    applyInOneFrame([connectFloat(4, 1, 24)])
+    applyInOneFrame([connectString(5, 0, 25)])
+    const { failureKinds } = applyInOneFrame([connectFloat(3, 0, 26)])
+
+    expect(failureKinds).toEqual({})
+    expect(linkedSources()).toEqual([3, 4])
+    expect([...graph.links.keys()]).toEqual(expect.arrayContaining([24, 26]))
+    expect(graph.links.size).toBe(2)
+    expect(graph.reroutes.size).toBe(0)
+  })
+
+  it('keeps a reroute another cable still runs through', () => {
+    const { applyInOneFrame, graph, linkedSources } = followIntSwitch()
+    routeThrough(graph, 22, ROUTE)
+    const [shared] = LLink.getReroutes(
+      graph,
+      graph.links.get(22 as LLink['id'])!,
+    )
+    // A second cable from the same source through the first reroute.
+    const sink = graph.getNodeById(toNodeId(FLOAT_SINK_NODE))!
+    sink.addInput('int', 'INT')
+    const source = graph.getNodeById(toNodeId(2))!
+    const branch = source.connect(0, sink, 1, shared.id)!
+    expect(routeOf(graph, branch.id)).toEqual([ROUTE[0]])
+
+    applyInOneFrame([connectFloat(4, 1, 24)])
+
+    expect(linkedSources()).toEqual([1, 2])
+    expect(routeOf(graph, 22)).toEqual(ROUTE)
+    expect(routeOf(graph, branch.id)).toEqual([ROUTE[0]])
+    expect(graph.reroutes.size).toBe(2)
   })
 })

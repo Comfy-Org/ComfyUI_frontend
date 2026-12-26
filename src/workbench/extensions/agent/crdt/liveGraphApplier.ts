@@ -68,7 +68,12 @@ import {
   LGraphNode,
   LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
-import type { LGraph, LLink, Subgraph } from '@/lib/litegraph/src/litegraph'
+import type {
+  LGraph,
+  LLink,
+  RerouteId,
+  Subgraph,
+} from '@/lib/litegraph/src/litegraph'
 import { containsCenter } from '@/lib/litegraph/src/measure'
 import {
   nodeDefinition,
@@ -1963,7 +1968,7 @@ export class LiveGraphApplier {
     const removed: LinkFeed[] = []
     for (const link of absent.links) {
       if (this.holdsLiveLink(graph, link)) continue
-      removed.push(linkFeed(link))
+      removed.push(linkFeed(graph, link))
       this.try(context, () => graph.removeLink(link.id))
     }
     for (const group of absent.groups) {
@@ -4254,7 +4259,7 @@ export class LiveGraphApplier {
     const removed: LinkFeed[] = []
     for (const id of removedIds) {
       const live = graph.links.get(toLinkId(id))
-      if (live) removed.push(linkFeed(live))
+      if (live) removed.push(linkFeed(graph, live))
       this.try(context, () => graph.removeLink(toLinkId(id)))
     }
     return removed
@@ -4299,7 +4304,7 @@ export class LiveGraphApplier {
       const live = graph.links.get(toLinkId(kept.feed.id))
       if (
         !live ||
-        !sameFeed(linkFeed(live), kept.feed) ||
+        !sameFeed(linkFeed(graph, live), kept.feed) ||
         readDocLink(doc, String(kept.feed.id))
       ) {
         this.keptFeeds.delete(key)
@@ -4308,7 +4313,7 @@ export class LiveGraphApplier {
       const retries = byTarget.get(target) ?? []
       retries.push({
         key,
-        feed: linkFeed(live),
+        feed: linkFeed(graph, live),
         replacement: readDocLink(doc, String(kept.replacedBy)),
       })
       byTarget.set(target, retries)
@@ -4665,13 +4670,25 @@ export class LiveGraphApplier {
   }
 }
 
-/** The endpoints of a live link, kept so the link can be put back. */
+/**
+ * The endpoints and route of a live link, kept so the link can be put back.
+ * Removing a link deletes the reroutes no other link runs through, so the
+ * route is copied while the link is still on the canvas.
+ */
 interface LinkFeed {
   id: number
   originId: NodeId
   originSlot: number
   targetId: NodeId
   targetSlot: number
+  /** The reroutes the link ran through, origin side first. */
+  route: readonly RoutePoint[]
+}
+
+interface RoutePoint {
+  id: RerouteId
+  parentId: RerouteId | undefined
+  pos: [number, number]
 }
 
 interface KeptFeed {
@@ -4706,24 +4723,62 @@ function partitionLinkKeys(
   return { present, removedIds }
 }
 
-/** Reconnects `feed` into `target` under its own id; true when it holds. */
+/**
+ * Reconnects `feed` into `target` under its own id and through its own
+ * route; true when it holds. Reroutes the removal deleted are put back
+ * first, and taken out again if the link does not hold.
+ */
 function restoreFeed(
   graph: LGraph,
   target: LGraphNode,
   feed: LinkFeed,
 ): boolean {
   const origin = graph.getNodeById(feed.originId)
-  const restored = origin?.connect(
+  if (!origin) return false
+  const putBack = restoreRoute(graph, feed.route)
+  const restored = origin.connect(
     feed.originSlot,
     target,
     feed.targetSlot,
-    undefined,
+    routeEnd(graph, feed.route),
     { requestedId: toLinkId(feed.id) },
   )
-  if (!restored) return false
-  if (restored.id === feed.id) return true
-  graph.removeLink(restored.id)
+  if (restored?.id === feed.id) return true
+  if (restored) graph.removeLink(restored.id)
+  for (const id of putBack.reverse())
+    if (graph.reroutes.get(id)?.totalLinks === 0) graph.removeReroute(id)
   return false
+}
+
+/** Adds back each reroute of `route` the canvas no longer has; returns them. */
+function restoreRoute(
+  graph: LGraph,
+  route: readonly RoutePoint[],
+): RerouteId[] {
+  const putBack: RerouteId[] = []
+  for (const { id, parentId, pos } of route) {
+    if (graph.reroutes.has(id)) continue
+    if (graph.setReroute({ id, parentId, pos: [...pos], linkIds: [] }))
+      putBack.push(id)
+  }
+  return putBack
+}
+
+/**
+ * The input-side reroute of `route`, when the whole route is on the canvas
+ * as recorded; otherwise undefined, and the link is put back straight.
+ */
+function routeEnd(
+  graph: LGraph,
+  route: readonly RoutePoint[],
+): RerouteId | undefined {
+  const last = route.at(-1)
+  if (!last) return undefined
+  const live = graph.reroutes.get(last.id)?.getReroutes()
+  const intact =
+    live?.length === route.length &&
+    live.every((reroute, index) => reroute.id === route[index].id)
+  return intact ? last.id : undefined
 }
 
 /**
@@ -4764,13 +4819,22 @@ function touchedTargets(
   return touched
 }
 
-function linkFeed(link: LLink): LinkFeed {
+function linkFeed(graph: LGraph, link: LLink): LinkFeed {
+  const chain =
+    link.parentId === undefined
+      ? []
+      : (graph.reroutes.get(link.parentId)?.getReroutes() ?? [])
   return {
     id: link.id,
     originId: link.origin_id,
     originSlot: link.origin_slot,
     targetId: link.target_id,
     targetSlot: link.target_slot,
+    route: chain.map(({ id, parentId, pos: [x, y] }) => ({
+      id,
+      parentId,
+      pos: [x, y],
+    })),
   }
 }
 
