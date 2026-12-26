@@ -3,14 +3,19 @@ import { setTimeout as delay } from 'node:timers/promises'
 import type {
   APIResponse,
   Browser,
+  BrowserType,
   BrowserContext,
   Locator,
   Page,
 } from '@playwright/test'
-import { chromium, expect } from '@playwright/test'
+import { chromium, expect, firefox } from '@playwright/test'
 
 type Identity = { email: string; password: string }
 type Site = ReturnType<typeof sites>[number]
+type ExtensionRequestState = {
+  failures: Map<string, string>
+  successes: Set<string>
+}
 
 const { PR_NUMBER = '', HEAD_SHA = '', REPETITIONS = '1' } = process.env
 if (
@@ -99,8 +104,28 @@ export async function run(browser: Browser, site: Site, identity: Identity) {
     const api = site.cloud + '/api/auth/session'
     await openLogin(page, site, api, url)
     await signIn(page, api, identity)
-    const other = await restore(first, restored, api, url, identity)
-    await signOut(other, page, api)
+    let other: Page | undefined
+    let journeyError: unknown
+    try {
+      const restoredSession = await restore(first, restored, api, url, identity)
+      other = restoredSession.other
+      await verifyExtensions(other, restoredSession.requests, identity.email)
+    } catch (error) {
+      journeyError = error
+    }
+    try {
+      if (other) await signOut(other, page, api)
+      else await signOutPrimary(page, api)
+    } catch (cleanupError) {
+      if (journeyError)
+        throw new AggregateError(
+          [journeyError, cleanupError],
+          'Preview validation and session cleanup both failed',
+          { cause: cleanupError },
+        )
+      throw cleanupError
+    }
+    if (journeyError) throw journeyError
     await current(first, site)
   } finally {
     await Promise.all([first.close(), restored.close()])
@@ -149,11 +174,225 @@ async function restore(
   if (cookies.length !== 1)
     throw new Error('Missing secure Cloud session cookie')
   await restored.addCookies(cookies)
+  await restored.addInitScript(() => {
+    const target = window as Window & {
+      __extensionResourceTimings?: Array<{
+        name: string
+        transferSize: number
+      }>
+    }
+    target.__extensionResourceTimings = []
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        if (entry.entryType !== 'resource') continue
+        const resource = entry as PerformanceResourceTiming
+        target.__extensionResourceTimings?.push({
+          name: resource.name,
+          transferSize: resource.transferSize,
+        })
+      }
+    }).observe({ type: 'resource', buffered: true })
+  })
   const other = await restored.newPage()
+  const requests: ExtensionRequestState = {
+    failures: new Map(),
+    successes: new Set(),
+  }
+  const origin = new URL(url).origin
+  other.on('response', (response) => {
+    const pathname = extensionPathname(response.url(), origin)
+    if (!pathname) return
+    if (!response.ok()) {
+      requests.failures.set(pathname, `${response.status()} ${response.url()}`)
+    }
+  })
+  other.on('requestfinished', async (request) => {
+    const pathname = extensionPathname(request.url(), origin)
+    if (!pathname) return
+    try {
+      const response = await request.response()
+      if (response?.ok()) {
+        requests.successes.add(pathname)
+        requests.failures.delete(pathname)
+      }
+    } catch (error) {
+      requests.failures.set(
+        pathname,
+        `${error instanceof Error ? error.message : 'response failed'} ${request.url()}`,
+      )
+    }
+  })
+  other.on('requestfailed', (request) => {
+    const pathname = extensionPathname(request.url(), origin)
+    if (pathname && !requests.successes.has(pathname))
+      requests.failures.set(
+        pathname,
+        `${request.failure()?.errorText ?? 'request failed'} ${request.url()}`,
+      )
+  })
   await other.goto(url, { waitUntil: 'domcontentloaded' })
   log('Restoring session')
   await signedIn(other, identity.email)
-  return other
+  return { other, requests }
+}
+
+async function verifyExtensions(
+  other: Page,
+  requests: ExtensionRequestState,
+  email: string,
+) {
+  const expected = await expectedExtensionPaths(other)
+  const cold = await extensionSnapshot(other, expected, requests)
+  requests.failures.clear()
+  requests.successes.clear()
+  await other.reload({ waitUntil: 'domcontentloaded' })
+  await signedIn(other, email)
+  const warm = await extensionSnapshot(other, expected, requests)
+  log(
+    'Extensions',
+    'manifest-scoped entries',
+    cold.manifestEntries,
+    'cold resources/bytes',
+    cold.resourceEntries,
+    cold.transferBytes,
+    'warm resources/bytes',
+    warm.resourceEntries,
+    warm.transferBytes,
+  )
+}
+
+function extensionPathname(value: string, origin: string) {
+  try {
+    const url = new URL(value)
+    return url.origin === origin && url.pathname.startsWith('/extensions/')
+      ? url.pathname
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
+async function expectedExtensionPaths(page: Page) {
+  const manifest = await page.evaluate(async () => {
+    const response = await fetch('/api/extensions', {
+      credentials: 'include',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(15000),
+    })
+    if (!response.ok)
+      throw new Error(`Extension manifest returned HTTP ${response.status}`)
+    const value: unknown = await response.json()
+    return Array.isArray(value)
+      ? value.filter(
+          (entry): entry is string =>
+            typeof entry === 'string' && entry.startsWith('/extensions/'),
+        )
+      : []
+  })
+  const disabled = await page.evaluate(() => {
+    const app = (
+      window as Window & {
+        app?: {
+          extensionManager?: {
+            setting?: { get?: (key: string) => unknown }
+          }
+        }
+      }
+    ).app
+    const value = app?.extensionManager?.setting?.get?.(
+      'Comfy.Extension.DisabledPacks',
+    )
+    return Array.isArray(value)
+      ? value.filter((entry): entry is string => typeof entry === 'string')
+      : []
+  })
+  const disabledPacks = new Set(
+    disabled.map(extensionPackIdentity).filter((value) => value !== undefined),
+  )
+  const expected = manifest.filter((pathname) => {
+    const identity = extensionPackIdentity(pathname)
+    if (!identity || identity === 'core') return false
+    if (
+      identity === 'cloud' &&
+      (pathname.endsWith('/rum.js') || pathname.endsWith('/sentry.js'))
+    )
+      return false
+    return !disabledPacks.has(identity)
+  })
+  if (!expected.length)
+    throw new Error('Extension manifest contained no enabled custom extensions')
+  return new Set(expected)
+}
+
+function extensionPackIdentity(pathname: string) {
+  return pathname
+    .match(/^\/extensions\/([^/]+)\//)?.[1]
+    ?.replace(/@(?:v1-[a-f0-9]{32}|[^/]+@[^/]+)$/, '')
+}
+
+async function extensionSnapshot(
+  page: Page,
+  expected: Set<string>,
+  requests: ExtensionRequestState,
+) {
+  try {
+    await expect
+      .poll(
+        () => [...expected].filter((path) => !requests.successes.has(path)),
+        {
+          timeout: 90000,
+          message: 'Every enabled custom extension loaded successfully',
+        },
+      )
+      .toEqual([])
+  } catch (error) {
+    const failure = [...requests.failures.entries()].find(([path]) =>
+      expected.has(path),
+    )?.[1]
+    if (failure)
+      throw new Error(`Extension request failed: ${failure}`, { cause: error })
+    throw error
+  }
+  const failure = [...requests.failures.entries()].find(([path]) =>
+    expected.has(path),
+  )?.[1]
+  if (failure) throw new Error(`Extension request failed: ${failure}`)
+
+  const resources = await page.evaluate(
+    (paths) => {
+      const expectedPaths = new Set(paths)
+      const timings = (
+        window as Window & {
+          __extensionResourceTimings?: Array<{
+            name: string
+            transferSize: number
+          }>
+        }
+      ).__extensionResourceTimings
+      return (timings ?? []).filter((entry) => {
+        try {
+          const url = new URL(entry.name)
+          return (
+            url.origin === location.origin && expectedPaths.has(url.pathname)
+          )
+        } catch {
+          return false
+        }
+      })
+    },
+    [...expected],
+  )
+  const snapshot = {
+    manifestEntries: expected.size,
+    resourceEntries: resources.length,
+    transferBytes: resources.reduce(
+      (total, resource) => total + resource.transferSize,
+      0,
+    ),
+  }
+  if (!snapshot.resourceEntries)
+    throw new Error('No custom extension resource was loaded by the editor')
+  return snapshot
 }
 async function signOut(other: Page, page: Page, api: string) {
   const ended = new Set<string>()
@@ -175,6 +414,14 @@ async function signOut(other: Page, page: Page, api: string) {
   await page.reload({ waitUntil: 'domcontentloaded' })
   await guest(page)
 }
+async function signOutPrimary(page: Page, api: string) {
+  log('Signing out after restore failure')
+  await logout(page)
+  await guest(page)
+  const after = await session(page, api)
+  if (after.status !== 401)
+    throw new Error('Expected the primary session to be cleared after logout')
+}
 async function password(field: Locator, identity: Identity) {
   try {
     await field.fill(identity.password)
@@ -188,22 +435,46 @@ if (import.meta.main) await main()
 
 async function main() {
   const identity = account()
-  const browser = await launchBrowser()
   try {
-    const probe = await browser.newContext()
-    for (const site of sites()) {
-      await ready(probe, site)
+    for (const [index, [name, browserType]] of browserTypes().entries()) {
+      if (index > 0 && releaseAfter > Date.now())
+        await delay(releaseAfter - Date.now())
+      log('Browser', name)
+      const browser = await launchBrowser(browserType)
+      try {
+        const probe = await browser.newContext()
+        try {
+          for (const site of sites()) {
+            await ready(probe, site)
+          }
+        } finally {
+          await probe.close()
+        }
+        await checkSites(browser, identity)
+      } finally {
+        await browser.close()
+      }
+      if (process.exitCode) return
     }
-    await probe.close()
-    await checkSites(browser, identity)
   } finally {
-    await browser.close()
     if (releaseAfter > Date.now()) await delay(releaseAfter - Date.now())
   }
 }
 
-function launchBrowser() {
-  return chromium.launch({
+function browserTypes(): Array<[string, BrowserType]> {
+  const requested = (process.env.BROWSERS?.trim() || 'chromium')
+    .split(',')
+    .map((name) => name.trim())
+  const known = { chromium, firefox } as const
+  return requested.map((name) => {
+    if (!Object.hasOwn(known, name))
+      throw new Error(`Unsupported browser: ${name}`)
+    return [name, known[name as keyof typeof known]]
+  })
+}
+
+function launchBrowser(browserType: BrowserType) {
+  return browserType.launch({
     env: {
       PATH: process.env.PATH ?? '',
       HOME: process.env.HOME ?? '',
@@ -327,5 +598,12 @@ async function signedIn(page: Page, email: string) {
   ).toBeVisible({ timeout: 20000 })
 }
 async function logout(page: Page) {
-  await page.getByTestId('logout-menu-item').click()
+  const logoutItem = page.getByTestId('logout-menu-item')
+  if (!(await logoutItem.isVisible())) {
+    await page
+      .getByTestId('current-user-button')
+      .filter({ visible: true })
+      .click()
+  }
+  await logoutItem.click()
 }

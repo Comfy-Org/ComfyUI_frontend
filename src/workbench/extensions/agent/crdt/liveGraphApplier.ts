@@ -145,6 +145,8 @@ export interface FrameChanges {
 
   interiorDefinitions?: ReadonlySet<string>
 
+  definitionNames?: ReadonlySet<string>
+
   /** Interior node ids each definition's document `nodes` map deleted. */
   interiorDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
@@ -1664,40 +1666,14 @@ export class LiveGraphApplier {
     try {
       const result = this.write(graph, context, () => {
         if (mode === 'replace') this.removeAbsent(graph, doc, context)
-        const created: NodeId[] = []
-        const touchedNodes = new Set<string>()
-        this.applyInteriorDeletes(graph, doc, changes, context)
-        this.applyInteriorLinkDeletes(
+        this.applyDefinitionChanges(graph, doc, changes, context)
+        const { created, touchedNodes } = this.applyNodeChanges(
           graph,
           doc,
-          changes.interiorLinkDeletes,
-          context,
-          changes.interiorLinkDeleteRecords,
-        )
-        this.applyInteriorUnpairedDeletes(
-          graph,
-          doc,
-          changes.interiorUnpairedDeletes,
+          changes,
+          mode,
           context,
         )
-        this.registerDefinitions(graph, doc)
-
-        for (const [id, change] of changes.nodes) {
-          if (change === 'delete') {
-            this.try(context, () => this.deleteNode(graph, id))
-            continue
-          }
-          touchedNodes.add(id)
-          this.try(context, () => {
-            const result = this.upsertNode(graph, doc, id, mode, context)
-            if (result === 'created') created.push(toNodeId(id))
-            if (result === 'created' || result === 'recreated') {
-              for (const link of docLinksIncident(doc, id)) {
-                this.connectLink(graph, doc, link)
-              }
-            }
-          })
-        }
 
         for (const [id, keys] of changes.resyncNodes) {
           if (touchedNodes.has(id)) continue
@@ -2147,6 +2123,58 @@ export class LiveGraphApplier {
     failures.kinds.set(kind, (failures.kinds.get(kind) ?? 0) + 1)
   }
 
+  private applyDefinitionChanges(
+    graph: LGraph,
+    doc: Y.Doc,
+    changes: FrameChanges,
+    context: RemoteApplyContext,
+  ): void {
+    this.applyInteriorDeletes(graph, doc, changes, context)
+    this.applyInteriorLinkDeletes(
+      graph,
+      doc,
+      changes.interiorLinkDeletes,
+      context,
+      changes.interiorLinkDeleteRecords,
+    )
+    this.applyInteriorUnpairedDeletes(
+      graph,
+      doc,
+      changes.interiorUnpairedDeletes,
+      context,
+    )
+    this.registerDefinitions(graph, doc)
+    this.applyDefinitionNames(graph, doc, changes.definitionNames, context)
+  }
+
+  private applyNodeChanges(
+    graph: LGraph,
+    doc: Y.Doc,
+    changes: FrameChanges,
+    mode: ApplyMode,
+    context: RemoteApplyContext,
+  ): { created: NodeId[]; touchedNodes: Set<string> } {
+    const created: NodeId[] = []
+    const touchedNodes = new Set<string>()
+    for (const [id, change] of changes.nodes) {
+      if (change === 'delete') {
+        this.try(context, () => this.deleteNode(graph, id))
+        continue
+      }
+      touchedNodes.add(id)
+      this.try(context, () => {
+        const result = this.upsertNode(graph, doc, id, mode, context)
+        if (result === 'created') created.push(toNodeId(id))
+        if (result === 'created' || result === 'recreated') {
+          for (const link of docLinksIncident(doc, id)) {
+            this.connectLink(graph, doc, link)
+          }
+        }
+      })
+    }
+    return { created, touchedNodes }
+  }
+
   private registerDefinitions(graph: LGraph, doc: Y.Doc): void {
     const rootGraph = graph.rootGraph
     const { definitions, malformed } = readSubgraphDefinitions(doc)
@@ -2173,6 +2201,32 @@ export class LiveGraphApplier {
       return
     }
     this.registerIndividually(graph, registrable, failed, reserved)
+  }
+
+  private applyDefinitionNames(
+    graph: LGraph,
+    doc: Y.Doc,
+    ids: ReadonlySet<string> | undefined,
+    context: RemoteApplyContext,
+  ): void {
+    if (!ids?.size) return
+    const docNames = new Map(
+      allSubgraphDefinitions(readSubgraphDefinitions(doc).definitions).map(
+        (definition) => [definition.id, definition.name],
+      ),
+    )
+    for (const id of ids) {
+      this.try(context, () => {
+        const name = docNames.get(id)
+        const live = graph.rootGraph.subgraphs.get(id)
+        if (!live || typeof name !== 'string' || live.name === name) return
+        const previous = live.name
+        live.name = name
+        for (const host of subgraphHostInstances(graph, id)) {
+          if (host.title === previous) host.title = name
+        }
+      })
+    }
   }
 
   private withoutFailedDependents(
@@ -2881,26 +2935,59 @@ export class LiveGraphApplier {
     for (const [definitionId, linkKeys] of deletes) {
       const subgraph = graph.rootGraph.subgraphs.get(definitionId)
       if (!subgraph) continue
-      const kept = docLinks.get(definitionId)
-      const names = slotNames.get(definitionId)
-      const removedLinks = records?.get(definitionId)
+      const liveOfDeleted = this.deletedLinkResolver(
+        doc,
+        subgraph,
+        definitionId,
+        {
+          kept: [...(docLinks.get(definitionId)?.values() ?? [])],
+          names: slotNames.get(definitionId),
+          records: records?.get(definitionId),
+        },
+      )
       for (const key of linkKeys) {
-        const live = this.liveLinkOfDeleted(
-          subgraph,
-          definitionId,
-          key,
-          removedLinks?.get(key),
-          names,
-        )
-        if (
-          !live ||
-          [...(kept?.values() ?? [])].some((link) =>
-            this.joinsDocLink(subgraph, definitionId, live, link, names),
-          )
-        )
-          continue
-        this.try(context, () => subgraph.removeLink(live.id))
+        const live = liveOfDeleted(key)
+        if (live) this.try(context, () => removeInteriorLink(subgraph, live))
       }
+    }
+  }
+
+  private deletedLinkResolver(
+    doc: Y.Doc,
+    subgraph: Subgraph,
+    definitionId: string,
+    {
+      kept,
+      names,
+      records,
+    }: {
+      kept: readonly InteriorLink[]
+      names: ReadonlyMap<string, InteriorSlotNames> | undefined
+      records: ReadonlyMap<string, InteriorLink> | undefined
+    },
+  ): (key: string) => LLink | undefined {
+    const io: DefinitionSlotNames = {
+      nodes: names,
+      inputs: definitionIoNames(doc, definitionId, 'inputs'),
+      outputs: definitionIoNames(doc, definitionId, 'outputs'),
+    }
+    const ioJoin = (link: InteriorLink) =>
+      liveJoinOfDocLink(link, subgraph, io, (docId) =>
+        this.liveInteriorNode(subgraph, definitionId, docId),
+      )
+    const keptIoJoins = new Set(kept.filter(isInteriorIoEndpoint).map(ioJoin))
+    const stillJoined = (live: LLink) =>
+      keptIoJoins.has(liveJoinKey(live)) ||
+      kept.some((link) =>
+        this.joinsDocLink(subgraph, definitionId, live, link, names),
+      )
+    return (key) => {
+      const record = records?.get(key)
+      const live =
+        record && isInteriorIoEndpoint(record)
+          ? this.liveIoLinkOfDeleted(subgraph, key, ioJoin(record))
+          : this.liveLinkOfDeleted(subgraph, definitionId, key, record, names)
+      return live && !stillJoined(live) ? live : undefined
     }
   }
 
@@ -2922,6 +3009,19 @@ export class LiveGraphApplier {
     if (record && !isInteriorIoEndpoint(record))
       return [...subgraph.links.values()].find((live) =>
         this.joinsDocLink(subgraph, definitionId, live, record, names),
+      )
+    const linkId = parseLinkId(key)
+    return linkId === undefined ? undefined : subgraph.links.get(linkId)
+  }
+
+  private liveIoLinkOfDeleted(
+    subgraph: LGraph,
+    key: string,
+    join: string | undefined,
+  ): LLink | undefined {
+    if (join !== undefined)
+      return [...subgraph.links.values()].find(
+        (live) => liveJoinKey(live) === join,
       )
     const linkId = parseLinkId(key)
     return linkId === undefined ? undefined : subgraph.links.get(linkId)
@@ -5870,6 +5970,15 @@ function holdsItem(doc: Y.Doc, item: DocItemId): boolean {
 
 function sameItem(a: DocItemId, b: DocItemId): boolean {
   return a.client === b.client && a.clock === b.clock
+}
+
+function removeInteriorLink(subgraph: Subgraph, live: LLink): void {
+  const output =
+    live.target_id === SUBGRAPH_OUTPUT_ID
+      ? subgraph.outputs.at(live.target_slot)
+      : undefined
+  if (output?.linkIds.includes(live.id)) output.disconnect()
+  else subgraph.removeLink(live.id)
 }
 
 function liveJoinKey(live: LLink): string {
