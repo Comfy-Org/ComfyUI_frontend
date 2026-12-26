@@ -308,12 +308,24 @@ async function extensionSnapshot(
   expected: Set<string>,
   requests: ExtensionRequestState,
 ) {
-  await expect
-    .poll(() => [...expected].filter((path) => !requests.successes.has(path)), {
-      timeout: 90000,
-      message: 'Every enabled custom extension loaded successfully',
-    })
-    .toEqual([])
+  try {
+    await expect
+      .poll(
+        () => [...expected].filter((path) => !requests.successes.has(path)),
+        {
+          timeout: 90000,
+          message: 'Every enabled custom extension loaded successfully',
+        },
+      )
+      .toEqual([])
+  } catch (error) {
+    const failure = [...requests.failures.entries()].find(([path]) =>
+      expected.has(path),
+    )?.[1]
+    if (failure)
+      throw new Error(`Extension request failed: ${failure}`, { cause: error })
+    throw error
+  }
   const failure = [...requests.failures.entries()].find(([path]) =>
     expected.has(path),
   )?.[1]

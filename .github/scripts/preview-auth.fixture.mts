@@ -26,7 +26,9 @@ const form = `
   </form>`
 const member = `
   <script>window.app={extensionManager:{setting:{get:()=>[]}}}</script>
-  <script src="/extensions/fixture/main.js"></script>
+  <script type="module">
+    import('/extensions/fixture/main.js').catch(() => import('/extensions/fixture/main.js?retry=1'))
+  </script>
   <div hidden data-testid="app-loading-overlay"></div>
   <button data-testid="current-user-button" onclick="this.nextElementSibling.hidden=false">Profile</button>
   <div hidden data-testid="current-user-popover">
@@ -49,6 +51,14 @@ const server = createServer((req, res) => {
     return
   }
   if (req.url === '/extensions/fixture/main.js') {
+    res.writeHead(200, {
+      'Content-Type': 'text/javascript',
+      'Content-Length': '100',
+    })
+    res.end('export {}')
+    return
+  }
+  if (req.url === '/extensions/fixture/main.js?retry=1') {
     res.setHeader('Content-Type', 'text/javascript')
     res.end('window.fixtureExtensionLoads=(window.fixtureExtensionLoads||0)+1')
     return
