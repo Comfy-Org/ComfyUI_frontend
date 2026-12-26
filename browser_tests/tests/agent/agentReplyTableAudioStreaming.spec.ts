@@ -6,7 +6,7 @@ import {
   agentTest,
 } from '@e2e/tests/agent/agentPanelMocks'
 import { expect, mergeTests } from '@playwright/test'
-import type { Locator } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 const test = mergeTests(agentTest, webSocketFixture)
 
@@ -33,6 +33,17 @@ function tone() {
   return wav
 }
 
+function row(name: string) {
+  return `| ${name} | [listen](/api/view?filename=${name}.wav&type=output) | Conversational | 30 seconds | 8000 Hz | Recording studio |`
+}
+
+async function tabTo(page: Page, target: Locator) {
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab')
+    if (await target.evaluate((el) => el === document.activeElement)) return
+  }
+}
+
 async function play(scope: Locator, name: string) {
   const row = scope.getByRole('row').filter({ hasText: name })
   await row.getByRole('button', { name: 'Play ' + name + '.wav' }).click()
@@ -51,9 +62,6 @@ test.describe(
   { tag: '@cloud' },
   () => {
     test.use({ connectWebSocketToServer: false })
-    function row(name: string) {
-      return `| ${name} | [listen](/api/view?filename=${name}.wav&type=output) | Conversational | 30 seconds | 8000 Hz | Recording studio |`
-    }
 
     test.beforeEach(
       async ({ agentPanel, getAgentSocket, page, postedMessages }) => {
@@ -125,3 +133,101 @@ test.describe(
     })
   },
 )
+
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26046
+test.describe('Expanded table draft replacement', { tag: '@cloud' }, () => {
+  test.use({ connectWebSocketToServer: false })
+
+  test('removing the playing row silences it and preserves keyboard access', async ({
+    agentPanel,
+    getAgentSocket,
+    page,
+    postedMessages,
+  }) => {
+    await page.route('**/api/view?filename=tone*.wav*', (route) =>
+      route.fulfill({ contentType: 'audio/wav', body: tone() }),
+    )
+    await agentPanel.open()
+    await agentPanel.resizeTo(420)
+    const socket = await getAgentSocket()
+    await agentPanel.sendMessage('Compare these takes')
+    await expect.poll(() => postedMessages).toHaveLength(1)
+    const event = agentMessageDeltaEvent('')
+    assert(event.type === 'agent_message_delta')
+    const { thread_id, message_id } = event.data
+    function replaceRows(first: string, second: string) {
+      const text = [
+        '| Take | Audio | Delivery | Duration | Sample rate | Recording location |',
+        '| --- | --- | --- | --- | --- | --- |',
+        row(first),
+        row(second),
+      ].join('\n')
+      socket.send(
+        JSON.stringify({
+          type: 'agent_message_draft',
+          data: { thread_id, message_id, text },
+        }),
+      )
+    }
+    replaceRows('tone1', 'tone2')
+    const expand = agentPanel.root.getByRole('button', { name: 'Expand table' })
+    await expand.focus()
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog', { name: 'Table' })
+    await dialog.getByRole('button', { name: 'Play tone1.wav' }).focus()
+    await page.keyboard.press('Enter')
+    const original = await dialog
+      .getByRole('row')
+      .filter({ hasText: 'tone1' })
+      .locator('audio')
+      .elementHandle()
+    assert(original)
+    await expect
+      .poll(() => original.evaluate((el: HTMLAudioElement) => el.currentTime))
+      .toBeGreaterThan(0)
+    const players = await page.evaluateHandle(() => {
+      const seen = new Set(document.querySelectorAll('audio'))
+      document.addEventListener(
+        'play',
+        (event) => {
+          if (event.target instanceof HTMLAudioElement) seen.add(event.target)
+        },
+        true,
+      )
+      return seen
+    })
+    const playing = () =>
+      players.evaluate(
+        (seen) =>
+          Array.from(seen).filter((el) => !el.paused && !el.ended).length,
+      )
+    expect(await playing()).toBe(1)
+    replaceRows('tone2', 'tone3')
+    await expect(
+      dialog.getByRole('button', { name: 'Play tone3.wav' }),
+    ).toBeVisible()
+    await expect(dialog.getByText('tone1', { exact: true })).toHaveCount(0)
+    await expect
+      .poll(() =>
+        original.evaluate(
+          (el: HTMLAudioElement) => !el.isConnected && el.paused && !el.ended,
+        ),
+      )
+      .toBe(true)
+    expect(await playing()).toBe(0)
+    await page.keyboard.press('Tab')
+    await expect(
+      dialog.getByRole('button', { name: 'Copy table' }),
+    ).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(expand).toBeFocused()
+    await tabTo(page, agentPanel.composer)
+    await expect(agentPanel.composer).toBeFocused()
+    await page.keyboard.type('next')
+    await expect(agentPanel.composer).toContainText('next')
+    expect(await playing()).toBe(0)
+    await original.dispose()
+    await players.dispose()
+  })
+})
