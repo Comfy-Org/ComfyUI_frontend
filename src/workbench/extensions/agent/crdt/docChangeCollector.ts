@@ -55,7 +55,7 @@ export class DocChangeCollector {
   >()
   private readonly interiorLinkDeleteIoNames = new Map<
     string,
-    DefinitionIoNames
+    Map<string, DefinitionIoNames>
   >()
   private readonly interiorAdds = new Map<string, Set<string>>()
   private readonly interiorLinkAdds = new Map<string, Set<string>>()
@@ -142,7 +142,12 @@ export class DocChangeCollector {
           new Map(links),
         ]),
       ),
-      interiorLinkDeleteIoNames: new Map(this.interiorLinkDeleteIoNames),
+      interiorLinkDeleteIoNames: new Map(
+        [...this.interiorLinkDeleteIoNames].map(([definitionId, names]) => [
+          definitionId,
+          new Map(names),
+        ]),
+      ),
       interiorAdds: copyKeyed(this.interiorAdds),
       interiorLinkAdds: copyKeyed(this.interiorLinkAdds),
       interiorRecoveredAdds: copyKeyed(this.interiorRecoveredAdds),
@@ -402,9 +407,10 @@ export class DocChangeCollector {
       const records = this.interiorLinkDeleteRecords.get(id) ?? new Map()
       records.set(key, link)
       this.interiorLinkDeleteRecords.set(id, records)
-      // The canvas still holds the slots of the first replacement's base.
-      if (!this.interiorLinkDeleteIoNames.has(id))
-        this.interiorLinkDeleteIoNames.set(id, before.io)
+      // The record's slot indexes refer to the snapshot it was dropped from.
+      const ioNames = this.interiorLinkDeleteIoNames.get(id) ?? new Map()
+      ioNames.set(key, before.io)
+      this.interiorLinkDeleteIoNames.set(id, ioNames)
     }
   }
 

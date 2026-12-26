@@ -654,7 +654,10 @@ describe('LiveGraphApplier.applyChanges over a dropped renumbered output link', 
             ],
           ]),
           interiorLinkDeleteIoNames: new Map([
-            [subgraph.id, { inputs: [], outputs: ['first', 'second'] }],
+            [
+              subgraph.id,
+              new Map([[key, { inputs: [], outputs: ['first', 'second'] }]]),
+            ],
           ]),
         },
         { actor: 'peer', opIds: [] },

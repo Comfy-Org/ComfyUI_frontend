@@ -1,0 +1,172 @@
+// https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5062429270
+// Two definition replacements reach the collector before the canvas takes
+// them. Each dropped boundary record carries a slot index from its own
+// snapshot, so it must be read against that snapshot's slot names.
+import { mint } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
+import { beforeEach, describe, expect, it } from 'vitest'
+import * as Y from 'yjs'
+
+import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+
+import { DocChangeCollector } from './docChangeCollector'
+import { LiveGraphApplier } from './liveGraphApplier'
+
+class PipeNode extends LGraphNode {
+  constructor(title?: string) {
+    super(title ?? 'Pipe', 'Pipe')
+    this.addInput('in', 'INT')
+    this.addOutput('out', 'INT')
+  }
+}
+
+type MutableLink = { id: number; target_slot: number }
+type MutableOutput = { name: string; linkIds?: number[] }
+
+function liveSetup() {
+  const graph = new LGraph()
+  const subgraph = createTestSubgraph({ rootGraph: graph })
+  graph.subgraphs.set(subgraph.id, subgraph)
+  graph.add(createTestSubgraphNode(subgraph, { id: 10 }))
+  const pipe = LiteGraph.createNode('Pipe')!
+  pipe.id = toNodeId(1)
+  subgraph.add(pipe)
+  const other = LiteGraph.createNode('Pipe')!
+  other.id = toNodeId(2)
+  subgraph.add(other)
+  subgraph.addOutput('first', 'INT')
+  subgraph.addOutput('second', 'INT')
+  subgraph.outputs[0].connect(pipe.outputs[0], pipe)
+  subgraph.outputs[1].connect(pipe.outputs[0], pipe)
+  return { graph, subgraph, pipe, other }
+}
+
+/** Mints `definition` on `host` and returns the update the follower gets. */
+function replace(host: Y.Doc, definition: ExportedSubgraph): Uint8Array {
+  const before = Y.encodeStateVector(host)
+  const minted = mint(
+    { nodes: [], links: [], definitions: { subgraphs: [definition] } },
+    { types: {} },
+  )
+    .getMap<unknown>('definitions')
+    .get(definition.id)
+  if (!(minted instanceof Y.Map)) throw new Error('definition did not mint')
+  host.getMap<unknown>('definitions').set(definition.id, minted.clone())
+  return Y.encodeStateAsUpdate(host, before)
+}
+
+/** Snapshot 1 without `first`'s link, its outputs reshaped by `reshape`. */
+function withoutFirstLink(
+  base: ExportedSubgraph,
+  firstId: number,
+  reshape: (outputs: MutableOutput[], links: MutableLink[]) => void,
+): ExportedSubgraph {
+  const next = structuredClone(base)
+  next.links = (next.links ?? []).filter((l) => l.id !== firstId)
+  const outputs = next.outputs as unknown as MutableOutput[]
+  outputs[0].linkIds = []
+  reshape(outputs, next.links)
+  return next
+}
+
+/** `definition` with no boundary links left. */
+function withoutLinks(definition: ExportedSubgraph): ExportedSubgraph {
+  const next = structuredClone(definition)
+  next.links = []
+  next.outputs = (next.outputs ?? []).map((output) => ({
+    ...output,
+    linkIds: [],
+  }))
+  return next
+}
+
+describe('LiveGraphApplier over two deferred boundary replacements', () => {
+  beforeEach(() => {
+    LiteGraph.registerNodeType('Pipe', PipeNode)
+  })
+
+  it.for<{
+    order: string
+    reshape: (outputs: MutableOutput[], links: MutableLink[]) => void
+  }>([
+    {
+      order: 'reordered then dropped',
+      reshape: (outputs, links) => {
+        outputs.reverse()
+        links[0].target_slot = 0
+      },
+    },
+    { order: 'dropped in the original order', reshape: () => {} },
+  ])(
+    'deletes both output links and keeps the new connection when $order',
+    ({ reshape }) => {
+      const { graph, subgraph, other } = liveSetup()
+      const [firstId] = subgraph.outputs[0].linkIds
+      const [secondId] = subgraph.outputs[1].linkIds
+      const base = subgraph.asSerialisable()
+      const host = mint(
+        {
+          nodes: [{ id: 10, type: subgraph.id }],
+          links: [],
+          definitions: { subgraphs: [base] },
+        },
+        { types: {} },
+      )
+      const doc = new Y.Doc()
+      const collector = new DocChangeCollector(doc)
+      const applier = new LiveGraphApplier({ getGraph: () => graph })
+      // The canvas already holds the document's first state.
+      Y.applyUpdate(doc, Y.encodeStateAsUpdate(host))
+      applier.applyChanges(
+        doc,
+        collector.take(),
+        { actor: 'peer', opIds: [] },
+        'merge',
+      )
+      expect(subgraph.links.size).toBe(2)
+
+      // Snapshot 1 drops `first`'s link; a reorder moves the retained
+      // `second` link to slot 0. Snapshot 2 drops `second`'s link too.
+      const r1 = withoutFirstLink(base, firstId, reshape)
+      Y.applyUpdate(doc, replace(host, r1))
+      Y.applyUpdate(doc, replace(host, withoutLinks(r1)))
+
+      // Before the canvas takes either snapshot, the user rewires `first`
+      // from another node. The new link joins nothing a deleted record joined.
+      const first = subgraph.outputs.find((o) => o.name === 'first')!
+      const newLink = first.connect(other.outputs[0], other)
+      expect(newLink).toBeDefined()
+
+      const changes = collector.take()
+      expect(changes.interiorLinkDeletes?.get(subgraph.id)).toEqual(
+        new Set([String(firstId), String(secondId)]),
+      )
+
+      applier.applyChanges(doc, changes, { actor: 'peer', opIds: [] }, 'merge')
+
+      expect(subgraph.links.has(firstId)).toBe(false)
+      expect(subgraph.links.has(secondId)).toBe(false)
+      const byName = Object.fromEntries(
+        subgraph.outputs.map((output) => [
+          output.name,
+          output.linkIds.filter((id) => subgraph.links.has(id)).length,
+        ]),
+      )
+      expect(byName).toEqual({ first: 1, second: 0 })
+      expect(first.linkIds).toEqual([newLink!.id])
+      expect(subgraph.links.get(newLink!.id)?.origin_id).toBe(other.id)
+      const dangling = subgraph.outputs
+        .flatMap((output) => output.linkIds)
+        .filter((id) => !subgraph.links.has(id))
+      expect(dangling).toEqual([])
+      collector.destroy()
+      doc.destroy()
+      host.destroy()
+    },
+  )
+})

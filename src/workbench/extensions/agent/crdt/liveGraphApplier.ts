@@ -190,10 +190,14 @@ export interface FrameChanges {
   >
 
   /**
-   * Boundary slot names of each definition in `interiorLinkDeleteRecords`
-   * before the replacement, which the records' slot indexes refer to.
+   * Boundary slot names of each record in `interiorLinkDeleteRecords`, by
+   * definition and link key, as they stood in the snapshot the record was
+   * dropped from. The record's slot indexes refer to these names.
    */
-  interiorLinkDeleteIoNames?: ReadonlyMap<string, DefinitionIoNames>
+  interiorLinkDeleteIoNames?: ReadonlyMap<
+    string,
+    ReadonlyMap<string, DefinitionIoNames>
+  >
 
   /** Live interior node ids to drop when no document node is paired to them. */
   interiorUnpairedDeletes?: ReadonlyMap<string, ReadonlySet<string>>
@@ -2960,8 +2964,8 @@ export class LiveGraphApplier {
       kept: readonly InteriorLink[]
       names: ReadonlyMap<string, InteriorSlotNames> | undefined
       records: ReadonlyMap<string, InteriorLink> | undefined
-      /** Boundary slot names the dropped records' slot indexes refer to. */
-      priorIo: DefinitionIoNames | undefined
+      /** Per record, the boundary slot names its slot indexes refer to. */
+      priorIo: ReadonlyMap<string, DefinitionIoNames> | undefined
     },
   ): (key: string) => LLink | undefined {
     const io: DefinitionSlotNames = {
@@ -2973,10 +2977,14 @@ export class LiveGraphApplier {
       liveJoinOfDocLink(link, subgraph, io, (docId) =>
         this.liveInteriorNode(subgraph, definitionId, docId),
       )
-    // Survivors name replacement slots; dropped records name prior slots.
-    const priorJoin = (link: InteriorLink) =>
-      liveJoinOfDocLink(link, subgraph, { ...io, ...priorIo }, (docId) =>
-        this.liveInteriorNode(subgraph, definitionId, docId),
+    // Survivors name replacement slots; each dropped record names the slots
+    // of the snapshot it was dropped from.
+    const priorJoin = (key: string, link: InteriorLink) =>
+      liveJoinOfDocLink(
+        link,
+        subgraph,
+        { ...io, ...priorIo?.get(key) },
+        (docId) => this.liveInteriorNode(subgraph, definitionId, docId),
       )
     const keptIoJoins = new Set(kept.filter(isInteriorIoEndpoint).map(ioJoin))
     const stillJoined = (live: LLink) =>
@@ -2988,7 +2996,7 @@ export class LiveGraphApplier {
       const record = records?.get(key)
       const live =
         record && isInteriorIoEndpoint(record)
-          ? this.liveIoLinkOfDeleted(subgraph, priorJoin(record))
+          ? this.liveIoLinkOfDeleted(subgraph, priorJoin(key, record))
           : this.liveLinkOfDeleted(subgraph, definitionId, key, record, names)
       return live && !stillJoined(live) ? live : undefined
     }

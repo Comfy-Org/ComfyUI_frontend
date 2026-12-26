@@ -319,7 +319,8 @@ describe('DocChangeCollector', () => {
   })
 
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5053765437
-  it('reports the boundary names a replaced definition had before the first replacement', () => {
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5062429270
+  it('reports each dropped link with the boundary names of the snapshot it left', () => {
     const { doc, collector } = setup()
     const definitions = doc.getMap('definitions')
     const definition = (outputs: string[], links: number[]) =>
@@ -336,7 +337,7 @@ describe('DocChangeCollector', () => {
                 origin_id: 1,
                 origin_slot: 0,
                 target_id: -20,
-                target_slot: id - 30,
+                target_slot: outputs.indexOf(id === 30 ? 'first' : 'second'),
               },
             ]),
           ),
@@ -352,8 +353,19 @@ describe('DocChangeCollector', () => {
     expect(changes.interiorLinkDeletes).toEqual(
       new Map([['def', new Set(['30', '31'])]]),
     )
+    expect(changes.interiorLinkDeleteRecords?.get('def')?.get('31')).toEqual(
+      expect.objectContaining({ targetSlot: 0 }),
+    )
     expect(changes.interiorLinkDeleteIoNames).toEqual(
-      new Map([['def', { inputs: [], outputs: ['first', 'second'] }]]),
+      new Map([
+        [
+          'def',
+          new Map([
+            ['30', { inputs: [], outputs: ['first', 'second'] }],
+            ['31', { inputs: [], outputs: ['second', 'first'] }],
+          ]),
+        ],
+      ]),
     )
     expect(collector.take().interiorLinkDeleteIoNames).toEqual(new Map())
   })
