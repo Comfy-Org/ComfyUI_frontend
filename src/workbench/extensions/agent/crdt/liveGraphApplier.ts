@@ -68,7 +68,12 @@ import {
   LGraphNode,
   LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
-import type { LGraph, LLink, Subgraph } from '@/lib/litegraph/src/litegraph'
+import type {
+  LGraph,
+  LLink,
+  RerouteId,
+  Subgraph,
+} from '@/lib/litegraph/src/litegraph'
 import { containsCenter } from '@/lib/litegraph/src/measure'
 import {
   nodeDefinition,
@@ -1624,6 +1629,12 @@ export class LiveGraphApplier {
    */
   private readonly linkPairings = new Map<string, LinkPairing>()
   private readonly ambiguousFeeds = new Map<string, Set<string>>()
+  /**
+   * Root links the document deleted that the canvas keeps because their
+   * replacement was refused, keyed by {@link keptFeedKey}. See
+   * {@link keepFeed}.
+   */
+  private readonly keptFeeds = new Map<string, KeptFeed>()
   private readonly frameFailures: FrameFailures[] = []
   private readonly frameDocs: Y.Doc[] = []
   private readonly rebuiltHostArrays = new WeakMap<
@@ -1665,7 +1676,8 @@ export class LiveGraphApplier {
     this.frameDocs.push(doc)
     try {
       const result = this.write(graph, context, () => {
-        if (mode === 'replace') this.removeAbsent(graph, doc, context)
+        const replaced =
+          mode === 'replace' ? this.removeAbsent(graph, doc, context) : []
         this.applyDefinitionChanges(graph, doc, changes, context)
         const { created, touchedNodes } = this.applyNodeChanges(
           graph,
@@ -1688,7 +1700,7 @@ export class LiveGraphApplier {
         this.applyInteriorAdds(graph, doc, changes, context, mode)
         this.applyInteriors(graph, doc, changes, context, mode)
 
-        this.applyLinks(graph, doc, [...changes.links], context)
+        this.applyLinks(graph, doc, [...changes.links], context, replaced)
         this.reapplyHiddenInputs(graph, doc, changes, touchedNodes, context)
         const createdGroups = this.applyGroups(
           graph,
@@ -1962,22 +1974,37 @@ export class LiveGraphApplier {
     )
   }
 
+  /**
+   * Removes what `doc` lacks from the live root graph. Returns the links it
+   * removed, so {@link applyLinks} can put one back when the document link
+   * that replaces it is refused. A lineage reset retires every kept feed:
+   * a kept link the new document lacks is removed like any other.
+   */
   private removeAbsent(
     graph: LGraph,
     doc: Y.Doc,
     context: RemoteApplyContext,
-  ): void {
+  ): LinkFeed[] {
+    this.forgetKeptFeeds(graph)
     const absent = absentRootEntities(graph, doc)
     for (const node of absent.nodes) {
       this.try(context, () => graph.remove(node))
     }
+    const removed: LinkFeed[] = []
     for (const link of absent.links) {
       if (this.holdsLiveLink(graph, link)) continue
+      removed.push(linkFeed(graph, link))
       this.try(context, () => graph.removeLink(link.id))
     }
     for (const group of absent.groups) {
       this.try(context, () => graph.remove(group))
     }
+    return removed
+  }
+
+  private forgetKeptFeeds(graph: LGraph): void {
+    for (const [key, kept] of this.keptFeeds)
+      if (kept.graphId === graph.id) this.keptFeeds.delete(key)
   }
 
   private holdsDocLink(
@@ -4365,44 +4392,372 @@ export class LiveGraphApplier {
     doc: Y.Doc,
     keys: readonly string[],
     context: RemoteApplyContext,
+    replaced: readonly LinkFeed[] = [],
   ): void {
-    const present: DocLink[] = []
-    for (const key of keys) {
-      const link = readDocLink(doc, key)
-      if (link) {
-        present.push(link)
+    if (keys.length === 0 && replaced.length === 0) return
+    const { present, removedIds } = partitionLinkKeys(doc, keys)
+    this.includeReplaySuccessors(graph, doc, removedIds, present)
+    const touched = touchedTargets(graph, present, removedIds)
+    // A link into a node that holds a kept cable may only connect once the
+    // kept cables are retried with it, so its refusal is reported afterwards.
+    const deferred = this.keptTargets(graph)
+    const removed = [
+      ...replaced,
+      ...this.removeDocLinks(graph, removedIds, context),
+    ]
+    const connected = this.connectPresentLinks(
+      graph,
+      doc,
+      present,
+      deferred,
+      context,
+    )
+    for (const link of present.values()) {
+      if (connected.has(link.id)) continue
+      this.try(context, () => this.keepFeed(graph, doc, link, removed))
+    }
+    this.try(context, () =>
+      this.retryKeptFeeds(graph, doc, touched, removedIds, deferred, context),
+    )
+    for (const link of present.values())
+      if (
+        !connected.has(link.id) &&
+        deferred.has(link.target) &&
+        !graph.links.has(toLinkId(link.id))
+      )
+        this.reportRefusedLink(link)
+  }
+
+  // A queued removal can replay against a newer document. Include the
+  // current replacement before removing the only live copy of the route.
+  private includeReplaySuccessors(
+    graph: LGraph,
+    doc: Y.Doc,
+    removedIds: ReadonlySet<number>,
+    present: Map<number, DocLink>,
+  ): void {
+    for (const id of removedIds) {
+      const kept = this.keptFeeds.get(keptFeedKey(graph.id, id))
+      if (!kept || present.has(kept.replacedBy)) continue
+      const live = graph.links.get(toLinkId(id))
+      if (!live || !sameFeed(linkFeed(graph, live), kept.feed)) continue
+      const target = graph.getNodeById(kept.feed.targetId)
+      if (!target) continue
+      const targetId = String(target.id)
+      const names = readDocSlotNames(doc, targetId, 'inputs')
+      const successor = docLinksIncident(doc, targetId).find(
+        (link) =>
+          link.target === targetId &&
+          liveTargetInput(target, names, link.targetSlot).slot ===
+            kept.feed.targetSlot,
+      )
+      if (successor) present.set(successor.id, successor)
+    }
+  }
+
+  /** Removes the links a frame deleted; returns those that were live. */
+  private removeDocLinks(
+    graph: LGraph,
+    removedIds: ReadonlySet<number>,
+    context: RemoteApplyContext,
+  ): LinkFeed[] {
+    const removed: LinkFeed[] = []
+    for (const id of removedIds) {
+      const live = graph.links.get(toLinkId(id))
+      if (live) removed.push(linkFeed(graph, live))
+      this.try(context, () => graph.removeLink(toLinkId(id)))
+    }
+    return removed
+  }
+
+  /** Ids of the nodes in `graph` whose input holds a kept cable. */
+  private keptTargets(graph: LGraph): Set<string> {
+    const targets = new Set<string>()
+    for (const kept of this.keptFeeds.values())
+      if (kept.graphId === graph.id) targets.add(String(kept.feed.targetId))
+    return targets
+  }
+
+  /**
+   * Retries the kept cables of each node that held one before this frame,
+   * when the frame touches that node or deletes the refused replacement of
+   * one of its kept cables. A node whose only kept cable this frame made is
+   * not retried: the frame just tried that replacement. Per node, the
+   * kept cables come out together and their replacements go in together,
+   * since one may only fit once the others are out (a MatchType group holds
+   * one type). A kept cable goes for good only when its replacement lands
+   * or the document deletes that replacement. If a replacement that landed
+   * leaves no room to put back a kept cable whose own replacement did not,
+   * the node is put back as it was: no cable is lost before its replacement
+   * lands. A record whose link no longer joins what it recorded is dropped
+   * and its link left alone.
+   */
+  private retryKeptFeeds(
+    graph: LGraph,
+    doc: Y.Doc,
+    touched: ReadonlySet<string>,
+    removedIds: ReadonlySet<number>,
+    keptBefore: ReadonlySet<string>,
+    context: RemoteApplyContext,
+  ): void {
+    const nodes = this.keptNodesToRetry(graph, touched, removedIds, keptBefore)
+    const byTarget = new Map<string, KeptRetry[]>()
+    for (const [key, kept] of this.keptFeeds) {
+      if (kept.graphId !== graph.id) continue
+      const target = String(kept.feed.targetId)
+      if (!nodes.has(target)) continue
+      const live = graph.links.get(toLinkId(kept.feed.id))
+      if (
+        !live ||
+        !sameFeed(linkFeed(graph, live), kept.feed) ||
+        readDocLink(doc, String(kept.feed.id))
+      ) {
+        this.keptFeeds.delete(key)
         continue
       }
-      const id = parseLinkId(key)
-      if (id !== undefined)
-        this.try(context, () => graph.removeLink(toLinkId(id)))
+      const retries = byTarget.get(target) ?? []
+      retries.push({
+        key,
+        feed: linkFeed(graph, live),
+        replacement: readDocLink(doc, String(kept.replacedBy)),
+      })
+      byTarget.set(target, retries)
     }
+    for (const retries of byTarget.values())
+      this.retryKeptNode(graph, doc, retries, context)
+  }
+
+  /**
+   * Nodes that held a kept cable before this frame and that the frame
+   * touches, plus each node whose kept cable's replacement the frame deletes.
+   */
+  private keptNodesToRetry(
+    graph: LGraph,
+    touched: ReadonlySet<string>,
+    removedIds: ReadonlySet<number>,
+    keptBefore: ReadonlySet<string>,
+  ): Set<string> {
+    const nodes = new Set([...touched].filter((id) => keptBefore.has(id)))
+    for (const kept of this.keptFeeds.values())
+      if (kept.graphId === graph.id && removedIds.has(kept.replacedBy))
+        nodes.add(String(kept.feed.targetId))
+    return nodes
+  }
+
+  private retryKeptNode(
+    graph: LGraph,
+    doc: Y.Doc,
+    retries: readonly KeptRetry[],
+    context: RemoteApplyContext,
+  ): void {
+    // Each step is guarded alone: a throwing connection callback must not
+    // skip putting back the cables taken out here.
+    for (const { feed } of retries)
+      this.try(context, () => graph.removeLink(toLinkId(feed.id)))
+    const { landed, refused } = this.connectReplacements(
+      graph,
+      doc,
+      retries,
+      context,
+    )
+    const restore = (feed: LinkFeed) =>
+      graph.links.has(toLinkId(feed.id)) ||
+      this.restoresSafely(graph, feed, context)
+    if (refused.every(({ feed }) => restore(feed))) {
+      for (const { key } of landed) this.keptFeeds.delete(key)
+      return
+    }
+    // A landed replacement left no room for a cable whose own replacement
+    // did not land: put the node back as it was.
+    for (const { replacement } of landed)
+      if (replacement && graph.links.has(toLinkId(replacement.id)))
+        this.try(context, () => graph.removeLink(toLinkId(replacement.id)))
+    for (const { feed } of [...landed, ...refused]) restore(feed)
+  }
+
+  /** {@link restoreLiveFeed}, reporting a throw instead of raising it. */
+  private restoresSafely(
+    graph: LGraph,
+    feed: LinkFeed,
+    context: RemoteApplyContext,
+  ): boolean {
+    const restored: boolean[] = []
+    this.try(context, () => {
+      restored.push(restoreLiveFeed(graph, feed))
+    })
+    return restored.includes(true)
+  }
+
+  /**
+   * Connects the replacement of each retried kept cable. A cable whose
+   * replacement the document deleted goes with it and is in neither list.
+   */
+  private connectReplacements(
+    graph: LGraph,
+    doc: Y.Doc,
+    retries: readonly KeptRetry[],
+    context: RemoteApplyContext,
+  ): { landed: KeptRetry[]; refused: KeptRetry[] } {
+    const landed: KeptRetry[] = []
+    const refused: KeptRetry[] = []
+    for (const retry of retries) {
+      if (!retry.replacement) {
+        this.keptFeeds.delete(retry.key)
+        continue
+      }
+      const onCanvas = this.connectsQuietly(
+        graph,
+        doc,
+        retry.replacement,
+        context,
+      )
+      ;(onCanvas ? landed : refused).push(retry)
+    }
+    return { landed, refused }
+  }
+
+  /** Connects `link` without reporting a refusal; true when it holds. */
+  private connectsQuietly(
+    graph: LGraph,
+    doc: Y.Doc,
+    link: DocLink,
+    context: RemoteApplyContext,
+  ): boolean {
+    const outcomes: string[] = []
+    this.try(context, () => {
+      outcomes.push(this.connectLink(graph, doc, link, false))
+    })
+    // A connection callback can throw after the link was added.
+    if (outcomes.length === 0) return this.docLinkOnCanvas(graph, doc, link)
+    return outcomes.some(
+      (outcome) =>
+        outcome === 'connected' || outcome === 'present' || outcome === 'held',
+    )
+  }
+
+  /** True when `link` is on the canvas under its id, at its endpoints. */
+  private docLinkOnCanvas(graph: LGraph, doc: Y.Doc, link: DocLink): boolean {
+    const origin = graph.getNodeById(toNodeId(link.origin))
+    const target = graph.getNodeById(toNodeId(link.target))
+    if (!origin || !target) return false
+    const { slot } = liveTargetInput(
+      target,
+      readDocSlotNames(doc, link.target, 'inputs'),
+      link.targetSlot,
+    )
+    const originSlot = liveOutputSlot(
+      origin,
+      readDocSlotNames(doc, link.origin, 'outputs'),
+      link.originSlot,
+    )
+    return isLinkPresent(graph, origin, originSlot, target, slot, link.id)
+  }
+
+  /**
+   * Connects `present`, retrying unresolved links once. Returns the ids now
+   * on the canvas; a link that was refused or threw is left out. A link into
+   * a node in `quiet` is not reported here.
+   */
+  private connectPresentLinks(
+    graph: LGraph,
+    doc: Y.Doc,
+    present: ReadonlyMap<number, DocLink>,
+    quiet: ReadonlySet<string>,
+    context: RemoteApplyContext,
+  ): Set<number> {
+    const connected = new Set<number>()
     const retry: DocLink[] = []
-    for (const link of present) {
+    const attempt = (link: DocLink) => {
+      const outcome = this.connectLink(
+        graph,
+        doc,
+        link,
+        !quiet.has(link.target),
+      )
+      if (
+        outcome === 'connected' ||
+        outcome === 'present' ||
+        outcome === 'held'
+      )
+        connected.add(link.id)
+      return outcome
+    }
+    for (const link of present.values()) {
       this.try(context, () => {
-        if (this.connectLink(graph, doc, link) === 'unresolved')
-          retry.push(link)
+        if (attempt(link) === 'unresolved') retry.push(link)
       })
     }
     for (const link of retry) {
       this.try(context, () => {
-        const outcome = this.connectLink(graph, doc, link)
-        if (outcome !== 'connected' && outcome !== 'held') {
-          this.reportOnce(
-            `link:${link.id}`,
-            `Link ${link.id} (node ${link.origin} slot ${link.originSlot} -> node ${link.target} slot ${link.targetSlot}) could not be connected on the live graph`,
-            'agent_graph_link_unresolved',
-            { ...link },
-          )
-        }
+        attempt(link)
+        if (connected.has(link.id) || quiet.has(link.target)) return
+        this.reportOnce(
+          `link:${link.id}`,
+          `Link ${link.id} (node ${link.origin} slot ${link.originSlot} -> node ${link.target} slot ${link.targetSlot}) could not be connected on the live graph`,
+          'agent_graph_link_unresolved',
+          { ...link },
+        )
       })
     }
+    return connected
+  }
+
+  /**
+   * Keeps the cable an input had when the canvas did not connect
+   * `unapplied`, its replacement. Replacing a link is disconnect-then-
+   * connect, so without this a refused replacement leaves the input
+   * unplugged: the user loses a cable they had, and Save and Run lose it
+   * too. If this frame emptied the input, the link it removed is put back;
+   * if the input still holds a kept cable, that cable now waits on
+   * `unapplied`. Either way a later change to the node retries it.
+   */
+  private keepFeed(
+    graph: LGraph,
+    doc: Y.Doc,
+    unapplied: DocLink,
+    removed: readonly LinkFeed[],
+  ): void {
+    const target = graph.getNodeById(toNodeId(unapplied.target))
+    if (!target) return
+    const { slot } = liveTargetInput(
+      target,
+      readDocSlotNames(doc, unapplied.target, 'inputs'),
+      unapplied.targetSlot,
+    )
+    if (slot < 0) return
+    const occupant = target.inputs[slot]?.link
+    if (occupant != null) {
+      const kept = this.keptFeeds.get(keptFeedKey(graph.id, occupant))
+      if (kept) kept.replacedBy = unapplied.id
+      return
+    }
+    const feed = removed.find(
+      (candidate) =>
+        String(candidate.targetId) === String(target.id) &&
+        candidate.targetSlot === slot,
+    )
+    if (feed && restoreFeed(graph, target, feed))
+      this.keptFeeds.set(keptFeedKey(graph.id, feed.id), {
+        graphId: graph.id,
+        feed,
+        replacedBy: unapplied.id,
+      })
+  }
+
+  private reportRefusedLink(link: DocLink): void {
+    this.reportOnce(
+      `link-id:${link.id}`,
+      `Live graph refused document link ${link.id}`,
+      'agent_graph_link_refused',
+      { linkId: link.id },
+    )
   }
 
   private connectLink(
     graph: LGraph,
     doc: Y.Doc,
     link: DocLink,
+    report = true,
   ):
     | 'connected'
     | 'present'
@@ -4437,12 +4792,7 @@ export class LiveGraphApplier {
       requestedId: link.id,
     })
     if (!created) {
-      this.reportOnce(
-        `link-id:${link.id}`,
-        `Live graph refused document link ${link.id}`,
-        'agent_graph_link_refused',
-        { linkId: link.id },
-      )
+      if (report) this.reportRefusedLink(link)
       return 'refused'
     }
     if (created.id !== link.id) {
@@ -4522,6 +4872,174 @@ export class LiveGraphApplier {
         obstacles: [...existing, ...placedGroups.map(groupRect)],
         measure: measureNow,
       })
+  }
+}
+
+/**
+ * The endpoints and route of a live link, kept so the link can be put back.
+ * Removing a link deletes the reroutes no other link runs through, so the
+ * route is copied while the link is still on the canvas.
+ */
+interface LinkFeed {
+  id: number
+  originId: NodeId
+  originSlot: number
+  targetId: NodeId
+  targetSlot: number
+  /** The reroutes the link ran through, origin side first. */
+  route: readonly RoutePoint[]
+}
+
+interface RoutePoint {
+  id: RerouteId
+  parentId: RerouteId | undefined
+  pos: [number, number]
+}
+
+interface KeptFeed {
+  graphId: string
+  feed: LinkFeed
+  /** The document link the canvas refused in its place. */
+  replacedBy: number
+}
+
+/** A kept cable being retried, with the replacement the document holds. */
+interface KeptRetry {
+  key: string
+  feed: LinkFeed
+  replacement: DocLink | null
+}
+
+/** Splits a frame's link keys into links the document has and ids it lost. */
+function partitionLinkKeys(
+  doc: Y.Doc,
+  keys: readonly string[],
+): { present: Map<number, DocLink>; removedIds: Set<number> } {
+  const present = new Map<number, DocLink>()
+  const removedIds = new Set<number>()
+  for (const key of keys) {
+    const link = readDocLink(doc, key)
+    if (link) present.set(link.id, link)
+    else {
+      const id = parseLinkId(key)
+      if (id !== undefined) removedIds.add(id)
+    }
+  }
+  return { present, removedIds }
+}
+
+/**
+ * Reconnects `feed` into `target` under its own id and through its own
+ * route; true when it holds. Reroutes the removal deleted are put back
+ * first, and taken out again if the link does not hold.
+ */
+function restoreFeed(
+  graph: LGraph,
+  target: LGraphNode,
+  feed: LinkFeed,
+): boolean {
+  const origin = graph.getNodeById(feed.originId)
+  if (!origin) return false
+  const putBack = restoreRoute(graph, feed.route)
+  const restored = origin.connect(
+    feed.originSlot,
+    target,
+    feed.targetSlot,
+    routeEnd(graph, feed.route),
+    { requestedId: toLinkId(feed.id) },
+  )
+  if (restored?.id === feed.id) return true
+  if (restored) graph.removeLink(restored.id)
+  for (const id of putBack.reverse())
+    if (graph.reroutes.get(id)?.totalLinks === 0) graph.removeReroute(id)
+  return false
+}
+
+/** Adds back each reroute of `route` the canvas no longer has; returns them. */
+function restoreRoute(
+  graph: LGraph,
+  route: readonly RoutePoint[],
+): RerouteId[] {
+  const putBack: RerouteId[] = []
+  for (const { id, parentId, pos } of route) {
+    if (graph.reroutes.has(id)) continue
+    if (graph.setReroute({ id, parentId, pos: [...pos], linkIds: [] }))
+      putBack.push(id)
+  }
+  return putBack
+}
+
+/**
+ * The input-side reroute of `route`, when the whole route is on the canvas
+ * as recorded; otherwise undefined, and the link is put back straight.
+ */
+function routeEnd(
+  graph: LGraph,
+  route: readonly RoutePoint[],
+): RerouteId | undefined {
+  const last = route.at(-1)
+  if (!last) return undefined
+  const live = graph.reroutes.get(last.id)?.getReroutes()
+  const intact =
+    live?.length === route.length &&
+    live.every((reroute, index) => reroute.id === route[index].id)
+  return intact ? last.id : undefined
+}
+
+/**
+ * {@link restoreFeed} into the node `feed` targets, if that node is on the
+ * canvas and the input is free. An occupied input is never overwritten.
+ */
+function restoreLiveFeed(graph: LGraph, feed: LinkFeed): boolean {
+  const target = graph.getNodeById(feed.targetId)
+  if (!target || target.inputs[feed.targetSlot]?.link != null) return false
+  return restoreFeed(graph, target, feed)
+}
+
+function keptFeedKey(graphId: string, linkId: number): string {
+  return `${graphId}:${linkId}`
+}
+
+function sameFeed(a: LinkFeed, b: LinkFeed): boolean {
+  return (
+    String(a.originId) === String(b.originId) &&
+    a.originSlot === b.originSlot &&
+    String(a.targetId) === String(b.targetId) &&
+    a.targetSlot === b.targetSlot
+  )
+}
+
+/** Ids of the nodes a frame's present or removed root links end on. */
+function touchedTargets(
+  graph: LGraph,
+  present: ReadonlyMap<number, DocLink>,
+  removedIds: ReadonlySet<number>,
+): Set<string> {
+  const touched = new Set<string>()
+  for (const link of present.values()) touched.add(link.target)
+  for (const id of removedIds) {
+    const live = graph.links.get(toLinkId(id))
+    if (live) touched.add(String(live.target_id))
+  }
+  return touched
+}
+
+function linkFeed(graph: LGraph, link: LLink): LinkFeed {
+  const chain =
+    link.parentId === undefined
+      ? []
+      : (graph.reroutes.get(link.parentId)?.getReroutes() ?? [])
+  return {
+    id: link.id,
+    originId: link.origin_id,
+    originSlot: link.origin_slot,
+    targetId: link.target_id,
+    targetSlot: link.target_slot,
+    route: chain.map(({ id, parentId, pos: [x, y] }) => ({
+      id,
+      parentId,
+      pos: [x, y],
+    })),
   }
 }
 
