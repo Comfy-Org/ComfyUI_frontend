@@ -5,6 +5,8 @@ import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
+import { buildRevisionPlugin, checkoutRevision } from './build/buildRevision'
+
 /** The same commit resolution as the Cloud app's build, so RUM versions line up. */
 function frontendCommit(): string {
   if (process.env.FRONTEND_COMMIT_HASH) return process.env.FRONTEND_COMMIT_HASH
@@ -18,7 +20,7 @@ function frontendCommit(): string {
 }
 
 export default defineConfig({
-  plugins: [vue(), tailwindcss()],
+  plugins: [vue(), tailwindcss(), buildRevisionPlugin(checkoutRevision())],
   define: {
     __BILLING_WEB_COMMIT__: JSON.stringify(frontendCommit()),
   },
