@@ -259,6 +259,22 @@ function ownedInputs(
   )
 }
 
+/**
+ * Whether a `newer` pending interior connect owns document input `slot` of
+ * interior `nodeId` in `definitionId`. A rebuild from the document must not
+ * replace what that edit put on the canvas: its echo is skipped as our own.
+ */
+export function newerInteriorInputs(
+  doc: Y.Doc,
+  newer: readonly Op[],
+  docInteriorId: DocInteriorId = SAME_INTERIOR_ID,
+): (definitionId: string, nodeId: string, slot: number) => boolean {
+  if (!newer.some(isRoutedConnect)) return () => false
+  const owned = ownedInputs(interiorResolver(doc, docInteriorId), newer)
+  return (definitionId, nodeId, slot) =>
+    owned.has(inputKey({ definitionId, nodeId, slot }))
+}
+
 function deletedInteriors(
   resolve: InteriorResolver,
   ops: readonly Op[],

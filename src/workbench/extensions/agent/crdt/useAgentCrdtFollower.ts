@@ -962,6 +962,7 @@ function startAgentCrdtFollower(
     const rebuilt = projection.rebuildLiftedDeletes(
       workflowId,
       bridge.lastSequence,
+      pendingOpsOf(workflowId),
     )
     if (!rebuilt) return
     reportMaterialized(workflowId, rebuilt.createdNodeIds)

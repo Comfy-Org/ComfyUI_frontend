@@ -380,6 +380,119 @@ describe('subgraph interior identity on reopen', () => {
     expect(values(state)).toEqual([2, 6, 70])
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5062437829
+  it('rebuilds a refused deletion without replacing a newer local connection into its target', () => {
+    const state = start()
+    const prompt = (id: number, value: number, y: number): GraphOperation => ({
+      op: 'add_node',
+      path: ['1'],
+      node_id: id,
+      class_type: 'prompt',
+      pos: [600, y],
+      node: {
+        id,
+        type: 'prompt',
+        pos: [600, y],
+        inputs: [{ name: 'clip', type: 'NUMBER', link: null }],
+        outputs: [{ name: 'out', type: 'NUMBER', links: [] }],
+        widgets_values: [value],
+      },
+    })
+    // Peer additions keep their ids on load, so this tab can address them.
+    apply(state, prompt(60, 6, 600), 1)
+    apply(state, prompt(62, 9, 800), 2)
+    apply(
+      state,
+      {
+        op: 'add_node',
+        path: ['1'],
+        node_id: 61,
+        class_type: 'sink',
+        pos: [900, 600],
+        node: {
+          id: 61,
+          type: 'sink',
+          pos: [900, 600],
+          inputs: [{ name: 'in', type: 'NUMBER', link: null }],
+          outputs: [],
+        },
+      },
+      3,
+    )
+    apply(
+      state,
+      {
+        op: 'connect',
+        path: ['1'],
+        link_id: 50,
+        from_node: 60,
+        from_slot: 0,
+        to_node: 61,
+        to_slot: 0,
+        link_type: 'NUMBER',
+      },
+      4,
+    )
+    reopen(state)
+    const sink = state.subgraph.getNodeById(toNodeId(61))!
+    const feeder = () => {
+      const link = sink.inputs[0].link
+      return link == null
+        ? undefined
+        : state.subgraph.links.get(link)?.origin_id
+    }
+    expect(feeder()).toBe(toNodeId(60))
+    // This tab deletes prompt 6, then feeds the sink from prompt 9. The host
+    // has received neither.
+    state.subgraph.remove(byValue(state, 6))
+    const local = byValue(state, 9).connect(0, sink, 0)!
+    expect(feeder()).toBe(toNodeId(62))
+
+    const follower = new FollowerDoc()
+    const projection = new AgentCrdtProjection(() => state.graph)
+    projection.bind('workflow', follower)
+    const actor = 'human:anonymous:tab'
+    const deletes: Op[] = [
+      {
+        op: 'delete_node',
+        path: ['1'],
+        node_id: 60,
+        removed_links: [50],
+        op_id: 'restored-delete',
+        actor,
+        base_version: 5,
+        stamp: [5, actor],
+      },
+    ]
+    const connect: Op = {
+      op: 'connect',
+      path: ['1'],
+      link_id: Number(local.id),
+      from_node: 62,
+      from_slot: 0,
+      to_node: 61,
+      to_slot: 0,
+      link_type: 'NUMBER',
+      op_id: 'newer-connect',
+      actor,
+      base_version: 6,
+      stamp: [6, actor],
+    }
+    projection.holdRestoredDeletes(deletes, 'workflow')
+    const update = Y.encodeStateAsUpdate(state.hostDoc)
+    follower.applyRemoteUpdate(update)
+    expect(
+      projection.applyFrame({ workflowId: 'workflow', seq: 4, update }),
+    ).toMatchObject({ applied: true })
+    expect(values(state)).toEqual([1, 2, 9])
+
+    // The host refuses the deletion while the newer connection is still out.
+    projection.liftRestoredDeletes('workflow', deletes, 4)
+    projection.rebuildLiftedDeletes('workflow', 4, [connect])
+    expect(values(state)).toEqual([1, 2, 6, 9])
+    expect(feeder()).toBe(toNodeId(62))
+  })
+
   it('pairs a restored seed and builds a new stamped node delivered together', () => {
     const state = start()
     const first = byValue(state, 1)

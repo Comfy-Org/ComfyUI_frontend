@@ -39,6 +39,7 @@ import {
   deletedInteriorAddress,
   interiorWidgetReader,
   linkInputKey,
+  newerInteriorInputs,
   withoutOwnedInputs,
 } from './rejectedOpChanges'
 import type { DocInteriorId, OwnsLinkInput } from './rejectedOpChanges'
@@ -209,11 +210,14 @@ function addKeyed(
 
 /**
  * The frame that builds again each lifted interior the document still holds,
- * with its links, or null when the document holds none of them.
+ * with its links, or null when the document holds none of them. A link into
+ * an input that `ownsInput` names is left out, so the newer local connection
+ * there stays on the canvas.
  */
 function rebuildChanges(
   doc: Y.Doc,
   lifted: readonly InteriorAddress[],
+  ownsInput: (definitionId: string, nodeId: string, slot: number) => boolean,
 ): FrameChanges | null {
   const types = readSubgraphInteriorTypes(doc)
   const docLinks = readSubgraphInteriorLinks(doc)
@@ -223,7 +227,10 @@ function rebuildChanges(
     if (!types.get(definitionId)?.has(nodeId)) continue
     addKeyed(interiorAdds, definitionId, nodeId)
     for (const [key, link] of docLinks.get(definitionId) ?? [])
-      if (link.origin === nodeId || link.target === nodeId)
+      if (
+        (link.origin === nodeId || link.target === nodeId) &&
+        !ownsInput(definitionId, link.target, link.targetSlot)
+      )
         addKeyed(interiorLinkAdds, definitionId, key)
   }
   if (!interiorAdds.size) return null
@@ -442,11 +449,13 @@ export class AgentCrdtProjection {
    * against the document rather than the op result: a same-id re-add the
    * hold kept off the canvas is built too. Entries wait while the graph is
    * not ready, the schema is unreadable or the document is behind `docSeq`.
-   * The caller only calls this for the workflow on the canvas.
+   * The caller only calls this for the workflow on the canvas. A link into
+   * an input a `newer` pending connect addresses is not rebuilt.
    */
   rebuildLiftedDeletes(
     workflowId: string,
     docSeq: number,
+    newer: readonly Op[] = [],
   ): Extract<FrameOutcome, { applied: true }> | null {
     const lifted = this.liftedDeletes.get(workflowId)
     const target = this.targets.get(workflowId)
@@ -461,6 +470,7 @@ export class AgentCrdtProjection {
     const changes = rebuildChanges(
       doc,
       ready.filter((entry) => !this.interiorIsLive(entry)),
+      newerInteriorInputs(doc, newer, this.docInteriorIdIn(doc)),
     )
     if (!changes) return null
     return this.apply(workflowId, target, changes, {

@@ -1,3 +1,4 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25905#discussion_r5026302160
 // A reopened tab pairs document interiors with its live nodes. Matching
@@ -144,6 +145,32 @@ function runCommand(page: Page, commandId: string): Promise<void> {
     (id) => window.app!.extensionManager.command.execute(id),
     commandId,
   )
+}
+
+/** Time for a released refusal to reach the page and settle. */
+const REFUSAL_SETTLE_MS = 3_000
+
+/**
+ * Holds until the refusal released at `releasedAt` has had time to settle,
+ * checking throughout that the open copy still shows exactly `texts`. A
+ * rebuild that lands on the active copy fails here, before any switch back.
+ */
+async function expectCopyUnchangedAfterRefusal(
+  page: Page,
+  texts: readonly string[],
+  releasedAt: number,
+): Promise<void> {
+  const expected = [...texts].sort((a, b) => a.localeCompare(b))
+  await expect
+    .poll(
+      async () => ({
+        settled: Date.now() > releasedAt + REFUSAL_SETTLE_MS,
+        copy: await livePromptTexts(page),
+      }),
+      { timeout: REFUSAL_SETTLE_MS + 15_000, intervals: [250] },
+    )
+    .toEqual({ settled: true, copy: expected })
+  expect(await livePromptTexts(page)).toEqual(expected)
 }
 
 function at(pos: readonly number[], text: unknown, feedsPositive = false) {
@@ -468,11 +495,15 @@ test.describe(
       local: Tab,
       socket: AgentFollowerHostSocket,
       id: number,
+      remaining: string[] = [
+        AGENT_SUBGRAPH_INITIAL_TEXT,
+        AGENT_SUBGRAPH_TWIN_TEXT,
+      ],
     ): Promise<string> {
       await local.nodes.deleteNode(String(id))
       await expect
         .poll(() => draftPromptTexts(local.page), { timeout: 15_000 })
-        .toContainEqual([AGENT_SUBGRAPH_INITIAL_TEXT, AGENT_SUBGRAPH_TWIN_TEXT])
+        .toContainEqual(remaining)
       const [held] = socket.heldClientOps()
       await socket.beginAgentOutage()
       socket.dropHeldClientOps()
@@ -1154,6 +1185,7 @@ test.describe(
           .poll(() => openWorkflowCount(local.page), { timeout: 15_000 })
           .toBe(2)
         socket.releaseRejections()
+        await expectCopyUnchangedAfterRefusal(local.page, texts, Date.now())
 
         // Back on its own workflow the refused prompt is built again; the copy
         // never gains it.
@@ -1165,6 +1197,118 @@ test.describe(
         await expect
           .poll(() => livePromptTexts(local.page), { timeout: 15_000 })
           .toEqual(texts)
+      } finally {
+        await live.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5062437829
+    // While the resent deletion awaits judgement the user feeds the peer's
+    // sampler from another prompt. Rebuilding the refused prompt must not
+    // take that input back: the newer connection is still out, and its echo
+    // is skipped as this tab's own. Peer-added ids load unchanged, so the
+    // tab can address both ends of the new connection.
+    test('a refused held deletion is rebuilt without replacing a newer connection into its input', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const host = agentSubgraphHostDocFor(seed)
+      addOlderAndRestoreSeed(host)
+      const samplerId = 2 ** 41 + 60
+      const sourceId = 2 ** 41 + 61
+      const sampler = structuredClone(record(11))
+      host.apply([
+        addPrompt(sourceId, [1300, 1500], 'newer source'),
+        {
+          op: 'add_node',
+          path: [HOST_ID],
+          node_id: samplerId,
+          class_type: 'KSampler',
+          pos: [1800, 900],
+          node: {
+            ...sampler,
+            id: samplerId,
+            pos: [1800, 900],
+            inputs: sampler.inputs.map((input) => ({ ...input, link: null })),
+            outputs: sampler.outputs.map((output) => ({
+              ...output,
+              links: [],
+            })),
+          },
+        },
+      ])
+      host.apply([
+        {
+          op: 'connect',
+          path: [HOST_ID],
+          link_id: 70,
+          from_node: olderId,
+          from_slot: 0,
+          to_node: samplerId,
+          to_slot: 1,
+          link_type: 'CONDITIONING',
+        },
+      ])
+      /** The text of the prompt feeding the peer sampler's positive input. */
+      const feeder = (page: Page) =>
+        page.evaluate((id) => {
+          const graph = window.app!.canvas.graph!
+          const link = graph
+            .getNodeById(id)
+            ?.inputs.find((i) => i.name === 'positive')?.link
+          const origin =
+            link == null ? undefined : graph.links.get(link)?.origin_id
+          const node = origin == null ? null : graph.getNodeById(origin)
+          return node ? String(node.widgets?.[0]?.value) : null
+        }, toNodeId(samplerId))
+      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        const [local, peer] = live.tabs
+        const [socket] = live.sockets
+        await expect
+          .poll(() => Promise.all([feeder(local.page), feeder(peer.page)]), {
+            timeout: 15_000,
+          })
+          .toEqual(['older peer', 'older peer'])
+        await deleteThenReloadOffline(local, socket, olderId, [
+          AGENT_SUBGRAPH_INITIAL_TEXT,
+          'newer source',
+          AGENT_SUBGRAPH_TWIN_TEXT,
+        ])
+        await expect
+          .poll(() => livePromptTexts(local.page), { timeout: 15_000 })
+          .not.toContain('older peer')
+
+        socket.rejectHumanBatches(1, { held: true })
+        await reattach(local, socket)
+        await expect
+          .poll(() => socket.heldRejectionCount(), { timeout: 30_000 })
+          .toBe(1)
+
+        // The user feeds the sampler from the newer prompt. That connection
+        // waits behind the resend, so the host has not seen it.
+        await local.page.evaluate(
+          ({ from, to }) => {
+            const graph = window.app!.canvas.graph!
+            const target = graph.getNodeById(to)!
+            graph.getNodeById(from)!.connect(0, target, 'positive')
+          },
+          { from: toNodeId(sourceId), to: toNodeId(samplerId) },
+        )
+        await expect
+          .poll(() => feeder(local.page), { timeout: 15_000 })
+          .toBe('newer source')
+
+        // The refused prompt comes back; the newer connection stays.
+        socket.releaseRejections()
+        await expect
+          .poll(() => livePromptTexts(local.page), { timeout: 15_000 })
+          .toContain('older peer')
+        await expect
+          .poll(() => feeder(local.page), { timeout: 15_000 })
+          .toBe('newer source')
+        expect(await feeder(peer.page)).toBe('older peer')
       } finally {
         await live.close()
       }
@@ -1258,6 +1402,7 @@ test.describe(
           .toBe(2)
         socket.releaseRejections()
         const edited = [AGENT_SUBGRAPH_INITIAL_TEXT, 'peer edit']
+        await expectCopyUnchangedAfterRefusal(local.page, edited, Date.now())
         await runCommand(local.page, 'Workspace.PreviousOpenedWorkflow')
         await expect
           .poll(() => livePromptTexts(local.page), { timeout: 15_000 })
