@@ -104,8 +104,27 @@ export async function run(browser: Browser, site: Site, identity: Identity) {
     const api = site.cloud + '/api/auth/session'
     await openLogin(page, site, api, url)
     await signIn(page, api, identity)
-    const other = await restore(first, restored, api, url, identity)
-    await signOut(other, page, api)
+    let other: Page | undefined
+    let journeyError: unknown
+    try {
+      const restoredSession = await restore(first, restored, api, url, identity)
+      other = restoredSession.other
+      await verifyExtensions(other, restoredSession.requests, identity.email)
+    } catch (error) {
+      journeyError = error
+    }
+    try {
+      if (other) await signOut(other, page, api)
+      else await signOutPrimary(page, api)
+    } catch (cleanupError) {
+      if (journeyError)
+        throw new AggregateError(
+          [journeyError, cleanupError],
+          'Preview validation and session cleanup both failed', { cause: cleanupError },
+        )
+      throw cleanupError
+    }
+    if (journeyError) throw journeyError
     await current(first, site)
   } finally {
     await Promise.all([first.close(), restored.close()])
@@ -213,25 +232,32 @@ async function restore(
   await other.goto(url, { waitUntil: 'domcontentloaded' })
   log('Restoring session')
   await signedIn(other, identity.email)
+  return { other, requests }
+}
+
+async function verifyExtensions(
+  other: Page,
+  requests: ExtensionRequestState,
+  email: string,
+) {
   const expected = await expectedExtensionPaths(other)
   const cold = await extensionSnapshot(other, expected, requests)
   requests.failures.clear()
   requests.successes.clear()
   await other.reload({ waitUntil: 'domcontentloaded' })
-  await signedIn(other, identity.email)
+  await signedIn(other, email)
   const warm = await extensionSnapshot(other, expected, requests)
   log(
     'Extensions',
-    'manifest',
+    'manifest-scoped entries',
     cold.manifestEntries,
-    'cold',
+    'cold resources/bytes',
     cold.resourceEntries,
     cold.transferBytes,
-    'warm',
+    'warm resources/bytes',
     warm.resourceEntries,
     warm.transferBytes,
   )
-  return other
 }
 
 function extensionPathname(value: string, origin: string) {
@@ -386,6 +412,14 @@ async function signOut(other: Page, page: Page, api: string) {
     throw new Error('Expected the original session to be revoked after logout')
   await page.reload({ waitUntil: 'domcontentloaded' })
   await guest(page)
+}
+async function signOutPrimary(page: Page, api: string) {
+  log('Signing out after restore failure')
+  await logout(page)
+  await guest(page)
+  const after = await session(page, api)
+  if (after.status !== 401)
+    throw new Error('Expected the primary session to be cleared after logout')
 }
 async function password(field: Locator, identity: Identity) {
   try {

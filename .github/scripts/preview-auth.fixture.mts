@@ -47,7 +47,13 @@ const server = createServer((req, res) => {
   const status = sessionStatus(req.headers.cookie)
   if (req.url === '/api/extensions') {
     res.setHeader('Content-Type', 'application/json')
-    res.end(JSON.stringify(['/extensions/fixture/main.js']))
+    res.end(
+      JSON.stringify(
+        req.headers.referer?.includes('/extension-failure')
+          ? []
+          : ['/extensions/fixture/main.js'],
+      ),
+    )
     return
   }
   if (req.url === '/extensions/fixture/main.js') {
@@ -121,6 +127,23 @@ try {
           'session_revoked',
         ])
       }
+      revoked = false
+      events.length = 0
+      await assert.rejects(
+        run(
+          browser,
+          { origin, cloud: origin, path: '/extension-failure' },
+          identity,
+        ),
+        /no enabled custom extensions/,
+      )
+      assert.deepEqual(events, [
+        'no_session',
+        'create',
+        'authenticated',
+        'logout',
+        'session_revoked',
+      ])
     } finally {
       await browser.close()
     }
