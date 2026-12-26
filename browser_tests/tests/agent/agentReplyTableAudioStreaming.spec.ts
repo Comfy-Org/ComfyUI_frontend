@@ -291,12 +291,12 @@ test.describe('Expanded table draft replacement', { tag: '@cloud' }, () => {
     const event = agentMessageDeltaEvent('')
     assert(event.type === 'agent_message_delta')
     const { thread_id, message_id } = event.data
-    function replaceRows(first: string, second: string) {
+    function replaceRows(first: string, second?: string) {
       const text = [
         '| Take | Audio | Delivery | Duration | Sample rate | Recording location |',
         '| --- | --- | --- | --- | --- | --- |',
         row(first),
-        row(second),
+        ...(second ? [row(second)] : []),
       ].join('\n')
       socket.send(
         JSON.stringify({
@@ -366,6 +366,64 @@ test.describe('Expanded table draft replacement', { tag: '@cloud' }, () => {
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     await expect(expand).toBeFocused()
+    // Remove the last row completely before reusing its position.
+    async function startLastTake(name: string) {
+      await page.keyboard.press('Enter')
+      const take = dialog.getByRole('row').filter({ hasText: name })
+      const button = take.getByRole('button', {
+        name: 'Play ' + name + '.wav',
+        exact: true,
+      })
+      await expect(button).toHaveCount(1)
+      expect(await playing()).toBe(0)
+      await tabTo(page, button)
+      await expect(button).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(
+        take.getByRole('button', { name: 'Pause ' + name + '.wav' }),
+      ).toBeFocused()
+      const audio = await take.locator('audio').elementHandle()
+      assert(audio)
+      await expect
+        .poll(() =>
+          audio.evaluate(
+            (el: HTMLAudioElement, file) =>
+              !el.paused &&
+              new URL(el.currentSrc).searchParams.get('filename') === file
+                ? el.currentTime
+                : 0,
+            name + '.wav',
+          ),
+        )
+        .toBeGreaterThan(0)
+      expect(await playing()).toBe(1)
+      return audio
+    }
+    const removed = await startLastTake('tone3')
+    replaceRows('tone2')
+    await expect(dialog.getByRole('row')).toHaveCount(2)
+    await expect(dialog.getByText('tone3', { exact: true })).toHaveCount(0)
+    await expect.poll(playing).toBe(0)
+    replaceRows('tone2', 'tone6')
+    const replacement = dialog.getByRole('button', { name: 'Play tone6.wav' })
+    await expect(replacement).toBeVisible()
+    await expect(replacement).not.toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(expand).toBeFocused()
+    const reopened = await startLastTake('tone6')
+    replaceRows('tone7', 'tone6')
+    await expect(
+      dialog.getByRole('button', { name: 'Play tone7.wav' }),
+    ).toBeVisible()
+    await expect(
+      dialog.getByRole('button', { name: 'Pause tone6.wav' }),
+    ).toBeFocused()
+    expect(await playing()).toBe(1)
+    await expectStopped(removed)
+    await page.keyboard.press('Escape')
+    await expect(expand).toBeFocused()
+    await expectStopped(reopened)
+    await expect.poll(playing).toBe(0)
     await tabTo(page, agentPanel.composer)
     await expect(agentPanel.composer).toBeFocused()
     await page.keyboard.type('next')
