@@ -209,12 +209,7 @@ export function newestStableVersion(versions: string[]): string | null {
   return stable.at(-1) ?? null
 }
 
-/**
- * Newest release tag reachable from the branch. Only `vX.Y.Z` tags count:
- * other tag families share the history (`ci-container/v0.0.30` sits on
- * core/1.62), and picking one up made the daily check compare the branch
- * against a container tag instead of v1.62.3.
- */
+/** Newest `v`-prefixed release tag reachable from `origin/<branch>`, or null. */
 export function latestTagOn(
   branch: string,
   run: (...args: string[]) => string = git,

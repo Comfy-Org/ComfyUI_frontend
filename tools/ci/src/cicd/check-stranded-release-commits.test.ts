@@ -1,7 +1,7 @@
-import { execFileSync } from 'child_process'
-import { mkdtempSync, rmSync } from 'fs'
-import { tmpdir } from 'os'
-import { join } from 'path'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
@@ -312,7 +312,6 @@ describe('latestTagOn', () => {
       run('init', '-q')
       run('config', 'user.email', 'test@example.com')
       run('config', 'user.name', 'test')
-      // Host signing config must not break the fixture's commits and tags.
       run('config', 'commit.gpgsign', 'false')
       run('config', 'tag.gpgsign', 'false')
       run('commit', '-q', '--allow-empty', '-m', 'release')
