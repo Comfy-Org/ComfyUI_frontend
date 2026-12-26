@@ -5,7 +5,7 @@
     class="relative size-full overflow-hidden bg-neutral-900"
   >
     <div
-      class="size-full rounded-none p-2 [&_.xterm]:overflow-x-auto [&_.xterm]:overflow-y-hidden [&_.xterm-screen]:overflow-hidden [&_.xterm-screen]:bg-neutral-900"
+      class="size-full rounded-none p-2 [&_.xterm]:overflow-x-auto [&_.xterm]:overflow-y-hidden max-md:[&_.xterm]:overflow-x-hidden [&_.xterm-screen]:overflow-hidden [&_.xterm-screen]:bg-neutral-900"
     >
       <div ref="terminalEl" data-testid="terminal-host" class="h-full" />
     </div>

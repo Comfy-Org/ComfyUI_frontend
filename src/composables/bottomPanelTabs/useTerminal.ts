@@ -3,8 +3,8 @@ import { Terminal } from '@xterm/xterm'
 
 import '@xterm/xterm/css/xterm.css'
 import { debounce } from 'es-toolkit/compat'
-import type { Ref } from 'vue'
-import { markRaw, onMounted, onUnmounted } from 'vue'
+import type { MaybeRefOrGetter, Ref } from 'vue'
+import { markRaw, onMounted, onUnmounted, toValue } from 'vue'
 
 import { isDesktop } from '@/platform/distribution/types'
 
@@ -54,8 +54,8 @@ export function useTerminal(element: Ref<HTMLElement | undefined>) {
       root: Ref<HTMLElement | undefined>
       autoRows?: boolean
       autoCols?: boolean
-      minCols?: number
-      minRows?: number
+      minCols?: MaybeRefOrGetter<number>
+      minRows?: MaybeRefOrGetter<number>
       onResize?: () => void
     }) {
       const ensureValidRows = (rows: number | undefined): number => {
@@ -79,11 +79,11 @@ export function useTerminal(element: Ref<HTMLElement | undefined>) {
         terminal.resize(
           Math.max(
             autoCols ? ensureValidCols(dims?.cols) : terminal.cols,
-            minCols,
+            toValue(minCols),
           ),
           Math.max(
             autoRows ? ensureValidRows(dims?.rows) : terminal.rows,
-            minRows,
+            toValue(minRows),
           ),
         )
         onResize?.()

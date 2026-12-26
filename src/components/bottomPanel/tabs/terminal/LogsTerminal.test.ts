@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -23,10 +23,14 @@ const terminalMock = vi.hoisted(() => ({
   clearSelection: vi.fn(),
 }))
 
+const useAutoSizeMock = vi.hoisted(() =>
+  vi.fn((_options: { minCols?: () => number }) => ({ resize: vi.fn() })),
+)
+
 vi.mock<unknown>(import('@/composables/bottomPanelTabs/useTerminal'), () => ({
   useTerminal: vi.fn(() => ({
     terminal: terminalMock,
-    useAutoSize: vi.fn(() => ({ resize: vi.fn() })),
+    useAutoSize: useAutoSizeMock,
   })),
 }))
 
@@ -102,6 +106,39 @@ describe('LogsTerminal', () => {
       expect(terminalMock.write).toHaveBeenCalledWith('log line\n')
     })
   })
+
+  it.for([
+    {
+      label: 'compact screens',
+      matches: true,
+      minCols: Number.NEGATIVE_INFINITY,
+    },
+    { label: 'wide screens', matches: false, minCols: 80 },
+  ])(
+    'uses the expected minimum columns on $label',
+    async ({ matches, minCols }) => {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn((query: string) => ({
+          matches: matches && query === '(width < 768px)',
+          media: query,
+          onchange: null,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        })),
+      )
+      onTestFinished(() => {
+        vi.unstubAllGlobals()
+      })
+
+      renderLogsTerminal()
+
+      await vi.waitFor(() => expect(useAutoSizeMock).toHaveBeenCalled())
+      const options = useAutoSizeMock.mock.calls.at(-1)?.[0]
+      expect(options?.minCols?.()).toBe(minCols)
+    },
+  )
 
   it('resyncs, snaps to tail, and re-subscribes on "reconnected"', async () => {
     renderLogsTerminal()

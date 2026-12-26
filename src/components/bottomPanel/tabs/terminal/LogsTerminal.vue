@@ -20,6 +20,7 @@
 </template>
 
 <script setup lang="ts">
+import { useMediaQuery } from '@vueuse/core'
 import type { Terminal } from '@xterm/xterm'
 import type { Ref } from 'vue'
 import { shallowRef } from 'vue'
@@ -31,6 +32,7 @@ import type { useTerminal } from '@/composables/bottomPanelTabs/useTerminal'
 import BaseTerminal from './BaseTerminal.vue'
 
 const terminal = shallowRef<Terminal>()
+const isCompactWidth = useMediaQuery('(width < 768px)')
 const { errorMessage, loading } = useLogsTerminal(terminal)
 
 const terminalCreated = (
@@ -38,9 +40,15 @@ const terminalCreated = (
   root: Ref<HTMLElement | undefined>,
 ) => {
   // Auto-size terminal to fill container width.
-  // minCols: 80 ensures minimum width for colab environments.
+  // minCols: 80 ensures minimum width for colab environments, except on
+  // compact screens where it would force horizontal scrolling.
   // See https://github.com/comfyanonymous/ComfyUI/issues/6396
-  useAutoSize({ root, autoRows: true, autoCols: true, minCols: 80 })
+  useAutoSize({
+    root,
+    autoRows: true,
+    autoCols: true,
+    minCols: () => (isCompactWidth.value ? Number.NEGATIVE_INFINITY : 80),
+  })
   terminal.value = instance
 }
 </script>
