@@ -1,0 +1,141 @@
+import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
+import { THREAD_ID } from '@e2e/fixtures/agentConversationFixture'
+import { agentNewChatTest as test } from '@e2e/fixtures/agentNewChatFixture'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+
+// Source: FRONT-5476 https://linear.app/comfyorg/issue/FRONT-5476
+// Starting a new chat and then returning to the earlier one from history must
+// show that chat's own workflow tab, never the unavailable notice, and the
+// next send must go to that chat's workflow. Compare the draft-tab case in
+// agentHistoryFocusesDraftTab.spec.ts (#19873).
+const CONVERSATION_CASE = 'agent-rec-three-sequential-adds'
+
+type Step = (
+  harness: AgentConversationHarness,
+  tabName: string,
+) => Promise<void>
+
+const unsavedTab: Step = async () => {}
+const savedTab: Step = async (harness) => {
+  await harness.persistSavedWorkflow()
+  await harness.topbar.saveWorkflowAs('Unsaved Workflow')
+}
+
+const sameTab: Step = async () => {}
+const newTab: Step = async ({ topbar }, tabName) => {
+  await topbar.openBlankWorkflows(1)
+  await expect
+    .poll(async () => (await topbar.getActiveTabName()).trim())
+    .not.toBe(tabName)
+}
+
+const leaveEmpty: Step = async () => {}
+const sendInNewChat: Step = async ({ panel }) => {
+  await panel.getByRole('textbox').fill('Second chat request')
+  await panel.getByRole('button', { name: enMessages.agent.send }).click()
+  await expect(panel.getByTestId('user-message-bubble')).toHaveText([
+    'Second chat request',
+  ])
+}
+
+const workflows = [
+  { label: 'unsaved tab', prepare: unsavedTab },
+  { label: 'saved tab', prepare: savedTab },
+]
+const places = [
+  { label: 'same tab', open: sameTab },
+  { label: 'new tab', open: newTab },
+]
+const newChats = [
+  { label: 'new chat left empty', fill: leaveEmpty },
+  { label: 'new chat sent', fill: sendInNewChat },
+]
+const cases = workflows.flatMap((workflow) =>
+  places.flatMap((place) =>
+    newChats.map((newChat) => ({
+      name: `${workflow.label}, ${place.label}, ${newChat.label}`,
+      prepare: workflow.prepare,
+      open: place.open,
+      fill: newChat.fill,
+    })),
+  ),
+)
+
+test.describe(
+  'Agent returns to an earlier chat after starting a new one',
+  { tag: ['@cloud', '@vue-nodes'] },
+  () => {
+    test.use({ conversationCase: CONVERSATION_CASE, humanOpsHost: 'apply' })
+
+    for (const { name, prepare, open, fill } of cases) {
+      test(`${name}: the earlier chat keeps its workflow`, async ({
+        agentConversation,
+        newChat,
+        page,
+      }) => {
+        test.setTimeout(90_000)
+        const { panel, topbar } = agentConversation
+        const firstPrompt =
+          agentConversation.conversation.turns[0].request.content
+        const unavailable = panel.getByText(
+          enMessages.agent.targetWorkflowUnavailable,
+        )
+        const bubbles = panel.getByTestId('user-message-bubble')
+        const nodeTitles = page.getByTestId('node-title')
+
+        const tabName =
+          await test.step('agent builds nodes in the first chat', async () => {
+            await prepare(agentConversation, '')
+            await agentConversation.runTurns()
+            expect(newChat.postedTurns()).toHaveLength(1)
+            await expect(nodeTitles).not.toHaveCount(0)
+            await expect(unavailable).toBeHidden()
+            return (await topbar.getActiveTabName()).trim()
+          })
+
+        await test.step('user starts a new chat', async () => {
+          await open(agentConversation, tabName)
+          await panel
+            .getByRole('button', { name: enMessages.agent.newChat })
+            .click()
+          await expect(bubbles).toHaveCount(0)
+          await fill(agentConversation, tabName)
+        })
+
+        await test.step('user returns to the first chat from history', async () => {
+          await panel
+            .getByRole('button', { name: enMessages.agent.showChatHistory })
+            .click()
+          const row = panel
+            .getByRole('region', { name: enMessages.agent.historyRecent })
+            .getByRole('button', { name: firstPrompt.slice(0, 60) })
+          await expect(row).toBeEnabled()
+          await row.click()
+          await expect(bubbles).toHaveCount(1)
+          await expect(bubbles).toContainText(firstPrompt.slice(0, 60))
+          await expect(unavailable).toBeHidden()
+          await expect
+            .poll(async () => (await topbar.getActiveTabName()).trim())
+            .toBe(tabName)
+          await expect(nodeTitles).not.toHaveCount(0)
+        })
+
+        await test.step('the next send goes to the first chat and its workflow', async () => {
+          const before = newChat.postedTurns().length
+          await panel.getByRole('textbox').fill('Follow-up for the first chat')
+          await panel
+            .getByRole('button', { name: enMessages.agent.send })
+            .click()
+          await expect.poll(() => newChat.postedTurns().length).toBe(before + 1)
+          const followUp = newChat.postedTurns()[before]
+          expect(followUp.threadId).toBe(THREAD_ID)
+          expect(followUp.body.workflow_id).toBe(
+            agentConversation.conversation.workflow.id,
+          )
+        })
+      })
+    }
+  },
+)
