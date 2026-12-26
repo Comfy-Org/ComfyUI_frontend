@@ -37,6 +37,7 @@ import { flattenWorkflowNodes } from '@/platform/workflow/core/utils/workflowFla
 import {
   collectAllNodes,
   getExecutionIdByNode,
+  getNodeByExecutionId,
   isExecutionPathActive,
 } from '@/utils/graphTraversalUtil'
 import { resolveComboValues } from '@/utils/litegraphUtil'
@@ -138,6 +139,7 @@ function isAssetWidget(widget: IBaseWidget): widget is IAssetWidget {
 }
 
 interface ModelWidgetScanTarget {
+  rootGraph: LGraph
   executionId: NodeExecutionId
   nodeType: string
   candidateWidgetName: string
@@ -281,6 +283,7 @@ function getModelWidgetScanTarget(
     typeof node.isSubgraphNode === 'function' && node.isSubgraphNode()
   if (!isSubgraphNode) {
     return {
+      rootGraph,
       executionId,
       nodeType: node.type,
       candidateWidgetName: widget.name,
@@ -311,6 +314,7 @@ function getModelWidgetScanTarget(
   }
 
   return {
+    rootGraph,
     executionId,
     nodeType: source.sourceNode.type,
     candidateWidgetName: widget.name,
@@ -392,6 +396,26 @@ function scanAssetWidget(
   return candidate
 }
 
+function isValueNodeLive({
+  rootGraph,
+  valueNode,
+  candidateWidgetName,
+  promotedSources,
+}: ModelWidgetScanTarget): boolean {
+  const executionId = getExecutionIdByNode(rootGraph, valueNode)
+  if (
+    !executionId ||
+    getNodeByExecutionId(rootGraph, executionId) !== valueNode
+  ) {
+    return false
+  }
+  if (!promotedSources) return true
+  return (
+    resolveActivePromotedWidgetConsumers(valueNode, candidateWidgetName)
+      .length > 0
+  )
+}
+
 function rewriteModelValue(target: ModelWidgetScanTarget, value: string) {
   target.valueWidget.value = value
   target.valueNode.graph?.incrementVersion()
@@ -466,7 +490,9 @@ function scanComboWidget(
       if (signal?.aborted || inventory.getStatus() !== 'ready') {
         return { isMissing: undefined }
       }
-      if (target.valueWidget.value !== value) return { isMissing: undefined }
+      if (target.valueWidget.value !== value || !isValueNodeLive(target)) {
+        return { isMissing: undefined }
+      }
       return verifyAgainstOptions()
     })
     return candidate

@@ -1,10 +1,8 @@
-import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
 import {
   LGraphEventMode,
   NodeSlotType,
 } from '@comfyorg/graph-model/globalEnums'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { LGraphTriggerEvent } from '@comfyorg/graph-model/graphTriggers'
 import type {
   NodeBeforeRemovedEvent,
@@ -23,7 +21,6 @@ import { getParentExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
  */
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { isGraphLoading } from '@/core/graph/graphLoadState'
-import { onRootGraphReleased } from '@/core/graph/rootGraphRelease'
 import { createPromotionErrorReconciler } from '@/core/graph/subgraph/createPromotionErrorReconciler'
 import { resolvePromotedWidgetSource } from '@/core/graph/subgraph/resolvePromotedWidgetSource'
 import { LiteGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
@@ -229,7 +226,6 @@ function scanSingleNodeErrors(node: LGraphNode): void {
 function scanSingleNodeModelsAndTypes(
   node: LGraphNode,
   pendingVerifications?: Promise<void>[],
-  signal?: AbortSignal,
 ): void {
   const rootGraph = node.graph?.rootGraph
   if (!rootGraph) return
@@ -254,11 +250,7 @@ function scanSingleNodeModelsAndTypes(
   }
   const pendingModels = modelCandidates.filter((c) => c.isMissing === undefined)
   if (pendingModels.length) {
-    const verification = verifyAndAddPendingModels(
-      rootGraph,
-      pendingModels,
-      signal,
-    )
+    const verification = verifyAndAddPendingModels(rootGraph, pendingModels)
     if (pendingVerifications) pendingVerifications.push(verification)
     else void verification
   }
@@ -288,7 +280,6 @@ function scanSingleNodeModelsAndTypes(
 function scanSingleNodeMedia(
   node: LGraphNode,
   pendingVerifications?: Promise<void>[],
-  signal?: AbortSignal,
 ): void {
   const rootGraph = node.graph?.rootGraph
   if (!rootGraph) return
@@ -304,11 +295,7 @@ function scanSingleNodeMedia(
   }
   const pendingMedia = mediaCandidates.filter((c) => c.isMissing === undefined)
   if (pendingMedia.length) {
-    const verification = verifyAndAddPendingMedia(
-      rootGraph,
-      pendingMedia,
-      signal,
-    )
+    const verification = verifyAndAddPendingMedia(rootGraph, pendingMedia)
     if (pendingVerifications) pendingVerifications.push(verification)
     else void verification
   }
@@ -346,32 +333,11 @@ function hasSameNodeOwner(
   )
 }
 
-function abortOnRootGraphRelease(
-  rootGraphId: RootGraphId,
-  scanSignal: AbortSignal | undefined,
-): { signal: AbortSignal; stop: () => void } {
-  const released = new AbortController()
-  const stop = onRootGraphReleased((releasedId) => {
-    if (releasedId === rootGraphId) released.abort()
-  })
-  return {
-    signal: scanSignal
-      ? combineAbortSignals([scanSignal, released.signal])
-      : released.signal,
-    stop,
-  }
-}
-
 async function verifyAndAddPendingModels(
   rootGraphAtScan: LGraph,
   pending: MissingModelCandidate[],
-  scanSignal?: AbortSignal,
 ): Promise<void> {
   const rootGraphIdAtScan = toRootGraphId(rootGraphAtScan.id)
-  const { signal, stop } = abortOnRootGraphRelease(
-    rootGraphIdAtScan,
-    scanSignal,
-  )
   const ownersAtScan = new Map(
     pending.map((candidate) => [
       candidate,
@@ -381,8 +347,8 @@ async function verifyAndAddPendingModels(
     ]),
   )
   try {
-    await verifyAssetSupportedCandidates(pending, signal)
-    if (signal.aborted || rootGraphAtScan.id !== rootGraphIdAtScan) return
+    await verifyAssetSupportedCandidates(pending)
+    if (rootGraphAtScan.id !== rootGraphIdAtScan) return
     const owned = pending.filter((candidate) =>
       hasSameNodeOwner(rootGraphAtScan, candidate, ownersAtScan.get(candidate)),
     )
@@ -394,21 +360,14 @@ async function verifyAndAddPendingModels(
       useMissingModelStore().addMissingModels(rootGraphIdAtScan, verified)
   } catch (error: unknown) {
     console.warn('[useErrorClearingHooks] model verification failed:', error)
-  } finally {
-    stop()
   }
 }
 
 async function verifyAndAddPendingMedia(
   rootGraphAtScan: LGraph,
   pending: MissingMediaCandidate[],
-  scanSignal?: AbortSignal,
 ): Promise<void> {
   const rootGraphIdAtScan = toRootGraphId(rootGraphAtScan.id)
-  const { signal, stop } = abortOnRootGraphRelease(
-    rootGraphIdAtScan,
-    scanSignal,
-  )
   const ownersAtScan = new Map(
     pending.map((candidate) => [
       candidate,
@@ -416,8 +375,8 @@ async function verifyAndAddPendingMedia(
     ]),
   )
   try {
-    await verifyMediaCandidates(pending, { signal })
-    if (signal.aborted || rootGraphAtScan.id !== rootGraphIdAtScan) return
+    await verifyMediaCandidates(pending)
+    if (rootGraphAtScan.id !== rootGraphIdAtScan) return
     const verified = pending.filter(
       (candidate) =>
         hasSameNodeOwner(
@@ -430,8 +389,6 @@ async function verifyAndAddPendingMedia(
       useMissingMediaStore().addMissingMedia(rootGraphIdAtScan, verified)
   } catch (error: unknown) {
     console.warn('[useErrorClearingHooks] media verification failed:', error)
-  } finally {
-    stop()
   }
 }
 
@@ -448,39 +405,27 @@ function scanAddedNode(
 async function runAddedNodeScan(
   rootGraph: LGraph,
   node: LGraphNode,
-  signal: AbortSignal,
 ): Promise<void> {
   const pendingVerifications: Promise<void>[] = []
 
   try {
     await Promise.resolve()
-    if (signalAborted(signal)) return
     scanAddedNode(rootGraph, node, (target) =>
-      scanSingleNodeModelsAndTypes(target, pendingVerifications, signal),
+      scanSingleNodeModelsAndTypes(target, pendingVerifications),
     )
 
     await Promise.resolve()
-    if (signalAborted(signal)) return
     scanAddedNode(rootGraph, node, (target) =>
-      scanSingleNodeMedia(target, pendingVerifications, signal),
+      scanSingleNodeMedia(target, pendingVerifications),
     )
   } finally {
     await Promise.allSettled(pendingVerifications)
   }
 }
 
-interface PendingScanControl {
-  cancel: () => void
-  finish: () => void
-}
-
-function signalAborted(signal: AbortSignal): boolean {
-  return signal.aborted
-}
-
 function scheduleAddedNodeScan(
   node: LGraphNode,
-  pendingScans: Map<LGraphNode, Set<PendingScanControl>>,
+  pendingScans: Map<() => void, LGraphNode>,
 ): void {
   const rootGraph = node.graph?.rootGraph
   if (!rootGraph || isGraphLoading(rootGraph)) return
@@ -493,27 +438,12 @@ function scheduleAddedNodeScan(
     rootGraph,
     executionId,
   )
-  const abortController = new AbortController()
-  const existingScans = pendingScans.get(node)
-  const scansForNode = existingScans ?? new Set<PendingScanControl>()
-  if (!existingScans) {
-    pendingScans.set(node, scansForNode)
-  }
-
   function finish() {
     finishPendingScan()
-    scansForNode.delete(control)
-    if (scansForNode.size === 0) pendingScans.delete(node)
+    pendingScans.delete(finish)
   }
-
-  function cancel() {
-    abortController.abort()
-    finish()
-  }
-
-  const control = { cancel, finish }
-  scansForNode.add(control)
-  void runAddedNodeScan(rootGraph, node, abortController.signal)
+  pendingScans.set(finish, node)
+  void runAddedNodeScan(rootGraph, node)
     .catch((error: unknown) => {
       console.warn('[useErrorClearingHooks] added-node scan failed:', error)
     })
@@ -603,7 +533,7 @@ function dropOutOfScopeMissingMedia(rootGraph: LGraph): void {
 }
 
 export function installErrorClearingHooks(graph: LGraph): () => void {
-  const pendingScans = new Map<LGraphNode, Set<PendingScanControl>>()
+  const pendingScans = new Map<() => void, LGraphNode>()
   let disposed = false
   let pendingOutOfScopeDrop = false
 
@@ -649,7 +579,9 @@ export function installErrorClearingHooks(graph: LGraph): () => void {
 
   const onNodeRemoved = ({ detail: { node } }: NodeBeforeRemovedEvent) => {
     if (disposed) return
-    for (const scan of pendingScans.get(node) ?? []) scan.cancel()
+    for (const [finish, scanned] of pendingScans) {
+      if (scanned === node) finish()
+    }
     const execId = getRemovedNodeExecutionId(graph, node.id)
     removeNodeErrors(graph.rootGraph, node, execId)
     scheduleDropOutOfScopeMissingMedia()
@@ -680,9 +612,7 @@ export function installErrorClearingHooks(graph: LGraph): () => void {
   return () => {
     if (disposed) return
     disposed = true
-    for (const scans of pendingScans.values()) {
-      for (const scan of scans) scan.finish()
-    }
+    for (const finish of pendingScans.keys()) finish()
     for (const node of graph._nodes) {
       restoreNodeHooksRecursive(node)
     }
