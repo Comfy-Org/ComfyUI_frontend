@@ -920,6 +920,26 @@ describe('following a build after the dialog closes', () => {
     expect(toastTitles()).toEqual(['Building portrait-upscale'])
   })
 
+  it('closes a frame that follows no build when Platform reports Escape', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'errors_panel')
+    store.attach(frame)
+
+    receive({ type: 'escape' }, frame)
+
+    expect(store.session).toBeNull()
+  })
+
+  it('hides the frame and keeps following its build when Platform reports Escape', () => {
+    const { store, frame } = startBuild()
+
+    receive({ type: 'escape' }, frame)
+
+    expect(store.isHidden).toBe(true)
+    expect(store.followsBuild).toBe(true)
+  })
+
   it('ignores Keep working from a frame that follows no build', () => {
     const store = usePlatformFrameStore()
     const { frame } = framedWindow()

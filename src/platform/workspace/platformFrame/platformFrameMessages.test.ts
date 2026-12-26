@@ -14,6 +14,7 @@ describe('readFrameMessage', () => {
     { type: 'limit-shown', shown: true },
     { type: 'limit-shown', shown: false },
     { type: 'dismiss' },
+    { type: 'escape' },
     {
       type: 'build-started',
       kind: 'update',

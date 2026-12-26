@@ -2,7 +2,7 @@ import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationF
 import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
 import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 const PLATFORM_ORIGIN = 'https://platform.e2e.test'
 
@@ -28,6 +28,10 @@ interface DialogBox {
 }
 
 interface PlatformFrame {
+  host: Locator
+  closeButton: Locator
+  framedButton: (name: string) => Locator
+  servePage: (body: string) => Promise<void>
   openBuildWizard: () => Promise<void>
   openPreinstall: () => Promise<void>
   openReviewAndUpdate: () => Promise<void>
@@ -113,6 +117,18 @@ export const platformFrameTest = base.extend<{
   platformFrame: async ({ page }, use) => {
     await bootCloudWithPlatformFrame(page)
     await use({
+      host: dialogOf(page),
+      closeButton: dialogOf(page).getByRole('button', { name: 'Close' }),
+      framedButton: (name) =>
+        page
+          .getByTestId('platform-frame')
+          .contentFrame()
+          .getByRole('button', { name }),
+      servePage: async (body) => {
+        await page.route(`${PLATFORM_ORIGIN}/**`, (route) =>
+          route.fulfill({ contentType: 'text/html', body }),
+        )
+      },
       openBuildWizard: () =>
         openFrame(page, { step: 'new', handsOverWorkflow: true }, 'extensions'),
       openPreinstall: () =>
