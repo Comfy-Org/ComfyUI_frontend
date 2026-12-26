@@ -12,6 +12,7 @@ import {
 } from 'vue'
 import { z } from 'zod'
 
+import { matchesBuiltinSkillName } from '@/platform/skills/skillCatalogLookup'
 import {
   lenientJsonSerializer,
   useSafeLocalStorage,
@@ -553,7 +554,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       !previous?.resolvePastedName ||
       !resolved ||
       resolved.resolvePastedName ||
-      previous.name !== resolved.name ||
+      !matchesBuiltinSkillName(previous.name, resolved.name) ||
       previous.scope !== resolved.scope
     )
       return
