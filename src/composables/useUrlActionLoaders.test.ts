@@ -57,6 +57,7 @@ const mocks = vi.hoisted(() => ({
   loadAssets: vi.fn(async () => undefined),
   loadAssetWorkflow: vi.fn(async () => undefined),
   loadLocalHandoff: vi.fn(async () => undefined),
+  loadAgentPrompt: vi.fn(async () => undefined),
   useDeployment: vi.fn(),
   useWorkspace: vi.fn(),
   useProjectWorkflow: vi.fn(),
@@ -163,6 +164,15 @@ vi.mock(import('@/platform/assets/composables/useAssetsUrlLoader'), () => ({
 vi.mock(
   import('@/platform/openOnCloud/composables/useLocalHandoffUrlLoader'),
   () => ({ useLocalHandoffUrlLoader: mocks.useLocalHandoff }),
+)
+vi.mock(
+  import('@/workbench/extensions/agent/composables/agent/useAgentPromptUrlLoader'),
+  () => ({
+    AGENT_PROMPT_PARAM: 'agent_prompt' as const,
+    useAgentPromptUrlLoader: () => ({
+      loadAgentPromptFromUrl: mocks.loadAgentPrompt,
+    }),
+  }),
 )
 vi.mock(
   import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
@@ -518,6 +528,18 @@ describe('useUrlActionLoaders', () => {
     expect(router.currentRoute.value.query).toEqual({ workflow: 'keep-me' })
   })
 
+  it('clears an agent prompt the agent loader left behind, leaving the rest alone', async () => {
+    await router.replace({
+      path: '/',
+      query: { agent_prompt: 'make a cat video', workflow: 'keep-me' },
+    })
+
+    const { runUrlActionLoaders } = useUrlActionLoaders()
+    await runUrlActionLoaders()
+
+    expect(router.currentRoute.value.query).toEqual({ workflow: 'keep-me' })
+  })
+
   it('does not hand back the Stripe params the router still thinks are there', async () => {
     await router.replace({
       path: '/',
@@ -607,6 +629,7 @@ describe('useUrlActionLoaders', () => {
     expect(mocks.loadAssets).toHaveBeenCalledOnce()
     expect(mocks.loadAssetWorkflow).toHaveBeenCalledOnce()
     expect(mocks.loadLocalHandoff).toHaveBeenCalledOnce()
+    expect(mocks.loadAgentPrompt).toHaveBeenCalledOnce()
   })
 
   it('opens the requested workspace before any other loader reads the URL', async () => {
