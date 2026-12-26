@@ -867,6 +867,27 @@ export class ChangeTracker implements WorkflowChangeTracker {
     const getCurrentChangeTracker = () =>
       useWorkflowStore().activeWorkflow?.changeTracker
     const captureState = () => getCurrentChangeTracker()?.captureCanvasState()
+
+    // Keyboard focus can enter a widget without a mouseup. End the previous
+    // edit before the first keystroke so its delayed squash cannot absorb it.
+    function captureTextBoundary(event: FocusEvent) {
+      if (
+        !(event.target instanceof HTMLInputElement) ||
+        event.target.dataset.part !== 'widget-text-input'
+      )
+        return
+      const tracker = getCurrentChangeTracker()
+      if (
+        tracker?.captureCanvasState() &&
+        event.type === 'focusin' &&
+        tracker instanceof ChangeTracker
+      ) {
+        tracker.squashState.cancel()
+      }
+    }
+    window.addEventListener('focusin', captureTextBoundary)
+    window.addEventListener('focusout', captureTextBoundary)
+
     const dialogStore = useDialogStore()
 
     let keyIgnored = false

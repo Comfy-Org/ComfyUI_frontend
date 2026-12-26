@@ -26,6 +26,23 @@ const AGENT_OUTER_SUBGRAPH_ID = '1e10c33b-b40d-4af5-bac8-953551c21d0e'
 export const AGENT_INNER_HOST_ID = 30
 
 export const agentSubgraphNodeDefs: Record<string, ComfyNodeDef> = {
+  AgentLatentSaver: {
+    name: 'AgentLatentSaver',
+    display_name: 'Agent Latent Saver',
+    description: '',
+    category: 'testing',
+    python_module: 'testing',
+    output_node: true,
+    input: {
+      required: {
+        samples: ['LATENT', { forceInput: true }],
+        filename_prefix: ['STRING', { default: 'saved' }],
+      },
+    },
+    output: [],
+    output_is_list: [],
+    output_name: [],
+  },
   AgentClipSource: {
     name: 'AgentClipSource',
     display_name: 'Agent Clip Source',
