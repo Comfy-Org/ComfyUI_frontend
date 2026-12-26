@@ -1021,5 +1021,172 @@ test.describe(
         }
       })
     }
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26045
+    // The peer changes only the first output and one downstream sampler.
+    const editedSteps = 37
+    const feeds = ROOT_FANOUT_IDS.map((id, index) => ({
+      id: 20 + index,
+      feed: [AGENT_SUBGRAPH_HOST_ID, 1, id, 20 + index, 3],
+      steps: 20,
+    }))
+    for (const order of ['disconnect-first', 'edit-first'] as const) {
+      test(`fanout survives adjacent disconnect with consumer edit (${order})`, async ({
+        browser,
+        agentFlagEnabled,
+      }) => {
+        test.setTimeout(150000)
+        const saved = seedWithTwoOutputsAndFanOut()
+        const host = agentSubgraphHostDocFor(saved)
+        const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+        const consumers = (page: Page) =>
+          page.evaluate(() => {
+            const root = window.app!.rootGraph
+            return [20, 21].map((id) => {
+              const node = root.nodes.find((n) => String(n.id) === String(id))!
+              const latent = node.inputs.find(
+                (i) => i.name === 'latent_image',
+              )?.link
+              const link = latent == null ? undefined : root.links.get(latent)
+              return {
+                id,
+                feed: link && [
+                  Number(link.origin_id),
+                  link.origin_slot,
+                  link.id,
+                  Number(link.target_id),
+                  link.target_slot,
+                ],
+                steps: node.widgets?.find((w) => w.name === 'steps')?.value,
+              }
+            })
+          })
+        let savedJson: unknown
+        try {
+          await Promise.all(
+            fresh.tabs.map(async ({ page }) => {
+              await expect
+                .poll(async () => (await slotState(page)).samplerTargets, {
+                  timeout: 15_000,
+                })
+                .toEqual([FIRST_OUTPUT_ID, SECOND_OUTPUT_ID])
+              await expect
+                .poll(() => consumers(page), { timeout: 15_000 })
+                .toEqual(feeds)
+            }),
+          )
+          const disconnect = () =>
+            fresh.broadcast(host.seedDefinition(withoutPeerLink(saved)))
+          const edit = () =>
+            fresh.broadcast(
+              host.apply([
+                {
+                  op: 'set_widget',
+                  node_id: 21,
+                  widget: 'steps',
+                  value: editedSteps,
+                },
+              ]),
+            )
+          const [first, second] = {
+            'disconnect-first': [disconnect, edit],
+            'edit-first': [edit, disconnect],
+          }[order]
+          first()
+          second()
+          const expected = [feeds[0], { ...feeds[1], steps: editedSteps }]
+          await Promise.all(
+            fresh.tabs.map(async ({ page }) => {
+              await expect
+                .poll(
+                  async () => ({
+                    slots: await slotState(page),
+                    consumers: await consumers(page),
+                  }),
+                  { timeout: 15_000 },
+                )
+                .toEqual({
+                  slots: {
+                    outputLinkIds: {
+                      [FIRST_OUTPUT_ID]: [],
+                      [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+                    },
+                    samplerTargets: [SECOND_OUTPUT_ID],
+                    rootFanOut: [20, 21],
+                    rootClip: true,
+                    dangling: [],
+                  },
+                  consumers: expected,
+                })
+            }),
+          )
+          const page = fresh.tabs[0].page
+          const request = page.waitForRequest(
+            (r) =>
+              r.method() === 'POST' &&
+              decodeURIComponent(r.url()).includes('/userdata/workflows/'),
+          )
+          await new Topbar(page).saveWorkflow('retained-consumers')
+          savedJson = (await request).postDataJSON()
+        } finally {
+          await fresh.close()
+        }
+        const persisted = savedJson as {
+          nodes: {
+            id: number
+            widgets_values?: unknown[]
+            inputs?: { name: string; link: number | null }[]
+            outputs?: { name: string; links: number[] | null }[]
+          }[]
+          links: unknown[][]
+          definitions: {
+            subgraphs: {
+              outputs: { id: string; linkIds: number[] }[]
+            }[]
+          }
+        }
+        const node = (id: number) => persisted.nodes.find((n) => n.id === id)!
+        const summary = {
+          hostOutputs: node(AGENT_SUBGRAPH_HOST_ID).outputs?.map((o) => ({
+            name: o.name,
+            links: o.links ?? [],
+          })),
+          fanOutLinks: persisted.links
+            .filter((l) => ROOT_FANOUT_IDS.includes(Number(l[0])))
+            .map((l) => l.slice(0, 5)),
+          consumerFeeds: [20, 21].map(
+            (id) =>
+              node(id).inputs?.find((i) => i.name === 'latent_image')?.link,
+          ),
+          // KSampler serializes steps at widget index 3.
+          consumerSteps: [20, 21].map((id) => node(id).widgets_values?.[3]),
+          defOutputs: Object.fromEntries(
+            persisted.definitions.subgraphs[0].outputs.map((o) => [
+              o.id,
+              o.linkIds,
+            ]),
+          ),
+        }
+        expect(summary).toEqual({
+          hostOutputs: [
+            { name: 'first', links: [] },
+            { name: 'second', links: ROOT_FANOUT_IDS },
+          ],
+          fanOutLinks: ROOT_FANOUT_IDS.map((id, i) => [
+            id,
+            AGENT_SUBGRAPH_HOST_ID,
+            1,
+            20 + i,
+            3,
+          ]),
+          consumerFeeds: ROOT_FANOUT_IDS,
+          consumerSteps: [20, editedSteps],
+          defOutputs: {
+            [FIRST_OUTPUT_ID]: [],
+            [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+          },
+        })
+      })
+    }
   },
 )
