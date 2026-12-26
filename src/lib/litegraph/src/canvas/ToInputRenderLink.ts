@@ -24,7 +24,9 @@ import type { RenderLink } from './RenderLink'
 export class ToInputRenderLink implements RenderLink {
   readonly toType = 'input'
   readonly fromPos: Point
-  readonly fromSlotIndex: SlotIndex
+  get fromSlotIndex(): SlotIndex {
+    return this.node.outputs.indexOf(this.fromSlot)
+  }
   fromDirection: LinkDirection = LinkDirection.RIGHT
 
   constructor(
@@ -40,7 +42,6 @@ export class ToInputRenderLink implements RenderLink {
         `Creating render link for node [${this.node.id}] failed: Slot index not found.`,
       )
 
-    this.fromSlotIndex = outputIndex
     this.fromPos = fromReroute
       ? fromReroute.pos
       : this.node.getOutputPos(outputIndex)

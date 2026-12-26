@@ -119,8 +119,16 @@ import { LayoutSource } from '@/renderer/core/layout/types'
 import { useLinkStore } from '@/stores/linkStore'
 
 import { addNodeMenuEntries, createAddNodeMenuItem } from './canvas/addNodeMenu'
+import {
+  bindLinkDrag,
+  canDisconnectSlot,
+  canStartLinkDrag,
+  getLinkPress,
+  isOtherLinkPointer,
+} from './canvas/bindLinkDrag'
 import { isBreakLinkClick } from './canvas/breakLinkClick'
 import { provideCanvasClass } from './canvas/canvasClassAccess'
+import { createCanvasEditing } from './canvas/canvasEditing'
 import { colorMenuEntries } from './canvas/colorMenuEntries'
 import {
   beginIncrementalDragSnap,
@@ -738,8 +746,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this._setCursor(cursor)
   }
 
-  private _spaceKeyHeld: { draggingCanvas: boolean; readOnly: boolean } | null =
-    null
+  private _spaceKeyHeld: { draggingCanvas: boolean } | null = null
+  readonly editing = createCanvasEditing(this, () => this._updateCursorStyle())
 
   // #region Legacy accessors
   /** @deprecated @inheritdoc {@link LGraphCanvasState.readOnly} */
@@ -748,12 +756,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   set read_only(value: boolean) {
-    const changed = this.state.readOnly !== value
-    this.state.readOnly = value
-    this._updateCursorStyle()
-    if (changed) {
-      this.dispatchEvent('litegraph:read-only-changed', { readOnly: value })
-    }
+    this.editing.request(value)
   }
 
   /**
@@ -1243,11 +1246,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   /** If true, enable drag zoom. Ctrl+Shift+Drag Up/Down: zoom canvas. */
   dragZoomEnabled: boolean = false
-  /** The start position of the drag zoom and original read-only state. */
   private _dragZoomStart: {
     pos: Point
     scale: number
-    readOnly: boolean
   } | null = null
 
   /** If true, enable live selection during drag. Nodes are selected/deselected in real-time. */
@@ -2119,13 +2120,20 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   private _linkConnectorDrop(startDrag?: () => void): void {
     const { graph, linkConnector, pointer } = this
     if (!graph) throw new NullGraphError()
+    if (startDrag && !canStartLinkDrag(linkConnector)) return
 
-    pointer.onDragEnd = (upEvent) => linkConnector.dropLinks(graph, upEvent)
-    pointer.finally = () => {
-      this._autoPan?.stop()
-      this._autoPan = null
-      this.linkConnector.reset(true)
-    }
+    bindLinkDrag(
+      pointer,
+      linkConnector,
+      (upEvent) => linkConnector.dropLinks(graph, upEvent),
+      {
+        started: !startDrag,
+        cleanup: () => {
+          this._autoPan?.stop()
+          this._autoPan = null
+        },
+      },
+    )
 
     this._autoPan = new AutoPanController({
       canvas: this,
@@ -2137,7 +2145,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       },
     })
     pointer.onDragStart = () => {
-      startDrag?.()
+      if (!linkConnector.isConnecting) startDrag?.()
       if (this._spaceKeyHeld) return
       this._autoPan?.updatePointer(this.mouse[0], this.mouse[1])
       this._autoPan?.start()
@@ -2310,6 +2318,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   processMouseDown(e: MouseEvent): void {
+    if (isOtherLinkPointer(this.linkConnector, e)) return
     this._finishDragZoom()
     if (this.state.ghostNodeId != null) {
       if (e.button === 0) this.finalizeGhostPlacement(false)
@@ -2330,14 +2339,15 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       this._dragZoomStart = {
         pos: [e.x, e.y],
         scale: this.ds.scale,
-        readOnly: this.read_only,
       }
-      this.read_only = true
+      this.editing.beginGesture()
       return
     }
 
     const { graph, pointer } = this
     this.adjustMouseEvent(e)
+    if (!e.isPrimary && (e.pointerType === 'touch' || e.pointerType === 'pen'))
+      return
     if (e.isPrimary) {
       pointer.down(e)
       if (queryLinkBadgeHitAtPoint(this, e.canvasX, e.canvasY))
@@ -2521,10 +2531,13 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         break
 
       case 'linkBadge': {
+        if (getLinkPress(linkConnector)) return
         const { link } = target
         if (
           e.shiftKey &&
           target.side === 'output' &&
+          canStartLinkDrag(linkConnector) &&
+          !linkConnector.isConnecting &&
           moveBadgeLinks(linkConnector, graph, [link])
         )
           return this._linkConnectorDrop()
@@ -2538,9 +2551,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
 
       case 'linkBadgeStack': {
+        if (getLinkPress(linkConnector)) return
         if (
           e.shiftKey &&
           target.side === 'output' &&
+          canStartLinkDrag(linkConnector) &&
+          !linkConnector.isConnecting &&
           moveBadgeLinks(linkConnector, graph, target.links)
         )
           return this._linkConnectorDrop()
@@ -2561,7 +2577,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
       case 'subgraphIO': {
         const { ioNode } = target
-        ioNode.onPointerDown(e, pointer, linkConnector)
+        if (ioNode.onPointerDown(e, pointer, linkConnector) === 'blocked')
+          return
         pointer.onClick ??= () => this.processSelect(ioNode, e)
         pointer.onDragStart ??= () =>
           this._startDraggingItems(ioNode, pointer, true)
@@ -2594,6 +2611,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
       case 'link': {
         if (e.shiftKey) {
+          if (!canStartLinkDrag(linkConnector) || linkConnector.isConnecting)
+            return
           linkConnector.dragFromLinkSegment(graph, target.segment)
           this._linkConnectorDrop()
           return
@@ -2804,17 +2823,15 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             return
           }
 
+          const breaksLink = LiteGraph.shift_click_do_break_link_from
+            ? e.shiftKey
+            : isBreakLinkClick(e)
+          if (breaksLink && !canDisconnectSlot(linkConnector)) return
+
           this._linkConnectorDrop(() =>
             linkConnector.dragNewFromOutput(graph, node, output),
           )
-
-          if (LiteGraph.shift_click_do_break_link_from) {
-            if (e.shiftKey) {
-              node.disconnectOutput(i)
-            }
-          } else if (isBreakLinkClick(e)) {
-            node.disconnectOutput(i)
-          }
+          if (breaksLink) node.disconnectOutput(i)
 
           pointer.onDoubleClick = () => node.onOutputDblClick?.(i, e)
           pointer.onClick = () => {
@@ -2862,7 +2879,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           const breaksLink =
             hasInputLink &&
             (isBreakLinkClick(e) || LiteGraph.click_do_break_link_to)
-          if (breaksLink) node.disconnectInput(i, true)
+          if (breaksLink) {
+            if (!canDisconnectSlot(linkConnector)) return
+            node.disconnectInput(i, true)
+          }
           const movesLink =
             hasInputLink &&
             !breaksLink &&
@@ -3178,16 +3198,16 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   private _finishDragZoom(): void {
-    const start = this._dragZoomStart
-    if (!start) return
+    if (!this._dragZoomStart) return
     this._dragZoomStart = null
-    this.read_only = start.readOnly
+    if (!this._spaceKeyHeld) this.editing.endGesture()
   }
 
   /**
    * Called when a mouse move event has to be processed
    */
   processMouseMove(e: PointerEvent): void {
+    if (isOtherLinkPointer(this.linkConnector, e)) return
     if (this._dragZoomStart && !e.buttons) {
       this._finishDragZoom()
       return
@@ -3794,6 +3814,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
    * Called when a mouse up event has to be processed
    */
   processMouseUp(e: PointerEvent): void {
+    if (isOtherLinkPointer(this.linkConnector, e)) return
     if (!e.isPrimary) return
 
     const { graph, pointer } = this
@@ -3884,7 +3905,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (clearRevealedLinks(this)) this.dirty_bgcanvas = true
   }
 
-  processMouseCancel(): void {
+  processMouseCancel(e?: PointerEvent): void {
+    if (e && isOtherLinkPointer(this.linkConnector, e)) return
+    const press = getLinkPress(this.linkConnector)
+    if (press?.pointerId !== undefined) press.interrupt()
     console.warn('Pointer cancel!')
     this.pointer.reset()
     if (clearRevealedLinks(this)) this.dirty_bgcanvas = true
@@ -3950,9 +3974,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     if (e.type == 'keyup' && e.key === ' ') {
       const held = this._spaceKeyHeld
+      const press = getLinkPress(this.linkConnector)
+      if (press) delete press.onInterrupt
       this._spaceKeyHeld = null
       if (held) {
-        this.read_only = held.readOnly
+        if (!this._dragZoomStart) this.editing.endGesture()
         this.dragging_canvas = held.draggingCanvas && this.pointer.isDown
         if (
           this.pointer.isDown &&
@@ -3973,16 +3999,27 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (e.target instanceof Element && e.target.localName == 'input') return
 
     if (e.type == 'keydown') {
-      if (e.key === ' ') {
+      const isSpace = e.key === ' '
+      block_default = isSpace
+      if (isSpace && (!e.repeat || this._spaceKeyHeld)) {
+        const press = getLinkPress(this.linkConnector)
         this._spaceKeyHeld ??= {
           draggingCanvas: this.dragging_canvas,
-          readOnly: this.read_only,
         }
-        this.read_only = true
+        this.editing.beginGesture()
+        if (press) {
+          press.onInterrupt = () => {
+            const held = this._spaceKeyHeld
+            if (!held) return
+            this._spaceKeyHeld = null
+            this._dragZoomStart = null
+            this.dragging_canvas = false
+            this.editing.endGesture()
+          }
+        }
         this._autoPan?.stop()
         this.dragging_canvas =
           this.pointer.isDown || !!this.linkConnector.renderLinks.length
-        block_default = true
       } else if (e.key === 'Escape') {
         clearLinkSelection(this)
         if (this.linkConnector.isConnecting) {

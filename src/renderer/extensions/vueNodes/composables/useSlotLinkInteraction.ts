@@ -11,6 +11,12 @@ import { tryOnScopeDispose, useEventListener } from '@vueuse/core'
 import type { Fn } from '@vueuse/core'
 
 import { useSharedCanvasPositionConversion } from '@/composables/element/useCanvasPositionConversion'
+import {
+  canDisconnectSlot,
+  canStartLinkDrag,
+  getLinkPress,
+  trackLinkPress,
+} from '@/lib/litegraph/src/canvas/bindLinkDrag'
 import { isLinkRevealed } from '@/lib/litegraph/src/canvas/linkRevealState'
 import {
   hasModifierKey,
@@ -28,6 +34,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import type { Reroute } from '@/lib/litegraph/src/Reroute'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -72,6 +79,7 @@ interface SlotPress {
   readonly pointerId: number
   readonly node: LGraphNode | undefined
   readonly withModifier: boolean
+  readonly disconnectWorkflow: LoadedComfyWorkflow | null
 }
 
 interface PointerSession {
@@ -173,6 +181,7 @@ export function useSlotLinkInteraction({
   const conversion = useSharedCanvasPositionConversion()
   const pointerSession = createPointerSession()
   let activeAdapter: LinkConnectorAdapter | null = null
+  let linkPress: ReturnType<typeof trackLinkPress> | undefined
   let autoPan: AutoPanController | null = null
   let press: SlotPress | null = null
   let gesture: GestureState = idleGesture
@@ -200,11 +209,14 @@ export function useSlotLinkInteraction({
       return toPoint(x, y)
     }
 
+    const { fromSlotIndex } = link
+    if (fromSlotIndex < 0) return null
+
     const nodeId = link.node.id
     const isInputFrom = link.toType === 'output'
     const graph = useApp().canvas.graph
     const layout = graph
-      ? getGraphSlotLayout(graph, nodeId, link.fromSlotIndex, isInputFrom)
+      ? getGraphSlotLayout(graph, nodeId, fromSlotIndex, isInputFrom)
       : null
     if (layout) return layout.position
 
@@ -357,11 +369,15 @@ export function useSlotLinkInteraction({
     return null
   }
 
-  const cleanupInteraction = () => {
+  function cleanupInteraction({ dropped = false } = {}) {
+    const workflow =
+      press?.disconnectWorkflow ??
+      (dropped ? useWorkflowStore().activeWorkflow : null)
     autoPan?.stop()
     autoPan = null
     if (press) clearCanvasPointerHistory(press.pointerId)
-    activeAdapter?.reset()
+    linkPress?.finish()
+    linkPress = undefined
     pointerSession.clear()
     press = null
     gesture = idleGesture
@@ -372,6 +388,8 @@ export function useSlotLinkInteraction({
     dragContext.dispose()
     dragReveal.unrevealLinks()
     clearCompatible()
+    if (workflow && workflow === useWorkflowStore().activeWorkflow)
+      workflow.changeTracker.captureCanvasState()
   }
 
   const updatePointerState = (event: PointerEvent) => {
@@ -663,9 +681,8 @@ export function useSlotLinkInteraction({
       activeAdapter?.dropOnCanvas(canvasEvent)
     }
 
-    cleanupInteraction()
+    cleanupInteraction({ dropped: true })
     useApp().canvas.setDirty(true, true)
-    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
   }
 
   const handlePointerUp = (event: PointerEvent) => {
@@ -678,6 +695,7 @@ export function useSlotLinkInteraction({
 
     raf.flush()
     toCanvasPointerEvent(event)
+    linkPress?.interrupt()
     cleanupInteraction()
     useApp().canvas.setDirty(true, true)
   }
@@ -706,6 +724,11 @@ export function useSlotLinkInteraction({
 
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0) return
+    if (
+      !event.isPrimary &&
+      (event.pointerType === 'touch' || event.pointerType === 'pen')
+    )
+      return
     if (!nodeId) return
     if (pointerSession.isActive()) return
     const canvas = useApp().canvas
@@ -717,10 +740,8 @@ export function useSlotLinkInteraction({
     const graph = canvas.graph
     if (!graph) return
 
-    activeAdapter = createLinkConnectorAdapter()
-    if (!activeAdapter) return
-    raf.cancel()
-    dragContext.reset()
+    const adapter = createLinkConnectorAdapter()
+    if (!adapter) return
 
     const layout = getGraphSlotLayout(graph, nodeId, index, type === 'input')
     if (!layout) return
@@ -767,10 +788,6 @@ export function useSlotLinkInteraction({
       event.altKey &&
       !event.shiftKey
 
-    if (shouldBreakExistingInputLink && resolvedNode) {
-      resolvedNode.disconnectInput(index, true)
-    }
-
     if (shouldBatchDisconnectOutputLinks && resolvedNode) {
       resolvedNode.disconnectOutput(index)
       canvas.setDirty(true, true)
@@ -778,6 +795,30 @@ export function useSlotLinkInteraction({
       event.stopPropagation()
       return
     }
+
+    const { linkConnector } = adapter
+    if (shouldBreakExistingInputLink && !canDisconnectSlot(linkConnector))
+      return
+    const disconnected =
+      shouldBreakExistingInputLink && resolvedNode?.disconnectInput(index, true)
+    const disconnectWorkflow = disconnected
+      ? useWorkflowStore().activeWorkflow
+      : null
+    if (!canStartLinkDrag(linkConnector)) {
+      if (
+        disconnectWorkflow &&
+        !getLinkPress(linkConnector)?.capturesDisconnect?.()
+      )
+        disconnectWorkflow.changeTracker.captureCanvasState()
+      return
+    }
+    linkPress = trackLinkPress(linkConnector, () => adapter.reset(), {
+      capturesDisconnect: () =>
+        disconnectWorkflow === useWorkflowStore().activeWorkflow,
+    })
+    activeAdapter = adapter
+    raf.cancel()
+    dragContext.reset()
 
     const baseDirection = isInputSlot
       ? (inputSlot?.dir ?? LinkDirection.LEFT)
@@ -893,6 +934,7 @@ export function useSlotLinkInteraction({
       pointerId: event.pointerId,
       node: resolvedNode ?? undefined,
       withModifier: hasModifierKey(event),
+      disconnectWorkflow,
     }
     gesture = reduceGesture(idleGesture, {
       type: 'down',
@@ -914,6 +956,11 @@ export function useSlotLinkInteraction({
       }),
       useEventListener('pointercancel', handlePointerCancel, {
         capture: true,
+      }),
+      useEventListener('blur', () => {
+        linkPress?.interrupt()
+        cleanupInteraction()
+        canvas.setDirty(true, true)
       }),
     )
     autoPan = new AutoPanController({

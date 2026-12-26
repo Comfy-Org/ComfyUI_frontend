@@ -133,11 +133,9 @@ const lockCommandText = computed(() =>
 )
 
 const setMode = (mode: 'select' | 'hand') => {
-  if (mode === 'select' && isCanvasReadOnly.value) {
-    void commandStore.execute('Comfy.Canvas.Unlock')
-  } else if (mode === 'hand' && !isCanvasReadOnly.value) {
-    void commandStore.execute('Comfy.Canvas.Lock')
-  }
+  void commandStore.execute(
+    mode === 'select' ? 'Comfy.Canvas.Unlock' : 'Comfy.Canvas.Lock',
+  )
   isOpen.value = false
 }
 

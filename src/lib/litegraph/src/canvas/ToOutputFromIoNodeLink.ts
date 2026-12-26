@@ -27,7 +27,9 @@ import type { RenderLink } from './RenderLink'
 export class ToOutputFromIoNodeLink implements RenderLink {
   readonly toType = 'output'
   readonly fromPos: Point
-  readonly fromSlotIndex: SlotIndex
+  get fromSlotIndex(): SlotIndex {
+    return this.node.slots.indexOf(this.fromSlot)
+  }
   fromDirection: LinkDirection = LinkDirection.LEFT
   readonly isIoNodeLink = true
   private readonly presentation: Readonly<LinkPresentation> | undefined
@@ -47,7 +49,6 @@ export class ToOutputFromIoNodeLink implements RenderLink {
       )
     }
 
-    this.fromSlotIndex = inputIndex
     this.fromPos = fromReroute ? fromReroute.pos : fromSlot.pos
     this.presentation = existingLink
       ? useLinkPresentationStore().getPresentation(
