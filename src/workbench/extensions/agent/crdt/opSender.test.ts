@@ -15,7 +15,11 @@ import { api } from '@/scripts/api'
 
 import type { DocOp } from './docFrameClient'
 import type { GraphOperation } from './graphOperations'
-import { WIRE_MAX_BATCH_BYTES, WIRE_MAX_OPS_PER_BATCH } from './opEnvelope'
+import {
+  mintWireOps,
+  WIRE_MAX_BATCH_BYTES,
+  WIRE_MAX_OPS_PER_BATCH,
+} from './opEnvelope'
 import { createOpSender } from './opSender'
 import type { BatchOutcome, OpsResultView } from './opSender'
 
@@ -2539,6 +2543,61 @@ describe('createOpSender', () => {
       ackInFlight()
 
       expect(sender.pendingOps()).toEqual([])
+    })
+  })
+
+  describe('restore', () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
+    const EARLIER_TAB = 'tab-0'
+    const EARLIER_ACTOR = `human:test-user:${EARLIER_TAB}`
+    const restoredOps = (baseVersion: number, author = EARLIER_ACTOR) =>
+      mintWireOps([addNode(1)], { actor: author, baseVersion })
+
+    it("resends an earlier page's op verbatim under the tab that minted it", () => {
+      observedCounter = 200
+      const [held] = restoredOps(90)
+      sender.restore(WORKFLOW, [held])
+
+      expect(sent).toHaveLength(1)
+      expect(sent[0].tab).toBe(EARLIER_TAB)
+      expect(sent[0].ops).toEqual([
+        expect.objectContaining({
+          op_id: held.op_id,
+          actor: EARLIER_ACTOR,
+          base_version: 90,
+          stamp: [90, EARLIER_ACTOR],
+        }),
+      ])
+    })
+
+    it('sends restored ops ahead of queued edits, which then stamp above them', () => {
+      sender.enqueue([addNode(2)])
+      sender.enqueue([addNode(3)])
+      const [held] = restoredOps(90)
+      sender.restore(WORKFLOW, [held])
+      ackInFlight()
+      ackInFlight()
+
+      expect(sent.map(({ tab }) => tab)).toEqual([TAB, EARLIER_TAB, TAB])
+      expect(sent[1].ops[0].op_id).toBe(held.op_id)
+      expect(sent[2].ops[0]).toMatchObject({ node_id: 3, base_version: 91 })
+    })
+
+    it('sends one frame per minting tab', () => {
+      const later = 'human:test-user:tab-9'
+      sender.restore(WORKFLOW, [...restoredOps(90), ...restoredOps(91, later)])
+      ackInFlight()
+
+      expect(sent.map(({ tab }) => tab)).toEqual([EARLIER_TAB, 'tab-9'])
+    })
+
+    it("never sends another user's op", () => {
+      sender.restore(WORKFLOW, restoredOps(90, 'human:other-user:tab-0'))
+
+      expect(sent).toHaveLength(0)
+      expect(settled).toEqual([
+        expect.objectContaining({ state: 'undeliverable' }),
+      ])
     })
   })
 })

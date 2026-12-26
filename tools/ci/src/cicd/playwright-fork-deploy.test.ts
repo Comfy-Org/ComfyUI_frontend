@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { parse } from 'yaml'
@@ -25,8 +25,10 @@ const { steps } = z
         steps: z.array(
           z.object({
             name: z.string().optional(),
+            uses: z.string().optional(),
             run: z.string().optional(),
             env: z.record(z.string(), z.string()).optional(),
+            with: z.record(z.string(), z.unknown()).optional(),
           }),
         ),
       }),
@@ -54,24 +56,53 @@ const pagesControlFiles = [
   'functions/index.js',
 ]
 
-function deployForkReports(prNumber: string) {
-  const root = mkdtempSync(join(tmpdir(), 'fork-playwright-deploy-'))
-  onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+const downloadStep = z
+  .object({ with: z.object({ path: z.string() }) })
+  .parse(steps.find(({ name }) => name === 'Download and Deploy Reports'))
+
+function deployForkReports(
+  prNumber: string,
+  projects = ['chromium-merged', 'cloud'],
+) {
+  const sandbox = mkdtempSync(join(tmpdir(), 'fork-playwright-deploy-'))
+  onTestFinished(() => rmSync(sandbox, { recursive: true, force: true }))
+  const root = join(sandbox, 'workspace')
+  const runnerTemp = join(sandbox, 'runner-temp')
   cpSync(import.meta.dirname, join(root, 'tools/ci/src/cicd'), {
     recursive: true,
   })
+  const context = {
+    github: {
+      token: 'token',
+      repository: 'Comfy-Org/ComfyUI_frontend',
+      server_url: 'https://github.com',
+      run_id: 1,
+      event: { workflow_run: { head_branch: 'main', head_sha: 'sha' } },
+    },
+    runner: { temp: runnerTemp },
+    secrets: {
+      CLOUDFLARE_API_TOKEN: 'token',
+      CLOUDFLARE_ACCOUNT_ID: 'account',
+    },
+    steps: { pr: { outputs: { number: prNumber } } },
+  }
+  const reportsDir = resolve(
+    root,
+    renderTemplate(downloadStep.with.path, context),
+  )
+  mkdirSync(reportsDir, { recursive: true })
 
-  for (const project of ['chromium-merged', 'cloud']) {
-    const report = join(root, 'reports', `playwright-report-${project}`)
+  for (const project of projects) {
+    const report = join(reportsDir, `playwright-report-${project}`)
     mkdirSync(join(report, 'functions'), { recursive: true })
     mkdirSync(join(report, 'data'))
     for (const file of [...reportFiles, ...pagesControlFiles])
       writeFileSync(join(report, file), '')
   }
 
-  const bin = join(root, 'bin')
-  const branchLog = join(root, 'branches.log')
-  const uploadLog = join(root, 'uploads.log')
+  const bin = join(sandbox, 'bin')
+  const branchLog = join(sandbox, 'branches.log')
+  const uploadLog = join(sandbox, 'uploads.log')
   const stubs = {
     wrangler: `#!/bin/bash
 printf '%s\\n' "$@" | sed -n 's/^--branch=//p' >> "${branchLog}"
@@ -86,20 +117,6 @@ echo "https://abc.pages.dev"
     chmodSync(join(bin, name), 0o755)
   }
 
-  const context = {
-    github: {
-      token: 'token',
-      repository: 'Comfy-Org/ComfyUI_frontend',
-      server_url: 'https://github.com',
-      run_id: 1,
-      event: { workflow_run: { head_branch: 'main', head_sha: 'sha' } },
-    },
-    secrets: {
-      CLOUDFLARE_API_TOKEN: 'token',
-      CLOUDFLARE_ACCOUNT_ID: 'account',
-    },
-    steps: { pr: { outputs: { number: prNumber } } },
-  }
   const env = Object.fromEntries(
     Object.entries(deployStep.env).map(([name, value]) => [
       name,
@@ -126,6 +143,8 @@ echo "https://abc.pages.dev"
     status,
     branches: readLines(branchLog),
     uploads: readLines(uploadLog),
+    workspaceHasReports: existsSync(join(root, 'reports')),
+    summary: readLines(join(root, 'playwright-section.md')),
   }
 }
 
@@ -144,6 +163,34 @@ describe('fork Playwright report deploy', () => {
       ...reportFiles.map((file) => `playwright-report-chromium/${file}`),
       ...reportFiles.map((file) => `playwright-report-cloud/${file}`),
     ])
+  })
+
+  it('keeps fork reports outside the checkout', () => {
+    const { status, workspaceHasReports } = deployForkReports('42')
+
+    expect(downloadStep.with.path).toMatch(/^\$\{\{ runner\.temp \}\}\//)
+    expect(workspaceHasReports).toBe(false)
+    expect(status).toBe(0)
+  })
+
+  it('deploys nothing when the fork run uploaded no reports', () => {
+    const { status, branches, summary } = deployForkReports('42', [])
+
+    expect(status).toBe(0)
+    expect(branches).toEqual([])
+    expect(summary).toEqual(['## 🎭 Playwright: ⚠️ No reports to deploy'])
+  })
+
+  it('does not leave the job token in the checkout', () => {
+    const checkout = steps.find(({ name }) => name === 'Checkout repository')
+
+    expect(checkout?.with?.['persist-credentials']).toBe(false)
+  })
+
+  it('prefers a dedicated fork Cloudflare token', () => {
+    expect(deployStep.env.CLOUDFLARE_API_TOKEN).toBe(
+      '${{ secrets.PLAYWRIGHT_FORK_CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}',
+    )
   })
 
   it('refuses to deploy when the branch is not a valid PR preview branch', () => {

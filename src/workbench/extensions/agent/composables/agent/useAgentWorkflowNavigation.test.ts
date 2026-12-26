@@ -10,6 +10,10 @@ import type {
   LoadedComfyWorkflow,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import {
+  getAccountStorageScope,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
@@ -60,6 +64,9 @@ function setup({
   const resolver = {
     cloudIdFor: (tab: ComfyWorkflow) => bindings.workflowIdFor(tab.path),
     storedWorkflowFor: vi.fn(
+      (_workflowId: string): ComfyWorkflow | null => null,
+    ),
+    storedDocumentWorkflowFor: vi.fn(
       (_workflowId: string): ComfyWorkflow | null => null,
     ),
     openWorkflowFor: (workflowId: string) => {
@@ -282,13 +289,39 @@ describe('useAgentWorkflowNavigation', () => {
     it('opens a stored workflow after refreshing and binds its tab', async () => {
       const { navigation, bindings, resolver, workflows } = setup()
       const stored = openTab('workflows/stored.json')
-      resolver.storedWorkflowFor.mockReturnValue(stored)
+      resolver.storedDocumentWorkflowFor.mockReturnValue(stored)
 
       await navigation.navigateToReferenceWorkflow('wf-stored')
 
       expect(resolver.refreshCloudWorkflowIds).toHaveBeenCalled()
       expect(workflows.syncWorkflows).toHaveBeenCalled()
       expect(bindings.tabPathFor('wf-stored')).toBe(stored.path)
+      expect(warnings()).toEqual([])
+    })
+
+    it('opens the original for a reference to its id without taking the chat off the Save As copy', async () => {
+      localStorage.setItem(
+        StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+        JSON.stringify({
+          'wf-portrait': {
+            tabPath: 'workflows/Portrait copy.json',
+            graphId: null,
+            confirmedAt: Date.now(),
+            followsSaveAs: true,
+          },
+        }),
+      )
+      const { navigation, bindings, resolver, service } = setup()
+      const original = openTab('workflows/Portrait.json')
+      resolver.storedDocumentWorkflowFor.mockReturnValue(original)
+
+      await navigation.navigateToReferenceWorkflow('wf-portrait')
+
+      expect(service.openWorkflow).toHaveBeenCalledWith(original)
+      expect(bindings.tabPathFor('wf-portrait')).toBe(
+        'workflows/Portrait copy.json',
+      )
+      expect(bindings.followsSaveAs('wf-portrait')).toBe(true)
       expect(warnings()).toEqual([])
     })
 
