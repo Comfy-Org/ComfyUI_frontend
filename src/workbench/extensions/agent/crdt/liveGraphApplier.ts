@@ -237,6 +237,13 @@ export interface LiveGraphApplierDeps {
    * the user sees is not replaced before it is sent.
    */
   holdsLocalLink?(input: HeldLinkInput): boolean
+  /**
+   * True while this tab's deletion of document interior `nodeId` of
+   * `definitionId` is out for judgement. A frame that would build that
+   * interior is left unapplied, with its links, so a catch-up from a host
+   * that has not judged the deletion yet does not undo it on the canvas.
+   */
+  holdsLocalInteriorDelete?(definitionId: string, nodeId: string): boolean
 }
 
 export interface HeldLinkInput {
@@ -2895,10 +2902,9 @@ export class LiveGraphApplier {
     context: RemoteApplyContext,
     mode: ApplyMode,
   ): void {
-    const { interiorAdds, interiorLinkAdds } = this.withoutHeldRecoveries(
-      graph,
+    const { interiorAdds, interiorLinkAdds } = this.withoutHeldDeletes(
       doc,
-      changes,
+      this.withoutHeldRecoveries(graph, doc, changes),
     )
     const frame = this.frameFailures.at(-1)
     if (
@@ -3031,6 +3037,42 @@ export class LiveGraphApplier {
     }
     return {
       interiorAdds: withoutKeys(changes.interiorAdds, dropNodes),
+      interiorLinkAdds: withoutKeys(changes.interiorLinkAdds, dropLinks),
+    }
+  }
+
+  /**
+   * Drops the interior additions, and the links at them, of document
+   * interiors whose local deletion is still out for judgement. The node is
+   * matched by its document id, so a same-type node is never taken for it.
+   */
+  private withoutHeldDeletes(
+    doc: Y.Doc,
+    changes: Pick<FrameChanges, 'interiorAdds' | 'interiorLinkAdds'>,
+  ): Pick<FrameChanges, 'interiorAdds' | 'interiorLinkAdds'> {
+    const holds = this.deps.holdsLocalInteriorDelete
+    const nodes = changes.interiorAdds
+    if (!holds || !nodes?.size) return changes
+    const dropNodes = new Map<string, Set<string>>()
+    for (const [definitionId, ids] of nodes) {
+      const held = [...ids].filter((id) => holds(definitionId, id))
+      if (held.length) dropNodes.set(definitionId, new Set(held))
+    }
+    if (!dropNodes.size) return changes
+    const dropLinks = new Map<string, Set<string>>()
+    const docLinks = readSubgraphInteriorLinks(doc)
+    for (const [definitionId, keys] of changes.interiorLinkAdds ?? []) {
+      const held = dropNodes.get(definitionId)
+      const links = docLinks.get(definitionId)
+      if (!held || !links) continue
+      const dropped = [...keys].filter((key) => {
+        const link = links.get(key)
+        return !!link && (held.has(link.origin) || held.has(link.target))
+      })
+      if (dropped.length) dropLinks.set(definitionId, new Set(dropped))
+    }
+    return {
+      interiorAdds: withoutKeys(nodes, dropNodes),
       interiorLinkAdds: withoutKeys(changes.interiorLinkAdds, dropLinks),
     }
   }

@@ -110,6 +110,7 @@ export const DEV_EVENT_KINDS = [
   'agent_node_adapters_materialized',
   'local_widget_write_held',
   'local_link_write_held',
+  'local_interior_delete_held',
   'agent_write_overwritten',
 ] as const
 export type DevEventKind = (typeof DEV_EVENT_KINDS)[number]

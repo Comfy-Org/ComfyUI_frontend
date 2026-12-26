@@ -1196,6 +1196,9 @@ function startAgentCrdtFollower(
     // Held like any local write until its echo or rejection, so a frame from
     // another actor arriving before the resend does not overwrite it.
     projection.noteLocalWrites(ops, workflowId)
+    // The catch-up after this subscribe comes from a host that may never
+    // have received these deletions; it must not rebuild what they removed.
+    projection.holdRestoredDeletes(ops, workflowId)
     senderFor(workflowId).restore(workflowId, ops)
   }
   const noteSettledHumanOps = (
@@ -1245,6 +1248,15 @@ function startAgentCrdtFollower(
           readBack,
         )
       if (readBack && readBack.failureCount > 0) markProjectionStale(workflowId)
+      const rebuilt = projection.settleRestoredDeletes(
+        workflowId,
+        outcome.ops,
+        new Set(outcome.state === 'acknowledged' ? outcome.result.applied : []),
+      )
+      if (rebuilt) {
+        reportMaterialized(workflowId, rebuilt.createdNodeIds)
+        if (rebuilt.failureCount > 0) markProjectionStale(workflowId)
+      }
     }
     if (outcome.state === 'acknowledged') compensateAcknowledgedOps(outcome)
     if (disposition === 'discarded') recordUnsynced()

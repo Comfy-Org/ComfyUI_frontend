@@ -419,6 +419,176 @@ test.describe(
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
+    // Document IDs do not advance lastNodeId. The saved counter cannot
+    // tell a held local deletion from an addition missed while offline.
+    const olderId = 2 ** 41 + 50
+    const laterId = 2 ** 41 + 51
+    function addOlderAndRestoreSeed(host: HostDoc) {
+      host.apply([addPrompt(olderId, REPLACEMENT_POS, 'older peer')])
+      // The restored seed is newer than the older addition, but loading
+      // the workflow remaps its ID because the root also owns ID 12.
+      host.apply([
+        { op: 'delete_node', path: [HOST_ID], node_id: 12, removed_links: [] },
+      ])
+      host.apply([addPrompt(12, SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT)])
+    }
+
+    test('reopening a renumbered canvas adds both unseen peer prompts once', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const host = agentSubgraphHostDocFor(seed)
+      const original = [
+        at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+      ]
+      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      let saved: typeof seed
+      try {
+        await expectEveryTab(live.tabs, original)
+        saved = await live.tabs[0].page.evaluate(
+          ([seed]) => window.app!.graph.serialize() as unknown as typeof seed,
+          [seed],
+        )
+      } finally {
+        await live.close()
+      }
+
+      addOlderAndRestoreSeed(host)
+      const later = [1300, 1300]
+      host.apply([addPrompt(laterId, later, 'later peer')])
+      const reopened = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        await expectEveryTab(reopened.tabs, [
+          ...original,
+          at(REPLACEMENT_POS, 'older peer'),
+          at(later, 'later peer'),
+        ])
+      } finally {
+        await reopened.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
+    // The held deletion after a reload of the same tab, which restores the
+    // IndexedDB draft. Offline the draft alone decides the canvas; online the
+    // reattached follower catches up from the host that never got the op.
+    test('a same-context draft reload keeps a held deletion offline and after reattaching', async ({
+      browser,
+      agentFlagEnabled,
+    }, testInfo) => {
+      test.setTimeout(240000)
+      const host = agentSubgraphHostDocFor(seed)
+      addOlderAndRestoreSeed(host)
+      const original = [
+        at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+      ]
+      const before = [...original, at(REPLACEMENT_POS, 'older peer')]
+      const texts = [AGENT_SUBGRAPH_INITIAL_TEXT, AGENT_SUBGRAPH_TWIN_TEXT]
+      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      const observed: Record<string, unknown> = {}
+      const note = async (name: string, value: unknown) => {
+        observed[name] = value
+        await testInfo.attach(`${name}.json`, {
+          body: JSON.stringify(value, null, 2),
+          contentType: 'application/json',
+        })
+      }
+      try {
+        await expectEveryTab(live.tabs, before)
+        const [local, peer] = live.tabs
+        const [socket] = live.sockets
+        await local.nodes.deleteNode(String(olderId))
+        await expectEveryTab([local], original)
+        await expectEveryTab([peer], before)
+
+        // 1. The deletion reached the IndexedDB draft; the host still has it.
+        await expect
+          .poll(() => draftPromptTexts(local.page), { timeout: 15_000 })
+          .toContainEqual(texts)
+        expect(promptTexts(host.projection())).toEqual(
+          [...texts, 'older peer'].sort(),
+        )
+        await note('held-before-reload', socket.heldClientOps())
+        await note(
+          'unsynced-before-reload',
+          await local.page.evaluate(() =>
+            sessionStorage.getItem('Comfy.Agent.UnsyncedHumanOps'),
+          ),
+        )
+        const framesBefore = socket.clientDocFrames().length
+        const subscribesBefore = socket.subscribeCount()
+
+        // 2. Offline reload: the agent socket refuses every connection.
+        await socket.beginAgentOutage()
+        await local.page.reload({ waitUntil: 'domcontentloaded' })
+        await waitForCloudApp(local.page)
+        // The reload restores the open subgraph view with the draft.
+        await expect
+          .poll(() => openGraphIsSubgraph(local.page), { timeout: 30_000 })
+          .toBe(true)
+        await note(
+          'unsynced-after-reload',
+          await local.page.evaluate(() =>
+            sessionStorage.getItem('Comfy.Agent.UnsyncedHumanOps'),
+          ),
+        )
+        await expectEveryTab([local], original)
+        await note(
+          'offline-frames',
+          socket.clientDocFrames().slice(framesBefore),
+        )
+
+        // 3. Online: the outage ends and a new turn reattaches the follower
+        //    to the host, which never received the deletion.
+        const connectionsBefore = socket.connectionCount()
+        socket.endAgentOutage()
+        await expect
+          .poll(() => socket.connectionCount(), { timeout: 60_000 })
+          .toBeGreaterThan(connectionsBefore)
+        await note('refused-during-outage', socket.refusedConnectionCount())
+        const panel = new AgentPanel(local.page)
+        await panel.open()
+        const composer = local.page.getByRole('textbox', {
+          name: 'Describe what you want to create',
+        })
+        const send = local.page.getByRole('button', { name: 'Send' })
+        // The pre-reload thread stays in restoration under this harness, so
+        // a new chat follows the visible workflow instead.
+        await local.page.getByRole('button', { name: 'New chat' }).click()
+        await expect(async () => {
+          await composer.fill('Edit inside the subgraph again')
+          await expect(send).toBeEnabled({ timeout: 2_000 })
+        }).toPass({ timeout: 30_000 })
+        await send.click()
+        await expect
+          .poll(() => socket.subscribeCount(), { timeout: 30_000 })
+          .toBeGreaterThan(subscribesBefore)
+        await note(
+          'online-frames',
+          socket.clientDocFrames().slice(framesBefore),
+        )
+        try {
+          await expectEveryTab([local], original)
+        } finally {
+          await note('online-canvas', await prompts(local.page))
+          await note('online-draft', await draftPromptTexts(local.page))
+          await note('online-host', promptTexts(host.projection()))
+        }
+      } finally {
+        const body = JSON.stringify(observed, null, 2)
+        console.log(`observed ${body}`)
+        await testInfo.attach('observed.json', {
+          body,
+          contentType: 'application/json',
+        })
+        await live.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
     // A deletion the host never received, then a reload of the same tab.
     // Offline the IndexedDB draft decides the canvas; once the tab reattaches
     // it must resend the deletion rather than accept the host's catch-up.
@@ -510,6 +680,168 @@ test.describe(
     })
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5027261798
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
+    // The reattached tab holds its restored deletion through the host's
+    // catch-up. When the host then refuses the resent deletion, the prompt
+    // is still in the document and must come back on that tab's canvas.
+    test('a reloaded tab rebuilds a held deletion the host refuses on resend', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const host = agentSubgraphHostDocFor(seed)
+      addOlderAndRestoreSeed(host)
+      const original = [
+        at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+      ]
+      const before = [...original, at(REPLACEMENT_POS, 'older peer')]
+      const texts = [AGENT_SUBGRAPH_INITIAL_TEXT, AGENT_SUBGRAPH_TWIN_TEXT]
+      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await expectEveryTab(live.tabs, before)
+        const [local, peer] = live.tabs
+        const [socket] = live.sockets
+        await local.nodes.deleteNode(String(olderId))
+        await expectEveryTab([local], original)
+        await expect
+          .poll(() => draftPromptTexts(local.page), { timeout: 15_000 })
+          .toContainEqual(texts)
+        const subscribesBefore = socket.subscribeCount()
+
+        await socket.beginAgentOutage()
+        socket.dropHeldClientOps()
+        await local.page.reload({ waitUntil: 'domcontentloaded' })
+        await waitForCloudApp(local.page)
+        await expect
+          .poll(() => openGraphIsSubgraph(local.page), { timeout: 30_000 })
+          .toBe(true)
+        await expectEveryTab([local], original)
+
+        // The host turns the resent deletion away.
+        socket.rejectHumanBatches(1)
+        const connectionsBefore = socket.connectionCount()
+        socket.endAgentOutage()
+        await expect
+          .poll(() => socket.connectionCount(), { timeout: 60_000 })
+          .toBeGreaterThan(connectionsBefore)
+        const panel = new AgentPanel(local.page)
+        await panel.open()
+        const composer = local.page.getByRole('textbox', {
+          name: 'Describe what you want to create',
+        })
+        const send = local.page.getByRole('button', { name: 'Send' })
+        // The pre-reload thread stays in restoration under this harness, so
+        // a new chat follows the visible workflow instead.
+        await local.page.getByRole('button', { name: 'New chat' }).click()
+        await expect(async () => {
+          await composer.fill('Edit inside the subgraph again')
+          await expect(send).toBeEnabled({ timeout: 2_000 })
+        }).toPass({ timeout: 30_000 })
+        await send.click()
+        await expect
+          .poll(() => socket.subscribeCount(), { timeout: 30_000 })
+          .toBeGreaterThan(subscribesBefore)
+
+        await expectEveryTab([local, peer], before)
+        expect(promptTexts(host.projection())).toEqual(
+          [...texts, 'older peer'].sort(),
+        )
+      } finally {
+        await live.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
+    // The hold names one document interior. A same-type prompt a peer added
+    // while the tab was away arrives in the same catch-up and is still built.
+    test('a reloaded tab holds only its own deletion while a peer prompt arrives', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const host = agentSubgraphHostDocFor(seed)
+      addOlderAndRestoreSeed(host)
+      const original = [
+        at(FIRST_POS, AGENT_SUBGRAPH_INITIAL_TEXT),
+        at(SECOND_POS, AGENT_SUBGRAPH_TWIN_TEXT),
+      ]
+      const before = [...original, at(REPLACEMENT_POS, 'older peer')]
+      const texts = [AGENT_SUBGRAPH_INITIAL_TEXT, AGENT_SUBGRAPH_TWIN_TEXT]
+      const later = [1300, 1300]
+      const live = await openTwoTabs(browser, agentFlagEnabled, host)
+      try {
+        await expectEveryTab(live.tabs, before)
+        const [local, peer] = live.tabs
+        const [socket] = live.sockets
+        await local.nodes.deleteNode(String(olderId))
+        await expectEveryTab([local], original)
+        await expect
+          .poll(() => draftPromptTexts(local.page), { timeout: 15_000 })
+          .toContainEqual(texts)
+        const [held] = socket.heldClientOps()
+        const subscribesBefore = socket.subscribeCount()
+
+        await socket.beginAgentOutage()
+        socket.dropHeldClientOps()
+        await local.page.reload({ waitUntil: 'domcontentloaded' })
+        await waitForCloudApp(local.page)
+        await expect
+          .poll(() => openGraphIsSubgraph(local.page), { timeout: 30_000 })
+          .toBe(true)
+        await expectEveryTab([local], original)
+
+        // A peer adds a same-type prompt the reloaded tab has never seen.
+        // Only the peer is attached; the reloaded tab gets it in catch-up.
+        live.sockets[1].send(
+          host.apply([addPrompt(laterId, later, 'later peer')]),
+        )
+        await expectEveryTab([peer], [...before, at(later, 'later peer')])
+
+        const connectionsBefore = socket.connectionCount()
+        socket.endAgentOutage()
+        await expect
+          .poll(() => socket.connectionCount(), { timeout: 60_000 })
+          .toBeGreaterThan(connectionsBefore)
+        const panel = new AgentPanel(local.page)
+        await panel.open()
+        const composer = local.page.getByRole('textbox', {
+          name: 'Describe what you want to create',
+        })
+        const send = local.page.getByRole('button', { name: 'Send' })
+        // The pre-reload thread stays in restoration under this harness, so
+        // a new chat follows the visible workflow instead.
+        await local.page.getByRole('button', { name: 'New chat' }).click()
+        await expect(async () => {
+          await composer.fill('Edit inside the subgraph again')
+          await expect(send).toBeEnabled({ timeout: 2_000 })
+        }).toPass({ timeout: 30_000 })
+        await send.click()
+        await expect
+          .poll(() => socket.subscribeCount(), { timeout: 30_000 })
+          .toBeGreaterThan(subscribesBefore)
+        await expect
+          .poll(() => socket.heldClientOps().map((op) => op.op_id), {
+            timeout: 30_000,
+          })
+          .toContain(held.op_id)
+
+        // Unjudged: the deleted prompt stays gone, the peer prompt is built.
+        await expectEveryTab([local], [...original, at(later, 'later peer')])
+
+        socket.releaseEveryHeldClientOp()
+        await expectEveryTab(
+          [local, peer],
+          [...original, at(later, 'later peer')],
+        )
+        expect(promptTexts(host.projection())).toEqual(
+          [...texts, 'later peer'].sort(),
+        )
+      } finally {
+        await live.close()
+      }
+    })
+
     test('dropping a nested definition preserves its sibling and local additions', async ({
       browser,
       agentFlagEnabled,
