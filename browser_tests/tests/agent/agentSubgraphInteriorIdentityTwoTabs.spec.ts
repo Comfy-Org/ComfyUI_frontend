@@ -1040,11 +1040,12 @@ test.describe(
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26082#discussion_r5058972241
     // The reloaded tab saves again after the host's stale catch-up, while
     // its resent deletion is still unjudged. That save, the acknowledgement
     // after it, and a reopen or independent import of the save all keep the
     // deleted prompt gone, and a prompt a peer adds later arrives once.
-    test('a save after a stale catch-up keeps a held deletion through its acknowledgement', async ({
+    test('a save after a stale catch-up keeps a held deletion through a second reconnect', async ({
       browser,
       agentFlagEnabled,
     }) => {
@@ -1058,6 +1059,8 @@ test.describe(
       const before = [...original, at(REPLACEMENT_POS, 'older peer')]
       const texts = [AGENT_SUBGRAPH_INITIAL_TEXT, AGENT_SUBGRAPH_TWIN_TEXT]
       const later = [1300, 1300]
+      const finalTexts = [...texts, 'updated peer'].sort()
+      const finalCanvas = [...original, at(later, 'updated peer')]
       const after = [...original, at(later, 'later peer')]
       const live = await openTwoTabs(browser, agentFlagEnabled, host)
       let saved: typeof seed
@@ -1080,23 +1083,29 @@ test.describe(
           [...texts, 'older peer'].sort(),
         )
 
-        // Another save while the deletion is unjudged. Shortcuts need canvas
-        // focus.
-        const save = local.page.waitForRequest(
-          (request) =>
-            request.method() === 'POST' &&
-            /\/api\/userdata\/workflows(%2F|\/)/i.test(request.url()),
-          { timeout: 15_000 },
-        )
-        const canvas = local.page.locator('#graph-canvas')
-        await canvas.focus()
-        await expect(canvas).toBeFocused()
-        await canvas.press('ControlOrMeta+s')
-        // The tab is still temporary, so the save asks for a name first.
-        const dialog = local.page.getByRole('dialog')
-        await expect(dialog).toBeVisible()
-        await dialog.getByRole('textbox').press('Enter')
-        saved = (await save).postDataJSON() as typeof seed
+        async function saveWorkflow(temporary: boolean) {
+          const canvas = local.page.locator('#graph-canvas')
+          await canvas.focus()
+          await expect(canvas).toBeFocused()
+          const save = local.page.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              /\/api\/userdata\/workflows(%2F|\/)/i.test(response.url()),
+            { timeout: 15_000 },
+          )
+          await canvas.press('ControlOrMeta+s')
+          if (temporary) {
+            const dialog = local.page.getByRole('dialog')
+            await expect(dialog).toBeVisible()
+            await dialog.getByRole('textbox').press('Enter')
+          }
+          const response = await save
+          expect(response.ok()).toBe(true)
+          return response.request().postDataJSON() as typeof seed
+        }
+
+        // Name the temporary workflow while the deletion is unjudged.
+        saved = await saveWorkflow(true)
         expect(promptTexts(saved)).toEqual(texts)
         await expectEveryTab([local], original)
 
@@ -1117,13 +1126,25 @@ test.describe(
         expect((await draftPromptTexts(local.page)).flat()).not.toContain(
           'older peer',
         )
+
+        // Only the peer sees this edit during the second outage. Wait for
+        // catch-up on the local canvas before saving the named workflow.
+        await socket.beginAgentOutage()
+        live.sockets[1].send(setText(host, laterId, 'updated peer'))
+        await expectEveryTab([peer], finalCanvas)
+        await expectEveryTab([local], after)
+        await reattach(local, socket)
+        await expectEveryTab([local], finalCanvas)
+
+        saved = await saveWorkflow(false)
+        expect(promptTexts(saved)).toEqual(finalTexts)
       } finally {
         await live.close()
       }
 
       const reopened = await openTwoTabs(browser, agentFlagEnabled, host, saved)
       try {
-        await expectEveryTab(reopened.tabs, after)
+        await expectEveryTab(reopened.tabs, finalCanvas)
       } finally {
         await reopened.close()
       }
@@ -1136,7 +1157,7 @@ test.describe(
         saved,
       )
       try {
-        await expectEveryTab(imported.tabs, original)
+        await expectEveryTab(imported.tabs, finalCanvas)
       } finally {
         await imported.close()
       }
