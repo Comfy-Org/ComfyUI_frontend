@@ -74,7 +74,7 @@ describe('fork Storybook artifact contract', () => {
       'Handle Storybook Completion — deploy and generate section',
     )
 
-    expect(sanitize.run).toContain('sanitize-fork-storybook-artifact.sh')
+    expect(sanitize.run).toContain('sanitize-fork-pages-artifact.sh')
     expect(sanitize.env?.FORK_STORYBOOK_DIR).toBe(download.with?.path)
     expect(deploy.env?.STORYBOOK_DIR).toBe(download.with?.path)
     expect(steps.indexOf(download)).toBeLessThan(steps.indexOf(sanitize))
