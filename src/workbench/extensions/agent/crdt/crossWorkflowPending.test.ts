@@ -770,6 +770,29 @@ describe('a held edit across a reload of the same tab', () => {
     ).toBeLessThan(clientState.sendOps.mock.invocationCallOrder[0])
   })
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26079#discussion_r5059230615
+  it("lifts a background workflow's discarded deletion without the active workflow's sequence", async () => {
+    const userId = ref<string | null>('user-a')
+    const actor = 'human:user-a:tab-before-reload'
+    const ownDelete = { ...heldDelete, actor, stamp: [4, actor] }
+    heldState.take.mockReturnValueOnce([{ lineageSeq: 7, ops: [ownDelete] }])
+    const { workflowId } = mountFollower('wf-a', { userId })
+    ackResubscribe('wf-a', 7)
+    await switchWorkflow(workflowId, 'wf-b')
+    ackResubscribe('wf-b')
+    bridge().lastSequence = 40
+    projectionState.liftRestoredDeletes.mockClear()
+
+    userId.value = 'user-b'
+    await nextTick()
+
+    expect(projectionState.liftRestoredDeletes).toHaveBeenCalledWith(
+      'wf-a',
+      [expect.objectContaining({ op_id: 'held-delete-op' })],
+      0,
+    )
+  })
+
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/25924#discussion_r5057288734
   it('forgets the holds earlier pages left when the signed-in user changes', async () => {
     const userId = ref<string | null>('user-a')
