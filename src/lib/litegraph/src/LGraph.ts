@@ -392,14 +392,17 @@ function moveCanvasesOffReleasedSubgraphs(
   for (const canvas of canvases) {
     const { graph } = canvas
     if (!graph || !released.has(graph)) continue
-    try {
-      canvas.setGraph(rootGraph)
-    } catch (error) {
-      reportError(error, {
-        surface: 'graph',
-        errorType: 'error_moving_canvas_off_released_subgraph',
-        context: { subgraphId: graph.id },
-      })
+    for (let attempt = 0; attempt < 2 && canvas.graph === graph; attempt++) {
+      try {
+        canvas.setGraph(rootGraph)
+      } catch (error) {
+        if (attempt > 0) continue
+        reportError(error, {
+          surface: 'graph',
+          errorType: 'error_moving_canvas_off_released_subgraph',
+          context: { subgraphId: graph.id },
+        })
+      }
     }
   }
 }

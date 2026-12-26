@@ -118,7 +118,6 @@ const sessionTest = test.extend<{
         pending = true
         heldRead.resolve(route)
       })
-      // Keep the consent modal from covering the account menu during identity verification.
       accountSwitch.holdWorkspaceList()
       await accountSwitch.signInInAnotherTab('A')
       await comfyPage.currentUserPopover.open()
@@ -144,7 +143,6 @@ const sessionTest = test.extend<{
     await use({
       route: await heldRead.promise,
       beginSwitch() {
-        // Reuse the gate holding A's rereads, then re-arm for later switches.
         const active = (gate ??= deferred<void>())
         return () => {
           active.resolve()
@@ -333,7 +331,6 @@ sessionTest.describe(
           void fetch(url)
         }, url)
         const second = await reread
-        // The synthetic settings endpoint should answer HEAD while GET waits.
         const first = await Promise.race([
           second.response().then(() => 'GET'),
           page.evaluate(async (url) => {
@@ -398,7 +395,6 @@ sessionTest.describe(
   () => {
     sessionTest.use({ agentConsentWebSession: true })
 
-    /** Hold the first consent GET sent with each listed account's session cookie. */
     async function holdReads(
       page: Page,
       accounts: readonly (keyof typeof SWITCHED_ACCOUNTS)[],
@@ -449,8 +445,6 @@ sessionTest.describe(
           })
 
           await test.step(`Reads settle out of order: ${order.join(', ')}`, async () => {
-            // A and B answer "accepted" after they stopped being the active account.
-            // C's own read answers with the fixture's "not set" response.
             const settle = {
               A: () => settleConsentRead(heldLookup.route, 'delayed'),
               B: async () => settleConsentRead(await heldRead('B'), 'delayed'),
@@ -487,7 +481,7 @@ sessionTest.describe(
       )
 
     sessionTest(
-      "control: account C's own accepted read does hide the card",
+      "control: account C's own accepted read lets C send a message",
       async ({ comfyPage, agentPanel, switchSession, heldLookup }) => {
         const heldRead = await holdReads(comfyPage.page, ['B', 'C'])
         await switchSession('B', { offer: false })
@@ -496,10 +490,16 @@ sessionTest.describe(
         await settleConsentRead(await heldRead('B'), 'aborted')
         await settleConsentRead(heldLookup.route, 'aborted')
         await comfyPage.nextFrame()
+        await expect(agentPanel.openButton).toBeHidden()
         await expect(agentPanel.consentDialog).toHaveCount(0)
         await settleConsentRead(await heldRead('C'), 'delayed')
         await comfyPage.nextFrame()
+        await expect(agentPanel.openButton).toBeVisible()
         await expect(agentPanel.composer).toBeVisible()
+        await expect(agentPanel.consentDialog).toHaveCount(0)
+        const prompt = 'Describe my workflow'
+        await agentPanel.sendMessage(prompt)
+        await agentPanel.expectUserMessages([prompt])
         await expect(agentPanel.consentDialog).toHaveCount(0)
       },
     )

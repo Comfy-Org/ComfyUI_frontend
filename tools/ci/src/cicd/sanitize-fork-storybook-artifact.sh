@@ -23,7 +23,7 @@ server_side_entries=(_worker.js _routes.json functions _headers _redirects)
 
 for entry in "${server_side_entries[@]}"; do
   if [[ -e "$root/$entry" || -L "$root/$entry" ]]; then
-    echo "Stripping $entry from the fork Storybook artifact" >&2
+    echo "Stripping $entry from the fork artifact" >&2
     rm -rf -- "${root:?}/$entry"
   fi
 done
