@@ -74,7 +74,7 @@
       @fetch-metadata="handleFetchMetadata"
       @upload="handleUploadModel"
       @close="handleClose"
-      @import-another="resetWizard"
+      @restart-import="resetWizard"
     />
   </div>
 </template>
