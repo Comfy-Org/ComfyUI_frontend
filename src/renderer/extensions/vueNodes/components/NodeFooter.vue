@@ -183,6 +183,7 @@ import { useI18n } from 'vue-i18n'
 import { RenderShape } from '@/lib/litegraph/src/litegraph'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import type { NodeErrorSeverity } from '@/renderer/extensions/vueNodes/utils/nodeErrorState'
+import { getErrorSeverityTone } from '@/utils/errorSeverityTone'
 
 const { t } = useI18n()
 
@@ -217,7 +218,7 @@ const errorLabel = computed(() =>
   t(errorSeverity === 'error' ? 'g.error' : 'rightSidePanel.errors'),
 )
 const errorColorClass = computed(() =>
-  errorSeverity !== 'error'
+  getErrorSeverityTone(errorSeverity) !== 'destructive'
     ? 'bg-warning text-warning-foreground hover:bg-warning/90'
     : 'bg-destructive text-white hover:bg-destructive/90',
 )
