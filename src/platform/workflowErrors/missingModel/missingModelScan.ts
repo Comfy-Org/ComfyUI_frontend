@@ -210,6 +210,14 @@ export function scanAllModelCandidates(
   return candidates
 }
 
+function hasModelFileValue(widget: IBaseWidget): boolean {
+  return (
+    (isAssetWidget(widget) || isComboWidget(widget)) &&
+    typeof widget.value === 'string' &&
+    isModelFileName(widget.value)
+  )
+}
+
 /** Scan a single node's widgets for missing model candidates (OSS immediate resolution). */
 export function scanNodeModelCandidates(
   rootGraph: LGraph,
@@ -227,6 +235,7 @@ export function scanNodeModelCandidates(
     ? promotedInputWidgets(node)
     : (node.widgets ?? [])
   if (!widgets.length) return []
+  if (!isSubgraphNode && !widgets.some(hasModelFileValue)) return []
 
   const executionId = getExecutionIdByNode(rootGraph, node)
   if (!executionId) return []

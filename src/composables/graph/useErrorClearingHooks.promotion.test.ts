@@ -1,3 +1,4 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -76,6 +77,38 @@ describe('link ownership error surface', () => {
         }),
       ]),
     )
+  })
+
+  it('does not report media unlinked inside a muted subgraph', async () => {
+    const subgraph = createTestSubgraph()
+    const rootGraph = subgraph.rootGraph
+    const upstream = new LGraphNode('ImageSource')
+    upstream.addOutput('image', 'COMBO')
+    subgraph.add(upstream)
+    const node = new LGraphNode('LoadImage', 'LoadImage')
+    const input = node.addInput('image', 'COMBO')
+    const widget = node.addWidget(
+      'combo',
+      'image',
+      'missing.png',
+      () => undefined,
+      { values: [] },
+    )
+    input.widget = { name: widget.name }
+    subgraph.add(node)
+    const host = createTestSubgraphNode(subgraph, { id: 65 })
+    host.mode = LGraphEventMode.NEVER
+    rootGraph.add(host)
+    installErrorClearingHooks(rootGraph)
+    const link = upstream.connect(0, node, 0)
+    assert.exists(link, 'Expected media input link')
+
+    node.disconnectInput(0, true)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(
+      useMissingMediaStore().missingMediaCandidatesFor(rootIdOf(rootGraph)),
+    ).toBeNull()
   })
 })
 

@@ -1,13 +1,19 @@
 import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 // oxlint-disable no-misused-spread
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import type {
   LGraph,
-  LGraphNode,
   Subgraph,
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import {
   collectAllNodes,
   collectFromNodes,
@@ -1880,6 +1886,181 @@ describe('graphTraversalUtil', () => {
 
         expect(executionIds).toEqual(['2:10', '2:11'])
       })
+    })
+  })
+
+  describe('execution IDs in a live graph', () => {
+    function addNode(graph: LGraph | Subgraph, id: number): LGraphNode {
+      const node = new LGraphNode('test')
+      node.id = toNodeId(id)
+      graph.add(node)
+      return node
+    }
+
+    function addHost(
+      parentGraph: LGraph | Subgraph,
+      subgraph: Subgraph,
+      id: number,
+    ): SubgraphNode {
+      const host = createTestSubgraphNode(subgraph, { id, parentGraph })
+      parentGraph.add(host)
+      return host
+    }
+
+    function executionIds(rootGraph: LGraph, graph: Subgraph, id: number) {
+      const node = graph.getNodeById(toNodeId(id))
+      assert.exists(node)
+      return {
+        byNode: getExecutionIdByNode(rootGraph, node),
+        inGraph: getExecutionIdForNodeInGraph(rootGraph, graph, id),
+        selected: getExecutionIdsForSelectedNodes([node]),
+      }
+    }
+
+    function resolvedAs(executionId: string) {
+      return {
+        byNode: executionId,
+        inGraph: executionId,
+        selected: [executionId],
+      }
+    }
+
+    function unreachable(localId: string) {
+      return { byNode: null, inGraph: localId, selected: [] }
+    }
+
+    it('uses the bare node ID in the root graph', () => {
+      const rootGraph = createTestRootGraph()
+      const node = addNode(rootGraph, 42)
+
+      expect(getExecutionIdByNode(rootGraph, node)).toBe('42')
+      expect(getExecutionIdForNodeInGraph(rootGraph, rootGraph, 42)).toBe('42')
+      expect(getExecutionIdsForSelectedNodes([node])).toEqual(['42'])
+    })
+
+    it('includes every host from the root to a nested node', () => {
+      const rootGraph = createTestRootGraph()
+      const outer = createTestSubgraph({ rootGraph })
+      const middle = createTestSubgraph({ rootGraph })
+      const inner = createTestSubgraph({ rootGraph })
+      addHost(rootGraph, outer, 10)
+      addHost(outer, middle, 20)
+      addHost(middle, inner, 30)
+      addNode(outer, 1)
+      addNode(middle, 2)
+      addNode(inner, 3)
+
+      expect(executionIds(rootGraph, outer, 1)).toEqual(resolvedAs('10:1'))
+      expect(executionIds(rootGraph, middle, 2)).toEqual(resolvedAs('10:20:2'))
+      expect(executionIds(rootGraph, inner, 3)).toEqual(
+        resolvedAs('10:20:30:3'),
+      )
+    })
+
+    it('uses the first instance in root node order, not the lowest ID', () => {
+      const rootGraph = createTestRootGraph()
+      const shared = createTestSubgraph({ rootGraph })
+      addNode(shared, 1)
+      addHost(rootGraph, shared, 20)
+      addHost(rootGraph, shared, 10)
+
+      expect(executionIds(rootGraph, shared, 1)).toEqual(resolvedAs('20:1'))
+    })
+
+    it('uses a deeper instance found depth first over a later shallow one', () => {
+      const rootGraph = createTestRootGraph()
+      const outer = createTestSubgraph({ rootGraph })
+      const shared = createTestSubgraph({ rootGraph })
+      addNode(shared, 1)
+      addHost(outer, shared, 30)
+      addHost(rootGraph, outer, 20)
+      addHost(rootGraph, shared, 10)
+
+      expect(executionIds(rootGraph, shared, 1)).toEqual(resolvedAs('20:30:1'))
+    })
+
+    it('has no path to a definition that nothing instantiates', () => {
+      const rootGraph = createTestRootGraph()
+      const orphan = createTestSubgraph({ rootGraph })
+      addNode(orphan, 1)
+      addNode(rootGraph, 2)
+
+      expect(executionIds(rootGraph, orphan, 1)).toEqual(unreachable('1'))
+    })
+
+    it('has no path to a graph that belongs to another root', () => {
+      const rootGraph = createTestRootGraph()
+      const otherRoot = createTestRootGraph()
+      const foreign = createTestSubgraph({ rootGraph: otherRoot })
+      const node = addNode(foreign, 1)
+      addHost(otherRoot, foreign, 10)
+
+      expect(getExecutionIdByNode(rootGraph, node)).toBeNull()
+      expect(getExecutionIdForNodeInGraph(rootGraph, foreign, 1)).toBe('1')
+      expect(getExecutionIdByNode(otherRoot, node)).toBe('10:1')
+    })
+
+    it('follows subgraph instances added and removed between calls', () => {
+      const rootGraph = createTestRootGraph()
+      const outer = createTestSubgraph({ rootGraph })
+      const shared = createTestSubgraph({ rootGraph })
+      addNode(shared, 1)
+      addHost(rootGraph, outer, 10)
+
+      expect(executionIds(rootGraph, shared, 1)).toEqual(unreachable('1'))
+
+      const shallow = addHost(rootGraph, shared, 20)
+      expect(executionIds(rootGraph, shared, 1)).toEqual(resolvedAs('20:1'))
+
+      const nested = addHost(outer, shared, 30)
+      expect(executionIds(rootGraph, shared, 1)).toEqual(resolvedAs('10:30:1'))
+
+      outer.remove(nested)
+      expect(executionIds(rootGraph, shared, 1)).toEqual(resolvedAs('20:1'))
+
+      rootGraph.remove(shallow)
+      expect(getExecutionIdForNodeInGraph(rootGraph, shared, 1)).toBe('1')
+    })
+
+    it('follows root nodes reordered between calls', () => {
+      const rootGraph = createTestRootGraph()
+      const shared = createTestSubgraph({ rootGraph })
+      addNode(shared, 1)
+      addHost(rootGraph, shared, 10)
+      addHost(rootGraph, shared, 20)
+
+      expect(executionIds(rootGraph, shared, 1)).toEqual(resolvedAs('10:1'))
+
+      rootGraph._nodes.reverse()
+
+      expect(executionIds(rootGraph, shared, 1)).toEqual(resolvedAs('20:1'))
+    })
+
+    it('resolves a node added to a subgraph after an earlier call', () => {
+      const rootGraph = createTestRootGraph()
+      const subgraph = createTestSubgraph({ rootGraph })
+      addNode(subgraph, 1)
+      addHost(rootGraph, subgraph, 10)
+
+      expect(executionIds(rootGraph, subgraph, 1)).toEqual(resolvedAs('10:1'))
+
+      addNode(subgraph, 2)
+
+      expect(executionIds(rootGraph, subgraph, 2)).toEqual(resolvedAs('10:2'))
+    })
+
+    it('returns null for a node removed between calls', () => {
+      const rootGraph = createTestRootGraph()
+      const subgraph = createTestSubgraph({ rootGraph })
+      const node = addNode(subgraph, 1)
+      addHost(rootGraph, subgraph, 10)
+
+      expect(getExecutionIdByNode(rootGraph, node)).toBe('10:1')
+
+      subgraph.remove(node)
+
+      expect(getExecutionIdByNode(rootGraph, node)).toBeNull()
+      expect(getExecutionIdForNodeInGraph(rootGraph, subgraph, 1)).toBe('10:1')
     })
   })
 

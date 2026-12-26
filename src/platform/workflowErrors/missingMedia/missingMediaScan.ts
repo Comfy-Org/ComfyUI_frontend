@@ -95,13 +95,25 @@ function resolveMediaMissingState(
   return filepath.includes('/') ? undefined : true
 }
 
+/** Whether any widget on the node selects a media file. */
+export function hasMediaWidget(node: LGraphNode): boolean {
+  const nodeDefStore = useNodeDefStore()
+  return !!node.widgets?.some(
+    (widget) =>
+      isComboWidget(widget) &&
+      !!mediaTypeFromSpec(
+        nodeDefStore.getInputSpecForWidget(node, widget.name),
+      ),
+  )
+}
+
 /** Scan media; includeTemp is only for known deletions, not verification. */
 export function scanNodeMediaCandidates(
   rootGraph: LGraph,
   node: LGraphNode,
   { includeTemp = false }: { includeTemp?: boolean } = {},
 ): MissingMediaCandidate[] {
-  if (!node.widgets?.length) return []
+  if (!node.widgets?.length || !hasMediaWidget(node)) return []
 
   const executionId = getExecutionIdByNode(rootGraph, node)
   if (!executionId) return []

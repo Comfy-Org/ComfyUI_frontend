@@ -40,6 +40,7 @@ export const useDeprecatedNodesStore = defineStore('deprecatedNodes', () => {
       return
     }
     nodeTypes.value = mapUniqueNodes(rootGraph, (node) => {
+      if (!nodeDefinition(node)?.deprecated) return undefined
       const nodeId = getExecutionIdByNode(rootGraph, node)
       if (!nodeId || !isExecutionPathActive(rootGraph, nodeId)) return undefined
       return entryFor(node, nodeId)
