@@ -193,6 +193,13 @@ export interface AgentSessionDeps {
    */
   refreshCredentialDuringTurns?: boolean
   workspaceId?: () => string | null
+  /**
+   * The signed-in account and workspace the panel is serving, or null while a
+   * workspace switch is in progress. A transcript read releases an
+   * interrupted-turn hold only when this is non-null and unchanged since the
+   * read was sent, so a late answer cannot release a queue across a switch.
+   */
+  accountScope?: () => string | null
   workflow?: {
     /** Resolve fresh versus restored startup before asynchronous hydration. */
     initialize?(hasThread: boolean): void
@@ -712,8 +719,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
     onModelUnavailable,
     refreshCredentialDuringTurns = false,
     workspaceId,
+    accountScope = () => '',
     workflow,
   } = deps
+
+  /** Whether `scope`, captured when a read was sent, still owns the panel. */
+  function isScopeCurrent(scope: string | null): boolean {
+    return scope !== null && accountScope() === scope
+  }
   const threadStorageKey = (): string =>
     StorageKeys.agentThread(getAccountStorageScope())
   clearLegacyAgentStorage()
@@ -1462,14 +1475,17 @@ export function useAgentSession(deps: AgentSessionDeps) {
     isCurrent: () => boolean,
     restoredWorkflow?: { workflowId: string | undefined },
     onRestoreFailed?: () => void,
-    heldAtRead?: InterruptedTurn,
+    heldAtRead?: { record: InterruptedTurn; scope: string | null },
   ): Promise<boolean> {
     if (conversationStore.threadId !== threadId || !isCurrent()) return false
     installHydration(threadId, history)
     // The installed transcript now speaks for the thread: a running turn in
-    // it took the active slot, a terminal row ended the turn.
-    if (heldAtRead !== undefined)
-      conversationStore.forgetInterruptedTurn(threadId, { record: heldAtRead })
+    // it took the active slot, a terminal row ended the turn. Only for the
+    // account and workspace the read was sent from.
+    if (heldAtRead !== undefined && isScopeCurrent(heldAtRead.scope))
+      conversationStore.forgetInterruptedTurn(threadId, {
+        record: heldAtRead.record,
+      })
     drainPendingAskNotices(threadId)
     drainHydration(buffer)
     if (
@@ -1899,7 +1915,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
         const buffer = armHydration(threadId, forThreadLoad)
         // Only a hold that already existed when this read was sent can be
         // answered by it; a newer one is left for a newer read.
-        const heldAtRead = conversationStore.interruptedTurnFor(threadId)
+        const heldRecord = conversationStore.interruptedTurnFor(threadId)
+        const heldAtRead =
+          heldRecord === undefined
+            ? undefined
+            : { record: heldRecord, scope: accountScope() }
         let fetched = false
         try {
           const history = await fetchTranscript(threadId)
@@ -3757,8 +3777,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function isConfirmationCurrent(
     threadId: string,
     held: InterruptedTurn,
+    scope: string | null,
   ): boolean {
     if (stopped || conversationStore.threadId !== threadId) return false
+    if (!isScopeCurrent(scope)) return false
     const activeTurnId = conversationStore.activeTurnId
     if (conversationStore.interruptedTurnFor(threadId) === held)
       return activeTurnId === null
@@ -3807,13 +3829,16 @@ export function useAgentSession(deps: AgentSessionDeps) {
           setTimeout(resolve, INTERRUPTED_TURN_CONFIRM_BACKOFF_MS * attempt),
         )
       if (!stillHoldsInterruptedTurn(threadId, held)) return
+      // A read sent during a workspace switch can never release the hold.
+      const scope = accountScope()
+      if (scope === null) return
       let attemptLive = true
       let deadline: ReturnType<typeof setTimeout> | undefined
       try {
         await Promise.race([
           hydrateFromServer(
             threadId,
-            () => attemptLive && isConfirmationCurrent(threadId, held),
+            () => attemptLive && isConfirmationCurrent(threadId, held, scope),
             { failureNotice: 'inline_notice' },
           ),
           new Promise<void>((resolve) => {

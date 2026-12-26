@@ -234,6 +234,29 @@ describe('useAgentConversationStore', () => {
       expect(store.interruptedTurnFor('th')).toBeUndefined()
     })
 
+    it("a release for one thread never releases another thread's record", () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th')
+      store.startTurn(T1)
+      store.stashActiveTurn()
+      store.setThreadId('th-other')
+      store.hydrate([])
+      store.startTurn(T2)
+      store.rememberInterruptedTurns()
+      store.abortActiveTurn('panel-teardown')
+      store.dropBackgroundTurns('panel-teardown')
+      const other = store.interruptedTurnFor('th-other')
+      const held = store.interruptedTurnFor('th')
+      assert(other && held)
+
+      store.forgetInterruptedTurn('th', { record: other })
+      store.forgetInterruptedTurn('th', { turnId: T2 })
+      expect(store.interruptedTurnFor('th')).toBe(held)
+      store.forgetInterruptedTurn('th', { record: held })
+      expect(store.interruptedTurnFor('th')).toBeUndefined()
+      expect(store.interruptedTurnFor('th-other')).toBe(other)
+    })
+
     it('treats a held thread as busy for every send gate', () => {
       const store = useAgentConversationStore()
       store.setThreadId('th')

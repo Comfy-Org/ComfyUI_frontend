@@ -219,6 +219,33 @@ async function expectRemountReadSettled(
   await nextFrames(page)
 }
 
+/** One confirming attempt's deadline plus its longest backoff, with margin. */
+const READS_QUIET_MS = 8000
+
+/**
+ * Waits until at least `min` reads have failed and none has been attempted
+ * for longer than one confirming attempt plus its backoff, so no confirmation
+ * is still running.
+ */
+async function expectReadsQuiet(turn: TurnState, min: number): Promise<void> {
+  let seen = -1
+  let quietSince = Date.now()
+  await expect
+    .poll(
+      () => {
+        if (turn.reads !== seen) {
+          seen = turn.reads
+          quietSince = Date.now()
+        }
+        return (
+          turn.failedReads >= min && Date.now() - quietSince > READS_QUIET_MS
+        )
+      },
+      { timeout: 60_000, intervals: [250] },
+    )
+    .toBe(true)
+}
+
 function cancelAnswer(status: 202 | 404 | 409) {
   return status === 202
     ? { ...jsonRoute({ status: 'cancelling' }), status }
@@ -312,6 +339,9 @@ test.describe(
   },
   () => {
     test.use({ agentConsentWebSession: false, connectWebSocketToServer: false })
+    // Each Stop confirmation is up to three reads bounded at 5s each, and
+    // several cases wait one out; the cloud project's 15s default cannot.
+    test.setTimeout(120_000)
 
     for (const mode of ['ok', '503', 'network'] as const) {
       test(`holds the queued prompt until the turn completes, then sends it once (${mode})`, async ({
@@ -484,10 +514,12 @@ test.describe(
       await dropSignInInAnotherTab(page)
       await expectRemountReadSettled(page, '503', turn, agentPanel.root)
       // Only once the reconnect's confirming re-reads have all failed is every
-      // read that follows one of Stop's own.
-      await expect
-        .poll(() => turn.failedReads, { timeout: 30_000 })
-        .toBe(FAILED_READ_ATTEMPTS['503'] * (1 + CONFIRM_ATTEMPTS))
+      // read that follows one of Stop's own. A second reconnect can add a
+      // confirmation, so wait for reads to go quiet rather than for a count.
+      await expectReadsQuiet(
+        turn,
+        FAILED_READ_ATTEMPTS['503'] * (1 + CONFIRM_ATTEMPTS),
+      )
       await nextFrames(page)
 
       turn.parked = []

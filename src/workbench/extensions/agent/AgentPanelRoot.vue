@@ -705,6 +705,14 @@ const {
   onAskResolved: forgetApproval,
   refreshCredentialDuringTurns: !isCloud,
   workspaceId: () => workspaceStore.activeWorkspaceId ?? null,
+  accountScope: () =>
+    workspaceStore.isSwitching
+      ? null
+      : JSON.stringify([
+          authStore.userId ?? null,
+          workspaceStore.activeWorkspaceId ?? null,
+          workspaceStore.workspaceTransitionGeneration,
+        ]),
   workflow: {
     initialize: agentPanelStore.initializeTargetTracking,
     current: targetWorkflowTurnContext,
