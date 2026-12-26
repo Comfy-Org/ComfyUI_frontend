@@ -137,9 +137,10 @@ const InputSlotStub = defineComponent({
     index: { type: Number, required: true },
     slotData: { type: Object, required: true },
     standalone: { type: Boolean, default: false },
+    nodeType: { type: String, default: undefined },
   },
   template:
-    '<div data-testid="input-slot" :data-index="index" :data-name="slotData.name" :data-standalone="standalone" />',
+    '<div data-testid="input-slot" :data-index="index" :data-name="slotData.name" :data-standalone="standalone" :data-node-type="nodeType" />',
 })
 
 const AppInputStub = defineComponent({
@@ -675,6 +676,25 @@ describe('WidgetGrid', () => {
       'true',
     )
     expect(screen.getByTestId('app-input')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('passes the node type to widget input sockets, which look up their tooltips by it', () => {
+    render(WidgetGrid, {
+      props: {
+        nodeId: toNodeId(1),
+        nodeType: 'TestNode',
+        processedWidgets: [widget('seed', 'number', 0)],
+      },
+      global: {
+        plugins: [testI18n],
+        stubs: { AppInput: AppInputStub, InputSlot: InputSlotStub },
+      },
+    })
+
+    expect(screen.getByTestId('input-slot')).toHaveAttribute(
+      'data-node-type',
+      'TestNode',
+    )
   })
 
   it('renders connection-suppressed widgets as input sockets without controls', () => {
