@@ -4,7 +4,15 @@ import CanvasBanner from '@comfyorg/design-system/common/CanvasBanner'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { useMutationObserver, useResizeObserver } from '@vueuse/core'
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import {
+  computed,
+  onMounted,
+  onUnmounted,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { measuredVisibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
@@ -42,6 +50,7 @@ const visibleState = computed(() => {
   return state
 })
 const BANNER_OBSTACLES = '.minimap-main-container, [data-toast-stack]'
+const bannerSlot = useTemplateRef<HTMLDivElement>('bannerSlot')
 const insets = shallowRef<CanvasBannerInsets | null>(null)
 const obstacleElements = shallowRef<HTMLElement[]>([])
 const isShown = computed(() => visibleState.value !== null)
@@ -51,6 +60,7 @@ function measureInsets() {
   if (!panel) return
   insets.value = canvasBannerInsets({
     panel: panel.getBoundingClientRect(),
+    bannerHeight: bannerSlot.value?.getBoundingClientRect().height ?? 0,
     minimap: document
       .querySelector('.minimap-main-container')
       ?.getBoundingClientRect(),
@@ -69,6 +79,7 @@ function refreshObstacles() {
   measureInsets()
 }
 
+useResizeObserver(bannerSlot, measureInsets)
 useResizeObserver(() => obstacleElements.value, measureInsets)
 useMutationObserver(
   () => (isShown.value ? document.body : null),
@@ -221,6 +232,7 @@ onUnmounted(() => {
   <Teleport v-if="teleportTarget" :to="teleportTarget">
     <div
       v-if="visibleState"
+      ref="bannerSlot"
       data-testid="agent-graph-banner-slot"
       class="pointer-events-none absolute inset-x-2 bottom-8 flex justify-center"
       :style="insetStyle"

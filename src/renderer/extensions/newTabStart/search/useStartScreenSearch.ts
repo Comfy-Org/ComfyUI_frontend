@@ -3,13 +3,31 @@ import {
   createTemplateSearchIndex,
   searchTemplates,
 } from '@comfyorg/shared-frontend-utils/templateSearch'
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { uniqBy } from 'es-toolkit'
+import {
+  computed,
+  effectScope,
+  onScopeDispose,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 import type { Ref } from 'vue'
 
+import { i18n } from '@/i18n'
+import { useCatalogTemplateSource } from '@/platform/workflow/templates/composables/useCatalogTemplateSource'
 import { isTemplateVisibleForDistributions } from '@/platform/workflow/templates/composables/useTemplateFiltering'
+import { useTemplateQuery } from '@/platform/workflow/templates/composables/useTemplateQuery'
+import type { TemplateQuery } from '@/platform/workflow/templates/composables/useTemplateQuery'
+import { toCatalogLocale } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
+import { toCatalogTemplateInfo } from '@/platform/workflow/templates/utils/catalogTemplateInfo'
 import { templateDistributions } from '@/platform/workflow/templates/utils/templateDistributions'
-import { resolveCuratedTemplates } from '@/renderer/extensions/firstRunTour/gettingStarted/tutorialCards'
+import {
+  CURATED_TEMPLATE_IDS,
+  FALLBACK_TEMPLATE_IDS,
+  resolveCuratedTemplates,
+} from '@/renderer/extensions/firstRunTour/gettingStarted/tutorialCards'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 import { matchRecentWorkflows } from './recentWorkflows'
@@ -25,6 +43,14 @@ import {
 const LOADING_DELAY_MS = 150
 const LOADING_MIN_VISIBLE_MS = 200
 const POPULAR_ROWS = 15
+const CATALOG_SEARCH_FILTERS: Omit<TemplateQuery, 'q'> = {
+  category: 'all',
+  isApp: false,
+  models: [],
+  tags: [],
+  runsOn: [],
+  sort: 'relevance',
+}
 
 /** A loading flag that skips quick loads and, once shown, stays up long enough not to flash. */
 export function useSteadyLoading(
@@ -78,25 +104,88 @@ export function useStartScreenSearch(
   const templatesStore = useWorkflowTemplatesStore()
   const systemStatsStore = useSystemStatsStore()
 
+  const catalogSource = useCatalogTemplateSource()
+
+  const trimmed = computed(() => query.value.trim())
+  const locale = computed(() => i18n.global.locale.value)
+
+  const queryScope = effectScope()
+  const templateQuery = shallowRef<ReturnType<typeof useTemplateQuery>>()
+  function startTemplateQuery(): void {
+    templateQuery.value ??= queryScope.run(() =>
+      useTemplateQuery(
+        ref(CATALOG_SEARCH_FILTERS),
+        query,
+        computed(() => toCatalogLocale(locale.value)),
+        computed(() => !active.value || trimmed.value === ''),
+      ),
+    )
+  }
+
   const isFetchingCatalog = ref(false)
+  let popularLocale: string | undefined
+
+  async function fetchCatalog(): Promise<void> {
+    const requestedLocale = locale.value
+    isFetchingCatalog.value = true
+    try {
+      if (!templatesStore.isLoaded) await templatesStore.loadWorkflowTemplates()
+      await templatesStore.resolveTemplatesByName([
+        ...CURATED_TEMPLATE_IDS,
+        ...FALLBACK_TEMPLATE_IDS,
+      ])
+      await templatesStore.resolvePopularTemplates(POPULAR_ROWS)
+      if (catalogSource.source() === 'catalog') popularLocale = requestedLocale
+      startTemplateQuery()
+    } finally {
+      isFetchingCatalog.value = false
+    }
+  }
+
   watch(
-    active,
-    (isActive) => {
-      if (!isActive || templatesStore.isLoaded || isFetchingCatalog.value)
-        return
-      isFetchingCatalog.value = true
-      void templatesStore
-        .loadWorkflowTemplates()
-        .finally(() => (isFetchingCatalog.value = false))
+    [active, locale],
+    () => {
+      if (!active.value || isFetchingCatalog.value) return
+      const needsPopular = () =>
+        catalogSource.source() === 'catalog' && popularLocale !== locale.value
+      if (!templatesStore.isLoaded || needsPopular()) void fetchCatalog()
+      else startTemplateQuery()
     },
     { immediate: true },
   )
 
-  const trimmed = computed(() => query.value.trim())
-  const isPending = useSteadyLoading(isFetchingCatalog, {
+  const searchState = computed(() => templateQuery.value?.state.value)
+  watch(searchState, (state, previous) => {
+    if (state?.mode === 'server' && state.status === 'ready')
+      templatesStore.rememberCatalogTemplates(
+        state.page.items,
+        state.page.snapshotIds,
+      )
+    if (state?.mode === 'browser' && previous?.mode === 'server')
+      void templatesStore.loadStaticTemplates()
+  })
+
+  const catalogAnswer = computed(() => {
+    const state = searchState.value
+    return state?.mode === 'server' &&
+      state.status === 'ready' &&
+      state.query.q === trimmed.value
+      ? state.page
+      : undefined
+  })
+  const isAwaitingAnswer = computed(
+    () =>
+      templatesStore.loadingStaticTemplates ||
+      (searchState.value?.mode === 'server' && !catalogAnswer.value),
+  )
+
+  const isSlowFetch = useSteadyLoading(isFetchingCatalog, {
     delayMs: LOADING_DELAY_MS,
     minVisibleMs: LOADING_MIN_VISIBLE_MS,
   })
+  const isPending: Readonly<Ref<boolean>> = computed(
+    () => isSlowFetch.value || (trimmed.value !== '' && isAwaitingAnswer.value),
+  )
   const isShown = computed(
     () => trimmed.value !== '' && (isPending.value || !isFetchingCatalog.value),
   )
@@ -123,7 +212,10 @@ export function useStartScreenSearch(
             ? template
             : undefined
         },
-        enhancedTemplates: openable.value.templates,
+        enhancedTemplates: [
+          ...templatesStore.catalogTemplateList.filter(openable.value.canOpen),
+          ...openable.value.templates,
+        ],
       },
       POPULAR_ROWS,
     ),
@@ -133,19 +225,28 @@ export function useStartScreenSearch(
     createTemplateSearchIndex(openable.value.templates),
   )
 
+  const matchedTemplates = computed<TemplateInfo[]>(() => {
+    const catalogMatches = (catalogAnswer.value?.items ?? [])
+      .map(toCatalogTemplateInfo)
+      .filter(openable.value.canOpen)
+    const localMatches = searchTemplates(searchIndex.value, trimmed.value, {
+      everyTerm: true,
+    })
+      .map((name) => templatesStore.getTemplateByName(name))
+      .filter((template) => template !== undefined)
+    return uniqBy([...catalogMatches, ...localMatches], ({ name }) => name)
+  })
+
   const results = computed(() => {
-    if (!trimmed.value || isFetchingCatalog.value) return NO_RESULTS
+    if (!trimmed.value || isFetchingCatalog.value || isAwaitingAnswer.value)
+      return NO_RESULTS
     return groupStartScreenResults({
       recent: matchRecentWorkflows(
         recentRows.value,
         trimmed.value,
         RECENT_RESULT_ROWS,
       ),
-      templates: searchTemplates(searchIndex.value, trimmed.value, {
-        everyTerm: true,
-      })
-        .map((name) => templatesStore.getTemplateByName(name))
-        .filter((template) => template !== undefined),
+      templates: matchedTemplates.value,
       canAskAgent: canAskAgent.value,
     })
   })
