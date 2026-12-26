@@ -412,6 +412,51 @@ function ambiguousSamplerWorkflow(): typeof subgraphWorkflow {
   return workflow as unknown as typeof subgraphWorkflow
 }
 
+const CONTENT_TWIN_DOC_ID = 20
+const CONTENT_TWIN_LIVE_ID = 42
+
+/**
+ * The document holds an unlinked prompt 20 that no root node collides with.
+ * The canvas the tab opens holds the user's own prompt 42 in its place, with
+ * the same position and text: content matches, but nothing says LiteGraph
+ * renumbered 20 to 42.
+ */
+function contentTwinWorkflows(): {
+  doc: typeof subgraphWorkflow
+  canvas: typeof subgraphWorkflow
+} {
+  type LooseNode = {
+    id: number
+    pos: number[]
+    inputs: Record<string, unknown>[]
+    outputs: Record<string, unknown>[]
+  } & Record<string, unknown>
+  const withPrompt = (id: number) => {
+    const workflow = structuredClone(subgraphWorkflow) as unknown as {
+      definitions: {
+        subgraphs: { nodes: LooseNode[]; state: Record<string, unknown> }[]
+      }
+    }
+    const definition = workflow.definitions.subgraphs[0]
+    const prompt = definition.nodes.find((node) => node.id === 10)
+    assert(prompt, 'Subgraph asset is missing prompt 10')
+    definition.nodes.push({
+      ...structuredClone(prompt),
+      id,
+      pos: [prompt.pos[0], prompt.pos[1] + 640],
+      widgets_values: ['the user placed this prompt'],
+      inputs: prompt.inputs.map((input) => ({ ...input, link: null })),
+      outputs: prompt.outputs.map((output) => ({ ...output, links: [] })),
+    })
+    definition.state = { ...definition.state, lastNodeId: id }
+    return workflow as unknown as typeof subgraphWorkflow
+  }
+  return {
+    doc: withPrompt(CONTENT_TWIN_DOC_ID),
+    canvas: withPrompt(CONTENT_TWIN_LIVE_ID),
+  }
+}
+
 async function expectConverged(host: HostDoc, tabs: Tab[]): Promise<void> {
   await expect
     .poll(
@@ -999,6 +1044,50 @@ test.describe(
             .definitions?.subgraphs[0].nodes.map((node) => node.type)
             .sort((a, b) => a.localeCompare(b)),
         ).toEqual(['CLIPTextEncode', 'CLIPTextEncode', 'KSampler', 'KSampler'])
+        await expectHostSurvives(host, [first.tab])
+      } finally {
+        await first.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5057854996
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5057879856
+    test('FE-5428 does not delete a document interior whose only tie to the deleted node is matching content', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(120000)
+      const { doc, canvas } = contentTwinWorkflows()
+      const host = agentSubgraphHostDoc(doc)
+      const sockets: AgentFollowerHostSocket[] = []
+      const first = await openTab(
+        browser,
+        agentFlagEnabled,
+        host,
+        sockets,
+        canvas,
+      )
+      try {
+        const own = String(CONTENT_TWIN_LIVE_ID)
+        await expect(first.tab.nodes.getNodeLocator(own)).toBeVisible()
+        await first.tab.nodes.deleteNode(own)
+        await expect(first.tab.nodes.getNodeLocator(own)).toBeHidden()
+        // A later add flushes the delete, if one were minted, ahead of it.
+        const marker = await humanAdd(first.tab.page, 'KSampler', [100, 1400])
+        await expect
+          .poll(() =>
+            first.tab.socket
+              .heldClientOps()
+              .map((op) => `${op.op} ${'node_id' in op ? op.node_id : ''}`),
+          )
+          .toEqual([`add_node ${marker}`])
+        drain(first.tab)
+        expect(rejectedHumanOps(first.tab)).toEqual([])
+        expect(
+          zComfyWorkflow
+            .parse(host.projection())
+            .definitions?.subgraphs[0].nodes.map((node) => String(node.id)),
+        ).toContain(String(CONTENT_TWIN_DOC_ID))
         await expectHostSurvives(host, [first.tab])
       } finally {
         await first.close()

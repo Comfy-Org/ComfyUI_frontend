@@ -2913,9 +2913,10 @@ export class LiveGraphApplier {
       return undefined
     // LiteGraph renumbers an interior only when a node outside the definition
     // holds its id. Without that collision, or a pairing proven by links or by
-    // the load that renumbered it, the pairing may be a positional guess.
+    // the load that renumbered it, the pairing may be a guess: a count, a
+    // position, or a replacement with the seed's position and widgets.
     if (
-      pairedWithoutProof(mapping, docId) &&
+      renumberedWithoutEvidence(mapping, docId) &&
       !heldOutsideDefinition(rootGraph, definitionId, docId)
     )
       return undefined
@@ -3295,6 +3296,7 @@ export class LiveGraphApplier {
         if (liveId === existing.id) mapping.delete(docId)
       mapping.set([...owners][0], existing.id)
       mapping.unproven.delete([...owners][0])
+      mapping.byContent.delete([...owners][0])
       if (!recorded) this.setInteriorIds(definitionId, mapping)
     }
     return undefined
@@ -3309,6 +3311,7 @@ export class LiveGraphApplier {
     const mapping = recorded ?? new InteriorMapping()
     mapping.set(nodeId, liveId)
     mapping.unproven.delete(nodeId)
+    mapping.byContent.delete(nodeId)
     if (!recorded) this.setInteriorIds(definitionId, mapping)
   }
 
@@ -4740,6 +4743,12 @@ class InteriorMapping extends Map<string, NodeId> {
    * a deletion.
    */
   readonly unproven = new Set<string>()
+  /**
+   * Document ids paired on matching position and widgets alone. That may
+   * route an inbound deletion, but it is no evidence LiteGraph renumbered the
+   * node: a replacement the user placed where the seed was matches as well.
+   */
+  readonly byContent = new Set<string>()
 }
 
 /** Whether `mapping` pairs `docId` on evidence a deletion may follow. */
@@ -4760,6 +4769,18 @@ function withoutMappingKeys<K, V>(
   const copy = new Map(map)
   for (const key of keys) copy.delete(key)
   return copy
+}
+
+/**
+ * Whether `mapping` pairs `docId` with another live id without link evidence
+ * or the load that built it, so an outbound op may not translate the live id
+ * to `docId` unless a node outside the definition still holds `docId`.
+ */
+function renumberedWithoutEvidence(
+  mapping: InteriorMapping,
+  docId: string,
+): boolean {
+  return pairedWithoutProof(mapping, docId) || mapping.byContent.has(docId)
 }
 
 /**
@@ -4869,14 +4890,24 @@ class InteriorPairing {
         if (
           node &&
           only(this.docs.filter((doc) => hasEvidence(doc, node, minimum)))
-        ) {
-          // Position and widgets together identify the node. One of them
-          // alone also fits the user's own copy of it.
-          if (interiorEvidence(interior, node) >= 2) this.pair(interior, node)
-          else this.pairUnproven(interior, node)
-        }
+        )
+          this.pairOnContent(interior, node)
       }
     }
+  }
+
+  /**
+   * Position and widgets together identify the node. One of them alone also
+   * fits the user's own copy of it. Neither is evidence LiteGraph renumbered
+   * it, so a pair under another id is recorded as content-only.
+   */
+  private pairOnContent(interior: DocInterior, node: LGraphNode): void {
+    if (interiorEvidence(interior, node) < 2) {
+      this.pairUnproven(interior, node)
+      return
+    }
+    this.pair(interior, node)
+    if (String(node.id) !== interior.id) this.mapping.byContent.add(interior.id)
   }
 
   /** Pairs an unstamped seed that is the only unpaired node of its type. */

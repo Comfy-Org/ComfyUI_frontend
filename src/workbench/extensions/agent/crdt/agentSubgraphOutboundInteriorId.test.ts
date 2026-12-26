@@ -171,6 +171,25 @@ function peerPrompt(id: number, value: number): GraphOperation {
   }
 }
 
+/**
+ * Offline, the user replaces unlinked seed 7 with their own prompt 42 at the
+ * same position and with the same value; a fresh subscription then pairs
+ * them on content alone. Returns the document id an op from 42 addresses.
+ */
+function outboundOfContentTwin(state: State) {
+  const seed = byValue(state, 1)
+  expect(String(seed.id)).toBe('7')
+  state.subgraph.remove(seed)
+  const own = LiteGraph.createNode('prompt')!
+  own.id = toNodeId(42)
+  own.pos = [...seed.pos]
+  own.widgets![0].value = 1
+  state.subgraph.add(own)
+  const fresh = connect(state.graph, state.hostDoc)
+  expect(fresh.send()).toMatchObject({ applied: true })
+  return outbound({ ...fresh, subgraph: state.subgraph }, own)
+}
+
 describe('outbound document id of a live interior', () => {
   it('addresses an interior LiteGraph renumbered under its document id', () => {
     const state = start([7])
@@ -202,6 +221,28 @@ describe('outbound document id of a live interior', () => {
     setDocValue(state, '8', 80)
     expect(fresh.send()).toMatchObject({ applied: true })
     expect(outbound({ ...fresh, subgraph: state.subgraph }, own)).not.toBe('7')
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5057854996
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5057879856
+  it('refuses a replacement whose content matches the seed', () => {
+    const state = start([])
+    expect(String(byValue(state, 2).id)).toBe('8')
+    expect(outboundOfContentTwin(state)).not.toBe('7')
+  })
+
+  it('refuses a content-matching replacement with no same-type rival left', () => {
+    const state = start([])
+    // A peer deletes prompt 8, so no same-type interior is left to make the
+    // pairing ambiguous.
+    apply(
+      state,
+      { op: 'delete_node', path: ['1'], node_id: 8, removed_links: [] },
+      1,
+    )
+    expect(state.send()).toMatchObject({ applied: true })
+    expect(state.subgraph.getNodeById(toNodeId(8))).toBeNull()
+    expect(outboundOfContentTwin(state)).not.toBe('7')
   })
 
   // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5057294260
