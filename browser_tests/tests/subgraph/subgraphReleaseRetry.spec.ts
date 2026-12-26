@@ -10,6 +10,9 @@ test(
   async ({ comfyPage }) => {
     await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
     const { page } = comfyPage
+    await comfyPage.searchBoxV2.addNode('Note')
+    await expect(comfyPage.vueNodes.nodes).toHaveCount(2)
+    await comfyPage.workflow.waitForWorkflowIdle()
     await page.mouse.move(540, 320)
     const result = await page.evaluate(() => {
       const { graph: root, canvas } = window.app!
@@ -58,14 +61,17 @@ test(
       )
     await comfyPage.workflow.waitForWorkflowIdle()
     expect(await instances()).toBe(0)
-    await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
+    await expect(comfyPage.vueNodes.nodes).toHaveCount(1)
     await comfyPage.keyboard.undo()
     await expect.poll(instances).toBe(1)
     await expect(
       comfyPage.vueNodes.nodes.getByText('New Subgraph', { exact: true }),
     ).toBeVisible()
     await comfyPage.workflow.waitForWorkflowIdle()
-    await comfyPage.keyboard.redo()
-    await expect.poll(instances).toBe(0)
+    // A duplicate history entry would keep the note on the second undo.
+    await expect(comfyPage.vueNodes.nodes).toHaveCount(2)
+    await comfyPage.keyboard.undo()
+    await expect(comfyPage.vueNodes.nodes).toHaveCount(1)
+    expect(await instances()).toBe(1)
   },
 )
