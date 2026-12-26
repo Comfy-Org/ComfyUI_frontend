@@ -1047,6 +1047,107 @@ test.describe(
       }
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5053518707
+    test('reconnected boundary output survives two saves without stale IDs', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(150000)
+      const saved = seedWithTwoOutputsAndFanOut()
+      const host = agentSubgraphHostDocFor(saved)
+      const fresh = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        const page = fresh.tabs[0].page
+        const targets = [FIRST_OUTPUT_ID, SECOND_OUTPUT_ID]
+        await Promise.all(
+          fresh.tabs.map((tab) =>
+            expect
+              .poll(async () => (await slotState(tab.page)).samplerTargets)
+              .toEqual(targets),
+          ),
+        )
+        const before = await slotState(page)
+        const [deleted] = before.outputLinkIds[FIRST_OUTPUT_ID]
+        expect(deleted).toBeDefined()
+        expect(deleted).not.toBe(PEER_LINK_ID)
+        fresh.broadcast(host.seedDefinition(withoutPeerOutputLink(saved)))
+        await Promise.all(
+          fresh.tabs.map((tab) =>
+            expect
+              .poll(() => slotState(tab.page))
+              .toEqual({
+                ...before,
+                samplerTargets: [SECOND_OUTPUT_ID],
+                outputLinkIds: {
+                  [FIRST_OUTPUT_ID]: [],
+                  [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+                },
+                dangling: [],
+                rootClip: true,
+                rootFanOut: [20, 21],
+              }),
+          ),
+        )
+        const connectedId = await page.evaluate(() => {
+          const graph = [...window.app!.rootGraph.subgraphs.values()][0]
+          const sampler = graph.nodes.find((n) => n.type === 'KSampler')!
+          return graph.outputs[0].connect(sampler.outputs[0], sampler)?.id
+        })
+        expect(connectedId).toEqual(expect.any(Number))
+        const topbar = new Topbar(page)
+        const checkSave = async (name: string) => {
+          const request = page.waitForRequest(
+            (r) =>
+              r.method() === 'POST' &&
+              decodeURIComponent(r.url()).includes(
+                '/userdata/workflows/' + name + '.json',
+              ),
+          )
+          await topbar.saveWorkflowAs(name)
+          const workflow = (await request).postDataJSON() as typeof seed
+          const def = workflow.definitions.subgraphs[0]
+          const sampler = def.nodes.find((n) => n.type === 'KSampler')!
+          const wires = def.links.filter(
+            (l) =>
+              l.origin_id === sampler.id &&
+              l.origin_slot === 0 &&
+              l.target_id === -20,
+          )
+          const id = wires.find((l) => l.target_slot === 0)?.id
+          expect(id).toEqual(expect.any(Number))
+          expect(id).toBe(connectedId)
+          expect([deleted, PEER_LINK_ID, RETAINED_LINK_ID]).not.toContain(id)
+          expect(def.links.filter((link) => link.id === id)).toHaveLength(1)
+          expect(workflow.links.map((link) => link[0])).not.toContain(id)
+          expect(wires).toHaveLength(2)
+          expect(wires.map((l) => [l.target_slot, l.id])).toEqual(
+            expect.arrayContaining([
+              [0, id],
+              [1, RETAINED_LINK_ID],
+            ]),
+          )
+          expect(def.outputs.map((o: MutableOutputSlot) => o.linkIds)).toEqual([
+            [id],
+            [RETAINED_LINK_ID],
+          ])
+          expect(workflow.links).toEqual(expect.arrayContaining(saved.links))
+          await expect
+            .poll(() => slotState(page))
+            .toEqual({
+              ...before,
+              outputLinkIds: {
+                [FIRST_OUTPUT_ID]: [connectedId],
+                [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
+              },
+            })
+        }
+        await checkSave('first-save')
+        await checkSave('second-save')
+      } finally {
+        await fresh.close()
+      }
+    })
+
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043 (oploop1591-slot-1)
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5053765437
     const reshapes: {
