@@ -186,6 +186,11 @@ test.describe(
           .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
         await expect(queuedBubble).toHaveCount(1)
         await expect(queue).toHaveCount(0)
+        // A pre-completion read cannot establish quiet after the queued POST.
+        const sentAt = Date.now()
+        await expect
+          .poll(() => Date.now() - sentAt)
+          .toBeGreaterThanOrEqual(1000)
         await readsGoQuiet(reads)
         expect(queuedSends(postedMessages)).toBe(1)
         expect(postedContents(postedMessages)).toEqual([
