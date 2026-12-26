@@ -1589,6 +1589,32 @@ describe('Agent workflow resolution', () => {
     })
   })
 
+  it('offers the source as a reference under its own name, not the copy, while a Save As copy only carries its id', async () => {
+    localStorage.setItem(
+      StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),
+      JSON.stringify({
+        'cloud-portrait': {
+          tabPath: 'workflows/Portrait copy.json',
+          graphId: null,
+          confirmedAt: Date.now(),
+          followsSaveAs: true,
+        },
+      }),
+    )
+    const original = workflow('workflows/Portrait.json', 'Portrait')
+    const copy = workflow('workflows/Portrait copy.json', 'Portrait copy')
+    const { resolver } = setup(
+      [copy],
+      [{ id: 'cloud-portrait', name: 'Portrait' }],
+      [original],
+    )
+    await resolver.refreshCloudWorkflowIds()
+
+    expect(resolver.availableWorkflowReferences.value).toEqual([
+      { id: 'cloud-portrait', name: 'Portrait' },
+    ])
+  })
+
   it('opens the closed original, not the Save As copy, for a reference to the source id', async () => {
     localStorage.setItem(
       StorageKeys.agentWorkflowTabBindings(getAccountStorageScope()),

@@ -653,7 +653,7 @@ export function useAgentWorkflowResolver({
       const seenIds = new Set<string>()
       const open: WorkflowReferenceOption[] = []
       for (const workflow of workflows.openWorkflows) {
-        const id = cloudIdFor(workflow)
+        const id = ownCloudIdFor(workflow)
         const name = cloudWorkflowName(workflow)
         if (id !== undefined) {
           if (seenIds.has(id)) continue
