@@ -22,6 +22,7 @@ import {
   isCanvasCaptureBlocked,
   resetCanvasTrackerForTest,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
+import { consumeTextareaRefusal } from '@/platform/workflow/core/refusedTextarea'
 import { cloneWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
 import {
   collectSubgraphDefinitions,
@@ -867,6 +868,38 @@ export class ChangeTracker implements WorkflowChangeTracker {
     const getCurrentChangeTracker = () =>
       useWorkflowStore().activeWorkflow?.changeTracker
     const captureState = () => getCurrentChangeTracker()?.captureCanvasState()
+
+    // Keyboard focus can enter a widget without a mouseup. End the previous
+    // edit before the first keystroke so its delayed squash cannot absorb it.
+    function isTextWidget(target: EventTarget | null) {
+      if (target instanceof HTMLInputElement)
+        return target.dataset.part === 'widget-text-input'
+      return (
+        target instanceof HTMLTextAreaElement &&
+        target.closest('[data-part="widget-textarea"]') !== null
+      )
+    }
+    function captureTextBoundary(event: FocusEvent) {
+      if (!isTextWidget(event.target)) return
+      if (
+        event.type === 'focusout' &&
+        event.target instanceof HTMLTextAreaElement &&
+        consumeTextareaRefusal(event.target)
+      )
+        return
+      const tracker = getCurrentChangeTracker()
+      const entering =
+        event.type === 'focusin' && tracker instanceof ChangeTracker
+      // A pending squash belongs to the current entry, such as a mounted
+      // layout correction. Commit it there instead of pushing it as new.
+      if (entering) tracker.squashState.flush()
+      if (tracker?.captureCanvasState() && entering) {
+        tracker.squashState.cancel()
+      }
+    }
+    window.addEventListener('focusin', captureTextBoundary)
+    window.addEventListener('focusout', captureTextBoundary)
+
     const dialogStore = useDialogStore()
 
     let keyIgnored = false

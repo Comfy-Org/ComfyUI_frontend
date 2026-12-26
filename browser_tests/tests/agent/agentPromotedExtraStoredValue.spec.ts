@@ -27,6 +27,7 @@ import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowP
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { subgraphHostWidgets } from '@e2e/fixtures/utils/subgraphHostInputs'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
@@ -90,7 +91,10 @@ test.describe(
       const widget = promotedText(page)
       await expect(widget).toHaveValue(demotedHostDocText)
       await widget.fill(demotedHostEditedText)
-      await widget.blur()
+      await expect(widget).toBeFocused()
+      // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26100#discussion_r5061624020
+      await widget.press('Tab')
+      await expect(widget).not.toBeFocused()
       await nextFrame(page)
     }
 
@@ -185,6 +189,14 @@ test.describe(
             expect(reports).toEqual([])
             await expect(rejection).toHaveCount(0)
           })
+
+          // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26100#discussion_r5061372520
+          await test.step('undo and redo the accepted keyboard edit without a pointer', async () => {
+            await page.keyboard.press('Control+z')
+            await expect(promotedText(page)).toHaveValue(demotedHostDocText)
+            await page.keyboard.press('Control+y')
+            await expect(promotedText(page)).toHaveValue(demotedHostEditedText)
+          })
         }
 
         await test.step('reopen the saved workflow and reattach to its Agent document', async () => {
@@ -230,6 +242,14 @@ test.describe(
           expect(hostValues(host)).toEqual(expectedValues)
           await expectCanvasWidgets(page, expectedText)
           await expect(promotedText(page)).toHaveValue(expectedText)
+          const nodes = new VueNodeHelpers(page)
+          await nodes
+            .getSubgraphEnterButton(String(AGENT_SUBGRAPH_HOST_ID))
+            .press('Enter')
+          const sampler = nodes.getNodeByTitle('KSampler')
+          await expect(
+            sampler.locator('.lg-slot--input[data-slot-type="LATENT"]'),
+          ).toHaveClass(/lg-slot--connected/)
         })
       })
     }
