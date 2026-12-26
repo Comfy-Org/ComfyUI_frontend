@@ -1115,6 +1115,13 @@ test.describe(
               rootFanOut: [20, 21],
             })),
           )
+          // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5053518707
+          // Loading normalizes duplicate IDs. Reproduce a repeated live reference in one tab.
+          await fresh.tabs[0].page.evaluate(() => {
+            const graph = [...window.app!.rootGraph.subgraphs.values()][0]
+            const ids = graph.outputs[0].linkIds
+            ids.push(ids[0])
+          })
           const replacement = withoutPeerOutputLink(saved)
           reshape(replacement as unknown as ReshapedDefinition)
           fresh.broadcast(host.seedDefinition(replacement))

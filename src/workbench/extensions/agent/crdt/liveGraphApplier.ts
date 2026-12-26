@@ -2804,10 +2804,7 @@ export class LiveGraphApplier {
           joinDropped,
         )
         if (!live || keptJoins.has(liveJoinKey(live))) continue
-        this.try(context, () => {
-          subgraph.removeLink(live.id)
-          pruneBoundaryLinkIds(subgraph, live)
-        })
+        this.try(context, () => disconnectInteriorLink(subgraph, live))
       }
     }
   }
@@ -5521,15 +5518,30 @@ function docIdOfLive(
     : liveId
 }
 
-function pruneBoundaryLinkIds(subgraph: Subgraph, live: LLink): void {
-  const prune = (linkIds: number[]) => {
-    const at = linkIds.indexOf(live.id)
-    if (at >= 0) linkIds.splice(at, 1)
+function disconnectInteriorLink(subgraph: Subgraph, live: LLink): void {
+  const output =
+    live.target_id === SUBGRAPH_OUTPUT_ID
+      ? subgraph.outputs[live.target_slot]
+      : undefined
+  const prune = (ids: LinkId[]) => {
+    for (let i = ids.length - 1; i >= 0; i--) {
+      if (ids[i] === live.id) ids.splice(i, 1)
+    }
   }
-  if (live.target_id === SUBGRAPH_OUTPUT_ID)
-    prune(subgraph.outputs[live.target_slot]?.linkIds ?? [])
-  if (live.origin_id === SUBGRAPH_INPUT_ID)
-    prune(subgraph.inputs[live.origin_slot]?.linkIds ?? [])
+
+  // disconnect() walks the whole slot. Visit the live cable only once and
+  // never disconnect a replacement sharing the slot.
+  if (output?.linkIds.length && output.linkIds.every((id) => id === live.id)) {
+    output.linkIds.length = 1
+    output.disconnect()
+  } else {
+    subgraph.removeLink(live.id)
+    if (output) prune(output.linkIds)
+  }
+  if (live.origin_id === SUBGRAPH_INPUT_ID) {
+    const input = subgraph.inputs.at(live.origin_slot)
+    if (input) prune(input.linkIds)
+  }
 }
 
 function liveLinkOfDeleted(

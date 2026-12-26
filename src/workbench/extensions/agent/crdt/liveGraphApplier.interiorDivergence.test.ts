@@ -2,9 +2,11 @@
 // read-only divergence check behind `appliedDocSequence` must also see
 // subgraph interiors, resolved through the document-to-live id pairing.
 import { mint } from '@comfyorg/comfy-multi-player'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -15,6 +17,7 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 import { LiveGraphApplier } from './liveGraphApplier'
+import type { FrameChanges } from './liveGraphApplier'
 
 class SinkNode extends LGraphNode {
   constructor(title?: string) {
@@ -481,12 +484,24 @@ describe('LiveGraphApplier.applyChanges over a deleted boundary link', () => {
     LiteGraph.registerNodeType('Pipe', PipeNode)
   })
 
-  it('leaves the subgraph output with no stale link id', () => {
+  function deleteBoundaryOutput(
+    references: number,
+    records?: (
+      definition: string,
+      id: LinkId,
+    ) => FrameChanges['interiorLinkDeleteRecords'],
+  ) {
     const { graph, subgraph } = rootWithHost()
     const pipe = addInterior(subgraph, 1, 'Pipe')
     subgraph.addOutput('out', 'INT')
     subgraph.outputs[0].connect(pipe.outputs[0], pipe)
     const live = subgraph.links.get(subgraph.outputs[0].linkIds[0])!
+    const changed = vi.fn()
+    pipe.onConnectionsChange = changed
+    // Loading normalizes duplicates; a repeated live reference arises only at runtime.
+    subgraph.outputs[0].linkIds.push(
+      ...Array<LinkId>(references - 1).fill(live.id),
+    )
     const emptied = subgraph.asSerialisable()
     emptied.links = []
     const doc = docWith(subgraph.id, [emptied])
@@ -500,6 +515,7 @@ describe('LiveGraphApplier.applyChanges over a deleted boundary link', () => {
         resyncNodes: new Map(),
         links: new Set(),
         interiorDefinitions: new Set([subgraph.id]),
+        interiorLinkDeleteRecords: records?.(subgraph.id, live.id),
         interiorLinkDeletes: new Map([
           [subgraph.id, new Set([String(live.id)])],
         ]),
@@ -507,10 +523,49 @@ describe('LiveGraphApplier.applyChanges over a deleted boundary link', () => {
       { actor: 'peer', opIds: [] },
       'merge',
     )
+    return { subgraph, live, changed }
+  }
 
-    expect(subgraph.links.has(live.id)).toBe(false)
-    expect(subgraph.outputs[0].linkIds).toEqual([])
-    expect(subgraph.outputs[0].isConnected).toBe(false)
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26043#discussion_r5053765442
+  it.for([
+    { label: 'single', references: 1 },
+    { label: 'duplicate', references: 2 },
+  ])(
+    'disconnects a $label output reference through the slot once',
+    ({ references }) => {
+      const { subgraph, live, changed } = deleteBoundaryOutput(references)
+
+      expect(changed).toHaveBeenCalledExactlyOnceWith(
+        NodeSlotType.OUTPUT,
+        0,
+        false,
+        live,
+        subgraph.outputs[0],
+      )
+      expect(subgraph.links.has(live.id)).toBe(false)
+      expect(subgraph.outputs[0].linkIds).toEqual([])
+      expect(subgraph.outputs[0].isConnected).toBe(false)
+    },
+  )
+
+  it('leaves an output link alone when its delete record does not resolve', () => {
+    const { subgraph, live, changed } = deleteBoundaryOutput(
+      1,
+      (definition, id) => {
+        const record = {
+          id,
+          origin: '999',
+          originSlot: 0,
+          target: '-20',
+          targetSlot: 0,
+        }
+        return new Map([[definition, new Map([[String(id), record]])]])
+      },
+    )
+
+    expect(changed).not.toHaveBeenCalled()
+    expect(subgraph.links.get(live.id)).toBe(live)
+    expect(subgraph.outputs[0].linkIds).toEqual([live.id])
   })
 })
 
