@@ -16,8 +16,8 @@ import {
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-import { expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const saved = structuredClone(seedAsset)
