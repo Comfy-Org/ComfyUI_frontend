@@ -1,0 +1,173 @@
+import { agentConsentAccountSwitchTest } from '@e2e/fixtures/agentConsentAccountSwitchFixture'
+import { inAnotherTab } from '@e2e/fixtures/utils/agentPanelOtherTab'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { webSocketFixture } from '@e2e/fixtures/ws'
+import {
+  MESSAGE_DONE_EVENT,
+  pushAgentEvent,
+} from '@e2e/tests/agent/agentPanelMocks'
+import { expect, mergeTests } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
+import type {
+  AgentMessages,
+  AgentTurnAccepted,
+} from '@/workbench/extensions/agent/schemas/agentApiSchema'
+
+const test = mergeTests(agentConsentAccountSwitchTest, webSocketFixture)
+
+const RUNNING_PROMPT = 'Build a portrait workflow'
+const QUEUED_PROMPT = 'Then add an upscaler'
+const PARTIAL_REPLY = 'Building the portrait workflow'
+
+function postedContents(posted: string[]): string[] {
+  return posted.map((body) => (JSON.parse(body) as { content: string }).content)
+}
+
+async function answerSocketHandshakes(page: Page): Promise<void> {
+  await page.routeWebSocket(/\/ws(?:\?|$)/, (ws) => {
+    ws.send(
+      JSON.stringify({
+        type: 'status',
+        data: { status: { exec_info: { queue_remaining: 0 } } },
+      }),
+    )
+    ws.send(
+      JSON.stringify({
+        type: 'feature_flags',
+        data: { agent: { state: 'ready' } },
+      }),
+    )
+  })
+}
+
+async function serveRunningTranscript(
+  page: Page,
+  { thread_id: threadId, message_id: turnId }: AgentTurnAccepted,
+  turn: { done: boolean },
+): Promise<void> {
+  await page.route(`**/api/agent/threads/${threadId}/messages`, (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const rows: AgentMessages = [
+      {
+        id: 'user-1',
+        thread_id: threadId,
+        turn_id: turnId,
+        seq: 1,
+        role: 'user',
+        status: 'complete',
+        content: { text: RUNNING_PROMPT },
+      },
+      {
+        id: turnId,
+        thread_id: threadId,
+        turn_id: turnId,
+        seq: 2,
+        role: 'assistant',
+        status: turn.done ? 'complete' : 'streaming',
+        content: {
+          text: turn.done ? 'Portrait workflow ready.' : PARTIAL_REPLY,
+        },
+      },
+    ]
+    return route.fulfill(jsonRoute(rows))
+  })
+}
+
+test.describe(
+  'Agent queued prompt across a same-account reconnect',
+  {
+    tag: ['@cloud', '@agent'],
+    annotation: {
+      type: 'issue',
+      description: 'https://linear.app/comfyorg/issue/FRONT-5470',
+    },
+  },
+  () => {
+    test.use({ agentConsentWebSession: false, connectWebSocketToServer: false })
+
+    test('a queued prompt waits for the running turn after the panel remounts, then sends once', async ({
+      comfyPage,
+      agentPanel,
+      postedMessages,
+      acceptedTurns,
+      getAgentSocket,
+      page,
+    }) => {
+      await page.route(
+        `**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`,
+        (route) =>
+          route.fulfill(
+            jsonRoute({
+              key: AGENT_CONSENT_SETTING_ID,
+              value: true,
+              updated_at: '2026-09-09T00:00:00Z',
+            }),
+          ),
+      )
+      const turn = { done: false }
+      const queuedBubble = agentPanel.userMessageBubbles.filter({
+        hasText: QUEUED_PROMPT,
+      })
+      const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+
+      await test.step('a turn runs and a follow-up is queued', async () => {
+        await comfyPage.featureFlags.setServerFlagsPersistent({
+          agent: { state: 'ready' },
+        })
+        await agentPanel.open()
+        await agentPanel.sendMessage(RUNNING_PROMPT)
+        await expect.poll(() => postedMessages.length).toBe(1)
+        await expect(agentPanel.stopButton).toBeVisible()
+        await agentPanel.composer.fill(QUEUED_PROMPT)
+        await agentPanel.sendButton.click()
+        await expect(queue).toContainText(QUEUED_PROMPT)
+      })
+
+      await test.step('the Firebase sign-in drops in another tab while the web session stays live', async () => {
+        await serveRunningTranscript(page, acceptedTurns[0], turn)
+        await answerSocketHandshakes(page)
+        const key = await page.evaluate(
+          () =>
+            Object.keys(localStorage).find((k) =>
+              k.startsWith('firebase:authUser:'),
+            ) ?? '',
+        )
+        expect(key).not.toBe('')
+        await inAnotherTab(page, (otherTab) =>
+          otherTab.evaluate((k) => localStorage.removeItem(k), key),
+        )
+        await page.evaluate(() =>
+          document.dispatchEvent(new Event('visibilitychange')),
+        )
+      })
+
+      await test.step('the remounted panel still shows the running turn and holds the queue', async () => {
+        await expect(
+          agentPanel.root.getByText(PARTIAL_REPLY).or(queuedBubble),
+        ).toBeVisible()
+        expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+        await expect(agentPanel.root.getByText(PARTIAL_REPLY)).toBeVisible()
+        await expect(agentPanel.stopButton).toBeVisible()
+        await expect(queue).toContainText(QUEUED_PROMPT)
+        await expect(queuedBubble).toHaveCount(0)
+        await expect(page).not.toHaveURL(/\/login/)
+      })
+
+      await test.step('the queued prompt sends exactly once when the turn completes', async () => {
+        turn.done = true
+        pushAgentEvent(await getAgentSocket(), MESSAGE_DONE_EVENT)
+        await expect
+          .poll(() => postedContents(postedMessages))
+          .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+        await expect(queuedBubble).toHaveCount(1)
+        await expect(queue).toHaveCount(0)
+        expect(postedContents(postedMessages)).toEqual([
+          RUNNING_PROMPT,
+          QUEUED_PROMPT,
+        ])
+      })
+    })
+  },
+)
