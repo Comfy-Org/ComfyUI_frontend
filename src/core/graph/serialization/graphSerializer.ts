@@ -20,6 +20,7 @@ import type {
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { omit } from 'es-toolkit'
 
+import { legacyFavoritedWidgets } from '@/core/graph/favoritedWidgets'
 import {
   GRAPH_CANONICAL_FIELDS,
   runExtensionSerializeHook,
@@ -35,6 +36,7 @@ import {
   subgraphInputOwner,
   useSubgraphInputNameStore,
 } from '@/stores/outputNameStore'
+import { useWidgetFavoriteStore } from '@/stores/widgetFavoriteStore'
 
 type GraphDocumentParts = Required<
   Pick<SerialisableGraph, 'nodes' | 'groups' | 'extra'>
@@ -210,6 +212,20 @@ function writeViewport(extra: LGraphExtra, graph: LGraph): LGraphExtra {
   return ds ? { ...extra, ds } : omit(extra, ['ds'])
 }
 
+function writeLegacyFavoritedWidgets(
+  extra: LGraphExtra,
+  graph: LGraph,
+): LGraphExtra {
+  if (!graph.isRootGraph) return extra
+  const favoritedWidgets = legacyFavoritedWidgets(
+    graph,
+    useWidgetFavoriteStore().entries(graph.id),
+  )
+  return favoritedWidgets
+    ? { ...extra, favoritedWidgets }
+    : omit(extra, ['favoritedWidgets'])
+}
+
 function writeLinkExtensions(
   extra: LGraphExtra,
   links: LLink[],
@@ -268,7 +284,10 @@ export function serializeGraphDocument(
   const nodes = serializeStoredNodes(graph, options?.sortNodes ?? false)
   const groups = serializeStoredGroups(graph)
   const topology = serializeOwnedTopology(graph)
-  const extra = writeViewport({ ...graph.extra }, graph)
+  const extra = writeLegacyFavoritedWidgets(
+    writeViewport({ ...graph.extra }, graph),
+    graph,
+  )
 
   const data: SerializedGraphDocument = {
     id,

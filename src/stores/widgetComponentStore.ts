@@ -55,6 +55,12 @@ export function defineWidgetComponentStore<
       widgets.set(id, structuredClone(component))
     }
 
+    function entries(graphId: UUID): [WidgetId, Readonly<T>][] {
+      return [...(components.get(graphId)?.values() ?? [])].flatMap(
+        (widgets) => [...widgets],
+      )
+    }
+
     function keep(id: WidgetId): () => void {
       const component = get(id)
       return () => set(id, component)
@@ -120,6 +126,7 @@ export function defineWidgetComponentStore<
       wireKey: definition.wireKey,
       get,
       set,
+      entries,
       keep,
       move,
       hasNode,
