@@ -388,6 +388,22 @@ const cursors = {
   NW: 'nwse-resize',
 } as const
 
+/**
+ * Pointer cursors used on the canvas.
+ *
+ * `slot` marks a node's input / output slot, where dragging starts a new link.
+ * `nodeBody` marks the node body itself, where dragging moves the node.
+ *
+ * Keeping the two apart tells the user which of the two things a drag will do
+ * before they commit to it.
+ *
+ * @see https://github.com/Comfy-Org/ComfyUI_frontend/issues/14968
+ */
+const canvasCursors = {
+  nodeBody: 'move',
+  slot: 'crosshair',
+} as const
+
 const linkBadgePresses = new WeakSet<CanvasPointerEvent>()
 const slotPresses = new WeakSet<CanvasPointerEvent>()
 
@@ -717,7 +733,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (!this.state.shouldSetCursor) return
 
     const crosshairItems =
-      CanvasItem.Node |
+      CanvasItem.NodeSlot |
       CanvasItem.RerouteSlot |
       CanvasItem.SubgraphIoNode |
       CanvasItem.SubgraphIoSlot
@@ -730,7 +746,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     } else if (this.pointer.resizeDirection) {
       cursor = cursors[this.pointer.resizeDirection]
     } else if (this.state.hoveringOver & crosshairItems) {
-      cursor = 'crosshair'
+      cursor = canvasCursors.slot
+    } else if (this.state.hoveringOver & CanvasItem.Node) {
+      cursor = canvasCursors.nodeBody
     } else if (this.state.hoveringOver & CanvasItem.Reroute) {
       cursor = 'grab'
     }
@@ -3317,6 +3335,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         const outputPos: Point = [0, 0]
         const inputId = isOverNodeInput(node, x, y, inputPos)
         const outputId = isOverNodeOutput(node, x, y, outputPos)
+        if (inputId !== -1 || outputId !== -1) underPointer |= CanvasItem.NodeSlot
         const overWidget = node.getWidgetOnPos(x, y, true) ?? undefined
 
         if (!node.mouseOver) {
