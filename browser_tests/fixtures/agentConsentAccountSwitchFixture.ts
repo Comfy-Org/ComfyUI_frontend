@@ -69,10 +69,12 @@ export const agentConsentAccountSwitchTest = agentConsentTelemetryTest.extend<{
         await route.fallback()
       })
       await page.route('**/api/auth/session', async (route) => {
+        // The boot account keeps the session mock underneath, which records a
+        // POST so the next GET reads that session back.
+        if (account === 'boot') return route.fallback()
         if (route.request().method() === 'POST')
           return route.fulfill(jsonRoute({ success: true }))
         if (route.request().method() !== 'GET') return route.fallback()
-        if (account === 'boot') return route.fallback()
         await route.fulfill({
           headers: {
             'set-cookie': `${WEB_SESSION_COOKIE.name}=${SWITCHED_ACCOUNTS[account].uid}; Path=/; HttpOnly`,

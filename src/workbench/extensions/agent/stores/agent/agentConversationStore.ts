@@ -193,6 +193,11 @@ interface BackgroundTurn {
   pendingAskIds: readonly string[]
 }
 
+export interface InterruptedTurn {
+  readonly threadId: string
+  readonly turnId: TurnId
+}
+
 interface ActiveTurnSlot {
   origin: 'local' | 'snapshot' | 'background'
   turnId: TurnId
@@ -680,6 +685,64 @@ export const useAgentConversationStore = defineStore(
       }
     >()
     const activeTurnId = computed(() => activeSlot.value?.turnId ?? null)
+
+    /**
+     * Turns that were still running when the panel was torn down, one per
+     * thread. Teardown settles every local slot, so after a remount the
+     * transcript read is the only thing that can say a turn is still running.
+     * If that read fails, this record is what keeps the panel treating the
+     * turn as running: the prompt queue and every other send gate stay held
+     * and Stop still reaches the turn.
+     *
+     * A record is released only by authority: a current transcript read that
+     * was installed, the turn's own `agent_message_done`, a live turn on the
+     * same thread, a deleted thread, or an account change. A cancel the
+     * server accepted (202) or answered 404/409 does not release it. Each
+     * record is a distinct object, so a read started before a record was
+     * written cannot clear it (`forgetInterruptedTurn` with `record`).
+     */
+    const interruptedTurns = shallowReactive(new Map<string, InterruptedTurn>())
+
+    function rememberInterruptedTurns(): void {
+      for (const turn of liveTurns()) {
+        if (interruptedTurns.has(turn.threadId)) continue
+        interruptedTurns.set(turn.threadId, {
+          threadId: turn.threadId,
+          turnId: turn.messageId,
+        })
+      }
+    }
+
+    function interruptedTurnFor(
+      threadId: string | null,
+    ): InterruptedTurn | undefined {
+      return threadId === null ? undefined : interruptedTurns.get(threadId)
+    }
+
+    // Any live turn on the same thread now speaks for that thread's state.
+    watch(
+      activeSlot,
+      (slot) => {
+        if (slot?.threadId != null) forgetInterruptedTurn(slot.threadId)
+      },
+      { flush: 'sync' },
+    )
+
+    /**
+     * Releases the hold on `threadId`. With `turnId`, only that turn's record;
+     * with `record`, only that exact record, so a late answer to an older
+     * read cannot release a newer hold on the same thread.
+     */
+    function forgetInterruptedTurn(
+      threadId: string,
+      match: { turnId?: TurnId; record?: InterruptedTurn } = {},
+    ): void {
+      const held = interruptedTurns.get(threadId)
+      if (held === undefined) return
+      if (match.turnId !== undefined && held.turnId !== match.turnId) return
+      if (match.record !== undefined && held !== match.record) return
+      interruptedTurns.delete(threadId)
+    }
 
     function setTurnTabResolver(resolve: () => TurnTab): void {
       resolveTurnTab = resolve
@@ -1469,7 +1532,11 @@ export const useAgentConversationStore = defineStore(
     }
 
     function isOriginBusy(origin: PendingSendOrigin): boolean {
-      return hasSendingForOrigin(origin) || hasLiveTurnForOrigin(origin)
+      return (
+        hasSendingForOrigin(origin) ||
+        hasLiveTurnForOrigin(origin) ||
+        (origin.kind === 'thread' && interruptedTurns.has(origin.threadId))
+      )
     }
 
     function resolvePendingSendTab(
@@ -2829,6 +2896,7 @@ export const useAgentConversationStore = defineStore(
     }
 
     function resetForAccountChange(): void {
+      interruptedTurns.clear()
       tabBlankChatIds.clear()
       blankChatTabs.clear()
       reset({ discardCurrentThread: true })
@@ -4001,6 +4069,9 @@ export const useAgentConversationStore = defineStore(
       messages,
       entries,
       activeTurnId,
+      interruptedTurnFor,
+      rememberInterruptedTurns,
+      forgetInterruptedTurn,
       activeMessageId,
       activeTurnTabPath,
       turnTabs,
