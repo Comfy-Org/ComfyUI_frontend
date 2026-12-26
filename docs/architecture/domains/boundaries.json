@@ -802,6 +802,7 @@
           "src/platform/auth/session/cloudWebSessionStore.ts",
           "src/platform/cloud/**",
           "src/platform/telemetry/initTelemetry.ts",
+          "src/platform/telemetry/initTelemetry.test.ts",
           "src/utils/textCaseUtil.ts",
           "src/utils/textCaseUtil.test.ts",
           "packages/shared-frontend-utils/src/piiUtil.ts",
