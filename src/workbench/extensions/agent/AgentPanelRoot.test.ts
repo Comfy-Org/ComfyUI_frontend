@@ -337,6 +337,7 @@ vi.mock(import('@/platform/billing/composables/useBillingCapabilities'), {
   spy: true,
 })
 
+import { withAgentAuth } from '@/platform/auth/agentAuth'
 import { getMinimapDecorations } from '@/platform/canvas/minimapDecorationRegistry'
 
 import { destroyAgentPageSession } from './agentPageSession'
@@ -356,7 +357,6 @@ import {
 } from './crdt/unsyncedHumanOps'
 import type { AgentMessages, TurnId } from './schemas/agentApiSchema'
 import { toTurnId, zAgentWsEvent } from './schemas/agentApiSchema'
-import { withAgentAuth } from './services/agent/agentAuth'
 import { createAgentEventSource } from './services/agent/agentEventSource'
 import type { AgentChatEvent } from './services/agent/agentEventTransport'
 import { resolveAgentIdentity } from './services/agent/agentIdentity'

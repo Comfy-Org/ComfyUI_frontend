@@ -5,11 +5,13 @@ import {
 } from '@comfyorg/comfy-multi-player'
 import * as Y from 'yjs'
 
-import type { InteriorLink } from './agentSubgraphDefinitions'
 import {
   definitionsObserverRoot,
   readInteriorLink,
+  readSubgraphInteriorTypes,
+  readSubgraphInteriorLinks,
 } from './agentSubgraphDefinitions'
+import type { InteriorLink } from './agentSubgraphDefinitions'
 import type { FrameChanges, NodeChange } from './liveGraphApplier'
 import { readDocGroups, SYNCED_NODE_FIELDS } from './liveGraphApplier'
 
@@ -32,6 +34,14 @@ export class DocChangeCollector {
   >()
   private readonly interiorDefinitions = new Set<string>()
   private readonly interiorDeletes = new Map<string, Set<string>>()
+  private readonly interiorDeletedTypes = new Map<
+    string,
+    Map<string, string | undefined>
+  >()
+  private readonly interiorDeletedLinks = new Map<
+    string,
+    Map<string, InteriorLink[]>
+  >()
   private readonly interiorLinkDeletes = new Map<string, Set<string>>()
   private readonly interiorLinkDeleteRecords = new Map<
     string,
@@ -47,6 +57,14 @@ export class DocChangeCollector {
   private readonly definitionsMap: Y.Map<unknown>
   private readonly metaMap: Y.Map<unknown>
   private readonly stamps: Y.Map<unknown>
+  private readonly doc: Y.Doc
+  /**
+   * Interior node types per definition as of the last definitions event. A
+   * deleted entry is unreadable once Yjs reports it, so its type comes from here.
+   */
+  private knownInteriorTypes: Map<string, Map<string, string | undefined>>
+  /** Interior links per definition, refreshed like the types. */
+  private knownInteriorLinks: Map<string, Map<string, InteriorLink>>
   /**
    * Interior node and link keys per definition as of the last event. A
    * replaced Y.Map is unreadable once detached, so a same-key replacement is
@@ -55,6 +73,9 @@ export class DocChangeCollector {
   private known: Map<string, InteriorKeys>
 
   constructor(doc: Y.Doc) {
+    this.doc = doc
+    this.knownInteriorTypes = readSubgraphInteriorTypes(doc)
+    this.knownInteriorLinks = readSubgraphInteriorLinks(doc)
     this.stamps = doc.getMap('__stamps')
     this.nodesMap = nodesMap(doc)
     this.linksMap = linksMap(doc)
@@ -89,6 +110,18 @@ export class DocChangeCollector {
           new Set(nodeIds),
         ]),
       ),
+      interiorDeletedTypes: new Map(
+        [...this.interiorDeletedTypes].map(([definitionId, types]) => [
+          definitionId,
+          new Map(types),
+        ]),
+      ),
+      interiorDeletedLinks: new Map(
+        [...this.interiorDeletedLinks].map(([definitionId, links]) => [
+          definitionId,
+          new Map(links),
+        ]),
+      ),
       interiorLinkDeletes: copyKeyed(this.interiorLinkDeletes),
       interiorLinkDeleteRecords: new Map(
         [...this.interiorLinkDeleteRecords].map(([definitionId, links]) => [
@@ -119,6 +152,8 @@ export class DocChangeCollector {
     this.interiors.clear()
     this.interiorDefinitions.clear()
     this.interiorDeletes.clear()
+    this.interiorDeletedTypes.clear()
+    this.interiorDeletedLinks.clear()
     this.interiorLinkDeletes.clear()
     this.interiorLinkDeleteRecords.clear()
     this.interiorAdds.clear()
@@ -160,6 +195,11 @@ export class DocChangeCollector {
     events: Y.YEvent<Y.AbstractType<unknown>>[],
   ): void => {
     for (const event of events) this.collectDefinitionEvent(event)
+    this.knownInteriorTypes = readSubgraphInteriorTypes(this.doc)
+    this.knownInteriorLinks = readSubgraphInteriorLinks(this.doc)
+    // An edit inside an interior node, such as a widget value, changes no
+    // node or link key, so the snapshot stays current.
+    if (events.every(isInsideInteriorNode)) return
     // A replaced ancestor hides dropped children from observeDeep. Compare
     // the whole transaction so a definition moved elsewhere stays live.
     const current = interiorKeysOf(this.definitionsMap)
@@ -175,9 +215,8 @@ export class DocChangeCollector {
     event: Y.YEvent<Y.AbstractType<unknown>>,
   ): void {
     const path = event.path.map(String)
-    const nodesIndex = path.lastIndexOf('nodes')
-    if (nodesIndex >= 1 && path.length > nodesIndex + 1) {
-      this.collectInteriorEvent(event, path, nodesIndex)
+    if (isInsideInteriorNode(event)) {
+      this.collectInteriorEvent(event, path, path.lastIndexOf('nodes'))
       return
     }
     this.collectDefinitionResync(event, path)
@@ -295,6 +334,7 @@ export class DocChangeCollector {
     const after = definition && definitionKeys(definition)
     for (const key of before.nodes)
       if (!after?.nodes.has(key)) addKeyed(this.interiorDeletes, id, key)
+    if (after) this.collectReplacementAdditions(id, before, after)
     for (const [key, link] of before.links) {
       if (after?.links.has(key)) continue
       addKeyed(this.interiorLinkDeletes, id, key)
@@ -303,6 +343,21 @@ export class DocChangeCollector {
       records.set(key, link)
       this.interiorLinkDeleteRecords.set(id, records)
     }
+  }
+
+  /**
+   * A replacement is a fresh mint with no order stamps, so the keys it adds
+   * are reported from the diff rather than by the stamp scan.
+   */
+  private collectReplacementAdditions(
+    id: string,
+    before: InteriorKeys,
+    after: InteriorKeys,
+  ): void {
+    for (const key of after.nodes)
+      if (!before.nodes.has(key)) addKeyed(this.interiorAdds, id, key)
+    for (const key of after.links.keys())
+      if (!before.links.has(key)) addKeyed(this.interiorLinkAdds, id, key)
   }
 
   private collectInteriorKeys(
@@ -324,6 +379,23 @@ export class DocChangeCollector {
       const into =
         change.action === 'delete' ? this.interiorDeletes : this.interiorAdds
       addKeyed(into, definitionId, nodeId)
+      if (change.action !== 'delete') continue
+      const known = this.knownInteriorTypes.get(definitionId)
+      if (!known?.has(nodeId)) continue
+      const types = this.interiorDeletedTypes.get(definitionId) ?? new Map()
+      // Keep the first record: an id deleted, re-added as another type and
+      // deleted again before take() names the node the canvas still holds.
+      if (types.has(nodeId)) continue
+      types.set(nodeId, known.get(nodeId))
+      this.interiorDeletedTypes.set(definitionId, types)
+      const links = this.interiorDeletedLinks.get(definitionId) ?? new Map()
+      links.set(
+        nodeId,
+        [...(this.knownInteriorLinks.get(definitionId)?.values() ?? [])].filter(
+          (link) => link.origin === nodeId || link.target === nodeId,
+        ),
+      )
+      this.interiorDeletedLinks.set(definitionId, links)
     }
   }
 
@@ -409,6 +481,15 @@ export class DocChangeCollector {
     for (const id of before.keys()) if (!after.has(id)) this.groups.add(id)
     for (const id of after.keys()) if (!before.has(id)) this.groups.add(id)
   }
+}
+
+/** Whether `event` changed something inside one interior node's record. */
+function isInsideInteriorNode(
+  event: Y.YEvent<Y.AbstractType<unknown>>,
+): boolean {
+  const path = event.path.map(String)
+  const nodesIndex = path.lastIndexOf('nodes')
+  return nodesIndex >= 1 && path.length > nodesIndex + 1
 }
 
 /** The nested `definitions` map that key `key` of `target` creates or replaces. */
