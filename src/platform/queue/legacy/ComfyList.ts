@@ -1,5 +1,6 @@
-import { extractWorkflow } from '@comfyorg/api-client/jobs/fetchJobs'
-
+import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
+import { resolveJobWorkflow } from '@/platform/queue/services/jobOutputCache'
 import { api } from '@/scripts/api'
 import { $el } from '@/scripts/ui/utils'
 
@@ -70,7 +71,13 @@ export class ComfyList {
                   onclick: async () => {
                     const job = await api.getJobDetail(item.id)
                     if (!job) return
-                    const workflow = await extractWorkflow(job)
+                    const workflow = await resolveJobWorkflow(job)
+                    if (!workflow) {
+                      useToast().warning(t('g.warning'), {
+                        description: t('queue.jobMenu.noWorkflowData'),
+                      })
+                      return
+                    }
                     const loaded = await this.app.loadGraphData(
                       workflow,
                       true,

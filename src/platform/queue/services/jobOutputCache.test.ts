@@ -540,6 +540,96 @@ describe('jobOutputCache', () => {
       expect(extractWorkflow).toHaveBeenCalledWith(mockDetail)
     })
 
+    const workflow = {
+      version: 0.4,
+      last_node_id: 0,
+      last_link_id: 0,
+      nodes: [],
+      links: [],
+    }
+
+    function finishedJob(id: string): JobDetail {
+      return {
+        id,
+        status: 'completed',
+        create_time: 1,
+        workflow: { extra_data: { extra_pnginfo: { workflow } } },
+        outputs: { '1': { images: [{ filename: 'image.png' }] } },
+      }
+    }
+
+    it.for([
+      { status: 'in_progress', entries: 'queue_running' },
+      { status: 'pending', entries: 'queue_pending' },
+    ] as const)(
+      'returns the workflow of a job that is $status, then its finished detail',
+      async ({ status, entries }) => {
+        const jobId = uniqueId('job-active')
+        vi.mocked(api.getJobDetail)
+          .mockResolvedValueOnce({ id: jobId, status, create_time: 1 })
+          .mockResolvedValue(finishedJob(jobId))
+        vi.mocked(api.fetchApi).mockResolvedValueOnce(
+          Response.json({
+            [entries]: [[0, jobId, {}, { extra_pnginfo: { workflow } }, ['1']]],
+          }),
+        )
+
+        await expect(getJobWorkflow(jobId)).resolves.toEqual(workflow)
+        await expect(getJobDetail(jobId)).resolves.toEqual(finishedJob(jobId))
+        await expect(getJobWorkflow(jobId)).resolves.toEqual(workflow)
+      },
+    )
+
+    it.for([
+      {
+        problem: 'the queue could not be read',
+        queue: () => new Response(null, { status: 500 }),
+      },
+      {
+        problem: 'the job left the queue before it was read',
+        queue: () => Response.json({ queue_running: [], queue_pending: [] }),
+      },
+    ])(
+      'finds the workflow on the next read after $problem',
+      async ({ queue }) => {
+        const jobId = uniqueId('job-retry')
+        vi.mocked(api.getJobDetail)
+          .mockResolvedValueOnce({
+            id: jobId,
+            status: 'in_progress',
+            create_time: 1,
+          })
+          .mockResolvedValue(finishedJob(jobId))
+        vi.mocked(api.fetchApi).mockImplementationOnce(async () => queue())
+
+        await expect(getJobWorkflow(jobId)).resolves.toBeUndefined()
+        await expect(getJobWorkflow(jobId)).resolves.toEqual(workflow)
+      },
+    )
+
+    it.for([
+      {
+        job: 'a finished job',
+        detail: finishedJob('finished'),
+        expected: workflow,
+      },
+      {
+        job: 'a finished job without a workflow',
+        detail: { ...finishedJob('finished-bare'), workflow: undefined },
+        expected: undefined,
+      },
+      {
+        job: 'a running job whose detail has the workflow',
+        detail: { ...finishedJob('running'), status: 'in_progress' as const },
+        expected: workflow,
+      },
+    ])('does not read the queue for $job', async ({ detail, expected }) => {
+      vi.mocked(api.getJobDetail).mockResolvedValue(detail)
+
+      await expect(getJobWorkflow(detail.id)).resolves.toEqual(expected)
+      expect(api.fetchApi).not.toHaveBeenCalled()
+    })
+
     it('returns undefined when job detail not found', async () => {
       const jobId = uniqueId('missing')
 
