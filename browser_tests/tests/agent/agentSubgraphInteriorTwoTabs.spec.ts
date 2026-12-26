@@ -2465,6 +2465,114 @@ test.describe(
         }
       })
     })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26050#discussion_r5057813163
+    test('FE-5428 keeps a replacement link saved before the document received it when the saved canvas is reopened', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const host = agentSubgraphHostDoc()
+      /** Which encoder feeds the sampler's positive input on `tab`. */
+      function feed({ page }: Tab, sampler: string) {
+        return page.evaluate(
+          ({ id, seedEncoder }) => {
+            const graph = window.app!.canvas.graph!
+            const g = graph.rootGraph.subgraphs.get(graph.id)!
+            const input = g.getNodeById(id)?.inputs[1]
+            if (!input) return 'missing'
+            if (input.link == null) return 'empty'
+            const link = g.links.get(input.link)
+            if (!link) return 'dangling'
+            return String(link.origin_id) === seedEncoder
+              ? 'seed encoder'
+              : 'peer encoder'
+          },
+          { id: toNodeId(sampler), seedEncoder: INTERIOR_ID },
+        )
+      }
+      const { tabs, close } = await openTwoTabs(browser, agentFlagEnabled, host)
+      const [a, b] = tabs
+      let saved: WorkflowJSON
+      let pending: WireOpEnvelope[] = []
+      let sampler = ''
+      try {
+        sampler =
+          await test.step('a link added inside the subgraph on the second tab reaches the first', async () => {
+            await deliverPeerLink(b, a, 900)
+            return a.page.evaluate((seedIds) => {
+              const graph = window.app!.canvas.graph!
+              return String(
+                graph.nodes.find(
+                  (n) =>
+                    n.type === 'KSampler' && !seedIds.includes(String(n.id)),
+                )!.id,
+              )
+            }, a.seedIds)
+          })
+
+        saved =
+          await test.step('the first tab feeds that input from the seed encoder instead and saves before the document receives the change', async () => {
+            expect(await feed(a, sampler)).toBe('peer encoder')
+            await humanConnect(a.page, INTERIOR_ID, sampler, 1)
+            await expect
+              .poll(() => a.socket.heldClientOps().length)
+              .toBeGreaterThan(0)
+            expect(await feed(a, sampler)).toBe('seed encoder')
+            expect(documentShape(host).links).toEqual([
+              'new CLIPTextEncode:0->new KSampler:1',
+            ])
+            pending = a.socket.heldClientOps()
+            return a.page.evaluate(
+              () => window.app!.graph.serialize() as unknown as WorkflowJSON,
+            )
+          })
+      } finally {
+        await close()
+      }
+
+      const reopened = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        const [first, second] = reopened.tabs
+
+        await test.step('two tabs reopening the saved canvas from the older document keep the saved replacement', async () => {
+          const before = (await canvasShape(first.page, first.seedIds)).nodes
+            .length
+          await humanAdd(second.page, 'CLIPTextEncode', [100, 1200])
+          await expect
+            .poll(async () => {
+              drain(second)
+              return (await canvasShape(first.page, first.seedIds)).nodes.length
+            })
+            .toBe(before + 1)
+          await Promise.all(reopened.tabs.map(({ page }) => redraw(page)))
+          expect(
+            await Promise.all(reopened.tabs.map((tab) => feed(tab, sampler))),
+          ).toEqual(['seed encoder', 'seed encoder'])
+        })
+
+        await test.step('the document then receives the replacement and both tabs still show it', async () => {
+          const { update } = host.coalesce(() => host.applyWire(pending))
+          expect(documentShape(host).links).toEqual([
+            'CLIPTextEncode:0->new KSampler:1',
+          ])
+          sendToAll(reopened.tabs, update)
+          await expect
+            .poll(
+              async () => {
+                await Promise.all(reopened.tabs.map(({ page }) => redraw(page)))
+                return Promise.all(
+                  reopened.tabs.map((tab) => feed(tab, sampler)),
+                )
+              },
+              { timeout: 15_000 },
+            )
+            .toEqual(['seed encoder', 'seed encoder'])
+        })
+      } finally {
+        await reopened.close()
+      }
+    })
   },
 )
 

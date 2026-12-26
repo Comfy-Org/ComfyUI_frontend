@@ -3100,6 +3100,7 @@ export class LiveGraphApplier {
         nodes: recovered,
         links: links?.get(definitionId),
         docLinks: docLinks.get(definitionId),
+        removedLinks: removed.get(definitionId)?.links ?? NOTHING_REMOVED.links,
         stampOf,
         liveOf: (key) => liveNodeOf(subgraph, mapping.get(key)),
       })
@@ -5025,6 +5026,8 @@ interface HeldRecoveryInput {
   nodes: ReadonlySet<string> | undefined
   links: ReadonlySet<string> | undefined
   docLinks: ReadonlyMap<string, InteriorLink | null> | undefined
+  /** Interior link keys the document recorded deleting from this definition. */
+  removedLinks: ReadonlySet<string>
   stampOf: (
     kind: 'interior_node_order' | 'interior_link_order',
     key: string,
@@ -5040,6 +5043,7 @@ function heldRecoveries({
   nodes = new Set(),
   links = new Set(),
   docLinks,
+  removedLinks,
   stampOf,
   liveOf,
 }: HeldRecoveryInput): {
@@ -5079,7 +5083,7 @@ function heldRecoveries({
           (seen.covers(stampOf('interior_link_order', key)) ||
             touchesHeld(link)) &&
           !endsOnRebuilt(link) &&
-          !(link && replacesStaleLink(subgraph, link, liveOf))
+          !(link && replacesStaleLink(subgraph, link, liveOf, removedLinks))
         )
       }),
     ),
@@ -5087,22 +5091,27 @@ function heldRecoveries({
 }
 
 /**
- * Whether the canvas holds a different link on the input document `link`
- * feeds. The document holds one link per input, so that live link is one the
- * document replaced, and the canvas never received the replacement: a saved
- * canvas that took it and then lost it locally leaves the input empty.
+ * Whether the canvas holds, on the input document `link` feeds, a different
+ * link the document recorded deleting. The document then replaced that link
+ * after the canvas saw it, and the canvas never received the replacement.
+ *
+ * A different link the document never deleted proves nothing about order: it
+ * is just as likely a local replacement saved before the document received it,
+ * and replaying `link` would overwrite the user's edit on reopen. With no
+ * deletion record (a compacted document) the saved connection is kept.
  */
 function replacesStaleLink(
   subgraph: LGraph,
   link: InteriorLink,
   liveOf: (key: string) => LGraphNode | undefined,
+  removedLinks: ReadonlySet<string>,
 ): boolean {
   if (link.target === String(SUBGRAPH_OUTPUT_ID)) return false
   const target = liveOf(link.target)
   const liveLinkId = target?.inputs[link.targetSlot]?.link
   if (liveLinkId == null) return false
   const live = subgraph.links.get(liveLinkId)
-  if (!live) return false
+  if (!live || !removedLinks.has(String(live.id))) return false
   const origin =
     link.origin === String(SUBGRAPH_INPUT_ID)
       ? link.origin
