@@ -99,9 +99,6 @@ const sessionTest = test.extend<{
     const heldRead = deferred<Route>()
 
     await test.step('Account A signs in and its consent read is held', async () => {
-      await comfyPage.featureFlags.setServerFlagsPersistent({
-        agent: { state: 'ready' },
-      })
       let pending = false
       await page.route(consentRoute, async (route) => {
         if (route.request().method() !== 'GET') return route.fallback()
@@ -115,13 +112,16 @@ const sessionTest = test.extend<{
         pending = true
         heldRead.resolve(route)
       })
+      // Keep the consent modal from covering the account menu during identity verification.
+      accountSwitch.holdWorkspaceList()
       await accountSwitch.signInInAnotherTab('A')
       await comfyPage.currentUserPopover.open()
       await expect(
         comfyPage.currentUserPopover.root.getByText('account-a@test.comfy.org'),
       ).toBeVisible()
       await comfyPage.currentUserPopover.close()
-      await comfyPage.featureFlags.setServerFlags({
+      accountSwitch.releaseWorkspaceList()
+      await comfyPage.featureFlags.setServerFlagsPersistent({
         agent: { state: 'ready' },
       })
       await heldRead.promise
