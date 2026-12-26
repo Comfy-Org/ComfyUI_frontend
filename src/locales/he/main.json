@@ -461,6 +461,16 @@
     "nodes": "צמתים",
     "nodesAdded": "הסוכן הוסיף צומת אחד לגרף | הסוכן הוסיף {count} צמתים לגרף",
     "notHelpful": "לא מועיל",
+    "npsSurvey": {
+      "high": "סביר מאוד",
+      "label": "שאלת משוב על הסוכן",
+      "low": "לא סביר",
+      "question": "מה הסבירות שתמליץ על Comfy Agent לחבר או לעמית?",
+      "reasonLabel": "מהי הסיבה העיקרית לציון שלך? (אופציונלי)",
+      "scoreGroup": "ציון מ-0 עד 10",
+      "scoreLabel": "{score} מתוך 10",
+      "send": "שלח"
+    },
     "openVideo": "פתיחת סרטון: {name}",
     "openWorkflowTab": "פתיחת {name}",
     "openingChat": "פתיחת צ'אט…",
@@ -569,6 +579,7 @@
     "scrollableTable": "טבלה ניתנת לגלילה",
     "selectWorkflowForNodes": "יש לבחור תחילה תהליך עבודה",
     "send": "שלח",
+    "sendAwaitingRunApproval": "אשר את הכרטיס שלמעלה כדי להריץ, או בטל אותו כדי לשלוח הודעה חדשה.",
     "sendBlockedByInvalidAttachments": "לא ניתן לשלוח {count} קבצים. הסירו אותם כדי לשלוח.",
     "sendBlockedByInvalidVideo": "{name} אינו סרטון תקין. הסירו אותו כדי לשלוח.",
     "sendBlockedByUnsupportedType": "{name} אינו מסוג קובץ שהסוכן מקבל. הסירו אותו כדי לשלוח.",
@@ -659,6 +670,7 @@
     "toolOpenedNewTab": "נפתחה לשונית חדשה",
     "toolOpeningNewTab": "פתיחת לשונית חדשה",
     "toolOutcomeUnknown": "{tool} — התוצאה אינה ידועה",
+    "toolPartialScript": "עריכות הסקריפט הוחלו באופן חלקי. חלק מהעריכות הוחלו ואחרות לא.",
     "toolRemovedNodePack": "הוסרה חבילת צמתים",
     "toolRemovingNodePack": "מסיר חבילת צמתים",
     "toolRunApprovalBlocked": "הפעלת תהליך העבודה נחסמה משום שלא ניתן היה לאמת את האישור",
@@ -954,7 +966,12 @@
   "assetDetails": {
     "asNewNode": "כצומת {nodeType} חדש",
     "assetDetails": "פרטי נכס",
+    "assetId": "מזהה נכס",
+    "contentHash": "גיבוב תוכן",
     "controls": "פקדים",
+    "copyAssetId": "העתקת מזהה נכס",
+    "copyContentHash": "העתקת גיבוב תוכן",
+    "copyFailed": "לא ניתן היה להעתיק. בחרו את הטקסט והעתיקו אותו בעצמכם.",
     "copyFileName": "העתקת שם הקובץ",
     "createdOn": "נוצר ב-{date}",
     "details": "פרטים",
@@ -982,6 +999,68 @@
     "savedIn": "נשמר ב-",
     "zoom": "הגדלה",
     "zoomLevel": "הגדלה: {level}"
+  },
+  "assetLineage": {
+    "aboutEditedVersions": "אודות גרסאות שנערכו",
+    "andMore": "ועוד",
+    "back": "חזרה",
+    "cannotLoad": "לא ניתן לטעון את ההיסטוריה כעת",
+    "cannotLoadMore": "לא ניתן היה לטעון קבצים נוספים.",
+    "cantMatch": "לא ניתן להתאים",
+    "deleted": "נמחק",
+    "edited": "נערך",
+    "editedFrom": "נערך מתוך {file}",
+    "editedVersionsHelp": "אם תהליך העבודה נערך לאחר שגרסה זו נשמרה, השתמשו באפשרות 'פתח כתהליך עבודה' שבתחתית כדי לראות את הגרסה המדויקת שהופעלה.",
+    "export": {
+      "description": "הורידו את ההיסטוריה של קובץ זה כקובץ ZIP כדי לשמור אותה או לשתף אותה.",
+      "downloaded": "ההיסטוריה הורדה",
+      "excluded": "לא כלול",
+      "failed": "לא ניתן היה לייצא את ההיסטוריה. נסו שוב.",
+      "ids": "מזהי נכסים וגיבובי תוכן",
+      "included": "מה כלול",
+      "limited": "הגעתם למגבלת הייצוא השעתית.",
+      "people": "שמות האנשים שהריצו כל שלב",
+      "prompts": "פרומפטים",
+      "steps": "כל שלב ומועד התרחשותו",
+      "title": "ייצוא היסטוריה",
+      "workflows": "שמות וגרסאות של תהליכי עבודה"
+    },
+    "filesCount": "{count} קובץ | {count} קבצים",
+    "generationDetails": "פרטי יצירה",
+    "help": {
+      "copies": "לכמה קבצים יש תוכן זהה בדיוק. כל אחד מהם עשוי להיות הקובץ שנעשה בו שימוש כאן.",
+      "deleted": "חבר בפרויקט מחק קובץ זה ב־30 הימים האחרונים.",
+      "editClaimed": "המשתמש שהעלה את הקובץ מצהיר שערך אותו בעורך המסכות, אך אין באפשרותנו לאמת זאת.",
+      "editStripped": "קובץ זה הועלה ללא תהליך העבודה השמור שלו.",
+      "identical": "קבצים אלה זהים, אך אין פירוש הדבר שאחד נוצר מהאחר.",
+      "identicalToOne": "העובדה שהם זהים אינה אומרת שאחד נוצר מהאחר.",
+      "partial": "ייתכן שחלק מהקבצים ששימשו ליצירת קובץ זה חסרים ברשימה זו.",
+      "sourcesGuessed": "המקורות לא תועדו עבור קובץ זה, לכן אלה ההערכות הטובות ביותר שלנו על סמך תהליך העבודה.",
+      "sourcesNotRecorded": "המקורות לא תועדו עבור קובץ זה.",
+      "tooMany": "קובץ זה נוצר ממספר קבצים גדול מכפי שנוכל לבדוק בבת אחת. כל קובץ שלא יכולנו לבדוק מוצג כלא זמין.",
+      "workflowGone": "הרצה זו השתמשה בקבצים שלהלן, אך תהליך העבודה שלה אינו קיים עוד, ולכן אין באפשרותנו לדעת אילו מהם יצרו קובץ זה."
+    },
+    "identicalTo": "קובץ זה זהה ל־{file}.",
+    "noInputs": "נוצר ללא קבצים",
+    "notChecked": "לא נבדק",
+    "openedFiles": "קבצים שפתחתם",
+    "ranOn": "הופעל ב־",
+    "runBy": "הופעל על ידי",
+    "sameContentAs": "תוכן זהה ל־{file}",
+    "sameContentAsFiles": "תוכן זהה ל־{count} קבצים",
+    "showMore": "הצג עוד",
+    "showing": "מוצגים {shown} מתוך {total}",
+    "sources": "מקורות",
+    "tryAgain": "נסו שוב",
+    "tryAgainIn": "נסה שוב בעוד {seconds} שנייה. | נסה שוב בעוד {seconds} שניות.",
+    "tryAgainInMinutes": "נסה שוב בעוד {minutes} דקה. | נסה שוב בעוד {minutes} דקות.",
+    "unavailable": "לא זמין",
+    "unsavedWorkflow": "תהליך עבודה שלא נשמר",
+    "uploaded": "קובץ זה הועלה ולא נוצר ב-Comfy, לכן אין הרצה להצגה.",
+    "version": "v{version}",
+    "versionEdited": "גרסה {version}, נערכה",
+    "versionNotChecked": "גרסה {version}, לא נבדקה",
+    "workflow": "תהליך עבודה"
   },
   "auth": {
     "accountChanged": {
@@ -1436,6 +1515,11 @@
     "slideRoleDescription": "שקופית",
     "slideStatus": "{title}, שקופית {current} מתוך {total}"
   },
+  "cloudMaintenance": {
+    "message": "נחזור בקרוב. עמוד זה יתעדכן אוטומטית עם סיום התחזוקה.",
+    "statusLink": "בדיקת דף המצב",
+    "title": "Comfy Cloud אינו זמין עקב תחזוקה מתוכננת"
+  },
   "cloudNotification": {
     "continueLocally": "המשך מקומית",
     "exploreCloud": "נסה את הענן בחינם",
@@ -1707,6 +1791,7 @@
     "Hide Link": "הסתר קישור",
     "Hide Links": "הסתר קישורים",
     "Horizontal": "אופקי",
+    "How it was made": "כיצד זה נוצר",
     "Inputs": "קלטים",
     "Left": "שמאל",
     "Make Setter": "צור מגדיר",
@@ -1767,7 +1852,9 @@
     "additionalInfo": "מידע נוסף",
     "api": "API",
     "apiPricing": "תמחור API",
+    "becameAvailable": "${amount} זמינים כעת",
     "charge": "חיוב",
+    "coveredEarlierUsage": "שימוש קודם כוסה באמצעות ${amount}",
     "creditUnit": "קרדיט | קרדיטים",
     "credits": "קרדיטים",
     "creditsAvailable": "קרדיטים זמינים",
@@ -1840,6 +1927,7 @@
       "defaultCardBlockedTitle": "דף התשלום לא נפתח",
       "deniedCreatorOnly": "רק האדם שיצר את סביבת העבודה הזו יכול להשלים את הגדרת החיוב שלה.",
       "deniedTopupsPaused": "טעינת קרדיטים מושהית כעת עבור סביבת עבודה זו.",
+      "dialogLoadFailed": "לא ניתן היה לפתוח תיבת דו-שיח זו. יש לטעון מחדש את הדף ולנסות שוב.",
       "howManyCredits": "כמה קרדיטים תרצה להוסיף?",
       "insufficientMessage": "אין לך מספיק קרדיטים כדי להריץ תהליך עבודה זה.",
       "insufficientTitle": "אין מספיק קרדיטים",
@@ -2075,7 +2163,6 @@
     "failedStartTooltip": "פועל על {deployment}. ההפעלה שלה נכשלה, ולכן משימות לא יפעלו. פתחו תפריט זה כדי להפעיל אותה שוב.",
     "failedToSetDefault": "לא ניתן היה לשנות את ברירת המחדל של סביבת העבודה",
     "failedToSwitch": "לא ניתן היה להחליף",
-    "fullLabel": "{build} · {deployment}",
     "incompatibleEnvironments": "בניות לא תואמות",
     "labelWithDetail": "{label} · {detail}",
     "landed": "פועל על {deployment}",
@@ -2106,8 +2193,12 @@
     "pickGoneDetail": "דפדפן זה פועל כעת על Comfy Cloud. בחר שוב פריסה כדי להשתמש בה.",
     "pickNeeded": "בחרו היכן להריץ את תהליכי העבודה שלכם בפרויקט זה.",
     "pickStopped": "{deployment} הופסקה, ולכן משימות לא יפעלו. הפעילו אותה, או בחרו פריסה מוכנה.",
+    "projectEmpty": "אין עדיין פריסות בפרויקט זה.",
     "projectNoDeployments": "אין פריסה זמינה עבור פרויקט זה. בקשו ממנהל סביבת העבודה להוסיף אחת.",
+    "projectNoDeploymentsCanAdd": "אין עדיין פריסות בפרויקט זה. הוסיפו אחת באמצעות „יצירת בנייה מותאמת אישית” להלן.",
     "projectNoTargets": "ל-{project} עדיין אין מקומות להרצה. בקשו ממנהל סביבת העבודה להוסיף אחד.",
+    "projectNoTargetsCanAdd": "ל-{project} עדיין אין יעדי הרצה. הוסיפו בנייה מותאמת אישית מתפריט „הפעלה ב-”.",
+    "projectNoTargetsCanAddNoMenu": "ל-{project} עדיין אין יעדי הרצה. הוסיפו בנייה מותאמת אישית לפרויקט זה כדי להפעיל כאן.",
     "projectSwitchDialog": {
       "body": "{project} מריץ תהליכי עבודה במקומות שונים מהפרויקט הקודם שלכם. בחרו אחד כדי להמשיך.",
       "done": "סיום",
@@ -2136,6 +2227,7 @@
       "failed": "פריסה זו נכשלה. לחץ כדי לעבור.",
       "noPick": "בחרו היכן להריץ את תהליכי העבודה שלכם בפרויקט זה.",
       "noTargets": "אין פריסה זמינה עבור פרויקט זה. בקשו ממנהל סביבת העבודה להוסיף אחת.",
+      "noTargetsCanAdd": "אין פריסה זמינה עבור פרויקט זה. הוסיפו בנייה מותאמת אישית לפרויקט זה כדי להפעיל כאן.",
       "notReady": "פריסה זו אינה מוכנה. לחץ כדי לעבור.",
       "starting": "פריסה זו מתחילה. לחץ כדי לעבור.",
       "stopped": "פריסה זו הופסקה. לחץ כדי לעבור."
@@ -2169,6 +2261,7 @@
     "switching": "מחליף",
     "switchingNote": "ההחלפה טוענת מחדש את העורך. הלשוניות שלך נשארות פתוחות.",
     "switchingNoteWithoutDrafts": "ההחלפה טוענת מחדש את העורך.",
+    "titleWithQualifier": "{title} · {qualifier}",
     "triggerLabel": "פועל ב-{deployment}. בחר היכן עורך זה יפעל",
     "triggerLabelNew": "חדש. {label}",
     "triggerLabelNotReady": "{status} בחר היכן עורך זה יפעל",
@@ -2925,7 +3018,7 @@
     "addNode": "הוספת צומת...",
     "addNodeFilterCondition": "הוספת תנאי סינון לצמתים",
     "agentCreated": "נוצר על-ידי סוכן",
-    "agentEditNotSent": "העריכה שלכם עדיין לא הגיעה לסוכן",
+    "agentEditNotSent": "הסוכן לא אישר את העריכה שלך",
     "agentExtensionAdded": "הסוכן שלך הוסיף את {name}",
     "agentExtensionDisableFailed": "לא ניתן היה להשבית את ההרחבה. נסה שוב.",
     "agentFinishedUnseen": "הסוכן השיב",
@@ -3523,6 +3616,7 @@
     "lockRatio": "נעילת יחס הממדים",
     "noInputImage": "לא מחוברת תמונת קלט",
     "ratio": "יחס",
+    "runToSeeInputImage": "הפעל את תהליך העבודה כדי לראות את תמונת הקלט",
     "unlockRatio": "שחרור נעילת יחס הממדים"
   },
   "importFailed": {
@@ -4921,6 +5015,21 @@
       "workspaceLabel": "סביבת עבודה"
     },
     "scopes": {
+      "comfy-cloud:billing:write": {
+        "label": "ניהול חיוב, שינוי מינויים ורכישת קרדיטים"
+      },
+      "comfy-cloud:jobs:write": {
+        "label": "ניהול משימות והפעלת מודלים של שותפים באמצעות הקרדיטים שלך"
+      },
+      "comfy-cloud:user:read": {
+        "label": "הצגת פרטי החשבון שלך"
+      },
+      "comfy-cloud:web-session:mint": {
+        "label": "חיבור לחשבון Comfy Cloud בתוך Desktop"
+      },
+      "comfy-cloud:workspace-token:mint": {
+        "label": "גישה לסביבת העבודה שנבחרה ולאחרות כאשר הדבר מותר"
+      },
       "comfy-mcp:tools:call": {
         "label": "הפעלת תהליכי עבודה ומודלים של שותפים בשמך, באמצעות הקרדיטים שלך"
       },
@@ -5263,7 +5372,8 @@
     },
     "purchasesStopped": "רכישת זיכויים אינה זמינה כרגע",
     "switchWorkspace": "החלפת סביבת עבודה",
-    "topUpCredits": "הוספת נקודות זכות"
+    "topUpCredits": "הוספת נקודות זכות",
+    "uncoveredUsage": "שימוש שלא כוסה"
   },
   "progressToast": {
     "allDownloadsCompleted": "כל ההורדות הושלמו",
@@ -6243,12 +6353,14 @@
       "dirtyCloseHint": "החזק Shift כדי לסגור ללא בקשת אישור",
       "dirtyCloseReadOnly": "אין לך הרשאה לשמור שינויים בקבצים שלהלן. הסגירה תבטל את השינויים שלא נשמרו.",
       "dirtyCloseReadOnlyTitle": "לסגור ללא שמירה?",
+      "dirtyCloseSaveFailed": "לא ניתן היה לשמור את \"{workflow}\". הלשונית תישאר פתוחה כדי שהשינויים שלך יישמרו.",
+      "dirtyCloseSaveSessionEnded": "ההפעלה שלך הסתיימה, ולכן לא ניתן היה לשמור תהליך עבודה זה. הלשונית תישאר פתוחה; יש להתחבר שוב כדי לשמור אותו.",
       "dirtyCloseTitle": "לשמור את השינויים?",
       "renamedButBookmarksNotUpdated": "שם תהליך העבודה שונה, אך לא ניתן היה לעדכן את הסימניות שלך",
       "status": {
         "agentReplied": "הסוכן השיב",
         "agentWorking": "הסוכן פועל",
-        "editNotSent": "העריכה טרם נשלחה לסוכן",
+        "editNotSent": "העריכה לא אושרה על ידי הסוכן",
         "runFailed": "ההרצה נכשלה",
         "runFinished": "ההרצה הסתיימה",
         "unsavedChanges": "שינויים שלא נשמרו",
@@ -7423,13 +7535,14 @@
           "title": "טעינה אוטומטית דורשת את כתובת החיוב שלכם"
         },
         "overLimit": {
-          "body": "עלות הטעינה הזו הייתה {attempted}, סכום הגבוה מהיתרה של {remaining} במגבלה החודשית שלכם. לא חויבתם.",
-          "bodyWithTax": "עלות הטעינה הזו, כולל מס, הייתה {attempted}, סכום הגבוה מהיתרה של {remaining} במגבלה החודשית שלכם. לא חויבתם.",
+          "body": "טעינה זו הייתה עולה {attempted}, סכום הגבוה מ-{remaining} שנותרו במסגרת המגבלה החודשית שלך. לא חויבת.",
+          "bodyWithTax": "טעינה זו הייתה עולה {attempted} כולל מס, סכום הגבוה מ-{remaining} שנותרו במסגרת המגבלה החודשית שלך. לא חויבת.",
           "title": "הטעינה האוטומטית דולגה"
         }
       },
       "billingAddress": {
         "action": "עדכון כתובת חיוב",
+        "autoTopUpSkippedBody": "דרושה כתובת לחיוב תקפה כדי לחשב מס. דילגנו על הטעינה האוטומטית שלך, ולכן לא חויבת.",
         "body": "אנו זקוקים לכתובת חיוב תקפה כדי לחשב מס בחשבונית הבאה שלכם.",
         "openFailed": "לא ניתן היה לפתוח את פרופיל החיוב שלכם. נסו שוב.",
         "title": "עדכון כתובת החיוב",
@@ -7660,7 +7773,7 @@
         "title": "החברים יפסיקו לראות את יתרת הזיכויים"
       },
       "taxExemption": {
-        "approved": "אין מס על רכישות מכוסות מ-{from} עד {to}.",
+        "approved": "אישור תקף מ-{from} עד {to}.",
         "contactSupport": "יצירת קשר עם התמיכה",
         "declined": "לא יכולנו לקבל אישור זה, ולכן המס עדיין חל. צרו קשר עם התמיכה אם יש לכם שאלות.",
         "dialog": {

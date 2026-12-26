@@ -461,6 +461,16 @@
     "nodes": "节点",
     "nodesAdded": "智能体已向工作流添加 1 个节点 | 智能体已向工作流添加 {count} 个节点",
     "notHelpful": "没有帮助",
+    "npsSurvey": {
+      "high": "非常可能",
+      "label": "Agent 反馈问题",
+      "low": "不太可能",
+      "question": "您有多大可能会向朋友或同事推荐 Comfy Agent？",
+      "reasonLabel": "您给出此评分的主要原因是什么？（可选）",
+      "scoreGroup": "评分范围为 0 到 10",
+      "scoreLabel": "满分 10 分，得分 {score}",
+      "send": "发送"
+    },
     "openVideo": "打开视频：{name}",
     "openWorkflowTab": "打开 {name}",
     "openingChat": "正在打开聊天…",
@@ -569,6 +579,7 @@
     "scrollableTable": "可滚动表格",
     "selectWorkflowForNodes": "请先选择一个工作流",
     "send": "发送",
+    "sendAwaitingRunApproval": "批准上方的卡片以运行，或取消它以发送新消息。",
     "sendBlockedByInvalidAttachments": "无法发送{count}个文件。请将其移除后再发送。",
     "sendBlockedByInvalidVideo": "{name}不是有效的视频。请将其移除后再发送。",
     "sendBlockedByUnsupportedType": "{name}不是代理接受的文件类型。请将其移除后再发送。",
@@ -659,6 +670,7 @@
     "toolOpenedNewTab": "已打开新标签页",
     "toolOpeningNewTab": "正在打开新标签页",
     "toolOutcomeUnknown": "{tool} — 结果未知",
+    "toolPartialScript": "脚本编辑已部分应用。部分编辑已应用，其他编辑未应用。",
     "toolRemovedNodePack": "已移除节点包",
     "toolRemovingNodePack": "正在移除节点包",
     "toolRunApprovalBlocked": "由于无法验证批准，工作流运行被阻止",
@@ -954,7 +966,12 @@
   "assetDetails": {
     "asNewNode": "作为新的 {nodeType} 节点",
     "assetDetails": "资源详情",
+    "assetId": "资源 ID",
+    "contentHash": "内容哈希",
     "controls": "控件",
+    "copyAssetId": "复制资源 ID",
+    "copyContentHash": "复制内容哈希",
+    "copyFailed": "无法复制。请选择文本并自行复制。",
     "copyFileName": "复制文件名",
     "createdOn": "创建于 {date}",
     "details": "详情",
@@ -982,6 +999,68 @@
     "savedIn": "保存于",
     "zoom": "缩放",
     "zoomLevel": "缩放：{level}"
+  },
+  "assetLineage": {
+    "aboutEditedVersions": "关于已编辑版本",
+    "andMore": "以及更多",
+    "back": "返回",
+    "cannotLoad": "目前无法加载历史记录",
+    "cannotLoadMore": "无法加载更多文件。",
+    "cantMatch": "无法匹配",
+    "deleted": "已删除",
+    "edited": "已编辑",
+    "editedFrom": "从 {file} 编辑",
+    "editedVersionsHelp": "如果在保存此版本后工作流已被编辑，请使用底部的“作为工作流打开”查看实际运行的确切版本。",
+    "export": {
+      "description": "将此文件的历史记录下载为 ZIP 文件，以便保存或共享。",
+      "downloaded": "历史记录已下载",
+      "excluded": "不包含",
+      "failed": "无法导出历史记录。请重试。",
+      "ids": "资源 ID 和内容哈希值",
+      "included": "包含内容",
+      "limited": "您已达到每小时导出限额。",
+      "people": "运行每个步骤的人员姓名",
+      "prompts": "提示词",
+      "steps": "每个步骤及其发生时间",
+      "title": "导出历史记录",
+      "workflows": "工作流名称和版本"
+    },
+    "filesCount": "{count} 个文件 | {count} 个文件",
+    "generationDetails": "生成详情",
+    "help": {
+      "copies": "有多个文件具有完全相同的内容。其中任何一个都可能是此处所用的文件。",
+      "deleted": "项目成员在过去 30 天内删除了此文件。",
+      "editClaimed": "上传者称他们在 mask 编辑器中编辑了此文件，但我们无法确认。",
+      "editStripped": "上传此文件时未附带其保存的工作流。",
+      "identical": "这些文件完全相同，但这并不意味着其中一个是由另一个生成的。",
+      "identicalToOne": "内容相同并不意味着其中一个是由另一个生成的。",
+      "partial": "用于生成此文件的某些文件可能未列在此列表中。",
+      "sourcesGuessed": "此文件未记录来源，因此这些是我们根据工作流作出的最佳推测。",
+      "sourcesNotRecorded": "此文件未记录来源。",
+      "tooMany": "生成此文件所用的文件数量超过了我们一次可检查的数量。无法检查的文件会显示为“不可用”。",
+      "workflowGone": "本次运行使用了以下文件，但其工作流已不存在，因此我们无法确定其中哪些文件用于生成此文件。"
+    },
+    "identicalTo": "此文件与 {file} 完全相同。",
+    "noInputs": "未使用任何文件生成",
+    "notChecked": "未检查",
+    "openedFiles": "您打开的文件",
+    "ranOn": "运行于",
+    "runBy": "运行者",
+    "sameContentAs": "与 {file} 内容相同",
+    "sameContentAsFiles": "与 {count} 个文件内容相同",
+    "showMore": "显示更多",
+    "showing": "已显示 {shown} 个，共 {total} 个",
+    "sources": "来源",
+    "tryAgain": "重试",
+    "tryAgainIn": "请在 {seconds} 秒后重试。|请在 {seconds} 秒后重试。",
+    "tryAgainInMinutes": "请在 {minutes} 分钟后重试。|请在 {minutes} 分钟后重试。",
+    "unavailable": "不可用",
+    "unsavedWorkflow": "未保存的工作流",
+    "uploaded": "此文件已上传，并非在 Comfy 中生成，因此没有可显示的运行记录。",
+    "version": "v{version}",
+    "versionEdited": "版本 {version}，已编辑",
+    "versionNotChecked": "版本 {version}，未检查",
+    "workflow": "工作流"
   },
   "auth": {
     "accountChanged": {
@@ -1436,6 +1515,11 @@
     "slideRoleDescription": "幻灯片",
     "slideStatus": "{title}，第 {current} 张，共 {total} 张"
   },
+  "cloudMaintenance": {
+    "message": "我们将很快恢复。维护结束后，此页面会自动更新。",
+    "statusLink": "查看状态页面",
+    "title": "Comfy Cloud 因计划维护而暂时不可用"
+  },
   "cloudNotification": {
     "continueLocally": "本地继续",
     "exploreCloud": "免费试用云端",
@@ -1707,6 +1791,7 @@
     "Hide Link": "隐藏连线",
     "Hide Links": "隐藏连线",
     "Horizontal": "水平",
+    "How it was made": "制作方式",
     "Inputs": "输入",
     "Left": "左侧",
     "Make Setter": "创建设置器",
@@ -1767,7 +1852,9 @@
     "additionalInfo": "附加信息",
     "api": "API",
     "apiPricing": "API 价格",
+    "becameAvailable": "${amount} 已可用",
     "charge": "扣费",
+    "coveredEarlierUsage": "${amount} 已用于支付之前的使用费用",
     "creditUnit": "积分 | 积分",
     "credits": "积分",
     "creditsAvailable": "积分可用",
@@ -1840,6 +1927,7 @@
       "defaultCardBlockedTitle": "未打开付款页面",
       "deniedCreatorOnly": "只有创建此工作区的人才能完成其账单设置。",
       "deniedTopupsPaused": "此工作区当前已暂停充值。",
+      "dialogLoadFailed": "无法打开此对话框。请重新加载页面后重试。",
       "howManyCredits": "您想要多少积分？",
       "insufficientMessage": "您的积分不足，无法运行此工作流。",
       "insufficientTitle": "积分不足",
@@ -2075,7 +2163,6 @@
     "failedStartTooltip": "正在 {deployment} 上运行。它失败了，因此任务无法运行。打开此菜单以再次启动它。",
     "failedToSetDefault": "无法更改工作区默认部署",
     "failedToSwitch": "无法切换",
-    "fullLabel": "{build} · {deployment}",
     "incompatibleEnvironments": "不兼容的构建",
     "labelWithDetail": "{label} · {detail}",
     "landed": "正在 {deployment} 上运行",
@@ -2106,8 +2193,12 @@
     "pickGoneDetail": "此浏览器现在在 Comfy Cloud 上运行。请再次选择一个部署以使用它。",
     "pickNeeded": "选择在此项目中运行工作流的位置。",
     "pickStopped": "{deployment} 已停止，因此任务无法运行。请启动它，或选择一个已就绪的部署。",
+    "projectEmpty": "此项目尚无部署。",
     "projectNoDeployments": "此项目没有可用的部署。请让工作区管理员添加一个。",
+    "projectNoDeploymentsCanAdd": "此项目尚无部署。请使用下方的“创建自定义构建”添加一个。",
     "projectNoTargets": "{project} 尚未设置运行位置。请让工作区管理员添加一个。",
+    "projectNoTargetsCanAdd": "{project} 目前没有可运行的位置。请从“运行于”菜单添加自定义构建。",
+    "projectNoTargetsCanAddNoMenu": "{project} 目前没有可运行的位置。请向此项目添加自定义构建以在此处运行。",
     "projectSwitchDialog": {
       "body": "{project} 运行工作流的位置与您上一个项目不同。请选择一个位置以继续。",
       "done": "完成",
@@ -2136,6 +2227,7 @@
       "failed": "此部署失败。点击切换。",
       "noPick": "请选择在此项目中运行工作流的位置。",
       "noTargets": "此项目没有可用的部署。请让工作区管理员添加一个。",
+      "noTargetsCanAdd": "此项目没有可用的部署。请向此项目添加自定义构建以在此处运行。",
       "notReady": "此部署尚未就绪。点击切换。",
       "starting": "此部署正在启动。点击切换。",
       "stopped": "此部署已停止。点击切换。"
@@ -2169,6 +2261,7 @@
     "switching": "正在切换",
     "switchingNote": "切换会重新加载编辑器。你的标签页将保持打开。",
     "switchingNoteWithoutDrafts": "切换会重新加载编辑器。",
+    "titleWithQualifier": "{title} · {qualifier}",
     "triggerLabel": "正在 {deployment} 上运行。选择此编辑器的运行位置",
     "triggerLabelNew": "新建。{label}",
     "triggerLabelNotReady": "{status} 选择此编辑器的运行位置",
@@ -2925,7 +3018,7 @@
     "addNode": "添加节点...",
     "addNodeFilterCondition": "添加节点筛选条件",
     "agentCreated": "智能体创建",
-    "agentEditNotSent": "你的编辑尚未发送给智能体",
+    "agentEditNotSent": "Agent 尚未确认你的编辑",
     "agentExtensionAdded": "你的智能体添加了 {name}",
     "agentExtensionDisableFailed": "无法禁用扩展。请重试。",
     "agentFinishedUnseen": "智能体已回复",
@@ -3523,6 +3616,7 @@
     "lockRatio": "锁定宽高比",
     "noInputImage": "未连接输入图像",
     "ratio": "比例",
+    "runToSeeInputImage": "运行工作流以查看输入图像",
     "unlockRatio": "解锁宽高比"
   },
   "importFailed": {
@@ -4921,6 +5015,21 @@
       "workspaceLabel": "工作区"
     },
     "scopes": {
+      "comfy-cloud:billing:write": {
+        "label": "管理账单、更改订阅并购买额度"
+      },
+      "comfy-cloud:jobs:write": {
+        "label": "管理任务，并使用你的额度运行合作伙伴模型"
+      },
+      "comfy-cloud:user:read": {
+        "label": "查看你的账户详情"
+      },
+      "comfy-cloud:web-session:mint": {
+        "label": "在 Desktop 中登录 Comfy Cloud"
+      },
+      "comfy-cloud:workspace-token:mint": {
+        "label": "在获得许可时访问所选工作区及其他工作区"
+      },
       "comfy-mcp:tools:call": {
         "label": "使用你的积分代表你运行工作流和合作伙伴模型"
       },
@@ -5263,7 +5372,8 @@
     },
     "purchasesStopped": "目前无法购买积分",
     "switchWorkspace": "切换工作区",
-    "topUpCredits": "充值积分"
+    "topUpCredits": "充值积分",
+    "uncoveredUsage": "未覆盖的使用费用"
   },
   "progressToast": {
     "allDownloadsCompleted": "所有下载已完成",
@@ -6243,12 +6353,14 @@
       "dirtyCloseHint": "按住 Shift 关闭而不提示",
       "dirtyCloseReadOnly": "您没有权限保存以下文件的更改。关闭将丢弃您未保存的更改。",
       "dirtyCloseReadOnlyTitle": "不保存并关闭？",
+      "dirtyCloseSaveFailed": "无法保存“{workflow}”。该标签页将保持打开，以保留你的更改。",
+      "dirtyCloseSaveSessionEnded": "你的会话已结束，因此无法保存此工作流。该标签页将保持打开；请重新登录以保存它。",
       "dirtyCloseTitle": "保存更改？",
       "renamedButBookmarksNotUpdated": "工作流已重命名，但无法更新你的书签",
       "status": {
         "agentReplied": "智能体已回复",
         "agentWorking": "智能体正在工作",
-        "editNotSent": "编辑尚未发送给智能助手",
+        "editNotSent": "编辑未获 Agent 确认",
         "runFailed": "运行失败",
         "runFinished": "运行完成",
         "unsavedChanges": "未保存的更改",
@@ -7423,13 +7535,14 @@
           "title": "自动充值需要你的账单地址"
         },
         "overLimit": {
-          "body": "此次充值费用为 {attempted}，超过了你的每月限额中剩余的 {remaining}。你未被扣费。",
-          "bodyWithTax": "此次充值含税费用为 {attempted}，超过了你的每月限额中剩余的 {remaining}。你未被扣费。",
+          "body": "此次充值费用为 {attempted}，超过了你每月限额中剩余的 {remaining}。不会向你收费。",
+          "bodyWithTax": "此次充值含税费用为 {attempted}，超过了你每月限额中剩余的 {remaining}。不会向你收费。",
           "title": "已跳过自动充值"
         }
       },
       "billingAddress": {
         "action": "更新账单地址",
+        "autoTopUpSkippedBody": "我们需要有效的账单地址来计算税费。我们已跳过你的自动充值，因此不会向你收费。",
         "body": "我们需要有效的账单地址，才能计算你下一张账单的税费。",
         "openFailed": "无法打开你的账单资料。请重试。",
         "title": "更新你的账单地址",
@@ -7660,7 +7773,7 @@
         "title": "成员将无法再查看积分余额"
       },
       "taxExemption": {
-        "approved": "从 {from} 至 {to}，符合条件的购买免税。",
+        "approved": "证书有效期为 {from} 至 {to}。",
         "contactSupport": "联系支持团队",
         "declined": "我们无法接受此证明，因此仍需缴税。如有疑问，请联系支持团队。",
         "dialog": {

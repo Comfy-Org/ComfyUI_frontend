@@ -461,6 +461,16 @@
     "nodes": "Nós",
     "nodesAdded": "O agente adicionou 1 nó ao grafo | O agente adicionou {count} nós ao grafo",
     "notHelpful": "Não foi útil",
+    "npsSurvey": {
+      "high": "Muito provável",
+      "label": "Pergunta de feedback sobre o agente",
+      "low": "Pouco provável",
+      "question": "Qual é a probabilidade de você recomendar o Comfy Agent a um amigo ou colega?",
+      "reasonLabel": "Qual é o principal motivo da sua pontuação? (opcional)",
+      "scoreGroup": "Pontuação de 0 a 10",
+      "scoreLabel": "{score} de 10",
+      "send": "Enviar"
+    },
     "openVideo": "Abrir vídeo: {name}",
     "openWorkflowTab": "Abrir {name}",
     "openingChat": "Abrindo o chat…",
@@ -569,6 +579,7 @@
     "scrollableTable": "Tabela rolável",
     "selectWorkflowForNodes": "Selecione primeiro um fluxo de trabalho",
     "send": "Enviar",
+    "sendAwaitingRunApproval": "Aprove o cartão acima para executar ou cancele-o para enviar uma nova mensagem.",
     "sendBlockedByInvalidAttachments": "Não é possível enviar {count} arquivos. Remova-os para enviar.",
     "sendBlockedByInvalidVideo": "{name} não é um vídeo válido. Remova-o para enviar.",
     "sendBlockedByUnsupportedType": "{name} não é um tipo de arquivo aceito pelo agente. Remova-o para enviar.",
@@ -659,6 +670,7 @@
     "toolOpenedNewTab": "Abriu uma nova aba",
     "toolOpeningNewTab": "Abrindo uma nova aba",
     "toolOutcomeUnknown": "{tool} — resultado desconhecido",
+    "toolPartialScript": "As edições do script foram aplicadas parcialmente. Algumas edições foram aplicadas, e outras não.",
     "toolRemovedNodePack": "Removeu um pacote de nós",
     "toolRemovingNodePack": "Removendo um pacote de nós",
     "toolRunApprovalBlocked": "A execução do fluxo de trabalho foi bloqueada porque não foi possível verificar a aprovação",
@@ -954,7 +966,12 @@
   "assetDetails": {
     "asNewNode": "Como um novo nó {nodeType}",
     "assetDetails": "Detalhes do recurso",
+    "assetId": "ID do ativo",
+    "contentHash": "Hash do conteúdo",
     "controls": "Controles",
+    "copyAssetId": "Copiar ID do ativo",
+    "copyContentHash": "Copiar hash do conteúdo",
+    "copyFailed": "Não foi possível copiar. Selecione o texto e copie-o você mesmo.",
     "copyFileName": "Copiar nome do arquivo",
     "createdOn": "Criado em {date}",
     "details": "Detalhes",
@@ -982,6 +999,68 @@
     "savedIn": "Salvo em",
     "zoom": "Zoom",
     "zoomLevel": "Zoom: {level}"
+  },
+  "assetLineage": {
+    "aboutEditedVersions": "Sobre versões editadas",
+    "andMore": "e mais",
+    "back": "Voltar",
+    "cannotLoad": "Não foi possível carregar o histórico agora",
+    "cannotLoadMore": "Não foi possível carregar mais arquivos.",
+    "cantMatch": "Não foi possível encontrar correspondência",
+    "deleted": "Excluído",
+    "edited": "Editado",
+    "editedFrom": "Editado de {file}",
+    "editedVersionsHelp": "Se o workflow foi editado depois que esta versão foi salva, use \"Abrir como workflow\" na parte inferior para ver a versão exata que foi executada.",
+    "export": {
+      "description": "Baixe o histórico deste arquivo como um ZIP para guardar ou compartilhar.",
+      "downloaded": "Histórico baixado",
+      "excluded": "Não incluído",
+      "failed": "Não foi possível exportar o histórico. Tente novamente.",
+      "ids": "IDs de ativos e hashes de conteúdo",
+      "included": "O que está incluído",
+      "limited": "Você atingiu o limite de exportações por hora.",
+      "people": "Nomes das pessoas que executaram cada etapa",
+      "prompts": "Prompts",
+      "steps": "Cada etapa e quando ela ocorreu",
+      "title": "Exportar histórico",
+      "workflows": "Nomes e versões dos workflows"
+    },
+    "filesCount": "{count} arquivo | {count} arquivos",
+    "generationDetails": "Detalhes da geração",
+    "help": {
+      "copies": "Vários arquivos têm exatamente este conteúdo. Qualquer um deles pode ser o usado aqui.",
+      "deleted": "Um membro do projeto excluiu este arquivo nos últimos 30 dias.",
+      "editClaimed": "Quem enviou o arquivo diz que o editou no editor de mask, mas não podemos confirmar isso.",
+      "editStripped": "Este arquivo foi enviado sem o workflow salvo.",
+      "identical": "Estes arquivos são idênticos, mas isso não significa que um foi criado a partir do outro.",
+      "identicalToOne": "Ser idêntico não significa que um foi criado a partir do outro.",
+      "partial": "Alguns arquivos usados para criar este podem estar ausentes desta lista.",
+      "sourcesGuessed": "As fontes não foram registradas para este arquivo, então estas são nossas melhores estimativas com base no workflow.",
+      "sourcesNotRecorded": "As fontes não foram registradas para este arquivo.",
+      "tooMany": "Este arquivo foi criado a partir de mais arquivos do que podemos verificar de uma vez. Os que não conseguimos verificar aparecem como Indisponível.",
+      "workflowGone": "Esta execução usou os arquivos abaixo, mas o workflow dela não existe mais, então não podemos dizer quais deles criaram este arquivo."
+    },
+    "identicalTo": "Este arquivo é idêntico a {file}.",
+    "noInputs": "Criado sem nenhum arquivo",
+    "notChecked": "Não verificado",
+    "openedFiles": "Arquivos que você abriu",
+    "ranOn": "Executado em",
+    "runBy": "Executado por",
+    "sameContentAs": "Mesmo conteúdo que {file}",
+    "sameContentAsFiles": "Mesmo conteúdo que {count} arquivos",
+    "showMore": "Mostrar mais",
+    "showing": "Mostrando {shown} de {total}",
+    "sources": "Fontes",
+    "tryAgain": "Tente novamente",
+    "tryAgainIn": "Tente novamente em {seconds} segundo. | Tente novamente em {seconds} segundos.",
+    "tryAgainInMinutes": "Tente novamente em {minutes} minuto. | Tente novamente em {minutes} minutos.",
+    "unavailable": "Indisponível",
+    "unsavedWorkflow": "Fluxo de trabalho não salvo",
+    "uploaded": "Este arquivo foi enviado, não criado no Comfy, portanto não há execução para mostrar.",
+    "version": "v{version}",
+    "versionEdited": "Versão {version}, editada",
+    "versionNotChecked": "Versão {version}, não verificada",
+    "workflow": "Fluxo de trabalho"
   },
   "auth": {
     "accountChanged": {
@@ -1436,6 +1515,11 @@
     "slideRoleDescription": "slide",
     "slideStatus": "{title}, slide {current} de {total}"
   },
+  "cloudMaintenance": {
+    "message": "Voltaremos em breve. Esta página será atualizada automaticamente quando a manutenção terminar.",
+    "statusLink": "Verificar a página de status",
+    "title": "O Comfy Cloud está indisponível para manutenção programada"
+  },
   "cloudNotification": {
     "continueLocally": "Continuar Localmente",
     "exploreCloud": "Experimente a Nuvem Gratuitamente",
@@ -1707,6 +1791,7 @@
     "Hide Link": "Ocultar conexão",
     "Hide Links": "Ocultar conexões",
     "Horizontal": "Horizontal",
+    "How it was made": "Como foi feito",
     "Inputs": "Entradas",
     "Left": "Esquerda",
     "Make Setter": "Criar setter",
@@ -1767,7 +1852,9 @@
     "additionalInfo": "Informações adicionais",
     "api": "API",
     "apiPricing": "Preços da API",
+    "becameAvailable": "${amount} ficou disponível",
     "charge": "Cobrar",
+    "coveredEarlierUsage": "${amount} cobriu o uso anterior",
     "creditUnit": "Crédito | Créditos",
     "credits": "Créditos",
     "creditsAvailable": "Créditos disponíveis",
@@ -1840,6 +1927,7 @@
       "defaultCardBlockedTitle": "A página de pagamento não abriu",
       "deniedCreatorOnly": "Somente a pessoa que criou este workspace pode concluir a configuração do faturamento.",
       "deniedTopupsPaused": "As recargas de créditos estão pausadas para este workspace no momento.",
+      "dialogLoadFailed": "Não foi possível abrir esta caixa de diálogo. Recarregue a página e tente novamente.",
       "howManyCredits": "Quantos créditos você gostaria de adicionar?",
       "insufficientMessage": "Você não tem créditos suficientes para executar este fluxo de trabalho.",
       "insufficientTitle": "Créditos insuficientes",
@@ -2075,7 +2163,6 @@
     "failedStartTooltip": "Em execução em {deployment}. Ela falhou, então os trabalhos não serão executados. Abra este menu para iniciá-la novamente.",
     "failedToSetDefault": "Não foi possível alterar o padrão do espaço de trabalho",
     "failedToSwitch": "Não foi possível alternar",
-    "fullLabel": "{build} · {deployment}",
     "incompatibleEnvironments": "Compilações incompatíveis",
     "labelWithDetail": "{label} · {detail}",
     "landed": "Em execução em {deployment}",
@@ -2106,8 +2193,12 @@
     "pickGoneDetail": "Este navegador agora é executado no Comfy Cloud. Selecione uma implantação novamente para usar uma.",
     "pickNeeded": "Escolha onde executar seus fluxos de trabalho neste projeto.",
     "pickStopped": "{deployment} está parada, então os trabalhos não serão executados. Inicie-a ou escolha uma implantação pronta.",
+    "projectEmpty": "Ainda não há implantações neste projeto.",
     "projectNoDeployments": "Nenhuma implantação está disponível para este projeto. Peça a um administrador do espaço de trabalho para adicionar uma.",
+    "projectNoDeploymentsCanAdd": "Ainda não há implantações neste projeto. Adicione uma com Criar uma compilação personalizada abaixo.",
     "projectNoTargets": "{project} ainda não tem locais para executar. Peça a um administrador do espaço de trabalho para adicionar um.",
+    "projectNoTargetsCanAdd": "{project} ainda não tem locais para executar. Adicione uma compilação personalizada pelo menu Executar em.",
+    "projectNoTargetsCanAddNoMenu": "{project} ainda não tem locais para executar. Adicione uma compilação personalizada a este projeto para executar aqui.",
     "projectSwitchDialog": {
       "body": "{project} executa fluxos de trabalho em locais diferentes do seu último projeto. Escolha um para continuar.",
       "done": "Concluído",
@@ -2136,6 +2227,7 @@
       "failed": "Esta implantação falhou. Clique para alternar.",
       "noPick": "Escolha onde executar seus fluxos de trabalho neste projeto.",
       "noTargets": "Nenhuma implantação está disponível para este projeto. Peça a um administrador do espaço de trabalho para adicionar uma.",
+      "noTargetsCanAdd": "Nenhuma implantação está disponível para este projeto. Adicione uma compilação personalizada a este projeto para executar aqui.",
       "notReady": "Esta implantação não está pronta. Clique para alternar.",
       "starting": "Esta implantação está iniciando. Clique para alternar.",
       "stopped": "Esta implantação está parada. Clique para alternar."
@@ -2169,6 +2261,7 @@
     "switching": "Alternando",
     "switchingNote": "A alternância recarrega o editor. Suas abas permanecem abertas.",
     "switchingNoteWithoutDrafts": "A alternância recarrega o editor.",
+    "titleWithQualifier": "{title} · {qualifier}",
     "triggerLabel": "Em execução em {deployment}. Escolha onde este editor é executado",
     "triggerLabelNew": "Novo. {label}",
     "triggerLabelNotReady": "{status} Escolha onde este editor é executado",
@@ -2925,7 +3018,7 @@
     "addNode": "Adicionar um nó...",
     "addNodeFilterCondition": "Adicionar condição de filtro de nó",
     "agentCreated": "Criado pelo agente",
-    "agentEditNotSent": "Sua edição ainda não chegou ao Agent",
+    "agentEditNotSent": "O Agente não confirmou sua edição",
     "agentExtensionAdded": "Seu agente adicionou {name}",
     "agentExtensionDisableFailed": "Não foi possível desativar a extensão. Tente novamente.",
     "agentFinishedUnseen": "O agente respondeu",
@@ -3523,6 +3616,7 @@
     "lockRatio": "Bloquear proporção",
     "noInputImage": "Nenhuma imagem de entrada conectada",
     "ratio": "Proporção",
+    "runToSeeInputImage": "Execute o workflow para ver a imagem de entrada",
     "unlockRatio": "Desbloquear proporção"
   },
   "importFailed": {
@@ -4921,6 +5015,21 @@
       "workspaceLabel": "Workspace"
     },
     "scopes": {
+      "comfy-cloud:billing:write": {
+        "label": "Gerenciar cobrança, alterar assinaturas e comprar créditos"
+      },
+      "comfy-cloud:jobs:write": {
+        "label": "Gerenciar trabalhos e executar modelos de parceiros usando seus créditos"
+      },
+      "comfy-cloud:user:read": {
+        "label": "Ver os detalhes da sua conta"
+      },
+      "comfy-cloud:web-session:mint": {
+        "label": "Conectar você ao Comfy Cloud no Desktop"
+      },
+      "comfy-cloud:workspace-token:mint": {
+        "label": "Acessar o espaço de trabalho selecionado e outros quando permitido"
+      },
       "comfy-mcp:tools:call": {
         "label": "Executar fluxos de trabalho e modelos parceiros em seu nome, usando seus créditos"
       },
@@ -5263,7 +5372,8 @@
     },
     "purchasesStopped": "A compra de créditos não está disponível no momento",
     "switchWorkspace": "Alternar espaço de trabalho",
-    "topUpCredits": "Adicionar créditos"
+    "topUpCredits": "Adicionar créditos",
+    "uncoveredUsage": "Uso não coberto"
   },
   "progressToast": {
     "allDownloadsCompleted": "Todos os downloads concluídos",
@@ -6243,12 +6353,14 @@
       "dirtyCloseHint": "Segure Shift para fechar sem perguntar",
       "dirtyCloseReadOnly": "Você não tem permissão para salvar alterações nos arquivos abaixo. Ao fechar, suas alterações não salvas serão descartadas.",
       "dirtyCloseReadOnlyTitle": "Fechar sem salvar?",
+      "dirtyCloseSaveFailed": "Não foi possível salvar \"{workflow}\". A aba permanecerá aberta para que suas alterações sejam mantidas.",
+      "dirtyCloseSaveSessionEnded": "Sua sessão terminou, então não foi possível salvar este workflow. A aba permanecerá aberta; entre novamente para salvá-lo.",
       "dirtyCloseTitle": "Salvar alterações?",
       "renamedButBookmarksNotUpdated": "Fluxo de trabalho renomeado, mas não foi possível atualizar seus marcadores",
       "status": {
         "agentReplied": "O agente respondeu",
         "agentWorking": "Agente trabalhando",
-        "editNotSent": "A edição ainda não foi enviada ao agente",
+        "editNotSent": "Edição não confirmada pelo Agente",
         "runFailed": "Falha na execução",
         "runFinished": "Execução concluída",
         "unsavedChanges": "Alterações não salvas",
@@ -7423,13 +7535,14 @@
           "title": "A recarga automática precisa do seu endereço de cobrança"
         },
         "overLimit": {
-          "body": "Esta recarga custaria {attempted}, o que é mais do que os {remaining} restantes no seu limite mensal. Você não foi cobrado.",
-          "bodyWithTax": "Esta recarga custaria {attempted} com imposto, o que é mais do que os {remaining} restantes no seu limite mensal. Você não foi cobrado.",
+          "body": "Esta recarga custaria {attempted}, valor maior do que os {remaining} restantes do seu limite mensal. Você não foi cobrado.",
+          "bodyWithTax": "Esta recarga custaria {attempted} com imposto, valor maior do que os {remaining} restantes do seu limite mensal. Você não foi cobrado.",
           "title": "Recarga automática ignorada"
         }
       },
       "billingAddress": {
         "action": "Atualizar endereço de cobrança",
+        "autoTopUpSkippedBody": "Precisamos de um endereço de cobrança válido para calcular o imposto. Ignoramos sua recarga automática, portanto você não foi cobrado.",
         "body": "Precisamos de um endereço de cobrança válido para calcular o imposto na sua próxima fatura.",
         "openFailed": "Não foi possível abrir seu perfil de cobrança. Tente novamente.",
         "title": "Atualize seu endereço de cobrança",
@@ -7660,7 +7773,7 @@
         "title": "Os membros deixarão de ver o saldo de créditos"
       },
       "taxExemption": {
-        "approved": "Sem impostos sobre compras cobertas de {from} a {to}.",
+        "approved": "Certificado válido de {from} a {to}.",
         "contactSupport": "Contatar o suporte",
         "declined": "Não foi possível aceitar este certificado, então os impostos continuam aplicáveis. Contate o suporte se tiver dúvidas.",
         "dialog": {
