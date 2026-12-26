@@ -382,6 +382,7 @@ import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
 import TransitionCollapse from '@comfyorg/design-system/transition/TransitionCollapse'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { storeToRefs } from 'pinia'
 import {
   computed,
@@ -601,6 +602,10 @@ const askAgentLabel = computed(() =>
 )
 
 function handleAskAgent() {
+  useTelemetry()?.trackUiButtonClicked({
+    button_id: 'error_tab_ask_agent_missing_model_clicked',
+    element_group: 'errors_panel',
+  })
   void askAgentAboutIssues(buildMissingModelErrorContext(model, directory))
 }
 

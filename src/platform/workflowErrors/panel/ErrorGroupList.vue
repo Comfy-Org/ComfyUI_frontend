@@ -1188,6 +1188,10 @@ function reportFor(groups: readonly ErrorGroup[]) {
 function handleAskAgent() {
   const groups = filteredGroups.value
   if (groups.length === 0) return
+  useTelemetry()?.trackUiButtonClicked({
+    button_id: 'error_tab_ask_agent_card_clicked',
+    element_group: 'errors_panel',
+  })
   if (groups.length === 1) {
     askAgentAboutIssues(
       buildGroupErrorContext(groups[0], missingGroupContext.value),
@@ -1206,6 +1210,10 @@ function handleAskAgent() {
 
 function askAboutAllIssues() {
   if (allIssuesContext.value.count === 0) return
+  useTelemetry()?.trackUiButtonClicked({
+    button_id: 'error_tab_ask_agent_all_clicked',
+    element_group: 'errors_panel',
+  })
   askAgentAboutIssues(allIssuesContext.value, reportFor(allErrorGroups.value))
 }
 

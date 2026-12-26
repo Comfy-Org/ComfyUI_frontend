@@ -1,5 +1,6 @@
 import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -24,6 +25,8 @@ import {
 } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+
+vi.mock(import('@comfyorg/telemetry'))
 import type {
   MissingModelCandidate,
   MissingModelViewModel,
@@ -234,6 +237,11 @@ describe('MissingModelRow', () => {
       expect(button).toHaveAccessibleName('Ask agent about model.safetensors')
 
       await userEvent.click(button)
+
+      expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledWith({
+        button_id: 'error_tab_ask_agent_missing_model_clicked',
+        element_group: 'errors_panel',
+      })
 
       expect(port.askAgentAboutIssues).toHaveBeenCalledWith(
         expect.objectContaining({
