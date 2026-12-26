@@ -787,7 +787,7 @@ function nameUnnamedWorkflowSlots(
         ? {
             ...slot,
             name: '',
-            type: slot.type ?? PLACEHOLDER_SLOT_TYPE,
+            type: slot.type === undefined ? PLACEHOLDER_SLOT_TYPE : slot.type,
           }
         : slot,
     )

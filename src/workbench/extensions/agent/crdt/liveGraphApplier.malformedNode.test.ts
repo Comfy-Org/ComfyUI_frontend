@@ -34,6 +34,13 @@ class AnythingEverywhere extends LGraphNode {
   }
 }
 
+class TestSource extends LGraphNode {
+  constructor() {
+    super('Test Source')
+    this.addOutput('value', '*')
+  }
+}
+
 const SAM3_INPUTS = [
   ['sam3_model', 'SAM3_MODEL'],
   ['images', 'IMAGE'],
@@ -55,6 +62,7 @@ class Sam3VideoTrack extends LGraphNode {
 const CATALOG: WidgetCatalog = {
   types: {
     TestSink: { widget_order: [] },
+    TestSource: { widget_order: [] },
     'Anything Everywhere': { widget_order: [] },
     SAM3_VideoTrack: { widget_order: [] },
   },
@@ -119,6 +127,7 @@ function stampAsOperation(doc: Y.Doc, actor = HUMAN_ACTOR) {
 
 beforeEach(() => {
   LiteGraph.registerNodeType('TestSink', TestSink)
+  LiteGraph.registerNodeType('TestSource', TestSource)
   LiteGraph.registerNodeType('Anything Everywhere', AnythingEverywhere)
   LiteGraph.registerNodeType('SAM3_VideoTrack', Sam3VideoTrack)
 })
@@ -572,6 +581,52 @@ describe('LiveGraphApplier unnamed slots in a user workflow', () => {
       nodeId: String(NODE_ID),
       classType: 'Anything Everywhere',
       slots: 'inputs.1; inputs.2',
+    })
+  })
+
+  it('lands links on the unnamed inputs at their document index', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [
+        { id: 1, type: 'TestSource', pos: [0, 0], size: [100, 50] },
+        { id: 2, type: 'TestSource', pos: [0, 100], size: [100, 50] },
+        {
+          id: NODE_ID,
+          type: 'Anything Everywhere',
+          pos: [400, 0],
+          size: [200, 100],
+          inputs: [
+            { name: 'anything', type: '*', link: null },
+            { link: 31 },
+            { link: 32 },
+          ],
+        },
+      ],
+      links: [
+        [31, 1, 0, NODE_ID, 1, '*'],
+        [32, 2, 0, NODE_ID, 2, '*'],
+      ],
+    })
+
+    applyCollected()
+
+    const node = graph.getNodeById(toNodeId(NODE_ID))
+    const origins = node?.inputs.map((input) =>
+      input.link == null ? null : graph.links.get(input.link)?.origin_id,
+    )
+    expect(origins).toEqual([null, toNodeId(1), toNodeId(2)])
+  })
+
+  it('still skips an unnamed user-workflow slot whose type is null', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [sinkNode({ type: null, link: null })],
+      links: [],
+    })
+
+    applyCollected()
+
+    expect(graph.getNodeById(toNodeId(NODE_ID))).toBeNull()
+    expect(onlyReport()[1]).toMatchObject({
+      errorType: 'agent_graph_node_malformed',
     })
   })
 

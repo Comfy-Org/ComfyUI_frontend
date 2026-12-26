@@ -24,7 +24,8 @@ export type DocumentInputSlot =
 
 /**
  * The document index of a live input, by name; the live index stands in while
- * the document holds no such node or the input is unknown.
+ * the document holds no such node or the input is unknown, and for a live
+ * input with no name where the document slot at that index has none either.
  */
 export function documentInputIndex(
   documentNames: DocumentSlotNames | null,
@@ -33,7 +34,13 @@ export function documentInputIndex(
 ): number | undefined {
   if (documentNames === null || input === undefined) return liveSlot
   const slot = documentNames.indexOf(input.name)
-  return slot === -1 ? undefined : slot
+  if (slot !== -1) return slot
+  const unnamedAtIndex =
+    !input.name &&
+    liveSlot >= 0 &&
+    liveSlot < documentNames.length &&
+    documentNames[liveSlot] === undefined
+  return unnamedAtIndex ? liveSlot : undefined
 }
 
 /**
