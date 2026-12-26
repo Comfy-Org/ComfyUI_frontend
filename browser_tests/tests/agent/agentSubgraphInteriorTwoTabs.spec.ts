@@ -4,7 +4,8 @@ import type { WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
-import type { HostDoc, HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest as test,
@@ -14,6 +15,7 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   AGENT_SUBGRAPH_HOST_ID,
   AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID,
@@ -350,6 +352,7 @@ async function expectConverged(host: HostDoc, tabs: Tab[]): Promise<void> {
 }
 
 const REPLACEMENT_ENCODER_ID = 50
+const OTHER_WORKFLOW_ID = '25406300-0000-4000-8000-0000000000b2'
 
 /**
  * Has the host delete the seed text encoder and add a same-type replacement
@@ -418,6 +421,74 @@ function seedNodes(host: HostDoc) {
   return { definition, sampler, encoder }
 }
 
+/**
+ * Opens a new workflow tab on `tab` and has its Agent turn bind that tab to
+ * another workflow, so the follower leaves the first workflow's document.
+ */
+async function followOtherWorkflow(tab: Tab, index: number): Promise<void> {
+  const { page, socket } = tab
+  const topbar = new Topbar(page)
+  await topbar.newWorkflowButton.click()
+  await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
+  socket.addWorkflow(
+    OTHER_WORKFLOW_ID,
+    new HostDoc(OTHER_WORKFLOW_ID, { nodes: [], links: [] }, { types: {} }),
+  )
+  await page.route('**/api/agent/threads/*/messages', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({
+          json: {
+            message_id: `25406300-0000-4000-8000-00000000002${index}`,
+            thread_id: `25406300-0000-4000-8000-00000000003${index}`,
+            workflow_id: OTHER_WORKFLOW_ID,
+          },
+        })
+      : route.fallback(),
+  )
+  await new AgentPanel(page).sendMessage('Start another workflow')
+  await expect
+    .poll(() => socket.subscribeCount(OTHER_WORKFLOW_ID))
+    .toBeGreaterThan(0)
+}
+
+async function showFirstWorkflowTab(page: Page): Promise<void> {
+  const topbar = new Topbar(page)
+  await topbar.getTab(0).click()
+  await expect(topbar.getTab(0).and(topbar.getActiveTab())).toBeVisible()
+}
+
+/**
+ * The host's projection as a canvas saves it after LiteGraph renumbered
+ * interior link `from` to live id `to`.
+ */
+function withRenumberedInteriorLink(
+  host: HostDoc,
+  from: number,
+  to: number,
+): WorkflowJSON {
+  const projected = zComfyWorkflow.parse(host.projection())
+  const definition = projected.definitions!.subgraphs[0]
+  const renumber = (id: number | null | undefined) =>
+    id === from ? to : (id ?? null)
+  definition.links = definition.links?.map((link) => ({
+    ...link,
+    id: renumber(link.id)!,
+  }))
+  definition.nodes = definition.nodes.map((node) => ({
+    ...node,
+    inputs: node.inputs?.map((input) => ({
+      ...input,
+      link: renumber(input.link),
+    })),
+    outputs: node.outputs?.map((output) => ({
+      ...output,
+      links: output.links?.map((id) => renumber(id)!) ?? null,
+    })),
+  }))
+  definition.state = { ...definition.state, lastLinkId: to }
+  return projected as unknown as WorkflowJSON
+}
+
 function sendToAll(tabs: readonly Tab[], frame: HostFrame): void {
   for (const { socket } of tabs) socket.send(frame)
 }
@@ -426,6 +497,243 @@ test.describe(
   'Agent subgraph-interior creates and links across two tabs',
   { tag: ['@cloud', '@agent', '@subgraph', '@vue-nodes'] },
   () => {
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26097
+    test('FE-5428 keeps a saved positive replacement through a duplicate replay and a later negative change across a second save', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(480000)
+      const host = agentSubgraphHostDoc()
+      const initial = await openTwoTabs(browser, agentFlagEnabled, host)
+      let sampler: string
+      let peer: string
+      let saved: WorkflowJSON
+      const save = (tab: Tab) =>
+        tab.page.evaluate(
+          () => window.app!.graph.serialize() as unknown as WorkflowJSON,
+        )
+      const sources = (tab: Tab) =>
+        tab.page.evaluate((id) => {
+          const g = window.app!.canvas.graph!
+          const n = g.getNodeById(id)!
+          return [1, 2].map((slot) =>
+            String(g.links.get(n.inputs[slot].link!)?.origin_id),
+          )
+        }, toNodeId(sampler))
+      try {
+        const [a, b] = initial.tabs
+        peer = await humanAdd(b.page, 'CLIPTextEncode', [100, 900])
+        sampler = await humanAdd(b.page, 'KSampler', [500, 900])
+        await humanConnect(b.page, peer, sampler, 1)
+        await humanConnect(b.page, peer, sampler, 2)
+        await expect
+          .poll(
+            async () => {
+              drain(b)
+              return (await canvasShape(a.page, a.seedIds)).links.length
+            },
+            { timeout: 45_000 },
+          )
+          .toBe(2)
+        expect(await sources(a)).toEqual([peer, peer])
+        await humanConnect(a.page, INTERIOR_ID, sampler, 1)
+        await expect
+          .poll(() => a.socket.heldClientOps().length, { timeout: 45_000 })
+          .toBeGreaterThan(0)
+        expect(await sources(a)).toEqual([INTERIOR_ID, peer])
+        saved = await save(a)
+      } finally {
+        await initial.close()
+      }
+
+      const reopened = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        const [a, b] = reopened.tabs
+        const stale = host.initialSync()[1]
+        sendToAll(reopened.tabs, stale)
+        sendToAll(reopened.tabs, stale)
+        const later = await humanAdd(b.page, 'CLIPTextEncode', [100, 1200])
+        await expect
+          .poll(
+            async () => {
+              drain(b)
+              return a.page.evaluate(
+                (id) => !!window.app!.canvas.graph!.getNodeById(id),
+                toNodeId(later),
+              )
+            },
+            { timeout: 45_000 },
+          )
+          .toBe(true)
+        expect(await Promise.all(reopened.tabs.map(sources))).toEqual([
+          [INTERIOR_ID, peer],
+          [INTERIOR_ID, peer],
+        ])
+        await humanConnect(b.page, later, sampler, 2)
+        await expect
+          .poll(
+            async () => {
+              drain(b)
+              return sources(a)
+            },
+            { timeout: 45_000 },
+          )
+          .toEqual([INTERIOR_ID, later])
+        expect(await sources(b)).toEqual([INTERIOR_ID, later])
+        saved = await save(a)
+        peer = later
+      } finally {
+        await reopened.close()
+      }
+      const final = await openTwoTabs(browser, agentFlagEnabled, host, saved)
+      try {
+        await Promise.all(final.tabs.map(({ page }) => redraw(page)))
+        expect(await Promise.all(final.tabs.map(sources))).toEqual([
+          [INTERIOR_ID, peer],
+          [INTERIOR_ID, peer],
+        ])
+      } finally {
+        await final.close()
+      }
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26097#discussion_r5060217730
+    // The canvas holds the document's link under a renumbered live id. While
+    // the user follows another workflow a peer feeds that input from another
+    // encoder the canvas already holds, so returning delivers the deletion
+    // and the replacement only as a snapshot. The deletion must be read
+    // against the link the canvas holds, not against its live id.
+    test('FE-5428 a reopened workflow takes a peer replacement of a link the canvas holds under a renumbered id', async ({
+      browser,
+      agentFlagEnabled,
+    }) => {
+      test.setTimeout(240000)
+      const host = agentSubgraphHostDoc()
+      const { sampler, encoder } = seedNodes(host)
+      const samplerId = 40
+      const docLinkId = 30
+      const liveLinkId = 77
+      const peerEncoderId = 50
+      host.apply([
+        {
+          op: 'add_node',
+          path: [HOST_ID],
+          node_id: peerEncoderId,
+          class_type: encoder.type,
+          pos: [100, 1200],
+          node: {
+            ...encoder,
+            id: peerEncoderId,
+            pos: [100, 1200],
+            inputs: encoder.inputs?.map((input) => ({ ...input, link: null })),
+            outputs: encoder.outputs?.map((output) => ({
+              ...output,
+              links: [],
+            })),
+          },
+        },
+        {
+          op: 'add_node',
+          path: [HOST_ID],
+          node_id: samplerId,
+          class_type: sampler.type,
+          pos: [500, 900],
+          node: {
+            ...sampler,
+            id: samplerId,
+            pos: [500, 900],
+            inputs: sampler.inputs?.map((input) => ({ ...input, link: null })),
+            outputs: sampler.outputs?.map((output) => ({
+              ...output,
+              links: [],
+            })),
+          },
+        },
+        {
+          op: 'connect',
+          path: [HOST_ID],
+          link_id: docLinkId,
+          from_node: Number(INTERIOR_ID),
+          from_slot: 0,
+          to_node: samplerId,
+          to_slot: 1,
+          link_type: 'CONDITIONING',
+        },
+      ])
+      // The save of a canvas on which LiteGraph renumbered that link.
+      const saved = withRenumberedInteriorLink(host, docLinkId, liveLinkId)
+      const definitionId = subgraphWorkflow.definitions.subgraphs[0].id
+      const feed = (tab: Tab) =>
+        tab.page.evaluate(
+          ({ id, definitionId }) => {
+            const g = window.app!.rootGraph.subgraphs.get(definitionId)
+            const input = g?.nodes.find((n) => String(n.id) === id)?.inputs[1]
+            const link =
+              input?.link == null ? undefined : g?.links.get(input.link)
+            return link ? [String(link.origin_id), link.id] : null
+          },
+          { id: String(samplerId), definitionId },
+        )
+      const { tabs, close } = await openTwoTabs(
+        browser,
+        agentFlagEnabled,
+        host,
+        saved,
+      )
+      try {
+        await test.step('both tabs hold the document link under its renumbered id', async () => {
+          await Promise.all(tabs.map(({ page }) => redraw(page)))
+          expect(await Promise.all(tabs.map(feed))).toEqual([
+            [INTERIOR_ID, liveLinkId],
+            [INTERIOR_ID, liveLinkId],
+          ])
+        })
+
+        await test.step('a peer feeds that input from another encoder on the canvas while both tabs follow another workflow', async () => {
+          await followOtherWorkflow(tabs[0], 0)
+          await followOtherWorkflow(tabs[1], 1)
+          host.apply([
+            {
+              op: 'connect',
+              path: [HOST_ID],
+              link_id: 60,
+              from_node: peerEncoderId,
+              from_slot: 0,
+              to_node: samplerId,
+              to_slot: 1,
+              link_type: 'CONDITIONING',
+            },
+          ])
+        })
+
+        await test.step('returning to the workflow shows the peer encoder feeding the input on both tabs', async () => {
+          const before = tabs.map(({ socket }) => socket.subscribeCount())
+          await showFirstWorkflowTab(tabs[0].page)
+          await showFirstWorkflowTab(tabs[1].page)
+          await expect
+            .poll(() =>
+              tabs.map(
+                ({ socket }, index) => socket.subscribeCount() > before[index],
+              ),
+            )
+            .toEqual([true, true])
+          await expect
+            .poll(
+              async () => {
+                await Promise.all(tabs.map(({ page }) => redraw(page)))
+                return (await Promise.all(tabs.map(feed))).map(
+                  (fed) => fed?.[0],
+                )
+              },
+              { timeout: 30_000 },
+            )
+            .toEqual([String(peerEncoderId), String(peerEncoderId)])
+        })
+      } finally {
+        await close()
+      }
+    })
+
     const seedId = subgraphWorkflow.definitions.subgraphs[0].inputs[6].id
     for (const { change, expected } of [
       { change: 'removed', expected: null },

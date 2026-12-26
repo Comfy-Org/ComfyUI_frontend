@@ -1709,7 +1709,7 @@ export class LiveGraphApplier {
           this.try(context, () => this.syncWidgets(graph, doc, id, names, mode))
         }
 
-        this.applyInteriorAdds(graph, doc, changes, context, mode)
+        this.applyInteriorAdds(graph, doc, changes, context, mode, ownDeletions)
         this.applyInteriors(graph, doc, changes, context, mode)
 
         this.applyLinks(graph, doc, [...changes.links], context)
@@ -1859,6 +1859,35 @@ export class LiveGraphApplier {
         result.set(String(pairing.liveId), pairing.join)
     }
     return result
+  }
+
+  /**
+   * Whether live interior link `live` holds a document link the document
+   * recorded deleting, read in document identity. A link this document
+   * history recorded as holding a document entry under another id (it was
+   * renumbered on load, or minted without the document id) is that entry:
+   * it counts only when that entry was deleted and the link still joins the
+   * recorded endpoints and slots, and never by its own id, which may match
+   * an unrelated deleted key. Otherwise the live id is the document key.
+   * `removed` leaves out this tab's own deletions.
+   */
+  private deletedByDocument(
+    definitionId: string,
+    itemIds: ReadonlyMap<string, DocItemId> | undefined,
+    removed: ReadonlySet<string>,
+  ): (live: LLink) => boolean {
+    const recorded = new Map<string, LinkPairing>()
+    for (const pairing of this.linkPairings.values()) {
+      if (pairing.definitionId !== definitionId) continue
+      const current = itemIds?.get(pairing.docKey)
+      if (current && sameItem(current, pairing.item))
+        recorded.set(String(pairing.liveId), pairing)
+    }
+    return (live) => {
+      const pairing = recorded.get(String(live.id))
+      if (!pairing) return removed.has(String(live.id))
+      return removed.has(pairing.docKey) && pairing.join === liveJoinKey(live)
+    }
   }
 
   private reapplyHiddenInputs(
@@ -2971,11 +3000,13 @@ export class LiveGraphApplier {
     changes: FrameChanges,
     context: RemoteApplyContext,
     mode: ApplyMode,
+    ownDeletions: DeleteSet | undefined,
   ): void {
     const { interiorAdds, interiorLinkAdds } = this.withoutHeldRecoveries(
       graph,
       doc,
       changes,
+      ownDeletions,
     )
     const frame = this.frameFailures.at(-1)
     if (
@@ -3056,6 +3087,7 @@ export class LiveGraphApplier {
     graph: LGraph,
     doc: Y.Doc,
     changes: FrameChanges,
+    ownDeletions: DeleteSet | undefined,
   ): Pick<FrameChanges, 'interiorAdds' | 'interiorLinkAdds'> {
     const nodes = changes.interiorRecoveredAdds
     const links = changes.interiorRecoveredLinkAdds
@@ -3064,6 +3096,10 @@ export class LiveGraphApplier {
     const docLinks = readSubgraphInteriorLinks(doc)
     const linkIndex = indexInteriorLinks(docLinks)
     const removed = readRemovedSubgraphInteriors(doc)
+    // This tab's own link deletions are left out: holding such a link again
+    // is a local restore, such as an undo, not a canvas that predates it.
+    const removedByOthers = readRemovedSubgraphInteriors(doc, ownDeletions)
+    const linkItems = readSubgraphInteriorLinkItems(doc)
     const stamps = doc.getMap<unknown>('__stamps')
     const dropNodes = new Map<string, Set<string>>()
     const dropLinks = new Map<string, Set<string>>()
@@ -3100,7 +3136,11 @@ export class LiveGraphApplier {
         nodes: recovered,
         links: links?.get(definitionId),
         docLinks: docLinks.get(definitionId),
-        removedLinks: removed.get(definitionId)?.links ?? NOTHING_REMOVED.links,
+        deletedByDocument: this.deletedByDocument(
+          definitionId,
+          linkItems.get(definitionId),
+          removedByOthers.get(definitionId)?.links ?? NOTHING_REMOVED.links,
+        ),
         stampOf,
         liveOf: (key) => liveNodeOf(subgraph, mapping.get(key)),
       })
@@ -5026,8 +5066,8 @@ interface HeldRecoveryInput {
   nodes: ReadonlySet<string> | undefined
   links: ReadonlySet<string> | undefined
   docLinks: ReadonlyMap<string, InteriorLink | null> | undefined
-  /** Interior link keys the document recorded deleting from this definition. */
-  removedLinks: ReadonlySet<string>
+  /** Whether a live link holds a document link the document deleted. */
+  deletedByDocument: (live: LLink) => boolean
   stampOf: (
     kind: 'interior_node_order' | 'interior_link_order',
     key: string,
@@ -5043,7 +5083,7 @@ function heldRecoveries({
   nodes = new Set(),
   links = new Set(),
   docLinks,
-  removedLinks,
+  deletedByDocument,
   stampOf,
   liveOf,
 }: HeldRecoveryInput): {
@@ -5083,7 +5123,9 @@ function heldRecoveries({
           (seen.covers(stampOf('interior_link_order', key)) ||
             touchesHeld(link)) &&
           !endsOnRebuilt(link) &&
-          !(link && replacesStaleLink(subgraph, link, liveOf, removedLinks))
+          !(
+            link && replacesStaleLink(subgraph, link, liveOf, deletedByDocument)
+          )
         )
       }),
     ),
@@ -5092,26 +5134,29 @@ function heldRecoveries({
 
 /**
  * Whether the canvas holds, on the input document `link` feeds, a different
- * link the document recorded deleting. The document then replaced that link
- * after the canvas saw it, and the canvas never received the replacement.
+ * link the document recorded deleting (`deletedByDocument`). The document then
+ * replaced that link after the canvas saw it, and the canvas never received
+ * the replacement.
  *
  * A different link the document never deleted proves nothing about order: it
  * is just as likely a local replacement saved before the document received it,
  * and replaying `link` would overwrite the user's edit on reopen. With no
- * deletion record (a compacted document) the saved connection is kept.
+ * deletion record (a compacted document) the saved connection is kept; the
+ * canvas then holds a link the document lacks, which
+ * {@link LiveGraphApplier.absenceFrom} reports as `unconfirmed`.
  */
 function replacesStaleLink(
   subgraph: LGraph,
   link: InteriorLink,
   liveOf: (key: string) => LGraphNode | undefined,
-  removedLinks: ReadonlySet<string>,
+  deletedByDocument: (live: LLink) => boolean,
 ): boolean {
   if (link.target === String(SUBGRAPH_OUTPUT_ID)) return false
   const target = liveOf(link.target)
   const liveLinkId = target?.inputs[link.targetSlot]?.link
   if (liveLinkId == null) return false
   const live = subgraph.links.get(liveLinkId)
-  if (!live || !removedLinks.has(String(live.id))) return false
+  if (!live || !deletedByDocument(live)) return false
   const origin =
     link.origin === String(SUBGRAPH_INPUT_ID)
       ? link.origin
