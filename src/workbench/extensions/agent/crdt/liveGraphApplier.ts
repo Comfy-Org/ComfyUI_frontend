@@ -4198,19 +4198,30 @@ export class LiveGraphApplier {
     context: RemoteApplyContext,
   ): void {
     if (keys.length === 0) return
-    const present = new Map<number, DocLink>()
-    const removedIds = new Set<number>()
-    for (const key of keys) {
-      const link = readDocLink(doc, key)
-      if (link) {
-        present.set(link.id, link)
-        continue
-      }
-      const id = parseLinkId(key)
-      if (id !== undefined) removedIds.add(id)
+    const { present, removedIds } = partitionLinkKeys(doc, keys)
+    this.retryKeptFeeds(graph, doc, present, removedIds)
+    const removed: LinkFeed[] = []
+    for (const id of removedIds) {
+      const live = graph.links.get(toLinkId(id))
+      if (live) removed.push(linkFeed(live))
+      this.try(context, () => graph.removeLink(toLinkId(id)))
     }
-    // A feed kept over a refused replacement is retried with every link
-    // change: the change may be what lets the replacement connect.
+    const refused = this.connectPresentLinks(graph, doc, present, context)
+    for (const link of refused)
+      this.try(context, () => this.keepFeed(graph, doc, link, removed))
+  }
+
+  /**
+   * Adds each feed kept over a refused replacement on `graph` to this
+   * frame: the kept link is removed and its replacement connected again,
+   * since the frame's change may be what lets the replacement connect.
+   */
+  private retryKeptFeeds(
+    graph: LGraph,
+    doc: Y.Doc,
+    present: Map<number, DocLink>,
+    removedIds: Set<number>,
+  ): void {
     for (const [heldId, kept] of this.keptFeeds) {
       if (kept.graphId !== graph.id) continue
       this.keptFeeds.delete(heldId)
@@ -4220,12 +4231,15 @@ export class LiveGraphApplier {
       if (replacement && !present.has(replacement.id))
         present.set(replacement.id, replacement)
     }
-    const removed: LinkFeed[] = []
-    for (const id of removedIds) {
-      const live = graph.links.get(toLinkId(id))
-      if (live) removed.push(linkFeed(live))
-      this.try(context, () => graph.removeLink(toLinkId(id)))
-    }
+  }
+
+  /** Connects `present`, retrying unresolved links once; returns the refused. */
+  private connectPresentLinks(
+    graph: LGraph,
+    doc: Y.Doc,
+    present: ReadonlyMap<number, DocLink>,
+    context: RemoteApplyContext,
+  ): DocLink[] {
     const refused: DocLink[] = []
     const retry: DocLink[] = []
     for (const link of present.values()) {
@@ -4249,8 +4263,7 @@ export class LiveGraphApplier {
         }
       })
     }
-    for (const link of refused)
-      this.try(context, () => this.keepFeed(graph, doc, link, removed))
+    return refused
   }
 
   /**
@@ -4280,21 +4293,12 @@ export class LiveGraphApplier {
         String(candidate.targetId) === String(target.id) &&
         candidate.targetSlot === slot,
     )
-    const origin = feed && graph.getNodeById(feed.originId)
-    if (!feed || !origin) return
-    const restored = origin.connect(feed.originSlot, target, slot, undefined, {
-      requestedId: toLinkId(feed.id),
-    })
-    if (!restored) return
-    if (restored.id !== feed.id) {
-      graph.removeLink(restored.id)
-      return
-    }
-    this.keptFeeds.set(feed.id, {
-      graphId: graph.id,
-      feed,
-      replacedBy: refused.id,
-    })
+    if (feed && restoreFeed(graph, target, feed))
+      this.keptFeeds.set(feed.id, {
+        graphId: graph.id,
+        feed,
+        replacedBy: refused.id,
+      })
   }
 
   private connectLink(
@@ -4437,6 +4441,44 @@ interface KeptFeed {
   feed: LinkFeed
   /** The document link the canvas refused in its place. */
   replacedBy: number
+}
+
+/** Splits a frame's link keys into links the document has and ids it lost. */
+function partitionLinkKeys(
+  doc: Y.Doc,
+  keys: readonly string[],
+): { present: Map<number, DocLink>; removedIds: Set<number> } {
+  const present = new Map<number, DocLink>()
+  const removedIds = new Set<number>()
+  for (const key of keys) {
+    const link = readDocLink(doc, key)
+    if (link) present.set(link.id, link)
+    else {
+      const id = parseLinkId(key)
+      if (id !== undefined) removedIds.add(id)
+    }
+  }
+  return { present, removedIds }
+}
+
+/** Reconnects `feed` into `target` under its own id; true when it holds. */
+function restoreFeed(
+  graph: LGraph,
+  target: LGraphNode,
+  feed: LinkFeed,
+): boolean {
+  const origin = graph.getNodeById(feed.originId)
+  const restored = origin?.connect(
+    feed.originSlot,
+    target,
+    feed.targetSlot,
+    undefined,
+    { requestedId: toLinkId(feed.id) },
+  )
+  if (!restored) return false
+  if (restored.id === feed.id) return true
+  graph.removeLink(restored.id)
+  return false
 }
 
 function linkFeed(link: LLink): LinkFeed {
