@@ -17,6 +17,8 @@ import {
   getAccountStorageScope,
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
+import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWorkflowRegistry'
+import { api } from '@/scripts/api'
 
 const BINDING_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
@@ -111,9 +113,13 @@ function parseBindings(
 function graphIdOf(tab: ComfyWorkflow): string | undefined {
   const activeId = tab.activeState?.id
   if (activeId !== undefined) return activeId
-  if (typeof tab.originalContent !== 'string') return undefined
+  return graphIdIn(tab.originalContent)
+}
+
+function graphIdIn(content: string | null): string | undefined {
+  if (typeof content !== 'string') return undefined
   try {
-    const parsed: unknown = JSON.parse(tab.originalContent)
+    const parsed: unknown = JSON.parse(content)
     return typeof parsed === 'object' &&
       parsed !== null &&
       'id' in parsed &&
@@ -148,9 +154,17 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     // original instance, even if it is renamed before the index catches up.
     const saveAsSources = shallowReactive(new Map<string, ComfyWorkflow>())
     const refusedInstances = shallowReactive(new Map<string, ComfyWorkflow>())
+    // Document ids read from storage for restored tabs nobody has shown yet.
+    // Loading such a tab would mark it as opened, and opening it would then
+    // skip its missing node, model and media scans.
+    const storedGraphIds = shallowReactive(
+      new Map<ComfyWorkflow, { path: string; graphId: string | undefined }>(),
+    )
+    const readingGraphIds = new Set<ComfyWorkflow>()
 
     watch(storageKeyRef, () => {
       saveAsSources.clear()
+      storedGraphIds.clear()
       boundInstances.clear()
       refusedInstances.clear()
       tabByWorkflow.value = liveBindings(tabByWorkflow.value, Date.now())
@@ -206,12 +220,19 @@ export const useAgentWorkflowTabBindingStore = defineStore(
 
     // Another tab moved the original. This tab's instance still sits at the
     // old path, so keeping it would write that path back on the next change.
+    // A record without a source only means another tab closed its own copy
+    // of the original; this tab's original is still open.
     function dropMovedSaveAsSources(next: PersistedBindings): void {
       for (const [workflowId, tab] of saveAsSources) {
-        const source = Object.hasOwn(next, workflowId)
-          ? next[workflowId].saveAsSource
+        const record = Object.hasOwn(next, workflowId)
+          ? next[workflowId]
           : undefined
-        if (source?.tabPath !== tab.path) saveAsSources.delete(workflowId)
+        const source = record?.saveAsSource
+        if (
+          record?.followsSaveAs !== true ||
+          (source !== undefined && source.tabPath !== tab.path)
+        )
+          saveAsSources.delete(workflowId)
       }
     }
 
@@ -309,6 +330,20 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         saveAsSources.delete(id)
         forgetSaveAsSource(id)
       }
+      // The original may close before its document was read. Only a tab that
+      // proved to hold another document leaves the record in place.
+      for (const [id, record] of Object.entries(tabByWorkflow.value)) {
+        const source = record.saveAsSource
+        if (
+          record.followsSaveAs &&
+          source?.tabPath === path &&
+          record.tabPath !== path &&
+          !saveAsSources.has(id) &&
+          !holdsOtherDocument(tab, source)
+        )
+          forgetSaveAsSource(id)
+      }
+      storedGraphIds.delete(toRaw(tab))
       const workflowId = recordIdFor(path)
       if (workflowId === undefined) return
       if (refusedInstances.get(workflowId) === toRaw(tab))
@@ -353,18 +388,75 @@ export const useAgentWorkflowTabBindingStore = defineStore(
           continue
         // An unloaded tab only proves the path. Read its document first, so a
         // file that replaced the original there is never taken for it.
-        const graphId = graphIdOf(tab)
-        if (source.graphId !== null && graphId === undefined) {
-          void tab.load().catch(() => {})
+        if (source.graphId !== null && documentIdOf(tab) === undefined) {
+          readStoredGraphId(tab)
           continue
         }
-        if (
-          source.graphId !== null &&
-          graphId !== undefined &&
-          !areWorkflowIdsEquivalent(graphId, source.graphId, tab.legacyId)
-        )
-          continue
+        if (holdsOtherDocument(tab, source)) continue
         saveAsSources.set(workflowId, toRaw(tab))
+      }
+    }
+
+    // The file at the tab's path is the document. The live graph can be
+    // re-identified on load while the file keeps its id, so it only counts
+    // when no file id is known.
+    function documentIdOf(tab: ComfyWorkflow): string | undefined {
+      const fileId = graphIdIn(tab.originalContent)
+      if (fileId !== undefined) return fileId
+      const stored = storedGraphIds.get(toRaw(tab))
+      if (stored?.path === tab.path && stored.graphId !== undefined)
+        return stored.graphId
+      return tab.activeState?.id
+    }
+
+    function holdsOtherDocument(
+      tab: ComfyWorkflow,
+      source: SaveAsSource,
+    ): boolean {
+      const graphId = documentIdOf(tab)
+      return (
+        source.graphId !== null &&
+        graphId !== undefined &&
+        !areWorkflowIdsEquivalent(graphId, source.graphId, tab.legacyId)
+      )
+    }
+
+    // Reads the stored file without loading the tab. A project workflow's
+    // content comes from another API, so it stays unconfirmed until shown.
+    function readStoredGraphId(tab: ComfyWorkflow): void {
+      const raw = toRaw(tab)
+      const path = tab.path
+      if (
+        readingGraphIds.has(raw) ||
+        storedGraphIds.get(raw)?.path === path ||
+        getProjectWorkflowMeta(tab.instanceId) !== undefined
+      )
+        return
+      readingGraphIds.add(raw)
+      void api
+        .getUserData(path)
+        .then(async (response) =>
+          response.status === 200
+            ? graphIdIn(await response.text())
+            : undefined,
+        )
+        .catch(() => undefined)
+        .then((graphId) => {
+          readingGraphIds.delete(raw)
+          if (!workflows.openWorkflows.some((open) => toRaw(open) === raw))
+            return
+          storedGraphIds.set(raw, { path, graphId })
+          restoreSaveAsSource(tab)
+        })
+    }
+
+    // A cached original can be force-reloaded with another document at the
+    // same path. It no longer stands for the original.
+    function dropReplacedSaveAsSources(): void {
+      for (const [workflowId, tab] of saveAsSources) {
+        const source = recordFor(workflowId)?.saveAsSource
+        if (source !== undefined && holdsOtherDocument(tab, source))
+          saveAsSources.delete(workflowId)
       }
     }
 
@@ -466,9 +558,15 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     watch(
       (): string =>
         workflows.openWorkflows
-          .map((tab) => `${tab.path}\u0000${graphIdOf(tab) ?? ''}`)
+          .map(
+            (tab) =>
+              `${tab.path}\u0000${graphIdOf(tab) ?? ''}\u0000${documentIdOf(tab) ?? ''}`,
+          )
           .join('\n'),
-      () => workflows.openWorkflows.forEach(restoreSaveAsSource),
+      () => {
+        dropReplacedSaveAsSources()
+        workflows.openWorkflows.forEach(restoreSaveAsSource)
+      },
     )
 
     function followSavedAs({ source, target }: WorkflowSavedAsEvent): void {
@@ -548,8 +646,14 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     ): string | undefined {
       if (owner === 'document' && followsSaveAs(workflowId)) {
         const source = saveAsSources.get(workflowId)
-        return workflows.openWorkflows.find((tab) => toRaw(tab) === source)
-          ?.path
+        const record = recordFor(workflowId)?.saveAsSource
+        const open = workflows.openWorkflows.find(
+          (tab) => toRaw(tab) === source,
+        )
+        return open !== undefined &&
+          (record === undefined || !holdsOtherDocument(open, record))
+          ? open.path
+          : undefined
       }
       const record = recordFor(workflowId)
       return record !== undefined && !blockedByOccupant(workflowId, record)

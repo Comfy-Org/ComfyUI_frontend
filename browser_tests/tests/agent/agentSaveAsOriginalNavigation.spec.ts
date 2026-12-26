@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 
 import type { AgentMessage, AgentRunMode } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
@@ -12,6 +13,7 @@ import {
   agentThreadSummary,
   agentUserTranscript,
 } from '@e2e/fixtures/data/agent/agentThreadList'
+import { TestIds } from '@e2e/fixtures/selectors'
 import { inAnotherTab } from '@e2e/fixtures/utils/agentPanelOtherTab'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
@@ -255,6 +257,92 @@ test.describe('with tab restore', () => {
       await expect(topbar.getActiveTab()).toHaveText(COPY)
     },
   )
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5062697906
+  // Reading the restored original's document must not count as opening it,
+  // or its first real open skips the missing resource scans.
+  test.describe('with the Issues tab', () => {
+    test.use({
+      workflowSelectionSettings: {
+        'Comfy.Workflow.Persist': true,
+        'Comfy.RightSidePanel.ShowErrorsTab': true,
+      },
+    })
+
+    for (const { missing, asset, group } of [
+      {
+        missing: 'node',
+        asset: 'missing_nodes',
+        group: TestIds.dialogs.missingNodePacksGroup,
+      },
+      {
+        missing: 'model',
+        asset: 'missing_models',
+        group: TestIds.dialogs.missingModelsGroup,
+      },
+      {
+        missing: 'media',
+        asset: 'missing_media_single',
+        group: TestIds.dialogs.missingMediaGroup,
+      },
+    ]) {
+      test(
+        `warns about a missing ${missing} when the restored original is first opened`,
+        { tag: ['@cloud', '@agent'] },
+        async ({ page }) => {
+          const topbar = new Topbar(page)
+          const originalPath = `workflows/${ORIGINAL}.json`
+          const saved = await page.evaluate(async (path) => {
+            const response = await fetch(
+              `/api/userdata/${encodeURIComponent(path)}`,
+            )
+            return response.text()
+          }, originalPath)
+          const withMissing = JSON.stringify({
+            ...JSON.parse(
+              readFileSync(
+                `browser_tests/assets/missing/${asset}.json`,
+                'utf8',
+              ),
+            ),
+            id: JSON.parse(saved).id,
+          })
+          await page.route(
+            (url) =>
+              decodeURIComponent(url.pathname).endsWith(`/${originalPath}`),
+            (route) =>
+              route.request().method() === 'GET'
+                ? route.fulfill({
+                    contentType: 'application/json',
+                    body: withMissing,
+                  })
+                : route.fallback(),
+          )
+          // The boot mock knows no nodes. The real ones let a missing model or
+          // file be reported as such rather than as a missing node.
+          const nodeDefinitions = await (
+            await page.request.get(new URL('/api/object_info', page.url()).href)
+          ).json()
+          await page.route('**/api/object_info', (route) =>
+            route.fulfill(jsonRoute(nodeDefinitions)),
+          )
+          await reloadToCopy(page)
+
+          await topbar.getWorkflowTab(ORIGINAL).click()
+          await expect(topbar.getActiveTab()).toHaveText(ORIGINAL)
+          const overlay = page.getByTestId(TestIds.dialogs.errorOverlay)
+          await expect(overlay).toBeVisible()
+          await overlay
+            .getByTestId(TestIds.dialogs.errorOverlaySeeErrors)
+            .click()
+          await expect(
+            page.getByTestId(TestIds.propertiesPanel.errorsTab),
+          ).toBeVisible()
+          await expect(page.getByTestId(group)).toBeVisible()
+        },
+      )
+    }
+  })
 })
 
 // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5062218122

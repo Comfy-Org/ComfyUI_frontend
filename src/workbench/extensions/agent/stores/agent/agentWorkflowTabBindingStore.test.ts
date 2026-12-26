@@ -704,6 +704,142 @@ describe('agentWorkflowTabBindingStore', () => {
     expect(bindings.tabPathFor('wf-source')).toBe(copyPath)
   })
 
+  describe('a Save As original restored as an unread tab', () => {
+    const sourcePath = 'workflows/Original.json'
+    const copyPath = 'workflows/Original copy.json'
+    const record = {
+      tabPath: copyPath,
+      graphId: OTHER_GRAPH_ID,
+      confirmedAt: Date.now(),
+      followsSaveAs: true,
+      saveAsSource: { tabPath: sourcePath, graphId: DRAFT_GRAPH_ID },
+    }
+
+    function storedFile(graphId: string) {
+      return vi
+        .spyOn(api, 'getUserData')
+        .mockImplementation(
+          async () =>
+            new Response(JSON.stringify({ ...blankGraph, id: graphId })),
+        )
+    }
+
+    function restore() {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ 'wf-source': { ...record, confirmedAt: Date.now() } }),
+      )
+      const workflows = useWorkflowStore()
+      const source = new ComfyWorkflow({
+        path: sourcePath,
+        modified: 1,
+        size: 1,
+      })
+      workflows.attachWorkflow(source, 0)
+      workflows.attachWorkflow(savedTab(copyPath, OTHER_GRAPH_ID), 1)
+      const bindings = useAgentWorkflowTabBindingStore()
+      return { workflows, source, bindings }
+    }
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5062697906
+    it('reads its document without marking the tab loaded', async () => {
+      const read = storedFile(DRAFT_GRAPH_ID)
+      const loadSpy = vi.spyOn(ComfyWorkflow.prototype, 'load')
+      const { source, bindings } = restore()
+
+      await vi.waitFor(() =>
+        expect(bindings.tabPathFor('wf-source', 'document')).toBe(sourcePath),
+      )
+      expect(read).toHaveBeenCalledWith(sourcePath)
+      expect(loadSpy).not.toHaveBeenCalled()
+      expect(source.isLoaded).toBe(false)
+    })
+
+    it('does not take a file that replaced the original for it', async () => {
+      const read = storedFile('0f1e2d3c-4b5a-4968-8776-655443322110')
+      const { source, bindings } = restore()
+
+      await vi.waitFor(() => expect(read).toHaveBeenCalled())
+      await nextTick()
+      expect(bindings.tabPathFor('wf-source', 'document')).toBeUndefined()
+      expect(source.isLoaded).toBe(false)
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5062679923
+    it('forgets the original when it closes before its document is read', async () => {
+      let finishRead = (_response: Response) => {}
+      vi.spyOn(api, 'getUserData').mockImplementation(
+        () => new Promise((resolve) => (finishRead = resolve)),
+      )
+      const { workflows, source, bindings } = restore()
+      await nextTick()
+
+      await workflows.closeWorkflow(source)
+      await nextTick()
+      finishRead(
+        new Response(JSON.stringify({ ...blankGraph, id: DRAFT_GRAPH_ID })),
+      )
+      await nextTick()
+
+      expect(storedBindings()).not.toHaveProperty('wf-source.saveAsSource')
+      workflows.attachWorkflow(savedTab(sourcePath, DRAFT_GRAPH_ID), 0)
+      await nextTick()
+      expect(bindings.tabPathFor('wf-source', 'document')).toBeUndefined()
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5062679919
+    it('stops standing for the original once it reloads another document', async () => {
+      storedFile(DRAFT_GRAPH_ID)
+      const { source, bindings } = restore()
+      await vi.waitFor(() =>
+        expect(bindings.tabPathFor('wf-source', 'document')).toBe(sourcePath),
+      )
+
+      source.originalContent = JSON.stringify({
+        ...blankGraph,
+        id: '0f1e2d3c-4b5a-4968-8776-655443322110',
+      })
+      await nextTick()
+
+      expect(bindings.tabPathFor('wf-source', 'document')).toBeUndefined()
+      source.originalContent = JSON.stringify({
+        ...blankGraph,
+        id: DRAFT_GRAPH_ID,
+      })
+      await nextTick()
+      expect(bindings.tabPathFor('wf-source', 'document')).toBe(sourcePath)
+    })
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26102#discussion_r5062697912
+  it('keeps its open Save As original when another tab closes its own', async () => {
+    const sourcePath = 'workflows/Original.json'
+    const copyPath = 'workflows/Original copy.json'
+    const workflows = useWorkflowStore()
+    const bindings = useAgentWorkflowTabBindingStore()
+    const source = savedTab(sourcePath, DRAFT_GRAPH_ID)
+    workflows.attachWorkflow(source, 0)
+    await nextTick()
+    bindings.bind('wf-source', sourcePath)
+    const copy = savedTab(copyPath, OTHER_GRAPH_ID)
+    workflows.attachWorkflow(copy, 1)
+    await nextTick()
+    workflows.reportSavedAs(source, copy)
+    await nextTick()
+    expect(bindings.tabPathFor('wf-source', 'document')).toBe(sourcePath)
+
+    const { saveAsSource: _closed, ...elsewhere } = (
+      storedBindings() as Record<string, Record<string, unknown>>
+    )['wf-source']
+    const closedElsewhere = JSON.stringify({ 'wf-source': elsewhere })
+    localStorage.setItem(STORAGE_KEY, closedElsewhere)
+    storageEvent(STORAGE_KEY, closedElsewhere)
+    await nextTick()
+
+    expect(bindings.tabPathFor('wf-source', 'document')).toBe(sourcePath)
+    expect(bindings.tabPathFor('wf-source')).toBe(copyPath)
+  })
+
   it('leaves the chat in place when the source tab loaded another document', async () => {
     const sourcePath = 'workflows/Source.json'
     const copyPath = 'workflows/Source copy.json'
