@@ -2451,29 +2451,52 @@ export class ComfyApp implements IComfyApp {
 
   async loadApiJson(
     apiData: ComfyApiWorkflow,
-    fileName?: string,
-    options: GraphActivationOptions & { deferWarnings?: boolean } = {},
+    source?: string | ComfyWorkflow,
+    options: GraphActivationOptions &
+      Pick<
+        LoadGraphDataOptions,
+        'deferWarnings' | 'isCurrent' | 'workflowNavigationId'
+      > = {},
   ): Promise<void | false> {
-    return this.enqueueImport(() =>
-      this.loadApiJsonNow(apiData, fileName, options),
-    )
+    const run = async () => {
+      if (options.isCurrent?.() === false) return false
+      return await this.loadApiJsonNow(apiData, source, options)
+    }
+    return source instanceof ComfyWorkflow
+      ? this.enqueueGraphLoad(run)
+      : this.enqueueImport(run)
   }
 
   private async loadApiJsonNow(
     apiData: ComfyApiWorkflow,
-    fileName: string | undefined,
-    options: GraphActivationOptions & { deferWarnings?: boolean },
-  ): Promise<void> {
+    source: string | ComfyWorkflow | undefined,
+    options: GraphActivationOptions &
+      Pick<
+        LoadGraphDataOptions,
+        'deferWarnings' | 'isCurrent' | 'workflowNavigationId'
+      >,
+  ): Promise<void | false> {
+    const targetWorkflow = source instanceof ComfyWorkflow ? source : null
+    const fileName = source instanceof ComfyWorkflow ? source.path : source
     let lifecycleStarted = false
     let lifecycleCompleted = false
     let releaseCaptureSuppression: (() => void) | undefined
     try {
       await useExtensionService().invokeExtensionsAsync('beforeLoadGraph')
       lifecycleStarted = true
-      const replaceCanvas = useWorkflowService().beforeLoadNewGraph(false)
+      if (options.isCurrent?.() === false) {
+        await useExtensionService().invokeExtensionsAsync(
+          'onGraphLoadError',
+          new DOMException('Workflow load was replaced', 'AbortError'),
+        )
+        return false
+      }
+      const replaceCanvas = useWorkflowService().beforeLoadNewGraph(
+        targetWorkflow !== null,
+      )
       replaceCanvas()
       releaseCaptureSuppression = beginChangeCaptureSuppression()
-      const graph = this.rootGraphForLoad(null, true)
+      const graph = this.rootGraphForLoad(targetWorkflow, true)
       this.activateRootGraph(graph)
       withGraphIntentSource('load', () => this.clean())
 
@@ -2671,11 +2694,18 @@ export class ComfyApp implements IComfyApp {
         useExtensionService().invokeExtensionsAsync(
           'afterConfigureGraph',
           missingNodeTypes,
-          { graph, workflow: null },
+          { graph, workflow: targetWorkflow },
         ),
       )
+      if (options.isCurrent?.() === false) {
+        await useExtensionService().invokeExtensionsAsync(
+          'onGraphLoadError',
+          new DOMException('Workflow load was replaced', 'AbortError'),
+        )
+        return false
+      }
       await useWorkflowService().afterLoadNewGraph(
-        fileName ?? null,
+        source ?? null,
         graph.serialize() as unknown as ComfyWorkflowJSON,
         graph,
         undefined,
@@ -2698,6 +2728,12 @@ export class ComfyApp implements IComfyApp {
       throw error
     } finally {
       releaseCaptureSuppression?.()
+      if (options.workflowNavigationId !== undefined) {
+        void useSubgraphNavigationStore().updateHash(
+          'workflow-load',
+          options.workflowNavigationId,
+        )
+      }
     }
   }
 

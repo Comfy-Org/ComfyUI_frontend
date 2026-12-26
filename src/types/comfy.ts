@@ -240,10 +240,14 @@ export interface ComfyApp {
   isApiJson(data: unknown): data is ComfyApiWorkflow
   loadApiJson(
     apiData: ComfyApiWorkflow,
-    fileName?: string,
+    source?: string | ComfyWorkflow,
     options?: Pick<
       LoadGraphDataOptions,
-      'deferWarnings' | 'initiator' | 'newWorkflow'
+      | 'deferWarnings'
+      | 'initiator'
+      | 'newWorkflow'
+      | 'isCurrent'
+      | 'workflowNavigationId'
     >,
   ): Promise<void | false>
   registerExtension(extension: ComfyExtension): void
