@@ -5,6 +5,10 @@ import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowRef } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
+import {
+  canonicalExtensionPackPath,
+  normalizeDisabledExtensionPaths,
+} from '@/platform/settings/utils/extensionPath'
 import type { ComfyExtension } from '@/types/comfy'
 
 /**
@@ -235,8 +239,12 @@ export const useExtensionStore = defineStore('extension', () => {
 
   function loadExtensionPaths(paths: string[], disabledAtBoot: string[]) {
     extensionPathState.value = {
-      paths: [...new Set(paths)],
-      disabledAtBoot: new Set(disabledAtBoot),
+      paths: [
+        ...new Set(
+          paths.map((path) => canonicalExtensionPackPath(path) ?? path),
+        ),
+      ],
+      disabledAtBoot: new Set(normalizeDisabledExtensionPaths(disabledAtBoot)),
     }
   }
 
@@ -245,7 +253,9 @@ export const useExtensionStore = defineStore('extension', () => {
   }
 
   function getCurrentDisabledExtensionPaths(): string[] {
-    return useSettingStore().get('Comfy.Extension.DisabledPacks')
+    return normalizeDisabledExtensionPaths(
+      useSettingStore().get('Comfy.Extension.DisabledPacks'),
+    )
   }
 
   const enabledByPath = computed<Record<string, boolean>>(() => {
@@ -274,10 +284,13 @@ export const useExtensionStore = defineStore('extension', () => {
   ): Promise<SettingWriteOutcome['status'] | undefined> {
     if (isSavingExtensionPaths.value) return
 
+    const canonicalPath = canonicalExtensionPackPath(path) ?? path
     const previousDisabledPaths = getCurrentDisabledExtensionPaths()
     const nextDisabledPaths = enabled
-      ? previousDisabledPaths.filter((disabledPath) => disabledPath !== path)
-      : [...new Set([...previousDisabledPaths, path])]
+      ? previousDisabledPaths.filter(
+          (disabledPath) => disabledPath !== canonicalPath,
+        )
+      : [...new Set([...previousDisabledPaths, canonicalPath])]
     isSavingExtensionPaths.value = true
 
     try {

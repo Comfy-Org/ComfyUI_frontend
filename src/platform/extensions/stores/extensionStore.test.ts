@@ -107,6 +107,40 @@ describe('extensionStore', () => {
       expect(store.changedExtensionPaths).toEqual(['/extensions/b/'])
     })
 
+    it('keeps revision-scoped saved paths disabled after canonical discovery', async () => {
+      const settingStore = useSettingStore()
+      const store = useExtensionStore()
+      const contentPath = '/extensions/a@v1-0123456789abcdef0123456789abcdef/'
+      const releasePath =
+        '/extensions/b@w-123e4567-e89b-12d3-a456-426614174000@123e4567-e89b-12d3-a456-426614174001/'
+      settingStore.settingValues['Comfy.Extension.DisabledPacks'] = [
+        contentPath,
+        releasePath,
+      ]
+      store.loadExtensionPaths(
+        [contentPath, '/extensions/b/'],
+        [contentPath, releasePath],
+      )
+
+      expect(store.extensionPaths).toEqual(['/extensions/a/', '/extensions/b/'])
+      expect(store.enabledByPath).toEqual({
+        '/extensions/a/': false,
+        '/extensions/b/': false,
+      })
+      expect(store.changedExtensionPaths).toEqual([])
+
+      vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
+      await store.setExtensionPathEnabled('/extensions/a/', true)
+
+      expect(settingStore.get('Comfy.Extension.DisabledPacks')).toEqual([
+        '/extensions/b/',
+      ])
+      expect(api.storeSetting).toHaveBeenCalledWith(
+        'Comfy.Extension.DisabledPacks',
+        ['/extensions/b/'],
+      )
+    })
+
     it('restores a refused extension path change before a successful retry', async () => {
       const settingStore = useSettingStore()
       const store = useExtensionStore()

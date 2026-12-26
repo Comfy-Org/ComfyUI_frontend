@@ -1,5 +1,26 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+const CONTENT_SCOPE = /@v1-[0-9a-f]{32}$/i
+const RELEASE_SCOPE =
+  /@w-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export function canonicalExtensionPackPath(
+  pathname: string,
+): string | undefined {
+  const packSegment = pathname.match(/^\/extensions\/([^/]+)\//)?.[1]
+  if (!packSegment) return undefined
+
+  let canonicalPack = packSegment
+  for (;;) {
+    const next = canonicalPack
+      .replace(CONTENT_SCOPE, '')
+      .replace(RELEASE_SCOPE, '')
+    if (next === canonicalPack) break
+    canonicalPack = next
+  }
+  return canonicalPack ? `/extensions/${canonicalPack}/` : undefined
+}
+
 export function extensionNameFromPath(path: string): string {
   const encodedName = path.split('/').filter(Boolean).at(-1) ?? path
   try {
@@ -15,7 +36,9 @@ export function normalizeDisabledExtensionPaths(value: unknown): string[] {
     Array.isArray(value) &&
     value.every((path): path is string => typeof path === 'string')
   ) {
-    return value
+    return [
+      ...new Set(value.map((path) => canonicalExtensionPackPath(path) ?? path)),
+    ]
   }
 
   reportError(

@@ -12,6 +12,10 @@ import {
   loadCustomNodesWithDeadline,
 } from '@/platform/customNodes/lateLoading/lateLoading'
 import {
+  canonicalExtensionPackPath,
+  normalizeDisabledExtensionPaths,
+} from '@/platform/settings/utils/extensionPath'
+import {
   claimExtensionImportError,
   CUSTOM_NODE_FAILURES_TRUNCATED_FIELD,
   CUSTOM_NODE_LOAD_ERROR_TYPE,
@@ -24,19 +28,7 @@ const INLINED_CLOUD_EXTENSIONS = new Set(['rum.js', 'sentry.js'])
 export function getExtensionPath(script: string): string | undefined {
   try {
     const pathname = new URL(script, window.location.href).pathname
-    const packSegment = pathname.match(/^\/extensions\/([^/]+)\//)?.[1]
-    if (!packSegment) return undefined
-
-    // Servers may put immutable identity in the pack segment so relative
-    // module imports keep their current depth. Keep settings keyed by the
-    // canonical pack path, not by a content revision or Cloud Release.
-    const canonicalPack = packSegment
-      .replace(/@v1-[0-9a-f]{32}$/, '')
-      .replace(
-        /@w-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
-        '',
-      )
-    return `/extensions/${canonicalPack}/`
+    return canonicalExtensionPackPath(pathname)
   } catch {
     return undefined
   }
@@ -70,10 +62,8 @@ export function shouldLoadCustomNodeScript(
   if (disableAllCustomExtensions) return false
 
   const extensionPath = getExtensionPath(script)
-  return (
-    extensionPath === undefined ||
-    !disabledExtensionPaths.includes(extensionPath)
-  )
+  const disabledPaths = normalizeDisabledExtensionPaths(disabledExtensionPaths)
+  return extensionPath === undefined || !disabledPaths.includes(extensionPath)
 }
 
 const MAX_CUSTOM_NODE_PATH_LENGTH = 512
