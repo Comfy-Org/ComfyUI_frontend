@@ -97,4 +97,8 @@ export const PRESERVED_QUERY_DEFINITIONS: PreservedQueryDefinition[] = [
     namespace: PRESERVED_QUERY_NAMESPACES.LOCAL_HANDOFF,
     keys: ['from_local'],
   },
+  {
+    namespace: PRESERVED_QUERY_NAMESPACES.AGENT_PROMPT,
+    keys: ['agent_prompt'],
+  },
 ]

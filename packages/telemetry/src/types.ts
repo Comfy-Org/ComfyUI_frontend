@@ -1308,6 +1308,7 @@ export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
     | 'model_search'
     | 'download_failure'
     | 'new_tab'
+    | 'deep_link'
   /** Sign-in state at open; `unknown` while auth is still starting. */
   auth_state: AgentPanelAuthState
 }

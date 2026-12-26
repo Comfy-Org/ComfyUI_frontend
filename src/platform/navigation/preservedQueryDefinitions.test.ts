@@ -33,6 +33,7 @@ describe('PRESERVED_QUERY_DEFINITIONS', () => {
     [PRESERVED_QUERY_NAMESPACES.WORKFLOWS, 'workflows'],
     [PRESERVED_QUERY_NAMESPACES.LOCAL_HANDOFF, 'from_local'],
     [PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID, 'workflowId'],
+    [PRESERVED_QUERY_NAMESPACES.AGENT_PROMPT, 'agent_prompt'],
   ])('captures %s so a redirect cannot lose it', ([namespace, key]) => {
     expect(registered.get(namespace)).toContain(key)
   })
@@ -41,6 +42,29 @@ describe('PRESERVED_QUERY_DEFINITIONS', () => {
     clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.WORKFLOW_ID)
     clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.PROJECT)
     clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.TEMPLATE)
+    clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.AGENT_PROMPT)
+  })
+
+  it('preserves an agent prompt, spaces and punctuation included, through sign-in and onboarding redirects', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:pathMatch(.*)*', component: {} }],
+    })
+    installPreservedQueryTracker(router, PRESERVED_QUERY_DEFINITIONS)
+
+    await router.push({
+      path: '/',
+      query: { agent_prompt: 'make a cat video, 10s & loop?' },
+    })
+    await router.push('/login')
+    await router.push('/onboarding')
+
+    expect(
+      getPreservedQueryParam(
+        PRESERVED_QUERY_NAMESPACES.AGENT_PROMPT,
+        'agent_prompt',
+      ),
+    ).toBe('make a cat video, 10s & loop?')
   })
 
   it('preserves a workflow-id link through sign-in and onboarding redirects', async () => {

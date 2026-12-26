@@ -36,6 +36,10 @@ import { useDeploymentUrlLoader } from '@/platform/workspace/composables/useDepl
 import { useWorkspaceUrlLoader } from '@/platform/workspace/composables/useWorkspaceUrlLoader'
 import { useProjectWorkflowUrlLoader } from '@/platform/workspace/projects/useProjectWorkflowUrlLoader'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import {
+  AGENT_PROMPT_PARAM,
+  useAgentPromptUrlLoader,
+} from '@/workbench/extensions/agent/composables/agent/useAgentPromptUrlLoader'
 
 interface UrlActionStep {
   /** What the loader does, for the failure log — not shown to the customer. */
@@ -65,6 +69,7 @@ type UrlActionLoaders = {
   assetsUrlLoader: ReturnType<typeof useAssetsUrlLoader> | null
   assetWorkflowUrlLoader: ReturnType<typeof useAssetWorkflowUrlLoader> | null
   localHandoffUrlLoader: ReturnType<typeof useLocalHandoffUrlLoader> | null
+  agentPromptUrlLoader: ReturnType<typeof useAgentPromptUrlLoader> | null
 }
 
 /**
@@ -99,6 +104,7 @@ const HANDLED_PARAMS = [
   'settings',
   'assets',
   LOCAL_HANDOFF_PARAM,
+  AGENT_PROMPT_PARAM,
   WORKSPACE_SHELL_VERSION_PARAM,
   ...STRIPE_RETURN_PARAMS,
   ...BILLING_WEB_RETURN_PARAMS,
@@ -467,6 +473,13 @@ function buildUrlActionSteps(
       run: () => loader.loadLocalHandoffFromUrl(),
     })
   }
+  if (loaders.agentPromptUrlLoader) {
+    const loader = loaders.agentPromptUrlLoader
+    laterSteps.push({
+      failureMessage: 'Failed to open the agent with a prompt from URL:',
+      run: () => loader.loadAgentPromptFromUrl(),
+    })
+  }
   laterSteps.push(
     sweepStep(
       loaders.workflowLinkUrlLoader,
@@ -564,13 +577,14 @@ function instantiateCloudLoaders(): UrlActionLoaders {
     assetsUrlLoader: useIfCloud(useAssetsUrlLoader),
     assetWorkflowUrlLoader: useIfCloud(useAssetWorkflowUrlLoader),
     localHandoffUrlLoader: useIfCloud(useLocalHandoffUrlLoader),
+    agentPromptUrlLoader: useIfCloud(useAgentPromptUrlLoader),
   }
 }
 
 /**
  * Aggregates the query-param "deep link" loaders the cloud app checks on mount
  * (`?deployment`, `?workspace`, `?workflowId`, `?invite`, `?create_workspace`, `?pricing`,
- * `?topup`, `?settings`, `?assets`), then recovers an interrupted checkout. The loaders
+ * `?topup`, `?settings`, `?assets`, `?agent_prompt`), then recovers an interrupted checkout. The loaders
  * are instantiated in setup so their `useRoute`/`useRouter` resolve; call
  * `runUrlActionLoaders()` from `onMounted` once the app is ready.
  */

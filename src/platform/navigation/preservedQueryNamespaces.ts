@@ -17,4 +17,5 @@ export const PRESERVED_QUERY_NAMESPACES = {
   WORKFLOWS: 'workflows',
   LOCAL_HANDOFF: 'local_handoff',
   WORKFLOW_ID: 'workflowId',
+  AGENT_PROMPT: 'agent_prompt',
 } as const
