@@ -60,6 +60,20 @@ const WAIT_MS = 2_000
 const SAVED_STATE = createMockChangeTracker().initialState
 const nodeDef = (name: string) => fromPartial<ComfyNodeDef>({ name })
 
+function extensionLoadWarnings() {
+  return vi
+    .mocked(console.warn)
+    .mock.calls.map(([message]) => message)
+    .filter(
+      (message): message is string =>
+        typeof message === 'string' &&
+        (message.startsWith('Failed extension: ') ||
+          message.startsWith(
+            'Additional custom node extension failures are omitted',
+          )),
+    )
+}
+
 let log: string[] = []
 let scriptCount = 0
 
@@ -149,6 +163,9 @@ function preloadHelperLoader(attempts: Record<string, Attempt[]>) {
   const runs: Record<string, number> = {}
   const imported: string[] = []
   const tries = new Map<string, number>()
+  const reportFailure = vi.fn()
+  const reportFailures = vi.fn()
+  const finish = vi.fn()
   const settleTogether = new Promise((resolve) => setTimeout(resolve, 100))
   async function evaluate(ext: string, attempt: Attempt) {
     await settleTogether
@@ -160,6 +177,9 @@ function preloadHelperLoader(attempts: Record<string, Attempt[]>) {
   return {
     runs,
     imported,
+    reportFailure,
+    reportFailures,
+    finish,
     loader: {
       importScript: async (ext: string, { retry = false } = {}) => {
         const tried = tries.get(ext) ?? 0
@@ -179,7 +199,9 @@ function preloadHelperLoader(attempts: Record<string, Attempt[]>) {
           return { ext, error }
         }
       },
-      reportFailures: () => {},
+      reportFailure,
+      reportFailures,
+      finish,
     },
   }
 }
@@ -497,6 +519,91 @@ describe('late custom node loading', () => {
     expect(vi.mocked(reportError).mock.calls[0][1].context?.failures).toEqual([
       expect.objectContaining({ ext: '/extensions/a/main.js' }),
     ])
+    expect(extensionLoadWarnings()).toHaveLength(1)
+  })
+
+  it('reports a semantic error while another late script is still loading', async () => {
+    const failed = '/extensions/failed/main.js'
+    const pending = '/extensions/pending/main.js'
+    const error = new SyntaxError(
+      "Identifier 'event' has already been declared",
+    )
+    let releasePending = () => {}
+    const pendingImport = new Promise<undefined>((resolve) => {
+      releasePending = () => resolve(undefined)
+    })
+    onTestFinished(releasePending)
+    const reportFailure = vi.fn()
+    const reportFailures = vi.fn()
+    const finish = vi.fn()
+    const loader = {
+      importScript: vi.fn((ext: string) =>
+        ext === failed ? Promise.resolve({ ext, error }) : pendingImport,
+      ),
+      reportFailure,
+      reportFailures,
+      finish,
+    }
+
+    const loading = loadCustomNodesWithDeadline(
+      [failed, pending],
+      loader,
+      new AbortController().signal,
+      Promise.resolve({ answer: 'none' }),
+    )
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(reportFailure).toHaveBeenCalledExactlyOnceWith({
+      ext: failed,
+      error,
+    })
+    expect(reportFailures).not.toHaveBeenCalled()
+    expect(finish).not.toHaveBeenCalled()
+
+    releasePending()
+    await vi.advanceTimersByTimeAsync(WAIT_MS)
+    await loading
+
+    expect(finish).toHaveBeenCalledOnce()
+    expect(reportFailures).not.toHaveBeenCalled()
+  })
+
+  it('ignores a semantic error that settles after the editor is gone', async () => {
+    const path = '/extensions/failed/main.js'
+    const editor = new AbortController()
+    let releaseImport = () => {}
+    const pendingImport = new Promise<LateScriptFailure>((resolve) => {
+      releaseImport = () =>
+        resolve({
+          ext: path,
+          error: new SyntaxError(
+            "Identifier 'event' has already been declared",
+          ),
+        })
+    })
+    onTestFinished(releaseImport)
+    const reportFailure = vi.fn()
+    const finish = vi.fn()
+    const loader = {
+      importScript: vi.fn(() => pendingImport),
+      reportFailure,
+      reportFailures: vi.fn(),
+      finish,
+    }
+
+    const loading = loadCustomNodesWithDeadline(
+      [path],
+      loader,
+      editor.signal,
+      Promise.resolve({ answer: 'none' }),
+    )
+    await vi.advanceTimersByTimeAsync(0)
+    editor.abort()
+    releaseImport()
+    await loading
+
+    expect(reportFailure).not.toHaveBeenCalled()
+    expect(finish).toHaveBeenCalledOnce()
   })
 
   it('rebuilds the open workflow even when no late extension arrived, so its missing nodes show', async () => {
@@ -986,10 +1093,63 @@ describe('late custom node loading', () => {
 
     expect(isRegistered('A')).toBe(true)
     expect(log).toContain('A:setup')
+    expect(extensionLoadWarnings()).toEqual([])
     expect(reportError).not.toHaveBeenCalled()
     expect(useToast().toasts).toEqual([
       expect.objectContaining({ title: 'Custom nodes are ready' }),
     ])
+  })
+
+  it('finishes silently when a fetch failure recovers on retry', async () => {
+    const path = '/extensions/a/main.js'
+    const { loader, reportFailure, reportFailures, finish } =
+      preloadHelperLoader({
+        [path]: [
+          {
+            fetchFails: `Failed to fetch dynamically imported module: ${absolute(path)}`,
+          },
+          'evaluates',
+        ],
+      })
+
+    void loadCustomNodesWithDeadline(
+      [path],
+      loader,
+      new AbortController().signal,
+      Promise.resolve({ answer: 'none' }),
+    )
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(reportFailure).not.toHaveBeenCalled()
+    expect(reportFailures).not.toHaveBeenCalled()
+    expect(finish).toHaveBeenCalledOnce()
+  })
+
+  it('finishes once after reporting consecutive fetch failures', async () => {
+    const path = '/extensions/a/main.js'
+    const { loader, reportFailure, reportFailures, finish } =
+      preloadHelperLoader({
+        [path]: [
+          {
+            fetchFails: `Failed to fetch dynamically imported module: ${absolute(path)}`,
+          },
+          {
+            fetchFails: `Failed to fetch dynamically imported module: ${absolute(path)}?retry=1`,
+          },
+        ],
+      })
+
+    void loadCustomNodesWithDeadline(
+      [path],
+      loader,
+      new AbortController().signal,
+      Promise.resolve({ answer: 'none' }),
+    )
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(reportFailure).not.toHaveBeenCalled()
+    expect(reportFailures).toHaveBeenCalledOnce()
+    expect(finish).toHaveBeenCalledOnce()
   })
 
   it.for<{
@@ -1127,7 +1287,11 @@ describe('late custom node loading', () => {
     expect(reload).not.toHaveBeenCalled()
     useToast().toasts[0].actions[0]?.onClick()
     expect(reload).toHaveBeenCalledOnce()
+    expect(extensionLoadWarnings()).toHaveLength(1)
     expect(reportError).toHaveBeenCalledOnce()
+    expect(vi.mocked(reportError).mock.calls[0][1]).toMatchObject({
+      logToConsole: false,
+    })
     expect(vi.mocked(reportError).mock.calls[0][1].context?.failures).toEqual([
       expect.objectContaining({ ext: '/extensions/a-pack/main.js' }),
     ])
@@ -1195,6 +1359,8 @@ describe('late custom node loading', () => {
 
     expect(api.fileURL).toHaveBeenCalledOnce()
     expect(useToast().toasts).toEqual([])
+    expect(extensionLoadWarnings()).toHaveLength(1)
+    expect(reportError).toHaveBeenCalledOnce()
   })
 
   it('stops the retry and says nothing once the editor that started it is gone', async () => {
@@ -1211,6 +1377,7 @@ describe('late custom node loading', () => {
     expect(isRegistered('A')).toBe(false)
     expect(api.fileURL).toHaveBeenCalledOnce()
     expect(useToast().toasts).toEqual([])
+    expect(extensionLoadWarnings()).toEqual([])
     expect(reportError).not.toHaveBeenCalled()
   })
 
@@ -1227,6 +1394,8 @@ describe('late custom node loading', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(useToast().toasts).toEqual([])
+    expect(extensionLoadWarnings()).toEqual([])
+    expect(reportError).not.toHaveBeenCalled()
   })
 })
 

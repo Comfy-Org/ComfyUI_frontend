@@ -19,6 +19,7 @@ export function isExtensionImportError(error: unknown): boolean {
 
 export interface CustomNodeFailureDiagnostic {
   ext: string
+  name: string
   message: string
   stack?: string
 }
