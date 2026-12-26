@@ -95,9 +95,13 @@ jobs:
             --filter @comfyorg/object-info-parser \
             --filter @comfyorg/shared-frontend-utils \
             --filter @comfyorg/viewport3d \
+            --filter @comfyorg/workflow-validation \
             --filter @comfyorg/design-system \
             --filter @comfyorg/test-utils \
             exec vitest run --coverage --maxWorkers=3
+
+      - name: Check workflow-validation packed import
+        run: pnpm --filter @comfyorg/workflow-validation test:packed
 
       - name: Upload package coverage
         if: ${{ !cancelled() }}
@@ -188,7 +192,7 @@ jobs:
         if: always() && needs.test-shards.result == 'success' && needs.test-packages.result == 'success'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
-          files: coverage/lcov.info,packages/account-core/coverage/lcov.info,packages/account-ui/coverage/lcov.info,packages/assets-core/coverage/lcov.info,packages/billing-contract/coverage/lcov.info,packages/layer-editor/coverage/lcov.info,packages/layer-editor-ui/coverage/lcov.info,packages/mask-editor/coverage/lcov.info,packages/object-info-parser/coverage/lcov.info,packages/shared-frontend-utils/coverage/lcov.info,packages/design-system/coverage/lcov.info,packages/viewport3d/coverage/lcov.info
+          files: coverage/lcov.info,packages/account-core/coverage/lcov.info,packages/account-ui/coverage/lcov.info,packages/assets-core/coverage/lcov.info,packages/billing-contract/coverage/lcov.info,packages/layer-editor/coverage/lcov.info,packages/layer-editor-ui/coverage/lcov.info,packages/mask-editor/coverage/lcov.info,packages/object-info-parser/coverage/lcov.info,packages/shared-frontend-utils/coverage/lcov.info,packages/design-system/coverage/lcov.info,packages/viewport3d/coverage/lcov.info,packages/workflow-validation/coverage/lcov.info
           flags: unit
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
