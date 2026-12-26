@@ -461,6 +461,16 @@
     "nodes": "節點",
     "nodesAdded": "代理已將 1 個節點加入圖表 | 代理已將 {count} 個節點加入圖表",
     "notHelpful": "沒有幫助",
+    "npsSurvey": {
+      "high": "非常可能",
+      "label": "Agent 意見回饋問題",
+      "low": "不太可能",
+      "question": "您有多大可能會向朋友或同事推薦 Comfy Agent？",
+      "reasonLabel": "您給出此分數的主要原因是什麼？（選填）",
+      "scoreGroup": "0 到 10 分",
+      "scoreLabel": "10 分滿分，{score} 分",
+      "send": "傳送"
+    },
     "openVideo": "開啟影片：{name}",
     "openWorkflowTab": "開啟 {name}",
     "openingChat": "正在開啟聊天…",
@@ -569,6 +579,7 @@
     "scrollableTable": "可捲動表格",
     "selectWorkflowForNodes": "請先選取工作流程",
     "send": "傳送",
+    "sendAwaitingRunApproval": "核准上方卡片以執行，或取消它以傳送新訊息。",
     "sendBlockedByInvalidAttachments": "{count} 個檔案無法傳送。請移除後再傳送。",
     "sendBlockedByInvalidVideo": "{name} 不是有效的影片。請移除後再傳送。",
     "sendBlockedByUnsupportedType": "{name} 不是代理可接受的檔案類型。請移除後再傳送。",
@@ -659,6 +670,7 @@
     "toolOpenedNewTab": "已開啟新分頁",
     "toolOpeningNewTab": "正在開啟新分頁",
     "toolOutcomeUnknown": "{tool} — 結果未知",
+    "toolPartialScript": "指令碼編輯已部分套用。部分編輯已套用，其他則未套用。",
     "toolRemovedNodePack": "已移除節點套件",
     "toolRemovingNodePack": "正在移除節點套件",
     "toolRunApprovalBlocked": "因無法驗證核准狀態，工作流程執行已遭阻擋",
@@ -954,7 +966,12 @@
   "assetDetails": {
     "asNewNode": "作為新的 {nodeType} 節點",
     "assetDetails": "資產詳細資料",
+    "assetId": "資產 ID",
+    "contentHash": "內容雜湊",
     "controls": "控制項",
+    "copyAssetId": "複製資產 ID",
+    "copyContentHash": "複製內容雜湊",
+    "copyFailed": "無法複製。請選取文字後自行複製。",
     "copyFileName": "複製檔案名稱",
     "createdOn": "建立於 {date}",
     "details": "詳細資料",
@@ -982,6 +999,68 @@
     "savedIn": "儲存於",
     "zoom": "縮放",
     "zoomLevel": "縮放：{level}"
+  },
+  "assetLineage": {
+    "aboutEditedVersions": "關於已編輯的版本",
+    "andMore": "以及更多",
+    "back": "返回",
+    "cannotLoad": "目前無法載入歷程記錄",
+    "cannotLoadMore": "無法載入更多檔案。",
+    "cantMatch": "無法比對",
+    "deleted": "已刪除",
+    "edited": "已編輯",
+    "editedFrom": "編輯自 {file}",
+    "editedVersionsHelp": "如果在儲存此版本後曾編輯工作流程，請使用底部的「以工作流程開啟」來查看實際執行的確切版本。",
+    "export": {
+      "description": "將此檔案的歷程下載為 ZIP，以便保留或分享。",
+      "downloaded": "歷程已下載",
+      "excluded": "不包含",
+      "failed": "無法匯出歷程，請再試一次。",
+      "ids": "資產 ID 與內容雜湊值",
+      "included": "包含內容",
+      "limited": "您已達到每小時匯出上限。",
+      "people": "執行每個步驟的人員姓名",
+      "prompts": "提示詞",
+      "steps": "每個步驟及其發生時間",
+      "title": "匯出歷程",
+      "workflows": "工作流程名稱與版本"
+    },
+    "filesCount": "{count} 個檔案 | {count} 個檔案",
+    "generationDetails": "生成詳細資料",
+    "help": {
+      "copies": "有多個檔案具有完全相同的內容，其中任何一個都可能是此處使用的檔案。",
+      "deleted": "專案成員在過去 30 天內刪除了此檔案。",
+      "editClaimed": "上傳者表示他們是在遮罩編輯器中編輯此檔案，但我們無法確認。",
+      "editStripped": "上傳此檔案時未包含其儲存的工作流程。",
+      "identical": "這些檔案完全相同，但不代表其中一個是由另一個建立的。",
+      "identicalToOne": "完全相同不代表其中一個是由另一個建立的。",
+      "partial": "用來建立此檔案的部分檔案可能未列於此清單中。",
+      "sourcesGuessed": "此檔案未記錄來源，因此這些是我們根據工作流程所做的最佳推測。",
+      "sourcesNotRecorded": "此檔案未記錄來源。",
+      "tooMany": "此檔案是由超過我們一次可檢查數量的檔案建立。無法檢查的檔案會顯示為「無法取得」。",
+      "workflowGone": "此次執行使用了以下檔案，但其工作流程已不存在，因此我們無法判斷其中哪些檔案建立了此檔案。"
+    },
+    "identicalTo": "此檔案與 {file} 完全相同。",
+    "noInputs": "未使用任何檔案建立",
+    "notChecked": "未檢查",
+    "openedFiles": "您已開啟的檔案",
+    "ranOn": "執行時間",
+    "runBy": "執行者",
+    "sameContentAs": "與 {file} 內容相同",
+    "sameContentAsFiles": "與 {count} 個檔案內容相同",
+    "showMore": "顯示更多",
+    "showing": "顯示 {total} 項中的 {shown} 項",
+    "sources": "來源",
+    "tryAgain": "再試一次",
+    "tryAgainIn": "請於 {seconds} 秒後再試一次。 | 請於 {seconds} 秒後再試一次。",
+    "tryAgainInMinutes": "請於 {minutes} 分鐘後再試一次。 | 請於 {minutes} 分鐘後再試一次。",
+    "unavailable": "無法使用",
+    "unsavedWorkflow": "未儲存的工作流程",
+    "uploaded": "此檔案是上傳的，並非在 Comfy 中建立，因此沒有可顯示的執行紀錄。",
+    "version": "v{version}",
+    "versionEdited": "版本 {version}，已編輯",
+    "versionNotChecked": "版本 {version}，未檢查",
+    "workflow": "工作流程"
   },
   "auth": {
     "accountChanged": {
@@ -1436,6 +1515,11 @@
     "slideRoleDescription": "投影片",
     "slideStatus": "{title}，第 {current} 張，共 {total} 張"
   },
+  "cloudMaintenance": {
+    "message": "我們很快就會恢復服務。維護結束後，此頁面會自行更新。",
+    "statusLink": "查看狀態頁面",
+    "title": "Comfy Cloud 因排定維護而暫時無法使用"
+  },
   "cloudNotification": {
     "continueLocally": "在本地繼續",
     "exploreCloud": "免費試用雲端",
@@ -1707,6 +1791,7 @@
     "Hide Link": "隱藏連線",
     "Hide Links": "隱藏連線",
     "Horizontal": "水平",
+    "How it was made": "製作方式",
     "Inputs": "輸入",
     "Left": "左側",
     "Make Setter": "建立設定器",
@@ -1767,7 +1852,9 @@
     "additionalInfo": "其他資訊",
     "api": "API",
     "apiPricing": "API 價格",
+    "becameAvailable": "${amount} 已可使用",
     "charge": "扣款",
+    "coveredEarlierUsage": "${amount} 已涵蓋先前的用量",
     "creditUnit": "點數 | 點數",
     "credits": "點數",
     "creditsAvailable": "可用點數",
@@ -1840,6 +1927,7 @@
       "defaultCardBlockedTitle": "未開啟付款頁面",
       "deniedCreatorOnly": "只有建立此工作區的人可以完成其帳單設定。",
       "deniedTopupsPaused": "此工作區目前暫停儲值。",
+      "dialogLoadFailed": "無法開啟此對話方塊。請重新載入頁面後再試一次。",
       "howManyCredits": "您想要儲值多少點數？",
       "insufficientMessage": "您的點數不足，無法執行此工作流程。",
       "insufficientTitle": "點數不足",
@@ -2075,7 +2163,6 @@
     "failedStartTooltip": "正在 {deployment} 上執行。它啟動失敗，因此作業不會執行。開啟此選單以再次啟動它。",
     "failedToSetDefault": "無法變更工作區預設部署",
     "failedToSwitch": "無法切換",
-    "fullLabel": "{build} · {deployment}",
     "incompatibleEnvironments": "不相容的建置",
     "labelWithDetail": "{label} · {detail}",
     "landed": "正在 {deployment} 上執行",
@@ -2106,8 +2193,12 @@
     "pickGoneDetail": "此瀏覽器現在在 Comfy Cloud 上執行。請再次選擇一個部署以使用。",
     "pickNeeded": "選擇要在此專案中何處執行您的工作流程。",
     "pickStopped": "{deployment} 已停止，因此作業不會執行。請啟動它，或選擇一個已就緒的部署。",
+    "projectEmpty": "此專案尚無部署。",
     "projectNoDeployments": "此專案沒有可用的部署。請要求工作區管理員新增一個。",
+    "projectNoDeploymentsCanAdd": "此專案尚無部署。請使用下方的「建立自訂建置」新增一個。",
     "projectNoTargets": "{project} 尚無可執行的地方。請要求工作區管理員新增一個。",
+    "projectNoTargetsCanAdd": "{project} 尚無可執行的位置。請從「執行於」選單新增自訂建置。",
+    "projectNoTargetsCanAddNoMenu": "{project} 尚無可執行的位置。請將自訂建置新增至此專案，以便在此執行。",
     "projectSwitchDialog": {
       "body": "{project} 的工作流程執行位置與您上一個專案不同。請選擇一個以繼續。",
       "done": "完成",
@@ -2136,6 +2227,7 @@
       "failed": "此部署失敗。按一下以切換。",
       "noPick": "請選擇要在此專案中執行工作流程的位置。",
       "noTargets": "此專案沒有可用的部署。請要求工作區管理員新增一個。",
+      "noTargetsCanAdd": "此專案沒有可用的部署。請將自訂建置新增至此專案，以便在此執行。",
       "notReady": "此部署尚未就緒。按一下以切換。",
       "starting": "此部署正在啟動。按一下以切換。",
       "stopped": "此部署已停止。按一下以切換。"
@@ -2169,6 +2261,7 @@
     "switching": "正在切換",
     "switchingNote": "切換會重新載入編輯器。您的分頁會保持開啟。",
     "switchingNoteWithoutDrafts": "切換會重新載入編輯器。",
+    "titleWithQualifier": "{title} · {qualifier}",
     "triggerLabel": "正在 {deployment} 上執行。選擇此編輯器的執行位置",
     "triggerLabelNew": "新增。{label}",
     "triggerLabelNotReady": "{status} 選擇此編輯器的執行位置",
@@ -2925,7 +3018,7 @@
     "addNode": "新增節點...",
     "addNodeFilterCondition": "新增節點篩選條件",
     "agentCreated": "代理建立",
-    "agentEditNotSent": "您的編輯尚未傳送至代理程式",
+    "agentEditNotSent": "代理程式尚未確認您的編輯",
     "agentExtensionAdded": "您的代理已新增 {name}",
     "agentExtensionDisableFailed": "無法停用擴充功能。請再試一次。",
     "agentFinishedUnseen": "Agent 已回覆",
@@ -3523,6 +3616,7 @@
     "lockRatio": "鎖定長寬比",
     "noInputImage": "未連接輸入影像",
     "ratio": "比例",
+    "runToSeeInputImage": "執行工作流程以查看輸入影像",
     "unlockRatio": "解除鎖定長寬比"
   },
   "importFailed": {
@@ -4921,6 +5015,21 @@
       "workspaceLabel": "工作區"
     },
     "scopes": {
+      "comfy-cloud:billing:write": {
+        "label": "管理帳務、變更訂閱方案及購買點數"
+      },
+      "comfy-cloud:jobs:write": {
+        "label": "管理工作並使用您的點數執行合作夥伴模型"
+      },
+      "comfy-cloud:user:read": {
+        "label": "查看您的帳戶詳細資料"
+      },
+      "comfy-cloud:web-session:mint": {
+        "label": "讓您在桌面版中登入 Comfy Cloud"
+      },
+      "comfy-cloud:workspace-token:mint": {
+        "label": "在允許時存取所選工作區及其他工作區"
+      },
       "comfy-mcp:tools:call": {
         "label": "使用您的點數，代表您執行工作流程與合作夥伴模型"
       },
@@ -5263,7 +5372,8 @@
     },
     "purchasesStopped": "目前無法購買點數",
     "switchWorkspace": "切換工作區",
-    "topUpCredits": "儲值點數"
+    "topUpCredits": "儲值點數",
+    "uncoveredUsage": "未涵蓋的用量"
   },
   "progressToast": {
     "allDownloadsCompleted": "所有下載已完成",
@@ -6243,12 +6353,14 @@
       "dirtyCloseHint": "按住 Shift 可直接關閉不提示",
       "dirtyCloseReadOnly": "您沒有權限儲存下列檔案的變更。關閉將捨棄您尚未儲存的變更。",
       "dirtyCloseReadOnlyTitle": "不儲存就關閉？",
+      "dirtyCloseSaveFailed": "無法儲存「{workflow}」。分頁將維持開啟，以保留您的變更。",
+      "dirtyCloseSaveSessionEnded": "您的工作階段已結束，因此無法儲存此工作流程。分頁將維持開啟；請重新登入以儲存。",
       "dirtyCloseTitle": "儲存變更？",
       "renamedButBookmarksNotUpdated": "工作流程已重新命名，但無法更新您的書籤",
       "status": {
         "agentReplied": "Agent 已回覆",
         "agentWorking": "Agent 作業中",
-        "editNotSent": "尚未將編輯內容傳送給 Agent",
+        "editNotSent": "代理程式尚未確認編輯",
         "runFailed": "執行失敗",
         "runFinished": "執行完成",
         "unsavedChanges": "尚未儲存的變更",
@@ -7423,13 +7535,14 @@
           "title": "自動加值需要您的帳單地址"
         },
         "overLimit": {
-          "body": "此次加值費用為 {attempted}，超過您每月上限中剩餘的 {remaining}。未向您收費。",
-          "bodyWithTax": "此次加值含稅費用為 {attempted}，超過您每月上限中剩餘的 {remaining}。未向您收費。",
+          "body": "此次加值費用為 {attempted}，超過您每月限額中剩餘的 {remaining}。未向您收費。",
+          "bodyWithTax": "此次加值含稅費用為 {attempted}，超過您每月限額中剩餘的 {remaining}。未向您收費。",
           "title": "已略過自動加值"
         }
       },
       "billingAddress": {
         "action": "更新帳單地址",
+        "autoTopUpSkippedBody": "我們需要有效的帳單地址才能計算稅額。我們已略過您的自動加值，因此未向您收費。",
         "body": "我們需要有效的帳單地址，才能計算您下一張發票的稅額。",
         "openFailed": "無法開啟您的帳單設定檔。請再試一次。",
         "title": "更新您的帳單地址",
@@ -7660,7 +7773,7 @@
         "title": "成員將無法再查看點數餘額"
       },
       "taxExemption": {
-        "approved": "自 {from} 至 {to} 期間，符合條件的購買項目免稅。",
+        "approved": "憑證有效期間為 {from} 至 {to}。",
         "contactSupport": "聯絡支援團隊",
         "declined": "我們無法接受此證明，因此仍會課稅。如有疑問，請聯絡支援團隊。",
         "dialog": {

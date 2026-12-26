@@ -461,6 +461,16 @@
     "nodes": "العُقد",
     "nodesAdded": "أضاف الوكيل عقدة واحدة إلى الرسم البياني | أضاف الوكيل {count} عُقد إلى الرسم البياني",
     "notHelpful": "غير مفيد",
+    "npsSurvey": {
+      "high": "محتمل جدًا",
+      "label": "سؤال ملاحظات حول الوكيل",
+      "low": "غير محتمل",
+      "question": "ما مدى احتمالية أن توصي بـ Comfy Agent لصديق أو زميل؟",
+      "reasonLabel": "ما السبب الرئيسي لدرجتك؟ (اختياري)",
+      "scoreGroup": "درجة من 0 إلى 10",
+      "scoreLabel": "{score} من 10",
+      "send": "إرسال"
+    },
     "openVideo": "فتح الفيديو: {name}",
     "openWorkflowTab": "فتح {name}",
     "openingChat": "جارٍ فتح الدردشة…",
@@ -569,6 +579,7 @@
     "scrollableTable": "جدول قابل للتمرير",
     "selectWorkflowForNodes": "يرجى تحديد سير عمل أولاً",
     "send": "إرسال",
+    "sendAwaitingRunApproval": "وافق على البطاقة أعلاه لتشغيلها، أو ألغِها لإرسال رسالة جديدة.",
     "sendBlockedByInvalidAttachments": "لا يمكن إرسال {count} ملفات. أزِلها للإرسال.",
     "sendBlockedByInvalidVideo": "{name} ليس فيديو صالحًا. أزِله للإرسال.",
     "sendBlockedByUnsupportedType": "{name} ليس نوع ملف يقبله الوكيل. أزِله للإرسال.",
@@ -659,6 +670,7 @@
     "toolOpenedNewTab": "فتح علامة تبويب جديدة",
     "toolOpeningNewTab": "فتح علامة تبويب جديدة",
     "toolOutcomeUnknown": "{tool} — النتيجة غير معروفة",
+    "toolPartialScript": "تم تطبيق تعديلات البرنامج النصي جزئيًا. طُبّقت بعض التعديلات ولم تُطبّق أخرى.",
     "toolRemovedNodePack": "تمت إزالة حزمة عقد",
     "toolRemovingNodePack": "جارٍ إزالة حزمة عقد",
     "toolRunApprovalBlocked": "تم حظر تشغيل سير العمل لأنه تعذر التحقق من الموافقة",
@@ -954,7 +966,12 @@
   "assetDetails": {
     "asNewNode": "كعقدة {nodeType} جديدة",
     "assetDetails": "تفاصيل الأصل",
+    "assetId": "معرّف الأصل",
+    "contentHash": "تجزئة المحتوى",
     "controls": "عناصر التحكم",
+    "copyAssetId": "نسخ معرّف الأصل",
+    "copyContentHash": "نسخ تجزئة المحتوى",
+    "copyFailed": "تعذر النسخ. حدّد النص وانسخه بنفسك.",
     "copyFileName": "نسخ اسم الملف",
     "createdOn": "أُنشئ في {date}",
     "details": "التفاصيل",
@@ -982,6 +999,68 @@
     "savedIn": "محفوظ في",
     "zoom": "تكبير/تصغير",
     "zoomLevel": "التكبير/التصغير: {level}"
+  },
+  "assetLineage": {
+    "aboutEditedVersions": "حول النسخ المعدّلة",
+    "andMore": "والمزيد",
+    "back": "رجوع",
+    "cannotLoad": "يتعذر تحميل السجل الآن",
+    "cannotLoadMore": "تعذر تحميل المزيد من الملفات.",
+    "cantMatch": "يتعذر المطابقة",
+    "deleted": "محذوف",
+    "edited": "تم التعديل",
+    "editedFrom": "تم التعديل من {file}",
+    "editedVersionsHelp": "إذا تم تعديل سير العمل بعد حفظ هذا الإصدار، فاستخدم «فتح كسير عمل» في الأسفل للاطلاع على الإصدار الدقيق الذي تم تشغيله.",
+    "export": {
+      "description": "نزّل سجل هذا الملف كملف ZIP للاحتفاظ به أو مشاركته.",
+      "downloaded": "تم تنزيل السجل",
+      "excluded": "غير متضمن",
+      "failed": "تعذّر تصدير السجل. حاول مرة أخرى.",
+      "ids": "معرّفات الأصول وتجزئات المحتوى",
+      "included": "ما يتضمنه",
+      "limited": "لقد وصلت إلى الحد الأقصى للتصدير في الساعة.",
+      "people": "أسماء الأشخاص الذين شغّلوا كل خطوة",
+      "prompts": "المطالبات",
+      "steps": "كل خطوة ووقت حدوثها",
+      "title": "تصدير السجل",
+      "workflows": "أسماء سير العمل وإصداراته"
+    },
+    "filesCount": "{count} ملف | {count} ملفات",
+    "generationDetails": "تفاصيل التوليد",
+    "help": {
+      "copies": "تحتوي عدة ملفات على هذا المحتوى المطابق تمامًا. قد يكون أيٌّ منها هو الملف المستخدم هنا.",
+      "deleted": "حذف أحد أعضاء المشروع هذا الملف خلال آخر 30 يومًا.",
+      "editClaimed": "يقول الرافع إنه عدّل هذا في محرر القناع، لكن لا يمكننا تأكيد ذلك.",
+      "editStripped": "تم رفع هذا الملف من دون سير العمل المحفوظ الخاص به.",
+      "identical": "هذه الملفات متطابقة، لكن هذا لا يعني أن أحدها أُنشئ من الآخر.",
+      "identicalToOne": "التطابق لا يعني أن أحدهما أُنشئ من الآخر.",
+      "partial": "قد تكون بعض الملفات المستخدمة لإنشاء هذا الملف مفقودة من هذه القائمة.",
+      "sourcesGuessed": "لم تُسجَّل المصادر لهذا الملف، لذا فهذه أفضل تخميناتنا استنادًا إلى سير العمل.",
+      "sourcesNotRecorded": "لم تُسجَّل المصادر لهذا الملف.",
+      "tooMany": "تم إنشاء هذا الملف من ملفات أكثر مما يمكننا التحقق منه دفعةً واحدة. يظهر أي ملف لم نتمكن من التحقق منه على أنه غير متاح.",
+      "workflowGone": "استخدم هذا التشغيل الملفات أدناه، لكن سير العمل الخاص به لم يعد موجودًا، لذلك لا يمكننا تحديد أيٍّ منها أنشأ هذا الملف."
+    },
+    "identicalTo": "هذا الملف مطابق لـ {file}.",
+    "noInputs": "تم إنشاؤه من دون أي ملفات",
+    "notChecked": "لم يتم التحقق",
+    "openedFiles": "الملفات التي فتحتها",
+    "ranOn": "تم التشغيل في",
+    "runBy": "شغّله",
+    "sameContentAs": "نفس محتوى {file}",
+    "sameContentAsFiles": "نفس محتوى {count} ملفات",
+    "showMore": "عرض المزيد",
+    "showing": "عرض {shown} من {total}",
+    "sources": "المصادر",
+    "tryAgain": "حاول مرة أخرى",
+    "tryAgainIn": "حاول مجددًا خلال {seconds} ثانية. | حاول مجددًا خلال {seconds} ثوانٍ.",
+    "tryAgainInMinutes": "حاول مجددًا خلال {minutes} دقيقة. | حاول مجددًا خلال {minutes} دقائق.",
+    "unavailable": "غير متاح",
+    "unsavedWorkflow": "سير عمل غير محفوظ",
+    "uploaded": "تم رفع هذا الملف ولم يتم إنشاؤه في Comfy، لذا لا يوجد تشغيل لعرضه.",
+    "version": "v{version}",
+    "versionEdited": "الإصدار {version}، تم تعديله",
+    "versionNotChecked": "الإصدار {version}، لم يتم التحقق منه",
+    "workflow": "سير العمل"
   },
   "auth": {
     "accountChanged": {
@@ -1436,6 +1515,11 @@
     "slideRoleDescription": "شريحة",
     "slideStatus": "{title}، شريحة {current} من {total}"
   },
+  "cloudMaintenance": {
+    "message": "سنعود قريبًا. تُحدَّث هذه الصفحة تلقائيًا عند انتهاء الصيانة.",
+    "statusLink": "تحقق من صفحة الحالة",
+    "title": "Comfy Cloud متوقف للصيانة المجدولة"
+  },
   "cloudNotification": {
     "continueLocally": "المتابعة محليًا",
     "exploreCloud": "جرّب السحابة مجانًا",
@@ -1707,6 +1791,7 @@
     "Hide Link": "إخفاء الرابط",
     "Hide Links": "إخفاء الروابط",
     "Horizontal": "أفقي",
+    "How it was made": "كيفية إنشائه",
     "Inputs": "المدخلات",
     "Left": "يسار",
     "Make Setter": "إنشاء دالة تعيين",
@@ -1767,7 +1852,9 @@
     "additionalInfo": "معلومات إضافية",
     "api": "واجهة برمجة التطبيقات",
     "apiPricing": "أسعار API",
+    "becameAvailable": "أصبح ${amount} متاحًا",
     "charge": "تحصيل رسوم",
+    "coveredEarlierUsage": "غطّى ${amount} الاستخدام السابق",
     "creditUnit": "رصيد | أرصدة",
     "credits": "الرصيد",
     "creditsAvailable": "الرصيد المتاح",
@@ -1840,6 +1927,7 @@
       "defaultCardBlockedTitle": "لم تُفتح صفحة الدفع",
       "deniedCreatorOnly": "لا يمكن إكمال إعداد فوترة مساحة العمل هذه إلا للشخص الذي أنشأها.",
       "deniedTopupsPaused": "عمليات شحن الرصيد متوقفة مؤقتًا لمساحة العمل هذه حاليًا.",
+      "dialogLoadFailed": "تعذر فتح مربع الحوار هذا. أعد تحميل الصفحة وحاول مرة أخرى.",
       "howManyCredits": "كم رصيد ترغب في إضافته؟",
       "insufficientMessage": "ليس لديك رصيد كافٍ لتشغيل هذا الإجراء.",
       "insufficientTitle": "رصيد غير كافٍ",
@@ -2075,7 +2163,6 @@
     "failedStartTooltip": "قيد التشغيل على {deployment}. لقد فشل، لذا لن تعمل المهام. افتح هذه القائمة لتشغيله مجدداً.",
     "failedToSetDefault": "تعذر تغيير الإعداد الافتراضي لمساحة العمل",
     "failedToSwitch": "تعذر التبديل",
-    "fullLabel": "{build} · {deployment}",
     "incompatibleEnvironments": "الإصدارات غير المتوافقة",
     "labelWithDetail": "{label} · {detail}",
     "landed": "يعمل على {deployment}",
@@ -2106,8 +2193,12 @@
     "pickGoneDetail": "يعمل هذا المتصفح الآن على Comfy Cloud. اختر بيئة نشر مرة أخرى لاستخدام واحدة.",
     "pickNeeded": "اختر مكان تشغيل مهام سير العمل في هذا المشروع.",
     "pickStopped": "{deployment} متوقف، لذا لن تعمل المهام. شغّله، أو اختر نشراً جاهزاً.",
+    "projectEmpty": "لا توجد عمليات نشر في هذا المشروع بعد.",
     "projectNoDeployments": "لا يوجد نشر متاح لهذا المشروع. اطلب من مسؤول مساحة العمل إضافة واحد.",
+    "projectNoDeploymentsCanAdd": "لا توجد عمليات نشر في هذا المشروع بعد. أضف واحدة باستخدام إنشاء إصدار مخصص أدناه.",
     "projectNoTargets": "لا توجد لدى {project} أماكن للتشغيل فيها بعد. اطلب من مسؤول مساحة العمل إضافة واحد.",
+    "projectNoTargetsCanAdd": "لا يحتوي {project} على أماكن للتشغيل بعد. أضف إصدارًا مخصصًا من قائمة التشغيل على.",
+    "projectNoTargetsCanAddNoMenu": "لا يحتوي {project} على أماكن للتشغيل بعد. أضف إصدارًا مخصصًا إلى هذا المشروع للتشغيل هنا.",
     "projectSwitchDialog": {
       "body": "يشغّل {project} مسارات العمل في أماكن مختلفة عن مشروعك الأخير. اختر واحدًا للمتابعة.",
       "done": "تم",
@@ -2136,6 +2227,7 @@
       "failed": "فشل هذا النشر. انقر للتبديل.",
       "noPick": "اختر مكان تشغيل مسارات العمل الخاصة بك في هذا المشروع.",
       "noTargets": "لا يوجد نشر متاح لهذا المشروع. اطلب من مسؤول مساحة العمل إضافة واحد.",
+      "noTargetsCanAdd": "لا تتوفر أي عملية نشر لهذا المشروع. أضف إصدارًا مخصصًا إلى هذا المشروع للتشغيل هنا.",
       "notReady": "هذا النشر غير جاهز. انقر للتبديل.",
       "starting": "هذا النشر قيد البدء. انقر للتبديل.",
       "stopped": "هذا النشر متوقف. انقر للتبديل."
@@ -2169,6 +2261,7 @@
     "switching": "جارٍ التبديل",
     "switchingNote": "يؤدي التبديل إلى إعادة تحميل المحرر. ستبقى علامات التبويب مفتوحة.",
     "switchingNoteWithoutDrafts": "يؤدي التبديل إلى إعادة تحميل المحرر.",
+    "titleWithQualifier": "{title} · {qualifier}",
     "triggerLabel": "يعمل على {deployment}. اختر مكان تشغيل هذا المحرر",
     "triggerLabelNew": "جديد. {label}",
     "triggerLabelNotReady": "{status} اختر مكان تشغيل هذا المحرر",
@@ -2925,7 +3018,7 @@
     "addNode": "إضافة عقدة...",
     "addNodeFilterCondition": "إضافة شرط لتصفية العقد",
     "agentCreated": "أنشأه الوكيل",
-    "agentEditNotSent": "لم يصل تعديلك إلى الوكيل بعد",
+    "agentEditNotSent": "لم يؤكد الوكيل تعديلك",
     "agentExtensionAdded": "أضاف وكيلك {name}",
     "agentExtensionDisableFailed": "تعذر تعطيل الإضافة. حاول مرة أخرى.",
     "agentFinishedUnseen": "ردّ الوكيل",
@@ -3523,6 +3616,7 @@
     "lockRatio": "تثبيت النسبة",
     "noInputImage": "لا توجد صورة إدخال متصلة",
     "ratio": "النسبة",
+    "runToSeeInputImage": "شغّل سير العمل لرؤية صورة الإدخال",
     "unlockRatio": "إلغاء تثبيت النسبة"
   },
   "importFailed": {
@@ -4921,6 +5015,21 @@
       "workspaceLabel": "مساحة العمل"
     },
     "scopes": {
+      "comfy-cloud:billing:write": {
+        "label": "إدارة الفوترة وتغيير الاشتراكات وشراء الأرصدة"
+      },
+      "comfy-cloud:jobs:write": {
+        "label": "إدارة المهام وتشغيل نماذج الشركاء باستخدام أرصدتك"
+      },
+      "comfy-cloud:user:read": {
+        "label": "عرض تفاصيل حسابك"
+      },
+      "comfy-cloud:web-session:mint": {
+        "label": "تسجيل دخولك إلى Comfy Cloud داخل Desktop"
+      },
+      "comfy-cloud:workspace-token:mint": {
+        "label": "الوصول إلى مساحة العمل المحددة وغيرها عند السماح بذلك"
+      },
       "comfy-mcp:tools:call": {
         "label": "تشغيل سير العمل ونماذج الشركاء نيابةً عنك باستخدام أرصدتك"
       },
@@ -5263,7 +5372,8 @@
     },
     "purchasesStopped": "شراء الأرصدة غير متاح حاليًا",
     "switchWorkspace": "تبديل مساحة العمل",
-    "topUpCredits": "شحن الاعتمادات"
+    "topUpCredits": "شحن الاعتمادات",
+    "uncoveredUsage": "استخدام غير مغطى"
   },
   "progressToast": {
     "allDownloadsCompleted": "اكتملت جميع التنزيلات",
@@ -6243,12 +6353,14 @@
       "dirtyCloseHint": "اضغط Shift للإغلاق بدون تنبيه",
       "dirtyCloseReadOnly": "ليست لديك صلاحية لحفظ التغييرات على الملفات أدناه. سيؤدي الإغلاق إلى تجاهل تغييراتك غير المحفوظة.",
       "dirtyCloseReadOnlyTitle": "إغلاق دون حفظ؟",
+      "dirtyCloseSaveFailed": "تعذر حفظ \"{workflow}\". ستبقى علامة التبويب مفتوحة للحفاظ على تغييراتك.",
+      "dirtyCloseSaveSessionEnded": "انتهت جلستك، لذا تعذر حفظ سير العمل هذا. ستبقى علامة التبويب مفتوحة؛ سجّل الدخول مجددًا لحفظه.",
       "dirtyCloseTitle": "حفظ التغييرات؟",
       "renamedButBookmarksNotUpdated": "تمت إعادة تسمية سير العمل، لكن تعذر تحديث إشاراتك المرجعية",
       "status": {
         "agentReplied": "ردّ الوكيل",
         "agentWorking": "الوكيل يعمل",
-        "editNotSent": "لم يُرسل التعديل إلى الوكيل بعد",
+        "editNotSent": "لم يؤكد الوكيل التعديل",
         "runFailed": "فشل التشغيل",
         "runFinished": "اكتمل التشغيل",
         "unsavedChanges": "تغييرات غير محفوظة",
@@ -7423,13 +7535,14 @@
           "title": "تحتاج التعبئة التلقائية إلى عنوان الفوترة الخاص بك"
         },
         "overLimit": {
-          "body": "ستكلّف هذه التعبئة {attempted}، وهو أكثر من {remaining} المتبقية من حدك الشهري. لم يتم تحصيل أي مبلغ منك.",
-          "bodyWithTax": "ستكلّف هذه التعبئة {attempted} شاملة الضريبة، وهو أكثر من {remaining} المتبقية من حدك الشهري. لم يتم تحصيل أي مبلغ منك.",
+          "body": "كانت تكلفة شحن الرصيد هذه ستبلغ {attempted}، وهو أكثر من {remaining} المتبقي في حدك الشهري. لم تُفرض عليك رسوم.",
+          "bodyWithTax": "كانت تكلفة شحن الرصيد هذه ستبلغ {attempted} مع الضريبة، وهو أكثر من {remaining} المتبقي في حدك الشهري. لم تُفرض عليك رسوم.",
           "title": "تم تخطي التعبئة التلقائية"
         }
       },
       "billingAddress": {
         "action": "تحديث عنوان الفوترة",
+        "autoTopUpSkippedBody": "نحتاج إلى عنوان فوترة صالح لحساب الضريبة. تخطينا الشحن التلقائي لرصيدك، لذا لم تُفرض عليك رسوم.",
         "body": "نحتاج إلى عنوان فوترة صالح لحساب الضريبة على فاتورتك التالية.",
         "openFailed": "تعذّر فتح ملف الفوترة الخاص بك. حاول مرة أخرى.",
         "title": "تحديث عنوان الفوترة",
@@ -7660,7 +7773,7 @@
         "title": "سيتوقف الأعضاء عن رؤية رصيد الأرصدة"
       },
       "taxExemption": {
-        "approved": "لا ضريبة على المشتريات المشمولة من {from} إلى {to}.",
+        "approved": "الشهادة صالحة من {from} إلى {to}.",
         "contactSupport": "التواصل مع الدعم",
         "declined": "لم نتمكن من قبول هذه الشهادة، لذلك لا تزال الضريبة سارية. تواصل مع الدعم إذا كانت لديك أسئلة.",
         "dialog": {
