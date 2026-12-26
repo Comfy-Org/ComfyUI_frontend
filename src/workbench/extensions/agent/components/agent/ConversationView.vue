@@ -14,6 +14,7 @@ import { useI18n } from 'vue-i18n'
 import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import { isCreditsStopPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { DEFAULT_AGENT_PAYWALL_PRESENTATION } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 import type {
   AgentPaywallAction,
@@ -33,6 +34,7 @@ const {
   paywallPresentation = DEFAULT_AGENT_PAYWALL_PRESENTATION,
   editableTurnId = null,
   answeringAskIds = new Set<string>(),
+  creditsStopped = false,
 } = defineProps<{
   entries: ConversationEntry[]
   conversationId?: string | null
@@ -40,6 +42,8 @@ const {
   paywallPresentation?: AgentPaywallPresentation
   editableTurnId?: TurnId | null
   answeringAskIds?: ReadonlySet<string>
+  /** The standing Out of credits card is up for this chat. */
+  creditsStopped?: boolean
 }>()
 const emit = defineEmits<{
   feedback: [turnId: string, vote: 'up' | 'down' | null]
@@ -219,6 +223,25 @@ watch(
     pendingConversationId = undefined
     shouldFollowLatest.value = true
     await nextTick()
+    scrollToLatest()
+  },
+)
+
+// A turn that stops for credits explains itself at the end of the transcript.
+// Reveal it once when the stop lands, even if the user had scrolled up to
+// watch the work, and keep following so stop text that arrives after the card
+// is shown too. A card that just stays up does not pull the user back down.
+const latestEntryHasCreditsStop = computed(() => {
+  const last = entries.at(-1)
+  return !!last && 'parts' in last && last.parts.some(isCreditsStopPart)
+})
+watch(
+  () => creditsStopped || latestEntryHasCreditsStop.value,
+  async (stopped, wasStopped) => {
+    if (!stopped || wasStopped || entries.length === 0) return
+    shouldFollowLatest.value = true
+    await nextTick()
+    if (!shouldFollowLatest.value) return
     scrollToLatest()
   },
 )

@@ -601,6 +601,131 @@ describe('ConversationView', () => {
     ).not.toBeInTheDocument()
   })
 
+  describe('when credits run out', () => {
+    function renderScrolledUp(props: Record<string, unknown> = {}) {
+      let scrollTop = 100
+      const scrollTo = vi.fn((options?: ScrollToOptions | number) => {
+        scrollTop = typeof options === 'number' ? options : (options?.top ?? 0)
+      })
+      Element.prototype.scrollTo = scrollTo
+      const utils = render(ConversationView, {
+        props: { entries: [assistantMessage()], ...props },
+        global: { plugins: [i18n] },
+      })
+      const scrollContainer = screen.getByTestId('agent-conversation-scroll')
+      Object.defineProperties(scrollContainer, {
+        scrollHeight: { value: 1_000 },
+        scrollTop: { get: () => scrollTop },
+        clientHeight: { value: 500 },
+      })
+      const scrollAway = async () => {
+        scrollTop = 100
+        await userEvent.pointer([
+          { target: scrollContainer, keys: '[MouseLeft>]' },
+        ])
+        await fireEvent.scroll(scrollContainer)
+        await screen.findByRole('button', { name: 'Latest' })
+      }
+      return { ...utils, scrollContainer, scrollTo, scrollAway }
+    }
+
+    it('reveals the stop message when the credits card appears, even after the user scrolled up', async () => {
+      const { rerender, scrollContainer, scrollTo, scrollAway } =
+        renderScrolledUp()
+      await nextTick()
+      await scrollAway()
+      scrollTo.mockClear()
+
+      await rerender({ entries: [assistantMessage()], creditsStopped: true })
+      await nextTick()
+      await nextTick()
+
+      expect(scrollTo).toHaveBeenCalledWith(
+        expect.objectContaining({ top: 500 }),
+      )
+      await fireEvent.scroll(scrollContainer)
+      expect(
+        screen.queryByRole('button', { name: 'Latest' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('keeps following the stop text that lands after the credits card', async () => {
+      const { rerender, scrollTo, scrollAway } = renderScrolledUp()
+      await nextTick()
+      await scrollAway()
+
+      await rerender({ entries: [assistantMessage()], creditsStopped: true })
+      await nextTick()
+      scrollTo.mockClear()
+      await rerender({
+        entries: [
+          assistantMessage({
+            parts: [
+              { type: 'text', text: 'hello', state: 'done' },
+              {
+                type: 'text',
+                text: 'I could not run this: out of model credit.',
+                state: 'done',
+              },
+            ],
+          }),
+        ],
+        creditsStopped: true,
+      })
+      await nextTick()
+      await nextTick()
+
+      expect(scrollTo).toHaveBeenCalled()
+    })
+
+    it('reveals an inline credits stop that lands while the user is scrolled up', async () => {
+      const { rerender, scrollTo, scrollAway } = renderScrolledUp()
+      await nextTick()
+      await scrollAway()
+      scrollTo.mockClear()
+
+      await rerender({
+        entries: [
+          assistantMessage({
+            parts: [
+              { type: 'text', text: 'hello', state: 'done' },
+              { type: 'paywall' },
+            ],
+          }),
+        ],
+      })
+      await nextTick()
+      await nextTick()
+
+      expect(scrollTo).toHaveBeenCalledWith(
+        expect.objectContaining({ top: 500 }),
+      )
+    })
+
+    it('does not pull the user back down while the card simply stays up', async () => {
+      const { rerender, scrollTo, scrollAway } = renderScrolledUp({
+        creditsStopped: true,
+      })
+      await nextTick()
+      await nextTick()
+      await scrollAway()
+      scrollTo.mockClear()
+
+      await rerender({
+        entries: [
+          assistantMessage({
+            parts: [{ type: 'text', text: 'hello again', state: 'done' }],
+          }),
+        ],
+        creditsStopped: true,
+      })
+      await nextTick()
+      await nextTick()
+
+      expect(scrollTo).not.toHaveBeenCalled()
+    })
+  })
+
   it('fades only the edges where content continues past the view', async () => {
     const assistant = assistantMessage()
 
