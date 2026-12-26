@@ -1,10 +1,10 @@
-import { assetPath } from '@e2e/fixtures/utils/paths'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
   MESSAGE_DONE_EVENT,
   agentMessageDeltaEvent,
   agentTest,
 } from '@e2e/tests/agent/agentPanelMocks'
+import { tone } from '@e2e/tests/agent/replyAudioTone'
 import { expect, mergeTests } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 
@@ -38,7 +38,7 @@ test.describe('Agent reply table audio', { tag: ['@cloud', '@ui'] }, () => {
     async ({ agentPanel, getAgentSocket, page, postedMessages }) => {
       await page.route('**/view?filename=take_*', (route) =>
         route.fulfill({
-          path: assetPath('silence.wav'),
+          body: tone(),
           contentType: 'audio/wav',
         }),
       )
@@ -70,12 +70,6 @@ test.describe('Agent reply table audio', { tag: ['@cloud', '@ui'] }, () => {
       await expect(second).toBeVisible()
       await expect(table.getByRole('link', { name: 'play' })).toHaveCount(2)
 
-      // Loop the first take so it cannot end on its own before the second
-      // starts; only the exclusive-playback pause can stop it.
-      await first.evaluate((element) => {
-        const audio = element.parentElement?.querySelector('audio')
-        if (audio instanceof HTMLMediaElement) audio.loop = true
-      })
       await first.click()
       const firstPause = table.getByRole('button', {
         name: 'Pause take_1.wav',

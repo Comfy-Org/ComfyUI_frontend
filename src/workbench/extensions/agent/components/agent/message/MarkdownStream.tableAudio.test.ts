@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { i18n } from '@/i18n'
 
+import AudioLinkHtml from './AudioLinkHtml.vue'
 import MarkdownStream from './MarkdownStream.vue'
 
 const TAKES = [
@@ -132,4 +133,12 @@ describe('MarkdownStream audio links in tables', () => {
       within(grown).getAllByRole('button', { name: 'Play voice_00001.flac' }),
     ).toHaveLength(1)
   })
+})
+
+it('keeps reply content marked with the audio slot attribute', async () => {
+  const html = '<span data-agent-audio-slot>Take notes</span>'
+  const { rerender } = render(AudioLinkHtml, { props: { html } })
+  expect(screen.getByText('Take notes')).toBeVisible()
+  await rerender({ html: html + '<b>Updated</b>' })
+  expect(screen.getByText('Take notes')).toBeVisible()
 })

@@ -15,28 +15,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const test = mergeTests(agentTest, webSocketFixture)
 
-// A 30-second 440 Hz tone keeps natural completion outside the assertion window.
-function tone() {
-  const rate = 8000
-  const samples = rate * 30
-  const wav = Buffer.alloc(44 + samples)
-  wav.write('RIFF')
-  wav.writeUInt32LE(36 + samples, 4)
-  wav.write('WAVEfmt ', 8)
-  wav.writeUInt32LE(16, 16)
-  wav.writeUInt16LE(1, 20)
-  wav.writeUInt16LE(1, 22)
-  wav.writeUInt32LE(rate, 24)
-  wav.writeUInt32LE(rate, 28)
-  wav.writeUInt16LE(1, 32)
-  wav.writeUInt16LE(8, 34)
-  wav.write('data', 36)
-  wav.writeUInt32LE(samples, 40)
-  for (let i = 0; i < samples; i++) {
-    wav[44 + i] = 128 + Math.round(8 * Math.sin((2 * Math.PI * 440 * i) / rate))
-  }
-  return wav
-}
+import { tone } from '@e2e/tests/agent/replyAudioTone'
 
 function row(name: string) {
   return `| ${name} | [listen](/api/view?filename=${name}.wav&type=output) | Conversational | 30 seconds | 8000 Hz | Recording studio |`
@@ -133,17 +112,69 @@ test.describe(
       await expectStopped(first)
     })
 
-    test('streaming a row stops the replaced player', async ({
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26044#discussion_r5053674355
+    test('playback continues while another row streams in chunks and stops on close', async ({
       agentPanel,
       getAgentSocket,
+      page,
     }) => {
+      const { playing } = await trackAudio(page)
       const first = await play(agentPanel.root, 'tone1')
       const socket = await getAgentSocket()
-      socket.send(JSON.stringify(agentMessageDeltaEvent('\n' + row('tone3'))))
+      const pause = agentPanel.root.getByRole('button', {
+        name: 'Pause tone1.wav',
+      })
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Shift+Tab')
+      await expect(pause).toBeFocused()
+      const next = row('tone3')
+      const split = next.indexOf('[listen]')
+      const third = agentPanel.root
+        .getByRole('row')
+        .filter({ hasText: 'tone3' })
+
+      async function expectProgress() {
+        const audio = agentPanel.root
+          .getByRole('row')
+          .filter({ hasText: 'tone1' })
+          .locator('audio')
+        expect(
+          await audio.evaluate((el, original) => el === original, first),
+        ).toBe(true)
+        await expect(
+          agentPanel.root.getByRole('button', { name: 'Pause tone1.wav' }),
+        ).toBeVisible()
+        await expect(pause).toBeFocused()
+        const position = await first.evaluate(
+          (el: HTMLMediaElement) => el.currentTime,
+        )
+        expect(position).toBeGreaterThanOrEqual(previous)
+        await expect
+          .poll(() => first.evaluate((el: HTMLMediaElement) => el.currentTime))
+          .toBeGreaterThan(position)
+        previous = await first.evaluate(
+          (el: HTMLMediaElement) => el.currentTime,
+        )
+        await expect.poll(playing).toBe(1)
+      }
+
+      let previous = await first.evaluate(
+        (el: HTMLMediaElement) => el.currentTime,
+      )
+      socket.send(
+        JSON.stringify(agentMessageDeltaEvent('\n' + next.slice(0, split))),
+      )
+      await expect(third).toBeVisible()
+      await expectProgress()
+      socket.send(JSON.stringify(agentMessageDeltaEvent(next.slice(split))))
       await expect(
-        agentPanel.root.getByRole('button', { name: 'Play tone3.wav' }),
+        third.getByRole('button', { name: 'Play tone3.wav' }),
       ).toBeVisible()
+      await expectProgress()
+
+      await agentPanel.close()
       await expectStopped(first)
+      await expect.poll(playing).toBe(0)
     })
 
     test('playing a second row pauses the first', async ({ agentPanel }) => {
