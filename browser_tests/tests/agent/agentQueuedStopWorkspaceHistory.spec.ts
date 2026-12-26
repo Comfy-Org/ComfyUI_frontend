@@ -10,6 +10,7 @@ import { agentWorkspaceSwitcherTest as test } from '@e2e/tests/agent/agentWorksp
 import { expect } from '@playwright/test'
 import type { Locator, Page, Route } from '@playwright/test'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 
 /**
@@ -71,7 +72,10 @@ const tags = {
   },
 }
 
-function rows(done: boolean): AgentMessage[] {
+/** What a stale read shows of the running turn; never shown on the old page. */
+const STALE_STREAMING_TEXT = 'Still composing the portrait'
+
+function rows(done: boolean, streamingText = ''): AgentMessage[] {
   return [
     {
       id: 'user-1',
@@ -89,7 +93,7 @@ function rows(done: boolean): AgentMessage[] {
       seq: 2,
       role: 'assistant',
       status: done ? 'complete' : 'streaming',
-      content: { text: done ? 'Portrait workflow ready.' : '' },
+      content: { text: done ? 'Portrait workflow ready.' : streamingText },
     },
   ]
 }
@@ -202,12 +206,9 @@ async function mockServer(page: Page, agentPanel: AgentPanel): Promise<Rig> {
   return rig
 }
 
-/**
- * Runs a turn in Personal, queues a follow-up, remounts the panel with
- * history unreadable, then presses Stop (202) with its read parked.
- */
-async function stopWithDelayedHistory(rig: Rig): Promise<void> {
-  const { page, agentPanel, queue, state } = rig
+/** Runs a turn in Personal and queues a follow-up behind it. */
+async function queueBehindRunningTurn(rig: Rig): Promise<void> {
+  const { page, agentPanel, queue } = rig
 
   await test.step('a turn runs in Personal and a follow-up is queued', async () => {
     await agentPanel.open(30000)
@@ -223,23 +224,38 @@ async function stopWithDelayedHistory(rig: Rig): Promise<void> {
     await agentPanel.sendButton.click()
     await expect(queue).toContainText(QUEUED_PROMPT)
   })
+}
+
+/** Drops the stored sign-in from another tab, which remounts the panel. */
+async function remountPanel(page: Page): Promise<void> {
+  await answerSocketHandshakes(page)
+  const key = await page.evaluate(
+    () =>
+      Object.keys(localStorage).find((k) =>
+        k.startsWith('firebase:authUser:'),
+      ) ?? '',
+  )
+  expect(key).not.toBe('')
+  await inAnotherTab(page, (otherTab) =>
+    otherTab.evaluate((k) => localStorage.removeItem(k), key),
+  )
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange')),
+  )
+}
+
+/**
+ * Runs a turn in Personal, queues a follow-up, remounts the panel with
+ * history unreadable, then presses Stop (202) with its read parked.
+ */
+async function stopWithDelayedHistory(rig: Rig): Promise<void> {
+  const { page, agentPanel, queue, state } = rig
+
+  await queueBehindRunningTurn(rig)
 
   await test.step('the panel remounts and history stays unreadable', async () => {
     state.failing = true
-    await answerSocketHandshakes(page)
-    const key = await page.evaluate(
-      () =>
-        Object.keys(localStorage).find((k) =>
-          k.startsWith('firebase:authUser:'),
-        ) ?? '',
-    )
-    expect(key).not.toBe('')
-    await inAnotherTab(page, (otherTab) =>
-      otherTab.evaluate((k) => localStorage.removeItem(k), key),
-    )
-    await page.evaluate(() =>
-      document.dispatchEvent(new Event('visibilitychange')),
-    )
+    await remountPanel(page)
     // The remount read (retried on 503) and any reconnect confirmations have
     // all failed once no read has been attempted for longer than one
     // confirmation attempt plus its backoff.
@@ -288,6 +304,64 @@ async function answerHistoryComplete(rig: Rig): Promise<number> {
     ),
   )
   return answered.length
+}
+
+interface OldPage {
+  queued: boolean
+  stopShown: boolean
+  staleShown: boolean
+}
+
+const OLD_PAGE_PROBE = '/__old-page-probe'
+
+/**
+ * Samples what the old page shows, from inside the page. Locator reads wait
+ * on the held navigation, so the page posts its own samples instead; the
+ * returned reader gives the latest one.
+ */
+async function probeOldPage(rig: Rig): Promise<() => OldPage | undefined> {
+  let latest: OldPage | undefined
+  await rig.page.route(`**${OLD_PAGE_PROBE}`, (route) => {
+    latest = route.request().postDataJSON() as OldPage
+    return route.fulfill({ status: 204 })
+  })
+  await rig.page.evaluate(
+    ({ probe, queued, stale, stop }) => {
+      const sample = () => {
+        const root = document.querySelector('#agent-panel-root')
+        const queue = root?.querySelector('[data-testid="agent-prompt-queue"]')
+        const state = {
+          queued: queue?.textContent.includes(queued) ?? false,
+          stopShown: [...(root?.querySelectorAll('button') ?? [])].some(
+            (button) =>
+              (button.getAttribute('aria-label') ??
+                button.textContent.trim()) === stop &&
+              button.getClientRects().length > 0,
+          ),
+          staleShown: root?.textContent.includes(stale) ?? false,
+        }
+        void fetch(probe, {
+          method: 'POST',
+          body: JSON.stringify(state),
+          keepalive: true,
+        }).catch(() => {})
+      }
+      setInterval(sample, 250)
+    },
+    {
+      probe: OLD_PAGE_PROBE,
+      queued: QUEUED_PROMPT,
+      stale: STALE_STREAMING_TEXT,
+      stop: enMessages.agent.stop,
+    },
+  )
+  return () => latest
+}
+
+const HELD_ON_OLD_PAGE: OldPage = {
+  queued: true,
+  stopShown: true,
+  staleShown: false,
 }
 
 /**
@@ -372,11 +446,18 @@ test.describe('Agent queued prompt: Stop 202, late history, workspace switch', (
       const rig = await mockServer(page, agentPanel)
       await stopWithDelayedHistory(rig)
       let answeredMidSwitch = 0
+      let oldPage: OldPage | undefined
+      const readOldPage = await probeOldPage(rig)
       await switchToTeam(rig, async () => {
         answeredMidSwitch = await answerHistoryComplete(rig)
         await new Promise((resolve) => setTimeout(resolve, HELD_RELOAD_MS))
+        // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26089#discussion_r5060918773
+        // The scope guard, not only the consent guard: the late answer must
+        // not release the hold, so the follow-up stays queued behind Stop.
+        oldPage = readOldPage()
       })
       expect(answeredMidSwitch).toBeGreaterThan(0)
+      expect(oldPage).toEqual(HELD_ON_OLD_PAGE)
       await expectNothingReachedTeam(rig)
     },
   )
@@ -389,6 +470,45 @@ test.describe('Agent queued prompt: Stop 202, late history, workspace switch', (
       await stopWithDelayedHistory(rig)
       await switchToTeam(rig, async () => {})
       await answerHistoryComplete(rig)
+      await expectNothingReachedTeam(rig)
+    },
+  )
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26089#discussion_r5060918776
+  test(
+    'a remount read answered mid-switch does not install its transcript or release the hold',
+    tags,
+    async ({ agentIdentityReads: _reads, agentPanel, page }) => {
+      const rig = await mockServer(page, agentPanel)
+      await queueBehindRunningTurn(rig)
+      rig.state.parking = true
+      await remountPanel(page)
+      await expect.poll(() => rig.parked.length).toBeGreaterThanOrEqual(1)
+      await nextFrames(page)
+      await expect(rig.queue).toContainText(QUEUED_PROMPT)
+      await expect(agentPanel.stopButton).toBeVisible()
+
+      let answeredMidSwitch = 0
+      let oldPage: OldPage | undefined
+      const readOldPage = await probeOldPage(rig)
+      await switchToTeam(rig, async () => {
+        // The read sent before the switch answers once its scope is gone:
+        // the turn still runs, with output this workspace never showed.
+        rig.state.parking = false
+        const answered = rig.parked.splice(0)
+        answeredMidSwitch = answered.length
+        await Promise.all(
+          answered.map((route) =>
+            route
+              .fulfill(jsonRoute(rows(false, STALE_STREAMING_TEXT)))
+              .catch(() => {}),
+          ),
+        )
+        await new Promise((resolve) => setTimeout(resolve, HELD_RELOAD_MS))
+        oldPage = readOldPage()
+      })
+      expect(answeredMidSwitch).toBeGreaterThan(0)
+      expect(oldPage).toEqual(HELD_ON_OLD_PAGE)
       await expectNothingReachedTeam(rig)
     },
   )

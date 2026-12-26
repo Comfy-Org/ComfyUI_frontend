@@ -1,4 +1,7 @@
-import type { AgentMessage } from '@comfyorg/ingest-types'
+import type {
+  AgentMessage,
+  AgentThreadListResponse,
+} from '@comfyorg/ingest-types'
 import { agentConsentAccountSwitchTest } from '@e2e/fixtures/agentConsentAccountSwitchFixture'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -913,6 +916,88 @@ test.describe(
         QUEUED_PROMPT,
       ])
       expect(canceled).toHaveLength(1)
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26089#discussion_r5060918778
+    test('a held chat reopened from history after its turn ended sends the queued prompt once', async ({
+      comfyPage,
+      agentPanel,
+      postedMessages,
+      page,
+    }) => {
+      await acceptConsentForEveryAccount(page)
+      const turn = newTurn()
+      const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+      const threadIds = new Set<string>()
+      page.on('request', (request) => {
+        const match = /\/api\/agent\/threads\/([^/]+)\/messages$/.exec(
+          new URL(request.url()).pathname,
+        )
+        if (match && request.method() === 'GET') threadIds.add(match[1])
+      })
+      await queueBehindRunningTurn(
+        comfyPage,
+        agentPanel,
+        page,
+        turn,
+        postedMessages,
+        queue,
+      )
+      turn.failing = true
+      await dropSignInInAnotherTab(page)
+      await expectRemountReadSettled(page, '503', turn, agentPanel.root)
+      await expectReadsQuiet(
+        turn,
+        FAILED_READ_ATTEMPTS['503'] * (1 + CONFIRM_ATTEMPTS),
+      )
+      await expect(queue).toContainText(QUEUED_PROMPT)
+      expect(threadIds.size).toBe(1)
+      const [threadId] = threadIds
+
+      // The turn ends and the transcript becomes readable. The user leaves
+      // the chat, which warms its finished transcript, and reopens it from
+      // history, so it opens from the warmed copy and is rechecked.
+      turn.done = true
+      turn.failing = false
+      const threads: AgentThreadListResponse = {
+        threads: [
+          {
+            id: threadId,
+            title: RUNNING_PROMPT,
+            preview: RUNNING_PROMPT,
+            workflow_id: 'a81718a4-02ae-41e6-ae85-c33b7bb880f6',
+            status: 'active',
+            message_count: 2,
+            created_at: '2026-09-09T00:00:00Z',
+            updated_at: '2026-09-09T00:00:00Z',
+            last_message_at: '2026-09-09T00:00:00Z',
+          },
+        ],
+        pagination: { offset: 0, limit: 100, total: 1, has_more: false },
+      }
+      await page.route('**/api/agent/threads?*', (route) =>
+        route.fulfill(jsonRoute(threads)),
+      )
+      const readsBeforeLeaving = turn.reads
+      await agentPanel.newChatButton.click()
+      await expect.poll(() => turn.reads).toBeGreaterThan(readsBeforeLeaving)
+      await nextFrames(page)
+      const readsBeforeReopen = turn.reads
+      await agentPanel.openChatFromHistory(RUNNING_PROMPT)
+      await expect(agentPanel.userMessageBubbles.first()).toContainText(
+        RUNNING_PROMPT,
+      )
+      await expect.poll(() => turn.reads).toBeGreaterThan(readsBeforeReopen)
+
+      await expect
+        .poll(() => postedContents(postedMessages), { timeout: 30_000 })
+        .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+      await expect(queue).toHaveCount(0)
+      await expectReadsQuiet(turn, 0)
+      expect(postedContents(postedMessages)).toEqual([
+        RUNNING_PROMPT,
+        QUEUED_PROMPT,
+      ])
     })
   },
 )

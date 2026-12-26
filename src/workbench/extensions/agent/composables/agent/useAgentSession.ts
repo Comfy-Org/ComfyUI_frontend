@@ -377,6 +377,24 @@ function isTerminalTurnStatus(
   }
 }
 
+/** Whether `history` shows the turn anchored at `turnId` ended. */
+function historyShowsTurnEnded(
+  history: AgentMessages,
+  turnId: string,
+): boolean {
+  const anchor = history.find(
+    (entry) => entry.role === 'assistant' && entry.id === turnId,
+  )
+  if (!anchor) return false
+  const latest = history
+    .filter(
+      (entry) => entry.role === 'assistant' && entry.turn_id === anchor.turn_id,
+    )
+    .sort((a, b) => a.seq - b.seq)
+    .at(-1)
+  return latest !== undefined && isTerminalTurnStatus(latest.status)
+}
+
 function pendingApprovalFromStreamingRows(
   rows: AgentMessages,
 ): PendingAsk | undefined {
@@ -1518,11 +1536,15 @@ export function useAgentSession(deps: AgentSessionDeps) {
     heldAtRead?: { record: InterruptedTurn; scope: string | null },
   ): Promise<boolean> {
     if (conversationStore.threadId !== threadId || !isCurrent()) return false
+    // A read sent while a turn was held answers only for the account and
+    // workspace it was sent from. Checked before installing: a `streaming`
+    // row would take the active slot, and taking it drops the hold.
+    if (heldAtRead !== undefined && !isScopeCurrent(heldAtRead.scope))
+      return false
     installHydration(threadId, history)
     // The installed transcript now speaks for the thread: a running turn in
-    // it took the active slot, a terminal row ended the turn. Only for the
-    // account and workspace the read was sent from.
-    if (heldAtRead !== undefined && isScopeCurrent(heldAtRead.scope))
+    // it took the active slot, a terminal row ended the turn.
+    if (heldAtRead !== undefined)
       conversationStore.forgetInterruptedTurn(threadId, {
         record: heldAtRead.record,
       })
@@ -1748,12 +1770,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
   }
 
+  /** Whether the result was applied to the chat, not only its cache shown. */
   function applyRecheckResult(
     threadId: string,
     fresh: AgentMessages,
     buffer: HydrationBuffer,
     onScreen: boolean,
-  ): void {
+  ): boolean {
     const result = conversationStore.reconcileKnownChat(
       threadId,
       fresh,
@@ -1761,16 +1784,34 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
     if (result.status === 'applied') {
       settleReconciledTurns(result.settledLiveTurns)
-      return
+      return true
     }
-    if (!onScreen) return
+    if (!onScreen) return false
     invalidateChat(threadId)
-    if (result.status === 'ambiguous') return
+    if (result.status === 'ambiguous') return false
     if (conversationStore.activeTurnId !== null)
       conversationStore.stashActiveTurn()
     installHydration(threadId, fresh)
     conversationStore.resumeBackgroundTurn()
     drainHydration(buffer)
+    return true
+  }
+
+  /**
+   * Releases a hold a known-chat recheck answered: only the record held when
+   * the recheck started, only while its account scope is current, and only
+   * when the fresh transcript shows the held turn ended.
+   */
+  function releaseHeldTurnAfterRecheck(
+    threadId: string,
+    fresh: AgentMessages,
+    heldAtRead: { record: InterruptedTurn; scope: string | null } | undefined,
+  ): void {
+    if (heldAtRead === undefined || !isScopeCurrent(heldAtRead.scope)) return
+    if (!historyShowsTurnEnded(fresh, heldAtRead.record.turnId)) return
+    conversationStore.forgetInterruptedTurn(threadId, {
+      record: heldAtRead.record,
+    })
   }
 
   function shouldRetryOutdatedRecheck(
@@ -1845,6 +1886,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     generation: number,
     buffer: HydrationBuffer,
     allowRemovedCache: boolean,
+    heldAtRead: { record: InterruptedTurn; scope: string | null } | undefined,
   ): void {
     if (hasRecheckSupersededSend(threadId, versionAtFetchStart)) return
     const onScreen = isRecheckOnScreen(threadId, generation)
@@ -1853,7 +1895,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       !(allowRemovedCache && onScreen)
     )
       return
-    applyRecheckResult(threadId, fresh, buffer, onScreen)
+    if (applyRecheckResult(threadId, fresh, buffer, onScreen))
+      releaseHeldTurnAfterRecheck(threadId, fresh, heldAtRead)
   }
 
   function finishRecheck(
@@ -1891,6 +1934,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
   ): Promise<void> {
     const ownership = claimTranscriptRead(threadId)
     const buffer = armHydration(threadId)
+    const heldRecord = conversationStore.interruptedTurnFor(threadId)
+    const heldAtRead =
+      heldRecord === undefined
+        ? undefined
+        : { record: heldRecord, scope: accountScope() }
     let read: TranscriptRead | undefined
     let retryForRemoteActivity = false
     try {
@@ -1914,6 +1962,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         generation,
         buffer,
         allowRemovedCache,
+        heldAtRead,
       )
     } catch (error) {
       retryForRemoteActivity = handleRecheckError(
