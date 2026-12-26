@@ -98,6 +98,47 @@ test.describe(
       },
     )
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26053
+    test('streaming audio does not pull focus from composer', async ({
+      agentPanel,
+      getAgentSocket,
+    }) => {
+      const scope = agentPanel.root
+      const control = agentPanel.composer
+      const original = await play(scope, 'tone1')
+      await control.focus()
+      await expect(control).toBeFocused()
+      const socket = await getAgentSocket()
+      socket.send(JSON.stringify(agentMessageDeltaEvent('\n' + row('tone3'))))
+      await expect(
+        scope.getByRole('button', { name: 'Play tone3.wav' }),
+      ).toBeVisible()
+      await expect(control).toBeFocused()
+      await original.dispose()
+    })
+
+    test('streaming audio does not pull focus from Copy table', async ({
+      agentPanel,
+      getAgentSocket,
+      page,
+    }) => {
+      await agentPanel.root
+        .getByRole('button', { name: 'Expand table' })
+        .click()
+      const scope = page.getByRole('dialog', { name: 'Table' })
+      const control = scope.getByRole('button', { name: 'Copy table' })
+      const original = await play(scope, 'tone1')
+      await control.focus()
+      await expect(control).toBeFocused()
+      const socket = await getAgentSocket()
+      socket.send(JSON.stringify(agentMessageDeltaEvent('\n' + row('tone3'))))
+      await expect(
+        scope.getByRole('button', { name: 'Play tone3.wav' }),
+      ).toBeVisible()
+      await expect(control).toBeFocused()
+      await original.dispose()
+    })
+
     test('closing the expanded table stops playback', async ({
       agentPanel,
       page,
@@ -177,6 +218,46 @@ test.describe(
       await expect.poll(playing).toBe(0)
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26053
+    test('two rapid streamed rows keep the expanded player focused and playing', async ({
+      agentPanel,
+      getAgentSocket,
+      page,
+    }) => {
+      await agentPanel.root
+        .getByRole('button', { name: 'Expand table' })
+        .click()
+      const dialog = page.getByRole('dialog', { name: 'Table' })
+      const { playing } = await trackAudio(page)
+      const first = await play(dialog, 'tone1')
+      const pause = dialog.getByRole('button', { name: 'Pause tone1.wav' })
+      await expect(pause).toBeFocused()
+      const socket = await getAgentSocket()
+      socket.send(JSON.stringify(agentMessageDeltaEvent('\n' + row('tone3'))))
+      socket.send(JSON.stringify(agentMessageDeltaEvent('\n' + row('tone4'))))
+      await expect(
+        dialog.getByRole('button', { name: 'Play tone3.wav' }),
+      ).toBeVisible()
+      await expect(
+        dialog.getByRole('button', { name: 'Play tone4.wav' }),
+      ).toBeVisible()
+      await expect(pause).toBeFocused()
+      const position = await first.evaluate(
+        (el: HTMLAudioElement) => el.currentTime,
+      )
+      await expect
+        .poll(() =>
+          first.evaluate((el: HTMLAudioElement) =>
+            el.isConnected && !el.paused ? el.currentTime : 0,
+          ),
+        )
+        .toBeGreaterThan(position)
+      expect(await playing()).toBe(1)
+      await page.keyboard.press('Enter')
+      await expectStopped(first)
+      await expect.poll(playing).toBe(0)
+    })
+
     test('playing a second row pauses the first', async ({ agentPanel }) => {
       const first = await play(agentPanel.root, 'tone1')
       const second = await play(agentPanel.root, 'tone2')
@@ -242,6 +323,29 @@ test.describe('Expanded table draft replacement', { tag: '@cloud' }, () => {
       .toBeGreaterThan(0)
     const { players, playing } = await trackAudio(page)
     expect(await playing()).toBe(1)
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26053
+    async function expectPlaybackAfterRefresh(next: string) {
+      const before = await original.evaluate(
+        (el: HTMLAudioElement) => el.currentTime,
+      )
+      replaceRows('tone1', next)
+      await expect(
+        dialog.getByRole('button', { name: `Play ${next}.wav` }),
+      ).toBeVisible()
+      await expect(
+        dialog.getByRole('button', { name: 'Pause tone1.wav' }),
+      ).toBeFocused()
+      await expect
+        .poll(() =>
+          original.evaluate((el: HTMLAudioElement) =>
+            el.isConnected && !el.paused ? el.currentTime : 0,
+          ),
+        )
+        .toBeGreaterThan(before)
+      expect(await playing()).toBe(1)
+    }
+    await expectPlaybackAfterRefresh('tone4')
+    await expectPlaybackAfterRefresh('tone5')
     replaceRows('tone2', 'tone3')
     await expect(
       dialog.getByRole('button', { name: 'Play tone3.wav' }),
