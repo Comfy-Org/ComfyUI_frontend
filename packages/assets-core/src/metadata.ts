@@ -1,6 +1,7 @@
-import type { Size2D as ImageDimensions } from '@comfyorg/shared-frontend-utils/geometry'
-import type { AssetItem, ModelBrowserAsset } from './schema'
 import { isCivitaiUrl } from '@comfyorg/shared-frontend-utils/formatUtil'
+import type { Size2D as ImageDimensions } from '@comfyorg/shared-frontend-utils/geometry'
+
+import type { AssetItem, ModelBrowserAsset } from './schema'
 export const MODELS_TAG = 'models'
 export const MISSING_TAG = 'missing'
 export const INPUT_TAG = 'input'
@@ -282,7 +283,7 @@ export function getOutputSubfolder(
 }
 
 export function getAssetType(
-  asset: AssetItem,
+  asset: Pick<AssetItem, 'preview_url' | 'tags'>,
   defaultType: 'input' | 'output' = 'output',
 ): string {
   const urlType = new URLSearchParams(
@@ -291,7 +292,9 @@ export function getAssetType(
   return urlType || asset.tags[0] || defaultType
 }
 
-export function getAssetSubfolder(asset: AssetItem): string {
+export function getAssetSubfolder(
+  asset: Pick<AssetItem, 'preview_url' | 'user_metadata'>,
+): string {
   const previewSubfolder = new URLSearchParams(
     (asset.preview_url ?? '').split('?')[1] ?? '',
   ).get('subfolder')
