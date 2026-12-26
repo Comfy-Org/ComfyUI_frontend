@@ -117,6 +117,14 @@ export interface AgentEventSource {
 const releasingInterruptedTurns = new WeakSet<AgentEventSource>()
 
 /**
+ * Cancels in flight for interrupted-turn records, page-wide, each resolving
+ * whether it left the record for a confirming read. The record outlives the
+ * panel, so a remounted session must find its predecessor's cancel here
+ * rather than send a second one for the same turn.
+ */
+const interruptedTurnCancels = new WeakMap<InterruptedTurn, Promise<boolean>>()
+
+/**
  * An interrupted-turn record outlives the panel, so the done frame that
  * releases it must be heard while the panel is closed. The page's socket
  * stays open then whenever another subscriber holds it, and this observer
@@ -1581,12 +1589,22 @@ export function useAgentSession(deps: AgentSessionDeps) {
     conversationStore.invalidateAllKnownChats()
   }
 
-  function readTranscript(threadId: string): TranscriptRead {
-    return transcripts.fetch(threadId, () => rest.getMessages(threadId))
+  function readTranscript(
+    threadId: string,
+    signal?: AbortSignal,
+  ): TranscriptRead {
+    return transcripts.fetch(threadId, () =>
+      signal === undefined
+        ? rest.getMessages(threadId)
+        : rest.getMessages(threadId, { signal }),
+    )
   }
 
-  function fetchTranscript(threadId: string): Promise<AgentMessages> {
-    return readTranscript(threadId).answer
+  function fetchTranscript(
+    threadId: string,
+    signal?: AbortSignal,
+  ): Promise<AgentMessages> {
+    return readTranscript(threadId, signal).answer
   }
 
   function settleReconciledTurns(
@@ -1931,6 +1949,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       restoredWorkflow,
       onRestoreFailed,
       rollbackOnFetchError = false,
+      signal,
     }: {
       stashedTurn?: boolean
       forThreadLoad?: boolean
@@ -1939,6 +1958,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       restoredWorkflow?: { workflowId: string | undefined }
       onRestoreFailed?: () => void
       rollbackOnFetchError?: boolean
+      /** Cancels the transcript request; its rejection is not reported. */
+      signal?: AbortSignal
     } = {},
   ): Promise<boolean> {
     return await withHydrating(
@@ -1954,7 +1975,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
             : { record: heldRecord, scope: accountScope() }
         let fetched = false
         try {
-          const history = await fetchTranscript(threadId)
+          const history = await fetchTranscript(threadId, signal)
           fetched = true
           if (openThread && isCurrent()) openThread()
           return await applyHydration(
@@ -2028,6 +2049,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     stopped = true
     settleReconnectWaiters(false)
     for (const controller of restartSendControllers) controller.abort()
+    for (const controller of confirmingReads) controller.abort()
     if (activeAskNoticeSink === askNoticeSink) activeAskNoticeSink = undefined
     invalidateAllChats()
     readyThreadId.value = null
@@ -3782,6 +3804,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   /** Interrupted-turn records whose Stop is in flight; see `stopTurn`. */
   const stoppingInterruptedTurns = new WeakSet<InterruptedTurn>()
+  /** Transcript requests of running confirmation attempts; see `stop`. */
+  const confirmingReads = new Set<AbortController>()
   /** The latest confirmation queued for each interrupted-turn record. */
   const interruptedTurnConfirmations = new WeakMap<
     InterruptedTurn,
@@ -3873,12 +3897,17 @@ export function useAgentSession(deps: AgentSessionDeps) {
       reconnectsAwaitingRead.delete(held)
       let attemptLive = true
       let deadline: ReturnType<typeof setTimeout> | undefined
+      // The attempt owns its request: once the attempt ends, by answer,
+      // deadline or teardown, a response still being read is canceled
+      // rather than left pending behind the next attempt.
+      const reading = new AbortController()
+      confirmingReads.add(reading)
       try {
         await Promise.race([
           hydrateFromServer(
             threadId,
             () => attemptLive && isConfirmationCurrent(threadId, held, scope),
-            { failureNotice: 'inline_notice' },
+            { failureNotice: 'inline_notice', signal: reading.signal },
           ),
           new Promise<void>((resolve) => {
             deadline = setTimeout(resolve, RECONCILE_TIMEOUT_MS)
@@ -3887,6 +3916,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       } finally {
         attemptLive = false
         clearTimeout(deadline)
+        confirmingReads.delete(reading)
+        reading.abort()
       }
       if (!stillHoldsInterruptedTurn(threadId, held)) return
     }
@@ -3902,7 +3933,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
    * 404/409 says the server has no runnable turn by that id without saying
    * the transcript is final, so none of them releases the hold: the record
    * stays until a re-read installs the thread's state or the turn's
-   * `agent_message_done` arrives. One Stop per record is in flight at a time.
+   * `agent_message_done` arrives. One cancel per record is in flight at a
+   * time across the page: a Stop pressed after a remount, while the previous
+   * panel's cancel is still pending, waits for that cancel and then confirms
+   * here, because the previous panel's confirmation ended with it.
    */
   async function stopInterruptedTurn(
     threadId: string,
@@ -3912,26 +3946,43 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (stoppingInterruptedTurns.has(held)) return
     stoppingInterruptedTurns.add(held)
     try {
-      const stopMetadata = captureStopMetadata(held.turnId, method)
-      try {
-        await rest.cancelMessage(threadId, held.turnId)
-        trackCommittedStop(stopMetadata)
-      } catch (error) {
-        const status = error instanceof AgentApiError ? error.status : undefined
-        if (status !== 404 && status !== 409) {
-          reportStopFailure(
-            error,
-            status === undefined
-              ? true
-              : isRetryableRequestFailure(error, false),
-          )
-          return
-        }
-      }
-      await confirmInterruptedTurn(threadId, held)
+      const cancel =
+        interruptedTurnCancels.get(held) ??
+        cancelInterruptedTurn(threadId, held, method)
+      if (await cancel) await confirmInterruptedTurn(threadId, held)
     } finally {
       stoppingInterruptedTurns.delete(held)
     }
+  }
+
+  /** Sends the record's cancel, registered page-wide until it settles. */
+  function cancelInterruptedTurn(
+    threadId: string,
+    held: InterruptedTurn,
+    method: AgentStopMethod | undefined,
+  ): Promise<boolean> {
+    const stopMetadata = captureStopMetadata(held.turnId, method)
+    const cancel = rest.cancelMessage(threadId, held.turnId).then(
+      () => {
+        trackCommittedStop(stopMetadata)
+        return true
+      },
+      (error: unknown) => {
+        const status = error instanceof AgentApiError ? error.status : undefined
+        if (status === 404 || status === 409) return true
+        reportStopFailure(
+          error,
+          status === undefined ? true : isRetryableRequestFailure(error, false),
+        )
+        return false
+      },
+    )
+    interruptedTurnCancels.set(held, cancel)
+    void cancel.finally(() => {
+      if (interruptedTurnCancels.get(held) === cancel)
+        interruptedTurnCancels.delete(held)
+    })
+    return cancel
   }
 
   async function stopTurn(method?: AgentStopMethod): Promise<void> {

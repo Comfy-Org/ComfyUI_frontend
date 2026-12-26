@@ -10,7 +10,7 @@ import {
   pushAgentEvent,
 } from '@e2e/tests/agent/agentPanelMocks'
 import { expect, mergeTests } from '@playwright/test'
-import type { Locator, Page, Route } from '@playwright/test'
+import type { Locator, Page, Request, Route } from '@playwright/test'
 
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 
@@ -757,6 +757,162 @@ test.describe(
         RUNNING_PROMPT,
         QUEUED_PROMPT,
       ])
+    })
+
+    test('a confirming read held past its deadline is canceled, and its late answer does not release the queued prompt', async ({
+      comfyPage,
+      agentPanel,
+      postedMessages,
+      page,
+    }) => {
+      // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/26089#discussion_r5061524639
+      await acceptConsentForEveryAccount(page)
+      const turn = newTurn()
+      const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+      const canceled: string[] = []
+      await page.route('**/api/agent/threads/*/messages/*/cancel', (route) => {
+        canceled.push(new URL(route.request().url()).pathname)
+        return route.fulfill(cancelAnswer(202))
+      })
+      const canceledReads: Request[] = []
+      page.on('requestfailed', (request) => {
+        if (
+          request.method() === 'GET' &&
+          /\/api\/agent\/threads\/[^/]+\/messages$/.test(
+            new URL(request.url()).pathname,
+          )
+        )
+          canceledReads.push(request)
+      })
+
+      await queueBehindRunningTurn(
+        comfyPage,
+        agentPanel,
+        page,
+        turn,
+        postedMessages,
+        queue,
+      )
+      turn.failing = true
+      await dropSignInInAnotherTab(page)
+      await expectRemountReadSettled(page, '503', turn, agentPanel.root)
+      await expectReadsQuiet(
+        turn,
+        FAILED_READ_ATTEMPTS['503'] * (1 + CONFIRM_ATTEMPTS),
+      )
+      await nextFrames(page)
+
+      // Stop's first confirming read is held open past its five-second
+      // deadline. The page, not the server, must end that request.
+      turn.parked = []
+      const parked = turn.parked
+      await agentPanel.stopButton.click()
+      await expect.poll(() => parked.length).toBeGreaterThanOrEqual(1)
+      const firstRead = parked[0].request()
+      await expect
+        .poll(() => canceledReads.includes(firstRead), { timeout: 15_000 })
+        .toBe(true)
+
+      // Its answer, that the turn is over, arrives too late to count.
+      turn.done = true
+      await parked[0]
+        .fulfill(jsonRoute(transcriptRows(parked[0], true)))
+        .catch(() => {})
+      await nextFrames(page)
+      await expect(queue).toContainText(QUEUED_PROMPT)
+      await expect(agentPanel.stopButton).toBeVisible()
+      expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+
+      // The next attempt's own read answers in time and releases it, once.
+      turn.failing = false
+      turn.parked = null
+      await Promise.all(
+        parked
+          .splice(1)
+          .map((route) =>
+            route.fulfill(jsonRoute(transcriptRows(route, true))),
+          ),
+      )
+      await expect
+        .poll(() => postedContents(postedMessages), { timeout: 30_000 })
+        .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+      await expect(queue).toHaveCount(0)
+      await expectReadsQuiet(turn, 0)
+      expect(postedContents(postedMessages)).toEqual([
+        RUNNING_PROMPT,
+        QUEUED_PROMPT,
+      ])
+      expect(canceled).toHaveLength(1)
+    })
+
+    test('Stop pressed again after the panel remounts during a pending cancel sends no second cancel, and the queued prompt sends once', async ({
+      comfyPage,
+      agentPanel,
+      postedMessages,
+      page,
+    }) => {
+      // Source: https://github.com/Comfy-Org/ComfyUI_frontend/pull/26089#discussion_r5060918781
+      await acceptConsentForEveryAccount(page)
+      const turn = newTurn()
+      const queue = agentPanel.root.getByTestId('agent-prompt-queue')
+      const canceled: Route[] = []
+      await page.route('**/api/agent/threads/*/messages/*/cancel', (route) => {
+        // Held unanswered until the remounted panel has pressed Stop.
+        canceled.push(route)
+      })
+
+      await queueBehindRunningTurn(
+        comfyPage,
+        agentPanel,
+        page,
+        turn,
+        postedMessages,
+        queue,
+      )
+      turn.failing = true
+      await dropSignInInAnotherTab(page)
+      await expectRemountReadSettled(page, '503', turn, agentPanel.root)
+      await expectReadsQuiet(
+        turn,
+        FAILED_READ_ATTEMPTS['503'] * (1 + CONFIRM_ATTEMPTS),
+      )
+      await nextFrames(page)
+
+      await agentPanel.stopButton.click()
+      await expect.poll(() => canceled.length).toBe(1)
+
+      // The panel closes and reopens while that cancel is still pending.
+      // The reopened panel still holds the turn and offers Stop.
+      const failedBeforeReopen = turn.failedReads
+      await agentPanel.close()
+      await agentPanel.open()
+      await expect
+        .poll(() => turn.failedReads - failedBeforeReopen, { timeout: 30_000 })
+        .toBeGreaterThanOrEqual(FAILED_READ_ATTEMPTS['503'])
+      await expect(queue).toContainText(QUEUED_PROMPT)
+      await expect(agentPanel.stopButton).toBeVisible()
+      await agentPanel.stopButton.click()
+      await nextFrames(page)
+      await agentPanel.stopButton.click()
+      await nextFrames(page)
+      expect(canceled).toHaveLength(1)
+      expect(postedContents(postedMessages)).toEqual([RUNNING_PROMPT])
+
+      // The first cancel is accepted, and the turn is over. The reopened
+      // panel confirms it and sends the queued prompt once.
+      turn.done = true
+      turn.failing = false
+      await canceled[0].fulfill(cancelAnswer(202))
+      await expect
+        .poll(() => postedContents(postedMessages), { timeout: 30_000 })
+        .toEqual([RUNNING_PROMPT, QUEUED_PROMPT])
+      await expect(queue).toHaveCount(0)
+      await expectReadsQuiet(turn, 0)
+      expect(postedContents(postedMessages)).toEqual([
+        RUNNING_PROMPT,
+        QUEUED_PROMPT,
+      ])
+      expect(canceled).toHaveLength(1)
     })
   },
 )
