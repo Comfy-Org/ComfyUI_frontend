@@ -24,7 +24,6 @@ import {
   pasteFromCanvasClipboard,
 } from '@/core/graph/clipboard/canvasClipboard'
 import { convertOutputsToNamedLinks } from '@/core/graph/namedOutputs/namedOutputs'
-import { convertSetGetNodesToNamedLinks } from '@/core/graph/namedOutputs/setGetMigration'
 import { tryToggleWidgetPromotion } from '@/core/graph/subgraph/promotionUtils'
 import { t } from '@/i18n'
 import {
@@ -49,6 +48,7 @@ import {
 } from '@/platform/customNodes/manager/composables/useManagerState'
 import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import { isCloud } from '@/platform/distribution/types'
+import { convertSetGetNodes } from '@/platform/graphRepair/setGetRepair'
 import { resetOnboardingState } from '@/platform/onboarding/onboardingReset'
 import { useQueueCommands } from '@/platform/queue/commands/useQueueCommands'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
@@ -587,7 +587,7 @@ export function useCoreCommands(): ComfyCommand[] {
       function: () => {
         const { canvas } = useApp()
         if (!canvas.graph || canvas.state.readOnly) return
-        convertSetGetNodesToNamedLinks(canvas, canvas.graph.rootGraph)
+        convertSetGetNodes(canvas, canvas.graph.rootGraph)
       },
     },
     {
