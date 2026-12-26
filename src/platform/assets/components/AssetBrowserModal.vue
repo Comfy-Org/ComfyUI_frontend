@@ -1,5 +1,6 @@
 <template>
   <BaseModalLayout
+    ref="layoutRef"
     v-model:right-panel-open="isRightPanelOpen"
     :labels="modalLayoutLabels"
     data-testid="asset-browser-modal"
@@ -17,9 +18,10 @@
     </template>
     <template v-if="shouldShowLeftPanel" #leftPanel>
       <LeftSidePanel
-        v-model="selectedNavItem"
+        :model-value="selectedNavItem"
         data-component-id="AssetBrowserModal-LeftSidePanel"
         :nav-items
+        @update:model-value="onSelectNavItem"
       />
     </template>
 
@@ -154,6 +156,7 @@ const emit = defineEmits<{
 }>()
 
 const modalLayoutLabels = useModalLayoutLabels()
+const layoutRef = ref<InstanceType<typeof BaseModalLayout> | null>(null)
 
 const cacheKey = computed(() => {
   if (props.nodeType) return props.nodeType
@@ -202,6 +205,11 @@ const {
   isImportedSelected,
   updateFilters,
 } = useAssetBrowser(fetchedAssets)
+
+function onSelectNavItem(id: string | null) {
+  if (id !== null) selectedNavItem.value = id
+  layoutRef.value?.closeLeftPanel?.()
+}
 
 const focusedAssetId = ref<string | null>(null)
 const focusedAsset = computed(

@@ -32,6 +32,45 @@ describe('FormItem', () => {
     )
   })
 
+  it('allows long labels and controls to stack on narrow screens', () => {
+    render(FormItem, {
+      props: {
+        formValue: 'value',
+        id: 'background',
+        item: {
+          name: 'Canvas background with a long label',
+          type: 'text',
+        },
+      },
+    })
+
+    expect(screen.getByText('Canvas background with a long label')).toHaveClass(
+      'wrap-anywhere',
+    )
+    expect(screen.getByRole('textbox')).toHaveClass('max-sm:w-full')
+  })
+
+  it('keeps tooltip text out of the field accessible name', () => {
+    render(FormItem, {
+      props: {
+        formValue: 'value',
+        id: 'background',
+        item: {
+          name: 'Canvas background',
+          type: 'text',
+          tooltip: 'Long background help',
+        },
+      },
+    })
+
+    expect(
+      screen.getByRole('textbox', { name: 'Canvas background' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Long background help' }),
+    ).toBeInTheDocument()
+  })
+
   it('renders radio option labels', () => {
     render(FormItem, {
       props: {

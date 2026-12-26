@@ -1,7 +1,7 @@
 <template>
   <div
     data-testid="api-signin-dialog"
-    class="relative flex max-h-[85vh] min-h-100 w-[min(44rem,90vw)] rounded-3xl border border-border/50 bg-background p-2"
+    class="relative flex max-h-[85vh] min-h-100 w-[min(44rem,90vw)] rounded-3xl border border-border/50 bg-background p-2 max-sm:max-h-[85dvh] max-sm:w-full max-sm:overflow-y-auto max-sm:rounded-none max-sm:border-0"
   >
     <Button
       variant="muted-textonly"

@@ -51,14 +51,21 @@
             "
           />
         </TableCell>
-        <TableCell>
-          {{ extension.name }}
-          <Badge :severity="extensionBadge(extension).severity">
-            {{ extensionBadge(extension).label }}
-          </Badge>
+        <TableCell class="min-w-0 whitespace-normal">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span class="min-w-0 text-sm wrap-anywhere">
+              {{ extension.name }}
+            </span>
+            <Badge
+              :severity="extensionBadge(extension).severity"
+              class="shrink-0"
+            >
+              {{ extensionBadge(extension).label }}
+            </Badge>
+          </div>
           <div
             v-if="extension.provenance?.summary"
-            class="text-xs text-muted-foreground"
+            class="text-xs wrap-anywhere text-muted-foreground"
           >
             {{ extension.provenance.summary }}
           </div>

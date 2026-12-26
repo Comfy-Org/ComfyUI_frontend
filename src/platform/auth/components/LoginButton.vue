@@ -38,7 +38,7 @@
         :class="cn('group rounded-full p-0', className)"
         :aria-label="t('g.login')"
         @click="handleSignIn()"
-        @mouseenter="showPopover"
+        @pointerenter="showPopover"
         @mouseleave="hidePopover"
       >
         <span
@@ -125,7 +125,8 @@ const { start: startHide, stop: cancelHidePopover } = useTimeoutFn(
   150,
   { immediate: false },
 )
-function showPopover() {
+function showPopover(event: PointerEvent) {
+  if (event.pointerType !== 'mouse') return
   cancelHidePopover()
   startShow()
 }

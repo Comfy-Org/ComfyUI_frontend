@@ -1,5 +1,5 @@
 <template>
-  <div class="flex gap-2">
+  <div class="flex gap-2 max-sm:w-full">
     <Input
       v-model="modelValue"
       class="flex-1"
@@ -7,6 +7,7 @@
     />
     <Button
       :tooltip="$t('g.upload')"
+      class="shrink-0"
       variant="secondary"
       size="sm"
       :aria-label="$t('g.upload')"
@@ -23,6 +24,7 @@
     </Button>
     <Button
       :tooltip="$t('g.clear')"
+      class="shrink-0"
       variant="destructive"
       size="sm"
       :aria-label="$t('g.clear')"

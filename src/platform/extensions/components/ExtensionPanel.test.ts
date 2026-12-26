@@ -46,6 +46,19 @@ function pendingChangeFor(subject: string) {
 }
 
 describe('ExtensionPanel', () => {
+  it('wraps long extension names and keeps the badge from shrinking', () => {
+    registerExtensions('Comfy.CreateBoundingBoxes')
+    renderPanel()
+
+    expect(screen.getByText('Comfy.CreateBoundingBoxes')).toHaveClass(
+      'wrap-anywhere',
+    )
+    const row = screen.getByRole('row', {
+      name: /Comfy\.CreateBoundingBoxes/,
+    })
+    expect(within(row).getByText('Custom')).toHaveClass('shrink-0')
+  })
+
   it('preserves the selected filter when clicked again', async () => {
     const user = userEvent.setup()
     renderPanel()
