@@ -1135,6 +1135,7 @@ test.describe(
           nodes: {
             id: number
             widgets_values?: unknown[]
+            widgets_values_named?: Record<string, unknown>
             inputs?: { name: string; link: number | null }[]
             outputs?: { name: string; links: number[] | null }[]
           }[]
@@ -1158,8 +1159,16 @@ test.describe(
             (id) =>
               node(id).inputs?.find((i) => i.name === 'latent_image')?.link,
           ),
-          // KSampler serializes steps at widget index 3.
-          consumerSteps: [20, 21].map((id) => node(id).widgets_values?.[3]),
+          // Named and positional values come from one pass over the widgets,
+          // so the named key order gives the positional slot. A fixed index
+          // read cfg once the seed control widget moved.
+          consumerSteps: [20, 21].map((id) => {
+            const { widgets_values, widgets_values_named } = node(id)
+            const index = Object.keys(widgets_values_named ?? {}).indexOf(
+              'steps',
+            )
+            return [widgets_values_named?.steps, widgets_values?.[index]]
+          }),
           defOutputs: Object.fromEntries(
             persisted.definitions.subgraphs[0].outputs.map((o) => [
               o.id,
@@ -1180,7 +1189,10 @@ test.describe(
             3,
           ]),
           consumerFeeds: ROOT_FANOUT_IDS,
-          consumerSteps: [20, editedSteps],
+          consumerSteps: [
+            [20, 20],
+            [editedSteps, editedSteps],
+          ],
           defOutputs: {
             [FIRST_OUTPUT_ID]: [],
             [SECOND_OUTPUT_ID]: [RETAINED_LINK_ID],
