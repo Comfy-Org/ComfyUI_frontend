@@ -12,13 +12,10 @@ import path from 'node:path'
 
 import { describe, expect, it, onTestFinished } from 'vitest'
 
-const SCRIPT = path.join(
-  import.meta.dirname,
-  'sanitize-fork-storybook-artifact.sh',
-)
+const SCRIPT = path.join(import.meta.dirname, 'sanitize-fork-pages-artifact.sh')
 
 function artifactDir() {
-  const sandbox = mkdtempSync(path.join(tmpdir(), 'fork-storybook-'))
+  const sandbox = mkdtempSync(path.join(tmpdir(), 'fork-pages-'))
   onTestFinished(() => rmSync(sandbox, { recursive: true, force: true }))
   const root = path.join(sandbox, 'storybook-static')
   mkdirSync(root)
@@ -33,7 +30,7 @@ function sanitize(dir: string) {
   return { status: result.status, stderr: result.stderr }
 }
 
-describe('sanitize-fork-storybook-artifact.sh', () => {
+describe('sanitize-fork-pages-artifact.sh', () => {
   it.for([
     ['_worker.js', 'file'],
     ['_worker.js', 'directory'],

@@ -77,13 +77,36 @@ function blockAndRecord({ unexpected, violation }: NetworkPolicy) {
   }
 }
 
-async function blockPage(page: Page, block: (route: Route) => Promise<void>) {
+function blockSilently(route: Route) {
+  return route.abort('blockedbyclient')
+}
+
+async function unlessClosed(page: Page, action: () => Promise<unknown>) {
   try {
-    await page.unrouteAll({ behavior: 'ignoreErrors' })
-    await page.route('**/*', block)
+    await action()
   } catch (error) {
     if (!page.isClosed()) throw error
   }
+}
+
+async function swapRoutes(
+  target: Page | BrowserContext,
+  block: (route: Route) => Promise<void>,
+) {
+  await Promise.all([
+    target.unrouteAll({ behavior: 'ignoreErrors' }),
+    target.route('**/*', block),
+  ])
+}
+
+async function blockAllRequests(
+  context: BrowserContext,
+  pages: Page[],
+  block: (route: Route) => Promise<void>,
+) {
+  for (const page of pages)
+    await unlessClosed(page, () => swapRoutes(page, block))
+  await swapRoutes(context, block)
 }
 
 async function dropRoutesInFlight(
@@ -91,14 +114,14 @@ async function dropRoutesInFlight(
   networkPolicy: NetworkPolicy,
   { status, expectedStatus }: TestInfo,
 ) {
-  const block = blockAndRecord(networkPolicy)
   const pages = context.pages()
-  if (status === expectedStatus) {
-    await Promise.all(pages.map((page) => page.close()))
+  const keepPagesForFailureSnapshot = status !== expectedStatus
+  if (keepPagesForFailureSnapshot) {
+    await blockAllRequests(context, pages, blockSilently)
+    return
   }
-  for (const page of pages) await blockPage(page, block)
-  await context.unrouteAll({ behavior: 'ignoreErrors' })
-  await context.route('**/*', block)
+  await Promise.all(pages.map((page) => page.close()))
+  await blockAllRequests(context, pages, blockAndRecord(networkPolicy))
 }
 
 export const networkIsolationFixture = base.extend<{

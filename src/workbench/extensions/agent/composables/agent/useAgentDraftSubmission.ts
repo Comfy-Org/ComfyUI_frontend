@@ -166,6 +166,7 @@ export function useAgentDraftSubmission(
         ),
       },
       snapshot.attachments,
+      snapshot.removedSlots,
     )
     composer.restoreSubmissionMeta(
       snapshot.promptOrigin,
@@ -247,6 +248,7 @@ export function useAgentDraftSubmission(
       targetInstanceId: target.instanceId,
       promptOrigin: inputMethod,
       starterPrompt,
+      removedSlots: composer.removedSlotSnapshot(),
     }
     const gateId = composer.startGateHold(clientMessageId, snapshot, {
       tabPath: options.activeTabPath?.() ?? target.path,

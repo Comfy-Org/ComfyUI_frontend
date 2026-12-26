@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 const mockMixpanel = vi.hoisted(() => ({
   init: vi.fn(),
@@ -473,17 +475,32 @@ describe('MixpanelTelemetryProvider — direct event tracking methods', () => {
     },
   )
 
-  it('omits share_id from existing Mixpanel events', async () => {
+  it('omits share_id, search_id, and search_session_id from Mixpanel workflow import/open and existing events', async () => {
     const provider = new MixpanelTelemetryProvider()
     await waitForMixpanelInit()
+    useRemoteConfigStore().acceptConfig(
+      { telemetry_disabled_events: [] },
+      false,
+    )
+    await nextTick()
     mockMixpanel.track.mockClear()
 
     provider.trackAuth({ method: 'google', share_id: 'share-1' })
     provider.trackWorkflowImported({
+      missing_node_count: 1,
+      missing_node_types: ['MissingNode'],
+      open_source: 'launcher_search',
+      share_id: 'share-1',
+      search_id: 'search-import-1',
+      search_session_id: 'session-import-1',
+    })
+    provider.trackWorkflowOpened({
       missing_node_count: 0,
       missing_node_types: [],
-      open_source: 'shared_url',
-      share_id: 'share-1',
+      open_source: 'launcher_search',
+      share_id: 'share-2',
+      search_id: 'search-open-1',
+      search_session_id: 'session-open-1',
     })
     provider.trackShareFlow({
       step: 'link_copied',
@@ -500,9 +517,17 @@ describe('MixpanelTelemetryProvider — direct event tracking methods', () => {
     expect(mockMixpanel.track).toHaveBeenCalledWith(
       TelemetryEvents.WORKFLOW_IMPORTED,
       {
+        missing_node_count: 1,
+        missing_node_types: ['MissingNode'],
+        open_source: 'launcher_search',
+      },
+    )
+    expect(mockMixpanel.track).toHaveBeenCalledWith(
+      TelemetryEvents.WORKFLOW_OPENED,
+      {
         missing_node_count: 0,
         missing_node_types: [],
-        open_source: 'shared_url',
+        open_source: 'launcher_search',
       },
     )
     expect(mockMixpanel.track).toHaveBeenCalledWith(
