@@ -1,26 +1,28 @@
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
-
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+
 import { isInRectangle } from '@/lib/litegraph/src/measure'
+import { isHiddenInputSlot } from '@/lib/litegraph/src/node/hiddenInputSlot'
 
 export function getNodeInputOnPos(
   node: LGraphNode,
   x: number,
-  y: number
+  y: number,
 ): { index: number; input: INodeInputSlot; pos: Point } | undefined {
   const { inputs } = node
 
   for (const [index, input] of inputs.entries()) {
+    if (isHiddenInputSlot(node, input)) continue
     const pos = node.getInputPos(index)
 
-    // TODO: Find a cheap way to measure text, and do it on node label change instead of here
-    // Input icon width + text approximation
     const nameLength =
-      input.label?.length ?? input.localized_name?.length ?? input.name.length
+      input.label?.length ??
+      input.localized_name?.length ??
+      (input.name as string | undefined)?.length
     const width = 20 + (nameLength || 3) * 7
 
     if (isInRectangle(x, y, pos[0] - 10, pos[1] - 10, width, 20)) {
@@ -32,7 +34,7 @@ export function getNodeInputOnPos(
 export function getNodeOutputOnPos(
   node: LGraphNode,
   x: number,
-  y: number
+  y: number,
 ): { index: number; output: INodeOutputSlot; pos: Point } | undefined {
   const { outputs } = node
 
@@ -53,7 +55,7 @@ export function isOverNodeInput(
   node: LGraphNode,
   canvasx: number,
   canvasy: number,
-  slot_pos?: Point
+  slot_pos?: Point,
 ): number {
   const result = getNodeInputOnPos(node, canvasx, canvasy)
   if (!result) return -1
@@ -73,7 +75,7 @@ export function isOverNodeOutput(
   node: LGraphNode,
   canvasx: number,
   canvasy: number,
-  slot_pos?: Point
+  slot_pos?: Point,
 ): number {
   const result = getNodeOutputOnPos(node, canvasx, canvasy)
   if (!result) return -1

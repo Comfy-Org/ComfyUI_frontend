@@ -13,7 +13,7 @@ export class SetTransformCommand implements Command {
     readonly label: string,
     private readonly slot: TransformSlot,
     private readonly before: Transform,
-    private after: Transform
+    private after: Transform,
   ) {}
 
   apply(dir: Direction): void {

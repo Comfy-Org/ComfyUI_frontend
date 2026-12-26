@@ -1,35 +1,60 @@
-import {
-  canTransferReplacementOwnership,
-  transferReplacementOwnership
-} from '@/core/graph/nodeShell/nodeShellState'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { inputLinkId, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
-import type { LLink } from '@/lib/litegraph/src/LLink'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
-import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
-import { isNodeBindable } from '@/lib/litegraph/src/utils/type'
-import { t } from '@/i18n'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import type {
-  MissingNodeType,
-  NodeReplacement
-} from '@/platform/workflowErrors/nodeReplacement/types'
-import { useToast } from '@/components/ui/toast/toastStore'
-import {
-  removePendingMissingNodeTypesByType,
-  updatePendingWarnings
-} from '@/platform/workflow/core/utils/pendingWarnings'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { app, sanitizeNodeName } from '@/scripts/app'
-import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
-import type { EndpointPatch, EndpointUpdate } from '@/stores/linkStore'
-import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
-import { collectAllNodes } from '@/utils/graphTraversalUtil'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
+import { holdsWidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import {
+  claimOutputNames,
+  followOutputMoves,
+  readOutputNames,
+} from '@/core/graph/namedOutputs/namedOutputs'
+import {
+  canTransferReplacementOwnership,
+  transferReplacementOwnership,
+} from '@/core/graph/nodeShell/nodeShellState'
+import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
+import { t } from '@/i18n'
+import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { LLink } from '@/lib/litegraph/src/LLink'
+import {
+  inputLink,
+  inputLinkId,
+  outputLinks,
+} from '@/lib/litegraph/src/node/slotLinks'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
+import { isNodeBindable } from '@/lib/litegraph/src/utils/type'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { viewedRootGraph } from '@/platform/workflow/management/viewedRootGraph'
+import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
+import type {
+  MissingNodeType,
+  NodeReplacement,
+} from '@/platform/workflowErrors/nodeReplacement/types'
+import { useApp } from '@/scripts/appInstance'
+import { clearNodeOwnedStoreState } from '@/stores/clearNodeOwnedStoreState'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import type { EndpointPatch, EndpointUpdate } from '@/stores/linkStore'
+import { useLinkStore } from '@/stores/linkStore'
+import { useWidgetComponents } from '@/stores/widgetComponents'
+import {
+  collectAllNodes,
+  getExecutionIdByNode,
+} from '@/utils/graphTraversalUtil'
+import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
+
+interface WidgetAssignment {
+  name: string
+  value: TWidgetValue
+}
 
 interface ReplacementGroup {
   type: string
@@ -38,13 +63,20 @@ interface ReplacementGroup {
 
 /** Compares sanitized type strings to match placeholder → missing node type. */
 function findMatchingType(
+  graph: LGraph,
   node: LGraphNode,
-  selectedTypes: MissingNodeType[]
+  selectedTypes: MissingNodeType[],
 ): Extract<MissingNodeType, { type: string }> | undefined {
   const nodeType = node.type
   for (const selected of selectedTypes) {
     if (typeof selected !== 'object' || !selected.isReplaceable) continue
-    if (sanitizeNodeName(selected.type) === nodeType) return selected
+    if (
+      selected.replacement?.editorOnly &&
+      selected.nodeId !== getExecutionIdByNode(graph, node)
+    )
+      continue
+    if (stripUnsafeNodeNameCharacters(selected.type) === nodeType)
+      return selected
   }
   return undefined
 }
@@ -66,7 +98,7 @@ function planReplacementTopology(
   oldNode: LGraphNode,
   newNode: LGraphNode,
   replacement: NodeReplacement,
-  graph: LGraph
+  graph: LGraph,
 ): ReplacementTopologyPlan {
   const linkStore = useLinkStore()
   const scope = graphScopeOf(graph)
@@ -78,17 +110,17 @@ function planReplacementTopology(
     const existing = updates.get(link.id)
     updates.set(link.id, {
       topology,
-      patch: { ...existing?.patch, ...patch }
+      patch: { ...existing?.patch, ...patch },
     })
   }
 
   for (const inputMap of replacement.input_mapping ?? []) {
-    if (!('old_id' in inputMap) || isDotNotation(inputMap.new_id)) continue
+    if (!('old_id' in inputMap)) continue
     const oldSlot = oldNode.inputs.findIndex(
-      (input) => input.name === inputMap.old_id
+      (input) => input.name === inputMap.old_id,
     )
     const newSlot = newNode.inputs.findIndex(
-      (input) => input.name === inputMap.new_id
+      (input) => input.name === inputMap.new_id,
     )
     if (oldSlot === -1 || newSlot === -1) continue
     const linkId = inputLinkId(graph, oldNode.id, oldSlot)
@@ -141,66 +173,91 @@ function planReplacementTopology(
               inputNode,
               outputNode,
               input: inputNode?.inputs[link.target_slot],
-              output: outputNode?.outputs[link.origin_slot]
-            }
-          }
+              output: outputNode?.outputs[link.origin_slot],
+            },
+          },
         ]
       : []
   })
   return { error, updates: [...updates.values()], removals }
 }
 
-/** Uses old_widget_ids as name→index lookup into widgets_values. */
-function transferWidgetValue(
+function savedWidgetValues(
   serialized: ISerialisedNode,
-  oldWidgetIds: string[] | null,
-  oldInputName: string,
-  newNode: LGraphNode,
-  newInputName: string
-): void {
-  if (!oldWidgetIds || !serialized.widgets_values) return
-
-  const oldWidgetIdx = oldWidgetIds.indexOf(oldInputName)
-  if (oldWidgetIdx === -1) return
-
-  const oldValue = serialized.widgets_values[oldWidgetIdx]
-  if (oldValue === undefined) return
-
-  const newWidget = newNode.widgets?.find((w) => w.name === newInputName)
-  if (newWidget) {
-    try {
-      newWidget.value = oldValue
-      newWidget.callback?.(oldValue)
-    } catch (error) {
-      console.error(`Failed to transfer widget ${newInputName}`, error)
-    }
-  }
+  replacement: NodeReplacement,
+): Record<string, TWidgetValue> {
+  if (serialized.widgets_values_named) return serialized.widgets_values_named
+  const values = serialized.widgets_values ?? []
+  const names =
+    replacement.old_widget_ids ??
+    soleMappedWidgetName(serialized, replacement, values.length)
+  return Object.fromEntries(
+    names.flatMap((name, idx) =>
+      values[idx] === undefined ? [] : [[name, values[idx]]],
+    ),
+  )
 }
 
-function applySetValue(
+function soleMappedWidgetName(
+  serialized: ISerialisedNode,
+  replacement: NodeReplacement,
+  valueCount: number,
+): string[] {
+  if (valueCount !== 1) return []
+  const socketOnlyInputs = new Set(
+    serialized.inputs?.flatMap((input) => (input.widget ? [] : [input.name])),
+  )
+  const widgetIds = (replacement.input_mapping ?? []).flatMap((inputMap) =>
+    'old_id' in inputMap && !socketOnlyInputs.has(inputMap.old_id)
+      ? [inputMap.old_id]
+      : [],
+  )
+  return widgetIds.length === 1 ? widgetIds : []
+}
+
+function mappingDepth(inputMap: { new_id: string }): number {
+  return inputMap.new_id.split('.').length
+}
+
+function assignMappedInputs(
   newNode: LGraphNode,
-  inputName: string,
-  value: unknown
-): void {
-  const widget = newNode.widgets?.find((w) => w.name === inputName)
-  if (widget) {
+  replacement: NodeReplacement,
+  savedValues: Record<string, TWidgetValue>,
+): WidgetAssignment[] {
+  const assigned: WidgetAssignment[] = []
+  function assign(name: string, value: unknown) {
+    const widget = newNode.widgets?.find((w) => w.name === name)
+    if (!widget || !holdsWidgetValue(widget)) return
     try {
       widget.value = value as TWidgetValue
-      widget.callback?.(widget.value)
+      assigned.push({ name, value: widget.value })
     } catch (error) {
-      console.error(`Failed to set widget ${inputName}`, error)
+      reportError(error, {
+        surface: 'graph',
+        errorType: 'failure_assigning_replacement_widget_value',
+        tags: { node_type: replacement.new_node_id, widget_name: name },
+      })
     }
   }
-}
-
-function isDotNotation(id: string): boolean {
-  return id.includes('.')
+  const inputMaps = [...(replacement.input_mapping ?? [])].sort(
+    (a, b) => mappingDepth(a) - mappingDepth(b),
+  )
+  for (const inputMap of inputMaps) {
+    if ('set_value' in inputMap) {
+      assign(inputMap.new_id, inputMap.set_value)
+      continue
+    }
+    growAutogrowInput(newNode, inputMap.new_id)
+    if (Object.hasOwn(savedValues, inputMap.old_id))
+      assign(inputMap.new_id, savedValues[inputMap.old_id])
+  }
+  return assigned
 }
 
 /** Auto-generates identity mapping by name for same-structure replacements without backend mapping. */
 function generateDefaultMapping(
   serialized: ISerialisedNode,
-  newNode: LGraphNode
+  newNode: LGraphNode,
 ): Pick<
   NodeReplacement,
   'input_mapping' | 'output_mapping' | 'old_widget_ids'
@@ -232,7 +289,7 @@ function generateDefaultMapping(
   return {
     input_mapping: inputMapping.length > 0 ? inputMapping : null,
     output_mapping: outputMapping.length > 0 ? outputMapping : null,
-    old_widget_ids: oldWidgetIds.length > 0 ? oldWidgetIds : null
+    old_widget_ids: oldWidgetIds.length > 0 ? oldWidgetIds : null,
   }
 }
 
@@ -241,7 +298,7 @@ function replaceWithMapping(
   newNode: LGraphNode,
   replacement: NodeReplacement,
   nodeGraph: LGraph,
-  idx: number
+  idx: number,
 ): boolean {
   const order = node.order
   newNode.id = node.id
@@ -262,19 +319,30 @@ function replaceWithMapping(
   if (serialized.title != null) newNode.title = serialized.title
   if (serialized.properties) {
     newNode.properties = { ...newNode.properties, ...serialized.properties }
+    if (replacement.editorOnly) {
+      delete newNode.properties.cnr_id
+      delete newNode.properties.aux_id
+      delete newNode.properties.ver
+    }
     if ('Node name for S&R' in newNode.properties) {
       newNode.properties['Node name for S&R'] = replacement.new_node_id
     }
   }
+  const assignedWidgets = assignMappedInputs(
+    newNode,
+    replacement,
+    savedWidgetValues(serialized, replacement),
+  )
 
   const topologyPlan = planReplacementTopology(
     node,
     newNode,
     replacement,
-    nodeGraph
+    nodeGraph,
   )
   newNode.has_errors = false
 
+  if (replacement.editorOnly && topologyPlan.removals.length) return false
   if (topologyPlan.error) {
     console.error(`Cannot replace node ${node.id}: ${topologyPlan.error}`)
     return false
@@ -283,12 +351,12 @@ function replaceWithMapping(
   const linkStore = useLinkStore()
   const scope = graphScopeOf(nodeGraph)
   const removalTopologies = topologyPlan.removals.map(
-    ({ topology }) => topology
+    ({ topology }) => topology,
   )
   const endpointError = linkStore.validateEndpointUpdates(
     scope,
     topologyPlan.updates,
-    removalTopologies
+    removalTopologies,
   )
   if (endpointError) {
     console.error(`Cannot replace node ${node.id}: ${endpointError.message}`)
@@ -302,7 +370,7 @@ function replaceWithMapping(
     !transferReplacementOwnership(node, newNode)
   ) {
     console.error(
-      `Cannot replace node ${node.id}: ownership changed during removal`
+      `Cannot replace node ${node.id}: ownership changed during removal`,
     )
     return false
   }
@@ -310,12 +378,12 @@ function replaceWithMapping(
   const topologyResult = linkStore.updateEndpoints(
     scope,
     topologyPlan.updates,
-    removalTopologies
+    removalTopologies,
   )
   if (!topologyResult.ok) {
     transferReplacementOwnership(newNode, node)
     console.error(
-      `Cannot replace node ${node.id}: ${topologyResult.error.message}`
+      `Cannot replace node ${node.id}: ${topologyResult.error.message}`,
     )
     return false
   }
@@ -330,7 +398,7 @@ function replaceWithMapping(
           topology.targetSlot,
           false,
           link,
-          connection.input
+          connection.input,
         )
       } catch (error) {
         console.error(`Failed to notify disconnected link ${link.id}`, error)
@@ -343,7 +411,7 @@ function replaceWithMapping(
           topology.originSlot,
           false,
           link,
-          connection.output
+          connection.output,
         )
       } catch (error) {
         console.error(`Failed to notify disconnected link ${link.id}`, error)
@@ -356,27 +424,41 @@ function replaceWithMapping(
   } catch (error) {
     console.error(`Failed to remove replaced node ${node.id}`, error)
   }
+  const components = useWidgetComponents()
+  components.writeNode(scope.rootGraphId, node.id, newNode.properties)
   clearNodeOwnedStoreState(node)
 
   nodeGraph._nodes[idx] = newNode
   newNode.graph = nodeGraph
   node.graph = null
   nodeGraph._nodes_by_id[newNode.id] = newNode
+  nodeGraph.incrementVersion()
+  components.adoptNode(scope.rootGraphId, newNode.id, newNode.properties)
+  followOutputMoves(
+    nodeGraph,
+    newNode,
+    readOutputNames(nodeGraph, node),
+    newNode.outputs.map((_, slot) =>
+      replacement.output_mapping
+        ? replacement.output_mapping.find(({ new_idx }) => new_idx === slot)
+            ?.old_idx
+        : slot,
+    ),
+  )
+  claimOutputNames(nodeGraph, newNode)
 
-  if (replacement.input_mapping) {
-    for (const inputMap of replacement.input_mapping) {
-      if ('old_id' in inputMap) {
-        if (isDotNotation(inputMap.new_id)) continue
-        transferWidgetValue(
-          serialized,
-          replacement.old_widget_ids,
-          inputMap.old_id,
-          newNode,
-          inputMap.new_id
-        )
-      } else if (!isDotNotation(inputMap.new_id)) {
-        applySetValue(newNode, inputMap.new_id, inputMap.set_value)
-      }
+  for (const { name, value } of assignedWidgets) {
+    const widget = newNode.widgets?.find((w) => w.name === name)
+    if (!widget) continue
+    try {
+      if (widget.value !== value) widget.value = value
+      widget.callback?.(value)
+    } catch (error) {
+      reportError(error, {
+        surface: 'graph',
+        errorType: 'failure_invoking_replacement_widget_callback',
+        tags: { node_type: replacement.new_node_id, widget_name: name },
+      })
     }
   }
   for (const widget of newNode.widgets ?? []) {
@@ -385,6 +467,27 @@ function replaceWithMapping(
       widget.setNodeId(newNode.id)
     } catch (error) {
       console.error(`Failed to bind replacement widget ${widget.name}`, error)
+    }
+  }
+  const connectedInputs = newNode.inputs.flatMap((input, slot) => {
+    const link = inputLink(nodeGraph, newNode.id, slot)
+    return link ? [{ input, link }] : []
+  })
+  for (const { input, link } of connectedInputs) {
+    try {
+      newNode.onConnectionsChange?.(
+        NodeSlotType.INPUT,
+        newNode.inputs.indexOf(input),
+        true,
+        link,
+        input,
+      )
+    } catch (error) {
+      reportError(error, {
+        surface: 'graph',
+        errorType: 'failure_notifying_replacement_input_connection',
+        tags: { node_type: replacement.new_node_id, input_name: input.name },
+      })
     }
   }
 
@@ -398,36 +501,151 @@ function replaceWithMapping(
   } catch (error) {
     console.error(`Failed to dispatch replacement node ${newNode.id}`, error)
   }
+  graphNodeEvents.dispatch('node:attached', { node: newNode })
   return true
 }
 
-function removeReplacedMissingNodeTypes(types: string[]): void {
-  // Remove from the rendered store directly rather than re-projecting the
-  // cache into it: entries surfaced outside the load path (e.g. the
-  // missing_node_type rescan) exist only in the store, and a projection from
-  // a cache that never saw them would wipe them.
-  useMissingNodesErrorStore().removeMissingNodesByType(types)
+function removeReplacedServerTypes(
+  rootGraph: LGraph,
+  selected: MissingNodeType[],
+  replaced: string[],
+): void {
+  const types = replaced.filter((type) =>
+    selected.some(
+      (entry) =>
+        typeof entry === 'object' &&
+        entry.type === type &&
+        entry.replacement &&
+        !entry.replacement.editorOnly,
+    ),
+  )
+  if (!types.length) return
+  const rootGraphId = toRootGraphId(rootGraph.id)
+  const missingNodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes =
+    missingNodesStore.missingNodesErrorFor(rootGraphId) !== null
+  missingNodesStore.removeMissingNodesByType(rootGraphId, types)
+  if (hadMissingNodes)
+    useExecutionErrorStore().retireResolvedMissingNodePromptError(rootGraphId)
+  useDeprecatedNodesStore().removeByType(types)
+}
 
-  const activeWorkflow = useWorkflowStore().activeWorkflow
-  if (!activeWorkflow) return
+function replacePlaceholder(
+  node: LGraphNode,
+  replacement: NodeReplacement,
+): boolean {
+  const nodeGraph = node.graph
+  if (!nodeGraph) return false
 
-  updatePendingWarnings(activeWorkflow, {
-    missingNodeTypes: removePendingMissingNodeTypesByType(
-      activeWorkflow.pendingWarnings?.missingNodeTypes,
-      types
-    )
+  const idx = nodeGraph._nodes.indexOf(node)
+  if (idx === -1) return false
+
+  const newNode = LiteGraph.createNode(replacement.new_node_id, undefined, {
+    targetGraph: nodeGraph,
   })
+  if (!newNode) return false
+
+  const hasMapping =
+    replacement.input_mapping != null || replacement.output_mapping != null
+  const effectiveReplacement = hasMapping
+    ? replacement
+    : {
+        ...replacement,
+        ...generateDefaultMapping(
+          node.last_serialization ?? node.serialize(),
+          newNode,
+        ),
+      }
+  return replaceWithMapping(node, newNode, effectiveReplacement, nodeGraph, idx)
+}
+
+function replaceMissingNode(
+  node: LGraphNode,
+  match: Extract<MissingNodeType, { type: string }>,
+  suggested: NodeReplacement,
+): boolean {
+  if (!suggested.editorOnly) return replacePlaceholder(node, suggested)
+  if (!node.last_serialization || match.nodeId == null) return false
+
+  const replacement = useNodeReplacementStore().getMissingNodeReplacement(
+    node.last_serialization,
+  )
+  const rootGraph = node.graph?.rootGraph
+  if (!rootGraph) return false
+  if (!replacement?.editorOnly || !replacePlaceholder(node, replacement))
+    return false
+
+  const rootGraphId = toRootGraphId(rootGraph.id)
+  const missingNodesStore = useMissingNodesErrorStore()
+  const hadMissingNodes =
+    missingNodesStore.missingNodesErrorFor(rootGraphId) !== null
+  missingNodesStore.removeMissingNodesByNodeId(
+    rootGraphId,
+    String(match.nodeId),
+  )
+  if (hadMissingNodes)
+    useExecutionErrorStore().retireResolvedMissingNodePromptError(rootGraphId)
+  return true
 }
 
 export function useNodeReplacement() {
   const toast = useToast()
+
+  function replaceInstalledNodes(nodes: readonly LGraphNode[]): void {
+    const { canvas, rootGraph } = useApp()
+    const graph = canvas.graph
+    if (!graph || canvas.state.readOnly) return
+
+    const store = useNodeReplacementStore()
+    const changeTracker = useWorkflowStore().activeWorkflow?.changeTracker
+    changeTracker?.beforeChange()
+    let failed = false
+    let replaced = false
+    try {
+      for (const node of nodes) {
+        if (node.graph !== graph) continue
+        const replacement = store.getInstalledNodeReplacement(node)
+        if (!replacement) continue
+        try {
+          if (!replacePlaceholder(node, replacement)) {
+            failed = true
+            continue
+          }
+          replaced = true
+          const newNode = graph.getNodeById(node.id)
+          if (newNode && canvas.selectedItems.has(node)) {
+            canvas.deselect(node)
+            canvas.selectItems([newNode], true)
+          }
+        } catch (error) {
+          failed = true
+          reportError(error, {
+            surface: 'graph',
+            errorType: 'failure_replacing_installed_node',
+          })
+        }
+      }
+      if (replaced) {
+        rootGraph.updateExecutionOrder()
+        graph.setDirtyCanvas(true, true)
+      }
+    } finally {
+      changeTracker?.afterChange()
+    }
+    if (failed) {
+      toast.error(t('g.error'), {
+        description: t('nodeReplacement.replaceFailed'),
+      })
+    }
+  }
 
   function replaceNodesInPlace(selectedTypes: MissingNodeType[]): string[] {
     const replacedTypes: string[] = []
     const failedTypes = new Set<string>()
     let replacementFailed: true | undefined
     let anyNodeReplaced = false
-    const graph = app.rootGraph
+    const graph = viewedRootGraph()
+    if (!graph) return replacedTypes
     const recordReplacementFailure = (type: string) => {
       replacementFailed = true
       failedTypes.add(type)
@@ -441,80 +659,30 @@ export function useNodeReplacement() {
       useWorkflowStore().activeWorkflow?.changeTracker ?? null
     changeTracker?.beforeChange()
 
-    // Target types come from node_replacements fetched at workflow load time
-    // and the missing nodes detected at that point — not from the current
-    // registered_node_types. This ensures replacement still works even if
-    // the user has since installed the missing node pack.
-    // Also include sanitized variants so that when the fallback path reads
-    // n.type (which app.ts may have already run through sanitizeNodeName),
-    // we can still match against the original type stored in selectedTypes.
     const targetTypes = new Set([
       ...selectedTypes.map((t) => (typeof t === 'string' ? t : t.type)),
       ...selectedTypes.map((t) =>
-        sanitizeNodeName(typeof t === 'string' ? t : t.type)
-      )
+        stripUnsafeNodeNameCharacters(typeof t === 'string' ? t : t.type),
+      ),
     ])
 
     try {
       const placeholders = collectAllNodes(graph, (n) => {
-        if (!n.last_serialization) return false
-        // Prefer the original serialized type; fall back to the live type
-        // for nodes whose serialization predates the type field.
-        // n.type may have been sanitized by app.ts (HTML special chars stripped);
-        // the sanitized variants in targetTypes ensure we still match correctly.
-        const originalType = n.last_serialization.type || n.type
+        if (!n.last_serialization && !nodeDefinition(n)?.deprecated)
+          return false
+        const originalType = n.last_serialization?.type || n.type
         return !!originalType && targetTypes.has(originalType)
       })
 
-      for (const node of placeholders) {
-        const match = findMatchingType(node, selectedTypes)
+      for (const node of new Set(placeholders)) {
+        const match = findMatchingType(graph, node, selectedTypes)
         if (!match?.replacement) continue
 
-        const replacement = match.replacement
-        const nodeGraph = node.graph
-        if (!nodeGraph) {
-          recordReplacementFailure(match.type)
-          continue
-        }
-
-        const idx = nodeGraph._nodes.indexOf(node)
-        if (idx === -1) {
-          recordReplacementFailure(match.type)
-          continue
-        }
-
-        const newNode = LiteGraph.createNode(replacement.new_node_id)
-        if (!newNode) {
-          recordReplacementFailure(match.type)
-          continue
-        }
-
-        const hasMapping =
-          replacement.input_mapping != null ||
-          replacement.output_mapping != null
-
-        const effectiveReplacement = hasMapping
-          ? replacement
-          : {
-              ...replacement,
-              ...generateDefaultMapping(
-                node.last_serialization ?? node.serialize(),
-                newNode
-              )
-            }
-        const replaced = replaceWithMapping(
-          node,
-          newNode,
-          effectiveReplacement,
-          nodeGraph,
-          idx
-        )
-        if (!replaced) {
+        if (!replaceMissingNode(node, match, match.replacement)) {
           recordReplacementFailure(match.type)
           continue
         }
         anyNodeReplaced = true
-
         if (
           !failedTypes.has(match.type) &&
           !replacedTypes.includes(match.type)
@@ -523,35 +691,29 @@ export function useNodeReplacement() {
         }
       }
 
-      if (anyNodeReplaced) {
-        graph.updateExecutionOrder()
-        graph.setDirtyCanvas(true, true)
-      }
-
       if (replacedTypes.length > 0) {
         toast.success(t('g.success'), {
           description: t('nodeReplacement.replacedAllNodes', {
-            count: replacedTypes.length
+            count: replacedTypes.length,
           }),
-          duration: 3000
+          duration: 3000,
         })
       }
       if (replacementFailed) {
         toast.error(t('g.error'), {
-          description: t('nodeReplacement.replaceFailed')
+          description: t('nodeReplacement.replaceFailed'),
         })
       }
     } catch (error) {
       console.error('Failed to replace nodes:', error)
+      toast.error(t('g.error'), {
+        description: t('nodeReplacement.replaceFailed'),
+      })
+    } finally {
       if (anyNodeReplaced) {
         graph.updateExecutionOrder()
         graph.setDirtyCanvas(true, true)
       }
-      toast.error(t('g.error'), {
-        description: t('nodeReplacement.replaceFailed')
-      })
-      return replacedTypes
-    } finally {
       changeTracker?.afterChange()
     }
 
@@ -563,10 +725,10 @@ export function useNodeReplacement() {
    * replaced types from pending warnings and rendered state.
    */
   function replaceGroup(group: ReplacementGroup): void {
+    const rootGraph = viewedRootGraph()
     const replaced = replaceNodesInPlace(group.nodeTypes)
-    if (replaced.length > 0) {
-      removeReplacedMissingNodeTypes(replaced)
-    }
+    if (rootGraph)
+      removeReplacedServerTypes(rootGraph, group.nodeTypes, replaced)
   }
 
   /**
@@ -575,15 +737,15 @@ export function useNodeReplacement() {
    */
   function replaceAllGroups(groups: ReplacementGroup[]): void {
     const allNodeTypes = groups.flatMap((g) => g.nodeTypes)
+    const rootGraph = viewedRootGraph()
     const replaced = replaceNodesInPlace(allNodeTypes)
-    if (replaced.length > 0) {
-      removeReplacedMissingNodeTypes(replaced)
-    }
+    if (rootGraph) removeReplacedServerTypes(rootGraph, allNodeTypes, replaced)
   }
 
   return {
+    replaceInstalledNodes,
     replaceNodesInPlace,
     replaceGroup,
-    replaceAllGroups
+    replaceAllGroups,
   }
 }

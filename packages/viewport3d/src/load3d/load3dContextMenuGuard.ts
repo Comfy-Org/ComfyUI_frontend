@@ -3,7 +3,7 @@ import type { Point2D as PointerPosition } from '@comfyorg/shared-frontend-utils
 function exceedsClickThreshold(
   start: PointerPosition,
   end: PointerPosition,
-  threshold: number
+  threshold: number,
 ): boolean {
   return (end.x - start.x) ** 2 + (end.y - start.y) ** 2 > threshold ** 2
 }
@@ -16,7 +16,7 @@ type ContextMenuGuardOptions = {
 export function attachContextMenuGuard(
   target: HTMLElement,
   onMenu: (event: MouseEvent) => void,
-  { isDisabled = () => false, dragThreshold = 5 }: ContextMenuGuardOptions = {}
+  { isDisabled = () => false, dragThreshold = 5 }: ContextMenuGuardOptions = {},
 ): () => void {
   const abort = new AbortController()
   const { signal } = abort
@@ -32,7 +32,7 @@ export function attachContextMenuGuard(
         moved = false
       }
     },
-    { signal }
+    { signal },
   )
 
   target.addEventListener(
@@ -43,13 +43,13 @@ export function attachContextMenuGuard(
         exceedsClickThreshold(
           start,
           { x: e.clientX, y: e.clientY },
-          dragThreshold
+          dragThreshold,
         )
       ) {
         moved = true
       }
     },
-    { signal }
+    { signal },
   )
 
   target.addEventListener(
@@ -62,7 +62,7 @@ export function attachContextMenuGuard(
         exceedsClickThreshold(
           start,
           { x: e.clientX, y: e.clientY },
-          dragThreshold
+          dragThreshold,
         )
 
       moved = false
@@ -73,7 +73,7 @@ export function attachContextMenuGuard(
       e.stopPropagation()
       onMenu(e)
     },
-    { signal }
+    { signal },
   )
 
   return () => abort.abort()

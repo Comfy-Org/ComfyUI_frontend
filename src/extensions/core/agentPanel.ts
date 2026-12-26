@@ -1,76 +1,51 @@
-import { whenever } from '@vueuse/core'
-import { storeToRefs } from 'pinia'
-import { computed, ref, watch } from 'vue'
-
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import type {
   AgentConsentNotOfferedReason,
   AgentConsentOfferExit,
-  AgentConsentOfferStage
+  AgentConsentOfferStage,
 } from '@comfyorg/telemetry/types'
+import { tryOnScopeDispose, useEventListener, whenever } from '@vueuse/core'
+import { storeToRefs } from 'pinia'
+import { computed, ref, watch } from 'vue'
+
+import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { isCloud } from '@/platform/distribution/types'
+import { useExtensionService } from '@/platform/extensions/services/extensionService'
+import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
+import { rateLimitedReadReporting } from '@/platform/settings/globalSettingsApi'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useFirstRunEntry } from '@/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry'
+import { useDialogStore } from '@/stores/dialogStore'
+import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import {
   CONSENT_DIALOG_KEY,
-  useAgentConsent
+  useAgentConsent,
 } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
-import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent/services/agent/workflowTabActivityTracker'
-import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
-import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
-import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import {
-  notifyRestoreMintersAfterGraphConfigure,
-  notifyRestoreMintersBeforeGraphLoad,
-  notifyRestoreMintersGraphLoadError
-} from '@/workbench/extensions/agent/crdt/restoreOpMinter'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useExtensionService } from '@/platform/extensions/services/extensionService'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+  automaticActivationVisitsComplete,
+  claimAutomaticActivationVisit,
+  isAutomaticPanelOpensEndedEvent,
+  onAutomaticPanelOpensEnded,
+} from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
+import { hostAllowsAgentAutoOpen } from '@/workbench/extensions/agent/services/agent/hostAgentAutoOpen'
 import {
   clearPendingSignInAccept,
   hasPendingSignInAccept,
-  takePendingSignInAccept
+  takePendingSignInAccept,
 } from '@/workbench/extensions/agent/services/agent/pendingSignInAccept'
+import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent/services/agent/workflowTabActivityTracker'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
-import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
-import { useDialogStore } from '@/stores/dialogStore'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
-
-const ACTIVATION_VISITS_STORAGE_KEY = 'Comfy.AgentPanel.activationVisits'
-const AUTOMATIC_ACTIVATION_VISITS = 2
-
-function claimAutomaticActivationVisit(): boolean {
-  try {
-    const storedVisits = Number(
-      localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY) ?? 0
-    )
-    const priorVisits =
-      Number.isSafeInteger(storedVisits) && storedVisits >= 0 ? storedVisits : 0
-    if (priorVisits >= AUTOMATIC_ACTIVATION_VISITS) return false
-
-    localStorage.setItem(ACTIVATION_VISITS_STORAGE_KEY, String(priorVisits + 1))
-    return true
-  } catch {
-    return false
-  }
-}
-
-function automaticActivationVisitsComplete(): boolean {
-  try {
-    const storedVisits = Number(
-      localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY) ?? 0
-    )
-    return Number.isSafeInteger(storedVisits)
-      ? storedVisits >= AUTOMATIC_ACTIVATION_VISITS
-      : false
-  } catch {
-    // Storage failures must not turn into an unbounded automatic opener.
-    return true
-  }
-}
+import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
+import {
+  agentConsentFailureReport,
+  useAgentConsentStore,
+} from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 let registered = false
 
@@ -80,28 +55,23 @@ export function registerAgentPanelExtension(): void {
   useExtensionService().registerExtension({
     name: 'Comfy.AgentPanel',
     beforeLoadGraph() {
-      notifyRestoreMintersBeforeGraphLoad()
       useCanvasStore().stopNodePicking()
     },
     afterLoadGraph(app) {
       const composer = useAgentComposerStore()
       if (composer.nodeScope !== useWorkflowStore().activeWorkflow?.instanceId)
         return
+      const rootGraph = app.rootGraphOrUndefined
+      if (!rootGraph) return
       composer.setNodes(
         composer.nodes.flatMap((reference) => {
           const node = getNodeByLocatorId(
-            app.rootGraph,
-            selectedNodeKey(reference)
+            rootGraph,
+            reference.locatorId ?? reference.id,
           )
           return node ? [{ ...reference, title: node.title }] : []
-        })
+        }),
       )
-    },
-    onGraphLoadError() {
-      notifyRestoreMintersGraphLoadError()
-    },
-    afterConfigureGraph() {
-      notifyRestoreMintersAfterGraphConfigure()
     },
     setup() {
       const agentPanelStore = useAgentPanelStore()
@@ -112,9 +82,17 @@ export function registerAgentPanelExtension(): void {
       const { resolvedUserInfo, isLoggedIn, isAuthInitialized } =
         useCurrentUser()
       const { withConsent, resumeAcceptAfterReload } = useAgentConsent()
-      const { firstRunHoldsScreen, whenStartupDecided } = useFirstRunEntry()
+      const {
+        firstRunHoldsScreen,
+        isStartupDecided,
+        isLocalFirstRun,
+        whenStartupDecided,
+      } = useFirstRunEntry()
       const onboardingTourStore = useOnboardingTourStore()
       const dialogStore = useDialogStore()
+      const firstSessionDeferralScope = localFirstSessionDeferralScope(
+        resolvedUserInfo.value?.id,
+      )
       registerWorkflowTabActivityTracker(enabled)
 
       watch(
@@ -122,7 +100,7 @@ export function registerAgentPanelExtension(): void {
         (value) => {
           agentPanelStore.consentAccepted = value
         },
-        { immediate: true, flush: 'sync' }
+        { immediate: true, flush: 'sync' },
       )
 
       const screenBusyReason = (): 'tour_active' | 'dialog_open' | null =>
@@ -157,7 +135,7 @@ export function registerAgentPanelExtension(): void {
       const reportedExits = new Set<string>()
       const reportOfferExit = (
         exit: AgentConsentOfferExit,
-        stage: AgentConsentOfferStage
+        stage: AgentConsentOfferStage,
       ): void => {
         const retryArmed = offerHeld.value
         const key = `${stage}:${exit}:${retryArmed}`
@@ -166,18 +144,102 @@ export function registerAgentPanelExtension(): void {
         useTelemetry()?.trackAgentConsentOfferExited({
           exit,
           stage,
-          retry_armed: retryArmed
+          retry_armed: retryArmed,
         })
+      }
+
+      let firstSessionDeferred: boolean | undefined
+      const deferringFirstSession = (): boolean => {
+        firstSessionDeferred ??=
+          !isCloud &&
+          isLocalFirstRun.value &&
+          claimFirstSessionDeferral(firstSessionDeferralScope)
+        return firstSessionDeferred
+      }
+      holdRestoredOpenUntilStartupDecided()
+      useEventListener(window, 'storage', (event) => {
+        if (
+          !event.isTrusted ||
+          event.key !== 'Comfy.AgentPanel.open' ||
+          event.newValue !== 'true' ||
+          isCloud ||
+          isStartupDecided.value ||
+          agentPanelStore.isOpen ||
+          !isLocalFirstRun.value
+        )
+          return
+        queueMicrotask(agentPanelStore.holdRestoredOpen)
+      })
+
+      function holdRestoredOpenUntilStartupDecided(): void {
+        if (isCloud || !agentPanelStore.isOpen) return
+        if (useSettingStore().get('Comfy.TutorialCompleted')) return
+        if (firstSessionDeferralClaimed(firstSessionDeferralScope)) return
+        agentPanelStore.holdRestoredOpen()
+        whenStartupDecided()
+          .then((decided) => {
+            if (!decided || deferringFirstSession()) return
+            agentPanelStore.releaseRestoredOpen()
+          })
+          .catch((error: unknown) => {
+            agentPanelStore.releaseRestoredOpen()
+            reportError(error, {
+              surface: 'agent',
+              errorType: 'failure_holding_restored_agent_panel',
+            })
+          })
       }
 
       const consentCardSeenIn = new Set<string>()
       const launchInActivationWindow = !automaticActivationVisitsComplete()
+      const scopesEndedThisPage = new Set<string>()
+      let pendingDismissal: { accountId: string | undefined } | null = null
+      const dismissalAccountId = (): string | undefined =>
+        isAuthInitialized.value ? resolvedUserInfo.value?.id : undefined
+      const resolvedScope = (): string | null =>
+        isAuthInitialized.value ? introductionStore.scope : null
+      const endStartupOfferForThisScope = (): void => {
+        const scope = resolvedScope()
+        if (scope !== null) scopesEndedThisPage.add(scope)
+        else pendingDismissal = { accountId: dismissalAccountId() }
+      }
+      tryOnScopeDispose(onAutomaticPanelOpensEnded(endStartupOfferForThisScope))
+      useEventListener(window, 'storage', (event) => {
+        if (isAutomaticPanelOpensEndedEvent(event))
+          endStartupOfferForThisScope()
+      })
+      watch(
+        [resolvedScope, dismissalAccountId],
+        ([scope, accountId]) => {
+          if (!pendingDismissal) return
+          if (
+            pendingDismissal.accountId !== undefined &&
+            pendingDismissal.accountId !== accountId
+          ) {
+            pendingDismissal = null
+            return
+          }
+          if (scope === null) {
+            pendingDismissal.accountId = accountId
+            return
+          }
+          pendingDismissal = null
+          scopesEndedThisPage.add(scope)
+        },
+        { flush: 'sync' },
+      )
+      const startupOfferAnswered = (): boolean => {
+        const scope = resolvedScope()
+        return scope === null
+          ? pendingDismissal !== null
+          : scopesEndedThisPage.has(scope)
+      }
       whenever(
         () => dialogStore.isDialogOpen(CONSENT_DIALOG_KEY),
         () => {
           const { scope } = introductionStore
           if (scope) consentCardSeenIn.add(scope)
-        }
+        },
       )
 
       let signedInThisPage = false
@@ -186,7 +248,7 @@ export function registerAgentPanelExtension(): void {
         (loggedIn) => {
           if (loggedIn) signedInThisPage = true
         },
-        { immediate: true, flush: 'sync' }
+        { immediate: true, flush: 'sync' },
       )
 
       const sessionEnded = (): boolean => signedInThisPage && !isLoggedIn.value
@@ -246,6 +308,7 @@ export function registerAgentPanelExtension(): void {
         dropHold()
         agentPanelStore.suppressRestoredOpen()
         let shownOverClosedPanel = false
+        let cardShown = false
         void withConsent(
           'first_load',
           () => {
@@ -256,14 +319,23 @@ export function registerAgentPanelExtension(): void {
           },
           {
             canShow: () => {
+              // The panel can be closed while this offer waits on consent.
+              // Later passes are retries of a card the user already saw.
+              if (!cardShown && startupOfferAnswered()) {
+                reportOfferExit('activation_window_complete', 'offer')
+                return false
+              }
               const held = screenHolder()
               if (held) holdOffer(held)
               const showing =
                 held === null && agentPanelStore.enabled && !sessionEnded()
-              if (showing) shownOverClosedPanel = !agentPanelStore.isOpen
+              if (showing) {
+                cardShown = true
+                shownOverClosedPanel = !agentPanelStore.isOpen
+              }
               return showing
-            }
-          }
+            },
+          },
         ).finally(() => finishAutomaticOffer(offeredIdentity))
       }
 
@@ -272,15 +344,27 @@ export function registerAgentPanelExtension(): void {
           dropHold()
           return false
         }
-        if (!launchInActivationWindow) {
+        if (!hostAllowsAgentAutoOpen()) {
+          reportOfferExit('host_declined', 'startup')
+          dropHold()
+          return false
+        }
+        if (!launchInActivationWindow || startupOfferAnswered()) {
           reportOfferExit('activation_window_complete', 'startup')
           dropHold()
           return false
         }
-        if (introductionStore.canRecordResponse()) return true
-        withholdOffer('storage_unavailable')
-        dropHold()
-        return false
+        if (!introductionStore.canRecordResponse()) {
+          withholdOffer('storage_unavailable')
+          dropHold()
+          return false
+        }
+        if (deferringFirstSession()) {
+          withholdOffer('first_session_deferred')
+          dropHold()
+          return false
+        }
+        return true
       }
 
       const offerWhenStartupDecided = (): void => {
@@ -301,7 +385,7 @@ export function registerAgentPanelExtension(): void {
             reportOfferExit('startup_probe_failed', 'startup')
             reportError(error, {
               surface: 'agent',
-              errorType: 'agent_consent_auto_offer_failure'
+              errorType: 'agent_consent_auto_offer_failure',
             })
           })
       }
@@ -316,6 +400,8 @@ export function registerAgentPanelExtension(): void {
           .then((decided) => {
             if (decided && agentPanelStore.enabled) {
               activationOffered = true
+              if (deferringFirstSession()) return
+              if (!hostAllowsAgentAutoOpen()) return
               if (claimAutomaticActivationVisit() && !agentPanelStore.isOpen)
                 agentPanelStore.open('activation')
             }
@@ -323,7 +409,7 @@ export function registerAgentPanelExtension(): void {
           .catch((error: unknown) => {
             reportError(error, {
               surface: 'agent',
-              errorType: 'agent_panel_activation_failure'
+              errorType: 'agent_panel_activation_failure',
             })
           })
           .finally(() => {
@@ -346,10 +432,10 @@ export function registerAgentPanelExtension(): void {
         if (!accountId || workspaceStore.isSwitching)
           return hasPendingSignInAccept()
         pendingAcceptChecked = true
-        const draft = takePendingSignInAccept()
-        if (draft === null || accountId !== pendingAcceptAccount) return false
+        const pending = takePendingSignInAccept()
+        if (pending === null || accountId !== pendingAcceptAccount) return false
         resumingAccept = true
-        void resumeAcceptAfterReload(draft).finally(() => {
+        void resumeAcceptAfterReload(pending).finally(() => {
           resumingAccept = false
           loadConsentIfEligible()
         })
@@ -379,7 +465,12 @@ export function registerAgentPanelExtension(): void {
             reportOfferExit('consent_read_failed', 'load')
             reportError(error, {
               surface: 'agent',
-              errorType: 'agent_consent_setting_load_failure'
+              errorType: 'agent_consent_setting_load_failure',
+              ...agentConsentFailureReport(
+                error,
+                'agent_consent_setting_load_failure',
+              ),
+              ...rateLimitedReadReporting(error),
             })
           })
       }
@@ -387,26 +478,26 @@ export function registerAgentPanelExtension(): void {
         [
           () => resolvedUserInfo.value?.id,
           () => consentStore.identity,
-          () => isAuthInitialized.value
+          () => isAuthInitialized.value,
         ],
-        loadConsentIfEligible
+        loadConsentIfEligible,
       )
 
       whenever(
         () => offerHeld.value && screenIsClear.value,
         () => {
           loadConsentIfEligible()
-        }
+        },
       )
       setupFlagGate(loadConsentIfEligible, openWhenStartupDecided)
-    }
+    },
   })
   registered = true
 }
 
 function setupFlagGate(
   loadConsentIfEligible: () => void,
-  openWhenStartupDecided: () => void
+  openWhenStartupDecided: () => void,
 ): void {
   const agentPanelStore = useAgentPanelStore()
   const devForcedOn =
@@ -416,8 +507,10 @@ function setupFlagGate(
   watch(
     () =>
       [
-        devForcedOn || agentPanelStore.comfyAgent?.state === 'ready',
-        agentPanelStore.comfyAgent
+        devForcedOn ||
+          (agentPanelStore.comfyAgent?.state === 'ready' &&
+            !agentPanelStore.onCustomDeployment),
+        agentPanelStore.comfyAgent,
       ] as const,
     ([enabled]) => {
       agentPanelStore.enabled = enabled
@@ -425,13 +518,38 @@ function setupFlagGate(
       openWhenStartupDecided()
       if (!enabled) useCanvasStore().stopNodePicking()
     },
-    { immediate: true }
+    { immediate: true },
   )
   watch(
     () => devForcedOn || agentPanelStore.flagsSettled,
     (settled) => {
       agentPanelStore.gateSettled = settled
     },
-    { immediate: true }
+    { immediate: true },
   )
+}
+
+const FIRST_SESSION_DEFERRED_STORAGE_KEY =
+  'Comfy.AgentPanel.firstSessionDeferred'
+
+function localFirstSessionDeferralScope(accountId?: string): string {
+  if (safeLocalStorage.backend !== 'localStorage') return accountId ?? 'default'
+  return safeLocalStorage.getItem('Comfy.userId') ?? accountId ?? 'default'
+}
+
+function firstSessionDeferralKey(scope: string): string {
+  return `${FIRST_SESSION_DEFERRED_STORAGE_KEY}.${scope}`
+}
+
+function claimFirstSessionDeferral(scope: string): boolean {
+  if (firstSessionDeferralClaimed(scope)) return false
+  return (
+    safeLocalStorage.setItem(firstSessionDeferralKey(scope), 'true') === 'ok'
+  )
+}
+
+function firstSessionDeferralClaimed(scope: string): boolean {
+  if (safeLocalStorage.backend !== 'localStorage') return true
+  const stored = safeLocalStorage.read(firstSessionDeferralKey(scope))
+  return !stored.ok || stored.value !== null
 }

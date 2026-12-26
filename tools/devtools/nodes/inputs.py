@@ -350,6 +350,36 @@ class NodeWithPreAttachLegacyWidgets:
         return ()
 
 
+class NodeWithOverdrawLegacyWidget:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": { "marker": ("INT", { "widgetType": "DEVTOOLSOVERDRAWWIDGET" }) }
+        }
+
+    RETURN_TYPES = ()
+    FUNCTION = "node_with_overdraw_legacy_widget"
+    CATEGORY = "DevTools"
+    DESCRIPTION = "A node with a legacy widget that asks for overdraw"
+
+    def node_with_overdraw_legacy_widget(self):
+        return ()
+
+
+class NodeWithUnresolvedDuplicateWidgets:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {}}
+
+    RETURN_TYPES = ()
+    FUNCTION = "node_with_unresolved_duplicate_widgets"
+    CATEGORY = "DevTools"
+    DESCRIPTION = "A node whose web extension adds widgets for a duplicate-name collision"
+
+    def node_with_unresolved_duplicate_widgets(self):
+        return ()
+
+
 class NodeWithComparerWidget:
     @classmethod
     def INPUT_TYPES(cls):
@@ -441,6 +471,27 @@ class PreviewBridge:
         return ()
 
 
+class PlagueKindSimulacrum:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "image_slot": (["imaginary-cat.png"],),
+            "video_slot": (["stunt-potato.webm"],),
+            "caption": ("STRING", {
+                "multiline": True,
+                "default": "Test-only impersonator. No media was harmed (or loaded).",
+            }),
+        }}
+
+    RETURN_TYPES = ()
+    FUNCTION = "pretend"
+    CATEGORY = "DevTools/Definitely Fake"
+    DESCRIPTION = "Test-only PlagueKind-style DOM tabs. Zero plagues, zero media processing."
+
+    def pretend(self, image_slot, video_slot, caption):
+        return ()
+
+
 class NodeWithPriceBadge(IO.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -483,6 +534,28 @@ class NodeWithNumericCombo(IO.ComfyNode):
 
     @classmethod
     async def execute(cls, duration):
+        return IO.NodeOutput()
+
+
+class NodeWithAdvancedSocketInput(IO.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return IO.Schema(
+            node_id="DevToolsNodeWithAdvancedSocketInput",
+            display_name="Node With Advanced Socket Input",
+            category="DevTools",
+            description="A node with an advanced input that has no widget",
+            inputs=[
+                IO.Image.Input("image"),
+                IO.Mask.Input("mask", optional=True, advanced=True),
+                IO.Int.Input(
+                    "iteration_outer", optional=True, force_input=True, advanced=True
+                ),
+            ],
+        )
+
+    @classmethod
+    async def execute(cls, image, mask=None, iteration_outer=None):
         return IO.NodeOutput()
 
 
@@ -536,6 +609,35 @@ class NodeWithDynamicGroup(IO.ComfyNode):
         return IO.NodeOutput(json.dumps({"before": before, "loras": loras, "after": after}))
 
 
+class NodeWithManyWidgets(IO.ComfyNode):
+    WIDGETS_PER_TYPE = 8
+
+    @classmethod
+    def define_schema(cls):
+        return IO.Schema(
+            node_id="DevToolsNodeWithManyWidgets",
+            display_name="Node With Many Widgets",
+            category="DevTools",
+            description="A node with 40 native widgets of mixed types",
+            inputs=[
+                widget
+                for index in range(cls.WIDGETS_PER_TYPE)
+                for widget in (
+                    IO.Int.Input(f"int_{index}", default=index, min=0, max=100, tooltip="An integer"),
+                    IO.Float.Input(f"float_{index}", default=0.5, min=0.0, max=1.0, step=0.01, tooltip="A float"),
+                    IO.Combo.Input(f"combo_{index}", options=["first", "second", "third"], tooltip="A choice"),
+                    IO.Boolean.Input(f"boolean_{index}", default=False, tooltip="A toggle"),
+                    IO.String.Input(f"string_{index}", default="text", tooltip="A line of text"),
+                )
+            ],
+            outputs=[IO.String.Output("text")],
+        )
+
+    @classmethod
+    def execute(cls, **widgets):
+        return IO.NodeOutput(widgets["string_0"])
+
+
 class TestBranchNode(IO.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -580,16 +682,21 @@ NODE_CLASS_MAPPINGS = {
     "DevToolsNodeWithV2ComboInput": NodeWithV2ComboInput,
     "DevToolsNodeWithLegacyWidget": NodeWithLegacyWidget,
     "DevToolsNodeWithPreAttachLegacyWidgets": NodeWithPreAttachLegacyWidgets,
+    "DevToolsNodeWithOverdrawLegacyWidget": NodeWithOverdrawLegacyWidget,
+    "DevToolsNodeWithUnresolvedDuplicateWidgets": NodeWithUnresolvedDuplicateWidgets,
     "DevToolsNodeWithComparerWidget": NodeWithComparerWidget,
     "DevToolsNodeWithHiddenAriaDialog": NodeWithHiddenAriaDialog,
     "DevToolsWASPause": WASPause,
     "DevToolsRefModLoader": RefModLoader,
     "DevToolsPreviewBridge": PreviewBridge,
     "DevToolsFancyTimer": FancyTimer,
+    "DevToolsPlagueKindSimulacrum": PlagueKindSimulacrum,
     "DevToolsNodeWithPriceBadge": NodeWithPriceBadge,
     "DevToolsNodeWithNumericCombo": NodeWithNumericCombo,
+    "DevToolsNodeWithAdvancedSocketInput": NodeWithAdvancedSocketInput,
     "DevToolsNodeWithDynamicCombo": NodeWithDynamicCombo,
     "DevToolsBranchNode": TestBranchNode,
+    "DevToolsNodeWithManyWidgets": NodeWithManyWidgets,
 }
 
 if hasattr(_io, "_DynamicGroup"):
@@ -613,16 +720,21 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "DevToolsNodeWithV2ComboInput": "Node With V2 Combo Input",
     "DevToolsNodeWithLegacyWidget": "Node With Legacy Widget",
     "DevToolsNodeWithPreAttachLegacyWidgets": "Node With Pre-Attach Legacy Widgets",
+    "DevToolsNodeWithOverdrawLegacyWidget": "Node With Overdraw Legacy Widget",
+    "DevToolsNodeWithUnresolvedDuplicateWidgets": "Node With Unresolved Duplicate Widgets",
     "DevToolsNodeWithComparerWidget": "Node With Comparer Widget",
     "DevToolsNodeWithHiddenAriaDialog": "Node With Hidden ARIA Dialog",
     "DevToolsWASPause": "WAS Pause Compatibility",
     "DevToolsRefModLoader": "RefMod Loader Compatibility",
     "DevToolsPreviewBridge": "Preview Bridge Compatibility",
     "DevToolsFancyTimer": "Fancy Timer Compatibility",
+    "DevToolsPlagueKindSimulacrum": "PlagueKind-ish (TEST ONLY, zero plagues)",
     "DevToolsNodeWithPriceBadge": "Node With Price Badge",
     "DevToolsNodeWithNumericCombo": "Node With Numeric Combo",
+    "DevToolsNodeWithAdvancedSocketInput": "Node With Advanced Socket Input",
     "DevToolsNodeWithDynamicCombo": "Node With Dynamic Combo",
     "DevToolsBranchNode": "Test Branch Node",
+    "DevToolsNodeWithManyWidgets": "Node With Many Widgets",
 }
 
 __all__ = [

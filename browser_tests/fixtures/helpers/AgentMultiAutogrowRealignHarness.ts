@@ -1,37 +1,23 @@
-import type { Locator, Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
-import type { JobsListResponse } from '@comfyorg/ingest-types'
 import type {
   ModelFolderInfo,
-  PromptResponse
+  PromptResponse,
 } from '@comfyorg/api-client/types'
-import type {
-  ComfyApiWorkflow,
-  WorkflowJSON04
-} from '@comfyorg/graph-model/workflowSchema'
-import {
-  zComfyApiWorkflow,
-  zComfyWorkflow
-} from '@comfyorg/graph-model/workflowSchema'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type {
-  AgentMessages,
-  AgentRunModePreference,
-  AgentTurnAccepted
-} from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
-import { bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
+  ComfyApiWorkflow,
+  WorkflowJSON04,
+} from '@comfyorg/graph-model/workflowSchema'
+import {
+  zComfyApiWorkflow,
+  zComfyWorkflow,
+} from '@comfyorg/graph-model/workflowSchema'
+import type { JobsListResponse } from '@comfyorg/ingest-types'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
+import { bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
-import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
-import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import {
   CONNECTED_SOCKET_SLOTS,
   EXPECTED_TARGETS,
@@ -47,10 +33,24 @@ import {
   catalog,
   nodeDef,
   seed,
-  sourceNodeDef
+  sourceNodeDef,
 } from '@e2e/fixtures/data/agent/agentCrdtMultiAutogrowRealignFixture'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
+import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
+import { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
+import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { Locator, Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import type {
+  AgentMessages,
+  AgentRunModePreference,
+  AgentTurnAccepted,
+} from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 export const SENTINEL_PROMPT = 'multi-autogrow-realign-sentinel-prompt'
 export const SENTINEL_WIDTH = 777
@@ -111,13 +111,13 @@ export class AgentMultiAutogrowRealignHarness {
 
   constructor(
     private readonly page: Page,
-    options: { socketSid?: string } = {}
+    options: { socketSid?: string } = {},
   ) {
     this.hostSocket = new AgentFollowerHostSocket(
       page,
       WORKFLOW_ID,
       this.host,
-      'apply'
+      'apply',
     )
     if (options.socketSid !== undefined)
       this.hostSocket.reportSocketSid(options.socketSid)
@@ -129,34 +129,36 @@ export class AgentMultiAutogrowRealignHarness {
     this.sourceNode = this.vueNodes.getNodeLocator(String(SOURCE_NODE_ID))
     this.targetNode = this.vueNodes.getNodeLocator(TARGET_ID)
     this.promptField = this.targetNode.getByRole('textbox', { name: 'prompt' })
-    this.widthInput = this.vueNodes.getInputNumberControls(
-      this.targetNode.getByLabel('width', { exact: true }).first()
-    ).input
-    this.heightInput = this.vueNodes.getInputNumberControls(
-      this.targetNode.getByLabel('height', { exact: true }).first()
-    ).input
+    this.widthInput = this.targetNode.getByRole('spinbutton', {
+      name: 'width',
+      exact: true,
+    })
+    this.heightInput = this.targetNode.getByRole('spinbutton', {
+      name: 'height',
+      exact: true,
+    })
   }
 
   async setUp(
-    options: { settings?: Record<string, unknown> } = {}
+    options: { settings?: Record<string, unknown> } = {},
   ): Promise<void> {
     const { page } = this
     await page.route('**/api/object_info', (route) =>
       route.fulfill(
         jsonRoute({
           [SOURCE_NODE_TYPE]: sourceNodeDef,
-          [NODE_TYPE]: nodeDef
-        })
-      )
+          [NODE_TYPE]: nodeDef,
+        }),
+      ),
     )
 
     const folders: ModelFolderInfo[] = []
     await page.route('**/api/experiment/models', (route) =>
-      route.fulfill(jsonRoute(folders))
+      route.fulfill(jsonRoute(folders)),
     )
     const jobs: JobsListResponse = {
       jobs: [],
-      pagination: { offset: 0, limit: 200, total: 0, has_more: false }
+      pagination: { offset: 0, limit: 200, total: 0, has_more: false },
     }
     await page.route('**/api/jobs?*', (route) => route.fulfill(jsonRoute(jobs)))
 
@@ -164,19 +166,19 @@ export class AgentMultiAutogrowRealignHarness {
 
     const threadList = emptyAgentThreadList()
     await page.route('**/api/agent/threads?*', (route) =>
-      route.fulfill(jsonRoute(threadList))
+      route.fulfill(jsonRoute(threadList)),
     )
     const runModePreference: AgentRunModePreference = {
       mode: 'ask_approval',
-      credit_limit: null
+      credit_limit: null,
     }
     await page.route('**/api/agent/run-mode', (route) =>
-      route.fulfill(jsonRoute(runModePreference))
+      route.fulfill(jsonRoute(runModePreference)),
     )
     const turnAccepted: AgentTurnAccepted = {
       thread_id: THREAD_ID,
       message_id: MESSAGE_ID,
-      workflow_id: WORKFLOW_ID
+      workflow_id: WORKFLOW_ID,
     }
     let turnSent = false
     await page.route('**/api/agent/threads/*/messages', (route) => {
@@ -191,8 +193,8 @@ export class AgentMultiAutogrowRealignHarness {
                 thread_id: THREAD_ID,
                 turn_id: 'turn-1',
                 workflow_id: WORKFLOW_ID,
-                content: { text: 'hello' }
-              }
+                content: { text: 'hello' },
+              },
             ]
           : []
         return route.fulfill(jsonRoute(history))
@@ -201,7 +203,7 @@ export class AgentMultiAutogrowRealignHarness {
       return route.fulfill({
         status: 202,
         contentType: 'application/json',
-        body: JSON.stringify(turnAccepted)
+        body: JSON.stringify(turnAccepted),
       })
     })
 
@@ -210,11 +212,12 @@ export class AgentMultiAutogrowRealignHarness {
       settings: {
         'Comfy.VueNodes.Enabled': true,
         'Comfy.Graph.CanvasInfo': false,
-        ...options.settings
-      }
+        ...options.settings,
+      },
     })
 
     this.persistence = await mockSavedWorkflowPersistence(page, WORKFLOW_ID)
+    await mockAgentSavedWorkflowSidebarFile(page, WORKFLOW_ID, this.persistence)
 
     await page.route('**/api/prompt', (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
@@ -222,7 +225,7 @@ export class AgentMultiAutogrowRealignHarness {
       const response: PromptResponse = {
         prompt_id: 'b6c1a2d3-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
         number: 1,
-        node_errors: {}
+        node_errors: {},
       }
       return route.fulfill(jsonRoute(response))
     })
@@ -236,20 +239,19 @@ export class AgentMultiAutogrowRealignHarness {
     const original = this.persistence?.savedContent()
     if (original === undefined) throw new Error('workflow was not saved')
     this.persistence?.corruptSavedContent(
-      original.replaceAll(SENTINEL_PROMPT, replacement)
+      original.replaceAll(SENTINEL_PROMPT, replacement),
     )
   }
 
   expectedSavedLinkTargets(): readonly SavedLinkTarget[] {
     return EXPECTED_TARGETS.map(
-      ({ name }) => [TARGET_NODE_ID, name] as const satisfies SavedLinkTarget
+      ({ name }) => [TARGET_NODE_ID, name] as const satisfies SavedLinkTarget,
     )
   }
 
   async targetActiveWorkflow(): Promise<void> {
     await loadSeedIntoActiveTab(this.page, seed)
     await this.agentPanel.open()
-    await this.agentPanel.selectWorkflow()
   }
 
   async bindAndAwaitFirstTurn(): Promise<void> {
@@ -272,14 +274,14 @@ export class AgentMultiAutogrowRealignHarness {
       .getByRole('button', { name: enMessages.agent.send })
       .click()
     await expect(
-      this.panel.getByText(enMessages.agent.thinking).first()
+      this.panel.getByText(enMessages.agent.thinking).first(),
     ).toBeVisible()
     this.hostSocket.send({
       type: 'agent_message_done',
-      data: { message_id: MESSAGE_ID, thread_id: THREAD_ID }
+      data: { message_id: MESSAGE_ID, thread_id: THREAD_ID },
     })
     await expect(
-      this.panel.getByRole('button', { name: enMessages.agent.stop })
+      this.panel.getByRole('button', { name: enMessages.agent.stop }),
     ).toHaveCount(0)
   }
 
@@ -296,7 +298,7 @@ export class AgentMultiAutogrowRealignHarness {
             ?.name
         })
       },
-      EXPECTED_TARGETS.map(({ linkId }) => toLinkId(linkId))
+      EXPECTED_TARGETS.map(({ linkId }) => toLinkId(linkId)),
     )
   }
 
@@ -307,7 +309,7 @@ export class AgentMultiAutogrowRealignHarness {
         if (!app) throw new Error('window.app is not available')
         return app.graph.getNodeById(nodeId)?.findInputSlot(name) ?? -1
       },
-      { nodeId: toNodeId(TARGET_NODE_ID), name }
+      { nodeId: toNodeId(TARGET_NODE_ID), name },
     )
   }
 
@@ -319,14 +321,14 @@ export class AgentMultiAutogrowRealignHarness {
       const index = await this.resolveInputSlotIndex(name)
       expect(index).toBeGreaterThanOrEqual(0)
       await expect(this.vueNodes.getInputSlotRow(TARGET_ID, index)).toHaveClass(
-        /lg-slot--connected/
+        /lg-slot--connected/,
       )
     }
     for (const { name } of SPARE_SLOTS) {
       const index = await this.resolveInputSlotIndex(name)
       expect(index).toBeGreaterThanOrEqual(0)
       await expect(
-        this.vueNodes.getInputSlotRow(TARGET_ID, index)
+        this.vueNodes.getInputSlotRow(TARGET_ID, index),
       ).not.toHaveClass(/lg-slot--connected/)
     }
   }
@@ -351,7 +353,7 @@ export class AgentMultiAutogrowRealignHarness {
   }
 
   async expectSubmittedValuesNamedCorrectly(
-    expectedPrompt = SENTINEL_PROMPT
+    expectedPrompt = SENTINEL_PROMPT,
   ): Promise<void> {
     const inputs = await this.submitAndReadTargetInputs()
     expect(inputs.prompt).toBe(expectedPrompt)
@@ -378,13 +380,13 @@ export class AgentMultiAutogrowRealignHarness {
   applyRemoteWidget(widget: 'width' | 'height', value: number): void {
     this.hostSocket.send(
       this.host.apply([
-        { op: 'set_widget', node_id: TARGET_NODE_ID, widget, value }
-      ])
+        { op: 'set_widget', node_id: TARGET_NODE_ID, widget, value },
+      ]),
     )
   }
 
   async expectSentinelWidgetValues(
-    expectedPrompt = SENTINEL_PROMPT
+    expectedPrompt = SENTINEL_PROMPT,
   ): Promise<void> {
     await expect(this.promptField).toHaveValue(expectedPrompt)
     await expect(this.widthInput).toHaveValue(String(SENTINEL_WIDTH))
@@ -397,7 +399,7 @@ export class AgentMultiAutogrowRealignHarness {
         () =>
           this.host
             .projection()
-            .nodes.find((node) => node.id === TARGET_NODE_ID)?.widgets_values
+            .nodes.find((node) => node.id === TARGET_NODE_ID)?.widgets_values,
       )
       .toEqual([SENTINEL_PROMPT, SENTINEL_WIDTH, SENTINEL_HEIGHT])
   }
@@ -407,7 +409,7 @@ export class AgentMultiAutogrowRealignHarness {
     await new CommandHelper(this.page).executeCommand('Comfy.DuplicateWorkflow')
     await expect(this.topbar.tabs).toHaveCount(2)
     await expect(
-      this.topbar.getTab(1).and(this.topbar.getActiveTab())
+      this.topbar.getTab(1).and(this.topbar.getActiveTab()),
     ).toBeVisible()
   }
 
@@ -416,11 +418,11 @@ export class AgentMultiAutogrowRealignHarness {
     await this.topbar.newWorkflowButton.click()
     await expect(this.topbar.tabs).toHaveCount(2)
     await expect(
-      this.topbar.getTab(1).and(this.topbar.getActiveTab())
+      this.topbar.getTab(1).and(this.topbar.getActiveTab()),
     ).toBeVisible()
     await this.topbar.getTab(0).click()
     await expect(
-      this.topbar.getTab(0).and(this.topbar.getActiveTab())
+      this.topbar.getTab(0).and(this.topbar.getActiveTab()),
     ).toBeVisible()
     await this.topbar.dismissWorkflowPopover()
     await expect.poll(() => this.hostSocket.subscribeCount()).toBe(2)
@@ -434,14 +436,14 @@ export class AgentMultiAutogrowRealignHarness {
       (response) =>
         response.request().method() === 'POST' &&
         decodeURIComponent(new URL(response.url()).pathname).startsWith(
-          '/api/userdata/workflows/'
+          '/api/userdata/workflows/',
         ) &&
-        response.ok()
+        response.ok(),
     )
     await this.topbar.saveWorkflowAs(SAVED_WORKFLOW_NAME)
     const response = await saveResponse
     const workflow = zComfyWorkflow.parse(
-      JSON.parse(response.request().postData() ?? '{}')
+      JSON.parse(response.request().postData() ?? '{}'),
     )
     const target = workflow.nodes.find((node) => node.id === TARGET_NODE_ID)
     return {
@@ -452,7 +454,7 @@ export class AgentMultiAutogrowRealignHarness {
         return link && inputName
           ? ([link[3], inputName] as const satisfies SavedLinkTarget)
           : undefined
-      })
+      }),
     }
   }
 
@@ -471,11 +473,24 @@ export class AgentMultiAutogrowRealignHarness {
   async reloadAndReopenSavedWorkflow(): Promise<void> {
     const getsBeforeReload = this.persistence?.servedContentGets() ?? 0
 
+    // This fixture is proving saved-file serialization, not history restore.
+    // The persisted agent turn uses the same workflow id so, without an
+    // explicit out-of-sync response, reload would correctly restore and bind
+    // that history target. The live host document would then replace the
+    // deliberately corrupted file value before this test can assert it.
+    await this.page.route(
+      `**/api/workflows/${WORKFLOW_ID}/sidebar-file`,
+      (route) => route.fulfill({ status: 409 }),
+    )
+
     // Evicts the local workflow draft cache so the reopened GET response is
     // the only thing that can satisfy the value assertions.
     await this.page.evaluate(() => {
       for (const key of Object.keys(localStorage)) {
-        if (key.startsWith('Comfy.Workflow.Draft')) {
+        if (
+          key.startsWith('Comfy.Workflow.Draft') ||
+          key.startsWith('Comfy.Agent.ThreadId:')
+        ) {
           localStorage.removeItem(key)
         }
       }
@@ -487,7 +502,7 @@ export class AgentMultiAutogrowRealignHarness {
     await expect(this.topbar.integratedTabBarActions).toHaveAttribute(
       'data-agent-gate-settled',
       'true',
-      { timeout: RELOAD_READY_TIMEOUT }
+      { timeout: RELOAD_READY_TIMEOUT },
     )
     await expect(this.panel).toBeVisible({ timeout: RELOAD_READY_TIMEOUT })
 
@@ -496,14 +511,17 @@ export class AgentMultiAutogrowRealignHarness {
     // tab (`isBoundWorkflowActive` in AgentPanelRoot.vue).
     const reopenedName = this.savedName()
     if (reopenedName === undefined) throw new Error('workflow was not saved')
-    await this.agentPanel.selectWorkflow(reopenedName)
+    await expect(this.topbar.getWorkflowTab(reopenedName)).toBeVisible({
+      timeout: RELOAD_READY_TIMEOUT,
+    })
+    await this.topbar.getWorkflowTab(reopenedName).click()
 
     // Proves the reopen actually read the saved bytes back off the mock,
     // rather than the value assertions being satisfiable by draft or cache
     // state that never touched this GET.
     await expect
       .poll(() => this.persistence?.servedContentGets() ?? 0, {
-        timeout: RELOAD_READY_TIMEOUT
+        timeout: RELOAD_READY_TIMEOUT,
       })
       .toBeGreaterThan(getsBeforeReload)
   }

@@ -20,7 +20,7 @@
           :class="{
             'sidebar-left': sidebarLocation === 'left',
             'sidebar-right': sidebarLocation === 'right',
-            'small-sidebar': isSmall
+            'small-sidebar': isSmall,
           }"
         >
           <HelpCenterMenuContent @close="closeHelpCenter" />
@@ -40,10 +40,11 @@
   <!-- WhatsNew Popup positioned within canvas area -->
   <Teleport to="#graph-canvas-container">
     <WhatsNewPopup
+      :is-visible="!canvasStore.isPickingNodes"
       :class="{
         'sidebar-left': sidebarLocation === 'left',
         'sidebar-right': sidebarLocation === 'right',
-        'small-sidebar': isSmall
+        'small-sidebar': isSmall,
       }"
       @whats-new-dismissed="handleWhatsNewDismissed"
     />
@@ -72,7 +73,7 @@ const {
   isHelpCenterVisible,
   sidebarLocation,
   closeHelpCenter,
-  handleWhatsNewDismissed
+  handleWhatsNewDismissed,
 } = useHelpCenter()
 </script>
 

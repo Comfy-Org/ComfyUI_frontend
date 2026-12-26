@@ -7,16 +7,16 @@ const invalidBase64: [string, string][] = [
   ['non-base64 characters', 'YQ$='],
   ['truncated input', 'YQ='],
   ['empty input', ''],
-  ['non-canonical padding bits (RFC 4648 §3.5)', 'YR==']
+  ['non-canonical padding bits (RFC 4648 §3.5)', 'YR=='],
 ]
 
 describe('parseServerDocFrame doc_update base64 validation', () => {
   it.for(invalidBase64)('rejects %s without throwing', ([_name, encoded]) => {
     expect(() =>
-      parseServerDocFrame(docUpdateFrame({ update_b64: encoded }))
+      parseServerDocFrame(docUpdateFrame({ update_b64: encoded })),
     ).not.toThrow()
     expect(
-      parseServerDocFrame(docUpdateFrame({ update_b64: encoded }))
+      parseServerDocFrame(docUpdateFrame({ update_b64: encoded })),
     ).toBeNull()
   })
 
@@ -24,10 +24,10 @@ describe('parseServerDocFrame doc_update base64 validation', () => {
     const encoded = `${'AAAA'.repeat((8 << 20) / 4)}AAAA`
 
     expect(() =>
-      parseServerDocFrame(docUpdateFrame({ update_b64: encoded }))
+      parseServerDocFrame(docUpdateFrame({ update_b64: encoded })),
     ).not.toThrow()
     expect(
-      parseServerDocFrame(docUpdateFrame({ update_b64: encoded }))
+      parseServerDocFrame(docUpdateFrame({ update_b64: encoded })),
     ).toBeNull()
   })
 
@@ -35,7 +35,7 @@ describe('parseServerDocFrame doc_update base64 validation', () => {
     const encoded = 'AAAA'.repeat((8 << 20) / 4)
 
     expect(
-      parseServerDocFrame(docUpdateFrame({ update_b64: encoded }))
+      parseServerDocFrame(docUpdateFrame({ update_b64: encoded })),
     ).not.toBeNull()
   })
 

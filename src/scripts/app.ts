@@ -1,143 +1,208 @@
+import type { ComfyApi } from '@comfyorg/api-client/ComfyApi'
+import type {
+  ExecutionErrorWsMessage,
+  NodeExecutionOutput,
+} from '@comfyorg/api-client/executionTypes'
+import type { NodeError } from '@comfyorg/api-client/types'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  getAncestorExecutionIds,
+  tryNormalizeNodeExecutionId,
+} from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { isWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
+import type {
+  ComfyApiWorkflow,
+  ComfyWorkflowJSON,
+  WorkflowJSON04,
+} from '@comfyorg/graph-model/workflowSchema'
+import {
+  zClipboardItems,
+  zNodePackMetadata,
+} from '@comfyorg/graph-model/workflowSchema'
+import {
+  isComboInputSpecV1,
+  isComboInputSpecV2,
+} from '@comfyorg/object-info-parser'
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type {
+  DroppedFileKind,
+  NodeAddSource,
+  WorkflowOpenSource,
+} from '@comfyorg/telemetry/types'
+import { SUPPORTED_MESH_EXTENSIONS } from '@comfyorg/viewport3d/load3d/constants'
 import { useEventListener, useResizeObserver } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
 import { reactive, unref, shallowRef } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { partnerRunGateBlocksAutoQueue } from '@/platform/billing/composables/usePartnerNodesRunGate'
+import { visibleCanvasViewport } from '@/composables/canvas/visibleCanvasViewport'
 import { useCanvasPositionConversion } from '@/composables/element/useCanvasPositionConversion'
+import { insertItems } from '@/core/graph/clipboard/graphTransfer'
+import { deserializeAndCreate } from '@/core/graph/clipboard/vintageClipboard'
+import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
+import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
+import { syncPromotedComboHostOptions } from '@/core/graph/widgets/syncPromotedComboHostOptions'
+import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
+import { setBackendNodeText, st, t } from '@/i18n'
+import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
+import { createMutationView } from '@/lib/litegraph/src/infrastructure/createMutationView'
+import {
+  inputAsSerializable,
+  LGraph,
+  LGraphCanvas,
+  LiteGraph,
+  SubgraphNode,
+} from '@/lib/litegraph/src/litegraph'
+import type {
+  ISerialisedGraph,
+  Vector2,
+  LGraphNode,
+} from '@/lib/litegraph/src/litegraph'
+import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
+import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+import {
+  extractFilesFromDragEvent,
+  isUriOnlyDrop,
+} from '@/platform/assets/integration/assetDrop'
+import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
+import {
+  bootstrapTracer,
+  countWorkflowNodes,
+} from '@/platform/bootstrap/bootstrapTracer'
+import type { WorkflowLoadContext } from '@/platform/bootstrap/bootstrapTracer'
+import { launchYielding } from '@/platform/bootstrap/yieldToBrowser'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
+import {
+  graphsAwaitingNodeTypes,
+  markOpenGraphsAwaitingNodeTypes,
+} from '@/platform/customNodes/lateLoading/lateNodeTypes'
+import { isCloud } from '@/platform/distribution/types'
+import {
+  isGraphLoadHookOrigin,
+  useExtensionService,
+} from '@/platform/extensions/services/extensionService'
+import {
+  createMissingNode,
+  loadSerializedNode,
+} from '@/platform/extensions/services/loadSerialisedNode'
+import {
+  isGraphConfiguring,
+  withGraphConfiguring,
+} from '@/platform/extensions/services/withGraphConfiguring'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import { convertRerouteNodesOnLoad } from '@/platform/graphRepair/rerouteNodeRepair'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useKeybindingService } from '@/platform/keybindings/keybindingService'
+import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
+import { QueueSubmission } from '@/platform/queue/submission/queueSubmission'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { installNodeAddedTelemetry } from '@/platform/telemetry/nodeAdded/installNodeAddedTelemetry'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
+import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
+import { normalizeSearchAttribution } from '@/platform/telemetry/utils/searchAttribution'
+import {
+  getDefaultWorkflow,
+  initDefaultWorkflow,
+} from '@/platform/workflow/core/services/defaultWorkflowService'
+import { presentRootGraph } from '@/platform/workflow/core/services/presentRootGraph'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
+import { restoreDynamicGroupInputs } from '@/platform/workflow/core/utils/restoreDynamicGroupInputs'
+import {
+  buildSubgraphExecutionPaths,
+  collectSubgraphDefinitions,
+  parseFlattenableSubgraphDefinitions,
+} from '@/platform/workflow/core/utils/workflowFlattening'
+import type { FlattenableWorkflowNode } from '@/platform/workflow/core/utils/workflowFlattening'
+import { disposeRootGraph } from '@/platform/workflow/management/stores/comfyWorkflow'
+import {
+  ComfyWorkflow,
+  useWorkflowStore,
+} from '@/platform/workflow/management/stores/workflowStore'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
+import { resolveAccountPrecondition } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import { runMissingMediaPipeline } from '@/platform/workflowErrors/missingMedia/missingMediaPipeline'
+import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
+import {
+  refreshMissingModelPipeline,
+  runMissingModelPipeline,
+} from '@/platform/workflowErrors/missingModel/missingModelPipeline'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import type {
+  MissingModelCandidate,
+  MissingModelPipelineResult,
+} from '@/platform/workflowErrors/missingModel/types'
+import { getCnrIdFromProperties } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
+import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
+import {
+  missingNodeReplacementFields,
+  refreshMissingNodeReplacements,
+} from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
+import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { normalizeCameraState } from '@/renderer/core/canvas/cameraState'
 import {
   applyViewport,
-  measureViewportFromElement
+  measureViewportFromElement,
 } from '@/renderer/core/canvas/canvasViewport'
-import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
+import { createCanvasInteractionMode } from '@/renderer/core/canvas/interaction/canvasInteractionMode'
 import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionAdapter'
-
-import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
-import { setBackendNodeText, st, t } from '@/i18n'
-import { normalizeI18nKey } from '@/utils/formatUtil'
-import { ChangeTracker } from '@/scripts/changeTracker'
+import { useCanvasScheduler } from '@/renderer/core/canvas/useCanvasScheduler'
+import {
+  pasteAudioNode,
+  pasteAudioNodes,
+  pasteImageNode,
+  pasteImageNodes,
+  pasteVideoNode,
+  pasteVideoNodes,
+} from '@/renderer/core/clipboard/mediaClipboard'
+import { ensureCorrectLayoutScale } from '@/renderer/extensions/vueNodes/layout/ensureCorrectLayoutScale'
+import { markAltDropUsed, showAltDropHint } from '@/scripts/altDropHint'
 import { registerApp } from '@/scripts/appRegistry'
 import {
   clipspace,
   copyToClipspace,
-  pasteFromClipspace
+  pasteFromClipspace,
 } from '@/scripts/clipspace'
 import type { Clipspace } from '@/scripts/clipspace'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
-import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
-import { createMutationView } from '@/lib/litegraph/src/infrastructure/createMutationView'
-import {
-  inputAsSerialisable,
-  LGraph,
-  LGraphCanvas,
-  LGraphNode,
-  LiteGraph
-} from '@/lib/litegraph/src/litegraph'
-import { snapPoint } from '@/lib/litegraph/src/measure'
-import type { ISerialisedGraph, Vector2 } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
-import { isCloud } from '@/platform/distribution/types'
-import { useKeybindingService } from '@/platform/keybindings/keybindingService'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
-import { installNodeAddedTelemetry } from '@/platform/telemetry/nodeAdded/installNodeAddedTelemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { normalizeExecutionTriggerSource } from '@comfyorg/telemetry/types'
-import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
-import { groupMissingNodesByPack } from '@/platform/telemetry/utils/groupMissingNodesByPack'
-import { toWorkflowExecutionContext } from '@/platform/telemetry/utils/workflowExecutionContext'
-import type {
-  ExecutionContext,
-  WorkflowExecutionContext,
-  WorkflowExecutionIntent,
-  WorkflowOpenSource,
-  WorkflowQueueIntent
-} from '@comfyorg/telemetry/types'
-import { MIME_ASSET_INFO } from '@/platform/assets/schemas/mediaAssetSchema'
-import { restoreDynamicGroupInputs } from '@/platform/workflow/core/utils/restoreDynamicGroupInputs'
-import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import {
-  getDefaultWorkflow,
-  initDefaultWorkflow
-} from '@/platform/workflow/core/services/defaultWorkflowService'
-import {
-  ComfyWorkflow,
-  useWorkflowStore
-} from '@/platform/workflow/management/stores/workflowStore'
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
-import { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
-import type {
-  ComfyApiWorkflow,
-  ComfyWorkflowJSON,
-  WorkflowJSON04
-} from '@comfyorg/graph-model/workflowSchema'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
-import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import {
-  buildSubgraphExecutionPaths,
-  collectSubgraphDefinitions,
-  parseFlattenableSubgraphDefinitions
-} from '@/platform/workflow/core/utils/workflowFlattening'
-import type { FlattenableWorkflowNode } from '@/platform/workflow/core/utils/workflowFlattening'
-import type {
-  ExecutionErrorWsMessage,
-  NodeExecutionOutput
-} from '@comfyorg/api-client/executionTypes'
-import type { NodeError } from '@comfyorg/api-client/types'
-import {
-  isComboInputSpecV1,
-  isComboInputSpecV2
-} from '@comfyorg/object-info-parser'
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { ComponentWidgetImpl, DOMWidgetImpl } from '@/scripts/domWidget'
-import type { BaseDOMWidget } from '@/types/domWidget'
-import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
+import { isApiWorkflow } from '@/scripts/metadata/apiWorkflow'
+import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 import {
-  promptErrorHasLockedCredits,
-  resolveAccountPrecondition
-} from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
-import { useJobModelDownloadStore } from '@/stores/jobModelDownloadStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+  registerDomWidgets,
+  unregisterDomWidgets,
+} from '@/scripts/rootGraphDomWidgets'
+import { beginChangeCaptureSuppression } from '@/services/changeCaptureSuppression'
 import { useDialogService } from '@/services/dialogService'
 import {
-  isGraphLoadHookOrigin,
-  useExtensionService
-} from '@/platform/extensions/services/extensionService'
-import { beginChangeCaptureSuppression } from '@/services/changeCaptureSuppression'
-import {
   isGraphLoadFailurePresented,
-  markGraphLoadFailurePresented
+  markGraphLoadFailurePresented,
 } from '@/services/graphLoadFailure'
+import { applyLegacyGraphPatches } from '@/services/legacyGraphPatchCompat'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
-import { isDesktopHostSignedIn } from '@/platform/auth/desktopHost/desktopHostSession'
-import { queueAuthToken } from '@/platform/auth/partnerNode/partnerNodeQueueToken'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { createCanvasInteractionMode } from '@/renderer/core/canvas/interaction/canvasInteractionMode'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
-import { useExecutionStore } from '@/stores/executionStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
-import { useAuthStore } from '@/stores/authStore'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useExecutionStore } from '@/stores/executionStore'
 import { useJobPreviewStore } from '@/stores/jobPreviewStore'
-import {
-  getAncestorExecutionIds,
-  tryNormalizeNodeExecutionId
-} from '@comfyorg/graph-model/nodeIdentification'
+import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { SYSTEM_NODE_DEFS, useNodeDefStore } from '@/stores/nodeDefStore'
-import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
-import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
-
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { isRootGraphIdHeld } from '@/stores/rekeyGraphId'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type {
@@ -147,112 +212,164 @@ import type {
   CustomComfyWidgetConstructor,
   LoadGraphDataOptions,
   NodeDefsFetch,
-  QueuePromptOptions
+  QueuePromptOptions,
 } from '@/types/comfy'
+import type { BaseDOMWidget } from '@/types/domWidget'
 import type { ExtensionManager } from '@/types/extensionTypes'
-import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
-import { normalizePromptError } from '@/utils/executionErrorUtil'
-import { graphToPrompt, unwrapExportedWidgetValue } from '@/utils/executionUtil'
-import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
-import { getCnrIdFromProperties } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { rescanAndSurfaceMissingNodes } from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
-import {
-  refreshMissingModelPipeline,
-  runMissingModelPipeline
-} from '@/platform/workflowErrors/missingModel/missingModelPipeline'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import type {
-  MissingModelCandidate,
-  MissingModelPipelineResult
-} from '@/platform/workflowErrors/missingModel/types'
-import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
-import { runMissingMediaPipeline } from '@/platform/workflowErrors/missingMedia/missingMediaPipeline'
-import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-
-import { getWorkflowMode } from '@comfyorg/graph-model/appMode'
-import { anyItemOverlapsRect } from '@/utils/mathUtil'
-import { ensureNonZeroUuid } from '@/utils/uuid'
-import {
-  collectAllNodes,
-  forEachNode,
-  getNodeByExecutionId,
-  isAncestorPathActive,
-  triggerCallbackOnAllNodes
-} from '@/utils/graphTraversalUtil'
-import {
-  executeWidgetsCallback,
-  isImageNode,
-  isSelectOnly,
-  isVideoNode
-} from '@/utils/litegraphUtil'
 import { createNode } from '@/utils/createNode'
 import {
-  createSharedObjectUrl,
-  releaseSharedObjectUrl
-} from '@/utils/objectUrlUtil'
-import {
-  findLegacyRerouteNodes,
-  migrateLegacyRerouteNodes,
-  noNativeReroutes
-} from '@/utils/migration/migrateReroute'
-import { deserialiseAndCreate } from '@/utils/vintageClipboard'
-
-import type { ComfyApi } from '@comfyorg/api-client/ComfyApi'
-import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
-import { api } from './api'
-import { importA1111 } from './pnginfo'
-import { applyPromotedWidgetControl } from '@/core/graph/subgraph/promotedWidgetControl'
-import { syncPromotedComboHostOptions } from '@/core/graph/widgets/syncPromotedComboHostOptions'
-import type { ComfyUI } from './ui'
-import type { ComfyAppMenu } from './ui/menu/index'
-import { clone } from './utils'
-import { ensureCorrectLayoutScale } from '@/renderer/extensions/vueNodes/layout/ensureCorrectLayoutScale'
-import {
-  extractFilesFromDragEvent,
   hasAudioType,
   hasImageType,
   hasVideoType,
-  isMediaFile
+  isMediaFile,
 } from '@/utils/eventUtils'
-import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
-import { SUPPORTED_MESH_EXTENSIONS } from '@comfyorg/viewport3d/load3d/constants'
-import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
+import { graphToPrompt, unwrapExportedWidgetValue } from '@/utils/executionUtil'
+import { generateUUID, normalizeI18nKey } from '@/utils/formatUtil'
 import {
-  pasteAudioNode,
-  pasteAudioNodes,
-  pasteImageNode,
-  pasteImageNodes,
-  pasteVideoNode,
-  pasteVideoNodes
-} from '@/composables/usePaste'
+  forEachNode,
+  getNodeByExecutionId,
+  isAncestorPathActive,
+  triggerCallbackOnAllNodes,
+} from '@/utils/graphTraversalUtil'
+import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
+import { isImageNode, isSelectOnly, isVideoNode } from '@/utils/litegraphUtil'
+import { anyItemOverlapsRect } from '@/utils/mathUtil'
+import {
+  findLegacyRerouteNodes,
+  migrateLegacyRerouteNodes,
+  noNativeReroutes,
+} from '@/utils/migration/migrateReroute'
+import {
+  createSharedObjectUrl,
+  releaseSharedObjectUrl,
+} from '@/utils/objectUrlUtil'
+import { warnAboutSlowHasSelectors } from '@/utils/slowHasSelectorUtil'
+import { stripUnsafeNodeNameCharacters } from '@/utils/stripUnsafeNodeNameCharacters'
+import { ensureNonZeroUuid } from '@/utils/uuid'
 
-export { ANIM_PREVIEW_WIDGET } from '@/composables/node/useNodeAnimatedImage'
+import { api } from './api'
+import { importA1111 } from './pnginfo'
+import type { ComfyUI } from './ui'
+import type { ComfyAppMenu } from './ui/menu/index'
+import { clone } from './utils'
+
+export { ANIM_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 
 function isMeshModelFile(file: File): boolean {
   const name = file.name.toLowerCase()
   return SUPPORTED_MESH_EXTENSIONS.has(name.slice(name.lastIndexOf('.')))
 }
 
-export function sanitizeNodeName(string: string) {
-  const entityMap = {
-    '&': '',
-    '<': '',
-    '>': '',
-    '"': '',
-    "'": '',
-    '`': '',
-    '=': ''
+const dropActivationCollector = Symbol('dropActivationCollector')
+
+interface GraphActivationOptions {
+  initiator?: 'user'
+  newWorkflow?: boolean
+  [dropActivationCollector]?: (workflow: ComfyWorkflow) => void
+}
+
+interface HandleFileOptions extends GraphActivationOptions {
+  deferWarnings?: boolean
+  onNodeCreated?: (node: LGraphNode) => void
+  /** Alt/Option was held when the file was dropped. */
+  altHeld?: boolean
+}
+
+function droppedFileKind(file: File): DroppedFileKind {
+  if (hasImageType(file)) return 'image'
+  if (hasVideoType(file)) return 'video'
+  if (hasAudioType(file)) return 'audio'
+  if (file.type === 'application/json' || /\.json$/i.test(file.name))
+    return 'json'
+  return 'other'
+}
+
+function reportActiveWorkflowIfCurrent(
+  workflow: ComfyWorkflow | null | undefined,
+) {
+  if (!workflow) return
+  const workflowStore = useWorkflowStore()
+  if (workflowStore.isActive(workflow)) {
+    workflowStore.reportUserActivation(workflow)
   }
-  return string.replace(/[&<>"'`=]/g, function fromEntityMap(s) {
-    return entityMap[s as keyof typeof entityMap]
+}
+
+function reportUserGraphActivation(
+  workflow: ComfyWorkflow | null | undefined,
+  options?: GraphActivationOptions,
+) {
+  if (!workflow) return
+  const collect = options?.[dropActivationCollector]
+  if (collect) {
+    collect(workflow)
+    return
+  }
+  if (options?.initiator === 'user') {
+    reportActiveWorkflowIfCurrent(workflow)
+  }
+}
+
+type GraphLoadResult =
+  | {
+      loaded: LoadedComfyWorkflow | boolean | undefined
+      failed?: never
+      surfaceWarnings?: () => Promise<void>
+    }
+  | { loaded: false; failed: true; surfaceWarnings?: never }
+
+function describeWorkflowLoad(
+  { loaded, failed }: GraphLoadResult,
+  targetGraph: LGraph | null,
+): WorkflowLoadContext {
+  if (failed || loaded === undefined) return { outcome: 'failed' }
+  if (loaded === false) return { outcome: 'skipped' }
+  const graph = loaded instanceof ComfyWorkflow ? loaded.graph : targetGraph
+  if (!graph) return { outcome: 'loaded' }
+  return { outcome: 'loaded', node_count: countWorkflowNodes(graph) }
+}
+
+type GraphSearchAttributionInput = Pick<
+  LoadGraphDataOptions,
+  'searchId' | 'searchSessionId' | 'templateName'
+>
+
+function buildGraphSearchAttribution(options: GraphSearchAttributionInput) {
+  const normalizedSearch = normalizeSearchAttribution({
+    searchId: options.searchId,
+    searchSessionId: options.searchSessionId,
   })
+  const { templateName } = options
+  if (normalizedSearch.searchId === undefined && templateName === undefined) {
+    return undefined
+  }
+  return {
+    ...normalizedSearch,
+    ...(templateName !== undefined && { templateName }),
+  }
+}
+
+function forwardActivationOptions(options?: GraphActivationOptions) {
+  const collect = options?.[dropActivationCollector]
+  return {
+    ...(options?.initiator && { initiator: options.initiator }),
+    ...(options?.newWorkflow && { newWorkflow: true }),
+    ...(collect && { [dropActivationCollector]: collect }),
+  }
+}
+
+export function sanitizeNodeName(string: string) {
+  return stripUnsafeNodeNameCharacters(string)
+}
+
+function isOwnedByWorkflow(graph: LGraph): boolean {
+  return useWorkflowStore().workflows.some(
+    (workflow) => workflow.graph === graph,
+  )
 }
 
 function createNodeOutputsMutationView(
   outputs: Partial<Record<string, NodeExecutionOutput>>,
-  commit: (id: string, output: NodeExecutionOutput | undefined) => void
+  commit: (id: string, output: NodeExecutionOutput | undefined) => void,
 ): Partial<Record<string, NodeExecutionOutput>> {
   const views = new WeakMap<object, Map<string, object>>()
   const wrapNestedValue = (id: string, value: unknown): unknown => {
@@ -261,7 +378,7 @@ function createNodeOutputsMutationView(
     if (existing) return existing
     const view = createMutationView(value, {
       commit: () => commit(id, outputs[id]),
-      mapValue: (_property, nestedValue) => wrapNestedValue(id, nestedValue)
+      mapValue: (_property, nestedValue) => wrapNestedValue(id, nestedValue),
     })
     const viewsById = views.get(value) ?? new Map<string, object>()
     viewsById.set(id, view)
@@ -287,7 +404,7 @@ function createNodeOutputsMutationView(
       const deleted = Reflect.deleteProperty(target, property)
       if (deleted && existed) commit(String(property), undefined)
       return deleted
-    }
+    },
   })
 }
 
@@ -298,9 +415,9 @@ function toNodeDefs(response: unknown): Record<string, ComfyNodeDefV1> {
       category: (typeof def.category === 'string' ? def.category : '')
         .split('/')
         .map((category: string) =>
-          st(`nodeCategories.${normalizeI18nKey(category)}`, category)
+          st(`nodeCategories.${normalizeI18nKey(category)}`, category),
         )
-        .join('/')
+        .join('/'),
     }
   }
 
@@ -317,29 +434,23 @@ function toNodeDefs(response: unknown): Record<string, ComfyNodeDefV1> {
       : []
   const defs: Record<string, ComfyNodeDefV1> = Object.fromEntries(
     entries.filter((entry): entry is [string, ComfyNodeDefV1] =>
-      isNodeDef(entry[1])
-    )
+      isNodeDef(entry[1]),
+    ),
   )
   setBackendNodeText(Object.values(defs))
   return _.mapValues(defs, (def) => translateNodeDef(def))
 }
 
+function isHeldByAnotherLiveRoot(id: unknown, graph: LGraph): boolean {
+  return typeof id === 'string' && id !== graph.id && isRootGraphIdHeld(id)
+}
+
+function subgraphId({ id }: { id: string }) {
+  return id
+}
+
 export class ComfyApp implements IComfyApp {
-  /**
-   * List of entries to queue
-   */
-  private queueItems: {
-    number: number
-    batchCount: number
-    requestId: number
-    queueNodeIds?: NodeExecutionId[]
-    workflowQueueIntent?: WorkflowQueueIntent
-  }[] = []
-  private nextQueueRequestId = 1
-  /**
-   * If the queue is currently being processed
-   */
-  private processingQueue: boolean = false
+  private readonly queueSubmission = new QueueSubmission(this)
 
   /**
    * Content Clipboard, kept as statics for custom-node compatibility.
@@ -387,7 +498,7 @@ export class ComfyApp implements IComfyApp {
       const store = useNodeOutputStore()
       if (output === undefined) store.removeOutputFromLegacy(id)
       else store.setOutputFromLegacy(id, output)
-    }
+    },
   )
   nodePreviewImages: Partial<Record<string, string[]>>
 
@@ -401,7 +512,6 @@ export class ComfyApp implements IComfyApp {
     this.rootGraphRef.value = graph
   }
 
-  // TODO: Migrate internal usage to the
   /** @deprecated Use {@link rootGraph} instead */
   get graph() {
     return this.rootGraphInternal!
@@ -449,15 +559,14 @@ export class ComfyApp implements IComfyApp {
     return unref(this.canvasElRef)!
   }
 
-  private configuringGraphLevel: number = 0
-  private graphLoadSequence = 0
   private graphLoadQueue: Promise<void> = Promise.resolve()
   private fileLoadDiscoveryQueue: Promise<void> = Promise.resolve()
-  private pendingCamera:
-    | { id: number; workflow: string | null | ComfyWorkflow }
-    | undefined
+  private readonly pendingCameras = new WeakMap<
+    LGraph,
+    { workflow: string | null | ComfyWorkflow; fit: () => void }
+  >()
   get configuringGraph() {
-    return this.configuringGraphLevel > 0
+    return isGraphConfiguring()
   }
   ctx!: CanvasRenderingContext2D
   bodyTop!: HTMLElement
@@ -479,7 +588,9 @@ export class ComfyApp implements IComfyApp {
    * @deprecated Use app.extensionManager.lastNodeErrors instead
    */
   get lastNodeErrors(): Record<string, NodeError> | null {
-    return useExecutionErrorStore().lastNodeErrors
+    const executionErrorStore = useExecutionErrorStore()
+    const rootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
+    return rootGraphId ? executionErrorStore.nodeErrorsFor(rootGraphId) : null
   }
 
   /**
@@ -487,7 +598,11 @@ export class ComfyApp implements IComfyApp {
    * @deprecated Use app.extensionManager.lastExecutionError instead
    */
   get lastExecutionError(): ExecutionErrorWsMessage | null {
-    return useExecutionErrorStore().lastExecutionError
+    const executionErrorStore = useExecutionErrorStore()
+    const rootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
+    return rootGraphId
+      ? executionErrorStore.executionErrorFor(rootGraphId)
+      : null
   }
 
   /**
@@ -516,7 +631,7 @@ export class ComfyApp implements IComfyApp {
     const widgetStore = useWidgetStore()
     return Object.assign(
       Object.fromEntries(widgetStore.widgets.entries()),
-      widgetStore.coreWidgets
+      widgetStore.coreWidgets,
     )
   }
 
@@ -648,7 +763,7 @@ export class ComfyApp implements IComfyApp {
           if (event.dataTransfer?.types.includes(MIME_ASSET_INFO)) {
             reportError(new Error('Dropped asset card yielded no file'), {
               surface: 'graph',
-              errorType: 'asset_drop_load_failure'
+              errorType: 'asset_drop_load_failure',
             })
             useToast().warning(t('toastMessages.assetDropFailed'))
           }
@@ -656,6 +771,7 @@ export class ComfyApp implements IComfyApp {
         }
 
         const workspace = useWorkspaceStore()
+        let activatedByDrop: ComfyWorkflow | undefined
         try {
           workspace.spinner = true
           const imageFiles = files.filter(hasImageType)
@@ -664,25 +780,33 @@ export class ComfyApp implements IComfyApp {
           const totalMedia =
             imageFiles.length + audioFiles.length + videoFiles.length
           const hasMultipleMedia = totalMedia > 1
+          const dropAsMedia = event.altKey && totalMedia > 0
 
           const createdNodes: LGraphNode[] = []
-          const handleFileOptions = {
+          const handleFileOptions: HandleFileOptions = {
             deferWarnings: true,
-            onNodeCreated: (node: LGraphNode) => createdNodes.push(node)
+            altHeld: event.altKey,
+            onNodeCreated: (node: LGraphNode) => createdNodes.push(node),
+            [dropActivationCollector]: (workflow: ComfyWorkflow) => {
+              activatedByDrop = workflow
+            },
           }
 
-          if (hasMultipleMedia) {
-            if (imageFiles.length > 0) {
-              await this.handleFileList(imageFiles)
-            }
-            if (audioFiles.length > 0) {
-              await this.handleAudioFileList(audioFiles)
-            }
-            if (videoFiles.length > 0) {
-              await this.handleVideoFileList(videoFiles)
-            }
+          if (hasMultipleMedia || dropAsMedia) {
+            const nodeSource: NodeAddSource = dropAsMedia
+              ? 'file_drop_alt'
+              : 'file_drop'
             for (const file of files.filter((f) => !isMediaFile(f))) {
               await this.handleFile(file, 'file_drop', handleFileOptions)
+            }
+            if (imageFiles.length > 0) {
+              await this.handleFileList(imageFiles, nodeSource)
+            }
+            if (audioFiles.length > 0) {
+              await this.handleAudioFileList(audioFiles, nodeSource)
+            }
+            if (videoFiles.length > 0) {
+              await this.handleVideoFileList(videoFiles, nodeSource)
             }
           } else {
             for (const file of files) {
@@ -691,16 +815,30 @@ export class ComfyApp implements IComfyApp {
           }
 
           this.positionNodes(createdNodes)
+          if (dropAsMedia) {
+            markAltDropUsed()
+          } else if (
+            activatedByDrop &&
+            files.length === 1 &&
+            totalMedia === 1
+          ) {
+            showAltDropHint()
+          }
         } finally {
           workspace.spinner = false
+          reportActiveWorkflowIfCurrent(activatedByDrop)
         }
-        useWorkflowService().showPendingWarnings()
+        if (activatedByDrop && useWorkflowStore().isActive(activatedByDrop)) {
+          useWorkflowService().showPendingWarnings(undefined, {
+            opening: 'brought_in',
+          })
+        }
       } catch (error: unknown) {
         if (isGraphLoadFailurePresented(error)) return
         useToast().warning(
           t('toastMessages.dropFileError', {
-            error: getErrorMessage(error) ?? t('g.unknownError')
-          })
+            error: getErrorMessage(error) ?? t('g.unknownError'),
+          }),
         )
       }
     })
@@ -712,6 +850,7 @@ export class ComfyApp implements IComfyApp {
       this.canvas.setDirty(false, true)
     })
 
+    useEventListener(document, 'dragover', (e) => e.preventDefault())
     // Add handler for dropping onto a specific node
     useEventListener(
       this.canvasElRef,
@@ -733,7 +872,7 @@ export class ComfyApp implements IComfyApp {
           this.canvas.setDirty(false, true)
         })
       },
-      false
+      false,
     )
   }
 
@@ -771,46 +910,71 @@ export class ComfyApp implements IComfyApp {
       this.canvas.setDirty(true, false)
     })
 
+    api.addEventListener('execution_cached', ({ detail }) => {
+      runImageOutput.recordCachedNodes(detail.prompt_id, detail.nodes)
+    })
+
     api.addEventListener('executing', () => {
       this.canvas.setDirty(true, false)
     })
 
+    api.addEventListener('execution_success', ({ detail }) => {
+      runImageOutput.observeExecutionCompleted(detail.prompt_id)
+    })
+
+    api.addEventListener('execution_interrupted', ({ detail }) => {
+      runImageOutput.observeFailure(detail.prompt_id, 'cancelled')
+    })
+
     api.addEventListener('executed', ({ detail }) => {
-      if (
-        !useExecutionStore().rememberStampAndCheckActiveWorkflow(
-          detail.prompt_id,
-          detail.workflow_id
-        )
+      runImageOutput.recordOutput(detail.prompt_id, detail.node, detail.output)
+      const executionStore = useExecutionStore()
+      const isActive = executionStore.rememberStampAndCheckOutputOwner(
+        detail.prompt_id,
+        detail.workflow_id,
       )
-        return
-      const nodeOutputStore = useNodeOutputStore()
+      const workflow = executionStore.queuedJobs[detail.prompt_id]?.workflow
+      const graph = workflow ? workflow.graph : isActive ? this.rootGraph : null
       const executionId = tryNormalizeNodeExecutionId(
-        detail.display_node || detail.node
+        detail.display_node || detail.node,
       )
       if (!executionId) return
 
-      nodeOutputStore.setNodeOutputsByExecutionId(executionId, detail.output, {
-        merge: detail.merge
-      })
+      if (!isActive) return
+      useNodeOutputStore().setNodeOutputsByExecutionId(
+        executionId,
+        detail.output,
+        { merge: detail.merge },
+      )
 
-      const node = getNodeByExecutionId(this.rootGraph, executionId)
+      if (!graph) return
+      const node = getNodeByExecutionId(graph, executionId)
       if (node && node.onExecuted) {
         node.onExecuted(detail.output)
       }
     })
 
-    api.addEventListener('execution_start', () => {
-      triggerCallbackOnAllNodes(this.rootGraph, 'onExecutionStart')
+    api.addEventListener('execution_start', ({ detail }) => {
+      const executionStore = useExecutionStore()
+      const isActive = executionStore.rememberStampAndCheckActiveWorkflow(
+        detail.prompt_id,
+        detail.workflow_id,
+      )
+      const workflow = executionStore.queuedJobs[detail.prompt_id]?.workflow
+      const graph = workflow ? workflow.graph : isActive ? this.rootGraph : null
+      if (graph) triggerCallbackOnAllNodes(graph, 'onExecutionStart')
     })
 
     api.addEventListener('execution_error', ({ detail }) => {
+      runImageOutput.observeFailure(detail.prompt_id, 'execution_failed')
       const precondition = resolveAccountPrecondition({
         exceptionType: detail.exception_type,
-        exceptionMessage: detail.exception_message
+        exceptionMessage: detail.exception_message,
       })
       if (precondition) {
         void useAccountPreconditionDialog().open(precondition, {
-          nodeType: detail.node_type
+          nodeType: detail.node_type,
+          runRefused: true,
         })
       }
       this.canvas.draw(true, true)
@@ -825,25 +989,24 @@ export class ComfyApp implements IComfyApp {
       const blobUrl = createSharedObjectUrl(blob)
       useJobPreviewStore().setPreviewUrl(jobId, blobUrl, displayNodeId)
       if (
-        !useExecutionStore().rememberStampAndCheckActiveWorkflow(
-          jobId,
-          workflowId
-        )
+        !useExecutionStore().rememberStampAndCheckOutputOwner(jobId, workflowId)
       ) {
         releaseSharedObjectUrl(blobUrl)
         return
       }
       revokePreviewsByExecutionId(displayNodeExecutionId)
       for (const executionId of getAncestorExecutionIds(
-        displayNodeExecutionId
+        displayNodeExecutionId,
       )) {
         setNodePreviewsByExecutionId(executionId, [blobUrl])
       }
       releaseSharedObjectUrl(blobUrl)
     })
 
-    api.addEventListener('feature_flags', () => {
-      void useNodeReplacementStore().load()
+    api.addEventListener('feature_flags', async () => {
+      await useNodeReplacementStore().load()
+      useDeprecatedNodesStore().rescan(this.rootGraphOrUndefined)
+      refreshMissingNodeReplacements()
     })
 
     useJobModelDownloadStore()
@@ -851,19 +1014,10 @@ export class ComfyApp implements IComfyApp {
     void api.init()
   }
 
-  /** Flag that the graph is configuring to prevent nodes from running checks while its still loading */
   private addConfigureHandler() {
     const configure = LGraph.prototype.configure
-    const trackConfiguring = <T>(run: () => T): T => {
-      this.configuringGraphLevel++
-      try {
-        return run()
-      } finally {
-        this.configuringGraphLevel--
-      }
-    }
     LGraph.prototype.configure = function (...args) {
-      return trackConfiguring(() => configure.apply(this, args))
+      return withGraphConfiguring(() => configure.apply(this, args))
     }
   }
 
@@ -882,6 +1036,160 @@ export class ComfyApp implements IComfyApp {
     }
   }
 
+  /** Create a root graph wired with the app's per-graph lifecycle hooks. */
+  createRootGraph(): LGraph {
+    const graph = new LGraph()
+    graph.events.addEventListener('subgraph-created', (e) => {
+      try {
+        const { subgraph, data } = e.detail
+        useSubgraphService().registerNewSubgraph(subgraph, data)
+      } catch (err) {
+        console.error('Failed to register subgraph', err)
+        useToast().error(t('toastMessages.failedToRegisterSubgraph'), {
+          description: getErrorMessage(err) ?? t('g.unknownError'),
+        })
+      }
+    })
+    this.addAfterConfigureHandler(graph)
+    installNodeAddedTelemetry(graph)
+    applyLegacyGraphPatches(this, graph)
+    return graph
+  }
+
+  activateRootGraph(graph: LGraph): void {
+    const previous = this.rootGraphInternal
+    if (previous === graph) {
+      this.canvas.setGraph(graph)
+      return
+    }
+    for (const subgraph of graph.subgraphs.values()) {
+      useSubgraphService().registerNewSubgraph(
+        subgraph,
+        subgraph.asSerialisable(),
+      )
+    }
+    if (previous) unregisterDomWidgets(previous)
+    this.emptyWorkflowReturn?.dispose()
+    this.rootGraphInternal = graph
+    registerDomWidgets(graph)
+    this.canvas.setGraph(graph)
+    this.scheduleCameraRestore(graph)
+    if (previous && !isOwnedByWorkflow(previous)) disposeRootGraph(previous)
+  }
+
+  /** Whether `graph` still waits for the camera restore of its last load to run on a visible canvas. */
+  hasPendingCamera(graph: LGraph): boolean {
+    return this.pendingCameras.has(graph)
+  }
+
+  private scheduleCameraRestore(graph: LGraph): void {
+    const pending = this.pendingCameras.get(graph)
+    if (!pending) return
+    useCanvasScheduler().schedule({
+      key: 'graph-load-camera',
+      element: this.canvasEl,
+      isCurrent: () =>
+        this.rootGraphInternal === graph &&
+        this.pendingCameras.get(graph) === pending,
+      run: () => {
+        const viewport = measureViewportFromElement(this.canvasEl)
+        applyViewport(
+          viewport,
+          this.canvasEl,
+          this.canvas.bgcanvas,
+          this.canvas,
+        )
+        pending.fit()
+        this.canvas.draw(true, true)
+        this.pendingCameras.delete(graph)
+      },
+    })
+  }
+
+  private cancelPendingCamera(graph: LGraph): void {
+    useCanvasScheduler().cancel('graph-load-camera')
+    this.pendingCameras.delete(graph)
+  }
+
+  private scheduleImportFit(graph: LGraph): void {
+    if (!useSettingStore().get('Comfy.EnableWorkflowViewRestore')) return
+    this.pendingCameras.set(graph, {
+      workflow: null,
+      fit: () => this.fitViewUnlessGraphInView(graph),
+    })
+    this.scheduleCameraRestore(graph)
+  }
+
+  private emptyWorkflowReturn?: { dispose: () => void }
+
+  /** Frames the first nodes to reach a tab left empty, unless the camera moves. */
+  frameNodesArrivingInEmptyWorkflow(graph: LGraph): void {
+    this.emptyWorkflowReturn?.dispose()
+    const { ds } = this.canvas
+    const scale = ds.scale
+    const [x, y] = ds.offset
+    const cameraMoved = () =>
+      ds.scale !== scale || ds.offset[0] !== x || ds.offset[1] !== y
+    const isCurrent = () =>
+      this.emptyWorkflowReturn === armed &&
+      this.rootGraphInternal === graph &&
+      this.canvas.graph === graph
+    const frame = () =>
+      useCanvasScheduler().schedule({
+        key: 'empty-workflow-return-camera',
+        element: this.canvasEl,
+        isCurrent,
+        run: () => {
+          armed.dispose()
+          if (cameraMoved()) return
+          this.fitViewUnlessGraphInView(graph)
+          this.canvas.setDirty(true, true)
+        },
+      })
+    const onNodeAdded = () => {
+      if (!isCurrent()) return armed.dispose()
+      requestAnimationFrame(frame)
+    }
+    const armed = {
+      dispose: () => {
+        graph.events.removeEventListener('node:added', onNodeAdded)
+        if (this.emptyWorkflowReturn === armed)
+          this.emptyWorkflowReturn = undefined
+      },
+    }
+    this.emptyWorkflowReturn = armed
+    graph.events.addEventListener('node:added', onNodeAdded)
+    if (graph.nodes.length > 0) requestAnimationFrame(frame)
+  }
+
+  private fitViewUnlessGraphInView(graph: LGraph): void {
+    const { ds } = this.canvas
+    const [x, y, width, height] = visibleCanvasViewport(this.canvas)
+    const [left, top] = ds.convertCanvasToOffset([x, y])
+    if (
+      width &&
+      height &&
+      !anyItemOverlapsRect(graph._nodes, [
+        left,
+        top,
+        width / ds.scale,
+        height / ds.scale,
+      ])
+    ) {
+      useLitegraphService().fitView()
+    }
+  }
+
+  private rootGraphForLoad(
+    workflow: ComfyWorkflow | null,
+    clean: boolean,
+  ): LGraph {
+    if (workflow?.graph) return workflow.graph
+    const current = this.rootGraph
+    if (!clean) return current
+    return isOwnedByWorkflow(current) ? this.createRootGraph() : current
+  }
+
   /**
    * Set up the app on the page
    */
@@ -894,41 +1202,23 @@ export class ComfyApp implements IComfyApp {
 
     this.canvasElRef.value = canvasEl
 
-    const defaultWorkflowReady = initDefaultWorkflow()
+    const defaultWorkflowReady = isSignedOutPreview()
+      ? undefined
+      : initDefaultWorkflow()
 
     await bootstrapTracer.settle('bootstrap/sync-workflows', () =>
-      useWorkspaceStore().workflow.syncWorkflows()
+      useWorkspaceStore().workflow.syncWorkflows(),
     )
-    //Doesn't need to block. Blueprints will load async
-    void useSubgraphStore().fetchSubgraphs()
 
     this.addProcessKeyHandler()
     this.addConfigureHandler()
     this.addApiUpdateHandlers()
 
-    const graph = new LGraph()
-
-    // Register the subgraph - adds type wrapper for Litegraph's `createNode` factory
-    graph.events.addEventListener('subgraph-created', (e) => {
-      try {
-        const { subgraph, data } = e.detail
-        useSubgraphService().registerNewSubgraph(subgraph, data)
-      } catch (err) {
-        console.error('Failed to register subgraph', err)
-        useToast().error(t('toastMessages.failedToRegisterSubgraph'), {
-          description: getErrorMessage(err) ?? t('g.unknownError')
-        })
-      }
-    })
-
-    this.addAfterConfigureHandler(graph)
-
+    const graph = this.createRootGraph()
     this.rootGraphInternal = graph
-    installNodeAddedTelemetry(graph)
     const interactionMode = createCanvasInteractionMode()
     this.canvas = new LGraphCanvas(canvasEl, graph, { interactionMode })
     useCommandStore().setInteractionMode(interactionMode)
-    // Make canvas states reactive so we can observe changes on them.
     this.canvas.state = reactive(this.canvas.state)
 
     this.ctx = canvasEl.getContext('2d')!
@@ -948,14 +1238,14 @@ export class ComfyApp implements IComfyApp {
             .flatMap((node) => node.widgets ?? [])
             .filter(
               (w) =>
-                w instanceof DOMWidgetImpl || w instanceof ComponentWidgetImpl
+                w instanceof DOMWidgetImpl || w instanceof ComponentWidgetImpl,
             )
-            .map((w) => [w.id, w])
+            .map((w) => [w.id, w]),
         )
 
         for (const [
           widgetId,
-          widgetState
+          widgetState,
         ] of widgetStore.widgetStates.entries()) {
           if (widgetId in activeWidgets) {
             widgetState.active = true
@@ -964,36 +1254,32 @@ export class ComfyApp implements IComfyApp {
             widgetState.active = false
           }
         }
-      }
+      },
     )
 
-    // Ensure subgraphs are scaled when entering them
     this.canvas.canvas.addEventListener<'litegraph:set-graph'>(
       'litegraph:set-graph',
       (e) => {
         const { newGraph, oldGraph } = e.detail
-        // Only scale when switching between graphs (not during initial setup)
-        // oldGraph is null/undefined during initial setup, so skip scaling then
         if (oldGraph) {
           ensureCorrectLayoutScale(
             newGraph.extra.workflowRendererVersion,
-            newGraph
+            newGraph,
           )
         }
-      }
+      },
     )
 
-    this.rootGraph.start()
-
-    // Ensure the canvas fills the window
     useResizeObserver(this.canvasElRef, ([canvasEl]) => {
       if (canvasEl.target instanceof HTMLCanvasElement) {
         this.resizeCanvas(canvasEl.target)
       }
     })
 
+    await useSettingStore().activateExtensionSettingCallbacks()
+
     await bootstrapTracer.settle('bootstrap/extensions-init', () =>
-      useExtensionService().invokeExtensionsAsync('init')
+      useExtensionService().invokeExtensionsAsync('init'),
     )
 
     await this.registerNodes()
@@ -1001,14 +1287,15 @@ export class ComfyApp implements IComfyApp {
     this.addDropHandler()
 
     await bootstrapTracer.settle('bootstrap/extensions-setup', () =>
-      useExtensionService().invokeExtensionsAsync('setup')
+      useExtensionService().invokeExtensionsAsync('setup'),
     )
+    warnAboutSlowHasSelectors()
 
     await defaultWorkflowReady
 
     this.positionConversion = useCanvasPositionConversion(
       this.canvasContainer,
-      this.canvas
+      this.canvas,
     )
   }
 
@@ -1020,15 +1307,10 @@ export class ComfyApp implements IComfyApp {
   }
 
   private updateVueAppNodeDefs(defs: Record<string, ComfyNodeDefV1>) {
-    // Frontend only nodes registered by custom nodes.
-    // Example: https://github.com/rgthree/rgthree-comfy/blob/dd534e5384be8cf0c0fa35865afe2126ba75ac55/src_web/comfyui/fast_groups_bypasser.ts#L10
-
-    // Only create frontend_only definitions for nodes that don't have backend definitions
     const frontendOnlyDefs: Record<string, ComfyNodeDefV1> = {}
     for (const [name, node] of Object.entries(
-      LiteGraph.registered_node_types
+      LiteGraph.registered_node_types,
     )) {
-      // Skip if we already have a backend definition or system definition
       if (name in defs || name in SYSTEM_NODE_DEFS || node.skip_list) {
         continue
       }
@@ -1043,23 +1325,33 @@ export class ComfyApp implements IComfyApp {
         output_is_list: [],
         output_node: false,
         python_module: 'custom_nodes.frontend_only',
-        description: node.description ?? `Frontend only node for ${name}`
+        description: node.description ?? `Frontend only node for ${name}`,
       }
     }
 
     const allNodeDefs = {
       ...frontendOnlyDefs,
       ...defs,
-      ...SYSTEM_NODE_DEFS
+      ...SYSTEM_NODE_DEFS,
     }
 
     const nodeDefStore = useNodeDefStore()
     const nodeDefArray: ComfyNodeDefV1[] = Object.values(allNodeDefs)
     useExtensionService().invokeExtensions(
       'beforeRegisterVueAppNodeDefs',
-      nodeDefArray
+      nodeDefArray,
     )
     nodeDefStore.updateNodeDefs(nodeDefArray)
+    for (const [name, nodeType] of Object.entries(
+      LiteGraph.registered_node_types,
+    )) {
+      if (name in SYSTEM_NODE_DEFS) {
+        const nodeDef = nodeDefStore.nodeDefsByName[name]
+        nodeType.nodeData ??= nodeDef
+        nodeType.nodeData.isCoreNode ??= nodeDef.isCoreNode
+      }
+    }
+    useModelToNodeStore().registerDefaults()
   }
 
   async getNodeDefs(): Promise<Record<string, ComfyNodeDefV1>> {
@@ -1078,7 +1370,7 @@ export class ComfyApp implements IComfyApp {
    */
   async registerNodes() {
     const defs = await bootstrapTracer.settle('bootstrap/object-info', () =>
-      this.getNodeDefs()
+      this.getNodeDefs(),
     )
 
     await bootstrapTracer.settle('bootstrap/extensions', async () => {
@@ -1101,61 +1393,46 @@ export class ComfyApp implements IComfyApp {
 
   async registerNodesFromDefs(defs: Record<string, ComfyNodeDefV1>) {
     await useExtensionService().invokeExtensionsAsync('addCustomNodeDefs', defs)
-
-    // Register a node for each definition
-    await Promise.all(
-      Object.keys(defs).map((nodeId) =>
-        this.registerNodeDef(nodeId, defs[nodeId])
-      )
+    await launchYielding(Object.keys(defs), (nodeId) =>
+      this.registerNodeDef(nodeId, defs[nodeId]),
     )
   }
 
   loadTemplateData(templateData: {
     templates?: { name?: string; data?: string }[]
   }): void {
-    if (!templateData.templates) {
-      return
-    }
-
-    const old = localStorage.getItem('litegrapheditor_clipboard')
+    if (!templateData.templates) return
 
     for (const template of templateData.templates) {
-      if (!template.data) {
-        continue
-      }
+      if (!template.data) continue
 
-      // Check for old clipboard format
       const data = parseJsonWithNonFinite<{ reroutes?: unknown }>(template.data)
       if (!data.reroutes) {
-        deserialiseAndCreate(template.data, app.canvas)
+        deserializeAndCreate(template.data, this.canvas)
       } else {
-        localStorage.setItem('litegrapheditor_clipboard', template.data)
-        app.canvas.pasteFromClipboard()
-      }
-
-      // Move mouse position down to paste the next template below
-      let maxY: number | undefined
-
-      for (const node of selectedCanvasNodes(app.canvas)) {
-        const nodeBottom = node.pos[1] + node.size[1]
-        if (maxY === undefined || nodeBottom > maxY) {
-          maxY = nodeBottom
+        const parsed = zClipboardItems.safeParse(data)
+        if (!parsed.success) {
+          reportError(parsed.error, {
+            errorType: 'failure_parsing_node_template',
+            surface: 'graph',
+          })
+          continue
         }
+        insertItems(this.canvas, parsed.data)
       }
 
-      if (maxY !== undefined) {
-        app.canvas.graph_mouse[1] = maxY + 50
+      let maxY: number | undefined
+      for (const node of selectedCanvasNodes(this.canvas)) {
+        const nodeBottom = node.pos[1] + node.size[1]
+        if (maxY === undefined || nodeBottom > maxY) maxY = nodeBottom
       }
-    }
-
-    if (old !== null) {
-      localStorage.setItem('litegrapheditor_clipboard', old)
+      if (maxY !== undefined) this.canvas.graph_mouse[1] = maxY + 50
     }
   }
 
   private showMissingNodesError(
     missingNodeTypes: MissingNodeType[],
-    options?: { deferWarnings?: boolean }
+    options?: { deferWarnings?: boolean },
   ) {
     const activeWorkflow = useWorkspaceStore().workflow.activeWorkflow
     updatePendingWarnings(activeWorkflow, { missingNodeTypes })
@@ -1166,28 +1443,29 @@ export class ComfyApp implements IComfyApp {
 
   private async reportGraphLoadFailure(
     error: unknown,
-    options: { notifyExtensions?: boolean } = {}
+    options: { notifyExtensions?: boolean } = {},
   ): Promise<Error> {
     const { notifyExtensions = true } = options
     const failure = markGraphLoadFailurePresented(error)
     useDialogService().showErrorDialog(failure, {
       title: t('errorDialog.loadWorkflowTitle'),
-      reportType: 'loadWorkflowError'
+      reportType: 'loadWorkflowError',
     })
     console.error(failure)
     if (notifyExtensions)
       await useExtensionService().invokeExtensionsAsync(
         'onGraphLoadError',
-        failure
+        failure,
       )
     return failure
   }
 
-  private enqueueGraphLoad<T>(operation: () => Promise<T>): Promise<T> {
+  /** Run `operation` after every earlier graph load or root graph switch has settled. */
+  enqueueGraphLoad<T>(operation: () => Promise<T>): Promise<T> {
     const result = this.graphLoadQueue.then(operation)
     this.graphLoadQueue = result.then(
       () => undefined,
-      () => undefined
+      () => undefined,
     )
     return result
   }
@@ -1197,11 +1475,45 @@ export class ComfyApp implements IComfyApp {
     clean: boolean = true,
     restore_view: boolean = true,
     workflow: string | null | ComfyWorkflow = null,
-    options: LoadGraphDataOptions = {}
+    options: LoadGraphDataOptions & GraphActivationOptions = {},
   ): Promise<LoadedComfyWorkflow | boolean | undefined> {
-    return this.enqueueGraphLoad(() =>
-      this.loadGraphDataNow(graphData, clean, restore_view, workflow, options)
-    )
+    return useMissingModelStore().whileWorkflowLoads(async () => {
+      const { loaded, surfaceWarnings } = await this.enqueueGraphLoad(() =>
+        bootstrapTracer.traceWorkflowVital(
+          'workflow_load',
+          () =>
+            this.loadGraphDataNow(
+              graphData,
+              clean,
+              restore_view,
+              workflow,
+              options,
+            ),
+          (result) =>
+            describeWorkflowLoad(
+              result,
+              workflow instanceof ComfyWorkflow
+                ? workflow.graph
+                : this.rootGraph,
+            ),
+        ),
+      )
+      if (loaded === false && clean && !(workflow instanceof ComfyWorkflow))
+        await useWorkflowService().restoreRetainedWorkflow()
+      await surfaceWarnings?.()
+      if (loaded && typeof loaded !== 'boolean')
+        reportUserGraphActivation(loaded, options)
+      return loaded
+    })
+  }
+
+  private async enqueueImport<T>(operation: () => Promise<T>): Promise<T> {
+    try {
+      return await this.enqueueGraphLoad(operation)
+    } catch (error) {
+      await useWorkflowService().restoreRetainedWorkflow()
+      throw error
+    }
   }
 
   private async loadGraphDataNow(
@@ -1209,490 +1521,554 @@ export class ComfyApp implements IComfyApp {
     clean: boolean,
     restore_view: boolean,
     workflow: string | null | ComfyWorkflow,
-    options: LoadGraphDataOptions
-  ): Promise<LoadedComfyWorkflow | boolean | undefined> {
-    const canvasScheduler = useCanvasScheduler()
-    const loadId = ++this.graphLoadSequence
+    options: LoadGraphDataOptions & GraphActivationOptions,
+  ): Promise<GraphLoadResult> {
+    if (options.isCurrent?.() === false || options.isReady?.() === false)
+      return { loaded: false }
+    if (!clean && workflow instanceof ComfyWorkflow && !workflow.graph) {
+      return { loaded: false }
+    }
+    if (!this.isGraphReady) {
+      await useExtensionService().invokeExtensionsAsync(
+        'onGraphLoadError',
+        new Error(
+          'A workflow load was requested before the app finished starting',
+        ),
+      )
+      return { loaded: false }
+    }
 
     const {
       checkForRerouteMigration = false,
       openSource,
       shareId,
+      searchId,
+      searchSessionId,
+      templateName,
+      fileDrop,
       deferWarnings = false,
+      opening,
       skipAssetScans = false,
       silentAssetErrors = false,
-      workflowNavigationId
+      workflowNavigationId,
+      isCurrent,
+      isReady,
+      resolveGraphData,
     } = options
-    await useExtensionService().invokeExtensionsAsync('beforeLoadGraph')
-    let reset_invalid_values = false
-    const missingNodeTypes: MissingNodeType[] = []
-    try {
-      const replaceCanvas = useWorkflowService().beforeLoadNewGraph(clean)
-      replaceCanvas()
-      ChangeTracker.isLoadingGraph = true
-      useExecutionErrorStore().setActiveGraph(null)
+    const backgroundRestore =
+      !clean &&
+      workflow instanceof ComfyWorkflow &&
+      workflow.graph !== this.rootGraph
+    if (!backgroundRestore) {
+      await useExtensionService().invokeExtensionsAsync('beforeLoadGraph')
+    }
 
-      if (skipAssetScans) {
-        // Only reset candidates; preserve UI state (fileSizes, etc.)
-        // so cached results restored by showPendingWarnings still display sizes.
-        // Abort any in-flight verification from the outgoing workflow so a late
-        // result cannot repopulate the store after we've switched workflows.
-        useMissingModelStore().createVerificationAbortController().abort()
-        useMissingMediaStore().createVerificationAbortController().abort()
-        useMissingModelStore().setMissingModels([])
-        useMissingMediaStore().setMissingMedia([])
-      } else {
-        useMissingModelStore().clearMissingModels()
-        useMissingMediaStore().clearMissingMedia()
-      }
-
-      if (clean) {
-        // Reset canvas context before configuring a new graph so subgraph UI
-        // state from the previous workflow cannot leak into the newly loaded
-        // one, and so `clean()` can clear the root graph even when the user is
-        // currently inside a subgraph.
-        this.canvas.setGraph(this.rootGraph)
-
-        withGraphIntentSource('load', () => this.clean())
-      }
-
-      // Use explicit validation instead of falsy check to avoid replacing
-      // valid but falsy values (empty objects, 0, false, etc.)
-      if (
-        !graphData ||
-        typeof graphData !== 'object' ||
-        Array.isArray(graphData)
-      ) {
-        graphData = getDefaultWorkflow()
-        reset_invalid_values = true
-      }
-
-      graphData = clone(graphData)
-
-      if (useSettingStore().get('Comfy.Validation.Workflows')) {
-        const { graphData: validatedGraphData } =
-          await useWorkflowValidation().validateWorkflow(graphData)
-
-        // If the validation failed, use the original graph data.
-        // Ideally we should not block users from loading the workflow.
-        graphData = validatedGraphData ?? graphData
-      }
-      // Only show the reroute migration warning if the workflow does not have native
-      // reroutes. Merging reroute network has great complexity, and it is not supported
-      // for now.
-      // See: https://github.com/Comfy-Org/ComfyUI_frontend/issues/3317
-      if (
-        checkForRerouteMigration &&
-        graphData.version === 0.4 &&
-        findLegacyRerouteNodes(graphData).length &&
-        noNativeReroutes(graphData)
-      ) {
-        const toast = useToast()
-        const migrationToastId = toast.warning(
-          t('toastMessages.migrateToLitegraphReroute'),
-          {
-            action: {
-              label: t('g.migrate'),
-              onClick: async () => {
-                await this.loadGraphData(
-                  migrateLegacyRerouteNodes(
-                    this.rootGraph.serialize() as unknown as WorkflowJSON04
-                  ),
-                  false,
-                  false,
-                  useWorkflowStore().activeWorkflow
-                )
-                toast.dismiss(migrationToastId)
-              }
-            }
-          }
-        )
-      }
-
-      useSubgraphService().loadSubgraphs(graphData)
-
+    if (!clean && workflow instanceof ComfyWorkflow && !workflow.graph) {
       await useExtensionService().invokeExtensionsAsync(
-        'beforeConfigureGraph',
-        graphData,
-        missingNodeTypes
+        'onGraphLoadError',
+        new Error('The workflow graph was released while preparing the load'),
       )
-
-      const nodeReplacementStore = useNodeReplacementStore()
-      await nodeReplacementStore.load()
-
-      // Collect missing node types from all nodes (root + subgraphs)
-      const collectMissingNodes = (
-        nodes: readonly FlattenableWorkflowNode[],
-        pathPrefix: string = '',
-        displayName: string = ''
-      ) => {
-        if (!Array.isArray(nodes)) {
-          console.warn(
-            'Workflow nodes data is missing or invalid, skipping node processing',
-            { nodes, pathPrefix }
-          )
-          return
-        }
-        for (const n of nodes) {
-          if (!(n.type in LiteGraph.registered_node_types)) {
-            // Always sanitize so configure() can handle unregistered types,
-            // but only report as missing if the node is active.
-            const isMuted =
-              n.mode === LGraphEventMode.NEVER ||
-              n.mode === LGraphEventMode.BYPASS
-            if (!isMuted) {
-              const replacement = nodeReplacementStore.getReplacementFor(n.type)
-              const cnrId = getCnrIdFromProperties(
-                n.properties as Record<string, unknown> | undefined
-              )
-              const executionId = pathPrefix
-                ? `${pathPrefix}:${n.id}`
-                : String(n.id)
-
-              missingNodeTypes.push({
-                type: n.type,
-                nodeId: executionId,
-                cnrId,
-                ...(displayName && {
-                  hint: t('g.inSubgraph', { name: displayName })
-                }),
-                isReplaceable: replacement !== null,
-                replacement: replacement ?? undefined
-              })
-            }
-
-            n.type = sanitizeNodeName(n.type)
-          }
-        }
-      }
-
-      collectMissingNodes(graphData.nodes)
-      const subgraphDefs = collectSubgraphDefinitions(
-        parseFlattenableSubgraphDefinitions(
-          graphData.definitions?.subgraphs ?? []
-        )
+      return { loaded: false }
+    }
+    const skipUnreadyLoad = async () => {
+      await useExtensionService().invokeExtensionsAsync(
+        'onGraphLoadError',
+        new DOMException('Workflow load was replaced', 'AbortError'),
       )
-      const subgraphContainerIdMap = buildSubgraphExecutionPaths(
-        graphData.nodes,
-        subgraphDefs
-      )
-      for (const subgraph of subgraphDefs) {
-        const paths = subgraphContainerIdMap.get(subgraph.id) ?? []
-        for (const pathPrefix of paths) {
-          collectMissingNodes(
-            subgraph.nodes,
-            pathPrefix,
-            subgraph.name || subgraph.id
-          )
-        }
-      }
-    } catch (error) {
-      // This try wraps everything between `beforeLoadGraph` and
-      // `rootGraph.configure`: asset-scan resets, `clean()`, workflow
-      // cloning, `validateWorkflow`, reroute-migration inspection, a
-      // malformed subgraph definition, a `beforeConfigureGraph` extension
-      // hook throwing, or a node-replacement load failure. Any of those
-      // happens before `rootGraph.configure` and so reaches neither the
-      // `afterConfigureGraph` success path nor the `onGraphLoadError` catch
-      // below. Left unhandled, that would both reject silently and leak any
-      // suppression/loading-state a `beforeLoadGraph` listener opened for
-      // this load, since nothing ever notifies it the load ended.
-      try {
-        await this.reportGraphLoadFailure(error)
-      } finally {
-        ChangeTracker.isLoadingGraph = false
-      }
       void useSubgraphNavigationStore().updateHash(
         'workflow-load',
-        workflowNavigationId
+        workflowNavigationId,
       )
-      return false
+      return { loaded: false }
     }
-
-    const fitView = () => {
-      const savedCameraState = normalizeCameraState(graphData.extra?.ds, {
-        minScale: this.canvas.ds.min_scale,
-        maxScale: this.canvas.ds.max_scale
-      })
-      if (
-        restore_view &&
-        useSettingStore().get('Comfy.EnableWorkflowViewRestore')
-      ) {
-        // Always fit view for templates to ensure they're visible on load
-        if (openSource === 'template') {
-          useLitegraphService().fitView()
-        } else if (savedCameraState) {
-          this.canvas.ds.offset = savedCameraState.offset
-          this.canvas.ds.scale = savedCameraState.scale
-
-          // Fit view if no nodes visible in restored viewport
-          this.canvas.ds.computeVisibleArea(this.canvas.viewport)
-          if (
-            this.canvas.visible_area.width &&
-            this.canvas.visible_area.height &&
-            !anyItemOverlapsRect(
-              this.rootGraph._nodes,
-              this.canvas.visible_area
-            )
-          ) {
-            useLitegraphService().fitView()
-          }
-        } else {
-          useLitegraphService().fitView()
-        }
+    if (isReady?.() === false) return skipUnreadyLoad()
+    const targetWorkflow = workflow instanceof ComfyWorkflow ? workflow : null
+    const graph = this.rootGraphForLoad(targetWorkflow, clean)
+    const configureContext = { graph, workflow: targetWorkflow }
+    const contentsBeforeReload =
+      clean && targetWorkflow?.graph === graph ? graph.serialize() : undefined
+    const restoreContentsBeforeReload = () => {
+      if (!contentsBeforeReload) return
+      try {
+        withGraphIntentSource('load', () =>
+          graph.configure(contentsBeforeReload),
+        )
+      } catch (error) {
+        reportError(error, {
+          surface: 'graph',
+          errorType: 'failure_restoring_graph_after_reload',
+        })
       }
     }
-
-    let activatedWorkflow: LoadedComfyWorkflow | undefined
-    let reconcileResourceErrors: (() => void) | undefined
-    let resourceScanLoadCompleted = false
     try {
+      beginGraphLoad(graph)
+      let reset_invalid_values = false
+      const missingNodeTypes: MissingNodeType[] = []
       try {
-        this.rootGraph.configure(graphData as ISerialisedGraph)
-
-        // Save original renderer version before scaling (it gets modified during scaling)
-        const originalMainGraphRenderer =
-          this.rootGraph.extra.workflowRendererVersion
-
-        // Scale main graph
-        ensureCorrectLayoutScale(originalMainGraphRenderer, this.rootGraph)
-
-        // Scale all subgraphs that were loaded with the workflow
-        // Use original main graph renderer as fallback (not the modified one)
-        for (const subgraph of this.rootGraph.subgraphs.values()) {
-          ensureCorrectLayoutScale(
-            subgraph.extra.workflowRendererVersion || originalMainGraphRenderer,
-            subgraph
+        if (resolveGraphData) {
+          const resolved = resolveGraphData()
+          if (!resolved) {
+            endGraphLoad(graph)
+            return await skipUnreadyLoad()
+          }
+          graphData = resolved
+        }
+        if (!backgroundRestore) {
+          const replaceCanvas = useWorkflowService().beforeLoadNewGraph(clean)
+          replaceCanvas()
+        }
+        if (!skipAssetScans && (clean || graph === this.rootGraph)) {
+          const scannedRootGraphId = toRootGraphId(graph.id)
+          useMissingModelStore().clearMissingModels(scannedRootGraphId)
+          useMissingMediaStore().clearMissingMedia(scannedRootGraphId)
+        }
+        if (clean) {
+          presentRootGraph(this, graph)
+          withGraphIntentSource('load', () =>
+            this.cleanRootGraph({
+              keepRunErrors: true,
+              keepResourceVerdicts: skipAssetScans,
+            }),
           )
         }
 
-        const preservesPendingCamera =
-          !restore_view &&
-          workflow !== null &&
-          workflow === this.pendingCamera?.workflow
-        if (!preservesPendingCamera) {
-          canvasScheduler.cancel('graph-load-camera')
-          this.pendingCamera = restore_view
-            ? { id: loadId, workflow }
-            : undefined
-          if (restore_view) {
-            canvasScheduler.schedule({
-              key: 'graph-load-camera',
-              element: this.canvasEl,
-              isCurrent: () => this.pendingCamera?.id === loadId,
-              run: () => {
-                const viewport = measureViewportFromElement(this.canvasEl)
-                applyViewport(
-                  viewport,
-                  this.canvasEl,
-                  this.canvas.bgcanvas,
-                  this.canvas
-                )
-                fitView()
-                this.canvas.draw(true, true)
-                if (this.pendingCamera?.id === loadId) {
-                  this.pendingCamera = undefined
-                }
+        if (
+          !graphData ||
+          typeof graphData !== 'object' ||
+          Array.isArray(graphData)
+        ) {
+          graphData = getDefaultWorkflow()
+          reset_invalid_values = true
+        }
+
+        graphData = clone(graphData)
+
+        if (useSettingStore().get('Comfy.Validation.Workflows')) {
+          const { graphData: validatedGraphData } =
+            await useWorkflowValidation().validateWorkflow(graphData)
+
+          graphData = validatedGraphData ?? graphData
+        }
+        if (
+          checkForRerouteMigration &&
+          !useSettingStore().get('LiteGraph.Reroute.PreferLinkReroutes') &&
+          graphData.version === 0.4 &&
+          findLegacyRerouteNodes(graphData).length &&
+          noNativeReroutes(graphData)
+        ) {
+          const toast = useToast()
+          const migrationToastId = toast.warning(
+            t('toastMessages.migrateToLitegraphReroute'),
+            {
+              action: {
+                label: t('g.migrate'),
+                onClick: async () => {
+                  await this.loadGraphData(
+                    migrateLegacyRerouteNodes(
+                      this.rootGraph.serialize() as unknown as WorkflowJSON04,
+                    ),
+                    false,
+                    false,
+                    useWorkflowStore().activeWorkflow,
+                  )
+                  toast.dismiss(migrationToastId)
+                },
+              },
+            },
+          )
+        }
+
+        useSubgraphService().loadSubgraphs(graphData, graph)
+
+        await useExtensionService().invokeExtensionsAsync(
+          'beforeConfigureGraph',
+          graphData,
+          missingNodeTypes,
+          configureContext,
+        )
+
+        const nodeReplacementStore = useNodeReplacementStore()
+        await nodeReplacementStore.load()
+
+        const subgraphDefs = collectSubgraphDefinitions(
+          parseFlattenableSubgraphDefinitions(
+            graphData.definitions?.subgraphs ?? [],
+          ),
+        )
+        const ownSubgraphIds = new Set(subgraphDefs.map(subgraphId))
+        function isMissingType(type: string): boolean {
+          if (!(type in LiteGraph.registered_node_types)) return true
+          return (
+            LiteGraph.registered_node_types[type].prototype instanceof
+              SubgraphNode && !ownSubgraphIds.has(type)
+          )
+        }
+
+        const collectMissingNodes = (
+          nodes: readonly FlattenableWorkflowNode[],
+          pathPrefix: string = '',
+          displayName: string = '',
+        ) => {
+          if (!Array.isArray(nodes)) {
+            console.warn(
+              'Workflow nodes data is missing or invalid, skipping node processing',
+              { nodes, pathPrefix },
+            )
+            return
+          }
+          for (const n of nodes) {
+            if (isMissingType(n.type)) {
+              const isMuted =
+                n.mode === LGraphEventMode.NEVER ||
+                n.mode === LGraphEventMode.BYPASS
+              if (!isMuted) {
+                const cnrId = getCnrIdFromProperties(n.properties)
+                const executionId = pathPrefix
+                  ? `${pathPrefix}:${n.id}`
+                  : String(n.id)
+
+                missingNodeTypes.push({
+                  type: n.type,
+                  nodeId: executionId,
+                  cnrId,
+                  ...(displayName && {
+                    hint: t('g.inSubgraph', { name: displayName }),
+                  }),
+                  ...missingNodeReplacementFields(n.type, n),
+                })
               }
-            })
+
+              n.type = sanitizeNodeName(n.type)
+            }
+          }
+        }
+
+        collectMissingNodes(graphData.nodes)
+        const subgraphContainerIdMap = buildSubgraphExecutionPaths(
+          graphData.nodes,
+          subgraphDefs,
+        )
+        for (const subgraph of subgraphDefs) {
+          const paths = subgraphContainerIdMap.get(subgraph.id) ?? []
+          for (const pathPrefix of paths) {
+            collectMissingNodes(
+              subgraph.nodes,
+              pathPrefix,
+              subgraph.name || subgraph.id,
+            )
           }
         }
       } catch (error) {
-        await this.reportGraphLoadFailure(error)
-        // Resolves rather than throws: the close/replacement guards read this outcome.
-        return false
+        restoreContentsBeforeReload()
+        try {
+          if (clean) graphsAwaitingNodeTypes.add(graph)
+          await this.reportGraphLoadFailure(error)
+        } finally {
+          endGraphLoad(graph)
+        }
+        void useSubgraphNavigationStore().updateHash(
+          'workflow-load',
+          workflowNavigationId,
+        )
+        return { loaded: false, failed: true }
       }
-      const configuredGraphState = this.rootGraph.state
-      const isCurrentGraphLoad = () =>
-        configuredGraphState === this.rootGraph.state
+
       const cancelReplacedLoad = () =>
         useExtensionService().invokeExtensionsAsync(
           'onGraphLoadError',
-          new DOMException('Workflow load was replaced', 'AbortError')
+          new DOMException('Workflow load was replaced', 'AbortError'),
         )
-      const snapTo = LiteGraph.alwaysSnapToGrid
-        ? this.rootGraph.getSnapToGridSize()
-        : 0
-      withGraphIntentSource('load', () =>
-        forEachNode(this.rootGraph, (node) => {
-          const size = node.computeSize()
-          size[0] = Math.max(node.size[0], size[0])
-          size[1] = Math.max(node.size[1], size[1])
-          snapPoint(size, snapTo, 'ceil')
-          node.setSize(size)
-          if (node.widgets) {
-            // If you break something in the backend and want to patch workflows in the frontend
-            // This is the place to do this
-            for (const widget of node.widgets) {
-              if (node.type == 'KSampler' || node.type == 'KSamplerAdvanced') {
-                if (widget.name == 'sampler_name') {
-                  if (
-                    typeof widget.value === 'string' &&
-                    widget.value.startsWith('sample_')
-                  ) {
-                    widget.value = widget.value.slice(7)
-                  }
-                }
-              }
-              if (
-                node.type == 'KSampler' ||
-                node.type == 'KSamplerAdvanced' ||
-                node.type == 'PrimitiveNode'
-              ) {
-                if (widget.name == 'control_after_generate') {
-                  if (widget.value === true) {
-                    widget.value = 'randomize'
-                  } else if (widget.value === false) {
-                    widget.value = 'fixed'
-                  }
-                }
-              }
-              if (widget.type == 'combo') {
-                const values = widget.options.values as
-                  | (string | number | boolean)[]
-                  | undefined
-                if (
-                  values &&
-                  values.length > 0 &&
-                  (widget.value == null ||
-                    (reset_invalid_values &&
-                      !values.includes(
-                        widget.value as string | number | boolean
-                      )))
-                ) {
-                  widget.value = values[0]
-                }
-              }
+      if (isCurrent?.() === false) {
+        restoreContentsBeforeReload()
+        endGraphLoad(graph)
+        await cancelReplacedLoad()
+        void useSubgraphNavigationStore().updateHash(
+          'workflow-load',
+          workflowNavigationId,
+        )
+        return { loaded: false }
+      }
+
+      const workflowCameraState = graphData.extra?.ds
+      const fitView = () => {
+        const savedCameraState = normalizeCameraState(workflowCameraState, {
+          minScale: this.canvas.ds.min_scale,
+          maxScale: this.canvas.ds.max_scale,
+        })
+        if (
+          restore_view &&
+          useSettingStore().get('Comfy.EnableWorkflowViewRestore')
+        ) {
+          if (openSource === 'template' || openSource === 'launcher_search') {
+            useLitegraphService().fitView()
+          } else if (savedCameraState) {
+            this.canvas.ds.offset = savedCameraState.offset
+            this.canvas.ds.scale = savedCameraState.scale
+            this.fitViewUnlessGraphInView(graph)
+          } else {
+            useLitegraphService().fitView()
+          }
+        }
+      }
+
+      let activatedWorkflow: LoadedComfyWorkflow | undefined
+      const awaitedNodeTypes = graphsAwaitingNodeTypes.delete(graph)
+      let loadSucceeded = false
+      try {
+        if (
+          !clean &&
+          workflow instanceof ComfyWorkflow &&
+          workflow.graph !== graph
+        ) {
+          await useExtensionService().invokeExtensionsAsync(
+            'onGraphLoadError',
+            new Error(
+              'The workflow graph was released while preparing the load',
+            ),
+          )
+          return { loaded: false }
+        }
+        try {
+          graph.configure(
+            (contentsBeforeReload &&
+            isHeldByAnotherLiveRoot(graphData.id, graph)
+              ? { ...graphData, id: contentsBeforeReload.id }
+              : graphData) as ISerialisedGraph,
+            undefined,
+            { preserveMountedNodeSizes: options.restoreHistory },
+          )
+
+          const originalMainGraphRenderer = graph.extra.workflowRendererVersion
+
+          ensureCorrectLayoutScale(originalMainGraphRenderer, graph)
+
+          for (const subgraph of graph.subgraphs.values()) {
+            ensureCorrectLayoutScale(
+              subgraph.extra.workflowRendererVersion ||
+                originalMainGraphRenderer,
+              subgraph,
+            )
+          }
+
+          const preservesPendingCamera =
+            !restore_view &&
+            workflow !== null &&
+            workflow === this.pendingCameras.get(graph)?.workflow
+          if (!backgroundRestore && !preservesPendingCamera) {
+            useCanvasScheduler().cancel('graph-load-camera')
+            this.pendingCameras.delete(graph)
+            if (restore_view) {
+              this.pendingCameras.set(graph, { workflow, fit: fitView })
+              this.scheduleCameraRestore(graph)
             }
           }
+        } catch (error) {
+          restoreContentsBeforeReload()
+          if (clean) graphsAwaitingNodeTypes.add(graph)
+          await this.reportGraphLoadFailure(error)
+          return { loaded: false, failed: true }
+        }
+        const snapTo = LiteGraph.alwaysSnapToGrid
+          ? graph.getSnapToGridSize()
+          : 0
+        withGraphIntentSource('load', () =>
+          forEachNode(graph, (node) => {
+            loadSerializedNode(
+              graph,
+              { configuredNode: node },
+              {
+                resetInvalidValues: reset_invalid_values,
+                snapTo,
+              },
+            )
+          }),
+        )
 
-          useExtensionService().invokeExtensions('loadedGraphNode', node)
+        await withGraphIntentSource('load', () =>
+          useExtensionService().invokeExtensionsAsync(
+            'afterConfigureGraph',
+            missingNodeTypes,
+            configureContext,
+          ),
+        )
+        if (
+          !options.restoreHistory &&
+          useSettingStore().get('LiteGraph.Reroute.PreferLinkReroutes')
+        )
+          withGraphIntentSource('load', () => convertRerouteNodesOnLoad(graph))
+        if (isCurrent?.() === false) {
+          await cancelReplacedLoad()
+          return { loaded: false }
+        }
+        const configuredGraphData =
+          graph.serialize() as unknown as ComfyWorkflowJSON
+
+        if (
+          !clean &&
+          workflow instanceof ComfyWorkflow &&
+          graph !== this.rootGraph
+        ) {
+          workflow.changeTracker?.reset(configuredGraphData)
+          loadSucceeded = true
+          return { loaded: true }
+        }
+
+        const effectiveShareId =
+          shareId ??
+          (workflow instanceof ComfyWorkflow ? workflow.shareId : undefined)
+        const normalizedSearch = normalizeSearchAttribution({
+          searchId,
+          searchSessionId,
         })
-      )
+        const existingWorkflow =
+          workflow instanceof ComfyWorkflow ? workflow : undefined
+        const hasFreshSearch = normalizedSearch.searchId !== undefined
+        const effectiveSearchId = hasFreshSearch
+          ? normalizedSearch.searchId
+          : existingWorkflow?.searchId
+        const effectiveSearchSessionId = hasFreshSearch
+          ? normalizedSearch.searchSessionId
+          : effectiveSearchId
+            ? existingWorkflow?.searchSessionId
+            : undefined
+        const telemetryPayload = {
+          missing_node_count: missingNodeTypes.length,
+          missing_node_types: missingNodeTypes.map((node) =>
+            typeof node === 'string' ? node : node.type,
+          ),
+          missing_node_packs: groupMissingNodesByPack(missingNodeTypes),
+          open_source:
+            openSource ??
+            (normalizedSearch.searchId ? 'launcher_search' : 'unknown'),
+          ...(effectiveShareId ? { share_id: effectiveShareId } : {}),
+          ...(effectiveSearchId ? { search_id: effectiveSearchId } : {}),
+          ...(effectiveSearchSessionId
+            ? { search_session_id: effectiveSearchSessionId }
+            : {}),
+          ...(fileDrop
+            ? { file_kind: fileDrop.fileKind, alt_held: fileDrop.altHeld }
+            : {}),
+        }
+        useTelemetry()?.trackWorkflowOpened(telemetryPayload)
+        useTelemetry()?.trackWorkflowImported(telemetryPayload)
+        const searchAttribution = buildGraphSearchAttribution({
+          searchId: normalizedSearch.searchId,
+          searchSessionId: normalizedSearch.searchSessionId,
+          templateName,
+        })
+        try {
+          options.beforeActivate?.()
+          await useWorkflowService().afterLoadNewGraph({
+            value: workflow,
+            workflowData: configuredGraphData,
+            graph,
+            shareId: effectiveShareId,
+            newWorkflow: options.newWorkflow,
+            searchAttribution,
+          })
+        } catch (error) {
+          if (this.rootGraph === graph) throw error
+          await useExtensionService().invokeExtensionsAsync(
+            'onGraphLoadError',
+            error,
+          )
+          return { loaded: undefined }
+        }
+        await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
+        endGraphLoad(graph)
+        activatedWorkflow = useWorkflowStore().activeWorkflow ?? undefined
+        if (activatedWorkflow?.graph === graph)
+          options.onActivated?.(activatedWorkflow)
 
-      await withGraphIntentSource('load', () =>
-        useExtensionService().invokeExtensionsAsync(
-          'afterConfigureGraph',
-          missingNodeTypes
+        const activeMissingNodeTypes = missingNodeTypes.filter(
+          (n) =>
+            typeof n === 'string' ||
+            n.nodeId == null ||
+            isAncestorPathActive(graph, String(n.nodeId)),
         )
-      )
-      if (!isCurrentGraphLoad()) {
-        await cancelReplacedLoad()
-        return undefined
-      }
 
-      const effectiveShareId =
-        shareId ??
-        (workflow instanceof ComfyWorkflow ? workflow.shareId : undefined)
-      const telemetryPayload = {
-        missing_node_count: missingNodeTypes.length,
-        missing_node_types: missingNodeTypes.map((node) =>
-          typeof node === 'string' ? node : node.type
-        ),
-        missing_node_packs: groupMissingNodesByPack(missingNodeTypes),
-        open_source: openSource ?? 'unknown',
-        ...(effectiveShareId ? { share_id: effectiveShareId } : {})
-      }
-      useTelemetry()?.trackWorkflowOpened(telemetryPayload)
-      useTelemetry()?.trackWorkflowImported(telemetryPayload)
-      try {
-        await useWorkflowService().afterLoadNewGraph(
-          workflow,
-          this.rootGraph.serialize() as unknown as ComfyWorkflowJSON,
-          effectiveShareId
-        )
+        const loadedGraphData = graphData
+        const scanAssets = async () => {
+          const errorStore = useExecutionErrorStore()
+          const scannedRootGraphId = toRootGraphId(graph.id)
+          let models: MissingModelCandidate[] | undefined
+          let media: MissingMediaCandidate[] | undefined
+          const reconcile = () => {
+            if (!models && !media) return
+            errorStore.retireResolvedMissingResourceErrors(scannedRootGraphId, {
+              models,
+              media,
+            })
+          }
+          await runMissingModelPipeline({
+            graph,
+            graphData: loadedGraphData,
+            missingModelStore: useMissingModelStore(),
+            missingNodeTypes: activeMissingNodeTypes,
+            silent: silentAssetErrors,
+            replacementMode: options.restoreHistory ? 'Never' : undefined,
+            onVerified: (candidates) => {
+              models = candidates
+              reconcile()
+            },
+          })
+          await runMissingMediaPipeline({
+            rootGraph: graph,
+            silent: silentAssetErrors,
+            onVerified: (candidates) => {
+              media = candidates
+              reconcile()
+            },
+          })
+        }
+        const surfaceWarnings = async () => {
+          if (this.rootGraph !== graph) return
+          if (!skipAssetScans) await scanAssets()
+          if (deferWarnings || this.rootGraph !== graph) return
+          useWorkflowService().showPendingWarnings(undefined, {
+            silent: silentAssetErrors,
+            opening: opening ?? 'brought_in',
+          })
+        }
+
+        requestAnimationFrame(() => {
+          this.canvas.setDirty(true, true)
+        })
+        loadSucceeded = true
+        return { loaded: activatedWorkflow ?? true, surfaceWarnings }
       } catch (error) {
-        if (isCurrentGraphLoad()) throw error
+        restoreContentsBeforeReload()
+        if (clean) graphsAwaitingNodeTypes.add(graph)
+        throw error
+      } finally {
+        if (awaitedNodeTypes && !loadSucceeded)
+          graphsAwaitingNodeTypes.add(graph)
+        void useSubgraphNavigationStore().updateHash(
+          'workflow-load',
+          workflowNavigationId,
+        )
+        endGraphLoad(graph)
+        useExecutionErrorStore().retireResolvedMissingNodePromptError(
+          toRootGraphId(graph.id),
+        )
       }
-      if (!isCurrentGraphLoad()) {
-        await cancelReplacedLoad()
-        return undefined
-      }
-      await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
-      if (!isCurrentGraphLoad()) {
-        await cancelReplacedLoad()
-        return undefined
-      }
-      ChangeTracker.isLoadingGraph = false
-      // Capture the workflow this load activated before the asset-scan awaits
-      // below can hand control back and let the user switch to another one.
-      activatedWorkflow = useWorkflowStore().activeWorkflow ?? undefined
-
-      // Drop missing-node entries whose enclosing subgraph is
-      // muted/bypassed. The initial JSON scan only checks each node's
-      // own mode; the cascade from an inactive container is applied here
-      // using the now-configured live graph.
-      const activeMissingNodeTypes = missingNodeTypes.filter(
-        (n) =>
-          typeof n === 'string' ||
-          n.nodeId == null ||
-          isAncestorPathActive(this.rootGraph, String(n.nodeId))
-      )
-
-      if (!skipAssetScans) {
-        const errorStore = useExecutionErrorStore()
-        const resourceScanKey = errorStore.captureRunErrorKey()
-        let models: MissingModelCandidate[] | undefined
-        let media: MissingMediaCandidate[] | undefined
-        const reconcile = () => {
-          if (!resourceScanLoadCompleted || (!models && !media)) return
-          errorStore.retireResolvedMissingResourceErrors(
-            { models, media },
-            resourceScanKey
+    } finally {
+      if (graph !== this.rootGraph) {
+        for (const subgraph of this.rootGraph.subgraphs.values()) {
+          useSubgraphService().registerNewSubgraph(
+            subgraph,
+            subgraph.asSerialisable(),
           )
         }
-        reconcileResourceErrors = reconcile
-        await runMissingModelPipeline({
-          graph: this.rootGraph,
-          graphData,
-          missingModelStore: useMissingModelStore(),
-          missingNodeTypes: activeMissingNodeTypes,
-          silent: silentAssetErrors,
-          onVerified: (candidates) => {
-            models = candidates
-            reconcile()
-          }
-        })
-
-        await runMissingMediaPipeline({
-          rootGraph: this.rootGraph,
-          silent: silentAssetErrors,
-          onVerified: (candidates) => {
-            media = candidates
-            reconcile()
-          }
-        })
       }
-
-      if (!deferWarnings) {
-        useWorkflowService().showPendingWarnings(undefined, {
-          silent: silentAssetErrors
-        })
-      }
-      resourceScanLoadCompleted = true
-
-      requestAnimationFrame(() => {
-        this.canvas.setDirty(true, true)
-      })
-      return activatedWorkflow ?? true
-    } finally {
-      // Finally: a throwing load still repairs the URL.
-      void useSubgraphNavigationStore().updateHash(
-        'workflow-load',
-        workflowNavigationId
-      )
-      ChangeTracker.isLoadingGraph = false
-      // The retirement watcher skips transitions made during the load.
-      useExecutionErrorStore().retireResolvedMissingNodePromptError()
-      reconcileResourceErrors?.()
     }
   }
 
   async refreshMissingModels(
-    options: { silent?: boolean; reloadDefs?: boolean } = {}
+    options: { silent?: boolean; reloadDefs?: boolean } = {},
   ): Promise<MissingModelPipelineResult> {
     return refreshMissingModelPipeline({
-      graph: this.rootGraph,
+      resolveGraph: () => this.rootGraph,
       reloadNodeDefs:
         options.reloadDefs === false
           ? undefined
@@ -1700,398 +2076,42 @@ export class ComfyApp implements IComfyApp {
               await this.reloadNodeDefs()
             },
       missingModelStore: useMissingModelStore(),
-      silent: options.silent ?? true
+      silent: options.silent ?? true,
     })
   }
 
   async graphToPrompt(graph = this.rootGraph) {
     return graphToPrompt(graph, {
-      sortNodes: useSettingStore().get('Comfy.Workflow.SortNodeIdOnSave')
+      sortNodes: useSettingStore().get('Comfy.Workflow.SortNodeIdOnSave'),
     })
   }
 
   async queuePrompt(
     number: number,
     batchCount?: number,
-    options?: QueuePromptOptions
+    options?: QueuePromptOptions,
   ): Promise<boolean>
   async queuePrompt(
     number: number,
     batchCount: number,
-    queueNodeIds: NodeExecutionId[]
+    queueNodeIds: NodeExecutionId[],
   ): Promise<boolean>
   async queuePrompt(
     number: number,
     batchCount: number = 1,
-    optionsOrQueueNodeIds: QueuePromptOptions | NodeExecutionId[] = {}
+    optionsOrQueueNodeIds: QueuePromptOptions | NodeExecutionId[] = {},
   ): Promise<boolean> {
-    const options = Array.isArray(optionsOrQueueNodeIds)
-      ? { queueNodeIds: optionsOrQueueNodeIds }
-      : optionsOrQueueNodeIds
-    const { queueNodeIds, intent } = options
-    if (
-      intent?.trigger_source === 'auto_queue' &&
-      partnerRunGateBlocksAutoQueue()
-    ) {
-      return false
-    }
-    const requestId = this.nextQueueRequestId++
-    this.queueItems.push({
+    if (blockForSignUp()) return false
+    return this.queueSubmission.queuePrompt(
       number,
       batchCount,
-      queueNodeIds,
-      requestId,
-      workflowQueueIntent: intent
-    })
-    api.dispatchCustomEvent('promptQueueing', {
-      requestId,
-      batchCount
-    })
-
-    if (this.processingQueue) {
-      return false
-    }
-
-    this.processingQueue = true
-    const executionStore = useExecutionStore()
-    const executionErrorStore = useExecutionErrorStore()
-    const telemetry = useTelemetry()
-    executionErrorStore.clearRunErrors()
-    let queueResultOverride: boolean | null = null
-
-    const teamWorkspaceStore = useTeamWorkspaceStore()
-    try {
-      await teamWorkspaceStore.waitForWorkspaceSwitch()
-    } catch (error) {
-      useDialogService().showErrorDialog(error, {
-        title: t('errorDialog.promptExecutionError'),
-        reportType: 'promptExecutionError'
-      })
-      this.queueItems.length = 0
-      this.processingQueue = false
-      return false
-    }
-    const workspaceIdBeforeAuthentication = teamWorkspaceStore.activeWorkspaceId
-    const workspaceGenerationBeforeAuthentication =
-      teamWorkspaceStore.workspaceTransitionGeneration
-    const workspaceAuthToken = await useAuthStore().getWorkspaceAuthToken()
-    const executionWorkspaceId = teamWorkspaceStore.activeWorkspaceId
-    const executionWorkspaceGeneration =
-      teamWorkspaceStore.workspaceTransitionGeneration
-    const comfyOrgAuthToken = await queueAuthToken(
-      workspaceAuthToken,
-      executionWorkspaceId
+      optionsOrQueueNodeIds,
     )
-    const workspaceChangedWhileAuthenticating =
-      (workspaceIdBeforeAuthentication !== executionWorkspaceId ||
-        workspaceGenerationBeforeAuthentication !==
-          executionWorkspaceGeneration) &&
-      (isCloud || workspaceIdBeforeAuthentication !== null)
-    const desktopHostAuth = isDesktopHostSignedIn()
-    const comfyOrgApiKey = desktopHostAuth
-      ? null
-      : useApiKeyAuthStore().getApiKey()
-    const isApiKeySessionExecution =
-      !desktopHostAuth &&
-      !useAuthStore().currentUser &&
-      !useAuthStore().sessionOnlyUser &&
-      useApiKeyAuthStore().isAuthenticated
-    if (
-      executionWorkspaceId &&
-      !comfyOrgAuthToken &&
-      !isApiKeySessionExecution
-    ) {
-      useDialogService().showErrorDialog(
-        new Error(t('toastMessages.userNotAuthenticated')),
-        {
-          title: t('errorDialog.promptExecutionError'),
-          reportType: 'promptExecutionError'
-        }
-      )
-      this.queueItems.length = 0
-      this.processingQueue = false
-      return false
-    }
-
-    try {
-      while (this.queueItems.length) {
-        const {
-          number,
-          batchCount,
-          queueNodeIds,
-          requestId,
-          workflowQueueIntent
-        } = this.queueItems.pop()!
-        let queuedCount = 0
-        const workflowExecutionIntent: WorkflowExecutionIntent = {
-          trigger_source: normalizeExecutionTriggerSource(
-            workflowQueueIntent?.trigger_source
-          )
-        }
-        const previewMethod = useSettingStore().get(
-          'Comfy.Execution.PreviewMethod'
-        )
-
-        const isPartialExecution = !!queueNodeIds?.length
-        for (let i = 0; i < batchCount; i++) {
-          let executionContext: ExecutionContext | undefined
-          if (telemetry) {
-            try {
-              executionContext = getExecutionContext()
-            } catch (error) {
-              console.error(
-                '[Telemetry] Workflow context collection failed',
-                error
-              )
-            }
-          }
-
-          forEachNode(this.rootGraph, (node) => {
-            for (const widget of node.widgets ?? []) {
-              widget.beforeQueued?.({ isPartialExecution })
-            }
-            applyPromotedWidgetControl(node, 'beforeQueued')
-          })
-
-          const queuedWorkflow = useWorkspaceStore().workflow
-            .activeWorkflow as ComfyWorkflow
-          const queuedRunErrorKey = executionErrorStore.captureRunErrorKey()
-          const queuedMode = getWorkflowMode(queuedWorkflow)
-          const startTime = performance.now()
-          const p = await this.graphToPrompt(this.rootGraph).catch(
-            (error: unknown) => {
-              telemetry?.trackExecutionOutcome({
-                startTime,
-                endTime: performance.now(),
-                success: false,
-                failureReason: 'prompt_build_failed',
-                ...workflowExecutionIntent
-              })
-              throw error
-            }
-          )
-          const queuedNodes = collectAllNodes(this.rootGraph)
-          let workflowContext: WorkflowExecutionContext | undefined
-          if (executionContext) {
-            workflowContext = toWorkflowExecutionContext(executionContext, {
-              executableNodeCount: Object.keys(p.output).length,
-              executionScope: isPartialExecution ? 'partial' : 'full',
-              viewMode: queuedMode
-            })
-          }
-          if (
-            workspaceChangedWhileAuthenticating ||
-            executionWorkspaceId !== teamWorkspaceStore.activeWorkspaceId ||
-            executionWorkspaceGeneration !==
-              teamWorkspaceStore.workspaceTransitionGeneration
-          ) {
-            useDialogService().showErrorDialog(
-              new Error(t('errorDialog.workspaceChangedDuringExecution')),
-              {
-                title: t('errorDialog.promptExecutionError'),
-                reportType: 'promptExecutionError'
-              }
-            )
-            queueResultOverride = false
-            break
-          }
-          try {
-            api.authToken = comfyOrgAuthToken
-            api.apiKey = comfyOrgApiKey ?? undefined
-            const res = await api.queuePrompt(number, p, {
-              partialExecutionTargets: queueNodeIds,
-              previewMethod
-            })
-            const responseReceivedAt = performance.now()
-            delete api.authToken
-            delete api.apiKey
-            if (!res.prompt_id) {
-              telemetry?.trackExecutionOutcome({
-                startTime,
-                endTime: responseReceivedAt,
-                success: false,
-                failureReason: 'submission_rejected',
-                ...workflowExecutionIntent,
-                ...(workflowContext && { workflowContext })
-              })
-            }
-            executionErrorStore.recordNodeErrors(
-              res.node_errors ?? null,
-              queuedRunErrorKey
-            )
-            queueResultOverride = null
-            try {
-              if (res.prompt_id) {
-                executionStore.storeJob({
-                  id: res.prompt_id,
-                  nodes: Object.keys(p.output),
-                  promptOutput: p.output,
-                  startTime,
-                  submissionAcceptedAt: responseReceivedAt,
-                  workflow: queuedWorkflow,
-                  mode: queuedMode,
-                  workflowContext,
-                  workflowExecutionIntent
-                })
-              }
-            } catch (error) {
-              console.warn('Failed to store queued job metadata', {
-                promptId: res.prompt_id,
-                error
-              })
-            }
-            if (executionErrorStore.hasNodeError) {
-              if (useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')) {
-                executionErrorStore.showErrorOverlay()
-              }
-              this.canvas.draw(true, true)
-            }
-          } catch (error: unknown) {
-            telemetry?.trackExecutionOutcome({
-              startTime,
-              endTime: performance.now(),
-              success: false,
-              failureReason:
-                error instanceof PromptExecutionError
-                  ? 'submission_rejected'
-                  : 'submission_failed',
-              ...workflowExecutionIntent,
-              ...(workflowContext && { workflowContext })
-            })
-            if (error instanceof PromptExecutionError) {
-              queueResultOverride = !error.response.node_errors
-            }
-            const hasPromptNodeErrors =
-              error instanceof PromptExecutionError &&
-              Object.keys(error.response.node_errors ?? {}).length > 0
-            const promptError =
-              error instanceof PromptExecutionError
-                ? normalizePromptError(error.response.error)
-                : null
-            const promptPrecondition = promptError
-              ? resolveAccountPrecondition({
-                  exceptionType: promptError.type,
-                  exceptionMessage: promptError.message
-                })
-              : undefined
-            if (promptPrecondition) {
-              const opened = await useAccountPreconditionDialog().open(
-                promptPrecondition,
-                {
-                  creditsLocked: promptErrorHasLockedCredits(
-                    error instanceof PromptExecutionError
-                      ? error.response.error
-                      : null
-                  ),
-                  ...(promptError?.type &&
-                    promptError.type !== 'error' && {
-                      refusalType: promptError.type
-                    })
-                }
-              )
-              if (opened) {
-                console.error(error)
-                break
-              }
-            }
-            if (
-              error instanceof PromptExecutionError &&
-              promptError?.type === 'missing_node_type'
-            ) {
-              rescanAndSurfaceMissingNodes(this.rootGraph)
-            } else if (
-              error instanceof PromptExecutionError &&
-              error.status === 403 &&
-              !hasPromptNodeErrors
-            ) {
-              const raw: Record<string, unknown> = error.response
-              const rawError =
-                raw.error && typeof raw.error === 'object'
-                  ? (raw.error as Record<string, unknown>)
-                  : undefined
-              const detail =
-                typeof raw.message === 'string'
-                  ? raw.message
-                  : typeof rawError?.message === 'string'
-                    ? rawError.message
-                    : typeof raw.error === 'string'
-                      ? raw.error
-                      : t('errorDialog.accessRestrictedMessage')
-              useDialogService().showErrorDialog(new Error(detail), {
-                title: t('errorDialog.accessRestrictedTitle'),
-                reportType: 'accessRestrictedError'
-              })
-            } else if (
-              !useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab') ||
-              !(error instanceof PromptExecutionError)
-            ) {
-              useDialogService().showErrorDialog(error, {
-                title: t('errorDialog.promptExecutionError'),
-                reportType: 'promptExecutionError'
-              })
-            }
-            console.error(error)
-
-            if (error instanceof PromptExecutionError) {
-              const nodeErrors = error.response.node_errors
-              executionErrorStore.recordNodeErrors(
-                nodeErrors ?? null,
-                queuedRunErrorKey
-              )
-
-              if (
-                (!nodeErrors || Object.keys(nodeErrors).length === 0) &&
-                promptError
-              ) {
-                executionErrorStore.recordPromptError(
-                  promptError,
-                  queuedRunErrorKey
-                )
-              }
-
-              if (useSettingStore().get('Comfy.RightSidePanel.ShowErrorsTab')) {
-                executionErrorStore.showErrorOverlay()
-              }
-              this.canvas.draw(true, true)
-            }
-            break
-          }
-
-          queuedCount++
-
-          executeWidgetsCallback(queuedNodes, 'afterQueued', {
-            isPartialExecution
-          })
-          for (const node of queuedNodes) {
-            applyPromotedWidgetControl(node, 'afterQueued')
-          }
-          useFreeTierQuota().trackRun()
-        }
-
-        if (queuedCount > 0) {
-          this.canvas.draw(true, true)
-          void this.ui.queue.update().catch((error) => {
-            reportError(error, {
-              surface: 'graph',
-              errorType: 'queue_ui_update_failure'
-            })
-          })
-          api.dispatchCustomEvent('promptQueued', {
-            number,
-            batchCount: queuedCount,
-            requestId
-          })
-        }
-      }
-    } finally {
-      this.processingQueue = false
-    }
-    return queueResultOverride ?? !executionErrorStore.lastNodeErrors
   }
 
   showErrorOnFileLoad(file: File) {
     useToast().warning(
-      t('toastMessages.fileLoadError', { fileName: file.name })
+      t('toastMessages.fileLoadError', { fileName: file.name }),
     )
   }
 
@@ -2102,10 +2122,7 @@ export class ComfyApp implements IComfyApp {
   async handleFile(
     file: File,
     openSource?: WorkflowOpenSource,
-    options?: {
-      deferWarnings?: boolean
-      onNodeCreated?: (node: LGraphNode) => void
-    }
+    options?: HandleFileOptions,
   ) {
     const fromGraphLoadHook = isGraphLoadHookOrigin(options)
     const previousDiscovery = this.fileLoadDiscoveryQueue
@@ -2128,7 +2145,7 @@ export class ComfyApp implements IComfyApp {
         openSource,
         options,
         workflowData,
-        fromGraphLoadHook
+        fromGraphLoadHook,
       )
     } finally {
       releaseDiscovery()
@@ -2138,43 +2155,50 @@ export class ComfyApp implements IComfyApp {
   private async handleParsedFile(
     file: File,
     openSource: WorkflowOpenSource | undefined,
-    options:
-      | {
-          deferWarnings?: boolean
-          onNodeCreated?: (node: LGraphNode) => void
-        }
-      | undefined,
+    options: HandleFileOptions | undefined,
     workflowData: Awaited<ReturnType<typeof getWorkflowDataFromFile>>,
-    fromGraphLoadHook: boolean
+    fromGraphLoadHook: boolean,
   ) {
-    const fileName = file.name.replace(/\.\w+$/, '') // Strip file extension
+    const uriOnlyDrop = openSource === 'file_drop' && isUriOnlyDrop(file)
+    const extension = uriOnlyDrop
+      ? /\.(?:json|png|avif|webp|mp3|ogg|opus|flac|webm|mkv|mp4|mov|m4v|svg|glb|latent|safetensors)$/i
+      : /\.\w+$/
+    const fileName = file.name.replace(extension, '')
     const { workflow, prompt, parameters, templates } = workflowData ?? {}
+    const activationOptions = forwardActivationOptions(options)
+    if (uriOnlyDrop) activationOptions.newWorkflow = true
 
     if (fromGraphLoadHook && Boolean(workflow || prompt || parameters))
       return false
 
     if (!(workflow || prompt || parameters || templates)) {
+      const nodeSource: NodeAddSource | undefined =
+        openSource !== 'file_drop'
+          ? undefined
+          : options?.altHeld
+            ? 'file_drop_alt'
+            : 'file_drop'
       const mediaNodeTypes: Record<string, [string, typeof pasteImageNode]> = {
         image: ['LoadImage', pasteImageNode],
         audio: ['LoadAudio', pasteAudioNode],
-        video: ['LoadVideo', pasteVideoNode]
+        video: ['LoadVideo', pasteVideoNode],
       }
 
       const mediaType = Object.keys(mediaNodeTypes).find((t) =>
-        file.type.startsWith(t)
+        file.type.startsWith(t),
       )
       if (mediaType) {
         const [nodeType, pasteFn] = mediaNodeTypes[mediaType]
         const transfer = new DataTransfer()
         transfer.items.add(file)
-        const node = await createNode(this.canvas, nodeType)
+        const node = await createNode(this.canvas, nodeType, nodeSource)
         await pasteFn(this.canvas, transfer.items, node)
         if (node) options?.onNodeCreated?.(node)
         return
       }
 
       if (isMeshModelFile(file)) {
-        const node = await this.handleMeshFile(file)
+        const node = await this.handleMeshFile(file, nodeSource)
         if (node) options?.onNodeCreated?.(node)
         return
       }
@@ -2189,7 +2213,7 @@ export class ComfyApp implements IComfyApp {
       Array.isArray(templates)
     ) {
       this.loadTemplateData({
-        templates: templates as { name?: string; data?: string }[]
+        templates: templates as { name?: string; data?: string }[],
       })
     }
 
@@ -2209,6 +2233,21 @@ export class ComfyApp implements IComfyApp {
           !Array.isArray(workflowObj)
         ) {
           const graphData = workflowObj as ComfyWorkflowJSON
+          if (uriOnlyDrop) {
+            const previousId = graphData.id
+            graphData.id = generateUUID()
+            const inputs = graphData.extra?.linearData?.inputs
+            if (previousId && Array.isArray(inputs)) {
+              const rootPrefix = `${previousId}:`
+              for (const input of inputs) {
+                if (!Array.isArray(input)) continue
+                const id = input[0]
+                if (isWidgetId(id) && id.startsWith(rootPrefix)) {
+                  input[0] = `${graphData.id}:${id.slice(rootPrefix.length)}`
+                }
+              }
+            }
+          }
           const outcome = await this.loadGraphData(
             graphData,
             true,
@@ -2216,13 +2255,20 @@ export class ComfyApp implements IComfyApp {
             fileName,
             {
               openSource,
-              deferWarnings: options?.deferWarnings
-            }
+              ...(openSource === 'file_drop' && {
+                fileDrop: {
+                  fileKind: droppedFileKind(file),
+                  altHeld: options?.altHeld === true,
+                },
+              }),
+              deferWarnings: options?.deferWarnings,
+              ...activationOptions,
+            },
           )
           return outcome === false ? false : undefined
         } else {
           console.error(
-            'Invalid workflow structure, trying parameters fallback'
+            'Invalid workflow structure, trying parameters fallback',
           )
         }
       } catch (err) {
@@ -2240,13 +2286,14 @@ export class ComfyApp implements IComfyApp {
         if (this.isApiJson(promptObj)) {
           try {
             const outcome = await this.loadApiJson(promptObj, fileName, {
-              deferWarnings: options?.deferWarnings
+              deferWarnings: options?.deferWarnings,
+              ...activationOptions,
             })
             return outcome === false ? false : undefined
           } catch (err) {
             reportError(err, {
               surface: 'graph',
-              errorType: 'api_prompt_load_failure'
+              errorType: 'api_prompt_load_failure',
             })
             if (!isGraphLoadFailurePresented(err))
               this.showErrorOnFileLoad(file)
@@ -2261,29 +2308,32 @@ export class ComfyApp implements IComfyApp {
 
     // Use parameters strictly as the final fallback
     if (parameters && typeof parameters === 'string') {
-      return await this.enqueueGraphLoad(async () => {
+      return await this.enqueueImport(async () => {
         const lifecycle = { started: false }
         let releaseCaptureSuppression: (() => void) | undefined
+        let graph = this.rootGraph
         try {
-          const outcome = await importA1111(
-            this.rootGraph,
-            parameters,
-            async () => {
-              try {
-                await useExtensionService().invokeExtensionsAsync(
-                  'beforeLoadGraph'
+          const outcome = await importA1111(graph, parameters, async () => {
+            try {
+              await useExtensionService().invokeExtensionsAsync(
+                'beforeLoadGraph',
+              )
+              lifecycle.started = true
+              const replaceCanvas =
+                useWorkflowService().beforeLoadNewGraph(false)
+              replaceCanvas()
+            } finally {
+              if (!isOwnedByWorkflow(graph))
+                useMissingNodesErrorStore().setMissingNodeTypes(
+                  toRootGraphId(graph.id),
+                  [],
                 )
-                lifecycle.started = true
-                const replaceCanvas =
-                  useWorkflowService().beforeLoadNewGraph(false)
-                replaceCanvas()
-              } finally {
-                useMissingNodesErrorStore().setMissingNodeTypes([])
-              }
-              releaseCaptureSuppression = beginChangeCaptureSuppression()
-              this.canvas.setGraph(this.rootGraph)
             }
-          )
+            releaseCaptureSuppression = beginChangeCaptureSuppression()
+            graph = this.rootGraphForLoad(null, true)
+            this.activateRootGraph(graph)
+            return graph
+          })
           switch (outcome) {
             case 'core-nodes-unavailable':
               useToast().warning(t('toastMessages.a1111CoreNodesUnavailable'))
@@ -2293,7 +2343,7 @@ export class ComfyApp implements IComfyApp {
               return
             case 'imported-without-embeddings':
               useToast().warning(t('g.warning'), {
-                description: t('toastMessages.a1111EmbeddingsUnavailable')
+                description: t('toastMessages.a1111EmbeddingsUnavailable'),
               })
               break
             case 'imported':
@@ -2301,21 +2351,28 @@ export class ComfyApp implements IComfyApp {
             default: {
               const unexpectedOutcome: never = outcome
               throw new Error(
-                `Unhandled A1111 import outcome: ${unexpectedOutcome}`
+                `Unhandled A1111 import outcome: ${unexpectedOutcome}`,
               )
             }
           }
+          this.cancelPendingCamera(graph)
           await withGraphIntentSource('load', () =>
             useExtensionService().invokeExtensionsAsync(
               'afterConfigureGraph',
-              []
-            )
+              [],
+              { graph, workflow: null },
+            ),
           )
-          await useWorkflowService().afterLoadNewGraph(
-            fileName,
-            this.rootGraph.serialize() as unknown as ComfyWorkflowJSON
-          )
+          await useWorkflowService().afterLoadNewGraph({
+            value: fileName,
+            workflowData: graph.serialize() as unknown as ComfyWorkflowJSON,
+            graph,
+            newWorkflow: activationOptions.newWorkflow,
+          })
+          const activatedWorkflow = useWorkflowStore().activeWorkflow
+          this.scheduleImportFit(graph)
           await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
+          reportUserGraphActivation(activatedWorkflow, options)
           return
         } catch (error) {
           if (!lifecycle.started) throw error
@@ -2333,11 +2390,14 @@ export class ComfyApp implements IComfyApp {
    * Uploads a mesh model file and creates a Load3DAdvanced node displaying it
    * @param {File} file
    */
-  private async handleMeshFile(file: File): Promise<LGraphNode | null> {
+  private async handleMeshFile(
+    file: File,
+    source?: NodeAddSource,
+  ): Promise<LGraphNode | null> {
     const uploadedPath = await Load3dUtils.uploadFile(file, '3d')
     if (!uploadedPath) return null
 
-    const node = await createNode(this.canvas, 'Load3DAdvanced')
+    const node = await createNode(this.canvas, 'Load3DAdvanced', source)
     if (!node) return null
 
     const modelWidget = node.widgets?.find((w) => w.name === 'model_file')
@@ -2356,14 +2416,15 @@ export class ComfyApp implements IComfyApp {
    * Loads multiple files, connects to a batch node, and selects them
    * @param {FileList} fileList
    */
-  async handleFileList(fileList: File[]) {
+  async handleFileList(fileList: File[], source?: NodeAddSource) {
     if (fileList.length === 0) return
     if (!fileList[0].type.startsWith('image')) return
 
-    const imageNodes = await pasteImageNodes(this.canvas, fileList)
+    const imageNodes = await pasteImageNodes(this.canvas, fileList, source)
     if (imageNodes.length === 0) return
 
     if (imageNodes.length > 1) {
+      // Not a dropped file: leave the batch node out of file_drop counts.
       const batchImagesNode = await createNode(this.canvas, 'BatchImagesNode')
       if (!batchImagesNode) return
 
@@ -2378,16 +2439,16 @@ export class ComfyApp implements IComfyApp {
     }
   }
 
-  async handleAudioFileList(fileList: File[]) {
-    const audioNodes = await pasteAudioNodes(this.canvas, fileList)
+  async handleAudioFileList(fileList: File[], source?: NodeAddSource) {
+    const audioNodes = await pasteAudioNodes(this.canvas, fileList, source)
     if (audioNodes.length === 0) return
 
     this.positionNodes(audioNodes)
     this.canvas.selectItems(audioNodes)
   }
 
-  async handleVideoFileList(fileList: File[]) {
-    const videoNodes = await pasteVideoNodes(this.canvas, fileList)
+  async handleVideoFileList(fileList: File[], source?: NodeAddSource) {
+    const videoNodes = await pasteVideoNodes(this.canvas, fileList, source)
     if (videoNodes.length === 0) return
 
     this.positionNodes(videoNodes)
@@ -2435,36 +2496,23 @@ export class ComfyApp implements IComfyApp {
 
   // @deprecated
   isApiJson(data: unknown): data is ComfyApiWorkflow {
-    if (!_.isObject(data) || Array.isArray(data)) {
-      return false
-    }
-    if (Object.keys(data).length === 0) return false
-
-    return Object.values(data).every((node) => {
-      if (!node || typeof node !== 'object' || Array.isArray(node)) {
-        return false
-      }
-
-      const { class_type: classType, inputs } = node as Record<string, unknown>
-      const inputsIsRecord = _.isObject(inputs) && !Array.isArray(inputs)
-      return typeof classType === 'string' && inputsIsRecord
-    })
+    return isApiWorkflow(data)
   }
 
   async loadApiJson(
     apiData: ComfyApiWorkflow,
-    fileName: string,
-    options: { deferWarnings?: boolean } = {}
+    fileName?: string,
+    options: GraphActivationOptions & { deferWarnings?: boolean } = {},
   ): Promise<void | false> {
-    return this.enqueueGraphLoad(() =>
-      this.loadApiJsonNow(apiData, fileName, options)
+    return this.enqueueImport(() =>
+      this.loadApiJsonNow(apiData, fileName, options),
     )
   }
 
   private async loadApiJsonNow(
     apiData: ComfyApiWorkflow,
-    fileName: string,
-    options: { deferWarnings?: boolean }
+    fileName: string | undefined,
+    options: GraphActivationOptions & { deferWarnings?: boolean },
   ): Promise<void> {
     let lifecycleStarted = false
     let lifecycleCompleted = false
@@ -2475,7 +2523,8 @@ export class ComfyApp implements IComfyApp {
       const replaceCanvas = useWorkflowService().beforeLoadNewGraph(false)
       replaceCanvas()
       releaseCaptureSuppression = beginChangeCaptureSuppression()
-      this.canvas.setGraph(this.rootGraph)
+      const graph = this.rootGraphForLoad(null, true)
+      this.activateRootGraph(graph)
       withGraphIntentSource('load', () => this.clean())
 
       const ids = Object.keys(apiData)
@@ -2500,26 +2549,27 @@ export class ComfyApp implements IComfyApp {
         for (const id of ids) {
           const data = apiData[id]
           const nodeId = localNodeIdsByApiId.get(id) ?? toNodeId(id)
-          let node = LiteGraph.createNode(data.class_type)
+          let node = LiteGraph.createNode(data.class_type, undefined, {
+            targetGraph: graph,
+          })
           let placeholderEntry:
             | Extract<MissingNodeType, { type: string }>
             | undefined
           if (!node) {
             const cnrId = zNodePackMetadata.shape.cnr_id.safeParse(
-              data._meta?.cnr_id
+              data._meta?.cnr_id,
             ).data
             const auxId = zNodePackMetadata.shape.aux_id.safeParse(
-              data._meta?.aux_id
+              data._meta?.aux_id,
             ).data
             const packVersion = zNodePackMetadata.shape.ver.safeParse(
-              data._meta?.ver
+              data._meta?.ver,
             ).data
-            const missingNode = new LGraphNode(
+            const missingNode = createMissingNode(
+              sanitizeNodeName(data.class_type),
               data._meta?.title ?? data.class_type,
-              sanitizeNodeName(data.class_type)
             )
             node = missingNode
-            node.has_errors = true
             const widgetValues: TWidgetValue[] = []
             const widgetValuesNamed: Record<string, TWidgetValue> =
               Object.create(null)
@@ -2528,7 +2578,7 @@ export class ComfyApp implements IComfyApp {
                 node.addInput(input, '*')
               } else {
                 const widgetValue = unwrapExportedWidgetValue(
-                  value
+                  value,
                 ) as TWidgetValue
                 widgetValues.push(widgetValue)
                 widgetValuesNamed[input] = widgetValue
@@ -2547,26 +2597,26 @@ export class ComfyApp implements IComfyApp {
               mode: node.mode,
               title: data._meta?.title ?? data.class_type,
               inputs: node.inputs.map((input, i) =>
-                inputAsSerialisable(input, missingNode, i)
+                inputAsSerializable(input, missingNode, i),
               ),
               properties: { ...node.properties },
               widgets_values: widgetValues,
-              widgets_values_named: widgetValuesNamed
+              widgets_values_named: widgetValuesNamed,
             }
             const replacement = nodeReplacementStore.getReplacementFor(
-              data.class_type
+              data.class_type,
             )
             placeholderEntry = {
               type: data.class_type,
               cnrId: getCnrIdFromProperties(node.properties),
               isReplaceable: replacement !== null,
-              replacement: replacement ?? undefined
+              replacement: replacement ?? undefined,
             }
             missingNodeTypes.push(placeholderEntry)
           }
           node.id = nodeId
           node.title = data._meta?.title ?? node.title
-          app.rootGraph.add(node)
+          graph.add(node)
           if (placeholderEntry && node.last_serialization) {
             node.last_serialization.id = node.id
             placeholderEntry.nodeId = String(node.id)
@@ -2577,7 +2627,7 @@ export class ComfyApp implements IComfyApp {
         const processNodeInputs = (id: string) => {
           const data = apiData[id]
           const currentNodeId = localNodeIdsByApiId.get(id) ?? toNodeId(id)
-          const node = app.rootGraph.getNodeById(currentNodeId)
+          const node = graph.getNodeById(currentNodeId)
           if (!node) return
           const targetNode = node
           const inputs = restoreDynamicGroupInputs(node, data.inputs)
@@ -2585,20 +2635,20 @@ export class ComfyApp implements IComfyApp {
           for (const input in inputs) {
             const value = inputs[input]
             if (value instanceof Array) {
-              function connectInput() {
+              const connectInput = () => {
                 const [fromId, fromSlot] = value
-                const fromNode = app.rootGraph.getNodeById(
-                  localNodeIdsByApiId.get(String(fromId)) ?? toNodeId(fromId)
+                const fromNode = graph.getNodeById(
+                  localNodeIdsByApiId.get(String(fromId)) ?? toNodeId(fromId),
                 )
                 if (!fromNode?.outputs[fromSlot]) return false
 
                 let toSlot = targetNode.inputs.findIndex(
-                  (inp) => inp.name === input
+                  (inp) => inp.name === input,
                 )
                 if (toSlot === -1) {
                   try {
                     const widget = targetNode.widgets?.find(
-                      (w) => w.name === input
+                      (w) => w.name === input,
                     )
                     const convertFn = (
                       targetNode as LGraphNode & {
@@ -2607,7 +2657,7 @@ export class ComfyApp implements IComfyApp {
                     ).convertWidgetToInput
                     if (widget && convertFn?.(widget)) {
                       toSlot = targetNode.inputs.findIndex(
-                        (inp) => inp.name === input
+                        (inp) => inp.name === input,
                       )
                     }
                   } catch {
@@ -2625,7 +2675,7 @@ export class ComfyApp implements IComfyApp {
                 const widget = targetNode.widgets?.find((w) => w.name === input)
                 if (!widget) return false
                 const widgetValue = unwrapExportedWidgetValue(
-                  value
+                  value,
                 ) as TWidgetValue
                 widget.value = widgetValue
                 try {
@@ -2636,9 +2686,9 @@ export class ComfyApp implements IComfyApp {
                     errorType: 'failure_invoking_api_workflow_widget_callback',
                     tags: {
                       node_type: targetNode.type,
-                      widget_name: input
+                      widget_name: input,
                     },
-                    context: { fileName }
+                    context: { fileName },
                   })
                 }
                 return true
@@ -2652,31 +2702,38 @@ export class ComfyApp implements IComfyApp {
         let pendingInputs = unresolvedInputs
         while (pendingInputs.length > 0) {
           const remainingInputs = pendingInputs.filter(
-            (applyInput) => !applyInput()
+            (applyInput) => !applyInput(),
           )
           if (remainingInputs.length === pendingInputs.length) break
           pendingInputs = remainingInputs
         }
-        for (const node of app.rootGraph.nodes) {
+        for (const node of graph.nodes) {
           if (!node.last_serialization) continue
           node.last_serialization.inputs = node.inputs.map((input, i) =>
-            inputAsSerialisable(input, node, i)
+            inputAsSerializable(input, node, i),
           )
         }
-        app.rootGraph.arrange()
+        graph.arrange()
       })
+      this.cancelPendingCamera(graph)
 
       await withGraphIntentSource('load', () =>
         useExtensionService().invokeExtensionsAsync(
           'afterConfigureGraph',
-          missingNodeTypes
-        )
+          missingNodeTypes,
+          { graph, workflow: null },
+        ),
       )
-      await useWorkflowService().afterLoadNewGraph(
-        fileName,
-        this.rootGraph.serialize() as unknown as ComfyWorkflowJSON
-      )
+      await useWorkflowService().afterLoadNewGraph({
+        value: fileName ?? null,
+        workflowData: graph.serialize() as unknown as ComfyWorkflowJSON,
+        graph,
+        newWorkflow: options.newWorkflow,
+      })
+      const activatedWorkflow = useWorkflowStore().activeWorkflow
+      this.scheduleImportFit(graph)
       await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
+      reportUserGraphActivation(activatedWorkflow, options)
       lifecycleCompleted = true
       if (missingNodeTypes.length) {
         this.showMissingNodesError(missingNodeTypes, options)
@@ -2684,7 +2741,7 @@ export class ComfyApp implements IComfyApp {
     } catch (error) {
       if (!lifecycleCompleted) {
         throw await this.reportGraphLoadFailure(error, {
-          notifyExtensions: lifecycleStarted
+          notifyExtensions: lifecycleStarted,
         })
       }
       throw error
@@ -2728,23 +2785,22 @@ export class ComfyApp implements IComfyApp {
    * Resolves false, changing nothing, when the server refuses the definitions while they are owed.
    */
   async reloadNodeDefs(
-    given?: Record<string, ComfyNodeDefV1>
+    given?: Record<string, ComfyNodeDefV1>,
   ): Promise<boolean> {
     const defs = given ?? (await this.fetchReloadedNodeDefs())
     if (!defs) return false
     if (useExtensionStore().takeOwedNodeDefHooks())
       await useExtensionService().invokeExtensionsAsync(
         'addCustomNodeDefs',
-        defs
+        defs,
       )
     for (const nodeId in defs) {
       await this.registerNodeDef(nodeId, defs[nodeId])
     }
-    // Refresh combo widgets in all nodes including those in subgraphs
+    markOpenGraphsAwaitingNodeTypes({ except: this.rootGraphOrUndefined })
     const nodeOutputStore = useNodeOutputStore()
     forEachNode(this.rootGraph, (node) => {
       const def = defs[node.type] as ComfyNodeDefV1 | undefined
-      // Allow primitive nodes to handle refresh
       node.refreshComboInNode?.(defs)
 
       if (!def?.input) return
@@ -2756,7 +2812,7 @@ export class ComfyApp implements IComfyApp {
             const resolved = resolveDynamicInputSpec(
               nodeInputs,
               widget.name,
-              (name) => node.widgets?.find((item) => item.name === name)?.value
+              (name) => node.widgets?.find((item) => item.name === name)?.value,
             )
             const inputSpec = resolved?.spec
             if (inputSpec && isComboInputSpecV2(inputSpec)) {
@@ -2768,8 +2824,6 @@ export class ComfyApp implements IComfyApp {
         }
       }
 
-      // Re-trigger previews on media nodes (e.g. LoadImage)
-      // to bust browser cache when files are edited externally
       if (isImageNode(node) || isVideoNode(node)) {
         nodeOutputStore.refreshNodeOutputs(node)
       }
@@ -2777,10 +2831,9 @@ export class ComfyApp implements IComfyApp {
 
     await useExtensionService().invokeExtensionsAsync(
       'refreshComboInNodes',
-      defs
+      defs,
     )
 
-    // Promoted widgets keep hosted option snapshots; sync them after source refresh hooks run.
     syncPromotedComboHostOptions(this.rootGraph)
 
     if (this.vueAppReady) {
@@ -2792,26 +2845,25 @@ export class ComfyApp implements IComfyApp {
   private async fetchReloadedNodeDefs(): Promise<
     Record<string, ComfyNodeDefV1> | undefined
   > {
-    if (!useExtensionStore().areNodeDefHooksOwed())
-      return await this.getNodeDefs()
     const fetched = await this.fetchNodeDefs()
     if (fetched.ok) return fetched.defs
     reportError(new Error(`GET /object_info answered ${fetched.status}`), {
       errorType: 'late_extension_failed',
       surface: 'platform',
       level: 'warning',
-      tags: { step: 'reloadNodeDefs' }
+      tags: { step: 'reloadNodeDefs' },
     })
     return undefined
   }
 
   /**
-   * Refresh combo list on whole nodes
+   * Refresh combo list on whole nodes. False when the server refused to answer
+   * with node definitions, so nothing was reloaded.
    */
-  async refreshComboInNodes() {
+  async refreshComboInNodes(): Promise<boolean> {
     const requestToastId = this.vueAppReady
       ? useToast().info(t('g.update'), {
-          description: t('toastMessages.updateRequested')
+          description: t('toastMessages.updateRequested'),
         })
       : undefined
 
@@ -2821,17 +2873,18 @@ export class ComfyApp implements IComfyApp {
       if (this.vueAppReady && reloaded) {
         useToast().success(t('g.updated'), {
           description: t('toastMessages.nodeDefinitionsUpdated'),
-          duration: 1000
+          duration: 1000,
         })
       } else if (this.vueAppReady) {
         useToast().error(t('g.error'), {
-          description: t('toastMessages.nodeDefinitionsUpdateFailed')
+          description: t('toastMessages.nodeDefinitionsUpdateFailed'),
         })
       }
+      return reloaded
     } catch (error) {
       if (this.vueAppReady) {
         useToast().error(t('g.error'), {
-          description: t('toastMessages.nodeDefinitionsUpdateFailed')
+          description: t('toastMessages.nodeDefinitionsUpdateFailed'),
         })
       }
       throw error
@@ -2846,22 +2899,36 @@ export class ComfyApp implements IComfyApp {
    * Clean current state
    */
   clean() {
+    this.cleanRootGraph({ keepRunErrors: false, keepResourceVerdicts: false })
+  }
+
+  private cleanRootGraph({
+    keepRunErrors,
+    keepResourceVerdicts,
+  }: {
+    keepRunErrors: boolean
+    keepResourceVerdicts: boolean
+  }) {
     const nodeOutputStore = useNodeOutputStore()
     nodeOutputStore.resetAllOutputsAndPreviews()
-    const executionErrorStore = useExecutionErrorStore()
-    executionErrorStore.setActiveGraph(null)
-    useMissingNodesErrorStore().setMissingNodeTypes([])
+    const rootGraphId = toRootGraphId(this.rootGraph.id)
+    useMissingNodesErrorStore().setMissingNodeTypes(rootGraphId, [])
 
-    useDomWidgetStore().clear()
-
-    // Subgraph does not properly implement `clear` and the parent class's
-    // (`LGraph`) `clear` breaks the subgraph structure.
     if (!this.canvas.subgraph) {
+      useMissingModelStore().abortVerification(rootGraphId)
+      useMissingMediaStore().abortVerification(rootGraphId)
+      const owned = isOwnedByWorkflow(this.rootGraph)
+      if (!owned || !keepRunErrors)
+        useExecutionErrorStore().clearRunErrors(rootGraphId)
+      if (!owned || !keepResourceVerdicts) {
+        useMissingModelStore().clearMissingModels(rootGraphId)
+        useMissingMediaStore().clearMissingMedia(rootGraphId)
+        useErrorOverlayStore().dismissErrorOverlay(rootGraphId)
+      }
       this.rootGraph.clear()
+      if (owned) this.rootGraph.id = rootGraphId
       ensureNonZeroUuid(this.rootGraph)
     }
-
-    executionErrorStore.setActiveGraph(this.rootGraph.id)
   }
 
   clientPosToCanvasPos(pos: Vector2): Vector2 {

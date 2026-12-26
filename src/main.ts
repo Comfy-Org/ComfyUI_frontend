@@ -1,6 +1,8 @@
 import { captureMessage } from '@sentry/vue'
-import { createPinia } from 'pinia'
+import { createPinia, setActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
+
+// oxfmt-ignore
 import 'primeicons/primeicons.css'
 import { createApp } from 'vue'
 import type { App as VueApp } from 'vue'
@@ -13,34 +15,47 @@ import { installCloudApiAuth } from '@/platform/auth/cloudApiAuthProvider'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import {
   configValueOrDefault,
-  remoteConfig
-} from '@/platform/remoteConfig/remoteConfig'
+  useRemoteConfigStore,
+} from '@/platform/remoteConfig/remoteConfigStore'
 import { reportAssertFailure } from '@/platform/telemetry/assertFailureReporter'
+import { reportFirebaseConfigSource } from '@/platform/telemetry/firebaseConfigSourceTelemetry'
+import { syncHostUserIdWithFirebaseAuth } from '@/platform/telemetry/hostUserIdSync'
 import { initSentry } from '@/platform/telemetry/initSentry'
 import {
   markStoresPending,
-  markStoresReady
+  markStoresReady,
 } from '@/platform/telemetry/storeReadiness'
-import { syncHostUserIdWithFirebaseAuth } from '@/platform/telemetry/hostUserIdSync'
+
+// oxfmt-ignore
 import '@/platform/telemetry/initErrorReporter'
-import { flushErrorReports } from '@comfyorg/telemetry/reportError'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import { flushErrorReports, reportError } from '@comfyorg/telemetry/reportError'
+
+import { bootstrapTracer } from '@/platform/bootstrap/bootstrapTracer'
+
+// oxfmt-ignore
 import '@/lib/litegraph/public/css/litegraph.css'
-import { createAppRouter } from '@/router'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
+import { captureSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
+import { stripPaymentReturnParams } from '@/platform/billing/subscription/utils/paymentReturnUrl'
+import { useBootstrapStore } from '@/platform/bootstrap/bootstrapStore'
 import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 import { isDesktop, isNightly } from '@/platform/distribution/types'
-import { stripPaymentReturnParams } from '@/platform/billing/subscription/utils/paymentReturnUrl'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { createToastId } from '@/types/toastId'
+import { handleDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowRelay'
+import { startLocalOpenOnCloudRollout } from '@/platform/openOnCloud/localOpenOnCloudRollout'
+import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import { installWorkspaceApiAuth } from '@/platform/workspace/api/workspaceApiAuth'
+import { createAppRouter } from '@/router'
 import { api } from '@/scripts/api'
-import { useBootstrapStore } from '@/stores/bootstrapStore'
-import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
+import { createToastId } from '@/types/toastId'
 
 import App from './App.vue'
-// Intentionally relative import to ensure the CSS is loaded in the right order (after litegraph.css)
+
+// oxfmt-ignore
 import './assets/css/style.css'
-import { i18n, t } from './i18n'
+import { installTranslationSafeDomOps } from '@/base/dom/translationSafeDomOps'
+
+import { i18n, syncDocumentLanguage, t } from './i18n'
 
 const isCloud = __DISTRIBUTION__ === 'cloud'
 const hasHostTelemetryBridge = Boolean(window.__comfyDesktop2?.Telemetry)
@@ -62,6 +77,10 @@ async function startTelemetry(): Promise<void> {
       await initTelemetry()
     })
 
+    const { watchCatalogTemplatesFlag } =
+      await import('@/platform/workflow/templates/composables/useCatalogTemplateSource')
+    void watchCatalogTemplatesFlag()
+
     const { startFeatureFlagTelemetry } =
       await import('@/composables/useFeatureFlags')
     const stopFeatureFlagTelemetry = startFeatureFlagTelemetry()
@@ -72,6 +91,23 @@ async function startTelemetry(): Promise<void> {
     const { initHostTelemetry } =
       await import('@/platform/telemetry/initHostTelemetry')
     initHostTelemetry()
+  }
+}
+
+async function openMaintenanceGate() {
+  if (!isCloud) return undefined
+  try {
+    const { startMaintenanceGate } =
+      await import('@/platform/cloud/maintenance/maintenanceGate')
+    const gate = startMaintenanceGate()
+    import.meta.hot?.dispose(gate.stop)
+    return gate
+  } catch (error) {
+    reportError(error, {
+      errorType: 'failure_starting_maintenance_gate',
+      surface: 'platform',
+    })
+    return undefined
   }
 }
 
@@ -91,12 +127,12 @@ async function startLocalAuthSession(): Promise<boolean> {
     const started = await startLocalWebSession({
       onPopupBlocked: () =>
         useToast().error(t('auth.desktopHost.popupBlocked'), {
-          id: signInNotice
+          id: signInNotice,
         }),
       onSignInFailed: () =>
         useToast().error(t('auth.desktopHost.signInFailed'), {
-          id: signInNotice
-        })
+          id: signInNotice,
+        }),
     })
     return started === 'sign-in-failed'
   })
@@ -106,18 +142,43 @@ function showLocalSignInFailure(pinia: Pinia, failed: boolean): void {
   if (failed) useToast(pinia).error(t('auth.desktopHost.signInFailed'))
 }
 
+function startLocalBillingWebFlag(pinia: Pinia): void {
+  if (isCloud) return
+  void import('@/platform/billing/stores/localBillingWebFlagStore').then(
+    ({ useLocalBillingWebFlagStore }) => useLocalBillingWebFlagStore(pinia),
+  )
+}
+
+async function startLocalOpenOnCloud(pinia: Pinia): Promise<void> {
+  if (isCloud) return
+  const { useAuthStore } = await import('@/platform/auth/stores/authStore')
+  const authStore = useAuthStore(pinia)
+  const stop = startLocalOpenOnCloudRollout(
+    () => authStore.userId,
+    async () =>
+      (await authStore.getIdToken()) ??
+      (await authStore.getWorkspaceAuthToken()),
+  )
+  import.meta.hot?.dispose(stop)
+}
+
 function initFirebaseIdentity(): void {
   const phaseFirebase = bootstrapTracer.startPhase('startup/firebase-init')
   try {
     firebaseIdentity.initialize()
   } finally {
     phaseFirebase.stop()
+    if (isCloud) reportFirebaseConfigSource()
   }
 }
 
 function resolveRuntimeSentryDsn(): string {
   return isCloud
-    ? configValueOrDefault(remoteConfig.value, 'sentry_dsn', __SENTRY_DSN__)
+    ? configValueOrDefault(
+        useRemoteConfigStore().config,
+        'sentry_dsn',
+        __SENTRY_DSN__,
+      )
     : __SENTRY_DSN__
 }
 
@@ -141,7 +202,7 @@ function initErrorReporting(app: VueApp, pinia: Pinia): void {
         useToast(pinia).warning('Assertion failed', { description: message })
       }
     },
-    { forwardsToRum: isCloud }
+    { forwardsToRum: isCloud },
   )
 }
 
@@ -149,36 +210,46 @@ function installSubgraphGraphHooks(): void {
   LGraph.proxyWidgetMigrationFlush = (hostNode, nodeData) =>
     flushProxyWidgetMigration({
       hostNode,
-      hostWidgetValues: nodeData?.widgets_values
+      hostWidgetValues: nodeData?.widgets_values,
     })
 
   LGraph.autoExposePreviewNodes = (hostNode) =>
     autoExposeKnownPreviewNodes(hostNode)
 }
 
-async function bootstrap(): Promise<void> {
+async function bootstrap(pinia: Pinia): Promise<void> {
   bootstrapTracer.recordSinceTimeOrigin('startup/entry-modules')
   api.captureLaunchContext()
   captureSafeExtensionBoot()
 
+  const workspaceLaunchUrl =
+    isCloud && !hasHostTelemetryBridge
+      ? new URL(window.location.href)
+      : undefined
   if (isCloud) {
     stripPaymentReturnParams()
+    captureSignInHandoff()
     installCloudApiAuth()
   }
   installWorkspaceApiAuth()
 
   bootstrapTracer.armWatchdog()
 
+  const maintenanceGate = openMaintenanceGate()
   await loadRemoteConfigBeforeFirebase()
 
   markStoresPending()
 
   await startTelemetry()
+  void maintenanceGate.then((gate) => gate?.watchFlag())
   const localSignInFailed = await startLocalAuthSession()
   initFirebaseIdentity()
 
-  const pinia = createPinia()
   const router = await bootstrapTracer.settle('startup/router', createAppRouter)
+  if (workspaceLaunchUrl)
+    workspaceRunEntry.captureStartup(workspaceLaunchUrl, window.history, router)
+  installTranslationSafeDomOps()
+  syncDocumentLanguage()
   const app = createApp(App)
 
   initErrorReporting(app, pinia)
@@ -188,6 +259,8 @@ async function bootstrap(): Promise<void> {
   markStoresReady()
 
   showLocalSignInFailure(pinia, localSignInFailed)
+  startLocalBillingWebFlag(pinia)
+  void startLocalOpenOnCloud(pinia)
 
   if (isCloud && hasHostTelemetryBridge) {
     syncHostUserIdWithFirebaseAuth()
@@ -204,4 +277,6 @@ async function bootstrap(): Promise<void> {
   bootstrapTracer.milestone('app-mounted')
 }
 
-await bootstrap()
+const pinia = createPinia()
+setActivePinia(pinia)
+if (!(await handleDesktopWorkflowHandoff())) await bootstrap(pinia)

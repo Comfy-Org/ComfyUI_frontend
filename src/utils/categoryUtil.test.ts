@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  generateCategoryId,
   getCategoryIcon,
   getProviderBorderStyle,
-  getProviderIcon
+  getProviderIcon,
 } from './categoryUtil'
 
 describe('getCategoryIcon', () => {
@@ -34,7 +33,7 @@ describe('getProviderIcon', () => {
   it('converts spaces to hyphens', () => {
     expect(getProviderIcon('Stability AI')).toBe('icon-[comfy--stability-ai]')
     expect(getProviderIcon('Moonvalley Marey')).toBe(
-      'icon-[comfy--moonvalley-marey]'
+      'icon-[comfy--moonvalley-marey]',
     )
   })
 
@@ -53,10 +52,10 @@ describe('getProviderBorderStyle', () => {
 
   it('returns gradient for dual-color providers', () => {
     expect(getProviderBorderStyle('Gemini')).toBe(
-      'linear-gradient(90deg, #3186FF, #FABC12)'
+      'linear-gradient(90deg, #3186FF, #FABC12)',
     )
     expect(getProviderBorderStyle('Stability AI')).toBe(
-      'linear-gradient(90deg, #9D39FF, #E80000)'
+      'linear-gradient(90deg, #9D39FF, #E80000)',
     )
   })
 
@@ -66,24 +65,8 @@ describe('getProviderBorderStyle', () => {
 
   it('handles provider names with spaces', () => {
     expect(getProviderBorderStyle('Stability AI')).toBe(
-      'linear-gradient(90deg, #9D39FF, #E80000)'
+      'linear-gradient(90deg, #9D39FF, #E80000)',
     )
     expect(getProviderBorderStyle('Moonvalley Marey')).toBe('#DAD9C5')
-  })
-})
-
-describe('generateCategoryId', () => {
-  it('generates category ID from group and title', () => {
-    expect(generateCategoryId('Generation', 'Image')).toBe('generation-image')
-  })
-
-  it('converts spaces to hyphens', () => {
-    expect(generateCategoryId('API Nodes', 'Open Source')).toBe(
-      'api-nodes-open-source'
-    )
-  })
-
-  it('converts to lowercase', () => {
-    expect(generateCategoryId('GENERATION', 'VIDEO')).toBe('generation-video')
   })
 })

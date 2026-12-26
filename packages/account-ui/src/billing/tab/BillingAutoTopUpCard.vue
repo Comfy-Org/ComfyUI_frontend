@@ -1,7 +1,7 @@
 <template>
   <section
-    v-if="setup?.state !== 'unavailable'"
-    :class="cn('flex flex-col', classes?.root)"
+    v-if="!isAutoTopUpNotAvailable(setup)"
+    :class="cn('@container flex flex-col', classes?.root)"
     data-testid="billing-auto-top-up-card"
   >
     <div
@@ -19,7 +19,7 @@
         cn(
           'm-0 flex items-center gap-1 rounded-xl border border-border px-5 py-4 text-sm text-muted-foreground',
           classes?.card,
-          classes?.unavailable
+          classes?.unavailable,
         )
       "
       role="alert"
@@ -35,9 +35,9 @@
       v-else-if="view"
       :class="
         cn(
-          'flex items-center justify-between gap-4 rounded-xl border px-5 py-4',
+          'flex flex-col items-start gap-3 rounded-xl border px-5 py-4 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4',
           tone.border,
-          classes?.card
+          classes?.card,
         )
       "
     >
@@ -46,7 +46,7 @@
           :class="
             cn(
               'm-0 flex items-center gap-2 text-sm font-medium text-foreground',
-              classes?.title
+              classes?.title,
             )
           "
         >
@@ -56,7 +56,7 @@
               cn(
                 'flex items-center gap-1 text-xs font-normal',
                 tone.text,
-                classes?.status
+                classes?.status,
               )
             "
             data-testid="billing-auto-top-up-status"
@@ -68,59 +68,53 @@
             {{ copy.status[view.status] }}
           </span>
         </h3>
-        <p
-          v-for="line in view.lines"
-          :key="line.text"
-          :class="
-            cn(
-              'm-0 flex items-center gap-1 text-sm text-muted-foreground',
-              classes?.line
-            )
-          "
-          data-testid="billing-auto-top-up-line"
-        >
-          {{ line.text }}
-          <BillingInfoTip v-if="line.tooltip" :text="line.tooltip" />
-        </p>
+        <BillingAutoTopUpLines
+          :lines="view.lines"
+          :line-class="classes?.line"
+        />
       </div>
       <slot
+        v-if="!actionHidden"
         name="action"
         :action="view.action"
         :label="copy.actions[view.actionLabel]"
         :variant="actionVariant"
         :icon="OPEN"
       >
-        <CheckoutButton
+        <BillingBannerActionButton
+          :href="actionHref"
+          :label="copy.actions[view.actionLabel]"
           :variant="actionVariant"
           size="md"
-          :class="cn('shrink-0 no-underline', classes?.action)"
+          :class="classes?.action"
           @click="emit('action', view.action)"
         >
-          {{ copy.actions[view.actionLabel] }}
           <i :class="OPEN" aria-hidden="true" />
-        </CheckoutButton>
+        </BillingBannerActionButton>
       </slot>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import type {
   AutoTopUpCardAction,
   AutoTopUpCardState,
   AutoTopUpOffView,
-  AutoTopUpOffViewFacts
+  AutoTopUpOffViewFacts,
 } from '@comfyorg/account-core/billing'
+import { isAutoTopUpNotAvailable } from '@comfyorg/account-core/billing'
 import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 import CheckoutButton from '#/billing/checkout/CheckoutButton.vue'
-import BillingInfoTip from './BillingInfoTip.vue'
+
 import { autoTopUpCardView } from './autoTopUpCardView'
 import type { AutoTopUpCardCopy, AutoTopUpViewKey } from './autoTopUpCardView'
+import BillingAutoTopUpLines from './BillingAutoTopUpLines.vue'
+import BillingBannerActionButton from './BillingBannerActionButton.vue'
 
 type ActionVariant = ButtonVariants['variant']
 
@@ -131,14 +125,14 @@ const DANGER = { border: 'border-destructive', text: 'text-destructive' }
 
 const DOT: Record<AutoTopUpViewKey, string> = {
   failed: 'bg-destructive',
-  turnedOff: 'bg-destructive-background',
+  turnedOff: 'bg-destructive',
   off: 'bg-muted-foreground',
-  on_hold: 'bg-warning-background',
-  paused_by_budget: 'bg-warning-background',
+  on_hold: 'bg-warning',
+  paused_by_budget: 'bg-warning',
   maximumReached: 'bg-warning-background',
   noPaymentMethod: 'bg-muted-foreground',
   noDefaultPaymentMethod: 'bg-muted-foreground',
-  on: 'bg-success-background'
+  on: 'bg-success',
 }
 
 const DEFAULT_VARIANTS: Record<AutoTopUpViewKey, ActionVariant> = {
@@ -150,15 +144,29 @@ const DEFAULT_VARIANTS: Record<AutoTopUpViewKey, ActionVariant> = {
   maximumReached: 'secondary',
   noPaymentMethod: 'secondary',
   noDefaultPaymentMethod: 'secondary',
-  on: 'secondary'
+  on: 'secondary',
 }
 
-const { state, offView, setup, copy, locale, variants, classes } = defineProps<{
+const {
+  state,
+  offView,
+  setup,
+  copy,
+  locale,
+  actionHref = null,
+  actionHidden = false,
+  limitIncludesTax = false,
+  variants,
+  classes,
+} = defineProps<{
   state: AutoTopUpCardState
   offView: AutoTopUpOffView
   setup: AutoTopUpOffViewFacts['setup']
   copy: AutoTopUpCardCopy
   locale: string
+  actionHref?: string | null
+  actionHidden?: boolean
+  limitIncludesTax?: boolean
   variants?: Partial<Record<AutoTopUpViewKey, ActionVariant>>
   classes?: Partial<
     Record<
@@ -175,19 +183,19 @@ const emit = defineEmits<{
 
 const view = computed(() =>
   state.kind === 'loaded'
-    ? autoTopUpCardView(state.settings, offView, copy, locale)
-    : null
+    ? autoTopUpCardView(state.settings, offView, copy, locale, limitIncludesTax)
+    : null,
 )
 
 const tone = computed(() =>
   view.value?.key === 'failed' || view.value?.key === 'turnedOff'
     ? DANGER
-    : NEUTRAL
+    : NEUTRAL,
 )
 
 const actionVariant = computed(() =>
   view.value
     ? (variants?.[view.value.key] ?? DEFAULT_VARIANTS[view.value.key])
-    : undefined
+    : undefined,
 )
 </script>

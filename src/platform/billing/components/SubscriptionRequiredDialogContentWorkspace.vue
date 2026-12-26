@@ -20,7 +20,7 @@
         :class="
           cn(
             'flex size-10 items-center justify-center rounded-xl text-lg font-semibold text-white',
-            isPersonal ? 'bg-muted-foreground/30' : 'bg-primary'
+            isPersonal ? 'bg-muted-foreground/30' : 'bg-primary',
           )
         "
         aria-hidden="true"
@@ -99,7 +99,6 @@
       :preview-data="previewData"
       :is-loading="isSubscribing || isPolling"
       :action-url="activeCheckoutActionUrl"
-      :force-reactivation="reactivationRequired"
       :authentication-state
       :payment-cancelable
       :canceling-payment="isCancelingPayment"
@@ -120,12 +119,12 @@
 </template>
 
 <script setup lang="ts">
-import { cn } from '@comfyorg/tailwind-utils'
-import { onMounted } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { cn } from '@comfyorg/tailwind-utils'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
+import { onMounted } from 'vue'
+
 import type { SubscriptionCheckoutSelection } from '@/platform/billing/composables/types'
 import { useSubscriptionCheckout } from '@/platform/billing/composables/useSubscriptionCheckout'
 
@@ -141,7 +140,7 @@ const {
   paymentIntentSource,
   creditsLocked,
   isPersonal = false,
-  initialCheckout
+  initialCheckout,
 } = defineProps<{
   onClose: () => void
   reason?: PaymentIntentSource
@@ -162,7 +161,6 @@ const {
   isSubscribing,
   isResubscribing,
   previewData,
-  reactivationRequired,
   selectedTierKey,
   selectedBillingCycle,
   activeCheckoutActionUrl,
@@ -178,9 +176,9 @@ const {
   handleAddCreditCard,
   handleConfirmTransition,
   handleResubscribe,
-  handleSuccessClose
+  handleSuccessClose,
 } = useSubscriptionCheckout(emit, paymentIntentSource, {
-  tierPlanType: isPersonal ? 'personal' : 'team'
+  tierPlanType: isPersonal ? 'personal' : 'team',
 })
 
 onMounted(() => {

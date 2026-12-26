@@ -1,32 +1,32 @@
-import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
 import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useCreateWorkspaceUrlLoader } from '@/platform/account/composables/useCreateWorkspaceUrlLoader'
+import { useWorkspaceDialogs } from '@/platform/account/composables/useWorkspaceDialogs'
 
 const preservedQueryMocks = vi.hoisted(() => ({
   clearPreservedQuery: vi.fn(),
   hydratePreservedQuery: vi.fn(),
-  mergePreservedQueryIntoQuery: vi.fn()
+  mergePreservedQueryIntoQuery: vi.fn(),
 }))
 
 vi.mock(
   import('@/platform/navigation/preservedQueryManager'),
-  () => preservedQueryMocks
+  () => preservedQueryMocks,
 )
 
 const mockRouteQuery = vi.hoisted(() => ({
-  value: {} as Record<string, string>
+  value: {} as Record<string, string>,
 }))
 const mockRouterReplace = vi.hoisted(() => vi.fn(async () => undefined))
 
 vi.mock<unknown>(import('vue-router'), () => ({
   useRoute: () => ({
-    query: mockRouteQuery.value
+    query: mockRouteQuery.value,
   }),
   useRouter: () => ({
-    replace: mockRouterReplace
-  })
+    replace: mockRouterReplace,
+  }),
 }))
 
 vi.mock(import('@/services/dialogService'))
@@ -46,7 +46,7 @@ describe('useCreateWorkspaceUrlLoader', () => {
       await loadCreateWorkspaceFromUrl()
 
       expect(
-        useWorkspaceDialogs().showTeamWorkspacesDialog
+        useWorkspaceDialogs().showTeamWorkspacesDialog,
       ).not.toHaveBeenCalled()
       expect(mockRouterReplace).not.toHaveBeenCalled()
     })
@@ -58,27 +58,27 @@ describe('useCreateWorkspaceUrlLoader', () => {
       await loadCreateWorkspaceFromUrl()
 
       expect(
-        useWorkspaceDialogs().showTeamWorkspacesDialog
+        useWorkspaceDialogs().showTeamWorkspacesDialog,
       ).toHaveBeenCalledOnce()
     })
 
     it('restores preserved query and opens dialog', async () => {
       mockRouteQuery.value = {}
       preservedQueryMocks.mergePreservedQueryIntoQuery.mockReturnValue({
-        create_workspace: '1'
+        create_workspace: '1',
       })
 
       const { loadCreateWorkspaceFromUrl } = useCreateWorkspaceUrlLoader()
       await loadCreateWorkspaceFromUrl()
 
       expect(preservedQueryMocks.hydratePreservedQuery).toHaveBeenCalledWith(
-        'create_workspace'
+        'create_workspace',
       )
       expect(mockRouterReplace).toHaveBeenCalledWith({
-        query: { create_workspace: '1' }
+        query: { create_workspace: '1' },
       })
       expect(
-        useWorkspaceDialogs().showTeamWorkspacesDialog
+        useWorkspaceDialogs().showTeamWorkspacesDialog,
       ).toHaveBeenCalledOnce()
     })
 
@@ -89,7 +89,7 @@ describe('useCreateWorkspaceUrlLoader', () => {
       await loadCreateWorkspaceFromUrl()
 
       expect(mockRouterReplace).toHaveBeenCalledWith({
-        query: { other: 'param' }
+        query: { other: 'param' },
       })
     })
 
@@ -100,7 +100,7 @@ describe('useCreateWorkspaceUrlLoader', () => {
       await loadCreateWorkspaceFromUrl()
 
       expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
-        'create_workspace'
+        'create_workspace',
       )
     })
 
@@ -111,20 +111,20 @@ describe('useCreateWorkspaceUrlLoader', () => {
       await loadCreateWorkspaceFromUrl()
 
       expect(
-        useWorkspaceDialogs().showTeamWorkspacesDialog
+        useWorkspaceDialogs().showTeamWorkspacesDialog,
       ).not.toHaveBeenCalled()
     })
 
     it('ignores non-string param', async () => {
       mockRouteQuery.value = {
-        create_workspace: fromAny<string, unknown>(['array'])
+        create_workspace: fromAny<string, unknown>(['array']),
       }
 
       const { loadCreateWorkspaceFromUrl } = useCreateWorkspaceUrlLoader()
       await loadCreateWorkspaceFromUrl()
 
       expect(
-        useWorkspaceDialogs().showTeamWorkspacesDialog
+        useWorkspaceDialogs().showTeamWorkspacesDialog,
       ).not.toHaveBeenCalled()
     })
   })

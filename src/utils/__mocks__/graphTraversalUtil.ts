@@ -1,6 +1,9 @@
 import { vi } from 'vitest'
 
-import type { getNodeByLocatorId as realGetNodeByLocatorId } from '@/utils/graphTraversalUtil'
+import type {
+  getNodeByLocatorId as realGetNodeByLocatorId,
+  getNodeByState as realGetNodeByState,
+} from '@/utils/graphTraversalUtil'
 
 export {
   collectAllNodes,
@@ -13,7 +16,6 @@ export {
   findSubgraphPathById,
   forEachNode,
   forEachSubgraphNode,
-  getActiveGraphNodeIds,
   getAllNonIoNodesInSubgraph,
   getExecutionIdByNode,
   getExecutionIdForNodeInGraph,
@@ -37,9 +39,11 @@ export {
   traverseNodesDepthFirst,
   traverseSubgraphPath,
   triggerCallbackOnAllNodes,
-  visitGraphNodes
+  visitGraphNodes,
 } from '@/utils/graphTraversalUtil'
 
 export const getNodeByLocatorId = vi.fn<typeof realGetNodeByLocatorId>(
-  () => null
+  () => null,
 )
+
+export const getNodeByState = vi.fn<typeof realGetNodeByState>(() => null)

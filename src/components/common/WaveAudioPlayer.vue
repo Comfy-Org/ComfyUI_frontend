@@ -30,7 +30,7 @@
       :class="
         cn(
           'flex min-w-0 flex-1 cursor-pointer gap-px',
-          align === 'center' ? 'items-center' : 'items-end'
+          align === 'center' ? 'items-center' : 'items-end',
         )
       "
       :style="{ height: height + 'px' }"
@@ -46,7 +46,7 @@
               ? 'bg-muted-foreground/20'
               : index <= playedBarIndex
                 ? 'bg-foreground'
-                : 'bg-muted-foreground/40'
+                : 'bg-muted-foreground/40',
           )
         "
         :style="{ height: (bar.height / 100) * height + 'px' }"
@@ -70,7 +70,7 @@
         :class="
           cn(
             'min-h-0.5 flex-1 rounded-full',
-            loading ? 'bg-muted-foreground/20' : 'bg-foreground'
+            loading ? 'bg-muted-foreground/20' : 'bg-foreground',
           )
         "
         :style="{ height: (bar.height / 100) * height + 'px' }"
@@ -173,20 +173,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, toRef } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Slider from '@comfyorg/design-system/slider/Slider'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed, ref, toRef } from 'vue'
+
 import { useRetryableMediaSrc } from '@/composables/media/useRetryableMediaSrc'
 import { useWaveAudioPlayer } from '@/composables/useWaveAudioPlayer'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   src,
   barCount = 40,
   height = 32,
   align = 'center',
-  variant = 'compact'
+  variant = 'compact',
 } = defineProps<{
   src: string
   barCount?: number
@@ -217,11 +217,11 @@ const {
   volumeIcon,
   toggleMute,
   seekToRatio,
-  handleWaveformClick
+  handleWaveformClick,
 } = useWaveAudioPlayer({
   src: mediaSrc,
   logicalSrc: toRef(() => src),
-  barCount
+  barCount,
 })
 
 function onWaveformClick(event: MouseEvent) {

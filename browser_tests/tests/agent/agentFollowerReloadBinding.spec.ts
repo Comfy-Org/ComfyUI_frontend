@@ -1,11 +1,8 @@
-import type { AgentRunMode, JobsListResponse } from '@comfyorg/ingest-types'
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { ModelFolderInfo } from '@comfyorg/api-client/types'
-
+import type { AgentRunMode, JobsListResponse } from '@comfyorg/ingest-types'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
 
 // Explicit reattachment after navigation, not automatic restoration of the old
 // page-session binding. See https://github.com/Comfy-Org/ComfyUI_frontend/pull/16849
@@ -18,14 +15,14 @@ test.describe(
     test.beforeEach(async ({ page }) => {
       const folders: ModelFolderInfo[] = []
       await page.route('**/api/experiment/models', (route) =>
-        route.fulfill(jsonRoute(folders))
+        route.fulfill(jsonRoute(folders)),
       )
       const jobs: JobsListResponse = {
         jobs: [],
-        pagination: { offset: 0, limit: 200, total: 0, has_more: false }
+        pagination: { offset: 0, limit: 200, total: 0, has_more: false },
       }
       await page.route('**/api/jobs?*', (route) =>
-        route.fulfill(jsonRoute(jobs))
+        route.fulfill(jsonRoute(jobs)),
       )
       const runMode: AgentRunMode = { mode: 'ask_approval', credit_limit: null }
       await page.route('**/api/agent/run-mode', (route) => {
@@ -36,7 +33,7 @@ test.describe(
 
     test('reloads a saved workflow and receives a fresh host edit after a new turn', async ({
       agentConversation,
-      page
+      page,
     }, testInfo) => {
       test.setTimeout(90_000)
       await agentConversation.persistSavedWorkflow()
@@ -50,7 +47,7 @@ test.describe(
       await page.screenshot({ path: beforePath })
       await testInfo.attach('before-reload', {
         path: beforePath,
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
 
       const restoredContent = page.waitForResponse(
@@ -58,21 +55,16 @@ test.describe(
           response.request().method() === 'GET' &&
           decodeURIComponent(new URL(response.url()).pathname) ===
             '/api/userdata/workflows/Reload reattachment.json',
-        { timeout: 60_000 }
+        { timeout: 60_000 },
       )
       await page.reload({ waitUntil: 'domcontentloaded' })
       await expect(agentConversation.panel).toBeVisible({ timeout: 30_000 })
-      const picker = agentConversation.panel.getByRole('button', {
-        name: enMessages.agent.switchWorkflow
-      })
-      await picker.click()
-      await page
-        .getByRole('menuitemradio', {
-          name: 'Reload reattachment',
-          exact: true
-        })
+      await expect(
+        agentConversation.topbar.getWorkflowTab('Reload reattachment'),
+      ).toBeVisible({ timeout: 30_000 })
+      await agentConversation.topbar
+        .getWorkflowTab('Reload reattachment')
         .click()
-      await expect(picker).toHaveText('Reload reattachment')
       expect((await restoredContent).ok()).toBe(true)
       await expect(prompt).toHaveValue('saved before reload')
       const before = agentConversation.subscribeCount()
@@ -88,16 +80,16 @@ test.describe(
           op: 'set_widget',
           node_id: 6,
           widget: 'text',
-          value: 'fresh host edit after reload'
-        }
+          value: 'fresh host edit after reload',
+        },
       ])
       await expect(prompt).toHaveValue('fresh host edit after reload')
       const afterPath = testInfo.outputPath('after-host-edit.png')
       await page.screenshot({ path: afterPath })
       await testInfo.attach('after-host-edit', {
         path: afterPath,
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
     })
-  }
+  },
 )

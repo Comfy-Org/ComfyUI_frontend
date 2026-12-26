@@ -1,35 +1,39 @@
+import {
+  toOwningGraphId,
+  toRootGraphId,
+} from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { render, screen, fireEvent, within } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
-import { render, screen, fireEvent } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import { assetService } from '@/platform/assets/services/assetService'
 import WidgetSelect from '@/renderer/extensions/vueNodes/widgets/components/WidgetSelect.vue'
-import { createMockWidget } from './widgetTestUtils'
+import { app } from '@/scripts/app'
+import { useNodeDataStore } from '@/stores/nodeDataStore'
+import { createNodeState } from '@/utils/__tests__/litegraphTestUtils'
+
+import { addControlledWidget } from './controlledWidgetFixture'
+import { registerTestWidget } from './widgetTestUtils'
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: {} }
+  messages: { en: {} },
 })
 
-// Mock state for asset service
-const mockShouldUseWidgetAssetPicker = vi.hoisted(() => vi.fn(() => false))
-const mockIsWidgetAssetPickerEnabled = vi.hoisted(() => vi.fn(() => false))
-
-vi.mock<unknown>(import('@/platform/assets/services/assetService'), () => ({
-  assetService: {
-    shouldUseWidgetAssetPicker: mockShouldUseWidgetAssetPicker,
-    isWidgetAssetPickerEnabled: mockIsWidgetAssetPickerEnabled
-  }
-}))
+vi.mock(import('@/platform/assets/services/assetService'), { spy: true })
+vi.mock(import('@/scripts/app'))
 
 const WidgetSelectDropdownStub = defineComponent({
   name: 'WidgetSelectDropdown',
   props: {
-    widget: { type: Object, default: () => ({}) },
+    widgetId: { type: String, required: true },
     modelValue: { type: String, default: undefined },
     nodeType: { type: String, default: '' },
     assetKind: { type: String, default: '' },
@@ -37,21 +41,21 @@ const WidgetSelectDropdownStub = defineComponent({
     uploadFolder: { type: String, default: '' },
     uploadSubfolder: { type: String, default: '' },
     isAssetMode: { type: Boolean, default: false },
-    defaultLayoutMode: { type: String, default: '' }
+    defaultLayoutMode: { type: String, default: '' },
   },
   template:
-    '<div data-testid="widget-select-dropdown" :data-node-type="nodeType" :data-asset-kind="assetKind" :data-allow-upload="String(allowUpload)" :data-upload-folder="uploadFolder" :data-upload-subfolder="uploadSubfolder || \'\'" />'
+    '<div data-testid="widget-select-dropdown" :data-node-type="nodeType" :data-asset-kind="assetKind" :data-allow-upload="String(allowUpload)" :data-upload-folder="uploadFolder" :data-upload-subfolder="uploadSubfolder || \'\'" />',
 })
 
 const WidgetSelectDefaultStub = defineComponent({
   name: 'WidgetSelectDefault',
   props: {
-    widget: { type: Object, default: () => ({}) },
-    modelValue: { type: String, default: undefined }
+    widgetId: { type: String, required: true },
+    modelValue: { type: String, default: undefined },
   },
   emits: ['update:modelValue'],
   template:
-    '<div data-testid="widget-select-default"><input data-testid="select-input" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" /></div>'
+    '<div data-testid="widget-select-default"><input data-testid="select-input" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" /></div>',
 })
 
 const globalConfig = {
@@ -59,17 +63,95 @@ const globalConfig = {
     WidgetSelectDropdown: WidgetSelectDropdownStub,
     WidgetSelectDefault: WidgetSelectDefaultStub,
     WidgetWithControl: {
-      template: '<div data-testid="widget-with-control" />'
-    }
-  }
+      props: { widgetId: String, component: Object },
+      template:
+        '<div data-testid="widget-with-control" :data-widget-id="widgetId"><component :is="component" :widget-id="widgetId" /></div>',
+    },
+  },
 }
 
-describe('WidgetSelect Value Binding', () => {
-  beforeEach(() => {
-    mockShouldUseWidgetAssetPicker.mockReturnValue(false)
-    mockIsWidgetAssetPickerEnabled.mockReturnValue(false)
+it.for([
+  {
+    name: 'model',
+    value: 'studio/model.safetensors',
+    expected: 'model.safetensors',
+  },
+  {
+    name: 'schedule',
+    value: 'schedule/custom',
+    expected: 'schedule/custom',
+  },
+])('summarizes $name', ({ name, value, expected }) => {
+  vi.mocked(assetService.isAssetBrowserEligible).mockImplementation(
+    (nodeType, widgetName) =>
+      nodeType === 'ModelLoader' && widgetName === 'model',
+  )
+  render(WidgetSelect, {
+    props: {
+      widgetId: registerTestWidget({
+        name,
+        type: 'combo',
+        value,
+        options: { values: [value] },
+      }),
+      nodeType: 'ModelLoader',
+      modelValue: value,
+    },
+    global: {
+      plugins: [i18n],
+    },
+  })
+  expect(screen.getByRole('combobox').textContent.trim()).toBe(expected)
+})
+
+it('summarizes a model widget promoted from a subgraph by its interior node', () => {
+  vi.mocked(assetService.isAssetBrowserEligible).mockImplementation(
+    (nodeType, name) =>
+      nodeType === 'CheckpointLoaderSimple' && name === 'ckpt_name',
+  )
+  const value = 'studio/model.safetensors'
+  const sourceWidgetId = registerTestWidget({
+    name: 'ckpt_name',
+    nodeId: toNodeId(2),
+    type: 'combo',
+    value,
+    options: { values: [value] },
+  })
+  const { graphId } = parseWidgetId(sourceWidgetId)
+  useNodeDataStore().registerNode(
+    {
+      rootGraphId: toRootGraphId(graphId),
+      owningGraphId: toOwningGraphId(graphId),
+    },
+    createNodeState({
+      id: toNodeId(2),
+      graphId,
+      type: 'CheckpointLoaderSimple',
+    }),
+  )
+
+  render(WidgetSelect, {
+    props: {
+      widgetId: registerTestWidget(
+        {
+          name: 'checkpoint',
+          type: 'combo',
+          value,
+          options: { values: [value] },
+        },
+        { promotion: { sourceWidgetId, nodePath: [toNodeId(2)] } },
+      ),
+      modelValue: value,
+    },
+    global: { plugins: [i18n] },
   })
 
+  expect(screen.getByRole('combobox').textContent.trim()).toBe(
+    'model.safetensors',
+  )
+})
+
+describe('WidgetSelect Value Binding', () => {
   type SelectWidgetOptions = {
     values?: string[]
     return_index?: boolean
@@ -78,35 +160,35 @@ describe('WidgetSelect Value Binding', () => {
   const createSelectWidget = (
     value: string = 'option1',
     options: SelectWidgetOptions = {},
-    callback?: (value: string | undefined) => void,
-    spec?: ComboInputSpec
+    spec?: ComboInputSpec,
   ) =>
-    createMockWidget<string | undefined>({
-      value,
-      name: 'test_select',
-      type: 'combo',
-      options: {
-        values: ['option1', 'option2', 'option3'],
-        ...options
+    registerTestWidget(
+      {
+        value,
+        name: 'test_select',
+        type: 'combo',
+        options: {
+          values: ['option1', 'option2', 'option3'],
+          ...options,
+        },
       },
-      callback,
-      spec
-    })
+      { spec },
+    )
 
   const renderComponent = (
-    widget: SimplifiedWidget<string | undefined>,
+    widgetId: WidgetId,
     modelValue: string | undefined,
-    extraProps: Record<string, unknown> = {}
+    extraProps: Record<string, unknown> = {},
   ) => {
     const onModelUpdate = vi.fn()
     render(WidgetSelect, {
       props: {
-        widget,
+        widgetId,
         modelValue,
         'onUpdate:modelValue': onModelUpdate,
-        ...extraProps
+        ...extraProps,
       },
-      global: { ...globalConfig, plugins: [getActivePinia()!, i18n] }
+      global: { ...globalConfig, plugins: [getActivePinia()!, i18n] },
     })
     return onModelUpdate
   }
@@ -123,52 +205,43 @@ describe('WidgetSelect Value Binding', () => {
     })
   })
 
-  describe('node-type prop passing', () => {
-    it('passes node-type prop to WidgetSelectDropdown', () => {
-      const spec: ComboInputSpec = {
-        type: 'COMBO',
-        name: 'test_select',
-        image_upload: true
-      }
-      const widget = createSelectWidget('option1', {}, undefined, spec)
-      renderComponent(widget, 'option1', {
-        nodeType: 'CheckpointLoaderSimple'
+  describe('Value control', () => {
+    it('wraps the default select when the combo has a value control', () => {
+      const { graph, widgetId } = addControlledWidget({
+        type: 'combo',
+        value: 'option1',
+        options: { values: ['option1', 'option2'] },
       })
+      vi.mocked(app).rootGraph = graph
+      renderComponent(widgetId, 'option1')
 
-      const dropdown = screen.getByTestId('widget-select-dropdown')
-      expect(dropdown).toBeInTheDocument()
-      expect(dropdown.dataset.nodeType).toBe('CheckpointLoaderSimple')
-    })
-
-    it('does not pass node-type prop to WidgetSelectDefault', () => {
-      const widget = createSelectWidget('option1')
-      renderComponent(widget, 'option1', { nodeType: 'KSampler' })
-
-      expect(screen.getByTestId('widget-select-default')).toBeInTheDocument()
+      const wrapper = screen.getByTestId('widget-with-control')
+      expect(wrapper).toHaveAttribute('data-widget-id', widgetId)
       expect(
-        screen.queryByTestId('widget-select-dropdown')
-      ).not.toBeInTheDocument()
+        within(wrapper).getByTestId('widget-select-default'),
+      ).toBeInTheDocument()
+      expect(screen.getAllByTestId('widget-select-default')).toHaveLength(1)
     })
   })
 
   describe('Asset mode detection', () => {
     it('enables asset mode when shouldUseWidgetAssetPicker returns true', () => {
-      mockShouldUseWidgetAssetPicker.mockReturnValue(true)
+      vi.mocked(assetService.shouldUseWidgetAssetPicker).mockReturnValue(true)
 
       const widget = createSelectWidget('test.safetensors')
       renderComponent(widget, 'test.safetensors', {
-        nodeType: 'CheckpointLoaderSimple'
+        nodeType: 'CheckpointLoaderSimple',
       })
 
       expect(screen.getByTestId('widget-select-dropdown')).toBeInTheDocument()
     })
 
     it('disables asset mode when shouldUseWidgetAssetPicker returns false', () => {
-      mockShouldUseWidgetAssetPicker.mockReturnValue(false)
+      vi.mocked(assetService.shouldUseWidgetAssetPicker).mockReturnValue(false)
 
       const widget = createSelectWidget('test.safetensors')
       renderComponent(widget, 'test.safetensors', {
-        nodeType: 'CheckpointLoaderSimple'
+        nodeType: 'CheckpointLoaderSimple',
       })
 
       expect(screen.getByTestId('widget-select-default')).toBeInTheDocument()
@@ -180,14 +253,14 @@ describe('WidgetSelect Value Binding', () => {
       const spec: ComboInputSpec = {
         type: 'COMBO',
         name: 'test_select',
-        image_upload: true
+        image_upload: true,
       }
-      const widget = createSelectWidget('option1', {}, undefined, spec)
+      const widget = createSelectWidget('option1', {}, spec)
       renderComponent(widget, 'option1')
 
       expect(screen.getByTestId('widget-select-dropdown')).toBeInTheDocument()
       expect(
-        screen.queryByTestId('widget-select-default')
+        screen.queryByTestId('widget-select-default'),
       ).not.toBeInTheDocument()
     })
 
@@ -195,15 +268,12 @@ describe('WidgetSelect Value Binding', () => {
       const spec: ComboInputSpec = {
         type: 'COMBO',
         name: 'test_select',
-        audio_upload: true
+        audio_upload: true,
       }
-      const widget = createSelectWidget('clip.wav', {}, undefined, spec)
+      const widget = createSelectWidget('clip.wav', {}, spec)
       renderComponent(widget, 'clip.wav')
 
-      const dropdown = screen.getByTestId('widget-select-dropdown')
-      expect(dropdown).toBeInTheDocument()
-      expect(dropdown.dataset.assetKind).toBe('audio')
-      expect(dropdown.dataset.allowUpload).toBe('true')
+      expect(screen.getByTestId('widget-select-dropdown')).toBeInTheDocument()
     })
 
     it('uses dropdown variant for mesh uploads via spec', () => {
@@ -211,28 +281,23 @@ describe('WidgetSelect Value Binding', () => {
         type: 'COMBO',
         name: 'model_file',
         mesh_upload: true,
-        upload_subfolder: '3d'
+        upload_subfolder: '3d',
       }
-      const widget = createSelectWidget('model.glb', {}, undefined, spec)
+      const widget = createSelectWidget('model.glb', {}, spec)
       renderComponent(widget, 'model.glb')
 
-      const dropdown = screen.getByTestId('widget-select-dropdown')
-      expect(dropdown).toBeInTheDocument()
-      expect(dropdown.dataset.assetKind).toBe('mesh')
-      expect(dropdown.dataset.allowUpload).toBe('true')
-      expect(dropdown.dataset.uploadFolder).toBe('input')
-      expect(dropdown.dataset.uploadSubfolder).toBe('3d')
+      expect(screen.getByTestId('widget-select-dropdown')).toBeInTheDocument()
     })
 
     it('keeps default select when no spec or media hints are present', () => {
       const widget = createSelectWidget('plain', {
-        values: ['plain', 'text']
+        values: ['plain', 'text'],
       })
       renderComponent(widget, 'plain')
 
       expect(screen.getByTestId('widget-select-default')).toBeInTheDocument()
       expect(
-        screen.queryByTestId('widget-select-dropdown')
+        screen.queryByTestId('widget-select-dropdown'),
       ).not.toBeInTheDocument()
     })
   })

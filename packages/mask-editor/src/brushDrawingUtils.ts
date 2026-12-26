@@ -1,17 +1,18 @@
 import type {
   Extents as DirtyRect,
-  Point2D as Point
+  Point2D as Point,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import QuickLRU from '@alloc/quick-lru'
 
-import { hexToRgb, parseToRgb } from './color'
+import { hexToRgb } from '@comfyorg/shared-frontend-utils/colorUtil'
+import { parseToRgb } from './color'
 import { BrushShape } from './types'
 export type { Extents as DirtyRect } from '@comfyorg/shared-frontend-utils/geometry'
 
 type MaskColor = { r: number; g: number; b: number }
 
 const brushTextureCache = new QuickLRU<string, HTMLCanvasElement>({
-  maxSize: 20
+  maxSize: 20,
 })
 
 export function resetDirtyRect(): DirtyRect {
@@ -22,14 +23,14 @@ export function updateDirtyRect(
   rect: DirtyRect,
   x: number,
   y: number,
-  radius: number
+  radius: number,
 ): DirtyRect {
   const padding = 2
   return {
     minX: Math.min(rect.minX, x - radius - padding),
     minY: Math.min(rect.minY, y - radius - padding),
     maxX: Math.max(rect.maxX, x + radius + padding),
-    maxY: Math.max(rect.maxY, y + radius + padding)
+    maxY: Math.max(rect.maxY, y + radius + padding),
   }
 }
 
@@ -52,7 +53,7 @@ function drawShapeOnContext(
   brushType: BrushShape,
   x: number,
   y: number,
-  radius: number
+  radius: number,
 ): void {
   ctx.beginPath()
   if (brushType === BrushShape.Rect) {
@@ -71,7 +72,7 @@ function createBrushGradient(
   hardness: number,
   color: string,
   opacity: number,
-  isErasing: boolean
+  isErasing: boolean,
 ): CanvasGradient {
   if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(radius)) {
     return ctx.createRadialGradient(0, 0, 0, 0, 0, 0)
@@ -97,7 +98,7 @@ function getCachedBrushTexture(
   radius: number,
   hardness: number,
   color: string,
-  opacity: number
+  opacity: number,
 ): HTMLCanvasElement {
   const cacheKey = `${radius}_${hardness}_${color}`
   const cached = brushTextureCache.get(cacheKey)
@@ -158,7 +159,7 @@ export function drawRgbShape(
   brushRadius: number,
   hardness: number,
   opacity: number,
-  rgbColor: string
+  rgbColor: string,
 ): void {
   const { x, y } = point
 
@@ -168,7 +169,7 @@ export function drawRgbShape(
       brushRadius,
       hardness,
       rgbaColor,
-      opacity
+      opacity,
     )
     ctx.drawImage(brushTexture, x - brushRadius, y - brushRadius)
     return
@@ -188,7 +189,7 @@ export function drawRgbShape(
     hardness,
     rgbColor,
     opacity,
-    false
+    false,
   )
   ctx.fillStyle = gradient
   drawShapeOnContext(ctx, brushType, x, y, brushRadius)
@@ -202,7 +203,7 @@ export function drawMaskShape(
   hardness: number,
   opacity: number,
   isErasing: boolean,
-  maskColor: MaskColor
+  maskColor: MaskColor,
 ): void {
   const { x, y } = point
 
@@ -214,7 +215,7 @@ export function drawMaskShape(
       brushRadius,
       hardness,
       baseColor,
-      opacity
+      opacity,
     )
     ctx.drawImage(brushTexture, x - brushRadius, y - brushRadius)
     return
@@ -237,7 +238,7 @@ export function drawMaskShape(
     hardness,
     maskColorHex,
     opacity,
-    isErasing
+    isErasing,
   )
   ctx.fillStyle = gradient
   drawShapeOnContext(ctx, brushType, x, y, brushRadius)

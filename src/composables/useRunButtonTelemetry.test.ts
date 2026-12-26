@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
 import { getWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
+import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
 
 const state = vi.hoisted(() => ({
   executionContext: {
@@ -12,10 +14,10 @@ const state = vi.hoisted(() => ({
     has_api_nodes: true,
     api_node_names: ['LoadImage'],
     has_toolkit_nodes: false,
-    toolkit_node_names: []
+    toolkit_node_names: [],
   },
   executionContextError: null as Error | null,
-  agentPanelOpen: false
+  agentPanelOpen: false,
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -24,23 +26,23 @@ vi.mock(import('@/platform/billing/telemetry/workspaceTelemetryContext'))
 vi.mock<unknown>(
   import('@/platform/telemetry/utils/getExecutionContext'),
   () => ({
-    getExecutionContext: () => {
+    getExecutionContext: vi.fn(() => {
       if (state.executionContextError) throw state.executionContextError
       return state.executionContext
-    }
-  })
+    }),
+  }),
 )
 
 vi.mock<unknown>(
   import('@/platform/telemetry/utils/getAgentPanelOpen'),
   () => ({
-    getAgentPanelOpen: () => state.agentPanelOpen
-  })
+    getAgentPanelOpen: () => state.agentPanelOpen,
+  }),
 )
 
 import {
   getRunButtonTelemetryProperties,
-  useRunButtonTelemetry
+  useRunButtonTelemetry,
 } from './useRunButtonTelemetry'
 
 describe('useRunButtonTelemetry', () => {
@@ -55,8 +57,8 @@ describe('useRunButtonTelemetry', () => {
     expect(
       getRunButtonTelemetryProperties({
         subscribe_to_run: true,
-        trigger_source: 'button'
-      })
+        trigger_source: 'button',
+      }),
     ).toEqual({
       subscribe_to_run: true,
       workflow_type: 'custom',
@@ -72,7 +74,7 @@ describe('useRunButtonTelemetry', () => {
       view_mode: 'graph',
       is_app_mode: false,
       dock_state: 'floating',
-      agent_panel_open: false
+      agent_panel_open: false,
     })
   })
 
@@ -80,7 +82,7 @@ describe('useRunButtonTelemetry', () => {
     state.agentPanelOpen = true
 
     expect(getRunButtonTelemetryProperties()).toMatchObject({
-      agent_panel_open: true
+      agent_panel_open: true,
     })
   })
 
@@ -90,18 +92,35 @@ describe('useRunButtonTelemetry', () => {
       workspace_type: 'personal',
       workspace_role: 'member',
       workspace_tier: 'TEAM',
-      auth_rail: 'web_session'
+      auth_rail: 'web_session',
     })
 
     expect(
-      getRunButtonTelemetryProperties({ subscribe_to_run: true })
+      getRunButtonTelemetryProperties({ subscribe_to_run: true }),
     ).toMatchObject({
       subscribe_to_run: true,
       workspace_id: 'owner-personal-team-plan',
       workspace_type: 'personal',
       workspace_role: 'member',
       workspace_tier: 'TEAM',
-      auth_rail: 'web_session'
+      auth_rail: 'web_session',
+    })
+  })
+
+  it('forwards is_app, search_id, and search_session_id from execution context', () => {
+    vi.mocked(getExecutionContext).mockReturnValueOnce({
+      ...state.executionContext,
+      api_node_count: 1,
+      toolkit_node_count: 0,
+      is_app: true,
+      search_id: 'search-run-1',
+      search_session_id: 'session-run-1',
+    })
+
+    expect(getRunButtonTelemetryProperties()).toMatchObject({
+      is_app: true,
+      search_id: 'search-run-1',
+      search_session_id: 'session-run-1',
     })
   })
 
@@ -112,8 +131,8 @@ describe('useRunButtonTelemetry', () => {
       expect.objectContaining({
         subscribe_to_run: false,
         trigger_source: 'linear',
-        workflow_name: 'Desktop workflow'
-      })
+        workflow_name: 'Desktop workflow',
+      }),
     )
   })
 
@@ -123,13 +142,13 @@ describe('useRunButtonTelemetry', () => {
 
     try {
       expect(() =>
-        useRunButtonTelemetry().trackRunButton({ trigger_source: 'linear' })
+        useRunButtonTelemetry().trackRunButton({ trigger_source: 'linear' }),
       ).not.toThrow()
 
       expect(useTelemetry()?.trackRunButton).not.toHaveBeenCalled()
       expect(console.error).toHaveBeenCalledExactlyOnceWith(
         '[Telemetry] Run button tracking failed',
-        error
+        error,
       )
     } finally {
       vi.mocked(console.error).mockRestore()

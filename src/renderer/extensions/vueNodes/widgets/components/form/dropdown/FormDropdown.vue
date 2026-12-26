@@ -1,39 +1,47 @@
 <script setup lang="ts">
-import {
-  computedAsync,
-  refDebounced,
-  unrefElement,
-  useEventListener
-} from '@vueuse/core'
-import { PopoverAnchor, PopoverRoot } from 'reka-ui'
-import type { ComponentPublicInstance } from 'vue'
-import { computed, ref, useTemplateRef } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
-import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useDismissOnCanvasGesture } from '@/renderer/extensions/vueNodes/widgets/composables/useDismissOnCanvasGesture'
-
 import type {
   FilterOption,
   OwnershipFilterOption,
-  OwnershipOption
-} from '@/platform/assets/types/filterTypes'
+  OwnershipOption,
+} from '@comfyorg/assets-core/filtering'
+import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import {
+  StorageSerializers,
+  computedAsync,
+  refDebounced,
+  unrefElement,
+  useEventListener,
+  whenever,
+} from '@vueuse/core'
+import { PopoverAnchor, PopoverRoot } from 'reka-ui'
+import type { ComponentPublicInstance } from 'vue'
+import { computed, inject, ref, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useSafeSessionStorage } from '@/platform/storage/useSafeStorage'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { isPaged, pagedItems, WrappedList } from '@/utils/pagedList'
+import type { MaybePaged } from '@/utils/pagedList'
 
 import FormDropdownInput from './FormDropdownInput.vue'
 import FormDropdownMenu from './FormDropdownMenu.vue'
+import FormDropdownResizeHandle from './FormDropdownResizeHandle.vue'
+import { atLeastMinimumSize } from './resizePanel'
+import type { PanelSide, PanelSize, ResizeHandle } from './resizePanel'
 import {
   DROPDOWN_PANEL_CLASS,
   defaultSearcher,
-  getDefaultSortOptions
+  getDefaultSortOptions,
 } from './shared'
+import { AssetKindKey } from './types'
 import type { FormDropdownItem, LayoutMode, SortOption } from './types'
+import { THUMBNAIL_SIZE, thumbnailSizeSerializer } from './useThumbnailZoom'
 
 interface Props {
-  items: FormDropdownItem[]
-  /** Items used for display in the input field. Falls back to items if not provided. */
-  displayItems?: FormDropdownItem[]
+  inputId?: string
+  items: MaybePaged<FormDropdownItem>
   placeholder?: string
   /**
    * If true, allows multiple selections. If a number is provided,
@@ -50,20 +58,17 @@ interface Props {
   ownershipOptions?: OwnershipFilterOption[]
   showBaseModelFilter?: boolean
   baseModelOptions?: FilterOption[]
-  loadingMore?: boolean
-  onLoadMore?: () => unknown
-  canLoadMore?: boolean
   isSelected?: (
     selected: Set<string>,
     item: FormDropdownItem,
-    index: number
+    index: number,
   ) => boolean
   isUploading?: boolean
   searcher?: (
     query: string,
-    items: FormDropdownItem[],
-    onCleanup: (cleanupFn: () => void) => void
-  ) => Promise<FormDropdownItem[]>
+    items: readonly FormDropdownItem[],
+    onCleanup: (cleanupFn: () => void) => void,
+  ) => Promise<readonly FormDropdownItem[]>
 }
 
 const { t } = useI18n()
@@ -80,41 +85,78 @@ const {
   ownershipOptions,
   showBaseModelFilter,
   baseModelOptions,
-  loadingMore = false,
   isSelected = (selected, item, _index) => selected.has(item.id),
   searcher = defaultSearcher,
-  items
+  items,
 } = defineProps<Props>()
 
 const placeholderText = computed(
-  () => placeholder ?? t('widgets.uploadSelect.placeholder')
+  () => placeholder ?? t('widgets.uploadSelect.placeholder'),
 )
 
 const selected = defineModel<Set<string>>('selected', {
-  default: () => new Set()
+  default: () => new Set(),
 })
 const filterSelected = defineModel<string>('filterSelected', { default: '' })
 const sortSelected = defineModel<string>('sortSelected', {
-  default: 'default'
+  default: 'default',
 })
 const layoutMode = defineModel<LayoutMode>('layoutMode', {
-  default: 'grid'
+  default: 'grid',
 })
 const files = defineModel<File[]>('files', { default: () => [] })
 const searchQuery = defineModel<string>('searchQuery', { default: '' })
 const ownershipSelected = defineModel<OwnershipOption>('ownershipSelected', {
-  default: 'all'
+  default: 'all',
 })
 const baseModelSelected = defineModel<Set<string>>('baseModelSelected', {
-  default: () => new Set()
+  default: () => new Set(),
 })
 const isOpen = defineModel<boolean>('isOpen', { default: false })
 
+defineOptions({ inheritAttrs: false })
+
 const toast = useToast()
-const triggerAnchorRef = useTemplateRef<HTMLElement>('triggerAnchorRef')
+const canvasStore = useCanvasStore()
+const assetKind = inject(AssetKindKey)
+const hasThumbnailSizes = computed(
+  () => assetKind?.value === 'image' || assetKind?.value === 'video',
+)
+const thumbnailSize = useSafeSessionStorage(
+  'Comfy.FormDropdown.ThumbnailSize',
+  THUMBNAIL_SIZE.default,
+  { serializer: thumbnailSizeSerializer },
+)
+let canvasPointerId: number | undefined
 const menuRef = useTemplateRef<ComponentPublicInstance>('menuRef')
 const triggerRef =
   useTemplateRef<InstanceType<typeof FormDropdownInput>>('triggerRef')
+const triggerAnchorRef = computed<HTMLElement | undefined>(
+  () => triggerRef.value?.$el,
+)
+const panelSize = useSafeSessionStorage<PanelSize | undefined>(
+  'Comfy.FormDropdown.PanelSize',
+  undefined,
+  { serializer: StorageSerializers.object },
+)
+const shownPanelSize = computed(
+  () => panelSize.value && atLeastMinimumSize(panelSize.value),
+)
+const RESIZE_HANDLES: ResizeHandle[] = [
+  'left-edge',
+  'free-edge',
+  'left-corner',
+  'right-corner',
+]
+const alignOffset = ref(0)
+const panelSide = ref<PanelSide>()
+const isResizing = ref(false)
+whenever(
+  () => !isOpen.value,
+  () => {
+    panelSide.value = undefined
+  },
+)
 const displayedSearchQuery = ref('')
 const isFiltering = ref(false)
 
@@ -131,27 +173,27 @@ const filteredItems = computedAsync(
   async (onCancel) => {
     if (!isOpen.value) {
       displayedSearchQuery.value = ''
-      return items
+      return pagedItems(items).slice()
     }
 
     const query = debouncedSearchQuery.value
-    let cancelled = false
+    let canceled = false
     let cleanupFn: (() => void) | undefined
     onCancel(() => {
-      cancelled = true
+      canceled = true
       cleanupFn?.()
     })
 
-    const result = await searcher(query, items, (cb) => {
+    const result = await searcher(query, pagedItems(items).slice(), (cb) => {
       cleanupFn = cb
     })
-    if (!cancelled) displayedSearchQuery.value = query
+    if (!canceled) displayedSearchQuery.value = query
     return result
   },
-  items,
+  pagedItems(items).slice(),
   {
-    evaluating: isFiltering
-  }
+    evaluating: isFiltering,
+  },
 )
 
 const defaultSorter = computed<SortOption['sorter']>(() => {
@@ -161,13 +203,13 @@ const defaultSorter = computed<SortOption['sorter']>(() => {
 const selectedSorter = computed<SortOption['sorter']>(() => {
   if (sortSelected.value === 'default') return defaultSorter.value
   const sorter = sortOptions.find(
-    (option) => option.id === sortSelected.value
+    (option) => option.id === sortSelected.value,
   )?.sorter
   return sorter || defaultSorter.value
 })
 const sortedItems = computed(() => {
   if (!isOpen.value) {
-    return items
+    return pagedItems(items).slice()
   }
 
   return selectedSorter.value({ items: filteredItems.value }) || []
@@ -179,11 +221,11 @@ const isShowingCurrentSearchResults = computed(
     !isFiltering.value &&
     searchQuery.value.trim() !== '' &&
     displayedSearchQuery.value === searchQuery.value &&
-    sortedItems.value.length > 0
+    sortedItems.value.length > 0,
 )
 
 const candidateIndex = computed(() =>
-  isShowingCurrentSearchResults.value ? 0 : -1
+  isShowingCurrentSearchResults.value ? 0 : -1,
 )
 const candidateLabel = computed(() => {
   const candidate = sortedItems.value[candidateIndex.value]
@@ -220,9 +262,20 @@ useEventListener(
     if (menuEl && path.includes(menuEl)) return
     if (triggerEl && path.includes(triggerEl)) return
     if (path.some(isInsideDropdownPanel)) return
+    const canvas = canvasStore.canvas?.canvas
+    if (
+      canvas &&
+      ((event.button === 0 && path.includes(canvas)) ||
+        (event.button === 1 &&
+          canvas.parentElement &&
+          path.includes(canvas.parentElement)))
+    ) {
+      canvasPointerId = event.pointerId
+      return
+    }
     closeDropdown()
   },
-  { capture: true }
+  { capture: true },
 )
 
 function isInsideDropdownPanel(target: EventTarget): boolean {
@@ -232,7 +285,27 @@ function isInsideDropdownPanel(target: EventTarget): boolean {
   )
 }
 
-useDismissOnCanvasGesture(isOpen, () => closeDropdown())
+useEventListener(
+  window,
+  'pointerup',
+  (event) => {
+    if (event.pointerId !== canvasPointerId) return
+    canvasPointerId = undefined
+    const canvas = canvasStore.canvas
+    const wasPan = canvas?.dragging_canvas && canvas.pointer.dragStarted
+    if (isOpen.value && !wasPan) closeDropdown()
+  },
+  { capture: true },
+)
+
+useEventListener(
+  window,
+  'pointercancel',
+  (event) => {
+    if (event.pointerId === canvasPointerId) canvasPointerId = undefined
+  },
+  { capture: true },
+)
 
 usePopoverViewportDismiss(isOpen, triggerAnchorRef)
 
@@ -279,13 +352,17 @@ async function getTopSearchResult() {
   const query = searchQuery.value
   if (query.trim() === '') return
 
-  const sourceItems = items
+  const sourceItems = pagedItems(items)
   const matches =
     isShowingCurrentSearchResults.value && displayedSearchQuery.value === query
       ? filteredItems.value
-      : await searcher(query, sourceItems, () => {})
+      : await searcher(query, sourceItems.slice(), () => {})
 
-  if (query !== searchQuery.value || sourceItems !== items || !isOpen.value) {
+  if (
+    query !== searchQuery.value ||
+    sourceItems !== pagedItems(items) ||
+    !isOpen.value
+  ) {
     return
   }
 
@@ -311,64 +388,92 @@ function showPicker() {
   triggerRef.value!.showPicker()
   closeDropdown()
 }
+const dropdownItems = computed(() =>
+  isPaged(items)
+    ? new WrappedList(items, () => sortedItems.value)
+    : sortedItems.value,
+)
 </script>
 
 <template>
-  <div ref="triggerAnchorRef">
+  <PopoverRoot v-model:open="isOpen">
     <FormDropdownInput
       ref="triggerRef"
+      v-bind="$attrs"
+      :input-id
       :files
       :is-open
       :placeholder="placeholderText"
-      :items
-      :display-items
+      :selected-items="pagedItems(items).filter(internalIsSelected)"
       :max-selectable
-      :selected
       :uploadable
       :disabled
       :accept
       :is-uploading
       @select-click="toggleDropdown"
       @file-change="handleFileChange"
-    />
-    <PopoverRoot v-model:open="isOpen">
-      <PopoverAnchor as="template" :reference="triggerAnchorRef ?? undefined" />
-      <PopoverContent
-        align="start"
-        class="pointer-events-auto w-auto rounded-lg border-none bg-transparent p-0 pt-2 shadow-lg data-[state=closed]:animate-none data-[state=open]:animate-none"
-        @interact-outside.prevent
-        @close-auto-focus.prevent="focusTrigger"
-      >
-        <FormDropdownMenu
-          ref="menuRef"
-          v-model:filter-selected="filterSelected"
-          v-model:layout-mode="layoutMode"
-          v-model:sort-selected="sortSelected"
-          v-model:search-query="searchQuery"
-          v-model:ownership-selected="ownershipSelected"
-          v-model:base-model-selected="baseModelSelected"
-          :uploadable
-          :filter-options
-          :sort-options
-          :show-ownership-filter
-          :ownership-options
-          :show-base-model-filter
-          :base-model-options
-          :disabled
-          :items="sortedItems"
-          :candidate-index
-          :candidate-label
-          :is-selected="internalIsSelected"
-          :max-selectable
-          :loading-more
-          :on-load-more
-          :can-load-more
-          @close="closeDropdown"
-          @search-enter="handleSearchEnter"
-          @item-click="handleSelection"
-          @show-picker="showPicker"
-        />
-      </PopoverContent>
-    </PopoverRoot>
-  </div>
+    >
+      <template #anchor="{ element }">
+        <PopoverAnchor as="template" :reference="element" />
+      </template>
+    </FormDropdownInput>
+    <PopoverContent
+      align="end"
+      :align-offset
+      :side="panelSide"
+      :side-flip="!isResizing"
+      update-position-strategy="always"
+      :side-offset="12"
+      hide-when-detached
+      :class="DROPDOWN_PANEL_CLASS"
+      :style="
+        shownPanelSize && {
+          width: `${shownPanelSize.width}px`,
+          height: `${shownPanelSize.height}px`,
+        }
+      "
+      class="group/dropdown pointer-events-auto relative flex h-160 w-103 flex-col overflow-visible rounded-lg border-none bg-transparent p-0 shadow-lg data-[state=closed]:animate-none data-[state=open]:animate-none"
+      @interact-outside.prevent
+      @close-auto-focus.prevent="focusTrigger"
+    >
+      <FormDropdownMenu
+        ref="menuRef"
+        v-model:filter-selected="filterSelected"
+        v-model:layout-mode="layoutMode"
+        v-model:sort-selected="sortSelected"
+        v-model:search-query="searchQuery"
+        v-model:ownership-selected="ownershipSelected"
+        v-model:base-model-selected="baseModelSelected"
+        v-model:thumbnail-size="thumbnailSize"
+        :has-thumbnail-sizes
+        :uploadable
+        :filter-options
+        :sort-options
+        :show-ownership-filter
+        :ownership-options
+        :show-base-model-filter
+        :base-model-options
+        :disabled
+        :items="dropdownItems"
+        :candidate-index
+        :candidate-label
+        :is-selected="internalIsSelected"
+        :max-selectable
+        @close="closeDropdown"
+        @search-enter="handleSearchEnter"
+        @item-click="handleSelection"
+        @show-picker="showPicker"
+      />
+      <FormDropdownResizeHandle
+        v-for="handle in RESIZE_HANDLES"
+        :key="handle"
+        v-model:size="panelSize"
+        v-model:align-offset="alignOffset"
+        v-model:side="panelSide"
+        v-model:resizing="isResizing"
+        :handle
+        :anchor="triggerRef?.anchor"
+      />
+    </PopoverContent>
+  </PopoverRoot>
 </template>

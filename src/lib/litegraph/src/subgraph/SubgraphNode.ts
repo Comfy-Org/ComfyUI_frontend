@@ -1,3 +1,4 @@
+import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
 import type {
   BaseLGraph,
   LGraph,
@@ -6,65 +7,81 @@ import type {
   ResolvedConnection,
   GraphOrSubgraph,
   Subgraph,
-  SubgraphInput
+  SubgraphInput,
 } from '@comfyorg/graph-model/entityRegistry'
-import { once } from 'es-toolkit'
-import cloneDeep from 'es-toolkit/compat/cloneDeep'
-
-import type { LGraphButton } from '@/lib/litegraph/src/LGraphButton'
-
-import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { DrawTitleBoxOptions } from '@/lib/litegraph/src/LGraphNode'
-import { LLink } from '@/lib/litegraph/src/LLink'
-
-import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
-import { RecursionError } from '@/lib/litegraph/src/infrastructure/RecursionError'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
-import type {
-  ISubgraphInput,
-  INodeInputSlot
-} from '@comfyorg/graph-model/slots'
-import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
-import { NodeInputSlot } from '@/lib/litegraph/src/node/NodeInputSlot'
-import { NodeOutputSlot } from '@/lib/litegraph/src/node/NodeOutputSlot'
 import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type {
   ExportedSubgraphInstance,
-  ISerialisedNode
+  ISerialisedNode,
+  SubgraphIO,
 } from '@comfyorg/graph-model/serialisation'
-import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import type {
+  ISubgraphInput,
+  INodeInputSlot,
+  INodeOutputSlot,
+} from '@comfyorg/graph-model/slots'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type {
   IBaseWidget,
   IWidgetLocator,
-  TWidgetValue
+  TWidgetValue,
 } from '@comfyorg/graph-model/widgets'
 import { isWidgetValue } from '@comfyorg/graph-model/widgets'
-import { isNodeBindable } from '@/lib/litegraph/src/utils/type'
-import { deriveWidgetRenderState } from '@/lib/litegraph/src/utils/widget'
-import { toConcreteWidget } from '@/lib/litegraph/src/widgets/widgetMap'
-import type { WidgetTypeMap } from '@/lib/litegraph/src/widgets/widgetMap'
+import { once, uniqBy } from 'es-toolkit'
+import cloneDeep from 'es-toolkit/compat/cloneDeep'
+
+import { previewSourceName } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import { resolveConcretePromotedWidget } from '@/core/graph/subgraph/resolveConcretePromotedWidget'
 import { resolveSubgraphInputTarget } from '@/core/graph/subgraph/resolveSubgraphInputTarget'
 import { parsePreviewExposures } from '@/core/schemas/previewExposureSchema'
 import { parseProxyWidgetErrorQuarantine } from '@/core/schemas/proxyWidgetQuarantineSchema'
+import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
+import { RecursionError } from '@/lib/litegraph/src/infrastructure/RecursionError'
+import type { LGraphButton } from '@/lib/litegraph/src/LGraphButton'
+import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { DrawTitleBoxOptions } from '@/lib/litegraph/src/LGraphNode'
+import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
+import { LLink } from '@/lib/litegraph/src/LLink'
+import { NodeInputSlot } from '@/lib/litegraph/src/node/NodeInputSlot'
+import { NodeOutputSlot } from '@/lib/litegraph/src/node/NodeOutputSlot'
+import { isNodeBindable } from '@/lib/litegraph/src/utils/type'
+import {
+  deriveWidgetRenderState,
+  widgetRenderer,
+} from '@/lib/litegraph/src/utils/widget'
+import { toConcreteWidget } from '@/lib/litegraph/src/widgets/widgetMap'
+import type { WidgetTypeMap } from '@/lib/litegraph/src/widgets/widgetMap'
 import {
   getPreviewExposureHostLocator,
   tryGetPreviewExposureHostLocator,
-  usePreviewExposureStore
+  usePreviewExposureStore,
 } from '@/stores/previewExposureStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { deriveWidgetVisibility } from '@/types/widgetVisibility'
 
 import { ExecutableNodeDTO } from './ExecutableNodeDTO'
 import type { ExecutableLGraphNode, ExecutionId } from './ExecutableNodeDTO'
+import {
+  HIDDEN_INPUTS_PROPERTY,
+  applyHiddenInputNames,
+  clearInputHidden,
+  hiddenInputNames,
+  parseHiddenInputNames,
+  showInputIfCabled,
+} from './hiddenInputsProperty'
+import { hostInputOf } from './hostInput'
+import {
+  followSubgraphInputOrder,
+  followSubgraphOutputOrder,
+} from './hostSlotOrder'
 import { createPromotedWidgetStoreProjection } from './promotedWidgetStoreProjection'
-
+import { registerSubgraphNodeLifetime } from './subgraphNodeLifetime'
 import { createBitmapCache } from './svgBitmapCache'
 
 const getWorkflowBitmapCache = once((requestRedraw: () => void) => {
@@ -118,6 +135,17 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   /** Widgets added programmatically (e.g. addDOMWidget) outside the promotion system. */
   private readonly _extraWidgets: IBaseWidget[] = []
 
+  private readonly _promotedWidgets = new WeakMap<INodeInputSlot, IBaseWidget>()
+
+  private _bindPromotedWidget(
+    input: INodeInputSlot,
+    widget: IBaseWidget | undefined,
+  ): void {
+    input._widget = widget
+    if (widget) this._promotedWidgets.set(input, widget)
+    else this._promotedWidgets.delete(input)
+  }
+
   /**
    * Retained as a no-op for extension compatibility: promoted host widgets are
    * now store-backed and addressed by widgetId, so there is no view cache to
@@ -125,32 +153,67 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
    */
   invalidatePromotedViews(): void {}
 
-  private _eventAbortController = new AbortController()
+  private _pendingHiddenInputs: ReadonlySet<string> | undefined
+
+  private _stageHiddenInputNames(names: ReadonlySet<string>): void {
+    if (this.id === UNASSIGNED_NODE_ID) {
+      this._pendingHiddenInputs = names
+      return
+    }
+    this._pendingHiddenInputs = undefined
+    applyHiddenInputNames(this, names)
+  }
+
+  override setProperty(name: string, value: TWidgetValue): void {
+    if (name !== HIDDEN_INPUTS_PROPERTY) return super.setProperty(name, value)
+    delete this.properties[HIDDEN_INPUTS_PROPERTY]
+    this._stageHiddenInputNames(parseHiddenInputNames(value))
+  }
+
+  override onConnectionsChange(
+    type: ISlotType,
+    index: number,
+    _isConnected: boolean,
+    _linkInfo: LLink | null | undefined,
+    _inputOrOutput: INodeInputSlot | INodeOutputSlot | SubgraphIO,
+  ): void {
+    if (type === NodeSlotType.INPUT) showInputIfCabled(this, index)
+  }
+
+  private _eventAbortController: AbortController
 
   constructor(
     graph: GraphOrSubgraph,
     readonly subgraph: Subgraph,
-    instanceData: ExportedSubgraphInstance
+    instanceData: ExportedSubgraphInstance,
+    eventAbortController = new AbortController(),
   ) {
     super(subgraph.name, subgraph.id)
+    this._eventAbortController = eventAbortController
+    registerSubgraphNodeLifetime(this, eventAbortController)
     this.graph = graph
 
     Object.defineProperty(this, 'widgets', {
-      get: () => [
-        ...this.inputs.flatMap((input) => {
-          const widget = this._projectPromotedWidget(input)
+      get: () => {
+        const widgets = this.inputs.flatMap((input) => {
+          const widget =
+            this._projectPromotedWidget(input) ??
+            this._extraWidgets.find((w) => w.name === input.widget?.name)
           return widget ? [widget] : []
-        }),
-        ...this._extraWidgets
-      ],
+        })
+        return [
+          ...widgets,
+          ...this._extraWidgets.filter((widget) => !widgets.includes(widget)),
+        ]
+      },
       set: () => {
         if (import.meta.env.DEV)
           console.warn(
-            'Cannot manually set widgets on SubgraphNode; use the promotion system.'
+            'Cannot manually set widgets on SubgraphNode; use the promotion system.',
           )
       },
       configurable: true,
-      enumerable: true
+      enumerable: true,
     })
 
     const subgraphEvents = this.subgraph.events
@@ -164,7 +227,8 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         const existingInput = this.inputs.find(
           (input) =>
             input._subgraphSlot === subgraphInput ||
-            (input._subgraphSlot && input._subgraphSlot.id === subgraphInput.id)
+            (input._subgraphSlot &&
+              input._subgraphSlot.id === subgraphInput.id),
         )
         if (existingInput) {
           this._addSubgraphInputListeners(subgraphInput, existingInput)
@@ -175,6 +239,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
 
           const { inputNode, input } = link.resolve(subgraph)
           if (!inputNode || !input) return
+          if (this.bindDynamicInput(existingInput, inputNode, input)) return
 
           const widget = inputNode.getWidgetFromSlot(input)
           if (widget)
@@ -182,26 +247,32 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
           return
         }
         const input = this.addInput(name, type, {
-          _subgraphSlot: subgraphInput
+          _subgraphSlot: subgraphInput,
         })
         this.invalidatePromotedViews()
 
         this._addSubgraphInputListeners(subgraphInput, input)
       },
-      { signal }
+      { signal },
     )
 
     subgraphEvents.addEventListener(
       'removing-input',
       (e) => {
-        const widget = e.detail.input._widget
-        if (widget) this.ensureWidgetRemoved(widget)
-
-        this.removeInput(e.detail.index)
+        const input = hostInputOf(this, e.detail.input)
+        const widget = input?._widget ?? e.detail.input._widget
+        const id = input?.widgetId
+        if (input) {
+          input._listenerController?.abort()
+          this.unbindDynamicInput(input)
+        }
+        this.removeInput(input ? this.inputs.indexOf(input) : e.detail.index)
+        if (input) this._demoteInputWidget(input, widget, id)
+        else if (widget) this.ensureWidgetRemoved(widget)
         this.invalidatePromotedViews()
         this.setDirtyCanvas(true, true)
       },
-      { signal }
+      { signal },
     )
 
     subgraphEvents.addEventListener(
@@ -210,7 +281,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         const { name, type } = e.detail.output
         this.addOutput(name, type)
       },
-      { signal }
+      { signal },
     )
 
     subgraphEvents.addEventListener(
@@ -219,14 +290,34 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         this.removeOutput(e.detail.index)
         this.setDirtyCanvas(true, true)
       },
-      { signal }
+      { signal },
+    )
+
+    subgraphEvents.addEventListener(
+      'inputs-reordered',
+      () => {
+        if (!followSubgraphInputOrder(this)) return
+        this.invalidatePromotedViews()
+        orderHostWidgetsByInputs(this)
+        this.setDirtyCanvas(true, true)
+      },
+      { signal },
+    )
+
+    subgraphEvents.addEventListener(
+      'outputs-reordered',
+      (e) => {
+        followSubgraphOutputOrder(this, e.detail.oldOrder, e.detail.newOrder)
+        this.setDirtyCanvas(true, true)
+      },
+      { signal },
     )
 
     subgraphEvents.addEventListener(
       'renaming-input',
       (e) => {
-        const { index, oldName, newName } = e.detail
-        const input = this.inputs.at(index)
+        const { oldName, newName } = e.detail
+        const input = hostInputOf(this, e.detail.input)
         if (!input) {
           console.error('Subgraph input not found')
           return
@@ -234,10 +325,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
 
         const previousLabel = input.label ?? input.name
         if (previousLabel === oldName) input.label = newName
-        // Do NOT change input.widget.name — it is the stable internal
-        // identifier used by onGraphConfigured (widgetInputs.ts) to match
-        // inputs to widgets. Changing it to the display label would cause
-        // collisions when two promoted inputs share the same label.
         if (input.widgetId) {
           const store = useWidgetValueStore()
           const widgetLabel =
@@ -247,10 +334,10 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         this.invalidatePromotedViews()
         this.graph?.trigger('node:slot-label:changed', {
           nodeId: this.id,
-          slotType: NodeSlotType.INPUT
+          slotType: NodeSlotType.INPUT,
         })
       },
-      { signal }
+      { signal },
     )
 
     subgraphEvents.addEventListener(
@@ -266,26 +353,26 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         output.label = newName
         this.graph?.trigger('node:slot-label:changed', {
           nodeId: this.id,
-          slotType: NodeSlotType.OUTPUT
+          slotType: NodeSlotType.OUTPUT,
         })
       },
-      { signal }
+      { signal },
     )
 
     this.configure(instanceData)
 
     this.addTitleButton({
       name: 'enter_subgraph',
-      text: '\uE93B', // Unicode for pi-window-maximize
-      yOffset: 0, // No vertical offset needed, button is centered
+      text: '\uE93B',
+      yOffset: 0,
       xOffset: -10,
-      fontSize: 16
+      fontSize: 16,
     })
   }
 
   override onTitleButtonClick(
     button: LGraphButton,
-    canvas: LGraphCanvas
+    canvas: LGraphCanvas,
   ): void {
     if (button.name === 'enter_subgraph') {
       canvas.openSubgraph(this.subgraph, this)
@@ -295,20 +382,26 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   }
 
   private _projectPromotedWidget(
-    input: INodeInputSlot
+    input: INodeInputSlot,
   ): IBaseWidget | undefined {
-    if (input._widget) return input._widget
+    const widget = input._widget
+    if (this._promotedWidgets.get(input) !== widget) {
+      if (widget) this._promotedWidgets.set(input, widget)
+      else this._promotedWidgets.delete(input)
+    }
+    if (widget) return widget
 
     const id = input.widgetId
     if (!id) return
 
-    input._widget = createPromotedWidgetStoreProjection(input, id)
-    return input._widget
+    const projection = createPromotedWidgetStoreProjection(input, id)
+    this._bindPromotedWidget(input, projection)
+    return projection
   }
 
   private _addSubgraphInputListeners(
     subgraphInput: SubgraphInput,
-    input: INodeInputSlot & Partial<ISubgraphInput>
+    input: INodeInputSlot & Partial<ISubgraphInput>,
   ) {
     input._subgraphSlot = subgraphInput
 
@@ -319,26 +412,31 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       input._listenerController.abort()
     }
     input._listenerController = new AbortController()
-    const { signal } = input._listenerController
+    const signal = combineAbortSignals([
+      input._listenerController.signal,
+      this._eventAbortController.signal,
+    ])
 
     subgraphInput.events.addEventListener(
       'input-connected',
       (e) => {
         input.shape = this.getSlotShape(subgraphInput, e.detail.input)
-        // A reconnect landing before the deferred demotion below runs is a
-        // rewire, not a real disconnect: cancel the pending demotion so the
-        // widget is never torn down.
+        const rewired = input._pendingDemotionToken !== undefined
         input._pendingDemotionToken = undefined
-        if (!e.detail.widget || !e.detail.node) return
+        if (rewired) clearInputHidden(this, input)
+        if (!e.detail.node) return
+        if (this.bindDynamicInput(input, e.detail.node, e.detail.input)) return
+        if (rewired) this.unbindDynamicInput(input)
+        if (!e.detail.widget) return
 
         this._setWidget(
           subgraphInput,
           input,
           e.detail.widget,
-          e.detail.input.widget
+          e.detail.input.widget,
         )
       },
-      { signal }
+      { signal },
     )
 
     subgraphInput.events.addEventListener(
@@ -353,37 +451,45 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
           this.invalidatePromotedViews()
           return
         }
-
-        // Defer the actual demotion by a microtask instead of clearing
-        // input.widgetId/.widget/._widget here: a rewire (this disconnect
-        // immediately followed by a reconnect of the same input, e.g.
-        // dragging a new source onto an already-promoted widget) would
-        // otherwise drop the widget from `this.widgets` for one tick, which
-        // is exactly the window the Vue widget grid can render from. The
-        // 'input-connected' listener above cancels this token on a
-        // same-tick reconnect.
         const widget = input._widget
         const id = input.widgetId
+        if (this._bindsRemainingLink(subgraphInput, input)) {
+          if (widget) this._demoteInputWidget(input, widget, id)
+          return
+        }
+
         const token = Symbol()
         input._pendingDemotionToken = token
         queueMicrotask(() => {
-          if (input._pendingDemotionToken !== token) return
+          if (signal.aborted || input._pendingDemotionToken !== token) return
           input._pendingDemotionToken = undefined
-
-          if (widget) this.ensureWidgetRemoved(widget)
-          if (id && !this.inputs.some((i) => i.widgetId === id)) {
-            useWidgetValueStore().deleteWidget(id)
-          }
-
-          input.pos = undefined
-          input.widget = undefined
-          input.widgetId = undefined
-          input._widget = undefined
-          this.invalidatePromotedViews()
+          this.unbindDynamicInput(input)
+          this._demoteInputWidget(input, widget, id)
         })
       },
-      { signal }
+      { signal },
     )
+  }
+
+  private _demoteInputWidget(
+    input: INodeInputSlot,
+    widget: IBaseWidget | undefined,
+    id: WidgetId | undefined,
+  ): void {
+    clearInputHidden(this, input)
+    if (widget) this.ensureWidgetRemoved(widget)
+    const store = useWidgetValueStore()
+    if (id && !this.inputs.some((i) => i.widgetId === id)) {
+      store.deleteWidget(id)
+    }
+    if (id && !this.inputs.some((i) => i !== input && i.widgetId === id))
+      store.removeNodeWidgetOrder(id)
+
+    input.pos = undefined
+    input.widget = undefined
+    input.widgetId = undefined
+    this._bindPromotedWidget(input, undefined)
+    this.invalidatePromotedViews()
   }
 
   private _rebindInputSubgraphSlots(): void {
@@ -412,7 +518,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
 
     const assignedSlotIds = new Set<string>()
     const takeUnassignedSlot = (
-      slots: SubgraphInput[] | undefined
+      slots: SubgraphInput[] | undefined,
     ): SubgraphInput | undefined => {
       if (!slots) return undefined
       return slots.find((slot) => !assignedSlotIds.has(slot.id))
@@ -464,15 +570,15 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
               label: slot.label,
               shape: this.getSlotShape(slot),
               type: slot.type,
-              link: null
+              link: null,
             },
-            this
+            this,
           ),
           {
-            _subgraphSlot: slot
-          }
-        )
-      )
+            _subgraphSlot: slot,
+          },
+        ),
+      ),
     )
     this.invalidatePromotedViews()
 
@@ -486,25 +592,31 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
               localized_name: slot.localized_name,
               label: slot.label,
               type: slot.type,
-              links: null
+              links: null,
             },
-            this
-          )
-      )
+            this,
+          ),
+      ),
     )
 
     super.configure(info)
+    delete this.properties[HIDDEN_INPUTS_PROPERTY]
+    this._stageHiddenInputNames(
+      parseHiddenInputNames(info.properties?.[HIDDEN_INPUTS_PROPERTY]),
+    )
     if (!info.widgets_values_named || !LiteGraph.namedValuesRestore)
       this._applyPromotedWidgetValues(info.widgets_values)
   }
 
   private _applyPromotedWidgetValues(
-    widgetValues: ExportedSubgraphInstance['widgets_values']
+    widgetValues: ExportedSubgraphInstance['widgets_values'],
   ): void {
     const quarantineValuesByInputName = this._readQuarantineHostValuesByName()
 
-    let valueIndex = 0
-    for (const input of this.inputs) {
+    for (const [
+      valueIndex,
+      { input },
+    ] of this._serializedInputWidgets().entries()) {
       if (!input.widgetId) continue
       const value = quarantineValuesByInputName.has(input.name)
         ? quarantineValuesByInputName.get(input.name)
@@ -512,42 +624,64 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       if (value !== undefined) {
         useWidgetValueStore().restoreValue(input.widgetId, value)
       }
-      valueIndex += 1
     }
+  }
+
+  private _serializedInputWidgets(): {
+    input: INodeInputSlot
+    value: unknown
+  }[] {
+    return this.inputs.flatMap((input) => {
+      if (input.widgetId)
+        return [
+          {
+            input,
+            value: useWidgetValueStore().getWidget(input.widgetId)?.value,
+          },
+        ]
+      const owned = this._extraWidgets.find(
+        (widget) => widget.name === input.widget?.name,
+      )
+      return owned && owned.serialize !== false
+        ? [{ input, value: owned.value }]
+        : []
+    })
   }
 
   private _readQuarantineHostValuesByName(): Map<string, TWidgetValue> {
     return new Map(
       [
         ...parseProxyWidgetErrorQuarantine(
-          this.properties.proxyWidgetErrorQuarantine
-        )
+          this.properties.proxyWidgetErrorQuarantine,
+        ),
       ]
         .reverse()
         .flatMap(({ originalEntry: [sourceNodeId, name], hostValue }) =>
           sourceNodeId === '-1' && hostValue !== undefined
             ? [[name, hostValue] as const]
-            : []
-        )
+            : [],
+        ),
     )
   }
 
   override _internalConfigureAfterSlots() {
     this._rebindInputSubgraphSlots()
 
-    this.inputs = this.inputs.filter((input) => input._subgraphSlot)
+    const groupNames = this.inputs.flatMap((input) =>
+      input._subgraphSlot ? [`${input.name}.`] : [],
+    )
+    this.inputs = this.inputs.filter(
+      (input) =>
+        input._subgraphSlot ||
+        groupNames.some((groupName) => input.name.startsWith(groupName)),
+    )
     this.invalidatePromotedViews()
 
     this._hydratePreviewExposures()
 
     for (const input of this.inputs) {
       const subgraphInput = input._subgraphSlot
-      if (!subgraphInput) {
-        console.warn(
-          `[SubgraphNode.configure] No subgraph input found for input ${input.name}, skipping`
-        )
-        continue
-      }
+      if (!subgraphInput) continue
 
       this._addSubgraphInputListeners(subgraphInput, input)
       this._resolveInputWidget(subgraphInput, input)
@@ -559,7 +693,17 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     const rootGraphId = this.rootGraph.id
     const rawProperty = this.properties.previewExposures
     const hasExplicitProperty = Array.isArray(rawProperty)
-    const fromProperty = parsePreviewExposures(rawProperty)
+    const fromProperty = uniqBy(
+      parsePreviewExposures(rawProperty).map((exposure) => ({
+        ...exposure,
+        sourcePreviewName: previewSourceName(
+          this.subgraph.getNodeById(exposure.sourceNodeId) ?? undefined,
+          exposure.sourcePreviewName,
+        ),
+      })),
+      ({ sourceNodeId, sourcePreviewName }) =>
+        `${sourceNodeId}:${sourcePreviewName}`,
+    )
     if (fromProperty.length || hasExplicitProperty) {
       const hostLocator = tryGetPreviewExposureHostLocator(this)
       if (hostLocator)
@@ -588,7 +732,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         return state
           ? [[input, { id: input.widgetId, value: state.value }]]
           : []
-      })
+      }),
     )
 
     for (const input of this.inputs) {
@@ -609,16 +753,31 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     this.invalidatePromotedViews()
   }
 
+  private _bindsRemainingLink(
+    subgraphInput: SubgraphInput,
+    input: INodeInputSlot,
+  ): boolean {
+    return subgraphInput.linkIds.some((linkId) => {
+      const { inputNode, input: target } =
+        this.subgraph.getLink(linkId)?.resolve(this.subgraph) ?? {}
+      return (
+        !!inputNode &&
+        !!target &&
+        this.bindDynamicInput(input, inputNode, target)
+      )
+    })
+  }
+
   private _resolveInputWidget(
     subgraphInput: SubgraphInput,
-    input: INodeInputSlot
+    input: INodeInputSlot,
   ) {
     for (const linkId of subgraphInput.linkIds) {
       const link = this.subgraph.getLink(linkId)
       if (!link) {
         console.warn(
           `[SubgraphNode.configure] No link found for link ID ${linkId}`,
-          this
+          this,
         )
         continue
       }
@@ -633,6 +792,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         console.warn('Failed to find corresponding input', link, inputNode)
         continue
       }
+      if (this.bindDynamicInput(input, inputNode, targetInput)) break
 
       const widget = inputNode.getWidgetFromSlot(targetInput)
       if (widget) {
@@ -653,7 +813,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
 
   private _resolveNestedPromotedSource(
     inputNode: LGraphNode,
-    targetInput: INodeInputSlot
+    targetInput: INodeInputSlot,
   ): { node: LGraphNode; widget: IBaseWidget } | undefined {
     if (!inputNode.isSubgraphNode()) return undefined
 
@@ -663,7 +823,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     const resolved = resolveConcretePromotedWidget(
       inputNode,
       target.nodeId,
-      target.widgetName
+      target.widgetName,
     )
     return resolved.status === 'resolved' ? resolved.resolved : undefined
   }
@@ -672,7 +832,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     subgraphInput: Readonly<SubgraphInput>,
     input: INodeInputSlot,
     interiorWidget: Readonly<IBaseWidget>,
-    inputWidget: IWidgetLocator | undefined
+    inputWidget: IWidgetLocator | undefined,
   ) {
     this.invalidatePromotedViews()
 
@@ -683,11 +843,6 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     if (inputWidget) Object.setPrototypeOf(input.widget, inputWidget)
 
     if (this.id === UNASSIGNED_NODE_ID) {
-      // Registering now would key the store under a construction-time id
-      // shared by every not-yet-added SubgraphNode (e.g. a clipboard clone
-      // that gets discarded), letting a later unrelated instance inherit
-      // this value. onAdded() performs the deferred registration once a
-      // real id is assigned.
       input.widgetId = undefined
       return
     }
@@ -695,9 +850,10 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     const id = widgetId(this.rootGraph.id, this.id, subgraphInput.name)
     const store = useWidgetValueStore()
     const visibility = cloneDeep(
-      interiorWidget.visibility ?? deriveWidgetVisibility(interiorWidget)
+      interiorWidget.visibility ?? deriveWidgetVisibility(interiorWidget),
     )
     visibility.suppression.byConnection = false
+    visibility.suppression.byUser = false
     const registered = store.registerWidget(
       id,
       {
@@ -706,28 +862,49 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         options: cloneDeep(interiorWidget.options),
         label: input.label ?? subgraphInput.name,
         serialize: interiorWidget.serialize,
-        disabled: interiorWidget.disabled
+        disabled: interiorWidget.disabled,
       },
-      deriveWidgetRenderState(interiorWidget),
-      visibility
+      deriveWidgetRenderState(interiorWidget, interiorWidget.widgetId),
+      visibility,
     )
     if (!registered) {
       input.pos = undefined
       input.widget = undefined
       input.widgetId = undefined
-      input._widget = undefined
+      this._bindPromotedWidget(input, undefined)
       return
     }
 
     input.widgetId = id
-    input._widget =
-      this.createPromotedHostWidget(input, id, interiorWidget) ??
-      this._projectPromotedWidget(input)
+    const target = resolveSubgraphInputTarget(this, input.name)
+    const resolution =
+      target &&
+      resolveConcretePromotedWidget(this, target.nodeId, target.widgetName)
+    const sourceWidgetId =
+      resolution?.status === 'resolved'
+        ? resolution.resolved.widget.widgetId
+        : undefined
+    store.setWidgetRenderFacts(id, {
+      promotion:
+        resolution?.status === 'resolved' && sourceWidgetId
+          ? { sourceWidgetId, nodePath: resolution.resolved.nodePath }
+          : undefined,
+    })
+    const hostWidget = this.createPromotedHostWidget(input, id, interiorWidget)
+    if (hostWidget) registered.type = hostWidget.type
+    this._bindPromotedWidget(
+      input,
+      hostWidget ?? this._projectPromotedWidget(input),
+    )
+    orderHostWidgetsByInputs(this)
+    store.setWidgetRenderFacts(id, {
+      renderer: input._widget && widgetRenderer(input._widget),
+    })
     this._setConcreteSlots()
 
     this.subgraph.events.dispatch('widget-promoted', {
       widget: interiorWidget,
-      subgraphNode: this
+      subgraphNode: this,
     })
   }
 
@@ -738,9 +915,23 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   protected createPromotedHostWidget(
     _input: INodeInputSlot,
     _id: WidgetId,
-    _sourceWidget: Readonly<IBaseWidget>
+    _sourceWidget: Readonly<IBaseWidget>,
   ): IBaseWidget | undefined {
     return undefined
+  }
+
+  /** Binds an input linked to an interior dynamic input group, if it is one. */
+  protected bindDynamicInput(
+    _input: INodeInputSlot,
+    _interiorNode: LGraphNode,
+    _interiorInput: INodeInputSlot,
+  ): boolean {
+    return false
+  }
+
+  /** Releases an input bound by {@link bindDynamicInput}, if it was. */
+  protected unbindDynamicInput(_input: INodeInputSlot): boolean {
+    return false
   }
 
   /**
@@ -750,7 +941,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
    */
   private _clearPromotedWidget(input: INodeInputSlot): void {
     input._widget?.onRemove?.()
-    input._widget = undefined
+    this._bindPromotedWidget(input, undefined)
   }
 
   override onAdded(_graph: LGraph): void {
@@ -779,7 +970,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         nextId,
         { ...state },
         { ...renderState },
-        migratedVisibility
+        migratedVisibility,
       )
       if (!migrated) continue
       store.setValue(nextId, state.value)
@@ -789,8 +980,10 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       if (input._subgraphSlot) {
         this._resolveInputWidget(input._subgraphSlot, input)
       }
-      input._widget ??= this._projectPromotedWidget(input)
+      this._projectPromotedWidget(input)
     }
+    if (this._pendingHiddenInputs)
+      this._stageHiddenInputNames(this._pendingHiddenInputs)
   }
 
   /**
@@ -802,17 +995,17 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   override addInput<TInput extends Partial<ISubgraphInput>>(
     name: string,
     type: ISlotType,
-    inputProperties: TInput = {} as TInput
+    inputProperties: TInput = {} as TInput,
   ): INodeInputSlot & TInput {
     return super.addInput(name, type, inputProperties)
   }
 
   override getSlotFromWidget(
-    widget: IBaseWidget | undefined
+    widget: IBaseWidget | undefined,
   ): INodeInputSlot | undefined {
     if (widget?.widgetId) {
       const promotedInput = this.inputs.find(
-        (input) => input.widgetId === widget.widgetId
+        (input) => input.widgetId === widget.widgetId,
       )
       if (promotedInput) return promotedInput
     }
@@ -825,7 +1018,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   }
 
   resolvePromotedTarget(
-    inputName: string
+    inputName: string,
   ): { nodeId: NodeId; widgetName: string } | undefined {
     return resolveSubgraphInputTarget(this, inputName)
   }
@@ -834,7 +1027,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     const innerLink = this.subgraph.outputNode.slots[slot].getLinks().at(0)
     if (!innerLink) {
       console.warn(
-        `SubgraphNode.getInputLink: no inner link found for slot ${slot}`
+        `SubgraphNode.getInputLink: no inner link found for slot ${slot}`,
       )
       return null
     }
@@ -856,7 +1049,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     if (innerLinks.length === 0) {
       console.warn(
         `[SubgraphNode.resolveSubgraphInputLinks] No inner links found for input slot [${slot}] ${inputSlot.name}`,
-        this
+        this,
       )
       return []
     }
@@ -875,7 +1068,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     }
     console.warn(
       `[SubgraphNode.resolveSubgraphOutputLink] No inner link found for output slot [${slot}] ${outputSlot.name}`,
-      this
+      this,
     )
   }
 
@@ -883,7 +1076,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     executableNodes: Map<ExecutionId, ExecutableLGraphNode>,
     subgraphNodePath: readonly SerializedNodeId[] = [],
     nodes: ExecutableLGraphNode[] = [],
-    visited = new Set<SubgraphNode>()
+    visited = new Set<SubgraphNode>(),
   ): ExecutableLGraphNode[] {
     if (visited.has(this)) {
       const nodeInfo = `${this.id}${this.title ? ` (${this.title})` : ''}`
@@ -891,7 +1084,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       const depth = subgraphNodePath.length
       throw new RecursionError(
         `Circular reference detected at depth ${depth} in node ${nodeInfo} of subgraph ${subgraphInfo}. ` +
-          `This creates an infinite loop in the subgraph hierarchy.`
+          `This creates an infinite loop in the subgraph hierarchy.`,
       )
     }
     visited.add(this)
@@ -905,7 +1098,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       this,
       subgraphNodePath,
       executableNodes,
-      parentSubgraphNode
+      parentSubgraphNode,
     )
     executableNodes.set(subgraphNodeDto.id, subgraphNodeDto)
 
@@ -915,14 +1108,14 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
           executableNodes,
           subgraphInstanceIdPath,
           nodes,
-          new Set(visited)
+          new Set(visited),
         )
       } else {
         const aVeryRealNode = new ExecutableNodeDTO(
           node,
           subgraphInstanceIdPath,
           executableNodes,
-          this
+          this,
         )
         executableNodes.set(aVeryRealNode.id, aVeryRealNode)
         nodes.push(aVeryRealNode)
@@ -932,7 +1125,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   }
 
   override addCustomWidget<TPlainWidget extends IBaseWidget>(
-    customWidget: TPlainWidget
+    customWidget: TPlainWidget,
   ): TPlainWidget | WidgetTypeMap[TPlainWidget['type']] {
     const widget = toConcreteWidget(customWidget, this, false) ?? customWidget
     this._extraWidgets.push(widget)
@@ -956,12 +1149,13 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
     if (index !== -1) {
       this._extraWidgets.splice(index, 1)
       this._widgetSlotsDirty = true
+      if (widget.widgetId) useWidgetValueStore().deleteWidget(widget.widgetId)
       return
     }
 
     this.subgraph.events.dispatch('widget-demoted', {
       widget,
-      subgraphNode: this
+      subgraphNode: this,
     })
   }
 
@@ -985,8 +1179,8 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       scale,
       low_quality = false,
       title_height = LiteGraph.NODE_TITLE_HEIGHT,
-      box_size = 10
-    }: DrawTitleBoxOptions
+      box_size = 10,
+    }: DrawTitleBoxOptions,
   ): void {
     if (this.onDrawTitleBox) {
       this.onDrawTitleBox(ctx, title_height, this.renderingSize, scale)
@@ -1005,7 +1199,7 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
         0,
         -title_height,
         box_size,
-        box_size
+        box_size,
       )
     }
     ctx.restore()
@@ -1025,27 +1219,46 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
       ? usePreviewExposureStore().getExposures(rootGraphId, hostLocator)
       : []
     serializedProperties.previewExposures = previewExposures.map((entry) => ({
-      ...entry
+      ...entry,
     }))
 
+    const serializedInputs = this._serializedInputWidgets()
+    const widgetValues = serializedInputs.map(({ value }) =>
+      isWidgetValue(value) ? value : undefined,
+    )
+
+    const inputNamesWithSavedValue = new Set(
+      serializedInputs.flatMap(({ input }, index) =>
+        input.widgetId && widgetValues[index] !== undefined ? [input.name] : [],
+      ),
+    )
     const quarantine = parseProxyWidgetErrorQuarantine(
-      this.properties.proxyWidgetErrorQuarantine
+      this.properties.proxyWidgetErrorQuarantine,
     )
     if (quarantine.length === 0) {
       delete serializedProperties.proxyWidgetErrorQuarantine
     } else {
       serializedProperties.proxyWidgetErrorQuarantine = quarantine.map(
-        (entry) => ({ ...entry })
+        (entry) => {
+          const [sourceNodeId, inputName] = entry.originalEntry
+          if (sourceNodeId !== '-1' || !inputNamesWithSavedValue.has(inputName))
+            return { ...entry }
+          const { hostValue: _hostValueNowSaved, ...rest } = entry
+          return rest
+        },
       )
     }
 
-    serialized.properties = serializedProperties
+    const hiddenInputs = this._pendingHiddenInputs
+      ? [...this._pendingHiddenInputs]
+      : hiddenInputNames(this)
+    if (hiddenInputs.length === 0) {
+      delete serializedProperties[HIDDEN_INPUTS_PROPERTY]
+    } else {
+      serializedProperties[HIDDEN_INPUTS_PROPERTY] = hiddenInputs
+    }
 
-    const widgetValues = this.inputs.flatMap((input) => {
-      if (!input.widgetId) return []
-      const value = useWidgetValueStore().getWidget(input.widgetId)?.value
-      return [isWidgetValue(value) ? value : undefined]
-    })
+    serialized.properties = serializedProperties
 
     if (widgetValues.some((value) => value !== undefined)) {
       serialized.widgets_values = widgetValues
@@ -1065,11 +1278,22 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
   }
   getSlotShape(slot: SubgraphInput, extraInput?: INodeInputSlot) {
     const shapes = slot.linkIds.map(
-      (id) => this.subgraph.getLink(id)?.resolve(this.subgraph).input?.shape
+      (id) => this.subgraph.getLink(id)?.resolve(this.subgraph).input?.shape,
     )
     if (extraInput) shapes.push(extraInput.shape)
     return shapes.every((shape) => shape === shapes[0]) ? shapes[0] : undefined
   }
+}
+
+function orderHostWidgetsByInputs(host: SubgraphNode): void {
+  useWidgetValueStore().setNodeWidgetOrder(
+    host.rootGraph.id,
+    host.id,
+    host.inputs.flatMap((input) => {
+      const id = input.widgetId ?? host.getWidgetFromSlot(input)?.widgetId
+      return id ? [id] : []
+    }),
+  )
 }
 
 type RegisteredSubgraphNode = SubgraphNode

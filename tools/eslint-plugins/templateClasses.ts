@@ -1,23 +1,26 @@
-import type { Rule } from 'eslint'
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import type { AST } from 'vue-eslint-parser'
-
-import {
-  FOR_STORIES,
-  buttonVariants
-} from '@comfyorg/design-system/button.variants'
-import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import type { Category } from '@comfyorg/design-system-audits/textCategories'
 import {
   CATEGORIES,
   ELEMENT_DEFAULTS,
   RELATIVE_SIZE,
-  classifyToken
+  classifyToken,
 } from '@comfyorg/design-system-audits/textCategories'
+import {
+  FOR_STORIES,
+  buttonVariants,
+} from '@comfyorg/design-system/button.variants'
+import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
+import type { BadgeVariants } from '@comfyorg/design-system/lib/badge/badge.variants'
+import { badgeVariants } from '@comfyorg/design-system/lib/badge/badge.variants'
+import type { MessageVariants } from '@comfyorg/design-system/lib/message/message.variants'
+import { messageVariants } from '@comfyorg/design-system/lib/message/message.variants'
+import { cn } from '@comfyorg/tailwind-utils'
+import type { Rule } from 'eslint'
+import type { AST } from 'vue-eslint-parser'
 
 type VElement = AST.VElement
 type VAttribute = AST.VAttribute
@@ -37,7 +40,7 @@ const repoRoot = path.resolve(import.meta.dirname, '../..')
 
 function templateVisitor(
   context: Rule.RuleContext,
-  visit: (node: VElement) => void
+  visit: (node: VElement) => void,
 ): Rule.RuleListener {
   const services = context.sourceCode.parserServices as
     | Partial<TemplateParserServices>
@@ -51,7 +54,7 @@ const DYNAMIC_ELEMENTS = new Set([
   'teleport',
   'suspense',
   'slot',
-  'template'
+  'template',
 ])
 
 function isNativeElement(node: VElement) {
@@ -65,7 +68,7 @@ function staticClassAttribute(node: VElement): VAttribute | undefined {
     (attribute): attribute is VAttribute =>
       !attribute.directive &&
       attribute.key.name === 'class' &&
-      attribute.value !== null
+      attribute.value !== null,
   )
 }
 
@@ -75,7 +78,7 @@ function hasBoundAttribute(node: VElement, name: string) {
       attribute.directive &&
       attribute.key.name.name === 'bind' &&
       (attribute.key.argument?.type !== 'VIdentifier' ||
-        attribute.key.argument.name === name)
+        attribute.key.argument.name === name),
   )
 }
 
@@ -87,7 +90,7 @@ function setsInlineStyle(node: VElement) {
   return (
     hasBoundAttribute(node, 'style') ||
     node.startTag.attributes.some(
-      (attribute) => !attribute.directive && attribute.key.name === 'style'
+      (attribute) => !attribute.directive && attribute.key.name === 'style',
     )
   )
 }
@@ -103,7 +106,7 @@ function classTokens(attribute: VAttribute) {
 function removeTokensFix(
   context: Rule.RuleContext,
   attribute: VAttribute,
-  remove: ReadonlySet<string>
+  remove: ReadonlySet<string>,
 ) {
   return (fixer: Rule.RuleFixer) => {
     const value = attribute.value
@@ -146,7 +149,7 @@ const MARGIN_ELEMENTS = new Set([
   'button',
   'input',
   'select',
-  'textarea'
+  'textarea',
 ])
 const PADDED_ELEMENTS = new Set([
   'dialog',
@@ -161,7 +164,7 @@ const PADDED_ELEMENTS = new Set([
   'fieldset',
   'td',
   'th',
-  'legend'
+  'legend',
 ])
 const BORDERED_ELEMENTS = new Set([
   'dialog',
@@ -173,7 +176,7 @@ const BORDERED_ELEMENTS = new Set([
   'iframe',
   'table',
   'img',
-  'hr'
+  'hr',
 ])
 const BACKGROUND_ELEMENTS = new Set([
   'dialog',
@@ -182,7 +185,7 @@ const BACKGROUND_ELEMENTS = new Set([
   'select',
   'textarea',
   'mark',
-  'option'
+  'option',
 ])
 const BORDER_WIDTH = /^border(-[trblxy])?(-\d+|-\[[^\]]+\])?$/
 const ANY_BORDER_WIDTH =
@@ -193,7 +196,7 @@ function setsBorder(token: string, tokens: readonly string[]) {
   return tokens.some(
     (other) =>
       other !== token &&
-      (ANY_BORDER_WIDTH.test(other) || BORDER_STYLE.test(other))
+      (ANY_BORDER_WIDTH.test(other) || BORDER_STYLE.test(other)),
   )
 }
 
@@ -210,7 +213,7 @@ const TRANSPARENT_COMPONENTS = new Set([
   'Transition',
   'TransitionGroup',
   'transition',
-  'transition-group'
+  'transition-group',
 ])
 
 function isTransparent(element: VElement) {
@@ -265,7 +268,7 @@ const DEFAULT_UTILITIES: Record<
     !BORDERED_ELEMENTS.has(node.rawName) &&
     !setsBorder('border-0', tokens) &&
     !parentStylesChildren(node, DIVIDER_PARENT),
-  'w-auto': (node) => ['div', 'span', 'p', 'section'].includes(node.rawName)
+  'w-auto': (node) => ['div', 'span', 'p', 'section'].includes(node.rawName),
 }
 
 function conflictsWithAnother(token: string, tokens: readonly string[]) {
@@ -274,7 +277,7 @@ function conflictsWithAnother(token: string, tokens: readonly string[]) {
       other !== token &&
       !other.includes(':') &&
       (cn(other, token).split(' ').length < 2 ||
-        cn(token, other).split(' ').length < 2)
+        cn(token, other).split(' ').length < 2),
   )
 }
 
@@ -284,13 +287,13 @@ const noDefaultUtilities: Rule.RuleModule = {
     fixable: 'code',
     docs: {
       description:
-        'Disallow utilities on native elements that restate the browser or base-layer default'
+        'Disallow utilities on native elements that restate the browser or base-layer default',
     },
     messages: {
       redundant:
-        '`{{token}}` restates the default for <{{element}}>; remove it.'
+        '`{{token}}` restates the default for <{{element}}>; remove it.',
     },
-    schema: []
+    schema: [],
   },
   create(context) {
     if (hasStyleBlock(context)) return {}
@@ -308,18 +311,18 @@ const noDefaultUtilities: Rule.RuleModule = {
       const redundant = tokens.filter(
         (token) =>
           DEFAULT_UTILITIES[token]?.(node, tokens) &&
-          !conflictsWithAnother(token, tokens)
+          !conflictsWithAnother(token, tokens),
       )
       for (const token of redundant) {
         context.report({
           node: attribute,
           messageId: 'redundant',
           data: { token, element: node.rawName },
-          fix: removeTokensFix(context, attribute, new Set(redundant))
+          fix: removeTokensFix(context, attribute, new Set(redundant)),
         })
       }
     })
-  }
+  },
 }
 
 const componentDefaultsCache = new Map<string, string | null>()
@@ -327,7 +330,6 @@ const componentDefaultsCache = new Map<string, string | null>()
 const appSourceRoot = path.join(repoRoot, 'src')
 
 function uiComponentFile(source: string, importer: string) {
-  if (!importer.startsWith(appSourceRoot + path.sep)) return null
   if (source.startsWith('@comfyorg/design-system/')) {
     try {
       const resolved = createRequire(importer).resolve(source)
@@ -336,6 +338,7 @@ function uiComponentFile(source: string, importer: string) {
       return null
     }
   }
+  if (!importer.startsWith(appSourceRoot + path.sep)) return null
   const match = source.match(/^@\/(components\/ui\/.+\.vue)$/)
   return match ? path.join(appSourceRoot, match[1]) : null
 }
@@ -385,7 +388,7 @@ function componentDefaultClasses(file: string) {
   const calls =
     callStarts.length === [...source.matchAll(CN_CALL)].length
       ? callStarts.map((match) =>
-          callArguments(source, masked, match.index + 2)
+          callArguments(source, masked, match.index + 2),
         )
       : []
   const classMerges = calls.filter((args) => CLASS_PROP.test(args.at(-1) ?? ''))
@@ -397,7 +400,7 @@ function componentDefaultClasses(file: string) {
 function staticAttributeValue(node: VElement, name: string) {
   const attribute = node.startTag.attributes.find(
     (candidate): candidate is VAttribute =>
-      !candidate.directive && candidate.key.name === name
+      !candidate.directive && candidate.key.name === name,
   )
   return attribute?.value?.value
 }
@@ -406,15 +409,17 @@ const buttonVariantNames: readonly string[] = FOR_STORIES.variants
 const buttonSizeNames: readonly string[] = FOR_STORIES.sizes
 
 function isButtonVariant(
-  value: string | undefined
+  value: string | undefined,
 ): value is ButtonVariants['variant'] {
   return value === undefined || buttonVariantNames.includes(value)
 }
 
 function isButtonSize(
-  value: string | undefined
+  value: string | undefined,
 ): value is ButtonVariants['size'] {
-  return value === undefined || buttonSizeNames.includes(value)
+  return (
+    value === undefined || value === 'unset' || buttonSizeNames.includes(value)
+  )
 }
 
 function buttonDefaultClasses(node: VElement) {
@@ -424,6 +429,84 @@ function buttonDefaultClasses(node: VElement) {
   const size = staticAttributeValue(node, 'size')
   if (!isButtonVariant(variant) || !isButtonSize(size)) return null
   return buttonVariants({ variant, size })
+}
+
+function isMessageSeverity(
+  value: string | undefined,
+): value is MessageVariants['severity'] {
+  return (
+    value === undefined ||
+    value === 'error' ||
+    value === 'warning' ||
+    value === 'info' ||
+    value === 'success' ||
+    value === 'secondary'
+  )
+}
+
+function isBadgeVariant(
+  value: string | undefined,
+): value is BadgeVariants['variant'] {
+  return (
+    value === undefined ||
+    [
+      'tag',
+      'chip',
+      'badge',
+      'compact',
+      'label',
+      'circle',
+      'outline',
+      'square',
+      'pill',
+      'dot',
+    ].includes(value)
+  )
+}
+
+function isBadgeSeverity(
+  value: string | undefined,
+): value is BadgeVariants['severity'] {
+  return (
+    value === undefined ||
+    [
+      'default',
+      'contrast',
+      'primary',
+      'secondary',
+      'muted',
+      'danger',
+      'info',
+      'success',
+      'warning',
+    ].includes(value)
+  )
+}
+
+function badgeDefaultClasses(node: VElement) {
+  if (hasBoundAttribute(node, 'variant') || hasBoundAttribute(node, 'severity'))
+    return null
+  const variant = staticAttributeValue(node, 'variant')
+  const severity = staticAttributeValue(node, 'severity')
+  if (!isBadgeVariant(variant) || !isBadgeSeverity(severity)) return null
+  return badgeVariants({ variant, severity })
+}
+
+function resolvedComponentDefaults(file: string, node: VElement) {
+  const componentsRoot = path.join(
+    repoRoot,
+    'packages/design-system/src/components',
+  )
+  if (file === path.join(componentsRoot, 'button/Button.vue'))
+    return buttonDefaultClasses(node)
+  if (file === path.join(componentsRoot, 'badge/Badge.vue'))
+    return badgeDefaultClasses(node)
+  if (file === path.join(componentsRoot, 'message/Message.vue')) {
+    if (hasBoundAttribute(node, 'severity')) return null
+    const severity = staticAttributeValue(node, 'severity')
+    return isMessageSeverity(severity) ? messageVariants({ severity }) : null
+  }
+  return componentDefaultClasses(file)
 }
 
 function importedUiComponents(context: Rule.RuleContext) {
@@ -445,52 +528,109 @@ function sortedClassSet(classes: string) {
   return [...new Set(classes.split(/\s+/).filter(Boolean))].sort().join(' ')
 }
 
+function literalClassAlternatives(
+  expression: AST.VExpressionContainer['expression'] | undefined,
+) {
+  const alternatives =
+    expression?.type === 'ConditionalExpression'
+      ? [expression.consequent, expression.alternate]
+      : [expression]
+  return alternatives.every(
+    (alternative): alternative is AST.ESLintLiteral =>
+      alternative?.type === 'Literal' && typeof alternative.value === 'string',
+  )
+    ? alternatives
+    : []
+}
+
+function componentClassLiterals(node: VElement) {
+  const attributes = node.startTag.attributes.filter((attribute) => {
+    if (!attribute.directive) return attribute.key.name === 'class'
+    return (
+      attribute.key.name.name === 'bind' &&
+      (attribute.key.argument?.type !== 'VIdentifier' ||
+        attribute.key.argument.name === 'class')
+    )
+  })
+  if (attributes.length !== 1) return []
+  const attribute = attributes[0]
+  if (!attribute.directive) return attribute.value ? [attribute.value] : []
+  if (
+    attribute.key.argument?.type !== 'VIdentifier' ||
+    attribute.key.argument.name !== 'class'
+  )
+    return []
+  return literalClassAlternatives(attribute.value?.expression)
+}
+
+function checkComponentLiteral(
+  context: Rule.RuleContext,
+  node: VElement,
+  literal: AST.VLiteral | AST.ESLintLiteral,
+  defaults: string,
+) {
+  if (typeof literal.value !== 'string') return
+  const raw = context.sourceCode.text.slice(...literal.range)
+  if (raw.slice(1, -1) !== literal.value) return
+  const tokens = literal.value.split(/\s+/).filter(Boolean)
+  const defaultTokens = new Set(cn(defaults).split(/\s+/))
+  const merged = sortedClassSet(cn(defaults, tokens.join(' ')))
+  const redundant = new Set<string>()
+  let kept = tokens
+  for (const token of tokens) {
+    if (!defaultTokens.has(token)) continue
+    const without = kept.filter((other) => other !== token)
+    if (sortedClassSet(cn(defaults, without.join(' '))) !== merged) continue
+    redundant.add(token)
+    kept = without
+  }
+  for (const token of redundant) {
+    context.report({
+      node: literal,
+      messageId: 'redundant',
+      data: { token, component: node.rawName },
+      fix:
+        literal.type === 'VLiteral'
+          ? removeTokensFix(context, literal.parent, redundant)
+          : (fixer) =>
+              fixer.replaceTextRange(
+                literal.range,
+                raw[0] + kept.join(' ') + raw[0],
+              ),
+    })
+  }
+}
+
 const noRedundantComponentClasses: Rule.RuleModule = {
   meta: {
     type: 'suggestion',
     fixable: 'code',
     docs: {
       description:
-        "Disallow classes that a UI component's own default classes already apply"
+        "Disallow classes that a UI component's own default classes already apply",
     },
     messages: {
-      redundant: '`{{token}}` is already applied by <{{component}}>; remove it.'
+      redundant:
+        '`{{token}}` is already applied by <{{component}}>; remove it.',
     },
-    schema: []
+    schema: [],
   },
   create(context) {
+    if (hasStyleBlock(context)) return {}
     const components = importedUiComponents(context)
     if (!components.size) return {}
     return templateVisitor(context, (node) => {
       const file = components.get(node.rawName)
       if (!file) return
-      const attribute = staticClassAttribute(node)
-      if (!attribute) return
-      const defaults =
-        path.basename(file) === 'Button.vue'
-          ? buttonDefaultClasses(node)
-          : componentDefaultClasses(file)
+      const literals = componentClassLiterals(node)
+      if (!literals.length) return
+      const defaults = resolvedComponentDefaults(file, node)
       if (!defaults) return
-      const tokens = classTokens(attribute)
-      const merged = sortedClassSet(cn(defaults, tokens.join(' ')))
-      const redundant = new Set<string>()
-      let kept = tokens
-      for (const token of tokens) {
-        const without = kept.filter((other) => other !== token)
-        if (sortedClassSet(cn(defaults, without.join(' '))) !== merged) continue
-        redundant.add(token)
-        kept = without
-      }
-      for (const token of redundant) {
-        context.report({
-          node: attribute,
-          messageId: 'redundant',
-          data: { token, component: node.rawName },
-          fix: removeTokensFix(context, attribute, redundant)
-        })
+      for (const literal of literals) {
+        checkComponentLiteral(context, node, literal, defaults)
       }
     })
-  }
+  },
 }
 
 const UTILITY_PREFIX =
@@ -499,8 +639,8 @@ const UTILITY_PREFIX =
 function hasOnlyUtilities(tokens: readonly string[]) {
   return tokens.every((token) =>
     UTILITY_PREFIX.test(
-      token.slice(token.lastIndexOf(':') + 1).replace(/^!|!$/g, '')
-    )
+      token.slice(token.lastIndexOf(':') + 1).replace(/^!|!$/g, ''),
+    ),
   )
 }
 
@@ -571,7 +711,7 @@ function inheritedTokens(node: VElement, tokens: readonly string[]) {
         category !== null &&
         redundant.includes(category)
       )
-    })
+    }),
   )
 }
 
@@ -581,13 +721,13 @@ const noInheritedUtilities: Rule.RuleModule = {
     fixable: 'code',
     docs: {
       description:
-        'Disallow text color, size, weight and family utilities that repeat the value a native ancestor in the same template already sets'
+        'Disallow text color, size, weight and family utilities that repeat the value a native ancestor in the same template already sets',
     },
     messages: {
       redundant:
-        '`{{token}}` repeats the value <{{element}}> already inherits; remove it.'
+        '`{{token}}` repeats the value <{{element}}> already inherits; remove it.',
     },
-    schema: []
+    schema: [],
   },
   create(context) {
     if (hasStyleBlock(context)) return {}
@@ -608,11 +748,11 @@ const noInheritedUtilities: Rule.RuleModule = {
           node: attribute,
           messageId: 'redundant',
           data: { token, element: node.rawName },
-          fix: removeTokensFix(context, attribute, redundant)
+          fix: removeTokensFix(context, attribute, redundant),
         })
       }
     })
-  }
+  },
 }
 
 const iconElement: Rule.RuleModule = {
@@ -620,15 +760,15 @@ const iconElement: Rule.RuleModule = {
     type: 'problem',
     docs: {
       description:
-        'Require Iconify classes on <i> elements without redundant default utilities'
+        'Require Iconify classes on <i> elements without redundant default utilities',
     },
     messages: {
       wrongElement:
         'Apply icon-[…] classes to an <i> element, not <{{element}}>.',
       redundantIconUtility:
-        'Remove `{{token}}`; icon classes already provide size-4 and shrink-0.'
+        'Remove `{{token}}`; icon classes already provide size-4 and shrink-0.',
     },
-    schema: []
+    schema: [],
   },
   create(context) {
     const services = context.sourceCode.parserServices as
@@ -650,12 +790,12 @@ const iconElement: Rule.RuleModule = {
           const leftBranch = branches.findIndex(
             (branch) =>
               branch.range[0] <= left.range[0] &&
-              left.range[1] <= branch.range[1]
+              left.range[1] <= branch.range[1],
           )
           const rightBranch = branches.findIndex(
             (branch) =>
               branch.range[0] <= right.range[0] &&
-              right.range[1] <= branch.range[1]
+              right.range[1] <= branch.range[1],
           )
           if (
             leftBranch !== -1 &&
@@ -670,7 +810,7 @@ const iconElement: Rule.RuleModule = {
     }
     function isClassAttribute(
       attribute: AST.VAttribute | AST.VDirective,
-      node: AST.Node
+      node: AST.Node,
     ) {
       if (!attribute.directive) return attribute.key.name === 'class'
       if (attribute.key.name.name !== 'bind') return false
@@ -692,13 +832,13 @@ const iconElement: Rule.RuleModule = {
               (property.key.type === 'Literal' &&
                 property.key.value === 'class')) &&
             property.value.range[0] <= node.range[0] &&
-            node.range[1] <= property.value.range[1]
+            node.range[1] <= property.value.range[1],
         )
       )
     }
     function checkClass(
       node: AST.VLiteral | AST.ESLintLiteral | AST.ESLintTemplateElement,
-      text: string
+      text: string,
     ) {
       let parent = node.parent
       while (parent && parent.type !== 'VAttribute') {
@@ -721,14 +861,14 @@ const iconElement: Rule.RuleModule = {
           classes.delete(element)
           if (!entries) return
           const icons = entries.filter(({ tokens }) =>
-            tokens.some((token) => iconClass.test(token))
+            tokens.some((token) => iconClass.test(token)),
           )
           if (element.rawName !== 'i') {
             for (const { node } of icons) {
               context.report({
                 node,
                 messageId: 'wrongElement',
-                data: { element: element.rawName }
+                data: { element: element.rawName },
               })
             }
             return
@@ -741,7 +881,7 @@ const iconElement: Rule.RuleModule = {
               context.report({
                 node,
                 messageId: 'redundantIconUtility',
-                data: { token }
+                data: { token },
               })
             }
           }
@@ -750,10 +890,10 @@ const iconElement: Rule.RuleModule = {
         Literal: (node) => {
           if (typeof node.value === 'string') checkClass(node, node.value)
         },
-        TemplateElement: (node) => checkClass(node, node.value.raw)
+        TemplateElement: (node) => checkClass(node, node.value.raw),
       }) ?? {}
     )
-  }
+  },
 }
 
 const BUTTON_FILL = /(^|:)!?bg-(?!((transparent|none|inherit)!?)?$)/
@@ -763,13 +903,13 @@ const preferDesignSystemButton: Rule.RuleModule = {
     type: 'suggestion',
     docs: {
       description:
-        'Disallow native <button> elements that paint their own background instead of using the design-system Button'
+        'Disallow native <button> elements that paint their own background instead of using the design-system Button',
     },
     messages: {
       styled:
-        '<button> sets `{{token}}`; use the design-system Button with a variant instead.'
+        '<button> sets `{{token}}`; use the design-system Button with a variant instead.',
     },
-    schema: []
+    schema: [],
   },
   create(context) {
     const services = context.sourceCode.parserServices as
@@ -781,7 +921,7 @@ const preferDesignSystemButton: Rule.RuleModule = {
         context.report({
           loc: node.loc,
           messageId: 'styled',
-          data: { token }
+          data: { token },
         })
     }
     const buttonAttribute =
@@ -790,16 +930,16 @@ const preferDesignSystemButton: Rule.RuleModule = {
     return (
       services?.defineTemplateBodyVisitor?.({
         [`${buttonAttribute}[directive=false][key.name='class'] > VLiteral`]: (
-          node: AST.VLiteral
+          node: AST.VLiteral,
         ) => check(node, node.value),
         [`${boundClass} Literal`]: (node: AST.ESLintLiteral) => {
           if (typeof node.value === 'string') check(node, node.value)
         },
         [`${boundClass} TemplateElement`]: (node: AST.ESLintTemplateElement) =>
-          check(node, node.value.raw)
+          check(node, node.value.raw),
       }) ?? {}
     )
-  }
+  },
 }
 
 export default {
@@ -809,6 +949,6 @@ export default {
     'no-default-utilities': noDefaultUtilities,
     'no-redundant-component-classes': noRedundantComponentClasses,
     'no-inherited-utilities': noInheritedUtilities,
-    'icon-element': iconElement
-  }
+    'icon-element': iconElement,
+  },
 }

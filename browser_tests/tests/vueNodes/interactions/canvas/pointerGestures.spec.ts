@@ -1,13 +1,15 @@
+import assert from 'node:assert/strict'
+
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { getGroupTitlePosition } from '@e2e/fixtures/utils/groupHelpers'
 import {
   groupBounds,
   nodeZIndex,
   pressMoveRelease,
-  titleCenter
+  titleCenter,
 } from '@e2e/fixtures/utils/selectionGestures'
 
 test.describe(
@@ -20,52 +22,52 @@ test.describe(
         'Comfy.Canvas.NavigationMode': 'standard',
         'Comfy.Pointer.ClickDrift': 6,
         'LiteGraph.Group.SelectChildrenOnClick': false,
-        'Comfy.Graph.LiveSelection': false
-      }
+        'Comfy.Graph.LiveSelection': false,
+      },
     })
 
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow('selection/three-nodes-and-group')
       await expect(comfyPage.vueNodes.nodes).toHaveCount(3)
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(0)
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(0)
     })
 
     test('slow empty-canvas click clears selection without panning', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const a = await comfyPage.vueNodes.getFixtureByTitle('Node A')
       await a.title.click()
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(1)
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
       const before = await a.boundingBox()
-      if (!before) throw new Error('Node A must be rendered')
+      assert(before, 'Node A must be rendered')
       const empty = await comfyPage.canvasOps.toAbsolute({ x: 100, y: 100 })
 
       await pressMoveRelease(comfyPage, empty, { x: 1, y: 0 }, 150)
 
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(0)
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(0)
       await expect(comfyPage.selectionToolbox).toBeHidden()
       await expect.poll(() => a.boundingBox()).toEqual(before)
     })
 
     test('node-title movement below ClickDrift is a click', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const a = await comfyPage.vueNodes.getFixtureByTitle('Node A')
       const title = await titleCenter(a.title)
       const before = await a.boundingBox()
-      if (!before) throw new Error('Node A must be rendered')
+      assert(before, 'Node A must be rendered')
 
       await pressMoveRelease(comfyPage, title, { x: 4, y: 0 })
 
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveAttribute(
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveAttribute(
         'data-node-id',
-        '1'
+        '1',
       )
       await expect.poll(() => a.boundingBox()).toEqual(before)
     })
 
     test('group-title movement below ClickDrift is a click', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const title = await getGroupTitlePosition(comfyPage, 'Pair')
       const before = await groupBounds(comfyPage, 'Pair')
@@ -74,34 +76,34 @@ test.describe(
       await pressMoveRelease(comfyPage, title, { x: 4, y: 0 }, 150)
 
       await expect(comfyPage.selectionToolbox).toBeVisible()
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(0)
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(0)
       await expect.poll(() => groupBounds(comfyPage, 'Pair')).toEqual(before)
     })
 
     test('node-title movement above ClickDrift drags the node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const a = await comfyPage.vueNodes.getFixtureByTitle('Node A')
       const title = await titleCenter(a.title)
       const before = await a.boundingBox()
-      if (!before) throw new Error('Node A must be rendered')
+      assert(before, 'Node A must be rendered')
 
       await pressMoveRelease(comfyPage, title, { x: 12, y: 0 })
 
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveAttribute(
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveAttribute(
         'data-node-id',
-        '1'
+        '1',
       )
       await expect
         .poll(() => a.boundingBox())
         .toEqual({
           ...before,
-          x: before.x + 12
+          x: before.x + 12,
         })
     })
 
     test('group-title movement above ClickDrift drags the group', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const title = await getGroupTitlePosition(comfyPage, 'Pair')
       const before = await groupBounds(comfyPage, 'Pair')
@@ -113,20 +115,20 @@ test.describe(
         .poll(() => groupBounds(comfyPage, 'Pair'))
         .toEqual({
           ...before,
-          x: before.x + 12
+          x: before.x + 12,
         })
     })
 
     test('pressing an unselected unpinned node brings it to front before release', async ({
       comfyPage,
-      comfyMouse
+      comfyMouse,
     }) => {
       const a = await comfyPage.vueNodes.getFixtureByTitle('Node A')
       const b = await comfyPage.vueNodes.getFixtureByTitle('Node B')
       await b.title.click()
       await expect
         .poll(
-          async () => (await nodeZIndex(b.root)) - (await nodeZIndex(a.root))
+          async () => (await nodeZIndex(b.root)) - (await nodeZIndex(a.root)),
         )
         .toBeGreaterThan(0)
       const front = await nodeZIndex(b.root)
@@ -142,7 +144,7 @@ test.describe(
 
     test('pressing an unselected pinned node preserves its stacking order', async ({
       comfyPage,
-      comfyMouse
+      comfyMouse,
     }) => {
       const a = await comfyPage.vueNodes.getFixtureByTitle('Node A')
       const b = await comfyPage.vueNodes.getFixtureByTitle('Node B')
@@ -152,7 +154,7 @@ test.describe(
       await b.title.click()
       await expect
         .poll(
-          async () => (await nodeZIndex(b.root)) - (await nodeZIndex(a.root))
+          async () => (await nodeZIndex(b.root)) - (await nodeZIndex(a.root)),
         )
         .toBeGreaterThan(0)
       const before = await nodeZIndex(a.root)
@@ -164,16 +166,16 @@ test.describe(
       await expect.poll(() => nodeZIndex(a.root)).toBe(before)
       await press.disposeAsync()
       await comfyPage.nextFrame()
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveAttribute(
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveAttribute(
         'data-node-id',
-        '1'
+        '1',
       )
       expect(await nodeZIndex(a.root)).toBe(before)
     })
 
     test('Space release preserves a previously locked canvas', async ({
       comfyPage,
-      comfyMouse
+      comfyMouse,
     }) => {
       const a = await comfyPage.vueNodes.getFixtureByTitle('Node A')
       const b = await comfyPage.vueNodes.getFixtureByTitle('Node B')
@@ -182,7 +184,8 @@ test.describe(
       await expect.poll(() => comfyPage.canvasOps.isReadOnly()).toBe(true)
       const aBefore = await a.boundingBox()
       const bBefore = await b.boundingBox()
-      if (!aBefore || !bBefore) throw new Error('Both nodes must be rendered')
+      assert(aBefore, 'Both nodes must be rendered')
+      assert(bBefore, 'Both nodes must be rendered')
 
       await comfyPage.page.keyboard.press('Space')
       await comfyMouse.dragElementBy(a.title, { x: 80, y: 0 })
@@ -199,27 +202,27 @@ test.describe(
 
     test('right press on an unselected node replaces multi-selection and opens its menu', async ({
       comfyPage,
-      comfyMouse
+      comfyMouse,
     }) => {
       const a = await comfyPage.vueNodes.getFixtureByTitle('Node A')
       const b = await comfyPage.vueNodes.getFixtureByTitle('Node B')
       const c = await comfyPage.vueNodes.getFixtureByTitle('Node C')
       await a.title.click()
       await b.title.click({ modifiers: ['Shift'] })
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(2)
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(2)
       await c.title.hover()
 
       await using press = await comfyMouse.hold({ button: 'right' })
       await comfyPage.nextFrame()
 
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveCount(1)
-      await expect(comfyPage.vueNodes.selectedNodes).toHaveAttribute(
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
+      await expect(comfyPage.vueNodes.emphasizedNodes).toHaveAttribute(
         'data-node-id',
-        '3'
+        '3',
       )
       await expect(comfyPage.contextMenu.ariaMenu).toBeVisible()
       await expect(comfyPage.contextMenu.menuItem('Pin')).toBeVisible()
       await press.disposeAsync()
     })
-  }
+  },
 )

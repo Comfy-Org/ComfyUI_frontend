@@ -9,14 +9,14 @@
     >
       <i
         aria-hidden="true"
-        class="mt-0.5 icon-[lucide--triangle-alert] text-warning"
+        class="mt-0.5 icon-[comfy--triangle-alert-filled] text-warning"
       />
       <div class="flex flex-col gap-1.5 text-xs/relaxed text-muted-foreground">
         <p class="m-0">
           {{
             currentComfyUIVersion
               ? t('loadWorkflowWarning.newerVersionRequired', {
-                  version: currentComfyUIVersion
+                  version: currentComfyUIVersion,
                 })
               : t('loadWorkflowWarning.newerVersionRequiredGeneric')
           }}
@@ -29,7 +29,7 @@
           <span class="font-medium">
             {{
               t('loadWorkflowWarning.coreNodesFromVersion', {
-                version: version || t('loadWorkflowWarning.unknownVersion')
+                version: version || t('loadWorkflowWarning.unknownVersion'),
               })
             }}
           </span>
@@ -92,18 +92,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { compare, valid } from 'semver'
 import Button from '@comfyorg/design-system/button/Button'
 import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
+import { compare, valid } from 'semver'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { isCloud } from '@/platform/distribution/types'
-import { useWorkflowErrorManager } from '@/platform/workflowErrors/workflowErrorManager'
-import { useSystemStatsStore } from '@/stores/systemStatsStore'
-import type { MissingPackGroup } from '@/platform/workflowErrors/panel/useErrorGroups'
 import MissingPackGroupRow from '@/platform/workflowErrors/panel/MissingPackGroupRow.vue'
 import { someNodeTypeInSelection } from '@/platform/workflowErrors/panel/selectionEmphasis'
+import type { MissingPackGroup } from '@/platform/workflowErrors/panel/useErrorGroups'
+import { useWorkflowErrorManager } from '@/platform/workflowErrors/workflowErrorManager'
 import MissingNodeDeploymentOffer from '@/platform/workspace/components/MissingNodeDeploymentOffer.vue'
+import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 const { showInfoButton, missingPackGroups } = defineProps<{
   showInfoButton: boolean
@@ -124,7 +125,7 @@ const { missingCoreNodes } = manager.useMissingNodes()
 const systemStatsStore = useSystemStatsStore()
 
 const hasMissingCoreNodes = computed(
-  () => Object.keys(missingCoreNodes.value).length > 0
+  () => Object.keys(missingCoreNodes.value).length > 0,
 )
 
 const currentComfyUIVersion = computed<string | null>(() => {
@@ -140,7 +141,7 @@ const sortedMissingCoreNodes = computed(() =>
     if (!aValid) return 1
     if (!bValid) return -1
     return compare(b, a)
-  })
+  }),
 )
 
 function getUniqueNodeNames(nodes: { type: string }[]): string[] {
@@ -165,7 +166,7 @@ const showManagerHint = computed(() => !isCloud && !showInfoButton)
  */
 const hasInstalledPacksPendingRestart = computed(() =>
   missingPackGroups.some(
-    (g) => g.packId !== null && manager.isPackInstalled(g.packId)
-  )
+    (g) => g.packId !== null && manager.isPackInstalled(g.packId),
+  ),
 )
 </script>

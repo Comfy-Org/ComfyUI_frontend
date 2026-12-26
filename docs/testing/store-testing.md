@@ -129,13 +129,13 @@ describe('getters', () => {
       checkpoints: [
         {
           name: 'model1.safetensors',
-          path: 'models/checkpoints/model1.safetensors'
+          path: 'models/checkpoints/model1.safetensors',
         },
-        { name: 'model2.ckpt', path: 'models/checkpoints/model2.ckpt' }
+        { name: 'model2.ckpt', path: 'models/checkpoints/model2.ckpt' },
       ],
       loras: [
-        { name: 'lora1.safetensors', path: 'models/loras/lora1.safetensors' }
-      ]
+        { name: 'lora1.safetensors', path: 'models/loras/lora1.safetensors' },
+      ],
     }
 
     // Mock API
@@ -173,15 +173,15 @@ vi.mock(import('@/scripts/api'), () => ({
     storeUserData: vi.fn(),
     listUserDataFullInfo: vi.fn(),
     apiURL: vi.fn(),
-    addEventListener: vi.fn()
-  }
+    addEventListener: vi.fn(),
+  },
 }))
 
 // Mock comfyApp globally for the store setup
 vi.mock(import('@/scripts/app'), () => ({
   app: {
-    canvas: null // Start with canvas potentially undefined or null
-  }
+    canvas: null, // Start with canvas potentially undefined or null
+  },
 }))
 
 describe('syncWorkflows', () => {
@@ -190,8 +190,8 @@ describe('syncWorkflows', () => {
       filenames.map((filename) => ({
         path: filename,
         modified: new Date().getTime(),
-        size: 1 // size !== -1 for remote workflows
-      }))
+        size: 1, // size !== -1 for remote workflows
+      })),
     )
     return await store.syncWorkflows()
   }
@@ -217,7 +217,7 @@ describe('Subgraphs', () => {
     const initialSubgraph = {
       name: 'Initial Subgraph',
       pathToRootGraph: [{ name: 'Root' }, { name: 'Initial Subgraph' }],
-      isRootGraph: false
+      isRootGraph: false,
     }
     vi.mocked(comfyApp.canvas).subgraph = initialSubgraph as any
 
@@ -272,7 +272,7 @@ describe('renameWorkflow', () => {
       async function (this: any, newPath: string) {
         this.path = newPath
         return this
-      } as any
+      } as any,
     )
 
     // Perform rename

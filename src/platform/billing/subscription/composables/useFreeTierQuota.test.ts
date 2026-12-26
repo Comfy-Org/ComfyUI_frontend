@@ -2,28 +2,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 import type { EffectScope } from 'vue'
 
-import { remoteConfig } from '@/platform/remoteConfig/remoteConfig'
-import { useFreeTierQuota } from './useFreeTierQuota'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
-vi.mock(import('@vueuse/core'), () => ({
-  createSharedComposable: <T extends (...args: unknown[]) => unknown>(fn: T) =>
-    fn
-}))
+import { useFreeTierQuota } from './useFreeTierQuota'
 
 const mockIsCloud = vi.hoisted(() => ({ value: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
 
 const mockCreditBadges = vi.hoisted<{ value: object[] }>(() => ({ value: [] }))
 vi.mock(import('@/scripts/app'))
 vi.mock<unknown>(import('@/systems/badgeSystem'), () => ({
-  graphCreditsBadges: () => mockCreditBadges.value
+  graphCreditsBadges: () => mockCreditBadges.value,
 }))
-
-vi.mock(import('@/platform/remoteConfig/remoteConfig'))
 
 describe('useFreeTierQuota', () => {
   let scope: EffectScope
@@ -38,9 +32,10 @@ describe('useFreeTierQuota', () => {
     scope = effectScope()
     mockIsCloud.value = true
     mockCreditBadges.value = []
-    remoteConfig.value = {
-      free_tier_balance: { allowance: 5, used: 0, remaining: 5 }
-    }
+    useRemoteConfigStore().acceptConfig(
+      { free_tier_balance: { allowance: 5, used: 0, remaining: 5 } },
+      false,
+    )
   })
 
   afterEach(() => {
@@ -73,7 +68,7 @@ describe('useFreeTierQuota', () => {
   })
 
   it('keeps the quota disabled when the backend sends no free-tier balance', () => {
-    remoteConfig.value = {}
+    useRemoteConfigStore().acceptConfig({}, false)
 
     const quota = createQuota()
 
@@ -84,9 +79,10 @@ describe('useFreeTierQuota', () => {
   it('updates the quota when remote config changes', async () => {
     const quota = createQuota()
 
-    remoteConfig.value = {
-      free_tier_balance: { allowance: 10, used: 7, remaining: 3 }
-    }
+    useRemoteConfigStore().acceptConfig(
+      { free_tier_balance: { allowance: 10, used: 7, remaining: 3 } },
+      false,
+    )
     await nextTick()
 
     expect(quota.available.value).toBe(3)

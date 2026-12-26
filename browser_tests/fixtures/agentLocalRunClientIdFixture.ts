@@ -1,15 +1,16 @@
-import type { BrowserContext, Locator, Page } from '@playwright/test'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-import type { z } from 'zod'
-
-import { agentTest } from '@e2e/fixtures/agentPanelFixture'
-import { AgentExecutionHelper } from '@e2e/fixtures/helpers/AgentExecutionHelper'
-import { AgentMultiAutogrowRealignHarness } from '@e2e/fixtures/helpers/AgentMultiAutogrowRealignHarness'
 import { COMFY_SOCKET_SID } from '@e2e/fixtures/agentFollowerHostSocket'
+import { agentTest } from '@e2e/fixtures/agentPanelFixture'
 import {
   SOURCE_NODE_ID,
-  TARGET_ID
+  TARGET_ID,
 } from '@e2e/fixtures/data/agent/agentCrdtMultiAutogrowRealignFixture'
+import { runSuccessFrameFor } from '@e2e/fixtures/data/agent/agentRunOutputOwner'
+import { AgentExecutionHelper } from '@e2e/fixtures/helpers/AgentExecutionHelper'
+import { AgentMultiAutogrowRealignHarness } from '@e2e/fixtures/helpers/AgentMultiAutogrowRealignHarness'
+import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
+import type { BrowserContext, Locator, Page } from '@playwright/test'
+import type { z } from 'zod'
 
 /** A stale `sessionStorage` client id that must never reach the wire. */
 export const STALE_SESSION_CLIENT_ID = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d'
@@ -38,7 +39,6 @@ export interface AgentLocalRunRig {
   finishRunForUser: (jobId: string) => Promise<void>
   /** {@link startRunForUser} then {@link finishRunForUser}. */
   runWorkflowForUser: (jobId: string) => Promise<void>
-  /** The executing class on the running node root, independent of selection. */
   runningOutline: Locator
   /** The run's output as rendered on the output node. */
   outputImage: Locator
@@ -54,7 +54,7 @@ interface AgentLocalRunOptions {
 
 async function recordTurnPosts(
   page: Page,
-  into: TurnPostBody[]
+  into: TurnPostBody[],
 ): Promise<void> {
   await page.route('**/api/agent/threads/*/messages', (route) => {
     if (route.request().method() === 'POST') {
@@ -69,9 +69,9 @@ function settleExecutionFrames(page: Page): Promise<void> {
     () =>
       new Promise<void>((resolve) => {
         requestAnimationFrame(() =>
-          requestAnimationFrame(() => setTimeout(resolve, 0))
+          requestAnimationFrame(() => setTimeout(resolve, 0)),
         )
-      })
+      }),
   )
 }
 
@@ -80,12 +80,13 @@ const outputFilename = (jobId: string) => `${jobId}.png`
 async function createAgentLocalRunRig(
   page: Page,
   socketSid: string,
-  openPeer: () => Promise<AgentLocalRunRig>
+  openPeer: () => Promise<AgentLocalRunRig>,
+  ownsRun: boolean,
 ): Promise<AgentLocalRunRig> {
   if (!socketSid) {
     await page.addInitScript(
       (staleId) => sessionStorage.setItem('clientId', staleId),
-      STALE_SESSION_CLIENT_ID
+      STALE_SESSION_CLIENT_ID,
     )
   }
 
@@ -103,7 +104,7 @@ async function createAgentLocalRunRig(
   if (socketSid) {
     await page.waitForFunction(
       (expectedSid) => sessionStorage.getItem('clientId') === expectedSid,
-      socketSid
+      socketSid,
     )
   }
 
@@ -123,12 +124,13 @@ async function createAgentLocalRunRig(
 
   const startRunForUser = async (jobId: string) => {
     await execution.enqueueServerRun(jobId)
+    if (ownsRun) harness.hostSocket.send(runSuccessFrameFor(jobId))
     await execution.stallJob(jobId, { nodeId: TARGET_ID })
   }
   const finishRunForUser = (jobId: string) =>
     execution.completeJob(jobId, {
       nodeId: String(SOURCE_NODE_ID),
-      filename: outputFilename(jobId)
+      filename: outputFilename(jobId),
     })
 
   return {
@@ -142,7 +144,7 @@ async function createAgentLocalRunRig(
       await page.waitForFunction(
         ({ attribute, count }) =>
           document.documentElement.getAttribute(attribute) === String(count),
-        { attribute: QUEUE_REMAINING_ATTRIBUTE, count }
+        { attribute: QUEUE_REMAINING_ATTRIBUTE, count },
       )
     },
     finishRunForUser,
@@ -150,10 +152,10 @@ async function createAgentLocalRunRig(
       await startRunForUser(jobId)
       await finishRunForUser(jobId)
     },
-    runningOutline: harness.targetNode.locator(':scope.outline-primary'),
+    runningOutline: new VueNodeFixture(harness.targetNode).executionOutline,
     outputImage: harness.outputImage(SOURCE_NODE_ID),
     outputFilename,
-    openPeer
+    openPeer,
   }
 }
 
@@ -168,17 +170,18 @@ export const agentLocalRunTest = agentTest.extend<
       const peerContext = await browser.newContext()
       peerContexts.push(peerContext)
       const peerPage = await peerContext.newPage()
-      return createAgentLocalRunRig(peerPage, PEER_SOCKET_SID, openPeer)
+      return createAgentLocalRunRig(peerPage, PEER_SOCKET_SID, openPeer, false)
     }
     const rig = await createAgentLocalRunRig(
       page,
       socketReportsId ? COMFY_SOCKET_SID : '',
-      openPeer
+      openPeer,
+      true,
     )
     try {
       await use(rig)
     } finally {
       await Promise.all(peerContexts.map((peerContext) => peerContext.close()))
     }
-  }
+  },
 })

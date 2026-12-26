@@ -1,9 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fromPartial } from '@total-typescript/shoehorn'
-
 import type { createLoad3d } from '@comfyorg/viewport3d/load3d/createLoad3d'
 import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import type { SharedRendererHandle } from '@comfyorg/viewport3d/three/sharedWebGLRenderer'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const load3dModule = vi.hoisted(() => {
   const deferred = () => {
@@ -20,8 +19,8 @@ const load3dModule = vi.hoisted(() => {
 
 vi.mock(import('@comfyorg/viewport3d/three/sharedWebGLRenderer'), () => ({
   acquireSharedRenderer: vi.fn(() =>
-    fromPartial<SharedRendererHandle>({ release: vi.fn() })
-  )
+    fromPartial<SharedRendererHandle>({ release: vi.fn() }),
+  ),
 }))
 
 vi.mock(import('@comfyorg/viewport3d/load3d/createLoad3d'), async () => {
@@ -32,7 +31,7 @@ vi.mock(import('@comfyorg/viewport3d/load3d/createLoad3d'), async () => {
 
 vi.mock(import('@/platform/assets/utils/assetPreviewUtil'), () => ({
   isAssetPreviewSupported: vi.fn(() => false),
-  persistThumbnail: vi.fn()
+  persistThumbnail: vi.fn(),
 }))
 
 import { generateModelThumbnail } from './modelThumbnail'
@@ -45,8 +44,8 @@ describe('generateModelThumbnail deferred createLoad3d import', () => {
         captureThumbnail: vi
           .fn()
           .mockResolvedValue('data:image/png;base64,thumb'),
-        remove: vi.fn()
-      })
+        remove: vi.fn(),
+      }),
     )
   })
 
@@ -56,7 +55,7 @@ describe('generateModelThumbnail deferred createLoad3d import', () => {
     const next = generateModelThumbnail(
       '/next.glb',
       'next.glb',
-      nextController.signal
+      nextController.signal,
     )
     await load3dModule.importStarted.promise
 

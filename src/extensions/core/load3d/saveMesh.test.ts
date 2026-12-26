@@ -2,9 +2,8 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 
-import type { useLoad3d } from '@/extensions/core/load3d/composables/useLoad3d'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { useLoad3dService } from '@/extensions/core/load3d/services/load3dService'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { ComfyExtension } from '@/types/comfy'
 import type * as GraphTraversalModule from '@/utils/graphTraversalUtil'
 
@@ -12,42 +11,39 @@ const { waitForLoad3dMock, onLoad3dReadyMock, configureForSaveMeshMock } =
   vi.hoisted(() => ({
     waitForLoad3dMock: vi.fn(),
     onLoad3dReadyMock: vi.fn(),
-    configureForSaveMeshMock: vi.fn()
+    configureForSaveMeshMock: vi.fn(),
   }))
 
 vi.mock(import('@/extensions/core/load3d/services/load3dService'), () => ({
   useLoad3dService: () =>
-    fromPartial<ReturnType<typeof useLoad3dService>>({ getLoad3d: vi.fn() })
+    fromPartial<ReturnType<typeof useLoad3dService>>({ getLoad3d: vi.fn() }),
 }))
 
 vi.mock(import('@/extensions/core/load3d/composables/useLoad3d'), () => ({
-  useLoad3d: () =>
-    fromPartial<ReturnType<typeof useLoad3d>>({
-      waitForLoad3d: waitForLoad3dMock,
-      onLoad3dReady: onLoad3dReadyMock
-    })
+  waitForLoad3d: (_node, callback) => waitForLoad3dMock(callback),
+  onLoad3dReady: (_node, callback) => onLoad3dReadyMock(callback),
 }))
 
 vi.mock(import('@/extensions/core/load3d/Load3DConfiguration'), () => ({
   default: fromAny(
     class {
       configureForSaveMesh = configureForSaveMeshMock
-    }
-  )
+    },
+  ),
 }))
 
 vi.mock(import('@/extensions/core/load3d/components/Load3D.vue'), () => ({
-  default: defineComponent({ render: () => null })
+  default: defineComponent({ render: () => null }),
 }))
 
 vi.mock(import('@/scripts/domWidget'), () => ({
   ComponentWidgetImpl: fromAny(vi.fn()),
-  addWidget: vi.fn()
+  addWidget: vi.fn(),
 }))
 
 vi.mock(import('@/platform/assets/utils/assetPreviewUtil'), () => ({
   isAssetPreviewSupported: vi.fn(() => false),
-  persistThumbnail: vi.fn()
+  persistThumbnail: vi.fn(),
 }))
 
 vi.mock(import('@/scripts/app'))
@@ -57,7 +53,7 @@ vi.mock(import('@/utils/graphTraversalUtil'))
 type SaveMeshExtension = ComfyExtension & {
   nodeCreated: (node: LGraphNode) => Promise<void>
   onNodeOutputsUpdated: (
-    nodeOutputs: Record<string, Record<string, unknown>>
+    nodeOutputs: Record<string, Record<string, unknown>>,
   ) => void
 }
 
@@ -73,7 +69,7 @@ async function loadSaveMeshExtensionFresh(): Promise<LoadedSaveMeshExtension> {
     await import('@/extensions/core/load3d/saveMesh')
   return {
     extension: fromAny<SaveMeshExtension, ComfyExtension>(saveMeshExtension),
-    graphTraversal
+    graphTraversal,
   }
 }
 
@@ -81,7 +77,7 @@ function makeNode(
   overrides: Partial<{
     comfyClass: string
     properties: Record<string, unknown>
-  }> = {}
+  }> = {},
 ): LGraphNode {
   const { comfyClass = 'SaveGLB', properties = {} } = overrides
   return {
@@ -89,7 +85,7 @@ function makeNode(
     size: [400, 550],
     setSize: vi.fn(),
     widgets: [{ name: 'image', value: '' }],
-    properties
+    properties,
   } as unknown as LGraphNode
 }
 
@@ -97,7 +93,7 @@ describe('saveMesh', () => {
   beforeEach(() => {
     const fakeLoad3d = () => ({
       whenLoadIdle: () => Promise.resolve(),
-      captureThumbnail: vi.fn()
+      captureThumbnail: vi.fn(),
     })
     waitForLoad3dMock.mockImplementation((cb: (load3d: unknown) => void) => {
       cb(fakeLoad3d())
@@ -131,8 +127,8 @@ describe('saveMesh', () => {
     const node = makeNode({
       properties: {
         'Last Time Model File': 'sub/model.glb',
-        'Last Time Model Folder': 'output'
-      }
+        'Last Time Model Folder': 'output',
+      },
     })
 
     await extension.nodeCreated(node)
@@ -140,10 +136,10 @@ describe('saveMesh', () => {
     expect(configureForSaveMeshMock).toHaveBeenCalledWith(
       'output',
       'sub/model.glb',
-      { silentOnNotFound: true }
+      { silentOnNotFound: true },
     )
     expect(node.widgets?.find((w) => w.name === 'image')?.value).toBe(
-      'sub/model.glb'
+      'sub/model.glb',
     )
   })
 
@@ -157,8 +153,8 @@ describe('saveMesh', () => {
     const node = makeNode({
       properties: {
         'Last Time Model File': 'sub/model.glb',
-        'Last Time Model Folder': 'output'
-      }
+        'Last Time Model Folder': 'output',
+      },
     })
 
     await extension.nodeCreated(node)
@@ -177,7 +173,7 @@ describe('saveMesh', () => {
   it('defaults the load folder to output when only the file path is persisted', async () => {
     const { extension } = await loadSaveMeshExtensionFresh()
     const node = makeNode({
-      properties: { 'Last Time Model File': 'model.glb' }
+      properties: { 'Last Time Model File': 'model.glb' },
     })
 
     await extension.nodeCreated(node)
@@ -185,7 +181,7 @@ describe('saveMesh', () => {
     expect(configureForSaveMeshMock).toHaveBeenCalledWith(
       'output',
       'model.glb',
-      { silentOnNotFound: true }
+      { silentOnNotFound: true },
     )
   })
 
@@ -195,7 +191,7 @@ describe('saveMesh', () => {
 
     await extension.nodeCreated(node)
     node.onExecuted!({
-      '3d': [{ filename: 'mesh.glb', subfolder: 'sub', type: 'output' }]
+      '3d': [{ filename: 'mesh.glb', subfolder: 'sub', type: 'output' }],
     })
 
     expect(node.properties['Last Time Model File']).toBe('sub/mesh.glb')
@@ -203,7 +199,7 @@ describe('saveMesh', () => {
     expect(configureForSaveMeshMock).toHaveBeenCalledWith(
       'output',
       'sub/mesh.glb',
-      { silentOnNotFound: true }
+      { silentOnNotFound: true },
     )
   })
 
@@ -225,7 +221,7 @@ describe('saveMesh', () => {
     const firstNode = makeNode()
     await extension.nodeCreated(firstNode)
     firstNode.onExecuted!({
-      '3d': [{ filename: 'mesh.glb', subfolder: 'sub', type: 'output' }]
+      '3d': [{ filename: 'mesh.glb', subfolder: 'sub', type: 'output' }],
     })
 
     configureForSaveMeshMock.mockClear()
@@ -235,7 +231,7 @@ describe('saveMesh', () => {
     expect(configureForSaveMeshMock).toHaveBeenCalledWith(
       'output',
       'sub/mesh.glb',
-      { silentOnNotFound: true }
+      { silentOnNotFound: true },
     )
   })
 })
@@ -245,7 +241,7 @@ describe('Comfy.SaveGLB.onNodeOutputsUpdated', () => {
     waitForLoad3dMock.mockImplementation((cb: (load3d: unknown) => void) => {
       cb({
         whenLoadIdle: () => Promise.resolve(),
-        captureThumbnail: vi.fn()
+        captureThumbnail: vi.fn(),
       })
     })
   })
@@ -257,8 +253,8 @@ describe('Comfy.SaveGLB.onNodeOutputsUpdated', () => {
 
     extension.onNodeOutputsUpdated({
       '7': {
-        '3d': [{ filename: 'mesh.glb', subfolder: 'sub', type: 'output' }]
-      }
+        '3d': [{ filename: 'mesh.glb', subfolder: 'sub', type: 'output' }],
+      },
     } as never)
 
     const modelWidget = node.widgets!.find((w) => w.name === 'image')!
@@ -268,7 +264,7 @@ describe('Comfy.SaveGLB.onNodeOutputsUpdated', () => {
     expect(configureForSaveMeshMock).toHaveBeenCalledWith(
       'output',
       'sub/mesh.glb',
-      { silentOnNotFound: true }
+      { silentOnNotFound: true },
     )
   })
 
@@ -289,8 +285,8 @@ describe('Comfy.SaveGLB.onNodeOutputsUpdated', () => {
 
     extension.onNodeOutputsUpdated({
       '7': {
-        '3d': [{ filename: 'mesh.glb', subfolder: 'sub', type: 'output' }]
-      }
+        '3d': [{ filename: 'mesh.glb', subfolder: 'sub', type: 'output' }],
+      },
     } as never)
 
     expect(configureForSaveMeshMock).not.toHaveBeenCalled()
@@ -303,8 +299,8 @@ describe('Comfy.SaveGLB.onNodeOutputsUpdated', () => {
 
     extension.onNodeOutputsUpdated({
       '7': {
-        '3d': [{ filename: 'mesh.glb', subfolder: 'sub', type: 'output' }]
-      }
+        '3d': [{ filename: 'mesh.glb', subfolder: 'sub', type: 'output' }],
+      },
     } as never)
 
     expect(configureForSaveMeshMock).not.toHaveBeenCalled()
@@ -315,8 +311,8 @@ describe('Comfy.SaveGLB.onNodeOutputsUpdated', () => {
     const node = makeNode({
       properties: {
         'Last Time Model File': 'sub/mesh.glb',
-        'Last Time Model Folder': 'output'
-      }
+        'Last Time Model Folder': 'output',
+      },
     })
     ;(
       node.widgets!.find((w) => w.name === 'image') as { value: string }
@@ -325,8 +321,8 @@ describe('Comfy.SaveGLB.onNodeOutputsUpdated', () => {
 
     extension.onNodeOutputsUpdated({
       '7': {
-        '3d': [{ filename: 'mesh.glb', subfolder: 'sub', type: 'output' }]
-      }
+        '3d': [{ filename: 'mesh.glb', subfolder: 'sub', type: 'output' }],
+      },
     } as never)
 
     expect(configureForSaveMeshMock).not.toHaveBeenCalled()
@@ -347,7 +343,7 @@ describe('SaveGLB thumbnail persistence', () => {
       vi.mocked(isAssetPreviewSupported).mockReturnValue(true)
       const node = makeNode()
       const output = {
-        '3d': [{ filename: 'mesh.glb', subfolder: 'sub', type: 'output' }]
+        '3d': [{ filename: 'mesh.glb', subfolder: 'sub', type: 'output' }],
       }
 
       if (entryPoint === 'onExecuted') {
@@ -361,6 +357,6 @@ describe('SaveGLB thumbnail persistence', () => {
 
       expect(configureForSaveMeshMock).toHaveBeenCalled()
       expect(captureThumbnail).not.toHaveBeenCalled()
-    }
+    },
   )
 })

@@ -2,18 +2,17 @@
  * Utilities for constructing asset URLs
  */
 
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import {
-  isMediaRoute,
-  scopeMediaRoute
-} from '@comfyorg/api-client/sessionMediaUrl'
+import { isMediaRoute } from '@comfyorg/api-client/mediaRoute'
+import { scopeMediaRoute } from '@comfyorg/api-client/sessionMediaUrl'
 import { webSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import { getAssetSubfolder, getAssetType } from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
 import { isResultItemType } from '@/utils/typeGuardUtil'
-import { getOutputAssetMetadata } from '@/platform/assets/schemas/assetMetadataSchema'
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
-import { getAssetType } from './assetTypeUtil'
 
 /**
  * Get the download/view URL for an asset
@@ -29,7 +28,7 @@ import { getAssetType } from './assetTypeUtil'
  */
 export function getAssetUrl(
   asset: AssetItem,
-  defaultType: 'input' | 'output' = 'output'
+  defaultType: 'input' | 'output' = 'output',
 ): string {
   const assetType = getAssetType(asset, defaultType)
   const subfolder = getAssetSubfolder(asset)
@@ -49,29 +48,10 @@ export function getAssetViewUrl(asset: AssetItem): string {
   const slash = asset.loader_path.lastIndexOf('/')
   const params = new URLSearchParams({
     filename: asset.loader_path.slice(slash + 1),
-    type: root
+    type: root,
   })
   if (slash > 0) params.set('subfolder', asset.loader_path.slice(0, slash))
   return api.apiURL(`/view?${params}`)
-}
-
-/**
- * Get the subfolder an asset lives in, relative to its type root
- *
- * Reads `preview_url` first and falls back to `user_metadata`, mirroring how
- * {@link getAssetType} resolves the type.
- *
- * @param asset The asset to get the subfolder for
- * @returns The subfolder, or an empty string when the asset is at the root
- */
-export function getAssetSubfolder(asset: AssetItem): string {
-  const previewSubfolder = new URLSearchParams(
-    (asset.preview_url ?? '').split('?')[1] ?? ''
-  ).get('subfolder')
-  if (previewSubfolder) return previewSubfolder
-
-  const { subfolder } = asset.user_metadata ?? {}
-  return typeof subfolder === 'string' ? subfolder : ''
 }
 
 /**
@@ -79,7 +59,7 @@ export function getAssetSubfolder(asset: AssetItem): string {
  * job carries the job id as its `id` and keeps its own asset id in metadata.
  */
 export function getAssetContentId(
-  asset: Pick<AssetItem, 'id' | 'user_metadata'>
+  asset: Pick<AssetItem, 'id' | 'user_metadata'>,
 ): string {
   return getOutputAssetMetadata(asset.user_metadata)?.assetId || asset.id
 }
@@ -100,7 +80,7 @@ export function getAssetContentId(
  */
 export function getAssetFileUrl(
   asset: AssetItem,
-  options?: { disposition?: 'inline' | 'attachment' }
+  options?: { disposition?: 'inline' | 'attachment' },
 ): string {
   if (useFeatureFlags().flags.assetsEnabled) {
     const query = options?.disposition
@@ -129,7 +109,7 @@ export function getAssetInlineMediaUrl(asset: AssetItem): string {
   if (isCloud && asset.hash) {
     const params = new URLSearchParams({
       filename: asset.hash,
-      type: getAssetType(asset)
+      type: getAssetType(asset),
     })
     return api.apiURL(`/view?${params}`)
   }

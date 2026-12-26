@@ -3,11 +3,10 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
-
-import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 import { createTargetAwareAgentNavigation } from '@/workbench/extensions/agent/services/agent/targetAwareAgentNavigation'
+import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 
 export function useAgentTargetNavigation() {
   const bindingStore = useAgentWorkflowTabBindingStore()
@@ -25,10 +24,12 @@ export function useAgentTargetNavigation() {
     isOpen: (tab) => workflowStore.openWorkflows.includes(tab),
     activate: (tab) => workflowService.openWorkflow(tab),
     activeTab: () => workflowStore.activeWorkflow ?? undefined,
-    resolveIn: (tab, locatorId) =>
-      workflowStore.activeWorkflow === tab
-        ? (getNodeByLocatorId(app.rootGraph, locatorId) ?? undefined)
-        : undefined,
-    focus: focusNodeInstance
+    resolveIn: (tab, locatorId) => {
+      const rootGraph = useApp().rootGraphOrUndefined
+      return workflowStore.activeWorkflow === tab && rootGraph
+        ? (getNodeByLocatorId(rootGraph, locatorId) ?? undefined)
+        : undefined
+    },
+    focus: focusNodeInstance,
   })
 }

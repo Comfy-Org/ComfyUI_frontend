@@ -1,0 +1,489 @@
+{
+  "schema_version": "agent-conversation.v2",
+  "source": {
+    "repo": "Comfy-Org/ComfyUI_frontend",
+    "suite": "agent",
+    "case_id": "agent-rec-failure-evidence",
+    "response_side": "recorded",
+    "note": "RECORDED from Comfy-Org/cloud services/agent running NON-standalone local full stack (Postgres + doc host, M2M identity headers) at http://127.0.0.1:8087 (frames: redis SUBSCRIBE channel:ws:<workspace>:u:<user>); NOT a production capture. cloud commit d59478c834c22faab2e6ea961326521472bd95b9; model claude-haiku-4-5-20251001; thread b53fb58c-bb6e-48e5-a6c7-ec8994ab1bbf; messages 967fa971-4f85-454f-b8ea-bf28486bae61, ef8d43f7-7a2b-42f5-8267-92c482ec9a84; workflow 209b5653-cfa5-44e6-b291-15a1035b0248 (seeded by throwaway turn 4911cc4b-98a1-4112-88c5-fef586e5175a; recorded turns target the seeded workflow explicitly with workflow_id and the live draft); agent_tool_calls parent rows d2c9a8b7-3d3f-41b3-b8c8-923e4bb32a7e, e96af9a2-67cd-4732-b8a9-8ba12f60cf29; rows agent-rec-failure-evidence.2026-12-23T17-00-47-495Z.rows.1.json, agent-rec-failure-evidence.2026-12-23T17-00-47-495Z.rows.2.json; raw capture sha256 cb38b78127efa127eb192f835384b33008e7f806781423848b4926f4af4c941e",
+    "capture": {
+      "backend": "Comfy-Org/cloud",
+      "thread_id": "b53fb58c-bb6e-48e5-a6c7-ec8994ab1bbf",
+      "exported_at": "2026-12-23T17:00:58.586Z"
+    }
+  },
+  "workflow": {
+    "id": "209b5653-cfa5-44e6-b291-15a1035b0248",
+    "name": "Text to image",
+    "catalog": {
+      "types": {
+        "CheckpointLoaderSimple": {
+          "widget_order": ["ckpt_name"]
+        },
+        "CLIPTextEncode": {
+          "widget_order": ["text"]
+        },
+        "KSampler": {
+          "widget_order": [
+            "seed",
+            "control_after_generate",
+            "steps",
+            "cfg",
+            "sampler_name",
+            "scheduler",
+            "denoise"
+          ]
+        },
+        "VAEDecode": {
+          "widget_order": []
+        },
+        "SaveImage": {
+          "widget_order": ["filename_prefix"]
+        },
+        "PrimitiveStringMultiline": {
+          "widget_order": ["value"]
+        },
+        "EmptyLatentImage": {
+          "widget_order": ["width", "height", "batch_size"]
+        }
+      }
+    },
+    "seed": {
+      "nodes": [
+        {
+          "id": 4,
+          "type": "CheckpointLoaderSimple",
+          "pos": [0, 0],
+          "size": [315, 98],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "MODEL",
+              "type": "MODEL",
+              "links": [3]
+            },
+            {
+              "name": "CLIP",
+              "type": "CLIP",
+              "links": [1]
+            },
+            {
+              "name": "VAE",
+              "type": "VAE",
+              "links": [5]
+            }
+          ],
+          "widgets_values": ["sd_xl_base_1.0.safetensors"]
+        },
+        {
+          "id": 6,
+          "type": "CLIPTextEncode",
+          "title": "Positive prompt",
+          "pos": [400, 0],
+          "size": [400, 200],
+          "inputs": [
+            {
+              "name": "clip",
+              "type": "CLIP",
+              "link": 1
+            },
+            {
+              "name": "text",
+              "type": "STRING",
+              "widget": {
+                "name": "text"
+              },
+              "link": null
+            }
+          ],
+          "outputs": [
+            {
+              "name": "CONDITIONING",
+              "type": "CONDITIONING",
+              "links": [2]
+            }
+          ],
+          "widgets_values": ["a photo of a pier"]
+        },
+        {
+          "id": 3,
+          "type": "KSampler",
+          "pos": [850, 0],
+          "size": [315, 262],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "MODEL",
+              "link": 3
+            },
+            {
+              "name": "positive",
+              "type": "CONDITIONING",
+              "link": 2
+            },
+            {
+              "name": "negative",
+              "type": "CONDITIONING",
+              "link": null
+            },
+            {
+              "name": "latent_image",
+              "type": "LATENT",
+              "link": null
+            }
+          ],
+          "outputs": [
+            {
+              "name": "LATENT",
+              "type": "LATENT",
+              "links": [4]
+            }
+          ],
+          "widgets_values": [0, "randomize", 20, 7, "euler", "normal", 1]
+        },
+        {
+          "id": 8,
+          "type": "VAEDecode",
+          "pos": [1200, 0],
+          "size": [210, 46],
+          "inputs": [
+            {
+              "name": "samples",
+              "type": "LATENT",
+              "link": 4
+            },
+            {
+              "name": "vae",
+              "type": "VAE",
+              "link": 5
+            }
+          ],
+          "outputs": [
+            {
+              "name": "IMAGE",
+              "type": "IMAGE",
+              "links": [6]
+            }
+          ],
+          "widgets_values": []
+        },
+        {
+          "id": 9,
+          "type": "SaveImage",
+          "pos": [1450, 0],
+          "size": [315, 270],
+          "inputs": [
+            {
+              "name": "images",
+              "type": "IMAGE",
+              "link": 6
+            }
+          ],
+          "outputs": [],
+          "widgets_values": ["ComfyUI"]
+        }
+      ],
+      "links": [
+        [1, 4, 1, 6, 0, "CLIP"],
+        [2, 6, 0, 3, 1, "CONDITIONING"],
+        [3, 4, 0, 3, 0, "MODEL"],
+        [4, 3, 0, 8, 0, "LATENT"],
+        [5, 4, 2, 8, 1, "VAE"],
+        [6, 8, 0, 9, 0, "IMAGE"]
+      ]
+    }
+  },
+  "turns": [
+    {
+      "message_id": "967fa971-4f85-454f-b8ea-bf28486bae61",
+      "request": {
+        "content": "Now use wait_for_job to check job 11111111-1111-4111-8111-111111111111. What failure category did the job report? Was it my first image, my second image or the prompt? Answer in two sentences. Don't edit or rerun."
+      },
+      "response": [
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_tool_call_draft",
+            "data": {
+              "tool_call_id": "toolu_01NXU6bnbEw9ZgUuPash9Ny7",
+              "tool_name": "wait_for_job"
+            }
+          },
+          "at_ms": 0
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_thinking",
+            "data": {
+              "delta": "I'll check the status of that job for you.",
+              "tool_call_id": "toolu_01NXU6bnbEw9ZgUuPash9Ny7"
+            }
+          },
+          "at_ms": 328
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_tool_call",
+            "data": {
+              "status": "running",
+              "tool_call_id": "toolu_01NXU6bnbEw9ZgUuPash9Ny7",
+              "tool_name": "wait_for_job"
+            }
+          },
+          "at_ms": 335
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_tool_call",
+            "data": {
+              "duration_ms": 10,
+              "error_code": "execution_error",
+              "status": "error",
+              "tool_call_id": "toolu_01NXU6bnbEw9ZgUuPash9Ny7",
+              "tool_name": "wait_for_job"
+            }
+          },
+          "at_ms": 345
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_tool_call_draft",
+            "data": {
+              "tool_call_id": "",
+              "tool_name": ""
+            }
+          },
+          "at_ms": 350
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_message_draft",
+            "data": {
+              "text": "The job"
+            }
+          },
+          "at_ms": 876
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_message_draft",
+            "data": {
+              "text": "The job failed with a **content_blocked** failure category,"
+            }
+          },
+          "at_ms": 995
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_message_draft",
+            "data": {
+              "text": "The job failed with a **content_blocked** failure category, meaning the model provider's content filter refused one of your inputs on content-policy"
+            }
+          },
+          "at_ms": 1104
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_message_draft",
+            "data": {
+              "text": "The job failed with a **content_blocked** failure category, meaning the model provider's content filter refused one of your inputs on content-policy grounds. The error message states the provider refused the input"
+            }
+          },
+          "at_ms": 1205
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_message_draft",
+            "data": {
+              "text": "The job failed with a **content_blocked** failure category, meaning the model provider's content filter refused one of your inputs on content-policy grounds. The error message states the provider refused the input but doesn't specify whether it was your first"
+            }
+          },
+          "at_ms": 1327
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_message_draft",
+            "data": {
+              "text": "The job failed with a **content_blocked** failure category, meaning the model provider's content filter refused one of your inputs on content-policy grounds. The error message states the provider refused the input but doesn't specify whether it was your first image, second image, or the"
+            }
+          },
+          "at_ms": 1429
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_message_delta",
+            "data": {
+              "delta": "The job failed with a **content_blocked** failure category, meaning the model provider's content filter refused one of your inputs on content-policy grounds. The error message states the provider refused the input but doesn't specify whether it was your first image, second image, or the prompt—only that retrying the same input will not succeed."
+            }
+          },
+          "at_ms": 1551
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_message_done",
+            "data": {
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 157,
+                "total_tokens": 165,
+                "cache_read_input_tokens": 92198,
+                "cache_creation_input_tokens": 1352,
+                "charge_micro_usd": 11703,
+                "priced_rounds": 2,
+                "unpriced_rounds": 0
+              }
+            }
+          },
+          "at_ms": 1557
+        }
+      ]
+    },
+    {
+      "message_id": "ef8d43f7-7a2b-42f5-8267-92c482ec9a84",
+      "request": {
+        "content": "Use wait_for_job for a different job, 22222222-2222-4222-8222-222222222222. What file is missing? Will uploading it again guarantee success? Give me one sentence in plain English. Don't edit or rerun."
+      },
+      "response": [
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_tool_call_draft",
+            "data": {
+              "tool_call_id": "toolu_01Y9M37TB86wvsnzAfCjEb2u",
+              "tool_name": "wait_for_job"
+            }
+          },
+          "at_ms": 0
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_tool_call",
+            "data": {
+              "status": "running",
+              "tool_call_id": "toolu_01Y9M37TB86wvsnzAfCjEb2u",
+              "tool_name": "wait_for_job"
+            }
+          },
+          "at_ms": 330
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_tool_call",
+            "data": {
+              "duration_ms": 12,
+              "error_code": "execution_error",
+              "status": "error",
+              "tool_call_id": "toolu_01Y9M37TB86wvsnzAfCjEb2u",
+              "tool_name": "wait_for_job"
+            }
+          },
+          "at_ms": 344
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_tool_call_draft",
+            "data": {
+              "tool_call_id": "",
+              "tool_name": ""
+            }
+          },
+          "at_ms": 352
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_message_draft",
+            "data": {
+              "text": "The"
+            }
+          },
+          "at_ms": 871
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_message_draft",
+            "data": {
+              "text": "The workflow is missing the file `reference.png`, but uploading it again will not guarantee"
+            }
+          },
+          "at_ms": 976
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_message_draft",
+            "data": {
+              "text": "The workflow is missing the file `reference.png`, but uploading it again will not guarantee success—you must attach it to the chat so"
+            }
+          },
+          "at_ms": 1101
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_message_draft",
+            "data": {
+              "text": "The workflow is missing the file `reference.png`, but uploading it again will not guarantee success—you must attach it to the chat so I can re-bind it"
+            }
+          },
+          "at_ms": 1211
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_message_draft",
+            "data": {
+              "text": "The workflow is missing the file `reference.png`, but uploading it again will not guarantee success—you must attach it to the chat so I can re-bind it to the load node with the correct filename"
+            }
+          },
+          "at_ms": 1315
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_message_delta",
+            "data": {
+              "delta": "The workflow is missing the file `reference.png`, but uploading it again will not guarantee success—you must attach it to the chat so I can re-bind it to the load node with the correct filename before retrying the run."
+            }
+          },
+          "at_ms": 1370
+        },
+        {
+          "kind": "event",
+          "event": {
+            "type": "agent_message_done",
+            "data": {
+              "usage": {
+                "input_tokens": 8,
+                "output_tokens": 126,
+                "total_tokens": 134,
+                "cache_read_input_tokens": 92410,
+                "cache_creation_input_tokens": 1345,
+                "charge_micro_usd": 11561,
+                "priced_rounds": 2,
+                "unpriced_rounds": 0
+              }
+            }
+          },
+          "at_ms": 1376
+        }
+      ]
+    }
+  ]
+}

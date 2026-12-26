@@ -1,13 +1,9 @@
-import type { ZodError } from 'zod'
+import type { ZodError, z } from 'zod'
 
 import { transformInputSpecV1ToV2 } from '#/migration'
 import type {
-  InputSpec as InputSpecV2,
-  OutputSpec as OutputSpecV2
-} from '#/schemas/nodeDefSchemaV2'
-import type {
   ComfyInputsSpec,
-  DynamicControlType
+  DynamicControlType,
 } from '#/schemas/nodeDefSchema'
 import {
   isDynamicControlType,
@@ -15,8 +11,12 @@ import {
   zDynamicComboOption,
   zDynamicComboSpecV2,
   zDynamicGroupInputSpec,
-  zMatchTypeOptions
+  zMatchTypeOptions,
 } from '#/schemas/nodeDefSchema'
+import type {
+  InputSpec as InputSpecV2,
+  OutputSpec as OutputSpecV2,
+} from '#/schemas/nodeDefSchemaV2'
 
 interface DynamicControl {
   nestedInputs: (spec: InputSpecV2) => ComfyInputsSpec[]
@@ -28,7 +28,7 @@ const none = () => []
 export type InputSpecDiagnosticSink = (
   spec: InputSpecV2,
   error: ZodError,
-  optionIndex?: number
+  optionIndex?: number,
 ) => void
 
 function splitSlotTypes(type: unknown): string[] {
@@ -41,76 +41,77 @@ function splitSlotTypes(type: unknown): string[] {
 }
 
 export function createInputSpecInterpreter(
-  warnSpecDrift: InputSpecDiagnosticSink
+  warnSpecDrift: InputSpecDiagnosticSink,
+  { skipValidation = () => false }: { skipValidation?: () => boolean } = {},
 ) {
+  function parseSpec<T>(
+    schema: z.ZodType<T>,
+    spec: InputSpecV2,
+    option?: { option: unknown; index: number },
+  ): T[] {
+    const value = option ? option.option : spec
+    if (skipValidation()) return [value as T]
+
+    const parsed = schema.safeParse(value)
+    if (parsed.success) return [parsed.data]
+    warnSpecDrift(spec, parsed.error, option?.index)
+    return []
+  }
+
   const parsedOptionCache = new WeakMap<
     object,
     ReturnType<typeof zDynamicComboOption.safeParse>
   >()
-  function parseDynamicComboOptions(
-    spec: InputSpecV2
-  ): { key: string; inputs: ComfyInputsSpec }[] {
-    const parsed = zDynamicComboSpecV2.safeParse(spec)
-    if (!parsed.success) {
-      warnSpecDrift(spec, parsed.error)
-      return []
-    }
 
-    return parsed.data.options.flatMap((option, index) => {
-      const cached =
-        typeof option === 'object' && option !== null
-          ? parsedOptionCache.get(option)
-          : undefined
-      const parsedOption = cached ?? zDynamicComboOption.safeParse(option)
-      if (!cached && typeof option === 'object' && option !== null)
-        parsedOptionCache.set(option, parsedOption)
-      if (!parsedOption.success) {
-        warnSpecDrift(spec, parsedOption.error, index)
-        return []
-      }
-      return [parsedOption.data]
-    })
+  function parseDynamicComboOptions(
+    spec: InputSpecV2,
+  ): { key: string; inputs: ComfyInputsSpec }[] {
+    return parseSpec(zDynamicComboSpecV2, spec).flatMap(({ options }) =>
+      options.flatMap((option, index) => {
+        if (skipValidation())
+          return [option as { key: string; inputs: ComfyInputsSpec }]
+
+        const cached =
+          typeof option === 'object' && option !== null
+            ? parsedOptionCache.get(option)
+            : undefined
+        const parsedOption = cached ?? zDynamicComboOption.safeParse(option)
+        if (!cached && typeof option === 'object' && option !== null)
+          parsedOptionCache.set(option, parsedOption)
+        if (!parsedOption.success) {
+          warnSpecDrift(spec, parsedOption.error, index)
+          return []
+        }
+        return [parsedOption.data]
+      }),
+    )
   }
 
   const dynamicControls = {
     COMFY_DYNAMICGROUP_V3: {
-      nestedInputs: (spec) => {
-        const parsed = zDynamicGroupInputSpec.safeParse([spec.type, spec])
-        if (!parsed.success) {
-          warnSpecDrift(spec, parsed.error)
-          return []
-        }
-        return [parsed.data[1].template]
-      },
-      ownTypes: none
+      nestedInputs: (spec) =>
+        parseSpec(zDynamicGroupInputSpec.def.items[1], spec).map(
+          ({ template }) => template,
+        ),
+      ownTypes: none,
     },
     COMFY_AUTOGROW_V3: {
-      nestedInputs: (spec) => {
-        const parsed = zAutogrowOptions.safeParse(spec)
-        if (!parsed.success) {
-          warnSpecDrift(spec, parsed.error)
-          return []
-        }
-        return [parsed.data.template.input]
-      },
-      ownTypes: none
+      nestedInputs: (spec) =>
+        parseSpec(zAutogrowOptions, spec).map(({ template }) => template.input),
+      ownTypes: none,
     },
     COMFY_DYNAMICCOMBO_V3: {
       nestedInputs: (spec) =>
         parseDynamicComboOptions(spec).map(({ inputs }) => inputs),
-      ownTypes: none
+      ownTypes: none,
     },
     COMFY_MATCHTYPE_V3: {
       nestedInputs: none,
-      ownTypes: (spec) => {
-        const parsed = zMatchTypeOptions.safeParse(spec)
-        if (!parsed.success) {
-          warnSpecDrift(spec, parsed.error)
-          return []
-        }
-        return splitSlotTypes(parsed.data.template.allowed_types)
-      }
-    }
+      ownTypes: (spec) =>
+        parseSpec(zMatchTypeOptions, spec).flatMap(({ template }) =>
+          splitSlotTypes(template.allowed_types),
+        ),
+    },
   } satisfies Record<DynamicControlType, DynamicControl>
 
   function dynamicControlFor(spec: InputSpecV2): DynamicControl | undefined {
@@ -134,7 +135,7 @@ export function createInputSpecInterpreter(
   function* toInputSpecsV2(inputs: ComfyInputsSpec): Generator<InputSpecV2> {
     const groups = [
       { specs: inputs.required, isOptional: false },
-      { specs: inputs.optional, isOptional: true }
+      { specs: inputs.optional, isOptional: true },
     ]
     for (const { specs, isOptional } of groups) {
       for (const [name, specV1] of Object.entries(specs ?? {})) {
@@ -159,7 +160,7 @@ export function createInputSpecInterpreter(
   }
 
   function dynamicComboOptionTypes(
-    spec: InputSpecV2
+    spec: InputSpecV2,
   ): { key: string; types: string[] }[] {
     if (spec.type !== 'COMFY_DYNAMICCOMBO_V3') return []
 
@@ -167,30 +168,26 @@ export function createInputSpecInterpreter(
       key,
       types: [...toInputSpecsV2(inputs)]
         .flatMap(inputSpecTree)
-        .flatMap(ownSlotTypes)
+        .flatMap(ownSlotTypes),
     }))
   }
 
   function matchTypeTemplate(
-    spec: InputSpecV2
+    spec: InputSpecV2,
   ): { templateId: string; allowedTypes: string[] } | undefined {
     if (spec.type !== 'COMFY_MATCHTYPE_V3') return undefined
 
-    const parsed = zMatchTypeOptions.safeParse(spec)
-    if (!parsed.success) {
-      warnSpecDrift(spec, parsed.error)
-      return undefined
-    }
-
-    return {
-      templateId: parsed.data.template.template_id,
-      allowedTypes: splitSlotTypes(parsed.data.template.allowed_types)
-    }
+    return parseSpec(zMatchTypeOptions, spec)
+      .map(({ template }) => ({
+        templateId: template.template_id,
+        allowedTypes: splitSlotTypes(template.allowed_types),
+      }))
+      .at(0)
   }
 
   /** Top-level and nested input specs, deduped by name with the first occurrence kept. */
   function flattenInputSpecs(
-    inputs: Record<string, InputSpecV2>
+    inputs: Record<string, InputSpecV2>,
   ): InputSpecV2[] {
     const seenNames = new Set<string>()
     return Object.values(inputs)
@@ -211,7 +208,7 @@ export function createInputSpecInterpreter(
   function collectSearchableOutputTypes(
     outputs: OutputSpecV2[],
     inputs: Record<string, InputSpecV2>,
-    outputMatchTypes: (string | undefined)[] | undefined
+    outputMatchTypes: (string | undefined)[] | undefined,
   ): string[] {
     if (!outputs.some((output) => output.type === 'COMFY_MATCHTYPE_V3')) {
       return outputs.flatMap((output) => splitSlotTypes(output.type))
@@ -224,7 +221,7 @@ export function createInputSpecInterpreter(
 
       const seen = allowedTypesByTemplate.get(template.templateId) ?? []
       allowedTypesByTemplate.set(template.templateId, [
-        ...new Set([...seen, ...template.allowedTypes])
+        ...new Set([...seen, ...template.allowedTypes]),
       ])
     }
 
@@ -246,6 +243,6 @@ export function createInputSpecInterpreter(
     matchTypeTemplate,
     flattenInputSpecs,
     collectSearchableInputTypes,
-    collectSearchableOutputTypes
+    collectSearchableOutputTypes,
   }
 }

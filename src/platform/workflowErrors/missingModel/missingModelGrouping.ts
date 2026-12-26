@@ -3,7 +3,7 @@ import { sumBy } from 'es-toolkit'
 import type {
   MissingModelCandidate,
   MissingModelGroup,
-  MissingModelViewModel
+  MissingModelViewModel,
 } from '@/platform/workflowErrors/missingModel/types'
 
 const UNSUPPORTED = Symbol('unsupported')
@@ -14,7 +14,7 @@ export function countMissingModels(groups: MissingModelGroup[]): number {
 
 export function groupMissingModelCandidates(
   candidates: MissingModelCandidate[] | null | undefined,
-  isCloud: boolean
+  isCloud: boolean,
 ): MissingModelGroup[] {
   if (!candidates?.length) return []
 
@@ -35,7 +35,7 @@ export function groupMissingModelCandidates(
     } else {
       map.set(groupKey, {
         candidates: [candidate],
-        isAssetSupported: candidate.isAssetSupported
+        isAssetSupported: candidate.isAssetSupported,
       })
     }
   }
@@ -50,31 +50,35 @@ export function groupMissingModelCandidates(
     })
     .map(([key, { candidates: groupCandidates, isAssetSupported }]) => ({
       directory: typeof key === 'string' ? key : null,
+      isAssetSupported,
       models: groupCandidatesByName(groupCandidates),
-      isAssetSupported
     }))
 }
 
 function groupCandidatesByName(
-  candidates: MissingModelCandidate[]
+  candidates: MissingModelCandidate[],
 ): MissingModelViewModel[] {
   const map = new Map<string, MissingModelViewModel>()
   for (const c of candidates) {
     const existing = map.get(c.name)
     if (existing) {
+      existing.replacements = existing.replacements?.filter((replacement) =>
+        c.replacements?.includes(replacement),
+      )
       if (c.nodeId) {
         existing.referencingNodes.push({
           nodeId: c.nodeId,
-          widgetName: c.widgetName
+          widgetName: c.widgetName,
         })
       }
     } else {
       map.set(c.name, {
         name: c.name,
         representative: c,
+        replacements: c.replacements,
         referencingNodes: c.nodeId
           ? [{ nodeId: c.nodeId, widgetName: c.widgetName }]
-          : []
+          : [],
       })
     }
   }

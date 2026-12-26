@@ -43,9 +43,6 @@
       "path": "src/platform/workflow/core/utils/workflowId.ts"
     },
     {
-      "path": "src/platform/workflow/core/utils/workflowToClipboardItems.ts"
-    },
-    {
       "path": "src/platform/workflow/management/composables/**"
     },
     {
@@ -71,6 +68,15 @@
     },
     {
       "path": "src/utils/syncUtil.ts"
+    },
+    {
+      "path": "src/core/graph/rootGraphRelease.ts"
+    },
+    {
+      "path": "src/platform/workflow/management/workflowOwningRootGraph.ts"
+    },
+    {
+      "path": "src/platform/workflow/management/viewedRootGraph.ts"
     }
   ],
   "publicEntryPoints": [],
@@ -90,11 +96,9 @@
       ]
     },
     {
-      "name": "Workflow actions, ids, and clipboard conversion act on the active workflow",
+      "name": "Workflow actions and ids act on the active workflow",
       "checks": [
         "src/platform/workflow/core/services/workflowActionsService.test.ts",
-        "src/platform/workflow/core/utils/workflowToClipboardItems.test.ts",
-        "src/platform/workflow/core/utils/workflowToClipboardItems.integration.test.ts",
         "src/platform/workflow/core/utils/workflowId.test.ts"
       ]
     },
