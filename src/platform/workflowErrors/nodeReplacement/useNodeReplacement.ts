@@ -492,6 +492,11 @@ function replaceWithMapping(
   }
 
   try {
+    newNode.onAdded?.(nodeGraph)
+  } catch (error) {
+    console.error(`Failed to add replacement node ${newNode.id}`, error)
+  }
+  try {
     nodeGraph.onNodeAdded?.(newNode)
   } catch (error) {
     console.error(`Failed to notify replacement node ${newNode.id}`, error)
