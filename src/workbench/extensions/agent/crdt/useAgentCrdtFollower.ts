@@ -1221,6 +1221,24 @@ function startAgentCrdtFollower(
     recordUnsynced()
   }
 
+  // A restored deletion the host did not apply leaves its interior in the
+  // document; the projection builds it again once the hold lifts.
+  const settleRestoredDeletes = (
+    outcome: BatchOutcome,
+    workflowId: string,
+  ): void => {
+    const applied =
+      outcome.state === 'acknowledged' ? outcome.result.applied : []
+    const rebuilt = projection.settleRestoredDeletes(
+      workflowId,
+      outcome.ops,
+      new Set(applied),
+    )
+    if (!rebuilt) return
+    reportMaterialized(workflowId, rebuilt.createdNodeIds)
+    if (rebuilt.failureCount > 0) markProjectionStale(workflowId)
+  }
+
   const settleHumanOps = (
     outcome: BatchOutcome,
     workflowId: string | null,
@@ -1248,15 +1266,7 @@ function startAgentCrdtFollower(
           readBack,
         )
       if (readBack && readBack.failureCount > 0) markProjectionStale(workflowId)
-      const rebuilt = projection.settleRestoredDeletes(
-        workflowId,
-        outcome.ops,
-        new Set(outcome.state === 'acknowledged' ? outcome.result.applied : []),
-      )
-      if (rebuilt) {
-        reportMaterialized(workflowId, rebuilt.createdNodeIds)
-        if (rebuilt.failureCount > 0) markProjectionStale(workflowId)
-      }
+      settleRestoredDeletes(outcome, workflowId)
     }
     if (outcome.state === 'acknowledged') compensateAcknowledgedOps(outcome)
     if (disposition === 'discarded') recordUnsynced()
