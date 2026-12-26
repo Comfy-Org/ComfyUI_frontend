@@ -124,6 +124,14 @@ interface PendingSendBackupInput {
   knownTurnIds?: readonly string[]
 }
 
+interface RemovedSlot {
+  before: string
+  after?: string
+  file?: File
+}
+
+export type RemovedSlots = ReadonlyMap<string, RemovedSlot>
+
 export interface GateHoldSnapshot {
   prompt: ComposerPrompt
   attachments: ComposerAttachment[]
@@ -131,6 +139,7 @@ export interface GateHoldSnapshot {
   targetInstanceId: string | null
   promptOrigin: AgentInputMethod
   starterPrompt: AgentStarterPromptSource | null
+  removedSlots?: RemovedSlots
   external?: boolean
 }
 
@@ -147,6 +156,7 @@ interface KeptDraft {
   origin: AgentInputMethod
   starterPrompt: AgentStarterPromptSource | null
   prefill: PrefillState
+  removedSlots: RemovedSlots
 }
 
 interface CapturedReferenceInsertion {
@@ -219,6 +229,7 @@ function emptyKeptDraft(): KeptDraft {
     origin: 'typed',
     starterPrompt: null,
     prefill: NO_PREFILL,
+    removedSlots: new Map(),
   }
 }
 
@@ -372,6 +383,8 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   const pendingCaret = shallowRef<ComposerCaretRequest | null>(null)
   const prefill = shallowRef<PrefillState>(NO_PREFILL)
   const retiredAssets = new Set<string>()
+  let removedSlots = new Map<string, RemovedSlot>()
+  const attachmentFiles = new Map<string, File>()
   const thumbnailJobs = new Map<
     string,
     { source: string; controller: AbortController }
@@ -648,6 +661,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   function restorePrompt(
     next: ComposerPrompt,
     included: ComposerAttachment[] = attachments.value,
+    slots?: RemovedSlots,
   ): void {
     for (const attachment of included) {
       const current = assetsById.get(attachment.id)
@@ -665,6 +679,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       ensureThumbnail(restored)
     }
     attachmentIds.value = included.map(({ id }) => id)
+    if (slots) removedSlots = new Map(slots)
     resetPromptHistory()
     applyEditorPrompt(next)
     releaseUnusedAssets()
@@ -809,10 +824,21 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     )
       return false
     assetsById.set(attachment.id, { ...attachment })
-    attachmentIds.value = [...attachmentIds.value, attachment.id]
+    attachmentIds.value = insertAtRemovedSlot(attachment)
     ++revision.value
     ensureThumbnail(attachment)
     return true
+  }
+
+  function insertAtRemovedSlot(attachment: ComposerAttachment): string[] {
+    const ids = attachmentIds.value
+    const before = attachment.sourceKey
+      ? removedSlots.get(attachment.sourceKey)?.before
+      : undefined
+    if (attachment.sourceKey) removedSlots.delete(attachment.sourceKey)
+    const at = resolveSlotIndex(ids, before)
+    if (at < 0) return [...ids, attachment.id]
+    return [...ids.slice(0, at), attachment.id, ...ids.slice(at)]
   }
 
   function attachmentsOwning(
@@ -908,12 +934,109 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       })
   }
 
+  function slotRef(id: string): string {
+    return assetsById.get(id)?.sourceKey ?? id
+  }
+
+  function resolveSlotIndex(
+    ids: readonly string[],
+    ref: string | undefined,
+  ): number {
+    const seen = new Set<string>()
+    while (ref !== undefined && !seen.has(ref)) {
+      seen.add(ref)
+      const at = ids.findIndex((id) => slotRef(id) === ref)
+      if (at >= 0) return at
+      ref = removedSlots.get(ref)?.before
+    }
+    return -1
+  }
+
+  function refAfter(
+    ref: string,
+    nextId: string | undefined,
+  ): string | undefined {
+    if (!nextId) return undefined
+    for (const [key, slot] of removedSlots)
+      if (key !== ref && slot.after === ref) return key
+    return slotRef(nextId)
+  }
+
+  function forwardSlotsAnchoredTo(
+    ref: string,
+    before: string | undefined,
+    after: string | undefined,
+  ): void {
+    for (const [key, slot] of removedSlots) {
+      const anchoredBefore = slot.before === ref
+      if (!anchoredBefore && slot.after !== ref) continue
+      removedSlots.set(key, {
+        ...slot,
+        before: anchoredBefore ? (before ?? ref) : slot.before,
+        after: slot.after === ref ? after : slot.after,
+      })
+    }
+  }
+
+  function rememberRemovedSlot(id: string, remember: boolean): void {
+    const ids = attachmentIds.value
+    const index = ids.indexOf(id)
+    if (index < 0) return
+    const ref = slotRef(id)
+    const before = refAfter(ref, ids[index + 1])
+    const after = index > 0 ? slotRef(ids[index - 1]) : undefined
+    const sourceKey = assetsById.get(id)?.sourceKey
+    if (!sourceKey || !remember)
+      return forwardSlotsAnchoredTo(ref, before, after)
+    if (!before) {
+      removedSlots.delete(sourceKey)
+      return
+    }
+    removedSlots.set(sourceKey, {
+      before,
+      after,
+      file: attachmentFiles.get(id),
+    })
+  }
+
+  function removedSourceKeys(): string[] {
+    return Array.from(removedSlots.keys())
+  }
+
+  function removedSourceFiles(): { key: string; file: File }[] {
+    return Array.from(removedSlots).flatMap(([key, { file }]) =>
+      file ? [{ key, file }] : [],
+    )
+  }
+
+  function removedSlotSnapshot(): RemovedSlots {
+    return new Map(removedSlots)
+  }
+
+  function recordAttachmentFile(id: string, file: File): void {
+    if (assetsById.has(id)) attachmentFiles.set(id, file)
+  }
+
+  function attachmentFile(id: string): File | undefined {
+    return attachmentFiles.get(id)
+  }
+
   function removeAttachment(id: string): void {
+    dropAttachment(id, true)
+  }
+
+  function discardAttachment(id: string): void {
+    dropAttachment(id, false)
+  }
+
+  function dropAttachment(id: string, rememberSlot: boolean): void {
+    rememberRemovedSlot(id, rememberSlot)
     if (!isAssetRetained(id)) {
       cancelThumbnail(id)
       const attachment = assetsById.get(id)
       if (attachment) revokePreview(attachment)
       assetsById.delete(id)
+      attachmentFiles.delete(id)
       retiredAssets.add(id)
     }
     if (attachmentIds.value.includes(id)) {
@@ -971,6 +1094,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
         cancelThumbnail(id)
         revokePreview(attachment)
         assetsById.delete(id)
+        attachmentFiles.delete(id)
         retiredAssets.add(id)
       }
   }
@@ -1000,6 +1124,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       targetInstanceId: null,
       promptOrigin: promptOrigin.value,
       starterPrompt: starterPrompt.value,
+      removedSlots: removedSlotSnapshot(),
     },
     backup: PendingSendBackupInput = {},
   ): number {
@@ -1049,6 +1174,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     starterPrompt.value = null
     prefill.value = NO_PREFILL
     attachmentIds.value = []
+    removedSlots = new Map()
     updateDraft({ text: '', references: [] })
     insertionPoint.value = { textOffset: 0, referenceIndex: 0 }
     releaseUnusedAssets()
@@ -1089,6 +1215,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       origin: promptOrigin.value,
       starterPrompt: starterPrompt.value,
       prefill: prefill.value,
+      removedSlots: new Map(removedSlots),
     })
     trimKeptDrafts(preserveAssetIds)
   }
@@ -1102,6 +1229,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     promptOrigin.value = kept.origin
     starterPrompt.value = kept.starterPrompt
     prefill.value = kept.prefill
+    removedSlots = new Map(kept.removedSlots)
     insertionPoint.value = {
       textOffset: prompt.value.text.length,
       referenceIndex: prompt.value.references.length,
@@ -1148,6 +1276,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       origin: snapshot.promptOrigin,
       starterPrompt: snapshot.starterPrompt,
       prefill: NO_PREFILL,
+      removedSlots: new Map(snapshot.removedSlots),
     })
     trimKeptDrafts()
     persistDraft(key)
@@ -1751,6 +1880,12 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     referenceAttachment,
     updateAttachment,
     removeAttachment,
+    discardAttachment,
+    removedSourceKeys,
+    removedSourceFiles,
+    removedSlotSnapshot,
+    recordAttachmentFile,
+    attachmentFile,
     retainAssets,
     transferRetainedAssets,
     releaseRetainedAssets,
