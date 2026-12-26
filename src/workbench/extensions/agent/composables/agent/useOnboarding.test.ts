@@ -5,17 +5,23 @@ import { nextTick, ref } from 'vue'
 
 import { AGENT_ONBOARDED_SCOPES_SETTING_ID } from '@/platform/settings/constants/agent'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { adoptUserScopedAgentFlags } from '@/platform/workflow/persistence/base/storageIO'
+import {
+  setStorageAccountSubject,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
 
 import type { CoachStep } from './useOnboarding'
 import type * as OnboardingModule from './useOnboarding'
 import {
-  adoptSharedOnboardingFlag,
   hasSeenCoach,
   resetCoach,
   scopedOnboardingKey,
   useOnboarding,
 } from './useOnboarding'
+
+vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 const KEY = 'test.onboarded'
 const STEPS: CoachStep[] = Array.from({ length: 4 }, (_, index) => ({
@@ -181,14 +187,6 @@ describe('useOnboarding', () => {
     expect(resumed.step.value).toEqual(STEPS[0])
   })
 
-  it('honors the existing default completion key', () => {
-    localStorage.setItem('Comfy.AgentPanel.onboarded', 'true')
-    const tour = useOnboarding(STEPS)
-    expect(tour.active.value).toBe(false)
-    tour.next()
-    expect(tour.index.value).toBe(0)
-  })
-
   it('reflects translated step updates without resetting progress', () => {
     const steps = ref(STEPS)
     const tour = useOnboarding(steps, KEY)
@@ -201,9 +199,11 @@ describe('useOnboarding', () => {
     expect(tour.step.value.title).toBe('Translated Card 2')
   })
 
-  it('scopes the stored flag to the account and workspace', () => {
-    expect(scopedOnboardingKey('user-a', 'workspace-a')).toBe(
-      'Comfy.AgentPanel.onboarded.user-a.workspace-a',
+  it('scopes the stored flag to the signed-in account and workspace', () => {
+    setStorageAccountSubject('user-a')
+
+    expect(scopedOnboardingKey('user-a', 'personal')).toBe(
+      StorageKeys.agentOnboarded('user-a:personal'),
     )
   })
 
@@ -212,40 +212,48 @@ describe('useOnboarding', () => {
     expect(scopedOnboardingKey('user-a', null)).toBeNull()
   })
 
-  it('carries a device-wide flag onto the scope in front of the user', () => {
-    localStorage.setItem('Comfy.AgentPanel.onboarded', 'true')
+  it('carries the per-user flag onto the account scope in front of the user', () => {
+    setStorageAccountSubject('user-a')
+    localStorage.setItem('Comfy.AgentPanel.onboarded.user-a.personal', 'true')
 
-    adoptSharedOnboardingFlag('Comfy.AgentPanel.onboarded.user-a.workspace-a')
+    adoptUserScopedAgentFlags('user-a', 'personal')
 
     expect(
-      localStorage.getItem('Comfy.AgentPanel.onboarded.user-a.workspace-a'),
+      localStorage.getItem(StorageKeys.agentOnboarded('user-a:personal')),
     ).toBe('true')
-    expect(localStorage.getItem('Comfy.AgentPanel.onboarded')).toBeNull()
+    expect(
+      localStorage.getItem('Comfy.AgentPanel.onboarded.user-a.personal'),
+    ).toBeNull()
   })
 
-  it('leaves a workspace the user has not seen clear of the old flag', () => {
-    localStorage.setItem('Comfy.AgentPanel.onboarded', 'true')
-    adoptSharedOnboardingFlag('Comfy.AgentPanel.onboarded.user-a.workspace-a')
+  it('leaves another workspace clear of a flag the user earned elsewhere', () => {
+    setStorageAccountSubject('user-a')
+    localStorage.setItem(
+      'Comfy.AgentPanel.onboarded.user-a.workspace-a',
+      'true',
+    )
 
-    adoptSharedOnboardingFlag('Comfy.AgentPanel.onboarded.user-a.workspace-b')
+    adoptUserScopedAgentFlags('user-a', 'personal')
 
     expect(
-      localStorage.getItem('Comfy.AgentPanel.onboarded.user-a.workspace-b'),
+      localStorage.getItem(StorageKeys.agentOnboarded('user-a:personal')),
     ).toBeNull()
   })
 
   it('runs the tour again for another account in the same browser and workspace', async () => {
+    setStorageAccountSubject('user-a')
     const first = useOnboarding(
       STEPS,
-      scopedOnboardingKey('user-a', 'workspace-a')!,
+      scopedOnboardingKey('user-a', 'personal')!,
     )
     first.finish()
     expect(first.active.value).toBe(false)
     await nextTick()
 
+    setStorageAccountSubject('user-b')
     const second = useOnboarding(
       STEPS,
-      scopedOnboardingKey('user-b', 'workspace-a')!,
+      scopedOnboardingKey('user-b', 'personal')!,
     )
 
     expect(second.active.value).toBe(true)

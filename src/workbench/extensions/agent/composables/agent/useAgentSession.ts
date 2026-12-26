@@ -17,19 +17,21 @@ import type {
   AgentWorkflowBindSource,
   AgentWorkflowSyncErrorCode,
 } from '@comfyorg/telemetry/types'
-import { useIntervalFn } from '@vueuse/core'
+import { until, useIntervalFn } from '@vueuse/core'
 import { delay, xor } from 'es-toolkit'
 import { computed, ref, shallowReactive, watch } from 'vue'
 import { ZodError } from 'zod'
 import type { infer as ZodInfer } from 'zod'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
+import type { StorageWriteOutcome } from '@/base/storage/safeStorage'
 import { i18n } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
 import {
   getAccountStorageScope,
+  getAccountStorageSubject,
   StorageKeys,
 } from '@/platform/workflow/persistence/base/storageKeys'
 import { findLast } from '@/utils/arrayUtil'
@@ -710,8 +712,59 @@ export function useAgentSession(deps: AgentSessionDeps) {
     workspaceId,
     workflow,
   } = deps
-  const threadStorageKey = (): string =>
-    StorageKeys.agentThread(getAccountStorageScope())
+  let loadGeneration = 0
+  let accountGeneration = 0
+  const scope = computed(() =>
+    isCloud && typeof getAccountStorageSubject() !== 'string'
+      ? null
+      : getAccountStorageScope(),
+  )
+  const owner = ref(scope.value)
+  const pendingThread = ref<string | null>()
+
+  function ownedThreadKey(): string | null {
+    return owner.value !== null && scope.value === owner.value
+      ? StorageKeys.agentThread(owner.value)
+      : null
+  }
+
+  function readStoredThread(): string | null {
+    if (pendingThread.value !== undefined) return pendingThread.value
+    const key = ownedThreadKey()
+    return key === null ? null : safeLocalStorage.getItem(key)
+  }
+
+  function writeStoredThread(
+    threadId: string | null,
+  ): StorageWriteOutcome | null {
+    if (owner.value === null) {
+      pendingThread.value = threadId
+      return null
+    }
+    const key = ownedThreadKey()
+    if (key === null) return null
+    if (threadId !== null) return safeLocalStorage.write(key, threadId)
+    safeLocalStorage.removeItem(key)
+    return null
+  }
+
+  watch(
+    getAccountStorageSubject,
+    (next, previous) => {
+      if (typeof previous === 'string' && next !== previous) {
+        owner.value = null
+        pendingThread.value = undefined
+        accountGeneration++
+        loadGeneration++
+      }
+      if (owner.value !== null || scope.value === null) return
+      owner.value = scope.value
+      if (pendingThread.value === undefined) return
+      writeStoredThread(pendingThread.value)
+      pendingThread.value = undefined
+    },
+    { flush: 'sync' },
+  )
   clearLegacyAgentStorage()
 
   const conversationStore = useAgentConversationStore()
@@ -1081,12 +1134,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function initializeWorkflowContext(hasThread: boolean): void {
     workflow?.initialize?.(hasThread)
-    // The binding only outlives a remount together with its thread: a page
-    // with no surviving thread has no resumed turn the binding could serve.
-    if (
-      conversationStore.threadId === null &&
-      safeLocalStorage.getItem(threadStorageKey()) === null
-    ) {
+    if (conversationStore.threadId === null && readStoredThread() === null) {
       rememberedWorkflowId = null
       boundWorkflowId.value = null
     }
@@ -1132,25 +1180,37 @@ export function useAgentSession(deps: AgentSessionDeps) {
         },
       )
     }
-    const surviving = conversationStore.threadId
-    const stored =
-      conversationStore.messages.length === 0
-        ? safeLocalStorage.getItem(threadStorageKey())
-        : null
-    const initialThreadId = surviving ?? stored
-    if (surviving !== null) drainPendingAskNotices(surviving)
-    initializeWorkflowContext(initialThreadId !== null)
     unsubscribe = events.subscribe(onRaw)
     if (events.onStatus) unsubscribeStatus = events.onStatus(onStatus)
     unsubscribeSnapshotSettled = conversationStore.onSnapshotTurnSettled(
       (turn) => void reconcileSettledSnapshotTurn(turn),
     ).off
+    void initializeThread(restore)
+  }
+
+  async function initializeThread(restore: boolean): Promise<void> {
+    const generation = advanceLoadGeneration()
+    const isCurrent = () =>
+      !stopped &&
+      generation === loadGeneration &&
+      ownedGeneration === sessionGeneration
+    if (owner.value === null) {
+      initializeWorkflowContext(false)
+      await until(owner).not.toBeNull()
+    }
+    if (!isCurrent()) return
+    const surviving = conversationStore.threadId
+    const stored =
+      conversationStore.messages.length === 0 ? readStoredThread() : null
+    const initialThreadId = surviving ?? stored
+    if (surviving !== null) drainPendingAskNotices(surviving)
+    initializeWorkflowContext(initialThreadId !== null)
     if (!restore) return
     if (initialThreadId === null) {
       onThreadActivated?.(null)
       return
     }
-    void restoreInitialThread(initialThreadId, surviving)
+    await restoreInitialThread(initialThreadId, surviving, isCurrent)
   }
 
   async function withHydrating<T>(
@@ -1184,10 +1244,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
   async function restoreInitialThread(
     initialThreadId: string,
     surviving: string | null,
+    isCurrent: () => boolean,
   ): Promise<void> {
-    const generation = advanceLoadGeneration()
-    const isCurrent = () =>
-      generation === loadGeneration && ownedGeneration === sessionGeneration
     return await withHydrating(
       initialThreadId,
       async () => {
@@ -1665,8 +1723,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function forgetMissingThread(threadId: string, clearActive: boolean): void {
     invalidateChat(threadId)
     deletedThreads.add(threadId)
-    if (safeLocalStorage.getItem(threadStorageKey()) === threadId)
-      safeLocalStorage.removeItem(threadStorageKey())
+    if (readStoredThread() === threadId) writeStoredThread(null)
     if (clearActive && conversationStore.threadId === threadId) {
       resetToBlankChat()
       onThreadActivated?.(null)
@@ -1934,8 +1991,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       deletedThreads.add(threadId)
       if (conversationStore.threadId === threadId)
         conversationStore.setThreadId(null)
-      if (safeLocalStorage.getItem(threadStorageKey()) === threadId)
-        safeLocalStorage.removeItem(threadStorageKey())
+      if (readStoredThread() === threadId) writeStoredThread(null)
       return false
     }
     const diagnostics = describeAgentRequestFailure(error)
@@ -2438,11 +2494,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       () => onThreadActivated?.(ack.thread_id),
       'agent_thread_activated_callback_failed',
     )
-    const threadPersistence = safeLocalStorage.write(
-      threadStorageKey(),
-      ack.thread_id,
-    )
-    if (threadPersistence.result !== 'ok')
+    const threadPersistence = writeStoredThread(ack.thread_id)
+    if (threadPersistence !== null && threadPersistence.result !== 'ok')
       reportAcceptedTurnSideEffectFailure(
         threadPersistence.error,
         'agent_thread_persistence_failed',
@@ -2843,6 +2896,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     threadAtSend: string
     generation: number
   }): Promise<false> {
+    if (scope.value !== owner.value) return false
     releaseDisownedWorkflow(sentContext, error)
     let conflict: { reattached: boolean } | null = null
     if (isDeletedThreadOrigin(origin)) {
@@ -3352,6 +3406,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
     if (!resolved) return false
     const generation = loadGeneration
+    const accountGenerationAtSend = accountGeneration
     const skillScopeAtSend = skillPacks.scope
     const threadAtSend = origin.kind === 'thread' ? origin.threadId : 'new'
     const workspaceIdAtSend = currentWorkspaceId()
@@ -3428,6 +3483,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
         modelSelectionAtSend,
       })
       if (!posted) return false
+      if (
+        accountGenerationAtSend !== accountGeneration ||
+        scope.value !== owner.value
+      )
+        return false
       accepted = true
       runAcceptedTurnSideEffect(
         () => onAccepted?.(),
@@ -3449,6 +3509,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         boundAtSend,
       })
     } catch (error) {
+      if (accountGenerationAtSend !== accountGeneration) return false
       return recoverFailedSend({
         sendId,
         origin,
@@ -4215,7 +4276,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
   }
 
-  let loadGeneration = 0
   let refusedTurnReattachGeneration = 0
 
   function clearUnactivatedThread(blankChatId?: string): void {
@@ -4233,7 +4293,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function resetToBlankChat(blankChatId?: string): void {
     clearUnactivatedThread(blankChatId)
     onThreadActivated?.(null)
-    safeLocalStorage.removeItem(threadStorageKey())
+    writeStoredThread(null)
   }
 
   function newChat(
@@ -4254,7 +4314,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function activateLoadedThread(threadId: string): void {
     drainPendingAskNotices(threadId)
-    safeLocalStorage.setItem(threadStorageKey(), threadId)
+    writeStoredThread(threadId)
     onThreadActivated?.(threadId)
   }
 
@@ -5935,7 +5995,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     pruneSkillTurns()
     onThreadActivated?.(null)
     forgetBinding()
-    safeLocalStorage.removeItem(threadStorageKey())
+    writeStoredThread(null)
   }
 
   const isSending = computed(() => conversationStore.hasSendingPendingSend)

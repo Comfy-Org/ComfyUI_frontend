@@ -1,10 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
+import {
+  getAccountStorageScope,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
+
 import '@/workbench/extensions/agent/agentPanel.css'
 
 import RunNoticeBanner from './RunNoticeBanner.vue'
 
-const DISMISSED_STORAGE_KEY = 'Comfy.AgentPanel.runNoticeDismissed'
+const DISMISSED_STORAGE_KEY = StorageKeys.agentRunNoticeDismissed(
+  getAccountStorageScope(),
+)
 
 // The banner hides itself for good once dismissed, and the flag is shared
 // localStorage rather than a prop. Clearing it per story keeps a dismissal in

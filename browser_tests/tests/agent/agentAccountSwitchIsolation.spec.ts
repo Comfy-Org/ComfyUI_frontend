@@ -1,16 +1,19 @@
 import type { AgentMessage } from '@comfyorg/ingest-types'
 import { agentConsentAccountSwitchTest as test } from '@e2e/fixtures/agentConsentAccountSwitchFixture'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
 
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 const THREAD_ID = 'd4c016c4-3b8c-44cf-97de-1ae27e43e718'
 const TURN_ID = '3818ba00-d772-4a3f-98c1-9312725b577d'
 const ACCOUNT_A_MESSAGE = 'Message sent as the boot account'
 const ACCOUNT_A_DRAFT = 'Unsent draft typed as the boot account'
-const ACCOUNT_B_COACH_SEEN_KEY =
-  'Comfy.AgentPanel.onboarded.test-user-b.ws-personal'
+const ACCOUNT_B_COACH_SEEN_KEY = StorageKeys.agentOnboarded(
+  agentStorageScope('personal', 'test-user-b'),
+)
 
 test.describe(
   'Agent panel after an account switch in an open browser',

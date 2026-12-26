@@ -24,6 +24,10 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 }))
 
 import { i18n } from '@/i18n'
+import {
+  getAccountStorageScope,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
@@ -667,7 +671,9 @@ describe('AgentPanel', () => {
 
       expect(screen.queryByRole('note')).toBeNull()
       expect(
-        localStorage.getItem('Comfy.AgentPanel.runNoticeDismissed'),
+        localStorage.getItem(
+          StorageKeys.agentRunNoticeDismissed(getAccountStorageScope()),
+        ),
       ).toBeNull()
     },
   )

@@ -1,8 +1,10 @@
 import { agentConsentTelemetryTest as telemetryTest } from '@e2e/fixtures/agentConsentTelemetryFixture'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 test.describe(
   'Agent activation consent boundary',
@@ -13,7 +15,7 @@ test.describe(
       initialLocalStorage: {
         'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
           'true',
-        'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal': 'true',
+        [StorageKeys.agentOnboarded(agentStorageScope())]: 'true',
       },
     })
 
@@ -144,7 +146,7 @@ telemetryTest.describe(
       initialLocalStorage: {
         'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
           'true',
-        'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal': 'true',
+        [StorageKeys.agentOnboarded(agentStorageScope())]: 'true',
       },
     })
 
@@ -216,7 +218,7 @@ test.describe(
   'Fresh signed-in Agent: the launch card, then the coach',
   { tag: ['@cloud', '@ui'] },
   () => {
-    test.use({ agentConsentAccepted: false })
+    test.use({ agentConsentAccepted: false, agentOnboardingCompleted: false })
 
     test('shows the card over the opened panel and runs the coach after Agree', async ({
       agentPanel,
@@ -263,6 +265,7 @@ test.describe(
   () => {
     test.use({
       agentConsentAccepted: false,
+      agentOnboardingCompleted: false,
       initialLocalStorage: {
         'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
           'true',

@@ -110,6 +110,7 @@ import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
@@ -406,6 +407,20 @@ function syncFakeSelection() {
 
 const ACCOUNT_STORAGE_SCOPE = 'account-a:personal'
 
+function selectWorkspace(activeWorkspaceId: string | null): void {
+  Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId })
+  if (activeWorkspaceId === null)
+    sessionStorage.removeItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE)
+  else
+    sessionStorage.setItem(
+      WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
+      JSON.stringify({ type: 'team', id: activeWorkspaceId }),
+    )
+  onTestFinished(() =>
+    sessionStorage.removeItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE),
+  )
+}
+
 beforeEach(() => {
   useWorkflowStore().markTabsRestored()
   distribution.isCloud = true
@@ -561,7 +576,10 @@ beforeEach(() => {
   URL.createObjectURL = vi.fn(() => 'blob:mock-url')
   URL.revokeObjectURL = vi.fn()
   localStorage.clear()
-  localStorage.setItem('Comfy.AgentPanel.onboarded', 'true')
+  localStorage.setItem(
+    StorageKeys.agentOnboarded(ACCOUNT_STORAGE_SCOPE),
+    'true',
+  )
   ws.clear()
   getServerFeature.mockReset()
   getServerFeature.mockImplementation(
@@ -1193,14 +1211,11 @@ describe('AgentPanelRoot setup order', () => {
 })
 
 describe('AgentPanelRoot onboarding', () => {
-  const SCOPED_KEY = 'Comfy.AgentPanel.onboarded.account-a.workspace-a'
+  const SCOPED_KEY = StorageKeys.agentOnboarded('account-a:workspace-a')
+  const ACCOUNT_LEGACY_KEY = 'Comfy.AgentPanel.onboarded.account-a.workspace-a'
 
   beforeEach(() => {
-    Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-a',
-    })
-    localStorage.removeItem('Comfy.AgentPanel.onboarded')
-    localStorage.removeItem(SCOPED_KEY)
+    selectWorkspace('workspace-a')
   })
 
   it('shows the scoped coach after first consent despite a legacy seen flag', async () => {
@@ -1219,13 +1234,13 @@ describe('AgentPanelRoot onboarding', () => {
     expect(localStorage.getItem(SCOPED_KEY)).not.toBe('true')
   })
 
-  it('still carries the legacy seen flag for an already-consented scope', () => {
-    localStorage.setItem('Comfy.AgentPanel.onboarded', 'true')
+  it('still carries the account-owned legacy seen flag', () => {
+    localStorage.setItem(ACCOUNT_LEGACY_KEY, 'true')
 
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
     expect(localStorage.getItem(SCOPED_KEY)).toBe('true')
-    expect(localStorage.getItem('Comfy.AgentPanel.onboarded')).toBeNull()
+    expect(localStorage.getItem(ACCOUNT_LEGACY_KEY)).toBeNull()
   })
 
   it('replays a finished tour from the header and reports it shown again', async () => {
@@ -1324,9 +1339,7 @@ describe('AgentPanelRoot onboarding', () => {
   })
 
   it('reports a coach held back by another tour', async () => {
-    Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-tour',
-    })
+    selectWorkspace('workspace-tour')
     const firstRunHolds = ref(true)
     registerTour(
       'firstRun',
@@ -1354,9 +1367,7 @@ describe('AgentPanelRoot onboarding', () => {
   })
 
   it('defers the coach while a global dialog is open, like the desktop sign-in confirm', async () => {
-    Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-dialog',
-    })
+    selectWorkspace('workspace-dialog')
     const dialogStore = useDialogStore()
     const dialog = dialogStore.showDialog({
       component: defineComponent({}),
@@ -1378,9 +1389,7 @@ describe('AgentPanelRoot onboarding', () => {
   })
 
   it('stays quiet when App Mode pauses a coach that was already on screen', async () => {
-    Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-interrupted',
-    })
+    selectWorkspace('workspace-interrupted')
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     expect(
       await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' }),
@@ -1397,14 +1406,12 @@ describe('AgentPanelRoot onboarding', () => {
   })
 
   it('reports the deferral once the workspace resolves after mount', async () => {
-    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    selectWorkspace(null)
     canvasStore.linearMode = true
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     expect(useTelemetry()!.trackAgentOnboardingNotShown).not.toHaveBeenCalled()
 
-    Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-late',
-    })
+    selectWorkspace('workspace-late')
 
     await vi.waitFor(() =>
       expect(
@@ -1414,9 +1421,7 @@ describe('AgentPanelRoot onboarding', () => {
   })
 
   it('reports a deferral once however often the panel remounts', async () => {
-    Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-remount',
-    })
+    selectWorkspace('workspace-remount')
     canvasStore.linearMode = true
     render(AgentPanelRoot, { global: { plugins: [i18n] } }).unmount()
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -1427,9 +1432,7 @@ describe('AgentPanelRoot onboarding', () => {
   })
 
   it('says nothing about App Mode to a user who already finished the tour', async () => {
-    Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-seen',
-    })
+    selectWorkspace('workspace-seen')
     localStorage.setItem(
       'Comfy.AgentPanel.onboarded.account-a.workspace-seen',
       'true',
@@ -1480,13 +1483,13 @@ describe('AgentPanelRoot onboarding', () => {
   })
 
   it('preserves legacy tour completion when the panel mounts again', async () => {
-    localStorage.setItem('Comfy.AgentPanel.onboarded', 'true')
+    localStorage.setItem(ACCOUNT_LEGACY_KEY, 'true')
     const panel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
 
     expect(await screen.findByRole('textbox')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(localStorage.getItem(SCOPED_KEY)).toBe('true')
-    expect(localStorage.getItem('Comfy.AgentPanel.onboarded')).toBeNull()
+    expect(localStorage.getItem(ACCOUNT_LEGACY_KEY)).toBeNull()
 
     panel.unmount()
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -13863,7 +13866,7 @@ describe('AgentPanelRoot run approval telemetry', () => {
 describe('AgentPanelRoot approval answer telemetry', () => {
   it('reports a failed auto-mode run approval answer', async () => {
     localStorage.setItem(
-      'Comfy.Agent.RunModePreference',
+      StorageKeys.agentRunModePreference(ACCOUNT_STORAGE_SCOPE),
       JSON.stringify({ mode: 'auto', credit_limit: null }),
     )
     respondToFetch({}, () => json(200, {}))
@@ -14784,6 +14787,7 @@ describe('AgentPanelRoot workflow binding', () => {
       Object.assign(useTeamWorkspaceStore(), {
         activeWorkspaceId: 'workspace-a',
       })
+      localStorage.setItem(StorageKeys.agentOnboarded('personal'), 'true')
       useAuthStore().currentUser = null
       vi.mocked(useAuthStore().getUserAuthHeader).mockResolvedValue(null)
       let finishSignIn!: (signedIn: boolean) => void
@@ -14997,9 +15001,7 @@ describe('AgentPanelRoot workflow binding', () => {
   })
 
   it('sends after consent while the onboarding tour is still open', async () => {
-    Object.assign(useTeamWorkspaceStore(), {
-      activeWorkspaceId: 'workspace-hold',
-    })
+    selectWorkspace('workspace-hold')
     Object.assign(useAgentConsentStore(), { accepted: false })
     withConsent.mockImplementationOnce(async (_trigger, onAccept) => {
       Object.assign(useAgentConsentStore(), { accepted: true })
@@ -17183,7 +17185,9 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(screen.queryByRole('note')).toBeNull()
     expect(screen.queryByText(/The agent can now edit/i)).toBeNull()
     expect(
-      localStorage.getItem('Comfy.AgentPanel.runNoticeDismissed'),
+      localStorage.getItem(
+        StorageKeys.agentRunNoticeDismissed(ACCOUNT_STORAGE_SCOPE),
+      ),
     ).toBeNull()
   })
 

@@ -5,17 +5,28 @@ import { computed, nextTick, ref } from 'vue'
 
 import { i18n } from '@/i18n'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import {
+  setStorageAccountSubject,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 
 import FreeUseNotice from './FreeUseNotice.vue'
-import { freeUseNoticeDismissedKey } from './freeUseNoticeDismissal'
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+vi.mock(import('@/platform/distribution/types'), () => distribution)
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
-function signIn(id: string) {
-  vi.mocked(useCurrentUser).mockReturnValue({
-    ...useCurrentUser(),
-    resolvedUserInfo: computed(() => ({ id })),
+function onCloud() {
+  distribution.isCloud = true
+  onTestFinished(() => {
+    distribution.isCloud = false
+    setStorageAccountSubject(undefined)
   })
+}
+
+function signIn(id: string) {
+  onCloud()
+  setStorageAccountSubject(id)
 }
 
 /**
@@ -101,37 +112,34 @@ describe('FreeUseNotice', () => {
   })
 
   it('renders after auth settles, for a late user who had not dismissed it', async () => {
+    onCloud()
     const authInitialized = ref(false)
-    const userId = ref<string | null>(null)
     vi.mocked(useCurrentUser).mockReturnValue({
       ...useCurrentUser(),
       isAuthInitialized: computed(() => authInitialized.value),
-      isLoggedIn: computed(() => userId.value !== null),
-      resolvedUserInfo: computed(() =>
-        userId.value === null ? null : { id: userId.value },
-      ),
     })
-    localStorage.setItem(freeUseNoticeDismissedKey('dismissed-user'), 'true')
+    localStorage.setItem(
+      StorageKeys.agentFreeUseNoticeDismissed('dismissed-user:personal'),
+      'true',
+    )
 
     const { emitted } = mount()
 
     expect(screen.queryByRole('note')).toBeNull()
     expect(emitted('notice')).toBeUndefined()
     expect(
-      localStorage.getItem(freeUseNoticeDismissedKey(undefined)),
-      'no default planted under the signed-out key on the way to the real one',
+      localStorage.getItem(StorageKeys.agentFreeUseNoticeDismissed('personal')),
+      'no default planted under the key in use before sign-in',
     ).toBeNull()
 
-    // Identity and the initialized verdict settle together: authStore reports
-    // an authenticated user only once that user carries an id.
-    userId.value = 'dismissed-user'
+    setStorageAccountSubject('dismissed-user')
     authInitialized.value = true
     await nextTick()
 
     expect(screen.queryByRole('note')).toBeNull()
     expect(emitted('notice')).toBeUndefined()
 
-    userId.value = 'fresh-user'
+    setStorageAccountSubject('fresh-user')
 
     expect(await screen.findByRole('note')).toBeInTheDocument()
     expect(emitted('notice')).toEqual([

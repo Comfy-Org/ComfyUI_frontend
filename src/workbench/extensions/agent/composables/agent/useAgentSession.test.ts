@@ -8,7 +8,16 @@ import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
-import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -23,7 +32,10 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import {
+  setStorageAccountSubject,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { api } from '@/scripts/api'
 import type {
   AgentAnswerAccepted,
@@ -78,6 +90,11 @@ vi.mock(import('@comfyorg/telemetry'))
 const telemetryProvider = useTelemetry()
 assert.exists(telemetryProvider)
 const telemetry = vi.mocked(telemetryProvider)
+
+beforeEach(() => {
+  setStorageAccountSubject('user-1')
+  onTestFinished(() => setStorageAccountSubject(undefined))
+})
 
 function fakeRest(overrides: Partial<AgentRestClient> = {}): AgentRestClient {
   const base: AgentRestClient = {
@@ -464,6 +481,64 @@ describe('useAgentSession (v1 composition root)', () => {
     telemetry.trackAgentStopClicked.mockClear()
   })
 
+  it('does not persist a late acknowledgement once the account changes', async () => {
+    let complete!: (ack: AgentTurnAccepted) => void
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve
+        }),
+    )
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+    })
+    session.start()
+    const pending = session.sendMessage('make a cat')
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalled())
+
+    setStorageAccountSubject('user-2')
+    complete({ thread_id: 'alice-thread', message_id: 'msg-1' })
+
+    await expect(pending).resolves.toBe(false)
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-2:personal')),
+    ).toBeNull()
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+    ).toBeNull()
+    session.stop()
+  })
+
+  it.for([
+    { path: 'directly', between: 'user-2' },
+    { path: 'through a sign-out', between: null },
+  ])(
+    'persists a send for the account that replaced the first one $path',
+    async ({ between }) => {
+      const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+        thread_id: 'bob-thread',
+        message_id: 'msg-1',
+      }))
+      const session = useAgentSession({
+        rest: fakeRest({ postMessage }),
+        events: fakeEvents().source,
+      })
+      session.start()
+      setStorageAccountSubject(between)
+      setStorageAccountSubject('user-2')
+
+      await expect(session.sendMessage('make a dog')).resolves.toBe(true)
+      expect(
+        localStorage.getItem(StorageKeys.agentThread('user-2:personal')),
+      ).toBe('bob-thread')
+      expect(
+        localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+      ).toBeNull()
+      session.stop()
+    },
+  )
+
   it.for<{
     kind: string
     content: string
@@ -814,7 +889,7 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(opened).toBe(false)
       expect(onThreadActivated).not.toHaveBeenCalledWith('th-next')
       expect(
-        localStorage.getItem(StorageKeys.agentThread('personal')),
+        localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
       ).toBeNull()
       expect(session.notices.value).toEqual([])
       session.stop()
@@ -840,9 +915,9 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(opened).toBe(false)
     expect(session.threadId.value).toBe('th-next')
     expect(onThreadActivated).toHaveBeenLastCalledWith('th-next')
-    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-next',
-    )
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+    ).toBe('th-next')
     session.stop()
   })
 
@@ -2655,7 +2730,9 @@ describe('useAgentSession (v1 composition root)', () => {
 
     await expect(send).resolves.toBe(false)
     expect(onAccepted).toHaveBeenCalledOnce()
-    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBeNull()
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+    ).toBeNull()
   })
 
   it('(b5) a stop followed by a successor start in the same microtask window skips the abort', async () => {
@@ -2717,7 +2794,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
   it('(b8) a stale boot hydrate cannot kill a turn started after a remount', async () => {
     const conversation = useAgentConversationStore()
-    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-9')
+    localStorage.setItem(StorageKeys.agentThread('user-1:personal'), 'th-9')
     const resolvers: Array<(rows: []) => void> = []
     const getMessages = vi.fn(
       () =>
@@ -6413,7 +6490,7 @@ describe('useAgentSession (v1 composition root)', () => {
       'Comfy.Workspace.Current',
       JSON.stringify({ type: 'team', id: 'workspace-b' }),
     )
-    localStorage.setItem(StorageKeys.agentThread('workspace-a'), 'th-a')
+    localStorage.setItem(StorageKeys.agentThread('user-1:workspace-a'), 'th-a')
     const rest = fakeRest({
       getMessages: vi.fn(async (): Promise<AgentMessages> => {
         throw new AgentApiError('gone', 404, undefined)
@@ -6432,9 +6509,9 @@ describe('useAgentSession (v1 composition root)', () => {
 
     await session.sendMessage('go')
     emit(delta('msg-1', 'partial'))
-    expect(localStorage.getItem(StorageKeys.agentThread('workspace-b'))).toBe(
-      'th-1',
-    )
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:workspace-b')),
+    ).toBe('th-1')
 
     status(false)
     status(true)
@@ -6444,11 +6521,11 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(onThreadActivated).toHaveBeenLastCalledWith(null)
     expect(session.boundWorkflowId.value).toBeNull()
     expect(
-      localStorage.getItem(StorageKeys.agentThread('workspace-b')),
+      localStorage.getItem(StorageKeys.agentThread('user-1:workspace-b')),
     ).toBeNull()
-    expect(localStorage.getItem(StorageKeys.agentThread('workspace-a'))).toBe(
-      'th-a',
-    )
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:workspace-a')),
+    ).toBe('th-a')
 
     await session.sendMessage('again')
     expect(vi.mocked(rest.postMessage).mock.calls.at(-1)?.[0]).toBe('new')
@@ -6505,9 +6582,9 @@ describe('useAgentSession (v1 composition root)', () => {
       role: 'assistant',
       parts: [{ type: 'text', text: 'two', state: 'done' }],
     })
-    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-2',
-    )
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+    ).toBe('th-2')
     expect(store.submittedAskAnswer('ask-1')).toBeUndefined()
     expect(store.isAskRetired('ask-2', 'th-1')).toBe(false)
   })
@@ -7127,7 +7204,7 @@ describe('useAgentSession (v1 composition root)', () => {
         },
       ])
     const events = fakeEvents()
-    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
+    localStorage.setItem(StorageKeys.agentThread('user-1:personal'), 'th-1')
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
       events: events.source,
@@ -7328,7 +7405,7 @@ describe('useAgentSession (v1 composition root)', () => {
         new AgentApiError('already answered', 409, undefined),
       )
       const { source, status } = fakeEvents()
-      localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
+      localStorage.setItem(StorageKeys.agentThread('user-1:personal'), 'th-1')
       const session = useAgentSession({ rest, events: source })
       session.start()
       status(true)
@@ -7373,7 +7450,7 @@ describe('useAgentSession (v1 composition root)', () => {
           .mockRejectedValue(new AgentApiError('backend blip', 500, undefined)),
       })
       const { source, status } = fakeEvents()
-      localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
+      localStorage.setItem(StorageKeys.agentThread('user-1:personal'), 'th-1')
       const session = useAgentSession({ rest, events: source })
       session.start()
       status(true)
@@ -7625,7 +7702,7 @@ describe('useAgentSession (v1 composition root)', () => {
         new AgentApiError('already answered', 409, undefined),
       )
       const firstEvents = fakeEvents()
-      localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
+      localStorage.setItem(StorageKeys.agentThread('user-1:personal'), 'th-1')
       const first = useAgentSession({ rest, events: firstEvents.source })
       first.start()
       firstEvents.status(true)
@@ -7659,7 +7736,7 @@ describe('useAgentSession (v1 composition root)', () => {
       new AgentApiError('already answered', 409, undefined),
     )
     const firstEvents = fakeEvents()
-    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
+    localStorage.setItem(StorageKeys.agentThread('user-1:personal'), 'th-1')
     const first = useAgentSession({ rest, events: firstEvents.source })
     first.start()
     firstEvents.status(true)
@@ -7753,7 +7830,7 @@ describe('useAgentSession (v1 composition root)', () => {
           ),
       })
       const { source, status } = fakeEvents()
-      localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
+      localStorage.setItem(StorageKeys.agentThread('user-1:personal'), 'th-1')
       const session = useAgentSession({ rest, events: source })
       useAgentConversationStore().ingest(
         zAgentWsEvent.parse(runApproval('msg-1')),
@@ -7795,7 +7872,7 @@ describe('useAgentSession (v1 composition root)', () => {
         ]),
       })
       const { source, status } = fakeEvents()
-      localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
+      localStorage.setItem(StorageKeys.agentThread('user-1:personal'), 'th-1')
       const session = useAgentSession({ rest, events: source })
       session.start()
       status(true)
@@ -8291,7 +8368,7 @@ describe('useAgentSession (v1 composition root)', () => {
         .mockResolvedValue([historyRow(1, 'user', 'msg-1', 'go'), parkedRow()])
       const rest = fakeRest({ getMessages })
       const { source, status } = fakeEvents()
-      localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
+      localStorage.setItem(StorageKeys.agentThread('user-1:personal'), 'th-1')
       const session = useAgentSession({ rest, events: source })
       session.start()
       status(true)
@@ -9808,7 +9885,10 @@ describe('useAgentSession (v1 composition root)', () => {
     )
     await nextTick()
     useAgentWorkflowTabBindingStore().$dispose()
-    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-existing')
+    localStorage.setItem(
+      StorageKeys.agentThread('user-1:personal'),
+      'th-existing',
+    )
 
     const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
       thread_id: 'th-existing',
@@ -10780,9 +10860,9 @@ describe('useAgentSession (v1 composition root)', () => {
 
     await session.loadThread('th-gone')
     expect(session.threadId.value).toBeNull()
-    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-1',
-    )
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+    ).toBe('th-1')
 
     await session.loadThread('th-1')
     expect(session.isStreaming.value).toBe(true)
@@ -11417,26 +11497,58 @@ describe('thread resume (B17)', () => {
     localStorage.clear()
   })
 
-  it('restores the persisted thread and hydrates its transcript on start', async () => {
-    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-9')
+  it.for([
+    { accountAtStart: 'unresolved', subjectAtStart: undefined },
+    { accountAtStart: 'signed in', subjectAtStart: 'user-1' },
+  ])(
+    'restores the persisted thread and hydrates its transcript when the account is $accountAtStart at start',
+    async ({ subjectAtStart }) => {
+      setStorageAccountSubject(subjectAtStart)
+      localStorage.setItem(StorageKeys.agentThread('user-1:personal'), 'th-9')
+      const getMessages = vi.fn(async (): Promise<AgentMessages> => HISTORY)
+      const session = useAgentSession({
+        rest: fakeRest({ getMessages }),
+        events: fakeEvents().source,
+      })
+      session.start()
+      setStorageAccountSubject('user-1')
+      await vi.waitFor(() => expect(getMessages).toHaveBeenCalledWith('th-9'))
+      await vi.waitFor(() => expect(session.entries.value).toHaveLength(2))
+
+      const [user, assistant] = session.entries.value
+      expect(user).toMatchObject({ role: 'user', text: 'build a duck' })
+      expect(assistant).toMatchObject({ role: 'assistant', streaming: false })
+      expect(session.threadId.value).toBe('th-9')
+      expect(session.isStreaming.value).toBe(false)
+      session.stop()
+    },
+  )
+
+  it('keeps a new chat empty when the account resolves after startup', async () => {
+    setStorageAccountSubject(undefined)
+    localStorage.setItem(StorageKeys.agentThread('user-1:personal'), 'th-9')
     const getMessages = vi.fn(async (): Promise<AgentMessages> => HISTORY)
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
       events: fakeEvents().source,
     })
     session.start()
-    await vi.waitFor(() => expect(getMessages).toHaveBeenCalledWith('th-9'))
-    await vi.waitFor(() => expect(session.entries.value).toHaveLength(2))
+    session.newChat()
+    setStorageAccountSubject('user-1')
+    await nextTick()
+    await nextTick()
 
-    const [user, assistant] = session.entries.value
-    expect(user).toMatchObject({ role: 'user', text: 'build a duck' })
-    expect(assistant).toMatchObject({ role: 'assistant', streaming: false })
-    expect(session.threadId.value).toBe('th-9')
-    expect(session.isStreaming.value).toBe(false)
+    expect(getMessages).not.toHaveBeenCalled()
+    expect(session.threadId.value).toBeNull()
+    expect(session.entries.value).toEqual([])
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+    ).toBeNull()
+    session.stop()
   })
 
   it('reconciles a hydrated streaming turn without waiting for a socket transition', async () => {
-    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-9')
+    localStorage.setItem(StorageKeys.agentThread('user-1:personal'), 'th-9')
     const streaming = HISTORY.map((row) =>
       row.role === 'assistant'
         ? { ...row, status: 'streaming' as const, content: {} }
@@ -11462,7 +11574,7 @@ describe('thread resume (B17)', () => {
   })
 
   it('forgets a stale persisted thread on 404 without surfacing an error', async () => {
-    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-gone')
+    localStorage.setItem(StorageKeys.agentThread('user-1:personal'), 'th-gone')
     const onThreadActivated = vi.fn()
     const getMessages = vi.fn(async (): Promise<AgentMessages> => {
       throw new AgentApiError('not found', 404, null)
@@ -11475,7 +11587,7 @@ describe('thread resume (B17)', () => {
     session.start()
     await vi.waitFor(() =>
       expect(
-        localStorage.getItem(StorageKeys.agentThread('personal')),
+        localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
       ).toBeNull(),
     )
     expect(session.threadId.value).toBeNull()
@@ -11493,12 +11605,14 @@ describe('thread resume (B17)', () => {
     })
     session.start()
     await session.sendMessage('hello')
-    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-1',
-    )
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+    ).toBe('th-1')
 
     session.newChat()
-    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBeNull()
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+    ).toBeNull()
     expect(useAgentConversationStore().threadId).toBeNull()
   })
 
@@ -11544,9 +11658,9 @@ describe('thread resume (B17)', () => {
 
     expect(getMessages).toHaveBeenCalledWith('th-9')
     expect(session.threadId.value).toBe('th-9')
-    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-9',
-    )
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+    ).toBe('th-9')
     await vi.waitFor(() => expect(session.entries.value).toHaveLength(2))
     expect(session.entries.value[0]).toMatchObject({
       role: 'user',
@@ -11574,8 +11688,8 @@ describe('thread resume (B17)', () => {
       'Comfy.Workspace.Current',
       JSON.stringify({ type: 'team', id: 'workspace-b' }),
     )
-    localStorage.setItem(StorageKeys.agentThread('workspace-a'), 'th-a')
-    localStorage.setItem(StorageKeys.agentThread('workspace-b'), 'th-b')
+    localStorage.setItem(StorageKeys.agentThread('user-1:workspace-a'), 'th-a')
+    localStorage.setItem(StorageKeys.agentThread('user-1:workspace-b'), 'th-b')
     const getMessages = vi.fn(async (): Promise<AgentMessages> => HISTORY)
     const session = useAgentSession({
       rest: fakeRest({ getMessages }),
@@ -11586,9 +11700,9 @@ describe('thread resume (B17)', () => {
 
     await vi.waitFor(() => expect(getMessages).toHaveBeenCalledWith('th-b'))
     expect(session.threadId.value).toBe('th-b')
-    expect(localStorage.getItem(StorageKeys.agentThread('workspace-a'))).toBe(
-      'th-a',
-    )
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:workspace-a')),
+    ).toBe('th-a')
   })
 
   it('invalidates an in-flight workflow restoration when starting a new chat', async () => {
@@ -16647,9 +16761,9 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
 
     await session.loadThread('th-gone')
     expect(session.threadId.value).toBe('th-gone')
-    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-gone',
-    )
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+    ).toBe('th-gone')
 
     await afterBackgroundRead(() =>
       recheck404.fail(new AgentApiError('not found', 404, null)),
@@ -16659,7 +16773,9 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     expect(session.threadId.value).toBeNull()
     expect(session.isTranscriptReady.value).toBe(false)
     expect(prompts(session)).toEqual([])
-    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBeNull()
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+    ).toBeNull()
     expect(onThreadActivated).toHaveBeenLastCalledWith(null)
     expect(session.notices.value).toEqual([])
 
@@ -17184,18 +17300,18 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     expect(prompts(session)).toEqual([])
     expect(conversation.isKnownChat('th-fail')).toBe(false)
     expect(activeThreadId).toBe('th-prev')
-    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-prev',
-    )
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+    ).toBe('th-prev')
 
     expect(await session.loadThread('th-reject')).toBe(false)
     expect(session.threadId.value).toBeNull()
     expect(prompts(session)).toEqual([])
     expect(conversation.isKnownChat('th-reject')).toBe(false)
     expect(activeThreadId).toBe('th-prev')
-    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-prev',
-    )
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+    ).toBe('th-prev')
     session.stop()
   })
 
@@ -17421,7 +17537,9 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     expect(session.isTranscriptReady.value).toBe(false)
     expect(session.isThreadDeleted('th-a')).toBe(true)
     expect(conversation.isKnownChat('th-a')).toBe(false)
-    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBeNull()
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+    ).toBeNull()
     session.stop()
   })
 
@@ -17465,9 +17583,9 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     expect(await reopeningB).toBe(false)
     expect(session.threadId.value).toBeNull()
     expect(prompts(session)).toEqual([])
-    expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
-      'th-a',
-    )
+    expect(
+      localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
+    ).toBe('th-a')
     session.stop()
   })
 
@@ -18234,7 +18352,7 @@ describe('useAgentSession discardThread', () => {
       expect(conversation.messages).toEqual([])
       expect(onThreadActivated).not.toHaveBeenCalled()
       expect(
-        localStorage.getItem(StorageKeys.agentThread('personal')),
+        localStorage.getItem(StorageKeys.agentThread('user-1:personal')),
       ).toBeNull()
       session.stop()
     },

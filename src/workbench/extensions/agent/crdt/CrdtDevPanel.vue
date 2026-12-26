@@ -16,11 +16,15 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import {
+  getAccountStorageScope,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
@@ -182,32 +186,15 @@ const VERDICT_TONE: Record<string, string> = {
   'not-reached': 'text-muted-foreground border-border',
 }
 
-// ── open/close state, persisted ───────────────────────────────────────────
-const OPEN_KEY = 'Comfy.Agent.CrdtDevPanel.open'
-const HIDDEN_KEY = 'Comfy.Agent.CrdtDevPanel.hidden'
-
-const open = ref(readOpen())
+const open = useSafeLocalStorage(StorageKeys.agentCrdtPanelOpen, false)
 const tab = ref<'status' | 'log' | 'merge'>('status')
-const dismissed = ref(readHidden())
+const dismissed = useSafeLocalStorage(StorageKeys.agentCrdtPanelHidden, false)
 const chipButton = useTemplateRef<HTMLButtonElement>('chipButton')
 const closeButton = useTemplateRef<HTMLButtonElement>('closeButton')
-
-function readOpen(): boolean {
-  return safeLocalStorage.getItem(OPEN_KEY) === 'true'
-}
-
-function readHidden(): boolean {
-  return safeLocalStorage.getItem(HIDDEN_KEY) === 'true'
-}
-
-function setHidden(hidden: boolean): void {
-  safeLocalStorage.setItem(HIDDEN_KEY, String(hidden))
-}
 
 function setOpen(value: boolean) {
   open.value = value
   if (value) void nextTick(poll)
-  safeLocalStorage.setItem(OPEN_KEY, String(value))
 }
 
 function onDocumentKeydown(event: KeyboardEvent): void {
@@ -328,17 +315,11 @@ const level = defineModel<CrdtLogLevel>('level', { default: 'info' })
 const mergeScenarios = getMergeScenarios()
 const scenario = shallowRef<MergeScenario>(mergeScenarios[0])
 const simulation = shallowRef<MergeSimulation | null>(null)
-const NOTE_KEY = 'Comfy.Agent.CrdtDevPanel.note'
-
-function readNote(): string {
-  return safeLocalStorage.getItem(NOTE_KEY) ?? ''
-}
-
-const testerNote = ref(readNote())
-
-watch(testerNote, (next) => {
-  safeLocalStorage.setItem(NOTE_KEY, next)
-})
+const testerNote = useSafeLocalStorage(
+  () => StorageKeys.agentCrdtNote(getAccountStorageScope()),
+  '',
+  { writeDefaults: false, listenToStorageChanges: false },
+)
 
 function selectScenario(id: string) {
   const next = mergeScenarios.find((candidate) => candidate.id === id)
@@ -605,12 +586,10 @@ function collectIdentifiers(crdt: CrdtDebugSnapshot): ReportIdentifiers {
 function dismiss() {
   setOpen(false)
   dismissed.value = true
-  setHidden(true)
 }
 
 function restore() {
   dismissed.value = false
-  setHidden(false)
 }
 
 const proxyTarget = computed(() => api.apiURL(''))

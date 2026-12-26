@@ -139,6 +139,35 @@ export const StorageKeys = {
     return `Comfy.Agent.DeletedThreads:${workspaceId}`
   },
 
+  agentOnboarded(scope: string): string {
+    return `Comfy.AgentPanel.onboarded:${scope}`
+  },
+
+  agentRunModePreference(scope: string): string {
+    return `Comfy.Agent.RunModePreference:${scope}`
+  },
+
+  agentPanelDiscovered(scope: string): string {
+    return `Comfy.AgentPanel.discovered:${scope}`
+  },
+
+  agentRunNoticeDismissed(scope: string): string {
+    return `Comfy.AgentPanel.runNoticeDismissed:${scope}`
+  },
+
+  agentFreeUseNoticeDismissed(scope: string): string {
+    return `Comfy.AgentPanel.freeUseNoticeDismissed:${scope}`
+  },
+
+  agentCrdtNote(scope: string): string {
+    return `Comfy.Agent.CrdtDevPanel.note:${scope}`
+  },
+
+  agentPanelOpen: 'Comfy.AgentPanel.open',
+  agentCrdtPanelOpen: 'Comfy.Agent.CrdtDevPanel.open',
+  agentCrdtPanelHidden: 'Comfy.Agent.CrdtDevPanel.hidden',
+  agentCrdtDocId: 'Comfy.Agent.CrdtDocId',
+
   agentComposerDraft(workspaceId: string): string {
     return `Comfy.Agent.ComposerDraft:${workspaceId}`
   },
@@ -183,5 +212,11 @@ export const StorageKeys = {
     agentComposerDraft: 'Comfy.Agent.ComposerDraft:',
     agentPendingSendDraft: 'Comfy.Agent.PendingSendDraft:',
     agentSkillDrafts: 'Comfy.Agent.SkillDrafts:',
+    agentOnboarded: 'Comfy.AgentPanel.onboarded:',
+    agentRunModePreference: 'Comfy.Agent.RunModePreference:',
+    agentPanelDiscovered: 'Comfy.AgentPanel.discovered:',
+    agentRunNoticeDismissed: 'Comfy.AgentPanel.runNoticeDismissed:',
+    agentFreeUseNoticeDismissed: 'Comfy.AgentPanel.freeUseNoticeDismissed:',
+    agentCrdtNote: 'Comfy.Agent.CrdtDevPanel.note:',
   },
 } as const

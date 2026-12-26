@@ -35,7 +35,7 @@ const ARROW_CORNER_CLEARANCE = 20
 
 const { steps, storageKey } = defineProps<{
   steps: CoachStep[]
-  storageKey?: string
+  storageKey: string
 }>()
 const emit = defineEmits<{
   finished: [action: 'finish' | 'skip' | 'elsewhere']

@@ -6,6 +6,7 @@ import { webSocketFixture } from '@e2e/fixtures/ws'
 import { mergeTests } from '@playwright/test'
 
 import type { DesktopHostAuthBridge } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 declare global {
   interface Window {
@@ -14,6 +15,10 @@ declare global {
     __desktopAutoOpenAgentAsks: number
   }
 }
+
+/** Desktop agent storage is scoped to the workspace alone, not the Cloud account. */
+export const DESKTOP_AGENT_COACH_SEEN_KEY =
+  StorageKeys.agentOnboarded('personal')
 
 const SIGNED_IN: ComfyDesktop2AuthState = {
   status: 'signed_in',

@@ -7,12 +7,14 @@ import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { addLoadImageNode } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import { WEB_SESSION } from '@e2e/fixtures/data/webSession'
 import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyHarness'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 function savedDrafts(page: Page) {
   return page.evaluate(() =>
@@ -25,17 +27,14 @@ function savedDrafts(page: Page) {
 
 async function switchAccount(page: Page, reverse: boolean) {
   await page.evaluate(
-    ({ session, reverse }) => {
+    ({ session, reverse, accountBCoachSeenKey }) => {
       const stores =
         document.getElementById('vue-app')?.__vue_app__?.config.globalProperties
           .$pinia._s
       const auth = stores?.get('auth')
       const web = stores?.get('cloudWebSession')
       if (!auth || !web) throw new Error('Missing Cloud auth stores')
-      localStorage.setItem(
-        'Comfy.AgentPanel.onboarded.account-b.ws-personal',
-        'true',
-      )
+      localStorage.setItem(accountBCoachSeenKey, 'true')
       auth.currentUser = null
       const signedOut = { phase: 'signed_out' }
       const signedIn = { phase: 'signed_in', session }
@@ -48,6 +47,9 @@ async function switchAccount(page: Page, reverse: boolean) {
         user: { ...WEB_SESSION.user, id: reverse ? 'account-a' : 'account-b' },
       },
       reverse,
+      accountBCoachSeenKey: StorageKeys.agentOnboarded(
+        agentStorageScope('personal', 'account-b'),
+      ),
     },
   )
 }

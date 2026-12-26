@@ -11,6 +11,10 @@ import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { AGENT_ONBOARDED_SCOPES_SETTING_ID } from '@/platform/settings/constants/agent'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
+import {
+  getAccountStorageScope,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 
 export interface CoachStep {
   card: AgentOnboardingCard
@@ -21,31 +25,13 @@ export interface CoachStep {
   tooltip?: string
 }
 
-const SHARED_ONBOARDING_KEY = 'Comfy.AgentPanel.onboarded'
-
+/** Null until the signed-in user and the active workspace resolve. */
 export function scopedOnboardingKey(
   userId: string | undefined,
   workspaceId: string | null | undefined,
 ): string | null {
   if (!userId || !workspaceId) return null
-  return `${SHARED_ONBOARDING_KEY}.${userId}.${workspaceId}`
-}
-
-/**
- * The coach marks recorded one flag for the whole device, while consent is
- * recorded per account and workspace. A user who had seen the marks anywhere
- * therefore joined a new workspace, accepted consent again, and got no
- * guidance. Carry the old flag onto the scope in front of the user, then drop
- * the shared one so later scopes start clean.
- */
-export function adoptSharedOnboardingFlag(scopedKey: string): void {
-  if (safeLocalStorage.getItem(SHARED_ONBOARDING_KEY) !== 'true') return
-  if (
-    safeLocalStorage.getItem(scopedKey) === null &&
-    safeLocalStorage.setItem(scopedKey, 'true') !== 'ok'
-  )
-    return
-  safeLocalStorage.removeItem(SHARED_ONBOARDING_KEY)
+  return StorageKeys.agentOnboarded(getAccountStorageScope())
 }
 
 const reportedMissingTargets = new Set<string>()
@@ -178,7 +164,7 @@ export function trackCoachDeferral(
 
 export function useOnboarding(
   steps: MaybeRefOrGetter<CoachStep[]>,
-  storageKey = SHARED_ONBOARDING_KEY,
+  storageKey: string,
 ) {
   const seenLocally = useSafeLocalStorage(storageKey, false)
   if (seenLocally.value) persistSeenToSettings(storageKey, true)

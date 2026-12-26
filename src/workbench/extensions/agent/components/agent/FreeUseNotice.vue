@@ -6,18 +6,20 @@ import { computed, watch } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
+import {
+  getAccountStorageScope,
+  StorageKeys,
+} from '@/platform/workflow/persistence/base/storageKeys'
 import { AGENT_COST_DOCS_URL } from '@/workbench/extensions/agent/agentDocs'
-
-import { freeUseNoticeDismissedKey } from './freeUseNoticeDismissal'
 
 const emit = defineEmits<{ notice: [metadata: AgentFreeUseNoticeMetadata] }>()
 const placement = 'near-composer' as const
 
-const { isAuthInitialized, resolvedUserInfo } = useCurrentUser()
+const { isAuthInitialized } = useCurrentUser()
 const dismissed = useSafeLocalStorage(
-  () => freeUseNoticeDismissedKey(resolvedUserInfo.value?.id),
+  () => StorageKeys.agentFreeUseNoticeDismissed(getAccountStorageScope()),
   false,
-  { writeDefaults: false },
+  { writeDefaults: false, listenToStorageChanges: false },
 )
 
 const visible = computed(() => isAuthInitialized.value && !dismissed.value)
