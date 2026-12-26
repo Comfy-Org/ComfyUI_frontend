@@ -368,8 +368,8 @@ describe('useAttachment', () => {
       store.removeAttachment(store.attachments[0].id)
       store.removeAttachment(store.attachments[0].id)
       await addFiles([red])
-      expect(refs(store)).toEqual(['other', 'red!'])
-      store.removeAttachment(store.attachments[1].id)
+      expect(refs(store)).toEqual(['red!', 'other'])
+      store.removeAttachment(store.attachments[0].id)
       await addFiles([blue])
       expect(refs(store)).toEqual(['blue', 'other'])
     })
@@ -402,7 +402,7 @@ describe('useAttachment', () => {
       expect(onDuplicate).toHaveBeenCalledWith(['frame.png'])
     })
 
-    it('rejects a reattached twin picked again after its rival left the end', async () => {
+    it('rejects a reattached twin picked again after its rival left again', async () => {
       const { store, addFiles, onDuplicate } = setup()
       const red = twin('red!')
       const blue = twin('blue')
@@ -411,8 +411,8 @@ describe('useAttachment', () => {
       store.removeAttachment(store.attachments[0].id)
       await addFiles([blue])
       await addFiles([red])
-      expect(refs(store)).toEqual(['blue', 'red!'])
-      store.removeAttachment(store.attachments[1].id)
+      expect(refs(store)).toEqual(['red!', 'blue'])
+      store.removeAttachment(store.attachments[0].id)
       await addFiles([blue])
       expect(refs(store)).toEqual(['blue'])
       expect(onDuplicate).toHaveBeenCalledWith(['frame.png'])
@@ -490,6 +490,41 @@ describe('useAttachment', () => {
       await expect(picked).resolves.toBe(false)
       expect(onDuplicate).toHaveBeenCalledExactlyOnceWith(['frame.png'])
       expect(store.attachments).toHaveLength(MAX_TURN_ATTACHMENTS)
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058505225
+    it('reports a full-tray duplicate as a duplicate after a send clears the tray', async () => {
+      const onError = vi.fn()
+      const { store, addFiles, derivingWorkflow, onDuplicate } = setup({
+        onError,
+      })
+      await addFiles([
+        twin('red!'),
+        ...Array.from(
+          { length: MAX_TURN_ATTACHMENTS - 1 },
+          (_unused, index) =>
+            new File([`filler-${index}`], `filler-${index}.png`, {
+              type: 'image/png',
+              lastModified: 2,
+            }),
+        ),
+      ])
+      await vi.waitFor(() => expect(derivingWorkflow.value).toBe(false))
+      const again = twin('red!')
+      let finishRead = (_bytes: ArrayBuffer) => {}
+      vi.spyOn(again, 'arrayBuffer').mockReturnValue(
+        new Promise<ArrayBuffer>((resolve) => {
+          finishRead = resolve
+        }),
+      )
+      const picked = addFiles([again])
+      expect(derivingWorkflow.value).toBe(false)
+      store.clearDraft()
+      finishRead(await twin('red!').arrayBuffer())
+      await expect(picked).resolves.toBe(false)
+      expect(onDuplicate).toHaveBeenCalledExactlyOnceWith(['frame.png'])
+      expect(onError).not.toHaveBeenCalled()
+      expect(store.attachments).toEqual([])
     })
 
     it('does not read unsupported twins', async () => {

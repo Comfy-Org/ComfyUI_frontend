@@ -124,8 +124,15 @@ interface PendingSendBackupInput {
   knownTurnIds?: readonly string[]
 }
 
+/**
+ * Where a removed chip sat. `before` and `after` name its neighbors by slot
+ * ref (source key, or id for a chip that has none), so they survive the
+ * neighbor being removed and reattached under a new id. `before` may name
+ * another removed slot; restoring resolves through those to a live chip.
+ */
 interface RemovedSlot {
   before: string
+  after?: string
   file?: File
 }
 
@@ -835,7 +842,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       ? removedSlots.get(attachment.sourceKey)?.before
       : undefined
     if (attachment.sourceKey) removedSlots.delete(attachment.sourceKey)
-    const at = before ? ids.indexOf(before) : -1
+    const at = resolveSlotIndex(ids, before)
     if (at < 0) return [...ids, attachment.id]
     return [...ids.slice(0, at), attachment.id, ...ids.slice(at)]
   }
@@ -933,14 +940,56 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       })
   }
 
+  function slotRef(id: string): string {
+    return assetsById.get(id)?.sourceKey ?? id
+  }
+
+  function resolveSlotIndex(
+    ids: readonly string[],
+    ref: string | undefined,
+  ): number {
+    const seen = new Set<string>()
+    while (ref !== undefined && !seen.has(ref)) {
+      seen.add(ref)
+      const at = ids.findIndex((id) => slotRef(id) === ref)
+      if (at >= 0) return at
+      ref = removedSlots.get(ref)?.before
+    }
+    return -1
+  }
+
   function rememberRemovedSlot(id: string): void {
+    const ids = attachmentIds.value
+    const index = ids.indexOf(id)
+    if (index < 0) return
+    const ref = slotRef(id)
+    const nextId = ids[index + 1]
+    const after = index > 0 ? slotRef(ids[index - 1]) : undefined
+    // A slot removed from directly after this chip still sits between it
+    // and the next live chip.
+    const before = nextId
+      ? (Array.from(removedSlots).find(
+          ([key, slot]) => key !== ref && slot.after === ref,
+        )?.[0] ?? slotRef(nextId))
+      : undefined
     const sourceKey = assetsById.get(id)?.sourceKey
-    const index = attachmentIds.value.indexOf(id)
-    if (!sourceKey || index < 0) return
-    const next = attachmentIds.value[index + 1]
-    if (next)
+    if (!sourceKey) {
+      // This chip can never be reattached, so slots anchored to it move to
+      // its neighbors instead of losing their place.
+      for (const [key, slot] of removedSlots) {
+        if (slot.before !== ref && slot.after !== ref) continue
+        removedSlots.set(key, {
+          ...slot,
+          before: slot.before === ref ? (before ?? ref) : slot.before,
+          after: slot.after === ref ? after : slot.after,
+        })
+      }
+      return
+    }
+    if (before)
       removedSlots.set(sourceKey, {
-        before: next,
+        before,
+        after,
         file: attachmentFiles.get(id),
       })
     else removedSlots.delete(sourceKey)

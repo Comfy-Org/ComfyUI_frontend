@@ -334,9 +334,9 @@ export function useAttachment(options: UseAttachmentOptions) {
     return staged ? id : undefined
   }
 
-  function admit(sourceKey: string | undefined, rejectAll = false): Admission {
+  function admit(sourceKey: string | undefined): Admission {
     const staged = options.staged()
-    if (!rejectAll && staged.length < MAX_TURN_ATTACHMENTS) return 'admitted'
+    if (staged.length < MAX_TURN_ATTACHMENTS) return 'admitted'
     return sourceKey && staged.some((item) => item.sourceKey === sourceKey)
       ? 'duplicate'
       : 'too_many'
@@ -771,15 +771,11 @@ export function useAttachment(options: UseAttachmentOptions) {
       : staged
   }
 
-  function stageFile(
-    file: File,
-    sourceKey: string,
-    rejectAll = false,
-  ): FileStaging {
+  function stageFile(file: File, sourceKey: string): FileStaging {
     const supported = isAgentAttachable(file)
     if (supported && hasUnacceptableSize(file))
       return { file, outcome: 'skipped' }
-    const admission = admit(sourceKey, rejectAll)
+    const admission = admit(sourceKey)
     if (admission !== 'admitted') return { file, outcome: admission }
     if (!supported) {
       const id = stageUnsupported(file.name, sourceKey)
@@ -1002,15 +998,29 @@ export function useAttachment(options: UseAttachmentOptions) {
   /**
    * A pick made while the tray is full cannot add an attachment, so its
    * comparison only decides which rejection to report and never holds the
-   * send. Capacity is judged when the pick is made.
+   * send. Capacity is judged when the pick is made, and so is the rejection:
+   * a send that clears the tray mid-comparison must not turn a duplicate of
+   * a sent file into a turn-limit report.
    */
   async function rejectAtCapacity(
     picked: readonly File[],
     scope: string,
   ): Promise<string[]> {
     const epoch = admissionEpoch
+    const keysAtPick = new Set(
+      options.staged().flatMap(({ sourceKey }) => sourceKey ?? []),
+    )
     const sourceKeys = await sourceKeysFor(picked)
-    if (isAdmissionCurrent(scope, epoch)) stageAll(picked, sourceKeys, true)
+    if (!isAdmissionCurrent(scope, epoch)) return []
+    const duplicates: string[] = []
+    let tooMany = false
+    for (const [index, file] of picked.entries()) {
+      if (isAgentAttachable(file) && hasUnacceptableSize(file)) continue
+      if (keysAtPick.has(sourceKeys[index])) duplicates.push(file.name)
+      else tooMany = true
+    }
+    if (duplicates.length) options.onDuplicate?.(duplicates)
+    if (tooMany) reportTurnLimit()
     return []
   }
 
@@ -1078,10 +1088,9 @@ export function useAttachment(options: UseAttachmentOptions) {
   function stageAll(
     picked: readonly File[],
     sourceKeys: readonly string[],
-    rejectAll = false,
   ): FileStaging[] {
     const staged = picked.map((file, index) =>
-      stageFile(file, sourceKeys[index], rejectAll),
+      stageFile(file, sourceKeys[index]),
     )
     const duplicates = staged.flatMap(({ file, outcome }) =>
       outcome === 'duplicate' ? [file.name] : [],

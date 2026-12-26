@@ -246,9 +246,93 @@ describe('composer reference ownership', () => {
     store.removeAttachment('a2')
     store.removeAttachment('b')
     add('a3', 'file:a')
-    expect(store.attachments.map(({ id }) => id)).toEqual(['c2', 'a3'])
+    expect(store.attachments.map(({ id }) => id)).toEqual(['a3', 'c2'])
     add('d', 'file:d')
-    expect(store.attachments.map(({ id }) => id)).toEqual(['c2', 'a3', 'd'])
+    expect(store.attachments.map(({ id }) => id)).toEqual(['a3', 'c2', 'd'])
+  })
+
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364766
+  it.for([
+    ['a', 'b', 'a', 'b'],
+    ['a', 'b', 'b', 'a'],
+    ['b', 'a', 'a', 'b'],
+    ['b', 'a', 'b', 'a'],
+  ] as const)(
+    'restores adjacent removals in place: remove %s then %s, restore %s then %s (BE-30191)',
+    ([firstRemoved, secondRemoved, firstRestored, secondRestored]) => {
+      const store = useAgentComposerStore()
+      const add = (id: string, sourceKey: string) =>
+        store.addAttachment({ id, name: 'frame.png', ref: id, sourceKey })
+      add('a', 'file:a')
+      add('b', 'file:b')
+      add('c', 'file:c')
+      store.removeAttachment(firstRemoved)
+      store.removeAttachment(secondRemoved)
+      add(`${firstRestored}2`, `file:${firstRestored}`)
+      add(`${secondRestored}2`, `file:${secondRestored}`)
+      expect(store.attachments.map(({ sourceKey }) => sourceKey)).toEqual([
+        'file:a',
+        'file:b',
+        'file:c',
+      ])
+    },
+  )
+
+  it("keeps a source's place when the derived chip after it goes too (BE-30191)", () => {
+    const store = useAgentComposerStore()
+    store.addAttachment({
+      id: 'png',
+      name: 'f.png',
+      ref: 'png',
+      sourceKey: 'file:png',
+    })
+    store.addAttachment({
+      id: 'wf',
+      name: 'f.json',
+      ref: 'wf',
+      sourceKey: 'derived-workflow:png',
+    })
+    store.addAttachment({
+      id: 'end',
+      name: 'e.png',
+      ref: 'end',
+      sourceKey: 'file:end',
+    })
+    store.removeAttachment('png')
+    store.removeAttachment('wf')
+    store.addAttachment({
+      id: 'png2',
+      name: 'f.png',
+      ref: 'png2',
+      sourceKey: 'file:png',
+    })
+    expect(store.attachments.map(({ id }) => id)).toEqual(['png2', 'end'])
+  })
+
+  it('keeps a place anchored to a chip that has no source key (BE-30191)', () => {
+    const store = useAgentComposerStore()
+    store.addAttachment({
+      id: 'a',
+      name: 'a.png',
+      ref: 'a',
+      sourceKey: 'file:a',
+    })
+    store.addAttachment({ id: 'asset', name: 'asset.png', ref: 'asset' })
+    store.addAttachment({
+      id: 'c',
+      name: 'c.png',
+      ref: 'c',
+      sourceKey: 'file:c',
+    })
+    store.removeAttachment('a')
+    store.removeAttachment('asset')
+    store.addAttachment({
+      id: 'a2',
+      name: 'a.png',
+      ref: 'a2',
+      sourceKey: 'file:a',
+    })
+    expect(store.attachments.map(({ id }) => id)).toEqual(['a2', 'c'])
   })
 
   it('keeps the place of a removed source with its own draft (BE-30191)', () => {

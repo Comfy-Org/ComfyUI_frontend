@@ -121,6 +121,61 @@ test.describe('Agent attachment identity', { tag: '@cloud' }, () => {
     },
   )
 
+  // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058364766
+  const adjacentOrders: Array<[TwinColor, TwinColor, TwinColor, TwinColor]> = [
+    ['red', 'green', 'red', 'green'],
+    ['red', 'green', 'green', 'red'],
+    ['green', 'red', 'red', 'green'],
+    ['green', 'red', 'green', 'red'],
+  ]
+  for (const [firstOut, secondOut, firstIn, secondIn] of adjacentOrders) {
+    test(
+      `adjacent removed images return to their places: remove ${firstOut} then ${secondOut}, reattach ${firstIn} then ${secondIn}`,
+      twinRegression,
+      async ({ agentPanel, comfyPage, postedMessages }, testInfo) => {
+        await routeTwinUploads(comfyPage.page, [])
+        const names: Record<TwinColor, string> = {
+          red: TWIN_NAME,
+          green: 'other.png',
+          blue: 'third.png',
+        }
+        const [red, green, blue] = await Promise.all([
+          writeTwin(testInfo.outputPath('a'), twinImages.red),
+          writeTwin(testInfo.outputPath('b'), twinImages.green, names.green),
+          writeTwin(testInfo.outputPath('c'), twinImages.blue, names.blue),
+        ])
+        const paths: Record<TwinColor, string> = { red, green, blue }
+        const order: TwinColor[] = ['red', 'green', 'blue']
+
+        await agentPanel.open()
+        await agentPanel.composer.fill(TWIN_PROMPT)
+        await agentPanel.fileInput.setInputFiles([red, green, blue])
+        await agentPanel.expectAttachmentColors(order)
+
+        const secondOutAt = order
+          .filter((color) => color !== firstOut)
+          .indexOf(secondOut)
+        await agentPanel.removeAttachmentAt(
+          order.indexOf(firstOut),
+          names[firstOut],
+        )
+        await agentPanel.removeAttachmentAt(secondOutAt, names[secondOut])
+        await agentPanel.expectAttachmentColors(['blue'])
+
+        await agentPanel.fileInput.setInputFiles(paths[firstIn])
+        await expect(agentPanel.attachmentChips).toHaveCount(2)
+        await agentPanel.fileInput.setInputFiles(paths[secondIn])
+        await agentPanel.expectAttachmentColors(order)
+
+        await agentPanel.sendButton.click()
+        await expect.poll(() => postedMessages.length).toBe(1)
+        expect(sentTurn(postedMessages).attachments).toEqual(
+          order.map((color) => twinRefs[color]),
+        )
+      },
+    )
+  }
+
   test(
     'a different twin still attaches after the panel is reopened',
     twinRegression,
@@ -492,6 +547,24 @@ test.describe(
 
         await releaseReads()
         await expect(agentPanel.attachmentChips).toHaveCount(0)
+
+        // https://github.com/Comfy-Org/ComfyUI_frontend/pull/26054#discussion_r5058505225
+        await expect(
+          comfyPage.toast.withText(
+            enMessages.agent.attachmentsAlreadyAdded
+              .split(' | ')[0]
+              .replace('{name}', TWIN_NAME),
+          ),
+        ).toBeVisible()
+        await expect(
+          comfyPage.toast.withText(
+            enMessages.agent.attachmentCountExceeded.replace(
+              '{count}',
+              String(MAX_TURN_ATTACHMENTS),
+            ),
+          ),
+        ).toHaveCount(0)
+        expect(postedMessages).toHaveLength(1)
       },
     )
   },
