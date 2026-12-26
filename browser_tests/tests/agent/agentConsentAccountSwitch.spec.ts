@@ -91,9 +91,10 @@ test.describe(
 
 const sessionTest = test.extend<{
   switchSession: (next: keyof typeof SWITCHED_ACCOUNTS) => Promise<void>
-  heldLookup: Route
+  heldLookup: { route: Route; beginSwitch: () => () => void }
 }>({
   heldLookup: async ({ comfyPage, accountSwitch, agentPanel }, use) => {
+    let gate: ReturnType<typeof deferred<void>> | undefined
     const page = comfyPage.page
     const consentRoute = `**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`
     const heldRead = deferred<Route>()
@@ -107,8 +108,10 @@ const sessionTest = test.extend<{
         if (!pending && !cookie?.split('; ').includes(sessionA))
           return route.fulfill(jsonRoute(ACCEPTED_AGENT_CONSENT))
         if (pending) {
+          await gate?.promise
           return route.fallback()
         }
+        gate = deferred<void>()
         pending = true
         heldRead.resolve(route)
       })
@@ -135,10 +138,20 @@ const sessionTest = test.extend<{
         .not.toBeNull()
     })
 
-    await use(await heldRead.promise)
+    await use({
+      route: await heldRead.promise,
+      beginSwitch() {
+        // Reuse the gate holding A's rereads, then re-arm for later switches.
+        const active = (gate ??= deferred<void>())
+        return () => {
+          active.resolve()
+          gate = undefined
+        }
+      },
+    })
   },
   switchSession: async (
-    { comfyPage, accountSwitch, agentPanel, heldLookup: _heldLookup },
+    { comfyPage, accountSwitch, agentPanel, heldLookup },
     use,
   ) => {
     const page = comfyPage.page
@@ -146,13 +159,7 @@ const sessionTest = test.extend<{
       page.evaluate(() => sessionStorage.getItem('Comfy.Workspace.Current'))
     await accountSwitch.prepareEmailLogin()
     await use(async (next) => {
-      const identityConfirmed = deferred<void>()
-      const pattern = `**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`
-      const waitForIdentity = async (route: Route) => {
-        await identityConfirmed.promise
-        await route.fallback()
-      }
-      await page.route(pattern, waitForIdentity)
+      const confirmIdentity = heldLookup.beginSwitch()
 
       await test.step('Another tab signs out during consent', async () => {
         await inAnotherTab(page, async (tab) => {
@@ -228,14 +235,12 @@ const sessionTest = test.extend<{
       })
 
       await test.step(`Account ${next} is offered consent`, async () => {
-        identityConfirmed.resolve()
+        confirmIdentity()
         await comfyPage.featureFlags.setServerFlags({
           agent: { state: 'ready' },
         })
         await expect(agentPanel.consentDialog).toBeVisible()
       })
-
-      await page.unroute(pattern, waitForIdentity)
     })
   },
 })
@@ -264,7 +269,7 @@ sessionTest.describe(
           await switchSession(next)
 
           await test.step(`A's ${outcome} lookup cannot grant consent`, async () => {
-            await settleConsentRead(heldLookup, outcome)
+            await settleConsentRead(heldLookup.route, outcome)
             await comfyPage.nextFrame()
             await expect(agentPanel.consentDialog).toBeVisible()
           })
@@ -292,8 +297,28 @@ sessionTest.describe(
         agentConsentSave,
         agentConsentWrites,
       }) => {
+        const page = comfyPage.page
+        const url = heldLookup.route.request().url()
+        const reread = page.waitForRequest(
+          (r) => r.url() === url && r.method() === 'GET',
+        )
+        await page.evaluate((url) => {
+          void fetch(url)
+        }, url)
+        const second = await reread
+        // The synthetic settings endpoint should answer HEAD while GET waits.
+        const first = await Promise.race([
+          second.response().then(() => 'GET'),
+          page.evaluate(async (url) => {
+            await fetch(url, { method: 'HEAD' })
+            return 'HEAD'
+          }, url),
+        ])
+        expect(first).toBe('HEAD')
+        await expect(agentPanel.consentDialog).toHaveCount(0)
         await switchSession('B')
-        await settleConsentRead(heldLookup, 'delayed')
+        expect((await second.response())?.status()).toBe(404)
+        await settleConsentRead(heldLookup.route, 'delayed')
         agentConsentSave.status = 500
         await agentPanel.consentAcceptButton.click()
         await expect(agentPanel.consentLoadError).toBeVisible()
