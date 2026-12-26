@@ -230,6 +230,146 @@ describe('composer reference ownership', () => {
     expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:first')
   })
 
+  it('puts a re-added source back where it was removed from (BE-30191)', () => {
+    const store = useAgentComposerStore()
+    const add = (id: string, sourceKey: string) =>
+      store.addAttachment({ id, name: 'frame.png', ref: id, sourceKey })
+    add('a', 'file:a')
+    add('b', 'file:b')
+    add('c', 'file:c')
+    store.removeAttachment('a')
+    add('a2', 'file:a')
+    expect(store.attachments.map(({ id }) => id)).toEqual(['a2', 'b', 'c'])
+    store.removeAttachment('c')
+    add('c2', 'file:c')
+    expect(store.attachments.map(({ id }) => id)).toEqual(['a2', 'b', 'c2'])
+    store.removeAttachment('a2')
+    store.removeAttachment('b')
+    add('a3', 'file:a')
+    expect(store.attachments.map(({ id }) => id)).toEqual(['a3', 'c2'])
+    add('d', 'file:d')
+    expect(store.attachments.map(({ id }) => id)).toEqual(['a3', 'c2', 'd'])
+  })
+
+  it('keeps no slot or file for a chip it discards, but keeps the places anchored to it (BE-30191)', () => {
+    const store = useAgentComposerStore()
+    const add = (id: string, sourceKey: string) =>
+      store.addAttachment({ id, name: 'frame.png', ref: id, sourceKey })
+    add('a', 'file:a')
+    add('b', 'file:b')
+    add('c', 'file:c')
+    store.recordAttachmentFile('b', new File(['b'], 'frame.png'))
+    store.removeAttachment('a')
+    store.discardAttachment('b')
+    expect(store.removedSourceKeys()).toEqual(['file:a'])
+    expect(store.removedSourceFiles()).toEqual([])
+    add('a2', 'file:a')
+    expect(store.attachments.map(({ id }) => id)).toEqual(['a2', 'c'])
+    add('b2', 'file:b')
+    expect(store.attachments.map(({ id }) => id)).toEqual(['a2', 'c', 'b2'])
+  })
+
+  it.for([
+    ['a', 'b', 'a', 'b'],
+    ['a', 'b', 'b', 'a'],
+    ['b', 'a', 'a', 'b'],
+    ['b', 'a', 'b', 'a'],
+  ] as const)(
+    'restores adjacent removals in place: remove %s then %s, restore %s then %s (BE-30191)',
+    ([firstRemoved, secondRemoved, firstRestored, secondRestored]) => {
+      const store = useAgentComposerStore()
+      const add = (id: string, sourceKey: string) =>
+        store.addAttachment({ id, name: 'frame.png', ref: id, sourceKey })
+      add('a', 'file:a')
+      add('b', 'file:b')
+      add('c', 'file:c')
+      store.removeAttachment(firstRemoved)
+      store.removeAttachment(secondRemoved)
+      add(`${firstRestored}2`, `file:${firstRestored}`)
+      add(`${secondRestored}2`, `file:${secondRestored}`)
+      expect(store.attachments.map(({ sourceKey }) => sourceKey)).toEqual([
+        'file:a',
+        'file:b',
+        'file:c',
+      ])
+    },
+  )
+
+  it("keeps a source's place when the derived chip after it goes too (BE-30191)", () => {
+    const store = useAgentComposerStore()
+    store.addAttachment({
+      id: 'png',
+      name: 'f.png',
+      ref: 'png',
+      sourceKey: 'file:png',
+    })
+    store.addAttachment({
+      id: 'wf',
+      name: 'f.json',
+      ref: 'wf',
+      sourceKey: 'derived-workflow:png',
+    })
+    store.addAttachment({
+      id: 'end',
+      name: 'e.png',
+      ref: 'end',
+      sourceKey: 'file:end',
+    })
+    store.removeAttachment('png')
+    store.removeAttachment('wf')
+    store.addAttachment({
+      id: 'png2',
+      name: 'f.png',
+      ref: 'png2',
+      sourceKey: 'file:png',
+    })
+    expect(store.attachments.map(({ id }) => id)).toEqual(['png2', 'end'])
+  })
+
+  it('keeps a place anchored to a chip that has no source key (BE-30191)', () => {
+    const store = useAgentComposerStore()
+    store.addAttachment({
+      id: 'a',
+      name: 'a.png',
+      ref: 'a',
+      sourceKey: 'file:a',
+    })
+    store.addAttachment({ id: 'asset', name: 'asset.png', ref: 'asset' })
+    store.addAttachment({
+      id: 'c',
+      name: 'c.png',
+      ref: 'c',
+      sourceKey: 'file:c',
+    })
+    store.removeAttachment('a')
+    store.removeAttachment('asset')
+    store.addAttachment({
+      id: 'a2',
+      name: 'a.png',
+      ref: 'a2',
+      sourceKey: 'file:a',
+    })
+    expect(store.attachments.map(({ id }) => id)).toEqual(['a2', 'c'])
+  })
+
+  it('keeps the place of a removed source with its own draft (BE-30191)', () => {
+    const store = useAgentComposerStore()
+    const add = (id: string, sourceKey: string) =>
+      store.addAttachment({ id, name: 'frame.png', ref: id, sourceKey })
+    store.activateDraft('a')
+    add('x', 'file:x')
+    add('y', 'file:y')
+    store.removeAttachment('x')
+    store.activateDraft('b')
+    add('bx', 'file:x')
+    store.removeAttachment('bx')
+    store.clearDraft()
+    store.activateDraft('a')
+    expect(store.removedSourceKeys()).toEqual(['file:x'])
+    add('x2', 'file:x')
+    expect(store.attachments.map(({ id }) => id)).toEqual(['x2', 'y'])
+  })
+
   it('releases excluded previews when replacing the tray and rejects late updates', () => {
     const store = useAgentComposerStore()
     const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
