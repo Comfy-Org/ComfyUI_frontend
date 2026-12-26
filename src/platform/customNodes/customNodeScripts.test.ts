@@ -6,29 +6,121 @@ import { api } from '@/scripts/api'
 
 import type { CustomNodeLoadFailure } from './customNodeScripts'
 import {
+  getExtensionPath,
+  getExtensionSourcePath,
   loadCustomNodeScripts,
   reportCustomNodeLoadFailures,
   shouldLoadCustomNodeScript,
 } from './customNodeScripts'
 
-describe('shouldLoadCustomNodeScript', () => {
-  it.for(['/extensions/cloud/rum.js', '/extensions/cloud/sentry.js'])(
-    'skips the inlined Cloud extension %s in cloud builds',
-    (extension) => {
-      expect(
-        shouldLoadCustomNodeScript(extension, { isCloudBuild: true }),
-      ).toBe(false)
+describe('getExtensionPath', () => {
+  it.for([
+    {
+      label: 'legacy path',
+      script: '/extensions/agent-cushions/main.js',
+      expected: '/extensions/agent-cushions/',
     },
-  )
+    {
+      label: 'content revision',
+      script:
+        '/extensions/agent-cushions@v1-0123456789abcdef0123456789abcdef/main.js',
+      expected: '/extensions/agent-cushions/',
+    },
+    {
+      label: 'release revision',
+      script:
+        '/extensions/agent-cushions@w-123e4567-e89b-12d3-a456-426614174000@123e4567-e89b-12d3-a456-426614174001/main.js',
+      expected: '/extensions/agent-cushions/',
+    },
+    {
+      label: 'encoded at sign',
+      script:
+        '/extensions/a%40pack@v1-0123456789abcdef0123456789abcdef/nested/main.js',
+      expected: '/extensions/a%40pack/',
+    },
+    {
+      label: 'uppercase content revision',
+      script:
+        '/extensions/agent-cushions@V1-0123456789ABCDEF0123456789ABCDEF/main.js',
+      expected: '/extensions/agent-cushions/',
+    },
+    {
+      label: 'stacked revisions',
+      script:
+        '/extensions/agent-cushions@v1-0123456789abcdef0123456789abcdef@w-123e4567-e89b-12d3-a456-426614174000@123e4567-e89b-12d3-a456-426614174001/main.js',
+      expected: '/extensions/agent-cushions/',
+    },
+  ])('canonicalizes $label', ({ script, expected }) => {
+    expect(getExtensionPath(script)).toBe(expected)
+  })
 
-  it.for(['/extensions/cloud/rum.js', '/extensions/cloud/sentry.js'])(
-    'keeps the legacy path %s available outside cloud builds',
-    (extension) => {
-      expect(
-        shouldLoadCustomNodeScript(extension, { isCloudBuild: false }),
-      ).toBe(true)
-    },
-  )
+  it.for([
+    '/extensions/pack@v1-not-a-digest/main.js',
+    '/extensions/pack@v1-0123456789abcdef/main.js',
+    '/extensions/pack@w-not-a-workspace@not-a-release/main.js',
+  ])('does not strip an unrecognized pack suffix from %s', (script) => {
+    expect(getExtensionPath(script)).toBe(
+      `/extensions/${script.split('/')[2]}/`,
+    )
+  })
+
+  it('rejects a pack segment made only from a revision', () => {
+    expect(
+      getExtensionPath(
+        '/extensions/@v1-0123456789abcdef0123456789abcdef/main.js',
+      ),
+    ).toBeUndefined()
+  })
+
+  it('still filters a revision-only raw pack root when it is disabled', () => {
+    const path = '/extensions/@v1-0123456789abcdef0123456789abcdef/main.js'
+
+    expect(
+      shouldLoadCustomNodeScript(path, {
+        isCloudBuild: false,
+        disabledExtensionPaths: [
+          '/extensions/@v1-0123456789abcdef0123456789abcdef/',
+        ],
+      }),
+    ).toBe(false)
+  })
+})
+
+describe('getExtensionSourcePath', () => {
+  it('preserves the advertised revision scope for rollback compatibility', () => {
+    expect(
+      getExtensionSourcePath(
+        '/extensions/agent-cushions@v1-0123456789abcdef0123456789abcdef/nested/main.js',
+      ),
+    ).toBe('/extensions/agent-cushions@v1-0123456789abcdef0123456789abcdef/')
+  })
+
+  it('rejects paths outside the extension namespace', () => {
+    expect(getExtensionSourcePath('/assets/main.js')).toBeUndefined()
+  })
+})
+
+describe('shouldLoadCustomNodeScript', () => {
+  it.for([
+    '/extensions/cloud/rum.js',
+    '/extensions/cloud/sentry.js',
+    '/extensions/cloud@v1-0123456789abcdef0123456789abcdef/rum.js',
+    '/extensions/cloud@w-123e4567-e89b-12d3-a456-426614174000@123e4567-e89b-12d3-a456-426614174001/sentry.js',
+  ])('skips the inlined Cloud extension %s in cloud builds', (extension) => {
+    expect(shouldLoadCustomNodeScript(extension, { isCloudBuild: true })).toBe(
+      false,
+    )
+  })
+
+  it.for([
+    '/extensions/cloud/rum.js',
+    '/extensions/cloud/sentry.js',
+    '/extensions/cloud@v1-0123456789abcdef0123456789abcdef/rum.js',
+  ])('keeps the legacy path %s available outside cloud builds', (extension) => {
+    expect(shouldLoadCustomNodeScript(extension, { isCloudBuild: false })).toBe(
+      true,
+    )
+  })
 
   it('skips core extensions that load through the core entry point', () => {
     expect(
@@ -44,6 +136,18 @@ describe('shouldLoadCustomNodeScript', () => {
         isCloudBuild: true,
       }),
     ).toBe(true)
+  })
+
+  it.for([
+    '/extensions/agent-cushions@v1-0123456789abcdef0123456789abcdef/',
+    '/extensions/agent-cushions@w-123e4567-e89b-12d3-a456-426614174000@123e4567-e89b-12d3-a456-426614174001/',
+  ])('honors a saved revision-scoped disabled path %s', (disabledPath) => {
+    expect(
+      shouldLoadCustomNodeScript('/extensions/agent-cushions/main.js', {
+        isCloudBuild: false,
+        disabledExtensionPaths: [disabledPath],
+      }),
+    ).toBe(false)
   })
 
   it('leaves malformed extension entries to the isolated import failure path', () => {
@@ -62,6 +166,16 @@ describe('shouldLoadCustomNodeScript', () => {
       expected: false,
     },
     { extension: '/extensions/agent-cushions-extra/main.js', expected: true },
+    {
+      extension:
+        '/extensions/agent-cushions@v1-0123456789abcdef0123456789abcdef/main.js',
+      expected: false,
+    },
+    {
+      extension:
+        '/extensions/agent-cushions@w-123e4567-e89b-12d3-a456-426614174000@123e4567-e89b-12d3-a456-426614174001/main.js',
+      expected: false,
+    },
   ])(
     'admits $extension as $expected with a disabled extension path',
     ({ extension, expected }) => {

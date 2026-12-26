@@ -12,6 +12,10 @@ import {
   loadCustomNodesWithDeadline,
 } from '@/platform/customNodes/lateLoading/lateLoading'
 import {
+  canonicalExtensionPackPath,
+  normalizeDisabledExtensionPaths,
+} from '@/platform/settings/utils/extensionPath'
+import {
   claimExtensionImportError,
   CUSTOM_NODE_FAILURES_TRUNCATED_FIELD,
   CUSTOM_NODE_LOAD_ERROR_TYPE,
@@ -19,17 +23,36 @@ import {
 import type { CustomNodeFailureDiagnostic } from '@/platform/telemetry/customNodeLoadTelemetry'
 import { api } from '@/scripts/api'
 
-const INLINED_CLOUD_EXTENSIONS = new Set([
-  '/extensions/cloud/rum.js',
-  '/extensions/cloud/sentry.js',
-])
+const INLINED_CLOUD_EXTENSIONS = new Set(['rum.js', 'sentry.js'])
 
 export function getExtensionPath(script: string): string | undefined {
   try {
     const pathname = new URL(script, window.location.href).pathname
-    return pathname.match(/^\/extensions\/[^/]+\//)?.[0]
+    return canonicalExtensionPackPath(pathname)
   } catch {
     return undefined
+  }
+}
+
+/** Returns the exact pack root advertised by the server, including any revision scope. */
+export function getExtensionSourcePath(script: string): string | undefined {
+  try {
+    const pathname = new URL(script, window.location.href).pathname
+    const packSegment = pathname.match(/^\/extensions\/([^/]+)\//)?.[1]
+    return packSegment ? `/extensions/${packSegment}/` : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function isInlinedCloudExtension(script: string): boolean {
+  try {
+    const pathname = new URL(script, window.location.href).pathname
+    if (getExtensionPath(pathname) !== '/extensions/cloud/') return false
+    const relative = pathname.replace(/^\/extensions\/[^/]+\//, '')
+    return INLINED_CLOUD_EXTENSIONS.has(relative)
+  } catch {
+    return false
   }
 }
 
@@ -46,14 +69,13 @@ export function shouldLoadCustomNodeScript(
   },
 ): boolean {
   if (script.includes('extensions/core')) return false
-  if (isCloudBuild && INLINED_CLOUD_EXTENSIONS.has(script)) return false
+  if (isCloudBuild && isInlinedCloudExtension(script)) return false
   if (disableAllCustomExtensions) return false
 
-  const extensionPath = getExtensionPath(script)
-  return (
-    extensionPath === undefined ||
-    !disabledExtensionPaths.includes(extensionPath)
-  )
+  const extensionPath =
+    getExtensionPath(script) ?? getExtensionSourcePath(script)
+  const disabledPaths = normalizeDisabledExtensionPaths(disabledExtensionPaths)
+  return extensionPath === undefined || !disabledPaths.includes(extensionPath)
 }
 
 const MAX_CUSTOM_NODE_PATH_LENGTH = 512

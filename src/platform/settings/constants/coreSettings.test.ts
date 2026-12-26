@@ -61,6 +61,27 @@ describe('extension path setting', () => {
       level: 'warning',
     })
   })
+
+  it('preserves scoped aliases while deduplicating persisted paths', () => {
+    const setting = CORE_SETTINGS.find(
+      ({ id }) => id === 'Comfy.Extension.DisabledPacks',
+    )
+
+    expect(
+      setting?.migrateDeprecatedValue?.([
+        '/extensions/a@v1-0123456789ABCDEF0123456789ABCDEF/',
+        '/extensions/b@w-123e4567-e89b-12d3-a456-426614174000@123e4567-e89b-12d3-a456-426614174001/',
+        '/extensions/c@v1-not-a-digest/',
+        '/extensions/a/',
+        '/extensions/a/',
+      ]),
+    ).toEqual([
+      '/extensions/a@v1-0123456789ABCDEF0123456789ABCDEF/',
+      '/extensions/b@w-123e4567-e89b-12d3-a456-426614174000@123e4567-e89b-12d3-a456-426614174001/',
+      '/extensions/c@v1-not-a-digest/',
+      '/extensions/a/',
+    ])
+  })
 })
 
 describe('color palette setting', () => {
